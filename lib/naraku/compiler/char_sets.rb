@@ -21,12 +21,17 @@ module Naraku
       #   # or their complement.
       #   %a{fields: key ranges}
       #   type builtin = [u32, Array[C::range]]
+      #
+      #   # `key` is of `CharSets.builtin_key`.
+      #   %a{fields: key positive}
+      #   type builtin_key = [u32, bool]
 
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[C::range]]
+      # @rbs @builtin_sets: Hash[builtin_key, Array[C::range]]
       # @rbs @written: Hash[usize, Array[C::range]]
       # @rbs @ignored_case: Hash[usize, char_set]
 
@@ -58,6 +63,7 @@ module Naraku
         @names = names
         @folds = folds
         @props = {}
+        @builtin_sets = {}
         @written = {}
         @ignored_case = {}
         @builtins = []
@@ -242,9 +248,15 @@ module Naraku
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def of_prop(prop, ascii_only, positive, mode)
+        key = CharSets.builtin_key(prop, mode, ascii_only)
+        builtin(key, @builtin_sets[[key, positive]] ||= builtin_set(prop, ascii_only, positive, mode))
+      end
+
+      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      def builtin_set(prop, ascii_only, positive, mode)
         ranges = prop(prop, mode)
         ranges = CodeRanges.intersection(ranges, prop(C::CHAR_PROP_ASCII, mode)) if ascii_only
-        builtin(CharSets.builtin_key(prop, mode, ascii_only), positive ? ranges : CodeRanges.complement(ranges))
+        positive ? ranges : CodeRanges.complement(ranges)
       end
 
       #: (u32 key, Array[C::range] ranges) -> Array[C::range]

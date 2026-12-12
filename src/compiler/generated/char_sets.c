@@ -28,6 +28,15 @@ static ink_range_array_t* ink_char_sets_of_prop(
   bool positive,
   nk_charset_mode_t mode
 );
+static ink_range_array_t* ink_char_sets_builtin_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  bool ascii_only,
+  bool positive,
+  nk_charset_mode_t mode
+);
 static ink_range_array_t* ink_char_sets_builtin(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -227,6 +236,7 @@ void ink_char_sets_init(
   self->names = names;
   self->folds = folds;
   self->props = (ink_char_sets_prop_key_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+  self->builtin_sets = (ink_char_sets_builtin_key_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
   self->written = (ink_usize_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
   self->ignored_case = (ink_usize_to_char_sets_char_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->builtins = (ink_char_sets_builtin_array_t){NULL, 0, 0};
@@ -692,6 +702,36 @@ static ink_range_array_t* ink_char_sets_of_prop(
   bool positive,
   nk_charset_mode_t mode
 ) {
+  uint32_t key = ink_char_sets_builtin_key(prop, mode, ascii_only);
+  ink_range_array_t* cached = NULL;
+  ink_char_sets_builtin_key_t key_2 = (ink_char_sets_builtin_key_t){.key = key, .positive = positive};
+  uint64_t hash;
+  size_t index = ink_char_sets_builtin_key_to_range_array_map_find(&self->builtin_sets, key_2, &hash);
+  if (index < self->builtin_sets.len) {
+    cached = self->builtin_sets.entries[index].value;
+  } else {
+    cached = ink_char_sets_builtin_set(compiler, arena, self, prop, ascii_only, positive, mode);
+    ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
+      compiler,
+      arena,
+      &self->builtin_sets,
+      key_2,
+      hash,
+      cached
+    );
+  }
+  return ink_char_sets_builtin(compiler, arena, self, key, cached);
+}
+
+static ink_range_array_t* ink_char_sets_builtin_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  bool ascii_only,
+  bool positive,
+  nk_charset_mode_t mode
+) {
   ink_range_array_t* ranges = ink_char_sets_prop(compiler, arena, self, prop, mode);
   if (ascii_only) {
     ink_range_array_t* prop_2 = ink_char_sets_prop(compiler, arena, self, NK_CHAR_PROP_ASCII, mode);
@@ -703,7 +743,7 @@ static ink_range_array_t* ink_char_sets_of_prop(
   } else {
     value = ink_code_ranges_complement(compiler, arena, ranges);
   }
-  return ink_char_sets_builtin(compiler, arena, self, ink_char_sets_builtin_key(prop, mode, ascii_only), value);
+  return value;
 }
 
 static ink_range_array_t* ink_char_sets_builtin(
