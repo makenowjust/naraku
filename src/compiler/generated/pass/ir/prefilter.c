@@ -257,14 +257,14 @@ ink_prefilter_fields_t ink_prefilter_of_first_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
-  ink_first_bytes_t* first_bytes,
-  ink_first_bytes_t* first_units
+  ink_first_bytes_byte_set_t first,
+  bool units,
+  ink_first_bytes_byte_set_t first_unit
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
   uint32_t no_bound = INK_PREFILTER_NO_BOUND;
-  ink_first_bytes_byte_set_t first = ink_first_bytes_at(first_bytes, 0);
   ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
   if (
     !ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING) &&
@@ -312,11 +312,11 @@ ink_prefilter_fields_t ink_prefilter_of_first_bytes(
     };
     goto leave;
   }
-  if (first_units == NULL) {
+  if (!units) {
     returned = ink_prefilter_none();
     goto leave;
   }
-  table = ink_prefilter_head_bits(compiler, scratch, ink_first_bytes_at(first_units, 0));
+  table = ink_prefilter_head_bits(compiler, scratch, first_unit);
   if (table == NULL) {
     returned = ink_prefilter_none();
     goto leave;

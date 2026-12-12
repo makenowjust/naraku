@@ -526,22 +526,28 @@ module Naraku
         peek_table(first_bytes[targets[from]], rest[from + 1])
       end
 
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      def peek_table(a, b) = Lowering.peek_table_in(@ir, @peek_tables, a, b)
+
       # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
       # both may succeed from each.
       #
-      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
-      def peek_table(a, b)
+      #: (IR ir, Hash[peek_ways, usize] tables, FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      def self.peek_table_in(ir, tables, a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
-        @peek_tables[[a, b]] ||= @ir.str(Internal.peek_table(a, b))
+        tables[[a, b]] ||= ir.str(Internal.peek_table(a, b))
       end
 
       #: (usize? table) -> usize
-      def peek_str(table)
+      def peek_str(table) = Lowering.peek_str_in(@ir, table)
+
+      #: (IR ir, usize? table) -> usize
+      def self.peek_str_in(ir, table)
         return table unless table.nil?
 
         all_ways = Array.new(257, 3) #: Array[u8]
-        @ir.str(all_ways.pack('C*'))
+        ir.str(all_ways.pack('C*'))
       end
 
       #: () -> Array[usize?]
@@ -675,11 +681,11 @@ module Naraku
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
         @insns << [op, a, b, c]
-        @num_units += units(op)
+        @num_units += Lowering.units(op)
       end
 
       #: (opcode op) -> usize
-      def units(op)
+      def self.units(op)
         case op
         when :loop_set, :loop_peek, :loop_before_shortest_match, :back_ref_level_fold, :back_ref_level_fold_back,
              :jump_if_set_level

@@ -22,15 +22,11 @@ module Naraku
 
       NEWLINE = 0x0A #: u32
 
-      MAX_UTF_8_CODE = 0x10FFFF #: u32
-      MIN_LEAD_BYTE = 0xC2 #: u32
-
       # @rbs @ir: IR
-      # @rbs @enc: C::Encoding
       # @rbs @sets: Hash[usize, byte_set]
       # @rbs @fold_strs: Hash[folded_str, byte_set]
       # @rbs @peeks: Hash[usize, byte_set]
-      # @rbs @case_folds: CaseFolds
+      # @rbs @bits: FirstByteSets
       # @rbs @entries: Array[byte_set]
       # @rbs @after_looks: Array[byte_set]
       # @rbs @changed: bool
@@ -39,12 +35,11 @@ module Naraku
       #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, bool units) -> void
       def initialize(ir, enc, encoding_cache, units)
         @ir = ir
-        @enc = enc
         @units = units
         @sets = {}
         @fold_strs = {}
         @peeks = {}
-        @case_folds = CaseFolds.new(enc, encoding_cache)
+        @bits = FirstByteSets.new(enc, CaseFolds.new(enc, encoding_cache), units)
         @entries = Array.new(ir.blocks.size, 0)
         @after_looks = Array.new(ir.num_looks, 0)
         @changed = false
@@ -69,7 +64,7 @@ module Naraku
 
       #: (usize str) -> byte_set
       def peek_bits(str)
-        @peeks[str] ||= table_bits(@ir.strs[str])
+        @peeks[str] ||= FirstByteSets.table_bits(@ir.strs[str])
       end
 
       #: (C::Encoding enc) -> bool
@@ -147,11 +142,11 @@ module Naraku
       #: (IR::op op, byte_set value) -> byte_set
       def before_op(op, value)
         case op
-        when IR::Str then @units ? unit_bits(@ir.strs[op.str]) : 1 << @ir.strs[op.str].getbyte(0)
-        when IR::CharSet then @sets[op.set] ||= first_bytes(@ir.sets[op.set])
+        when IR::Str then @bits.str(@ir.strs[op.str])
+        when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.sets[op.set])
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
-        when IR::AnyButNewline then @units || ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
+        when IR::AnyButNewline then @bits.any_but_newline
         when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
              IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
              IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
@@ -173,110 +168,11 @@ module Naraku
         ANYTHING
       end
 
-      #: (String table) -> byte_set
-      def table_bits(table)
-        bits = 0 #: byte_set
-        table.bytesize.times { |i| bits |= 1 << i if table.getbyte(i).odd? }
-        bits
-      end
-
       #: (usize fold_str, usize fold) -> byte_set
       def fold_first_bytes(fold_str, fold)
-        codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
-        chars = [] #: Array[u32]
-        [codes.size, C::MAX_FOLD_LEN].min.times do |i|
-          @case_folds.folding_to(codes[0, i + 1], case_fold, charset_mode).each { chars << it }
-        end
-        first_bytes(CodeRanges.normalize(chars.uniq.map { it..it }))
+        @bits.fold_str(@ir.fold_strs[fold_str], charset_mode, case_fold)
       end
-
-      # An invalid byte sequence is read as the code 0.
-      #
-      #: (Array[C::range] ranges) -> byte_set
-      def first_bytes(ranges)
-        utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
-        return ALL_BYTES unless utf_8 || @units || ascii_compatible?
-
-        bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
-        invalid = ranges.any? { it.first.zero? }
-        invalid ? bytes | byte_range(0x80, 0xFF) : bytes
-      end
-
-      #: () -> bool
-      def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
-
-      #: (Array[C::range] ranges) -> byte_set
-      def utf_8_first_bytes(ranges)
-        bits = 0 #: byte_set
-        low = 0 #: u32
-        high = 0 #: u32
-        found = false
-        ranges.each do |range|
-          next if range.first > MAX_UTF_8_CODE
-
-          first = lead_byte(range.first)
-          last = lead_byte([range.last, MAX_UTF_8_CODE].min)
-          if found && first >= low && first <= high + 1
-            high = [high, last].max
-          else
-            bits |= lead_run(low, high) if found
-            low = first
-            high = last
-            found = true
-          end
-        end
-        bits |= lead_run(low, high) if found
-        bits
-      end
-
-      #: (u32 code) -> u32
-      def lead_byte(code)
-        return code if code <= 0x7F
-        return 0xC0 | (code >> 6) if code <= 0x7FF
-        return 0xE0 | (code >> 12) if code <= 0xFFFF
-
-        0xF0 | (code >> 18)
-      end
-
-      # No character begins with a byte between ASCII and the lead bytes.
-      #
-      #: (u32 low, u32 high) -> byte_set
-      def lead_run(low, high)
-        return byte_range(low, high) if high <= 0x7F || low >= MIN_LEAD_BYTE
-
-        byte_range(low, 0x7F) | byte_range(MIN_LEAD_BYTE, high)
-      end
-
-      # Any character out of ASCII begins with a byte out of it.
-      #
-      #: (Array[C::range] ranges) -> byte_set
-      def ascii_first_bytes(ranges)
-        bits = 0 #: byte_set
-        ranges.each { |range| bits |= byte_range(range.first, [range.last, 0x7F].min) if range.first <= 0x7F }
-        ranges.any? { it.last > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
-      end
-
-      #: (String str) -> byte_set
-      def unit_bits(str)
-        size = 2 #: usize
-        big = false
-        case C.encoding_t(@enc)[:scheme]
-        when C::SCHEME_UTF_16BE, C::SCHEME_WTF_16BE then big = true
-        when C::SCHEME_UTF_32LE then size = 4
-        when C::SCHEME_UTF_32BE
-          size = 4
-          big = true
-        end
-        return byte_range(0x80, 0xFF) if str.bytesize < size
-
-        code = 0 #: u32
-        size.times { |i| code = (code * 256) + str.getbyte(big ? i : size - 1 - i) }
-        code < 0x80 ? 1 << code : byte_range(0x80, 0xFF)
-      end
-
-      #: (u32 first, u32 last) -> byte_set
-      def byte_range(first, last) = (ALL_BYTES >> (255 - last)) ^ (ALL_BYTES >> (256 - first))
     end
   end
 end

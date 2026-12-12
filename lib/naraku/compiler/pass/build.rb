@@ -8,9 +8,6 @@ module Naraku
       # @rbs!
       #   %a{fields: group dir}
       #   type subroutine = [u32, direction]
-      #
-      #   %a{fields: node unit}
-      #   type trie_edge = [usize, String]
 
       Build = Data.define(
         :node #: usize
@@ -125,10 +122,7 @@ module Naraku
       # @rbs @subroutines: Array[subroutine]
       # @rbs @subroutine_entries: Array[usize]
       # @rbs @subroutine_indices: Hash[subroutine, usize]
-      # @rbs @trie_units: Array[String]
-      # @rbs @trie_children: Array[Array[usize]]
-      # @rbs @trie_terminals: Array[bool]
-      # @rbs @trie_indices: Hash[trie_edge, usize]
+      # @rbs @reads: TreeReads
 
       #: (Tree tree, C::Encoding enc, bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable,
       #   TreeRewrites rewrites, Array[bool] inlined) -> void
@@ -154,10 +148,7 @@ module Naraku
         @subroutines = []
         @subroutine_entries = []
         @subroutine_indices = {}
-        @trie_units = []
-        @trie_children = []
-        @trie_terminals = []
-        @trie_indices = {}
+        @reads = TreeReads.new(tree, enc, names, folds)
       end
 
       # The pattern has passed `PatternChecks`.
@@ -248,7 +239,7 @@ module Naraku
         node = @tree.nodes[i]
         case node.type
         when C::NODE_TYPE_LITERAL then build_literal(i, node.buf)
-        when C::NODE_TYPE_CHAR_NAME then build_literal(i, char_name_bytes(i))
+        when C::NODE_TYPE_CHAR_NAME then build_literal(i, @reads.char_name_bytes(i))
         when C::NODE_TYPE_CHAR_TYPE then read_set(@char_sets.of_node(@tree, i))
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then build_char_set(i)
         when C::NODE_TYPE_DOT
@@ -307,70 +298,22 @@ module Naraku
       # Characters
       # ----------------------------------------------------------------------
 
-      # Under `i`, a literal reads the characters whose case foldings, joined,
-      # are its case folding; the codes that only their own characters fold to
-      # are read as their bytes.
-      #
       #: (usize i, String buf) -> void
       def build_literal(i, buf)
-        node = @tree.nodes[i]
-        unless node.ignore_case
+        unless @tree.nodes[i].ignore_case
           read_str(buf)
           return
         end
 
-        folded = [] #: Array[u32]
-        codes_of(buf).each { |code| @folds.fold(code, node.case_fold, node.charset_mode).each { folded << it } }
-        parts = [] #: Array[Array[u32]]
-        folded.each do |code|
-          if parts.empty? || folded_from_others?(parts.last.first, node) != folded_from_others?(code, node)
-            parts << [code]
-          else
-            parts.last << code
-          end
-        end
+        parts = @reads.literal_parts(i, buf)
         parts.size.times do |k|
           part = @dir == :forward ? parts[k] : parts[parts.size - 1 - k]
-          if folded_from_others?(part.first, node)
+          if @reads.folded_from_others?(part.first, i)
             read_fold_str(part, i)
           else
-            read_str(encode_all(part))
+            read_str(@reads.encode_all(part))
           end
         end
-      end
-
-      #: (u32 code, Tree::Node node) -> bool
-      def folded_from_others?(code, node) = @folds.folded_from_others?(code, node.case_fold, node.charset_mode)
-
-      #: (String bytes) -> Array[u32]
-      def codes_of(bytes)
-        codes = [] #: Array[u32]
-        pos = 0 #: usize
-        while pos < bytes.bytesize
-          char = C.scheme_next(scheme, bytes.byteslice(pos, bytes.bytesize - pos))
-          codes << char[:code]
-          pos += char[:len]
-        end
-        codes
-      end
-
-      #: (u32 code) -> String
-      def encode(code)
-        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
-        status = result[:status]
-        raise "cannot encode #{code}: #{status}" unless status == C::ENCODE_OK
-
-        bytes
-      end
-
-      #: (Array[u32] codes) -> String
-      def encode_all(codes)
-        bytes = [] #: Array[u8]
-        codes.each do |code|
-          char = encode(code)
-          char.bytesize.times { bytes << char.getbyte(it) }
-        end
-        bytes.pack('C*')
       end
 
       #: (usize i) -> usize
@@ -381,9 +324,6 @@ module Naraku
 
       #: (usize i) -> C::charset_mode_t
       def mode_of(i) = @tree.nodes[i].charset_mode
-
-      #: () -> C::scheme_t
-      def scheme = C.encoding_t(@enc)[:scheme]
 
       #: (usize block, IR::op forward, IR::op backward) -> void
       def add_read(block, forward, backward)
@@ -410,15 +350,6 @@ module Naraku
         fold_str = @ir.fold_str(codes)
         fold = fold_of(i)
         add_read(@block, IR::StrFold.new(fold_str, fold), IR::StrFoldBack.new(fold_str, fold))
-      end
-
-      #: (usize i) -> String
-      def char_name_bytes(i)
-        node = @tree.nodes[i]
-        expr = @tree.exprs[node.expr]
-        _, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode,
-                                    node.string_escapes)
-        encode_all(codes)
       end
 
       # Without `(*class_sets)`, a set reads a character before its sequences,
@@ -451,7 +382,7 @@ module Naraku
         if @tree.nodes[i].ignore_case
           nonempty.each { add_folded_ways(others, i, it) }
         else
-          add_trie_ways(others, new_trie(nonempty), shorter_first)
+          add_trie_ways(others, @reads.new_trie(nonempty, @dir == :forward), shorter_first)
         end
         ways = [] #: Array[task]
         others.each { ways << it } unless shorter_first
@@ -467,86 +398,23 @@ module Naraku
 
       #: (Array[task] ways, usize i, Array[u32] folded) -> void
       def add_folded_ways(ways, i, folded)
-        node = @tree.nodes[i]
-        n = 1 #: usize
-        while n < folded.size
-          first = @dir == :forward ? folded[0, n] : folded[folded.size - n, n]
-          rest = @dir == :forward ? folded[n, folded.size - n] : folded[0, folded.size - n]
-          chars = @folds.folding_to(first, node.case_fold, node.charset_mode)
+        forward = @dir == :forward
+        @reads.folded_firsts(i, folded, forward).each_with_index do |chars, k|
+          rest = @reads.folded_rest(folded, k + 1, forward)
           ways << ReadFolded.new(CodeRanges.normalize(chars.map { it..it }), rest, i) unless chars.empty?
-          n += 1
         end
       end
 
-      #: (Array[Array[u32]] sequences) -> usize
-      def new_trie(sequences)
-        root = add_trie_node('')
-        sequences.each do |codes|
-          node = root
-          k = 0 #: usize
-          while k < codes.size
-            char = encode(@dir == :forward ? codes[k] : codes[codes.size - 1 - k])
-            if @dir == :forward
-              char.bytesize.times do |b|
-                unit = [char.getbyte(b)] #: Array[u8]
-                node = trie_child(node, unit.pack('C*'))
-              end
-            else
-              node = trie_child(node, char)
-            end
-            k += 1
-          end
-          @trie_terminals[node] = true
-        end
-        root
-      end
-
-      #: (usize node, String unit) -> usize
-      def trie_child(node, unit)
-        key = [node, unit] #: trie_edge
-        @trie_indices[key] ||= add_trie_child(node, unit)
-      end
-
-      #: (usize node, String unit) -> usize
-      def add_trie_child(node, unit)
-        child = add_trie_node(unit)
-        @trie_children[node] << child
-        child
-      end
-
-      #: (String unit) -> usize
-      def add_trie_node(unit)
-        @trie_units << unit
-        @trie_children << []
-        @trie_terminals << false
-        @trie_units.size - 1
-      end
-
-      # The ways from a node read different units, so at most one can match.
-      #
       #: (Array[task] ways, usize node, bool shorter_first) -> void
       def add_trie_ways(ways, node, shorter_first)
-        @trie_children[node].each do |first|
-          path = [first] #: Array[usize]
-          child = first
-          while @trie_children[child].size == 1 && !@trie_terminals[child]
-            child = @trie_children[child].first
-            path << child
-          end
-          bytes = [] #: Array[u8]
-          path.size.times do |k|
-            unit = @trie_units[path[@dir == :forward ? k : path.size - 1 - k]]
-            unit.bytesize.times { bytes << unit.getbyte(it) }
-          end
-          ways << ReadTrie.new(child, bytes.pack('C*'), shorter_first)
-        end
+        @reads.trie_ways(node, @dir == :forward).each { |child, bytes| ways << ReadTrie.new(child, bytes, shorter_first) }
       end
 
       #: (usize trie, String bytes, bool shorter_first) -> void
       def read_trie(trie, bytes, shorter_first)
         read_str(bytes)
         ways = [] #: Array[task]
-        terminal = @trie_terminals[trie]
+        terminal = @reads.trie_terminal?(trie)
         ways << ReadNothing.new if terminal && shorter_first
         add_trie_ways(ways, trie, shorter_first)
         ways << ReadNothing.new if terminal && !shorter_first
@@ -557,16 +425,8 @@ module Naraku
       #
       #: () -> void
       def build_newline
-        crlf = encode_all([0x0D, 0x0A])
-        codes = [0x0A, 0x0B, 0x0C, 0x0D] #: Array[u32]
-        if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_UNICODE_CODES)
-          codes << 0x85
-          codes << 0x2028
-          codes << 0x2029
-        end
-        newlines = CodeRanges.normalize(codes.map { it..it })
         begin_atomic
-        push_ways([ReadStr.new(crlf), ReadSet.new(newlines)])
+        push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)])
       end
 
       # ----------------------------------------------------------------------
@@ -758,7 +618,7 @@ module Naraku
       #: (usize i) -> void
       def build_back_ref(i)
         node = @tree.nodes[i]
-        groups = @ir.group_list(descending(node.capture_nums))
+        groups = @ir.group_list(TreeReads.descending(node.capture_nums))
         if node.has_depth
           level = level_of(i)
           if node.ignore_case
@@ -775,14 +635,6 @@ module Naraku
         end
       end
 
-      #: (Array[u32] nums) -> Array[u32]
-      def descending(nums)
-        sorted = nums.sort
-        result = [] #: Array[u32]
-        sorted.size.times { result << sorted[sorted.size - 1 - it] }
-        result
-      end
-
       # In two's complement.
       #
       #: (usize i) -> u32
@@ -796,7 +648,7 @@ module Naraku
         node = @tree.nodes[i]
         yes = @ir.new_block
         check = @block
-        descending(node.capture_nums).each do |num|
+        TreeReads.descending(node.capture_nums).each do |num|
           following = @ir.new_block
           test = node.has_depth ? IR::IfSetLevel.new(num, level_of(i), yes, following) : IR::IfSet.new(num, yes, following) #: IR::term
           @ir.terminate(check, test)

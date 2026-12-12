@@ -141,9 +141,9 @@ module Naraku
         memo = [[], [], false] #: Lowering::memoization
         prefilter = Prefilter.none
         unless first_bytes.nil?
-          first_units = nil #: FirstBytes?
-          first_units = FirstBytes.new(ir, enc, encoding_cache, true) if FirstBytes.units?(enc)
-          prefilter = Prefilter.of_first_bytes(ir, first_bytes, first_units)
+          units = FirstBytes.units?(enc)
+          first_unit = units ? FirstBytes.new(ir, enc, encoding_cache, true)[0] : 0 #: FirstBytes::byte_set
+          prefilter = Prefilter.of_first_bytes(ir, first_bytes[0], units, first_unit)
         end
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
