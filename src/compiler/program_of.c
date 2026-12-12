@@ -338,7 +338,14 @@ static ink_program_desc_t lower(
   ink_pipeline_lowered_t lowered =
     inlined != NULL
       ? ink_pipeline_compile_tree(
-          compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings, inlined
+          compiler,
+          arena,
+          tree,
+          enc,
+          encoding_cache,
+          parser->num_capture_groups,
+          &settings,
+          inlined
         )
       : ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
   return desc_of(compiler, arena, lowered);
@@ -366,7 +373,14 @@ ink_program_desc_t ink_lower(
 ) {
   ink_tree_t* tree = checked_tree_of(compiler, parser, root, enc, encoding_cache);
   return lower(
-    compiler, &compiler->arenas[0], parser, tree, enc, encoding_cache, settings_of(parser, options, false), options
+    compiler,
+    &compiler->arenas[0],
+    parser,
+    tree,
+    enc,
+    encoding_cache,
+    settings_of(parser, options, false),
+    options
   );
 }
 
