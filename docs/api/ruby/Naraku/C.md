@@ -869,6 +869,14 @@ prism_parse_regexp_fragments(fragments, enc, options, fixed_encoding, no_encodin
 
 [`nk_prism_parse_regexp_fragments`](../../c/naraku_prism.md#nk_prism_parse_regexp_fragments)
 
+### `.program_complete`
+
+```ruby
+program_complete(program)
+```
+
+[`nk_program_complete`](../../c/naraku/engine.md#nk_program_complete)
+
 ### `.program_free`
 
 ```ruby
@@ -932,6 +940,14 @@ program_size(program)
 ```
 
 [`nk_program_size`](../../c/naraku/engine.md#nk_program_size)
+
+### `.program_stateless`
+
+```ruby
+program_stateless(program)
+```
+
+[`nk_program_stateless`](../../c/naraku/engine.md#nk_program_stateless)
 
 ### `.prop_name_lookup`
 
