@@ -273,6 +273,10 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
     }
     at += 16;
   }
+  if (at < end && end - from >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_pair_block(str + end - 16, k1, v1, k2, v2));
+    return mask != 0 ? end - 16 + ctz32(mask) : end;
+  }
 #elif defined(SIMD_NEON)
   const uint8x16_t v1 = vdupq_n_u8(b1);
   const uint8x16_t v2 = vdupq_n_u8(b2);
@@ -305,6 +309,10 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
       return at + (ctz64(mask) >> 2);
     }
     at += 16;
+  }
+  if (at < end && end - from >= 16) {
+    uint64_t mask = neon_mask(neon_pair_block(str + end - 16, k1, v1, k2, v2));
+    return mask != 0 ? end - 16 + (ctz64(mask) >> 2) : end;
   }
 #else
   (void)near;
