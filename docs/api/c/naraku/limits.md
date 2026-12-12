@@ -82,7 +82,8 @@ Returns the default limits of a matching.
 typedef uint64_t (*nk_clock_t)(void* user_data);
 ```
 
-A monotonic clock of the host in nanoseconds, for the timeout. Naraku reads no clock of its own.
+A monotonic clock of the host in nanoseconds, for the timeout. Naraku reads
+no clock of its own. A matching without a timeout does not call it.
 
 ## `nk_interrupt_check_t`
 
