@@ -388,7 +388,7 @@ static nk_error_t ensure_states(ink_dfa_t* d, bool* fits) {
   return err;
 }
 
-static bool
+NARAKU_INLINE bool
 find(const ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t* at, uint32_t* out) {
   size_t mask = d->table_cap - 1;
   size_t i = h & mask;
@@ -403,14 +403,9 @@ find(const ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h,
   return false;
 }
 
-// `n` is not 0.
-static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, uint32_t* out, bool* fits) {
-  *fits = true;
-  size_t h = hash_of(ctx, list, n);
-  size_t at;
-  if (find(d, ctx, list, n, h, &at, out)) {
-    return NK_SUCCESS;
-  }
+// `at` is where `find` stopped for `h`.
+static nk_error_t
+add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t at, uint32_t* out, bool* fits) {
   if (d->num_states == d->cap_states || n > d->pool_cap - d->pool_len) {
     size_t cap = d->num_states == d->cap_states ? 2 * d->cap_states : d->cap_states;
     size_t pool_cap = d->pool_cap;
@@ -438,6 +433,18 @@ static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, 
   d->table[at] = index + 1;
   *out = index;
   return NK_SUCCESS;
+}
+
+// `n` is not 0.
+NARAKU_INLINE nk_error_t
+find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, uint32_t* out, bool* fits) {
+  *fits = true;
+  size_t h = hash_of(ctx, list, n);
+  size_t at;
+  if (find(d, ctx, list, n, h, &at, out)) {
+    return NK_SUCCESS;
+  }
+  return add(d, ctx, list, n, h, at, out, fits);
 }
 
 typedef struct {
@@ -864,7 +871,8 @@ static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
 
 // The head of the last byte of the character may be another character in an
 // invalid sequence.
-static bool reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
+NARAKU_INLINE bool
+reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
   if ((x->ascii && x->str[pos] < 0x80) || (x->s == NK_SCHEME_UTF_8 && c != d->prog->alphabet.invalid)) {
     return true;
   }
@@ -884,7 +892,7 @@ static void stop_skipping(ink_dfa_t* d) {
   }
 }
 
-static size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
+NARAKU_INLINE size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }
 
