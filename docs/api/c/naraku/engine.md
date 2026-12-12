@@ -273,6 +273,26 @@ Frees the body of the fast compile that an upgrade has replaced, and does
 nothing if there is none. The caller ensures that no matching begun before the
 upgrade is still running.
 
+## `nk_program_complete`
+
+```c
+bool nk_program_complete(nk_program_t* program);
+```
+
+Makes every cache that the matchings of the program may use, and returns
+whether the program is stateless: not for a fast compile before its upgrade,
+nor, from the first try on, if the caches would exceed their limits. The
+caller ensures that no other matching is running with the program.
+
+## `nk_program_stateless`
+
+```c
+bool nk_program_stateless(const nk_program_t* program);
+```
+
+Returns whether `nk_program_complete` has made the program stateless, so that
+the matchings of several threads may use it at once.
+
 ## `nk_program_num_captures`
 
 ```c

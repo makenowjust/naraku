@@ -8,6 +8,18 @@ A matching program compiled for one encoding.
 
 ## Instance methods
 
+### `#complete`
+
+```ruby
+complete
+```
+
+Makes every cache that the matchings of the program may use, and returns
+whether the program is stateless: not for a fast compile before its
+upgrade, nor, from the first try on, if the caches would exceed their limits.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_complete`](../../c/naraku/engine.md#nk_program_complete) (through [`Naraku::C.program_complete`](C.md#program_complete)).
+
 ### `#dfa?`
 
 ```ruby
@@ -154,6 +166,17 @@ size
 The bytes that the program takes.
 
 Defined in `lib/naraku/program.rb`. Calls [`nk_program_size`](../../c/naraku/engine.md#nk_program_size) (through [`Naraku::C.program_size`](C.md#program_size)).
+
+### `#stateless?`
+
+```ruby
+stateless?
+```
+
+Whether `complete` has made the program stateless, so that its matchings
+write nothing to it.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_stateless`](../../c/naraku/engine.md#nk_program_stateless) (through [`Naraku::C.program_stateless`](C.md#program_stateless)).
 
 ## Without a description
 

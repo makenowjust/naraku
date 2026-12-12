@@ -514,6 +514,12 @@ struct ink_program_body {
 
 typedef struct ink_program_cache ink_program_cache_t;
 
+typedef enum {
+  INK_COMPLETION_NOT_TRIED,
+  INK_COMPLETION_STATELESS,
+  INK_COMPLETION_FAILED,
+} ink_completion_t;
+
 struct nk_program {
   const nk_encoding_t* enc;
   size_t num_captures;
@@ -534,6 +540,7 @@ struct nk_program {
   size_t accumulated_ticks;
   /** NULL until a matching first needs it. */
   ink_program_cache_t* cache;
+  ink_completion_t completion;
 };
 
 static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_t i) {

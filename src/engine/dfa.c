@@ -380,18 +380,28 @@ static nk_error_t ensure_states(ink_dfa_t* d, bool* fits) {
   return err;
 }
 
+static bool
+find(const ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t* at, uint32_t* out) {
+  size_t mask = d->table_cap - 1;
+  size_t i = h & mask;
+  for (; d->table[i] != 0; i = (i + 1) & mask) {
+    const ink_dfa_state_t* st = &d->states[d->table[i] - 1];
+    if (st->ctx == ctx && st->len == n && memcmp(d->pool + st->at, list, n * sizeof(uint32_t)) == 0) {
+      *out = d->table[i] - 1;
+      return true;
+    }
+  }
+  *at = i;
+  return false;
+}
+
 // `n` is not 0.
 static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, uint32_t* out, bool* fits) {
   *fits = true;
   size_t h = hash_of(ctx, list, n);
-  size_t mask = d->table_cap - 1;
-  size_t at = h & mask;
-  for (; d->table[at] != 0; at = (at + 1) & mask) {
-    const ink_dfa_state_t* st = &d->states[d->table[at] - 1];
-    if (st->ctx == ctx && st->len == n && memcmp(d->pool + st->at, list, n * sizeof(uint32_t)) == 0) {
-      *out = d->table[at] - 1;
-      return NK_SUCCESS;
-    }
+  size_t at;
+  if (find(d, ctx, list, n, h, &at, out)) {
+    return NK_SUCCESS;
   }
   if (d->num_states == d->cap_states || n > d->pool_cap - d->pool_len) {
     size_t cap = d->num_states == d->cap_states ? 2 * d->cap_states : d->cap_states;
@@ -403,7 +413,7 @@ static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, 
     if (err != NK_SUCCESS || !*fits) {
       return err;
     }
-    mask = d->table_cap - 1;
+    size_t mask = d->table_cap - 1;
     at = h & mask;
     while (d->table[at] != 0) {
       at = (at + 1) & mask;
@@ -437,6 +447,7 @@ typedef struct {
   size_t range;
   size_t cleared_at;
   size_t early_clears;
+  bool completing;
 } search_t;
 
 static nk_error_t begin_search(ink_dfa_t* d, search_t* x, const ink_program_body_t* prog, bool reverse, bool* usable) {
@@ -468,7 +479,9 @@ static nk_error_t drop_and_add(
   uint32_t* b_index,
   bool* fits
 ) {
-  if (read - x->cleared_at < BYTES_PER_STATE * d->num_states && ++x->early_clears > MAX_EARLY_CLEARS) {
+  if (
+    x->completing || (read - x->cleared_at < BYTES_PER_STATE * d->num_states && ++x->early_clears > MAX_EARLY_CLEARS)
+  ) {
     *fits = false;
     return NK_SUCCESS;
   }
@@ -604,6 +617,7 @@ static inline void begin_reading(
   x->cursor.scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
   x->cursor.err = NK_SUCCESS;
   x->range = 0;
+  x->completing = false;
 }
 
 // If the DFA drops its states, `*cur` is the row of the state again.
@@ -736,6 +750,18 @@ initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uin
   return err;
 }
 
+static void initial_found(const ink_dfa_t* d, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
+    *fits = true;
+    *out = d->initial_row;
+    return;
+  }
+  size_t at;
+  uint32_t index = DEAD;
+  *fits = find(d, ctx, &root, 1, hash_of(ctx, &root, 1), &at, &index);
+  *out = index << d->shift;
+}
+
 // ============================================================================
 //
 // The searches
@@ -812,7 +838,16 @@ static inline size_t next_interrupt_point(const search_t* x, size_t pos) {
 }
 
 // With `first`, `*end` is the first end of a match that it reads.
-static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+NARAKU_INLINE nk_error_t forward_by(
+  ink_dfa_t* d,
+  search_t* x,
+  size_t start,
+  uint32_t root,
+  bool first,
+  size_t* end,
+  bool* fits,
+  bool stateless
+) {
   const ink_program_body_t* prog = d->prog;
   const uint8_t* str = x->str;
   size_t len = x->len;
@@ -831,10 +866,17 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
     ctx |= CTX_BEGIN_MATCHING & d->key_mask;
   }
   uint32_t cur;
-  nk_error_t err = initial(d, x, 0, ctx, root, &cur, fits);
+  nk_error_t err = NK_SUCCESS;
+  if (stateless) {
+    initial_found(d, ctx, root, &cur, fits);
+  } else {
+    err = initial(d, x, 0, ctx, root, &cur, fits);
+  }
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
+  uint32_t start_ctx = 0;
+  uint32_t start_row = UNKNOWN;
   const uint32_t* trans = d->trans;
   const uint16_t* ascii_classes = prog->ascii_classes;
   uint32_t end_class = prog->alphabet.end;
@@ -844,7 +886,8 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
   size_t interrupt_at = next_interrupt_point(x, pos);
   for (;;) {
     if (pos >= interrupt_at) {
-      if ((err = interrupt(d, x, pos - start, &cur, fits)) != NK_SUCCESS || !*fits) {
+      err = stateless ? ink_interrupt_point(x->interrupt_point) : interrupt(d, x, pos - start, &cur, fits);
+      if (err != NK_SUCCESS || !*fits) {
         return err;
       }
       trans = d->trans;
@@ -874,6 +917,10 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
     }
     uint32_t t = trans[cur + c];
     if (t == UNKNOWN) {
+      if (stateless) {
+        *fits = false;
+        return NK_SUCCESS;
+      }
       if ((err = transition(d, x, pos - start, &cur, c, &t, fits)) != NK_SUCCESS || !*fits) {
         return err;
       }
@@ -898,39 +945,64 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
       }
       if (x->interrupt_point->reached != reached) {
         uint32_t special_ctx = d->class_bits[c] & d->key_mask;
-        if (
-          (err = initial(d, x, pos - start, special_ctx, nfa_of(d)->search_start, &cur, fits)) != NK_SUCCESS || !*fits
-        ) {
+        if (stateless) {
+          initial_found(d, special_ctx, nfa_of(d)->search_start, &cur, fits);
+        } else {
+          err = initial(d, x, pos - start, special_ctx, nfa_of(d)->search_start, &cur, fits);
+        }
+        if (err != NK_SUCCESS || !*fits) {
           return err;
         }
         trans = d->trans;
       }
-      d->skipped += next - pos;
-      if (++d->skip_count == SKIPS_CHECKED) {
-        if (d->skipped < (size_t)SKIPS_CHECKED * MIN_SKIPPED) {
-          stop_skipping(d);
+      if (!stateless) {
+        d->skipped += next - pos;
+        if (++d->skip_count == SKIPS_CHECKED) {
+          if (d->skipped < (size_t)SKIPS_CHECKED * MIN_SKIPPED) {
+            stop_skipping(d);
+          }
+          d->skip_count = 0;
+          d->skipped = 0;
         }
-        d->skip_count = 0;
-        d->skipped = 0;
       }
       if (next != pos) {
         pos = next;
         ctx = before_bits == 0 ? 0 : bits_before(d, x, pos) & d->key_mask;
-        if (d->start_row == UNKNOWN || d->start_ctx != ctx) {
-          if ((err = initial(d, x, pos - start, ctx, root, &cur, fits)) != NK_SUCCESS || !*fits) {
-            return err;
+        if (stateless) {
+          if (start_row == UNKNOWN || start_ctx != ctx) {
+            initial_found(d, ctx, root, &start_row, fits);
+            if (!*fits) {
+              return NK_SUCCESS;
+            }
+            start_ctx = ctx;
           }
-          trans = d->trans;
-          d->start_ctx = ctx;
-          d->start_row = cur;
+          cur = start_row;
+        } else {
+          if (d->start_row == UNKNOWN || d->start_ctx != ctx) {
+            if ((err = initial(d, x, pos - start, ctx, root, &cur, fits)) != NK_SUCCESS || !*fits) {
+              return err;
+            }
+            trans = d->trans;
+            d->start_ctx = ctx;
+            d->start_row = cur;
+          }
+          cur = d->start_row;
         }
-        cur = d->start_row;
       }
     }
   }
 }
 
-static nk_error_t backward(
+static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+  return forward_by(d, x, start, root, first, end, fits, false);
+}
+
+static nk_error_t
+forward_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+  return forward_by(d, x, start, root, first, end, fits, true);
+}
+
+NARAKU_INLINE nk_error_t backward_by(
   ink_dfa_t* d,
   search_t* x,
   size_t start,
@@ -939,7 +1011,8 @@ static nk_error_t backward(
   bool first,
   size_t limit,
   size_t* begin,
-  bool* fits
+  bool* fits,
+  bool stateless
 ) {
   const ink_program_body_t* prog = d->prog;
   const uint8_t* str = x->str;
@@ -950,7 +1023,12 @@ static nk_error_t backward(
     ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
   }
   uint32_t cur;
-  nk_error_t err = initial(d, x, 0, ctx, root, &cur, fits);
+  nk_error_t err = NK_SUCCESS;
+  if (stateless) {
+    initial_found(d, ctx, root, &cur, fits);
+  } else {
+    err = initial(d, x, 0, ctx, root, &cur, fits);
+  }
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
@@ -961,7 +1039,8 @@ static nk_error_t backward(
   size_t interrupt_at = pos - start > INK_INTERRUPT_POINT_DFA_BYTES ? pos - INK_INTERRUPT_POINT_DFA_BYTES : 0;
   for (;;) {
     if (pos < interrupt_at) {
-      if ((err = interrupt(d, x, end - pos, &cur, fits)) != NK_SUCCESS || !*fits) {
+      err = stateless ? ink_interrupt_point(x->interrupt_point) : interrupt(d, x, end - pos, &cur, fits);
+      if (err != NK_SUCCESS || !*fits) {
         return err;
       }
       trans = d->trans;
@@ -1001,6 +1080,10 @@ static nk_error_t backward(
     }
     uint32_t t = trans[cur + c];
     if (t == UNKNOWN) {
+      if (stateless) {
+        *fits = false;
+        return NK_SUCCESS;
+      }
       if ((err = transition(d, x, end - pos, &cur, c, &t, fits)) != NK_SUCCESS || !*fits) {
         return err;
       }
@@ -1015,6 +1098,34 @@ static nk_error_t backward(
     }
     pos = head;
   }
+}
+
+static nk_error_t backward(
+  ink_dfa_t* d,
+  search_t* x,
+  size_t start,
+  size_t end,
+  uint32_t root,
+  bool first,
+  size_t limit,
+  size_t* begin,
+  bool* fits
+) {
+  return backward_by(d, x, start, end, root, first, limit, begin, fits, false);
+}
+
+static nk_error_t backward_stateless(
+  ink_dfa_t* d,
+  search_t* x,
+  size_t start,
+  size_t end,
+  uint32_t root,
+  bool first,
+  size_t limit,
+  size_t* begin,
+  bool* fits
+) {
+  return backward_by(d, x, start, end, root, first, limit, begin, fits, true);
 }
 
 nk_error_t ink_dfa_search(
@@ -1050,7 +1161,9 @@ nk_error_t ink_dfa_search(
   // the backward search. Once none is there, the first positions are no
   // longer tried, so that a search does not read the string twice each time.
   if (!anchored && !exists && !work->no_match_at_first) {
-    if ((err = forward(fwd, &x, start, prog->nfa.start, false, end, &fits)) != NK_SUCCESS) {
+    err = fwd->frozen ? forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits)
+                      : forward(fwd, &x, start, prog->nfa.start, false, end, &fits);
+    if (err != NK_SUCCESS) {
       return err;
     }
     if (fits && *end != SIZE_MAX) {
@@ -1061,7 +1174,9 @@ nk_error_t ink_dfa_search(
     work->no_match_at_first = true;
   }
   uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
-  if ((err = forward(fwd, &x, start, root, exists, end, &fits)) != NK_SUCCESS || !fits) {
+  err = fwd->frozen ? forward_stateless(fwd, &x, start, root, exists, end, &fits)
+                    : forward(fwd, &x, start, root, exists, end, &fits);
+  if (err != NK_SUCCESS || !fits) {
     return err;
   }
   if (*end == SIZE_MAX) {
@@ -1077,10 +1192,10 @@ nk_error_t ink_dfa_search(
   if ((err = begin_search(rev, &x, prog, true, &usable)) != NK_SUCCESS || !usable) {
     return err;
   }
-  if (
-    (err = backward(rev, &x, start, *end, prog->reverse_nfa.start, false, SIZE_MAX, begin, &fits)) != NK_SUCCESS ||
-    !fits || *begin == SIZE_MAX
-  ) {
+  uint32_t rev_root = prog->reverse_nfa.start;
+  err = rev->frozen ? backward_stateless(rev, &x, start, *end, rev_root, false, SIZE_MAX, begin, &fits)
+                    : backward(rev, &x, start, *end, rev_root, false, SIZE_MAX, begin, &fits);
+  if (err != NK_SUCCESS || !fits || *begin == SIZE_MAX) {
     return err;
   }
   *result = INK_DFA_MATCH;
@@ -1117,9 +1232,11 @@ static nk_error_t first_of(
   }
   bool fits;
   if (reverse) {
-    err = backward(dfa, &x, bound, pos, root, true, limit, found, &fits);
+    err = dfa->frozen ? backward_stateless(dfa, &x, bound, pos, root, true, limit, found, &fits)
+                      : backward(dfa, &x, bound, pos, root, true, limit, found, &fits);
   } else {
-    err = forward(dfa, &x, pos, root, true, found, &fits);
+    err = dfa->frozen ? forward_stateless(dfa, &x, pos, root, true, found, &fits)
+                      : forward(dfa, &x, pos, root, true, found, &fits);
   }
   if (err != NK_SUCCESS || !fits) {
     return err;
@@ -1176,4 +1293,55 @@ nk_error_t ink_dfa_last_begin(
     found,
     result
   );
+}
+
+nk_error_t ink_dfa_complete(
+  ink_dfa_t* d,
+  const ink_program_body_t* prog,
+  bool reverse,
+  const uint32_t* roots,
+  size_t num_roots,
+  bool begin_matching,
+  bool* fits
+) {
+  ink_interrupt_point_t interrupt_point = {.settings = NULL};
+  ink_dfa_work_t work = {.scratch = NULL, .limit = SIZE_MAX};
+  search_t x;
+  begin_reading(&x, NULL, 0, prog->enc->scheme, prog->scheme_flags, &interrupt_point, &work, SIZE_MAX);
+  x.states_left = SIZE_MAX;
+  x.completing = true;
+  bool usable;
+  nk_error_t err = begin_search(d, &x, prog, reverse, &usable);
+  *fits = usable || (d->prog == prog && !d->usable);
+  if (err != NK_SUCCESS || !usable) {
+    return err;
+  }
+  uint32_t ctx_bits = d->key_mask;
+  uint32_t matching = begin_matching ? CTX_BEGIN_MATCHING & ctx_bits : 0;
+  for (uint32_t c = 0; c <= d->num_classes && err == NK_SUCCESS && *fits; c++) {
+    uint32_t ctx = c < d->num_classes ? d->class_bits[c] & ctx_bits : 0;
+    for (size_t r = 0; r < num_roots && err == NK_SUCCESS && *fits; r++) {
+      uint32_t row;
+      err = initial(d, &x, 0, ctx, roots[r], &row, fits);
+      if (err == NK_SUCCESS && *fits && matching != 0) {
+        err = initial(d, &x, 0, ctx | matching, roots[r], &row, fits);
+      }
+    }
+  }
+  for (size_t i = 1; i < d->num_states && err == NK_SUCCESS && *fits; i++) {
+    for (uint32_t c = 0; c < d->num_classes && err == NK_SUCCESS && *fits; c++) {
+      uint32_t cur = (uint32_t)i << d->shift;
+      uint32_t t;
+      if (d->trans[cur + c] == UNKNOWN) {
+        err = transition(d, &x, 0, &cur, c, &t, fits);
+      }
+    }
+  }
+  ink_dfa_work_free(&work);
+  if (err != NK_SUCCESS || !*fits) {
+    size_t held = held_bytes(d);
+    free_states(d);
+    d->bytes -= held;
+  }
+  return err;
 }

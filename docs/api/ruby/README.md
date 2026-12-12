@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 319 | 86 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 319 | 88 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -80,7 +80,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
 | [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 8 | 9 |
-| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
+| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 16 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 9 | 0 |
 | [Naraku::Scheme](Naraku/Scheme.md) | 22 | 1 | 22 | 22 |
 | [Naraku::Scheme::Char](Naraku/Scheme/Char.md) | 0 | 0 | 4 | 0 |

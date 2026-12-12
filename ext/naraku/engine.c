@@ -457,6 +457,14 @@ static VALUE c_program_release_fast_compile(VALUE self, VALUE program) {
   return Qnil;
 }
 
+static VALUE c_program_complete(VALUE self, VALUE program) {
+  return NK_RBOOL(nk_program_complete(program_get(program)));
+}
+
+static VALUE c_program_stateless(VALUE self, VALUE program) {
+  return NK_RBOOL(nk_program_stateless(program_get(program)));
+}
+
 static VALUE c_program_num_captures(VALUE self, VALUE program) {
   return SIZET2NUM(nk_program_num_captures(program_get(program)));
 }
@@ -1263,6 +1271,8 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "program_new", c_program_new, 3);
   rb_define_module_function(mC, "program_free", c_program_free, 1);
   rb_define_module_function(mC, "program_release_fast_compile", c_program_release_fast_compile, 1);
+  rb_define_module_function(mC, "program_complete", c_program_complete, 1);
+  rb_define_module_function(mC, "program_stateless", c_program_stateless, 1);
   rb_define_module_function(mC, "program_num_captures", c_program_num_captures, 1);
   rb_define_module_function(mC, "program_linear_time", c_program_linear_time, 1);
   rb_define_module_function(mC, "program_size", c_program_size, 1);

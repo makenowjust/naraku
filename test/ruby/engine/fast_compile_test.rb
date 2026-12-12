@@ -70,6 +70,25 @@ end
 
 NarakuImplementations.test_classes(EngineFastCompileTest)
 
+class EngineCompleteTest < Minitest::Test
+  ENC = Naraku::Encoding::UTF_8
+
+  def test_complete_after_the_upgrade
+    program = Naraku::Regexp.new('a(b|c)+d'.b, ENC, encoding_cache: NARAKU_ENCODING_CACHE).program(ENC)
+    assert_predicate program, :fast_compile?
+    refute program.complete
+    refute_predicate program, :stateless?
+    size = program.upgrade.size
+    assert program.complete
+    assert_predicate program, :stateless?
+    assert_operator program.size, :>, size
+    size = program.size
+    assert_equal [[2, 6, 4, 5], 2], program.search('xxabcd'.b, 0)
+    assert program.search_exists?('xxacbd'.b, 0)
+    assert_equal size, program.size
+  end
+end
+
 class EngineFastCompilePlacesTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 

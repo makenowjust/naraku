@@ -950,6 +950,31 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.match_state_upgraded(state) }
   end
 
+  def test_program_complete_and_stateless
+    cache = C.encoding_cache_new
+    full = PATTERN_OPTIONS[:match_options].merge(upgrade_len: 0)
+    program = new_program('a(b|c)+d', cache, match_options: full)
+    refute C.program_stateless(program)
+    size = C.program_size(program)
+    assert C.program_complete(program)
+    assert C.program_stateless(program)
+    assert_operator C.program_size(program), :>, size
+    size = C.program_size(program)
+    assert_equal [2, 6, 4, 5], C.search(program, nil, C::MatchState.allocate, cache, 'xxabcd', 0).first[:captures]
+    assert_equal size, C.program_size(program)
+    fast = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    refute C.program_complete(fast)
+    C.search(fast, nil, C::MatchState.allocate, cache, 'xabcabc', 0)
+    assert C.program_complete(fast)
+    over = new_program('(**max_dfa_cache_size=4096)(?:a|b)*a(?:a|b){12}', cache, match_options: full)
+    refute C.program_complete(over)
+    refute C.program_complete(over)
+    refute C.program_stateless(over)
+    C.program_free(program)
+    assert_raises(ArgumentError) { C.program_complete(program) }
+    assert_raises(ArgumentError) { C.program_stateless(program) }
+  end
+
   def match_settings(**fields)
     { match_limits: nil, match_options: nil, clock: nil, interrupt_check: nil, **fields }
   end
