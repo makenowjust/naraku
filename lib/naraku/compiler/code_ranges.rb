@@ -86,7 +86,7 @@ module Naraku
             set.each { sorted << it }
           end
         end
-        sorted.sort_by! { it.first }
+        sorted.sort_by!(&:first)
         disjoint_merge(union, sorted)
       end
 
@@ -103,7 +103,7 @@ module Naraku
             set.each { sorted << it }
           end
         end
-        sorted.sort_by! { it.first }
+        sorted.sort_by!(&:first)
         k = 1 #: usize
         while k < sorted.size
           return false if sorted[k].first <= sorted[k - 1].last
