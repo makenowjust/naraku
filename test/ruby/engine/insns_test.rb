@@ -4,9 +4,8 @@ require_relative '../test_helper'
 
 class EngineInsnsTest < Minitest::Test
   def test_units_of_the_lowering
-    lowering = Naraku::Compiler::Lowering.allocate
     Naraku::Program::INSNS.each do |name, _, units|
-      assert_equal units, lowering.send(:units, name.to_sym), name
+      assert_equal units, Naraku::Compiler::Lowering.units(name.to_sym), name
     end
   end
 
