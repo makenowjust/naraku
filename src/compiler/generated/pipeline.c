@@ -47,14 +47,17 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, scratch, case_folds, enc, encoding_cache);
   ink_char_sets_init(compiler, scratch, char_sets, enc, encoding_cache, names, case_folds);
-  ink_recursion_at_same_position_t* recursion_at_same_position =
-    (ink_recursion_at_same_position_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_recursion_at_same_position_t));
-  *recursion_at_same_position = (ink_recursion_at_same_position_t){0};
-  ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
-  *nullable = (ink_nullable_t){0};
-  ink_nullable_init(compiler, scratch, nullable, tree);
-  ink_recursion_at_same_position_init(compiler, scratch, recursion_at_same_position, tree, nullable);
-  size_t recursion = ink_recursion_at_same_position_find(compiler, arena, recursion_at_same_position);
+  size_t recursion = SIZE_MAX;
+  if (ink_tree_calls(tree)) {
+    ink_recursion_at_same_position_t* recursion_at_same_position = (ink_recursion_at_same_position_t*)
+      ink_compiler_alloc(compiler, scratch, sizeof(ink_recursion_at_same_position_t));
+    *recursion_at_same_position = (ink_recursion_at_same_position_t){0};
+    ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
+    *nullable = (ink_nullable_t){0};
+    ink_nullable_init(compiler, scratch, nullable, tree);
+    ink_recursion_at_same_position_init(compiler, scratch, recursion_at_same_position, tree, nullable);
+    recursion = ink_recursion_at_same_position_find(compiler, arena, recursion_at_same_position);
+  }
   ink_pattern_checks_t* checks =
     (ink_pattern_checks_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_pattern_checks_t));
   *checks = (ink_pattern_checks_t){0};

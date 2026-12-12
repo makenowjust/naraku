@@ -39,11 +39,11 @@ static void INK_SORT_INSERTION(INK_SORT_ITEM* items, size_t len, INK_SORT_CONTEX
       continue;
     }
     INK_SORT_ITEM item = items[i];
-    size_t j = i - 1;
-    while (j > 0 && INK_SORT_COMPARE(&items[j - 1], &item, context) > 0) {
+    size_t j = i;
+    do {
+      items[j] = items[j - 1];
       j--;
-    }
-    memmove(&items[j + 1], &items[j], (i - j) * sizeof(INK_SORT_ITEM));
+    } while (j > 0 && INK_SORT_COMPARE(&items[j - 1], &item, context) > 0);
     items[j] = item;
   }
 }
@@ -129,6 +129,10 @@ static void INK_SORT_NAME(
     return;
   }
   if (INK_SORT_REVERSE_DESCENDING(items, len, sorted, context)) {
+    return;
+  }
+  if (len <= INK_SORT_RUN) {
+    INK_SORT_INSERTION(items, len, context);
     return;
   }
 

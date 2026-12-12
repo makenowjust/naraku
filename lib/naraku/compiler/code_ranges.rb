@@ -6,6 +6,10 @@ module Naraku
     module CodeRanges # :nodoc:
       MAX_CODE = 0xFFFF_FFFF #: u32
 
+      # In `disjoint_union` and `disjoint?`, the ranges of a set of more ranges
+      # are not sorted again with the others.
+      SORTED_SET = 8 #: usize
+
       # @rbs skip
       ALL = [0..MAX_CODE].freeze
       # @rbs skip
@@ -63,26 +67,71 @@ module Naraku
         i < a.size && a[i].first <= code
       end
 
-      # The union of the sets, merged in pairs, or nil if two of them have a
-      # code in common.
+      # The union of the sets, or nil if two of them have a code in common.
       #
       #: (Array[Array[C::range]] sets) -> Array[C::range]?
       def disjoint_union(sets)
-        level = sets
-        while level.size > 1
-          merged = [] #: Array[Array[C::range]]
-          k = 0 #: usize
-          while k + 1 < level.size
-            union = disjoint_merge(level[k], level[k + 1])
-            return nil if union.nil?
+        return [] if sets.empty?
+        return sets[0] if sets.size == 1
 
-            merged << union
-            k += 2
+        union = [] #: Array[C::range]
+        sorted = [] #: Array[C::range]
+        sets.each do |set|
+          if set.size > SORTED_SET
+            merged = disjoint_merge(union, set)
+            return nil if merged.nil?
+
+            union = merged
+          else
+            set.each { sorted << it }
           end
-          merged << level[k] if k < level.size
-          level = merged
         end
-        level.empty? ? [] : level[0]
+        sorted.sort_by!(&:first)
+        disjoint_merge(union, sorted)
+      end
+
+      # Whether no two of the sets have a code in common.
+      #
+      #: (Array[Array[C::range]] sets) -> bool
+      def disjoint?(sets)
+        sorted = [] #: Array[C::range]
+        large = [] #: Array[Array[C::range]]
+        sets.each do |set|
+          if set.size > SORTED_SET
+            large << set
+          else
+            set.each { sorted << it }
+          end
+        end
+        sorted.sort_by!(&:first)
+        k = 1 #: usize
+        while k < sorted.size
+          return false if sorted[k].first <= sorted[k - 1].last
+
+          k += 1
+        end
+        large.each_with_index do |set, l|
+          return false if intersect?(set, sorted)
+
+          m = 0 #: usize
+          while m < l
+            return false if intersect?(set, large[m])
+
+            m += 1
+          end
+        end
+        true
+      end
+
+      #: (Array[C::range] a, Array[C::range] b) -> bool
+      def intersect?(a, b)
+        small = a.size <= b.size ? a : b
+        large = a.size <= b.size ? b : a
+        small.each do |range|
+          i = large.bsearch_index { it.last >= range.first } || large.size
+          return true if i < large.size && large[i].first <= range.last
+        end
+        false
       end
 
       #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]?

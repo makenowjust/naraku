@@ -15,6 +15,12 @@
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
 /**
+ * In `disjoint_union` and `disjoint?`, the ranges of a set of more ranges
+ * are not sorted again with the others.
+ */
+#define INK_CODE_RANGES_SORTED_SET ((size_t)8)
+
+/**
  * In the counts of `widen`, the members of a class in the set, and
  * whether one of them is in the items or is ASCII.
  */
@@ -390,6 +396,14 @@ typedef struct {
 } ink_char_sets_builtin_t;
 
 /**
+ * `key` is of `CharSets.builtin_key`.
+ */
+typedef struct {
+  uint32_t key;
+  bool positive;
+} ink_char_sets_builtin_key_t;
+
+/**
  * An array of `ink_char_sets_builtin_t` in an arena of the compiler.
  */
 typedef struct {
@@ -417,6 +431,26 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_char_sets_prop_key_to_range_array_map_t;
+
+/**
+ * An entry of `ink_char_sets_builtin_key_to_range_array_map_t`.
+ */
+typedef struct {
+  ink_char_sets_builtin_key_t key;
+  ink_range_array_t* value;
+} ink_char_sets_builtin_key_to_range_array_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_char_sets_builtin_key_t` to `ink_range_array_t*`, in an
+ * arena of the compiler: its entries in the order of insertion, and their hash
+ * table.
+ */
+typedef struct {
+  ink_char_sets_builtin_key_to_range_array_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_char_sets_builtin_key_to_range_array_map_t;
 
 /**
  * An entry of `ink_usize_to_range_array_map_t`.
@@ -3140,6 +3174,7 @@ typedef struct {
   ink_names_t* names;
   ink_case_folds_t* folds;
   ink_char_sets_prop_key_to_range_array_map_t props;
+  ink_char_sets_builtin_key_to_range_array_map_t builtin_sets;
   ink_usize_to_range_array_map_t written;
   ink_usize_to_char_sets_char_set_map_t ignored_case;
 } ink_char_sets_t;
@@ -6832,6 +6867,23 @@ static inline bool ink_range_array_equal(const ink_range_array_t* left, const in
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_char_sets_builtin_key_hash(uint64_t hash, ink_char_sets_builtin_key_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.key);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.positive);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool
+ink_char_sets_builtin_key_equal(ink_char_sets_builtin_key_t left, ink_char_sets_builtin_key_t right) {
+  return left.key == right.key && left.positive == right.positive;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_ir_fold_hash(uint64_t hash, ink_ir_fold_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.charset_mode);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.kind);
@@ -7187,6 +7239,67 @@ static inline void ink_char_sets_prop_key_table_add(
       const unsigned char* entry = data + i * entry_size;
       ink_char_sets_prop_key_t entry_key = *(ink_char_sets_prop_key_t const*)entry;
       ink_compiler_slots_put(slots, ink_char_sets_prop_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_char_sets_builtin_key_key_hash(ink_char_sets_builtin_key_t key) {
+  return ink_char_sets_builtin_key_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_char_sets_builtin_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_char_sets_builtin_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_char_sets_builtin_key_t entry_key = *(ink_char_sets_builtin_key_t const*)entry;
+    if (ink_char_sets_builtin_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_char_sets_builtin_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_char_sets_builtin_key_t entry_key = *(ink_char_sets_builtin_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_char_sets_builtin_key_key_hash(entry_key), i);
     }
   }
   ink_compiler_slots_put(slots, hash, len - 1);
@@ -8455,6 +8568,121 @@ static inline void ink_char_sets_prop_key_to_range_array_map_put(
     map,
     key,
     ink_char_sets_prop_key_key_hash(key),
+    value
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline ink_char_sets_builtin_key_to_range_array_map_t*
+ink_char_sets_builtin_key_to_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_char_sets_builtin_key_to_range_array_map_t* table = (ink_char_sets_builtin_key_to_range_array_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_builtin_key_to_range_array_map_t));
+  *table = (ink_char_sets_builtin_key_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+  return table;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_char_sets_builtin_key_to_range_array_map_index(
+  const ink_char_sets_builtin_key_to_range_array_map_t* table,
+  ink_char_sets_builtin_key_t key
+) {
+  return ink_char_sets_builtin_key_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    key,
+    ink_char_sets_builtin_key_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t ink_char_sets_builtin_key_to_range_array_map_find(
+  const ink_char_sets_builtin_key_to_range_array_map_t* map,
+  ink_char_sets_builtin_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_char_sets_builtin_key_key_hash(key);
+  return ink_char_sets_builtin_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_builtin_key_to_range_array_map_t* map,
+  ink_char_sets_builtin_key_t key,
+  uint64_t hash,
+  ink_range_array_t* value
+) {
+  size_t index = ink_char_sets_builtin_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    key,
+    hash
+  );
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t)
+    );
+    map->entries = (ink_char_sets_builtin_key_to_range_array_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_char_sets_builtin_key_to_range_array_map_entry_t){key, value};
+  ink_char_sets_builtin_key_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_char_sets_builtin_key_to_range_array_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_builtin_key_to_range_array_map_t* map,
+  ink_char_sets_builtin_key_t key,
+  ink_range_array_t* value
+) {
+  ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_char_sets_builtin_key_key_hash(key),
     value
   );
 }
@@ -11938,11 +12166,17 @@ ink_code_ranges_difference(ink_compiler_t* compiler, ink_arena_t* arena, ink_ran
 bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code);
 
 /**
- * The union of the sets, merged in pairs, or nil if two of them have a
- * code in common.
+ * The union of the sets, or nil if two of them have a code in common.
  */
 ink_range_array_t*
 ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+
+/**
+ * Whether no two of the sets have a code in common.
+ */
+bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+
+bool ink_code_ranges_intersect(ink_range_array_t* a, ink_range_array_t* b);
 
 ink_range_array_t* ink_code_ranges_disjoint_merge(
   ink_compiler_t* compiler,
@@ -12109,6 +12343,8 @@ void ink_tree_init(
 );
 
 bool ink_tree_sets_groups(ink_tree_t* self, size_t index);
+
+bool ink_tree_calls(ink_tree_t* self);
 
 bool ink_tree_reads_levels(ink_tree_t* self);
 

@@ -21,12 +21,17 @@ module Naraku
       #   # or their complement.
       #   %a{fields: key ranges}
       #   type builtin = [u32, Array[C::range]]
+      #
+      #   # `key` is of `CharSets.builtin_key`.
+      #   %a{fields: key positive}
+      #   type builtin_key = [u32, bool]
 
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[C::range]]
+      # @rbs @builtin_sets: Hash[builtin_key, Array[C::range]]
       # @rbs @written: Hash[usize, Array[C::range]]
       # @rbs @ignored_case: Hash[usize, char_set]
 
@@ -58,6 +63,7 @@ module Naraku
         @names = names
         @folds = folds
         @props = {}
+        @builtin_sets = {}
         @written = {}
         @ignored_case = {}
         @builtins = []
@@ -161,23 +167,25 @@ module Naraku
             k = expr.subtree_end
           end
         end
+        # Nothing reads the set of the class, nor that of its outermost complement.
+        top = exprs[e].type == C::CLASS_EXPR_COMPLEMENT ? e + 1 : e
         found = [] #: Array[usize]
         n = operations.size
         while n.positive?
           n -= 1
           k = operations[n]
-          results[k - e] =
-            case exprs[k].type
-            when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
-            when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
-            else operation_of(tree, k, e, results)
-            end
+          if k > top
+            results[k - e] =
+              case exprs[k].type
+              when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
+              when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
+              else operation_of(tree, k, e, results)
+              end
+          elsif k == top && exprs[k].type == C::CLASS_EXPR_UNION && !CodeRanges.disjoint?(children_sets(tree, k, e, results))
+            overlapping(tree, k, e, results, found)
+          end
         end
         found.sort_by! { it }
-        return found if node.class_sets
-
-        @written[e] ||= results[0]
-        @written[e + 1] ||= results[1] if exprs[e].type == C::CLASS_EXPR_COMPLEMENT
         found
       end
 
@@ -235,16 +243,20 @@ module Naraku
         [CodeRanges.union(widened, singles), sequences]
       end
 
-      # A set of `of_expr` that `duplicates` may have made.
-      #
       #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
       def written_set(tree, e, mode, string_escapes) = @written[e] ||= of_expr(tree, e, mode, string_escapes, true, false)
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def of_prop(prop, ascii_only, positive, mode)
+        key = CharSets.builtin_key(prop, mode, ascii_only)
+        builtin(key, @builtin_sets[[key, positive]] ||= builtin_set(prop, ascii_only, positive, mode))
+      end
+
+      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      def builtin_set(prop, ascii_only, positive, mode)
         ranges = prop(prop, mode)
         ranges = CodeRanges.intersection(ranges, prop(C::CHAR_PROP_ASCII, mode)) if ascii_only
-        builtin(CharSets.builtin_key(prop, mode, ascii_only), positive ? ranges : CodeRanges.complement(ranges))
+        positive ? ranges : CodeRanges.complement(ranges)
       end
 
       #: (u32 key, Array[C::range] ranges) -> Array[C::range]
@@ -619,15 +631,28 @@ module Naraku
       #
       #: (Tree tree, usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
       def checked_union(tree, i, e, results, found)
+        union = CodeRanges.disjoint_union(children_sets(tree, i, e, results))
+        return union unless union.nil?
+
+        overlapping(tree, i, e, results, found)
+      end
+
+      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[Array[C::range]]
+      def children_sets(tree, i, e, results)
         sets = [] #: Array[Array[C::range]]
         child = i + 1
         while child < tree.exprs[i].subtree_end
           sets << results[child - e]
           child = tree.exprs[child].subtree_end
         end
-        union = CodeRanges.disjoint_union(sets)
-        return union unless union.nil?
+        sets
+      end
 
+      # The union of the children of the union `i`; each child that has
+      # characters of those before it is added to `found`.
+      #
+      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      def overlapping(tree, i, e, results, found)
         before = [] #: Array[C::range]
         child = i + 1
         while child < tree.exprs[i].subtree_end

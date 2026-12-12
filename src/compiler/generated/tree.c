@@ -42,6 +42,18 @@ bool ink_tree_sets_groups(ink_tree_t* self, size_t index) {
   return false;
 }
 
+bool ink_tree_calls(ink_tree_t* self) {
+  bool found = false;
+  for (size_t i = 0; i < self->nodes->len; i++) {
+    ink_tree_node_t item = self->nodes->items[i];
+    if (item.type == NK_NODE_TYPE_CALL) {
+      found = true;
+      break;
+    }
+  }
+  return found;
+}
+
 bool ink_tree_reads_levels(ink_tree_t* self) {
   bool found = false;
   for (size_t i = 0; i < self->nodes->len; i++) {
