@@ -3846,6 +3846,7 @@ typedef struct {
   ink_tree_lowering_task_array_array_t alt_ways;
   ink_usize_array_t reduced;
   ink_u32_array_t reduced_mins;
+  ink_usize_array_t children;
   ink_tree_lowering_frame_array_t frames;
   ink_tree_lowering_point_array_t points;
   ink_tree_lowering_loop_array_t loops;

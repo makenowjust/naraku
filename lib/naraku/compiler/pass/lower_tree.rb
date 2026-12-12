@@ -177,6 +177,7 @@ module Naraku
       # @rbs @alt_ways: Array[Array[task]]
       # @rbs @reduced: Array[usize]
       # @rbs @reduced_mins: Array[u32]
+      # @rbs @children: Array[usize]
       # @rbs @frames: Array[Frame]
       # @rbs @points: Array[Point]
       # @rbs @loops: Array[Loop]
@@ -227,6 +228,7 @@ module Naraku
         @repeat_exits = []
         @num_places = 0
         @prefilter = Prefilter.none
+        @children = []
         @frames = []
         @points = []
         @loops = []
@@ -552,8 +554,8 @@ module Naraku
       #: (usize i) -> Facts
       def concat_facts(i)
         facts = empty_facts
-        children = children_of(i)
-        children.size.times { |k| facts = prepend(facts, children[children.size - 1 - k]) }
+        collect_children(i)
+        @children.size.times { |k| facts = prepend(facts, @children[@children.size - 1 - k]) }
         facts
       end
 
@@ -567,15 +569,14 @@ module Naraku
       #: (usize i) -> usize
       def subtree_size(i) = @tree.nodes[i].subtree_end - i
 
-      #: (usize i) -> Array[usize]
-      def children_of(i)
-        children = [] #: Array[usize]
+      #: (usize i) -> void
+      def collect_children(i)
+        @children.pop until @children.empty?
         child = i + 1
         while child < @tree.nodes[i].subtree_end
-          children << child
+          @children << child
           child = @tree.nodes[child].subtree_end
         end
-        children
       end
 
       #: (usize child, u32 min) -> bool
@@ -597,24 +598,24 @@ module Naraku
       def alt_ways(i)
         return @alt_ways[i] unless @alt_ways[i].empty?
 
-        children = children_of(i)
+        collect_children(i)
         ways = [] #: Array[task]
         k = 0 #: usize
-        while k < children.size
-          set = @rewrites.one_char_set(children[k])
+        while k < @children.size
+          set = @rewrites.one_char_set(@children[k])
           run_end = k + 1
           union = [] #: Array[C::range]
           unless set.nil?
             set.each { union << it }
-            while run_end < children.size
-              next_set = @rewrites.one_char_set(children[run_end])
+            while run_end < @children.size
+              next_set = @rewrites.one_char_set(@children[run_end])
               break if next_set.nil?
 
               next_set.each { union << it }
               run_end += 1
             end
           end
-          ways << (run_end == k + 1 ? Build.new(children[k]) : ReadSet.new(CodeRanges.normalize(union)))
+          ways << (run_end == k + 1 ? Build.new(@children[k]) : ReadSet.new(CodeRanges.normalize(union)))
           k = run_end
         end
         @alt_ways[i] = ways
@@ -658,7 +659,8 @@ module Naraku
           case node.type
           when C::NODE_TYPE_GROUP then i += 1
           when C::NODE_TYPE_CONCAT
-            children_of(i).each { |child| i = child if @ops[child] == 1 }
+            collect_children(i)
+            @children.each { |child| i = child if @ops[child] == 1 }
           when C::NODE_TYPE_QUANTIFIER
             return nil unless nodes[@reduced[i]].quantifier_type != C::QUANTIFIER_TYPE_POSSESSIVE
 
@@ -1015,10 +1017,10 @@ module Naraku
           emit_op(:keep, 0, 0, 0)
           nxt
         when C::NODE_TYPE_CONCAT
-          children = children_of(i)
+          collect_children(i)
           frame = nxt
-          children.size.times do |k|
-            frame = new_frame(Build.new(children[forward ? children.size - 1 - k : k]), frame, forward, back)
+          @children.size.times do |k|
+            frame = new_frame(Build.new(@children[forward ? @children.size - 1 - k : k]), frame, forward, back)
           end
           frame
         else push_ways(alt_ways(i), nxt, forward, back)

@@ -51,8 +51,8 @@ static ink_tree_lowering_facts_t
 ink_tree_lowering_concat_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
 static bool ink_tree_lowering_child(ink_tree_lowering_t* self, size_t i);
 static size_t ink_tree_lowering_subtree_size(ink_tree_lowering_t* self, size_t i);
-static ink_usize_array_t*
-ink_tree_lowering_children_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+static void
+ink_tree_lowering_collect_children(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
 static bool ink_tree_lowering_unrolled(ink_tree_lowering_t* self, size_t child, uint32_t min);
 static uint8_t ink_tree_lowering_rest_kind(ink_tree_lowering_t* self, size_t child, uint32_t min, uint64_t max);
 static ink_tree_lowering_task_array_t*
@@ -428,6 +428,7 @@ void ink_tree_lowering_init(
   self->repeat_exits = ink_usize_array_new(compiler, arena);
   self->num_places = 0;
   self->prefilter = ink_prefilter_none();
+  self->children = (ink_usize_array_t){NULL, 0, 0};
   self->frames = (ink_tree_lowering_frame_array_t){NULL, 0, 0};
   self->points = (ink_tree_lowering_point_array_t){NULL, 0, 0};
   self->loops = (ink_tree_lowering_loop_array_t){NULL, 0, 0};
@@ -1162,19 +1163,14 @@ ink_tree_lowering_rest_facts(ink_tree_lowering_t* self, size_t child, uint32_t m
 
 static ink_tree_lowering_facts_t
 ink_tree_lowering_concat_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
   ink_tree_lowering_facts_t facts = ink_tree_lowering_empty_facts();
-  ink_usize_array_t* children = ink_tree_lowering_children_of(compiler, scratch, self, i);
-  for (size_t k = 0, count = children->len; k < count; k++) {
-    INK_ASSERT(children->len >= 1);
-    INK_ASSERT(children->len - 1 >= k);
-    facts = ink_tree_lowering_prepend(self, &facts, children->items[children->len - 1 - k]);
+  ink_tree_lowering_collect_children(compiler, arena, self, i);
+  for (size_t k = 0, count = self->children.len; k < count; k++) {
+    INK_ASSERT(self->children.len >= 1);
+    INK_ASSERT(self->children.len - 1 >= k);
+    facts = ink_tree_lowering_prepend(self, &facts, self->children.items[self->children.len - 1 - k]);
   }
-  returned = facts;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
+  return facts;
 }
 
 static bool ink_tree_lowering_child(ink_tree_lowering_t* self, size_t i) {
@@ -1187,16 +1183,18 @@ static size_t ink_tree_lowering_subtree_size(ink_tree_lowering_t* self, size_t i
   return self->tree->nodes->items[i].subtree_end - i;
 }
 
-static ink_usize_array_t*
-ink_tree_lowering_children_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i) {
-  ink_usize_array_t* children = ink_usize_array_new(compiler, arena);
+static void
+ink_tree_lowering_collect_children(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i) {
+  while (self->children.len != 0) {
+    INK_ASSERT(self->children.len > 0);
+    self->children.len--;
+  }
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t child = i + 1;
   while (child < self->tree->nodes->items[i].subtree_end) {
-    ink_usize_array_push(compiler, arena, children, child);
+    ink_usize_array_push(compiler, arena, &self->children, child);
     child = self->tree->nodes->items[child].subtree_end;
   }
-  return children;
 }
 
 static bool ink_tree_lowering_unrolled(ink_tree_lowering_t* self, size_t child, uint32_t min) {
@@ -1242,11 +1240,11 @@ ink_tree_lowering_alt_ways(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
     returned = self->alt_ways.items[i];
     goto leave;
   }
-  ink_usize_array_t* children = ink_tree_lowering_children_of(compiler, scratch, self, i);
+  ink_tree_lowering_collect_children(compiler, arena, self, i);
   ink_tree_lowering_task_array_t* ways = ink_tree_lowering_task_array_new(compiler, arena);
   size_t k = 0;
-  while (k < children->len) {
-    ink_range_array_t* set = ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, children->items[k]);
+  while (k < self->children.len) {
+    ink_range_array_t* set = ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, self->children.items[k]);
     INK_ASSERT(k <= SIZE_MAX - 1);
     size_t run_end = k + 1;
     ink_range_array_t* union_ = ink_range_array_new(compiler, scratch);
@@ -1255,9 +1253,9 @@ ink_tree_lowering_alt_ways(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
         nk_range_t item = set->items[j];
         ink_range_array_push(compiler, scratch, union_, item);
       }
-      while (run_end < children->len) {
+      while (run_end < self->children.len) {
         ink_range_array_t* next_set =
-          ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, children->items[run_end]);
+          ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, self->children.items[run_end]);
         if (next_set == NULL) {
           break;
         }
@@ -1272,7 +1270,7 @@ ink_tree_lowering_alt_ways(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
     ink_tree_lowering_task_t value = (ink_tree_lowering_task_t){0};
     INK_ASSERT(k <= SIZE_MAX - 1);
     if (run_end == k + 1) {
-      value = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_BUILD, .as.build.node = children->items[k]};
+      value = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_BUILD, .as.build.node = self->children.items[k]};
     } else {
       ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, union_);
       value = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_READ_SET, .as.read_set.ranges = normalize};
@@ -1414,9 +1412,9 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
         break;
       case NK_NODE_TYPE_CONCAT:
       {
-        ink_usize_array_t* children_of = ink_tree_lowering_children_of(compiler, scratch, self, i);
-        for (size_t j = 0; j < children_of->len; j++) {
-          size_t child = children_of->items[j];
+        ink_tree_lowering_collect_children(compiler, arena, self, i);
+        for (size_t j = 0; j < self->children.len; j++) {
+          size_t child = self->children.items[j];
           if (self->ops.items[child] == 1) {
             i = child;
           }
@@ -2318,14 +2316,14 @@ static size_t ink_tree_lowering_build(
       goto leave;
     case NK_NODE_TYPE_CONCAT:
     {
-      ink_usize_array_t* children = ink_tree_lowering_children_of(compiler, scratch, self, i);
+      ink_tree_lowering_collect_children(compiler, arena, self, i);
       size_t frame = nxt;
-      for (size_t k = 0, count = children->len; k < count; k++) {
+      for (size_t k = 0, count = self->children.len; k < count; k++) {
         size_t value_7 = 0;
         if (forward) {
-          INK_ASSERT(children->len >= 1);
-          INK_ASSERT(children->len - 1 >= k);
-          value_7 = children->len - 1 - k;
+          INK_ASSERT(self->children.len >= 1);
+          INK_ASSERT(self->children.len - 1 >= k);
+          value_7 = self->children.len - 1 - k;
         } else {
           value_7 = k;
         }
@@ -2333,7 +2331,10 @@ static size_t ink_tree_lowering_build(
           compiler,
           arena,
           self,
-          (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_BUILD, .as.build.node = children->items[value_7]},
+          (ink_tree_lowering_task_t){
+            .tag = INK_TREE_LOWERING_TASK_BUILD,
+            .as.build.node = self->children.items[value_7],
+          },
           frame,
           forward,
           back
