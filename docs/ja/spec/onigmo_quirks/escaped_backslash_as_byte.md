@@ -7,8 +7,8 @@ Rubyはバイトのエスケープの連なりの途中にある `\\` を、バ�
 
 ```ruby
 sjis = Encoding::Windows_31J
-Regexp.new('\x95\\'.encode(sjis)) =~ "表".encode(sjis)   # => 0 (0x95 0x5C)
-Regexp.new('\x95\n'.encode(sjis))                        # => RegexpError (invalid multibyte escape)
+Regexp.new('\x95\\\\'.encode(sjis)) =~ "表".encode(sjis)   # => 0 (0x95 0x5C)
+Regexp.new('\x95\n'.encode(sjis))                          # => RegexpError (invalid multibyte escape)
 ```
 
 ## Narakuの挙動
