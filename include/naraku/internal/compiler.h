@@ -3861,7 +3861,7 @@ typedef struct {
   size_t current;
   size_t ops_in_block;
   size_t memo_insn;
-  ink_usize_array_t strs;
+  ink_u8_array_array_t strs;
   ink_tree_lowering_fixup_array_t fixups;
   ink_tree_lowering_stub_array_t stubs;
   ink_usize_array_t stub_starts;

@@ -186,7 +186,7 @@ module Naraku
       # @rbs @current: usize
       # @rbs @ops_in_block: usize
       # @rbs @memo_insn: usize?
-      # @rbs @strs: Array[usize]
+      # @rbs @strs: Array[String]
       # @rbs @fixups: Array[fixup]
       # @rbs @stubs: Array[stub]
       # @rbs @stub_starts: Array[usize]
@@ -1018,7 +1018,7 @@ module Naraku
       def flush_strs
         return if @strs.empty?
 
-        str = @strs.size > 1 ? joined_str : @strs[0]
+        str = @strs.size > 1 ? joined_str : @ir.str(@strs[0])
         @strs.clear
         emit(:str, str, 0, 0)
       end
@@ -1026,10 +1026,7 @@ module Naraku
       #: () -> usize
       def joined_str
         bytes = [] #: Array[u8]
-        @strs.each do |s|
-          part = @ir.strs[s]
-          part.bytesize.times { bytes << part.getbyte(it) }
-        end
+        @strs.each { |part| part.bytesize.times { bytes << part.getbyte(it) } }
         @ir.str(bytes.pack('C*'))
       end
 
@@ -1066,13 +1063,12 @@ module Naraku
 
       #: (String bytes, bool forward) -> void
       def read_str(bytes, forward)
-        str = @ir.str(bytes)
         @ops_in_block += 1
         if forward
-          @strs << str
+          @strs << bytes
         else
           flush_strs
-          emit(:str_back, str, 0, 0)
+          emit(:str_back, @ir.str(bytes), 0, 0)
         end
       end
 
@@ -1311,11 +1307,10 @@ module Naraku
       def build_lookaround(i, look_forward, positive, nxt, back)
         peek = @peeks[i]
         unless peek.nil?
-          table = @ir.str(peek)
           @ops_in_block += 1
           unless !terminator_back?(nxt) && FirstByteSets.table_bits(peek).allbits?(@frames[nxt].first_bytes)
             flush_strs
-            emit(:peek, table, 0, 0)
+            emit(:peek, @ir.str(peek), 0, 0)
           end
           return nxt
         end
