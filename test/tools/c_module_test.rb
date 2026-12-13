@@ -31,6 +31,9 @@ class CModuleTest < Minitest::Test
     'called by the bindings of the functions that give the result, which copy it into Ruby objects' => %w[
       nk_ranges_free nk_strings_free nk_fold_classes_free
     ],
+    'called when the GC frees `Naraku::C::Node`, which owns the tree of `nk_parse_result_root`' => %w[
+      nk_node_free
+    ],
     'not bound yet: the API in Ruby does not use it' => %w[
       nk_prism_encoding_starts_constant nk_prism_error_message
     ],
