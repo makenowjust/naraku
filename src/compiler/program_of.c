@@ -1,5 +1,6 @@
 #include <naraku/internal/compile.h>
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "../engine/generated/insns.h"
@@ -34,6 +35,10 @@ typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == I
 typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
 typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
 typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
+// The ranges of a code set are those of the Lowering, read as `first, last, ...`.
+typedef char range_size_check_t[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
+typedef char range_first_check_t[offsetof(nk_range_t, first) == 0 ? 1 : -1];
+typedef char range_last_check_t[offsetof(nk_range_t, last) == sizeof(uint32_t) ? 1 : -1];
 
 static void* alloc_items(ink_compiler_t* compiler, ink_arena_t* arena, size_t n, size_t size) {
   if (n == 0) {
@@ -122,23 +127,10 @@ static void parts_of(
   desc->folds = folds;
   desc->num_folds = lowered->folds->len;
 
-  size_t num_codes = 0;
-  for (size_t i = 0; i < lowered->sets->len; i++) {
-    if (lowered->sets->items[i]->len > (SIZE_MAX - num_codes) / 2) {
-      ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-    }
-    num_codes += 2 * lowered->sets->items[i]->len;
-  }
-  uint32_t* codes = alloc_items(compiler, arena, num_codes, sizeof(uint32_t));
   ink_code_set_t* sets = alloc_items(compiler, arena, lowered->sets->len, sizeof(ink_code_set_t));
-  size_t k = 0;
   for (size_t i = 0; i < lowered->sets->len; i++) {
     const ink_range_array_t* ranges = lowered->sets->items[i];
-    sets[i] = (ink_code_set_t){.num_ranges = ranges->len, .ranges = ranges->len == 0 ? NULL : &codes[k]};
-    for (size_t j = 0; j < ranges->len; j++) {
-      codes[k++] = ranges->items[j].first;
-      codes[k++] = ranges->items[j].last;
-    }
+    sets[i] = (ink_code_set_t){.num_ranges = ranges->len, .ranges = ranges->len == 0 ? NULL : &ranges->items[0].first};
   }
   desc->sets = sets;
   desc->num_sets = lowered->sets->len;
