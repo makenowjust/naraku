@@ -59,11 +59,20 @@ module EngineExecutionSettingsTest
       assert_equal [whole, group], [match[0], match[1]], source
     end
     { '(**upgrade_len=18446744073709551616)a' => :INVALID_SWITCH_VALUE, '(**upgrade_ticks=1.5)a' => :INVALID_SWITCH_VALUE,
-      '(**upgrade_len)a' => :INVALID_SWITCH_VALUE, '(**upgrade_len=1)(**upgrade_len=2)a' => :DUPLICATE_EXECUTION_SETTING,
-      '(*upgrade_ticks=1)a' => :WRONG_SWITCH_FORM }.each do |source, name|
+      '(**upgrade_len)a' => :INVALID_SWITCH_VALUE, '(*upgrade_ticks=1)a' => :WRONG_SWITCH_FORM }.each do |source, name|
       error = assert_raises(Naraku::ParseError, source) { new_regexp(source.b, ENC).program(ENC) }
       assert_equal Naraku::ErrorCode.const_get(name), error.code, source
     end
+  end
+
+  def test_settings_written_again
+    prog = compile('(**upgrade_len=1)(**upgrade_len=2)(**memo_table=none)(**memo_table=evict)a', match_options: { upgrade_len: 3 })
+    assert_equal({ memo_table: :evict, upgrade_len: 2, upgrade_ticks: 10_000 }, prog.match_options)
+    host = DEFAULTS.with(max_match_stack_size: 4, match_timeout_ns: 3_000_000_000)
+    prog = compile('(**max_match_stack_size=5)(**max_match_stack_size=3)(*timeout=4)(*timeout=2)a', match_limits: host)
+    assert_equal host.with(max_match_stack_size: 3, match_timeout_ns: 2_000_000_000), prog.match_limits
+    prog = compile('(**max_match_stack_size=3)(**max_match_stack_size=5)a', match_limits: DEFAULTS.with(max_match_stack_size: 2))
+    assert_equal DEFAULTS.with(max_match_stack_size: 2), prog.match_limits
   end
 
   def test_timeout_of_the_host_without_a_timeout

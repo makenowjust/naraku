@@ -144,6 +144,39 @@ static void test_max_nfa_size_setting(const void* arg) {
   check_max_nfa_size_setting("(**max_nfa_size=2097152)a", NK_DEFAULT_MAX_NFA_SIZE, 2097152, NK_DEFAULT_MAX_NFA_SIZE);
 }
 
+static void test_settings_written_again(const void* arg) {
+  (void)arg;
+  check_max_nfa_size_setting("(**max_nfa_size=4096)(**max_nfa_size=8192)a", NK_DEFAULT_MAX_NFA_SIZE, 4096, 4096);
+  check_max_nfa_size_setting("(**max_nfa_size=8192)(**max_nfa_size=4096)a", NK_DEFAULT_MAX_NFA_SIZE, 4096, 4096);
+  check_max_nfa_size_setting("(**max_nfa_size=8192)(**max_nfa_size=4096)a", 100, 4096, 100);
+
+  const char* pattern =
+    "(*timeout=0.5)(*timeout=1)(**max_memo_table_size=3)(**max_memo_table_size=5)"
+    "(**memo_table=evict)(**memo_table=none)(**upgrade_len=1)(**upgrade_len=2)(**no_backtrack)(**no_backtrack)a";
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
+    nk_parser_options_default(),
+    &parser
+  );
+  if (!CHECK(err == NK_SUCCESS, "init: %d", (int)err)) {
+    return;
+  }
+  nk_node_t* node = NULL;
+  err = ink_parser_parse(&parser, &node);
+  CHECK(err == NK_SUCCESS, "parse: %d", (int)err);
+  const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
+  CHECK_EQ(settings->match_limits.match_timeout_ns, 500000000u, "match_timeout_ns");
+  CHECK_EQ(settings->match_limits.max_memo_table_size, 3u, "max_memo_table_size");
+  CHECK_EQ(settings->match_options.memo_table, NK_MEMO_TABLE_STRATEGY_NONE, "memo_table");
+  CHECK_EQ(settings->match_options.upgrade_len, 2u, "upgrade_len");
+  CHECK((settings->specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0, "no_backtrack");
+  ink_parser_free(&parser);
+}
+
 static void check_max_dfa_cache_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
   size_t offset = offsetof(nk_pattern_limits_t, max_dfa_cache_size);
   check_size_setting(pattern, NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, offset, host_limit, specified, limit);
@@ -339,6 +372,7 @@ void limits_register(test_add_fn_t add) {
   add("limits/pattern_limits_default", test_pattern_limits_default, NULL);
   add("limits/match_limits_default", test_match_limits_default, NULL);
   add("limits/execution_settings", test_execution_settings, NULL);
+  add("limits/settings_written_again", test_settings_written_again, NULL);
   add("limits/max_nfa_size_setting", test_max_nfa_size_setting, NULL);
   add("limits/max_dfa_cache_size_setting", test_max_dfa_cache_size_setting, NULL);
   add("limits/max_pike_cache_size_setting", test_max_pike_cache_size_setting, NULL);

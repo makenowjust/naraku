@@ -170,7 +170,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
 - `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
 
-### `ERR_*` (97 constants)
+### `ERR_*` (96 constants)
 
 - `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
@@ -183,7 +183,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_COMPLEMENT_OF_STRINGS`: [`NK_ERR_COMPLEMENT_OF_STRINGS`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_CONFLICTING_EXECUTION_SETTINGS`: [`NK_ERR_CONFLICTING_EXECUTION_SETTINGS`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_DUPLICATE_CONTROL_ESCAPE`: [`NK_ERR_DUPLICATE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_DUPLICATE_EXECUTION_SETTING`: [`NK_ERR_DUPLICATE_EXECUTION_SETTING`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_DUPLICATE_META_ESCAPE`: [`NK_ERR_DUPLICATE_META_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_EMPTY_CHAR_CLASS`: [`NK_ERR_EMPTY_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_EMPTY_CHAR_CLASS_OPERAND`: [`NK_ERR_EMPTY_CHAR_CLASS_OPERAND`](../../c/naraku/error.md#enum-nk_error)
