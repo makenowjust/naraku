@@ -170,7 +170,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
 - `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
 
-### `ERR_*` (96 constants)
+### `ERR_*` (97 constants)
 
 - `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
@@ -217,6 +217,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_INVALID_GROUP_NUMBER`: [`NK_ERR_INVALID_GROUP_NUMBER`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INVALID_META_ESCAPE_CODE`: [`NK_ERR_INVALID_META_ESCAPE_CODE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INVALID_NORMALIZATION_FORM`: [`NK_ERR_INVALID_NORMALIZATION_FORM`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_PARSE_RESULT`: [`NK_ERR_INVALID_PARSE_RESULT`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INVALID_POSIX_CHAR_CLASS_NAME`: [`NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INVALID_PROGRAM`: [`NK_ERR_INVALID_PROGRAM`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INVALID_SWITCH_VALUE`: [`NK_ERR_INVALID_SWITCH_VALUE`](../../c/naraku/error.md#enum-nk_error)

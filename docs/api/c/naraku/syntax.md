@@ -27,8 +27,8 @@ typedef struct {
 } nk_pbuf_t;
 ```
 
-Structure representing a pattern buffer: a view into the pattern or a buffer
-in the arena of the parser. Both live as long as the tree.
+Structure representing a pattern buffer: a view into the pattern, or a buffer
+of the parser or of the parse result.
 
 ## `nk_node_t`
 
@@ -951,10 +951,20 @@ must live as long as it.
 ## `nk_parse_result_root`
 
 ```c
-const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result);
+nk_error_t nk_parse_result_root(const nk_parse_result_t* result, nk_node_t** out_root);
 ```
 
-NULL after an error in parsing. The nodes live until the result is freed.
+Makes a new tree of the result at each call, which the caller frees with
+`nk_node_free` before the result. `NK_ERR_INVALID_PARSE_RESULT` after an
+error in parsing.
+
+## `nk_node_free`
+
+```c
+void nk_node_free(nk_node_t* root);
+```
+
+Releases a tree of `nk_parse_result_root`, which may be NULL.
 
 ## `nk_parse_result_warnings`
 
@@ -1019,7 +1029,7 @@ Copies resolved capture numbers for a resolved reference node into `out_capture_
 void nk_parse_result_free(nk_parse_result_t* result);
 ```
 
-Releases the result, including the tree.
+Releases the result, but the trees of `nk_parse_result_root`.
 
 ## `nk_parse_light_callbacks_t`
 
