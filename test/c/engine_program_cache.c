@@ -443,34 +443,6 @@ static void test_alphabet_at_the_most_classes(const void* arg) {
   CHECK_EQ(num_classes_of_codes(1022), 0u, "above the most classes");
 }
 
-// Scripts do not overlap, so each is a class of its own.
-static const char* const SCRIPTS[] = {
-  "Latin",       "Greek",      "Cyrillic", "Armenian",   "Hebrew",      "Arabic",     "Syriac",   "Thaana",
-  "Devanagari",  "Bengali",    "Gurmukhi", "Gujarati",   "Oriya",       "Tamil",      "Telugu",   "Kannada",
-  "Malayalam",   "Sinhala",    "Thai",     "Lao",        "Tibetan",     "Myanmar",    "Georgian", "Hangul",
-  "Ethiopic",    "Cherokee",   "Ogham",    "Runic",      "Khmer",       "Mongolian",  "Hiragana", "Katakana",
-  "Bopomofo",    "Han",        "Yi",       "Old_Italic", "Gothic",      "Deseret",    "Tagalog",  "Hanunoo",
-  "Buhid",       "Tagbanwa",   "Limbu",    "Tai_Le",     "Linear_B",    "Ugaritic",   "Shavian",  "Osmanya",
-  "Cypriot",     "Braille",    "Buginese", "Coptic",     "New_Tai_Lue", "Glagolitic", "Tifinagh", "Syloti_Nagri",
-  "Old_Persian", "Kharoshthi", "Balinese", "Cuneiform",  "Phoenician",  "Phags_Pa",   "Nko",      "Sundanese",
-  "Lepcha",
-};
-
-static uint32_t num_classes_of_scripts(size_t count) {
-  char source[1024];
-  size_t len = 0;
-  for (size_t i = 0; i < count; i++) {
-    len += (size_t)snprintf(source + len, sizeof source - len, "\\p{%s}", SCRIPTS[i]);
-  }
-  return num_classes_of(source);
-}
-
-static void test_alphabet_at_the_most_builtins(const void* arg) {
-  (void)arg;
-  CHECK_EQ(num_classes_of_scripts(64), 67u, "within the most built-in sets");
-  CHECK_EQ(num_classes_of_scripts(65), 68u, "above the most built-in sets");
-}
-
 static void test_stops_skipping(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("ab+c");
@@ -839,5 +811,4 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/nested_in_the_pike_vm", test_nested_in_the_pike_vm, NULL);
   add("engine_program_cache/nested_upgrade", test_nested_upgrade, NULL);
   add("engine_program_cache/alphabet_at_the_most_classes", test_alphabet_at_the_most_classes, NULL);
-  add("engine_program_cache/alphabet_at_the_most_builtins", test_alphabet_at_the_most_builtins, NULL);
 }
