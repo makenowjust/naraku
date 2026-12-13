@@ -464,6 +464,7 @@ nk_error_t nk_parse(
   nk_error_t finish_err = NK_SUCCESS;
   if (err == NK_SUCCESS) {
     finish_err = flatten(&parser, result);
+    ink_parser_free_nodes(&parser);
     if (finish_err == NK_SUCCESS) {
       err = postprocess(&parser, (ink_flat_node_t*)result->flat_nodes, result->flat_nodes_len);
     }

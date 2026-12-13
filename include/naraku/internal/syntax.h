@@ -277,6 +277,14 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
 
 void ink_parser_free(ink_parser_t* parser);
 
+/** The bytes of the arrays of the nodes and the expressions, which are out of the arena. */
+static inline size_t ink_parser_heap_arrays_size(const ink_parser_t* parser) {
+  return parser->nodes_cap * sizeof(ink_parse_node_t) + parser->class_exprs_cap * sizeof(ink_parse_class_expr_t);
+}
+
+/** Frees the arrays of the nodes and the expressions. */
+void ink_parser_free_nodes(ink_parser_t* parser);
+
 /** `NK_ERR_INVALID_PARSE_RESULT` after an error in parsing. */
 nk_error_t ink_parse_result_flat_nodes(
   const nk_parse_result_t* result,

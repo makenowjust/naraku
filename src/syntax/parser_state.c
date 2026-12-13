@@ -3,6 +3,7 @@
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
+#include <naraku/internal/allocator.h>
 #include <naraku/internal/syntax.h>
 
 #include <stdint.h>
@@ -270,7 +271,19 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
   return &parser->execution_settings;
 }
 
+void ink_parser_free_nodes(ink_parser_t* parser) {
+  NARAKU_XFREE_SIZED(parser->nodes, parser->nodes_cap * sizeof(ink_parse_node_t));
+  NARAKU_XFREE_SIZED(parser->class_exprs, parser->class_exprs_cap * sizeof(ink_parse_class_expr_t));
+  parser->nodes = NULL;
+  parser->nodes_len = 0;
+  parser->nodes_cap = 0;
+  parser->class_exprs = NULL;
+  parser->class_exprs_len = 0;
+  parser->class_exprs_cap = 0;
+}
+
 void ink_parser_free(ink_parser_t* parser) {
+  ink_parser_free_nodes(parser);
   ink_arena_free(&parser->arena);
   parser->capture_entries = NULL;
   parser->capture_entries_len = 0;
