@@ -278,7 +278,6 @@ module Naraku
         nodes.each_with_index do |node, i|
           case node[:type]
           when C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_ABSENCE then return false
-          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then return false if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS)
           when C::NODE_TYPE_CALL then behind << node[:capture_num] if i < behind_end
           when C::NODE_TYPE_ASSERTION
             case node[:assertion_type]
@@ -317,6 +316,7 @@ module Naraku
       #: (u32 num_captures) -> void
       def lower(num_captures)
         @ir.num_captures = num_captures
+        collect_class_sets
         order_calls
         first_unit = 0 #: FirstBytes::byte_set
         if @units
@@ -564,19 +564,38 @@ module Naraku
         Facts.new(@facts_bits.str(bytes), 0, false, PURE, ops)
       end
 
+      # In the order of the nodes, as `Build` reports the errors.
+      #
+      #: () -> void
+      def collect_class_sets
+        @nodes.each_with_index do |node, i|
+          type = node[:type]
+          next unless class_sets?(i) && (type == C::NODE_TYPE_CHAR_CLASS || type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
+
+          set = ClassSet.of_node(@nodes, @exprs, i, Names.new(@enc), @char_sets, @folds)
+          @ranges[i] = set.singles
+          @sequences[i] = set.sequences
+        end
+      end
+
+      #: (usize i) -> bool
+      def class_sets?(i) = @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS)
+
       #: (usize i) -> Facts
       def class_facts(i)
-        if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
-          ranges, sequences = @char_sets.ignore_case(i)
-          @ranges[i] = ranges
-          @sequences[i] = sequences
-        else
-          @ranges[i] = @char_sets.of_node(i)
-          @sequences[i] = @char_sets.strings(i)
+        unless class_sets?(i)
+          if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+            ranges, sequences = @char_sets.ignore_case(i)
+            @ranges[i] = ranges
+            @sequences[i] = sequences
+          else
+            @ranges[i] = @char_sets.of_node(i)
+            @sequences[i] = @char_sets.strings(i)
+          end
         end
         return facts_of_set(@ranges[i]) if @sequences[i].empty?
 
-        ways_facts(sequence_ways(i, @ranges[i], @sequences[i], true, true))
+        ways_facts(sequence_ways(i, @ranges[i], @sequences[i], !class_sets?(i), true))
       end
 
       #: (Array[task] ways) -> Facts
@@ -1164,7 +1183,7 @@ module Naraku
           read_set(@ranges[i], forward)
           nxt
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          return push_ways(sequence_ways(i, @ranges[i], @sequences[i], true, forward), nxt, forward, back) unless @sequences[i].empty?
+          return push_ways(sequence_ways(i, @ranges[i], @sequences[i], !class_sets?(i), forward), nxt, forward, back) unless @sequences[i].empty?
 
           read_set(@ranges[i], forward)
           nxt
