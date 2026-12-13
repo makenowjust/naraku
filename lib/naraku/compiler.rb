@@ -87,12 +87,13 @@ module Naraku
 
     def pipeline_compile(settings)
       tree = checked_tree
-      inlined = @tree_lowering ? Pipeline.tree_lowering_calls(tree, settings) : nil
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      return Pipeline.compile(tree, enc, @encoding_cache, num_captures, settings) if inlined.nil?
+      if @tree_lowering && Pipeline.tree_lowering?(tree, settings)
+        return Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings)
+      end
 
-      Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings, inlined)
+      Pipeline.compile(tree, enc, @encoding_cache, num_captures, settings)
     end
 
     def checked_tree
