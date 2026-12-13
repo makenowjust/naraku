@@ -472,11 +472,7 @@ module Naraku
 
           read_facts(@facts_bits.any_but_newline)
         when C::NODE_TYPE_GRAPHEME_CLUSTER then read_facts(FirstBytes::ALL_BYTES)
-        when C::NODE_TYPE_NEWLINE
-          crlf = @reads.crlf
-          newlines = @reads.newlines
-          Facts.new(@facts_bits.str(crlf) | @facts_bits.set(newlines), 0, false,
-                    TERMINATED, 2)
+        when C::NODE_TYPE_NEWLINE then newline_facts
         when C::NODE_TYPE_ASSERTION then assertion_facts(i)
         when C::NODE_TYPE_QUANTIFIER then quantifier_facts(i)
         when C::NODE_TYPE_CAPTURE
@@ -533,10 +529,22 @@ module Naraku
                   add_ops(facts.ops, 2))
       end
 
+      #: () -> Facts
+      def newline_facts
+        crlf = @reads.crlf
+        newlines = @reads.newlines
+        Facts.new(@facts_bits.str(crlf) | @facts_bits.set(newlines), 0, false, TERMINATED, 2)
+      end
+
       #: (usize i, String buf) -> Facts
       def literal_facts(i, buf)
         return read_facts(@facts_bits.str(buf)) unless @tree.nodes[i].ignore_case
 
+        folded_literal_facts(i, buf)
+      end
+
+      #: (usize i, String buf) -> Facts
+      def folded_literal_facts(i, buf)
         parts = @reads.literal_parts(i, buf)
         @literal_parts[i] = parts
         return empty_facts if parts.empty?
@@ -1010,17 +1018,19 @@ module Naraku
       def flush_strs
         return if @strs.empty?
 
-        str = @strs[0]
-        if @strs.size > 1
-          bytes = [] #: Array[u8]
-          @strs.each do |s|
-            part = @ir.strs[s]
-            part.bytesize.times { bytes << part.getbyte(it) }
-          end
-          str = @ir.str(bytes.pack('C*'))
-        end
+        str = @strs.size > 1 ? joined_str : @strs[0]
         @strs.clear
         emit(:str, str, 0, 0)
+      end
+
+      #: () -> usize
+      def joined_str
+        bytes = [] #: Array[u8]
+        @strs.each do |s|
+          part = @ir.strs[s]
+          part.bytesize.times { bytes << part.getbyte(it) }
+        end
+        @ir.str(bytes.pack('C*'))
       end
 
       #: (usize operand, label target) -> void
@@ -1168,9 +1178,7 @@ module Naraku
         when C::NODE_TYPE_GRAPHEME_CLUSTER
           emit_op(forward ? :grapheme_cluster : :grapheme_cluster_back, node.charset_mode, 0, 0)
           nxt
-        when C::NODE_TYPE_NEWLINE
-          after = begin_atomic(nxt, forward, back)
-          push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)], after, forward, back)
+        when C::NODE_TYPE_NEWLINE then build_newline(nxt, forward, back)
         when C::NODE_TYPE_ASSERTION then build_assertion(i, nxt, back)
         when C::NODE_TYPE_QUANTIFIER then build_quantifier(i, nxt, forward, back)
         when C::NODE_TYPE_CAPTURE
@@ -1199,13 +1207,23 @@ module Naraku
         end
       end
 
+      #: (usize nxt, bool forward, bool back) -> usize?
+      def build_newline(nxt, forward, back)
+        after = begin_atomic(nxt, forward, back)
+        push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)], after, forward, back)
+      end
+
       #: (usize i, String buf, bool forward) -> void
       def build_literal(i, buf, forward)
-        unless @tree.nodes[i].ignore_case
+        if @tree.nodes[i].ignore_case
+          build_folded_literal(i, forward)
+        else
           read_str(buf, forward)
-          return
         end
+      end
 
+      #: (usize i, bool forward) -> void
+      def build_folded_literal(i, forward)
         parts = @literal_parts[i]
         parts.size.times do |k|
           part = forward ? parts[k] : parts[parts.size - 1 - k]
