@@ -77,6 +77,7 @@ void ink_arena_init(ink_arena_t* arena, size_t size_limit) {
   arena->head = NULL;
   arena->size = 0;
   arena->size_limit = size_limit;
+  arena->first_chunk_cap = ARENA_MIN_CHUNK_SIZE;
   arena->spare = NULL;
   reset_free_lists(arena);
 }
@@ -166,7 +167,7 @@ static inline ink_arena_free_t peek_free(const ink_arena_t* arena, unsigned k) {
 }
 
 static nk_error_t arena_new_chunk(ink_arena_t* arena, size_t min_cap) {
-  size_t cap = arena->head == NULL ? ARENA_MIN_CHUNK_SIZE : arena->head->cap * 2;
+  size_t cap = arena->head == NULL ? arena->first_chunk_cap : arena->head->cap * 2;
   if (cap > ARENA_MAX_CHUNK_SIZE) {
     cap = ARENA_MAX_CHUNK_SIZE;
   }

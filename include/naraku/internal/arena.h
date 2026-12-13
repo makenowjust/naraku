@@ -98,6 +98,8 @@ typedef struct {
   ink_arena_chunk_t* head;
   size_t size;
   size_t size_limit;
+  // The bytes of the first chunk, unless an object needs more.
+  size_t first_chunk_cap;
   // `NULL` to free the chunks given up.
   ink_arena_spare_t* spare;
   ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
