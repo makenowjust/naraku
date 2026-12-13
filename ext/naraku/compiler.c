@@ -728,8 +728,9 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds);
   ink_nullable_t nullable;
   ink_nullable_init(compiler, arena, &nullable, &tree);
+  ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, arena, tree.nodes->len, false);
   ink_tree_rewrites_t rewrites;
-  ink_tree_rewrites_init(compiler, arena, &rewrites, &tree, enc, &char_sets, &nullable);
+  ink_tree_rewrites_init(compiler, arena, &rewrites, &tree, enc, &char_sets, &nullable, inlined);
   VALUE result = rb_ary_new_capa((long)tree.nodes->len);
   for (size_t i = 0; i < tree.nodes->len; i++) {
     nk_node_type_t type = tree.nodes->items[i].type;

@@ -95,7 +95,7 @@ module Naraku
         nullable = Nullable.new(tree)
         inlined = Array.new(tree.nodes.size, false)
         inlined = InlinedCalls.new(tree).find if inline_calls
-        rewrites = TreeRewrites.new(tree, enc, char_sets, nullable)
+        rewrites = TreeRewrites.new(tree, enc, char_sets, nullable, inlined)
         builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)
       end

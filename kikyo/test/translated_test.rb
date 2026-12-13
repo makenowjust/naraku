@@ -1449,7 +1449,7 @@ class TranslatedCompilerTest < Minitest::Test
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
     char_sets = CharSets.new(enc.c_encoding, NARAKU_ENCODING_CACHE, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE))
-    rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable)
+    rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable, Array.new(tree.nodes.size, false))
     ruby = Array.new(tree.nodes.size) do |i|
       type = tree.nodes[i].type
       [rewrites.one_char_set(i), type == Naraku::C::NODE_TYPE_ASSERTION ? rewrites.byte_peek(i) : nil,

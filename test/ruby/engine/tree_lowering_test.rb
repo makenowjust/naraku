@@ -65,6 +65,19 @@ module EngineTreeLoweringTest
     end
   end
 
+  def test_repetitions_of_nested_calls_take_linear_instructions_in_a_full_compile
+    enc = Naraku::Encoding::UTF_8
+    ['(?:\\g<g%d>\\.){3}', '(?:\\g<g%d>){1,4}', '(?:\\g<g%d>){2}', 'x(?:\\g<g%d>y){0,2}'].each do |body|
+      counts = []
+      [4, 8, 16].each do |depth|
+        groups = (1...depth).map { |k| "(?<g#{k}>#{format(body, k - 1)}){0}" }.join
+        bytes = "(?<g0>\\d{1,4}){0}#{groups}\\g<g#{depth - 1}>".b
+        counts << lowered(bytes, Naraku.parse(bytes, enc), enc, false, fast_compile: false).insns.size
+        assert_operator counts.last, :<=, 2 * counts[-2], "#{body}: #{counts}" if counts.size > 1
+      end
+    end
+  end
+
   private
 
   # `:tree` where the pattern is lowered without the IR.
@@ -99,9 +112,9 @@ module EngineTreeLoweringTest
     assert_equal ir, tree, message
   end
 
-  def lowered(bytes, result, enc, tree_lowering)
+  def lowered(bytes, result, enc, tree_lowering, fast_compile: true)
     if implementation == :c
-      options = { optimize: true, fast_compile: true, max_linear_memo_keys_per_char: 512, match_limits: nil,
+      options = { optimize: true, fast_compile:, max_linear_memo_keys_per_char: 512, match_limits: nil,
                   match_options: nil, no_backtrack: false, must_be_memoizable: false, no_tree_lowering: !tree_lowering }
       return lowered_of_desc(Naraku::Internal.lower(result.c_root, enc.c_encoding, NARAKU_ENCODING_CACHE, options))
     end
@@ -109,7 +122,7 @@ module EngineTreeLoweringTest
     pipeline = Naraku::Compiler::Pipeline
     tree, = Naraku::Compiler::Tree.of(result.tree)
     pipeline.check(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, false)
-    settings = pipeline::Settings.new(optimize: true, fast_compile: true, max_nfa_size: result.limits.max_nfa_size,
+    settings = pipeline::Settings.new(optimize: true, fast_compile:, max_nfa_size: result.limits.max_nfa_size,
                                       max_linear_memo_keys_per_char: 512, no_backtrack: false, must_be_memoizable: false,
                                       pattern_length: bytes.bytesize)
     args = [tree, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]
