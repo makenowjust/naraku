@@ -1,4 +1,4 @@
-/** The input: a property (0) or a character (1) (bit 0); encoding; mode (bit 0); name. */
+/** The input: a property (0) or a character (1) (bit 0); encoding; mode (bit 0); name, a byte for each character. */
 
 #include "fuzz_support.h"
 
@@ -94,8 +94,17 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
   test_check_char_name((const char*)name, n);
   nk_char_name_t base;
   nk_error_t base_err = nk_encoding_char_name_lookup(&nk_encoding_utf_8, NK_CHARSET_COMPAT, name, n, &base);
+  uint8_t written[MAX_NAME * NK_SCHEME_MAX_CHAR_LEN];
+  size_t written_len = 0;
+  for (size_t i = 0; i < n; i++) {
+    size_t len = test_encode(enc->scheme, name[i], written + written_len, sizeof(written) - written_len);
+    if (len == 0) {
+      return;
+    }
+    written_len += len;
+  }
   nk_char_name_t got;
-  nk_error_t err = nk_encoding_char_name_lookup(enc, m, name, n, &got);
+  nk_error_t err = nk_encoding_char_name_lookup(enc, m, written, written_len, &got);
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   if (unicode_codes) {
     CHECK(
