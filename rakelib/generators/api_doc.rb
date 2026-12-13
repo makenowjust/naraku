@@ -323,6 +323,17 @@ module Generators
       out.puts 'as the compiler reads them and their documentation comments'
       out.puts "(`rake doc`, `#{GeneratedFiles.source_path(__FILE__)}`)."
       out.puts
+      out.puts '## Threads'
+      out.puts
+      out.puts 'Naraku assumes a single thread: it uses no atomic operations and no locks.'
+      out.puts 'An object of Naraku, such as a pattern, a program or an encoding cache, is used'
+      out.puts 'by one thread at a time, so a caller that matches in several threads at once'
+      out.puts 'gives each thread its own objects. A program that `nk_program_complete` has'
+      out.puts 'made stateless is the exception: the matchings of several threads may use it'
+      out.puts 'at once. A matching may run inside another one, from its interrupt check.'
+      out.puts
+      out.puts '## Headers'
+      out.puts
       out.puts '| Header | Declarations | Without a description |'
       out.puts '|---|--:|--:|'
       names.each do |name|

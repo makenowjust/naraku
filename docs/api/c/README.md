@@ -6,6 +6,17 @@ The documentation of the headers of `include/`, made from the declarations
 as the compiler reads them and their documentation comments
 (`rake doc`, `rakelib/generators/api_doc.rb`).
 
+## Threads
+
+Naraku assumes a single thread: it uses no atomic operations and no locks.
+An object of Naraku, such as a pattern, a program or an encoding cache, is used
+by one thread at a time, so a caller that matches in several threads at once
+gives each thread its own objects. A program that `nk_program_complete` has
+made stateless is the exception: the matchings of several threads may use it
+at once. A matching may run inside another one, from its interrupt check.
+
+## Headers
+
 | Header | Declarations | Without a description |
 |---|--:|--:|
 | [naraku.h](naraku.md) | 0 | 0 |
