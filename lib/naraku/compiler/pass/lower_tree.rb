@@ -916,6 +916,9 @@ module Naraku
         @pending << entry
       end
 
+      #: (usize i) -> usize
+      def subtree_size(i) = @tree.nodes[i].subtree_end - i
+
       #: (usize i) -> bool
       def nested_call?(i)
         node = @tree.nodes[i]

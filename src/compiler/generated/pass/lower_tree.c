@@ -106,6 +106,7 @@ static void ink_tree_lowering_begin_subroutine(
   ink_tree_lowering_t* self,
   size_t index
 );
+static size_t ink_tree_lowering_subtree_size(ink_tree_lowering_t* self, size_t i);
 static bool ink_tree_lowering_nested_call(ink_tree_lowering_t* self, size_t i);
 static size_t ink_tree_lowering_call_subroutine(
   ink_compiler_t* compiler,
@@ -1906,6 +1907,11 @@ static void ink_tree_lowering_begin_subroutine(
   ink_usize_array_push(compiler, arena, &self->subroutine_entries, entry);
   ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
   ink_usize_array_push(compiler, arena, &self->pending, entry);
+}
+
+static size_t ink_tree_lowering_subtree_size(ink_tree_lowering_t* self, size_t i) {
+  INK_ASSERT(self->tree->nodes->items[i].subtree_end >= i);
+  return self->tree->nodes->items[i].subtree_end - i;
 }
 
 static bool ink_tree_lowering_nested_call(ink_tree_lowering_t* self, size_t i) {
