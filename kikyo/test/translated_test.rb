@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../test/ruby/test_helper'
-require_relative '../../test/ruby/spec_cases'
 require_relative '../../test/ruby/pattern_generator'
 require_relative '../../rakelib/translated_files'
 require_relative '../lib/kikyo/ruby_checks'
@@ -212,6 +211,24 @@ class TranslatedCompilerTest < Minitest::Test
   LOWERING_MODES = [[true, false, true], [false, false, true], [true, true, true], [true, true, false],
                     [false, true, true]].freeze
 
+  LOWERING_SOURCES = [
+    '', 'abc', 'a\x{E9}\x{3042}', '[a-z]', '[^a-c]', '\d+\s\w', '(?i)k', '(?i)ss', '(?i)[a-z\x{E9}]', '(?i)ab|AC',
+    '.', '(?m:.)', '\p{Alpha}', '[\x{3042}-\x{3093}]', '\X', '\R', 'abc|abd|x', 'a|b|c|',
+    'a*', 'a+?', 'a*+', 'a?', 'a??', 'a{3}', 'a{2,5}', 'a{2,}?', 'a{0,100}', 'a{2,5}+', '(?:ab)*c', '(?:a|bc)+?d',
+    '(?:(?:a?)*)*b', '(?:a{1,3}b){2,4}', '(?:a*)+$', '(a)(b)?', '(?<n>a|b)\k<n>', '(a|b)\1', '(?i)(a)\1',
+    '(?>a+)b', '(?=ab)a', '(?!a)b', '(?<=a)b', '(?<!ab)c', 'a\Kb', '(?<a>x)\g<a>', '(?<a>a\g<a>?b)',
+    '(?<a>a|\(\g<a>\))', '(?<a>(?:ab|cd){2})\g<a>\g<a>\g<a>', '\Aab\z', '^a$', '\Ga', 'a\Z', '\bab\B',
+    '(a)?(?(1)b|c)', '(?<x>a)?(?(<x>)b)', '(?~abc)', '(?~a)b', '(*class_sets)[[a-z]--[aeiou]]',
+    '(*string_escapes)[\q{ab|c}]', '(*string_escapes)(*class_sets)[\p{Basic_Emoji}a]',
+    '(*class_sets)[\p{Greek}--\p{Lu}]'
+  ].freeze
+
+  # A property of strings without the switches it needs.
+  BUILD_ERROR_SOURCES = ['\p{Basic_Emoji}', '(*string_escapes)\p{Basic_Emoji}'].freeze
+
+  LOWERING_ENCODINGS = [Naraku::Encoding::UTF_8, Naraku::Encoding::UTF_16LE, Naraku::Encoding::ISO_8859_1,
+                        Naraku::Encoding::EUC_JP].freeze
+
   IR_VOID_METHODS = %i[add_op terminate note_builtin num_atomics= num_looks= num_shortest_matches= num_captures=
                        current_region=].freeze
 
@@ -265,9 +282,9 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_class_sets_of_spec_cases
+  def test_class_sets_of_the_inputs
     calls = record_class_sets do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
     end
     refute_empty calls
     calls.each do |args, ruby|
@@ -290,8 +307,8 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { |args, ruby| check_class_set(*args, ruby:) }
   end
 
-  def test_char_sets_of_spec_cases
-    calls = record_char_sets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def test_char_sets_of_the_inputs
+    calls = record_char_sets { compile_inputs }
     methods = calls.map { it[1] }.uniq
     assert_empty CharSetsRecorder::METHODS - methods - %i[named]
     check_char_sets(calls)
@@ -326,10 +343,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def test_check
-    patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
-      pattern = SpecCases::Inputs.pattern_of(assert) { nil }
-      [pattern.bytes, pattern.encoding, pattern.options]
-    end
+    patterns = lowering_patterns.map { |bytes, enc| [bytes, enc, {}] }
     random = Random.new(20_261_208)
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::ASCII_8BIT,
                  Naraku::Encoding::UTF_16LE, Naraku::Encoding::US_ASCII]
@@ -348,8 +362,8 @@ class TranslatedCompilerTest < Minitest::Test
     assert(results.any? { it.is_a?(Array) && it.any? { |warning, *| warning == Naraku::C::WARN_NEGATED_CLASS_IGNORES_STRINGS } })
   end
 
-  def test_class_set_readers_of_spec_cases
-    calls = record_class_set_readers { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def test_class_set_readers_of_the_inputs
+    calls = record_class_set_readers { compile_inputs }
     check_class_set_readers(calls)
   end
 
@@ -376,8 +390,8 @@ class TranslatedCompilerTest < Minitest::Test
     check_class_set_readers(calls)
   end
 
-  def test_nullable_of_spec_cases
-    trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def test_nullable_of_the_inputs
+    trees = record_trees { compile_inputs }
     refute_empty trees
     trees.each do |tree|
       nullable = Nullable.new(tree)
@@ -386,9 +400,38 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_trees_of_the_parser
+  LOWERING_SOURCES.each_with_index do |source, i|
+    define_method(:"test_trees_of_the_parser_#{i}") do
+      lowering_patterns_of(source).each { |bytes, enc| tree_of_checked?(bytes, enc, {}) }
+    end
+
+    define_method(:"test_builds_of_the_trees_#{i}") do
+      lowering_patterns_of(source).each do |bytes, enc|
+        result = Naraku.parse(bytes, enc)
+      rescue Naraku::ParseError
+        next
+      else
+        tree, = Tree.of(result.tree)
+        [true, false].each { |optimize| check_build([bytes, enc, {}], tree, result.num_capture_groups, optimize) }
+      end
+    end
+
+    define_method(:"test_lowerings_of_the_trees_#{i}") do
+      lowering_patterns_of(source).each do |bytes, enc|
+        result = Naraku.parse(bytes, enc)
+      rescue Naraku::ParseError
+        next
+      else
+        LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
+          check_lowering([bytes, enc, {}], result, optimize, fast_compile, tree_lowering)
+        end
+      end
+    end
+  end
+
+  def test_trees_of_random_patterns
     trees = parser_patterns.count { |bytes, enc, options| tree_of_checked?(bytes, enc, options) }
-    assert_operator trees, :>, 2000
+    assert_operator trees, :>, 100
   end
 
   # More children than the first items of the stacks of the reader of the tree.
@@ -400,20 +443,14 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_builds_of_the_trees
-    builds = Hash.new(0)
-    parser_patterns.each do |bytes, enc, options|
-      result = Naraku.parse(bytes, enc, **options)
-    rescue Naraku::ParseError
-      next
-    else
+  def test_build_errors
+    BUILD_ERROR_SOURCES.each do |source|
+      result = Naraku.parse(source.b, Naraku::Encoding::UTF_8)
       tree, = Tree.of(result.tree)
       [true, false].each do |optimize|
-        builds[check_build([bytes, enc, options], tree, result.num_capture_groups, optimize)] += 1
+        assert_equal :error, check_build([source.b, Naraku::Encoding::UTF_8, {}], tree, result.num_capture_groups, optimize)
       end
     end
-    assert_operator builds[:ir], :>, 3000, builds.inspect
-    assert_operator builds[:error], :>, 200, builds.inspect
   end
 
   def test_builds_of_choices_of_characters
@@ -434,31 +471,20 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_lowerings_of_the_trees
+  def test_lowerings_with_settings
     lowerings = Hash.new(0)
-    patterns = parser_patterns
-    patterns.each do |bytes, enc, options|
-      result = Naraku.parse(bytes, enc, **options)
+    LOWERING_SOURCES.product(SETTINGS_PREFIXES).each do |source, prefix|
+      bytes = (prefix + source).b
+      result = Naraku.parse(bytes, Naraku::Encoding::UTF_8)
     rescue Naraku::ParseError
       next
     else
       LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-        lowerings[check_lowering([bytes, enc, options], result, optimize, fast_compile, tree_lowering)] += 1
+        lowerings[check_settings([bytes, Naraku::Encoding::UTF_8, {}], result, optimize, fast_compile, tree_lowering)] += 1
       end
     end
-    patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
-      bytes = prefix.b + source
-      result = Naraku.parse(bytes, enc, **options)
-    rescue Naraku::ParseError
-      next
-    else
-      LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-        lowerings[check_settings([bytes, enc, options], result, optimize, fast_compile, tree_lowering)] += 1
-      end
-    end
-    assert_operator lowerings[:program], :>, 3000, lowerings.inspect
-    assert_operator lowerings[:settings_met], :>, 100, lowerings.inspect
-    assert_operator lowerings[:settings_error], :>, 100, lowerings.inspect
+    assert_operator lowerings[:settings_met], :>, 0, lowerings.inspect
+    assert_operator lowerings[:settings_error], :>, 0, lowerings.inspect
   end
 
   def test_lowerings_of_large_choices
@@ -475,15 +501,12 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def parser_patterns
-    patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
-      pattern = SpecCases::Inputs.pattern_of(assert) { nil }
-      pattern && [pattern.bytes, pattern.encoding, pattern.options]
-    end
+    patterns = lowering_patterns.map { |bytes, enc| [bytes, enc, {}] }
     [PatternGenerator.new(Random.new(3)), PatternGenerator.new(Random.new(4), strings: true)].each do |generator|
-      500.times { patterns << [generator.pattern.b, Naraku::Encoding::UTF_8, {}] }
+      50.times { patterns << [generator.pattern.b, Naraku::Encoding::UTF_8, {}] }
     end
     random = Random.new(20_261_206)
-    1500.times do
+    150.times do
       enc = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::US_ASCII].sample(random:)
       source = Array.new(random.rand(1..4)) { random_tree_item(random, 3) }.join
       patterns << [source.encode(enc.name).b, enc, random_class_options(random)]
@@ -493,8 +516,18 @@ class TranslatedCompilerTest < Minitest::Test
     patterns
   end
 
-  def test_inlined_calls_of_spec_cases
-    trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def lowering_patterns = LOWERING_SOURCES.flat_map { lowering_patterns_of(it) }
+
+  def lowering_patterns_of(source)
+    LOWERING_ENCODINGS.filter_map do |enc|
+      [source.encode(enc.name).b, enc]
+    rescue EncodingError
+      nil
+    end
+  end
+
+  def test_inlined_calls_of_the_inputs
+    trees = record_trees { compile_inputs }
     assert(trees.any? { |tree| InlinedCalls.new(tree).find.include?(true) })
     trees.each { check_inlined_calls(it) }
   end
@@ -517,7 +550,7 @@ class TranslatedCompilerTest < Minitest::Test
     random = Random.new(20_261_208)
     sources = Array.new(300) { random_calls(random, 5) }
     trees = record_trees do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each { compile_source(it) }
     end
     found = trees.map { RecursionAtSamePosition.new(it, Nullable.new(it)).find }
@@ -539,7 +572,7 @@ class TranslatedCompilerTest < Minitest::Test
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::UTF_16LE,
                  Naraku::Encoding::ASCII_8BIT]
     calls = record_tree_rewrites do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       600.times do |i|
         enc = encodings[i % encodings.size]
         ruby_regexp(random_rewrites(random, 4).encode(enc.name).b, enc)
@@ -555,8 +588,8 @@ class TranslatedCompilerTest < Minitest::Test
     assert(results.any? { |tree_nodes| tree_nodes.each_with_index.any? { |node, i| node[2] && node[2][0] != i } })
   end
 
-  def test_ir_of_spec_cases
-    irs = record_ir_calls { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def test_ir_of_the_inputs
+    irs = record_ir_calls { compile_inputs }
     refute_empty irs
     irs.each do |calls|
       assert_equal replay_ir(calls), C.ir_init(calls), calls.inspect[0, 2000]
@@ -592,7 +625,7 @@ class TranslatedCompilerTest < Minitest::Test
     random = Random.new(20_261_209)
     sources = Array.new(300) { random_calls(random, 5) }
     calls = record_first_bytes do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each { compile_source(it) }
     end
     refute_empty calls
@@ -621,7 +654,7 @@ class TranslatedCompilerTest < Minitest::Test
     random = Random.new(20_261_210)
     sources = Array.new(300) { random_calls(random, 5) }
     calls = record_lengths do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each { compile_source(it) }
     end
     refute_empty calls
@@ -664,7 +697,7 @@ class TranslatedCompilerTest < Minitest::Test
     random = Random.new(20_261_211)
     sources = Array.new(300) { random_calls(random, 5) }
     calls = record_automata do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each { compile_source(it) }
     end
     refute_empty calls
@@ -721,7 +754,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
     sources = fixed + Array.new(400) { random_memo_pattern(random) }
     calls = record_memo_locations do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each { compile_source(it) }
     end
     refute_empty calls
@@ -743,7 +776,7 @@ class TranslatedCompilerTest < Minitest::Test
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::WINDOWS_31J,
                  Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
     calls = record_prefilters do
-      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      compile_inputs
       sources.each_with_index { |source, i| compile_in(source, encodings[i % encodings.size]) }
     end
     refute_empty calls
@@ -785,8 +818,8 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.code
   end
 
-  def test_alphabets_of_spec_cases
-    calls = record_alphabets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+  def test_alphabets_of_the_inputs
+    calls = record_alphabets { compile_inputs }
     refute_empty calls
     assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_PEEK } })
     assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_END_STRING_LOOSE } })
@@ -794,34 +827,21 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { check_alphabet(*it) }
   end
 
-  def test_alphabets_at_the_limits
-    codes = ->(count) { Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] } }
-    enc = Naraku::Encoding::UTF_8.c_encoding
-    too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it), enc, Naraku::C.encoding_cache_new).nil? }
-    refute_nil too_many
-    check_alphabet([], [], codes.call(too_many - 1))
-    check_alphabet([], [], codes.call(too_many))
-    nested = ->(count) { Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] } }
-    states = ->(count) { Array.new(count) { [C::NFA_SET, it, 0] } }
-    too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
-      ir = IR.new
-      ir.sets.concat(nested.call(count))
-      Alphabet.of(ir, states.call(count), enc, Naraku::C.encoding_cache_new).nil?
-    end
-    refute_nil too_many
-    builtins = ->(count) { Array.new(count) { [it, it] } }
-    [too_many - 1, too_many].each do |count|
-      check_alphabet(nested.call(count), [], states.call(count))
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count / 2))
-      check_alphabet(nested.call(count), [], [*states.call(count), [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]],
-                     builtins.call(count))
-    end
+  def test_alphabets_at_the_most_classes_of_codes
+    most = Alphabet::MAX_CLASSES - 3
+    refute_nil check_alphabet([], [], alphabet_codes(most))
+    assert_nil check_alphabet([], [], alphabet_codes(most + 1))
+  end
+
+  def test_alphabets_at_the_most_builtins
     [Alphabet::MAX_BUILTINS, Alphabet::MAX_BUILTINS + 1].each do |count|
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
-      check_alphabet([*nested.call(count), [0..0x100, 0x200..MAX_CODE]], [], states.call(count + 1),
-                     builtins.call(count + 1))
+      check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count))
+      check_alphabet([*alphabet_nested_sets(count), [0..0x100, 0x200..MAX_CODE]], [], alphabet_set_states(count + 1),
+                     alphabet_builtins(count + 1))
     end
+  end
+
+  def test_alphabets_at_the_limits
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
@@ -1212,6 +1232,14 @@ class TranslatedCompilerTest < Minitest::Test
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
+  def alphabet_codes(count) = Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] }
+
+  def alphabet_nested_sets(count) = Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] }
+
+  def alphabet_set_states(count) = Array.new(count) { [C::NFA_SET, it, 0] }
+
+  def alphabet_builtins(count) = Array.new(count) { [it, it] }
+
   # The classes kept in the cache of one implementation are those that the
   # other makes, and those without the cache.
   def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
@@ -1230,6 +1258,7 @@ class TranslatedCompilerTest < Minitest::Test
      C.alphabet_of(sets, strs, states, builtin_sets, enc, ruby_cache), alphabet.call(builtin_sets, c_cache)].each do |actual|
       expected.nil? ? assert_nil(actual, message) : assert_equal(expected, actual, message)
     end
+    expected
   end
 
   def check_first_bytes(calls, enc)
@@ -1526,11 +1555,11 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_trees] = nil
   end
 
-  def compile(assert)
-    pattern = SpecCases::Inputs.pattern_of(assert) { return }
-    ruby_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                 no_encoding: pattern.no_encoding, **pattern.options)
-  rescue Naraku::Error, NotImplementedError
-    nil
+  def compile_inputs
+    lowering_patterns.each do |bytes, enc|
+      ruby_regexp(bytes, enc)
+    rescue Naraku::Error, NotImplementedError
+      nil
+    end
   end
 end

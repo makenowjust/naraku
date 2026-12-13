@@ -12,6 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MAKEFLAGS: -j4
+
 jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.cc }})

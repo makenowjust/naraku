@@ -33,12 +33,14 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
     next run_watched(watchdog, env, *command, label: "the tests of #{dir}") if count <= 1
 
     log_dir = 'build/test-cruby'
-    mkdir_p log_dir
+    queue = File.join(log_dir, 'queue')
+    rm_rf queue
+    mkdir_p queue
+    queue_env = env.merge('NARAKU_TEST_QUEUE' => File.expand_path(queue))
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     logs = Array.new(count) do |i|
       log = File.join(log_dir, "part-#{i}.log")
-      shard_env = env.merge('NARAKU_TEST_SHARD' => "#{i}/#{count}")
-      watchdog.spawn(shard_env, *command, out: log, err: %i[child out], label: "the tests of #{dir} (#{log})")
+      watchdog.spawn(queue_env, *command, out: log, err: %i[child out], label: "the tests of #{dir} (#{log})")
       log
     end
     failed = logs.zip(watchdog.wait).count do |log, status|

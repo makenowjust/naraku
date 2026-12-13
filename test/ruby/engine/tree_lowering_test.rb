@@ -37,20 +37,13 @@ module EngineTreeLoweringTest
   end
 
   def test_random_patterns_in_encodings
-    counts = Hash.new(0)
-    [PatternGenerator.new(Random.new(5)), PatternGenerator.new(Random.new(6), strings: true)].each do |generator|
-      200.times do
-        source = generator.pattern
-        ENCODINGS.each do |enc|
-          bytes = source.encode(enc.name).b
-        rescue EncodingError
-          next
-        else
-          counts[check(bytes, enc, {})] += 1
-        end
-      end
-    end
-    assert_operator counts[:tree], :>, 800, counts.inspect
+    counts = random_pattern_counts(PatternGenerator.new(Random.new(5)))
+    assert_operator counts[:tree], :>, 400, counts.inspect
+  end
+
+  def test_random_patterns_of_strings_in_encodings
+    counts = random_pattern_counts(PatternGenerator.new(Random.new(6), strings: true))
+    assert_operator counts[:tree], :>, 400, counts.inspect
   end
 
   def test_nested_repetitions_take_linear_instructions
@@ -79,6 +72,21 @@ module EngineTreeLoweringTest
   end
 
   private
+
+  def random_pattern_counts(generator)
+    counts = Hash.new(0)
+    200.times do
+      source = generator.pattern
+      ENCODINGS.each do |enc|
+        bytes = source.encode(enc.name).b
+      rescue EncodingError
+        next
+      else
+        counts[check(bytes, enc, {})] += 1
+      end
+    end
+    counts
+  end
 
   # `:tree` where the pattern is lowered without the IR.
   def check(bytes, enc, options)
