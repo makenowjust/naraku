@@ -9,7 +9,7 @@
 #
 #     ucd_name NAME => CODES
 #
-# NAME is looked up in UTF-8 as it is written in the files (the loose matching
+# NAME is looked up in ASCII as it is written in the files (the loose matching
 # is in char_names.txt and test/c/char_names.c): a character (one code) or a
 # named sequence (several codes).
 

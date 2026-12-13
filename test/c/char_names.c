@@ -180,8 +180,7 @@ static void add_key(key_table_t* table, size_t* cap, const char* name, bool keep
 
 // The case files check the lookup of the names as written against the UCD.
 static bool exact_target(const char* name, nk_char_name_t* out) {
-  return nk_encoding_char_name_lookup(&nk_encoding_utf_8, NK_CHARSET_COMPAT, (const uint8_t*)name, strlen(name), out) ==
-         NK_SUCCESS;
+  return nk_char_name_lookup((const uint8_t*)name, strlen(name), out) == NK_SUCCESS;
 }
 
 // The codes after `codes_len` are not set.
@@ -263,7 +262,7 @@ static void check_against_keys(const key_table_t* table, const char* name, size_
   char* exact = test_xmalloc(n + 1);
   memcpy(exact, name, n);
   nk_char_name_t got;
-  nk_error_t err = nk_encoding_char_name_lookup(&nk_encoding_utf_8, NK_CHARSET_COMPAT, (const uint8_t*)exact, n, &got);
+  nk_error_t err = nk_char_name_lookup((const uint8_t*)exact, n, &got);
   free(exact);
 
   char key[NAME_MAX * 4];
@@ -439,8 +438,7 @@ static void test_pattern_ranges(const void* arg) {
       for (uint32_t code = first - 1; code <= last + 1; code++) {
         int n = snprintf(name, sizeof(name), "%s%04X", CHAR_NAME_PATTERN_KEYS[p], code);
         nk_char_name_t got;
-        nk_error_t err =
-          nk_encoding_char_name_lookup(&nk_encoding_utf_8, NK_CHARSET_COMPAT, (const uint8_t*)name, (size_t)n, &got);
+        nk_error_t err = nk_char_name_lookup((const uint8_t*)name, (size_t)n, &got);
         bool in = false;
         for (size_t s = CHAR_NAME_PATTERN_RANGE_STARTS[p]; s < CHAR_NAME_PATTERN_RANGE_STARTS[p + 1]; s++) {
           in = in || (code >= CHAR_NAME_PATTERN_RANGES[2 * s] && code <= CHAR_NAME_PATTERN_RANGES[2 * s + 1]);

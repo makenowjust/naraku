@@ -266,6 +266,8 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 
 bool ink_ranges_contain(const nk_ranges_t* ranges, uint32_t code);
 
+bool ink_name_to_ascii(nk_scheme_t scheme, const uint8_t* name, size_t n, uint8_t* out, size_t cap, size_t* out_len);
+
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
 nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges);
 size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);

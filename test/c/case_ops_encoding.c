@@ -399,32 +399,50 @@ static void op_has_same_as(case_call_t* call) {
   }
 }
 
-static void op_prop_name_in_pattern(case_call_t* call) {
-  ENC(0);
-  nk_charset_mode_t m;
-  if (!get_mode(call, "mode", &m)) {
-    return;
-  }
-  size_t name_len = strlen(call->args[1]);
-  const uint8_t* name = (const uint8_t*)call->args[1];
-  if (strchr(call->args[1], '\'') != NULL) {
-    name = case_bytes(call, call->args[1], &name_len);
+// Each byte of the token is a code, encoded in the encoding, or the byte itself without `enc`.
+static bool name_in_encoding(case_call_t* call, const char* token, const nk_encoding_t* enc, uint8_t* out, size_t cap, size_t* out_len) {
+  size_t name_len = strlen(token);
+  const uint8_t* name = (const uint8_t*)token;
+  if (strchr(token, '\'') != NULL) {
+    name = case_bytes(call, token, &name_len);
     if (name == NULL) {
-      return;
+      return false;
     }
   }
-  uint8_t bytes[128 * 4];
   size_t len = 0;
   for (size_t i = 0; i < name_len; i++) {
-    if (len + NK_SCHEME_MAX_CHAR_LEN > sizeof(bytes)) {
-      case_bad_input(call, "too long a name: %s", call->args[1]);
-      return;
+    if (len + NK_SCHEME_MAX_CHAR_LEN > cap) {
+      case_bad_input(call, "too long a name: %s", token);
+      return false;
     }
-    len += test_encode(enc->scheme, name[i], bytes + len, sizeof(bytes) - len);
+    if (enc == NULL) {
+      out[len++] = name[i];
+      continue;
+    }
+    size_t written = test_encode(enc->scheme, name[i], out + len, cap - len);
+    if (written == 0) {
+      case_bad_input(call, "a name not in the encoding: %s", token);
+      return false;
+    }
+    len += written;
   }
-  nk_pbuf_t name_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = bytes + len};
+  *out_len = len;
+  return true;
+}
+
+static void op_prop_name(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t m;
+  uint8_t bytes[128 * 4];
+  size_t len = 0;
+  if (!get_mode(call, "mode", &m) || !name_in_encoding(call, call->args[1], enc, bytes, sizeof(bytes), &len)) {
+    return;
+  }
+  uint8_t* exact = test_xmalloc(len + 1);
+  memcpy(exact, bytes, len);
   nk_prop_name_t prop;
-  nk_error_t err = ink_lookup_prop_name(enc, m, false, false, &name_buf, &prop);
+  nk_error_t err = nk_encoding_prop_name_lookup(enc, m, exact, len, &prop);
+  free(exact);
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }
 
@@ -687,7 +705,7 @@ static void op_string_prop_has(case_call_t* call) {
 //
 // ============================================================================
 
-// Returns NK_ERR_INTERNAL_ERROR for a token that is not bytes.
+// Returns NK_ERR_INTERNAL_ERROR for a token that is not bytes; `enc` NULL looks up the name in ASCII.
 static nk_error_t lookup_char_name(
   case_call_t* call,
   const char* token,
@@ -695,19 +713,16 @@ static nk_error_t lookup_char_name(
   nk_charset_mode_t m,
   nk_char_name_t* out
 ) {
-  size_t len = strlen(token);
-  const uint8_t* name = (const uint8_t*)token;
-  if (strchr(token, '\'') != NULL) {
-    name = case_bytes(call, token, &len);
-    if (name == NULL) {
-      return NK_ERR_INTERNAL_ERROR;
-    }
+  uint8_t bytes[256 * 4];
+  size_t len = 0;
+  if (!name_in_encoding(call, token, enc, bytes, sizeof(bytes), &len)) {
+    return NK_ERR_INTERNAL_ERROR;
   }
   // An allocation of the exact size, for the checkers of memory.
   uint8_t* exact = test_xmalloc(len + 1);
-  memcpy(exact, name, len);
+  memcpy(exact, bytes, len);
   memset(out, 0xA5, sizeof(*out));
-  nk_error_t err = nk_encoding_char_name_lookup(enc, m, exact, len, out);
+  nk_error_t err = enc == NULL ? nk_char_name_lookup(exact, len, out) : nk_encoding_char_name_lookup(enc, m, exact, len, out);
   free(exact);
   if (err == NK_SUCCESS) {
     size_t count = out->codes_len;
@@ -750,7 +765,7 @@ static void op_char_name(case_call_t* call) {
 
 static void op_ucd_name(case_call_t* call) {
   nk_char_name_t char_name;
-  nk_error_t err = lookup_char_name(call, call->args[0], &nk_encoding_utf_8, NK_CHARSET_COMPAT, &char_name);
+  nk_error_t err = lookup_char_name(call, call->args[0], NULL, NK_CHARSET_COMPAT, &char_name);
   char_name_result(call, err, &char_name, false);
 }
 
@@ -1626,7 +1641,7 @@ const case_op_t case_encoding_ops[] = {
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},
   {"has_same_as", 4, 4, op_has_same_as, "mode"},
-  {"prop_name_in_pattern", 2, 2, op_prop_name_in_pattern, "mode"},
+  {"prop_name", 2, 2, op_prop_name, "mode"},
   {"prop_kind", 2, 2, op_prop_kind, "mode"},
   {"prop_id", 1, 1, op_prop_id, ""},
   {"same_prop", 2, 2, op_same_prop, ""},

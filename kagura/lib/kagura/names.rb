@@ -64,8 +64,7 @@ module Kagura
 
     # `[:char, [code]]`, or `[:sequence, codes]`.
     def char_name(enc, mode, name, string_escapes:)
-      ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_NAME_IN_PATTERN
-      kind, codes = char_name_lookup(enc, mode, ascii)
+      kind, codes = char_name_lookup(enc, mode, name)
       raise Unresolved, Naraku::ErrorCode::STRING_ESCAPES_REQUIRED if kind == :sequence && !string_escapes
 
       [kind, codes]
@@ -77,8 +76,8 @@ module Kagura
       Naraku::ErrorCode::UNSUPPORTED_ENCODING => Naraku::ErrorCode::UNSUPPORTED_CHAR_NAME_IN_PATTERN,
     }.freeze
 
-    def char_name_lookup(enc, mode, ascii)
-      char_name = enc.char_name_lookup(ascii, mode:)
+    def char_name_lookup(enc, mode, name)
+      char_name = enc.char_name_lookup(name, mode:)
       [char_name.kind, char_name.codes]
     rescue Naraku::Error => e
       raise Unresolved, LOOKUP_ERRORS.fetch(e.code)

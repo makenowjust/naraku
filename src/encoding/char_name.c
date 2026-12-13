@@ -151,6 +151,19 @@ static bool lookup_unicode(const uint8_t* name, size_t n, uint32_t* out_codes, s
   return true;
 }
 
+nk_error_t nk_char_name_lookup(const uint8_t* name, size_t n, nk_char_name_t* out_char_name) {
+  uint32_t codes[CHAR_NAME_SEQUENCE_MAX_CODES];
+  size_t count;
+  bool sequence;
+  if (!lookup_unicode(name, n, codes, &count, &sequence)) {
+    return NK_ERR_INVALID_CHAR_NAME;
+  }
+  out_char_name->kind = sequence ? NK_CHAR_NAME_SEQUENCE : NK_CHAR_NAME_CHAR;
+  memcpy(out_char_name->codes, codes, count * sizeof(uint32_t));
+  out_char_name->codes_len = count;
+  return NK_SUCCESS;
+}
+
 nk_error_t nk_encoding_char_name_lookup(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -158,34 +171,36 @@ nk_error_t nk_encoding_char_name_lookup(
   size_t n,
   nk_char_name_t* out_char_name
 ) {
+  uint8_t ascii[256];
+  size_t len = 0;
+  if (!ink_name_to_ascii(enc->scheme, name, n, ascii, sizeof(ascii), &len)) {
+    return NK_ERR_INVALID_CHAR_NAME;
+  }
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   // A compat charset has no mapping to Unicode.
   if (!unicode_codes && m == NK_CHARSET_COMPAT) {
     return NK_ERR_UNSUPPORTED_ENCODING;
   }
-  uint32_t codes[CHAR_NAME_SEQUENCE_MAX_CODES];
-  size_t count;
-  bool sequence;
-  if (!lookup_unicode(name, n, codes, &count, &sequence)) {
-    return NK_ERR_INVALID_CHAR_NAME;
+  nk_char_name_t char_name;
+  nk_error_t err = nk_char_name_lookup(ascii, len, &char_name);
+  if (err != NK_SUCCESS) {
+    return err;
   }
   if (!unicode_codes) {
     const ink_charset_t* cs = enc->consistent_charset;
-    for (size_t i = 0; i < count; i++) {
+    for (size_t i = 0; i < char_name.codes_len; i++) {
       uint32_t code = INK_CHARSET_UNMAPPED;
       if (cs->kind == INK_CHARSET_KIND_UNICODE) {
-        code = codes[i] <= cs->max_code ? codes[i] : INK_CHARSET_UNMAPPED;
+        code = char_name.codes[i] <= cs->max_code ? char_name.codes[i] : INK_CHARSET_UNMAPPED;
       } else if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-        code = ink_charset_mapped_from_unicode(cs, codes[i]);
+        code = ink_charset_mapped_from_unicode(cs, char_name.codes[i]);
       }
       if (code == INK_CHARSET_UNMAPPED) {
         return NK_ERR_CHAR_NAME_NOT_IN_ENCODING;
       }
-      codes[i] = code;
+      char_name.codes[i] = code;
     }
   }
-  out_char_name->kind = sequence ? NK_CHAR_NAME_SEQUENCE : NK_CHAR_NAME_CHAR;
-  memcpy(out_char_name->codes, codes, count * sizeof(uint32_t));
-  out_char_name->codes_len = count;
+  *out_char_name = char_name;
   return NK_SUCCESS;
 }

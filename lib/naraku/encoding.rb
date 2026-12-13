@@ -45,6 +45,14 @@ module Naraku
       # :attr_reader: string_prop
       #
       # A value of `nk_string_prop_t`, or `nil`.
+
+      def self.from_ext(prop)
+        if prop[:kind] == C::PROP_NAME_CHAR
+          new(kind: :char, char_prop: prop[:char_prop], string_prop: nil)
+        else
+          new(kind: :string, char_prop: nil, string_prop: prop[:string_prop])
+        end
+      end
     end
 
     # The codes of the character or the named character sequence of a `\N{...}`
@@ -60,7 +68,11 @@ module Naraku
       ##
       # :attr_reader: codes
       #
-      # In the encoding.
+      # In the encoding, or in Unicode from `Naraku::Encoding.char_name_lookup`.
+
+      def self.from_ext(char_name)
+        new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: char_name[:codes])
+      end
     end
 
     # A code that folds to the first `folded_len` codes of the sequence given to
@@ -245,15 +257,21 @@ module Naraku
     def self.from_c(c_encoding) = BY_C_ENCODING.fetch(c_encoding)
 
     # The property of characters or of strings that the name `name` of
-    # `\p{...}` names (`nk_prop_name_lookup`). Raises `Naraku::Error` for an
-    # unknown name.
-    def self.prop_name_lookup(name)
-      prop = C.prop_name_lookup(name)
-      if prop[:kind] == C::PROP_NAME_CHAR
-        PropName.new(kind: :char, char_prop: prop[:char_prop], string_prop: nil)
-      else
-        PropName.new(kind: :string, char_prop: nil, string_prop: prop[:string_prop])
-      end
+    # `\p{...}` in ASCII names (`nk_prop_name_lookup`). Raises `Naraku::Error`
+    # for an unknown name.
+    def self.prop_name_lookup(name) = PropName.from_ext(C.prop_name_lookup(name))
+
+    # The characters that the name `name` of `\N{...}` in ASCII names, in
+    # Unicode (`nk_char_name_lookup`). Raises `Naraku::Error` for an unknown
+    # name.
+    def self.char_name_lookup(name) = CharName.from_ext(C.char_name_lookup(name))
+
+    # The property that the name `name` of `\p{...}` written in the encoding
+    # names, as `Naraku::Encoding.prop_name_lookup` finds it
+    # (`nk_encoding_prop_name_lookup`). Raises `Naraku::Error` also for a
+    # property that a pattern cannot name with the charset of `mode`.
+    def prop_name_lookup(name, mode: :compat)
+      PropName.from_ext(C.encoding_prop_name_lookup(@c_encoding, charset_mode(mode), name))
     end
 
     # How the charset of `mode` has the property of characters `prop`
@@ -283,12 +301,11 @@ module Naraku
       C.encoding_prop_ranges(@c_encoding, charset_mode(mode), prop, cache)
     end
 
-    # The characters that the name `name` of `\N{...}` names, with the charset
-    # of `mode` (`nk_encoding_char_name_lookup`). Raises `Naraku::Error` for
-    # a name that the charset cannot give.
+    # The characters that the name `name` of `\N{...}` written in the encoding
+    # names, with the charset of `mode` (`nk_encoding_char_name_lookup`).
+    # Raises `Naraku::Error` for a name that the charset cannot give.
     def char_name_lookup(name, mode: :compat)
-      char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
-      CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: char_name[:codes])
+      CharName.from_ext(C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name))
     end
 
     # How the charset of `mode` has the property of strings `string_prop`
