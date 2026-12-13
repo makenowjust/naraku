@@ -145,6 +145,10 @@ error that the encoding of a program may change, such as
 compiling, the pattern is made with its warnings and `*out_program` is NULL;
 `nk_program_new` of the encoding returns the error.
 
+With `out_program` NULL, it compiles no program: it returns the errors and
+the warnings that the checks of the pattern find, and not the errors of
+compiling a program, which `nk_program_new` returns.
+
 ## `nk_pattern_free`
 
 ```c
@@ -170,6 +174,15 @@ bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern);
 ```
 
 Returns whether the encoding of the pattern is fixed, by the options or by what the pattern writes.
+
+## `nk_pattern_may_have_program_errors`
+
+```c
+bool nk_pattern_may_have_program_errors(const nk_pattern_t* pattern);
+```
+
+Returns whether `nk_program_new` may return an error of the pattern, one that
+the encoding of a program may change, but not an error of the limits.
 
 ## `nk_pattern_matching_encoding`
 

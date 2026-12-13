@@ -845,6 +845,14 @@ pattern_matching_encoding(pattern, str_enc, ascii_only)
 
 [`nk_pattern_matching_encoding`](../../c/naraku/engine.md#nk_pattern_matching_encoding)
 
+### `.pattern_may_have_program_errors`
+
+```ruby
+pattern_may_have_program_errors(pattern)
+```
+
+[`nk_pattern_may_have_program_errors`](../../c/naraku/engine.md#nk_pattern_may_have_program_errors)
+
 ### `.pattern_new`
 
 ```ruby

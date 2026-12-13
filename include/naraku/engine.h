@@ -117,6 +117,10 @@ typedef struct {
  * `NK_ERR_COMPLEMENT_OF_STRINGS`, `NK_ERR_NOT_MEMOIZABLE` and the limits of
  * compiling, the pattern is made with its warnings and `*out_program` is NULL;
  * `nk_program_new` of the encoding returns the error.
+ *
+ * With `out_program` NULL, it compiles no program: it returns the errors and
+ * the warnings that the checks of the pattern find, and not the errors of
+ * compiling a program, which `nk_program_new` returns.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_pattern_new(
@@ -145,6 +149,13 @@ const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);
 /** Returns whether the encoding of the pattern is fixed, by the options or by what the pattern writes. */
 NARAKU_EXPORTED_FUNCTION
 bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern);
+
+/**
+ * Returns whether `nk_program_new` may return an error of the pattern, one that
+ * the encoding of a program may change, but not an error of the limits.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_pattern_may_have_program_errors(const nk_pattern_t* pattern);
 
 /**
  * Sets `*out_enc` to the encoding in which the pattern matches a string in
