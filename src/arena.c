@@ -175,11 +175,13 @@ static nk_error_t arena_new_chunk(ink_arena_t* arena, size_t min_cap) {
     cap = min_cap;
   }
 
-  if (cap > arena->size_limit || arena->size > arena->size_limit - cap) {
-    cap = min_cap;
-    if (cap > arena->size_limit || arena->size > arena->size_limit - cap) {
-      return NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED;
-    }
+  // A chunk takes at most the rest of the limit, so that the chunks never exceed it.
+  size_t rest = arena->size < arena->size_limit ? arena->size_limit - arena->size : 0;
+  if (min_cap > rest) {
+    return NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED;
+  }
+  if (cap > rest) {
+    cap = rest & ~(ARENA_ALIGN - 1);
   }
 
   if (cap > SIZE_MAX - sizeof(ink_arena_chunk_t)) {

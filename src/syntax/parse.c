@@ -26,8 +26,9 @@ static nk_error_t heap_array_reserve(ink_parser_t* parser, void** elems, size_t 
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   size_t added = (new_cap - *cap) * elem_size;
-  size_t used = parser->arena.size + ink_parser_heap_arrays_size(parser);
-  if (used > parser->arena.size_limit || added > parser->arena.size_limit - used) {
+  // The limit of the arena leaves out the bytes of these arrays.
+  ink_arena_t* arena = &parser->arena;
+  if (arena->size > arena->size_limit || added > arena->size_limit - arena->size) {
     return NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED;
   }
   void* grown = NARAKU_XREALLOC_SIZED(*elems, new_cap * elem_size, *cap * elem_size);
@@ -36,6 +37,7 @@ static nk_error_t heap_array_reserve(ink_parser_t* parser, void** elems, size_t 
   }
   *elems = grown;
   *cap = new_cap;
+  arena->size_limit -= added;
   return NK_SUCCESS;
 }
 

@@ -191,6 +191,13 @@ static inline void lower_uint32(uint32_t* limit, uint32_t value) {
   }
 }
 
+// The limit of the arena for the limit of all, as the arrays of the nodes and
+// the expressions take their bytes out of it.
+static inline size_t arena_limit_of(const ink_parser_t* parser, size_t limit) {
+  size_t heap = ink_parser_heap_arrays_size(parser);
+  return limit > heap ? limit - heap : 0;
+}
+
 static inline void lower_size(size_t* limit, size_t value) {
   if (value < *limit) {
     *limit = value;
@@ -220,7 +227,7 @@ void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setti
     case NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE:
       specified->max_parse_arena_size = (size_t)written_limit(again, specified->max_parse_arena_size, value);
       lower_size(&limits->max_parse_arena_size, (size_t)value);
-      lower_size(&parser->arena.size_limit, (size_t)value);
+      lower_size(&parser->arena.size_limit, arena_limit_of(parser, (size_t)value));
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE:
       specified->max_parse_stack_size = (size_t)written_limit(again, specified->max_parse_stack_size, value);
@@ -272,6 +279,8 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
 }
 
 void ink_parser_free_nodes(ink_parser_t* parser) {
+  size_t heap = ink_parser_heap_arrays_size(parser);
+  parser->arena.size_limit = parser->arena.size_limit > SIZE_MAX - heap ? SIZE_MAX : parser->arena.size_limit + heap;
   NARAKU_XFREE_SIZED(parser->nodes, parser->nodes_cap * sizeof(ink_parse_node_t));
   NARAKU_XFREE_SIZED(parser->class_exprs, parser->class_exprs_cap * sizeof(ink_parse_class_expr_t));
   parser->nodes = NULL;
