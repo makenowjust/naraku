@@ -190,49 +190,55 @@ static inline void lower_size(size_t* limit, size_t value) {
   }
 }
 
+static inline uint64_t written_limit(bool again, uint64_t previous, uint64_t value) {
+  return again && previous < value ? previous : value;
+}
+
 void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setting, uint64_t value) {
   nk_execution_settings_t* settings = &parser->execution_settings;
   nk_pattern_limits_t* specified = &settings->pattern_limits;
+  nk_match_limits_t* match_limits = &settings->match_limits;
   nk_pattern_limits_t* limits = &parser->limits;
+  bool again = (settings->specified & setting) != 0;
   settings->specified |= setting;
   switch (setting) {
     case NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND:
-      specified->max_interval_bound = (uint32_t)value;
+      specified->max_interval_bound = (uint32_t)written_limit(again, specified->max_interval_bound, value);
       lower_uint32(&limits->max_interval_bound, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_DEPTH:
-      specified->max_parse_depth = (uint32_t)value;
+      specified->max_parse_depth = (uint32_t)written_limit(again, specified->max_parse_depth, value);
       lower_uint32(&limits->max_parse_depth, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE:
-      specified->max_parse_arena_size = (size_t)value;
+      specified->max_parse_arena_size = (size_t)written_limit(again, specified->max_parse_arena_size, value);
       lower_size(&limits->max_parse_arena_size, (size_t)value);
       lower_size(&parser->arena.size_limit, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE:
-      specified->max_parse_stack_size = (size_t)value;
+      specified->max_parse_stack_size = (size_t)written_limit(again, specified->max_parse_stack_size, value);
       lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:
-      specified->max_nfa_size = (size_t)value;
+      specified->max_nfa_size = (size_t)written_limit(again, specified->max_nfa_size, value);
       lower_size(&limits->max_nfa_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE:
-      specified->max_dfa_cache_size = (size_t)value;
+      specified->max_dfa_cache_size = (size_t)written_limit(again, specified->max_dfa_cache_size, value);
       lower_size(&limits->max_dfa_cache_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE:
-      specified->max_pike_cache_size = (size_t)value;
+      specified->max_pike_cache_size = (size_t)written_limit(again, specified->max_pike_cache_size, value);
       lower_size(&limits->max_pike_cache_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
-      settings->match_limits.max_match_stack_size = (size_t)value;
+      match_limits->max_match_stack_size = (size_t)written_limit(again, match_limits->max_match_stack_size, value);
       break;
     case NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE:
-      settings->match_limits.max_memo_table_size = (size_t)value;
+      match_limits->max_memo_table_size = (size_t)written_limit(again, match_limits->max_memo_table_size, value);
       break;
     case NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS:
-      settings->match_limits.match_timeout_ns = value;
+      match_limits->match_timeout_ns = written_limit(again, match_limits->match_timeout_ns, value);
       break;
     case NK_EXECUTION_SETTING_MEMO_TABLE:
       settings->match_options.memo_table = (nk_memo_table_strategy_t)value;

@@ -2210,8 +2210,8 @@ class ParserTest < Minitest::Test
     assert_equal({ max_interval_bound: 10 }, settings)
     assert_equal defaults.with(max_interval_bound: 10), limits
     message, settings, limits =
-      settings_and_limits_at_error('(*max_interval_bound=10)(*max_parse_depth=1)(*max_parse_depth=2)a')
-    assert_equal 'duplicate execution setting (at span 44...64)', message
+      settings_and_limits_at_error('(*max_interval_bound=10)(*max_parse_depth=2)(*max_parse_depth=1)a)')
+    assert_equal 'unmatched close parenthesis (at span 65...66)', message
     assert_equal({ max_interval_bound: 10, max_parse_depth: 1 }, settings)
     assert_equal defaults.with(max_interval_bound: 10, max_parse_depth: 1), limits
   end
@@ -2248,20 +2248,21 @@ class ParserTest < Minitest::Test
     end
   end
 
-  def test_error_duplicate_execution_setting
-    message = 'duplicate execution setting'
+  def test_execution_settings_written_again
     first = '(*max_parse_depth=1)'
-    assert_parse_error("#{first}(*max_parse_depth=1)a", message, offset: 20, length: 20)
-    assert_parse_error("#{first}(*max_parse_depth=2)a", message, offset: 20, length: 20)
-    assert_parse_error("#{first}(*class_sets)(*max_parse_depth=2)a", message, offset: 33, length: 20)
-    assert_parse_error('(*timeout=1)(*timeout=0.5)a', message, offset: 12, length: 14)
-    assert_parse_error('(**max_memo_table_size=1)(**max_memo_table_size=1)a', message, offset: 25, length: 25)
-    assert_parse_error('(**max_nfa_size=1)(**max_nfa_size=2)a', message, offset: 18, length: 18)
-    assert_parse_error('(**no_backtrack)(*class_sets)(**no_backtrack)a', message, offset: 29, length: 16)
+    assert_equal({ max_parse_depth: 1 }, execution_settings_of("#{first}(*max_parse_depth=2)a"))
+    assert_equal({ max_parse_depth: 1 }, execution_settings_of("(*max_parse_depth=2)#{first}a"))
+    assert_equal({ max_parse_depth: 1 }, execution_settings_of("#{first}(*class_sets)(*max_parse_depth=2)a"))
+    message = 'parse depth limit exceeded'
+    assert_parse_error("#{first}(*max_parse_depth=2)a(b(c))", message, offset: 43, length: 1)
+    assert_parse_error("(*max_parse_depth=2)#{first}a(b(c))", message, offset: 43, length: 1)
+    assert_equal({ match_timeout_ns: 500_000_000 }, execution_settings_of('(*timeout=1)(*timeout=0.5)a'))
+    assert_equal({ match_timeout_ns: 500_000_000 }, execution_settings_of('(*timeout=0.5)(*timeout=1)a'))
+    assert_equal({ max_nfa_size: 1 }, execution_settings_of('(**max_nfa_size=1)(**max_nfa_size=2)a'))
+    assert_equal({ no_backtrack: true }, execution_settings_of('(**no_backtrack)(*class_sets)(**no_backtrack)a'))
+    assert_equal({ memo_table: :none }, execution_settings_of('(**memo_table=evict)(**memo_table=none)a'))
     settings = { max_parse_depth: 1, max_interval_bound: 1 }
     assert_equal settings, execution_settings_of("#{first}(*max_interval_bound=1)a")
-    settings = { no_backtrack: true, memo_table: :none }
-    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table=none)a')
   end
 
   def test_error_conflicting_execution_settings
@@ -2271,8 +2272,7 @@ class ParserTest < Minitest::Test
     assert_parse_error('(**no_backtrack)(*class_sets)(**foo)(**must_be_memoizable)[a]', message, offset: 36, length: 22)
     assert_parse_error('(**no_backtrack)(**must_be_memoizable)(*max_parse_depth=x)a', message, offset: 16, length: 22)
     assert_parse_error('(**no_backtrack)(**must_be_memoizable)(', message, offset: 16, length: 22)
-    message = 'duplicate execution setting'
-    assert_parse_error('(**no_backtrack)(**no_backtrack)(**must_be_memoizable)a', message, offset: 16, length: 16)
+    assert_parse_error('(**no_backtrack)(**no_backtrack)(**must_be_memoizable)a', message, offset: 32, length: 22)
     pattern = '(**no_backtrack)(?:(**must_be_memoizable)a)'
     assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
 
@@ -2316,9 +2316,7 @@ class ParserTest < Minitest::Test
     ['', 'off', 'Auto', 'keep-all', 'keep_alll', 'keep_al', 'evict ', '0', 'fast'].each do |value|
       assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
     end
-    message = 'duplicate execution setting'
-    pattern = '(**memo_table=none)(**memo_table=none)a'
-    assert_parse_error(pattern, message, offset: 19, length: 19)
+    assert_equal({ memo_table: :auto }, execution_settings_of('(**memo_table=none)(**memo_table=auto)a'))
     message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
     assert_parse_error('(*memo_table=auto)a', message, offset: 2, length: 10)
     pattern = '(?:(**memo_table=auto)a)'

@@ -164,7 +164,6 @@ typedef enum nk_error {
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /** A switch not at the head of the pattern or a group, or an execution setting not at the head of the pattern. */
   NK_ERR_MISPLACED_SWITCH = 443,
-  NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   /** A switch written as a setting of the implementation (e.g., `(**class_sets)`), or the reverse. */
   NK_ERR_WRONG_SWITCH_FORM = 445,
   /** `(**no_backtrack)` and `(**must_be_memoizable)` together. The span is the second one. */

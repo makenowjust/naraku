@@ -869,7 +869,8 @@ typedef struct {
 ```
 
 Structure representing the execution settings specified at the head of a
-pattern; the fields of the settings not in `specified` are 0. A limit
+pattern, a setting written again giving the smaller limit or the later way of
+matching; the fields of the settings not in `specified` are 0. A limit
 specified there can only lower the limit given to the pattern.
 
 ## `nk_parser_options_t`

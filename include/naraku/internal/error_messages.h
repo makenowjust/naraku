@@ -74,7 +74,6 @@
   X(NK_ERR_MISPLACED_SWITCH,                                                                                 \
     "misplaced switch: a feature switch goes at the head of the pattern or a group; "                        \
     "a limit or a `(**name)` setting only at the head of the whole pattern")                                 \
-  X(NK_ERR_DUPLICATE_EXECUTION_SETTING, "duplicate execution setting")                                       \
   X(NK_ERR_WRONG_SWITCH_FORM,                                                                                \
     "switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation")          \
   X(NK_ERR_CONFLICTING_EXECUTION_SETTINGS,                                                                   \

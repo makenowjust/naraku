@@ -233,9 +233,7 @@ static inline nk_error_t read_setting_switch(ink_parser_t* parser, const token_t
   } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
     report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
     return NK_SUCCESS;
-  } else if ((specified & setting) != 0) {
-    err = NK_ERR_DUPLICATE_EXECUTION_SETTING;
-  } else if ((setting & CONFLICTING_SETTINGS) != 0 && (specified & CONFLICTING_SETTINGS) != 0) {
+  } else if (((specified | setting) & CONFLICTING_SETTINGS) == CONFLICTING_SETTINGS) {
     err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
   } else {
     ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
