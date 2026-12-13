@@ -813,7 +813,6 @@ module Naraku
             sure = @sure[node] && sure_after
           end
         when Subroutine then first = @own[task.node] | @pass[task.node]
-        when Return then first = FirstBytes::ANYTHING
         when ReadSet, ReadFolded then first = @bits.set(task.ranges)
         when ReadStr, ReadTrie then first = @bits.str(task.bytes)
         when ReadNothing, EndCapture
@@ -822,7 +821,7 @@ module Naraku
         when EndAtomic, EndLook
           first = FirstBytes::ANYTHING
           sure = sure_after
-        when EndNegLook then first = FirstBytes::ANYTHING
+        when EndNegLook, Return then first = FirstBytes::ANYTHING
         when Goto
           first = @points[task.point].first_bytes
           sure = @points[task.point].sure

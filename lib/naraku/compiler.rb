@@ -89,9 +89,7 @@ module Naraku
       tree = checked_tree
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      if @tree_lowering && Pipeline.tree_lowering?(tree, settings)
-        return Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings)
-      end
+      return Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings) if @tree_lowering && Pipeline.tree_lowering?(tree, settings)
 
       Pipeline.compile(tree, enc, @encoding_cache, num_captures, settings)
     end

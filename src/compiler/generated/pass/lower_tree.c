@@ -1697,9 +1697,6 @@ static size_t ink_tree_lowering_new_frame(
         self->pass.items[task.as.subroutine.node]
       );
       break;
-    case INK_TREE_LOWERING_TASK_RETURN:
-      first = INK_FIRST_BYTES_ANYTHING;
-      break;
     case INK_TREE_LOWERING_TASK_READ_SET:
       first = ink_first_byte_sets_set(self->bits, task.as.read_set.ranges);
       break;
@@ -1723,6 +1720,7 @@ static size_t ink_tree_lowering_new_frame(
       sure = sure_after;
       break;
     case INK_TREE_LOWERING_TASK_END_NEG_LOOK:
+    case INK_TREE_LOWERING_TASK_RETURN:
       first = INK_FIRST_BYTES_ANYTHING;
       break;
     case INK_TREE_LOWERING_TASK_GOTO:
