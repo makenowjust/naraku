@@ -6,7 +6,7 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # In C, a stage (`%a{stage}`) runs in arenas of its own, and its result is
+  # In C, a stage (`%a{kikyo:stage}`) runs in arenas of its own, and its result is
   # copied into new arenas for its caller; the old arenas are freed after it.
   # So its caller calls it as a statement, reads after it no variable of the
   # old arenas, is not an instance method, and is not called from C.

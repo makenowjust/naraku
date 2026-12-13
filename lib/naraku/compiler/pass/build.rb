@@ -6,7 +6,7 @@ module Naraku
     # the depth of the tree takes no depth of calls.
     class Builder # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   %a{fields: group dir}
+      #   %a{kikyo:fields: group dir}
       #   type subroutine = [u32, direction]
 
       Build = Data.define(

@@ -10,10 +10,10 @@ module Naraku
     # unit below 0x80, and the bits from 0x80 for any other unit.
     class FirstBytes # :nodoc:
       # @rbs!
-      #   %a{bits: 257}
+      #   %a{kikyo:bits: 257}
       #   type byte_set = Integer
       #
-      #   %a{fields: fold_str fold}
+      #   %a{kikyo:fields: fold_str fold}
       #   type folded_str = [usize, usize]
 
       ALL_BYTES = (1 << 256) - 1 #: byte_set

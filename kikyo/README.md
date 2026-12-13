@@ -45,9 +45,9 @@ The available types are:
 
 - `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
 - an enum, `type kind = :ranges | :strings`;
-- a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{fields: prop mode}`;
+- a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
 - a union of Data classes, `type term = Goto | Split`;
-- a set of `N` bits, `%a{bits: N} type byte_set = Integer`;
+- a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
 - `T?`, except for `bool`, enums, sets of bits, `u64` and `i64`;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
@@ -74,7 +74,7 @@ The available types are:
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
 - `a.clear` is allowed only on a collection that nothing else may still hold.
-- A method annotated `#: %a{stage} (Tree tree) -> IR` is a stage of the compilation.
+- A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
   It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
 
 ## Generated C

@@ -328,14 +328,14 @@ module Kikyo
         end
         Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
       when RBS::Types::ClassInstance
-        width = annotation(rbs, 'bits') or return resolve_type(type, ns, file, line)
+        width = annotation(rbs, 'kikyo:bits') or return resolve_type(type, ns, file, line)
         raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
-        raise Error.new(file.path, line, "the bits of #{name} are a positive number: %a{bits: N}") unless width.match?(/\A[1-9]\d*\z/)
+        raise Error.new(file.path, line, "the bits of #{name} are a positive number: %a{kikyo:bits: N}") unless width.match?(/\A[1-9]\d*\z/)
 
         Types::Bits.new(name:, c: "#{c_base}_t", stem: c_base, width: Integer(width), doc:)
       when RBS::Types::Tuple
-        fields = annotation(rbs, 'fields')&.split
-        raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{fields: NAME...} (#{name})") unless fields&.size == type.types.size
+        fields = annotation(rbs, 'kikyo:fields')&.split
+        raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{kikyo:fields: NAME...} (#{name})") unless fields&.size == type.types.size
 
         types = type.types.map { resolve_type(it, ns, file, line) }
         Types::Tuple.new(name:, c: "#{c_base}_t", stem: c_base, fields: fields.map(&:to_sym), types:, doc:)
@@ -557,7 +557,7 @@ module Kikyo
         else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
         end
       method_type, strings = method_type(file, node, annotations)
-      stage = strings.include?('stage')
+      stage = strings.include?('kikyo:stage')
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
@@ -621,7 +621,7 @@ module Kikyo
       raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
       strings = types[0].annotations.map { it.string.strip }
-      unknown = strings.reject { it == 'stage' || it.start_with?('kikyo:c:') }
+      unknown = strings.reject { it == 'kikyo:stage' || it.start_with?('kikyo:c:') }
       raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
 
       [types[0].method_type, strings]
@@ -714,6 +714,9 @@ module Kikyo
         line = block.start_line + decl.location.start_line
         raise Error.new(file.path, line, 'an @rbs! block of the subset declares types (type NAME = TYPE)') unless decl.is_a?(RBS::AST::Declarations::TypeAlias)
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
+
+        unknown = decl.annotations.map(&:string).reject { it.start_with?('kikyo:bits:', 'kikyo:fields:') }
+        raise Error.new(file.path, line, "an annotation out of the subset of a type: %a{#{unknown.first}}") unless unknown.empty?
 
         ns.aliases[decl.name.name] = [ns, file, decl, line]
       end

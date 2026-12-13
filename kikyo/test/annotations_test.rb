@@ -99,6 +99,10 @@ class AnnotationsTest < Minitest::Test
       "#: %a(kikyo:c: ink_x) %a(kikyo:c: ink_y) () -> u32\ndef g = 0\n" => [2, 'the C of g is one function: %a(kikyo:c: NAME)'],
       "#: [T] (Array[T] a) -> usize\ndef g(a) = a.size\n" => [2, 'g has type variables, which only a method of %a(kikyo:c: NAME) has'],
       "#: %a(inline) () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{inline}'],
+      "#: %a{stage} () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{stage}'],
+      "# @rbs!\n#   %a{bits: 3}\n#   type small = Integer\n" => [3, 'an annotation out of the subset of a type: %a{bits: 3}'],
+      "# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n" =>
+        [3, 'an annotation out of the subset of a type: %a{fields: low high}'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
@@ -122,7 +126,7 @@ class AnnotationsTest < Minitest::Test
       module Naraku
         class Compiler
           # @rbs!
-          #   %a{fields: first last}
+          #   %a{kikyo:fields: first last}
           #   type code_range = [u32, u32]
 
       #{indent.call(RUNTIME, 4)}

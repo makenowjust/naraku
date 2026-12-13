@@ -7,20 +7,20 @@ module Naraku
     module Alphabet # :nodoc:
       # @rbs!
       #   # The argument of SPLIT is the state after `next`.
-      #   %a{fields: op arg next}
+      #   %a{kikyo:fields: op arg next}
       #   type nfa_state = [Internal::nfa_op_t, u32, u32]
       #
       #   # `ranges` are pairs of a first code and a class, up to the next first code.
-      #   %a{fields: num_classes invalid end final_newline ranges}
+      #   %a{kikyo:fields: num_classes invalid end final_newline ranges}
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #
-      #   %a{fields: first klass}
+      #   %a{kikyo:fields: first klass}
       #   type class_range = [u32, u32]
       #
-      #   %a{fields: in_sets code}
+      #   %a{kikyo:fields: in_sets code}
       #   type class_key = [Array[bool], usize]
       #
-      #   %a{bits: 64}
+      #   %a{kikyo:bits: 64}
       #   type builtin_bits = Integer
 
       # The transitions of a state of the DFA are an array by the classes.

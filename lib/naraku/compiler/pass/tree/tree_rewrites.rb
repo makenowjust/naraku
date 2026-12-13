@@ -6,7 +6,7 @@ module Naraku
     class TreeRewrites # :nodoc:
       # @rbs!
       #   # `node` gives its contents, upper bound and kind.
-      #   %a{fields: node min}
+      #   %a{kikyo:fields: node min}
       #   type repetition = [usize, u32]
 
       # An entry for each byte, and one for the end of the string.

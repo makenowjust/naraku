@@ -232,7 +232,7 @@ module Naraku
 
       class Reader
         # @rbs!
-        #   %a{fields: expr_end node}
+        #   %a{kikyo:fields: expr_end node}
         #   type operation = [usize, usize]
 
         # @rbs @tree: Tree

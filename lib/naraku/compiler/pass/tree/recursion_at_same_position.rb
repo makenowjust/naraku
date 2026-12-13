@@ -26,10 +26,10 @@ module Naraku
       )
 
       # @rbs!
-      #   %a{fields: index dir reading}
+      #   %a{kikyo:fields: index dir reading}
       #   type visit = [usize, direction, Reading]
       #
-      #   %a{fields: key next}
+      #   %a{kikyo:fields: key next}
       #   type cursor = [usize, usize]
 
       # @rbs @tree: Tree
