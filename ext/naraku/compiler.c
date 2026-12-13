@@ -455,7 +455,7 @@ static VALUE names(VALUE enc, VALUE method, VALUE query) {
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 static VALUE bytes_of_flat(const uint8_t* bytes, size_t len) {
-  return rb_str_new((const char*)bytes, (long)len);
+  return rb_obj_freeze(rb_str_new((const char*)bytes, (long)len));
 }
 
 // The Hashes of `Naraku::Internal.parse_result_flat_nodes`, with the fields of the structs but the lengths of the
@@ -467,7 +467,7 @@ static VALUE flat_node_to_ruby(const ink_flat_node_t* node) {
   SET(h, "buf", bytes_of_flat(node->buf, node->buf_len));
   SET(h, "lower_bound", UINT2NUM(node->lower_bound));
   SET(h, "capture_num", UINT2NUM(node->capture_num));
-  SET(h, "capture_nums", naraku_c_codes_new(node->capture_nums, node->capture_nums_len));
+  SET(h, "capture_nums", rb_obj_freeze(naraku_c_codes_new(node->capture_nums, node->capture_nums_len)));
   SET(h, "has_empty_string", NK_RBOOL(node->has_empty_string));
   SET(h, "has_depth", NK_RBOOL(node->has_depth));
   SET(h, "has_upper_bound", NK_RBOOL(node->has_upper_bound));
@@ -494,7 +494,7 @@ static VALUE flat_node_to_ruby(const ink_flat_node_t* node) {
   SET(h, "target_capture_num", UINT2NUM(node->target_capture_num));
   SET(h, "capture_entry_index", SIZET2NUM(node->capture_entry_index));
   SET(h, "has_flags", NK_RBOOL(node->has_flags));
-  return h;
+  return rb_obj_freeze(h);
 }
 
 static VALUE flat_class_expr_to_ruby(const ink_flat_class_expr_t* expr) {
@@ -511,7 +511,7 @@ static VALUE flat_class_expr_to_ruby(const ink_flat_class_expr_t* expr) {
   SET(h, "name_length", SIZET2NUM(expr->name_length));
   SET(h, "span_offset", SIZET2NUM(expr->span_offset));
   SET(h, "span_length", SIZET2NUM(expr->span_length));
-  return h;
+  return rb_obj_freeze(h);
 }
 
 static VALUE c_internal_parse_result_flat_nodes(VALUE self, VALUE result) {
@@ -523,7 +523,7 @@ static VALUE c_internal_parse_result_flat_nodes(VALUE self, VALUE result) {
     rb_ary_push(ary, flat_node_to_ruby(&nodes[i]));
   }
   RB_GC_GUARD(result);
-  return ary;
+  return rb_obj_freeze(ary);
 }
 
 static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) {
@@ -535,7 +535,7 @@ static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) 
     rb_ary_push(ary, flat_class_expr_to_ruby(&exprs[i]));
   }
   RB_GC_GUARD(result);
-  return ary;
+  return rb_obj_freeze(ary);
 }
 
 // The flat nodes of the parse result `result`, a `Naraku::C::ParseResult`.

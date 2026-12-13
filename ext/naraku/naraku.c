@@ -79,7 +79,7 @@ VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold) {
   VALUE h = rb_hash_new();
   rb_hash_aset(h, ID2SYM(rb_intern("kind")), INT2FIX(case_fold.kind));
   rb_hash_aset(h, ID2SYM(rb_intern("locale")), INT2FIX(case_fold.locale));
-  return h;
+  return rb_obj_freeze(h);
 }
 
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len) {
