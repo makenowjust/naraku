@@ -8,13 +8,17 @@ module Naraku
       # @rbs @tree: Tree
       # @rbs @groups: Array[bool]
       # @rbs @nodes: Array[bool]
+      # @rbs @reads_groups: bool
 
       #: (Tree tree) -> void
       def initialize(tree)
         @tree = tree
         # The least fixed point, from no groups.
         @groups = Array.new(tree.groups.size, false)
+        @reads_groups = false
         @nodes = nodes_nullable
+        return unless @reads_groups
+
         @nodes = nodes_nullable while add_groups
       end
 
@@ -44,6 +48,7 @@ module Naraku
         nodes.size.times do |k|
           i = nodes.size - 1 - k
           node = nodes[i]
+          @reads_groups = true if node.type == C::NODE_TYPE_BACK_REF || node.type == C::NODE_TYPE_CALL # rubocop:disable Style/MultipleComparison
           nullable[i] =
             case node.type
             when C::NODE_TYPE_LITERAL then node.buf.empty?
