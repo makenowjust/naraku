@@ -103,6 +103,7 @@
   X(NK_ERR_INVALID_CASE_FOLD, "invalid mode or locale of case folding")                                      \
   X(NK_ERR_INVALID_NORMALIZATION_FORM, "invalid normalization form")                                         \
   X(NK_ERR_INVALID_PROGRAM, "invalid program of the matching")                                               \
+  X(NK_ERR_INVALID_PARSE_RESULT, "parse result of a failed parse")                                           \
   X(NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, "the matching used more stack than its limit")                        \
   X(NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, "the matching used more memo table than its limit")                    \
   X(NK_ERR_MATCH_TIMEOUT, "the matching ran longer than its timeout")                                        \

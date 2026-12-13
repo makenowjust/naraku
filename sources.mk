@@ -72,6 +72,7 @@ NARAKU_LIGHT_PARSER_SOURCES = \
 	src/syntax/pbuf.c
 
 NARAKU_SYNTAX_SOURCES = \
+	src/syntax/nodes.c \
 	src/syntax/parse.c \
 	src/syntax/postprocess.c
 
