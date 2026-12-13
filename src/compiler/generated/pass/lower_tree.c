@@ -484,7 +484,10 @@ void ink_tree_lowering_init(
   self->num_places = 0;
   self->prefilter = ink_prefilter_none();
   self->children = (ink_usize_array_t){NULL, 0, 0};
-  ink_tree_lowering_frame_array_init_capacity(compiler, arena, &self->frames, n);
+  // Patterns make about one and a half frames for each node, and the frame of the match.
+  INK_ASSERT(n <= SIZE_MAX - n / 2);
+  INK_ASSERT(n + n / 2 <= SIZE_MAX - 1);
+  ink_tree_lowering_frame_array_init_capacity(compiler, arena, &self->frames, n + n / 2 + 1);
   ink_tree_lowering_point_array_init_capacity(compiler, arena, &self->points, n);
   self->loops = (ink_tree_lowering_loop_array_t){NULL, 0, 0};
   self->pending = (ink_usize_array_t){NULL, 0, 0};

@@ -240,7 +240,8 @@ module Naraku
         @num_places = 0
         @prefilter = Prefilter.none
         @children = []
-        @frames = Runtime.array_with_capacity(n)
+        # Patterns make about one and a half frames for each node, and the frame of the match.
+        @frames = Runtime.array_with_capacity(n + (n / 2) + 1)
         @points = Runtime.array_with_capacity(n)
         @loops = []
         @pending = []
