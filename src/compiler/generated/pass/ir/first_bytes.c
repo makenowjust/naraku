@@ -337,6 +337,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
     self->bits,
     self->ir->fold_strs->items[fold_str],
     charset_mode,
-    case_fold
+    &case_fold
   );
 }

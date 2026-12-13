@@ -9,7 +9,7 @@ static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_flat_node_t node
+  const ink_flat_node_t* node
 );
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type);
 static void ink_pattern_checks_check_recursion(
@@ -51,11 +51,11 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_pattern_checks_warning_array_t* returned = NULL;
-  ink_flat_class_expr_t expr = (ink_flat_class_expr_t){0};
+  const ink_flat_class_expr_t* expr = NULL;
   ink_pattern_checks_warning_array_t* warnings = ink_pattern_checks_warning_array_new(compiler, arena);
   for (size_t i = 0; i < self->nodes->len; i++) {
-    ink_flat_node_t node = self->nodes->items[i];
-    if (node.type != NK_NODE_TYPE_CHAR_CLASS) {
+    const ink_flat_node_t* node = &self->nodes->items[i];
+    if (node->type != NK_NODE_TYPE_CHAR_CLASS) {
       continue;
     }
     ink_usize_array_t* found = ink_char_sets_duplicates(compiler, arena, self->char_sets, i);
@@ -64,23 +64,23 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
     size_t c = 0;
     while (d < found->len || c < complements->len) {
       if (c == complements->len || (d < found->len && found->items[d] <= complements->items[c])) {
-        expr = self->exprs->items[found->items[d]];
+        expr = &self->exprs->items[found->items[d]];
         ink_pattern_checks_warning_array_room(compiler, arena, warnings);
         warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
           .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
-          .offset = expr.span_offset,
-          .length = expr.span_length,
+          .offset = expr->span_offset,
+          .length = expr->span_length,
         };
         warnings->len++;
         INK_ASSERT(d <= SIZE_MAX - 1);
         d += 1;
       } else {
-        expr = self->exprs->items[complements->items[c]];
+        expr = &self->exprs->items[complements->items[c]];
         ink_pattern_checks_warning_array_room(compiler, arena, warnings);
         warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
           .warning = NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
-          .offset = expr.span_offset,
-          .length = expr.span_length,
+          .offset = expr->span_offset,
+          .length = expr->span_length,
         };
         warnings->len++;
         INK_ASSERT(c <= SIZE_MAX - 1);
@@ -104,14 +104,14 @@ static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_
 static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   size_t lookaround_end = 0;
   for (size_t i = 0; i < self->nodes->len; i++) {
-    ink_flat_node_t node = self->nodes->items[i];
+    const ink_flat_node_t* node = &self->nodes->items[i];
     if (i < lookaround_end) {
       bool reaches_keep = ink_pattern_checks_reaches_keep(compiler, arena, self, node);
       if (reaches_keep) {
-        ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length);
+        ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node->span_offset, node->span_length);
       }
-    } else if (node.type == NK_NODE_TYPE_ASSERTION && ink_pattern_checks_lookaround(node.assertion_type)) {
-      lookaround_end = node.subtree_end;
+    } else if (node->type == NK_NODE_TYPE_ASSERTION && ink_pattern_checks_lookaround(node->assertion_type)) {
+      lookaround_end = node->subtree_end;
     }
   }
 }
@@ -120,19 +120,19 @@ static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_flat_node_t node
+  const ink_flat_node_t* node
 ) {
-  if (node.type == NK_NODE_TYPE_KEEP) {
+  if (node->type == NK_NODE_TYPE_KEEP) {
     return true;
   }
-  bool both = node.type == NK_NODE_TYPE_CALL;
+  bool both = node->type == NK_NODE_TYPE_CALL;
   if (both) {
     bool keep_reachable = ink_flat_nodes_keep_reachable(
       compiler,
       arena,
       self->nodes,
       self->groups,
-      ink_pattern_checks_call_target(self, node.capture_num)
+      ink_pattern_checks_call_target(self, node->capture_num)
     );
     both = keep_reachable;
   }
@@ -161,8 +161,8 @@ static void ink_pattern_checks_check_recursion(
   if (call == SIZE_MAX) {
     return;
   }
-  ink_flat_node_t node = self->nodes->items[call];
-  ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length);
+  const ink_flat_node_t* node = &self->nodes->items[call];
+  ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node->span_offset, node->span_length);
 }
 
 /**
@@ -171,45 +171,45 @@ static void ink_pattern_checks_check_recursion(
 static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_class_expr_t expr = (ink_flat_class_expr_t){0};
+  const ink_flat_class_expr_t* expr = NULL;
   for (size_t i = 0; i < self->nodes->len; i++) {
-    ink_flat_node_t node = self->nodes->items[i];
-    switch (node.type) {
+    const ink_flat_node_t* node = &self->nodes->items[i];
+    switch (node->type) {
       case NK_NODE_TYPE_CHAR_PROP:
       {
-        expr = self->exprs->items[node.expr];
-        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+        expr = &self->exprs->items[node->expr];
+        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
         ink_names_prop(
           compiler,
           arena,
           self->names,
           name,
-          expr.name_offset,
-          expr.name_length,
-          node.charset_mode,
-          node.class_sets,
-          node.string_escapes
+          expr->name_offset,
+          expr->name_length,
+          node->charset_mode,
+          node->class_sets,
+          node->string_escapes
         );
         break;
       }
       case NK_NODE_TYPE_CHAR_NAME:
       {
-        expr = self->exprs->items[node.expr];
-        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+        expr = &self->exprs->items[node->expr];
+        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
         ink_names_char_name(
           compiler,
           scratch,
           self->names,
           name_2,
-          expr.name_offset,
-          expr.name_length,
-          node.charset_mode,
-          node.string_escapes
+          expr->name_offset,
+          expr->name_length,
+          node->charset_mode,
+          node->string_escapes
         );
         break;
       }
       case NK_NODE_TYPE_CHAR_CLASS:
-        ink_char_sets_check_names(compiler, arena, self->char_sets, i, node.class_sets);
+        ink_char_sets_check_names(compiler, arena, self->char_sets, i, node->class_sets);
         break;
       default:
         break;

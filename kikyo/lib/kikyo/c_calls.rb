@@ -38,7 +38,7 @@ module Kikyo
         Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
-        member = base ? "#{operand(base, PRIMARY)}->" : "#{operand(value(ir.base), PRIMARY)}."
+        member = base ? "#{operand(base, PRIMARY)}->" : dot(value(ir.base))
         length = ir.len_field ? "#{member}#{ir.len_field}" : ir.length.to_s
         Call.new(array_fn(ir.type, ir.view? ? :view : :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
       end
@@ -54,7 +54,7 @@ module Kikyo
 
         expr = value(arg)
         next text(expr.pointer) if expr.is_a?(Deref)
-        next text("&#{expr.flat}", UNARY) if arg.is_a?(IR::LocalRef)
+        next text("&#{expr.flat}", UNARY) if arg.is_a?(IR::LocalRef) || (arg.is_a?(IR::Element) && arg.type.extern)
 
         text("&#{save_value(Kikyo.snake(arg.type.short_name), arg.type, expr)}", UNARY)
       end

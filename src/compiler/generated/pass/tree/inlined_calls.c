@@ -38,8 +38,8 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
   }
   ink_bool_array_t* recursive = ink_inlined_calls_recursive_calls(compiler, scratch, self);
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_flat_node_t node = nodes->items[i];
-    if (node.type == NK_NODE_TYPE_CALL && !recursive->items[i]) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_CALL && !recursive->items[i]) {
       inlined->items[i] = true;
     }
   }
@@ -54,12 +54,12 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
   size_t added = value - nodes->items[0].subtree_end;
   ink_bool_array_t* counted = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_flat_node_t node = nodes->items[i];
-    if (node.type != NK_NODE_TYPE_CALL || inlined->items[i] || counted->items[node.capture_num]) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type != NK_NODE_TYPE_CALL || inlined->items[i] || counted->items[node->capture_num]) {
       continue;
     }
-    counted->items[node.capture_num] = true;
-    size_t group = self->groups->items[node.capture_num];
+    counted->items[node->capture_num] = true;
+    size_t group = self->groups->items[node->capture_num];
     size_t expanded_size_2 = ink_inlined_calls_expanded_size(compiler, arena, self, group, inlined, sizes);
     INK_ASSERT(nodes->items[group].subtree_end >= group);
     size_t value_2 = expanded_size_2;
@@ -90,15 +90,15 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_arena_t* arena, 
   ink_bool_array_t* searched = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   ink_bool_array_t* reached = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
   for (size_t j = 0; j < nodes->len; j++) {
-    ink_flat_node_t node = nodes->items[j];
-    if (node.type != NK_NODE_TYPE_CALL || searched->items[node.capture_num]) {
+    const ink_flat_node_t* node = &nodes->items[j];
+    if (node->type != NK_NODE_TYPE_CALL || searched->items[node->capture_num]) {
       continue;
     }
-    searched->items[node.capture_num] = true;
-    ink_inlined_calls_mark_reached(compiler, arena, self, node.capture_num, reached);
+    searched->items[node->capture_num] = true;
+    ink_inlined_calls_mark_reached(compiler, arena, self, node->capture_num, reached);
     for (size_t i = 0; i < nodes->len; i++) {
-      ink_flat_node_t other = nodes->items[i];
-      if (other.type == NK_NODE_TYPE_CALL && other.capture_num == node.capture_num && reached->items[i]) {
+      const ink_flat_node_t* other = &nodes->items[i];
+      if (other->type == NK_NODE_TYPE_CALL && other->capture_num == node->capture_num && reached->items[i]) {
         recursive->items[i] = true;
       }
       reached->items[i] = false;

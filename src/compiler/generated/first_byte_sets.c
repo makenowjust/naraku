@@ -49,7 +49,7 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
   ink_first_byte_sets_t* self,
   ink_u32_array_t* codes,
   nk_charset_mode_t charset_mode,
-  nk_case_fold_t case_fold
+  const nk_case_fold_t* case_fold
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);

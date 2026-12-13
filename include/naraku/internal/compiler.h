@@ -13666,7 +13666,7 @@ ink_u32_array_t* ink_case_folds_fold(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13679,7 +13679,7 @@ ink_u32_array_t* ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13691,7 +13691,7 @@ ink_u32_array_t* ink_case_folds_fold_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13699,7 +13699,7 @@ ink_u32_array_t* ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13707,7 +13707,7 @@ ink_u32_array_t* ink_case_folds_simple_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13720,7 +13720,7 @@ ink_u32_array_t* ink_case_folds_class_of(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13735,7 +13735,7 @@ bool ink_case_folds_folded_from_others(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13746,7 +13746,7 @@ ink_u32_array_array_t* ink_case_folds_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13755,7 +13755,7 @@ ink_u32_array_t* ink_case_folds_folding_to(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   ink_u32_array_t* folded,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 
@@ -13807,7 +13807,7 @@ uint32_t ink_names_range_end(
  */
 ink_usize_array_t* ink_flat_nodes_groups_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_flat_node_array_t* nodes);
 
-uint64_t ink_flat_nodes_upper_bound(ink_flat_node_t node);
+uint64_t ink_flat_nodes_upper_bound(const ink_flat_node_t* node);
 
 bool ink_flat_nodes_sets_groups(ink_flat_node_array_t* nodes, size_t index);
 
@@ -14393,7 +14393,7 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
   ink_first_byte_sets_t* self,
   ink_u32_array_t* codes,
   nk_charset_mode_t charset_mode,
-  nk_case_fold_t case_fold
+  const nk_case_fold_t* case_fold
 );
 
 /**

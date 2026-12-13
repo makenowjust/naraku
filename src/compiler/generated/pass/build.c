@@ -259,17 +259,17 @@ static void ink_builder_find_called_groups(ink_builder_t* self) {
     return;
   }
   for (size_t i = 0; i < self->nodes->len; i++) {
-    ink_flat_node_t node = self->nodes->items[i];
-    if (node.type == NK_NODE_TYPE_CALL && !self->inlined->items[i]) {
-      self->called.items[node.capture_num] = true;
+    const ink_flat_node_t* node = &self->nodes->items[i];
+    if (node->type == NK_NODE_TYPE_CALL && !self->inlined->items[i]) {
+      self->called.items[node->capture_num] = true;
     }
   }
 }
 
 static void ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   for (size_t i = 0; i < self->nodes->len; i++) {
-    ink_flat_node_t node = self->nodes->items[i];
-    if (!(node.class_sets && (node.type == NK_NODE_TYPE_CHAR_CLASS || node.type == NK_NODE_TYPE_CHAR_PROP))) {
+    const ink_flat_node_t* node = &self->nodes->items[i];
+    if (!(node->class_sets && (node->type == NK_NODE_TYPE_CHAR_CLASS || node->type == NK_NODE_TYPE_CHAR_PROP))) {
       continue;
     }
     ink_class_set_t* set =
@@ -403,11 +403,11 @@ ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* se
 static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_node_t node = self->nodes->items[i];
-  switch (node.type) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node.buf, node.buf_len);
+      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
       ink_builder_build_literal(compiler, arena, self, i, buf);
       break;
     }
@@ -428,7 +428,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       ink_builder_build_char_set(compiler, arena, self, i);
       break;
     case NK_NODE_TYPE_DOT:
-      if (node.allows_newline) {
+      if (node->allows_newline) {
         ink_builder_read_any(compiler, arena, self, self->block);
       } else {
         ink_builder_add_read(
@@ -465,7 +465,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       break;
     case NK_NODE_TYPE_CAPTURE:
       if (ink_builder_nested_call(self, i)) {
-        ink_builder_call_subroutine(compiler, arena, self, node.capture_num);
+        ink_builder_call_subroutine(compiler, arena, self, node->capture_num);
       } else {
         ink_builder_build_capture(compiler, arena, self, i);
       }
@@ -578,12 +578,12 @@ leave:
 }
 
 static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  ink_flat_node_t node = self->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   return ink_ir_fold(
     compiler,
     arena,
     self->ir,
-    (ink_ir_fold_t){.charset_mode = node.charset_mode, .kind = node.case_fold.kind, .locale = node.case_fold.locale}
+    (ink_ir_fold_t){.charset_mode = node->charset_mode, .kind = node->case_fold.kind, .locale = node->case_fold.locale}
   );
 }
 
@@ -665,8 +665,8 @@ static void ink_builder_read_fold_str(
 static void ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_node_t node = self->nodes->items[i];
-  if (node.class_sets) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  if (node->class_sets) {
     ink_builder_read_sequences(
       compiler,
       arena,
@@ -678,7 +678,7 @@ static void ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* ar
     );
   } else {
     ink_range_array_t* ranges = NULL;
-    if (node.ignore_case) {
+    if (node->ignore_case) {
       ink_char_sets_char_set_t char_set = ink_char_sets_ignore_case(compiler, arena, self->char_sets, i);
       ranges = char_set.singles;
       ink_u32_array_array_t* sequences = char_set.sequences;
@@ -879,8 +879,8 @@ static void ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* are
 }
 
 static void ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  ink_flat_node_t node = self->nodes->items[i];
-  switch (node.assertion_type) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  switch (node->assertion_type) {
     case NK_ASSERTION_TYPE_BEGIN_OF_LINE:
       ink_ir_add_op(
         compiler,
@@ -939,10 +939,10 @@ static void ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* a
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
     {
       ink_range_array_t* word_2 =
-        ink_char_sets_word(compiler, arena, self->char_sets, node.charset_mode, node.is_ascii_only);
+        ink_char_sets_word(compiler, arena, self->char_sets, node->charset_mode, node->is_ascii_only);
       size_t word = ink_ir_set(compiler, arena, self->ir, word_2);
       ink_ir_op_t op = (ink_ir_op_t){0};
-      if (node.assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {
+      if (node->assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {
         op = (ink_ir_op_t){.tag = INK_IR_OP_WORD_BOUNDARY, .as.word_boundary.set = word};
       } else {
         op = (ink_ir_op_t){.tag = INK_IR_OP_NOT_WORD_BOUNDARY, .as.not_word_boundary.set = word};
@@ -1442,13 +1442,13 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t fold = 0;
-  ink_flat_node_t node = self->nodes->items[i];
-  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node.capture_nums, node.capture_nums_len);
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
-  if (node.has_depth) {
+  if (node->has_depth) {
     uint32_t level = ink_builder_level_of(self, i);
-    if (node.ignore_case) {
+    if (node->ignore_case) {
       fold = ink_builder_fold_of(compiler, arena, self, i);
       ink_builder_add_read(
         compiler,
@@ -1486,7 +1486,7 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
         }
       );
     }
-  } else if (node.ignore_case) {
+  } else if (node->ignore_case) {
     fold = ink_builder_fold_of(compiler, arena, self, i);
     ink_builder_add_read(
       compiler,
@@ -1532,16 +1532,16 @@ static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i) {
 static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_node_t node = self->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   size_t yes = ink_ir_new_block(compiler, arena, self->ir);
   size_t check = self->block;
-  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node.capture_nums, node.capture_nums_len);
+  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   for (size_t j = 0; j < descending->len; j++) {
     uint32_t num = descending->items[j];
     size_t following = ink_ir_new_block(compiler, arena, self->ir);
     ink_ir_term_t test = (ink_ir_term_t){0};
-    if (node.has_depth) {
+    if (node->has_depth) {
       test = (ink_ir_term_t){
         .tag = INK_IR_TERM_IF_SET_LEVEL,
         .as.if_set_level.group = num,
@@ -1733,10 +1733,10 @@ static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* 
     index = repetition.node;
     min = repetition.min;
   }
-  ink_flat_node_t node = self->nodes->items[index];
+  const ink_flat_node_t* node = &self->nodes->items[index];
   uint64_t max = ink_flat_nodes_upper_bound(node);
-  bool greedy = node.quantifier_type != NK_QUANTIFIER_TYPE_RELUCTANT;
-  if (node.quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE) {
+  bool greedy = node->quantifier_type != NK_QUANTIFIER_TYPE_RELUCTANT;
+  if (node->quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE) {
     ink_builder_begin_atomic(compiler, arena, self);
   }
   INK_ASSERT(index <= SIZE_MAX - 1);

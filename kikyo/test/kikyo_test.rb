@@ -433,8 +433,8 @@ class KikyoTest < Minitest::Test
       def single_bytes(enc) = C.scheme_info(C.encoding_t(enc)[:scheme])[:single_byte_chars]
     RUBY
     refute_includes header, '} nk_case_fold_t;'
-    assert_includes c, "nk_case_fold_t ink_sample_simple(nk_case_fold_t case_fold) {\n  " \
-                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};\n}"
+    assert_includes c, "nk_case_fold_t ink_sample_simple(const nk_case_fold_t* case_fold) {\n  " \
+                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold->locale};\n}"
     assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
     assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
     assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
@@ -466,19 +466,19 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes c, <<~C
       uint32_t codes[NK_MAX_FOLD_LEN];
-        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);
+        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, *case_fold, code, codes);
         INK_ASSERT(count <= NK_MAX_FOLD_LEN);
         encoding_fold = ink_u32_array_from(compiler, arena, codes, count);
         return encoding_fold;
     C
     assert_includes c, <<~C
       nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
-        size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, prefixes);
+        size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, *case_fold, codes->items, codes->len, prefixes);
     C
     assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
       nk_fold_classes_t classes = {0};
-        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes);
+        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, *case_fold, cache, &classes);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
@@ -652,7 +652,7 @@ class KikyoTest < Minitest::Test
         1
       end
     RUBY
-    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    ink_compiler_throw(compiler, NK_ERR_INVALID_CASE_FOLD);\n  }"
+    assert_includes c, "if (!nk_case_fold_valid(*case_fold)) {\n    ink_compiler_throw(compiler, NK_ERR_INVALID_CASE_FOLD);\n  }"
   end
 
   EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
@@ -1231,7 +1231,7 @@ class KikyoTest < Minitest::Test
         depth.negative? ? 0 : locale
       end
     RUBY
-    assert_includes c, "nk_case_fold_locale_t locale = case_fold.locale;\n"
+    assert_includes c, "nk_case_fold_locale_t locale = case_fold->locale;\n"
     assert_includes c, "return depth < 0 ? 0 : locale;\n"
   end
 

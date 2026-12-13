@@ -26,6 +26,9 @@ module Kikyo
 
     def mutable(array, name, node)
       raise error(node, "#{name} of a frozen array") if array.type.is_a?(Types::FrozenArray)
+      if array.type.is_a?(Types::Array) && (elem = array.type.elem).is_a?(Types::Record) && elem.extern
+        raise error(node, "#{name} of an Array of #{elem}, whose items are read in place as the C API gives them")
+      end
 
       array
     end

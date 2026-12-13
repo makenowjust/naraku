@@ -7,31 +7,31 @@ ink_usize_array_t*
 ink_flat_nodes_groups_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_flat_node_array_t* nodes) {
   size_t num_groups = 1;
   for (size_t j = 0; j < nodes->len; j++) {
-    ink_flat_node_t item = nodes->items[j];
-    if (item.type == NK_NODE_TYPE_CAPTURE && item.capture_num >= num_groups) {
-      num_groups = (size_t)((int64_t)item.capture_num + 1);
+    const ink_flat_node_t* item = &nodes->items[j];
+    if (item->type == NK_NODE_TYPE_CAPTURE && item->capture_num >= num_groups) {
+      num_groups = (size_t)((int64_t)item->capture_num + 1);
     }
   }
   ink_usize_array_t* groups = ink_usize_array_new_filled(compiler, arena, num_groups, nodes->len);
   groups->items[0] = 0;
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_flat_node_t node = nodes->items[i];
-    if (node.type == NK_NODE_TYPE_CAPTURE) {
-      groups->items[node.capture_num] = i;
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_CAPTURE) {
+      groups->items[node->capture_num] = i;
     }
   }
   return groups;
 }
 
-uint64_t ink_flat_nodes_upper_bound(ink_flat_node_t node) {
-  return node.has_upper_bound ? node.upper_bound : UINT64_MAX;
+uint64_t ink_flat_nodes_upper_bound(const ink_flat_node_t* node) {
+  return node->has_upper_bound ? node->upper_bound : UINT64_MAX;
 }
 
 bool ink_flat_nodes_sets_groups(ink_flat_node_array_t* nodes, size_t index) {
   size_t i = index;
   while (i < nodes->items[index].subtree_end) {
-    ink_flat_node_t node = nodes->items[i];
-    if (node.type == NK_NODE_TYPE_CALL || (node.type == NK_NODE_TYPE_CAPTURE && node.capture_num > 0)) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_CALL || (node->type == NK_NODE_TYPE_CAPTURE && node->capture_num > 0)) {
       return true;
     }
     INK_ASSERT(i <= SIZE_MAX - 1);
@@ -43,8 +43,8 @@ bool ink_flat_nodes_sets_groups(ink_flat_node_array_t* nodes, size_t index) {
 bool ink_flat_nodes_calls(ink_flat_node_array_t* nodes) {
   bool found = false;
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_flat_node_t item = nodes->items[i];
-    if (item.type == NK_NODE_TYPE_CALL) {
+    const ink_flat_node_t* item = &nodes->items[i];
+    if (item->type == NK_NODE_TYPE_CALL) {
       found = true;
       break;
     }
@@ -55,8 +55,8 @@ bool ink_flat_nodes_calls(ink_flat_node_array_t* nodes) {
 bool ink_flat_nodes_reads_levels(ink_flat_node_array_t* nodes) {
   bool found = false;
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_flat_node_t item = nodes->items[i];
-    if ((item.type == NK_NODE_TYPE_BACK_REF || item.type == NK_NODE_TYPE_CONDITIONAL) && item.has_depth) {
+    const ink_flat_node_t* item = &nodes->items[i];
+    if ((item->type == NK_NODE_TYPE_BACK_REF || item->type == NK_NODE_TYPE_CONDITIONAL) && item->has_depth) {
       found = true;
       break;
     }
@@ -86,14 +86,14 @@ bool ink_flat_nodes_keep_reachable(
     size_t root = last;
     size_t i = root;
     while (i < nodes->items[root].subtree_end) {
-      ink_flat_node_t node = nodes->items[i];
-      if (node.type == NK_NODE_TYPE_KEEP) {
+      const ink_flat_node_t* node = &nodes->items[i];
+      if (node->type == NK_NODE_TYPE_KEEP) {
         returned = true;
         goto leave;
       }
-      if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
-        called->items[node.capture_num] = true;
-        ink_usize_array_push(compiler, scratch, pending, groups->items[node.capture_num]);
+      if (node->type == NK_NODE_TYPE_CALL && !called->items[node->capture_num]) {
+        called->items[node->capture_num] = true;
+        ink_usize_array_push(compiler, scratch, pending, groups->items[node->capture_num]);
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;

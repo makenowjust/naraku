@@ -167,8 +167,8 @@ static void case_folds_body(ink_compiler_t* compiler, void* context) {
   nk_case_fold_t full = nk_case_fold_default();
   nk_case_fold_t simple = {.kind = NK_CASE_FOLD_SIMPLE, .locale = NK_CASE_FOLD_LOCALE_NONE};
 
-  ink_u32_array_t* fold_classes = ink_case_folds_fold_classes(compiler, arena, folds, full, NK_CHARSET_COMPAT);
-  ink_u32_array_t* members = ink_case_folds_fold_members(compiler, arena, folds, full, NK_CHARSET_COMPAT);
+  ink_u32_array_t* fold_classes = ink_case_folds_fold_classes(compiler, arena, folds, &full, NK_CHARSET_COMPAT);
+  ink_u32_array_t* members = ink_case_folds_fold_members(compiler, arena, folds, &full, NK_CHARSET_COMPAT);
   if (CHECK(members->len > 0 && members->len % 2 == 0, "the members")) {
     for (size_t m = 0; m < members->len; m += 2) {
       uint32_t code = members->items[m];
@@ -200,22 +200,22 @@ static void case_folds_body(ink_compiler_t* compiler, void* context) {
     CHECK_EQ(ink_case_folds_first_member(members, 0, 0), 0, "from 0");
     CHECK_EQ(ink_case_folds_first_member(members, 0, UINT32_MAX), members->len, "after the last");
   }
-  ink_u32_array_t* again = ink_case_folds_simple_members(compiler, arena, folds, full, NK_CHARSET_COMPAT);
+  ink_u32_array_t* again = ink_case_folds_simple_members(compiler, arena, folds, &full, NK_CHARSET_COMPAT);
   CHECK(again->items != members->items, "the members of the simple case folding");
-  members = ink_case_folds_fold_members(compiler, arena, folds, simple, NK_CHARSET_COMPAT);
+  members = ink_case_folds_fold_members(compiler, arena, folds, &simple, NK_CHARSET_COMPAT);
   CHECK(again->items == members->items, "the members are kept in the cache");
 
   ink_u32_array_t* sequence = ink_u32_array_new(compiler, arena);
   ink_u32_array_push(compiler, arena, sequence, 0x73);
   ink_u32_array_push(compiler, arena, sequence, 0x73);
-  ink_u32_array_t* codes = ink_case_folds_folding_to(compiler, arena, folds, sequence, full, NK_CHARSET_COMPAT);
+  ink_u32_array_t* codes = ink_case_folds_folding_to(compiler, arena, folds, sequence, &full, NK_CHARSET_COMPAT);
   if (CHECK(codes->len >= 2, "the codes that fold to ss")) {
     CHECK_EQ(codes->items[0], 0xDF, "ß folds to ss");
     CHECK_EQ(codes->items[1], 0x1E9E, "ẞ folds to ss");
   }
   sequence->len = 1;
   sequence->items[0] = 0x61;
-  codes = ink_case_folds_folding_to(compiler, arena, folds, sequence, full, NK_CHARSET_COMPAT);
+  codes = ink_case_folds_folding_to(compiler, arena, folds, sequence, &full, NK_CHARSET_COMPAT);
   static const uint32_t to_a[] = {0x41, 0x61};
   CHECK(same_codes(codes, to_a, 2), "the codes that fold to a");
 
@@ -224,7 +224,7 @@ static void case_folds_body(ink_compiler_t* compiler, void* context) {
     bool other;
   } others[] = {{0x73, true}, {0x307, true}, {0x41, false}, {0x41, false}};
   for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
-    bool other = ink_case_folds_folded_from_others(compiler, arena, folds, others[i].code, full, NK_CHARSET_COMPAT);
+    bool other = ink_case_folds_folded_from_others(compiler, arena, folds, others[i].code, &full, NK_CHARSET_COMPAT);
     CHECK_EQ(other, others[i].other, "in the case folding of others");
   }
 }
@@ -232,7 +232,7 @@ static void case_folds_body(ink_compiler_t* compiler, void* context) {
 static void invalid_case_fold_body(ink_compiler_t* compiler, void* context) {
   ink_case_folds_t* folds = &((case_folds_t*)context)->folds;
   nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
-  ink_case_folds_classes(compiler, &compiler->arenas[0], folds, invalid, NK_CHARSET_COMPAT);
+  ink_case_folds_classes(compiler, &compiler->arenas[0], folds, &invalid, NK_CHARSET_COMPAT);
 }
 
 static void test_case_folds(const void* arg) {

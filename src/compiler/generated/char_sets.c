@@ -65,7 +65,7 @@ static ink_range_array_t* ink_char_sets_widen(
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 static ink_range_array_t* ink_char_sets_widen_by_codes(
@@ -74,7 +74,7 @@ static ink_range_array_t* ink_char_sets_widen_by_codes(
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 static bool ink_char_sets_small_set(ink_range_array_t* written);
@@ -83,7 +83,7 @@ static ink_u32_array_array_t* ink_char_sets_sequences(
   ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 static ink_u32_array_array_t*
@@ -287,14 +287,14 @@ ink_range_array_t* ink_char_sets_named(
   bool positive,
   nk_charset_mode_t mode
 ) {
-  ink_flat_class_expr_t expr = self->exprs->items[e];
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   uint32_t number = 0;
-  if (expr.type == NK_CLASS_EXPR_CHAR_TYPE) {
-    number = ink_char_sets_char_type_prop(expr.char_type);
+  if (expr->type == NK_CLASS_EXPR_CHAR_TYPE) {
+    number = ink_char_sets_char_type_prop(expr->char_type);
   } else {
-    number = ink_char_sets_posix_class_prop(expr.posix_class);
+    number = ink_char_sets_posix_class_prop(expr->posix_class);
   }
-  return ink_char_sets_of_prop(compiler, arena, self, number, expr.is_ascii_only, positive, mode);
+  return ink_char_sets_of_prop(compiler, arena, self, number, expr->is_ascii_only, positive, mode);
 }
 
 ink_range_array_t* ink_char_sets_range(
@@ -310,9 +310,9 @@ ink_range_array_t* ink_char_sets_range(
   INK_ASSERT(e <= SIZE_MAX - 1);
   uint32_t last =
     ink_char_sets_range_end(compiler, arena, self, self->exprs->items[e + 1].subtree_end, mode, string_escapes);
-  ink_flat_class_expr_t expr = self->exprs->items[e];
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   if (first > last) {
-    ink_compiler_error(compiler, NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr.span_offset, expr.span_length);
+    ink_compiler_error(compiler, NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr->span_offset, expr->span_length);
   }
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, arena);
@@ -323,12 +323,12 @@ ink_range_array_t* ink_char_sets_range(
 
 ink_range_array_t*
 ink_char_sets_of_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i) {
-  ink_flat_node_t node = self->nodes->items[i];
-  switch (node.type) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  switch (node->type) {
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
-      return ink_char_sets_written_set(compiler, arena, self, node.expr, node.charset_mode, node.string_escapes);
+      return ink_char_sets_written_set(compiler, arena, self, node->expr, node->charset_mode, node->string_escapes);
     default:
       ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
@@ -349,23 +349,23 @@ void ink_char_sets_check_names(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_node_t node = self->nodes->items[i];
-  nk_charset_mode_t mode = node.charset_mode;
-  bool string_escapes = node.string_escapes;
-  size_t e = node.expr;
-  while (e < self->exprs->items[node.expr].subtree_end) {
-    ink_flat_class_expr_t expr = self->exprs->items[e];
-    switch (expr.type) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  nk_charset_mode_t mode = node->charset_mode;
+  bool string_escapes = node->string_escapes;
+  size_t e = node->expr;
+  while (e < self->exprs->items[node->expr].subtree_end) {
+    const ink_flat_class_expr_t* expr = &self->exprs->items[e];
+    switch (expr->type) {
       case NK_CLASS_EXPR_CHAR_PROP:
       {
-        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
         ink_names_prop(
           compiler,
           arena,
           self->names,
           name,
-          expr.name_offset,
-          expr.name_length,
+          expr->name_offset,
+          expr->name_length,
           mode,
           class_sets,
           string_escapes
@@ -374,14 +374,14 @@ void ink_char_sets_check_names(
       }
       case NK_CLASS_EXPR_CHAR_NAME:
       {
-        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
         ink_names_char_name(
           compiler,
           scratch,
           self->names,
           name_2,
-          expr.name_offset,
-          expr.name_length,
+          expr->name_offset,
+          expr->name_length,
           mode,
           string_escapes
         );
@@ -394,8 +394,8 @@ void ink_char_sets_check_names(
         break;
     }
     size_t value = 0;
-    if (expr.type == NK_CLASS_EXPR_RANGE) {
-      value = expr.subtree_end;
+    if (expr->type == NK_CLASS_EXPR_RANGE) {
+      value = expr->subtree_end;
     } else {
       INK_ASSERT(e <= SIZE_MAX - 1);
       value = e + 1;
@@ -442,8 +442,8 @@ ink_char_sets_duplicates(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
-  ink_flat_node_t node = self->nodes->items[i];
-  size_t e = node.expr;
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  size_t e = node->expr;
   ink_usize_array_t* found = ink_usize_array_new(compiler, arena);
   if (!ink_char_sets_operation(self->exprs->items[e].type)) {
     returned = found;
@@ -455,16 +455,23 @@ ink_char_sets_duplicates(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_
   ink_range_array_array_t* results = ink_range_array_array_new_filled(compiler, scratch, stop - e, array);
   size_t k = e;
   while (k < stop) {
-    ink_flat_class_expr_t expr = self->exprs->items[k];
-    if (ink_char_sets_operation(expr.type)) {
+    const ink_flat_class_expr_t* expr = &self->exprs->items[k];
+    if (ink_char_sets_operation(expr->type)) {
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
     } else {
       INK_ASSERT(k >= e);
-      ink_range_array_t* written_item =
-        ink_char_sets_written_item(compiler, arena, self, k, node.charset_mode, node.string_escapes, node.class_sets);
+      ink_range_array_t* written_item = ink_char_sets_written_item(
+        compiler,
+        arena,
+        self,
+        k,
+        node->charset_mode,
+        node->string_escapes,
+        node->class_sets
+      );
       results->items[k - e] = written_item;
-      k = expr.subtree_end;
+      k = expr->subtree_end;
     }
   }
   // Nothing reads the set of the class, nor that of its outermost complement.
@@ -530,21 +537,22 @@ ink_char_sets_complements_of_strings(ink_compiler_t* compiler, ink_arena_t* aren
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
-  ink_flat_node_t node = self->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   ink_usize_array_t* complements = ink_usize_array_new(compiler, arena);
-  if (node.class_sets || !node.string_escapes) {
+  if (node->class_sets || !node->string_escapes) {
     returned = complements;
     goto leave;
   }
-  size_t e = node.expr;
+  size_t e = node->expr;
   size_t k = e;
   while (k < self->exprs->items[e].subtree_end) {
-    ink_flat_class_expr_t expr = self->exprs->items[k];
-    switch (expr.type) {
+    const ink_flat_class_expr_t* expr = &self->exprs->items[k];
+    switch (expr->type) {
       case NK_CLASS_EXPR_COMPLEMENT:
       {
         INK_ASSERT(k <= SIZE_MAX - 1);
-        ink_u32_array_array_t* strings_of = ink_char_sets_strings_of(compiler, scratch, self, k + 1, node.charset_mode);
+        ink_u32_array_array_t* strings_of =
+          ink_char_sets_strings_of(compiler, scratch, self, k + 1, node->charset_mode);
         if (strings_of->len != 0) {
           ink_usize_array_push(compiler, arena, complements, k);
         }
@@ -558,7 +566,7 @@ ink_char_sets_complements_of_strings(ink_compiler_t* compiler, ink_arena_t* aren
         k += 1;
         break;
       default:
-        k = expr.subtree_end;
+        k = expr->subtree_end;
         break;
     }
   }
@@ -597,22 +605,22 @@ ink_char_sets_ignore_case_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_c
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_char_sets_char_set_t returned = (ink_char_sets_char_set_t){0};
-  ink_flat_node_t node = self->nodes->items[i];
-  nk_charset_mode_t mode = node.charset_mode;
-  nk_case_fold_t case_fold = node.case_fold;
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  nk_charset_mode_t mode = node->charset_mode;
+  nk_case_fold_t case_fold = node->case_fold;
   ink_char_sets_outermost_t outermost = ink_char_sets_outermost(compiler, arena, self, i);
   bool complement = outermost.complement;
   size_t e = outermost.expr;
   bool positive = outermost.positive;
   ink_range_array_t* written = NULL;
   if (positive) {
-    written = ink_char_sets_of_expr(compiler, arena, self, e, mode, node.string_escapes, true, true);
+    written = ink_char_sets_of_expr(compiler, arena, self, e, mode, node->string_escapes, true, true);
   } else {
-    written = ink_char_sets_written_set(compiler, arena, self, e, mode, node.string_escapes);
+    written = ink_char_sets_written_set(compiler, arena, self, e, mode, node->string_escapes);
   }
   ink_range_array_t* of_expr =
-    ink_char_sets_of_expr(compiler, arena, self, e, mode, node.string_escapes, false, positive);
-  ink_range_array_t* widened = ink_char_sets_widen(compiler, arena, self, written, of_expr, case_fold, mode);
+    ink_char_sets_of_expr(compiler, arena, self, e, mode, node->string_escapes, false, positive);
+  ink_range_array_t* widened = ink_char_sets_widen(compiler, arena, self, written, of_expr, &case_fold, mode);
   if (complement) {
     ink_range_array_t* complement_2 = ink_code_ranges_complement(compiler, arena, widened);
     ink_u32_array_array_t* array = ink_u32_array_array_new(compiler, arena);
@@ -626,7 +634,7 @@ ink_char_sets_ignore_case_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_c
     ink_u32_array_t* folded = ink_u32_array_new(compiler, arena);
     for (size_t k = 0; k < codes->len; k++) {
       uint32_t code = codes->items[k];
-      ink_u32_array_t* fold = ink_case_folds_fold(compiler, scratch, self->folds, code, case_fold, mode);
+      ink_u32_array_t* fold = ink_case_folds_fold(compiler, scratch, self->folds, code, &case_fold, mode);
       for (size_t m = 0; m < fold->len; m++) {
         uint32_t item = fold->items[m];
         ink_u32_array_push(compiler, arena, folded, item);
@@ -634,7 +642,7 @@ ink_char_sets_ignore_case_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_c
     }
     ink_u32_array_array_push(compiler, scratch, folded_strings, folded);
   }
-  ink_u32_array_array_t* sequences_2 = ink_char_sets_sequences(compiler, arena, self, written, case_fold, mode);
+  ink_u32_array_array_t* sequences_2 = ink_char_sets_sequences(compiler, arena, self, written, &case_fold, mode);
   ink_u32_array_array_t* joined = ink_u32_array_array_concat(compiler, arena, folded_strings, sequences_2);
   ink_u32_array_array_t* sequences = ink_char_sets_by_length(compiler, arena, joined);
   ink_range_array_t* singles = ink_range_array_new(compiler, scratch);
@@ -643,7 +651,7 @@ ink_char_sets_ignore_case_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_c
     if (codes->len == 0) {
       continue;
     }
-    ink_u32_array_t* folding_to = ink_case_folds_folding_to(compiler, scratch, self->folds, codes, case_fold, mode);
+    ink_u32_array_t* folding_to = ink_case_folds_folding_to(compiler, scratch, self->folds, codes, &case_fold, mode);
     for (size_t k = 0; k < folding_to->len; k++) {
       uint32_t item = folding_to->items[k];
       ink_range_array_room(compiler, scratch, singles);
@@ -821,14 +829,14 @@ static uint32_t ink_char_sets_range_end(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   uint32_t returned = 0;
-  ink_flat_class_expr_t expr = self->exprs->items[e];
-  if (expr.type != NK_CLASS_EXPR_CHAR_NAME) {
-    returned = expr.code;
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
+  if (expr->type != NK_CLASS_EXPR_CHAR_NAME) {
+    returned = expr->code;
     goto leave;
   }
-  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
   returned =
-    ink_names_range_end(compiler, arena, self->names, name, expr.name_offset, expr.name_length, mode, string_escapes);
+    ink_names_range_end(compiler, arena, self->names, name, expr->name_offset, expr->name_length, mode, string_escapes);
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -837,19 +845,19 @@ leave:
 static ink_char_sets_outermost_t
 ink_char_sets_outermost(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i) {
   (void)arena;
-  ink_flat_node_t node = self->nodes->items[i];
-  ink_flat_class_expr_t expr = self->exprs->items[node.expr];
-  switch (node.type) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  const ink_flat_class_expr_t* expr = &self->exprs->items[node->expr];
+  switch (node->type) {
     case NK_NODE_TYPE_CHAR_PROP:
-      return (ink_char_sets_outermost_t){.complement = !expr.is_positive, .expr = node.expr, .positive = true};
+      return (ink_char_sets_outermost_t){.complement = !expr->is_positive, .expr = node->expr, .positive = true};
     case NK_NODE_TYPE_CHAR_CLASS:
     {
       ink_char_sets_outermost_t value = (ink_char_sets_outermost_t){0};
-      if (expr.type == NK_CLASS_EXPR_COMPLEMENT) {
-        INK_ASSERT(node.expr <= SIZE_MAX - 1);
-        value = (ink_char_sets_outermost_t){.complement = true, .expr = node.expr + 1, .positive = false};
+      if (expr->type == NK_CLASS_EXPR_COMPLEMENT) {
+        INK_ASSERT(node->expr <= SIZE_MAX - 1);
+        value = (ink_char_sets_outermost_t){.complement = true, .expr = node->expr + 1, .positive = false};
       } else {
-        value = (ink_char_sets_outermost_t){.complement = false, .expr = node.expr, .positive = false};
+        value = (ink_char_sets_outermost_t){.complement = false, .expr = node->expr, .positive = false};
       }
       return value;
     }
@@ -869,7 +877,7 @@ static ink_range_array_t* ink_char_sets_widen(
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -967,14 +975,14 @@ static ink_range_array_t* ink_char_sets_widen_by_codes(
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
   ink_range_array_t* ascii = ink_char_sets_prop(compiler, arena, self, NK_CHAR_PROP_ASCII, mode);
-  nk_case_fold_t simple = (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};
+  nk_case_fold_t simple = (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold->locale};
   ink_range_array_t* added = ink_range_array_new(compiler, scratch);
   for (size_t i = 0; i < written->len; i++) {
     nk_range_t range = written->items[i];
@@ -994,7 +1002,8 @@ static ink_range_array_t* ink_char_sets_widen_by_codes(
       }
       INK_ASSERT(code >= 0);
       INK_ASSERT(code <= UINT32_MAX);
-      ink_u32_array_t* class_of = ink_case_folds_class_of(compiler, scratch, self->folds, (uint32_t)code, simple, mode);
+      ink_u32_array_t* class_of =
+        ink_case_folds_class_of(compiler, scratch, self->folds, (uint32_t)code, &simple, mode);
       for (size_t j = 0; j < class_of->len; j++) {
         uint32_t other = class_of->items[j];
         if (ink_code_ranges_include(written, other)) {
@@ -1032,14 +1041,14 @@ static ink_u32_array_array_t* ink_char_sets_sequences(
   ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
   ink_u32_array_array_t* result = ink_u32_array_array_new(compiler, arena);
-  if (case_fold.kind == NK_CASE_FOLD_SIMPLE) {
+  if (case_fold->kind == NK_CASE_FOLD_SIMPLE) {
     returned = result;
     goto leave;
   }
@@ -1149,8 +1158,8 @@ leave:
 
 static ink_u32_array_array_t*
 ink_char_sets_written_strings(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i) {
-  ink_flat_node_t node = self->nodes->items[i];
-  if (!(node.type == NK_NODE_TYPE_CHAR_CLASS && node.string_escapes)) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  if (!(node->type == NK_NODE_TYPE_CHAR_CLASS && node->string_escapes)) {
     return ink_u32_array_array_new(compiler, arena);
   }
   ink_char_sets_outermost_t outermost = ink_char_sets_outermost(compiler, arena, self, i);
@@ -1160,7 +1169,7 @@ ink_char_sets_written_strings(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   if (complement) {
     value = ink_u32_array_array_new(compiler, arena);
   } else {
-    value = ink_char_sets_strings_of(compiler, arena, self, e, node.charset_mode);
+    value = ink_char_sets_strings_of(compiler, arena, self, e, node->charset_mode);
   }
   return value;
 }
@@ -1185,8 +1194,8 @@ static ink_u32_array_array_t* ink_char_sets_strings_of(
   ink_usize_array_t* operations = ink_usize_array_new(compiler, scratch);
   size_t i = e;
   while (i < stop) {
-    ink_flat_class_expr_t expr = self->exprs->items[i];
-    switch (expr.type) {
+    const ink_flat_class_expr_t* expr = &self->exprs->items[i];
+    switch (expr->type) {
       case NK_CLASS_EXPR_UNION:
       case NK_CLASS_EXPR_INTERSECTION:
         ink_usize_array_push(compiler, scratch, operations, i);
@@ -1198,7 +1207,7 @@ static ink_u32_array_array_t* ink_char_sets_strings_of(
         INK_ASSERT(i >= e);
         ink_u32_array_array_t* string_codes = ink_char_sets_string_codes(compiler, arena, self, i, mode);
         results->items[i - e] = string_codes;
-        i = expr.subtree_end;
+        i = expr->subtree_end;
         break;
       }
     }
@@ -1292,13 +1301,13 @@ static ink_u32_array_array_t* ink_char_sets_string_codes(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
-  ink_flat_class_expr_t expr = self->exprs->items[e];
-  switch (expr.type) {
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
+  switch (expr->type) {
     case NK_CLASS_EXPR_CHAR_NAME:
     {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
       ink_names_char_name_t char_name =
-        ink_names_char_name(compiler, arena, self->names, name, expr.name_offset, expr.name_length, mode, true);
+        ink_names_char_name(compiler, arena, self->names, name, expr->name_offset, expr->name_length, mode, true);
       nk_char_name_kind_t kind = char_name.kind;
       ink_u32_array_t* codes = char_name.codes;
       ink_u32_array_array_t* value = NULL;
@@ -1317,21 +1326,29 @@ static ink_u32_array_array_t* ink_char_sets_string_codes(
       ink_u32_array_t* string = ink_u32_array_new(compiler, arena);
       INK_ASSERT(e <= SIZE_MAX - 1);
       size_t child = e + 1;
-      while (child < expr.subtree_end) {
-        ink_flat_class_expr_t item = self->exprs->items[child];
-        if (item.type == NK_CLASS_EXPR_CODE) {
-          ink_u32_array_push(compiler, arena, string, item.code);
+      while (child < expr->subtree_end) {
+        const ink_flat_class_expr_t* item = &self->exprs->items[child];
+        if (item->type == NK_CLASS_EXPR_CODE) {
+          ink_u32_array_push(compiler, arena, string, item->code);
         } else {
-          ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, item.name, item.name_len);
-          ink_names_char_name_t char_name_2 =
-            ink_names_char_name(compiler, scratch, self->names, name_2, item.name_offset, item.name_length, mode, true);
+          ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, item->name, item->name_len);
+          ink_names_char_name_t char_name_2 = ink_names_char_name(
+            compiler,
+            scratch,
+            self->names,
+            name_2,
+            item->name_offset,
+            item->name_length,
+            mode,
+            true
+          );
           ink_u32_array_t* codes_2 = char_name_2.codes;
           for (size_t i = 0; i < codes_2->len; i++) {
             uint32_t item_ = codes_2->items[i];
             ink_u32_array_push(compiler, arena, string, item_);
           }
         }
-        child = item.subtree_end;
+        child = item->subtree_end;
       }
       ink_u32_array_array_t* array = NULL;
       array = ink_u32_array_array_new(compiler, arena);
@@ -1375,8 +1392,8 @@ static ink_range_array_t* ink_char_sets_of_expr(
   ink_range_array_array_t* results = ink_range_array_array_new_filled(compiler, scratch, stop - e, array);
   size_t i = e;
   while (i < stop) {
-    ink_flat_class_expr_t expr = self->exprs->items[i];
-    if (ink_char_sets_combined(expr.type)) {
+    const ink_flat_class_expr_t* expr = &self->exprs->items[i];
+    if (ink_char_sets_combined(expr->type)) {
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     } else {
@@ -1384,7 +1401,7 @@ static ink_range_array_t* ink_char_sets_of_expr(
       ink_range_array_t* of_item =
         ink_char_sets_of_item(compiler, arena, self, i, mode, string_escapes, ascii_items, false);
       results->items[i - e] = of_item;
-      i = expr.subtree_end;
+      i = expr->subtree_end;
     }
   }
   i = stop;
@@ -1489,14 +1506,14 @@ static ink_range_array_t* ink_char_sets_of_item(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
-  ink_flat_class_expr_t expr = self->exprs->items[e];
-  switch (expr.type) {
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
+  switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
     {
       ink_range_array_t* array = NULL;
       array = ink_range_array_new(compiler, arena);
       ink_range_array_reserve(compiler, arena, array, 2);
-      ink_range_array_push(compiler, arena, array, (nk_range_t){.first = expr.code, .last = expr.code});
+      ink_range_array_push(compiler, arena, array, (nk_range_t){.first = expr->code, .last = expr->code});
       returned = array;
       goto leave;
     }
@@ -1504,29 +1521,29 @@ static ink_range_array_t* ink_char_sets_of_item(
       returned = ink_char_sets_range(compiler, arena, self, e, mode, string_escapes);
       goto leave;
     case NK_CLASS_EXPR_CHAR_TYPE:
-      if (!ascii_items && expr.is_ascii_only) {
+      if (!ascii_items && expr->is_ascii_only) {
         returned = ink_range_array_new(compiler, arena);
         goto leave;
       }
-      returned = ink_char_sets_named(compiler, arena, self, e, positive || expr.is_positive, mode);
+      returned = ink_char_sets_named(compiler, arena, self, e, positive || expr->is_positive, mode);
       goto leave;
     case NK_CLASS_EXPR_POSIX_CLASS:
-      if (!ascii_items && (expr.is_ascii_only || expr.posix_class == NK_POSIX_CHAR_CLASS_ASCII)) {
+      if (!ascii_items && (expr->is_ascii_only || expr->posix_class == NK_POSIX_CHAR_CLASS_ASCII)) {
         returned = ink_range_array_new(compiler, arena);
         goto leave;
       }
-      returned = ink_char_sets_named(compiler, arena, self, e, positive || expr.is_positive, mode);
+      returned = ink_char_sets_named(compiler, arena, self, e, positive || expr->is_positive, mode);
       goto leave;
     case NK_CLASS_EXPR_CHAR_PROP:
     {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
       ink_names_prop_name_t prop_name = ink_names_prop(
         compiler,
         arena,
         self->names,
         name,
-        expr.name_offset,
-        expr.name_length,
+        expr->name_offset,
+        expr->name_length,
         mode,
         false,
         string_escapes
@@ -1538,7 +1555,7 @@ static ink_range_array_t* ink_char_sets_of_item(
       }
       ink_range_array_t* ranges = ink_char_sets_prop(compiler, arena, self, number, mode);
       ink_range_array_t* value = NULL;
-      if (positive || expr.is_positive) {
+      if (positive || expr->is_positive) {
         value = ranges;
       } else {
         value = ink_code_ranges_complement(compiler, arena, ranges);
@@ -1549,14 +1566,14 @@ static ink_range_array_t* ink_char_sets_of_item(
     case NK_CLASS_EXPR_CHAR_NAME:
     {
       // A named character sequence is a string.
-      ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+      ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
       ink_names_char_name_t char_name = ink_names_char_name(
         compiler,
         scratch,
         self->names,
         name_2,
-        expr.name_offset,
-        expr.name_length,
+        expr->name_offset,
+        expr->name_length,
         mode,
         string_escapes
       );
@@ -1596,19 +1613,19 @@ static ink_range_array_t* ink_char_sets_written_item(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
-  ink_flat_class_expr_t expr = self->exprs->items[e];
-  if (expr.type != NK_CLASS_EXPR_CHAR_PROP) {
+  const ink_flat_class_expr_t* expr = &self->exprs->items[e];
+  if (expr->type != NK_CLASS_EXPR_CHAR_PROP) {
     returned = ink_char_sets_of_item(compiler, arena, self, e, mode, string_escapes, true, false);
     goto leave;
   }
-  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr.name, expr.name_len);
+  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
   ink_names_prop_name_t prop_name = ink_names_prop(
     compiler,
     arena,
     self->names,
     name,
-    expr.name_offset,
-    expr.name_length,
+    expr->name_offset,
+    expr->name_length,
     mode,
     class_sets,
     string_escapes
@@ -1621,7 +1638,7 @@ static ink_range_array_t* ink_char_sets_written_item(
   }
   ink_range_array_t* ranges = ink_char_sets_prop(compiler, arena, self, number, mode);
   ink_range_array_t* value = NULL;
-  if (expr.is_positive) {
+  if (expr->is_positive) {
     value = ranges;
   } else {
     value = ink_code_ranges_complement(compiler, arena, ranges);

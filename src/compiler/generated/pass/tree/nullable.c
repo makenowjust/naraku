@@ -62,19 +62,19 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
     INK_ASSERT(nodes->len >= 1);
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
-    ink_flat_node_t node = nodes->items[i];
-    if (node.type == NK_NODE_TYPE_BACK_REF || node.type == NK_NODE_TYPE_CALL) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_BACK_REF || node->type == NK_NODE_TYPE_CALL) {
       self->reads_groups = true;
     }
-    switch (node.type) {
+    switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
       {
-        ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node.buf, node.buf_len);
+        ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
         nullable->items[i] = buf->len == 0;
         break;
       }
       case NK_NODE_TYPE_CHAR_CLASS:
-        nullable->items[i] = node.has_empty_string;
+        nullable->items[i] = node->has_empty_string;
         break;
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:
@@ -84,7 +84,8 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
       case NK_NODE_TYPE_BACK_REF:
       {
         nullable->items[i] = false;
-        ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node.capture_nums, node.capture_nums_len);
+        ink_u32_array_t* capture_nums =
+          ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
         for (size_t j = 0; j < capture_nums->len; j++) {
           uint32_t item = capture_nums->items[j];
           if (self->nullable_groups.items[item]) {
@@ -95,10 +96,10 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
         break;
       }
       case NK_NODE_TYPE_CALL:
-        nullable->items[i] = self->nullable_groups.items[node.capture_num];
+        nullable->items[i] = self->nullable_groups.items[node->capture_num];
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-        nullable->items[i] = node.lower_bound == 0 || ink_nullable_all_children(self, nullable, i);
+        nullable->items[i] = node->lower_bound == 0 || ink_nullable_all_children(self, nullable, i);
         break;
       case NK_NODE_TYPE_CAPTURE:
       case NK_NODE_TYPE_GROUP:

@@ -62,14 +62,14 @@ ink_tree_rewrites_byte_peek(ink_compiler_t* compiler, ink_arena_t* arena, ink_tr
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
-  ink_flat_node_t node = self->nodes->items[look];
-  bool positive = node.assertion_type == NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD;
-  if (!(positive || node.assertion_type == NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD)) {
+  const ink_flat_node_t* node = &self->nodes->items[look];
+  bool positive = node->assertion_type == NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD;
+  if (!(positive || node->assertion_type == NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD)) {
     returned = NULL;
     goto leave;
   }
   INK_ASSERT(look <= SIZE_MAX - 1);
-  if (!(node.subtree_end > look + 1 && ink_tree_rewrites_ascii_compatible(self))) {
+  if (!(node->subtree_end > look + 1 && ink_tree_rewrites_ascii_compatible(self))) {
     returned = NULL;
     goto leave;
   }
@@ -127,20 +127,20 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     INK_ASSERT(i <= SIZE_MAX - 1);
     i += 1;
   }
-  ink_flat_node_t node = nodes->items[i];
-  switch (node.type) {
+  const ink_flat_node_t* node = &nodes->items[i];
+  switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      if (node.ignore_case) {
+      if (node->ignore_case) {
         returned = NULL;
         goto leave;
       }
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node.buf, node.buf_len);
+      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, buf->items, buf->len);
       ink_range_array_t* value = NULL;
       bool both = char_.status == NK_CHAR_VALID;
       if (both) {
-        ink_u8_array_t* buf_2 = ink_u8_array_view(compiler, scratch, node.buf, node.buf_len);
+        ink_u8_array_t* buf_2 = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
         both = char_.len == buf_2->len;
       }
       if (both) {
@@ -158,7 +158,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     case NK_NODE_TYPE_DOT:
     {
       ink_range_array_t* value_2 = NULL;
-      if (node.allows_newline) {
+      if (node->allows_newline) {
         ink_range_array_t* array_2 = NULL;
         array_2 = ink_range_array_new(compiler, arena);
         ink_range_array_reserve(compiler, arena, array_2, 2);
@@ -189,7 +189,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
     {
-      bool either = node.class_sets || node.ignore_case;
+      bool either = node->class_sets || node->ignore_case;
       if (!either) {
         ink_u32_array_array_t* strings = ink_char_sets_strings(compiler, scratch, self->char_sets, i);
         either = strings->len != 0;
@@ -308,12 +308,12 @@ static void ink_tree_rewrites_expand(
   ink_bool_array_t* inlined
 ) {
   size_t child = 0;
-  ink_flat_node_t node = self->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   if (inlined->items[i]) {
-    self->expanded_sizes.items[i] = self->expanded_sizes.items[self->groups->items[node.capture_num]];
+    self->expanded_sizes.items[i] = self->expanded_sizes.items[self->groups->items[node->capture_num]];
     return;
   }
-  if (node.type == NK_NODE_TYPE_QUANTIFIER) {
+  if (node->type == NK_NODE_TYPE_QUANTIFIER) {
     ink_tree_rewrites_reduce(compiler, arena, self, i);
     size_t outer = self->reduced.items[i];
     INK_ASSERT(outer <= SIZE_MAX - 1);
@@ -322,7 +322,7 @@ static void ink_tree_rewrites_expand(
       self,
       child,
       self->reduced_mins.items[i],
-      ink_flat_nodes_upper_bound(self->nodes->items[outer])
+      ink_flat_nodes_upper_bound(&self->nodes->items[outer])
     );
     INK_ASSERT(child >= i);
     INK_ASSERT(self->expanded_sizes.items[child] == 0 || copies <= SIZE_MAX / self->expanded_sizes.items[child]);
@@ -333,7 +333,7 @@ static void ink_tree_rewrites_expand(
   size_t size = 1;
   INK_ASSERT(i <= SIZE_MAX - 1);
   child = i + 1;
-  while (child < node.subtree_end) {
+  while (child < node->subtree_end) {
     INK_ASSERT(size <= SIZE_MAX - self->expanded_sizes.items[child]);
     size += self->expanded_sizes.items[child];
     child = self->nodes->items[child].subtree_end;
@@ -344,13 +344,13 @@ static void ink_tree_rewrites_expand(
 static void
 ink_tree_rewrites_reduce(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index) {
   ink_flat_node_array_t* nodes = self->nodes;
-  ink_flat_node_t outer = nodes->items[index];
-  uint32_t min = outer.lower_bound;
+  const ink_flat_node_t* outer = &nodes->items[index];
+  uint32_t min = outer->lower_bound;
   uint64_t max = ink_flat_nodes_upper_bound(outer);
   self->reduced.items[index] = index;
   self->reduced_mins.items[index] = min;
   if (
-    outer.quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE ||
+    outer->quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE ||
     !(max == UINT64_MAX ? min <= 1 : min == 0 && (uint32_t)max == 1)
   ) {
     return;
@@ -369,10 +369,10 @@ ink_tree_rewrites_reduce(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_
     INK_ASSERT(inner <= SIZE_MAX - 1);
     inner += 1;
   }
-  ink_flat_node_t node = nodes->items[inner];
+  const ink_flat_node_t* node = &nodes->items[inner];
   if (
-    node.type != NK_NODE_TYPE_QUANTIFIER || node.quantifier_type != outer.quantifier_type || node.lower_bound != 1 ||
-    ink_flat_nodes_upper_bound(node) != UINT64_MAX
+    node->type != NK_NODE_TYPE_QUANTIFIER || node->quantifier_type != outer->quantifier_type ||
+    node->lower_bound != 1 || ink_flat_nodes_upper_bound(node) != UINT64_MAX
   ) {
     return;
   }

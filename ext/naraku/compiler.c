@@ -312,9 +312,9 @@ static VALUE case_folds_tables(
   ink_u32_array_t* simple_classes;
   ink_u32_array_t* members;
   ink_u32_array_array_t* classes;
-  simple_classes = ink_case_folds_simple_classes(compiler, arena, folds, case_fold, mode);
-  members = ink_case_folds_fold_members(compiler, arena, folds, case_fold, mode);
-  classes = ink_case_folds_classes(compiler, arena, folds, case_fold, mode);
+  simple_classes = ink_case_folds_simple_classes(compiler, arena, folds, &case_fold, mode);
+  members = ink_case_folds_fold_members(compiler, arena, folds, &case_fold, mode);
+  classes = ink_case_folds_classes(compiler, arena, folds, &case_fold, mode);
   tables[0] = simple_classes->items;
   tables[1] = members->items;
   tables[2] = classes;
@@ -328,11 +328,11 @@ static VALUE case_folds_tables(
     ink_u32_array_t* folded = codes_from_ruby(compiler, arena, rb_ary_entry(queries, i));
     VALUE others = rb_ary_new_capa((long)folded->len);
     for (size_t k = 0; k < folded->len; k++) {
-      bool other = ink_case_folds_folded_from_others(compiler, arena, folds, folded->items[k], case_fold, mode);
+      bool other = ink_case_folds_folded_from_others(compiler, arena, folds, folded->items[k], &case_fold, mode);
       rb_ary_push(others, NK_RBOOL(other));
     }
     rb_ary_push(folded_from_others, others);
-    ink_u32_array_t* codes = ink_case_folds_folding_to(compiler, arena, folds, folded, case_fold, mode);
+    ink_u32_array_t* codes = ink_case_folds_folding_to(compiler, arena, folds, folded, &case_fold, mode);
     rb_ary_push(folding_to, codes_to_ruby(codes));
   }
   VALUE values[] = {

@@ -13,7 +13,7 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self
 );
-static bool ink_recursion_at_same_position_repeats(ink_flat_node_t node);
+static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node);
 static bool ink_recursion_at_same_position_any_child(
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t* values,
@@ -182,12 +182,12 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
     INK_ASSERT(nodes->len >= 1);
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
-    ink_flat_node_t node = nodes->items[i];
+    const ink_flat_node_t* node = &nodes->items[i];
     bool children = ink_recursion_at_same_position_any_child(self, may_read, i);
-    switch (node.type) {
+    switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
       {
-        ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node.buf, node.buf_len);
+        ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
         may_read->items[i] = buf->len != 0;
         break;
       }
@@ -216,7 +216,7 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   return returned;
 }
 
-static bool ink_recursion_at_same_position_repeats(ink_flat_node_t node) {
+static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node) {
   uint64_t upper = ink_flat_nodes_upper_bound(node);
   return upper == UINT64_MAX || (uint32_t)upper > 0;
 }
@@ -324,8 +324,8 @@ static void ink_recursion_at_same_position_add_calls(
     size_t index = visit.index;
     ink_direction_t dir = visit.dir;
     ink_recursion_at_same_position_reading_t reading = visit.reading;
-    ink_flat_node_t node = nodes->items[index];
-    switch (node.type) {
+    const ink_flat_node_t* node = &nodes->items[index];
+    switch (node->type) {
       case NK_NODE_TYPE_CALL:
         ink_recursion_at_same_position_edge_array_room(compiler, arena, edges);
         edges->items[edges->len] =
@@ -333,7 +333,7 @@ static void ink_recursion_at_same_position_add_calls(
         edges->len++;
         break;
       case NK_NODE_TYPE_ASSERTION:
-        switch (node.assertion_type) {
+        switch (node->assertion_type) {
           case NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD:
           case NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD:
             ink_recursion_at_same_position_push_children(

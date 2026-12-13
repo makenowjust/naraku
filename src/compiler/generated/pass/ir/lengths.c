@@ -255,13 +255,13 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   INK_ASSERT(count <= NK_MAX_UNFOLD_PREFIXES);
   encoding_unfold_prefixes = ink_unfold_prefix_array_from(compiler, scratch, prefixes, count);
   for (size_t j = 0; j < encoding_unfold_prefixes->len; j++) {
-    nk_unfold_prefix_t prefix = encoding_unfold_prefixes->items[j];
-    ink_u8_array_t* encode = ink_lengths_encode(compiler, arena, self, prefix.code);
+    const nk_unfold_prefix_t* prefix = &encoding_unfold_prefixes->items[j];
+    ink_u8_array_t* encode = ink_lengths_encode(compiler, arena, self, prefix->code);
     ink_lengths_fold_option_array_push(
       compiler,
       arena,
       options,
-      (ink_lengths_fold_option_t){.len = prefix.folded_len, .bytes = encode}
+      (ink_lengths_fold_option_t){.len = prefix->folded_len, .bytes = encode}
     );
   }
   ink_u32_array_t* folded = NULL;
