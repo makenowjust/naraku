@@ -151,6 +151,13 @@ NARAKU_EXPORTED_FUNCTION
 bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern);
 
 /**
+ * Returns whether `nk_program_new` may return an error of the pattern, one that
+ * the encoding of a program may change, but not an error of the limits.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_pattern_may_have_program_errors(const nk_pattern_t* pattern);
+
+/**
  * Sets `*out_enc` to the encoding in which the pattern matches a string in
  * `str_enc`, or returns `NK_ERR_INCOMPATIBLE_ENCODING`. `ascii_only` tells
  * whether every byte of the string is below 0x80; it is read only for a pattern

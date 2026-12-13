@@ -19,6 +19,7 @@ struct nk_pattern {
   nk_parser_warning_t* warnings;
   size_t num_warnings;
   nk_execution_settings_t execution_settings;
+  bool class_set_complements;
   size_t num_captures;
   nk_group_name_t* names;
   size_t num_names;
@@ -106,6 +107,32 @@ static bool ascii_only(
     }
   }
   return true;
+}
+
+// Whether a class or a property under `(*class_sets)` takes a complement, of
+// which the class set of its program may find the strings.
+static bool class_set_complements(const ink_flat_node_array_t* nodes, const ink_flat_class_expr_array_t* exprs) {
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (
+      !ink_flat_node_has(node, INK_FLAT_NODE_FLAG_CLASS_SETS) ||
+      (node->type != NK_NODE_TYPE_CHAR_CLASS && node->type != NK_NODE_TYPE_CHAR_PROP)
+    ) {
+      continue;
+    }
+    for (size_t e = node->expr; e < exprs->items[node->expr].subtree_end; e++) {
+      const ink_flat_class_expr_t* expr = &exprs->items[e];
+      bool named = expr->type == NK_CLASS_EXPR_CHAR_TYPE || expr->type == NK_CLASS_EXPR_POSIX_CLASS ||
+                   expr->type == NK_CLASS_EXPR_CHAR_PROP;
+      if (
+        expr->type == NK_CLASS_EXPR_COMPLEMENT ||
+        (named && !ink_flat_class_expr_has(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 static nk_error_t
@@ -436,6 +463,7 @@ nk_error_t ink_pattern_new(
   }
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
+  (*out_pattern)->class_set_complements = class_set_complements(checked.nodes, checked.exprs);
   if (out_program == NULL) {
     ink_compiler_free(&compiler);
     return NK_SUCCESS;
@@ -554,6 +582,12 @@ const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern) {
 
 bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern) {
   return pattern->fixed_encoding;
+}
+
+bool nk_pattern_may_have_program_errors(const nk_pattern_t* pattern) {
+  nk_execution_setting_t switches = NK_EXECUTION_SETTING_NO_BACKTRACK | NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE;
+  return pattern->options.no_backtrack || pattern->options.must_be_memoizable ||
+         (pattern->execution_settings.specified & switches) != 0 || pattern->class_set_complements;
 }
 
 nk_error_t nk_pattern_matching_encoding(

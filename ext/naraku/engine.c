@@ -360,6 +360,10 @@ static VALUE c_pattern_fixed_encoding(VALUE self, VALUE pattern) {
   return NK_RBOOL(nk_pattern_fixed_encoding(pattern_get(pattern)));
 }
 
+static VALUE c_pattern_may_have_program_errors(VALUE self, VALUE pattern) {
+  return NK_RBOOL(nk_pattern_may_have_program_errors(pattern_get(pattern)));
+}
+
 static VALUE c_pattern_matching_encoding(VALUE self, VALUE pattern, VALUE str_enc, VALUE ascii_only) {
   const nk_encoding_t* enc = NULL;
   naraku_c_check_error(
@@ -1273,6 +1277,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
   rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
   rb_define_module_function(mC, "pattern_fixed_encoding", c_pattern_fixed_encoding, 1);
+  rb_define_module_function(mC, "pattern_may_have_program_errors", c_pattern_may_have_program_errors, 1);
   rb_define_module_function(mC, "pattern_matching_encoding", c_pattern_matching_encoding, 3);
   rb_define_module_function(mC, "pattern_num_captures", c_pattern_num_captures, 1);
   rb_define_module_function(mC, "pattern_group_names", c_pattern_group_names, 1);

@@ -223,6 +223,45 @@ static void test_pattern_without_program(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+// The patterns of which `nk_program_new` may return an error of the pattern.
+static void test_may_have_program_errors(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  static const struct {
+    const char* source;
+    bool no_backtrack;
+    bool must_be_memoizable;
+    bool expected;
+  } cases[] = {
+    {"(a*)\\1[^a]", false, false, false},
+    {"(*class_sets)[a[b]]", false, false, false},
+    {"(*class_sets)[^a]", false, false, true},
+    {"(*class_sets)[\\P{Alpha}]", false, false, true},
+    {"(**no_backtrack)a", false, false, true},
+    {"(**must_be_memoizable)a", false, false, true},
+    {"a", true, false, true},
+    {"a", false, true, true},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_pattern_options_t options = nk_pattern_options_default();
+    options.no_backtrack = cases[i].no_backtrack;
+    options.must_be_memoizable = cases[i].must_be_memoizable;
+    nk_pattern_t* pattern = new_pattern(cases[i].source, options, cache, NULL);
+    if (pattern != NULL) {
+      CHECK(
+        nk_pattern_may_have_program_errors(pattern) == cases[i].expected,
+        "may have program errors: %s",
+        cases[i].source
+      );
+      nk_pattern_free(pattern);
+    }
+  }
+  nk_encoding_cache_free(cache);
+}
+
 static void test_num_captures(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -1544,6 +1583,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern_errors", test_pattern_errors, NULL);
   add("engine_api/program_errors", test_program_errors, NULL);
   add("engine_api/pattern_without_program", test_pattern_without_program, NULL);
+  add("engine_api/may_have_program_errors", test_may_have_program_errors, NULL);
   add("engine_api/num_captures", test_num_captures, NULL);
   add("engine_api/host_settings", test_host_settings, NULL);
   add("engine_api/merged_limits", test_merged_limits, NULL);
