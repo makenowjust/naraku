@@ -1,4 +1,5 @@
 #include <naraku/internal/compile.h>
+#include <naraku/internal/syntax.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -253,8 +254,8 @@ static ink_program_desc_t desc_of(ink_compiler_t* compiler, ink_arena_t* arena, 
   return desc;
 }
 
-static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
-  const nk_execution_settings_t* settings = &parser->execution_settings;
+static nk_match_options_t match_options_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
   nk_match_options_t match_options =
     options->match_options != NULL ? *options->match_options : nk_match_options_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
@@ -271,18 +272,18 @@ static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink
 
 // No fast compile if the matchings upgrade it from the start.
 static ink_pipeline_settings_t
-settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bool checks) {
-  nk_execution_setting_t specified = parser->execution_settings.specified;
-  nk_match_options_t match_options = match_options_of(parser, options);
+settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options, bool checks) {
+  nk_execution_setting_t specified = nk_parse_result_execution_settings(result)->specified;
+  nk_match_options_t match_options = match_options_of(result, options);
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
     .fast_compile = options->fast_compile && match_options.upgrade_len != 0 && match_options.upgrade_ticks != 0,
-    .max_nfa_size = parser->limits.max_nfa_size,
+    .max_nfa_size = nk_parse_result_limits(result)->max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
     .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
     .must_be_memoizable =
       checks && (options->must_be_memoizable || (specified & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0),
-    .pattern_length = (size_t)(parser->pattern_bytes_end - parser->pattern_bytes_begin),
+    .pattern_length = ink_parse_result_pattern_length(result),
   };
 }
 
@@ -292,8 +293,8 @@ static void lower_size(size_t* limit, size_t value) {
   }
 }
 
-static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
-  const nk_execution_settings_t* settings = &parser->execution_settings;
+static nk_match_limits_t match_limits_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
   nk_match_limits_t limits = options->match_limits != NULL ? *options->match_limits : nk_match_limits_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
     lower_size(&limits.max_match_stack_size, settings->match_limits.max_match_stack_size);
@@ -317,7 +318,7 @@ static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_c
 static ink_program_desc_t lower(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  const ink_parser_t* parser,
+  const nk_parse_result_t* result,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -326,58 +327,72 @@ static ink_program_desc_t lower(
 ) {
   ink_pipeline_lowered_t lowered =
     !options->no_tree_lowering && ink_pipeline_tree_lowering(compiler, arena, tree, &settings)
-      ? ink_pipeline_compile_tree(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings)
-      : ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
+      ? ink_pipeline_compile_tree(
+          compiler,
+          arena,
+          tree,
+          enc,
+          encoding_cache,
+          nk_parse_result_num_capture_groups(result),
+          &settings
+        )
+      : ink_pipeline_compile(
+          compiler,
+          arena,
+          tree,
+          enc,
+          encoding_cache,
+          nk_parse_result_num_capture_groups(result),
+          &settings
+        );
   return desc_of(compiler, arena, lowered);
 }
 
 static ink_tree_t* checked_tree_of(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
+  const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 ) {
-  ink_tree_t* tree = ink_tree_of(compiler, &compiler->arenas[0], parser, root);
+  ink_tree_t* tree = ink_tree_of(compiler, &compiler->arenas[0], result);
   ink_pipeline_check(compiler, &compiler->arenas[0], tree, enc, encoding_cache, false);
   return tree;
 }
 
 ink_program_desc_t ink_lower(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
+  const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 ) {
-  ink_tree_t* tree = checked_tree_of(compiler, parser, root, enc, encoding_cache);
+  ink_tree_t* tree = checked_tree_of(compiler, result, enc, encoding_cache);
   return lower(
     compiler,
     &compiler->arenas[0],
-    parser,
+    result,
     tree,
     enc,
     encoding_cache,
-    settings_of(parser, options, false),
+    settings_of(result, options, false),
     options
   );
 }
 
 nk_program_t* ink_program_of_tree(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
+  const nk_parse_result_t* result,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 ) {
-  ink_pipeline_settings_t settings = settings_of(parser, options, true);
-  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], parser, tree, enc, encoding_cache, settings, options);
-  nk_match_limits_t match_limits = match_limits_of(parser, options);
-  nk_match_options_t match_options = match_options_of(parser, options);
+  ink_pipeline_settings_t settings = settings_of(result, options, true);
+  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], result, tree, enc, encoding_cache, settings, options);
+  nk_match_limits_t match_limits = match_limits_of(result, options);
+  nk_match_options_t match_options = match_options_of(result, options);
   desc.no_backtrack = settings.no_backtrack;
-  desc.pattern_limits = &parser->limits;
+  desc.pattern_limits = nk_parse_result_limits(result);
   desc.match_limits = &match_limits;
   desc.match_options = &match_options;
   desc.compiled = true;
@@ -390,8 +405,7 @@ nk_program_t* ink_program_of_tree(
 }
 
 typedef struct {
-  const ink_parser_t* parser;
-  const nk_node_t* root;
+  const nk_parse_result_t* result;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   const ink_compile_options_t* options;
@@ -400,22 +414,20 @@ typedef struct {
 
 static void program_of(ink_compiler_t* compiler, void* context) {
   program_of_t* args = context;
-  ink_tree_t* tree = checked_tree_of(compiler, args->parser, args->root, args->enc, args->encoding_cache);
-  args->prog = ink_program_of_tree(compiler, args->parser, tree, args->enc, args->encoding_cache, args->options);
+  ink_tree_t* tree = checked_tree_of(compiler, args->result, args->enc, args->encoding_cache);
+  args->prog = ink_program_of_tree(compiler, args->result, tree, args->enc, args->encoding_cache, args->options);
 }
 
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
+  const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   nk_program_t** out_prog
 ) {
   program_of_t args = {
-    .parser = parser,
-    .root = root,
+    .result = result,
     .enc = enc,
     .encoding_cache = encoding_cache,
     .options = options,

@@ -41,26 +41,23 @@ static bool ascii_compatible(const nk_encoding_t* enc) {
   return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
-static nk_error_t parse_in(
-  const uint8_t* source,
-  const uint8_t* source_end,
-  const nk_encoding_t* enc,
-  nk_parser_options_t options,
-  ink_parser_t* parser,
-  nk_node_t** out_root,
-  nk_parser_error_t* out_error
-) {
-  nk_error_t err = ink_parser_init(source, source_end, enc, enc->scheme, options, parser);
-  if (err != NK_SUCCESS) {
-    return err;
+static bool group_names_in_ascii(const nk_parse_result_t* result) {
+  size_t len;
+  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(result, &len);
+  for (size_t i = 0; i < len; i++) {
+    for (const uint8_t* p = entries[i].name_bytes; p != NULL && p < entries[i].name_bytes_end; p++) {
+      if (*p >= 0x80) {
+        return false;
+      }
+    }
   }
-  return ink_parse(parser, out_root, out_error);
+  return true;
 }
 
 // Whether the characters that the pattern writes and the names of its groups
 // are in ASCII, and US-ASCII has the properties that it names.
-static bool ascii_only(const ink_parser_t* parser, const ink_tree_t* tree) {
-  if (!ink_group_names_in_ascii(parser)) {
+static bool ascii_only(const nk_parse_result_t* result, const ink_tree_t* tree) {
+  if (!group_names_in_ascii(result)) {
     return false;
   }
   for (size_t i = 0; i < tree->nodes->len; i++) {
@@ -217,14 +214,15 @@ static void free_names(nk_pattern_t* pattern) {
   NARAKU_XFREE_SIZED(pattern->group_nums, pattern->num_group_nums * sizeof(uint32_t));
 }
 
-static nk_error_t names_of(const ink_parser_t* parser, nk_pattern_t* pattern) {
-  if (!parser->has_named_captures || parser->capture_entries_len == 0) {
+static nk_error_t names_of(const nk_parse_result_t* result, nk_pattern_t* pattern) {
+  size_t n;
+  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(result, &n);
+  if (!nk_parse_result_has_named_captures(result) || n == 0) {
     return NK_SUCCESS;
   }
-  size_t n = parser->capture_entries_len;
   for (size_t i = 0; i < n; i++) {
-    const ink_capture_entry_t* entry = &parser->capture_entries[i];
-    pattern->name_bytes_len += (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes);
+    const nk_capture_entry_t* entry = &entries[i];
+    pattern->name_bytes_len += (size_t)(entry->name_bytes_end - entry->name_bytes);
     pattern->num_group_nums += entry->capture_nums_len;
   }
   pattern->num_names = n;
@@ -243,10 +241,10 @@ static nk_error_t names_of(const ink_parser_t* parser, nk_pattern_t* pattern) {
   uint8_t* bytes = pattern->name_bytes;
   uint32_t* nums = pattern->group_nums;
   for (size_t i = 0; i < n; i++) {
-    const ink_capture_entry_t* entry = &parser->capture_entries[i];
-    size_t len = (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes);
+    const nk_capture_entry_t* entry = &entries[i];
+    size_t len = (size_t)(entry->name_bytes_end - entry->name_bytes);
     if (len > 0) {
-      memcpy(bytes, entry->name_buf.bytes, len);
+      memcpy(bytes, entry->name_bytes, len);
     }
     if (entry->capture_nums_len > 0) {
       memcpy(nums, entry->capture_nums, entry->capture_nums_len * sizeof(uint32_t));
@@ -264,7 +262,7 @@ static nk_error_t names_of(const ink_parser_t* parser, nk_pattern_t* pattern) {
 
 // The warnings of the parser, and then `more`.
 static nk_error_t pattern_of(
-  const ink_parser_t* parser,
+  const nk_parse_result_t* result,
   const uint8_t* source,
   size_t source_len,
   nk_pattern_options_t options,
@@ -278,13 +276,13 @@ static nk_error_t pattern_of(
   }
   memset(pattern, 0, sizeof(*pattern));
   size_t num_parser_warnings;
-  const nk_parser_warning_t* warnings = ink_parser_warnings(parser, &num_parser_warnings);
+  const nk_parser_warning_t* warnings = nk_parse_result_warnings(result, &num_parser_warnings);
   size_t num_warnings = num_parser_warnings + num_more;
   pattern->source = NARAKU_XMALLOC(source_len > 0 ? source_len : 1);
   pattern->warnings = num_warnings > 0 ? NARAKU_XMALLOC(num_warnings * sizeof(nk_parser_warning_t)) : NULL;
   nk_error_t err = pattern->source == NULL || (num_warnings > 0 && pattern->warnings == NULL)
                      ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                     : names_of(parser, pattern);
+                     : names_of(result, pattern);
   if (err != NK_SUCCESS) {
     NARAKU_XFREE_SIZED(pattern->source, source_len > 0 ? source_len : 1);
     NARAKU_XFREE_SIZED(pattern->warnings, num_warnings * sizeof(nk_parser_warning_t));
@@ -301,20 +299,19 @@ static nk_error_t pattern_of(
     memcpy(pattern->warnings + num_parser_warnings, more, num_more * sizeof(nk_parser_warning_t));
   }
   pattern->source_len = source_len;
-  pattern->source_enc = parser->enc;
+  pattern->source_enc = ink_parse_result_encoding(result);
   pattern->options = options;
   // The stack base of the caller is not where the source is parsed again.
   pattern->options.parser_options.stack_base = 0;
   pattern->num_warnings = num_warnings;
-  pattern->execution_settings = *ink_parser_execution_settings(parser);
-  pattern->num_captures = parser->num_capture_groups;
+  pattern->execution_settings = *nk_parse_result_execution_settings(result);
+  pattern->num_captures = nk_parse_result_num_capture_groups(result);
   *out_pattern = pattern;
   return NK_SUCCESS;
 }
 
 typedef struct {
-  const ink_parser_t* parser;
-  const nk_node_t* root;
+  const nk_parse_result_t* result;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   bool fixed;
@@ -324,9 +321,9 @@ typedef struct {
 
 static void check_tree(ink_compiler_t* compiler, void* context) {
   checked_t* checked = context;
-  checked->tree = ink_tree_of(compiler, &compiler->arenas[0], checked->parser, checked->root);
+  checked->tree = ink_tree_of(compiler, &compiler->arenas[0], checked->result);
   if (!checked->fixed) {
-    checked->fixed = !ascii_only(checked->parser, checked->tree);
+    checked->fixed = !ascii_only(checked->result, checked->tree);
   }
   const nk_encoding_t* enc = checked->fixed ? checked->enc : &nk_encoding_us_ascii;
   checked->warnings =
@@ -334,8 +331,7 @@ static void check_tree(ink_compiler_t* compiler, void* context) {
 }
 
 typedef struct {
-  const ink_parser_t* parser;
-  const nk_node_t* root;
+  const nk_parse_result_t* result;
   ink_tree_t* tree;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
@@ -346,11 +342,11 @@ typedef struct {
 static void compile_tree(ink_compiler_t* compiler, void* context) {
   compiled_t* compiled = context;
   if (compiled->tree == NULL) {
-    compiled->tree = ink_tree_of(compiler, &compiler->arenas[0], compiled->parser, compiled->root);
+    compiled->tree = ink_tree_of(compiler, &compiler->arenas[0], compiled->result);
   }
   compiled->program = ink_program_of_tree(
     compiler,
-    compiled->parser,
+    compiled->result,
     compiled->tree,
     compiled->enc,
     compiled->encoding_cache,
@@ -367,16 +363,14 @@ nk_error_t ink_pattern_new(
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
   nk_program_t** out_program,
-  ink_parser_t* parser
+  nk_parse_result_t** out_result
 ) {
   *out_pattern = NULL;
   *out_program = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
-  *parser = (ink_parser_t){0};
-  nk_node_t* root;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
-  nk_error_t err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
+  nk_error_t err = nk_parse(source, source_end, enc, options.parser_options, &error, out_result);
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
     nk_parse_light_encoding_t switched;
     nk_error_t switch_err =
@@ -385,11 +379,11 @@ nk_error_t ink_pattern_new(
       return switch_err;
     }
     if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
-      ink_parser_free(parser);
+      nk_parse_result_free(*out_result);
       enc = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? &nk_encoding_utf_8 : &nk_encoding_ascii_8bit;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
+      err = nk_parse(source, source_end, enc, options.parser_options, &error, out_result);
     }
   }
   if (err != NK_SUCCESS) {
@@ -399,10 +393,10 @@ nk_error_t ink_pattern_new(
     return err;
   }
   ink_compiler_t compiler;
-  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
+  const nk_parse_result_t* result = *out_result;
+  ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
   checked_t checked = {
-    .parser = parser,
-    .root = root,
+    .result = result,
     .enc = enc,
     .encoding_cache = encoding_cache,
     .fixed = fixed,
@@ -416,7 +410,7 @@ nk_error_t ink_pattern_new(
     err = warnings_of(checked.warnings, &warnings, &num_warnings);
   }
   if (err == NK_SUCCESS) {
-    err = pattern_of(parser, source, (size_t)(source_end - source), options, warnings, num_warnings, out_pattern);
+    err = pattern_of(result, source, (size_t)(source_end - source), options, warnings, num_warnings, out_pattern);
   }
   NARAKU_XFREE_SIZED(warnings, num_warnings * sizeof(nk_parser_warning_t));
   if (err != NK_SUCCESS) {
@@ -428,7 +422,7 @@ nk_error_t ink_pattern_new(
   (*out_pattern)->fixed_encoding = fixed;
   ink_compile_options_t compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
   compiled_t compiled = {
-    .parser = parser,
+    .result = result,
     .tree = checked.tree,
     .enc = enc,
     .encoding_cache = encoding_cache,
@@ -437,7 +431,13 @@ nk_error_t ink_pattern_new(
   err = ink_compiler_run(&compiler, compile_tree, &compiled);
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS) {
-    with_full_compile_source(compiled.program, source, (size_t)(source_end - source), parser->enc, &options);
+    with_full_compile_source(
+      compiled.program,
+      source,
+      (size_t)(source_end - source),
+      ink_parse_result_encoding(result),
+      &options
+    );
   }
   *out_program = err == NK_SUCCESS ? compiled.program : NULL;
   if (err == NK_SUCCESS || program_error(err)) {
@@ -465,7 +465,7 @@ nk_error_t nk_pattern_new(
     set_error(out_error, NK_SUCCESS, 0, 0);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_parser_t parser;
+  nk_parse_result_t* result = NULL;
   nk_error_t err = ink_pattern_new(
     source,
     source_end,
@@ -475,9 +475,9 @@ nk_error_t nk_pattern_new(
     out_error,
     out_pattern,
     out_program,
-    &parser
+    &result
   );
-  ink_parser_free(&parser);
+  nk_parse_result_free(result);
   nk_encoding_cache_free(own);
   return err;
 }
@@ -602,17 +602,15 @@ static nk_error_t program_of_source(
   nk_program_t** out_program
 ) {
   *out_program = NULL;
-  ink_parser_t parser = {0};
-  nk_node_t* root;
+  nk_parse_result_t* result = NULL;
   nk_error_t err =
-    parse_in(source, source + source_len, source_enc, pattern_options->parser_options, &parser, &root, out_error);
+    nk_parse(source, source + source_len, source_enc, pattern_options->parser_options, out_error, &result);
   if (err == NK_SUCCESS) {
     ink_compiler_t compiler;
-    ink_compiler_init(&compiler, parser.limits.max_parse_arena_size);
+    ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
     ink_compile_options_t options = compile_options_of(pattern_options, fast_compile, source_len);
     compiled_t compiled = {
-      .parser = &parser,
-      .root = root,
+      .result = result,
       .enc = enc,
       .encoding_cache = encoding_cache,
       .options = &options,
@@ -627,7 +625,7 @@ static nk_error_t program_of_source(
       *out_program = compiled.program;
     }
   }
-  ink_parser_free(&parser);
+  nk_parse_result_free(result);
   return err;
 }
 
