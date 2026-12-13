@@ -41,8 +41,13 @@ static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t siz
   arena->size_limit = others < compiler->size_limit ? compiler->size_limit - others : 0;
 }
 
+// Larger than the first objects of a compile (the state of the tree lowering is
+// 1,040 bytes), so that they do not decide the sizes of the chunks after them.
+#define FIRST_CHUNK_SIZE ((size_t)2080)
+
 static void init_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size_limit) {
   ink_arena_init(arena, size_limit);
+  arena->first_chunk_cap = FIRST_CHUNK_SIZE;
   arena->spare = &compiler->spare;
 }
 
