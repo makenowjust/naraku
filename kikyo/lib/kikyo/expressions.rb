@@ -450,9 +450,7 @@ module Kikyo
         return IR::FilledArray.new(type, value(args[0], Types::USIZE), coerce(fill, type.elem, node), node)
       end
       if names == %w[Compiler] && node.name == :array_with_capacity
-        unless expected.is_a?(Types::Array)
-          raise error(node, "Compiler.array_with_capacity needs its type from where it goes (#{expected || 'unknown'})")
-        end
+        raise error(node, "Compiler.array_with_capacity needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Array)
         raise error(node, 'Compiler.array_with_capacity takes the capacity') unless args.size == 1
 
         return IR::NewArray.new(expected, value(args[0], Types::USIZE), node)
