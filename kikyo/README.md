@@ -37,7 +37,7 @@ The types are written as RBS inline annotations.
 | Instance variable | `# @rbs @nodes: Array[Node]`, or `attr_reader :x #: T` |
 | Type alias | `type NAME = TYPE` in a `# @rbs!` block |
 | Not translated | `# @rbs skip` before a method, constant or class |
-| C of a method | `#: %a(kikyo:c: ink_tree_of) (Naraku::Node root) -> [Tree, Hash[Naraku::Node, Integer]]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` (`#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`) |
+| C of a method | `#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` |
 | Module of C | `# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}` before an empty `module C`: Kikyo reads the header, and `C.f`, `C::X`, `C::x_t` and `C::Encoding` are `nk_f`, `NK_X`, `nk_x_t` and `nk_encoding_t` of it |
 
 A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
@@ -51,6 +51,8 @@ The available types are:
 - a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
 - `T?`, except for `bool`, enums, sets of bits, `u64` and `i64`;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
+
+In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
 
 ### Restrictions
 
@@ -92,6 +94,8 @@ A push of a Struct or a Data made of reads and arithmetic makes room in the arra
 `map`, `Array.new(n) { ... }` and `flatten` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
 `ink_{T}_array_new_capacity(compiler, arena, n)` makes an empty array with room for `n` items.
 A set of bits given to an array of `uint64_t` of the C API is passed as its words.
+A field `const T* f` of a struct of the C API, followed by `size_t f_len`, is read as an Array (a String of `uint8_t`) that shares the items.
+Such an Array is a struct of the function, unless another object or the caller may keep it; then it is allocated as that object is, and its base (the value of the C API that it is read from) is kept as long as it.
 
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
 

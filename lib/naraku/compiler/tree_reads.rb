@@ -11,7 +11,8 @@ module Naraku
       #   %a{kikyo:fields: node bytes}
       #   type trie_way = [usize, String]
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @exprs: Array[Internal::flat_class_expr_t]
       # @rbs @enc: C::Encoding
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
@@ -20,9 +21,11 @@ module Naraku
       # @rbs @trie_terminals: Array[bool]
       # @rbs @trie_indices: Hash[trie_edge, usize]
 
-      #: (Tree tree, C::Encoding enc, Names names, CaseFolds folds) -> void
-      def initialize(tree, enc, names, folds)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc, Names names,
+      #   CaseFolds folds) -> void
+      def initialize(nodes, exprs, enc, names, folds)
+        @nodes = nodes
+        @exprs = exprs
         @enc = enc
         @names = names
         @folds = folds
@@ -38,9 +41,9 @@ module Naraku
       #
       #: (usize i, String buf) -> Array[Array[u32]]
       def literal_parts(i, buf)
-        node = @tree.nodes[i]
+        node = @nodes[i]
         folded = [] #: Array[u32]
-        codes_of(buf).each { |code| @folds.fold(code, node.case_fold, node.charset_mode).each { folded << it } }
+        codes_of(buf).each { |code| @folds.fold(code, node[:case_fold], node[:charset_mode]).each { folded << it } }
         parts = [] #: Array[Array[u32]]
         folded.each do |code|
           if parts.empty? || folded_from_others?(parts.last.first, i) != folded_from_others?(code, i)
@@ -54,8 +57,8 @@ module Naraku
 
       #: (u32 code, usize i) -> bool
       def folded_from_others?(code, i)
-        node = @tree.nodes[i]
-        @folds.folded_from_others?(code, node.case_fold, node.charset_mode)
+        node = @nodes[i]
+        @folds.folded_from_others?(code, node[:case_fold], node[:charset_mode])
       end
 
       #: (String bytes) -> Array[u32]
@@ -91,10 +94,10 @@ module Naraku
 
       #: (usize i) -> String
       def char_name_bytes(i)
-        node = @tree.nodes[i]
-        expr = @tree.exprs[node.expr]
-        _, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode,
-                                    node.string_escapes)
+        node = @nodes[i]
+        expr = @exprs[node[:expr]]
+        _, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode],
+                                    node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
         encode_all(codes)
       end
 
@@ -114,12 +117,12 @@ module Naraku
 
       #: (usize i, Array[u32] folded, bool forward) -> Array[Array[u32]]
       def folded_firsts(i, folded, forward)
-        node = @tree.nodes[i]
+        node = @nodes[i]
         result = [] #: Array[Array[u32]]
         n = 1 #: usize
         while n < folded.size
           first = forward ? folded[0, n] : folded[folded.size - n, n]
-          result << @folds.folding_to(first, node.case_fold, node.charset_mode)
+          result << @folds.folding_to(first, node[:case_fold], node[:charset_mode])
           n += 1
         end
         result

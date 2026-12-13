@@ -1355,9 +1355,9 @@ static size_t ink_automaton_emit_fold(
     INK_ASSERT(count_2 <= NK_MAX_UNFOLD_PREFIXES);
     unfolded = ink_unfold_prefix_array_from(compiler, scratch, prefixes, count_2);
     for (size_t j = 0; j < unfolded->len; j++) {
-      nk_unfold_prefix_t item = unfolded->items[j];
+      const nk_unfold_prefix_t* item = &unfolded->items[j];
       ink_automaton_fold_way_array_room(compiler, scratch, ways);
-      ways->items[ways->len] = (ink_automaton_fold_way_t){.folded_len = item.folded_len, .code = item.code};
+      ways->items[ways->len] = (ink_automaton_fold_way_t){.folded_len = item->folded_len, .code = item->code};
       ways->len++;
     }
     ink_u32_array_t* folded = NULL;

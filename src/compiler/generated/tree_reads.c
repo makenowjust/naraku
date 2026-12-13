@@ -29,14 +29,16 @@ void ink_tree_reads_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_reads_t* self,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   ink_names_t* names,
   ink_case_folds_t* folds
 ) {
   (void)compiler;
   (void)arena;
-  self->tree = tree;
+  self->nodes = nodes;
+  self->exprs = exprs;
   self->enc = enc;
   self->names = names;
   self->folds = folds;
@@ -56,13 +58,13 @@ ink_u32_array_array_t* ink_tree_reads_literal_parts(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
-  ink_tree_node_t node = self->tree->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   ink_u32_array_t* folded = ink_u32_array_new(compiler, scratch);
   ink_u32_array_t* codes_of = ink_tree_reads_codes_of(compiler, scratch, self, buf);
   for (size_t j = 0; j < codes_of->len; j++) {
     uint32_t code = codes_of->items[j];
-    ink_u32_array_t* fold =
-      ink_case_folds_fold(compiler, scratch, self->folds, code, node.case_fold, node.charset_mode);
+    nk_case_fold_t case_fold_t = node->case_fold;
+    ink_u32_array_t* fold = ink_case_folds_fold(compiler, scratch, self->folds, code, &case_fold_t, node->charset_mode);
     for (size_t k = 0; k < fold->len; k++) {
       uint32_t item = fold->items[k];
       ink_u32_array_push(compiler, scratch, folded, item);
@@ -100,8 +102,9 @@ bool ink_tree_reads_folded_from_others(
   uint32_t code,
   size_t i
 ) {
-  ink_tree_node_t node = self->tree->nodes->items[i];
-  return ink_case_folds_folded_from_others(compiler, arena, self->folds, code, node.case_fold, node.charset_mode);
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  nk_case_fold_t case_fold_t = node->case_fold;
+  return ink_case_folds_folded_from_others(compiler, arena, self->folds, code, &case_fold_t, node->charset_mode);
 }
 
 ink_u32_array_t*
@@ -162,17 +165,20 @@ ink_tree_reads_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
-  ink_tree_node_t node = self->tree->nodes->items[i];
-  ink_tree_class_expr_t expr = self->tree->exprs->items[node.expr];
+  ink_u8_array_t name_view;
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  const ink_flat_class_expr_t* expr = &self->exprs->items[node->expr];
+  name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+  ink_u8_array_t* name = &name_view;
   ink_names_char_name_t char_name = ink_names_char_name(
     compiler,
     scratch,
     self->names,
-    expr.name,
-    expr.name_offset,
-    expr.name_length,
-    node.charset_mode,
-    node.string_escapes
+    name,
+    expr->name_offset,
+    expr->name_length,
+    node->charset_mode,
+    (node->flags & INK_FLAT_NODE_FLAG_STRING_ESCAPES) != 0
   );
   ink_u32_array_t* codes = char_name.codes;
   returned = ink_tree_reads_encode_all(compiler, arena, self, codes);
@@ -231,7 +237,7 @@ ink_u32_array_array_t* ink_tree_reads_folded_firsts(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
-  ink_tree_node_t node = self->tree->nodes->items[i];
+  const ink_flat_node_t* node = &self->nodes->items[i];
   ink_u32_array_array_t* result = ink_u32_array_array_new(compiler, arena);
   size_t n = 1;
   while (n < folded->len) {
@@ -242,8 +248,9 @@ ink_u32_array_array_t* ink_tree_reads_folded_firsts(
       INK_ASSERT(folded->len >= n);
       first = ink_u32_array_slice(compiler, scratch, folded, folded->len - n, n);
     }
+    nk_case_fold_t case_fold_t = node->case_fold;
     ink_u32_array_t* folding_to =
-      ink_case_folds_folding_to(compiler, arena, self->folds, first, node.case_fold, node.charset_mode);
+      ink_case_folds_folding_to(compiler, arena, self->folds, first, &case_fold_t, node->charset_mode);
     ink_u32_array_array_push(compiler, arena, result, folding_to);
     INK_ASSERT(n <= SIZE_MAX - 1);
     n += 1;

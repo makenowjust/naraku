@@ -57,11 +57,13 @@ module Naraku
 
       module_function
 
-      # In C, `build` frees the tree, and the result is in the arena after it.
+      # In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
       #
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
-      def compile(tree, enc, encoding_cache, num_captures, settings)
-        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize, settings.optimize && !fast_compile?(settings))
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
+      def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
+        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize,
+                   settings.optimize && !fast_compile?(settings))
         lowered = lower(ir, enc, encoding_cache, settings)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
@@ -73,30 +75,33 @@ module Naraku
       # the warnings of the classes. Any program of the pattern is compiled
       # after it.
       #
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
-      def check(tree, enc, encoding_cache, warnings)
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
+      def check(nodes, exprs, enc, encoding_cache, warnings)
+        groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)
-        char_sets = CharSets.new(enc, encoding_cache, names, CaseFolds.new(enc, encoding_cache))
+        char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, CaseFolds.new(enc, encoding_cache))
         recursion = nil #: usize?
-        recursion = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find if tree.calls?
-        checks = PatternChecks.new(tree, names, char_sets)
+        recursion = RecursionAtSamePosition.new(nodes, groups, Nullable.new(nodes, groups)).find if FlatNodes.calls?(nodes)
+        checks = PatternChecks.new(nodes, exprs, groups, names, char_sets)
         checks.check(recursion)
         return [] unless warnings
 
         checks.warnings
       end
 
-      #: %a{kikyo:stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize,
-      #   bool inline_calls) -> IR
-      def build(tree, enc, encoding_cache, num_captures, optimize, inline_calls)
+      #: %a{kikyo:stage} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize, bool inline_calls) -> IR
+      def build(nodes, exprs, enc, encoding_cache, num_captures, optimize, inline_calls)
+        groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
-        char_sets = CharSets.new(enc, encoding_cache, names, folds)
-        nullable = Nullable.new(tree)
-        inlined = Array.new(tree.nodes.size, false)
-        inlined = InlinedCalls.new(tree).find if inline_calls
-        rewrites = TreeRewrites.new(tree, enc, char_sets, nullable, inlined)
-        builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
+        char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, folds)
+        nullable = Nullable.new(nodes, groups)
+        inlined = Array.new(nodes.size, false)
+        inlined = InlinedCalls.new(nodes, groups).find if inline_calls
+        rewrites = TreeRewrites.new(nodes, groups, enc, char_sets, nullable, inlined)
+        builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)
       end
 
@@ -153,22 +158,26 @@ module Naraku
 
       # Whether `compile_tree` compiles the pattern, not `compile`.
       #
-      #: (Tree tree, Settings settings) -> bool
-      def tree_lowering?(tree, settings) = fast_compile?(settings) && settings.optimize && TreeLowering.lowers?(tree)
+      #: (Array[Internal::flat_node_t] nodes, Settings settings) -> bool
+      def tree_lowering?(nodes, settings)
+        fast_compile?(settings) && settings.optimize && TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
+      end
 
       # `compile` of a fast compile without the IR.
       #
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
-      def compile_tree(tree, enc, encoding_cache, num_captures, settings)
-        lowered = lower_tree(tree, enc, encoding_cache, num_captures)
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
+      def compile_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
+        lowered = lower_tree(nodes, exprs, enc, encoding_cache, num_captures)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
         lowered
       end
 
-      #: %a{kikyo:stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
-      def lower_tree(tree, enc, encoding_cache, num_captures)
-        lowering = TreeLowering.new(tree, enc, encoding_cache)
+      #: %a{kikyo:stage} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
+      def lower_tree(nodes, exprs, enc, encoding_cache, num_captures)
+        lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache)
         lowering.lower(num_captures)
         ir = lowering.ir
         memo = [[], [], false] #: Lowering::memoization

@@ -10,7 +10,7 @@ module Naraku
       #   # `:ranges` are the codes as written, and `:strings` the keys.
       #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement
 
-      # In pre-order as `Tree::Node`.
+      # In pre-order as `Internal::flat_node_t`.
       Node = Struct.new(
         :kind, #: kind
         :subtree_end, #: usize
@@ -40,9 +40,10 @@ module Naraku
       # has it.
       attr_reader :sequences #: Array[Array[u32]]
 
-      #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
-      def self.of_node(tree, i, names, char_sets, folds)
-        reader = Reader.new(tree, i, names, char_sets, folds)
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, usize i, Names names,
+      #   CharSets char_sets, CaseFolds folds) -> ClassSet
+      def self.of_node(nodes, exprs, i, names, char_sets, folds)
+        reader = Reader.new(nodes, exprs, i, names, char_sets, folds)
         ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
       end
 
@@ -235,7 +236,7 @@ module Naraku
         #   %a{kikyo:fields: expr_end node}
         #   type operation = [usize, usize]
 
-        # @rbs @tree: Tree
+        # @rbs @exprs: Array[Internal::flat_class_expr_t]
         # @rbs @names: Names
         # @rbs @char_sets: CharSets
         # @rbs @folds: CaseFolds
@@ -253,23 +254,24 @@ module Naraku
 
         attr_reader :ignore_case #: bool
 
-        #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> void
-        def initialize(tree, i, names, char_sets, folds)
-          node = tree.nodes[i]
-          @tree = tree
+        #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, usize i, Names names,
+        #   CharSets char_sets, CaseFolds folds) -> void
+        def initialize(nodes, exprs, i, names, char_sets, folds)
+          node = nodes[i]
+          @exprs = exprs
           @names = names
           @char_sets = char_sets
           @folds = folds
-          @mode = node.charset_mode
-          @case_fold = node.case_fold
-          @string_escapes = node.string_escapes
-          @ignore_case = node.ignore_case
+          @mode = node[:charset_mode]
+          @case_fold = node[:case_fold]
+          @string_escapes = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
+          @ignore_case = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           @nodes = []
           @keys = []
           @key_indices = {}
-          case node.type
-          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then expression(node.expr)
-          else raise ArgumentError, "not a set: #{node.type}"
+          case node[:type]
+          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then expression(node[:expr])
+          else raise ArgumentError, "not a set: #{node[:type]}"
           end
           add_multi_folds
           @fold_classes = @ignore_case ? @folds.classes(@case_fold, @mode) : []
@@ -279,30 +281,30 @@ module Naraku
 
         #: (usize root) -> void
         def expression(root)
-          exprs = @tree.exprs
-          stop = exprs[root].subtree_end
+          exprs = @exprs
+          stop = exprs[root][:subtree_end]
           operations = [] #: Array[operation]
           e = root
           while e < stop
             close_operations(operations, e)
             expr = exprs[e]
-            case expr.type
+            case expr[:type]
             when C::CLASS_EXPR_COMPLEMENT, C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
                  C::CLASS_EXPR_SYMMETRIC_DIFFERENCE
-              operations << [expr.subtree_end, operation(expr)]
+              operations << [expr[:subtree_end], operation(expr)]
               e += 1
             when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
-              if expr.is_positive
+              if expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE)
                 item(e)
               else
-                complement = add_node(:complement, [], [], expr.span_offset, expr.span_length)
+                complement = add_node(:complement, [], [], expr[:span_offset], expr[:span_length])
                 item(e)
                 @nodes[complement].subtree_end = @nodes.size
               end
-              e = expr.subtree_end
+              e = expr[:subtree_end]
             else
               item(e)
-              e = expr.subtree_end
+              e = expr[:subtree_end]
             end
           end
           close_operations(operations, stop)
@@ -316,10 +318,10 @@ module Naraku
           end
         end
 
-        #: (Tree::ClassExpr expr) -> usize
+        #: (Internal::flat_class_expr_t expr) -> usize
         def operation(expr)
-          case expr.type
-          when C::CLASS_EXPR_COMPLEMENT then add_node(:complement, [], [], expr.span_offset, expr.span_length)
+          case expr[:type]
+          when C::CLASS_EXPR_COMPLEMENT then add_node(:complement, [], [], expr[:span_offset], expr[:span_length])
           when C::CLASS_EXPR_UNION then add_node(:union, [], [], 0, 0)
           when C::CLASS_EXPR_INTERSECTION then add_node(:intersection, [], [], 0, 0)
           when C::CLASS_EXPR_DIFFERENCE then add_node(:difference, [], [], 0, 0)
@@ -329,24 +331,24 @@ module Naraku
 
         #: (usize e) -> void
         def item(e)
-          expr = @tree.exprs[e]
-          case expr.type
-          when C::CLASS_EXPR_CODE then add_node(:ranges, [expr.code..expr.code], [], 0, 0)
-          when C::CLASS_EXPR_RANGE then add_node(:ranges, @char_sets.range(@tree, e, @mode, @string_escapes), [], 0, 0)
+          expr = @exprs[e]
+          case expr[:type]
+          when C::CLASS_EXPR_CODE then add_node(:ranges, [expr[:code]..expr[:code]], [], 0, 0)
+          when C::CLASS_EXPR_RANGE then add_node(:ranges, @char_sets.range(e, @mode, @string_escapes), [], 0, 0)
           when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS
-            add_node(:ranges, @char_sets.named(@tree, e, true, @mode), [], 0, 0)
+            add_node(:ranges, @char_sets.named(e, true, @mode), [], 0, 0)
           when C::CLASS_EXPR_CHAR_PROP
-            prop_kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, @mode, true, @string_escapes)
+            prop_kind, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], @mode, true, @string_escapes)
             if prop_kind == C::PROP_NAME_CHAR
               add_node(:ranges, @char_sets.prop(number, @mode), [], 0, 0)
             else
               strings(@char_sets.string_prop(number, @mode))
             end
           when C::CLASS_EXPR_CHAR_NAME
-            name_kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)
+            name_kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], @mode, @string_escapes)
             name_kind == C::CHAR_NAME_CHAR ? add_node(:ranges, [codes[0]..codes[0]], [], 0, 0) : strings([codes])
           when C::CLASS_EXPR_STRING then strings([string_codes(e)])
-          else raise NotImplementedError, "class item #{expr.type}"
+          else raise NotImplementedError, "class item #{expr[:type]}"
           end
         end
 
@@ -354,14 +356,14 @@ module Naraku
         def string_codes(e)
           codes = [] #: Array[u32]
           child = e + 1
-          while child < @tree.exprs[e].subtree_end
-            expr = @tree.exprs[child]
-            if expr.type == C::CLASS_EXPR_CODE
-              codes << expr.code
+          while child < @exprs[e][:subtree_end]
+            expr = @exprs[child]
+            if expr[:type] == C::CLASS_EXPR_CODE
+              codes << expr[:code]
             else
-              @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)[1].each { codes << it }
+              @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], @mode, @string_escapes)[1].each { codes << it }
             end
-            child = expr.subtree_end
+            child = expr[:subtree_end]
           end
           codes
         end

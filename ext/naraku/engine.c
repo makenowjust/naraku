@@ -250,7 +250,7 @@ static VALUE made_or_error(nk_error_t err, const nk_parser_error_t* error, VALUE
 }
 
 typedef struct {
-  ink_parser_t* parser;
+  const nk_parse_result_t* result;
   nk_parser_error_t error;
 } pattern_error_data_t;
 
@@ -258,16 +258,24 @@ static VALUE detailed_pattern_error(VALUE arg) {
   const pattern_error_data_t* data = (const pattern_error_data_t*)arg;
   VALUE result = made_or_error(data->error.error, &data->error, Qnil);
   VALUE h = rb_ary_entry(result, 0);
-  size_t num_warnings;
-  const nk_parser_warning_t* warnings = ink_parser_warnings(data->parser, &num_warnings);
+  // Nothing is read of a pattern whose parsing did not begin.
+  size_t num_warnings = 0;
+  const nk_parser_warning_t* warnings = NULL;
+  nk_execution_settings_t settings = {0};
+  nk_pattern_limits_t limits = {0};
+  if (data->result != NULL) {
+    warnings = nk_parse_result_warnings(data->result, &num_warnings);
+    settings = *nk_parse_result_execution_settings(data->result);
+    limits = *nk_parse_result_limits(data->result);
+  }
   SET(h, "warnings", naraku_c_parser_warnings_new(warnings, num_warnings));
-  SET(h, "execution_settings", naraku_c_execution_settings_new(ink_parser_execution_settings(data->parser)));
-  SET(h, "limits", naraku_c_pattern_limits_new(&data->parser->limits));
+  SET(h, "execution_settings", naraku_c_execution_settings_new(&settings));
+  SET(h, "limits", naraku_c_pattern_limits_new(&limits));
   return result;
 }
 
-static VALUE free_pattern_parser(VALUE arg) {
-  ink_parser_free((ink_parser_t*)arg);
+static VALUE free_pattern_parse_result(VALUE arg) {
+  nk_parse_result_free((nk_parse_result_t*)arg);
   return Qnil;
 }
 
@@ -321,7 +329,7 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
   StringValue(source);
   pattern_args_t a;
   pattern_args(&a, source, enc, options, naraku_c_encoding_cache_get(encoding_cache));
-  ink_parser_t parser;
+  nk_parse_result_t* parsed = NULL;
   nk_error_t err = ink_pattern_new(
     a.bytes,
     a.end,
@@ -331,16 +339,16 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
     &a.error,
     &a.data->pattern,
     pattern_program(&a),
-    &parser
+    &parsed
   );
   RB_GC_GUARD(source);
   if (a.error.error != NK_SUCCESS) {
-    pattern_error_data_t failure = {.parser = &parser, .error = a.error};
-    VALUE result = rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parser, (VALUE)&parser);
+    pattern_error_data_t failure = {.result = parsed, .error = a.error};
+    VALUE result = rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parse_result, (VALUE)parsed);
     rb_ary_push(result, Qnil);
     return result;
   }
-  ink_parser_free(&parser);
+  nk_parse_result_free(parsed);
   return pattern_result(&a, err);
 }
 

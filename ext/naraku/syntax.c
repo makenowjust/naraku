@@ -19,8 +19,8 @@
 // `Naraku::C::ParseResult`: an `nk_parse_result_t` and the copy of its pattern
 // ----------------------------------------------------------------------------
 
-// The result keeps the tree for the compiler in C until it is freed: the GC is
-// told of the memory of its arena (`kept_size`).
+// The result keeps the flat nodes for the compiler in C until it is freed: the
+// GC is told of their memory (`kept_size`).
 typedef struct {
   // `NULL` after `parse_result_free`.
   nk_parse_result_t* result;
@@ -63,47 +63,41 @@ static parse_result_data_t* parse_result_get(VALUE obj) {
   return data;
 }
 
+const nk_parse_result_t* naraku_c_parse_result_get(VALUE result) {
+  return parse_result_get(result)->result;
+}
+
 // ----------------------------------------------------------------------------
-// `Naraku::C::Node`: an `nk_node_t` in the tree of its parse result
+// `Naraku::C::Node`: the root of a tree of `nk_parse_result_root`
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // The node lives until the parse result is freed.
+  // The tree is read only while the parse result lives.
   VALUE result;
-  const nk_node_t* node;
+  nk_node_t* root;
 } node_data_t;
 
 static void node_data_mark(void* ptr) {
   rb_gc_mark(((node_data_t*)ptr)->result);
 }
 
+static void node_data_free(void* ptr) {
+  nk_node_free(((node_data_t*)ptr)->root);
+  xfree(ptr);
+}
+
 static const rb_data_type_t node_type = {
   .wrap_struct_name = "Naraku::C::Node",
-  .function = {.dmark = node_data_mark, .dfree = RUBY_TYPED_DEFAULT_FREE, .dsize = NULL},
+  .function = {.dmark = node_data_mark, .dfree = node_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
 static VALUE c_cNode;
 
-static VALUE node_new(VALUE result, const nk_node_t* node) {
-  node_data_t* data;
-  VALUE obj = TypedData_Make_Struct(c_cNode, node_data_t, &node_type, data);
-  data->result = result;
-  data->node = node;
-  return obj;
-}
-
 static const nk_node_t* node_get(VALUE obj, parse_result_data_t** out_result) {
   node_data_t* data = (node_data_t*)rb_check_typeddata(obj, &node_type);
   *out_result = parse_result_get(data->result);
-  return data->node;
-}
-
-const nk_node_t* naraku_c_node_get(VALUE node, const ink_parser_t** out_parser) {
-  parse_result_data_t* data;
-  const nk_node_t* n = node_get(node, &data);
-  *out_parser = &data->result->parser;
-  return n;
+  return data->root;
 }
 
 // ----------------------------------------------------------------------------
@@ -155,7 +149,7 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
   if (data->result == NULL) {
     naraku_c_check_error(err);
   }
-  data->kept_size = data->result->parser.arena.size;
+  data->kept_size = ink_parse_result_memory_size(data->result);
   rb_gc_adjust_memory_usage((ssize_t)data->kept_size);
   VALUE h = rb_hash_new();
   SET(h, "error", INT2FIX(error.error));
@@ -165,8 +159,13 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
 }
 
 static VALUE c_parse_result_root(VALUE self, VALUE result) {
-  const nk_node_t* root = nk_parse_result_root(parse_result_get(result)->result);
-  return root != NULL ? node_new(result, root) : Qnil;
+  const nk_parse_result_t* parsed = parse_result_get(result)->result;
+  node_data_t* data;
+  VALUE obj = TypedData_Make_Struct(c_cNode, node_data_t, &node_type, data);
+  data->result = result;
+  data->root = NULL;
+  naraku_c_check_error(nk_parse_result_root(parsed, &data->root));
+  return obj;
 }
 
 VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len) {

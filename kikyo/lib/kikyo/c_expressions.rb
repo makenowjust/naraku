@@ -51,6 +51,8 @@ module Kikyo
     end
 
     def bits_value(ir)
+      return int_bits_value(ir) if bits_type(ir)&.int
+
       case ir
       when IR::Bitwise then bitwise(ir)
       when IR::BitsLit then text(CExpressions.bits_literal(ir.type, ir.value))
@@ -395,7 +397,7 @@ module Kikyo
       prec = %i[== !=].include?(ir.op) ? EQUALITY : RELATIONAL
       left = value(ir.left)
       right = value(ir.right)
-      if ir.left.type.is_a?(Types::Array) || ir.left.type.is_a?(Types::Bits)
+      if ir.left.type.is_a?(Types::Array) || (ir.left.type.is_a?(Types::Bits) && !ir.left.type.int)
         fn = ir.left.type.is_a?(Types::Bits) ? bits_fn(ir.left.type, :equal) : array_fn(ir.left.type, :equal)
         equal = Call.new(fn, [left, right])
         return ir.op == :== ? equal : text("!#{equal.flat}", UNARY)

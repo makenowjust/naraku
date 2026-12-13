@@ -343,9 +343,9 @@ static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE ca
     VALUE h = rb_hash_new();
     SET(h, "folded_len", SIZET2NUM(prefixes[i].folded_len));
     SET(h, "code", UINT2NUM(prefixes[i].code));
-    rb_ary_push(ary, h);
+    rb_ary_push(ary, rb_obj_freeze(h));
   }
-  return ary;
+  return rb_obj_freeze(ary);
 }
 
 static VALUE fold_classes_new(VALUE arg) {

@@ -433,8 +433,8 @@ class KikyoTest < Minitest::Test
       def single_bytes(enc) = C.scheme_info(C.encoding_t(enc)[:scheme])[:single_byte_chars]
     RUBY
     refute_includes header, '} nk_case_fold_t;'
-    assert_includes c, "nk_case_fold_t ink_sample_simple(nk_case_fold_t case_fold) {\n  " \
-                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};\n}"
+    assert_includes c, "nk_case_fold_t ink_sample_simple(const nk_case_fold_t* case_fold) {\n  " \
+                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold->locale};\n}"
     assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
     assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
     assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
@@ -466,19 +466,19 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes c, <<~C
       uint32_t codes[NK_MAX_FOLD_LEN];
-        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);
+        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, *case_fold, code, codes);
         INK_ASSERT(count <= NK_MAX_FOLD_LEN);
         encoding_fold = ink_u32_array_from(compiler, arena, codes, count);
         return encoding_fold;
     C
     assert_includes c, <<~C
       nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
-        size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, prefixes);
+        size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, *case_fold, codes->items, codes->len, prefixes);
     C
     assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
       nk_fold_classes_t classes = {0};
-        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes);
+        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, *case_fold, cache, &classes);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
@@ -582,6 +582,62 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return ink_u32_array_from(compiler, arena, encoding_char_name_lookup.codes, encoding_char_name_lookup.codes_len);'
   end
 
+  def test_views_of_the_items_that_fields_point_to
+    _, c = translate(<<~RUBY)
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> u32
+      def first_num(nodes, i)
+        node = nodes[i]
+        nums = node[:capture_nums]
+        nums.empty? ? 0 : nums[0]
+      end
+    RUBY
+    assert_includes c, "  ink_u32_array_t capture_nums_view;\n"
+    assert_includes c, "const ink_flat_node_t* node = &nodes->items[i];\n"
+    assert_includes c, 'capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, ' \
+                       '.len = node->capture_nums_len, .cap = node->capture_nums_len};'
+    _, c = translate(<<~RUBY)
+      #: (Internal::flat_node_t node) -> String
+      def buf(node) = node[:buf]
+
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> Array[String]
+      def bufs(nodes, i)
+        node = nodes[i]
+        kept = [] #: Array[String]
+        kept << node[:buf]
+        kept
+      end
+    RUBY
+    assert_includes c, 'return ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
+    assert_includes c, 'ink_u8_array_t* buf = ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
+  end
+
+  def test_integer_types_of_the_enums_of_the_c_api
+    _, c = translate(<<~RUBY)
+      #: (Internal::flat_node_t node) -> bool
+      def char_class_with_sets?(node)
+        flags = node[:flags]
+        node[:type] == C::NODE_TYPE_CHAR_CLASS && flags.anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS) &&
+          flags.allbits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE | Internal::FLAT_NODE_FLAG_STRING_ESCAPES) &&
+          !flags.zero?
+      end
+    RUBY
+    assert_includes c, 'ink_flat_node_flag_set_t flags = node->flags;'
+    assert_includes c, 'return node->type == NK_NODE_TYPE_CHAR_CLASS && (flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0 &&'
+    assert_includes c, '(flags & (ink_flat_node_flag_set_t)(INK_FLAT_NODE_FLAG_IGNORE_CASE | INK_FLAT_NODE_FLAG_STRING_ESCAPES)) == ' \
+                       '(ink_flat_node_flag_set_t)(INK_FLAT_NODE_FLAG_IGNORE_CASE | INK_FLAT_NODE_FLAG_STRING_ESCAPES) &&'
+    assert_includes c, '!(flags == 0);'
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: (Internal::flat_node_t node) -> usize
+      def width(node) = node[:flags].bit_length
+    RUBY
+    assert_match(/bit_length of Naraku::Internal::flat_node_flag_set_t, a set of the C API/, error.message)
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: (Internal::flat_node_t node) -> bool
+      def literal?(node) = node[:type] == Internal::FLAT_NODE_FLAG_IGNORE_CASE
+    RUBY
+    assert_match(/Internal::flat_node_flag_set_t/, error.message)
+  end
+
   def test_raise_of_a_pattern_error
     _, c = translate(<<~RUBY)
       #: (usize offset) -> void
@@ -640,7 +696,7 @@ class KikyoTest < Minitest::Test
         1
       end
     RUBY
-    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    ink_compiler_throw(compiler, NK_ERR_INVALID_CASE_FOLD);\n  }"
+    assert_includes c, "if (!nk_case_fold_valid(*case_fold)) {\n    ink_compiler_throw(compiler, NK_ERR_INVALID_CASE_FOLD);\n  }"
   end
 
   EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
@@ -1219,7 +1275,7 @@ class KikyoTest < Minitest::Test
         depth.negative? ? 0 : locale
       end
     RUBY
-    assert_includes c, "nk_case_fold_locale_t locale = case_fold.locale;\n"
+    assert_includes c, "nk_case_fold_locale_t locale = case_fold->locale;\n"
     assert_includes c, "return depth < 0 ? 0 : locale;\n"
   end
 
@@ -1959,6 +2015,8 @@ class KikyoTest < Minitest::Test
         [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
       "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = C.encoding_char_name_lookup(enc, C::CHARSET_COMPAT, name)[:codes_len]\n" =>
         [2, 'the field codes_len of nk_char_name_t is the size of codes, struct[:codes].size'],
+      "#: (Internal::flat_node_t node) -> usize\ndef f(node) = node[:buf_len]\n" =>
+        [2, 'the field buf_len of ink_flat_node_t is the size of buf, struct[:buf].size'],
       "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
         [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],

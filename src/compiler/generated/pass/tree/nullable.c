@@ -10,32 +10,39 @@ static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nu
 static bool ink_nullable_any_child(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index);
 static size_t ink_nullable_num_children(ink_nullable_t* self, size_t index);
 
-void ink_nullable_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
-  self->tree = tree;
+void ink_nullable_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_nullable_t* self,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups
+) {
+  self->nodes = nodes;
+  self->groups = groups;
   // The least fixed point, from no groups.
-  ink_bool_array_fill(compiler, arena, &self->groups, tree->groups.len, false);
+  ink_bool_array_fill(compiler, arena, &self->nullable_groups, groups->len, false);
   self->reads_groups = false;
-  self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
+  self->nullable_nodes = ink_nullable_nodes_nullable(compiler, arena, self);
   if (!self->reads_groups) {
     return;
   }
   while (ink_nullable_add_groups(self)) {
-    self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
+    self->nullable_nodes = ink_nullable_nodes_nullable(compiler, arena, self);
   }
 }
 
 bool ink_nullable_nullable(ink_nullable_t* self, size_t index) {
-  return self->nodes->items[index];
+  return self->nullable_nodes->items[index];
 }
 
 static bool ink_nullable_add_groups(ink_nullable_t* self) {
   bool added = false;
-  for (size_t num = 0; num < self->tree->groups.len; num++) {
-    size_t index = self->tree->groups.items[num];
-    if (self->groups.items[num] || index == self->tree->nodes->len || !self->nodes->items[index]) {
+  for (size_t num = 0; num < self->groups->len; num++) {
+    size_t index = self->groups->items[num];
+    if (self->nullable_groups.items[num] || index == self->nodes->len || !self->nullable_nodes->items[index]) {
       continue;
     }
-    self->groups.items[num] = true;
+    self->nullable_groups.items[num] = true;
     added = true;
   }
   return added;
@@ -46,22 +53,31 @@ static bool ink_nullable_add_groups(ink_nullable_t* self) {
  */
 static ink_bool_array_t*
 ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self) {
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* returned = NULL;
+  ink_u8_array_t buf_view;
+  ink_u32_array_t capture_nums_view;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* nullable = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
   for (size_t k = 0, count = nodes->len; k < count; k++) {
     INK_ASSERT(nodes->len >= 1);
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
-    ink_tree_node_t node = nodes->items[i];
-    if (node.type == NK_NODE_TYPE_BACK_REF || node.type == NK_NODE_TYPE_CALL) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_BACK_REF || node->type == NK_NODE_TYPE_CALL) {
       self->reads_groups = true;
     }
-    switch (node.type) {
+    switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
-        nullable->items[i] = node.buf->len == 0;
+      {
+        buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+        ink_u8_array_t* buf = &buf_view;
+        nullable->items[i] = buf->len == 0;
         break;
+      }
       case NK_NODE_TYPE_CHAR_CLASS:
-        nullable->items[i] = node.has_empty_string;
+        nullable->items[i] = (node->flags & INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING) != 0;
         break;
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:
@@ -71,10 +87,11 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
       case NK_NODE_TYPE_BACK_REF:
       {
         nullable->items[i] = false;
-        ink_u32_array_t* capture_nums = node.capture_nums;
+        capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+        ink_u32_array_t* capture_nums = &capture_nums_view;
         for (size_t j = 0; j < capture_nums->len; j++) {
           uint32_t item = capture_nums->items[j];
-          if (self->groups.items[item]) {
+          if (self->nullable_groups.items[item]) {
             nullable->items[i] = true;
             break;
           }
@@ -82,10 +99,10 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
         break;
       }
       case NK_NODE_TYPE_CALL:
-        nullable->items[i] = self->groups.items[node.capture_num];
+        nullable->items[i] = self->nullable_groups.items[node->capture_num];
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-        nullable->items[i] = node.lower_bound == 0 || ink_nullable_all_children(self, nullable, i);
+        nullable->items[i] = node->lower_bound == 0 || ink_nullable_all_children(self, nullable, i);
         break;
       case NK_NODE_TYPE_CAPTURE:
       case NK_NODE_TYPE_GROUP:
@@ -104,17 +121,19 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
         break;
     }
   }
-  return nullable;
+  returned = nullable;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index) {
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
-  while (child < self->tree->nodes->items[index].subtree_end) {
+  while (child < self->nodes->items[index].subtree_end) {
     if (!nullable->items[child]) {
       return false;
     }
-    child = self->tree->nodes->items[child].subtree_end;
+    child = self->nodes->items[child].subtree_end;
   }
   return true;
 }
@@ -122,11 +141,11 @@ static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nu
 static bool ink_nullable_any_child(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index) {
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
-  while (child < self->tree->nodes->items[index].subtree_end) {
+  while (child < self->nodes->items[index].subtree_end) {
     if (nullable->items[child]) {
       return true;
     }
-    child = self->tree->nodes->items[child].subtree_end;
+    child = self->nodes->items[child].subtree_end;
   }
   return false;
 }
@@ -135,10 +154,10 @@ static size_t ink_nullable_num_children(ink_nullable_t* self, size_t index) {
   size_t count = 0;
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
-  while (child < self->tree->nodes->items[index].subtree_end) {
+  while (child < self->nodes->items[index].subtree_end) {
     INK_ASSERT(count <= SIZE_MAX - 1);
     count += 1;
-    child = self->tree->nodes->items[child].subtree_end;
+    child = self->nodes->items[child].subtree_end;
   }
   return count;
 }

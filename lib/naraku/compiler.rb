@@ -49,7 +49,7 @@ module Naraku
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
         return Program.new(@enc, @encoding_cache) do
-          C::Program.allocate.tap { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
+          C::Program.allocate.tap { Internal.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
@@ -63,7 +63,7 @@ module Naraku
     def lower # :nodoc:
       if @implementation == :c
         options = c_options(Program.settings_of(match_options: @match_options))
-        return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, options))
+        return Program.args_of(Internal.lower(@result.c_result, @enc.c_encoding, @encoding_cache, options))
       end
 
       program_args(pipeline_compile(pipeline_settings(checks: false)))
@@ -73,7 +73,8 @@ module Naraku
 
     def build # :nodoc:
       inline_calls = @optimize && !Pipeline.fast_compile?(pipeline_settings)
-      Pipeline.build(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, inline_calls)
+      nodes, exprs = checked_flat_nodes
+      Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, inline_calls)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -86,18 +87,19 @@ module Naraku
     private
 
     def pipeline_compile(settings)
-      tree = checked_tree
+      nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      return Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings) if @tree_lowering && Pipeline.tree_lowering?(tree, settings)
+      return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if @tree_lowering && Pipeline.tree_lowering?(nodes, settings)
 
-      Pipeline.compile(tree, enc, @encoding_cache, num_captures, settings)
+      Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
     end
 
-    def checked_tree
-      tree, = Tree.of(@result.tree)
-      Pipeline.check(tree, @enc.c_encoding, @encoding_cache, false)
-      tree
+    def checked_flat_nodes
+      nodes = Internal.parse_result_flat_nodes(@result.c_result)
+      exprs = Internal.parse_result_flat_class_exprs(@result.c_result)
+      Pipeline.check(nodes, exprs, @enc.c_encoding, @encoding_cache, false)
+      [nodes, exprs]
     end
 
     # The settings of the host, which the C tightens by those at the head of
@@ -187,7 +189,7 @@ require_relative 'compiler/names'
 require_relative 'compiler/case_folds'
 require_relative 'compiler/ir'
 require_relative 'compiler/pass/ir/memo_locations'
-require_relative 'compiler/tree'
+require_relative 'compiler/flat_nodes'
 require_relative 'compiler/tree_reads'
 require_relative 'compiler/pass/tree/nullable'
 require_relative 'compiler/pass/tree/recursion_at_same_position'

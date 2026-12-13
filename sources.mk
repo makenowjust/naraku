@@ -72,6 +72,7 @@ NARAKU_LIGHT_PARSER_SOURCES = \
 	src/syntax/pbuf.c
 
 NARAKU_SYNTAX_SOURCES = \
+	src/syntax/nodes.c \
 	src/syntax/parse.c \
 	src/syntax/postprocess.c
 
@@ -135,8 +136,7 @@ NARAKU_ENGINE_SOURCES = \
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/compiler.c \
 	src/compiler/pattern.c \
-	src/compiler/program_of.c \
-	src/compiler/tree_of.c
+	src/compiler/program_of.c
 
 NARAKU_ONIGMO_SOURCES = \
 	src/onigmo/api.c \

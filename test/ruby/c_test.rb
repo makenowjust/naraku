@@ -688,7 +688,7 @@ class CTest < Minitest::Test
     error, result = C.parse('\qa(', UTF_8, OPTIONS)
     assert_equal C::ERROR_CATEGORY_PATTERN, C.error_category(error[:error])
     assert_equal 3, error[:offset]
-    assert_nil C.parse_result_root(result)
+    assert_c_error(C::ERR_INVALID_PARSE_RESULT) { C.parse_result_root(result) }
     assert_equal([C::WARN_UNKNOWN_ESCAPE], C.parse_result_warnings(result).map { it[:warning] })
     assert_empty C.parse_result_capture_entries(result)
     assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parse('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 })) }

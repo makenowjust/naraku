@@ -97,7 +97,9 @@ module Naraku
       # call takes a frame on the stack.
       MAX_NESTED_GROUP_NODES = 16 #: usize
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @exprs: Array[Internal::flat_class_expr_t]
+      # @rbs @groups: Array[usize]
       # @rbs @enc: C::Encoding
       # @rbs @optimize: bool
       # @rbs @names: Names
@@ -120,10 +122,13 @@ module Naraku
       # @rbs @subroutine_indices: Hash[subroutine, usize]
       # @rbs @reads: TreeReads
 
-      #: (Tree tree, C::Encoding enc, bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable,
-      #   TreeRewrites rewrites, Array[bool] inlined) -> void
-      def initialize(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
+      #   bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable, TreeRewrites rewrites,
+      #   Array[bool] inlined) -> void
+      def initialize(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined) # rubocop:disable Metrics/ParameterLists
+        @nodes = nodes
+        @exprs = exprs
+        @groups = groups
         @enc = enc
         @optimize = optimize
         @names = names
@@ -132,10 +137,10 @@ module Naraku
         @nullable = nullable
         @rewrites = rewrites
         @inlined = inlined
-        @called = Array.new(tree.groups.size, false)
+        @called = Array.new(groups.size, false)
         @in_subroutine = false
-        @class_set_singles = Array.new(tree.nodes.size, [])
-        @class_set_sequences = Array.new(tree.nodes.size, [])
+        @class_set_singles = Array.new(nodes.size, [])
+        @class_set_sequences = Array.new(nodes.size, [])
         @ir = IR.new
         @region = nil
         @dir = :forward
@@ -144,7 +149,7 @@ module Naraku
         @subroutines = []
         @subroutine_entries = []
         @subroutine_indices = {}
-        @reads = TreeReads.new(tree, enc, names, folds)
+        @reads = TreeReads.new(nodes, exprs, enc, names, folds)
       end
 
       # The pattern has passed `PatternChecks`.
@@ -168,24 +173,25 @@ module Naraku
       private
 
       #: (u32 num) -> usize
-      def call_target(num) = num.zero? ? 0 : @tree.groups[num]
+      def call_target(num) = num.zero? ? 0 : @groups[num]
 
       # None when the groups are read at a level, as a call of a nested group
       # would read it one depth deeper.
       #
       #: () -> void
       def find_called_groups
-        return if @tree.reads_levels?
+        return if FlatNodes.reads_levels?(@nodes)
 
-        @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == C::NODE_TYPE_CALL && !@inlined[i] }
+        @nodes.each_with_index { |node, i| @called[node[:capture_num]] = true if node[:type] == C::NODE_TYPE_CALL && !@inlined[i] }
       end
 
       #: () -> void
       def collect_class_sets
-        @tree.nodes.each_with_index do |node, i|
-          next unless node.class_sets && (node.type == C::NODE_TYPE_CHAR_CLASS || node.type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
+        @nodes.each_with_index do |node, i|
+          type = node[:type]
+          next unless node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS) && (type == C::NODE_TYPE_CHAR_CLASS || type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
 
-          set = ClassSet.of_node(@tree, i, @names, @char_sets, @folds)
+          set = ClassSet.of_node(@nodes, @exprs, i, @names, @char_sets, @folds)
           @class_set_singles[i] = set.singles
           @class_set_sequences[i] = set.sequences
         end
@@ -232,14 +238,14 @@ module Naraku
 
       #: (usize i) -> void
       def build(i)
-        node = @tree.nodes[i]
-        case node.type
-        when C::NODE_TYPE_LITERAL then build_literal(i, node.buf)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL then build_literal(i, node[:buf])
         when C::NODE_TYPE_CHAR_NAME then build_literal(i, @reads.char_name_bytes(i))
-        when C::NODE_TYPE_CHAR_TYPE then read_set(@char_sets.of_node(@tree, i))
+        when C::NODE_TYPE_CHAR_TYPE then read_set(@char_sets.of_node(i))
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then build_char_set(i)
         when C::NODE_TYPE_DOT
-          if node.allows_newline
+          if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
             read_any(@block)
           else
             add_read(@block, IR::AnyButNewline.new, IR::AnyButNewlineBack.new)
@@ -252,7 +258,7 @@ module Naraku
         when C::NODE_TYPE_QUANTIFIER then build_quantifier(i)
         when C::NODE_TYPE_CAPTURE
           if nested_call?(i)
-            call_subroutine(node.capture_num)
+            call_subroutine(node[:capture_num])
           else
             build_capture(i)
           end
@@ -267,7 +273,7 @@ module Naraku
         when C::NODE_TYPE_CONDITIONAL then build_conditional(i)
         when C::NODE_TYPE_CONCAT then build_concat(i)
         when C::NODE_TYPE_ALT then build_alt(i)
-        else raise NotImplementedError, "node #{node.type}"
+        else raise NotImplementedError, "node #{node[:type]}"
         end
       end
 
@@ -277,20 +283,20 @@ module Naraku
       end
 
       #: (usize i) -> bool
-      def child?(i) = @tree.nodes[i].subtree_end > i + 1
+      def child?(i) = @nodes[i][:subtree_end] > i + 1
 
       #: (usize i) -> Array[usize]
       def children_of(i)
         count = 0 #: usize
         child = i + 1
-        while child < @tree.nodes[i].subtree_end
+        while child < @nodes[i][:subtree_end]
           count += 1
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         child = i + 1
         Array.new(count) do
           at = child
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
           at
         end
       end
@@ -301,7 +307,7 @@ module Naraku
 
       #: (usize i, String buf) -> void
       def build_literal(i, buf)
-        unless @tree.nodes[i].ignore_case
+        unless @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           read_str(buf)
           return
         end
@@ -319,12 +325,12 @@ module Naraku
 
       #: (usize i) -> usize
       def fold_of(i)
-        node = @tree.nodes[i]
-        @ir.fold([node.charset_mode, node.case_fold[:kind], node.case_fold[:locale]])
+        node = @nodes[i]
+        @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
       end
 
       #: (usize i) -> C::charset_mode_t
-      def mode_of(i) = @tree.nodes[i].charset_mode
+      def mode_of(i) = @nodes[i][:charset_mode]
 
       #: (usize block, IR::op forward, IR::op backward) -> void
       def add_read(block, forward, backward)
@@ -358,15 +364,15 @@ module Naraku
       #
       #: (usize i) -> void
       def build_char_set(i)
-        node = @tree.nodes[i]
-        if node.class_sets
+        node = @nodes[i]
+        if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS)
           read_sequences(i, @class_set_singles[i], @class_set_sequences[i], false)
-        elsif node.ignore_case
-          ranges, sequences = @char_sets.ignore_case(@tree, i)
+        elsif node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          ranges, sequences = @char_sets.ignore_case(i)
           read_sequences(i, ranges, sequences, true)
         else
-          ranges = @char_sets.of_node(@tree, i)
-          read_sequences(i, ranges, @char_sets.strings(@tree, i), true)
+          ranges = @char_sets.of_node(i)
+          read_sequences(i, ranges, @char_sets.strings(i), true)
         end
       end
 
@@ -380,7 +386,7 @@ module Naraku
         nonempty = [] #: Array[Array[u32]]
         sequences.each { nonempty << it unless it.empty? }
         others = [] #: Array[task]
-        if @tree.nodes[i].ignore_case
+        if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           nonempty.each { add_folded_ways(others, i, it) }
         else
           add_trie_ways(others, @reads.new_trie(nonempty, @dir == :forward), shorter_first)
@@ -436,8 +442,8 @@ module Naraku
 
       #: (usize i) -> void
       def build_assertion(i)
-        node = @tree.nodes[i]
-        case node.assertion_type
+        node = @nodes[i]
+        case node[:assertion_type]
         when C::ASSERTION_TYPE_BEGIN_OF_LINE then @ir.add_op(@block, IR::Assert.new(:begin_line))
         when C::ASSERTION_TYPE_END_OF_LINE then @ir.add_op(@block, IR::Assert.new(:end_line))
         when C::ASSERTION_TYPE_BEGIN_OF_STRING then @ir.add_op(@block, IR::Assert.new(:begin_string))
@@ -445,8 +451,8 @@ module Naraku
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
         when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then @ir.add_op(@block, IR::Assert.new(:begin_matching))
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
-          word = @ir.set(@char_sets.word(node.charset_mode, node.is_ascii_only))
-          op = node.assertion_type == C::ASSERTION_TYPE_WORD_BOUNDARY ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
+          word = @ir.set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
+          op = node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
           @ir.add_op(@block, op)
         when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then @ir.add_op(@block, IR::GraphemeBoundary.new(mode_of(i)))
         when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then @ir.add_op(@block, IR::NotGraphemeBoundary.new(mode_of(i)))
@@ -469,7 +475,7 @@ module Naraku
           end
         end
 
-        index = @ir.new_look(positive, child?(i) && @tree.sets_groups?(i + 1), dir == :backward)
+        index = @ir.new_look(positive, child?(i) && FlatNodes.sets_groups?(@nodes, i + 1), dir == :backward)
         if positive
           @ir.add_op(@block, IR::LookBegin.new(index))
           parent = enter_region(IR::LookaroundRegion.new(index), @block)
@@ -599,7 +605,7 @@ module Naraku
 
       #: (usize i) -> void
       def build_capture(i)
-        num = @tree.nodes[i].capture_num
+        num = @nodes[i][:capture_num]
         if num.positive?
           @ir.add_op(@block, IR::CaptureBegin.new(num))
           parent = enter_region(IR::CaptureRegion.new(num), @block)
@@ -618,17 +624,17 @@ module Naraku
       #
       #: (usize i) -> void
       def build_back_ref(i)
-        node = @tree.nodes[i]
-        groups = @ir.group_list(TreeReads.descending(node.capture_nums))
-        if node.has_depth
+        node = @nodes[i]
+        groups = @ir.group_list(TreeReads.descending(node[:capture_nums]))
+        if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_DEPTH)
           level = level_of(i)
-          if node.ignore_case
+          if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
             fold = fold_of(i)
             add_read(@block, IR::BackRefLevelFold.new(groups, fold, level), IR::BackRefLevelFoldBack.new(groups, fold, level))
           else
             add_read(@block, IR::BackRefLevel.new(groups, level), IR::BackRefLevelBack.new(groups, level))
           end
-        elsif node.ignore_case
+        elsif node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           fold = fold_of(i)
           add_read(@block, IR::BackRefFold.new(groups, fold), IR::BackRefFoldBack.new(groups, fold))
         else
@@ -640,18 +646,23 @@ module Naraku
       #
       #: (usize i) -> u32
       def level_of(i)
-        depth = @tree.nodes[i].depth
+        depth = @nodes[i][:depth]
         depth.negative? ? depth + 0x1_0000_0000 : depth
       end
 
       #: (usize i) -> void
       def build_conditional(i)
-        node = @tree.nodes[i]
+        node = @nodes[i]
         yes = @ir.new_block
         check = @block
-        TreeReads.descending(node.capture_nums).each do |num|
+        TreeReads.descending(node[:capture_nums]).each do |num|
           following = @ir.new_block
-          test = node.has_depth ? IR::IfSetLevel.new(num, level_of(i), yes, following) : IR::IfSet.new(num, yes, following) #: IR::term
+          test =
+            if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_DEPTH)
+              IR::IfSetLevel.new(num, level_of(i), yes, following)
+            else
+              IR::IfSet.new(num, yes, following)
+            end #: IR::term
           @ir.terminate(check, test)
           check = following
         end
@@ -670,9 +681,9 @@ module Naraku
       #
       #: (usize i) -> void
       def build_call(i)
-        num = @tree.nodes[i].capture_num
+        num = @nodes[i][:capture_num]
         if @inlined[i]
-          build_capture(@tree.groups[num])
+          build_capture(@groups[num])
           return
         end
 
@@ -681,7 +692,7 @@ module Naraku
 
       #: (usize i) -> bool
       def nested_call?(i)
-        num = @tree.nodes[i].capture_num
+        num = @nodes[i][:capture_num]
         @in_subroutine && num.positive? && @called[num] && subtree_size(i) > MAX_NESTED_GROUP_NODES
       end
 
@@ -714,7 +725,7 @@ module Naraku
           @block = entry
           @tasks << Terminate.new(IR::Return.new)
           root = call_target(num)
-          if @tree.nodes[root].type == C::NODE_TYPE_CAPTURE
+          if @nodes[root][:type] == C::NODE_TYPE_CAPTURE
             build_capture(root)
           else
             @tasks << Build.new(root)
@@ -738,12 +749,12 @@ module Naraku
       #: (usize i) -> void
       def build_quantifier(i)
         index = i
-        min = @tree.nodes[i].lower_bound
+        min = @nodes[i][:lower_bound]
         index, min = @rewrites.reduce_nested(i) if @optimize
-        node = @tree.nodes[index]
-        max = node.upper_bound
-        greedy = node.quantifier_type != C::QUANTIFIER_TYPE_RELUCTANT
-        begin_atomic if node.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE
+        node = @nodes[index]
+        max = FlatNodes.upper_bound(node)
+        greedy = node[:quantifier_type] != C::QUANTIFIER_TYPE_RELUCTANT
+        begin_atomic if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE
         child = index + 1
         if @optimize && @rewrites.unrolled?(child, min)
           @tasks << RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true)
@@ -766,11 +777,11 @@ module Naraku
       end
 
       #: (usize i) -> usize
-      def subtree_size(i) = @tree.nodes[i].subtree_end - i
+      def subtree_size(i) = @nodes[i][:subtree_end] - i
 
       #: (usize child, u32 min, u32? max, bool greedy, bool checks_empty) -> void
       def counted_repeat(child, min, max, greedy, checks_empty)
-        index = @ir.new_repeat(min, max, checks_empty, @tree.sets_groups?(child))
+        index = @ir.new_repeat(min, max, checks_empty, FlatNodes.sets_groups?(@nodes, child))
         @ir.add_op(@block, IR::RepeatInit.new(index)) if checks_empty || !min.zero? || !max.nil?
         head = @ir.new_block
         @ir.terminate(@block, IR::Goto.new(head))

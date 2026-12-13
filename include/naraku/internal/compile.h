@@ -12,9 +12,14 @@
 #include <naraku/match_options.h>
 #include <naraku/syntax.h>
 
-/** `Tree.of` of the parsed and postprocessed tree. */
-ink_tree_t*
-ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* parser, const nk_node_t* root);
+/** The flat nodes of a parse result without an error, in arrays of `arena` that share their items. */
+void ink_flat_nodes_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t** out_nodes,
+  ink_flat_class_expr_array_t** out_exprs
+);
 
 /** The options of `Naraku::Compiler.new`. */
 typedef struct {
@@ -39,42 +44,41 @@ typedef struct {
  */
 ink_program_desc_t ink_lower(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
+  const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 );
 
 /**
- * The program of `tree`, in the first of the arenas of `compiler`, after
- * `Pipeline.check`; the arenas are freed. The caller frees the program with
- * `nk_program_free`.
+ * The program of the flat nodes of `result`, in the first of the arenas of
+ * `compiler`, after `Pipeline.check`; the arenas are freed. The caller frees
+ * the program with `nk_program_free`.
  */
-nk_program_t* ink_program_of_tree(
+nk_program_t* ink_program_of_flat_nodes(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  ink_tree_t* tree,
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 );
 
 /**
- * `Pipeline.check` in `enc` and the program of the tree of `root`, in
+ * `Pipeline.check` in `enc` and the program of the parse result, in
  * `ink_compiler_run`.
  */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
+  const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   nk_program_t** out_prog
 );
 
-/** The caller must free `parser` even on error. */
+/** The caller frees `*out_result`, which may be NULL, even on error. */
 nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -84,7 +88,7 @@ nk_error_t ink_pattern_new(
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
   nk_program_t** out_program,
-  ink_parser_t* parser
+  nk_parse_result_t** out_result
 );
 
 /** The pattern made again from its source, with its first program, as `nk_pattern_new`. */

@@ -173,6 +173,8 @@ module Kikyo
 
       if block.params.size == 1
         local = block.params[0]
+        return @out.line("const #{local.type.c}* #{local.c_name} = #{pointer};") if @record_pointers[local]
+
         @out.line("#{Types.c_value(local.type)} #{local.c_name} = *#{pointer};")
         return
       end

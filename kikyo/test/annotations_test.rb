@@ -53,7 +53,7 @@ class AnnotationsTest < Minitest::Test
       #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
       def fold(enc, case_fold, code) = fold_of(enc, C::CHARSET_COMPAT, case_fold, code)
     RUBY
-    assert_includes c, "  size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);\n"
+    assert_includes c, "  size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, *case_fold, code, codes);\n"
     refute_includes c, 'fold_of'
   end
 

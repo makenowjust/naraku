@@ -38,13 +38,29 @@ module Kikyo
         Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
-        member = base ? "#{operand(base, PRIMARY)}->" : "#{operand(value(ir.base), PRIMARY)}."
+        member = base ? "#{operand(base, PRIMARY)}->" : dot(value(ir.base))
         length = ir.len_field ? "#{member}#{ir.len_field}" : ir.length.to_s
+        return field_view(ir, "#{member}#{ir.field}", length) if ir.view?
+
         Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
       end
     end
 
     def call_statement(call) = @out.statement('', call, ';')
+
+    # The view of the items of a field is a struct of the function unless it
+    # is kept, and then it is allocated where the objects that keep it are.
+    def field_view(ir, items, length)
+      type = Types.storage(ir.type)
+      return Call.new(array_fn(type, :view), [text('compiler'), arena_for(ir), text(items), text(length)]) if @escapes_of.kept?(ir)
+
+      slot = temp_name("#{ir.field}_view")
+      @names << slot
+      @view_slots << [type.c, slot]
+      elem = Types.c_value(type.elem)
+      @out.line("#{slot} = (#{type.c}){.items = (#{elem}*)#{items}, .len = #{length}, .cap = #{length}};")
+      Address.new(slot)
+    end
 
     # A Struct that the callee takes as a pointer is passed as that of the
     # parameter or the local, or of a copy.
@@ -54,7 +70,7 @@ module Kikyo
 
         expr = value(arg)
         next text(expr.pointer) if expr.is_a?(Deref)
-        next text("&#{expr.flat}", UNARY) if arg.is_a?(IR::LocalRef)
+        next text("&#{expr.flat}", UNARY) if arg.is_a?(IR::LocalRef) || (arg.is_a?(IR::Element) && arg.type.extern)
 
         text("&#{save_value(Kikyo.snake(arg.type.short_name), arg.type, expr)}", UNARY)
       end

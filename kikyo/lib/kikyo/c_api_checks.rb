@@ -146,7 +146,14 @@ module Kikyo
       if type.is_a?(Types::FixedArray)
         return IR::CArrayField.new(base, field, field == array_field ? len_field : nil, Types::Array.new(type.elem), node)
       end
-      raise error(node, "the field #{field} of #{record.c} is the size of #{array_field}, struct[:#{array_field}].size") if field == len_field
+
+      if type.is_a?(Types::PointerArray)
+        array = type.elem == Types::INTS.fetch(:u8) ? Types::STRING : Types::Array.new(type.elem)
+        return IR::CArrayField.new(base, field, type.len_field, array, node)
+      end
+      pointer = record.types.index { it.is_a?(Types::PointerArray) && it.len_field == field }
+      array_field = record.fields[pointer] if pointer
+      raise error(node, "the field #{field} of #{record.c} is the size of #{array_field}, struct[:#{array_field}].size") if field == len_field || pointer
 
       c_field_type(record, field, node)
       IR::Member.new(base, field, node)
@@ -167,7 +174,7 @@ module Kikyo
 
     def c_field_type(record, field, node)
       type = record.field_type(field)
-      if type.is_a?(Types::Unsupported) || type.is_a?(Types::FixedArray)
+      if type.is_a?(Types::Unsupported) || type.is_a?(Types::FixedArray) || type.is_a?(Types::PointerArray)
         raise error(node, "the field #{field} of #{record.c} is #{type}, out of the values that Kikyo translates")
       end
 

@@ -46,6 +46,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
   NK_ERR_INVALID_PROGRAM = 203,
+  /** The result of a parse that failed, which has no nodes. */
+  NK_ERR_INVALID_PARSE_RESULT = 204,
 
   // ============================================================================
   //

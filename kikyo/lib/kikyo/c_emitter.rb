@@ -7,8 +7,11 @@ require_relative 'c_calls'
 require_relative 'c_code'
 require_relative 'c_embedded'
 require_relative 'c_expressions'
+require_relative 'c_multi_assigns'
 require_relative 'c_new_arrays'
+require_relative 'c_int_bits'
 require_relative 'c_optionals'
+require_relative 'c_record_pointers'
 require_relative 'escapes'
 require_relative 'ir'
 require_relative 'placement'
@@ -19,12 +22,15 @@ module Kikyo
     include CCode
     include CExpressions
     include COptionals
+    include CIntBits
     include CBlocks
     include CCalls
     include CApiCalls
     include CArenas
     include CEmbedded
     include CNewArrays
+    include CMultiAssigns
+    include CRecordPointers
 
     INDEX_NAMES = %w[i j k m n].freeze
     NEW_ARRAYS = [IR::MapArray, IR::BlockArray, IR::Freeze].freeze
@@ -77,6 +83,9 @@ module Kikyo
       @loop_indices = []
       @gotos = 0
       @pointer_locals = {}.compare_by_identity
+      @view_slots = []
+      @record_pointers = record_pointers(function)
+      @record_pointers.each_key { @pointer_locals[it] = true }
     end
 
     def function_definition(out, function)
@@ -104,6 +113,8 @@ module Kikyo
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
         out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
         enter_scratch(out) if @releases
+        # A slot may be unused, as the lines of a condition made again for an `else` are dropped.
+        @view_slots.each { |c, slot| out.line("#{c} #{slot};") if body.any? { it.match?(/\b#{slot}\b/) } }
         out.add(body)
       end
       out.line('}')
@@ -132,6 +143,8 @@ module Kikyo
 
     def declare(local, value)
       @declared[local] = true
+      return @out.line("const #{local.type.c}* #{local.c_name} = NULL;") if @record_pointers[local]
+
       @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{value};")
     end
 
@@ -195,6 +208,8 @@ module Kikyo
 
     def assign(ir)
       target = ir.target
+      return pointer_assign(target.local, value(ir.value)) if target.is_a?(IR::LocalTarget) && @record_pointers[target.local]
+
       if target.is_a?(IR::FieldTarget) && @embedded.embedded?(@method.namespace, target.field.name)
         embedded_into("self->#{target.field.name}", ir.value)
       elsif target.is_a?(IR::LocalTarget) && !@declared[target.local]
@@ -239,24 +254,6 @@ module Kikyo
     def range_of(ir) = ir.respond_to?(:range) ? ir.range : ir.type.range
 
     def address_of(lvalue) = lvalue.start_with?('*') ? lvalue.delete_prefix('*') : "&#{lvalue}"
-
-    def multi_assign(ir)
-      targets = ir.targets.map { multi_assign_place(it) }
-      temps = ir.targets.zip(ir.values).map { |target, rhs| save_value('value', target.type, value(rhs)) }
-      targets.zip(temps).each { |t, v| @out.line("#{t} = #{v};") }
-    end
-
-    def multi_assign_place(target)
-      case target
-      when IR::ElementTarget, IR::Element
-        array = save_value('array', target.array.type, value(target.array))
-        index = save_value('index', Types::USIZE, element_index(target, "#{array}->"))
-        "#{array}->items[#{index}]"
-      when IR::MemberTarget, IR::Member then "#{multi_assign_place(target.base)}.#{target.field}"
-      when IR::FieldRef then value(target).flat
-      when IR::LocalTarget then target.local.c_name
-      end
-    end
 
     # `direct`: whether a function can write its result at the address of
     # `lvalue` (an element of an array may move).
@@ -488,7 +485,10 @@ module Kikyo
     def element_lines(elem, params, item)
       if params.size == 1
         local = params[0]
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item};") if local
+        return unless local
+        return @out.line("const #{local.type.c}* #{local.c_name} = &#{item};") if @record_pointers[local]
+
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item};")
         return
       end
       fields = elem ? elem.fields : %i[key value]

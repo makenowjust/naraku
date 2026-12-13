@@ -76,8 +76,7 @@ module Kikyo
     def error(node, message) = Error.at(@file.path, node, message)
 
     def pointer_param?(function, local)
-      type = local.type
-      return false unless type.is_a?(Types::Record) && !type.extern
+      return false unless local.type.is_a?(Types::Record)
 
       assigned = false
       IR.walk(function.body) { assigned = true if it.is_a?(IR::LocalTarget) && it.local.equal?(local) }

@@ -213,8 +213,10 @@ module Kikyo
       def fallible? = function.fallible?
     end
     CStruct = Data.define(:object, :type, :node)
+    # A copy of the items of the field, or a view of those that a pointer points to.
     CArrayField = Data.define(:base, :field, :len_field, :type, :node) do
       def length = base.type.field_type(field).length
+      def view? = base.type.field_type(field).is_a?(Types::PointerArray)
     end
     # A view of the bytes of the String, not a copy.
     ByteView = Data.define(:string, :start, :length, :node) do

@@ -20,7 +20,8 @@ module Naraku
       OPTIONALS = 1 #: u8
       COUNTED = 2 #: u8
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @groups: Array[usize]
       # @rbs @enc: C::Encoding
       # @rbs @char_sets: CharSets
       # @rbs @nullable: Nullable
@@ -28,13 +29,15 @@ module Naraku
       # @rbs @reduced_mins: Array[u32]
       # @rbs @expanded_sizes: Array[usize]
 
-      #: (Tree tree, C::Encoding enc, CharSets char_sets, Nullable nullable, Array[bool] inlined) -> void
-      def initialize(tree, enc, char_sets, nullable, inlined)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups, C::Encoding enc, CharSets char_sets, Nullable nullable,
+      #   Array[bool] inlined) -> void
+      def initialize(nodes, groups, enc, char_sets, nullable, inlined)
+        @nodes = nodes
+        @groups = groups
         @enc = enc
         @char_sets = char_sets
         @nullable = nullable
-        n = tree.nodes.size
+        n = nodes.size
         @reduced = Array.new(n, 0)
         @reduced_mins = Array.new(n, 0)
         @expanded_sizes = Array.new(n, 0)
@@ -52,10 +55,10 @@ module Naraku
       #
       #: (usize look) -> String?
       def byte_peek(look)
-        node = @tree.nodes[look]
-        positive = node.assertion_type == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD
-        return nil unless positive || node.assertion_type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
-        return nil unless node.subtree_end > look + 1 && ascii_compatible?
+        node = @nodes[look]
+        positive = node[:assertion_type] == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD
+        return nil unless positive || node[:assertion_type] == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
+        return nil unless node[:subtree_end] > look + 1 && ascii_compatible?
 
         ranges = one_char_set(look + 1)
         return nil if ranges.nil? || ranges.any? { it.first.zero? || it.last > 0x7F }
@@ -70,27 +73,27 @@ module Naraku
 
       #: (usize index) -> Array[C::range]?
       def one_char_set(index)
-        nodes = @tree.nodes
+        nodes = @nodes
         i = index
-        while nodes[i].type == C::NODE_TYPE_GROUP
-          return nil if nodes[i].subtree_end == i + 1
+        while nodes[i][:type] == C::NODE_TYPE_GROUP
+          return nil if nodes[i][:subtree_end] == i + 1
 
           i += 1
         end
         node = nodes[i]
-        case node.type
+        case node[:type]
         when C::NODE_TYPE_LITERAL
-          return nil if node.ignore_case
+          return nil if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
 
-          char = C.scheme_next(C.encoding_t(@enc)[:scheme], node.buf)
-          char[:status] == C::CHAR_VALID && char[:len] == node.buf.bytesize ? [char[:code]..char[:code]] : nil
+          char = C.scheme_next(C.encoding_t(@enc)[:scheme], node[:buf])
+          char[:status] == C::CHAR_VALID && char[:len] == node[:buf].bytesize ? [char[:code]..char[:code]] : nil
         when C::NODE_TYPE_DOT
-          node.allows_newline ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
-        when C::NODE_TYPE_CHAR_TYPE then @char_sets.of_node(@tree, i)
+          node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
+        when C::NODE_TYPE_CHAR_TYPE then @char_sets.of_node(i)
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          return nil if node.class_sets || node.ignore_case || !@char_sets.strings(@tree, i).empty?
+          return nil if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS | Internal::FLAT_NODE_FLAG_IGNORE_CASE) || !@char_sets.strings(i).empty?
 
-          @char_sets.of_node(@tree, i)
+          @char_sets.of_node(i)
         end
       end
 
@@ -124,7 +127,7 @@ module Naraku
 
       #: (usize index, Array[bool] inlined) -> void
       def expand_call(index, inlined)
-        nodes = @tree.nodes
+        nodes = @nodes
         stack = [index] #: Array[usize]
         until stack.empty?
           i = stack.last
@@ -134,19 +137,19 @@ module Naraku
           end
           pending = false
           if inlined[i]
-            group = @tree.groups[nodes[i].capture_num]
+            group = @groups[nodes[i][:capture_num]]
             if @expanded_sizes[group].zero?
               stack << group
               pending = true
             end
           else
             child = i + 1
-            while child < nodes[i].subtree_end
+            while child < nodes[i][:subtree_end]
               if @expanded_sizes[child].zero?
                 stack << child
                 pending = true
               end
-              child = nodes[child].subtree_end
+              child = nodes[child][:subtree_end]
             end
           end
           next if pending
@@ -158,47 +161,47 @@ module Naraku
 
       #: (usize i, Array[bool] inlined) -> void
       def expand(i, inlined)
-        node = @tree.nodes[i]
+        node = @nodes[i]
         if inlined[i]
-          @expanded_sizes[i] = @expanded_sizes[@tree.groups[node.capture_num]]
+          @expanded_sizes[i] = @expanded_sizes[@groups[node[:capture_num]]]
           return
         end
-        if node.type == C::NODE_TYPE_QUANTIFIER
+        if node[:type] == C::NODE_TYPE_QUANTIFIER
           reduce(i)
           outer = @reduced[i]
           child = outer + 1
-          copies = num_copies(child, @reduced_mins[i], @tree.nodes[outer].upper_bound)
+          copies = num_copies(child, @reduced_mins[i], FlatNodes.upper_bound(@nodes[outer]))
           @expanded_sizes[i] = child - i + (copies * @expanded_sizes[child])
           return
         end
 
         size = 1 #: usize
         child = i + 1
-        while child < node.subtree_end
+        while child < node[:subtree_end]
           size += @expanded_sizes[child]
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         @expanded_sizes[i] = size
       end
 
       #: (usize index) -> void
       def reduce(index)
-        nodes = @tree.nodes
+        nodes = @nodes
         outer = nodes[index]
-        min = outer.lower_bound
-        max = outer.upper_bound
+        min = outer[:lower_bound]
+        max = FlatNodes.upper_bound(outer)
         @reduced[index] = index
         @reduced_mins[index] = min
-        return if outer.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE || !(max.nil? ? min <= 1 : min.zero? && max == 1)
+        return if outer[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || !(max.nil? ? min <= 1 : min.zero? && max == 1)
 
         inner = index + 1
-        inner += 1 while nodes[inner].type == C::NODE_TYPE_GROUP && nodes[inner].subtree_end > inner + 1
+        inner += 1 while nodes[inner][:type] == C::NODE_TYPE_GROUP && nodes[inner][:subtree_end] > inner + 1
         node = nodes[inner]
-        return if node.type != C::NODE_TYPE_QUANTIFIER || node.quantifier_type != outer.quantifier_type ||
-                  node.lower_bound != 1 || !node.upper_bound.nil?
+        return if node[:type] != C::NODE_TYPE_QUANTIFIER || node[:quantifier_type] != outer[:quantifier_type] ||
+                  node[:lower_bound] != 1 || !FlatNodes.upper_bound(node).nil?
 
         x = inner + 1
-        return if @nullable.nullable?(x) || @tree.sets_groups?(x) || @tree.keep_reachable?(x)
+        return if @nullable.nullable?(x) || FlatNodes.sets_groups?(@nodes, x) || FlatNodes.keep_reachable?(@nodes, @groups, x)
 
         @reduced[index] = @reduced[inner]
         @reduced_mins[index] = max.nil? && min == 1 ? 1 : 0

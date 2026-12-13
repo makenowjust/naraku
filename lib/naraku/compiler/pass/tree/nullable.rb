@@ -5,35 +5,37 @@ module Naraku
     # Whether a node may match the empty string, taking every way the
     # matching may go.
     class Nullable # :nodoc:
-      # @rbs @tree: Tree
-      # @rbs @groups: Array[bool]
-      # @rbs @nodes: Array[bool]
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @groups: Array[usize]
+      # @rbs @nullable_groups: Array[bool]
+      # @rbs @nullable_nodes: Array[bool]
       # @rbs @reads_groups: bool
 
-      #: (Tree tree) -> void
-      def initialize(tree)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups) -> void
+      def initialize(nodes, groups)
+        @nodes = nodes
+        @groups = groups
         # The least fixed point, from no groups.
-        @groups = Array.new(tree.groups.size, false)
+        @nullable_groups = Array.new(groups.size, false)
         @reads_groups = false
-        @nodes = nodes_nullable
+        @nullable_nodes = nodes_nullable
         return unless @reads_groups
 
-        @nodes = nodes_nullable while add_groups
+        @nullable_nodes = nodes_nullable while add_groups
       end
 
       #: (usize index) -> bool
-      def nullable?(index) = @nodes[index]
+      def nullable?(index) = @nullable_nodes[index]
 
       private
 
       #: () -> bool
       def add_groups
         added = false
-        @tree.groups.each_with_index do |index, num|
-          next if @groups[num] || index == @tree.nodes.size || !@nodes[index]
+        @groups.each_with_index do |index, num|
+          next if @nullable_groups[num] || index == @nodes.size || !@nullable_nodes[index]
 
-          @groups[num] = true
+          @nullable_groups[num] = true
           added = true
         end
         added
@@ -43,20 +45,20 @@ module Naraku
       #
       #: () -> Array[bool]
       def nodes_nullable
-        nodes = @tree.nodes
+        nodes = @nodes
         nullable = Array.new(nodes.size, false)
         nodes.size.times do |k|
           i = nodes.size - 1 - k
           node = nodes[i]
-          @reads_groups = true if node.type == C::NODE_TYPE_BACK_REF || node.type == C::NODE_TYPE_CALL # rubocop:disable Style/MultipleComparison
+          @reads_groups = true if node[:type] == C::NODE_TYPE_BACK_REF || node[:type] == C::NODE_TYPE_CALL # rubocop:disable Style/MultipleComparison
           nullable[i] =
-            case node.type
-            when C::NODE_TYPE_LITERAL then node.buf.empty?
-            when C::NODE_TYPE_CHAR_CLASS then node.has_empty_string
+            case node[:type]
+            when C::NODE_TYPE_LITERAL then node[:buf].empty?
+            when C::NODE_TYPE_CHAR_CLASS then node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_EMPTY_STRING)
             when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ABSENCE then true
-            when C::NODE_TYPE_BACK_REF then node.capture_nums.any? { @groups[it] }
-            when C::NODE_TYPE_CALL then @groups[node.capture_num]
-            when C::NODE_TYPE_QUANTIFIER then node.lower_bound.zero? || all_children?(nullable, i)
+            when C::NODE_TYPE_BACK_REF then node[:capture_nums].any? { @nullable_groups[it] }
+            when C::NODE_TYPE_CALL then @nullable_groups[node[:capture_num]]
+            when C::NODE_TYPE_QUANTIFIER then node[:lower_bound].zero? || all_children?(nullable, i)
             when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then all_children?(nullable, i)
             # A branch that is not written matches the empty string.
             when C::NODE_TYPE_CONDITIONAL then num_children(i) < 2 || any_child?(nullable, i)
@@ -70,10 +72,10 @@ module Naraku
       #: (Array[bool] nullable, usize index) -> bool
       def all_children?(nullable, index)
         child = index + 1
-        while child < @tree.nodes[index].subtree_end
+        while child < @nodes[index][:subtree_end]
           return false unless nullable[child]
 
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         true
       end
@@ -81,10 +83,10 @@ module Naraku
       #: (Array[bool] nullable, usize index) -> bool
       def any_child?(nullable, index)
         child = index + 1
-        while child < @tree.nodes[index].subtree_end
+        while child < @nodes[index][:subtree_end]
           return true if nullable[child]
 
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         false
       end
@@ -93,9 +95,9 @@ module Naraku
       def num_children(index)
         count = 0 #: usize
         child = index + 1
-        while child < @tree.nodes[index].subtree_end
+        while child < @nodes[index][:subtree_end]
           count += 1
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         count
       end

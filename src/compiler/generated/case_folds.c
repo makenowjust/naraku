@@ -7,7 +7,7 @@ static ink_u32_array_array_t* ink_case_folds_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 );
 static size_t ink_case_folds_codes_at(ink_u32_array_t* elements, size_t i);
@@ -32,12 +32,12 @@ ink_u32_array_t* ink_case_folds_fold(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_u32_array_t* encoding_fold = NULL;
   uint32_t codes[NK_MAX_FOLD_LEN];
-  size_t count = nk_encoding_fold(self->enc, mode, case_fold, code, codes);
+  size_t count = nk_encoding_fold(self->enc, mode, *case_fold, code, codes);
   INK_ASSERT(count <= NK_MAX_FOLD_LEN);
   encoding_fold = ink_u32_array_from(compiler, arena, codes, count);
   return encoding_fold;
@@ -47,13 +47,13 @@ ink_u32_array_t* ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
   ink_u32_array_t* encoding_fold_classes = NULL;
   nk_fold_classes_t classes = {0};
-  err = nk_encoding_fold_classes(self->enc, mode, case_fold, self->encoding_cache, &classes);
+  err = nk_encoding_fold_classes(self->enc, mode, *case_fold, self->encoding_cache, &classes);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
@@ -65,14 +65,14 @@ ink_u32_array_t* ink_case_folds_fold_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
   ink_u32_array_t* encoding_fold_members_cached = NULL;
   const uint32_t* members = NULL;
   size_t members_len = 0;
-  err = ink_encoding_fold_members_cached(self->enc, mode, case_fold, self->encoding_cache, &members, &members_len);
+  err = ink_encoding_fold_members_cached(self->enc, mode, *case_fold, self->encoding_cache, &members, &members_len);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
@@ -84,32 +84,22 @@ ink_u32_array_t* ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
-  return ink_case_folds_fold_classes(
-    compiler,
-    arena,
-    self,
-    (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
-    mode
-  );
+  nk_case_fold_t case_fold_t = (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold->locale};
+  return ink_case_folds_fold_classes(compiler, arena, self, &case_fold_t, mode);
 }
 
 ink_u32_array_t* ink_case_folds_simple_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
-  return ink_case_folds_fold_members(
-    compiler,
-    arena,
-    self,
-    (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
-    mode
-  );
+  nk_case_fold_t case_fold_t = (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold->locale};
+  return ink_case_folds_fold_members(compiler, arena, self, &case_fold_t, mode);
 }
 
 ink_u32_array_t* ink_case_folds_class_of(
@@ -117,7 +107,7 @@ ink_u32_array_t* ink_case_folds_class_of(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -130,7 +120,7 @@ ink_u32_array_t* ink_case_folds_class_of(
   }
   ink_u32_array_t* others = NULL;
   uint32_t codes[NK_MAX_UNFOLD_LEN];
-  size_t count = nk_encoding_unfold(self->enc, mode, case_fold, folded->items, folded->len, codes);
+  size_t count = nk_encoding_unfold(self->enc, mode, *case_fold, folded->items, folded->len, codes);
   INK_ASSERT(count <= NK_MAX_UNFOLD_LEN);
   others = ink_u32_array_from(compiler, scratch, codes, count);
   if (others->len == 0) {
@@ -192,7 +182,7 @@ bool ink_case_folds_folded_from_others(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
@@ -201,7 +191,7 @@ bool ink_case_folds_folded_from_others(
   err = nk_encoding_folded_from_others(
     self->enc,
     mode,
-    case_fold,
+    *case_fold,
     self->encoding_cache,
     code,
     &encoding_folded_from_others
@@ -216,11 +206,11 @@ ink_u32_array_array_t* ink_case_folds_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_u32_array_array_t* cached = NULL;
-  ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = case_fold, .mode = mode};
+  ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = *case_fold, .mode = mode};
   uint64_t hash;
   size_t index = ink_case_folds_table_key_to_u32_array_array_map_find(&self->classes, key, &hash);
   if (index < self->classes.len) {
@@ -239,7 +229,7 @@ ink_u32_array_t* ink_case_folds_folding_to(
   ink_arena_t* arena,
   ink_case_folds_t* self,
   ink_u32_array_t* folded,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -252,7 +242,7 @@ ink_u32_array_t* ink_case_folds_folding_to(
   }
   ink_u32_array_t* encoding_unfold = NULL;
   uint32_t codes_2[NK_MAX_UNFOLD_LEN];
-  size_t count = nk_encoding_unfold(self->enc, mode, case_fold, folded->items, folded->len, codes_2);
+  size_t count = nk_encoding_unfold(self->enc, mode, *case_fold, folded->items, folded->len, codes_2);
   INK_ASSERT(count <= NK_MAX_UNFOLD_LEN);
   encoding_unfold = ink_u32_array_from(compiler, scratch, codes_2, count);
   for (size_t i = 0; i < encoding_unfold->len; i++) {
@@ -277,7 +267,7 @@ static ink_u32_array_array_t* ink_case_folds_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
-  nk_case_fold_t case_fold,
+  const nk_case_fold_t* case_fold,
   nk_charset_mode_t mode
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);

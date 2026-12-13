@@ -13,7 +13,7 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self
 );
-static bool ink_recursion_at_same_position_repeats(const ink_tree_node_t* node);
+static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node);
 static bool ink_recursion_at_same_position_any_child(
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t* values,
@@ -70,10 +70,12 @@ void ink_recursion_at_same_position_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups,
   ink_nullable_t* nullable
 ) {
-  self->tree = tree;
+  self->nodes = nodes;
+  self->groups = groups;
   self->nullable = nullable;
   ink_bool_array_t* may_read_nodes = ink_recursion_at_same_position_may_read_nodes(compiler, arena, self);
   self->may_read = *may_read_nodes;
@@ -93,9 +95,9 @@ size_t ink_recursion_at_same_position_find(
     returned = SIZE_MAX;
     goto leave;
   }
-  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
-  size_t num_keys = self->tree->groups.len * 2;
-  ink_bool_array_t* found = ink_bool_array_new_filled(compiler, scratch, self->tree->nodes->len, false);
+  INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
+  size_t num_keys = self->groups->len * 2;
+  ink_bool_array_t* found = ink_bool_array_new_filled(compiler, scratch, self->nodes->len, false);
   ink_bool_array_t* mapped = ink_bool_array_new_sized(compiler, scratch, edges->len);
   for (size_t j = 0; j < mapped->len; j++) {
     ink_recursion_at_same_position_edge_t item = edges->items[j];
@@ -160,7 +162,7 @@ static size_t ink_recursion_at_same_position_target_of(
   ink_recursion_at_same_position_t* self,
   const ink_recursion_at_same_position_edge_t* edge
 ) {
-  return ink_recursion_at_same_position_key_of(self->tree->nodes->items[edge->call].capture_num, edge->dir);
+  return ink_recursion_at_same_position_key_of(self->nodes->items[edge->call].capture_num, edge->dir);
 }
 
 /**
@@ -171,24 +173,32 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self
 ) {
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* returned = NULL;
+  ink_u8_array_t buf_view;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* may_read = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
   for (size_t k = 0, count = nodes->len; k < count; k++) {
     INK_ASSERT(nodes->len >= 1);
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
-    ink_tree_node_t node = nodes->items[i];
+    const ink_flat_node_t* node = &nodes->items[i];
     bool children = ink_recursion_at_same_position_any_child(self, may_read, i);
-    switch (node.type) {
+    switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
-        may_read->items[i] = node.buf->len != 0;
+      {
+        buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+        ink_u8_array_t* buf = &buf_view;
+        may_read->items[i] = buf->len != 0;
         break;
+      }
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:
         may_read->items[i] = false;
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-        may_read->items[i] = ink_recursion_at_same_position_repeats(&node) && children;
+        may_read->items[i] = ink_recursion_at_same_position_repeats(node) && children;
         break;
       case NK_NODE_TYPE_CAPTURE:
       case NK_NODE_TYPE_GROUP:
@@ -203,11 +213,13 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
         break;
     }
   }
-  return may_read;
+  returned = may_read;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static bool ink_recursion_at_same_position_repeats(const ink_tree_node_t* node) {
-  uint64_t upper = node->upper_bound;
+static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node) {
+  uint64_t upper = ink_flat_nodes_upper_bound(node);
   return upper == UINT64_MAX || (uint32_t)upper > 0;
 }
 
@@ -218,11 +230,11 @@ static bool ink_recursion_at_same_position_any_child(
 ) {
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
-  while (child < self->tree->nodes->items[index].subtree_end) {
+  while (child < self->nodes->items[index].subtree_end) {
     if (values->items[child]) {
       return true;
     }
-    child = self->tree->nodes->items[child].subtree_end;
+    child = self->nodes->items[child].subtree_end;
   }
   return false;
 }
@@ -248,8 +260,8 @@ static ink_recursion_at_same_position_edge_array_t* ink_recursion_at_same_positi
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_recursion_at_same_position_edge_array_t* returned = NULL;
-  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
-  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->tree->groups.len * 2, false);
+  INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
+  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->groups->len * 2, false);
   size_t start = ink_recursion_at_same_position_key_of(0, INK_DIRECTION_FORWARD);
   entered->items[start] = true;
   ink_usize_array_t* keys = NULL;
@@ -293,7 +305,7 @@ static void ink_recursion_at_same_position_add_calls(
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t from
 ) {
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_recursion_at_same_position_reading_t start =
     (ink_recursion_at_same_position_reading_t){.none = true, .forward = false, .backward = false};
   ink_recursion_at_same_position_visit_array_push(
@@ -301,7 +313,7 @@ static void ink_recursion_at_same_position_add_calls(
     arena,
     pending,
     (ink_recursion_at_same_position_visit_t){
-      .index = self->tree->groups.items[from / 2],
+      .index = self->groups->items[from / 2],
       .dir = from % 2 == 0 ? INK_DIRECTION_FORWARD : INK_DIRECTION_BACKWARD,
       .reading = start,
     }
@@ -314,8 +326,8 @@ static void ink_recursion_at_same_position_add_calls(
     size_t index = visit.index;
     ink_direction_t dir = visit.dir;
     ink_recursion_at_same_position_reading_t reading = visit.reading;
-    ink_tree_node_t node = nodes->items[index];
-    switch (node.type) {
+    const ink_flat_node_t* node = &nodes->items[index];
+    switch (node->type) {
       case NK_NODE_TYPE_CALL:
         ink_recursion_at_same_position_edge_array_room(compiler, arena, edges);
         edges->items[edges->len] =
@@ -323,7 +335,7 @@ static void ink_recursion_at_same_position_add_calls(
         edges->len++;
         break;
       case NK_NODE_TYPE_ASSERTION:
-        switch (node.assertion_type) {
+        switch (node->assertion_type) {
           case NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD:
           case NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD:
             ink_recursion_at_same_position_push_children(
@@ -354,10 +366,10 @@ static void ink_recursion_at_same_position_add_calls(
         break;
       case NK_NODE_TYPE_QUANTIFIER:
       {
-        if (!ink_recursion_at_same_position_repeats(&node)) {
+        if (!ink_recursion_at_same_position_repeats(node)) {
           continue;
         }
-        uint64_t upper = node.upper_bound;
+        uint64_t upper = ink_flat_nodes_upper_bound(node);
         bool more = upper == UINT64_MAX || (uint32_t)upper > 1;
         ink_recursion_at_same_position_reading_t reading_2 = ink_recursion_at_same_position_then_read(
           &reading,
@@ -436,7 +448,7 @@ static void ink_recursion_at_same_position_add_children(
   ink_direction_t dir,
   const ink_recursion_at_same_position_reading_t* reading
 ) {
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
   while (child < nodes->items[index].subtree_end) {
@@ -481,8 +493,8 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
-  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
-  size_t num_keys = self->tree->groups.len * 2;
+  INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
+  size_t num_keys = self->groups->len * 2;
   ink_usize_array_array_t* outgoing = ink_usize_array_array_new(compiler, scratch);
   ink_usize_array_array_t* incoming = ink_usize_array_array_new(compiler, scratch);
   for (size_t m = 0; m < num_keys; m++) {

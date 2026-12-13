@@ -33,6 +33,129 @@ typedef struct {
 
 #define INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
+typedef uint8_t nk_node_type_value_t;
+typedef uint8_t nk_assertion_type_value_t;
+typedef uint8_t nk_charset_mode_value_t;
+typedef uint8_t nk_quantifier_type_value_t;
+typedef uint8_t nk_ref_target_kind_value_t;
+typedef uint8_t nk_call_target_kind_value_t;
+typedef uint8_t nk_class_expr_type_value_t;
+typedef uint8_t nk_char_type_value_t;
+typedef uint8_t nk_posix_char_class_value_t;
+
+typedef enum {
+  INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING = 1 << 0,
+  // Whether a back reference or a condition has a level.
+  INK_FLAT_NODE_FLAG_HAS_DEPTH = 1 << 1,
+  INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND = 1 << 2,
+  INK_FLAT_NODE_FLAG_IGNORE_CASE = 1 << 3,
+  INK_FLAT_NODE_FLAG_STRING_ESCAPES = 1 << 4,
+  INK_FLAT_NODE_FLAG_CLASS_SETS = 1 << 5,
+  INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE = 1 << 6,
+  INK_FLAT_NODE_FLAG_IS_ASCII_ONLY = 1 << 7,
+} ink_flat_node_flag_t;
+
+typedef uint8_t ink_flat_node_flag_set_t;
+
+/**
+ * A node of a parsed pattern, in pre-order, followed by its descendants up to
+ * `subtree_end`. The expressions of the character classes, and the items of
+ * the sets out of a class, are in the class expressions.
+ */
+typedef struct {
+  size_t subtree_end;
+  const uint8_t* buf;
+  size_t buf_len;
+  const uint32_t* capture_nums;
+  size_t capture_nums_len;
+  // The index in the class expressions.
+  size_t expr;
+  size_t span_offset;
+  size_t span_length;
+  // The name of a group, or the one that a reference or a call is written with.
+  const uint8_t* name;
+  size_t name_len;
+  size_t name_offset;
+  size_t name_length;
+  uint32_t lower_bound;
+  // 0 for the whole pattern.
+  uint32_t capture_num;
+  uint32_t upper_bound;
+  int32_t depth;
+  nk_case_fold_t case_fold;
+  nk_node_type_value_t type;
+  nk_assertion_type_value_t assertion_type;
+  nk_charset_mode_value_t charset_mode;
+  nk_quantifier_type_value_t quantifier_type;
+  ink_flat_node_flag_set_t flags;
+} ink_flat_node_t;
+
+/** The fields of a node that only the AST reads, at the index of the node. */
+typedef struct {
+  size_t capture_entry_index;
+  // The number that a reference or a call is written with.
+  uint32_t target_capture_num;
+  nk_ref_target_kind_value_t ref_target_kind;
+  nk_call_target_kind_value_t call_target_kind;
+  bool has_name;
+  bool has_flags;
+} ink_flat_node_ast_t;
+
+typedef enum {
+  INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE = 1 << 0,
+  INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY = 1 << 1,
+} ink_flat_class_expr_flag_t;
+
+typedef uint8_t ink_flat_class_expr_flag_set_t;
+
+/** An expression of a character class, in pre-order as `ink_flat_node_t`. */
+typedef struct {
+  size_t subtree_end;
+  const uint8_t* name;
+  size_t name_len;
+  size_t name_offset;
+  size_t name_length;
+  size_t span_offset;
+  size_t span_length;
+  uint32_t code;
+  nk_class_expr_type_value_t type;
+  nk_char_type_value_t char_type;
+  nk_posix_char_class_value_t posix_class;
+  ink_flat_class_expr_flag_set_t flags;
+} ink_flat_class_expr_t;
+
+static inline bool ink_flat_node_has(const ink_flat_node_t* node, ink_flat_node_flag_t flag) {
+  return (node->flags & flag) != 0;
+}
+
+static inline void ink_flat_node_set(ink_flat_node_t* node, ink_flat_node_flag_t flag, bool on) {
+  node->flags = (ink_flat_node_flag_set_t)(on ? node->flags | flag : node->flags & ~(unsigned)flag);
+}
+
+static inline bool ink_flat_class_expr_has(const ink_flat_class_expr_t* expr, ink_flat_class_expr_flag_t flag) {
+  return (expr->flags & flag) != 0;
+}
+
+static inline void ink_flat_class_expr_set(ink_flat_class_expr_t* expr, ink_flat_class_expr_flag_t flag, bool on) {
+  expr->flags = (ink_flat_class_expr_flag_set_t)(on ? expr->flags | flag : expr->flags & ~(unsigned)flag);
+}
+
+/**
+ * A node while parsing, in post-order: its `subtree_end` is the number of the
+ * nodes of its subtree, which ends with it.
+ */
+typedef struct {
+  ink_flat_node_t flat;
+  ink_flat_node_ast_t ast;
+  nk_pbuf_t buf;
+} ink_parse_node_t;
+
+/** An expression while parsing, in post-order as `ink_parse_node_t`. */
+typedef struct {
+  ink_flat_class_expr_t flat;
+  bool has_empty_string;
+} ink_parse_class_expr_t;
+
 typedef struct ink_parser {
   const nk_encoding_t* enc;  // `NULL` in the light parser
   nk_scheme_t scheme;
@@ -83,7 +206,13 @@ typedef struct ink_parser {
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookaround_depth;
-  const nk_node_t* last_group_with_flags;
+
+  ink_parse_node_t* nodes;
+  size_t nodes_len;
+  size_t nodes_cap;
+  ink_parse_class_expr_t* class_exprs;
+  size_t class_exprs_len;
+  size_t class_exprs_cap;
 
   bool has_named_captures;
   ink_capture_entry_t* capture_entries;
@@ -182,15 +311,8 @@ bool ink_is_fragment_error(nk_error_t err);
 
 void ink_parser_set_interpolations(ink_parser_t* parser, const ink_interpolations_t* interpolations);
 
-/** The nodes live until `ink_parser_free` is called. */
-nk_error_t ink_parser_parse(ink_parser_t* parser, nk_node_t** out_node_ptr);
-
-nk_error_t ink_parser_postprocess(ink_parser_t* parser, nk_node_t* root_node);
-
-nk_error_t ink_parse(ink_parser_t* parser, nk_node_t** out_root, nk_parser_error_t* out_error);
-
-nk_error_t
-ink_node_get_resolved_capture_nums(const ink_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
+/** The nodes, in post-order, live until `ink_parser_free` is called. */
+nk_error_t ink_parser_parse(ink_parser_t* parser);
 
 const nk_parser_warning_t* ink_parser_warnings(const ink_parser_t* parser, size_t* out_len);
 
@@ -198,12 +320,38 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
 
 void ink_parser_free(ink_parser_t* parser);
 
-struct nk_parse_result {
-  ink_parser_t parser;
-  nk_node_t* root;
-  nk_capture_entry_t* capture_entries;
-  size_t capture_entries_len;
-};
+/** The bytes of the arrays of the nodes and the expressions, which are out of the arena. */
+static inline size_t ink_parser_heap_arrays_size(const ink_parser_t* parser) {
+  return parser->nodes_cap * sizeof(ink_parse_node_t) + parser->class_exprs_cap * sizeof(ink_parse_class_expr_t);
+}
+
+/** Frees the arrays of the nodes and the expressions. */
+void ink_parser_free_nodes(ink_parser_t* parser);
+
+/** `NK_ERR_INVALID_PARSE_RESULT` after an error in parsing. */
+nk_error_t ink_parse_result_flat_nodes(
+  const nk_parse_result_t* result,
+  const ink_flat_node_t** out_flat_nodes,
+  size_t* out_flat_nodes_len
+);
+
+/** The fields that only the AST reads, beside `ink_parse_result_flat_nodes`; NULL after an error in parsing. */
+const ink_flat_node_ast_t* ink_parse_result_flat_node_asts(const nk_parse_result_t* result);
+
+/** `NK_ERR_INVALID_PARSE_RESULT` after an error in parsing. */
+nk_error_t ink_parse_result_flat_class_exprs(
+  const nk_parse_result_t* result,
+  const ink_flat_class_expr_t** out_flat_class_exprs,
+  size_t* out_flat_class_exprs_len
+);
+
+/** The encoding that the pattern is parsed in. */
+const nk_encoding_t* ink_parse_result_encoding(const nk_parse_result_t* result);
+
+size_t ink_parse_result_pattern_length(const nk_parse_result_t* result);
+
+/** The bytes that the result has allocated. */
+size_t ink_parse_result_memory_size(const nk_parse_result_t* result);
 
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(ink_parser_t* parser);
