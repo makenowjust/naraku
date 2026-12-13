@@ -151,16 +151,15 @@ module Naraku
         node = tree.nodes[i]
         exprs = tree.exprs
         e = node.expr
+        found = [] #: Array[usize]
+        return found unless operation?(exprs[e].type)
+
         stop = exprs[e].subtree_end
         results = Array.new(stop - e, []) #: Array[Array[C::range]]
-        operations = [] #: Array[usize]
         k = e
         while k < stop
           expr = exprs[k]
-          case expr.type
-          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
-               C::CLASS_EXPR_SYMMETRIC_DIFFERENCE, C::CLASS_EXPR_COMPLEMENT
-            operations << k
+          if operation?(expr.type)
             k += 1
           else
             results[k - e] = written_item(tree, k, node.charset_mode, node.string_escapes, node.class_sets)
@@ -169,11 +168,11 @@ module Naraku
         end
         # Nothing reads the set of the class, nor that of its outermost complement.
         top = exprs[e].type == C::CLASS_EXPR_COMPLEMENT ? e + 1 : e
-        found = [] #: Array[usize]
-        n = operations.size
-        while n.positive?
-          n -= 1
-          k = operations[n]
+        k = stop
+        while k > e
+          k -= 1
+          next unless operation?(exprs[k].type)
+
           if k > top
             results[k - e] =
               case exprs[k].type
@@ -215,6 +214,24 @@ module Naraku
       end
 
       private
+
+      #: (C::class_expr_type_t type) -> bool
+      def operation?(type)
+        case type
+        when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
+             C::CLASS_EXPR_SYMMETRIC_DIFFERENCE, C::CLASS_EXPR_COMPLEMENT
+          true
+        else false
+        end
+      end
+
+      #: (C::class_expr_type_t type) -> bool
+      def combined?(type)
+        case type
+        when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_COMPLEMENT then true
+        else false
+        end
+      end
 
       #: (Tree tree, usize i) -> char_set
       def ignore_case_of(tree, i)
@@ -436,6 +453,8 @@ module Naraku
 
       #: (Array[Array[u32]] sequences) -> Array[Array[u32]]
       def by_length(sequences)
+        return sequences if sequences.size < 2
+
         unique = sequences.uniq
         order = Array.new(unique.size) { it }
         order.sort_by! { |k| [unique[k].size, k] }
@@ -538,29 +557,27 @@ module Naraku
       #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
       def of_expr(tree, e, mode, string_escapes, ascii_items, positive)
         exprs = tree.exprs
+        return of_item(tree, e, mode, string_escapes, ascii_items, positive) unless combined?(exprs[e].type)
+
         stop = exprs[e].subtree_end
         results = Array.new(stop - e, []) #: Array[Array[C::range]]
-        operations = [] #: Array[usize]
         i = e
         while i < stop
           expr = exprs[i]
-          case expr.type
-          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_COMPLEMENT
-            operations << i
+          if combined?(expr.type)
             i += 1
           else
-            results[i - e] = of_item(tree, i, mode, string_escapes, ascii_items, positive && i == e)
+            results[i - e] = of_item(tree, i, mode, string_escapes, ascii_items, false)
             i = expr.subtree_end
           end
         end
-        k = operations.size
-        while k.positive?
-          k -= 1
-          i = operations[k]
-          results[i - e] =
-            if exprs[i].type == C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[i + 1 - e])
-            else combine(tree, i, e, results)
-            end
+        i = stop
+        while i > e
+          i -= 1
+          case exprs[i].type
+          when C::CLASS_EXPR_COMPLEMENT then results[i - e] = CodeRanges.complement(results[i + 1 - e])
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then results[i - e] = combine(tree, i, e, results)
+          end
         end
         results[0]
       end

@@ -3,6 +3,8 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static bool ink_char_sets_operation(nk_class_expr_type_t type);
+static bool ink_char_sets_combined(nk_class_expr_type_t type);
 static ink_char_sets_char_set_t ink_char_sets_ignore_case_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -463,39 +465,35 @@ ink_usize_array_t* ink_char_sets_duplicates(
   ink_tree_node_t node = tree->nodes->items[i];
   ink_tree_class_expr_array_t* exprs = tree->exprs;
   size_t e = node.expr;
+  ink_usize_array_t* found = ink_usize_array_new(compiler, arena);
+  if (!ink_char_sets_operation(exprs->items[e].type)) {
+    returned = found;
+    goto leave;
+  }
   size_t stop = exprs->items[e].subtree_end;
   INK_ASSERT(stop >= e);
   ink_range_array_t* array = ink_range_array_new(compiler, arena);
   ink_range_array_array_t* results = ink_range_array_array_new_filled(compiler, scratch, stop - e, array);
-  ink_usize_array_t* operations = ink_usize_array_new(compiler, scratch);
   size_t k = e;
   while (k < stop) {
     ink_tree_class_expr_t expr = exprs->items[k];
-    switch (expr.type) {
-      case NK_CLASS_EXPR_UNION:
-      case NK_CLASS_EXPR_INTERSECTION:
-      case NK_CLASS_EXPR_DIFFERENCE:
-      case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
-      case NK_CLASS_EXPR_COMPLEMENT:
-        ink_usize_array_push(compiler, scratch, operations, k);
-        INK_ASSERT(k <= SIZE_MAX - 1);
-        k += 1;
-        break;
-      default:
-        INK_ASSERT(k >= e);
-        ink_range_array_t* written_item = ink_char_sets_written_item(
-          compiler,
-          arena,
-          self,
-          tree,
-          k,
-          node.charset_mode,
-          node.string_escapes,
-          node.class_sets
-        );
-        results->items[k - e] = written_item;
-        k = expr.subtree_end;
-        break;
+    if (ink_char_sets_operation(expr.type)) {
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+    } else {
+      INK_ASSERT(k >= e);
+      ink_range_array_t* written_item = ink_char_sets_written_item(
+        compiler,
+        arena,
+        self,
+        tree,
+        k,
+        node.charset_mode,
+        node.string_escapes,
+        node.class_sets
+      );
+      results->items[k - e] = written_item;
+      k = expr.subtree_end;
     }
   }
   // Nothing reads the set of the class, nor that of its outermost complement.
@@ -506,12 +504,13 @@ ink_usize_array_t* ink_char_sets_duplicates(
   } else {
     top = e;
   }
-  ink_usize_array_t* found = ink_usize_array_new(compiler, arena);
-  size_t n = operations->len;
-  while (n > 0) {
-    INK_ASSERT(n >= 1);
-    n -= 1;
-    k = operations->items[n];
+  k = stop;
+  while (k > e) {
+    INK_ASSERT(k >= 1);
+    k -= 1;
+    if (!ink_char_sets_operation(exprs->items[k].type)) {
+      continue;
+    }
     if (k > top) {
       INK_ASSERT(k >= e);
       switch (exprs->items[k].type) {
@@ -550,6 +549,7 @@ ink_usize_array_t* ink_char_sets_duplicates(
   }
   ink_char_sets_duplicates_block_sort(compiler, arena, found->items, found->len, NULL);
   returned = found;
+leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
@@ -603,6 +603,30 @@ leave:
   return returned;
 }
 
+static bool ink_char_sets_operation(nk_class_expr_type_t type) {
+  switch (type) {
+    case NK_CLASS_EXPR_UNION:
+    case NK_CLASS_EXPR_INTERSECTION:
+    case NK_CLASS_EXPR_DIFFERENCE:
+    case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
+    case NK_CLASS_EXPR_COMPLEMENT:
+      return true;
+    default:
+      return false;
+  }
+}
+
+static bool ink_char_sets_combined(nk_class_expr_type_t type) {
+  switch (type) {
+    case NK_CLASS_EXPR_UNION:
+    case NK_CLASS_EXPR_INTERSECTION:
+    case NK_CLASS_EXPR_COMPLEMENT:
+      return true;
+    default:
+      return false;
+  }
+}
+
 static ink_char_sets_char_set_t ink_char_sets_ignore_case_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -651,7 +675,7 @@ static ink_char_sets_char_set_t ink_char_sets_ignore_case_of(
     ink_u32_array_array_push(compiler, scratch, folded_strings, folded);
   }
   ink_u32_array_array_t* sequences_2 = ink_char_sets_sequences(compiler, arena, self, written, case_fold, mode);
-  ink_u32_array_array_t* joined = ink_u32_array_array_concat(compiler, scratch, folded_strings, sequences_2);
+  ink_u32_array_array_t* joined = ink_u32_array_array_concat(compiler, arena, folded_strings, sequences_2);
   ink_u32_array_array_t* sequences = ink_char_sets_by_length(compiler, arena, joined);
   ink_range_array_t* singles = ink_range_array_new(compiler, scratch);
   for (size_t j = 0; j < sequences->len; j++) {
@@ -1143,6 +1167,10 @@ ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_ar
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
+  if (sequences->len < 2) {
+    returned = sequences;
+    goto leave;
+  }
   ink_u32_array_array_t* unique = ink_u32_array_array_uniq(compiler, scratch, sequences);
   ink_usize_array_t* order = ink_usize_array_new_sized(compiler, scratch, unique->len);
   for (size_t item = 0; item < order->len; item++) {
@@ -1156,6 +1184,7 @@ ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_ar
     mapped->items[i] = unique->items[item];
   }
   returned = mapped;
+leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
@@ -1394,50 +1423,56 @@ static ink_range_array_t* ink_char_sets_of_expr(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
   ink_tree_class_expr_array_t* exprs = tree->exprs;
+  if (!ink_char_sets_combined(exprs->items[e].type)) {
+    returned = ink_char_sets_of_item(compiler, arena, self, tree, e, mode, string_escapes, ascii_items, positive);
+    goto leave;
+  }
   size_t stop = exprs->items[e].subtree_end;
   INK_ASSERT(stop >= e);
   ink_range_array_t* array = ink_range_array_new(compiler, arena);
   ink_range_array_array_t* results = ink_range_array_array_new_filled(compiler, scratch, stop - e, array);
-  ink_usize_array_t* operations = ink_usize_array_new(compiler, scratch);
   size_t i = e;
   while (i < stop) {
     ink_tree_class_expr_t expr = exprs->items[i];
-    switch (expr.type) {
-      case NK_CLASS_EXPR_UNION:
-      case NK_CLASS_EXPR_INTERSECTION:
-      case NK_CLASS_EXPR_COMPLEMENT:
-        ink_usize_array_push(compiler, scratch, operations, i);
-        INK_ASSERT(i <= SIZE_MAX - 1);
-        i += 1;
-        break;
-      default:
-      {
-        INK_ASSERT(i >= e);
-        ink_range_array_t* of_item =
-          ink_char_sets_of_item(compiler, arena, self, tree, i, mode, string_escapes, ascii_items, positive && i == e);
-        results->items[i - e] = of_item;
-        i = expr.subtree_end;
-        break;
-      }
+    if (ink_char_sets_combined(expr.type)) {
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+    } else {
+      INK_ASSERT(i >= e);
+      ink_range_array_t* of_item =
+        ink_char_sets_of_item(compiler, arena, self, tree, i, mode, string_escapes, ascii_items, false);
+      results->items[i - e] = of_item;
+      i = expr.subtree_end;
     }
   }
-  size_t k = operations->len;
-  while (k > 0) {
-    INK_ASSERT(k >= 1);
-    k -= 1;
-    i = operations->items[k];
-    INK_ASSERT(i >= e);
-    if (exprs->items[i].type == NK_CLASS_EXPR_COMPLEMENT) {
-      INK_ASSERT(i <= SIZE_MAX - 1);
-      INK_ASSERT(i + 1 >= e);
-      ink_range_array_t* complement = ink_code_ranges_complement(compiler, arena, results->items[i + 1 - e]);
-      results->items[i - e] = complement;
-    } else {
-      ink_range_array_t* combine = ink_char_sets_combine(compiler, arena, tree, i, e, results);
-      results->items[i - e] = combine;
+  i = stop;
+  while (i > e) {
+    INK_ASSERT(i >= 1);
+    i -= 1;
+    switch (exprs->items[i].type) {
+      case NK_CLASS_EXPR_COMPLEMENT:
+      {
+        INK_ASSERT(i >= e);
+        INK_ASSERT(i <= SIZE_MAX - 1);
+        INK_ASSERT(i + 1 >= e);
+        ink_range_array_t* complement = ink_code_ranges_complement(compiler, arena, results->items[i + 1 - e]);
+        results->items[i - e] = complement;
+        break;
+      }
+      case NK_CLASS_EXPR_UNION:
+      case NK_CLASS_EXPR_INTERSECTION:
+      {
+        INK_ASSERT(i >= e);
+        ink_range_array_t* combine = ink_char_sets_combine(compiler, arena, tree, i, e, results);
+        results->items[i - e] = combine;
+        break;
+      }
+      default:
+        break;
     }
   }
   returned = results->items[0];
+leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
