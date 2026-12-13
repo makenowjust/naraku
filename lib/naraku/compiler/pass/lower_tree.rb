@@ -211,7 +211,7 @@ module Naraku
         @folds = CaseFolds.new(enc, encoding_cache)
         @char_sets = CharSets.new(enc, encoding_cache, names, @folds)
         @nullable = Nullable.new(tree)
-        @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable)
+        @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable, Array.new(tree.nodes.size, false))
         @reads = TreeReads.new(tree, enc, names, @folds)
         @bits = FirstByteSets.new(enc, @folds, false)
         @unit_bits = FirstByteSets.new(enc, @folds, true)

@@ -14152,7 +14152,8 @@ void ink_tree_rewrites_init(
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   ink_char_sets_t* char_sets,
-  ink_nullable_t* nullable
+  ink_nullable_t* nullable,
+  ink_bool_array_t* inlined
 );
 
 /**

@@ -118,7 +118,7 @@ ink_ir_t* ink_pipeline_build(
   ink_tree_rewrites_t* rewrites =
     (ink_tree_rewrites_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_tree_rewrites_t));
   *rewrites = (ink_tree_rewrites_t){0};
-  ink_tree_rewrites_init(compiler, scratch, rewrites, tree, enc, char_sets, nullable);
+  ink_tree_rewrites_init(compiler, scratch, rewrites, tree, enc, char_sets, nullable, inlined);
   ink_builder_t* builder = (ink_builder_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_builder_t));
   *builder = (ink_builder_t){0};
   ink_builder_init(compiler, arena, builder, tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined);

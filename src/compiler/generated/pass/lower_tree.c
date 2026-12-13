@@ -383,6 +383,8 @@ void ink_tree_lowering_init(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 ) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   self->tree = tree;
   self->enc = enc;
   ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_names_t));
@@ -403,7 +405,8 @@ void ink_tree_lowering_init(
   ink_tree_rewrites_t* tree_rewrites =
     (ink_tree_rewrites_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_rewrites_t));
   *tree_rewrites = (ink_tree_rewrites_t){0};
-  ink_tree_rewrites_init(compiler, arena, tree_rewrites, tree, enc, self->char_sets, self->nullable);
+  ink_bool_array_t* value = ink_bool_array_new_filled(compiler, scratch, tree->nodes->len, false);
+  ink_tree_rewrites_init(compiler, arena, tree_rewrites, tree, enc, self->char_sets, self->nullable, value);
   self->rewrites = tree_rewrites;
   ink_tree_reads_t* tree_reads = (ink_tree_reads_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_reads_t));
   *tree_reads = (ink_tree_reads_t){0};
@@ -474,6 +477,7 @@ void ink_tree_lowering_init(
   self->subroutine_indices = (ink_builder_subroutine_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   self->subroutine_entries = (ink_usize_array_t){NULL, 0, 0};
   self->subroutine_calls = (ink_usize_array_t){NULL, 0, 0};
+  ink_arena_release(scratch, scratch_mark);
 }
 
 bool ink_tree_lowering_lowers(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_t* tree) {

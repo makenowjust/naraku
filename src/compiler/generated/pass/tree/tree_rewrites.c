@@ -3,7 +3,20 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static void ink_tree_rewrites_expand(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t i);
+static void ink_tree_rewrites_expand_call(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  size_t index,
+  ink_bool_array_t* inlined
+);
+static void ink_tree_rewrites_expand(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  size_t i,
+  ink_bool_array_t* inlined
+);
 static void
 ink_tree_rewrites_reduce(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index);
 static uint32_t ink_tree_rewrites_num_copies(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max);
@@ -16,7 +29,8 @@ void ink_tree_rewrites_init(
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   ink_char_sets_t* char_sets,
-  ink_nullable_t* nullable
+  ink_nullable_t* nullable,
+  ink_bool_array_t* inlined
 ) {
   self->tree = tree;
   self->enc = enc;
@@ -29,7 +43,15 @@ void ink_tree_rewrites_init(
   for (size_t k = 0; k < n; k++) {
     INK_ASSERT(n >= 1);
     INK_ASSERT(n - 1 >= k);
-    ink_tree_rewrites_expand(compiler, arena, self, n - 1 - k);
+    size_t i = n - 1 - k;
+    if (self->expanded_sizes.items[i] > 0) {
+      continue;
+    }
+    if (inlined->items[i]) {
+      ink_tree_rewrites_expand_call(compiler, arena, self, i, inlined);
+    } else {
+      ink_tree_rewrites_expand(compiler, arena, self, i, inlined);
+    }
   }
 }
 
@@ -221,10 +243,68 @@ uint8_t ink_tree_rewrites_rest_kind(ink_tree_rewrites_t* self, size_t child, uin
   return INK_TREE_REWRITES_COUNTED;
 }
 
-static void
-ink_tree_rewrites_expand(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t i) {
+static void ink_tree_rewrites_expand_call(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  size_t index,
+  ink_bool_array_t* inlined
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_usize_array_t* stack = NULL;
+  stack = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, stack, 2);
+  ink_usize_array_push(compiler, scratch, stack, index);
+  while (stack->len != 0) {
+    size_t i = stack->items[stack->len - 1];
+    if (self->expanded_sizes.items[i] > 0) {
+      INK_ASSERT(stack->len > 0);
+      stack->len--;
+      continue;
+    }
+    bool pending = false;
+    if (inlined->items[i]) {
+      size_t group = self->tree->groups.items[nodes->items[i].capture_num];
+      if (self->expanded_sizes.items[group] == 0) {
+        ink_usize_array_push(compiler, scratch, stack, group);
+        pending = true;
+      }
+    } else {
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      size_t child = i + 1;
+      while (child < nodes->items[i].subtree_end) {
+        if (self->expanded_sizes.items[child] == 0) {
+          ink_usize_array_push(compiler, scratch, stack, child);
+          pending = true;
+        }
+        child = nodes->items[child].subtree_end;
+      }
+    }
+    if (pending) {
+      continue;
+    }
+    ink_tree_rewrites_expand(compiler, arena, self, i, inlined);
+    INK_ASSERT(stack->len > 0);
+    stack->len--;
+  }
+  ink_arena_release(scratch, scratch_mark);
+}
+
+static void ink_tree_rewrites_expand(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  size_t i,
+  ink_bool_array_t* inlined
+) {
   size_t child = 0;
   ink_tree_node_t node = self->tree->nodes->items[i];
+  if (inlined->items[i]) {
+    self->expanded_sizes.items[i] = self->expanded_sizes.items[self->tree->groups.items[node.capture_num]];
+    return;
+  }
   if (node.type == NK_NODE_TYPE_QUANTIFIER) {
     ink_tree_rewrites_reduce(compiler, arena, self, i);
     size_t outer = self->reduced.items[i];

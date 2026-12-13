@@ -28,8 +28,8 @@ module Naraku
       # @rbs @reduced_mins: Array[u32]
       # @rbs @expanded_sizes: Array[usize]
 
-      #: (Tree tree, C::Encoding enc, CharSets char_sets, Nullable nullable) -> void
-      def initialize(tree, enc, char_sets, nullable)
+      #: (Tree tree, C::Encoding enc, CharSets char_sets, Nullable nullable, Array[bool] inlined) -> void
+      def initialize(tree, enc, char_sets, nullable, inlined)
         @tree = tree
         @enc = enc
         @char_sets = char_sets
@@ -38,7 +38,12 @@ module Naraku
         @reduced = Array.new(n, 0)
         @reduced_mins = Array.new(n, 0)
         @expanded_sizes = Array.new(n, 0)
-        n.times { |k| expand(n - 1 - k) }
+        n.times do |k|
+          i = n - 1 - k
+          next if @expanded_sizes[i].positive?
+
+          inlined[i] ? expand_call(i, inlined) : expand(i, inlined)
+        end
       end
 
       # A lookahead of one ASCII character other than NUL, in an encoding
@@ -117,9 +122,47 @@ module Naraku
 
       private
 
-      #: (usize i) -> void
-      def expand(i)
+      #: (usize index, Array[bool] inlined) -> void
+      def expand_call(index, inlined)
+        nodes = @tree.nodes
+        stack = [index] #: Array[usize]
+        until stack.empty?
+          i = stack.last
+          if @expanded_sizes[i].positive?
+            stack.pop
+            next
+          end
+          pending = false
+          if inlined[i]
+            group = @tree.groups[nodes[i].capture_num]
+            if @expanded_sizes[group].zero?
+              stack << group
+              pending = true
+            end
+          else
+            child = i + 1
+            while child < nodes[i].subtree_end
+              if @expanded_sizes[child].zero?
+                stack << child
+                pending = true
+              end
+              child = nodes[child].subtree_end
+            end
+          end
+          next if pending
+
+          expand(i, inlined)
+          stack.pop
+        end
+      end
+
+      #: (usize i, Array[bool] inlined) -> void
+      def expand(i, inlined)
         node = @tree.nodes[i]
+        if inlined[i]
+          @expanded_sizes[i] = @expanded_sizes[@tree.groups[node.capture_num]]
+          return
+        end
         if node.type == C::NODE_TYPE_QUANTIFIER
           reduce(i)
           outer = @reduced[i]
