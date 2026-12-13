@@ -1044,18 +1044,18 @@ class TranslatedCompilerTest < Minitest::Test
     begin
       root = Naraku.parse(bytes, enc, **options).tree
     rescue Naraku::ParseError => e
-      error = assert_raises(Naraku::ParseError) { C.tree_of(c_root(bytes, enc, options)) }
+      error = assert_raises(Naraku::ParseError) { C.tree_of(c_result(bytes, enc, options)) }
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
       return false
     end
     tree, = Tree.of(root)
     nodes = tree.nodes.map { it.to_a.tap { |fields| fields[2] = fields[2].b } }
     exprs = tree.exprs.map { it.to_a.tap { |fields| fields[7] = fields[7].b } }
-    assert_equal [nodes, exprs], C.tree_of(c_root(bytes, enc, options)), bytes.inspect
+    assert_equal [nodes, exprs], C.tree_of(c_result(bytes, enc, options)), bytes.inspect
     true
   end
 
-  def c_root(bytes, enc, options) = Naraku.parse(bytes, enc, **options).c_root
+  def c_result(bytes, enc, options) = Naraku.parse(bytes, enc, **options).c_result
 
   def check_build(pattern, tree, num_captures, optimize)
     bytes, enc, options = pattern
@@ -1064,12 +1064,12 @@ class TranslatedCompilerTest < Minitest::Test
       ir = Pipeline.build(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, num_captures, optimize, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
-        C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
+        C.pipeline_build(c_result(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
       end
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return :error
     end
-    c_ir = C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
+    c_ir = C.pipeline_build(c_result(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
     assert_equal [ir_state(ir), ir.shortest_match_contents], c_ir, message
     :ir
   end

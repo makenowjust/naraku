@@ -54,11 +54,11 @@ module Naraku
     # The given limits, each lowered by the one specified at the head of the
     # pattern.
 
-    # The root of the tree of the parser of C, which lives as long as it.
-    attr_reader :c_root # :nodoc:
+    # The parse result of C, for the compiler in C.
+    attr_reader :c_result # :nodoc:
 
-    def initialize(c_root: nil, **) # :nodoc:
-      @c_root = c_root
+    def initialize(c_result: nil, **) # :nodoc:
+      @c_result = c_result
       super(**)
     end
   end
@@ -259,8 +259,8 @@ module Naraku
     options = Parsing.options(enc, options)
     error, result = C.parse(pattern, enc.c_encoding, options)
 
-    # The tree lives in the parse result of C, which is kept for the compiler in
-    # C and freed on an error.
+    # The parse result of C is kept for the compiler in C, and freed on an
+    # error.
     begin
       # What was read up to an error, as C can read it after the error.
       warnings = Parsing.warnings(C.parse_result_warnings(result), pattern, enc)
@@ -270,14 +270,13 @@ module Naraku
         raise ParseError.new(error[:error], error[:offset], error[:length], pattern:, enc:, warnings:, execution_settings:, limits:)
       end
 
-      node = C.parse_result_root(result)
       capture_entries = Parsing.capture_entries(C.parse_result_capture_entries(result))
       ParseResult.new(
-        tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries:,
+        tree: Parsing.tree(C.node_t(C.parse_result_root(result))), warnings:, capture_entries:,
         num_capture_groups: C.parse_result_num_capture_groups(result),
         has_named_captures?: C.parse_result_has_named_captures(result),
         capture_names_map: capture_entries.each_with_index.filter_map { |entry, index| [entry.name, index] if entry.name }.to_h,
-        execution_settings:, limits:, c_root: node
+        execution_settings:, limits:, c_result: result
       )
     rescue StandardError
       C.parse_result_free(result)

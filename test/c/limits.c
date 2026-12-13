@@ -56,8 +56,7 @@ static void test_execution_settings(const void* arg) {
   }
   CHECK_EQ(ink_parser_execution_settings(&parser)->specified, 0u, "nothing specified before parsing");
 
-  nk_node_t* node = NULL;
-  err = ink_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser);
   CHECK(err == NK_SUCCESS, "parse: %d", (int)err);
 
   const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
@@ -120,8 +119,7 @@ static void check_size_setting(
   if (!CHECK(err == NK_SUCCESS, "init of %s: %d", pattern, (int)err)) {
     return;
   }
-  nk_node_t* node = NULL;
-  err = ink_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser);
   CHECK(err == NK_SUCCESS, "parse of %s: %d", pattern, (int)err);
   const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
   nk_pattern_limits_t specified_limits = settings->pattern_limits;
@@ -165,8 +163,7 @@ static void test_settings_written_again(const void* arg) {
   if (!CHECK(err == NK_SUCCESS, "init: %d", (int)err)) {
     return;
   }
-  nk_node_t* node = NULL;
-  err = ink_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser);
   CHECK(err == NK_SUCCESS, "parse: %d", (int)err);
   const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
   CHECK_EQ(settings->match_limits.match_timeout_ns, 500000000u, "match_timeout_ns");
@@ -222,8 +219,7 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
     if (light) {
       err = ink_parse_light(&parser);
     } else {
-      nk_node_t* node = NULL;
-      err = ink_parser_parse(&parser, &node);
+      err = ink_parser_parse(&parser);
     }
   }
   ink_parser_free(&parser);
@@ -292,18 +288,23 @@ static void test_stack_of_nesting(const void* arg) {
 #endif
 
 typedef struct {
-  ink_parser_t parser;
-  nk_node_t* root;
+  const char* pattern;
+  nk_parser_options_t options;
+  nk_parse_result_t* result;
   nk_program_t* prog;
   nk_error_t err;
 } deep_nesting_t;
 
 static void* parse_deep_nesting(void* arg) {
   deep_nesting_t* deep = arg;
-  deep->err = ink_parser_parse(&deep->parser, &deep->root);
-  if (deep->err == NK_SUCCESS) {
-    deep->err = ink_parser_postprocess(&deep->parser, deep->root);
-  }
+  deep->err = nk_parse(
+    (const uint8_t*)deep->pattern,
+    (const uint8_t*)deep->pattern + strlen(deep->pattern),
+    &nk_encoding_utf_8,
+    deep->options,
+    NULL,
+    &deep->result
+  );
   return NULL;
 }
 
@@ -319,8 +320,7 @@ static void* compile_deep_nesting(void* arg) {
   if (encoding_cache == NULL) {
     deep->err = NK_ERR_MEMORY_ALLOCATION_FAILED;
   } else {
-    deep->err =
-      ink_program_of(&compiler, &deep->parser, deep->root, &nk_encoding_utf_8, encoding_cache, &options, &deep->prog);
+    deep->err = ink_program_of(&compiler, deep->result, &nk_encoding_utf_8, encoding_cache, &options, &deep->prog);
     nk_encoding_cache_free(encoding_cache);
   }
   ink_compiler_free(&compiler);
@@ -344,17 +344,9 @@ static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
   char* pattern = nested_groups(DEPTH);
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_parse_depth = DEPTH;
-  deep_nesting_t deep = {.root = NULL, .prog = NULL, .err = NK_SUCCESS};
-  nk_error_t err = ink_parser_init(
-    (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
-    &nk_encoding_utf_8,
-    NK_SCHEME_UTF_8,
-    options,
-    &deep.parser
-  );
+  deep_nesting_t deep = {.pattern = pattern, .options = options, .result = NULL, .prog = NULL, .err = NK_SUCCESS};
   if (
-    CHECK_EQ(err, NK_SUCCESS, "init") && CHECK(run_on_stack(parse_deep_nesting, &deep, (size_t)64 << 20), "parse") &&
+    CHECK(run_on_stack(parse_deep_nesting, &deep, (size_t)64 << 20), "parse") &&
     CHECK_EQ(deep.err, NK_SUCCESS, "the parsing") &&
     CHECK(run_on_stack(compile_deep_nesting, &deep, (size_t)128 << 10), "compile") &&
     CHECK_EQ(deep.err, NK_SUCCESS, "the compiling")
@@ -364,7 +356,7 @@ static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
   if (deep.prog != NULL) {
     nk_program_free(deep.prog);
   }
-  ink_parser_free(&deep.parser);
+  nk_parse_result_free(deep.result);
   free(pattern);
 }
 

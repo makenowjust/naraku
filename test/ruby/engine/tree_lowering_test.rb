@@ -124,7 +124,7 @@ module EngineTreeLoweringTest
     if implementation == :c
       options = { optimize: true, fast_compile:, max_linear_memo_keys_per_char: 512, match_limits: nil,
                   match_options: nil, no_backtrack: false, must_be_memoizable: false, no_tree_lowering: !tree_lowering }
-      return lowered_of_desc(Naraku::Internal.lower(result.c_root, enc.c_encoding, NARAKU_ENCODING_CACHE, options))
+      return lowered_of_desc(Naraku::Internal.lower(result.c_result, enc.c_encoding, NARAKU_ENCODING_CACHE, options))
     end
 
     pipeline = Naraku::Compiler::Pipeline

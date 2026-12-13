@@ -216,9 +216,9 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   return test_parser_options(test_rng_below(rng, 1u << TEST_PARSER_OPTION_BITS));
 }
 
-static void check_warnings(const ink_parser_t* parser, size_t n, const char* hex) {
+static void check_warnings(const nk_parse_result_t* result, size_t n, const char* hex) {
   size_t len;
-  const nk_parser_warning_t* warnings = ink_parser_warnings(parser, &len);
+  const nk_parser_warning_t* warnings = nk_parse_result_warnings(result, &len);
   for (size_t i = 0; i < len; i++) {
     CHECK(
       warnings[i].offset <= n && warnings[i].length <= n - warnings[i].offset,
@@ -231,13 +231,13 @@ static void check_warnings(const ink_parser_t* parser, size_t n, const char* hex
   }
 }
 
-static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
-  size_t len = (size_t)(a->bytes_end - a->bytes);
-  return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
+static bool same_bytes(const uint8_t* a, const uint8_t* a_end, const uint8_t* b, const uint8_t* b_end) {
+  size_t len = (size_t)(a_end - a);
+  return len == (size_t)(b_end - b) && (len == 0 || memcmp(a, b, len) == 0);
 }
 
 typedef struct {
-  const ink_parser_t* full;
+  const nk_parse_result_t* full;
   size_t warnings_len;
   bool same_warnings;
   size_t names_len;
@@ -247,7 +247,7 @@ typedef struct {
 static void light_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
   light_record_t* r = data;
   size_t full_len;
-  const nk_parser_warning_t* full = ink_parser_warnings(r->full, &full_len);
+  const nk_parser_warning_t* full = nk_parse_result_warnings(r->full, &full_len);
   size_t i = r->warnings_len++;
   if (i >= full_len || full[i].warning != warning || full[i].offset != offset || full[i].length != length) {
     r->same_warnings = false;
@@ -265,14 +265,16 @@ static void light_named_capture(
 ) {
   light_record_t* r = data;
   size_t i = r->names_len++;
-  if (!r->full->has_named_captures || i >= r->full->capture_entries_len) {
+  size_t entries_len;
+  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(r->full, &entries_len);
+  if (!nk_parse_result_has_named_captures(r->full) || i >= entries_len) {
     r->same_names = false;
     return;
   }
-  const ink_capture_entry_t* entry = &r->full->capture_entries[i];
-  nk_pbuf_t name = {.bytes = name_bytes, .bytes_end = name_bytes_end};
+  const nk_capture_entry_t* entry = &entries[i];
   if (
-    !same_pbuf(&entry->name_buf, &name) || entry->name_offset != name_offset || entry->name_length != name_length ||
+    !same_bytes(entry->name_bytes, entry->name_bytes_end, name_bytes, name_bytes_end) ||
+    entry->name_offset != name_offset || entry->name_length != name_length ||
     entry->capture_nums_len != capture_nums_len ||
     memcmp(entry->capture_nums, capture_nums, capture_nums_len * sizeof(uint32_t)) != 0
   ) {
@@ -457,19 +459,15 @@ static void check_one_fragment(
 
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
-  ink_parser_t full;
-  if (ink_parser_init(pattern, pattern + n, enc, enc->scheme, options, &full) != NK_SUCCESS) {
+  nk_parse_result_t* full = NULL;
+  nk_parser_error_t full_error;
+  nk_error_t full_err = nk_parse(pattern, pattern + n, enc, options, &full_error, &full);
+  if (full == NULL) {
     CHECK(false, "init of %s", hex);
     return false;
   }
 
-  nk_node_t* node = NULL;
-  nk_error_t full_err = ink_parser_parse(&full, &node);
-  if (full_err == NK_SUCCESS) {
-    full_err = ink_parser_postprocess(&full, node);
-  }
-
-  light_record_t record = {.full = &full, .same_warnings = true, .same_names = true};
+  light_record_t record = {.full = full, .same_warnings = true, .same_names = true};
   nk_parse_light_callbacks_t callbacks = {
     .data = &record,
     .warning = light_warning,
@@ -484,11 +482,13 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   } else if (full_err == NK_ERR_STACK_LIMIT_EXCEEDED || light_err == NK_ERR_STACK_LIMIT_EXCEEDED) {
     // The frames of the two parsers are not of the same size.
   } else {
-    // The parser may have no room for a warning in the arena with the tree, and stop at an error of the pattern first.
+    // The parser may have no room for a warning in the arena with the nodes, and stop at an error of the pattern first.
     size_t full_len;
-    ink_parser_warnings(&full, &full_len);
+    nk_parse_result_warnings(full, &full_len);
+    bool no_room = options.limits.max_parse_arena_size < nk_pattern_limits_default().max_parse_arena_size &&
+                   full_err != NK_SUCCESS && full_len < record.warnings_len;
     CHECK(
-      full.warnings_error != NK_SUCCESS || (record.same_warnings && record.warnings_len == full_len),
+      no_room || (record.same_warnings && record.warnings_len == full_len),
       "%s: the warnings (%zu and %zu of the light parser)",
       hex,
       full_len,
@@ -498,13 +498,8 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     compared = true;
     CHECK(full_err == light_err, "%s: error %d, and %d of the light parser", hex, (int)full_err, (int)light_err);
     if (full_err != NK_SUCCESS && full_err == light_err) {
-      size_t offset = full.error_bytes == NULL ? 0 : (size_t)(full.error_bytes - pattern);
-      size_t length =
-        full.error_bytes == NULL || full.error_bytes_end == NULL || full.error_bytes_end < full.error_bytes
-          ? 0
-          : (size_t)(full.error_bytes_end - full.error_bytes);
       CHECK(
-        offset == light.error_offset && length == light.error_length,
+        full_error.offset == light.error_offset && full_error.length == light.error_length,
         "%s: the place of the error %d",
         hex,
         (int)full_err
@@ -551,36 +546,36 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     }
     if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
       // Without the names, the light parser gives no names.
-      bool same_table = full.num_capture_groups == light.num_capture_groups &&
-                        full.has_named_captures == light.has_named_captures && record.same_names &&
-                        (full.has_named_captures ? full.capture_entries_len : 0) == record.names_len;
+      size_t entries_len;
+      nk_parse_result_capture_entries(full, &entries_len);
+      bool named = nk_parse_result_has_named_captures(full);
+      bool same_table = nk_parse_result_num_capture_groups(full) == light.num_capture_groups &&
+                        named == light.has_named_captures && record.same_names &&
+                        (named ? entries_len : 0) == record.names_len;
       CHECK(same_table, "%s: the table of the captures", hex);
     }
   }
 
-  ink_parser_free(&full);
+  nk_parse_result_free(full);
   return compared;
 }
 
 bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
-  bool parsed = false;
-  ink_parser_t parser;
-  nk_error_t err = ink_parser_init(pattern, pattern + n, enc, enc->scheme, options, &parser);
-  if (!CHECK(err == NK_SUCCESS, "init of %s: %d", hex, (int)err)) {
+  nk_parse_result_t* result = NULL;
+  nk_parser_error_t error;
+  nk_error_t err = nk_parse(pattern, pattern + n, enc, options, &error, &result);
+  if (!CHECK(result != NULL, "init of %s: %d", hex, (int)err)) {
     return false;
   }
-  nk_node_t* node = NULL;
-  err = ink_parser_parse(&parser, &node);
+  nk_node_t* root = NULL;
+  nk_error_t root_err = nk_parse_result_root(result, &root);
   if (err == NK_SUCCESS) {
-    parsed = true;
-    CHECK(node != NULL || n == 0, "parse of %s: no tree", hex);
-    if (node != NULL) {
-      err = ink_parser_postprocess(&parser, node);
-    }
+    CHECK(root_err == NK_SUCCESS || root_err == NK_ERR_MEMORY_ALLOCATION_FAILED, "parse of %s: no tree", hex);
   } else {
-    CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
+    CHECK(root_err == NK_ERR_INVALID_PARSE_RESULT, "parse of %s: a tree with the error %d", hex, (int)err);
   }
+  nk_node_free(root);
   if (err != NK_SUCCESS) {
     nk_error_category_t category = nk_error_category(err);
     CHECK(
@@ -591,18 +586,15 @@ bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t 
       err == NK_ERR_PARSER_BUG ? "a bug of the parser" : "not an error of the pattern or a limit"
     );
     CHECK(
-      parser.error_bytes == NULL ||
-        (parser.error_bytes >= pattern && parser.error_bytes <= pattern + n &&
-         parser.error_bytes_end >= parser.error_bytes && parser.error_bytes_end <= pattern + n),
+      error.offset <= n && error.length <= n - error.offset,
       "parse of %s: the place of the error %d is out of the pattern",
       hex,
       (int)err
     );
   }
-  check_warnings(&parser, n, hex);
-  // The tree is freed with the parser.
-  ink_parser_free(&parser);
-  return parsed;
+  check_warnings(result, n, hex);
+  nk_parse_result_free(result);
+  return err == NK_SUCCESS;
 }
 
 static void test_light_parser(const void* arg) {
@@ -653,23 +645,15 @@ static nk_error_t
 parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consistent, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
   options.unicode_consistent = consistent;
-  ink_parser_t parser;
-  nk_error_t err = ink_parser_init(
-    (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
-    enc,
-    enc->scheme,
-    options,
-    &parser
-  );
+  nk_parse_result_t* result = NULL;
+  nk_error_t err =
+    nk_parse((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, NULL, &result);
   *out_char_prop = NK_MAX_CHAR_PROP + 1;
+  nk_node_t* root = NULL;
   if (err == NK_SUCCESS) {
-    nk_node_t* node = NULL;
-    err = ink_parser_parse(&parser, &node);
-    if (err == NK_SUCCESS) {
-      err = ink_parser_postprocess(&parser, node);
-    }
-    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
+    err = nk_parse_result_root(result, &root);
+    const nk_node_t* node = root;
+    if (err == NK_SUCCESS && node->type == NK_NODE_TYPE_CONCAT) {
       const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
       node = concat->children[concat->children_len - 1];
     }
@@ -692,7 +676,8 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
       }
     }
   }
-  ink_parser_free(&parser);
+  nk_node_free(root);
+  nk_parse_result_free(result);
   return err;
 }
 
@@ -831,8 +816,9 @@ static void test_parse_result(const void* arg) {
     return;
   }
   CHECK_EQ(error.error, NK_SUCCESS, "no error");
-  const nk_node_t* root = nk_parse_result_root(result);
-  if (CHECK_EQ(root->type, NK_NODE_TYPE_CONCAT, "the root")) {
+  nk_node_t* root = NULL;
+  CHECK_EQ(nk_parse_result_root(result, &root), NK_SUCCESS, "the tree");
+  if (root != NULL && CHECK_EQ(root->type, NK_NODE_TYPE_CONCAT, "the root")) {
     const nk_concat_node_t* concat = (const nk_concat_node_t*)root;
     if (CHECK_EQ(concat->children_len, 4u, "the children")) {
       uint32_t nums[2] = {0};
@@ -840,6 +826,7 @@ static void test_parse_result(const void* arg) {
       CHECK(nums[0] == 1 && nums[1] == 2, "the numbers: %u, %u", nums[0], nums[1]);
     }
   }
+  nk_node_free(root);
   size_t len = 0;
   const nk_parser_warning_t* warnings = nk_parse_result_warnings(result, &len);
   if (CHECK_EQ(len, 1u, "the warnings")) {
@@ -886,7 +873,9 @@ static void test_parse_error(const void* arg) {
   CHECK_EQ(error.error, err, "the error with its place");
   CHECK_EQ(error.offset, 25u, "the offset");
   if (CHECK(result != NULL, "the result")) {
-    CHECK(nk_parse_result_root(result) == NULL, "no tree");
+    nk_node_t* root = NULL;
+    CHECK_EQ(nk_parse_result_root(result, &root), NK_ERR_INVALID_PARSE_RESULT, "no tree");
+    CHECK(root == NULL, "no root");
     size_t len = 0;
     nk_parse_result_warnings(result, &len);
     CHECK_EQ(len, 1u, "the warnings up to the error");

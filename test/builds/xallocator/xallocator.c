@@ -270,17 +270,8 @@ static nk_error_t build_fold_classes(void) {
 
 static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
   const uint8_t* p = (const uint8_t*)source;
-  ink_parser_t parser;
-  nk_error_t err =
-    ink_parser_init(p, p + strlen(source), &nk_encoding_utf_8, NK_SCHEME_UTF_8, nk_parser_options_default(), &parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  nk_node_t* root;
-  err = ink_parser_parse(&parser, &root);
-  if (err == NK_SUCCESS) {
-    err = ink_parser_postprocess(&parser, root);
-  }
+  nk_parse_result_t* result = NULL;
+  nk_error_t err = nk_parse(p, p + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
   nk_encoding_cache_t* cache = NULL;
   if (err == NK_SUCCESS) {
     cache = nk_encoding_cache_new();
@@ -295,11 +286,11 @@ static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
       .optimize = true,
       .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
     };
-    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, cache, &options, out_prog);
+    err = ink_program_of(&compiler, result, &nk_encoding_utf_8, cache, &options, out_prog);
     ink_compiler_free(&compiler);
   }
   nk_encoding_cache_free(cache);
-  ink_parser_free(&parser);
+  nk_parse_result_free(result);
   return err;
 }
 

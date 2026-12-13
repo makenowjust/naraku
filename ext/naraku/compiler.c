@@ -609,34 +609,31 @@ static VALUE tree_to_ruby(const ink_tree_t* tree) {
 
 typedef struct {
   call_t call;
-  const ink_parser_t* parser;
-  const nk_node_t* root;
+  const nk_parse_result_t* result;
 } parsed_call_t;
 
-static VALUE with_c_tree(VALUE root, VALUE (*fn)(const ink_parser_t*, const nk_node_t*, VALUE), VALUE arg) {
-  const ink_parser_t* parser;
-  const nk_node_t* node = naraku_c_node_get(root, &parser);
-  VALUE result = fn(parser, node, arg);
-  RB_GC_GUARD(root);
-  return result;
+static VALUE with_c_tree(VALUE result, VALUE (*fn)(const nk_parse_result_t*, VALUE), VALUE arg) {
+  VALUE value = fn(naraku_c_parse_result_get(result), arg);
+  RB_GC_GUARD(result);
+  return value;
 }
 
 static VALUE tree_of_body(VALUE arg) {
   parsed_call_t* parsed = (parsed_call_t*)arg;
   ink_compiler_t* compiler = &parsed->call.compiler;
   ink_arena_t* arena = &compiler->arenas[0];
-  ink_tree_t* tree = ink_tree_of(compiler, arena, parsed->parser, parsed->root);
+  ink_tree_t* tree = ink_tree_of(compiler, arena, parsed->result);
   return tree_to_ruby(tree);
 }
 
-static VALUE tree_of_parsed(const ink_parser_t* parser, const nk_node_t* root, VALUE arg) {
+static VALUE tree_of_parsed(const nk_parse_result_t* result, VALUE arg) {
   (void)arg;
-  parsed_call_t parsed = {.parser = parser, .root = root};
+  parsed_call_t parsed = {.result = result};
   return with_compiler(tree_of_body, &parsed.call);
 }
 
-static VALUE c_internal_tree_of(VALUE self, VALUE root) {
-  return with_c_tree(root, tree_of_parsed, Qnil);
+static VALUE c_internal_tree_of(VALUE self, VALUE result) {
+  return with_c_tree(result, tree_of_parsed, Qnil);
 }
 
 static VALUE sizes_to_ruby(const ink_usize_array_t* sizes) {
@@ -1297,7 +1294,7 @@ static VALUE build_body(VALUE arg) {
   parsed_call_t* parsed = (parsed_call_t*)arg;
   ink_compiler_t* compiler = &parsed->call.compiler;
   ink_arena_t* arena = &compiler->arenas[0];
-  ink_tree_t* tree = ink_tree_of(compiler, arena, parsed->parser, parsed->root);
+  ink_tree_t* tree = ink_tree_of(compiler, arena, parsed->result);
   const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
   bool optimize = RTEST(parsed->call.args[1]);
   ink_ir_t* ir = ink_pipeline_build(
@@ -1306,7 +1303,7 @@ static VALUE build_body(VALUE arg) {
     tree,
     enc,
     parsed->call.encoding_cache,
-    parsed->parser->num_capture_groups,
+    nk_parse_result_num_capture_groups(parsed->result),
     optimize,
     optimize
   );
@@ -1318,18 +1315,17 @@ static VALUE build_body(VALUE arg) {
   return rb_assoc_new(ir_to_ruby(compiler, arena, ir), contents);
 }
 
-static VALUE build_parsed(const ink_parser_t* parser, const nk_node_t* root, VALUE arg) {
+static VALUE build_parsed(const nk_parse_result_t* result, VALUE arg) {
   parsed_call_t parsed = *(const parsed_call_t*)arg;
-  parsed.parser = parser;
-  parsed.root = root;
+  parsed.result = result;
   return with_compiler(build_body, &parsed.call);
 }
 
-static VALUE c_internal_pipeline_build(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE optimize) {
+static VALUE c_internal_pipeline_build(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE optimize) {
   parsed_call_t parsed = {
     .call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, optimize}}
   };
-  return with_c_tree(root, build_parsed, (VALUE)&parsed);
+  return with_c_tree(result, build_parsed, (VALUE)&parsed);
 }
 
 // `calls` are `[name, *args]` of the methods of `IR`.
@@ -1903,26 +1899,25 @@ static VALUE lower_body(VALUE arg) {
   ink_compiler_t* compiler = &call->parsed.call.compiler;
   const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
   ink_program_desc_t desc =
-    ink_lower(compiler, call->parsed.parser, call->parsed.root, enc, call->parsed.call.encoding_cache, &call->options);
+    ink_lower(compiler, call->parsed.result, enc, call->parsed.call.encoding_cache, &call->options);
   nk_program_t* prog;
   check(compiler, ink_program_new(enc, &desc, &prog));
   nk_program_free(prog);
   return naraku_internal_program_desc_new(&desc);
 }
 
-static VALUE lower_parsed(const ink_parser_t* parser, const nk_node_t* root, VALUE arg) {
+static VALUE lower_parsed(const nk_parse_result_t* result, VALUE arg) {
   compile_call_t* call = (compile_call_t*)arg;
-  call->parsed.parser = parser;
-  call->parsed.root = root;
+  call->parsed.result = result;
   return with_compiler(lower_body, &call->parsed.call);
 }
 
-static VALUE c_internal_lower(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE options) {
+static VALUE c_internal_lower(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE options) {
   compile_call_t call = {
     .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}}
   };
   compile_options_get(options, &call);
-  return with_c_tree(root, lower_parsed, (VALUE)&call);
+  return with_c_tree(result, lower_parsed, (VALUE)&call);
 }
 
 static VALUE program_of_body(VALUE arg) {
@@ -1932,35 +1927,26 @@ static VALUE program_of_body(VALUE arg) {
   nk_program_t* prog;
   check(
     compiler,
-    ink_program_of(
-      compiler,
-      call->parsed.parser,
-      call->parsed.root,
-      enc,
-      call->parsed.call.encoding_cache,
-      &call->options,
-      &prog
-    )
+    ink_program_of(compiler, call->parsed.result, enc, call->parsed.call.encoding_cache, &call->options, &prog)
   );
   naraku_internal_program_set(call->program, prog);
   return Qnil;
 }
 
-static VALUE program_of_parsed(const ink_parser_t* parser, const nk_node_t* root, VALUE arg) {
+static VALUE program_of_parsed(const nk_parse_result_t* result, VALUE arg) {
   compile_call_t* call = (compile_call_t*)arg;
-  call->parsed.parser = parser;
-  call->parsed.root = root;
+  call->parsed.result = result;
   return with_compiler(program_of_body, &call->parsed.call);
 }
 
 static VALUE
-c_internal_program_of(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE options, VALUE program) {
+c_internal_program_of(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE options, VALUE program) {
   compile_call_t call = {
     .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}},
     .program = program
   };
   compile_options_get(options, &call);
-  return with_c_tree(root, program_of_parsed, (VALUE)&call);
+  return with_c_tree(result, program_of_parsed, (VALUE)&call);
 }
 
 static VALUE c_internal_names_prop(VALUE self, VALUE enc, VALUE query) {

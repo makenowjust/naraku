@@ -49,7 +49,7 @@ module Naraku
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
         return Program.new(@enc, @encoding_cache) do
-          C::Program.allocate.tap { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
+          C::Program.allocate.tap { Internal.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
@@ -63,7 +63,7 @@ module Naraku
     def lower # :nodoc:
       if @implementation == :c
         options = c_options(Program.settings_of(match_options: @match_options))
-        return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, options))
+        return Program.args_of(Internal.lower(@result.c_result, @enc.c_encoding, @encoding_cache, options))
       end
 
       program_args(pipeline_compile(pipeline_settings(checks: false)))
