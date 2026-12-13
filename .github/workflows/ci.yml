@@ -12,27 +12,35 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MAKEFLAGS: -j4
+
 jobs:
   test:
-    name: test (${{ matrix.os }}, ${{ matrix.cc }})
-    runs-on: ${{ matrix.os }}
+    name: test (${{ matrix.platform.os }}, ${{ matrix.platform.cc }}, ${{ matrix.tests.name }})
+    runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
+        platform:
           - { os: ubuntu-latest, cc: gcc }
           - { os: ubuntu-latest, cc: clang }
           - { os: macos-latest, cc: clang }
+        # The tests of Kikyo take about as long as all the others.
+        tests:
+          - { name: kikyo, tasks: test:kikyo }
+          - { name: others, tasks: test:c test:ruby test:kagura test:tools test:builds }
     env:
-      CC: ${{ matrix.cc }}
+      CC: ${{ matrix.platform.cc }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Build
+        if: matrix.tests.name == 'others'
         run: bundle exec rake
       - name: Test
-        run: bundle exec rake test
+        run: bundle exec rake ${{ matrix.tests.tasks }}
 
   # Ruby builds at -O3, and the warnings of GCC differ with the level and the version.
   build-o3:
