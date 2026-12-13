@@ -171,6 +171,8 @@ module Kikyo
 
     def bitwise_assign(op, current, node)
       if current.type.is_a?(Types::Bits)
+        raise error(node, ">>= of #{current.type}, a set of the C API") if current.type.int && op == :>>
+
         right = value(node.value, op == :>> ? Types::USIZE : current.type)
         return IR::BitsOp.new(op, current, right, node)
       end
@@ -193,6 +195,7 @@ module Kikyo
 
       bits = expression(to_s.receiver)
       raise error(node, "to_s(2).count('1') of #{bits.type} (not a set of bits)") unless bits.type.is_a?(Types::Bits)
+      raise error(node, "to_s(2).count('1') of #{bits.type}, a set of the C API") if bits.type.int
 
       IR::BitsSize.new(:count, bits, node)
     end
@@ -210,6 +213,8 @@ module Kikyo
 
     def bits_call(bits, name, args, node)
       type = bits.type
+      raise error(node, "#{name} of #{type}, a set of the C API") if type.int && %i[bit_length >>].include?(name)
+
       if %i[zero? bit_length].include?(name)
         raise error(node, "#{name} takes no arguments") unless args.empty?
 

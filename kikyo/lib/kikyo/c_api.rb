@@ -104,7 +104,7 @@ module Kikyo
       def constant(c)
         if (found = @headers.enumerator(c))
           enum, value = found
-          type = enum ? named_type(enum.name) : Types.int_for(value..value)
+          type = enum ? enum_set_type(enum) || named_type(enum.name) : Types.int_for(value..value)
           return Constant.new(name: c, type:, value:, c:)
         end
         return nil unless @headers.macro?(c)
@@ -156,7 +156,7 @@ module Kikyo
         return Types::INTS.fetch(INTS[type.name]) if INTS.key?(type.name)
 
         found = named_type(type.name)
-        unsupported.call unless found.is_a?(Types::Int) || found.is_a?(Types::Record) || found == Types::BOOL
+        unsupported.call unless found.is_a?(Types::Int) || found.is_a?(Types::Record) || found == Types::BOOL || found.is_a?(Types::Bits)
         found
       end
 
@@ -214,12 +214,39 @@ module Kikyo
           return record
         end
         typedef = @headers.typedef(c) or return nil
+        if (enum = enum_of_integer(c))
+          return integer_of_enum(c, enum, typedef)
+        end
+
         begin
           type = value_type(typedef)
         rescue Unsupported
           return nil
         end
         type
+      end
+
+      # `X_set_t` and `X_value_t` of an enum `X_t`.
+      def enum_of_integer(c)
+        base = c[/\A(\w+)_(?:set|value)_t\z/, 1] or return nil
+        @headers.enum("#{base}_t")
+      end
+
+      def integer_of_enum(c, enum, typedef)
+        raise Unsupported, "#{c} is not an integer of C" unless INTS.key?(typedef.name) && !typedef.pointer? && !typedef.array?
+
+        int = Types::INTS.fetch(INTS[typedef.name])
+        enum_type = enum_type(enum)
+        raise Unsupported, "#{c} does not hold the values of #{enum.name}" unless int.include?(enum_type.range)
+        return enum_type if c.end_with?('_value_t')
+        raise Unsupported, "#{c} is a set of #{enum.name}, whose values are not 1 bit each" if enum_type.enumerators
+
+        Types::Bits.new(name: kikyo_name(c), c:, stem: stem(c), width: enum_type.max.bit_length, doc: [], int: true)
+      end
+
+      def enum_set_type(enum)
+        set = "#{enum.name.delete_suffix('_t')}_set_t"
+        @headers.typedef(set) ? named_type(set) : nil
       end
 
       def enum_type(enum)

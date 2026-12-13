@@ -9,6 +9,7 @@ require_relative 'c_embedded'
 require_relative 'c_expressions'
 require_relative 'c_multi_assigns'
 require_relative 'c_new_arrays'
+require_relative 'c_int_bits'
 require_relative 'c_optionals'
 require_relative 'c_record_pointers'
 require_relative 'escapes'
@@ -21,6 +22,7 @@ module Kikyo
     include CCode
     include CExpressions
     include COptionals
+    include CIntBits
     include CBlocks
     include CCalls
     include CApiCalls

@@ -52,6 +52,8 @@ The available types are:
 - `T?`, except for `bool`, enums, sets of bits, `u64` and `i64`;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
+In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
+
 ### Restrictions
 
 - No method calls itself, directly or through other methods.

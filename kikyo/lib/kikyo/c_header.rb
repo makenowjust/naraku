@@ -91,7 +91,8 @@ module Kikyo
         when Types::Optional
           visit.call(type.inner)
           return unless type.boxed?
-        when Types::Enum, Types::Bits then nil
+        when Types::Enum then nil
+        when Types::Bits then return if type.int
         else return
         end
         found << type

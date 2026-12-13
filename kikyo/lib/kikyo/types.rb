@@ -68,7 +68,10 @@ module Kikyo
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
-    Bits = Data.define(:name, :c, :stem, :width, :doc) do
+    # `int` is the C integer of a set of the C API (`X_set_t`), whose value is the bits themselves.
+    Bits = Data.define(:name, :c, :stem, :width, :doc, :int) do
+      def initialize(name:, c:, stem:, width:, doc:, int: false) = super
+
       def to_s = name.to_s
       def words = (width + 63) / 64
       def max = (1 << width) - 1
