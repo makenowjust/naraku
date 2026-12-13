@@ -85,16 +85,15 @@ static bool ascii_only(const ink_parser_t* parser, const ink_tree_t* tree) {
             ascii =
               node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name->items, expr->name->len);
           } else if (expr->type == NK_CLASS_EXPR_CHAR_PROP) {
-            nk_pbuf_t name = {.bytes = expr->name->items, .bytes_end = expr->name->items + expr->name->len};
             nk_prop_name_t prop;
-            ascii = ink_lookup_prop_name(
+            ascii = nk_encoding_prop_name_lookup(
                       &nk_encoding_us_ascii,
                       node->charset_mode,
-                      node->class_sets,
-                      node->string_escapes,
-                      &name,
+                      expr->name->items,
+                      expr->name->len,
                       &prop
-                    ) == NK_SUCCESS;
+                    ) == NK_SUCCESS &&
+                    (prop.kind == NK_PROP_NAME_CHAR || (node->string_escapes && node->class_sets));
           }
           if (!ascii) {
             return false;
