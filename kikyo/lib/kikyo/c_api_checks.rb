@@ -65,7 +65,7 @@ module Kikyo
 
     def c_argument(arg, input)
       case input.kind
-      when :bytes, :bytes_end, :pbuf then byte_view(arg) || value(arg, Types::STRING)
+      when :bytes, :bytes_end then byte_view(arg) || value(arg, Types::STRING)
       when :pointer
         return value(arg, input.type) if arg.is_a?(Prism::HashNode) || arg.is_a?(Prism::KeywordHashNode)
 

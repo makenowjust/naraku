@@ -247,25 +247,6 @@ nk_error_t ink_switched_encoding(
 
 bool ink_group_names_in_ascii(const ink_parser_t* parser);
 
-/** A property of strings only under both `string_escapes` and `class_sets`. */
-nk_error_t ink_lookup_prop_name(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t mode,
-  bool class_sets,
-  bool string_escapes,
-  const nk_pbuf_t* name_buf,
-  nk_prop_name_t* out_prop
-);
-
-/** A named character sequence only under `string_escapes`. */
-nk_error_t ink_lookup_char_name(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t mode,
-  bool string_escapes,
-  const nk_pbuf_t* name_buf,
-  nk_char_name_t* out_char_name
-);
-
 void ink_clear_capture_data(ink_parser_t* parser);
 
 nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index);

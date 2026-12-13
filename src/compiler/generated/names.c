@@ -3,6 +3,9 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static nk_error_t ink_names_prop_error_in_pattern(nk_error_t code);
+static nk_error_t ink_names_char_name_error_in_pattern(nk_error_t code);
+
 void ink_names_init(ink_names_t* self, const nk_encoding_t* enc) {
   self->enc = enc;
 }
@@ -20,13 +23,19 @@ ink_names_prop_name_t ink_names_prop(
 ) {
   nk_error_t err;
   (void)arena;
-  nk_pbuf_t name_buf =
-    (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
   nk_prop_name_t found = (nk_prop_name_t){0};
-  err = ink_lookup_prop_name(self->enc, mode, class_sets, string_escapes, &name_buf, &found);
+  err = nk_encoding_prop_name_lookup(self->enc, mode, name->items, name->len, &found);
   if (err != NK_SUCCESS) {
     nk_error_t e = err;
-    ink_compiler_error(compiler, e, name_offset, name_length);
+    ink_compiler_error(compiler, ink_names_prop_error_in_pattern(e), name_offset, name_length);
+  }
+  if (found.kind == NK_PROP_NAME_STRING) {
+    if (!string_escapes) {
+      ink_compiler_error(compiler, NK_ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length);
+    }
+    if (!class_sets) {
+      ink_compiler_error(compiler, NK_ERR_CLASS_SETS_REQUIRED, name_offset, name_length);
+    }
   }
   return (ink_names_prop_name_t){
     .kind = found.kind,
@@ -45,13 +54,14 @@ ink_names_char_name_t ink_names_char_name(
   bool string_escapes
 ) {
   nk_error_t err;
-  nk_pbuf_t name_buf =
-    (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
   nk_char_name_t found = (nk_char_name_t){0};
-  err = ink_lookup_char_name(self->enc, mode, string_escapes, &name_buf, &found);
+  err = nk_encoding_char_name_lookup(self->enc, mode, name->items, name->len, &found);
   if (err != NK_SUCCESS) {
     nk_error_t e = err;
-    ink_compiler_error(compiler, e, name_offset, name_length);
+    ink_compiler_error(compiler, ink_names_char_name_error_in_pattern(e), name_offset, name_length);
+  }
+  if (found.kind == NK_CHAR_NAME_SEQUENCE && !string_escapes) {
+    ink_compiler_error(compiler, NK_ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length);
   }
   ink_u32_array_t* codes = ink_u32_array_from(compiler, arena, found.codes, found.codes_len);
   return (ink_names_char_name_t){.kind = found.kind, .codes = codes};
@@ -80,4 +90,28 @@ uint32_t ink_names_range_end(
   returned = codes->items[0];
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+static nk_error_t ink_names_prop_error_in_pattern(nk_error_t code) {
+  switch (code) {
+    case NK_ERR_INVALID_CHAR_PROP_NAME:
+      return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+    case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
+      return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
+    default:
+      return code;
+  }
+}
+
+static nk_error_t ink_names_char_name_error_in_pattern(nk_error_t code) {
+  switch (code) {
+    case NK_ERR_INVALID_CHAR_NAME:
+      return NK_ERR_INVALID_CHAR_NAME_IN_PATTERN;
+    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:
+      return NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN;
+    case NK_ERR_UNSUPPORTED_ENCODING:
+      return NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN;
+    default:
+      return code;
+  }
 }

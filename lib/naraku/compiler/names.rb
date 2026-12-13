@@ -24,20 +24,26 @@ module Naraku
       #
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool class_sets, bool string_escapes) -> prop_name
       def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
-        found = Internal.lookup_prop_name(@enc, mode, class_sets, string_escapes, name)
+        found = C.encoding_prop_name_lookup(@enc, mode, name)
+        if found[:kind] == C::PROP_NAME_STRING
+          raise PatternError.new(C::ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length) unless string_escapes
+          raise PatternError.new(C::ERR_CLASS_SETS_REQUIRED, name_offset, name_length) unless class_sets
+        end
         [found[:kind], found[:kind] == C::PROP_NAME_CHAR ? found[:char_prop] : found[:string_prop]]
       rescue C::Error => e
-        raise PatternError.new(e.code, name_offset, name_length)
+        raise PatternError.new(prop_error_in_pattern(e.code), name_offset, name_length)
       end
 
       # A named character sequence is named only under `(*string_escapes)`.
       #
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> char_name
       def char_name(name, name_offset, name_length, mode, string_escapes)
-        found = Internal.lookup_char_name(@enc, mode, string_escapes, name)
+        found = C.encoding_char_name_lookup(@enc, mode, name)
+        raise PatternError.new(C::ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length) if found[:kind] == C::CHAR_NAME_SEQUENCE && !string_escapes
+
         [found[:kind], found[:codes]]
       rescue C::Error => e
-        raise PatternError.new(e.code, name_offset, name_length)
+        raise PatternError.new(char_name_error_in_pattern(e.code), name_offset, name_length)
       end
 
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> u32
@@ -46,6 +52,27 @@ module Naraku
         raise PatternError.new(C::ERR_INVALID_CHAR_CLASS_RANGE, name_offset, name_length) unless kind == C::CHAR_NAME_CHAR
 
         codes.first
+      end
+
+      private
+
+      #: (C::error_t code) -> C::error_t
+      def prop_error_in_pattern(code)
+        case code
+        when C::ERR_INVALID_CHAR_PROP_NAME then C::ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN
+        when C::ERR_UNSUPPORTED_CHAR_PROPERTY then C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN
+        else code
+        end
+      end
+
+      #: (C::error_t code) -> C::error_t
+      def char_name_error_in_pattern(code)
+        case code
+        when C::ERR_INVALID_CHAR_NAME then C::ERR_INVALID_CHAR_NAME_IN_PATTERN
+        when C::ERR_CHAR_NAME_NOT_IN_ENCODING then C::ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN
+        when C::ERR_UNSUPPORTED_ENCODING then C::ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN
+        else code
+        end
       end
     end
   end

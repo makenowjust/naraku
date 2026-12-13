@@ -34,7 +34,7 @@ module Kikyo
 
       bytes = Types.storage(Types::STRING)
       ir.function.inputs.zip(ir.args).each do |input, arg|
-        used[bytes] << :at if %i[bytes_end pbuf].include?(input.kind) || arg.is_a?(IR::ByteView)
+        used[bytes] << :at if input.kind == :bytes_end || arg.is_a?(IR::ByteView)
       end
       ir.function.outputs.each do |output|
         type = Types.storage(output.type)

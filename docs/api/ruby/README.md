@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 319 | 88 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 319 | 90 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -43,12 +43,12 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 2 |
 | [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 2 |
 | [Naraku::Compiler](Naraku/Compiler.md) | 1 | 1 | 0 | 0 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 98 | 2 | 26 | 2 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 98 | 3 | 27 | 2 |
 | [Naraku::Encoding::CaseMap](Naraku/Encoding/CaseMap.md) | 0 | 0 | 5 | 2 |
-| [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md) | 0 | 0 | 2 | 0 |
+| [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md) | 0 | 1 | 2 | 1 |
 | [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md) | 0 | 0 | 2 | 1 |
 | [Naraku::Encoding::Normalize](Naraku/Encoding/Normalize.md) | 0 | 0 | 4 | 2 |
-| [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
+| [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 1 | 3 | 1 |
 | [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md) | 0 | 0 | 2 | 2 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
@@ -106,8 +106,10 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md): `#span_length`, `#span_offset`
 - [Naraku::Encoding](Naraku/Encoding.md): `#name`, `#scheme`
 - [Naraku::Encoding::CaseMap](Naraku/Encoding/CaseMap.md): `#bytes`, `#modified?`
+- [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md): `.from_ext`
 - [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
 - [Naraku::Encoding::Normalize](Naraku/Encoding/Normalize.md): `#bytes`, `#modified?`
+- [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md): `.from_ext`
 - [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`, `#folded_len`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`

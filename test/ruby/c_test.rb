@@ -30,7 +30,7 @@ class CTest < Minitest::Test
   }.freeze
 
   MODE_CALLS = {
-    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41],
+    encoding_prop_name_lookup: ['Alpha'], encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
     encoding_unfold: [CASE_FOLD, [0x61]], encoding_unfold_prefixes: [CASE_FOLD, [0x61]],
     encoding_prop_ranges: [1, NARAKU_ENCODING_CACHE],
@@ -255,6 +255,10 @@ class CTest < Minitest::Test
     assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_name_lookup('Foo') }
     assert_raises(TypeError) { C.prop_name_lookup(nil) }
     assert_raises(TypeError) { C.prop_name_lookup(1) }
+    assert_equal C.prop_name_lookup('Lu'), C.encoding_prop_name_lookup(SHIFT_JIS, C::CHARSET_CONSISTENT, 'Lu')
+    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_name_lookup(SHIFT_JIS, C::CHARSET_COMPAT, 'Lu') }
+    assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.encoding_prop_name_lookup(UTF_8, C::CHARSET_COMPAT, 'Foo') }
+    assert_raises(TypeError) { C.encoding_prop_name_lookup(UTF_8, C::CHARSET_COMPAT, nil) }
     assert_equal C::PROP_UNSUPPORTED, C.encoding_prop_kind(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF)
     refute C.encoding_has(UTF_8, C::CHARSET_COMPAT, 0x61, 0xFFFF_FFFF)
     assert_raises(RangeError) { C.encoding_has(UTF_8, C::CHARSET_COMPAT, 1 << 40, 0) }
@@ -332,6 +336,9 @@ class CTest < Minitest::Test
     char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'KEYCAP DIGIT ONE')
     assert_equal({ kind: C::CHAR_NAME_SEQUENCE, codes: [0x31, 0xFE0F, 0x20E3] }, char_name)
     assert_c_error(C::ERR_INVALID_CHAR_NAME) { C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME') }
+    assert_equal({ kind: C::CHAR_NAME_CHAR, codes: [0x3042] }, C.char_name_lookup('HIRAGANA LETTER A'))
+    assert_c_error(C::ERR_INVALID_CHAR_NAME) { C.char_name_lookup('NO SUCH NAME') }
+    assert_raises(TypeError) { C.char_name_lookup(nil) }
   end
 
   def test_case_fold_that_is_not_one
@@ -1199,17 +1206,6 @@ class CTest < Minitest::Test
   end
 
   # ---- `Naraku::Internal`, the functions of the internal headers
-
-  def test_internal_lookup_prop_name
-    assert_equal C.prop_name_lookup('Lu'),
-                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu')
-    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN) do
-      Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
-    end
-    assert_raises(ArgumentError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, 2, false, false, 'Lu') }
-    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, nil) }
-    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }
-  end
 
   def test_internal_unicode_is_upper_or_titlecase
     assert Naraku::Internal.unicode_is_upper_or_titlecase(0x41, C::UNICODE_VERSION)

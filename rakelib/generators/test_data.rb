@@ -95,7 +95,7 @@ module Generators
       out.puts '#'
       out.puts '#     ucd_name NAME => CODES'
       out.puts '#'
-      out.puts '# NAME is looked up in UTF-8 as it is written in the files (the loose matching'
+      out.puts '# NAME is looked up in ASCII as it is written in the files (the loose matching'
       out.puts '# is in char_names.txt and test/c/char_names.c): a character (one code) or a'
       out.puts '# named sequence (several codes).'
       out.puts

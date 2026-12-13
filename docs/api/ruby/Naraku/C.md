@@ -389,6 +389,14 @@ case_fold_valid(case_fold)
 
 [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid)
 
+### `.char_name_lookup`
+
+```ruby
+char_name_lookup(name)
+```
+
+[`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup)
+
 ### `.encoding_cache_free`
 
 ```ruby
@@ -548,6 +556,14 @@ encoding_prop_kind(enc, m, char_prop)
 ```
 
 [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)
+
+### `.encoding_prop_name_lookup`
+
+```ruby
+encoding_prop_name_lookup(enc, m, name)
+```
+
+[`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup)
 
 ### `.encoding_prop_ranges`
 

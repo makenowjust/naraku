@@ -20,7 +20,25 @@ class EncodingLookupTest < Minitest::Test
     assert_equal 'invalid character property name', error.message
   end
 
+  def test_prop_name_lookup_by_charset
+    lu = Naraku::Encoding.prop_name_lookup('Lu')
+    assert_equal lu, UTF_8.prop_name_lookup('Lu')
+    assert_equal lu, Naraku::Encoding::UTF_16LE.prop_name_lookup('Lu'.encode('UTF-16LE').b)
+    assert_equal lu, SHIFT_JIS.prop_name_lookup('Lu', mode: :consistent)
+    error = assert_raises(Naraku::Error) { SHIFT_JIS.prop_name_lookup('Lu') }
+    assert_equal Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY, error.code
+    assert_equal Naraku::Encoding.prop_name_lookup('Hiragana'), SHIFT_JIS.prop_name_lookup('Hiragana')
+    assert_raises(Naraku::Error) { UTF_8.prop_name_lookup("L\u3042") }
+  end
+
   def char_name(kind, codes) = Naraku::Encoding::CharName.new(kind:, codes:)
+
+  def test_char_name_lookup_in_ascii
+    assert_equal char_name(:char, [0x3042]), Naraku::Encoding.char_name_lookup('HIRAGANA LETTER A')
+    assert_equal char_name(:sequence, [0x31, 0xFE0F, 0x20E3]), Naraku::Encoding.char_name_lookup('KEYCAP DIGIT ONE')
+    error = assert_raises(Naraku::Error) { Naraku::Encoding.char_name_lookup('NO SUCH NAME') }
+    assert_equal Naraku::ErrorCode::INVALID_CHAR_NAME, error.code
+  end
 
   def test_char_name_lookup
     assert_equal char_name(:char, [0x61]), UTF_8.char_name_lookup('LATIN SMALL LETTER A')
@@ -37,6 +55,8 @@ class EncodingLookupTest < Minitest::Test
     assert_equal char_name(:char, [0x82A0]), SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A', mode: :consistent)
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A') }
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('LATIN SMALL LETTER SHARP S', mode: :consistent) }
+    name = 'HIRAGANA LETTER A'.encode('UTF-16BE').b
+    assert_equal char_name(:char, [0x3042]), Naraku::Encoding::UTF_16BE.char_name_lookup(name)
   end
 
   def test_jis_script_names_flag
@@ -169,7 +189,7 @@ class EncodingLookupTest < Minitest::Test
 
   MODE_CALLS = {
     prop_kind: [ALPHA], has?: [0x61, ALPHA], starts_constant?: [0x41], prop_ranges: [ALPHA],
-    char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
+    prop_name_lookup: ['Alpha'], char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
     grapheme_count: ['a'], grapheme_boundary?: ['a', 0], grapheme_next_boundary: ['a', 0], grapheme_prev_boundary: ['a', 0],
     fold: [0x41], unfold: [[0x61]], unfold_prefixes: [[0x61]], fold_classes: [], case_map: [:upcase, 'a'],
     case_map_code: [:upcase, 0x61], normalize: [:nfc, 'a'], normalized?: [:nfc, 'a'], normalized_span: [:nfc, 'a']

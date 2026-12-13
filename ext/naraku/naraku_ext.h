@@ -61,10 +61,6 @@ nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 // NULL for `nil`.
 nk_encoding_cache_t* naraku_c_encoding_cache_or_null(VALUE obj);
 
-// `codes` of `nk_char_name_t` is an Array of its `codes_len` codes.
-VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);
-VALUE naraku_c_char_name_new(const nk_char_name_t* char_name);
-
 nk_pattern_limits_t naraku_c_pattern_limits_get(VALUE value);
 VALUE naraku_c_pattern_limits_new(const nk_pattern_limits_t* limits);
 nk_match_limits_t naraku_c_match_limits_get(VALUE value);

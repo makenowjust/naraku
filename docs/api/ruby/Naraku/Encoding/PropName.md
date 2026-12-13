@@ -6,6 +6,18 @@ A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
 The property of a `\p{...}` name ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
 
+## Class methods
+
+### `.from_ext`
+
+```ruby
+from_ext(prop)
+```
+
+(No description.)
+
+Defined in `lib/naraku/encoding.rb`.
+
 ## Instance methods
 
 ### `#char_prop`
@@ -37,4 +49,8 @@ string_prop
 A value of [`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t), or `nil`.
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `.from_ext`
 

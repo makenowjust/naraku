@@ -130,6 +130,18 @@ Defined in `lib/naraku/encoding.rb`, from the constants of [`Naraku::C::Encoding
 
 ## Class methods
 
+### `.char_name_lookup`
+
+```ruby
+char_name_lookup(name)
+```
+
+The characters that the name `name` of `\N{...}` in ASCII names, in
+Unicode ([`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for an unknown
+name.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup) (through [`Naraku::C.char_name_lookup`](C.md#char_name_lookup)).
+
 ### `.from_c`
 
 ```ruby
@@ -147,8 +159,8 @@ prop_name_lookup(name)
 ```
 
 The property of characters or of strings that the name `name` of
-`\p{...}` names ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for an
-unknown name.
+`\p{...}` in ASCII names ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md)
+for an unknown name.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
 
@@ -194,9 +206,9 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c
 char_name_lookup(name, mode: :compat)
 ```
 
-The characters that the name `name` of `\N{...}` names, with the charset
-of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for
-a name that the charset cannot give.
+The characters that the name `name` of `\N{...}` written in the encoding
+names, with the charset of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)).
+Raises [`Naraku::Error`](C/Error.md) for a name that the charset cannot give.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup)).
 
@@ -370,6 +382,19 @@ How the charset of `mode` has the property of characters `prop`
 ([`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)): `:unsupported`, `:static` or `:derived`.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
+
+### `#prop_name_lookup`
+
+```ruby
+prop_name_lookup(name, mode: :compat)
+```
+
+The property that the name `name` of `\p{...}` written in the encoding
+names, as `Naraku::Encoding.prop_name_lookup` finds it
+([`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md) also for a
+property that a pattern cannot name with the charset of `mode`.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup) (through [`Naraku::C.encoding_prop_name_lookup`](C.md#encoding_prop_name_lookup)).
 
 ### `#prop_ranges`
 

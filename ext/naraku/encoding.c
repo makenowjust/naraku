@@ -131,7 +131,7 @@ static VALUE c_encoding_t(VALUE self, VALUE enc) {
 // Character properties
 // ----------------------------------------------------------------------------
 
-VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
+static VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(prop->kind));
   SET(h, "char_prop", UINT2NUM(prop->char_prop));
@@ -143,6 +143,17 @@ static VALUE c_prop_name_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
   naraku_c_check_error(nk_prop_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop));
+  return naraku_c_prop_name_new(&prop);
+}
+
+static VALUE c_encoding_prop_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  StringValue(name);
+  nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
+  naraku_c_check_error(
+    nk_encoding_prop_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop)
+  );
   return naraku_c_prop_name_new(&prop);
 }
 
@@ -254,11 +265,18 @@ static VALUE c_encoding_string_prop_strings(VALUE self, VALUE enc, VALUE m, VALU
 // Names of characters
 // ----------------------------------------------------------------------------
 
-VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
+static VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(char_name->kind));
   SET(h, "codes", naraku_c_codes_new(char_name->codes, char_name->codes_len));
   return h;
+}
+
+static VALUE c_char_name_lookup(VALUE self, VALUE name) {
+  StringValue(name);
+  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
+  naraku_c_check_error(nk_char_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name));
+  return naraku_c_char_name_new(&char_name);
 }
 
 static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
@@ -791,6 +809,7 @@ void Init_naraku_encoding(void) {
 
   rb_define_module_function(mC, "encoding_t", c_encoding_t, 1);
   rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
+  rb_define_module_function(mC, "encoding_prop_name_lookup", c_encoding_prop_name_lookup, 3);
   rb_define_module_function(mC, "encoding_prop_kind", c_encoding_prop_kind, 3);
   rb_define_module_function(mC, "encoding_has", c_encoding_has, 4);
   rb_define_module_function(mC, "encoding_starts_constant", c_encoding_starts_constant, 3);
@@ -799,6 +818,7 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_prop_ranges", c_encoding_prop_ranges, 4);
   rb_define_module_function(mC, "encoding_string_prop_kind", c_encoding_string_prop_kind, 3);
   rb_define_module_function(mC, "encoding_string_prop_strings", c_encoding_string_prop_strings, 4);
+  rb_define_module_function(mC, "char_name_lookup", c_char_name_lookup, 1);
   rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);

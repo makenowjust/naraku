@@ -497,14 +497,14 @@ class KikyoTest < Minitest::Test
     header, c = translate(<<~RUBY)
       #: (C::Encoding enc, String name, usize offset) -> C::prop_name_t
       def prop(enc, name, offset)
-        Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
+        C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, name)
       rescue C::Error => e
         raise PatternError.new(e.code, offset, name.bytesize)
       end
 
       #: (C::Encoding enc, String name, Array[u32] found) -> void
       def note(enc, name, found)
-        prop = Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, true, name)
+        prop = C.encoding_prop_name_lookup(enc, C::CHARSET_CONSISTENT, name)
         found << 1 if prop[:kind] == C::PROP_NAME_STRING
       rescue Naraku::C::Error
         found << 0
@@ -529,19 +529,17 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, <<~C
-      nk_pbuf_t name_buf =
-          (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
-        nk_prop_name_t lookup_prop_name = (nk_prop_name_t){0};
-        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, &lookup_prop_name);
+      nk_prop_name_t encoding_prop_name_lookup = (nk_prop_name_t){0};
+        err = nk_encoding_prop_name_lookup(enc, NK_CHARSET_COMPAT, name->items, name->len, &encoding_prop_name_lookup);
         if (err != NK_SUCCESS) {
           nk_error_t e = err;
           ink_compiler_error(compiler, e, offset, name->len);
         }
-        return lookup_prop_name;
+        return encoding_prop_name_lookup;
     C
     assert_includes c, <<~C
       nk_prop_name_t prop = (nk_prop_name_t){0};
-        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, true, &name_buf, &prop);
+        err = nk_encoding_prop_name_lookup(enc, NK_CHARSET_CONSISTENT, name->items, name->len, &prop);
         if (err != NK_SUCCESS) {
           ink_u32_array_push(compiler, arena, found, 0);
           return;
@@ -572,7 +570,7 @@ class KikyoTest < Minitest::Test
 
       #: (C::Encoding enc, String name) -> Array[u32]
       def char_name(enc, name)
-        Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:codes]
+        C.encoding_char_name_lookup(enc, C::CHARSET_COMPAT, name)[:codes]
       end
     RUBY
     assert_includes c, <<~C
@@ -580,7 +578,7 @@ class KikyoTest < Minitest::Test
         INK_ASSERT(n <= s->len - i);
         return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
     C
-    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.codes, lookup_char_name.codes_len);'
+    assert_includes c, 'return ink_u32_array_from(compiler, arena, encoding_char_name_lookup.codes, encoding_char_name_lookup.codes_len);'
   end
 
   def test_raise_of_a_pattern_error
@@ -1958,7 +1956,7 @@ class KikyoTest < Minitest::Test
         [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
       "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
         [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
-      "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:codes_len]\n" =>
+      "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = C.encoding_char_name_lookup(enc, C::CHARSET_COMPAT, name)[:codes_len]\n" =>
         [2, 'the field codes_len of nk_char_name_t is the size of codes, struct[:codes].size'],
       "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
         [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
@@ -1977,20 +1975,20 @@ class KikyoTest < Minitest::Test
         [4, 'f rescues Naraku::C::Error, but no statement of its body calls a function of the C API that returns an error code'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error, StandardError\n  0\nend\n" =>
         [4, 'a rescue of Naraku::C::Error ends a method, of it alone and without else and ensure'],
-      "#: (C::Encoding enc, String a) -> u32\ndef f(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
+      "#: (C::Encoding enc, String a) -> u32\ndef f(enc, a)\n  C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, a)\n  " \
       "0\nrescue C::Error => e\n  e.message\nend\n" => [6, 'a method of Naraku::C::Error out of the subset: message'],
       "#: (C::Encoding enc, String a, String b) -> void\ndef f(enc, a, b)\n  " \
-      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
-      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, b)\nrescue C::Error\n  return\nend\n" =>
-        [4, 'Internal.lookup_prop_name may raise Naraku::C::Error, which f rescues only of its call of ' \
-            'Internal.lookup_prop_name'],
+      "C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, a)\n  " \
+      "C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, b)\nrescue C::Error\n  return\nend\n" =>
+        [4, 'C.encoding_prop_name_lookup may raise Naraku::C::Error, which f rescues only of its call of ' \
+            'C.encoding_prop_name_lookup'],
       "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  g(enc, a)\n  " \
-      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" \
-      "#: (C::Encoding enc, String a) -> void\ndef g(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nend\n" =>
+      "C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, a)\nrescue C::Error\n  return\nend\n" \
+      "#: (C::Encoding enc, String a) -> void\ndef g(enc, a)\n  C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, a)\nend\n" =>
         [3, 'Naraku::Compiler::Sample.g may raise Naraku::C::Error, which f rescues only of its call of'],
       "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD) if a.empty?\n  " \
-      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" =>
-        [3, 'raise may raise Naraku::C::Error, which f rescues only of its call of Internal.lookup_prop_name'],
+      "C.encoding_prop_name_lookup(enc, C::CHARSET_COMPAT, a)\nrescue C::Error\n  return\nend\n" =>
+        [3, 'raise may raise Naraku::C::Error, which f rescues only of its call of C.encoding_prop_name_lookup'],
       "#: () -> void\ndef f = raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD, 0)\n" =>
         [2, 'Naraku::C::Error.from_code takes the code'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],

@@ -462,6 +462,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 文字列のプロパティには、文字クラスの中でも外でも、`(*string_escapes)` と `(*class_sets)` の両方が要ります。
 `(*string_escapes)` のないところではエラー `STRING_ESCAPES_REQUIRED` です。
 `(*string_escapes)` のもとで `(*class_sets)` のないところではエラー `CLASS_SETS_REQUIRED` です。
+そのエンコーディングで書けない文字列のプロパティは、スイッチのないところでも、エラー `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` です。
 `--` と `~~` は、デフォルトではいまのRubyと同じく、文字の和集合として読みます。
 
 > **テストケース**: `class_sets_strings`
@@ -473,6 +474,8 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
 > * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
 > * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 > * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 >

@@ -224,8 +224,24 @@ The property of a `\p{...}` name; the field of the other kind is 0.
 nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);
 ```
 
-Resolves a `\p{...}` name to a property of characters or of strings. Names
-match loosely as UAX44-LM3, but an initial "is" is not ignored.
+Resolves a `\p{...}` name in ASCII to a property of characters or of strings.
+Names match loosely as UAX44-LM3, but an initial "is" is not ignored.
+
+## `nk_encoding_prop_name_lookup`
+
+```c
+nk_error_t nk_encoding_prop_name_lookup(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* name,
+  size_t n,
+  nk_prop_name_t* out_prop
+);
+```
+
+Resolves a `\p{...}` name written in `enc` as `nk_prop_name_lookup` does, but
+returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a property that a pattern
+cannot name with the charset of mode `m`.
 
 ## `nk_prop_kind_t`
 
@@ -250,7 +266,8 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
 ```
 
 Returns how the charset of mode `m` has `char_prop`. A property may be there
-only for internal use: the parser decides which `\p{...}` may name.
+only for internal use: `nk_encoding_prop_name_lookup` decides which `\p{...}`
+may name.
 
 ## `nk_encoding_has`
 
@@ -434,6 +451,16 @@ typedef struct {
 
 The codes of the character or the named character sequence of a `\N{...}` name.
 
+## `nk_char_name_lookup`
+
+```c
+nk_error_t nk_char_name_lookup(const uint8_t* name, size_t n, nk_char_name_t* out_char_name);
+```
+
+Looks up a character or a named character sequence by its name in ASCII (as
+in `\N{...}`, matched by UAX44-LM2) and writes its Unicode code points to
+`out_char_name`.
+
 ## `nk_encoding_char_name_lookup`
 
 ```c
@@ -446,10 +473,9 @@ nk_error_t nk_encoding_char_name_lookup(
 );
 ```
 
-Looks up a character or a named character sequence by its name (as in
-`\N{...}`, matched by UAX44-LM2) and writes its codes in the charset of mode
-`m` to `out_char_name`. An encoding not of Unicode codes returns
-`NK_ERR_UNSUPPORTED_ENCODING` in the compat mode.
+Looks up a name written in `enc` as `nk_char_name_lookup` does, and writes
+the codes in the charset of mode `m`. An encoding not of Unicode codes
+returns `NK_ERR_UNSUPPORTED_ENCODING` in the compat mode.
 
 ## `nk_case_fold_kind_t`
 

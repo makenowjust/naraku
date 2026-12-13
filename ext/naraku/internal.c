@@ -3,42 +3,6 @@
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/charset.h>
 #include <naraku/internal/compiler_runtime.h>
-#include <naraku/internal/syntax.h>
-
-static VALUE
-c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets, VALUE string_escapes, VALUE name_buf) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t m = naraku_c_charset_mode(mode);
-  StringValue(name_buf);
-  nk_pbuf_t name = {
-    .type = NK_PBUF_VIEW,
-    .cap = 0,
-    .bytes = NARAKU_BYTES_PTR(name_buf),
-    .bytes_end = NARAKU_BYTES_PTR(name_buf) + NARAKU_BYTES_LEN(name_buf),
-  };
-  nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
-  nk_error_t err = ink_lookup_prop_name(encoding, m, RTEST(class_sets), RTEST(string_escapes), &name, &prop);
-  RB_GC_GUARD(name_buf);
-  naraku_c_check_error(err);
-  return naraku_c_prop_name_new(&prop);
-}
-
-static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALUE string_escapes, VALUE name_buf) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t m = naraku_c_charset_mode(mode);
-  StringValue(name_buf);
-  nk_pbuf_t name = {
-    .type = NK_PBUF_VIEW,
-    .cap = 0,
-    .bytes = NARAKU_BYTES_PTR(name_buf),
-    .bytes_end = NARAKU_BYTES_PTR(name_buf) + NARAKU_BYTES_LEN(name_buf),
-  };
-  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
-  nk_error_t err = ink_lookup_char_name(encoding, m, RTEST(string_escapes), &name, &char_name);
-  RB_GC_GUARD(name_buf);
-  naraku_c_check_error(err);
-  return naraku_c_char_name_new(&char_name);
-}
 
 static size_t codes_len(VALUE ary) {
   Check_Type(ary, T_ARRAY);
@@ -137,8 +101,6 @@ void Init_naraku_internal(void) {
    */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
 
-  rb_define_module_function(mInternal, "lookup_prop_name", c_internal_lookup_prop_name, 5);
-  rb_define_module_function(mInternal, "lookup_char_name", c_internal_lookup_char_name, 4);
   rb_define_module_function(mInternal, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
   rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
   rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);

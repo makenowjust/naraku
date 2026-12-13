@@ -87,9 +87,9 @@ class CharsetTest < Minitest::Test
   end
 
   def char_prop_name_allowed?(enc, name)
-    Naraku::Internal.lookup_prop_name(enc.c_encoding, Naraku::C::CHARSET_COMPAT, false, false, name)
+    enc.prop_name_lookup(name)
     true
-  rescue Naraku::C::Error
+  rescue Naraku::Error
     false
   end
 
