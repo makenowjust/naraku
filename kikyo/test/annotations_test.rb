@@ -30,6 +30,22 @@ class AnnotationsTest < Minitest::Test
       # @rbs skip
       MAX = 1
     end
+
+    # @rbs skip
+    class Dumper
+    end
+
+    class Holder
+      # @rbs @code: u32
+
+      #: (u32 code) -> void
+      def initialize(code)
+        @code = code
+      end
+
+      # @rbs skip
+      def dump = @code.to_s
+    end
   RUBY
 
   def test_a_function_of_the_headers_named_by_the_annotation
@@ -66,6 +82,9 @@ class AnnotationsTest < Minitest::Test
     {
       "#: (u32 n) -> String\ndef f(n) = Runtime.dump(n)\n" => [2, 'Naraku::Compiler::Runtime.dump is Ruby only (@rbs skip)'],
       "#: () -> u32\ndef f = Runtime::MAX\n" => [2, 'Runtime::MAX is Ruby only (@rbs skip)'],
+      "#: () -> void\ndef f\n  Dumper.new\nend\n" => [3, 'Naraku::Compiler::Dumper is Ruby only (@rbs skip)'],
+      "#: (Dumper d) -> void\ndef f(d) = nil\n" => [2, 'Dumper is Ruby only (@rbs skip)'],
+      "#: (u32 n) -> String\ndef f(n) = Holder.new(n).dump\n" => [2, 'Naraku::Compiler::Holder#dump is Ruby only (@rbs skip)'],
       "# @rbs skip\ndef g = 0\n\n#: () -> u32\ndef f = g\n" => [5, 'g is Ruby only (@rbs skip)'],
       "#: () -> void\ndef f\n  Runtime.tree_of(nil)\nend\n" =>
         [3, 'Naraku::Compiler::Runtime.tree_of is ink_tree_of in C, which the translated methods do not call: its type is out of the ' \

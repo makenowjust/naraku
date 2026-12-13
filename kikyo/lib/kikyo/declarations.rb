@@ -302,7 +302,9 @@ module Kikyo
       in [_, 0]
         names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
         klass = lookup_namespace(names, ns)
-        lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class? && !klass.skipped) or
+        raise Error.new(file.path, line, "#{type} is Ruby only (@rbs skip)") if klass.is_a?(Namespace) && klass.skipped
+
+        lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class?) or
           raise Error.new(file.path, line, "unknown type: #{type}")
       else raise Error.new(file.path, line, "unknown type: #{type}")
       end
