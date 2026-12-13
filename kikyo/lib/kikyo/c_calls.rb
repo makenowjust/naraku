@@ -24,7 +24,11 @@ module Kikyo
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(call_args(ir.callee, ir.args))
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)])
+      when IR::NewArray
+        return Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)]) unless ir.capacity
+
+        Call.new(array_fn(ir.type, :new_capacity), [text('compiler'), arena_for(ir), value(ir.capacity)])
+      when IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)])
       when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), arena_for(ir), value(ir.size), value(ir.value)])
       when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), arena_for(ir), value(ir.array)])
       when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), arena_for(ir), value(ir.left), value(ir.right)])

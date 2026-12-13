@@ -107,7 +107,7 @@ module Kikyo
       when Prism::StringNode
         raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && expected == Types::STRING
 
-        IR::NewArray.new(Types::STRING, node)
+        IR::NewArray.new(Types::STRING, nil, node)
       # The value of `name:` (a keyword of the same name as a local).
       when Prism::ImplicitNode then expression(node.value, expected)
       when Prism::CallNode then call(node, expected)
@@ -196,7 +196,7 @@ module Kikyo
     def array_literal(node, expected)
       case expected
       when Types::Array
-        return IR::NewArray.new(expected, node) if node.elements.empty?
+        return IR::NewArray.new(expected, nil, node) if node.elements.empty?
         raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)
 
         IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
@@ -448,6 +448,14 @@ module Kikyo
         raise error(node, 'the elements of Array.new need their type') if fill.type.is_a?(Types::Literal) && !expected
 
         return IR::FilledArray.new(type, value(args[0], Types::USIZE), coerce(fill, type.elem, node), node)
+      end
+      if names == %w[Compiler] && node.name == :array_with_capacity
+        unless expected.is_a?(Types::Array)
+          raise error(node, "Compiler.array_with_capacity needs its type from where it goes (#{expected || 'unknown'})")
+        end
+        raise error(node, 'Compiler.array_with_capacity takes the capacity') unless args.size == 1
+
+        return IR::NewArray.new(expected, value(args[0], Types::USIZE), node)
       end
       if names == %w[Set] && node.name == :new
         raise error(node, "Set.new needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Set)

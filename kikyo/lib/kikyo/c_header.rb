@@ -235,6 +235,7 @@ module Kikyo
           next if frozen[ir] && FROZEN_COPIES.none? { ir.is_a?(it) }
 
           case ir
+          when IR::NewArray then used[Types.storage(ir.type)] << :capacity if ir.capacity
           when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
           when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
@@ -262,6 +263,7 @@ module Kikyo
         array_concat(out, type) if used[type].include?(:concat)
         array_slice(out, type) if used[type].include?(:slice)
         array_reserve(out, type) if used[type].include?(:reserve)
+        array_new_capacity(out, type) if used[type].include?(:capacity)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_compare(out, type) if used[type].include?(:compare)
@@ -463,6 +465,30 @@ module Kikyo
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
       out.function_head('static inline void', Call.new(array_fn(type, :reserve), params), ' {')
       out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
+      out.line('}')
+    end
+
+    def array_new_capacity(out, type)
+      out.line
+      out.doc(['Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
+      out.function_head('static inline void', Call.new(array_fn(type, :init_capacity), params), ' {')
+      out.indented do
+        out.line("*result = (#{type.c}){NULL, 0, 0};")
+        out.line('if (cap > 0) {')
+        out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
+        out.line('}')
+      end
+      out.line('}')
+      out.line
+      out.doc(['Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_capacity), params), ' {')
+      out.indented do
+        cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        call_line(out, '', array_fn(type, :init_capacity), %w[compiler arena result cap])
+        out.line('return result;')
+      end
       out.line('}')
     end
 

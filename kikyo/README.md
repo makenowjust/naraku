@@ -86,6 +86,7 @@ An instance has an Array, a String, a Hash or a Set of an instance variable in i
 A method takes a Struct or a Data that it does not assign as a `const` pointer.
 A push of a Struct or a Data made of reads and arithmetic makes room in the array first and writes the item in its slot.
 `map`, `Array.new(n) { ... }` and `flatten` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
+`Compiler.array_with_capacity(n)`, which is `[]` in Ruby, makes an empty array with room for `n` items.
 A set of bits given to an array of `uint64_t` of the C API is passed as its words.
 
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.

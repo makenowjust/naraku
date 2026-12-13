@@ -24,7 +24,10 @@ module Kikyo
     def embedded_into(place, ir)
       type = Types.storage(ir.type)
       case ir
-      when IR::NewArray then @out.line("#{place} = (#{type.c}){NULL, 0, 0};")
+      when IR::NewArray
+        return @out.line("#{place} = (#{type.c}){NULL, 0, 0};") unless ir.capacity
+
+        call_statement(Call.new(array_fn(type, :init_capacity), [text('compiler'), arena_for(ir), Address.new(place), value(ir.capacity)]))
       when IR::NewMap then @out.line("#{place} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
       when IR::FilledArray
         args = [text('compiler'), arena_for(ir), Address.new(place), value(ir.size), value(ir.value)]

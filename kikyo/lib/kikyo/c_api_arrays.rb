@@ -24,7 +24,6 @@ module Kikyo
 
     def c_api_array_functions(out, type, used)
       array_at(out, type) if used.include?(:at)
-      array_new_capacity(out, type) if used.include?(:new_capacity)
       array_from(out, type) if used.include?(:from)
       array_view(out, type) if used.include?(:view)
       array_of_strings(out, type) if used.include?(:of_strings)
@@ -40,7 +39,7 @@ module Kikyo
       ir.function.outputs.each do |output|
         type = Types.storage(output.type)
         case output.kind
-        when :capped then used[type] << :new_capacity
+        when :capped then used[type] << :capacity
         when :fixed then used[type] << :from
         when :view, :list then used[type] << :view
         when :strings
@@ -66,22 +65,6 @@ module Kikyo
     def alloc_items(out, elem, len)
       call = cast_call("#{elem}*", 'ink_compiler_alloc_items', %W[compiler arena &result->cap #{len} sizeof(#{elem})])
       out.statement('result->items = ', call, ';')
-    end
-
-    def array_new_capacity(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes an empty array with room for `cap` items, into which a function of the C API writes.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap')]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_capacity), params), ' {')
-      out.indented do
-        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
-        out.line('if (cap > 0) {')
-        out.indented { alloc_items(out, elem, 'cap') }
-        out.line('}')
-        out.line('return result;')
-      end
-      out.line('}')
     end
 
     def array_from(out, type)
