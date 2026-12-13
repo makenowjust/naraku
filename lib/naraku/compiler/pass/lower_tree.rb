@@ -1065,12 +1065,11 @@ module Naraku
         label_operand(1, [:through, point])
       end
 
-      # The bytes are kept until the next instruction, and a literal's are a view of its node, so they are copied.
       #: (String bytes, bool forward) -> void
       def read_str(bytes, forward)
         @ops_in_block += 1
         if forward
-          @strs << bytes.b
+          @strs << bytes
         else
           flush_strs
           emit(:str_back, @ir.str(bytes), 0, 0)
