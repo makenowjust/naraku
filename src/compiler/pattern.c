@@ -380,7 +380,9 @@ nk_error_t ink_pattern_new(
   nk_parse_result_t** out_result
 ) {
   *out_pattern = NULL;
-  *out_program = NULL;
+  if (out_program != NULL) {
+    *out_program = NULL;
+  }
   set_error(out_error, NK_SUCCESS, 0, 0);
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
@@ -434,6 +436,10 @@ nk_error_t ink_pattern_new(
   }
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
+  if (out_program == NULL) {
+    ink_compiler_free(&compiler);
+    return NK_SUCCESS;
+  }
   ink_compile_options_t compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
   compiled_t compiled = {
     .result = result,
@@ -476,7 +482,9 @@ nk_error_t nk_pattern_new(
   nk_encoding_cache_t* own = encoding_cache == NULL ? nk_encoding_cache_new() : NULL;
   if (encoding_cache == NULL && own == NULL) {
     *out_pattern = NULL;
-    *out_program = NULL;
+    if (out_program != NULL) {
+      *out_program = NULL;
+    }
     set_error(out_error, NK_SUCCESS, 0, 0);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
