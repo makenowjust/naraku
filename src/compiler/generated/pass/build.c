@@ -1722,7 +1722,7 @@ static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* 
   size_t index = i;
   uint32_t min = self->tree->nodes->items[i].lower_bound;
   if (self->optimize) {
-    ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(compiler, arena, self->rewrites, i);
+    ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
     index = repetition.node;
     min = repetition.min;
   }
@@ -1734,19 +1734,13 @@ static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* 
   }
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
-  bool both = self->optimize && !ink_nullable_nullable(self->nullable, child) && min > 0;
-  if (both) {
-    size_t value = ink_builder_subtree_size(self, child);
-    INK_ASSERT(value == 0 || min <= SIZE_MAX / value);
-    both = min * value <= INK_BUILDER_UNROLL_LIMIT;
-  }
-  if (both) {
-    uint64_t value_2 = UINT64_MAX;
+  if (self->optimize && ink_tree_rewrites_unrolled(self->rewrites, child, min)) {
+    uint64_t value = UINT64_MAX;
     if (max == UINT64_MAX) {
-      value_2 = UINT64_MAX;
+      value = UINT64_MAX;
     } else {
       INK_ASSERT((int64_t)(uint32_t)max - min >= 0);
-      value_2 = (uint32_t)((int64_t)(uint32_t)max - min);
+      value = (uint32_t)((int64_t)(uint32_t)max - min);
     }
     ink_builder_task_array_push(
       compiler,
@@ -1756,7 +1750,7 @@ static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* 
         .tag = INK_BUILDER_TASK_REPEAT_REST,
         .as.repeat_rest.node = index,
         .as.repeat_rest.min = 0,
-        .as.repeat_rest.max = value_2,
+        .as.repeat_rest.max = value,
         .as.repeat_rest.greedy = greedy,
         .as.repeat_rest.unrolled = true,
       }
@@ -1789,31 +1783,31 @@ static void ink_builder_repeat_rest(
   }
   INK_ASSERT(node <= SIZE_MAX - 1);
   size_t child = node + 1;
-  bool checks_empty = ink_nullable_nullable(self->nullable, child);
-  // One optional iteration ends the repetition either way, so its contents
-  // may match the empty string.
-  if (self->optimize && !checks_empty && min == 0 && max == UINT64_MAX) {
-    ink_builder_uncounted_loop(compiler, arena, self, child, greedy);
+  uint8_t value = 0;
+  if (self->optimize) {
+    value = ink_tree_rewrites_rest_kind(self->rewrites, child, min, max);
   } else {
-    bool both_2 = self->optimize && min == 0 && max != UINT64_MAX;
-    if (both_2) {
-      bool either = (uint32_t)max == 1;
-      if (!either) {
-        bool both = !checks_empty;
-        if (both) {
-          size_t value = ink_builder_subtree_size(self, child);
-          INK_ASSERT(value == 0 || (uint32_t)max <= SIZE_MAX / value);
-          both = (uint32_t)max * value <= INK_BUILDER_UNROLL_LIMIT;
-        }
-        either = both;
-      }
-      both_2 = either;
-    }
-    if (both_2) {
-      ink_builder_optionals(compiler, arena, self, child, greedy, (uint32_t)max);
-    } else {
-      ink_builder_counted_repeat(compiler, arena, self, child, min, max, greedy, checks_empty);
-    }
+    value = INK_TREE_REWRITES_COUNTED;
+  }
+  switch (value) {
+    case INK_TREE_REWRITES_UNCOUNTED:
+      ink_builder_uncounted_loop(compiler, arena, self, child, greedy);
+      break;
+    case INK_TREE_REWRITES_OPTIONALS:
+      ink_builder_optionals(compiler, arena, self, child, greedy, max == UINT64_MAX ? 0 : (uint32_t)max);
+      break;
+    default:
+      ink_builder_counted_repeat(
+        compiler,
+        arena,
+        self,
+        child,
+        min,
+        max,
+        greedy,
+        ink_nullable_nullable(self->nullable, child)
+      );
+      break;
   }
 }
 

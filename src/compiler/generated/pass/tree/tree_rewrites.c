@@ -3,7 +3,15 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static void ink_tree_rewrites_expand(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t i);
+static void
+ink_tree_rewrites_reduce(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index);
+static uint32_t ink_tree_rewrites_num_copies(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max);
+static uint32_t ink_tree_rewrites_num_rest_copies(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max);
+
 void ink_tree_rewrites_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
   ink_tree_rewrites_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
@@ -14,6 +22,15 @@ void ink_tree_rewrites_init(
   self->enc = enc;
   self->char_sets = char_sets;
   self->nullable = nullable;
+  size_t n = tree->nodes->len;
+  ink_usize_array_fill(compiler, arena, &self->reduced, n, 0);
+  ink_u32_array_fill(compiler, arena, &self->reduced_mins, n, 0);
+  ink_usize_array_fill(compiler, arena, &self->expanded_sizes, n, 0);
+  for (size_t k = 0; k < n; k++) {
+    INK_ASSERT(n >= 1);
+    INK_ASSERT(n - 1 >= k);
+    ink_tree_rewrites_expand(compiler, arena, self, n - 1 - k);
+  }
 }
 
 ink_u8_array_t*
@@ -164,52 +181,148 @@ leave:
   return returned;
 }
 
-ink_tree_rewrites_repetition_t
-ink_tree_rewrites_reduce_nested(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index) {
-  ink_tree_node_array_t* nodes = self->tree->nodes;
-  size_t outer = index;
-  uint32_t min = nodes->items[outer].lower_bound;
-  for (;;) {
-    uint64_t max = nodes->items[outer].upper_bound;
-    if (
-      nodes->items[outer].quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE ||
-      !(max == UINT64_MAX ? min <= 1 : min == 0 && (uint32_t)max == 1)
-    ) {
-      break;
+ink_tree_rewrites_repetition_t ink_tree_rewrites_reduce_nested(ink_tree_rewrites_t* self, size_t index) {
+  return (ink_tree_rewrites_repetition_t){.node = self->reduced.items[index], .min = self->reduced_mins.items[index]};
+}
+
+bool ink_tree_rewrites_unrolled(ink_tree_rewrites_t* self, size_t child, uint32_t min) {
+  bool both = !ink_nullable_nullable(self->nullable, child) && min > 0;
+  if (both) {
+    INK_ASSERT(self->expanded_sizes.items[child] == 0 || min <= SIZE_MAX / self->expanded_sizes.items[child]);
+    both = min * self->expanded_sizes.items[child] <= INK_TREE_REWRITES_UNROLL_LIMIT;
+  }
+  return both;
+}
+
+uint8_t ink_tree_rewrites_rest_kind(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max) {
+  bool checks_empty = ink_nullable_nullable(self->nullable, child);
+  if (!checks_empty && min == 0 && max == UINT64_MAX) {
+    return INK_TREE_REWRITES_UNCOUNTED;
+  }
+  if (!(min == 0 && max != UINT64_MAX)) {
+    return INK_TREE_REWRITES_COUNTED;
+  }
+  // One optional iteration ends the repetition either way, so its contents
+  // may match the empty string.
+  bool either = (uint32_t)max == 1;
+  if (!either) {
+    bool both = !checks_empty;
+    if (both) {
+      INK_ASSERT(
+        self->expanded_sizes.items[child] == 0 || (uint32_t)max <= SIZE_MAX / self->expanded_sizes.items[child]
+      );
+      both = (uint32_t)max * self->expanded_sizes.items[child] <= INK_TREE_REWRITES_UNROLL_LIMIT;
     }
+    either = both;
+  }
+  if (either) {
+    return INK_TREE_REWRITES_OPTIONALS;
+  }
+  return INK_TREE_REWRITES_COUNTED;
+}
+
+static void
+ink_tree_rewrites_expand(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t i) {
+  size_t child = 0;
+  ink_tree_node_t node = self->tree->nodes->items[i];
+  if (node.type == NK_NODE_TYPE_QUANTIFIER) {
+    ink_tree_rewrites_reduce(compiler, arena, self, i);
+    size_t outer = self->reduced.items[i];
     INK_ASSERT(outer <= SIZE_MAX - 1);
-    size_t inner = outer + 1;
-    for (;;) {
-      bool both = nodes->items[inner].type == NK_NODE_TYPE_GROUP;
-      if (both) {
-        INK_ASSERT(inner <= SIZE_MAX - 1);
-        both = nodes->items[inner].subtree_end > inner + 1;
-      }
-      if (!both) {
-        break;
-      }
+    child = outer + 1;
+    uint32_t copies = ink_tree_rewrites_num_copies(
+      self,
+      child,
+      self->reduced_mins.items[i],
+      self->tree->nodes->items[outer].upper_bound
+    );
+    INK_ASSERT(child >= i);
+    INK_ASSERT(self->expanded_sizes.items[child] == 0 || copies <= SIZE_MAX / self->expanded_sizes.items[child]);
+    INK_ASSERT(child - i <= SIZE_MAX - copies * self->expanded_sizes.items[child]);
+    self->expanded_sizes.items[i] = child - i + copies * self->expanded_sizes.items[child];
+    return;
+  }
+  size_t size = 1;
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  child = i + 1;
+  while (child < node.subtree_end) {
+    INK_ASSERT(size <= SIZE_MAX - self->expanded_sizes.items[child]);
+    size += self->expanded_sizes.items[child];
+    child = self->tree->nodes->items[child].subtree_end;
+  }
+  self->expanded_sizes.items[i] = size;
+}
+
+static void
+ink_tree_rewrites_reduce(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index) {
+  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_tree_node_t outer = nodes->items[index];
+  uint32_t min = outer.lower_bound;
+  uint64_t max = outer.upper_bound;
+  self->reduced.items[index] = index;
+  self->reduced_mins.items[index] = min;
+  if (
+    outer.quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE ||
+    !(max == UINT64_MAX ? min <= 1 : min == 0 && (uint32_t)max == 1)
+  ) {
+    return;
+  }
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t inner = index + 1;
+  for (;;) {
+    bool both = nodes->items[inner].type == NK_NODE_TYPE_GROUP;
+    if (both) {
       INK_ASSERT(inner <= SIZE_MAX - 1);
-      inner += 1;
+      both = nodes->items[inner].subtree_end > inner + 1;
     }
-    ink_tree_node_t node = nodes->items[inner];
-    if (
-      node.type != NK_NODE_TYPE_QUANTIFIER || node.quantifier_type != nodes->items[outer].quantifier_type ||
-      node.lower_bound != 1 || node.upper_bound != UINT64_MAX
-    ) {
+    if (!both) {
       break;
     }
     INK_ASSERT(inner <= SIZE_MAX - 1);
-    size_t x = inner + 1;
-    bool either = ink_nullable_nullable(self->nullable, x) || ink_tree_sets_groups(self->tree, x);
-    if (!either) {
-      bool keep_reachable = ink_tree_keep_reachable(compiler, arena, self->tree, x);
-      either = keep_reachable;
-    }
-    if (either) {
-      break;
-    }
-    min = max == UINT64_MAX && min == 1 ? 1 : 0;
-    outer = inner;
+    inner += 1;
   }
-  return (ink_tree_rewrites_repetition_t){.node = outer, .min = min};
+  ink_tree_node_t node = nodes->items[inner];
+  if (
+    node.type != NK_NODE_TYPE_QUANTIFIER || node.quantifier_type != outer.quantifier_type || node.lower_bound != 1 ||
+    node.upper_bound != UINT64_MAX
+  ) {
+    return;
+  }
+  INK_ASSERT(inner <= SIZE_MAX - 1);
+  size_t x = inner + 1;
+  bool either = ink_nullable_nullable(self->nullable, x) || ink_tree_sets_groups(self->tree, x);
+  if (!either) {
+    bool keep_reachable = ink_tree_keep_reachable(compiler, arena, self->tree, x);
+    either = keep_reachable;
+  }
+  if (either) {
+    return;
+  }
+  self->reduced.items[index] = self->reduced.items[inner];
+  self->reduced_mins.items[index] = max == UINT64_MAX && min == 1 ? 1 : 0;
+}
+
+static uint32_t ink_tree_rewrites_num_copies(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max) {
+  if (ink_tree_rewrites_unrolled(self, child, min)) {
+    uint64_t value = UINT64_MAX;
+    if (max == UINT64_MAX) {
+      value = UINT64_MAX;
+    } else {
+      INK_ASSERT((int64_t)(uint32_t)max - min >= 0);
+      value = (uint32_t)((int64_t)(uint32_t)max - min);
+    }
+    int64_t value_2 = (int64_t)min + ink_tree_rewrites_num_rest_copies(self, child, 0, value);
+    INK_ASSERT(value_2 <= UINT32_MAX);
+    return (uint32_t)value_2;
+  }
+  return ink_tree_rewrites_num_rest_copies(self, child, min, max);
+}
+
+static uint32_t ink_tree_rewrites_num_rest_copies(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max) {
+  if (
+    max == UINT64_MAX || ink_tree_rewrites_rest_kind(self, child, min, (uint32_t)max) != INK_TREE_REWRITES_OPTIONALS
+  ) {
+    return 1;
+  }
+  return (uint32_t)max;
 }

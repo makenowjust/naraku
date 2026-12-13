@@ -45,11 +45,13 @@
 
 #define INK_TREE_REWRITES_NEWLINE UINT32_C(0x0A)
 
-/**
- * The most nodes of the contents of a repetition, times its bound, that
- * is unrolled.
- */
-#define INK_BUILDER_UNROLL_LIMIT ((size_t)16)
+#define INK_TREE_REWRITES_UNROLL_LIMIT ((size_t)16)
+
+#define INK_TREE_REWRITES_UNCOUNTED UINT8_C(0)
+
+#define INK_TREE_REWRITES_OPTIONALS UINT8_C(1)
+
+#define INK_TREE_REWRITES_COUNTED UINT8_C(2)
 
 /**
  * A group this small in a subroutine is read in place, not called, as a
@@ -207,12 +209,6 @@
 #define INK_TREE_LOWERING_TERMINATED UINT8_C(1)
 
 #define INK_TREE_LOWERING_BACKWARD UINT8_C(2)
-
-#define INK_TREE_LOWERING_UNCOUNTED UINT8_C(0)
-
-#define INK_TREE_LOWERING_OPTIONALS UINT8_C(1)
-
-#define INK_TREE_LOWERING_COUNTED UINT8_C(2)
 
 #define INK_TREE_LOWERING_MATCH_FRAME ((size_t)0)
 
@@ -3559,6 +3555,9 @@ typedef struct {
   const nk_encoding_t* enc;
   ink_char_sets_t* char_sets;
   ink_nullable_t* nullable;
+  ink_usize_array_t reduced;
+  ink_u32_array_t reduced_mins;
+  ink_usize_array_t expanded_sizes;
 } ink_tree_rewrites_t;
 
 /**
@@ -14130,6 +14129,8 @@ ink_pattern_checks_warning_array_t*
 ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
 
 void ink_tree_rewrites_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
   ink_tree_rewrites_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
@@ -14157,8 +14158,11 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
  * read another `x` reach the same positions in the same order, with the
  * same groups, so the second way fails where the first one failed.
  */
-ink_tree_rewrites_repetition_t
-ink_tree_rewrites_reduce_nested(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index);
+ink_tree_rewrites_repetition_t ink_tree_rewrites_reduce_nested(ink_tree_rewrites_t* self, size_t index);
+
+bool ink_tree_rewrites_unrolled(ink_tree_rewrites_t* self, size_t child, uint32_t min);
+
+uint8_t ink_tree_rewrites_rest_kind(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max);
 
 void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self);
 

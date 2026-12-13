@@ -138,10 +138,6 @@ module Naraku
       TERMINATED = 1 #: u8
       BACKWARD = 2 #: u8
 
-      UNCOUNTED = 0 #: u8
-      OPTIONALS = 1 #: u8
-      COUNTED = 2 #: u8
-
       MATCH_FRAME = 0 #: usize
 
       attr_reader :ir #: IR
@@ -534,7 +530,7 @@ module Naraku
         node = @tree.nodes[index]
         max = node.upper_bound
         child = index + 1
-        if unrolled?(child, min)
+        if @rewrites.unrolled?(child, min)
           facts = rest_facts(child, 0, max.nil? ? nil : max - min, true)
           min.times { facts = prepend(facts, child) }
         else
@@ -546,7 +542,9 @@ module Naraku
       #: (usize child, u32 min, u32? max, bool unrolled) -> Facts
       def rest_facts(child, min, max, unrolled)
         return empty_facts if unrolled && !max.nil? && max.zero?
-        return Facts.new(0, FirstBytes::ANYTHING, true, TERMINATED, 0) if !max.nil? && max.zero? && rest_kind(child, min, max) == OPTIONALS
+        if !max.nil? && max.zero? && @rewrites.rest_kind(child, min, max) == TreeRewrites::OPTIONALS
+          return Facts.new(0, FirstBytes::ANYTHING, true, TERMINATED, 0)
+        end
 
         Facts.new(@own[child], FirstBytes::ANYTHING, false, TERMINATED, 2)
       end
@@ -566,9 +564,6 @@ module Naraku
       #: (usize i) -> bool
       def child?(i) = @tree.nodes[i].subtree_end > i + 1
 
-      #: (usize i) -> usize
-      def subtree_size(i) = @tree.nodes[i].subtree_end - i
-
       #: (usize i) -> void
       def collect_children(i)
         @children.pop until @children.empty?
@@ -577,21 +572,6 @@ module Naraku
           @children << child
           child = @tree.nodes[child].subtree_end
         end
-      end
-
-      #: (usize child, u32 min) -> bool
-      def unrolled?(child, min)
-        !@nullable.nullable?(child) && min.positive? && min * subtree_size(child) <= Builder::UNROLL_LIMIT
-      end
-
-      #: (usize child, u32 min, u32? max) -> u8
-      def rest_kind(child, min, max)
-        checks_empty = @nullable.nullable?(child)
-        return UNCOUNTED if !checks_empty && min.zero? && max.nil?
-        return COUNTED unless min.zero? && !max.nil?
-        return OPTIONALS if max == 1 || (!checks_empty && max * subtree_size(child) <= Builder::UNROLL_LIMIT)
-
-        COUNTED
       end
 
       #: (usize i) -> Array[task]
@@ -1304,7 +1284,7 @@ module Naraku
         after = nxt
         after = begin_atomic(nxt, forward, back) if node.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE
         child = index + 1
-        return repeat_rest(index, min, max, greedy, false, after, forward, back) unless unrolled?(child, min)
+        return repeat_rest(index, min, max, greedy, false, after, forward, back) unless @rewrites.unrolled?(child, min)
 
         frame = new_frame(RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true), after, forward, back)
         min.times { frame = new_frame(Build.new(child), frame, forward, back) }
@@ -1316,9 +1296,9 @@ module Naraku
         return nxt if unrolled && !max.nil? && max.zero?
 
         child = node + 1
-        case rest_kind(child, min, max)
-        when UNCOUNTED then uncounted_loop(child, greedy, nxt, forward, back)
-        when OPTIONALS
+        case @rewrites.rest_kind(child, min, max)
+        when TreeRewrites::UNCOUNTED then uncounted_loop(child, greedy, nxt, forward, back)
+        when TreeRewrites::OPTIONALS
           count = 0 #: u32
           count = max unless max.nil?
           exit_point = new_point(nxt, count.positive? && !@frames[nxt].sure)

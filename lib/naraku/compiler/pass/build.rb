@@ -93,10 +93,6 @@ module Naraku
       #             | Terminate | TerminateAt | GoOn | LeaveRegion | RestoreDir | RepeatRest | OptionalIteration
       #             | AfterAbsence
 
-      # The most nodes of the contents of a repetition, times its bound, that
-      # is unrolled.
-      UNROLL_LIMIT = 16 #: usize
-
       # A group this small in a subroutine is read in place, not called, as a
       # call takes a frame on the stack.
       MAX_NESTED_GROUP_NODES = 16 #: usize
@@ -749,7 +745,7 @@ module Naraku
         greedy = node.quantifier_type != C::QUANTIFIER_TYPE_RELUCTANT
         begin_atomic if node.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE
         child = index + 1
-        if @optimize && !@nullable.nullable?(child) && min.positive? && min * subtree_size(child) <= UNROLL_LIMIT
+        if @optimize && @rewrites.unrolled?(child, min)
           @tasks << RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true)
           min.times { @tasks << Build.new(child) }
         else
@@ -762,15 +758,10 @@ module Naraku
         return if unrolled && !max.nil? && max.zero?
 
         child = node + 1
-        checks_empty = @nullable.nullable?(child)
-        # One optional iteration ends the repetition either way, so its contents
-        # may match the empty string.
-        if @optimize && !checks_empty && min.zero? && max.nil?
-          uncounted_loop(child, greedy)
-        elsif @optimize && min.zero? && !max.nil? && (max == 1 || (!checks_empty && max * subtree_size(child) <= UNROLL_LIMIT))
-          optionals(child, greedy, max)
-        else
-          counted_repeat(child, min, max, greedy, checks_empty)
+        case @optimize ? @rewrites.rest_kind(child, min, max) : TreeRewrites::COUNTED
+        when TreeRewrites::UNCOUNTED then uncounted_loop(child, greedy)
+        when TreeRewrites::OPTIONALS then optionals(child, greedy, max.nil? ? 0 : max)
+        else counted_repeat(child, min, max, greedy, @nullable.nullable?(child))
         end
       end
 
