@@ -595,11 +595,20 @@ class KikyoTest < Minitest::Test
     assert_includes c, "const ink_flat_node_t* node = &nodes->items[i];\n"
     assert_includes c, 'capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, ' \
                        '.len = node->capture_nums_len, .cap = node->capture_nums_len};'
-    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+    _, c = translate(<<~RUBY)
       #: (Internal::flat_node_t node) -> String
       def buf(node) = node[:buf]
+
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> Array[String]
+      def bufs(nodes, i)
+        node = nodes[i]
+        kept = [] #: Array[String]
+        kept << node[:buf]
+        kept
+      end
     RUBY
-    assert_match(/the view of the field buf is kept/, error.message)
+    assert_includes c, 'return ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
+    assert_includes c, 'ink_u8_array_t* buf = ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
   end
 
   def test_integer_types_of_the_enums_of_the_c_api

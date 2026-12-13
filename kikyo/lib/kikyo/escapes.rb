@@ -82,7 +82,7 @@ module Kikyo
       @stages = false
       decl = function.decl
       @self = decl.instance? ? Node.new : nil
-      @ports = function.params.map { Types.arena?(it.type) ? Node.new : nil }
+      @ports = function.params.map { tracked?(it.type) ? Node.new : nil }
       @results = []
       @env = {}.compare_by_identity
       @clears = []
@@ -210,7 +210,7 @@ module Kikyo
     end
 
     def bind(local, nodes)
-      return unless Types.arena?(local.type)
+      return unless tracked?(local.type)
 
       @env[local] = nodes
       (@bound[local] ||= []).concat(nodes)
@@ -411,7 +411,19 @@ module Kikyo
       return [] if ir.nil?
 
       nodes = expression(ir)
-      Types.arena?(ir.type) ? nodes.map(&:find).uniq : []
+      tracked?(ir.type) ? nodes.map(&:find).uniq : []
+    end
+
+    # A view of a field shares the items of C of its base, so the base is kept
+    # wherever the view is: its type is followed with those of the arena.
+    def tracked?(type)
+      case type
+      when Types::Opaque, Types::PointerArray then true
+      when Types::Tuple, Types::Record then Types.arena?(type) || type.types.any? { tracked?(it) }
+      when Types::Optional then tracked?(type.inner)
+      when Types::Union then type.variants.any? { tracked?(it) }
+      else Types.arena?(type)
+      end
     end
 
     def expression(ir)
@@ -448,11 +460,15 @@ module Kikyo
       when IR::Call then call(ir, ir.callee, ir.receiver ? value(ir.receiver) : [@self].compact, ir.args)
       when IR::NewArray, IR::NewMap then allocate(ir)
       when IR::CArrayField
-        value(ir.base)
+        base = value(ir.base)
         nodes = [made(ir)]
         allocate_all(ir, nodes, ir.type)
-        nodes[0].view = "the field #{ir.field}" if ir.view?
+        if ir.view?
+          nodes[0].view = "the field #{ir.field}"
+          part(nodes, :base).each { |slot| base.each { unify(slot, it) } }
+        end
         nodes
+      when IR::CStruct then value(ir.object)
       when IR::FilledArray
         value(ir.size)
         nodes = allocate(ir)
@@ -516,7 +532,7 @@ module Kikyo
         nodes = [made(ir)]
         nodes[0].view = ir.function if ir.function.outputs.any? { %i[view list].include?(it.kind) }
         ir.results.each { allocate_all(ir, nodes, it) }
-        ir.results.any? { Types.arena?(it) } ? nodes : []
+        ir.results.any? { tracked?(it) } ? nodes : []
       when IR::ConstRef
         node = made(ir, dirty: false)
         node.constant = true

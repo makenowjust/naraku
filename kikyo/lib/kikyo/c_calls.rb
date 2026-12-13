@@ -48,12 +48,12 @@ module Kikyo
 
     def call_statement(call) = @out.statement('', call, ';')
 
-    # The view of the items of a field is a struct of the function, which
-    # holds it while the function runs, as nothing keeps the view after it.
+    # The view of the items of a field is a struct of the function unless it
+    # is kept, and then it is allocated where the objects that keep it are.
     def field_view(ir, items, length)
-      raise Error.at(@file.path, ir.node, "the view of the field #{ir.field} is kept in another object or after the method returns") if @escapes_of.kept?(ir)
-
       type = Types.storage(ir.type)
+      return Call.new(array_fn(type, :view), [text('compiler'), arena_for(ir), text(items), text(length)]) if @escapes_of.kept?(ir)
+
       slot = temp_name("#{ir.field}_view")
       @names << slot
       @view_slots << [type.c, slot]

@@ -25,7 +25,8 @@ module Kikyo
       @program = program
       @functions = functions
       @path = path
-      @embedded = EmbeddedFields.new(functions, Escapes.of(functions))
+      @escapes = Escapes.of(functions)
+      @embedded = EmbeddedFields.new(functions, @escapes)
     end
 
     def to_s
@@ -250,7 +251,8 @@ module Kikyo
           when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
           when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
           when IR::Flatten then flattened << Types.storage(ir.array.type)
-          when IR::CCall, IR::CArrayField then c_api_functions(ir, used)
+          when IR::CCall then c_api_functions(ir, used)
+          when IR::CArrayField then field_array_functions(ir, used, @escapes.fetch(function.decl))
           end
         end
       end

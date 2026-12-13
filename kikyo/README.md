@@ -95,6 +95,7 @@ A push of a Struct or a Data made of reads and arithmetic makes room in the arra
 `ink_{T}_array_new_capacity(compiler, arena, n)` makes an empty array with room for `n` items.
 A set of bits given to an array of `uint64_t` of the C API is passed as its words.
 A field `const T* f` of a struct of the C API, followed by `size_t f_len`, is read as an Array (a String of `uint8_t`) that shares the items.
+Such an Array is a struct of the function, unless another object or the caller may keep it; then it is allocated as that object is, and its base (the value of the C API that it is read from) is kept as long as it.
 
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
 

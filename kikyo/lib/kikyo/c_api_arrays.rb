@@ -29,12 +29,13 @@ module Kikyo
       array_of_strings(out, type) if used.include?(:of_strings)
     end
 
-    def c_api_functions(ir, used)
-      if ir.is_a?(IR::CArrayField)
-        used[Types.storage(ir.type)] << :from unless ir.view?
-        return
-      end
+    def field_array_functions(ir, used, escapes)
+      return used[Types.storage(ir.type)] << :from unless ir.view?
 
+      used[Types.storage(ir.type)] << :view if escapes.kept?(ir)
+    end
+
+    def c_api_functions(ir, used)
       bytes = Types.storage(Types::STRING)
       ir.function.inputs.zip(ir.args).each do |input, arg|
         used[bytes] << :at if input.kind == :bytes_end || arg.is_a?(IR::ByteView)
