@@ -679,12 +679,11 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
       } else {
         const nk_char_prop_node_t* char_prop = (const nk_char_prop_node_t*)node;
         nk_prop_name_t prop;
-        err = ink_lookup_prop_name(
+        err = nk_encoding_prop_name_lookup(
           enc,
           char_prop->char_settings.charset_mode,
-          char_prop->class_sets,
-          char_prop->string_escapes,
-          &char_prop->name_buf,
+          char_prop->name_buf.bytes,
+          (size_t)(char_prop->name_buf.bytes_end - char_prop->name_buf.bytes),
           &prop
         );
         if (err == NK_SUCCESS) {
@@ -717,14 +716,14 @@ static void test_strict_char_prop_ascii(const void* arg) {
     CHECK(err == NK_SUCCESS, "encoding %zu: (*unicode_consistent)\\p{Lu}: %d", e, (int)err);
     err = parse_char_prop_with(enc, "(?:(*unicode_consistent)a)\\p{Lu}", false, &ignored);
     CHECK(
-      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN,
+      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "encoding %zu: \\p{Lu} after a group with the switch: %d",
       e,
       (int)err
     );
     err = parse_char_prop_with(enc, "\\p{Lu}", false, &ignored);
     CHECK(
-      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN,
+      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "encoding %zu: \\p{Lu} without the switch: %d",
       e,
       (int)err
@@ -756,55 +755,23 @@ static void test_strict_char_prop_ascii(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-static nk_error_t parse_and_look_up_name(const char* pattern) {
-  nk_parser_options_t options = nk_parser_options_default();
-  options.character_names = true;
-  const nk_encoding_t* enc = &nk_encoding_utf_8;
-  ink_parser_t parser;
-  nk_error_t err = ink_parser_init(
+static nk_error_t compile_name(const char* pattern) {
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.parser_options.character_names = true;
+  nk_pattern_t* compiled = NULL;
+  nk_program_t* program = NULL;
+  nk_error_t err = nk_pattern_new(
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
-    enc,
-    enc->scheme,
+    &nk_encoding_utf_8,
     options,
-    &parser
+    NULL,
+    NULL,
+    &compiled,
+    &program
   );
-  if (err == NK_SUCCESS) {
-    nk_node_t* node = NULL;
-    err = ink_parser_parse(&parser, &node);
-    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
-      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
-      node = concat->children[concat->children_len - 1];
-    }
-    while (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_GROUP) {
-      node = ((const nk_group_node_t*)node)->child;
-    }
-    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CHAR_PROP) {
-      const nk_char_prop_node_t* char_prop = (const nk_char_prop_node_t*)node;
-      nk_prop_name_t prop;
-      err = ink_lookup_prop_name(
-        enc,
-        char_prop->char_settings.charset_mode,
-        char_prop->class_sets,
-        char_prop->string_escapes,
-        &char_prop->name_buf,
-        &prop
-      );
-    } else if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CHAR_NAME) {
-      const nk_char_name_node_t* char_name_node = (const nk_char_name_node_t*)node;
-      nk_char_name_t char_name;
-      err = ink_lookup_char_name(
-        enc,
-        char_name_node->char_settings.charset_mode,
-        char_name_node->string_escapes,
-        &char_name_node->name.name_buf,
-        &char_name
-      );
-    } else if (err == NK_SUCCESS) {
-      err = NK_ERR_PARSER_BUG;
-    }
-  }
-  ink_parser_free(&parser);
+  nk_program_free(program);
+  nk_pattern_free(compiled);
   return err;
 }
 
@@ -826,7 +793,7 @@ static void test_names_of_strings_need_switches(const void* arg) {
     {"\\p{Lu}", NK_SUCCESS},
   };
   for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
-    nk_error_t err = parse_and_look_up_name(CASES[i].pattern);
+    nk_error_t err = compile_name(CASES[i].pattern);
     CHECK(err == CASES[i].error, "%s: %d (expected %d)", CASES[i].pattern, (int)err, (int)CASES[i].error);
   }
 }
@@ -851,7 +818,7 @@ static void test_longest_names(const void* arg) {
       memset(pattern + head_len, '_', padding + extra);
       memcpy(pattern + head_len + padding + extra, NAMES[i].tail, tail_len + 1);
       nk_error_t expected = extra == 0 ? NK_SUCCESS : NAMES[i].error;
-      nk_error_t err = parse_and_look_up_name(pattern);
+      nk_error_t err = compile_name(pattern);
       CHECK(err == expected, "%s: %d (expected %d)", pattern, (int)err, (int)expected);
     }
   }

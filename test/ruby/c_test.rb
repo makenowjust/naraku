@@ -1207,17 +1207,6 @@ class CTest < Minitest::Test
 
   # ---- `Naraku::Internal`, the functions of the internal headers
 
-  def test_internal_lookup_prop_name
-    assert_equal C.prop_name_lookup('Lu'),
-                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu')
-    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN) do
-      Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
-    end
-    assert_raises(ArgumentError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, 2, false, false, 'Lu') }
-    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, nil) }
-    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }
-  end
-
   def test_internal_unicode_is_upper_or_titlecase
     assert Naraku::Internal.unicode_is_upper_or_titlecase(0x41, C::UNICODE_VERSION)
     assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C5, C::UNICODE_VERSION)

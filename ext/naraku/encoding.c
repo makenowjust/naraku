@@ -131,7 +131,7 @@ static VALUE c_encoding_t(VALUE self, VALUE enc) {
 // Character properties
 // ----------------------------------------------------------------------------
 
-VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
+static VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(prop->kind));
   SET(h, "char_prop", UINT2NUM(prop->char_prop));
@@ -265,7 +265,7 @@ static VALUE c_encoding_string_prop_strings(VALUE self, VALUE enc, VALUE m, VALU
 // Names of characters
 // ----------------------------------------------------------------------------
 
-VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
+static VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(char_name->kind));
   SET(h, "codes", naraku_c_codes_new(char_name->codes, char_name->codes_len));
