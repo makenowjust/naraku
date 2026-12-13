@@ -92,15 +92,15 @@ module EngineTreeLoweringTest
   def check(bytes, enc, options)
     result = Naraku.parse(bytes, enc, **options)
     message = [bytes, enc.name, options].inspect
-    tree, = Naraku::Compiler::Tree.of(result.tree)
-    if tree.calls?
+    nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
+    if Naraku::Compiler::FlatNodes.calls?(nodes)
       assert_same_matches(bytes, result, enc, message)
     else
       ir = lowered(bytes, result, enc, false)
       lowered = lowered(bytes, result, enc, true)
       assert_equal canonical(ir), canonical(lowered), message
     end
-    Naraku::Compiler::TreeLowering.lowers?(tree) ? :tree : :ir
+    Naraku::Compiler::TreeLowering.lowers?(nodes, Naraku::Compiler::FlatNodes.groups_of(nodes)) ? :tree : :ir
   rescue Naraku::ParseError, Naraku::Compiler::PatternError
     :error
   end
@@ -128,13 +128,14 @@ module EngineTreeLoweringTest
     end
 
     pipeline = Naraku::Compiler::Pipeline
-    tree, = Naraku::Compiler::Tree.of(result.tree)
-    pipeline.check(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, false)
+    nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
+    exprs = Naraku::Internal.parse_result_flat_class_exprs(result.c_result)
+    pipeline.check(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, false)
     settings = pipeline::Settings.new(optimize: true, fast_compile:, max_nfa_size: result.limits.max_nfa_size,
                                       max_linear_memo_keys_per_char: 512, no_backtrack: false, must_be_memoizable: false,
                                       pattern_length: bytes.bytesize)
-    args = [tree, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]
-    lowered = tree_lowering && pipeline.tree_lowering?(tree, settings) ? pipeline.compile_tree(*args) : pipeline.compile(*args)
+    args = [nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]
+    lowered = tree_lowering && pipeline.tree_lowering?(nodes, settings) ? pipeline.compile_tree(*args) : pipeline.compile(*args)
     Lowered.new(insns: lowered.insns, strs: lowered.strs, fold_strs: lowered.fold_strs, folds: lowered.folds,
                 sets: lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } },
                 group_lists: lowered.group_lists,
