@@ -582,6 +582,18 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return ink_u32_array_from(compiler, arena, encoding_char_name_lookup.codes, encoding_char_name_lookup.codes_len);'
   end
 
+  def test_views_of_the_items_that_fields_point_to
+    _, c = translate(<<~RUBY)
+      #: (Internal::flat_node_t node) -> String
+      def buf(node) = node[:buf]
+
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> Array[u32]
+      def nums(nodes, i) = nodes[i][:capture_nums]
+    RUBY
+    assert_includes c, 'return ink_u8_array_view(compiler, arena, node.buf, node.buf_len);'
+    assert_includes c, 'ink_u32_array_view(compiler, arena, '
+  end
+
   def test_raise_of_a_pattern_error
     _, c = translate(<<~RUBY)
       #: (usize offset) -> void
@@ -1959,6 +1971,8 @@ class KikyoTest < Minitest::Test
         [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
       "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = C.encoding_char_name_lookup(enc, C::CHARSET_COMPAT, name)[:codes_len]\n" =>
         [2, 'the field codes_len of nk_char_name_t is the size of codes, struct[:codes].size'],
+      "#: (Internal::flat_node_t node) -> usize\ndef f(node) = node[:buf_len]\n" =>
+        [2, 'the field buf_len of ink_flat_node_t is the size of buf, struct[:buf].size'],
       "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
         [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],

@@ -40,7 +40,7 @@ module Kikyo
         base = c_struct_pointer(ir.base)
         member = base ? "#{operand(base, PRIMARY)}->" : "#{operand(value(ir.base), PRIMARY)}."
         length = ir.len_field ? "#{member}#{ir.len_field}" : ir.length.to_s
-        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
+        Call.new(array_fn(ir.type, ir.view? ? :view : :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
       end
     end
 

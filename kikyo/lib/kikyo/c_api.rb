@@ -167,6 +167,19 @@ module Kikyo
         Types::Unsupported.new(type.text)
       end
 
+      # `const T* f` and `size_t f_len` after it are the items of an array and their number.
+      def struct_field_type(fields, i)
+        field = fields[i]
+        type = field.type
+        after = fields[i + 1]
+        if type.pointers == 1 && type.const && after&.name == "#{field.name}_len" && after.type.name == 'size_t' &&
+           !after.type.pointer?
+          elem = value_type(type.target)
+          return Types::PointerArray.new(elem, after.name.to_sym) if elem.is_a?(Types::Int) || elem.is_a?(Types::Record)
+        end
+        field_type(type)
+      end
+
       def stem(c) = "ink_#{c.delete_prefix("#{prefix_of(c)}_").delete_suffix('_t')}"
 
       def kikyo_name(c)
@@ -197,7 +210,7 @@ module Kikyo
                                      types: [], docs: struct.fields.map { [] }, doc: [], extern: true, data: false)
           # The record is known before its fields, which may be of it.
           @types[c] = record
-          struct.fields.each { record.types << field_type(it.type) }
+          struct.fields.each_index { record.types << struct_field_type(struct.fields, it) }
           return record
         end
         typedef = @headers.typedef(c) or return nil

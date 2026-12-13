@@ -30,7 +30,7 @@ module Kikyo
     end
 
     def c_api_functions(ir, used)
-      return used[ir.type] << :from if ir.is_a?(IR::CArrayField)
+      return used[Types.storage(ir.type)] << (ir.view? ? :view : :from) if ir.is_a?(IR::CArrayField)
 
       bytes = Types.storage(Types::STRING)
       ir.function.inputs.zip(ir.args).each do |input, arg|

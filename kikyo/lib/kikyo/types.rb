@@ -100,6 +100,11 @@ module Kikyo
       def to_s = "#{elem}[#{length}]"
     end
 
+    # A field of a struct of the C API that points to the items, whose number is the field `len_field`.
+    PointerArray = Data.define(:elem, :len_field) do
+      def to_s = "#{elem}*"
+    end
+
     Unsupported = Data.define(:c) do
       def to_s = c
     end
