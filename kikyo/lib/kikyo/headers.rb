@@ -12,10 +12,6 @@ module Kikyo
 
     INCLUDE_DIR = File.expand_path('../../../include', __dir__)
 
-    UNIT = "#include <naraku/internal/compiler_runtime.h>\n"
-
-    NAME = /\A(?:nk|ink|NK|INK)_\w+\z/
-
     # `name` is nil for a type out of the forms of `TYPE`, as a pointer to a function.
     Type = Data.define(:text, :name, :const, :pointers, :length) do
       def to_s = text
@@ -51,13 +47,15 @@ module Kikyo
 
     Enum = Data.define(:name, :enumerators)
 
-    def self.default = (@default ||= {})[[INCLUDE_DIR, CLANG]] ||= new
+    def self.of(headers, prefixes) = (@cache ||= {})[[headers, prefixes, INCLUDE_DIR, CLANG]] ||= new(headers, prefixes)
 
     attr_reader :functions, :structs, :enums, :typedefs
 
-    def initialize(include_dir = INCLUDE_DIR, clang: CLANG)
+    def initialize(headers, prefixes, include_dir = INCLUDE_DIR, clang: CLANG)
       @include_dir = include_dir
       @clang = clang
+      @unit = headers.map { "#include <#{it}>\n" }.join
+      @name = /\A#{Regexp.union(prefixes.flat_map { [it, it.upcase] })}_\w+\z/
       @functions = {}
       @structs = {}
       @enums = {}
@@ -65,8 +63,8 @@ module Kikyo
       # Names to `[enum, value]`, the enum nil for an enum without a typedef.
       @enumerators = {}
       @enum_lists = {}
-      read_tree(JSON.parse(run(%w[-Xclang -ast-dump=json -fsyntax-only], UNIT)))
-      @macros = run(%w[-E -dM], UNIT).lines.filter_map { it[/\A#define (\w+)(?=[ \n])/, 1] }.grep(NAME).to_h { [it, true] }
+      read_tree(JSON.parse(run(%w[-Xclang -ast-dump=json -fsyntax-only], @unit)))
+      @macros = run(%w[-E -dM], @unit).lines.filter_map { it[/\A#define (\w+)(?=[ \n])/, 1] }.grep(@name).to_h { [it, true] }
       @macro_values = {}
     end
 
@@ -112,7 +110,7 @@ module Kikyo
         end
       end
       # The typedefs, after the enumerators of the enums that they name.
-      decls.select { it['kind'] == 'TypedefDecl' && it['name'].match?(NAME) }.each { read_typedef(it, by_id, complete) }
+      decls.select { it['kind'] == 'TypedefDecl' && it['name'].match?(@name) }.each { read_typedef(it, by_id, complete) }
     end
 
     def read_enumerators(decl)
@@ -141,7 +139,7 @@ module Kikyo
 
     def read_function(decl)
       name = decl['name']
-      return unless name.match?(NAME)
+      return unless name.match?(@name)
 
       return_type = Headers.type(decl.dig('type', 'qualType').to_s[/\A[^(]*/])
       params = decl.fetch('inner', []).select { it['kind'] == 'ParmVarDecl' }.map do |param|
@@ -189,7 +187,7 @@ module Kikyo
 
     # A macro that is not an integer constant fails the whole run, so on a failure each is evaluated alone.
     def evaluate(names)
-      source = UNIT + names.each_with_index.map { |name, i| "enum { kikyo_value_#{i} = (#{name}) };\n" }.join
+      source = @unit + names.each_with_index.map { |name, i| "enum { kikyo_value_#{i} = (#{name}) };\n" }.join
       begin
         out = run(%w[-w -Xclang -ast-dump=json -Xclang -ast-dump-filter=kikyo_value_ -fsyntax-only], source)
       rescue Error

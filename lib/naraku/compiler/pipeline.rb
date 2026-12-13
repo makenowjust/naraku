@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # The stages of the compiler, translated to C so that the order of the
     # stages and of the passes is written once. In C, each stage of Kikyo
-    # (`%a{stage}`) runs in an arena of its own, freed after its result is
+    # (`%a{kikyo:stage}`) runs in an arena of its own, freed after its result is
     # copied out.
     module Pipeline # :nodoc:
       Settings = Struct.new(
@@ -86,7 +86,7 @@ module Naraku
         checks.warnings
       end
 
-      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize,
+      #: %a{kikyo:stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize,
       #   bool inline_calls) -> IR
       def build(tree, enc, encoding_cache, num_captures, optimize, inline_calls)
         names = Names.new(enc)
@@ -103,7 +103,7 @@ module Naraku
       # The lowering, the prefilter and the automata add strings and sets to
       # the IR, in this order.
       #
-      #: %a{stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
+      #: %a{kikyo:stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
       def lower(ir, enc, encoding_cache, settings)
         return lower_fast_compile(ir, enc, encoding_cache, settings) if fast_compile?(settings)
 
@@ -166,7 +166,7 @@ module Naraku
         lowered
       end
 
-      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
+      #: %a{kikyo:stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
       def lower_tree(tree, enc, encoding_cache, num_captures)
         lowering = TreeLowering.new(tree, enc, encoding_cache)
         lowering.lower(num_captures)

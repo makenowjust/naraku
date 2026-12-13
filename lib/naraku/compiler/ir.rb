@@ -10,22 +10,22 @@ module Naraku
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
       #
-      #   %a{fields: min max checks_empty}
+      #   %a{kikyo:fields: min max checks_empty}
       #   type repetition = [u32, u32?, bool]
       #
-      #   %a{fields: positive sets_groups backward}
+      #   %a{kikyo:fields: positive sets_groups backward}
       #   type look = [bool, bool, bool]
       #
-      #   %a{fields: charset_mode kind locale}
+      #   %a{kikyo:fields: charset_mode kind locale}
       #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
       #
-      #   %a{fields: charset_mode case_fold}
+      #   %a{kikyo:fields: charset_mode case_fold}
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
-      #   %a{fields: entry backward}
+      #   %a{kikyo:fields: entry backward}
       #   type shortest_match_contents = [usize, bool]
       #
-      #   %a{fields: set key}
+      #   %a{kikyo:fields: set key}
       #   type builtin_set = [usize, u32]
 
       # @rbs skip

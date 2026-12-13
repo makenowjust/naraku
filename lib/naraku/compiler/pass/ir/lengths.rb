@@ -8,30 +8,30 @@ module Naraku
     # block may be fewer bytes than any matching reads.
     class Lengths # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   %a{fields: min max}
+      #   %a{kikyo:fields: min max}
       #   type length = [usize, usize?]
       #
       #   # The least is `nil` if the block is not reached, and the most if it
       #   # is unbounded or does not reach a match.
-      #   %a{fields: min max}
+      #   %a{kikyo:fields: min max}
       #   type block_distance = [usize?, usize?]
       #
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
-      #   %a{fields: fold_str fold}
+      #   %a{kikyo:fields: fold_str fold}
       #   type folded_str = [usize, usize]
       #
       #   # `bytes` is empty where the encoding has no character of the code.
-      #   %a{fields: len bytes}
+      #   %a{kikyo:fields: len bytes}
       #   type fold_option = [usize, String]
       #
-      #   %a{fields: len min max}
+      #   %a{kikyo:fields: len min max}
       #   type fold_way = [usize, usize, usize]
       #
-      #   %a{fields: dist block}
+      #   %a{kikyo:fields: dist block}
       #   type heap_item = [usize, usize]
       #
-      #   %a{fields: node at}
+      #   %a{kikyo:fields: node at}
       #   type frame = [usize, usize]
 
       # The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.

@@ -235,6 +235,6 @@ module Kikyo
 
     def lvalue_text(lvalue) = lvalue.start_with?('*') ? text(lvalue, UNARY) : text(lvalue)
 
-    def c_base(name) = name.sub(/\A(?:nk|ink)_/, '')
+    def c_base(name) = name.delete_prefix("#{@program.c_api.prefix_of(name)}_")
   end
 end

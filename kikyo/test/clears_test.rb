@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
+require_relative 'c_modules'
 
 class ClearsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
@@ -42,7 +43,7 @@ class ClearsTest < Minitest::Test
   def test_the_arrays_of_tuples
     c = emit(<<~RUBY)
       # @rbs!
-      #   %a{fields: code fresh kept}
+      #   %a{kikyo:fields: code fresh kept}
       #   type entry = [u32, Array[u32], Array[u32]]
 
       #: (Array[u32] a) -> usize
@@ -308,6 +309,7 @@ class ClearsTest < Minitest::Test
       #{indent.call(body, 4)}
           end
         end
+      #{TestSources::C_MODULES.gsub(/^(?=.)/, '  ')}
       end
     RUBY
   end

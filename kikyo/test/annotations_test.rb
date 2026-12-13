@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
+require_relative 'c_modules'
 
 class AnnotationsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
@@ -56,6 +57,18 @@ class AnnotationsTest < Minitest::Test
     refute_includes c, 'fold_of'
   end
 
+  def test_a_module_of_c_named_by_its_annotation
+    _, c = translate(<<~RUBY)
+      # @rbs %a{kikyo:c_header: naraku/internal/charset.h, c_prefix: ink}
+      module Charsets
+      end
+
+      #: (u32 code) -> u8
+      def classes(code) = Charsets.charset_unicode_case_context_classes(code)
+    RUBY
+    assert_includes c, "  return ink_charset_unicode_case_context_classes(code);\n"
+  end
+
   def test_type_variables_replaced_in_the_names_of_the_functions_that_kikyo_writes
     header, c = translate(<<~RUBY)
       #: (usize n) -> Array[u32]
@@ -99,6 +112,24 @@ class AnnotationsTest < Minitest::Test
       "#: %a(kikyo:c: ink_x) %a(kikyo:c: ink_y) () -> u32\ndef g = 0\n" => [2, 'the C of g is one function: %a(kikyo:c: NAME)'],
       "#: [T] (Array[T] a) -> usize\ndef g(a) = a.size\n" => [2, 'g has type variables, which only a method of %a(kikyo:c: NAME) has'],
       "#: %a(inline) () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{inline}'],
+      "#: %a{stage} () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{stage}'],
+      "# @rbs!\n#   %a{bits: 3}\n#   type small = Integer\n" => [3, 'an annotation out of the subset of a type: %a{bits: 3}'],
+      "# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n" =>
+        [3, 'an annotation out of the subset of a type: %a{fields: low high}'],
+      "# @rbs %a{kikyo:c_prefix: ink}\nmodule Api\nend\n" =>
+        [2, 'the module Naraku::Compiler::Sample::Api of C needs its header: %a{kikyo:c_header: PATH, c_prefix: PREFIX}'],
+      "# @rbs %a{kikyo:c_header: naraku.h}\nmodule Api\nend\n" =>
+        [2, 'the module Naraku::Compiler::Sample::Api of C needs the prefix of its names: %a{kikyo:c_header: PATH, c_prefix: PREFIX}'],
+      "# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk, c_suffix: t}\nmodule Api\nend\n" =>
+        [2, 'an annotation out of the subset of a module: %a{kikyo:c_header: naraku.h, c_prefix: nk, c_suffix: t}'],
+      "# @rbs %a{c_header: naraku.h, c_prefix: nk}\nmodule Api\nend\n" =>
+        [2, 'an annotation out of the subset of a module: %a{c_header: naraku.h, c_prefix: nk}'],
+      "# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk} %a{kikyo:c_prefix: ink}\nmodule Api\nend\n" =>
+        [2, 'the module Naraku::Compiler::Sample::Api of C has one c_prefix'],
+      "# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}\nmodule Api\n  X = 1 #: u32\nend\n" =>
+        [2, 'the module Naraku::Compiler::Sample::Api of C has no body'],
+      "# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}\nmodule Api\nend\n\nmodule Api\nend\n" =>
+        [5, 'Naraku::Compiler::Sample::Api is a module of C'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
@@ -122,7 +153,7 @@ class AnnotationsTest < Minitest::Test
       module Naraku
         class Compiler
           # @rbs!
-          #   %a{fields: first last}
+          #   %a{kikyo:fields: first last}
           #   type code_range = [u32, u32]
 
       #{indent.call(RUNTIME, 4)}
@@ -132,6 +163,7 @@ class AnnotationsTest < Minitest::Test
       #{indent.call(body, 6)}
           end
         end
+      #{TestSources::C_MODULES.gsub(/^(?=.)/, '  ')}
       end
     RUBY
   end

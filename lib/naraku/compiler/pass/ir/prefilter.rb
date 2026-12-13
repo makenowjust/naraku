@@ -8,14 +8,14 @@ module Naraku
     # compared exactly, so that the Ruby and the C choose the same prefilter.
     module Prefilter # :nodoc:
       # @rbs!
-      #   %a{fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach}
+      #   %a{kikyo:fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach}
       #   type fields = [u32, u32, u32, u32, u32, u32, Internal::prefilter_flag_t, u32, u32, u32, u32]
       #
       #   # Without the bit of the end.
       #   type byte_set = FirstBytes::byte_set
       #
       #   # `all` is whether the sets are all that an operation reads.
-      #   %a{fields: sets all}
+      #   %a{kikyo:fields: sets all}
       #   type known = [Array[byte_set], bool]
 
       #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> fields
@@ -438,7 +438,7 @@ module Naraku
 
       class Literals
         # @rbs!
-        #   %a{fields: block index prefix}
+        #   %a{kikyo:fields: block index prefix}
         #   type literal_place = [usize, usize, Array[u8]]
 
         MAX_LITERALS = 64 #: usize
@@ -631,7 +631,7 @@ module Naraku
         # @rbs!
         #   type needle_kind = :literal | :sets
         #
-        #   %a{fields: kind str offset offset2 min_distance max_distance}
+        #   %a{kikyo:fields: kind str offset offset2 min_distance max_distance}
         #   type needle_fields = [u32, u32, u32, u32, u32, u32]
         #
         #   type meeting = :assertion | :reading | :neither
@@ -639,7 +639,7 @@ module Naraku
         #   type dot_star = :none | :once | :next_line
         #
         #   # `line` is whether `^` is before the block.
-        #   %a{fields: block line}
+        #   %a{kikyo:fields: block line}
         #   type entered = [usize, bool]
 
         Needle = Data.define(

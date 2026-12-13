@@ -6,10 +6,10 @@ module Naraku
     # and the compiler resolves in the encoding it compiles for.
     class Names # :nodoc:
       # @rbs!
-      #   %a{fields: kind number}
+      #   %a{kikyo:fields: kind number}
       #   type prop_name = [C::prop_name_kind_t, u32]
       #
-      #   %a{fields: kind codes}
+      #   %a{kikyo:fields: kind codes}
       #   type char_name = [C::char_name_kind_t, Array[u32]]
 
       # @rbs @enc: C::Encoding

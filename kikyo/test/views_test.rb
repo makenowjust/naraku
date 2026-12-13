@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
+require_relative 'c_modules'
 
 class ViewsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
@@ -89,7 +90,7 @@ class ViewsTest < Minitest::Test
         n
       end
 
-      #: %a{stage} (Array[u32] a) -> usize
+      #: %a{kikyo:stage} (Array[u32] a) -> usize
       def add(a)
         a << 0
         a.size
@@ -217,6 +218,7 @@ class ViewsTest < Minitest::Test
       #{indent.call(body, 4)}
           end
         end
+      #{TestSources::C_MODULES.gsub(/^(?=.)/, '  ')}
       end
     RUBY
   end

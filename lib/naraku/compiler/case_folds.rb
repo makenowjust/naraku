@@ -6,7 +6,7 @@ module Naraku
     # tables made from it kept for the next nodes.
     class CaseFolds # :nodoc:
       # @rbs!
-      #   %a{fields: case_fold mode}
+      #   %a{kikyo:fields: case_fold mode}
       #   type table_key = [C::case_fold_t, C::charset_mode_t]
 
       # @rbs @enc: C::Encoding

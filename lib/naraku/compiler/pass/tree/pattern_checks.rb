@@ -7,7 +7,7 @@ module Naraku
     # and the warnings of the classes in that encoding.
     class PatternChecks # :nodoc:
       # @rbs!
-      #   %a{fields: warning offset length}
+      #   %a{kikyo:fields: warning offset length}
       #   type warning = [C::warning_t, usize, usize]
 
       # @rbs @tree: Tree

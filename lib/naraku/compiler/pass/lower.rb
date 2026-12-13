@@ -21,33 +21,33 @@ module Naraku
       #               | :loop_before_shortest_match | :call | :return
       #
       #   # Its labels are indices of units of 8 bytes.
-      #   %a{fields: op a b c}
+      #   %a{kikyo:fields: op a b c}
       #   type insn = [opcode, u32, u32, u32]
       #
       #   type label_kind = :block | :stub
       #
-      #   %a{fields: kind index}
+      #   %a{kikyo:fields: kind index}
       #   type label = [label_kind, usize]
       #
-      #   %a{fields: insn operand label}
+      #   %a{kikyo:fields: insn operand label}
       #   type fixup = [usize, usize, label]
       #
-      #   %a{fields: block targets from rest}
+      #   %a{kikyo:fields: block targets from rest}
       #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
       #
-      #   %a{fields: op operand body exit}
+      #   %a{kikyo:fields: op operand body exit}
       #   type char_loop = [opcode, usize, usize, usize]
       #
-      #   %a{fields: insn block}
+      #   %a{kikyo:fields: insn block}
       #   type memoized = [usize, usize]
       #
-      #   %a{fields: dep_begin num_deps look_end captures}
+      #   %a{kikyo:fields: dep_begin num_deps look_end captures}
       #   type memo_location = [usize, usize, usize?, bool]
       #
-      #   %a{fields: first rest}
+      #   %a{kikyo:fields: first rest}
       #   type peek_ways = [FirstBytes::byte_set, FirstBytes::byte_set]
       #
-      #   %a{fields: locations deps linear}
+      #   %a{kikyo:fields: locations deps linear}
       #   type memoization = [Array[memo_location], Array[MemoLocations::dep], bool]
 
       MAX_MEMO_KEYS = (1 << 32) - 1 #: u64
