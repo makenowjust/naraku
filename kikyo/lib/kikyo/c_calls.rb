@@ -40,11 +40,27 @@ module Kikyo
         base = c_struct_pointer(ir.base)
         member = base ? "#{operand(base, PRIMARY)}->" : dot(value(ir.base))
         length = ir.len_field ? "#{member}#{ir.len_field}" : ir.length.to_s
-        Call.new(array_fn(ir.type, ir.view? ? :view : :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
+        return field_view(ir, "#{member}#{ir.field}", length) if ir.view?
+
+        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
       end
     end
 
     def call_statement(call) = @out.statement('', call, ';')
+
+    # The view of the items of a field is a struct of the function, which
+    # holds it while the function runs, as nothing keeps the view after it.
+    def field_view(ir, items, length)
+      raise Error.at(@file.path, ir.node, "the view of the field #{ir.field} is kept in another object or after the method returns") if @escapes_of.kept?(ir)
+
+      type = Types.storage(ir.type)
+      slot = temp_name("#{ir.field}_view")
+      @names << slot
+      @view_slots << [type.c, slot]
+      elem = Types.c_value(type.elem)
+      @out.line("#{slot} = (#{type.c}){.items = (#{elem}*)#{items}, .len = #{length}, .cap = #{length}};")
+      Address.new(slot)
+    end
 
     # A Struct that the callee takes as a pointer is passed as that of the
     # parameter or the local, or of a copy.

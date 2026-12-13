@@ -19,7 +19,7 @@ module Kikyo
     # A class of objects. Only its root (`find`) has `parts`. `dirty` is
     # whether one of them may be allocated or grown in `arena`.
     class Node
-      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view, :frozen
+      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view, :frozen, :stored
       attr_reader :parts
 
       def initialize(dirty: false, constant: false)
@@ -94,6 +94,9 @@ module Kikyo
       @summary = summarize(@ports)
       @scratch = @places.each_key.any? { arena_of(it) == 'scratch' }
     end
+
+    # Whether an object that `ir` makes may be in another object or be reachable after the function returns.
+    def kept?(ir) = (@places[ir] || []).any? { it.find.escapes || it.find.stored }
 
     def arena_of(ir)
       nodes = @places[ir] or return 'arena'
@@ -175,6 +178,7 @@ module Kikyo
       left.written ||= right.written
       left.view ||= right.view
       left.frozen ||= right.frozen
+      left.stored ||= right.stored
       right.parts.each do |key, part|
         left = left.find
         left.parts[key] = left.parts.key?(key) ? unify(left.parts[key], part) : part
@@ -193,7 +197,7 @@ module Kikyo
     end
 
     def store(nodes, key, values)
-      part(nodes, key).each { |slot| values.each { unify(slot, it) } }
+      part(nodes, key).each { |slot| values.each { unify(slot, it).stored = true } }
     end
 
     def made(ir, key = nil, dirty: true)
@@ -447,6 +451,7 @@ module Kikyo
         value(ir.base)
         nodes = [made(ir)]
         allocate_all(ir, nodes, ir.type)
+        nodes[0].view = "the field #{ir.field}" if ir.view?
         nodes
       when IR::FilledArray
         value(ir.size)

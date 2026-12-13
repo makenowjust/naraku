@@ -4374,18 +4374,6 @@ ink_u8_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const uint8_t* i
 }
 
 /**
- * Makes an array that shares the `len` items at `items`, which are not written.
- */
-static inline ink_u8_array_t*
-ink_u8_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const uint8_t* items, size_t len) {
-  ink_u8_array_t* result = ink_u8_array_new(compiler, arena);
-  result->items = (uint8_t*)items;
-  result->len = len;
-  result->cap = len;
-  return result;
-}
-
-/**
  * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
  */
 static inline void

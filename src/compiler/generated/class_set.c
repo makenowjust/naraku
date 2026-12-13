@@ -765,6 +765,8 @@ static void
 ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_reader_t* self, size_t e) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t name_view;
+  ink_u8_array_t name_view_2;
   const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
@@ -795,7 +797,8 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
     }
     case NK_CLASS_EXPR_CHAR_PROP:
     {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name = &name_view;
       ink_names_prop_name_t prop_name = ink_names_prop(
         compiler,
         arena,
@@ -822,7 +825,8 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
     }
     case NK_CLASS_EXPR_CHAR_NAME:
     {
-      ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view_2 = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name_2 = &name_view_2;
       ink_names_char_name_t char_name = ink_names_char_name(
         compiler,
         arena,
@@ -876,6 +880,7 @@ static ink_u32_array_t* ink_class_set_reader_string_codes(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* returned = NULL;
+  ink_u8_array_t name_view;
   ink_u32_array_t* codes = ink_u32_array_new(compiler, arena);
   INK_ASSERT(e <= SIZE_MAX - 1);
   size_t child = e + 1;
@@ -884,7 +889,8 @@ static ink_u32_array_t* ink_class_set_reader_string_codes(
     if (expr->type == NK_CLASS_EXPR_CODE) {
       ink_u32_array_push(compiler, arena, codes, expr->code);
     } else {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name = &name_view;
       ink_names_char_name_t char_name = ink_names_char_name(
         compiler,
         scratch,

@@ -165,9 +165,11 @@ ink_tree_reads_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
+  ink_u8_array_t name_view;
   const ink_flat_node_t* node = &self->nodes->items[i];
   const ink_flat_class_expr_t* expr = &self->exprs->items[node->expr];
-  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+  name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+  ink_u8_array_t* name = &name_view;
   ink_names_char_name_t char_name = ink_names_char_name(
     compiler,
     scratch,

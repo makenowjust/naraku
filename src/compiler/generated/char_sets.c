@@ -349,6 +349,8 @@ void ink_char_sets_check_names(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t name_view;
+  ink_u8_array_t name_view_2;
   const ink_flat_node_t* node = &self->nodes->items[i];
   nk_charset_mode_t mode = node->charset_mode;
   bool string_escapes = node->string_escapes;
@@ -358,7 +360,8 @@ void ink_char_sets_check_names(
     switch (expr->type) {
       case NK_CLASS_EXPR_CHAR_PROP:
       {
-        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+        name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+        ink_u8_array_t* name = &name_view;
         ink_names_prop(
           compiler,
           arena,
@@ -374,7 +377,8 @@ void ink_char_sets_check_names(
       }
       case NK_CLASS_EXPR_CHAR_NAME:
       {
-        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+        name_view_2 = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+        ink_u8_array_t* name_2 = &name_view_2;
         ink_names_char_name(
           compiler,
           scratch,
@@ -829,12 +833,14 @@ static uint32_t ink_char_sets_range_end(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   uint32_t returned = 0;
+  ink_u8_array_t name_view;
   const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   if (expr->type != NK_CLASS_EXPR_CHAR_NAME) {
     returned = expr->code;
     goto leave;
   }
-  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+  name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+  ink_u8_array_t* name = &name_view;
   returned =
     ink_names_range_end(compiler, arena, self->names, name, expr->name_offset, expr->name_length, mode, string_escapes);
 leave:
@@ -1301,11 +1307,14 @@ static ink_u32_array_array_t* ink_char_sets_string_codes(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
+  ink_u8_array_t name_view;
+  ink_u8_array_t name_view_2;
   const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   switch (expr->type) {
     case NK_CLASS_EXPR_CHAR_NAME:
     {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name = &name_view;
       ink_names_char_name_t char_name =
         ink_names_char_name(compiler, arena, self->names, name, expr->name_offset, expr->name_length, mode, true);
       nk_char_name_kind_t kind = char_name.kind;
@@ -1331,7 +1340,8 @@ static ink_u32_array_array_t* ink_char_sets_string_codes(
         if (item->type == NK_CLASS_EXPR_CODE) {
           ink_u32_array_push(compiler, arena, string, item->code);
         } else {
-          ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, item->name, item->name_len);
+          name_view_2 = (ink_u8_array_t){.items = (uint8_t*)item->name, .len = item->name_len, .cap = item->name_len};
+          ink_u8_array_t* name_2 = &name_view_2;
           ink_names_char_name_t char_name_2 = ink_names_char_name(
             compiler,
             scratch,
@@ -1506,6 +1516,8 @@ static ink_range_array_t* ink_char_sets_of_item(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
+  ink_u8_array_t name_view;
+  ink_u8_array_t name_view_2;
   const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
@@ -1536,7 +1548,8 @@ static ink_range_array_t* ink_char_sets_of_item(
       goto leave;
     case NK_CLASS_EXPR_CHAR_PROP:
     {
-      ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name = &name_view;
       ink_names_prop_name_t prop_name = ink_names_prop(
         compiler,
         arena,
@@ -1566,7 +1579,8 @@ static ink_range_array_t* ink_char_sets_of_item(
     case NK_CLASS_EXPR_CHAR_NAME:
     {
       // A named character sequence is a string.
-      ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+      name_view_2 = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+      ink_u8_array_t* name_2 = &name_view_2;
       ink_names_char_name_t char_name = ink_names_char_name(
         compiler,
         scratch,
@@ -1613,12 +1627,14 @@ static ink_range_array_t* ink_char_sets_written_item(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
+  ink_u8_array_t name_view;
   const ink_flat_class_expr_t* expr = &self->exprs->items[e];
   if (expr->type != NK_CLASS_EXPR_CHAR_PROP) {
     returned = ink_char_sets_of_item(compiler, arena, self, e, mode, string_escapes, true, false);
     goto leave;
   }
-  ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+  name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+  ink_u8_array_t* name = &name_view;
   ink_names_prop_name_t prop_name = ink_names_prop(
     compiler,
     arena,

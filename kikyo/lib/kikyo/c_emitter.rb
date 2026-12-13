@@ -81,6 +81,7 @@ module Kikyo
       @loop_indices = []
       @gotos = 0
       @pointer_locals = {}.compare_by_identity
+      @view_slots = []
       @record_pointers = record_pointers(function)
       @record_pointers.each_key { @pointer_locals[it] = true }
     end
@@ -110,6 +111,8 @@ module Kikyo
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
         out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
         enter_scratch(out) if @releases
+        # A slot may be unused, as the lines of a condition made again for an `else` are dropped.
+        @view_slots.each { |c, slot| out.line("#{c} #{slot};") if body.any? { it.match?(/\b#{slot}\b/) } }
         out.add(body)
       end
       out.line('}')

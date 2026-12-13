@@ -584,14 +584,22 @@ class KikyoTest < Minitest::Test
 
   def test_views_of_the_items_that_fields_point_to
     _, c = translate(<<~RUBY)
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> u32
+      def first_num(nodes, i)
+        node = nodes[i]
+        nums = node[:capture_nums]
+        nums.empty? ? 0 : nums[0]
+      end
+    RUBY
+    assert_includes c, "  ink_u32_array_t capture_nums_view;\n"
+    assert_includes c, "const ink_flat_node_t* node = &nodes->items[i];\n"
+    assert_includes c, 'capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, ' \
+                       '.len = node->capture_nums_len, .cap = node->capture_nums_len};'
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
       #: (Internal::flat_node_t node) -> String
       def buf(node) = node[:buf]
-
-      #: (Array[Internal::flat_node_t] nodes, usize i) -> Array[u32]
-      def nums(nodes, i) = nodes[i][:capture_nums]
     RUBY
-    assert_includes c, 'return ink_u8_array_view(compiler, arena, node.buf, node.buf_len);'
-    assert_includes c, 'ink_u32_array_view(compiler, arena, '
+    assert_match(/the view of the field buf is kept/, error.message)
   end
 
   def test_raise_of_a_pattern_error

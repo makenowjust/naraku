@@ -116,6 +116,8 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* returned = NULL;
+  ink_u8_array_t buf_view;
+  ink_u8_array_t buf_view_3;
   ink_flat_node_array_t* nodes = self->nodes;
   size_t i = index;
   while (nodes->items[i].type == NK_NODE_TYPE_GROUP) {
@@ -135,12 +137,14 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
         returned = NULL;
         goto leave;
       }
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+      buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+      ink_u8_array_t* buf = &buf_view;
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, buf->items, buf->len);
       ink_range_array_t* value = NULL;
       bool both = char_.status == NK_CHAR_VALID;
       if (both) {
-        ink_u8_array_t* buf_2 = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+        buf_view_3 = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+        ink_u8_array_t* buf_2 = &buf_view_3;
         both = char_.len == buf_2->len;
       }
       if (both) {

@@ -171,6 +171,8 @@ static void ink_pattern_checks_check_recursion(
 static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t name_view;
+  ink_u8_array_t name_view_2;
   const ink_flat_class_expr_t* expr = NULL;
   for (size_t i = 0; i < self->nodes->len; i++) {
     const ink_flat_node_t* node = &self->nodes->items[i];
@@ -178,7 +180,8 @@ static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t
       case NK_NODE_TYPE_CHAR_PROP:
       {
         expr = &self->exprs->items[node->expr];
-        ink_u8_array_t* name = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+        name_view = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+        ink_u8_array_t* name = &name_view;
         ink_names_prop(
           compiler,
           arena,
@@ -195,7 +198,8 @@ static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t
       case NK_NODE_TYPE_CHAR_NAME:
       {
         expr = &self->exprs->items[node->expr];
-        ink_u8_array_t* name_2 = ink_u8_array_view(compiler, scratch, expr->name, expr->name_len);
+        name_view_2 = (ink_u8_array_t){.items = (uint8_t*)expr->name, .len = expr->name_len, .cap = expr->name_len};
+        ink_u8_array_t* name_2 = &name_view_2;
         ink_names_char_name(
           compiler,
           scratch,

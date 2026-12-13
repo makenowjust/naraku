@@ -403,11 +403,13 @@ ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* se
 static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t buf_view;
   const ink_flat_node_t* node = &self->nodes->items[i];
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+      buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+      ink_u8_array_t* buf = &buf_view;
       ink_builder_build_literal(compiler, arena, self, i, buf);
       break;
     }
@@ -1441,9 +1443,11 @@ static void ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* are
 static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u32_array_t capture_nums_view;
   size_t fold = 0;
   const ink_flat_node_t* node = &self->nodes->items[i];
-  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
+  capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+  ink_u32_array_t* capture_nums = &capture_nums_view;
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
   if (node->has_depth) {
@@ -1532,10 +1536,12 @@ static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i) {
 static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u32_array_t capture_nums_view;
   const ink_flat_node_t* node = &self->nodes->items[i];
   size_t yes = ink_ir_new_block(compiler, arena, self->ir);
   size_t check = self->block;
-  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
+  capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+  ink_u32_array_t* capture_nums = &capture_nums_view;
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   for (size_t j = 0; j < descending->len; j++) {
     uint32_t num = descending->items[j];

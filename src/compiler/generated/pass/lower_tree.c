@@ -835,11 +835,13 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
+  ink_u8_array_t buf_view;
   const ink_flat_node_t* node = &self->nodes->items[i];
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+      buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+      ink_u8_array_t* buf = &buf_view;
       returned = ink_tree_lowering_literal_facts(compiler, arena, self, i, buf);
       goto leave;
     }
@@ -1568,6 +1570,7 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t returned = SIZE_MAX;
+  ink_u8_array_t buf_view;
   if (!(self->ops.items[x] == 1 && self->terms.items[x] == INK_TREE_LOWERING_PURE)) {
     returned = SIZE_MAX;
     goto leave;
@@ -1627,7 +1630,8 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       {
         ink_u8_array_t* bytes = NULL;
         if (node->type == NK_NODE_TYPE_LITERAL) {
-          bytes = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+          buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+          bytes = &buf_view;
         } else {
           bytes = self->strings.items[i];
         }
@@ -2228,6 +2232,9 @@ ink_tree_lowering_jump(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
   );
 }
 
+/**
+ * The bytes are kept until the next instruction, and a literal's are a view of its node, so they are copied.
+ */
 static void ink_tree_lowering_read_str(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -2238,7 +2245,8 @@ static void ink_tree_lowering_read_str(
   INK_ASSERT(self->ops_in_block <= SIZE_MAX - 1);
   self->ops_in_block += 1;
   if (forward) {
-    ink_u8_array_array_push(compiler, arena, &self->strs, bytes);
+    ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, bytes);
+    ink_u8_array_array_push(compiler, arena, &self->strs, copy);
   } else {
     ink_tree_lowering_flush_strs(compiler, arena, self);
     size_t str = ink_ir_str(compiler, arena, self->ir, bytes);
@@ -2467,23 +2475,31 @@ static size_t ink_tree_lowering_build(
   bool forward,
   bool back
 ) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t returned = SIZE_MAX;
+  ink_u8_array_t buf_view;
   const ink_flat_node_t* node = &self->nodes->items[i];
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      ink_u8_array_t* buf = ink_u8_array_view(compiler, arena, node->buf, node->buf_len);
+      buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+      ink_u8_array_t* buf = &buf_view;
       ink_tree_lowering_build_literal(compiler, arena, self, i, buf, forward);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     }
     case NK_NODE_TYPE_CHAR_NAME:
       ink_tree_lowering_build_literal(compiler, arena, self, i, self->strings.items[i], forward);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_CHAR_TYPE:
       ink_tree_lowering_read_set(compiler, arena, self, self->ranges.items[i], forward);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
       if (self->sequences.items[i]->len != 0) {
@@ -2497,11 +2513,13 @@ static size_t ink_tree_lowering_build(
           true,
           forward
         );
-        return ink_tree_lowering_push_ways(compiler, arena, self, sequence_ways, nxt, forward, back);
+        returned = ink_tree_lowering_push_ways(compiler, arena, self, sequence_ways, nxt, forward, back);
+        goto leave;
       }
       ink_tree_lowering_read_set(compiler, arena, self, self->ranges.items[i], forward);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_DOT:
       if (node->allows_newline) {
         ink_tree_lowering_emit_op(
@@ -2525,7 +2543,8 @@ static size_t ink_tree_lowering_build(
         );
       }
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
       ink_tree_lowering_emit_op(
         compiler,
@@ -2537,13 +2556,17 @@ static size_t ink_tree_lowering_build(
         0
       );
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_NEWLINE:
-      return ink_tree_lowering_build_newline(compiler, arena, self, nxt, forward, back);
+      returned = ink_tree_lowering_build_newline(compiler, arena, self, nxt, forward, back);
+      goto leave;
     case NK_NODE_TYPE_ASSERTION:
-      return ink_tree_lowering_build_assertion(compiler, arena, self, i, nxt, back);
+      returned = ink_tree_lowering_build_assertion(compiler, arena, self, i, nxt, back);
+      goto leave;
     case NK_NODE_TYPE_QUANTIFIER:
-      return ink_tree_lowering_build_quantifier(compiler, arena, self, i, nxt, forward, back);
+      returned = ink_tree_lowering_build_quantifier(compiler, arena, self, i, nxt, forward, back);
+      goto leave;
     case NK_NODE_TYPE_CAPTURE:
     {
       if (ink_tree_lowering_nested_call(self, i)) {
@@ -2551,12 +2574,14 @@ static size_t ink_tree_lowering_build(
           ink_tree_lowering_call_subroutine(compiler, arena, self, node->capture_num, nxt, forward);
         size_t value = call_subroutine;
         INK_ASSERT(value != SIZE_MAX);
-        return value;
+        returned = value;
+        goto leave;
       }
       size_t build_capture = ink_tree_lowering_build_capture(compiler, arena, self, i, nxt, forward, back);
       size_t value_2 = build_capture;
       INK_ASSERT(value_2 != SIZE_MAX);
-      return value_2;
+      returned = value_2;
+      goto leave;
     }
     case NK_NODE_TYPE_GROUP:
     {
@@ -2579,7 +2604,8 @@ static size_t ink_tree_lowering_build(
         INK_ASSERT(nxt != SIZE_MAX);
         value_3 = nxt;
       }
-      return value_3;
+      returned = value_3;
+      goto leave;
     }
     case NK_NODE_TYPE_ATOMIC:
     {
@@ -2603,24 +2629,28 @@ static size_t ink_tree_lowering_build(
         INK_ASSERT(after != SIZE_MAX);
         value_5 = after;
       }
-      return value_5;
+      returned = value_5;
+      goto leave;
     }
     case NK_NODE_TYPE_BACK_REF:
       ink_tree_lowering_build_back_ref(compiler, arena, self, i, forward);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_CALL:
     {
       size_t call_subroutine_2 =
         ink_tree_lowering_call_subroutine(compiler, arena, self, node->capture_num, nxt, forward);
       size_t value_7 = call_subroutine_2;
       INK_ASSERT(value_7 != SIZE_MAX);
-      return value_7;
+      returned = value_7;
+      goto leave;
     }
     case NK_NODE_TYPE_KEEP:
       ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_KEEP, 0, 0, 0);
       INK_ASSERT(nxt != SIZE_MAX);
-      return nxt;
+      returned = nxt;
+      goto leave;
     case NK_NODE_TYPE_CONCAT:
     {
       ink_tree_lowering_collect_children(compiler, arena, self, i);
@@ -2648,14 +2678,19 @@ static size_t ink_tree_lowering_build(
         );
       }
       INK_ASSERT(frame != SIZE_MAX);
-      return frame;
+      returned = frame;
+      goto leave;
     }
     default:
     {
       ink_tree_lowering_task_array_t* alt_ways = ink_tree_lowering_alt_ways(compiler, arena, self, i);
-      return ink_tree_lowering_push_ways(compiler, arena, self, alt_ways, nxt, forward, back);
+      returned = ink_tree_lowering_push_ways(compiler, arena, self, alt_ways, nxt, forward, back);
+      goto leave;
     }
   }
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static size_t ink_tree_lowering_build_newline(
@@ -2714,6 +2749,8 @@ static void ink_tree_lowering_build_folded_literal(
   size_t i,
   bool forward
 ) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* parts = self->literal_parts.items[i];
   for (size_t k = 0, count = parts->len; k < count; k++) {
     ink_u32_array_t* part = NULL;
@@ -2728,10 +2765,11 @@ static void ink_tree_lowering_build_folded_literal(
     if (folded_from_others) {
       ink_tree_lowering_read_fold_str(compiler, arena, self, part, i, forward);
     } else {
-      ink_u8_array_t* encode_all = ink_tree_reads_encode_all(compiler, arena, self->reads, part);
+      ink_u8_array_t* encode_all = ink_tree_reads_encode_all(compiler, scratch, self->reads, part);
       ink_tree_lowering_read_str(compiler, arena, self, encode_all, forward);
     }
   }
+  ink_arena_release(scratch, scratch_mark);
 }
 
 static size_t ink_tree_lowering_begin_atomic(
@@ -2806,9 +2844,11 @@ static void ink_tree_lowering_build_back_ref(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u32_array_t capture_nums_view;
   size_t fold = 0;
   const ink_flat_node_t* node = &self->nodes->items[i];
-  ink_u32_array_t* capture_nums = ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
+  capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+  ink_u32_array_t* capture_nums = &capture_nums_view;
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
   if (node->has_depth) {

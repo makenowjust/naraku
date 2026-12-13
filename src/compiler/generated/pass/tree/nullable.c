@@ -56,6 +56,8 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
+  ink_u8_array_t buf_view;
+  ink_u32_array_t capture_nums_view;
   ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* nullable = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
   for (size_t k = 0, count = nodes->len; k < count; k++) {
@@ -69,7 +71,8 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
     switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
       {
-        ink_u8_array_t* buf = ink_u8_array_view(compiler, scratch, node->buf, node->buf_len);
+        buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+        ink_u8_array_t* buf = &buf_view;
         nullable->items[i] = buf->len == 0;
         break;
       }
@@ -84,8 +87,8 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
       case NK_NODE_TYPE_BACK_REF:
       {
         nullable->items[i] = false;
-        ink_u32_array_t* capture_nums =
-          ink_u32_array_view(compiler, scratch, node->capture_nums, node->capture_nums_len);
+        capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+        ink_u32_array_t* capture_nums = &capture_nums_view;
         for (size_t j = 0; j < capture_nums->len; j++) {
           uint32_t item = capture_nums->items[j];
           if (self->nullable_groups.items[item]) {
