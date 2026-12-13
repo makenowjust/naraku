@@ -1306,6 +1306,7 @@ static VALUE build_body(VALUE arg) {
     enc,
     parsed->call.encoding_cache,
     parsed->parser->num_capture_groups,
+    optimize,
     optimize
   );
   VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents.len);

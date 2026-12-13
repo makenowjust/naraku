@@ -1041,7 +1041,7 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     begin
-      ir = Pipeline.build(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, num_captures, optimize)
+      ir = Pipeline.build(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, num_captures, optimize, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
         C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
