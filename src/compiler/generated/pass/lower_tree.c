@@ -100,7 +100,7 @@ ink_tree_lowering_place(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_l
 static size_t
 ink_tree_lowering_enter(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point);
 static void ink_tree_lowering_lay_out_pending(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
-static void ink_tree_lowering_lay_out_subroutine(
+static void ink_tree_lowering_begin_subroutine(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
@@ -596,11 +596,14 @@ void ink_tree_lowering_lower(
   );
   size_t new_point = ink_tree_lowering_new_point(compiler, arena, self, new_frame, false);
   ink_usize_array_push(compiler, arena, &self->pending, new_point);
-  ink_tree_lowering_lay_out_pending(compiler, arena, self);
-  self->in_subroutine = true;
   size_t k = 0;
-  while (k < self->subroutines.len) {
-    ink_tree_lowering_lay_out_subroutine(compiler, arena, self, k);
+  for (;;) {
+    ink_tree_lowering_lay_out_pending(compiler, arena, self);
+    if (k == self->subroutines.len) {
+      break;
+    }
+    self->in_subroutine = true;
+    ink_tree_lowering_begin_subroutine(compiler, arena, self, k);
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
   }
@@ -637,17 +640,8 @@ void ink_tree_lowering_lower(
  * for each group on a way of calls.
  */
 static void ink_tree_lowering_analyze(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self) {
-  size_t n = self->tree->nodes->len;
   if (self->call_roots.len == 0) {
-    for (size_t k = 0; k < n; k++) {
-      INK_ASSERT(n >= 1);
-      INK_ASSERT(n - 1 >= k);
-      INK_ASSERT(n >= 1);
-      INK_ASSERT(n - 1 >= k);
-      ink_tree_lowering_facts_t facts_of = ink_tree_lowering_facts_of(compiler, arena, self, n - 1 - k);
-      ink_tree_lowering_facts_t facts = facts_of;
-      ink_tree_lowering_store(self, n - 1 - k, &facts);
-    }
+    ink_tree_lowering_analyze_subtree(compiler, arena, self, 0);
     return;
   }
   for (;;) {
@@ -674,7 +668,7 @@ static void ink_tree_lowering_analyze_subtree(
     INK_ASSERT(i >= 1);
     i -= 1;
     if (
-      self->analyzed.items[i] &&
+      self->analyzed.len != 0 && self->analyzed.items[i] &&
       self->calls_before.items[self->tree->nodes->items[i].subtree_end] == self->calls_before.items[i]
     ) {
       continue;
@@ -682,7 +676,9 @@ static void ink_tree_lowering_analyze_subtree(
     ink_tree_lowering_facts_t facts_of = ink_tree_lowering_facts_of(compiler, arena, self, i);
     ink_tree_lowering_facts_t facts = facts_of;
     ink_tree_lowering_store(self, i, &facts);
-    self->analyzed.items[i] = true;
+    if (self->analyzed.len != 0) {
+      self->analyzed.items[i] = true;
+    }
   }
 }
 
@@ -1879,7 +1875,7 @@ static void ink_tree_lowering_lay_out_pending(ink_compiler_t* compiler, ink_aren
  * The group is after a MEMO that only the calls of a group called more
  * than once go through.
  */
-static void ink_tree_lowering_lay_out_subroutine(
+static void ink_tree_lowering_begin_subroutine(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
@@ -1912,7 +1908,6 @@ static void ink_tree_lowering_lay_out_subroutine(
   ink_usize_array_push(compiler, arena, &self->subroutine_entries, entry);
   ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
   ink_usize_array_push(compiler, arena, &self->pending, entry);
-  ink_tree_lowering_lay_out_pending(compiler, arena, self);
 }
 
 static bool ink_tree_lowering_nested_call(ink_tree_lowering_t* self, size_t i) {
@@ -2370,7 +2365,18 @@ ink_tree_lowering_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
         INK_ASSERT(value != SIZE_MAX);
         return value;
       }
-      return ink_tree_lowering_build(compiler, arena, self, task.as.subroutine.node, nxt, forward, back);
+      size_t new_frame = ink_tree_lowering_new_frame(
+        compiler,
+        arena,
+        self,
+        (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_BUILD, .as.build.node = task.as.subroutine.node},
+        nxt,
+        forward,
+        back
+      );
+      size_t value_2 = new_frame;
+      INK_ASSERT(value_2 != SIZE_MAX);
+      return value_2;
     }
     case INK_TREE_LOWERING_TASK_RETURN:
       ink_tree_lowering_flush_strs(compiler, arena, self);

@@ -325,11 +325,13 @@ module Naraku
         analyze
         @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
-        lay_out_pending
-        @in_subroutine = true
         k = 0 #: usize
-        while k < @subroutines.size
-          lay_out_subroutine(k)
+        loop do
+          lay_out_pending
+          break if k == @subroutines.size
+
+          @in_subroutine = true
+          begin_subroutine(k)
           k += 1
         end
         @subroutine_calls.each { @num_places += 1 if it >= 2 }
@@ -350,9 +352,8 @@ module Naraku
       #
       #: () -> void
       def analyze
-        n = @tree.nodes.size
         if @call_roots.empty?
-          n.times { |k| store(n - 1 - k, facts_of(n - 1 - k)) }
+          analyze_subtree(0)
           return
         end
 
@@ -369,10 +370,10 @@ module Naraku
         i = @tree.nodes[root].subtree_end
         while i > root
           i -= 1
-          next if @analyzed[i] && @calls_before[@tree.nodes[i].subtree_end] == @calls_before[i]
+          next if !@analyzed.empty? && @analyzed[i] && @calls_before[@tree.nodes[i].subtree_end] == @calls_before[i]
 
           store(i, facts_of(i))
-          @analyzed[i] = true
+          @analyzed[i] = true unless @analyzed.empty?
         end
       end
 
@@ -905,7 +906,7 @@ module Naraku
       # than once go through.
       #
       #: (usize index) -> void
-      def lay_out_subroutine(index)
+      def begin_subroutine(index)
         num, dir = @subroutines[index]
         forward = dir == :forward
         root = @tree.groups[num]
@@ -914,7 +915,6 @@ module Naraku
         @subroutine_entries << entry
         emit(:memo, Lowering::NO_MEMO, 0, 0)
         @pending << entry
-        lay_out_pending
       end
 
       #: (usize i) -> bool
@@ -1126,7 +1126,7 @@ module Naraku
         when Subroutine
           return build_capture(task.node, nxt, forward, back) if @tree.nodes[task.node].type == C::NODE_TYPE_CAPTURE
 
-          build(task.node, nxt, forward, back)
+          new_frame(Build.new(task.node), nxt, forward, back)
         when Return
           flush_strs
           emit(:return, 0, 0, 0)
