@@ -434,19 +434,29 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_lowerings_of_the_trees
-    lowerings = Hash.new(0)
-    patterns = parser_patterns
-    patterns.each do |bytes, enc, options|
-      result = Naraku.parse(bytes, enc, **options)
-    rescue Naraku::ParseError
-      next
-    else
-      LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-        lowerings[check_lowering([bytes, enc, options], result, optimize, fast_compile, tree_lowering)] += 1
+  LOWERING_PARTS = 8
+
+  LOWERING_PARTS.times do |part|
+    define_method(:"test_lowerings_of_the_trees_#{part}") do
+      lowerings = Hash.new(0)
+      parser_patterns.each_with_index do |(bytes, enc, options), i|
+        next unless i % LOWERING_PARTS == part
+
+        result = Naraku.parse(bytes, enc, **options)
+      rescue Naraku::ParseError
+        next
+      else
+        LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
+          lowerings[check_lowering([bytes, enc, options], result, optimize, fast_compile, tree_lowering)] += 1
+        end
       end
+      assert_operator lowerings[:program], :>, 3000 / LOWERING_PARTS, lowerings.inspect
     end
-    patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
+  end
+
+  def test_lowerings_of_the_trees_with_settings
+    lowerings = Hash.new(0)
+    parser_patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
       bytes = prefix.b + source
       result = Naraku.parse(bytes, enc, **options)
     rescue Naraku::ParseError
@@ -456,7 +466,6 @@ class TranslatedCompilerTest < Minitest::Test
         lowerings[check_settings([bytes, enc, options], result, optimize, fast_compile, tree_lowering)] += 1
       end
     end
-    assert_operator lowerings[:program], :>, 3000, lowerings.inspect
     assert_operator lowerings[:settings_met], :>, 100, lowerings.inspect
     assert_operator lowerings[:settings_error], :>, 100, lowerings.inspect
   end
@@ -794,34 +803,33 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { check_alphabet(*it) }
   end
 
-  def test_alphabets_at_the_limits
-    codes = ->(count) { Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] } }
+  def test_alphabets_at_the_most_classes_of_codes
     enc = Naraku::Encoding::UTF_8.c_encoding
-    too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it), enc, Naraku::C.encoding_cache_new).nil? }
-    refute_nil too_many
-    check_alphabet([], [], codes.call(too_many - 1))
-    check_alphabet([], [], codes.call(too_many))
-    nested = ->(count) { Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] } }
-    states = ->(count) { Array.new(count) { [C::NFA_SET, it, 0] } }
     too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
-      ir = IR.new
-      ir.sets.concat(nested.call(count))
-      Alphabet.of(ir, states.call(count), enc, Naraku::C.encoding_cache_new).nil?
+      Alphabet.of(IR.new, alphabet_codes(count), enc, Naraku::C.encoding_cache_new).nil?
     end
     refute_nil too_many
-    builtins = ->(count) { Array.new(count) { [it, it] } }
-    [too_many - 1, too_many].each do |count|
-      check_alphabet(nested.call(count), [], states.call(count))
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count / 2))
-      check_alphabet(nested.call(count), [], [*states.call(count), [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]],
-                     builtins.call(count))
-    end
+    check_alphabet([], [], alphabet_codes(too_many - 1))
+    check_alphabet([], [], alphabet_codes(too_many))
+  end
+
+  def test_alphabets_at_the_most_classes_of_nested_sets
+    check_alphabets_of_nested_sets(too_many_nested_sets - 1)
+  end
+
+  def test_alphabets_at_too_many_classes_of_nested_sets
+    check_alphabets_of_nested_sets(too_many_nested_sets)
+  end
+
+  def test_alphabets_at_the_most_builtins
     [Alphabet::MAX_BUILTINS, Alphabet::MAX_BUILTINS + 1].each do |count|
-      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
-      check_alphabet([*nested.call(count), [0..0x100, 0x200..MAX_CODE]], [], states.call(count + 1),
-                     builtins.call(count + 1))
+      check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count))
+      check_alphabet([*alphabet_nested_sets(count), [0..0x100, 0x200..MAX_CODE]], [], alphabet_set_states(count + 1),
+                     alphabet_builtins(count + 1))
     end
+  end
+
+  def test_alphabets_at_the_limits
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
@@ -1210,6 +1218,34 @@ class TranslatedCompilerTest < Minitest::Test
     regions = ir.regions.map { [it.kind, it.parent, it.entry] }
     [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.builtin_sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
+  end
+
+  def alphabet_codes(count) = Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] }
+
+  def alphabet_nested_sets(count) = Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] }
+
+  def alphabet_set_states(count) = Array.new(count) { [C::NFA_SET, it, 0] }
+
+  def alphabet_builtins(count) = Array.new(count) { [it, it] }
+
+  def too_many_nested_sets
+    enc = Naraku::Encoding::UTF_8.c_encoding
+    too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
+      ir = IR.new
+      ir.sets.concat(alphabet_nested_sets(count))
+      Alphabet.of(ir, alphabet_set_states(count), enc, Naraku::C.encoding_cache_new).nil?
+    end
+    refute_nil too_many
+    too_many
+  end
+
+  def check_alphabets_of_nested_sets(count)
+    check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count))
+    check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count))
+    check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count / 2))
+    check_alphabet(alphabet_nested_sets(count), [],
+                   [*alphabet_set_states(count), [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]],
+                   alphabet_builtins(count))
   end
 
   # The classes kept in the cache of one implementation are those that the
