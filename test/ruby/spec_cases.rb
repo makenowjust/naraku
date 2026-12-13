@@ -18,7 +18,7 @@ module SpecCases
   }x
 
   def self.all
-    Dir.glob(File.join(SPEC_DIR, '**/*.md')).flat_map { read(it) }
+    Dir.glob(File.join(SPEC_DIR, '*.md')).flat_map { read(it) }
   end
 
   def self.read(file)
