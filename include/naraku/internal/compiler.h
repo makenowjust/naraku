@@ -3520,6 +3520,7 @@ typedef struct {
   ink_tree_t* tree;
   ink_bool_array_t groups;
   ink_bool_array_t* nodes;
+  bool reads_groups;
 } ink_nullable_t;
 
 /**

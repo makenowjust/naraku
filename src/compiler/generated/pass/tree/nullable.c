@@ -14,7 +14,11 @@ void ink_nullable_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullabl
   self->tree = tree;
   // The least fixed point, from no groups.
   ink_bool_array_fill(compiler, arena, &self->groups, tree->groups.len, false);
+  self->reads_groups = false;
   self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
+  if (!self->reads_groups) {
+    return;
+  }
   while (ink_nullable_add_groups(self)) {
     self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
   }
@@ -49,6 +53,9 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
     ink_tree_node_t node = nodes->items[i];
+    if (node.type == NK_NODE_TYPE_BACK_REF || node.type == NK_NODE_TYPE_CALL) {
+      self->reads_groups = true;
+    }
     switch (node.type) {
       case NK_NODE_TYPE_LITERAL:
         nullable->items[i] = node.buf->len == 0;
