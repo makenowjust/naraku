@@ -7,16 +7,26 @@ module EngineFastCompileTest
 
   ENC = Naraku::Encoding::UTF_8
 
-  PATTERNS = ['(a|b)*c', '\A(?:a|ab)*c', 'foo|bar|baz', '(?~abc)', '(?<=a|bc)d', '(a)\1', '(?=a|b)\w+', '\d{4}-\d\d'].freeze
+  PATTERNS = ['(a|b)*c', '\A(?:a|ab)*c', 'foo|bar|baz', '(?<=a|bc)d', '(a)\1', '(?=a|b)\w+', '\d{4}-\d\d'].freeze
+
+  # Those that the lowering without the IR does not take.
+  FULL_COMPILE_PATTERNS = ['(?~abc)', '(a)?(?(1)b|c)', '(?<=(?=a)b)c', '(?<g>(?=a)b){0}(?<=\g<g>)c'].freeze
 
   def test_parts_left_out
     PATTERNS.each do |source|
-      [true, false].each do |optimize|
-        args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:, fast_compile: true)
-        assert_equal [[], [], false, false, nil], args[11], source
-        assert_equal Naraku::Compiler::Prefilter.none, args[12], source unless optimize
-        assert_nil args[13], source
-      end
+      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, fast_compile: true)
+      assert_equal [[], [], false, false, nil], args[11], source
+      assert_nil args[13], source
+    end
+  end
+
+  def test_full_compile_without_the_optimization_or_the_lowering_without_the_ir
+    [*PATTERNS.product([false]), *FULL_COMPILE_PATTERNS.product([true, false])].each do |source, optimize|
+      result = Naraku.parse(source.b, ENC)
+      message = [source, optimize].inspect
+      full = lower_tree(source.b, result, ENC, optimize:)
+      assert_equal full, lower_tree(source.b, result, ENC, optimize:, fast_compile: true), message
+      refute compile_tree(source.b, result, ENC, optimize:, fast_compile: true).fast_compile?, message
     end
   end
 
@@ -93,35 +103,36 @@ class EngineFastCompilePlacesTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
   PLACES = {
-    'abc' => [0, 0],
-    'a*' => [1, 1],
-    'a{1000}' => [0, 0],
-    'a{2,5}b' => [1, 2],
-    '(?:ab|cd)*e' => [1, 2],
-    'foo|bar|baz' => [0, 0],
-    '(?:ab|cd)(?:ef|gh)i' => [2, 2],
-    '(a|b)*c\1' => [1, 2],
-    '(?~abc)' => [2, 2],
+    'abc' => 0,
+    'a*' => 1,
+    'a{1000}' => 0,
+    'a{2,5}b' => 1,
+    '(?:ab|cd)*e' => 1,
+    'foo|bar|baz' => 0,
+    '(?:ab|cd)(?:ef|gh)i' => 2,
+    '(a|b)*c\1' => 1,
   }.freeze
 
   def test_places_laid_out
     PLACES.each do |source, expected|
-      places = [true, false].map do |optimize|
-        result = Naraku.parse(source.b, ENC)
-        ir = Naraku::Compiler.new(source.b, result, ENC, NARAKU_ENCODING_CACHE, implementation: :ruby, optimize:).build
-        lowered = Naraku::Compiler::Pipeline.lower(ir, ENC.c_encoding, NARAKU_ENCODING_CACHE, settings(source, result, optimize))
-        assert lowered.fast_compile, source
-        lowered.num_places
-      end
-      assert_equal expected, places, source
+      result = Naraku.parse(source.b, ENC)
+      nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
+      exprs = Naraku::Internal.parse_result_flat_class_exprs(result.c_result)
+      pipeline = Naraku::Compiler::Pipeline
+      pipeline.check(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, false)
+      settings = settings(source, result)
+      assert pipeline.tree_lowering?(nodes, settings), source
+      lowered = pipeline.compile_tree(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings)
+      assert lowered.fast_compile, source
+      assert_equal expected, lowered.num_places, source
     end
   end
 
   private
 
-  def settings(source, result, optimize)
+  def settings(source, result)
     Naraku::Compiler::Pipeline::Settings.new(
-      optimize:, fast_compile: true, max_nfa_size: result.limits.max_nfa_size,
+      optimize: true, fast_compile: true, max_nfa_size: result.limits.max_nfa_size,
       max_linear_memo_keys_per_char: Naraku::Compiler::Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
       no_backtrack: false, must_be_memoizable: false, pattern_length: source.bytesize
     )

@@ -27,9 +27,6 @@ module EngineSpecCasesTest
     define_method("test_#{spec_case.name}_fast_compile") do
       spec_case.asserts.each { check(it, :auto, fast_compile: true) }
     end
-    define_method("test_#{spec_case.name}_fast_compile_unoptimized") do
-      spec_case.asserts.each { check(it, :auto, optimize: false, fast_compile: true) }
-    end
     define_method("test_#{spec_case.name}_by_pike") do
       checked = spec_case.asserts.map { check(it, :auto, engine: :pike) }
       skip 'no NFA' unless checked.any?

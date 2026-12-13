@@ -348,12 +348,11 @@ static ink_program_desc_t lower(
   ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  ink_pipeline_settings_t settings,
-  const ink_compile_options_t* options
+  ink_pipeline_settings_t settings
 ) {
   uint32_t num_captures = nk_parse_result_num_capture_groups(result);
   ink_pipeline_lowered_t lowered =
-    !options->no_tree_lowering && ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)
+    ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)
       ? ink_pipeline_compile_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings)
       : ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
   return desc_of(compiler, arena, lowered);
@@ -389,8 +388,7 @@ ink_program_desc_t ink_lower(
     exprs,
     enc,
     encoding_cache,
-    settings_of(result, options, false),
-    options
+    settings_of(result, options, false)
   );
 }
 
@@ -404,8 +402,7 @@ nk_program_t* ink_program_of_flat_nodes(
   const ink_compile_options_t* options
 ) {
   ink_pipeline_settings_t settings = settings_of(result, options, true);
-  ink_program_desc_t desc =
-    lower(compiler, &compiler->arenas[0], result, nodes, exprs, enc, encoding_cache, settings, options);
+  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], result, nodes, exprs, enc, encoding_cache, settings);
   nk_match_limits_t match_limits = match_limits_of(result, options);
   nk_match_options_t match_options = match_options_of(result, options);
   desc.no_backtrack = settings.no_backtrack;

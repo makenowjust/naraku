@@ -217,9 +217,8 @@ class TranslatedCompilerTest < Minitest::Test
   # An NFA larger than the limit is an error with `(**no_backtrack)` too.
   SETTINGS_PREFIXES = ['(**no_backtrack)', '(**must_be_memoizable)', '(**max_nfa_size=1600)(**no_backtrack)'].freeze
 
-  # `optimize`, `fast_compile` and `tree_lowering`.
-  LOWERING_MODES = [[true, false, true], [false, false, true], [true, true, true], [true, true, false],
-                    [false, true, true]].freeze
+  # `optimize` and `fast_compile`.
+  LOWERING_MODES = [[true, false], [false, false], [true, true], [false, true]].freeze
 
   LOWERING_SOURCES = [
     '', 'abc', 'a\x{E9}\x{3042}', '[a-z]', '[^a-c]', '\d+\s\w', '(?i)k', '(?i)ss', '(?i)[a-z\x{E9}]', '(?i)ab|AC',
@@ -428,8 +427,8 @@ class TranslatedCompilerTest < Minitest::Test
       rescue Naraku::ParseError
         next
       else
-        LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-          check_lowering([bytes, enc, {}], result, optimize, fast_compile, tree_lowering)
+        LOWERING_MODES.each do |optimize, fast_compile|
+          check_lowering([bytes, enc, {}], result, optimize, fast_compile)
         end
       end
     end
@@ -467,8 +466,8 @@ class TranslatedCompilerTest < Minitest::Test
     rescue Naraku::ParseError
       next
     else
-      LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-        lowerings[check_settings([bytes, Naraku::Encoding::UTF_8, {}], result, optimize, fast_compile, tree_lowering)] += 1
+      LOWERING_MODES.each do |optimize, fast_compile|
+        lowerings[check_settings([bytes, Naraku::Encoding::UTF_8, {}], result, optimize, fast_compile)] += 1
       end
     end
     assert_operator lowerings[:settings_met], :>, 0, lowerings.inspect
@@ -482,8 +481,8 @@ class TranslatedCompilerTest < Minitest::Test
                "(?<=#{words.first(50).join('|')})a", "x(?:#{words.first(50).join('|')}|)y", '(?:ab|cd)*e']
     sources.each do |source|
       result = Naraku.parse(source.b, enc)
-      LOWERING_MODES.each do |optimize, fast_compile, tree_lowering|
-        assert_equal :program, check_lowering([source.b, enc, {}], result, optimize, fast_compile, tree_lowering)
+      LOWERING_MODES.each do |optimize, fast_compile|
+        assert_equal :program, check_lowering([source.b, enc, {}], result, optimize, fast_compile)
       end
     end
   end
@@ -1041,7 +1040,7 @@ class TranslatedCompilerTest < Minitest::Test
     nodes = C.parse_result_flat_nodes(result.c_result)
     exprs = C.parse_result_flat_class_exprs(result.c_result)
     begin
-      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize, optimize)
+      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
         C.pipeline_build(result.c_result, enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
@@ -1054,10 +1053,10 @@ class TranslatedCompilerTest < Minitest::Test
     :ir
   end
 
-  def check_lowering(pattern, result, optimize, fast_compile, tree_lowering)
+  def check_lowering(pattern, result, optimize, fast_compile)
     bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize, fast_compile, tree_lowering].inspect
-    modes = { optimize:, fast_compile:, tree_lowering: }
+    message = [bytes, enc.name, options, optimize, fast_compile].inspect
+    modes = { optimize:, fast_compile: }
     begin
       args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **modes).lower
     rescue Naraku::ParseError
@@ -1070,12 +1069,11 @@ class TranslatedCompilerTest < Minitest::Test
     :program
   end
 
-  def check_settings(pattern, result, optimize, fast_compile, tree_lowering)
+  def check_settings(pattern, result, optimize, fast_compile)
     bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize, fast_compile, tree_lowering].inspect
+    message = [bytes, enc.name, options, optimize, fast_compile].inspect
     error, c_error = %i[ruby c].map do |implementation|
-      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, optimize:, fast_compile:,
-                                                                          tree_lowering:)
+      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, optimize:, fast_compile:)
       nil
     rescue Naraku::ParseError => e
       [e.code, e.offset, e.length]
