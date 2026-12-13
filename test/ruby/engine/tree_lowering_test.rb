@@ -17,6 +17,10 @@ module EngineTreeLoweringTest
 
   ENDS = %i[jump match fail neg_look_end shortest_match_end repeat_end return].freeze
 
+  STRINGS = ['', 'a', 'ab', 'ba', 'aab', 'abab', 'abba', 'aaab', "a\nb", 'sß', 'aあb', '()', '(a(b))', 'ÉSs'].freeze
+
+  NO_UPGRADE = { upgrade_len: 1 << 40, upgrade_ticks: 1 << 40 }.freeze
+
   # A lowering, with its parts in the order of `Pipeline::Lowered`.
   Lowered = Data.define(:insns, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :num_atomics, :num_looks,
                         :num_shortest_matches, :num_captures, :prefilter, :num_places)
@@ -67,13 +71,32 @@ module EngineTreeLoweringTest
   def check(bytes, enc, options)
     result = Naraku.parse(bytes, enc, **options)
     message = [bytes, enc.name, options].inspect
-    ir = lowered(bytes, result, enc, false)
-    lowered = lowered(bytes, result, enc, true)
-    assert_equal canonical(ir), canonical(lowered), message
     tree, = Naraku::Compiler::Tree.of(result.tree)
-    Naraku::Compiler::TreeLowering.calls_of(tree) ? :tree : :ir
+    if tree.calls?
+      assert_same_matches(bytes, result, enc, message)
+    else
+      ir = lowered(bytes, result, enc, false)
+      lowered = lowered(bytes, result, enc, true)
+      assert_equal canonical(ir), canonical(lowered), message
+    end
+    Naraku::Compiler::TreeLowering.lowers?(tree) ? :tree : :ir
   rescue Naraku::ParseError, Naraku::Compiler::PatternError
     :error
+  end
+
+  def assert_same_matches(bytes, result, enc, message)
+    ir, tree = [false, true].map do |tree_lowering|
+      program = Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, fast_compile: true,
+                                                                                    match_options: NO_UPGRADE, tree_lowering:)
+      STRINGS.filter_map do |source|
+        string = source.encode(enc.name).b
+      rescue EncodingError
+        nil
+      else
+        [source, program.search(string, 0), program.search_backward(string, string.bytesize)]
+      end
+    end
+    assert_equal ir, tree, message
   end
 
   def lowered(bytes, result, enc, tree_lowering)
@@ -90,8 +113,7 @@ module EngineTreeLoweringTest
                                       max_linear_memo_keys_per_char: 512, no_backtrack: false, must_be_memoizable: false,
                                       pattern_length: bytes.bytesize)
     args = [tree, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]
-    inlined = tree_lowering ? pipeline.tree_lowering_calls(tree, settings) : nil
-    lowered = inlined ? pipeline.compile_tree(*args, inlined) : pipeline.compile(*args)
+    lowered = tree_lowering && pipeline.tree_lowering?(tree, settings) ? pipeline.compile_tree(*args) : pipeline.compile(*args)
     Lowered.new(insns: lowered.insns, strs: lowered.strs, fold_strs: lowered.fold_strs, folds: lowered.folds,
                 sets: lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } },
                 group_lists: lowered.group_lists,
