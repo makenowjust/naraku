@@ -10,11 +10,6 @@ require_relative 'types'
 
 module Kikyo
   class SourceFile
-    # RBS reads no `%a{...}` alone on an `# @rbs` line, and ends one at its first `}`.
-    LINE_ANNOTATION = /\A#\s*@rbs\s+%a\{(?<text>.*)\}\s*\z/
-
-    LineAnnotation = Data.define(:string, :line)
-
     attr_reader :path, :source, :prism, :comments, :buffer
 
     def initialize(path, source)
@@ -53,13 +48,8 @@ module Kikyo
     def signature?(block) = block.comments.first.location.slice.match?(/\A#\s*@rbs!\s*\z/)
 
     def annotations(block)
-      lines, comments = block.comments.partition { it.location.slice.match?(LINE_ANNOTATION) }
-      found = lines.map { LineAnnotation.new(string: it.location.slice[LINE_ANNOTATION, :text].strip, line: it.location.start_line) }
-      rbs =
-        if lines.empty? then block
-        elsif !comments.empty? then RBS::AST::Ruby::CommentBlock.new(@buffer, comments)
-        end
-      rbs&.each_paragraph([]) do |paragraph|
+      found = []
+      block.each_paragraph([]) do |paragraph|
         case paragraph
         when RBS::AST::Ruby::CommentBlock::AnnotationSyntaxError
           raise Error.new(path, paragraph.location.start_line, "a syntax error of the annotation: #{paragraph.error.message}")
@@ -168,13 +158,6 @@ module Kikyo
       @rescued = false
       @body_of = nil
       @pointer_params = params.map { false }
-    end
-
-    def self.stage?(file, node, type)
-      unknown = type.annotations.map(&:string) - ['stage']
-      raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
-
-      !type.annotations.empty?
     end
 
     def instance? = kind == :instance
@@ -412,10 +395,6 @@ module Kikyo
     def read_statement(file, ns, node, state)
       annotations, doc = file.leading_annotations(node)
       skip = annotations.any?(RBS::AST::Ruby::Annotations::SkipAnnotation)
-      if !node.is_a?(Prism::DefNode) && (line = annotations.grep(SourceFile::LineAnnotation).first)
-        raise Error.new(file.path, line.line, "%a{#{line.string}} on an @rbs line is of a method")
-      end
-
       case node
       when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, skip)
       when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip)
@@ -565,10 +544,7 @@ module Kikyo
 
     def read_method(file, ns, node, doc, annotations, skip, state)
       name = node.name
-      lines = annotations.grep(SourceFile::LineAnnotation)
       if skip
-        raise Error.new(file.path, lines[0].line, "#{name} is Ruby only (@rbs skip), and has no %a{#{lines[0].string}}") unless lines.empty?
-
         ns.methods[name] = Skipped.new(name:, namespace: ns, node:)
         return
       end
@@ -580,13 +556,14 @@ module Kikyo
         elsif ns.class? then :instance
         else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
         end
-      method_type, stage = method_type(file, node, annotations - lines)
+      method_type, strings = method_type(file, node, annotations)
+      stage = strings.include?('stage')
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
-      c_name = c_function_name(file, node, lines, method_type, kind, stage)
+      c_name = c_function_name(file, node, strings, method_type, kind, stage)
       unless c_name || method_type.type_params.empty?
-        raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a{kikyo:c: NAME} has")
+        raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a(kikyo:c: NAME) has")
       end
 
       ns.methods[name] = nil
@@ -603,18 +580,18 @@ module Kikyo
       end
     end
 
-    def c_function_name(file, node, lines, method_type, kind, stage)
-      return nil if lines.empty?
+    def c_function_name(file, node, strings, method_type, kind, stage)
+      found = strings.grep(/\Akikyo:c:/)
+      return nil if found.empty?
 
-      line = lines[0].line
-      name = lines[0].string[/\Akikyo:c:\s*(\w*(?:\{\w+\}\w*)*)\z/, 1]
-      raise Error.new(file.path, line, "an annotation out of the subset of a method: %a{#{lines[0].string}}") unless lines.size == 1 && name&.match?(/\A[a-z]/)
-      raise Error.new(file.path, line, "#{node.name} of %a{kikyo:c: #{name}} is a method of self or a module_function") if kind == :instance
-      raise Error.new(file.path, line, "#{node.name} of %a{kikyo:c: #{name}} is not a stage") if stage
+      name = found[0][/\Akikyo:c:\s*([a-z]\w*(?:\{\w+\}\w*)*)\z/, 1]
+      raise Error.at(file.path, node, "the C of #{node.name} is one function: %a(kikyo:c: NAME)") unless found.size == 1 && name
+      raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is a method of self or a module_function") if kind == :instance
+      raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not a stage") if stage
 
       variables = method_type.type_params.map(&:name)
       unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables
-      raise Error.new(file.path, line, "{#{unknown[0]}} of %a{kikyo:c: #{name}} is not a type variable of #{node.name}") unless unknown.empty?
+      raise Error.at(file.path, node, "{#{unknown[0]}} of %a(kikyo:c: #{name}) is not a type variable of #{node.name}") unless unknown.empty?
 
       name
     end
@@ -639,11 +616,15 @@ module Kikyo
         rbs = file.trailing_type(node)
         raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
 
-        return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), false]
+        return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), []]
       end
       raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
-      [types[0].method_type, MethodDecl.stage?(file, node, types[0])]
+      strings = types[0].annotations.map { it.string.strip }
+      unknown = strings.reject { it == 'stage' || it.start_with?('kikyo:c:') }
+      raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
+
+      [types[0].method_type, strings]
     end
 
     def params(file, node, method_type)

@@ -8,8 +8,7 @@ class EmbeddedFieldsTest < Minitest::Test
 
   RUNTIME = <<~RUBY
     module Runtime
-      # @rbs %a{kikyo:c: ink_{T}_array_new_capacity}
-      #: [T] (usize capacity) -> Array[T]
+      #: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]
       def self.array_with_capacity(capacity) = []
     end
   RUBY

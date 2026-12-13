@@ -37,7 +37,7 @@ The types are written as RBS inline annotations.
 | Instance variable | `# @rbs @nodes: Array[Node]`, or `attr_reader :x #: T` |
 | Type alias | `type NAME = TYPE` in a `# @rbs!` block |
 | Not translated | `# @rbs skip` before a method, constant or class |
-| C of a method | `# @rbs %a{kikyo:c: ink_tree_of}` before `#:`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` (`# @rbs %a{kikyo:c: ink_{T}_array_new_capacity}` with `#: [T] (usize capacity) -> Array[T]`) |
+| C of a method | `#: %a(kikyo:c: ink_tree_of) (Naraku::Node root) -> [Tree, Hash[Naraku::Node, Integer]]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` (`#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`) |
 
 A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
 

@@ -8,20 +8,16 @@ class AnnotationsTest < Minitest::Test
 
   RUNTIME = <<~RUBY
     module Runtime
-      # @rbs %a{kikyo:c: ink_{T}_array_new_capacity}
-      #: [T] (usize capacity) -> Array[T]
+      #: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]
       def self.array_with_capacity(capacity) = []
 
-      # @rbs %a{kikyo:c: ink_{T}_array_new_filled}
-      #: [T] (usize capacity) -> Array[T]
+      #: %a(kikyo:c: ink_{T}_array_new_filled) [T] (usize capacity) -> Array[T]
       def self.filled(capacity) = []
 
-      # @rbs %a{kikyo:c: ink_tree_of}
-      #: (Naraku::Node root) -> [Tree, Hash[Naraku::Node, Integer]]
+      #: %a(kikyo:c: ink_tree_of) (Naraku::Node root) -> [Tree, Hash[Naraku::Node, Integer]]
       def self.tree_of(root) = nil
 
-      # @rbs %a{kikyo:c: ink_nothing}
-      #: (u32 code) -> u32
+      #: %a(kikyo:c: ink_nothing) (u32 code) -> u32
       def self.nothing(code) = code
 
       # @rbs skip
@@ -50,8 +46,7 @@ class AnnotationsTest < Minitest::Test
 
   def test_a_function_of_the_headers_named_by_the_annotation
     _, c = translate(<<~RUBY)
-      # @rbs %a{kikyo:c: nk_encoding_fold}
-      #: (C::Encoding enc, C::charset_mode_t mode, C::case_fold_t case_fold, u32 code) -> Array[u32]
+      #: %a(kikyo:c: nk_encoding_fold) (C::Encoding enc, C::charset_mode_t mode, C::case_fold_t case_fold, u32 code) -> Array[u32]
       def fold_of(enc, mode, case_fold, code) = [code]
 
       #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
@@ -95,15 +90,15 @@ class AnnotationsTest < Minitest::Test
         [2, 'ink_u32_array_new_filled, the C of Naraku::Compiler::Runtime.filled, is not a function that Kikyo writes for usize -> Array[u32]'],
       "#: (u32 n) -> u32\ndef f(n) = Runtime.nothing(n)\n" =>
         [2, 'ink_nothing, the C of Naraku::Compiler::Runtime.nothing, is not a function of the headers'],
-      "# @rbs %a{kikyo:c: nk_encoding_fold}\n#: (C::Encoding enc, u32 code) -> Array[u32]\ndef g(enc, code) = []\n\n" \
+      "#: %a(kikyo:c: nk_encoding_fold) (C::Encoding enc, u32 code) -> Array[u32]\ndef g(enc, code) = []\n\n" \
       "#: (C::Encoding enc) -> Array[u32]\ndef f(enc) = g(enc, 0)\n" =>
-        [6, 'the type of Naraku::Compiler::Sample.g is not that of nk_encoding_fold, (Naraku::C::Encoding, Naraku::C::charset_mode_t, ' \
+        [5, 'the type of Naraku::Compiler::Sample.g is not that of nk_encoding_fold, (Naraku::C::Encoding, Naraku::C::charset_mode_t, ' \
             'Naraku::C::case_fold_t, u32) -> Array[u32]'],
-      "# @rbs %a{kikyo:c: ink_{U}_array_new_capacity}\n#: [T] (usize capacity) -> Array[T]\ndef g(capacity) = []\n" =>
-        [1, '{U} of %a{kikyo:c: ink_{U}_array_new_capacity} is not a type variable of g'],
-      "#: [T] (Array[T] a) -> usize\ndef g(a) = a.size\n" => [2, 'g has type variables, which only a method of %a{kikyo:c: NAME} has'],
-      "# @rbs %a{inline}\n#: () -> u32\ndef g = 0\n" => [1, 'an annotation out of the subset of a method: %a{inline}'],
-      "# @rbs %a{kikyo:c: ink_x}\nX = 0 #: u32\n" => [1, '%a{kikyo:c: ink_x} on an @rbs line is of a method'],
+      "#: %a(kikyo:c: ink_{U}_array_new_capacity) [T] (usize capacity) -> Array[T]\ndef g(capacity) = []\n" =>
+        [2, '{U} of %a(kikyo:c: ink_{U}_array_new_capacity) is not a type variable of g'],
+      "#: %a(kikyo:c: ink_x) %a(kikyo:c: ink_y) () -> u32\ndef g = 0\n" => [2, 'the C of g is one function: %a(kikyo:c: NAME)'],
+      "#: [T] (Array[T] a) -> usize\ndef g(a) = a.size\n" => [2, 'g has type variables, which only a method of %a(kikyo:c: NAME) has'],
+      "#: %a(inline) () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{inline}'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
