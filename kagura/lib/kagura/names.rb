@@ -40,9 +40,9 @@ module Kagura
       if kind == :char
         raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless char_prop_allowed?(enc, mode, number)
       else
+        raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless string_prop_available?(enc, mode, number)
         raise Unresolved, Naraku::ErrorCode::STRING_ESCAPES_REQUIRED unless string_escapes
         raise Unresolved, Naraku::ErrorCode::CLASS_SETS_REQUIRED unless class_sets
-        raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless string_prop_available?(enc, mode, number)
       end
       [kind, number]
     end
