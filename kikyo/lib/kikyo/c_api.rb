@@ -4,7 +4,7 @@ require_relative 'headers'
 require_relative 'types'
 
 module Kikyo
-  # `Naraku::C` and `Naraku::Internal`, looked up lazily in the headers.
+  # A module of C (`%a{kikyo:c_header: PATH, c_prefix: PREFIX}`), looked up lazily in the headers.
   class CApi
     class Unsupported < StandardError; end
 
@@ -21,20 +21,22 @@ module Kikyo
     # An enumerator, of the type of its enum, or an integer macro, of the narrowest type of its value.
     Constant = Data.define(:name, :type, :value, :c)
 
-    attr_reader :names, :parent, :prefix, :mapping, :constants, :aliases, :records
+    attr_reader :names, :parent, :prefix, :header, :constants, :aliases, :records
 
-    def initialize(names, parent, prefix, mapping)
+    attr_accessor :mapping
+
+    def initialize(names, parent, prefix, header)
       @names = names
       @parent = parent
       @prefix = prefix
-      @mapping = mapping
-      @constants = Table.new { mapping.constant("#{prefix.upcase}_#{it}") }
+      @header = header
+      @constants = Table.new { @mapping.constant("#{prefix.upcase}_#{it}") }
       @aliases = Table.new do |name|
         if name == :range then Mapping::RANGE
-        elsif name.end_with?('_t') then mapping.named_type("#{prefix}_#{name}")
+        elsif name.end_with?('_t') then @mapping.named_type("#{prefix}_#{name}")
         end
       end
-      @records = Table.new { mapping.object("#{prefix}_#{Kikyo.snake(it)}_t") }
+      @records = Table.new { @mapping.object("#{prefix}_#{Kikyo.snake(it)}_t") }
     end
 
     def name = names.join('::')
@@ -87,13 +89,12 @@ module Kikyo
 
       ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
 
-      NAMESPACES = { 'nk' => 'Naraku::C', 'ink' => 'Naraku::Internal' }.freeze
-
       attr_reader :headers
 
       # `referenced`: the macros that the translated files use, evaluated at once.
-      def initialize(headers, referenced: [])
+      def initialize(headers, modules, referenced: [])
         @headers = headers
+        @modules = modules.to_h { [it.prefix, it.name] }
         @referenced = referenced
         @types = {}
         @functions = {}
@@ -130,9 +131,9 @@ module Kikyo
         @objects[c] ||= begin
           pointers = @headers.functions.each_value.flat_map(&:params).map(&:type).select { it.name == c && it.pointer? }
           const = !pointers.empty? && pointers.all?(&:const)
-          prefix = c[/\A[a-z]+/]
+          prefix = prefix_of(c)
           class_name = c.delete_prefix("#{prefix}_").delete_suffix('_t').split('_').map(&:capitalize).join
-          Types::Opaque.new(name: "#{NAMESPACES.fetch(prefix)}::#{class_name}", c: "#{'const ' if const}#{c}*", stem: stem(c))
+          Types::Opaque.new(name: "#{@modules.fetch(prefix)}::#{class_name}", c: "#{'const ' if const}#{c}*", stem: stem(c))
         end
       end
 
@@ -166,12 +167,14 @@ module Kikyo
         Types::Unsupported.new(type.text)
       end
 
-      def stem(c) = "ink_#{c.sub(/\A(?:nk|ink)_/, '').delete_suffix('_t')}"
+      def stem(c) = "ink_#{c.delete_prefix("#{prefix_of(c)}_").delete_suffix('_t')}"
 
       def kikyo_name(c)
-        prefix = c[/\A[a-z]+/]
-        "#{NAMESPACES.fetch(prefix)}::#{c.delete_prefix("#{prefix}_")}"
+        prefix = prefix_of(c)
+        "#{@modules.fetch(prefix)}::#{c.delete_prefix("#{prefix}_")}"
       end
+
+      def prefix_of(c) = @modules.keys.select { c.start_with?("#{it}_") }.max_by(&:size)
 
       private
 

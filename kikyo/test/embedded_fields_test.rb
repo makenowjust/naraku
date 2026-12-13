@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
+require_relative 'c_modules'
 
 class EmbeddedFieldsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
@@ -192,6 +193,7 @@ class EmbeddedFieldsTest < Minitest::Test
       #{indent.call(body, 6)}
           end
         end
+      #{TestSources::C_MODULES.gsub(/^(?=.)/, '  ')}
       end
     RUBY
   end

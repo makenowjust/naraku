@@ -10,6 +10,9 @@ require_relative 'types'
 
 module Kikyo
   class SourceFile
+    # RBS reads `@rbs %a{...}` as a method type, so Kikyo reads that of a module itself.
+    MODULE_ANNOTATIONS = /\A@rbs((?:\s+%a\{[^}]*\})+)\s*\z/
+
     attr_reader :path, :source, :prism, :comments, :buffer
 
     def initialize(path, source)
@@ -42,16 +45,20 @@ module Kikyo
       block = leading_block(node)
       return [[], []] if block.nil? || signature?(block)
 
-      annotations(block)
+      annotations(block, of_module: node.is_a?(Prism::ModuleNode))
     end
 
     def signature?(block) = block.comments.first.location.slice.match?(/\A#\s*@rbs!\s*\z/)
 
-    def annotations(block)
+    def annotations(block, of_module: false)
       found = []
       block.each_paragraph([]) do |paragraph|
         case paragraph
         when RBS::AST::Ruby::CommentBlock::AnnotationSyntaxError
+          if of_module && (match = MODULE_ANNOTATIONS.match(paragraph.location.local_source))
+            found << ModuleAnnotations.new(match[1].scan(/%a\{([^}]*)\}/).flatten.map(&:strip))
+            next
+          end
           raise Error.new(path, paragraph.location.start_line, "a syntax error of the annotation: #{paragraph.error.message}")
         when RBS::Location then nil
         else found << paragraph
@@ -175,6 +182,8 @@ module Kikyo
     def to_s = "#{namespace.name}#{instance? ? '#' : '.'}#{name}"
   end
 
+  ModuleAnnotations = Data.define(:strings)
+
   # A declaration of `@rbs skip`: Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
 
@@ -187,8 +196,6 @@ module Kikyo
 
   class Program
     ROOT = %w[Naraku Compiler].freeze
-
-    C_API = { 'C' => 'nk', 'Internal' => 'ink' }.freeze
 
     State = Struct.new(:module_function, :private)
 
@@ -209,12 +216,12 @@ module Kikyo
       # A type may be declared after its use, or in another file.
       @pending = []
       @hashed = []
+      @c_modules = []
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
-      @c_api = CApi::Mapping.new(Headers.default, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
-      naraku = namespace(%w[Naraku], nil)
-      naraku.kind = :module
-      C_API.each { |name, prefix| naraku.children[name] = CApi.new([*naraku.names, name], naraku, prefix, @c_api) }
       @files.each { read_file(it) }
+      headers = Headers.of(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
+      @c_api = CApi::Mapping.new(headers, @c_modules, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
+      @c_modules.each { it.mapping = @c_api }
       resolve_pending
     end
 
@@ -264,9 +271,10 @@ module Kikyo
     private
 
     def c_api_names(node)
+      prefixes = @c_modules.to_h { [it.names.last, it.prefix] }
       found = []
       visit = lambda do |n|
-        if n.is_a?(Prism::ConstantPathNode) && n.parent && (prefix = C_API[n.parent.slice.split('::').last])
+        if n.is_a?(Prism::ConstantPathNode) && n.parent && (prefix = prefixes[n.parent.slice.split('::').last])
           found << "#{prefix.upcase}_#{n.name}"
         end
         n.compact_child_nodes.each { visit.call(it) }
@@ -396,7 +404,7 @@ module Kikyo
       annotations, doc = file.leading_annotations(node)
       skip = annotations.any?(RBS::AST::Ruby::Annotations::SkipAnnotation)
       case node
-      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, skip)
+      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, annotations, skip)
       when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip)
       when Prism::DefNode then read_method(file, ns, node, doc, annotations, skip, state)
       when Prism::CallNode then read_call(file, ns, node, doc, state)
@@ -404,10 +412,15 @@ module Kikyo
       end
     end
 
-    def read_namespace(file, parent, node, doc, skip)
+    def read_namespace(file, parent, node, doc, annotations, skip)
       raise Error.at(file.path, node, 'the name of a module or a class is a constant (not a path)') unless node.constant_path.is_a?(Prism::ConstantReadNode)
 
-      ns = namespace([*(parent == @top ? [] : parent.names), node.constant_path.name.to_s], parent == @top ? nil : parent)
+      name = node.constant_path.name.to_s
+      strings = annotations.grep(ModuleAnnotations).flat_map(&:strings)
+      return read_c_module(file, parent, node, strings) unless strings.empty?
+      raise Error.at(file.path, node, "#{parent.children[name].name} is a module of C") if parent.children[name].is_a?(CApi)
+
+      ns = namespace([*(parent == @top ? [] : parent.names), name], parent == @top ? nil : parent)
       kind = node.is_a?(Prism::ModuleNode) ? :module : :class
       kind = :exception if kind == :class && node.superclass && ns.names.size > ROOT.size
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
@@ -426,6 +439,32 @@ module Kikyo
       end
       state = State.new
       statements(node.body).each { read_statement(file, ns, it, state) }
+    end
+
+    def read_c_module(file, parent, node, strings)
+      names = [*parent.names, node.constant_path.name.to_s]
+      name = names.join('::')
+      values = {}
+      strings.each do |string|
+        pairs = string.start_with?('kikyo:') ? string.delete_prefix('kikyo:').split(',').map { it.split(':', 2).map(&:strip) } : [[]]
+        pairs.each do |key, value|
+          unless %w[c_header c_prefix].include?(key) && !value.to_s.empty?
+            raise Error.at(file.path, node, "an annotation out of the subset of a module: %a{#{string}}")
+          end
+          raise Error.at(file.path, node, "the module #{name} of C has one #{key}") if values.key?(key)
+
+          values[key] = value
+        end
+      end
+      form = '%a{kikyo:c_header: PATH, c_prefix: PREFIX}'
+      header = values['c_header'] or raise Error.at(file.path, node, "the module #{name} of C needs its header: #{form}")
+      prefix = values['c_prefix'] or raise Error.at(file.path, node, "the module #{name} of C needs the prefix of its names: #{form}")
+      raise Error.at(file.path, node, "the module #{name} of C has no body") if node.body
+      raise Error.at(file.path, node, "#{name} is defined twice") if parent.children.key?(names.last)
+
+      api = CApi.new(names, parent == @top ? nil : parent, prefix, header)
+      parent.children[names.last] = api
+      @c_modules << api
     end
 
     def read_exception(file, ns, node, doc)

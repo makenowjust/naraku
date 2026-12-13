@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo/ruby_checks'
+require_relative 'c_modules'
 
 class KikyoTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
@@ -2162,6 +2163,7 @@ class KikyoTest < Minitest::Test
       #{indent.call(body)}
           end
         end
+      #{TestSources::C_MODULES.gsub(/^(?=.)/, '  ')}
       end
     RUBY
   end
