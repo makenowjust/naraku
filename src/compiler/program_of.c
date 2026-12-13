@@ -333,20 +333,9 @@ static ink_program_desc_t lower(
   ink_pipeline_settings_t settings,
   const ink_compile_options_t* options
 ) {
-  ink_bool_array_t* inlined =
-    options->no_tree_lowering ? NULL : ink_pipeline_tree_lowering_calls(compiler, arena, tree, &settings);
   ink_pipeline_lowered_t lowered =
-    inlined != NULL
-      ? ink_pipeline_compile_tree(
-          compiler,
-          arena,
-          tree,
-          enc,
-          encoding_cache,
-          parser->num_capture_groups,
-          &settings,
-          inlined
-        )
+    !options->no_tree_lowering && ink_pipeline_tree_lowering(compiler, arena, tree, &settings)
+      ? ink_pipeline_compile_tree(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings)
       : ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
   return desc_of(compiler, arena, lowered);
 }

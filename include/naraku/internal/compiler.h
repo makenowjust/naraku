@@ -2912,6 +2912,10 @@ typedef struct {
   bool unrolled;
 } ink_tree_lowering_repeat_rest_t;
 
+typedef struct {
+  size_t node;
+} ink_tree_lowering_subroutine_t;
+
 /**
  * What a node reads first and lets pass to what follows it.
  */
@@ -2943,6 +2947,8 @@ typedef enum {
   INK_TREE_LOWERING_TASK_OPTIONAL,
   INK_TREE_LOWERING_TASK_REPEAT_REST,
   INK_TREE_LOWERING_TASK_MATCH,
+  INK_TREE_LOWERING_TASK_SUBROUTINE,
+  INK_TREE_LOWERING_TASK_RETURN,
 } ink_tree_lowering_task_tag_t;
 
 typedef struct {
@@ -2961,6 +2967,7 @@ typedef struct {
     ink_tree_lowering_repeat_end_t repeat_end;
     ink_tree_lowering_optional_t optional;
     ink_tree_lowering_repeat_rest_t repeat_rest;
+    ink_tree_lowering_subroutine_t subroutine;
   } as;
 } ink_tree_lowering_task_t;
 
@@ -3004,6 +3011,7 @@ typedef enum {
   INK_TREE_LOWERING_LABEL_KIND_THROUGH,
   INK_TREE_LOWERING_LABEL_KIND_START,
   INK_TREE_LOWERING_LABEL_KIND_STUB,
+  INK_TREE_LOWERING_LABEL_KIND_CALL,
 } ink_tree_lowering_label_kind_t;
 
 typedef struct {
@@ -3826,7 +3834,6 @@ typedef struct {
   ink_nullable_t* nullable;
   ink_tree_rewrites_t* rewrites;
   ink_tree_reads_t* reads;
-  ink_bool_array_t* inlined;
   ink_first_byte_sets_t* bits;
   ink_first_byte_sets_t* unit_bits;
   ink_first_byte_sets_t* facts_bits;
@@ -3859,6 +3866,16 @@ typedef struct {
   ink_usize_array_t stub_starts;
   ink_usize_array_t repeat_exit_points;
   ink_lowering_peek_ways_to_usize_map_t peek_tables;
+  ink_usize_array_t calls_before;
+  ink_usize_array_t call_roots;
+  bool recursive;
+  ink_bool_array_t analyzed;
+  ink_bool_array_t called;
+  bool in_subroutine;
+  ink_builder_subroutine_array_t subroutines;
+  ink_builder_subroutine_to_usize_map_t subroutine_indices;
+  ink_usize_array_t subroutine_entries;
+  ink_usize_array_t subroutine_calls;
 } ink_tree_lowering_t;
 
 /**
@@ -14695,14 +14712,15 @@ void ink_tree_lowering_init(
   ink_tree_lowering_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  ink_bool_array_t* inlined
+  nk_encoding_cache_t* encoding_cache
 );
 
 /**
- * The calls to expand, or `nil` for a pattern that needs the IR.
+ * Whether the pattern is lowered without the IR.
  */
-ink_bool_array_t* ink_tree_lowering_calls_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_t* tree);
+bool ink_tree_lowering_lowers(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_t* tree);
+
+bool ink_tree_lowering_lookahead(nk_assertion_type_t type);
 
 void ink_tree_lowering_lower(
   ink_compiler_t* compiler,
@@ -14746,7 +14764,8 @@ ink_ir_t* ink_pipeline_build(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  bool optimize
+  bool optimize,
+  bool inline_calls
 );
 
 /**
@@ -14774,10 +14793,9 @@ ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
 );
 
 /**
- * The calls that `compile_tree` expands, or `nil` if the pattern is
- * compiled by `compile`.
+ * Whether `compile_tree` compiles the pattern, not `compile`.
  */
-ink_bool_array_t* ink_pipeline_tree_lowering_calls(
+bool ink_pipeline_tree_lowering(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_t* tree,
@@ -14785,8 +14803,7 @@ ink_bool_array_t* ink_pipeline_tree_lowering_calls(
 );
 
 /**
- * `compile` of a fast compile without the IR, for `inlined` of
- * `tree_lowering_calls`.
+ * `compile` of a fast compile without the IR.
  */
 ink_pipeline_lowered_t ink_pipeline_compile_tree(
   ink_compiler_t* compiler,
@@ -14795,8 +14812,7 @@ ink_pipeline_lowered_t ink_pipeline_compile_tree(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  const ink_pipeline_settings_t* settings,
-  ink_bool_array_t* inlined
+  const ink_pipeline_settings_t* settings
 );
 
 ink_pipeline_lowered_t ink_pipeline_lower_tree(
@@ -14805,8 +14821,7 @@ ink_pipeline_lowered_t ink_pipeline_lower_tree(
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  uint32_t num_captures,
-  ink_bool_array_t* inlined
+  uint32_t num_captures
 );
 
 void ink_pipeline_check_parts(

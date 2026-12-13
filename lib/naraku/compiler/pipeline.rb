@@ -61,7 +61,7 @@ module Naraku
       #
       #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, encoding_cache, num_captures, settings)
-        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize)
+        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize, settings.optimize && !fast_compile?(settings))
         lowered = lower(ir, enc, encoding_cache, settings)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
@@ -86,14 +86,15 @@ module Naraku
         checks.warnings
       end
 
-      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
-      def build(tree, enc, encoding_cache, num_captures, optimize)
+      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize,
+      #   bool inline_calls) -> IR
+      def build(tree, enc, encoding_cache, num_captures, optimize, inline_calls)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(enc, encoding_cache, names, folds)
         nullable = Nullable.new(tree)
         inlined = Array.new(tree.nodes.size, false)
-        inlined = InlinedCalls.new(tree).find if optimize
+        inlined = InlinedCalls.new(tree).find if inline_calls
         rewrites = TreeRewrites.new(tree, enc, char_sets, nullable)
         builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)
@@ -150,32 +151,24 @@ module Naraku
                     false, prefilter, nil, false, nil, true, lowering.num_places)
       end
 
-      # The calls that `compile_tree` expands, or `nil` if the pattern is
-      # compiled by `compile`.
+      # Whether `compile_tree` compiles the pattern, not `compile`.
       #
-      #: (Tree tree, Settings settings) -> Array[bool]?
-      def tree_lowering_calls(tree, settings)
-        return nil unless fast_compile?(settings) && settings.optimize
+      #: (Tree tree, Settings settings) -> bool
+      def tree_lowering?(tree, settings) = fast_compile?(settings) && settings.optimize && TreeLowering.lowers?(tree)
 
-        TreeLowering.calls_of(tree)
-      end
-
-      # `compile` of a fast compile without the IR, for `inlined` of
-      # `tree_lowering_calls`.
+      # `compile` of a fast compile without the IR.
       #
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings,
-      #   Array[bool] inlined) -> Lowered
-      def compile_tree(tree, enc, encoding_cache, num_captures, settings, inlined)
-        lowered = lower_tree(tree, enc, encoding_cache, num_captures, inlined)
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
+      def compile_tree(tree, enc, encoding_cache, num_captures, settings)
+        lowered = lower_tree(tree, enc, encoding_cache, num_captures)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
         lowered
       end
 
-      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Array[bool] inlined)
-      #   -> Lowered
-      def lower_tree(tree, enc, encoding_cache, num_captures, inlined)
-        lowering = TreeLowering.new(tree, enc, encoding_cache, inlined)
+      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
+      def lower_tree(tree, enc, encoding_cache, num_captures)
+        lowering = TreeLowering.new(tree, enc, encoding_cache)
         lowering.lower(num_captures)
         ir = lowering.ir
         memo = [[], [], false] #: Lowering::memoization

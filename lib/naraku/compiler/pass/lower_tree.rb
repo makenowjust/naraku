@@ -6,7 +6,7 @@ module Naraku
     # `Lowering` make, without the IR.
     class TreeLowering # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   type label_kind = :through | :start | :stub
+      #   type label_kind = :through | :start | :stub | :call
       #
       #   %a{fields: kind index}
       #   type label = [label_kind, usize]
@@ -85,9 +85,15 @@ module Naraku
 
       Match = Data.define
 
+      Subroutine = Data.define(
+        :node #: usize
+      )
+
+      Return = Data.define
+
       # @rbs!
       #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | EndCapture | EndAtomic | EndLook
-      #             | EndNegLook | Goto | RepeatEnd | Optional | RepeatRest | Match
+      #             | EndNegLook | Goto | RepeatEnd | Optional | RepeatRest | Match | Subroutine | Return
 
       # What a node reads first and lets pass to what follows it.
       Facts = Struct.new(
@@ -154,7 +160,6 @@ module Naraku
       # @rbs @nullable: Nullable
       # @rbs @rewrites: TreeRewrites
       # @rbs @reads: TreeReads
-      # @rbs @inlined: Array[bool]
       # @rbs @bits: FirstByteSets
       # @rbs @unit_bits: FirstByteSets
       # @rbs @facts_bits: FirstByteSets
@@ -187,9 +192,19 @@ module Naraku
       # @rbs @stub_starts: Array[usize]
       # @rbs @repeat_exit_points: Array[usize]
       # @rbs @peek_tables: Hash[Lowering::peek_ways, usize]
+      # @rbs @calls_before: Array[usize]
+      # @rbs @call_roots: Array[usize]
+      # @rbs @recursive: bool
+      # @rbs @analyzed: Array[bool]
+      # @rbs @called: Array[bool]
+      # @rbs @in_subroutine: bool
+      # @rbs @subroutines: Array[Builder::subroutine]
+      # @rbs @subroutine_indices: Hash[Builder::subroutine, usize]
+      # @rbs @subroutine_entries: Array[usize]
+      # @rbs @subroutine_calls: Array[usize]
 
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, Array[bool] inlined) -> void
-      def initialize(tree, enc, encoding_cache, inlined)
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache) -> void
+      def initialize(tree, enc, encoding_cache)
         @tree = tree
         @enc = enc
         names = Names.new(enc)
@@ -198,7 +213,6 @@ module Naraku
         @nullable = Nullable.new(tree)
         @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable)
         @reads = TreeReads.new(tree, enc, names, @folds)
-        @inlined = inlined
         @bits = FirstByteSets.new(enc, @folds, false)
         @unit_bits = FirstByteSets.new(enc, @folds, true)
         @facts_bits = @bits
@@ -238,43 +252,68 @@ module Naraku
         @stub_starts = []
         @repeat_exit_points = []
         @peek_tables = {}
+        @calls_before = []
+        @call_roots = []
+        @recursive = false
+        @analyzed = []
+        @called = []
+        @in_subroutine = false
+        @subroutines = []
+        @subroutine_indices = {}
+        @subroutine_entries = []
+        @subroutine_calls = []
       end
 
-      # The calls to expand, or `nil` for a pattern that needs the IR.
+      # Whether the pattern is lowered without the IR.
       #
-      #: (Tree tree) -> Array[bool]?
-      def self.calls_of(tree)
+      #: (Tree tree) -> bool
+      def self.lowers?(tree)
         nodes = tree.nodes
         behind_end = 0 #: usize
-        calls = false
+        behind = [] #: Array[u32]
         nodes.each_with_index do |node, i|
           case node.type
-          when C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_ABSENCE then return nil
-          when C::NODE_TYPE_BACK_REF then return nil if node.has_depth
-          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then return nil if node.class_sets
-          when C::NODE_TYPE_CALL
-            return nil if i < behind_end
-
-            calls = true
+          when C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_ABSENCE then return false
+          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then return false if node.class_sets
+          when C::NODE_TYPE_CALL then behind << node.capture_num if i < behind_end
           when C::NODE_TYPE_ASSERTION
             case node.assertion_type
             when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND, C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND
               behind_end = [behind_end, node.subtree_end].max
             when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
-              return nil if i < behind_end
+              return false if i < behind_end
             end
           end
         end
-        return Array.new(nodes.size, false) unless calls
 
-        inlined = InlinedCalls.new(tree).find
-        nodes.each_with_index { |node, i| return nil if node.type == C::NODE_TYPE_CALL && !inlined[i] }
-        inlined
+        reached = Array.new(tree.groups.size, false)
+        until behind.empty?
+          num = behind.pop
+          next if reached[num]
+
+          reached[num] = true
+          root = tree.groups[num]
+          i = root
+          while i < nodes[root].subtree_end
+            node = nodes[i]
+            behind << node.capture_num if node.type == C::NODE_TYPE_CALL
+            return false if node.type == C::NODE_TYPE_ASSERTION && lookahead?(node.assertion_type)
+
+            i += 1
+          end
+        end
+        true
+      end
+
+      #: (C::assertion_type_t type) -> bool
+      def self.lookahead?(type)
+        type == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD || type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD # rubocop:disable Style/MultipleComparison
       end
 
       #: (u32 num_captures) -> void
       def lower(num_captures)
         @ir.num_captures = num_captures
+        order_calls
         first_unit = 0 #: FirstBytes::byte_set
         if @units
           @facts_bits = @unit_bits
@@ -286,18 +325,16 @@ module Naraku
         analyze
         @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
-        until @pending.empty?
-          point = @pending.pop
-          next if @points[point].placed
+        k = 0 #: usize
+        loop do
+          lay_out_pending
+          break if k == @subroutines.size
 
-          current = enter(point) #: usize?
-          loop do
-            frame = current
-            break if frame.nil?
-
-            current = step(frame)
-          end
+          @in_subroutine = true
+          begin_subroutine(k)
+          k += 1
         end
+        @subroutine_calls.each { @num_places += 1 if it >= 2 }
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @repeat_exit_points.each { @repeat_exits << @points[it].start }
@@ -310,17 +347,86 @@ module Naraku
       # The facts of the nodes
       # ----------------------------------------------------------------------
 
-      # From the last node; again while a call takes the facts of a group
-      # before it.
+      # Again while a call reaches a group that reaches it, at most once more
+      # for each group on a way of calls.
       #
       #: () -> void
       def analyze
-        n = @tree.nodes.size
-        calls = @inlined.include?(true)
+        if @call_roots.empty?
+          analyze_subtree(0)
+          return
+        end
+
         loop do
           @changed = false
-          n.times { |k| store(n - 1 - k, facts_of(n - 1 - k)) }
-          break unless calls && @changed
+          @call_roots.each { analyze_subtree(it) }
+          break unless @recursive && @changed
+        end
+        analyze_subtree(0)
+      end
+
+      #: (usize root) -> void
+      def analyze_subtree(root)
+        i = @tree.nodes[root].subtree_end
+        while i > root
+          i -= 1
+          next if !@analyzed.empty? && @analyzed[i] && @calls_before[@tree.nodes[i].subtree_end] == @calls_before[i]
+
+          store(i, facts_of(i))
+          @analyzed[i] = true unless @analyzed.empty?
+        end
+      end
+
+      # The groups that the calls read, each after those that its calls read
+      # unless they reach it again.
+      #
+      #: () -> void
+      def order_calls
+        return unless @tree.calls?
+
+        nodes = @tree.nodes
+        calls = 0 #: usize
+        @calls_before << 0
+        nodes.each do |node|
+          calls += 1 if node.type == C::NODE_TYPE_CALL
+          @calls_before << calls
+          @analyzed << false
+        end
+        levels = @tree.reads_levels?
+        @tree.groups.size.times { @called << false }
+        nodes.each { |node| @called[node.capture_num] = true if node.type == C::NODE_TYPE_CALL && !levels }
+        open = Array.new(@tree.groups.size, false)
+        done = Array.new(@tree.groups.size, false)
+        stack = [] #: Array[u32]
+        positions = [] #: Array[usize]
+        nodes.each do |node|
+          next if node.type != C::NODE_TYPE_CALL || open[node.capture_num] || done[node.capture_num]
+
+          open[node.capture_num] = true
+          stack << node.capture_num
+          positions << @tree.groups[node.capture_num]
+          until stack.empty?
+            root = @tree.groups[stack.last]
+            i = positions.last
+            i += 1 while i < nodes[root].subtree_end && nodes[i].type != C::NODE_TYPE_CALL
+            if i == nodes[root].subtree_end
+              num = stack.pop
+              positions.pop
+              open[num] = false
+              done[num] = true
+              @call_roots << root
+              next
+            end
+
+            positions[positions.size - 1] = i + 1
+            callee = nodes[i].capture_num
+            @recursive = true if open[callee]
+            next if open[callee] || done[callee]
+
+            open[callee] = true
+            stack << callee
+            positions << @tree.groups[callee]
+          end
         end
       end
 
@@ -346,6 +452,7 @@ module Naraku
           @terms[i] = PURE
           @ops[i] = 0
         end
+        @analyzed.size.times { @analyzed[it] = false }
       end
 
       #: (usize i) -> Facts
@@ -377,7 +484,7 @@ module Naraku
         when C::NODE_TYPE_GROUP then child_facts(i)
         when C::NODE_TYPE_ATOMIC then atomic(child_facts(i))
         when C::NODE_TYPE_BACK_REF then read_facts(FirstBytes::ANYTHING)
-        when C::NODE_TYPE_CALL then copy_facts(@tree.groups[node.capture_num])
+        when C::NODE_TYPE_CALL then call_facts(@tree.groups[node.capture_num])
         when C::NODE_TYPE_KEEP then Facts.new(0, FirstBytes::ANYTHING, true, PURE, 1)
         when C::NODE_TYPE_CONCAT then concat_facts(i)
         else ways_facts(alt_ways(i))
@@ -403,6 +510,11 @@ module Naraku
 
       #: (usize i) -> Facts
       def child_facts(i) = child?(i) ? copy_facts(i + 1) : empty_facts
+
+      # As if the group returned to anything.
+      #
+      #: (usize root) -> Facts
+      def call_facts(root) = Facts.new(@own[root] | @pass[root], 0, false, TERMINATED, 2)
 
       #: (u8 a, u8 b) -> u8
       def add_ops(a, b) = [a + b, 2].min
@@ -693,8 +805,14 @@ module Naraku
         sure = false
         case task
         when Build
-          first = @own[task.node] | (after & @pass[task.node])
-          sure = @sure[task.node] && sure_after
+          node = task.node
+          if nested_call?(node)
+            first = @own[node] | @pass[node]
+          else
+            first = @own[node] | (after & @pass[node])
+            sure = @sure[node] && sure_after
+          end
+        when Subroutine then first = @own[task.node] | @pass[task.node]
         when ReadSet, ReadFolded then first = @bits.set(task.ranges)
         when ReadStr, ReadTrie then first = @bits.str(task.bytes)
         when ReadNothing, EndCapture
@@ -703,7 +821,7 @@ module Naraku
         when EndAtomic, EndLook
           first = FirstBytes::ANYTHING
           sure = sure_after
-        when EndNegLook then first = FirstBytes::ANYTHING
+        when EndNegLook, Return then first = FirstBytes::ANYTHING
         when Goto
           first = @points[task.point].first_bytes
           sure = @points[task.point].sure
@@ -765,6 +883,66 @@ module Naraku
       def enter(point)
         place(point)
         @points[point].frame
+      end
+
+      #: () -> void
+      def lay_out_pending
+        until @pending.empty?
+          point = @pending.pop
+          next if @points[point].placed
+
+          current = enter(point) #: usize?
+          loop do
+            frame = current
+            break if frame.nil?
+
+            current = step(frame)
+          end
+        end
+      end
+
+      # The group is after a MEMO that only the calls of a group called more
+      # than once go through.
+      #
+      #: (usize index) -> void
+      def begin_subroutine(index)
+        num, dir = @subroutines[index]
+        forward = dir == :forward
+        root = @tree.groups[num]
+        returned = new_frame(Return.new, MATCH_FRAME, forward, !forward)
+        entry = new_point(new_frame(Subroutine.new(root), returned, forward, !forward), false)
+        @subroutine_entries << entry
+        emit(:memo, Lowering::NO_MEMO, 0, 0)
+        @pending << entry
+      end
+
+      #: (usize i) -> usize
+      def subtree_size(i) = @tree.nodes[i].subtree_end - i
+
+      #: (usize i) -> bool
+      def nested_call?(i)
+        node = @tree.nodes[i]
+        @in_subroutine && node.type == C::NODE_TYPE_CAPTURE && node.capture_num.positive? && @called[node.capture_num] &&
+          subtree_size(i) > Builder::MAX_NESTED_GROUP_NODES
+      end
+
+      #: (u32 num, usize nxt, bool forward) -> usize
+      def call_subroutine(num, nxt, forward)
+        key = [num, forward ? :forward : :backward] #: Builder::subroutine
+        index = @subroutine_indices[key] ||= add_subroutine(key)
+        @subroutine_calls[index] += 1
+        after = new_point(nxt, !@frames[nxt].sure)
+        flush_strs
+        emit(:call, 0, 0, 0)
+        label_operand(1, [:call, index])
+        enter(after)
+      end
+
+      #: (Builder::subroutine key) -> usize
+      def add_subroutine(key)
+        @subroutines << key
+        @subroutine_calls << 0
+        @subroutines.size - 1
       end
 
       #: (usize point) -> usize
@@ -863,6 +1041,9 @@ module Naraku
         case kind
         when :through then @points[through(index)].start
         when :start then @points[index].start
+        when :call
+          start = @points[@subroutine_entries[index]].start
+          @subroutine_calls[index] >= 2 ? start - 1 : start
         else @stub_starts[index]
         end
       end
@@ -944,6 +1125,14 @@ module Naraku
           optional(task.child, task.exit, task.greedy, task.left, forward, back)
         when RepeatRest
           repeat_rest(task.node, task.min, task.max, task.greedy, task.unrolled, nxt, forward, back)
+        when Subroutine
+          return build_capture(task.node, nxt, forward, back) if @tree.nodes[task.node].type == C::NODE_TYPE_CAPTURE
+
+          new_frame(Build.new(task.node), nxt, forward, back)
+        when Return
+          flush_strs
+          emit(:return, 0, 0, 0)
+          nil
         else
           flush_strs
           emit(:match, 0, 0, 0)
@@ -984,7 +1173,10 @@ module Naraku
           push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)], after, forward, back)
         when C::NODE_TYPE_ASSERTION then build_assertion(i, nxt, back)
         when C::NODE_TYPE_QUANTIFIER then build_quantifier(i, nxt, forward, back)
-        when C::NODE_TYPE_CAPTURE then build_capture(i, nxt, forward, back)
+        when C::NODE_TYPE_CAPTURE
+          return call_subroutine(node.capture_num, nxt, forward) if nested_call?(i)
+
+          build_capture(i, nxt, forward, back)
         when C::NODE_TYPE_GROUP then child?(i) ? new_frame(Build.new(i + 1), nxt, forward, back) : nxt
         when C::NODE_TYPE_ATOMIC
           after = begin_atomic(nxt, forward, back)
@@ -992,7 +1184,7 @@ module Naraku
         when C::NODE_TYPE_BACK_REF
           build_back_ref(i, forward)
           nxt
-        when C::NODE_TYPE_CALL then build_capture(@tree.groups[node.capture_num], nxt, forward, back)
+        when C::NODE_TYPE_CALL then call_subroutine(node.capture_num, nxt, forward)
         when C::NODE_TYPE_KEEP
           emit_op(:keep, 0, 0, 0)
           nxt
@@ -1047,12 +1239,28 @@ module Naraku
       def build_back_ref(i, forward)
         node = @tree.nodes[i]
         groups = @ir.group_list(TreeReads.descending(node.capture_nums))
-        if node.ignore_case
+        if node.has_depth
+          level = level_of(i)
+          if node.ignore_case
+            fold = @ir.fold([node.charset_mode, node.case_fold[:kind], node.case_fold[:locale]])
+            emit_op(forward ? :back_ref_level_fold : :back_ref_level_fold_back, groups, fold, level)
+          else
+            emit_op(forward ? :back_ref_level : :back_ref_level_back, groups, level, 0)
+          end
+        elsif node.ignore_case
           fold = @ir.fold([node.charset_mode, node.case_fold[:kind], node.case_fold[:locale]])
           emit_op(forward ? :back_ref_fold : :back_ref_fold_back, groups, fold, 0)
         else
           emit_op(forward ? :back_ref : :back_ref_back, groups, 0, 0)
         end
+      end
+
+      # In two's complement.
+      #
+      #: (usize i) -> u32
+      def level_of(i)
+        depth = @tree.nodes[i].depth
+        depth.negative? ? depth + 0x1_0000_0000 : depth
       end
 
       #: (usize i, usize nxt, bool back) -> usize?
