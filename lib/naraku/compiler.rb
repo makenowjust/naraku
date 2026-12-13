@@ -72,7 +72,8 @@ module Naraku
     end
 
     def build # :nodoc:
-      Pipeline.build(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
+      inline_calls = @optimize && !Pipeline.fast_compile?(pipeline_settings)
+      Pipeline.build(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, inline_calls)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end

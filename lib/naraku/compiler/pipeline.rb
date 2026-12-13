@@ -61,7 +61,7 @@ module Naraku
       #
       #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, encoding_cache, num_captures, settings)
-        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize)
+        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize, settings.optimize && !fast_compile?(settings))
         lowered = lower(ir, enc, encoding_cache, settings)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
@@ -86,14 +86,15 @@ module Naraku
         checks.warnings
       end
 
-      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
-      def build(tree, enc, encoding_cache, num_captures, optimize)
+      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize,
+      #   bool inline_calls) -> IR
+      def build(tree, enc, encoding_cache, num_captures, optimize, inline_calls)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(enc, encoding_cache, names, folds)
         nullable = Nullable.new(tree)
         inlined = Array.new(tree.nodes.size, false)
-        inlined = InlinedCalls.new(tree).find if optimize
+        inlined = InlinedCalls.new(tree).find if inline_calls
         rewrites = TreeRewrites.new(tree, enc, char_sets, nullable)
         builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)

@@ -14746,7 +14746,8 @@ ink_ir_t* ink_pipeline_build(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  bool optimize
+  bool optimize,
+  bool inline_calls
 );
 
 /**
