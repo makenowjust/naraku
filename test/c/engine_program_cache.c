@@ -415,6 +415,34 @@ static void test_limits_of_the_pattern(const void* arg) {
   }
 }
 
+static uint32_t num_classes_of(const char* source) {
+  nk_program_t* program = compile(source);
+  uint32_t num_classes = program != NULL ? ink_program_body(program)->alphabet.num_classes : UINT32_MAX;
+  nk_program_free(program);
+  return num_classes;
+}
+
+static uint32_t num_classes_of_codes(size_t count) {
+  size_t size = count * 9 + 1;
+  char* source = malloc(size);
+  if (!CHECK(source != NULL, "the source of %zu codes", count)) {
+    return UINT32_MAX;
+  }
+  size_t len = 0;
+  for (size_t i = 0; i < count; i++) {
+    len += (size_t)snprintf(source + len, size - len, "\\x{%X}", (unsigned)(0x1000 + 2 * i));
+  }
+  uint32_t num_classes = num_classes_of(source);
+  free(source);
+  return num_classes;
+}
+
+static void test_alphabet_at_the_most_classes(const void* arg) {
+  (void)arg;
+  CHECK_EQ(num_classes_of_codes(1021), 1024u, "within the most classes");
+  CHECK_EQ(num_classes_of_codes(1022), 0u, "above the most classes");
+}
+
 static void test_stops_skipping(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("ab+c");
@@ -782,4 +810,5 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/nested_while_skipping", test_nested_while_skipping, NULL);
   add("engine_program_cache/nested_in_the_pike_vm", test_nested_in_the_pike_vm, NULL);
   add("engine_program_cache/nested_upgrade", test_nested_upgrade, NULL);
+  add("engine_program_cache/alphabet_at_the_most_classes", test_alphabet_at_the_most_classes, NULL);
 }

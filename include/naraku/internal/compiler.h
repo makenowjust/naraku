@@ -4100,27 +4100,6 @@ ink_u32_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const uint32_t*
 }
 
 /**
- * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
- */
-static inline void
-ink_u32_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* result, size_t len) {
-  *result = (ink_u32_array_t){NULL, 0, 0};
-  if (len > 0) {
-    result->items = (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint32_t));
-  }
-  result->len = len;
-}
-
-/**
- * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
- */
-static inline ink_u32_array_t* ink_u32_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
-  ink_u32_array_t* result = (ink_u32_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_t));
-  ink_u32_array_init_sized(compiler, arena, result, len);
-  return result;
-}
-
-/**
  * Makes a frozen array of `len` items, which the caller writes, in one object with them.
  */
 static inline ink_u32_array_t* ink_u32_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
@@ -4744,6 +4723,19 @@ static inline void ink_usize_array_array_push(
     array->items = (ink_usize_array_t**)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_usize_array_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_array_t* result,
+  size_t cap
+) {
+  result->items =
+    (ink_usize_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_usize_array_t*));
 }
 
 /**
@@ -14306,10 +14298,6 @@ ink_u32_array_t* ink_alphabet_intervals_of(
 
 size_t ink_alphabet_index_from(ink_u32_array_t* intervals, size_t i, uint32_t code);
 
-/**
- * A part only splits, so the parting stops once there are more than
- * `limit` parts.
- */
 ink_u32_array_t* ink_alphabet_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -14321,17 +14309,51 @@ ink_u32_array_t* ink_alphabet_classes_of(
 
 /**
  * The parts of the intervals, split by `sets`, as the classes numbered
- * in the order of the intervals.
+ * in the order of the intervals, or nil if there are more than `limit`.
+ * The partitions of halves of the sets are merged, so that the time is
+ * of the bounds of the ranges times the logarithm of the number of sets.
  */
 ink_u32_array_t* ink_alphabet_parted(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* intervals,
   ink_usize_array_t* parts,
-  ink_usize_array_t* sizes,
+  size_t num_parts,
   ink_range_array_array_t* sets,
   size_t limit
 );
+
+/**
+ * The runs of the parts: the number of the classes, and then the first
+ * interval and the class of each run, numbered from 0 in their order.
+ */
+ink_usize_array_t*
+ink_alphabet_runs_of_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* parts, size_t num_parts);
+
+ink_usize_array_t* ink_alphabet_runs_of_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_t* intervals,
+  ink_range_array_t* ranges
+);
+
+/**
+ * The runs of the pairs of the classes of `a` and `b`, or nil if there
+ * are more than `limit` classes.
+ */
+ink_usize_array_t* ink_alphabet_merged_runs(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_t* a,
+  ink_usize_array_t* b,
+  size_t limit
+);
+
+/**
+ * The classes of the intervals of `runs`, numbered in their order.
+ */
+ink_u32_array_t*
+ink_alphabet_numbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* runs, size_t num_intervals);
 
 /**
  * The number of the classes of `sets`, 0 if there are too many, and

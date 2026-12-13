@@ -151,89 +151,183 @@ module Naraku
         intervals.bsearch_index { it >= code } || intervals.size
       end
 
-      # A part only splits, so the parting stops once there are more than
-      # `limit` parts.
-      #
       #: (Array[u32] intervals, Array[Array[C::range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
       def classes_of(intervals, sets, codes, limit)
-        sizes = Array.new(codes.size + 1, 0) #: Array[usize]
         k = 0 #: usize
         parts = intervals.map do |first|
           k += 1 while k < codes.size && codes[k] < first
-          part = k < codes.size && codes[k] == first ? k : codes.size
-          sizes[part] += 1
-          part
+          k < codes.size && codes[k] == first ? k : codes.size
         end
-        parted(intervals, parts, sizes, sets, limit)
+        parted(intervals, parts, codes.size + 1, sets, limit)
       end
 
       # The parts of the intervals, split by `sets`, as the classes numbered
-      # in the order of the intervals.
+      # in the order of the intervals, or nil if there are more than `limit`.
+      # The partitions of halves of the sets are merged, so that the time is
+      # of the bounds of the ranges times the logarithm of the number of sets.
       #
-      #: (Array[u32] intervals, Array[usize] parts, Array[usize] sizes, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
-      def parted(intervals, parts, sizes, sets, limit)
-        count = 0 #: usize
-        sizes.each { count += 1 if it.positive? }
-        return nil if count > limit
+      #: (Array[u32] intervals, Array[usize] parts, usize num_parts, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
+      def parted(intervals, parts, num_parts, sets, limit)
+        runs = runs_of_parts(parts, num_parts)
+        return nil if runs[0] > limit
 
-        had = Array.new(sizes.size, 0) #: Array[usize]
-        split = Array.new(sizes.size, nil) #: Array[usize?]
-        touched = [] #: Array[usize]
-        sets.each do |ranges|
-          i = 0 #: usize
-          ranges.each do |range|
-            i = index_from(intervals, i, range.first)
-            while i < intervals.size && intervals[i] <= range.last
-              part = parts[i]
-              touched << part if had[part].zero?
-              had[part] += 1
-              i += 1
-            end
-          end
-          touched.each do |part|
-            next if had[part] == sizes[part]
+        partitions = [runs] #: Array[Array[usize]]
+        sets.each { partitions << runs_of_set(intervals, it) }
+        while partitions.size > 1
+          halves = [] #: Array[Array[usize]]
+          k = 0 #: usize
+          while k + 1 < partitions.size
+            merged = merged_runs(partitions[k], partitions[k + 1], limit)
+            return nil if merged.nil?
 
-            split[part] = sizes.size
-            sizes << 0
-            had << 0
-            split << nil
-            count += 1
+            halves << merged
+            k += 2
           end
-          return nil if count > limit
-
-          i = 0
-          ranges.each do |range|
-            i = index_from(intervals, i, range.first)
-            while i < intervals.size && intervals[i] <= range.last
-              part = parts[i]
-              to = split[part]
-              unless to.nil?
-                parts[i] = to
-                sizes[part] -= 1
-                sizes[to] += 1
-              end
-              i += 1
-            end
-          end
-          until touched.empty?
-            part = touched.pop
-            had[part] = 0
-            split[part] = nil
-          end
+          halves << partitions[k] if k < partitions.size
+          partitions = halves
         end
-        ids = Array.new(sizes.size, nil) #: Array[u32?]
-        next_id = 0 #: u32
-        parts.map do |part|
+        numbered(partitions[0], intervals.size)
+      end
+
+      # The runs of the parts: the number of the classes, and then the first
+      # interval and the class of each run, numbered from 0 in their order.
+      #
+      #: (Array[usize] parts, usize num_parts) -> Array[usize]
+      def runs_of_parts(parts, num_parts)
+        ids = Array.new(num_parts, nil) #: Array[usize?]
+        runs = [0] #: Array[usize]
+        parts.each_with_index do |part, i|
           found = ids[part]
-          id = next_id
+          id = runs[0]
           if found.nil?
             ids[part] = id
+            runs[0] += 1
+          else
+            id = found
+          end
+          next if runs.size > 1 && runs.last == id
+
+          runs << i
+          runs << id
+        end
+        runs
+      end
+
+      #: (Array[u32] intervals, Array[C::range] ranges) -> Array[usize]
+      def runs_of_set(intervals, ranges)
+        bounds = [] #: Array[usize]
+        i = 0 #: usize
+        ranges.each do |range|
+          i = index_from(intervals, i, range.first)
+          if !bounds.empty? && bounds.last == i
+            bounds.pop
+          else
+            bounds << i
+          end
+          next if range.last == CodeRanges::MAX_CODE
+
+          i = index_from(intervals, i, range.last + 1)
+          bounds << i
+        end
+        runs = [1, 0, 0] #: Array[usize]
+        k = 0 #: usize
+        k = 1 if !bounds.empty? && bounds[0].zero?
+        klass = 1 #: usize
+        while k < bounds.size
+          runs[0] = 2
+          runs << bounds[k]
+          runs << klass
+          klass = 1 - klass
+          k += 1
+        end
+        runs
+      end
+
+      # The runs of the pairs of the classes of `a` and `b`, or nil if there
+      # are more than `limit` classes.
+      #
+      #: (Array[usize] a, Array[usize] b, usize limit) -> Array[usize]?
+      def merged_runs(a, b, limit)
+        firsts = [] #: Array[usize]
+        a_classes = [] #: Array[usize]
+        b_classes = [] #: Array[usize]
+        x = 1 #: usize
+        y = 1 #: usize
+        a_class = 0 #: usize
+        b_class = 0 #: usize
+        while x < a.size || y < b.size
+          first = x < a.size ? a[x] : b[y]
+          first = b[y] if x < a.size && y < b.size && b[y] < first
+          if x < a.size && a[x] == first
+            a_class = a[x + 1]
+            x += 2
+          end
+          if y < b.size && b[y] == first
+            b_class = b[y + 1]
+            y += 2
+          end
+          firsts << first
+          a_classes << a_class
+          b_classes << b_class
+        end
+        starts = Array.new(a[0] + 1, 0) #: Array[usize]
+        a_classes.each { starts[it + 1] += 1 }
+        a[0].times { starts[it + 1] += starts[it] }
+        order = Array.new(firsts.size, 0) #: Array[usize]
+        a_classes.each_with_index do |klass, r|
+          order[starts[klass]] = r
+          starts[klass] += 1
+        end
+        seen = Array.new(b[0], 0) #: Array[usize]
+        ids = Array.new(b[0], 0) #: Array[usize]
+        classes = Array.new(firsts.size, 0) #: Array[usize]
+        count = 0 #: usize
+        order.each do |r|
+          a_class = a_classes[r]
+          b_class = b_classes[r]
+          if seen[b_class] != a_class + 1
+            seen[b_class] = a_class + 1
+            ids[b_class] = count
+            count += 1
+          end
+          classes[r] = ids[b_class]
+        end
+        return nil if count > limit
+
+        runs = [count] #: Array[usize]
+        firsts.each_with_index do |first, r|
+          runs << first
+          runs << classes[r]
+        end
+        runs
+      end
+
+      # The classes of the intervals of `runs`, numbered in their order.
+      #
+      #: (Array[usize] runs, usize num_intervals) -> Array[u32]
+      def numbered(runs, num_intervals)
+        classes = Array.new(num_intervals, 0) #: Array[u32]
+        ids = Array.new(runs[0], nil) #: Array[u32?]
+        next_id = 0 #: u32
+        r = 1 #: usize
+        while r < runs.size
+          found = ids[runs[r + 1]]
+          id = next_id
+          if found.nil?
+            ids[runs[r + 1]] = id
             next_id += 1
           else
             id = found
           end
-          id
+          last = r + 2 < runs.size ? runs[r + 2] : num_intervals
+          i = runs[r]
+          while i < last
+            classes[i] = id
+            i += 1
+          end
+          r += 2
         end
+        classes
       end
 
       # The number of the classes of `sets`, 0 if there are too many, and
@@ -308,7 +402,6 @@ module Naraku
       def refined(base, sets, codes, limit, intervals)
         cuts = intervals_of(sets, codes)
         parts = [] #: Array[usize]
-        sizes = Array.new(codes.size + base[0], 0) #: Array[usize]
         b = 1 #: usize
         c = 0 #: usize
         k = 0 #: usize
@@ -327,9 +420,8 @@ module Naraku
           k += 1 while k < codes.size && codes[k] < first
           part = k < codes.size && codes[k] == first ? k : codes.size + klass
           parts << part
-          sizes[part] += 1
         end
-        parted(intervals, parts, sizes, sets, limit)
+        parted(intervals, parts, codes.size + base[0], sets, limit)
       end
 
       #: (Array[u32] intervals, Array[u32] classes) -> Array[class_range]
