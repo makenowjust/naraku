@@ -178,8 +178,6 @@ module Naraku
       # @rbs @literal_parts: Array[Array[Array[u32]]]
       # @rbs @peeks: Array[String?]
       # @rbs @alt_ways: Array[Array[task]]
-      # @rbs @reduced: Array[usize]
-      # @rbs @reduced_mins: Array[u32]
       # @rbs @children: Array[usize]
       # @rbs @frames: Array[Frame]
       # @rbs @points: Array[Point]
@@ -235,8 +233,6 @@ module Naraku
         @literal_parts = Array.new(n, [])
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
-        @reduced = Array.new(n, 0)
-        @reduced_mins = Array.new(n, 0)
         @ir = IR.new
         @insns = Runtime.array_with_capacity(n)
         @num_units = 0
@@ -668,8 +664,6 @@ module Naraku
       #: (usize i) -> Facts
       def quantifier_facts(i)
         index, min = @rewrites.reduce_nested(i)
-        @reduced[i] = index
-        @reduced_mins[i] = min
         node = @nodes[index]
         max = FlatNodes.upper_bound(node)
         child = index + 1
@@ -785,9 +779,10 @@ module Naraku
             collect_children(i)
             @children.each { |child| i = child if @ops[child] == 1 }
           when C::NODE_TYPE_QUANTIFIER
-            return nil unless nodes[@reduced[i]][:quantifier_type] != C::QUANTIFIER_TYPE_POSSESSIVE
+            index, = @rewrites.reduce_nested(i)
+            return nil unless nodes[index][:quantifier_type] != C::QUANTIFIER_TYPE_POSSESSIVE
 
-            i = @reduced[i] + 1
+            i = index + 1
           when C::NODE_TYPE_ALT
             ways = alt_ways(i)
             way = ways[0]
@@ -1520,8 +1515,7 @@ module Naraku
 
       #: (usize i, usize nxt, bool forward, bool back) -> usize?
       def build_quantifier(i, nxt, forward, back)
-        index = @reduced[i]
-        min = @reduced_mins[i]
+        index, min = @rewrites.reduce_nested(i)
         node = @nodes[index]
         max = FlatNodes.upper_bound(node)
         greedy = node[:quantifier_type] != C::QUANTIFIER_TYPE_RELUCTANT

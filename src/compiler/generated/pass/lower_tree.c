@@ -474,8 +474,6 @@ void ink_tree_lowering_init(
   ink_u8_array_optional_array_fill(compiler, arena, &self->peeks, n, NULL);
   ink_tree_lowering_task_array_t* array_5 = ink_tree_lowering_task_array_new(compiler, arena);
   ink_tree_lowering_task_array_array_fill(compiler, arena, &self->alt_ways, n, array_5);
-  ink_usize_array_fill(compiler, arena, &self->reduced, n, 0);
-  ink_u32_array_fill(compiler, arena, &self->reduced_mins, n, 0);
   ink_ir_t* ir = (ink_ir_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_t));
   *ir = (ink_ir_t){0};
   ink_ir_init(compiler, arena, ir);
@@ -1352,8 +1350,6 @@ static ink_tree_lowering_facts_t ink_tree_lowering_quantifier_facts(ink_tree_low
   ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
   size_t index = repetition.node;
   uint32_t min = repetition.min;
-  self->reduced.items[i] = index;
-  self->reduced_mins.items[i] = min;
   const ink_flat_node_t* node = &self->nodes->items[index];
   uint64_t max = ink_flat_nodes_upper_bound(node);
   INK_ASSERT(index <= SIZE_MAX - 1);
@@ -1625,13 +1621,17 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
         break;
       }
       case NK_NODE_TYPE_QUANTIFIER:
-        if (nodes->items[self->reduced.items[i]].quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE) {
+      {
+        ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
+        size_t index = repetition.node;
+        if (nodes->items[index].quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE) {
           returned = SIZE_MAX;
           goto leave;
         }
-        INK_ASSERT(self->reduced.items[i] <= SIZE_MAX - 1);
-        i = self->reduced.items[i] + 1;
+        INK_ASSERT(index <= SIZE_MAX - 1);
+        i = index + 1;
         break;
+      }
       case NK_NODE_TYPE_ALT:
       {
         ink_tree_lowering_task_array_t* ways = ink_tree_lowering_alt_ways(compiler, arena, self, i);
@@ -3464,8 +3464,9 @@ static size_t ink_tree_lowering_build_quantifier(
   bool forward,
   bool back
 ) {
-  size_t index = self->reduced.items[i];
-  uint32_t min = self->reduced_mins.items[i];
+  ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
+  size_t index = repetition.node;
+  uint32_t min = repetition.min;
   const ink_flat_node_t* node = &self->nodes->items[index];
   uint64_t max = ink_flat_nodes_upper_bound(node);
   bool greedy = node->quantifier_type != NK_QUANTIFIER_TYPE_RELUCTANT;
