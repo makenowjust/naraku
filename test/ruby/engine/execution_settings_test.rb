@@ -52,6 +52,20 @@ module EngineExecutionSettingsTest
     end
   end
 
+  def test_upgrade_switches
+    { '(**upgrade_len=0)(a|b)*c' => ['abac', [0, 4], [2, 3]], '(**upgrade_ticks=0)(a|b)*c' => ['abac', [0, 4], [2, 3]],
+      '(**upgrade_len=1)(**upgrade_ticks=1)(a|b)*c' => ['xabac', [1, 5], [3, 4]] }.each do |source, (string, whole, group)|
+      match = new_regexp(source.b, ENC).search(string, ENC)
+      assert_equal [whole, group], [match[0], match[1]], source
+    end
+    { '(**upgrade_len=18446744073709551616)a' => :INVALID_SWITCH_VALUE, '(**upgrade_ticks=1.5)a' => :INVALID_SWITCH_VALUE,
+      '(**upgrade_len)a' => :INVALID_SWITCH_VALUE, '(**upgrade_len=1)(**upgrade_len=2)a' => :DUPLICATE_EXECUTION_SETTING,
+      '(*upgrade_ticks=1)a' => :WRONG_SWITCH_FORM }.each do |source, name|
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(source.b, ENC).program(ENC) }
+      assert_equal Naraku::ErrorCode.const_get(name), error.code, source
+    end
+  end
+
   def test_timeout_of_the_host_without_a_timeout
     prog = compile('(*timeout=2.5)a', match_limits: DEFAULTS.with(match_timeout_ns: nil))
     assert_equal 2_500_000_000, prog.match_limits.match_timeout_ns
