@@ -26,6 +26,8 @@ module Naraku
       #   %a{kikyo:fields: key positive}
       #   type builtin_key = [u32, bool]
 
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @exprs: Array[Internal::flat_class_expr_t]
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
@@ -56,8 +58,11 @@ module Naraku
         ascii_only ? key + 1 : key
       end
 
-      #: (C::Encoding enc, C::EncodingCache encoding_cache, Names names, CaseFolds folds) -> void
-      def initialize(enc, encoding_cache, names, folds)
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #   C::EncodingCache encoding_cache, Names names, CaseFolds folds) -> void
+      def initialize(nodes, exprs, enc, encoding_cache, names, folds)
+        @nodes = nodes
+        @exprs = exprs
         @enc = enc
         @encoding_cache = encoding_cache
         @names = names
@@ -80,57 +85,57 @@ module Naraku
       #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::range]
       def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
 
-      #: (Tree tree, usize e, bool positive, C::charset_mode_t mode) -> Array[C::range]
-      def named(tree, e, positive, mode)
-        expr = tree.exprs[e]
-        number = expr.type == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr.char_type) : posix_class_prop(expr.posix_class)
-        of_prop(number, expr.is_ascii_only, positive, mode)
+      #: (usize e, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      def named(e, positive, mode)
+        expr = @exprs[e]
+        number = expr[:type] == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr[:char_type]) : posix_class_prop(expr[:posix_class])
+        of_prop(number, expr[:is_ascii_only], positive, mode)
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
-      def range(tree, e, mode, string_escapes)
-        first = range_end(tree, e + 1, mode, string_escapes)
-        last = range_end(tree, tree.exprs[e + 1].subtree_end, mode, string_escapes)
-        expr = tree.exprs[e]
-        raise PatternError.new(C::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr.span_offset, expr.span_length) if first > last
+      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
+      def range(e, mode, string_escapes)
+        first = range_end(e + 1, mode, string_escapes)
+        last = range_end(@exprs[e + 1][:subtree_end], mode, string_escapes)
+        expr = @exprs[e]
+        raise PatternError.new(C::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
 
         [first..last]
       end
 
       # Without `i` and `(*class_sets)`; a class also reads its `strings`.
       #
-      #: (Tree tree, usize i) -> Array[C::range]
-      def of_node(tree, i)
-        node = tree.nodes[i]
-        case node.type
+      #: (usize i) -> Array[C::range]
+      def of_node(i)
+        node = @nodes[i]
+        case node[:type]
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          written_set(tree, node.expr, node.charset_mode, node.string_escapes)
-        else raise ArgumentError, "not a set: #{node.type}"
+          written_set(node[:expr], node[:charset_mode], node[:string_escapes])
+        else raise ArgumentError, "not a set: #{node[:type]}"
         end
       end
 
       # The strings that the set operations leave, the shorter first; they take
       # a string as an element (`[\q{ab|c}&&\q{ab}]` has `ab`).
       #
-      #: (Tree tree, usize i) -> Array[Array[u32]]
-      def strings(tree, i) = by_length(written_strings(tree, i))
+      #: (usize i) -> Array[Array[u32]]
+      def strings(i) = by_length(written_strings(i))
 
       # In the order of the pattern, so that an error is given at the first.
       #
-      #: (Tree tree, usize i, bool class_sets) -> void
-      def check_names(tree, i, class_sets)
-        node = tree.nodes[i]
-        mode = node.charset_mode
-        string_escapes = node.string_escapes
-        e = node.expr
-        while e < tree.exprs[node.expr].subtree_end
-          expr = tree.exprs[e]
-          case expr.type
-          when C::CLASS_EXPR_CHAR_PROP then @names.prop(expr.name, expr.name_offset, expr.name_length, mode, class_sets, string_escapes)
-          when C::CLASS_EXPR_CHAR_NAME then @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
-          when C::CLASS_EXPR_RANGE then range(tree, e, mode, string_escapes)
+      #: (usize i, bool class_sets) -> void
+      def check_names(i, class_sets)
+        node = @nodes[i]
+        mode = node[:charset_mode]
+        string_escapes = node[:string_escapes]
+        e = node[:expr]
+        while e < @exprs[node[:expr]][:subtree_end]
+          expr = @exprs[e]
+          case expr[:type]
+          when C::CLASS_EXPR_CHAR_PROP then @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, class_sets, string_escapes)
+          when C::CLASS_EXPR_CHAR_NAME then @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
+          when C::CLASS_EXPR_RANGE then range(e, mode, string_escapes)
           end
-          e = expr.type == C::CLASS_EXPR_RANGE ? expr.subtree_end : e + 1
+          e = expr[:type] == C::CLASS_EXPR_RANGE ? expr[:subtree_end] : e + 1
         end
       end
 
@@ -139,49 +144,48 @@ module Naraku
       # outermost complement, which reads no sequences. A character or a string
       # reads the sequences and the characters of the same case folding.
       #
-      #: (Tree tree, usize i) -> char_set
-      def ignore_case(tree, i) = @ignored_case[i] ||= ignore_case_of(tree, i)
+      #: (usize i) -> char_set
+      def ignore_case(i) = @ignored_case[i] ||= ignore_case_of(i)
 
       # The items of the class `i` that have characters of the items before them
       # in the same union, by the characters as written (a string has none), in
       # the order of the expressions.
       #
-      #: (Tree tree, usize i) -> Array[usize]
-      def duplicates(tree, i)
-        node = tree.nodes[i]
-        exprs = tree.exprs
-        e = node.expr
+      #: (usize i) -> Array[usize]
+      def duplicates(i)
+        node = @nodes[i]
+        e = node[:expr]
         found = [] #: Array[usize]
-        return found unless operation?(exprs[e].type)
+        return found unless operation?(@exprs[e][:type])
 
-        stop = exprs[e].subtree_end
+        stop = @exprs[e][:subtree_end]
         results = Array.new(stop - e, []) #: Array[Array[C::range]]
         k = e
         while k < stop
-          expr = exprs[k]
-          if operation?(expr.type)
+          expr = @exprs[k]
+          if operation?(expr[:type])
             k += 1
           else
-            results[k - e] = written_item(tree, k, node.charset_mode, node.string_escapes, node.class_sets)
-            k = expr.subtree_end
+            results[k - e] = written_item(k, node[:charset_mode], node[:string_escapes], node[:class_sets])
+            k = expr[:subtree_end]
           end
         end
         # Nothing reads the set of the class, nor that of its outermost complement.
-        top = exprs[e].type == C::CLASS_EXPR_COMPLEMENT ? e + 1 : e
+        top = @exprs[e][:type] == C::CLASS_EXPR_COMPLEMENT ? e + 1 : e
         k = stop
         while k > e
           k -= 1
-          next unless operation?(exprs[k].type)
+          next unless operation?(@exprs[k][:type])
 
           if k > top
             results[k - e] =
-              case exprs[k].type
+              case @exprs[k][:type]
               when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
-              when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
-              else operation_of(tree, k, e, results)
+              when C::CLASS_EXPR_UNION then checked_union(k, e, results, found)
+              else operation_of(k, e, results)
               end
-          elsif k == top && exprs[k].type == C::CLASS_EXPR_UNION && !CodeRanges.disjoint?(children_sets(tree, k, e, results))
-            overlapping(tree, k, e, results, found)
+          elsif k == top && @exprs[k][:type] == C::CLASS_EXPR_UNION && !CodeRanges.disjoint?(children_sets(k, e, results))
+            overlapping(k, e, results, found)
           end
         end
         found.sort_by! { it }
@@ -192,22 +196,22 @@ module Naraku
       # have strings, in the order of the expressions. Whether a set has strings
       # is decided before the case folding widens it (`[^ß]` under `i` has none).
       #
-      #: (Tree tree, usize i) -> Array[usize]
-      def complements_of_strings(tree, i)
-        node = tree.nodes[i]
+      #: (usize i) -> Array[usize]
+      def complements_of_strings(i)
+        node = @nodes[i]
         complements = [] #: Array[usize]
-        return complements if node.class_sets || !node.string_escapes
+        return complements if node[:class_sets] || !node[:string_escapes]
 
-        e = node.expr
+        e = node[:expr]
         k = e
-        while k < tree.exprs[e].subtree_end
-          expr = tree.exprs[k]
-          case expr.type
+        while k < @exprs[e][:subtree_end]
+          expr = @exprs[k]
+          case expr[:type]
           when C::CLASS_EXPR_COMPLEMENT
-            complements << k unless strings_of(tree, k + 1, node.charset_mode).empty?
+            complements << k unless strings_of(k + 1, node[:charset_mode]).empty?
             k += 1
           when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then k += 1
-          else k = expr.subtree_end
+          else k = expr[:subtree_end]
           end
         end
         complements
@@ -233,19 +237,19 @@ module Naraku
         end
       end
 
-      #: (Tree tree, usize i) -> char_set
-      def ignore_case_of(tree, i)
-        node = tree.nodes[i]
-        mode = node.charset_mode
-        case_fold = node.case_fold
-        complement, e, positive = outermost(tree, i)
+      #: (usize i) -> char_set
+      def ignore_case_of(i)
+        node = @nodes[i]
+        mode = node[:charset_mode]
+        case_fold = node[:case_fold]
+        complement, e, positive = outermost(i)
         written =
-          positive ? of_expr(tree, e, mode, node.string_escapes, true, true) : written_set(tree, e, mode, node.string_escapes)
-        widened = widen(written, of_expr(tree, e, mode, node.string_escapes, false, positive), case_fold, mode)
+          positive ? of_expr(e, mode, node[:string_escapes], true, true) : written_set(e, mode, node[:string_escapes])
+        widened = widen(written, of_expr(e, mode, node[:string_escapes], false, positive), case_fold, mode)
         return [CodeRanges.complement(widened), []] if complement
 
         folded_strings = [] #: Array[Array[u32]]
-        written_strings(tree, i).each do |codes|
+        written_strings(i).each do |codes|
           folded = [] #: Array[u32]
           codes.each { |code| @folds.fold(code, case_fold, mode).each { folded << it } }
           folded_strings << folded
@@ -260,8 +264,8 @@ module Naraku
         [CodeRanges.union(widened, singles), sequences]
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
-      def written_set(tree, e, mode, string_escapes) = @written[e] ||= of_expr(tree, e, mode, string_escapes, true, false)
+      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
+      def written_set(e, mode, string_escapes) = @written[e] ||= of_expr(e, mode, string_escapes, true, false)
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def of_prop(prop, ascii_only, positive, mode)
@@ -315,22 +319,22 @@ module Naraku
         end
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> u32
-      def range_end(tree, e, mode, string_escapes)
-        expr = tree.exprs[e]
-        return expr.code unless expr.type == C::CLASS_EXPR_CHAR_NAME
+      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> u32
+      def range_end(e, mode, string_escapes)
+        expr = @exprs[e]
+        return expr[:code] unless expr[:type] == C::CLASS_EXPR_CHAR_NAME
 
-        @names.range_end(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
+        @names.range_end(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
       end
 
-      #: (Tree tree, usize i) -> outermost
-      def outermost(tree, i)
-        node = tree.nodes[i]
-        expr = tree.exprs[node.expr]
-        case node.type
-        when C::NODE_TYPE_CHAR_PROP then [!expr.is_positive, node.expr, true]
-        when C::NODE_TYPE_CHAR_CLASS then expr.type == C::CLASS_EXPR_COMPLEMENT ? [true, node.expr + 1, false] : [false, node.expr, false]
-        else raise ArgumentError, "not a set that folds: #{node.type}"
+      #: (usize i) -> outermost
+      def outermost(i)
+        node = @nodes[i]
+        expr = @exprs[node[:expr]]
+        case node[:type]
+        when C::NODE_TYPE_CHAR_PROP then [!expr[:is_positive], node[:expr], true]
+        when C::NODE_TYPE_CHAR_CLASS then expr[:type] == C::CLASS_EXPR_COMPLEMENT ? [true, node[:expr] + 1, false] : [false, node[:expr], false]
+        else raise ArgumentError, "not a set that folds: #{node[:type]}"
         end
       end
 
@@ -461,33 +465,32 @@ module Naraku
         order.map { unique[it] }
       end
 
-      #: (Tree tree, usize i) -> Array[Array[u32]]
-      def written_strings(tree, i)
-        node = tree.nodes[i]
-        return [] unless node.type == C::NODE_TYPE_CHAR_CLASS && node.string_escapes
+      #: (usize i) -> Array[Array[u32]]
+      def written_strings(i)
+        node = @nodes[i]
+        return [] unless node[:type] == C::NODE_TYPE_CHAR_CLASS && node[:string_escapes]
 
-        complement, e, = outermost(tree, i)
-        complement ? [] : strings_of(tree, e, node.charset_mode)
+        complement, e, = outermost(i)
+        complement ? [] : strings_of(e, node[:charset_mode])
       end
 
       # A complement has characters only.
       #
-      #: (Tree tree, usize e, C::charset_mode_t mode) -> Array[Array[u32]]
-      def strings_of(tree, e, mode)
-        exprs = tree.exprs
-        stop = exprs[e].subtree_end
+      #: (usize e, C::charset_mode_t mode) -> Array[Array[u32]]
+      def strings_of(e, mode)
+        stop = @exprs[e][:subtree_end]
         results = Array.new(stop - e, []) #: Array[Array[Array[u32]]]
         operations = [] #: Array[usize]
         i = e
         while i < stop
-          expr = exprs[i]
-          case expr.type
+          expr = @exprs[i]
+          case expr[:type]
           when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION
             operations << i
             i += 1
           else
-            results[i - e] = string_codes(tree, i, mode)
-            i = expr.subtree_end
+            results[i - e] = string_codes(i, mode)
+            i = expr[:subtree_end]
           end
         end
         k = operations.size
@@ -495,57 +498,57 @@ module Naraku
           k -= 1
           i = operations[k]
           results[i - e] =
-            if exprs[i].type == C::CLASS_EXPR_UNION then union_of_strings(tree, i, e, results)
-            else intersection_of_strings(tree, i, e, results)
+            if @exprs[i][:type] == C::CLASS_EXPR_UNION then union_of_strings(i, e, results)
+            else intersection_of_strings(i, e, results)
             end
         end
         results[0]
       end
 
-      #: (Tree tree, usize i, usize e, Array[Array[Array[u32]]] results) -> Array[Array[u32]]
-      def union_of_strings(tree, i, e, results)
+      #: (usize i, usize e, Array[Array[Array[u32]]] results) -> Array[Array[u32]]
+      def union_of_strings(i, e, results)
         list = [] #: Array[Array[u32]]
         child = i + 1
-        while child < tree.exprs[i].subtree_end
+        while child < @exprs[i][:subtree_end]
           results[child - e].each { list << it }
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         list.uniq
       end
 
-      #: (Tree tree, usize i, usize e, Array[Array[Array[u32]]] results) -> Array[Array[u32]]
-      def intersection_of_strings(tree, i, e, results)
+      #: (usize i, usize e, Array[Array[Array[u32]]] results) -> Array[Array[u32]]
+      def intersection_of_strings(i, e, results)
         list = [] #: Array[Array[u32]]
         results[i + 1 - e].each do |codes|
           all = true
-          child = tree.exprs[i + 1].subtree_end
-          while child < tree.exprs[i].subtree_end
+          child = @exprs[i + 1][:subtree_end]
+          while child < @exprs[i][:subtree_end]
             all = false unless results[child - e].include?(codes)
-            child = tree.exprs[child].subtree_end
+            child = @exprs[child][:subtree_end]
           end
           list << codes if all
         end
         list
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode) -> Array[Array[u32]]
-      def string_codes(tree, e, mode)
-        expr = tree.exprs[e]
-        case expr.type
+      #: (usize e, C::charset_mode_t mode) -> Array[Array[u32]]
+      def string_codes(e, mode)
+        expr = @exprs[e]
+        case expr[:type]
         when C::CLASS_EXPR_CHAR_NAME
-          kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, true)
+          kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, true)
           kind == C::CHAR_NAME_SEQUENCE ? [codes] : []
         when C::CLASS_EXPR_STRING
           string = [] #: Array[u32]
           child = e + 1
-          while child < expr.subtree_end
-            item = tree.exprs[child]
-            if item.type == C::CLASS_EXPR_CODE
-              string << item.code
+          while child < expr[:subtree_end]
+            item = @exprs[child]
+            if item[:type] == C::CLASS_EXPR_CODE
+              string << item[:code]
             else
-              @names.char_name(item.name, item.name_offset, item.name_length, mode, true)[1].each { string << it }
+              @names.char_name(item[:name], item[:name_offset], item[:name_length], mode, true)[1].each { string << it }
             end
-            child = item.subtree_end
+            child = item[:subtree_end]
           end
           [string]
         else []
@@ -554,29 +557,28 @@ module Naraku
 
       # Without `ascii_items`, the items defined as ASCII are empty.
       #
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
-      def of_expr(tree, e, mode, string_escapes, ascii_items, positive)
-        exprs = tree.exprs
-        return of_item(tree, e, mode, string_escapes, ascii_items, positive) unless combined?(exprs[e].type)
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
+      def of_expr(e, mode, string_escapes, ascii_items, positive)
+        return of_item(e, mode, string_escapes, ascii_items, positive) unless combined?(@exprs[e][:type])
 
-        stop = exprs[e].subtree_end
+        stop = @exprs[e][:subtree_end]
         results = Array.new(stop - e, []) #: Array[Array[C::range]]
         i = e
         while i < stop
-          expr = exprs[i]
-          if combined?(expr.type)
+          expr = @exprs[i]
+          if combined?(expr[:type])
             i += 1
           else
-            results[i - e] = of_item(tree, i, mode, string_escapes, ascii_items, false)
-            i = expr.subtree_end
+            results[i - e] = of_item(i, mode, string_escapes, ascii_items, false)
+            i = expr[:subtree_end]
           end
         end
         i = stop
         while i > e
           i -= 1
-          case exprs[i].type
+          case @exprs[i][:type]
           when C::CLASS_EXPR_COMPLEMENT then results[i - e] = CodeRanges.complement(results[i + 1 - e])
-          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then results[i - e] = combine(tree, i, e, results)
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then results[i - e] = combine(i, e, results)
           end
         end
         results[0]
@@ -585,19 +587,19 @@ module Naraku
       # The union is of all the children at once, as one by one would copy
       # those before each.
       #
-      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
-      def combine(tree, i, e, results)
-        union = tree.exprs[i].type == C::CLASS_EXPR_UNION
+      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
+      def combine(i, e, results)
+        union = @exprs[i][:type] == C::CLASS_EXPR_UNION
         size = 0 #: usize
         child = i + 1
-        while union && child < tree.exprs[i].subtree_end
+        while union && child < @exprs[i][:subtree_end]
           size += results[child - e].size
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         result = union ? Array.new(size, 0..0) : [0..CodeRanges::MAX_CODE] #: Array[C::range]
         k = 0 #: usize
         child = i + 1
-        while child < tree.exprs[i].subtree_end
+        while child < @exprs[i][:subtree_end]
           other = results[child - e]
           if union
             other.each do |range|
@@ -607,75 +609,75 @@ module Naraku
           else
             result = CodeRanges.intersection(result, other)
           end
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         union ? CodeRanges.normalize(result) : result
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
-      def of_item(tree, e, mode, string_escapes, ascii_items, positive)
-        expr = tree.exprs[e]
-        case expr.type
-        when C::CLASS_EXPR_CODE then [expr.code..expr.code]
-        when C::CLASS_EXPR_RANGE then range(tree, e, mode, string_escapes)
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
+      def of_item(e, mode, string_escapes, ascii_items, positive)
+        expr = @exprs[e]
+        case expr[:type]
+        when C::CLASS_EXPR_CODE then [expr[:code]..expr[:code]]
+        when C::CLASS_EXPR_RANGE then range(e, mode, string_escapes)
         when C::CLASS_EXPR_CHAR_TYPE
-          return [] if !ascii_items && expr.is_ascii_only
+          return [] if !ascii_items && expr[:is_ascii_only]
 
-          named(tree, e, positive || expr.is_positive, mode)
+          named(e, positive || expr[:is_positive], mode)
         when C::CLASS_EXPR_POSIX_CLASS
-          return [] if !ascii_items && (expr.is_ascii_only || expr.posix_class == C::POSIX_CHAR_CLASS_ASCII)
+          return [] if !ascii_items && (expr[:is_ascii_only] || expr[:posix_class] == C::POSIX_CHAR_CLASS_ASCII)
 
-          named(tree, e, positive || expr.is_positive, mode)
+          named(e, positive || expr[:is_positive], mode)
         when C::CLASS_EXPR_CHAR_PROP
-          _, number = @names.prop(expr.name, expr.name_offset, expr.name_length, mode, false, string_escapes)
+          _, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, false, string_escapes)
           return [] if !ascii_items && number == C::CHAR_PROP_ASCII
 
           ranges = prop(number, mode)
           builtin(CharSets.builtin_key(number, mode, false),
-                  positive || expr.is_positive ? ranges : CodeRanges.complement(ranges))
+                  positive || expr[:is_positive] ? ranges : CodeRanges.complement(ranges))
         when C::CLASS_EXPR_CHAR_NAME
           # A named character sequence is a string.
-          kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
+          kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
           kind == C::CHAR_NAME_CHAR ? [codes[0]..codes[0]] : []
         when C::CLASS_EXPR_STRING then []
-        else raise NotImplementedError, "class item #{expr.type}"
+        else raise NotImplementedError, "class item #{expr[:type]}"
         end
       end
 
-      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool class_sets) -> Array[C::range]
-      def written_item(tree, e, mode, string_escapes, class_sets)
-        expr = tree.exprs[e]
-        return of_item(tree, e, mode, string_escapes, true, false) unless expr.type == C::CLASS_EXPR_CHAR_PROP
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool class_sets) -> Array[C::range]
+      def written_item(e, mode, string_escapes, class_sets)
+        expr = @exprs[e]
+        return of_item(e, mode, string_escapes, true, false) unless expr[:type] == C::CLASS_EXPR_CHAR_PROP
 
-        kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, mode, class_sets, string_escapes)
+        kind, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, class_sets, string_escapes)
         return [] unless kind == C::PROP_NAME_CHAR
 
         ranges = prop(number, mode)
-        builtin(CharSets.builtin_key(number, mode, false), expr.is_positive ? ranges : CodeRanges.complement(ranges))
+        builtin(CharSets.builtin_key(number, mode, false), expr[:is_positive] ? ranges : CodeRanges.complement(ranges))
       end
 
       # Each child that has characters of those before it is added to `found`.
       #
-      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
-      def checked_union(tree, i, e, results, found)
-        union = CodeRanges.disjoint_union(children_sets(tree, i, e, results))
+      #: (usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      def checked_union(i, e, results, found)
+        union = CodeRanges.disjoint_union(children_sets(i, e, results))
         return union unless union.nil?
 
-        overlapping(tree, i, e, results, found)
+        overlapping(i, e, results, found)
       end
 
-      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[Array[C::range]]
-      def children_sets(tree, i, e, results)
+      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[Array[C::range]]
+      def children_sets(i, e, results)
         count = 0 #: usize
         child = i + 1
-        while child < tree.exprs[i].subtree_end
+        while child < @exprs[i][:subtree_end]
           count += 1
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         child = i + 1
         Array.new(count) do
           set = results[child - e]
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
           set
         end
       end
@@ -683,25 +685,25 @@ module Naraku
       # The union of the children of the union `i`; each child that has
       # characters of those before it is added to `found`.
       #
-      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
-      def overlapping(tree, i, e, results, found)
+      #: (usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      def overlapping(i, e, results, found)
         before = [] #: Array[C::range]
         child = i + 1
-        while child < tree.exprs[i].subtree_end
+        while child < @exprs[i][:subtree_end]
           ranges = results[child - e]
           found << child unless CodeRanges.intersection(before, ranges).empty?
           before = CodeRanges.union(before, ranges)
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         before
       end
 
-      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
-      def operation_of(tree, i, e, results)
-        type = tree.exprs[i].type
+      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
+      def operation_of(i, e, results)
+        type = @exprs[i][:type]
         result = results[i + 1 - e]
-        child = tree.exprs[i + 1].subtree_end
-        while child < tree.exprs[i].subtree_end
+        child = @exprs[i + 1][:subtree_end]
+        while child < @exprs[i][:subtree_end]
           other = results[child - e]
           result =
             case type
@@ -709,7 +711,7 @@ module Naraku
             when C::CLASS_EXPR_DIFFERENCE then CodeRanges.difference(result, other)
             else CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
             end
-          child = tree.exprs[child].subtree_end
+          child = @exprs[child][:subtree_end]
         end
         result
       end

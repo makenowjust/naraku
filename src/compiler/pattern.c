@@ -56,16 +56,20 @@ static bool group_names_in_ascii(const nk_parse_result_t* result) {
 
 // Whether the characters that the pattern writes and the names of its groups
 // are in ASCII, and US-ASCII has the properties that it names.
-static bool ascii_only(const nk_parse_result_t* result, const ink_tree_t* tree) {
+static bool ascii_only(
+  const nk_parse_result_t* result,
+  const ink_flat_node_array_t* nodes,
+  const ink_flat_class_expr_array_t* exprs
+) {
   if (!group_names_in_ascii(result)) {
     return false;
   }
-  for (size_t i = 0; i < tree->nodes->len; i++) {
-    const ink_tree_node_t* node = &tree->nodes->items[i];
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
     switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
-        for (size_t k = 0; k < node->buf->len; k++) {
-          if (node->buf->items[k] >= 0x80) {
+        for (size_t k = 0; k < node->buf_len; k++) {
+          if (node->buf[k] >= 0x80) {
             return false;
           }
         }
@@ -73,21 +77,20 @@ static bool ascii_only(const nk_parse_result_t* result, const ink_tree_t* tree) 
       case NK_NODE_TYPE_CHAR_CLASS:
       case NK_NODE_TYPE_CHAR_NAME:
       case NK_NODE_TYPE_CHAR_PROP:
-        for (size_t e = node->expr; e < tree->exprs->items[node->expr].subtree_end; e++) {
-          const ink_tree_class_expr_t* expr = &tree->exprs->items[e];
+        for (size_t e = node->expr; e < exprs->items[node->expr].subtree_end; e++) {
+          const ink_flat_class_expr_t* expr = &exprs->items[e];
           bool ascii = true;
           if (expr->type == NK_CLASS_EXPR_CODE) {
             ascii = expr->code < 0x80;
           } else if (expr->type == NK_CLASS_EXPR_CHAR_NAME) {
-            ascii =
-              node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name->items, expr->name->len);
+            ascii = node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name, expr->name_len);
           } else if (expr->type == NK_CLASS_EXPR_CHAR_PROP) {
             nk_prop_name_t prop;
             ascii = nk_encoding_prop_name_lookup(
                       &nk_encoding_us_ascii,
                       node->charset_mode,
-                      expr->name->items,
-                      expr->name->len,
+                      expr->name,
+                      expr->name_len,
                       &prop
                     ) == NK_SUCCESS &&
                     (prop.kind == NK_PROP_NAME_CHAR || (node->string_escapes && node->class_sets));
@@ -315,39 +318,49 @@ typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   bool fixed;
-  ink_tree_t* tree;
+  ink_flat_node_array_t* nodes;
+  ink_flat_class_expr_array_t* exprs;
   ink_pattern_checks_warning_array_t* warnings;
 } checked_t;
 
-static void check_tree(ink_compiler_t* compiler, void* context) {
+static void check_flat_nodes(ink_compiler_t* compiler, void* context) {
   checked_t* checked = context;
-  checked->tree = ink_tree_of(compiler, &compiler->arenas[0], checked->result);
+  ink_flat_nodes_of(compiler, &compiler->arenas[0], checked->result, &checked->nodes, &checked->exprs);
   if (!checked->fixed) {
-    checked->fixed = !ascii_only(checked->result, checked->tree);
+    checked->fixed = !ascii_only(checked->result, checked->nodes, checked->exprs);
   }
   const nk_encoding_t* enc = checked->fixed ? checked->enc : &nk_encoding_us_ascii;
-  checked->warnings =
-    ink_pipeline_check(compiler, &compiler->arenas[0], checked->tree, enc, checked->encoding_cache, true);
+  checked->warnings = ink_pipeline_check(
+    compiler,
+    &compiler->arenas[0],
+    checked->nodes,
+    checked->exprs,
+    enc,
+    checked->encoding_cache,
+    true
+  );
 }
 
 typedef struct {
   const nk_parse_result_t* result;
-  ink_tree_t* tree;
+  ink_flat_node_array_t* nodes;
+  ink_flat_class_expr_array_t* exprs;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   const ink_compile_options_t* options;
   nk_program_t* program;
 } compiled_t;
 
-static void compile_tree(ink_compiler_t* compiler, void* context) {
+static void compile_flat_nodes(ink_compiler_t* compiler, void* context) {
   compiled_t* compiled = context;
-  if (compiled->tree == NULL) {
-    compiled->tree = ink_tree_of(compiler, &compiler->arenas[0], compiled->result);
+  if (compiled->nodes == NULL) {
+    ink_flat_nodes_of(compiler, &compiler->arenas[0], compiled->result, &compiled->nodes, &compiled->exprs);
   }
-  compiled->program = ink_program_of_tree(
+  compiled->program = ink_program_of_flat_nodes(
     compiler,
     compiled->result,
-    compiled->tree,
+    compiled->nodes,
+    compiled->exprs,
     compiled->enc,
     compiled->encoding_cache,
     compiled->options
@@ -401,7 +414,7 @@ nk_error_t ink_pattern_new(
     .encoding_cache = encoding_cache,
     .fixed = fixed,
   };
-  err = ink_compiler_run(&compiler, check_tree, &checked);
+  err = ink_compiler_run(&compiler, check_flat_nodes, &checked);
   fixed = checked.fixed;
   const nk_encoding_t* pattern_enc = fixed ? enc : &nk_encoding_us_ascii;
   nk_parser_warning_t* warnings = NULL;
@@ -423,12 +436,13 @@ nk_error_t ink_pattern_new(
   ink_compile_options_t compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
   compiled_t compiled = {
     .result = result,
-    .tree = checked.tree,
+    .nodes = checked.nodes,
+    .exprs = checked.exprs,
     .enc = enc,
     .encoding_cache = encoding_cache,
     .options = &compile_options,
   };
-  err = ink_compiler_run(&compiler, compile_tree, &compiled);
+  err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS) {
     with_full_compile_source(
@@ -615,7 +629,7 @@ static nk_error_t program_of_source(
       .encoding_cache = encoding_cache,
       .options = &options,
     };
-    err = ink_compiler_run(&compiler, compile_tree, &compiled);
+    err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
     set_compiler_error(&compiler, err, out_error);
     ink_compiler_free(&compiler);
     if (err == NK_SUCCESS) {

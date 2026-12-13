@@ -8,32 +8,34 @@ module Naraku
     class InlinedCalls # :nodoc:
       MAX_ADDED_NODES = 16_384 #: usize
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @groups: Array[usize]
 
-      #: (Tree tree) -> void
-      def initialize(tree)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups) -> void
+      def initialize(nodes, groups)
+        @nodes = nodes
+        @groups = groups
       end
 
       #: () -> Array[bool]
       def find
-        nodes = @tree.nodes
+        nodes = @nodes
         inlined = Array.new(nodes.size, false)
-        return inlined if @tree.reads_levels?
+        return inlined if FlatNodes.reads_levels?(@nodes)
 
         recursive = recursive_calls
-        nodes.each_with_index { |node, i| inlined[i] = true if node.type == C::NODE_TYPE_CALL && !recursive[i] }
+        nodes.each_with_index { |node, i| inlined[i] = true if node[:type] == C::NODE_TYPE_CALL && !recursive[i] }
         return inlined unless inlined.include?(true)
 
         sizes = Array.new(nodes.size, 0) #: Array[usize]
-        added = expanded_size(0, inlined, sizes) - nodes[0].subtree_end
-        counted = Array.new(@tree.groups.size, false)
+        added = expanded_size(0, inlined, sizes) - nodes[0][:subtree_end]
+        counted = Array.new(@groups.size, false)
         nodes.each_with_index do |node, i|
-          next if node.type != C::NODE_TYPE_CALL || inlined[i] || counted[node.capture_num]
+          next if node[:type] != C::NODE_TYPE_CALL || inlined[i] || counted[node[:capture_num]]
 
-          counted[node.capture_num] = true
-          group = @tree.groups[node.capture_num]
-          added += expanded_size(group, inlined, sizes) - (nodes[group].subtree_end - group)
+          counted[node[:capture_num]] = true
+          group = @groups[node[:capture_num]]
+          added += expanded_size(group, inlined, sizes) - (nodes[group][:subtree_end] - group)
         end
         added > MAX_ADDED_NODES ? Array.new(nodes.size, false) : inlined
       end
@@ -42,17 +44,17 @@ module Naraku
 
       #: () -> Array[bool]
       def recursive_calls
-        nodes = @tree.nodes
+        nodes = @nodes
         recursive = Array.new(nodes.size, false)
-        searched = Array.new(@tree.groups.size, false)
+        searched = Array.new(@groups.size, false)
         reached = Array.new(nodes.size, false)
         nodes.each do |node|
-          next if node.type != C::NODE_TYPE_CALL || searched[node.capture_num]
+          next if node[:type] != C::NODE_TYPE_CALL || searched[node[:capture_num]]
 
-          searched[node.capture_num] = true
-          mark_reached(node.capture_num, reached)
+          searched[node[:capture_num]] = true
+          mark_reached(node[:capture_num], reached)
           nodes.each_with_index do |other, i|
-            recursive[i] = true if other.type == C::NODE_TYPE_CALL && other.capture_num == node.capture_num && reached[i]
+            recursive[i] = true if other[:type] == C::NODE_TYPE_CALL && other[:capture_num] == node[:capture_num] && reached[i]
             reached[i] = false
           end
         end
@@ -63,19 +65,19 @@ module Naraku
       #
       #: (u32 num, Array[bool] reached) -> void
       def mark_reached(num, reached)
-        nodes = @tree.nodes
+        nodes = @nodes
         pending = [num] #: Array[u32]
         until pending.empty?
-          group = @tree.groups[pending.pop]
+          group = @groups[pending.pop]
           i = group
-          while i < nodes[group].subtree_end
+          while i < nodes[group][:subtree_end]
             # A node reached before is so with all its descendants.
             if reached[i]
-              i = nodes[i].subtree_end
+              i = nodes[i][:subtree_end]
               next
             end
             reached[i] = true
-            pending << nodes[i].capture_num if nodes[i].type == C::NODE_TYPE_CALL
+            pending << nodes[i][:capture_num] if nodes[i][:type] == C::NODE_TYPE_CALL
             i += 1
           end
         end
@@ -86,7 +88,7 @@ module Naraku
       #
       #: (usize index, Array[bool] inlined, Array[usize] sizes) -> usize
       def expanded_size(index, inlined, sizes)
-        nodes = @tree.nodes
+        nodes = @nodes
         limit = nodes.size + MAX_ADDED_NODES + 1
         stack = [index] #: Array[usize]
         until stack.empty?
@@ -96,7 +98,7 @@ module Naraku
             next
           end
           if inlined[i]
-            group = @tree.groups[nodes[i].capture_num]
+            group = @groups[nodes[i][:capture_num]]
             if sizes[group].zero?
               stack << group
               next
@@ -108,14 +110,14 @@ module Naraku
           size = 1 #: usize
           unknown = false
           child = i + 1
-          while child < nodes[i].subtree_end
+          while child < nodes[i][:subtree_end]
             if sizes[child].zero?
               stack << child
               unknown = true
             else
               size = [size + sizes[child], limit].min
             end
-            child = nodes[child].subtree_end
+            child = nodes[child][:subtree_end]
           end
           next if unknown
 

@@ -32,13 +32,15 @@ module Naraku
       #   %a{kikyo:fields: key next}
       #   type cursor = [usize, usize]
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @groups: Array[usize]
       # @rbs @nullable: Nullable
       # @rbs @may_read: Array[bool]
 
-      #: (Tree tree, Nullable nullable) -> void
-      def initialize(tree, nullable)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups, Nullable nullable) -> void
+      def initialize(nodes, groups, nullable)
+        @nodes = nodes
+        @groups = groups
         @nullable = nullable
         @may_read = may_read_nodes
       end
@@ -50,8 +52,8 @@ module Naraku
         edges = entered_edges
         return nil if edges.empty?
 
-        num_keys = @tree.groups.size * 2
-        found = Array.new(@tree.nodes.size, false)
+        num_keys = @groups.size * 2
+        found = Array.new(@nodes.size, false)
         empty_components = components(edges, edges.map { it.reading.none })
         edges.each do |edge|
           target = target_of(edge)
@@ -84,21 +86,21 @@ module Naraku
       def key_of(num, dir) = dir == :forward ? num * 2 : (num * 2) + 1
 
       #: (Edge edge) -> usize
-      def target_of(edge) = key_of(@tree.nodes[edge.call].capture_num, edge.dir)
+      def target_of(edge) = key_of(@nodes[edge.call][:capture_num], edge.dir)
 
       # From the last node, so that the children of a node come before it.
       #
       #: () -> Array[bool]
       def may_read_nodes
-        nodes = @tree.nodes
+        nodes = @nodes
         may_read = Array.new(nodes.size, false)
         nodes.size.times do |k|
           i = nodes.size - 1 - k
           node = nodes[i]
           children = any_child?(may_read, i)
           may_read[i] =
-            case node.type
-            when C::NODE_TYPE_LITERAL then !node.buf.empty?
+            case node[:type]
+            when C::NODE_TYPE_LITERAL then !node[:buf].empty?
             when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION then false
             when C::NODE_TYPE_QUANTIFIER then repeats?(node) && children
             when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then children
@@ -108,19 +110,19 @@ module Naraku
         may_read
       end
 
-      #: (Tree::Node node) -> bool
+      #: (Internal::flat_node_t node) -> bool
       def repeats?(node)
-        upper = node.upper_bound
+        upper = FlatNodes.upper_bound(node)
         upper.nil? || upper.positive?
       end
 
       #: (Array[bool] values, usize index) -> bool
       def any_child?(values, index)
         child = index + 1
-        while child < @tree.nodes[index].subtree_end
+        while child < @nodes[index][:subtree_end]
           return true if values[child]
 
-          child = @tree.nodes[child].subtree_end
+          child = @nodes[child][:subtree_end]
         end
         false
       end
@@ -133,7 +135,7 @@ module Naraku
 
       #: () -> Array[Edge]
       def entered_edges
-        entered = Array.new(@tree.groups.size * 2, false)
+        entered = Array.new(@groups.size * 2, false)
         start = key_of(0, :forward)
         entered[start] = true
         keys = [start] #: Array[usize]
@@ -161,23 +163,23 @@ module Naraku
       #
       #: (Array[Edge] edges, Array[visit] pending, usize from) -> void
       def add_calls(edges, pending, from)
-        nodes = @tree.nodes
+        nodes = @nodes
         start = Reading.new(true, false, false)
-        pending << [@tree.groups[from / 2], from.even? ? :forward : :backward, start]
+        pending << [@groups[from / 2], from.even? ? :forward : :backward, start]
         until pending.empty?
           index, dir, reading = pending.pop
           node = nodes[index]
-          case node.type
+          case node[:type]
           when C::NODE_TYPE_CALL then edges << Edge.new(from, index, dir, reading)
           when C::NODE_TYPE_ASSERTION
-            case node.assertion_type
+            case node[:assertion_type]
             when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD then push_children(pending, index, :forward, reading)
             when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND, C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND then push_children(pending, index, :backward, reading)
             end
           when C::NODE_TYPE_QUANTIFIER
             next unless repeats?(node)
 
-            upper = node.upper_bound
+            upper = FlatNodes.upper_bound(node)
             more = upper.nil? || upper > 1
             push_children(pending, index, dir, then_read(reading, dir, more && any_child?(@may_read, index), true))
           when C::NODE_TYPE_ABSENCE
@@ -213,11 +215,11 @@ module Naraku
       #
       #: (Array[visit] pending, usize index, direction dir, Reading reading) -> void
       def add_children(pending, index, dir, reading)
-        nodes = @tree.nodes
+        nodes = @nodes
         child = index + 1
-        while child < nodes[index].subtree_end
+        while child < nodes[index][:subtree_end]
           pending << [child, dir, reading]
-          child = nodes[child].subtree_end
+          child = nodes[child][:subtree_end]
         end
       end
 
@@ -240,7 +242,7 @@ module Naraku
       #
       #: (Array[Edge] edges, Array[bool] used) -> Array[usize]
       def components(edges, used)
-        num_keys = @tree.groups.size * 2
+        num_keys = @groups.size * 2
         outgoing = [] #: Array[Array[usize]]
         incoming = [] #: Array[Array[usize]]
         num_keys.times do

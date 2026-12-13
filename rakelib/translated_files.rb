@@ -14,7 +14,7 @@ module CompilerTranslation
     lib/naraku/compiler/code_ranges.rb
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
-    lib/naraku/compiler/tree.rb
+    lib/naraku/compiler/flat_nodes.rb
     lib/naraku/compiler/tree_reads.rb
     lib/naraku/compiler/char_sets.rb
     lib/naraku/compiler/class_set.rb

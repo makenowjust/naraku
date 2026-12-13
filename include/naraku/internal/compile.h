@@ -12,8 +12,14 @@
 #include <naraku/match_options.h>
 #include <naraku/syntax.h>
 
-/** `Tree.of` of the flat nodes of a parse result without an error. */
-ink_tree_t* ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_parse_result_t* result);
+/** The flat nodes of a parse result without an error, in arrays of `arena` that share their items. */
+void ink_flat_nodes_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t** out_nodes,
+  ink_flat_class_expr_array_t** out_exprs
+);
 
 /** The options of `Naraku::Compiler.new`. */
 typedef struct {
@@ -45,14 +51,15 @@ ink_program_desc_t ink_lower(
 );
 
 /**
- * The program of `tree`, in the first of the arenas of `compiler`, after
- * `Pipeline.check`; the arenas are freed. The caller frees the program with
- * `nk_program_free`.
+ * The program of the flat nodes of `result`, in the first of the arenas of
+ * `compiler`, after `Pipeline.check`; the arenas are freed. The caller frees
+ * the program with `nk_program_free`.
  */
-nk_program_t* ink_program_of_tree(
+nk_program_t* ink_program_of_flat_nodes(
   ink_compiler_t* compiler,
   const nk_parse_result_t* result,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options

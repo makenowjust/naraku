@@ -21,23 +21,24 @@ static size_t ink_inlined_calls_expanded_size(
   ink_usize_array_t* sizes
 );
 
-void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree) {
-  self->tree = tree;
+void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_flat_node_array_t* nodes, ink_usize_array_t* groups) {
+  self->nodes = nodes;
+  self->groups = groups;
 }
 
 ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_inlined_calls_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
-  if (ink_tree_reads_levels(self->tree)) {
+  if (ink_flat_nodes_reads_levels(self->nodes)) {
     returned = inlined;
     goto leave;
   }
   ink_bool_array_t* recursive = ink_inlined_calls_recursive_calls(compiler, scratch, self);
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_tree_node_t node = nodes->items[i];
+    ink_flat_node_t node = nodes->items[i];
     if (node.type == NK_NODE_TYPE_CALL && !recursive->items[i]) {
       inlined->items[i] = true;
     }
@@ -51,14 +52,14 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
   size_t value = expanded_size;
   INK_ASSERT(value >= nodes->items[0].subtree_end);
   size_t added = value - nodes->items[0].subtree_end;
-  ink_bool_array_t* counted = ink_bool_array_new_filled(compiler, scratch, self->tree->groups.len, false);
+  ink_bool_array_t* counted = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   for (size_t i = 0; i < nodes->len; i++) {
-    ink_tree_node_t node = nodes->items[i];
+    ink_flat_node_t node = nodes->items[i];
     if (node.type != NK_NODE_TYPE_CALL || inlined->items[i] || counted->items[node.capture_num]) {
       continue;
     }
     counted->items[node.capture_num] = true;
-    size_t group = self->tree->groups.items[node.capture_num];
+    size_t group = self->groups->items[node.capture_num];
     size_t expanded_size_2 = ink_inlined_calls_expanded_size(compiler, arena, self, group, inlined, sizes);
     INK_ASSERT(nodes->items[group].subtree_end >= group);
     size_t value_2 = expanded_size_2;
@@ -84,19 +85,19 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_arena_t* arena, 
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* recursive = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
-  ink_bool_array_t* searched = ink_bool_array_new_filled(compiler, scratch, self->tree->groups.len, false);
+  ink_bool_array_t* searched = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   ink_bool_array_t* reached = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
   for (size_t j = 0; j < nodes->len; j++) {
-    ink_tree_node_t node = nodes->items[j];
+    ink_flat_node_t node = nodes->items[j];
     if (node.type != NK_NODE_TYPE_CALL || searched->items[node.capture_num]) {
       continue;
     }
     searched->items[node.capture_num] = true;
     ink_inlined_calls_mark_reached(compiler, arena, self, node.capture_num, reached);
     for (size_t i = 0; i < nodes->len; i++) {
-      ink_tree_node_t other = nodes->items[i];
+      ink_flat_node_t other = nodes->items[i];
       if (other.type == NK_NODE_TYPE_CALL && other.capture_num == node.capture_num && reached->items[i]) {
         recursive->items[i] = true;
       }
@@ -120,7 +121,7 @@ static void ink_inlined_calls_mark_reached(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   ink_u32_array_t* pending = NULL;
   pending = ink_u32_array_new(compiler, scratch);
   ink_u32_array_reserve(compiler, scratch, pending, 2);
@@ -129,7 +130,7 @@ static void ink_inlined_calls_mark_reached(
     INK_ASSERT(pending->len > 0);
     uint32_t last = pending->items[pending->len - 1];
     pending->len--;
-    size_t group = self->tree->groups.items[last];
+    size_t group = self->groups->items[last];
     size_t i = group;
     while (i < nodes->items[group].subtree_end) {
       // A node reached before is so with all its descendants.
@@ -163,7 +164,7 @@ static size_t ink_inlined_calls_expanded_size(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t returned = 0;
-  ink_tree_node_array_t* nodes = self->tree->nodes;
+  ink_flat_node_array_t* nodes = self->nodes;
   INK_ASSERT(nodes->len <= SIZE_MAX - INK_INLINED_CALLS_MAX_ADDED_NODES);
   INK_ASSERT(nodes->len + INK_INLINED_CALLS_MAX_ADDED_NODES <= SIZE_MAX - 1);
   size_t limit = nodes->len + INK_INLINED_CALLS_MAX_ADDED_NODES + 1;
@@ -179,7 +180,7 @@ static size_t ink_inlined_calls_expanded_size(
       continue;
     }
     if (inlined->items[i]) {
-      size_t group = self->tree->groups.items[nodes->items[i].capture_num];
+      size_t group = self->groups->items[nodes->items[i].capture_num];
       if (sizes->items[group] == 0) {
         ink_usize_array_push(compiler, scratch, stack, group);
         continue;

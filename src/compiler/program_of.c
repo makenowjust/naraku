@@ -313,50 +313,62 @@ static nk_match_limits_t match_limits_of(const nk_parse_result_t* result, const 
   return limits;
 }
 
-// The tree is in `arena`, which the first stage of the flow frees; the parts
-// lowered are in `arena` after the last stage.
+void ink_flat_nodes_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t** out_nodes,
+  ink_flat_class_expr_array_t** out_exprs
+) {
+  const ink_flat_node_t* nodes;
+  size_t nodes_len;
+  const ink_flat_class_expr_t* exprs;
+  size_t exprs_len;
+  nk_error_t err = ink_parse_result_flat_nodes(result, &nodes, &nodes_len);
+  if (err == NK_SUCCESS) {
+    err = ink_parse_result_flat_class_exprs(result, &exprs, &exprs_len);
+  }
+  if (err != NK_SUCCESS) {
+    ink_compiler_throw(compiler, err);
+  }
+  *out_nodes = ink_compiler_alloc(compiler, arena, sizeof(ink_flat_node_array_t));
+  **out_nodes = (ink_flat_node_array_t){.items = (ink_flat_node_t*)nodes, .len = nodes_len, .cap = nodes_len};
+  *out_exprs = ink_compiler_alloc(compiler, arena, sizeof(ink_flat_class_expr_array_t));
+  **out_exprs =
+    (ink_flat_class_expr_array_t){.items = (ink_flat_class_expr_t*)exprs, .len = exprs_len, .cap = exprs_len};
+}
+
+// The arrays of the nodes are in `arena`, which the first stage of the flow
+// frees; the parts lowered are in `arena` after the last stage.
 static ink_program_desc_t lower(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   const nk_parse_result_t* result,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   const ink_compile_options_t* options
 ) {
+  uint32_t num_captures = nk_parse_result_num_capture_groups(result);
   ink_pipeline_lowered_t lowered =
-    !options->no_tree_lowering && ink_pipeline_tree_lowering(compiler, arena, tree, &settings)
-      ? ink_pipeline_compile_tree(
-          compiler,
-          arena,
-          tree,
-          enc,
-          encoding_cache,
-          nk_parse_result_num_capture_groups(result),
-          &settings
-        )
-      : ink_pipeline_compile(
-          compiler,
-          arena,
-          tree,
-          enc,
-          encoding_cache,
-          nk_parse_result_num_capture_groups(result),
-          &settings
-        );
+    !options->no_tree_lowering && ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)
+      ? ink_pipeline_compile_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings)
+      : ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
   return desc_of(compiler, arena, lowered);
 }
 
-static ink_tree_t* checked_tree_of(
+static void checked_flat_nodes_of(
   ink_compiler_t* compiler,
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  ink_flat_node_array_t** out_nodes,
+  ink_flat_class_expr_array_t** out_exprs
 ) {
-  ink_tree_t* tree = ink_tree_of(compiler, &compiler->arenas[0], result);
-  ink_pipeline_check(compiler, &compiler->arenas[0], tree, enc, encoding_cache, false);
-  return tree;
+  ink_flat_nodes_of(compiler, &compiler->arenas[0], result, out_nodes, out_exprs);
+  ink_pipeline_check(compiler, &compiler->arenas[0], *out_nodes, *out_exprs, enc, encoding_cache, false);
 }
 
 ink_program_desc_t ink_lower(
@@ -366,12 +378,15 @@ ink_program_desc_t ink_lower(
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 ) {
-  ink_tree_t* tree = checked_tree_of(compiler, result, enc, encoding_cache);
+  ink_flat_node_array_t* nodes;
+  ink_flat_class_expr_array_t* exprs;
+  checked_flat_nodes_of(compiler, result, enc, encoding_cache, &nodes, &exprs);
   return lower(
     compiler,
     &compiler->arenas[0],
     result,
-    tree,
+    nodes,
+    exprs,
     enc,
     encoding_cache,
     settings_of(result, options, false),
@@ -379,16 +394,18 @@ ink_program_desc_t ink_lower(
   );
 }
 
-nk_program_t* ink_program_of_tree(
+nk_program_t* ink_program_of_flat_nodes(
   ink_compiler_t* compiler,
   const nk_parse_result_t* result,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options
 ) {
   ink_pipeline_settings_t settings = settings_of(result, options, true);
-  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], result, tree, enc, encoding_cache, settings, options);
+  ink_program_desc_t desc =
+    lower(compiler, &compiler->arenas[0], result, nodes, exprs, enc, encoding_cache, settings, options);
   nk_match_limits_t match_limits = match_limits_of(result, options);
   nk_match_options_t match_options = match_options_of(result, options);
   desc.no_backtrack = settings.no_backtrack;
@@ -414,8 +431,11 @@ typedef struct {
 
 static void program_of(ink_compiler_t* compiler, void* context) {
   program_of_t* args = context;
-  ink_tree_t* tree = checked_tree_of(compiler, args->result, args->enc, args->encoding_cache);
-  args->prog = ink_program_of_tree(compiler, args->result, tree, args->enc, args->encoding_cache, args->options);
+  ink_flat_node_array_t* nodes;
+  ink_flat_class_expr_array_t* exprs;
+  checked_flat_nodes_of(compiler, args->result, args->enc, args->encoding_cache, &nodes, &exprs);
+  args->prog =
+    ink_program_of_flat_nodes(compiler, args->result, nodes, exprs, args->enc, args->encoding_cache, args->options);
 }
 
 nk_error_t ink_program_of(

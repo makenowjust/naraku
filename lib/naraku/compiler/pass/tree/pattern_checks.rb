@@ -10,13 +10,18 @@ module Naraku
       #   %a{kikyo:fields: warning offset length}
       #   type warning = [C::warning_t, usize, usize]
 
-      # @rbs @tree: Tree
+      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @exprs: Array[Internal::flat_class_expr_t]
+      # @rbs @groups: Array[usize]
       # @rbs @names: Names
       # @rbs @char_sets: CharSets
 
-      #: (Tree tree, Names names, CharSets sets) -> void
-      def initialize(tree, names, sets)
-        @tree = tree
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Array[usize] groups, Names names,
+      #   CharSets sets) -> void
+      def initialize(nodes, exprs, groups, names, sets)
+        @nodes = nodes
+        @exprs = exprs
+        @groups = groups
         @names = names
         @char_sets = sets
       end
@@ -39,21 +44,21 @@ module Naraku
       #: () -> Array[warning]
       def warnings
         warnings = [] #: Array[warning]
-        @tree.nodes.each_with_index do |node, i|
-          next unless node.type == C::NODE_TYPE_CHAR_CLASS
+        @nodes.each_with_index do |node, i|
+          next unless node[:type] == C::NODE_TYPE_CHAR_CLASS
 
-          found = @char_sets.duplicates(@tree, i)
-          complements = @char_sets.complements_of_strings(@tree, i)
+          found = @char_sets.duplicates(i)
+          complements = @char_sets.complements_of_strings(i)
           d = 0 #: usize
           c = 0 #: usize
           while d < found.size || c < complements.size
             if c == complements.size || (d < found.size && found[d] <= complements[c])
-              expr = @tree.exprs[found[d]]
-              warnings << [C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, expr.span_offset, expr.span_length]
+              expr = @exprs[found[d]]
+              warnings << [C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, expr[:span_offset], expr[:span_length]]
               d += 1
             else
-              expr = @tree.exprs[complements[c]]
-              warnings << [C::WARN_NEGATED_CLASS_IGNORES_STRINGS, expr.span_offset, expr.span_length]
+              expr = @exprs[complements[c]]
+              warnings << [C::WARN_NEGATED_CLASS_IGNORES_STRINGS, expr[:span_offset], expr[:span_length]]
               c += 1
             end
           end
@@ -64,7 +69,7 @@ module Naraku
       private
 
       #: (u32 num) -> usize
-      def call_target(num) = num.zero? ? 0 : @tree.groups[num]
+      def call_target(num) = num.zero? ? 0 : @groups[num]
 
       # `\K` in a lookaround, or in a group that a call in it reaches, is an
       # error, so that a match does not begin after its end or before the search.
@@ -72,20 +77,20 @@ module Naraku
       #: () -> void
       def check_keeps
         lookaround_end = 0 #: usize
-        @tree.nodes.each_with_index do |node, i|
+        @nodes.each_with_index do |node, i|
           if i < lookaround_end
-            raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length) if reaches_keep?(node)
-          elsif node.type == C::NODE_TYPE_ASSERTION && lookaround?(node.assertion_type)
-            lookaround_end = node.subtree_end
+            raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length]) if reaches_keep?(node)
+          elsif node[:type] == C::NODE_TYPE_ASSERTION && lookaround?(node[:assertion_type])
+            lookaround_end = node[:subtree_end]
           end
         end
       end
 
-      #: (Tree::Node node) -> bool
+      #: (Internal::flat_node_t node) -> bool
       def reaches_keep?(node)
-        return true if node.type == C::NODE_TYPE_KEEP
+        return true if node[:type] == C::NODE_TYPE_KEEP
 
-        node.type == C::NODE_TYPE_CALL && @tree.keep_reachable?(call_target(node.capture_num))
+        node[:type] == C::NODE_TYPE_CALL && FlatNodes.keep_reachable?(@nodes, @groups, call_target(node[:capture_num]))
       end
 
       #: (C::assertion_type_t type) -> bool
@@ -102,24 +107,24 @@ module Naraku
       def check_recursion(call)
         return if call.nil?
 
-        node = @tree.nodes[call]
-        raise PatternError.new(C::ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
+        node = @nodes[call]
+        raise PatternError.new(C::ERR_RECURSION_AT_SAME_POSITION, node[:span_offset], node[:span_length])
       end
 
       # In the order of the pattern, so that the first error is given.
       #
       #: () -> void
       def check_names
-        @tree.nodes.each_with_index do |node, i|
-          case node.type
+        @nodes.each_with_index do |node, i|
+          case node[:type]
           when C::NODE_TYPE_CHAR_PROP
-            expr = @tree.exprs[node.expr]
-            @names.prop(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.class_sets,
-                        node.string_escapes)
+            expr = @exprs[node[:expr]]
+            @names.prop(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:class_sets],
+                        node[:string_escapes])
           when C::NODE_TYPE_CHAR_NAME
-            expr = @tree.exprs[node.expr]
-            @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.string_escapes)
-          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(@tree, i, node.class_sets)
+            expr = @exprs[node[:expr]]
+            @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:string_escapes])
+          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(i, node[:class_sets])
           end
         end
       end

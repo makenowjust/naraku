@@ -136,8 +136,7 @@ NARAKU_ENGINE_SOURCES = \
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/compiler.c \
 	src/compiler/pattern.c \
-	src/compiler/program_of.c \
-	src/compiler/tree_of.c
+	src/compiler/program_of.c
 
 NARAKU_ONIGMO_SOURCES = \
 	src/onigmo/api.c \

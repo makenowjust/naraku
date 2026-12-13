@@ -6,7 +6,8 @@
 ink_pipeline_lowered_t ink_pipeline_compile(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
@@ -16,7 +17,8 @@ ink_pipeline_lowered_t ink_pipeline_compile(
   ink_ir_t* ir = ink_pipeline_build(
     compiler,
     arena,
-    tree,
+    nodes,
+    exprs,
     enc,
     encoding_cache,
     num_captures,
@@ -39,7 +41,8 @@ ink_pipeline_lowered_t ink_pipeline_compile(
 ink_pattern_checks_warning_array_t* ink_pipeline_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   bool warnings
@@ -47,6 +50,7 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_pattern_checks_warning_array_t* returned = NULL;
+  ink_usize_array_t* groups = ink_flat_nodes_groups_of(compiler, scratch, nodes);
   ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t));
   *names = (ink_names_t){0};
   ink_names_init(names, enc);
@@ -55,22 +59,22 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
   ink_case_folds_t* case_folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_case_folds_t));
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, scratch, case_folds, enc, encoding_cache);
-  ink_char_sets_init(compiler, scratch, char_sets, enc, encoding_cache, names, case_folds);
+  ink_char_sets_init(compiler, scratch, char_sets, nodes, exprs, enc, encoding_cache, names, case_folds);
   size_t recursion = SIZE_MAX;
-  if (ink_tree_calls(tree)) {
+  if (ink_flat_nodes_calls(nodes)) {
     ink_recursion_at_same_position_t* recursion_at_same_position = (ink_recursion_at_same_position_t*)
       ink_compiler_alloc(compiler, scratch, sizeof(ink_recursion_at_same_position_t));
     *recursion_at_same_position = (ink_recursion_at_same_position_t){0};
     ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
     *nullable = (ink_nullable_t){0};
-    ink_nullable_init(compiler, scratch, nullable, tree);
-    ink_recursion_at_same_position_init(compiler, scratch, recursion_at_same_position, tree, nullable);
+    ink_nullable_init(compiler, scratch, nullable, nodes, groups);
+    ink_recursion_at_same_position_init(compiler, scratch, recursion_at_same_position, nodes, groups, nullable);
     recursion = ink_recursion_at_same_position_find(compiler, arena, recursion_at_same_position);
   }
   ink_pattern_checks_t* checks =
     (ink_pattern_checks_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_pattern_checks_t));
   *checks = (ink_pattern_checks_t){0};
-  ink_pattern_checks_init(checks, tree, names, char_sets);
+  ink_pattern_checks_init(checks, nodes, exprs, groups, names, char_sets);
   ink_pattern_checks_check(compiler, arena, checks, recursion);
   if (!warnings) {
     returned = ink_pattern_checks_warning_array_new(compiler, arena);
@@ -85,7 +89,8 @@ leave:
 ink_ir_t* ink_pipeline_build(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
@@ -95,6 +100,7 @@ ink_ir_t* ink_pipeline_build(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_ir_t* returned = NULL;
+  ink_usize_array_t* groups = ink_flat_nodes_groups_of(compiler, scratch, nodes);
   ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t));
   *names = (ink_names_t){0};
   ink_names_init(names, enc);
@@ -103,25 +109,40 @@ ink_ir_t* ink_pipeline_build(
   ink_case_folds_init(compiler, scratch, folds, enc, encoding_cache);
   ink_char_sets_t* char_sets = (ink_char_sets_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_char_sets_t));
   *char_sets = (ink_char_sets_t){0};
-  ink_char_sets_init(compiler, scratch, char_sets, enc, encoding_cache, names, folds);
+  ink_char_sets_init(compiler, scratch, char_sets, nodes, exprs, enc, encoding_cache, names, folds);
   ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
   *nullable = (ink_nullable_t){0};
-  ink_nullable_init(compiler, scratch, nullable, tree);
-  ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, scratch, tree->nodes->len, false);
+  ink_nullable_init(compiler, scratch, nullable, nodes, groups);
+  ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
   if (inline_calls) {
     ink_inlined_calls_t* inlined_calls =
       (ink_inlined_calls_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_inlined_calls_t));
     *inlined_calls = (ink_inlined_calls_t){0};
-    ink_inlined_calls_init(inlined_calls, tree);
+    ink_inlined_calls_init(inlined_calls, nodes, groups);
     inlined = ink_inlined_calls_find(compiler, scratch, inlined_calls);
   }
   ink_tree_rewrites_t* rewrites =
     (ink_tree_rewrites_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_tree_rewrites_t));
   *rewrites = (ink_tree_rewrites_t){0};
-  ink_tree_rewrites_init(compiler, scratch, rewrites, tree, enc, char_sets, nullable, inlined);
+  ink_tree_rewrites_init(compiler, scratch, rewrites, nodes, groups, enc, char_sets, nullable, inlined);
   ink_builder_t* builder = (ink_builder_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_builder_t));
   *builder = (ink_builder_t){0};
-  ink_builder_init(compiler, arena, builder, tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined);
+  ink_builder_init(
+    compiler,
+    arena,
+    builder,
+    nodes,
+    exprs,
+    groups,
+    enc,
+    optimize,
+    names,
+    folds,
+    char_sets,
+    nullable,
+    rewrites,
+    inlined
+  );
   returned = ink_builder_build_pattern(compiler, arena, builder, num_captures);
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -322,28 +343,36 @@ ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
 bool ink_pipeline_tree_lowering(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
   const ink_pipeline_settings_t* settings
 ) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
   bool both = ink_pipeline_fast_compile(settings) && settings->optimize;
   if (both) {
-    bool lowers = ink_tree_lowering_lowers(compiler, arena, tree);
+    ink_usize_array_t* groups_of = ink_flat_nodes_groups_of(compiler, scratch, nodes);
+    bool lowers = ink_tree_lowering_lowers(compiler, arena, nodes, groups_of);
     both = lowers;
   }
-  return both;
+  returned = both;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 ink_pipeline_lowered_t ink_pipeline_compile_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
   const ink_pipeline_settings_t* settings
 ) {
   ink_compiler_begin_stage(compiler);
-  ink_pipeline_lowered_t lowered = ink_pipeline_lower_tree(compiler, arena, tree, enc, encoding_cache, num_captures);
+  ink_pipeline_lowered_t lowered =
+    ink_pipeline_lower_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures);
   ink_compiler_copy_stage(compiler);
   lowered = ink_pipeline_lowered_copy(compiler, arena, lowered);
   ink_compiler_end_stage(compiler);
@@ -355,21 +384,26 @@ ink_pipeline_lowered_t ink_pipeline_compile_tree(
 ink_pipeline_lowered_t ink_pipeline_lower_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_tree_t* tree,
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures
 ) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
   ink_tree_lowering_t* lowering =
     (ink_tree_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_t));
   *lowering = (ink_tree_lowering_t){0};
-  ink_tree_lowering_init(compiler, arena, lowering, tree, enc, encoding_cache);
+  ink_usize_array_t* groups_of = ink_flat_nodes_groups_of(compiler, scratch, nodes);
+  ink_tree_lowering_init(compiler, arena, lowering, nodes, exprs, groups_of, enc, encoding_cache);
   ink_tree_lowering_lower(compiler, arena, lowering, num_captures);
   ink_ir_t* ir = lowering->ir;
   ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);
   ink_memo_locations_dep_array_t* array_2 = ink_memo_locations_dep_array_new(compiler, arena);
   ink_lowering_memoization_t memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
-  return (ink_pipeline_lowered_t){
+  returned = (ink_pipeline_lowered_t){
     .insns = lowering->insns,
     .num_units = lowering->num_units,
     .strs = ir->strs,
@@ -392,6 +426,8 @@ ink_pipeline_lowered_t ink_pipeline_lower_tree(
     .fast_compile = true,
     .num_places = lowering->num_places,
   };
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 void ink_pipeline_check_parts(
