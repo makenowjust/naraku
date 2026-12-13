@@ -46,10 +46,15 @@ static void init_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size
   arena->spare = &compiler->spare;
 }
 
+#if INK_COMPILER_FIRST_COPIES != 64
+#error "`first_copies_used` has a bit for each entry of `first_copies`"
+#endif
+
 static void drop_copies(ink_compiler_t* compiler) {
   compiler->copies = NULL;
   compiler->copies_len = 0;
   compiler->num_copies = 0;
+  compiler->first_copies_used = 0;
 }
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
@@ -244,20 +249,35 @@ bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, in
   return true;
 }
 
+static bool copied_entry_used(const ink_compiler_t* compiler, const ink_compiler_copied_t* copies, size_t i) {
+  return copies == compiler->first_copies ? ((compiler->first_copies_used >> i) & 1) != 0 : copies[i].object != NULL;
+}
+
 // The table has a free entry, as it is at most half full.
-static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const void* object) {
+static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const void* object, bool* out_found) {
   size_t mask = compiler->copies_len - 1;
   for (size_t i = ink_compiler_first_slot((uint64_t)(uintptr_t)object, mask);; i = (i + 1) & mask) {
     ink_compiler_copied_t* entry = &compiler->copies[i];
-    if (entry->object == NULL || entry->object == object) {
+    if (!copied_entry_used(compiler, compiler->copies, i)) {
+      *out_found = false;
+      return entry;
+    }
+    if (entry->object == object) {
+      *out_found = true;
       return entry;
     }
   }
 }
 
+static void put_copied(ink_compiler_t* compiler, ink_compiler_copied_t* entry, ink_compiler_copied_t copied) {
+  *entry = copied;
+  if (compiler->copies == compiler->first_copies) {
+    compiler->first_copies_used |= UINT64_C(1) << (size_t)(entry - compiler->first_copies);
+  }
+}
+
 static void grow_copies(ink_compiler_t* compiler) {
   if (compiler->copies_len == 0) {
-    memset(compiler->first_copies, 0, sizeof(compiler->first_copies));
     compiler->copies = compiler->first_copies;
     compiler->copies_len = INK_COMPILER_FIRST_COPIES;
     return;
@@ -275,8 +295,9 @@ static void grow_copies(ink_compiler_t* compiler) {
   compiler->copies = (ink_compiler_copied_t*)entries;
   compiler->copies_len = new_len;
   for (size_t i = 0; i < old_len; i++) {
-    if (old[i].object != NULL) {
-      *copied_entry(compiler, old[i].object) = old[i];
+    if (copied_entry_used(compiler, old, i)) {
+      bool found;
+      *copied_entry(compiler, old[i].object, &found) = old[i];
     }
   }
   if (old != compiler->first_copies) {
@@ -297,21 +318,22 @@ void* ink_compiler_copy(
   }
   INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
   ink_compiler_copied_t* entry = NULL;
+  bool found;
   if (compiler->copies_len > 0) {
-    entry = copied_entry(compiler, object);
-    if (entry->object != NULL) {
+    entry = copied_entry(compiler, object, &found);
+    if (found) {
       return entry->copy;
     }
   }
   if (compiler->num_copies + 1 > compiler->copies_len / 2) {
     grow_copies(compiler);
-    entry = copied_entry(compiler, object);
+    entry = copied_entry(compiler, object, &found);
   }
   void* copy = ink_compiler_alloc(compiler, arena, size);
   if (size > 0) {
     memcpy(copy, object, size);
   }
-  *entry = (ink_compiler_copied_t){.object = object, .copy = copy};
+  put_copied(compiler, entry, (ink_compiler_copied_t){.object = object, .copy = copy});
   compiler->num_copies++;
   *out_fresh = true;
   return copy;

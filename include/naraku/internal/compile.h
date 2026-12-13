@@ -28,6 +28,8 @@ typedef struct {
   bool must_be_memoizable;
   /** A fast compile through the IR of each pattern, for the tests. */
   bool no_tree_lowering;
+  /** The bytes after the program of a fast compile, for the source of its full compile. */
+  size_t program_tail_size;
 } ink_compile_options_t;
 
 /**

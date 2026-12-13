@@ -381,9 +381,18 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_byte(sets + 32 * pf->offset2) >= 0;
 }
 
-// `entries` is NULL if the table is the static array of the scheme, and may be
-// the bytes of the head.
-static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
+// A program of another scheme has these in its block.
+typedef struct {
+  bool heads[256];
+  uint8_t entries[INK_PEEK_SIZE];
+  // The bytes below 256 whose entries are not 0: their number and the first three.
+  uint16_t num_bytes;
+  uint8_t bytes[3];
+} scheme_bytes_t;
+
+// `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
+// the head.
+static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
     const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? ink_str_bytes(prog, pf->head) : NULL;
@@ -404,15 +413,20 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
     }
     entries[INK_PEEK_SIZE - 1] = head != NULL && head[INK_PEEK_SIZE - 1] == 0 ? 0 : 1;
   }
-  uint16_t num_bytes = 0;
-  for (size_t b = 0; b < 256; b++) {
-    num_bytes = (uint16_t)(num_bytes + (prog->prefilter_table[b] != 0));
-  }
-  prog->prefilter_num_bytes = num_bytes;
-  memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
-  for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
-    if (prog->prefilter_table[b] != 0) {
-      prog->prefilter_bytes[k++] = (uint8_t)b;
+  if (entries == NULL) {
+    prog->prefilter_num_bytes = scheme->num_bytes;
+    memcpy(prog->prefilter_bytes, scheme->bytes, sizeof(prog->prefilter_bytes));
+  } else {
+    uint16_t num_bytes = 0;
+    for (size_t b = 0; b < 256; b++) {
+      num_bytes = (uint16_t)(num_bytes + (entries[b] != 0));
+    }
+    prog->prefilter_num_bytes = num_bytes;
+    memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
+    for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
+      if (entries[b] != 0) {
+        prog->prefilter_bytes[k++] = (uint8_t)b;
+      }
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
@@ -740,12 +754,6 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 #define ALIGN 8
 #define ALIGN_32 4
 
-// A program of another scheme has these in its block.
-typedef struct {
-  bool heads[256];
-  uint8_t entries[INK_PEEK_SIZE];
-} scheme_bytes_t;
-
 #define R4(f, b) f(b), f((b) + 1), f((b) + 2), f((b) + 3)
 #define R16(f, b) R4(f, b), R4(f, (b) + 4), R4(f, (b) + 8), R4(f, (b) + 12)
 #define R64(f, b) R16(f, b), R16(f, (b) + 16), R16(f, (b) + 32), R16(f, (b) + 48)
@@ -758,9 +766,9 @@ typedef struct {
 #define NO_ENTRY(b) 2
 
 static const scheme_bytes_t scheme_bytes[] = {
-  {{R256(ALL_HEAD)}, {R256(ALL_ENTRY), 1}},
-  {{R256(UTF_8_HEAD)}, {R256(UTF_8_ENTRY), 1}},
-  {{R256(NO_HEAD)}, {R256(NO_ENTRY), 1}},
+  {{R256(ALL_HEAD)}, {R256(ALL_ENTRY), 1}, 256, {0, 1, 2}},
+  {{R256(UTF_8_HEAD)}, {R256(UTF_8_ENTRY), 1}, 256, {0, 1, 2}},
+  {{R256(NO_HEAD)}, {R256(NO_ENTRY), 1}, 256, {0, 1, 2}},
 };
 
 #undef R256
@@ -1265,7 +1273,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (prog->fast_compile) {
     prog->memo_countdown_keys = desc->num_places;
   }
-  set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL);
+  set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL, scheme);
   set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
@@ -1320,21 +1328,33 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 // ============================================================================
 
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
+  return ink_program_new_with_tail(enc, desc, 0, out);
+}
+
+nk_error_t ink_program_new_with_tail(
+  const nk_encoding_t* enc,
+  const ink_program_desc_t* desc,
+  size_t tail_size,
+  nk_program_t** out
+) {
   *out = NULL;
   nk_match_options_t options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
   if ((!desc->compiled || VERIFY_COMPILED) && !options_valid(&options)) {
     INK_ASSERT(!desc->compiled);
     return NK_ERR_INVALID_PROGRAM;
   }
-  nk_program_t* program = NARAKU_XMALLOC(sizeof(nk_program_t));
-  if (program == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
   ink_program_body_t* body;
   nk_error_t err = body_new(enc, desc, &body);
   if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
     return err;
+  }
+  if (!body->fast_compile || tail_size > SIZE_MAX - sizeof(nk_program_t)) {
+    tail_size = 0;
+  }
+  nk_program_t* program = NARAKU_XMALLOC(sizeof(nk_program_t) + tail_size);
+  if (program == NULL) {
+    body_free(body);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   *program = (nk_program_t){
     .enc = enc,
@@ -1346,24 +1366,25 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
     .match_options = options,
     .body = body,
+    .tail_size = tail_size,
   };
   *out = program;
   return NK_SUCCESS;
 }
 
+void* ink_program_tail(nk_program_t* prog) {
+  return prog->tail_size > 0 ? (void*)(prog + 1) : NULL;
+}
+
 ink_program_body_t* ink_program_release_body(nk_program_t* prog) {
   ink_program_body_t* body = prog->body;
-  if (prog->full_compile_ops != NULL) {
-    prog->full_compile_ops->free(prog->full_compile_source);
-  }
   ink_program_cache_free(prog->cache);
-  NARAKU_XFREE_SIZED(prog, sizeof(nk_program_t));
+  NARAKU_XFREE_SIZED(prog, sizeof(nk_program_t) + prog->tail_size);
   return body;
 }
 
-void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source) {
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler) {
   prog->full_compile_ops = compiler;
-  prog->full_compile_source = source;
 }
 
 nk_error_t ink_program_upgrade(
@@ -1382,10 +1403,9 @@ nk_error_t ink_program_upgrade(
   }
   ink_program_body_t* made;
   nk_encoding_cache_t* own = cache == NULL ? nk_encoding_cache_new() : NULL;
-  nk_error_t err =
-    cache == NULL && own == NULL
-      ? NK_ERR_MEMORY_ALLOCATION_FAILED
-      : prog->full_compile_ops->compile(prog->full_compile_source, prog->enc, cache != NULL ? cache : own, &made);
+  nk_error_t err = cache == NULL && own == NULL
+                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                     : prog->full_compile_ops->compile(prog + 1, prog->enc, cache != NULL ? cache : own, &made);
   nk_encoding_cache_free(own);
   if (err != NK_SUCCESS) {
     return err;
@@ -1405,11 +1425,8 @@ void nk_program_free(nk_program_t* program) {
   if (program != NULL) {
     body_free(program->body);
     body_free(program->fast_compile_body);
-    if (program->full_compile_ops != NULL) {
-      program->full_compile_ops->free(program->full_compile_source);
-    }
     ink_program_cache_free(program->cache);
-    NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
+    NARAKU_XFREE_SIZED(program, sizeof(nk_program_t) + program->tail_size);
   }
 }
 
@@ -1432,12 +1449,9 @@ bool nk_program_linear_time(const nk_program_t* program) {
 }
 
 size_t nk_program_size(const nk_program_t* program) {
-  size_t size = sizeof(nk_program_t) + body_size(program->body);
+  size_t size = sizeof(nk_program_t) + program->tail_size + body_size(program->body);
   if (program->fast_compile_body != NULL) {
     size += body_size(program->fast_compile_body);
-  }
-  if (program->full_compile_ops != NULL) {
-    size += program->full_compile_ops->size(program->full_compile_source);
   }
   const ink_program_cache_t* cache = program->cache;
   if (cache != NULL) {

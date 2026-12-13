@@ -361,11 +361,7 @@ typedef struct {
   size_t num_places;
 } ink_program_desc_t;
 
-/**
- * What makes the full compile of a fast compile from `source`, which the
- * compiler gives the fast compile: `size` is the bytes of `source`, and
- * `free` frees it with the program.
- */
+/** What makes the full compile of a fast compile from `source`, which the compiler gives the fast compile. */
 typedef struct {
   nk_error_t (*compile)(
     const void* source,
@@ -373,8 +369,6 @@ typedef struct {
     nk_encoding_cache_t* cache,
     ink_program_body_t** out
   );
-  size_t (*size)(const void* source);
-  void (*free)(void* source);
 } ink_full_compile_ops_t;
 
 /**
@@ -535,7 +529,8 @@ struct nk_program {
   ink_program_body_t* fast_compile_body;
   /** NULL if a fast compile cannot make its full compile. */
   const ink_full_compile_ops_t* full_compile_ops;
-  void* full_compile_source;
+  /** The bytes after this one in its block, which `ink_program_tail` gives: the source of the full compile. */
+  size_t tail_size;
   /** The ticks that the matchings by a fast compile have taken. */
   size_t accumulated_ticks;
   /** NULL until a matching first needs it. */
@@ -552,11 +547,25 @@ bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout);
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
 
+/**
+ * `ink_program_new` with `tail_size` bytes after the program in its block if
+ * it is a fast compile, for the source of its full compile.
+ */
+nk_error_t ink_program_new_with_tail(
+  const nk_encoding_t* enc,
+  const ink_program_desc_t* desc,
+  size_t tail_size,
+  nk_program_t** out
+);
+
+/** The bytes after `prog` in its block; NULL if there are none. */
+void* ink_program_tail(nk_program_t* prog);
+
 /** The body of `prog`, which the caller takes over; frees the rest of `prog`, which has not upgraded. */
 ink_program_body_t* ink_program_release_body(nk_program_t* prog);
 
-/** Gives a fast compile what makes its full compile; `source` is freed with the program. */
-void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source);
+/** Gives a fast compile what makes its full compile from the tail of the program. */
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler);
 
 /**
  * Upgrades `prog` to the body of its full compile, made with `cache` (or a

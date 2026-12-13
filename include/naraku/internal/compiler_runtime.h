@@ -73,6 +73,8 @@ typedef struct {
   size_t num_copies;
   // The first table of the copies, so that the copies of a small result take no chunk.
   ink_compiler_copied_t first_copies[INK_COMPILER_FIRST_COPIES];
+  // The bits of the entries of `first_copies` in use; the others are not cleared.
+  uint64_t first_copies_used;
   ink_compiler_rescue_t* rescue;
   ink_compiler_frame_t* frames;
   // The code of the error that went to `rescue`.
