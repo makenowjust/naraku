@@ -53,7 +53,9 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_ir_t* ir,
   ink_alphabet_nfa_state_array_t* states,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  uint32_t max_classes,
+  uint32_t max_builtins
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_compiler_frame_t scratch_frame;
@@ -116,7 +118,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
     );
     ink_range_array_array_push(compiler, scratch, sets, array);
   }
-  if (keys->len > INK_ALPHABET_MAX_BUILTINS) {
+  if (keys->len > ink_min_u32(max_builtins, INK_ALPHABET_MAX_BUILTINS)) {
     for (size_t i = 0; i < builtin_sets->len; i++) {
       ink_range_array_t* item = builtin_sets->items[i];
       ink_range_array_array_push(compiler, scratch, sets, item);
@@ -127,11 +129,19 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
   ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);
-  uint32_t limit = 0;
+  uint32_t reserved = 0;
   if (loose) {
-    limit = INK_ALPHABET_MAX_CLASSES - 3;
+    reserved = 3;
   } else {
-    limit = INK_ALPHABET_MAX_CLASSES - 2;
+    reserved = 2;
+  }
+  uint32_t most = ink_min_u32(max_classes, INK_ALPHABET_MAX_CLASSES);
+  size_t limit = 0;
+  if (most < reserved) {
+    limit = 0;
+  } else {
+    INK_ASSERT((int64_t)most - reserved >= 0);
+    limit = (size_t)((int64_t)most - reserved);
   }
   ink_u32_array_t* intervals = ink_u32_array_new(compiler, scratch);
   if (keys->len == 0) {

@@ -67,7 +67,7 @@
 /**
  * A class of the built-in classes is a bit set of them.
  */
-#define INK_ALPHABET_MAX_BUILTINS ((size_t)64)
+#define INK_ALPHABET_MAX_BUILTINS UINT32_C(64)
 
 #define INK_ALPHABET_NEWLINE UINT32_C(0x0A)
 
@@ -3111,6 +3111,8 @@ typedef struct {
   bool fast_compile;
   // In bytes.
   size_t max_nfa_size;
+  uint32_t max_alphabet_classes;
+  uint32_t max_alphabet_builtins;
   uint64_t max_linear_memo_keys_per_char;
   bool no_backtrack;
   bool must_be_memoizable;
@@ -3695,6 +3697,8 @@ typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   size_t max_states;
+  uint32_t max_alphabet_classes;
+  uint32_t max_alphabet_builtins;
   bool too_large;
   size_t absence;
   bool backward;
@@ -14280,7 +14284,9 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_ir_t* ir,
   ink_alphabet_nfa_state_array_t* states,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  uint32_t max_classes,
+  uint32_t max_builtins
 );
 
 /**
@@ -14480,7 +14486,9 @@ void ink_automaton_init(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  size_t max_states
+  size_t max_states,
+  uint32_t max_alphabet_classes,
+  uint32_t max_alphabet_builtins
 );
 
 /**

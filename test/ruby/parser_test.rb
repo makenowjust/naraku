@@ -2039,12 +2039,13 @@ class ParserTest < Minitest::Test
   UINT32_LIMITS = %i[max_interval_bound max_parse_depth].freeze
   SIZE_LIMITS = %i[max_parse_arena_size max_parse_stack_size max_nfa_size max_dfa_cache_size max_pike_cache_size
                    max_match_stack_size max_memo_table_size].freeze
+  UINT32_IMPLEMENTATION_LIMITS = %i[max_alphabet_classes max_alphabet_builtins].freeze
   IMPLEMENTATION_FLAGS = %i[no_backtrack must_be_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
   SIZE_MAX = (1 << (8 * [0].pack('J').bytesize)) - 1
 
   def limit_switch(field, value)
-    SIZE_LIMITS.include?(field) ? "(**#{field}=#{value})" : "(*#{field}=#{value})"
+    UINT32_LIMITS.include?(field) ? "(*#{field}=#{value})" : "(**#{field}=#{value})"
   end
 
   def execution_settings_of(pattern, **)
@@ -2056,7 +2057,7 @@ class ParserTest < Minitest::Test
   def test_setting_switches_are_recorded
     assert_equal({}, execution_settings_of('a'))
     assert_equal({}, execution_settings_of('(*class_sets)a'))
-    (UINT32_LIMITS + SIZE_LIMITS).each do |field|
+    (UINT32_LIMITS + SIZE_LIMITS + UINT32_IMPLEMENTATION_LIMITS).each do |field|
       assert_equal({ field => 123_456 }, execution_settings_of("#{limit_switch(field, 123_456)}a"), field)
     end
     assert_equal({ match_timeout_ns: 2_000_000_000 }, execution_settings_of('(*timeout=2)a'))
@@ -2064,9 +2065,10 @@ class ParserTest < Minitest::Test
       assert_equal({ name => true }, execution_settings_of("(**#{name})a"), name)
 
       # One flag at a time: they cannot be used together.
-      all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
+      limits = UINT32_LIMITS + SIZE_LIMITS + UINT32_IMPLEMENTATION_LIMITS
+      all = limits.to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
       all.merge!(name => true, memo_table: :keep_all)
-      head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
+      head = limits.map { limit_switch(it, 1_000_000) }.join
       head += "(**#{name})(**memo_table=keep_all)"
       assert_equal all, execution_settings_of("#{head}(*timeout=1)a"), name
     end
@@ -2099,8 +2101,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_limit_switch_values_within_types
-    UINT32_LIMITS.each do |field|
-      head = "(*#{field}="
+    (UINT32_LIMITS + UINT32_IMPLEMENTATION_LIMITS).each do |field|
+      head = limit_switch(field, '')[0..-2]
       assert_equal({ field => UINT32_MAX }, execution_settings_of("#{head}#{UINT32_MAX})a"), field)
       assert_parse_error("#{head}#{UINT32_MAX + 1})a", 'invalid switch value', offset: head.size, length: 10)
     end
@@ -2167,16 +2169,19 @@ class ParserTest < Minitest::Test
       max_parse_stack_size: nil,
       max_nfa_size: Naraku::C::DEFAULT_MAX_NFA_SIZE,
       max_dfa_cache_size: Naraku::C::DEFAULT_MAX_DFA_CACHE_SIZE,
-      max_pike_cache_size: Naraku::C::DEFAULT_MAX_PIKE_CACHE_SIZE
+      max_pike_cache_size: Naraku::C::DEFAULT_MAX_PIKE_CACHE_SIZE,
+      max_alphabet_classes: 1024,
+      max_alphabet_builtins: 64
     )
     assert_equal defaults, limits_of('a')
     assert_equal defaults.with(max_parse_depth: 5, max_nfa_size: 100),
                  limits_of('a', limits: limits(max_parse_depth: 5, max_nfa_size: 100))
     head = '(*max_interval_bound=10)(*max_parse_depth=20)(**max_parse_arena_size=1000000)' \
-           '(**max_parse_stack_size=1000000)(**max_nfa_size=4096)(**max_dfa_cache_size=8192)(**max_pike_cache_size=4096)'
+           '(**max_parse_stack_size=1000000)(**max_nfa_size=4096)(**max_dfa_cache_size=8192)(**max_pike_cache_size=4096)' \
+           '(**max_alphabet_classes=8)(**max_alphabet_builtins=4)'
     lowered = limits(max_interval_bound: 10, max_parse_depth: 20, max_parse_arena_size: 1_000_000,
                      max_parse_stack_size: 1_000_000, max_nfa_size: 4096, max_dfa_cache_size: 8192,
-                     max_pike_cache_size: 4096)
+                     max_pike_cache_size: 4096, max_alphabet_classes: 8, max_alphabet_builtins: 4)
     assert_equal lowered, limits_of("#{head}a")
     assert_equal lowered.with(max_parse_depth: 5, max_nfa_size: 100),
                  limits_of("#{head}a", limits: limits(max_parse_depth: 5, max_nfa_size: 100))

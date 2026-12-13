@@ -25,6 +25,8 @@ static void test_pattern_limits_default(const void* arg) {
   CHECK_EQ(limits.max_nfa_size, 1024u * 1024, "max_nfa_size");
   CHECK_EQ(limits.max_dfa_cache_size, 2u * 1024 * 1024, "max_dfa_cache_size");
   CHECK_EQ(limits.max_pike_cache_size, 2u * 1024 * 1024, "max_pike_cache_size");
+  CHECK_EQ(limits.max_alphabet_classes, 1024u, "max_alphabet_classes");
+  CHECK_EQ(limits.max_alphabet_builtins, 64u, "max_alphabet_builtins");
 }
 
 static void test_match_limits_default(const void* arg) {
@@ -77,6 +79,8 @@ static void test_execution_settings(const void* arg) {
   CHECK_EQ(settings->pattern_limits.max_nfa_size, 0u, "max_nfa_size");
   CHECK_EQ(settings->pattern_limits.max_dfa_cache_size, 0u, "max_dfa_cache_size");
   CHECK_EQ(settings->pattern_limits.max_pike_cache_size, 0u, "max_pike_cache_size");
+  CHECK_EQ(settings->pattern_limits.max_alphabet_classes, 0u, "max_alphabet_classes");
+  CHECK_EQ(settings->pattern_limits.max_alphabet_builtins, 0u, "max_alphabet_builtins");
 
   CHECK_EQ(parser.limits.max_parse_depth, 5u, "the limit of max_parse_depth");
   CHECK_EQ(parser.limits.max_interval_bound, 1u, "the limit of max_interval_bound");
@@ -84,6 +88,8 @@ static void test_execution_settings(const void* arg) {
   CHECK_EQ(parser.limits.max_nfa_size, NK_DEFAULT_MAX_NFA_SIZE, "the limit of max_nfa_size");
   CHECK_EQ(parser.limits.max_dfa_cache_size, NK_DEFAULT_MAX_DFA_CACHE_SIZE, "the limit of max_dfa_cache_size");
   CHECK_EQ(parser.limits.max_pike_cache_size, NK_DEFAULT_MAX_PIKE_CACHE_SIZE, "the limit of max_pike_cache_size");
+  CHECK_EQ(parser.limits.max_alphabet_classes, NK_DEFAULT_MAX_ALPHABET_CLASSES, "the limit of max_alphabet_classes");
+  CHECK_EQ(parser.limits.max_alphabet_builtins, NK_DEFAULT_MAX_ALPHABET_BUILTINS, "the limit of max_alphabet_builtins");
 
   size_t warnings_len = 0;
   const nk_parser_warning_t* warnings = ink_parser_warnings(&parser, &warnings_len);
@@ -161,6 +167,45 @@ static void test_max_dfa_cache_size_setting(const void* arg) {
 static void check_max_pike_cache_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
   size_t offset = offsetof(nk_pattern_limits_t, max_pike_cache_size);
   check_size_setting(pattern, NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE, offset, host_limit, specified, limit);
+}
+
+static void check_alphabet_settings(const char* pattern, uint32_t host_builtins, uint32_t classes, uint32_t builtins) {
+  nk_parser_options_t options = nk_parser_options_default();
+  options.limits.max_alphabet_builtins = host_builtins;
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
+    options,
+    &parser
+  );
+  if (!CHECK(err == NK_SUCCESS, "init of %s: %d", pattern, (int)err)) {
+    return;
+  }
+  nk_node_t* node = NULL;
+  err = ink_parser_parse(&parser, &node);
+  CHECK(err == NK_SUCCESS, "parse of %s: %d", pattern, (int)err);
+  const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
+  CHECK_EQ(
+    settings->specified,
+    NK_EXECUTION_SETTING_MAX_ALPHABET_CLASSES | NK_EXECUTION_SETTING_MAX_ALPHABET_BUILTINS,
+    "specified by %s",
+    pattern
+  );
+  CHECK_EQ(settings->pattern_limits.max_alphabet_classes, 8u, "the classes of %s", pattern);
+  CHECK_EQ(settings->pattern_limits.max_alphabet_builtins, 4u, "the built-in sets of %s", pattern);
+  CHECK_EQ(parser.limits.max_alphabet_classes, classes, "the limit of the classes of %s", pattern);
+  CHECK_EQ(parser.limits.max_alphabet_builtins, builtins, "the limit of the built-in sets of %s", pattern);
+  ink_parser_free(&parser);
+}
+
+static void test_max_alphabet_settings(const void* arg) {
+  (void)arg;
+  const char* pattern = "(**max_alphabet_classes=8)(**max_alphabet_builtins=4)a";
+  check_alphabet_settings(pattern, NK_DEFAULT_MAX_ALPHABET_BUILTINS, 8, 4);
+  check_alphabet_settings(pattern, 2, 8, 2);
 }
 
 static void test_max_pike_cache_size_setting(const void* arg) {
@@ -342,6 +387,7 @@ void limits_register(test_add_fn_t add) {
   add("limits/max_nfa_size_setting", test_max_nfa_size_setting, NULL);
   add("limits/max_dfa_cache_size_setting", test_max_dfa_cache_size_setting, NULL);
   add("limits/max_pike_cache_size_setting", test_max_pike_cache_size_setting, NULL);
+  add("limits/max_alphabet_settings", test_max_alphabet_settings, NULL);
   add("limits/stack_base", test_stack_base, NULL);
 #ifndef NARAKU_TEST_INSTRUMENTED
   add("limits/stack_of_nesting", test_stack_of_nesting, NULL);

@@ -415,6 +415,32 @@ static void test_limits_of_the_pattern(const void* arg) {
   }
 }
 
+static uint32_t num_classes_of(nk_program_t* program) {
+  uint32_t num_classes = program != NULL ? ink_program_body(program)->alphabet.num_classes : UINT32_MAX;
+  nk_program_free(program);
+  return num_classes;
+}
+
+static void test_alphabet_limits_of_the_pattern(const void* arg) {
+  (void)arg;
+  CHECK_EQ(num_classes_of(compile("(**max_alphabet_classes=4)a")), 4u, "within the classes");
+  CHECK_EQ(num_classes_of(compile("(**max_alphabet_classes=3)a")), 0u, "above the classes");
+  CHECK_EQ(
+    num_classes_of(compile("(**max_alphabet_classes=8)[b-k][c-j][d-i][e-h][f-g]")),
+    8u,
+    "within the nested sets"
+  );
+  CHECK_EQ(num_classes_of(compile("(**max_alphabet_classes=7)[b-k][c-j][d-i][e-h][f-g]")), 0u, "above the nested sets");
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = 0;
+  options.parser_options.limits.max_alphabet_classes = 3;
+  CHECK_EQ(num_classes_of(compile_with("(**max_alphabet_classes=8)a", options)), 0u, "above the classes of the host");
+  options.parser_options.limits.max_alphabet_classes = 2048;
+  CHECK_EQ(num_classes_of(compile_with("a", options)), 4u, "above the most classes");
+  options.parser_options.limits.max_alphabet_builtins = 0;
+  CHECK_EQ(num_classes_of(compile_with("\\w\\d", options)), 5u, "without the built-in sets");
+}
+
 static void test_stops_skipping(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("ab+c");
@@ -782,4 +808,5 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/nested_while_skipping", test_nested_while_skipping, NULL);
   add("engine_program_cache/nested_in_the_pike_vm", test_nested_in_the_pike_vm, NULL);
   add("engine_program_cache/nested_upgrade", test_nested_upgrade, NULL);
+  add("engine_program_cache/alphabet_limits_of_the_pattern", test_alphabet_limits_of_the_pattern, NULL);
 }

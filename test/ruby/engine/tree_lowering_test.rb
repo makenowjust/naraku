@@ -131,6 +131,8 @@ module EngineTreeLoweringTest
     tree, = Naraku::Compiler::Tree.of(result.tree)
     pipeline.check(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, false)
     settings = pipeline::Settings.new(optimize: true, fast_compile:, max_nfa_size: result.limits.max_nfa_size,
+                                      max_alphabet_classes: result.limits.max_alphabet_classes,
+                                      max_alphabet_builtins: result.limits.max_alphabet_builtins,
                                       max_linear_memo_keys_per_char: 512, no_backtrack: false, must_be_memoizable: false,
                                       pattern_length: bytes.bytesize)
     args = [tree, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]

@@ -131,6 +131,8 @@ module Naraku
       [C::EXECUTION_SETTING_MAX_NFA_SIZE, :max_nfa_size, :pattern_limits],
       [C::EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, :max_dfa_cache_size, :pattern_limits],
       [C::EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE, :max_pike_cache_size, :pattern_limits],
+      [C::EXECUTION_SETTING_MAX_ALPHABET_CLASSES, :max_alphabet_classes, :pattern_limits],
+      [C::EXECUTION_SETTING_MAX_ALPHABET_BUILTINS, :max_alphabet_builtins, :pattern_limits],
       [C::EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, :max_match_stack_size, :match_limits],
       [C::EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, :max_memo_table_size, :match_limits],
       [C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, :match_timeout_ns, :match_limits],

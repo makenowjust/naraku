@@ -225,6 +225,14 @@ void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setti
       specified->max_pike_cache_size = (size_t)value;
       lower_size(&limits->max_pike_cache_size, (size_t)value);
       break;
+    case NK_EXECUTION_SETTING_MAX_ALPHABET_CLASSES:
+      specified->max_alphabet_classes = (uint32_t)value;
+      lower_uint32(&limits->max_alphabet_classes, (uint32_t)value);
+      break;
+    case NK_EXECUTION_SETTING_MAX_ALPHABET_BUILTINS:
+      specified->max_alphabet_builtins = (uint32_t)value;
+      lower_uint32(&limits->max_alphabet_builtins, (uint32_t)value);
+      break;
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
       settings->match_limits.max_match_stack_size = (size_t)value;
       break;

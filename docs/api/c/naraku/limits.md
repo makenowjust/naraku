@@ -4,7 +4,7 @@
 
 ## `NK_DEFAULT_*`
 
-10 macros without a description.
+12 macros without a description.
 
 ```c
 #define NK_DEFAULT_MAX_INTERVAL_BOUND 100000u
@@ -14,6 +14,8 @@
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MAX_PIKE_CACHE_SIZE ((size_t)2 << 20)
+#define NK_DEFAULT_MAX_ALPHABET_CLASSES 1024u
+#define NK_DEFAULT_MAX_ALPHABET_BUILTINS 64u
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
@@ -30,6 +32,8 @@ typedef struct {
   size_t max_nfa_size;
   size_t max_dfa_cache_size;
   size_t max_pike_cache_size;
+  uint32_t max_alphabet_classes;
+  uint32_t max_alphabet_builtins;
 } nk_pattern_limits_t;
 ```
 
@@ -42,6 +46,8 @@ programs. A pattern may lower a limit by its switch at its head.
 - `max_nfa_size`: In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`.
 - `max_dfa_cache_size`: In bytes for each DFA; exceeding it drops the states without an error.
 - `max_pike_cache_size`: In bytes for the table of the character classes of the Pike VM; exceeding it drops the rows without an error.
+- `max_alphabet_classes`: Of the characters of a DFA, at most the default; a pattern that needs more has no DFA, without an error.
+- `max_alphabet_builtins`: Built-in sets (`\w`, ...) of a DFA kept in the encoding cache, at most the default; with more, none are kept.
 
 ## `nk_pattern_limits_default`
 
@@ -96,5 +102,5 @@ it with `NK_ERR_MATCH_INTERRUPTED`.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (10 macros)
+- `NK_DEFAULT_*` (12 macros)
 

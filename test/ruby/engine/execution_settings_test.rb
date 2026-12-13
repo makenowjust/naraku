@@ -348,6 +348,28 @@ module EngineExecutionSettingsTest
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
+  def test_max_alphabet_classes
+    assert_predicate compile('(**max_alphabet_classes=4)a'), :dfa?
+    refute_predicate compile('(**max_alphabet_classes=3)a'), :dfa?
+    assert_predicate compile('(**max_alphabet_classes=8)[b-k][c-j][d-i][e-h][f-g]'), :dfa?
+    refute_predicate compile('(**max_alphabet_classes=7)[b-k][c-j][d-i][e-h][f-g]'), :dfa?
+    { 4 => true, 3 => false }.each do |classes, dfa|
+      limits = Naraku::PatternLimits.new(max_alphabet_classes: classes)
+      regexp = new_regexp('(**max_alphabet_classes=8)a'.b, ENC, limits:)
+      assert_equal dfa, regexp.program(ENC).dfa?, classes
+      assert_equal [1, 2], regexp.search('ba'.b, ENC)&.range, classes
+    end
+  end
+
+  def test_max_alphabet_builtins
+    [0, 1, 2].each do |builtins|
+      limits = Naraku::PatternLimits.new(max_alphabet_builtins: builtins)
+      regexp = new_regexp('\\w\\d'.b, ENC, limits:)
+      assert_predicate regexp.program(ENC), :dfa?, builtins
+      assert_equal [2, 4], regexp.search(' -a1'.b, ENC)&.range, builtins
+    end
+  end
+
   # The least sizes, in states, with which the repetitions are made.
   def test_max_nfa_size_of_counted_repetitions
     { 'a{100}' => 304, 'x{1,100}' => 401, '(?:ab|c){3,50}' => 495, '(?:a{2,3}b){4,6}' => 60, '(?:a*){3,5}' => 45 }

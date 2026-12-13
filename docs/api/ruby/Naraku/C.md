@@ -147,9 +147,11 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `CLASS_EXPR_SYMMETRIC_DIFFERENCE`: [`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
 - `CLASS_EXPR_UNION`: [`NK_CLASS_EXPR_UNION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
 
-### `DEFAULT_*` (10 constants)
+### `DEFAULT_*` (12 constants)
 
 - `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_ALPHABET_BUILTINS`: [`NK_DEFAULT_MAX_ALPHABET_BUILTINS`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_ALPHABET_CLASSES`: [`NK_DEFAULT_MAX_ALPHABET_CLASSES`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_INTERVAL_BOUND`: [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_MATCH_STACK_SIZE`: [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
@@ -270,9 +272,11 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/naraku/error.md#enum-nk_error)
 
-### `EXECUTION_SETTING_*` (15 constants)
+### `EXECUTION_SETTING_*` (17 constants)
 
 - `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_ALPHABET_BUILTINS`: [`NK_EXECUTION_SETTING_MAX_ALPHABET_BUILTINS`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_ALPHABET_CLASSES`: [`NK_EXECUTION_SETTING_MAX_ALPHABET_CLASSES`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_INTERVAL_BOUND`: [`NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)

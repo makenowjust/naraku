@@ -38,7 +38,8 @@ Defined in `lib/naraku/limits.rb`.
 new(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
     max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
     max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
-    max_pike_cache_size: C::DEFAULT_MAX_PIKE_CACHE_SIZE)
+    max_pike_cache_size: C::DEFAULT_MAX_PIKE_CACHE_SIZE, max_alphabet_classes: C::DEFAULT_MAX_ALPHABET_CLASSES,
+    max_alphabet_builtins: C::DEFAULT_MAX_ALPHABET_BUILTINS)
 ```
 
 The limits, each the default one of the C API unless it is given.
@@ -46,6 +47,26 @@ The limits, each the default one of the C API unless it is given.
 Defined in `lib/naraku/limits.rb` (`initialize`).
 
 ## Instance methods
+
+### `#max_alphabet_builtins`
+
+```ruby
+max_alphabet_builtins
+```
+
+(No description.)
+
+A member, defined in `lib/naraku/limits.rb`.
+
+### `#max_alphabet_classes`
+
+```ruby
+max_alphabet_classes
+```
+
+(No description.)
+
+A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_dfa_cache_size`
 
@@ -130,6 +151,8 @@ Defined in `lib/naraku/limits.rb`.
 ## Without a description
 
 - `.from_ext`
+- `#max_alphabet_builtins`
+- `#max_alphabet_classes`
 - `#max_dfa_cache_size`
 - `#max_interval_bound`
 - `#max_nfa_size`

@@ -22,6 +22,8 @@ extern "C" {
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MAX_PIKE_CACHE_SIZE ((size_t)2 << 20)
+#define NK_DEFAULT_MAX_ALPHABET_CLASSES 1024u
+#define NK_DEFAULT_MAX_ALPHABET_BUILTINS 64u
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
@@ -44,6 +46,10 @@ typedef struct {
   size_t max_dfa_cache_size;
   /** In bytes for the table of the character classes of the Pike VM; exceeding it drops the rows without an error. */
   size_t max_pike_cache_size;
+  /** Of the characters of a DFA, at most the default; a pattern that needs more has no DFA, without an error. */
+  uint32_t max_alphabet_classes;
+  /** Built-in sets (`\w`, ...) of a DFA kept in the encoding cache, at most the default; with more, none are kept. */
+  uint32_t max_alphabet_builtins;
 } nk_pattern_limits_t;
 
 /** Returns the default limits of reading a pattern. */
@@ -56,6 +62,8 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
     .max_dfa_cache_size = NK_DEFAULT_MAX_DFA_CACHE_SIZE,
     .max_pike_cache_size = NK_DEFAULT_MAX_PIKE_CACHE_SIZE,
+    .max_alphabet_classes = NK_DEFAULT_MAX_ALPHABET_CLASSES,
+    .max_alphabet_builtins = NK_DEFAULT_MAX_ALPHABET_BUILTINS,
   };
 }
 

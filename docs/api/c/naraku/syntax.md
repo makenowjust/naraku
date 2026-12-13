@@ -834,6 +834,8 @@ typedef enum {
   NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
   NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
   NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE = 1 << 14,
+  NK_EXECUTION_SETTING_MAX_ALPHABET_CLASSES = 1 << 15,
+  NK_EXECUTION_SETTING_MAX_ALPHABET_BUILTINS = 1 << 16,
 } nk_execution_setting_t;
 ```
 
@@ -856,6 +858,8 @@ is one of Naraku's engine, which another engine may ignore.
 - `NK_EXECUTION_SETTING_UPGRADE_LEN` = 4096: `(**upgrade_len=...)`.
 - `NK_EXECUTION_SETTING_UPGRADE_TICKS` = 8192: `(**upgrade_ticks=...)`.
 - `NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE` = 16384: `(**max_pike_cache_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_ALPHABET_CLASSES` = 32768: `(**max_alphabet_classes=...)`.
+- `NK_EXECUTION_SETTING_MAX_ALPHABET_BUILTINS` = 65536: `(**max_alphabet_builtins=...)`.
 
 ## `nk_execution_settings_t`
 

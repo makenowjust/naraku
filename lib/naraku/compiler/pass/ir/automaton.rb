@@ -76,6 +76,8 @@ module Naraku
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @max_states: usize
+      # @rbs @max_alphabet_classes: u32
+      # @rbs @max_alphabet_builtins: u32
       # @rbs @too_large: bool
       # @rbs @absence: usize?
       # @rbs @backward: bool
@@ -94,12 +96,14 @@ module Naraku
       # @rbs @decoded: Array[Array[u32]?]
       # @rbs @visit: usize
 
-      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, usize max_states) -> void
-      def initialize(ir, enc, encoding_cache, max_states)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, usize max_states, u32 max_alphabet_classes, u32 max_alphabet_builtins) -> void
+      def initialize(ir, enc, encoding_cache, max_states, max_alphabet_classes, max_alphabet_builtins)
         @ir = ir
         @enc = enc
         @encoding_cache = encoding_cache
         @max_states = [max_states, MAX_STATES].min
+        @max_alphabet_classes = max_alphabet_classes
+        @max_alphabet_builtins = max_alphabet_builtins
         @too_large = false
         # The shortest match whose contents are made, `nil` for the pattern.
         @absence = nil
@@ -122,7 +126,7 @@ module Naraku
         search_start = add_search(states, start)
         reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
         nfa = nfa_states(states)
-        alphabet = Alphabet.of(@ir, nfa, @enc, @encoding_cache)
+        alphabet = Alphabet.of(@ir, nfa, @enc, @encoding_cache, @max_alphabet_classes, @max_alphabet_builtins)
         [nfa, start, search_start, nfa_states(reverse_states), reverse_start, reverse_search_start, alphabet]
       rescue TooLarge
         @too_large = true
@@ -158,7 +162,10 @@ module Naraku
           absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
-        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states), @enc, @encoding_cache) unless forward_states.empty?
+        unless forward_states.empty?
+          alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states), @enc, @encoding_cache,
+                                 @max_alphabet_classes, @max_alphabet_builtins)
+        end
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
             absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]
