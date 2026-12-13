@@ -49,6 +49,18 @@ module EngineTreeLoweringTest
     assert_operator counts[:tree], :>, 800, counts.inspect
   end
 
+  def test_nested_repetitions_take_linear_instructions
+    enc = Naraku::Encoding::UTF_8
+    %w[{0,4} {1,4} {1,2} {2,3}].each do |quantifier|
+      counts = [4, 8, 16, 32].map do |depth|
+        bytes = (2..depth).reduce("a#{quantifier}") { |source, _| "(?:#{source})#{quantifier}" }.b
+        assert_equal :tree, check(bytes, enc, {}), bytes
+        lowered(bytes, Naraku.parse(bytes, enc), enc, true).insns.size
+      end
+      counts.each_cons(2) { |shallow, deep| assert_operator deep, :<=, 2 * shallow, "#{quantifier}: #{counts}" }
+    end
+  end
+
   private
 
   # `:tree` where the pattern is lowered without the IR.

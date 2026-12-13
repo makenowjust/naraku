@@ -14,10 +14,19 @@ module Naraku
 
       NEWLINE = 0x0A #: u32
 
+      UNROLL_LIMIT = 16 #: usize
+
+      UNCOUNTED = 0 #: u8
+      OPTIONALS = 1 #: u8
+      COUNTED = 2 #: u8
+
       # @rbs @tree: Tree
       # @rbs @enc: C::Encoding
       # @rbs @char_sets: CharSets
       # @rbs @nullable: Nullable
+      # @rbs @reduced: Array[usize]
+      # @rbs @reduced_mins: Array[u32]
+      # @rbs @expanded_sizes: Array[usize]
 
       #: (Tree tree, C::Encoding enc, CharSets char_sets, Nullable nullable) -> void
       def initialize(tree, enc, char_sets, nullable)
@@ -25,6 +34,11 @@ module Naraku
         @enc = enc
         @char_sets = char_sets
         @nullable = nullable
+        n = tree.nodes.size
+        @reduced = Array.new(n, 0)
+        @reduced_mins = Array.new(n, 0)
+        @expanded_sizes = Array.new(n, 0)
+        n.times { |k| expand(n - 1 - k) }
       end
 
       # A lookahead of one ASCII character other than NUL, in an encoding
@@ -82,27 +96,83 @@ module Naraku
       # same groups, so the second way fails where the first one failed.
       #
       #: (usize index) -> repetition
-      def reduce_nested(index)
-        nodes = @tree.nodes
-        outer = index
-        min = nodes[outer].lower_bound
-        loop do
-          max = nodes[outer].upper_bound
-          break if nodes[outer].quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE || !(max.nil? ? min <= 1 : min.zero? && max == 1)
+      def reduce_nested(index) = [@reduced[index], @reduced_mins[index]]
 
-          inner = outer + 1
-          inner += 1 while nodes[inner].type == C::NODE_TYPE_GROUP && nodes[inner].subtree_end > inner + 1
-          node = nodes[inner]
-          break if node.type != C::NODE_TYPE_QUANTIFIER || node.quantifier_type != nodes[outer].quantifier_type ||
-                   node.lower_bound != 1 || !node.upper_bound.nil?
+      #: (usize child, u32 min) -> bool
+      def unrolled?(child, min)
+        !@nullable.nullable?(child) && min.positive? && min * @expanded_sizes[child] <= UNROLL_LIMIT
+      end
 
-          x = inner + 1
-          break if @nullable.nullable?(x) || @tree.sets_groups?(x) || @tree.keep_reachable?(x)
+      #: (usize child, u32 min, u32? max) -> u8
+      def rest_kind(child, min, max)
+        checks_empty = @nullable.nullable?(child)
+        return UNCOUNTED if !checks_empty && min.zero? && max.nil?
+        return COUNTED unless min.zero? && !max.nil?
+        # One optional iteration ends the repetition either way, so its contents
+        # may match the empty string.
+        return OPTIONALS if max == 1 || (!checks_empty && max * @expanded_sizes[child] <= UNROLL_LIMIT)
 
-          min = max.nil? && min == 1 ? 1 : 0
-          outer = inner
+        COUNTED
+      end
+
+      private
+
+      #: (usize i) -> void
+      def expand(i)
+        node = @tree.nodes[i]
+        if node.type == C::NODE_TYPE_QUANTIFIER
+          reduce(i)
+          outer = @reduced[i]
+          child = outer + 1
+          copies = num_copies(child, @reduced_mins[i], @tree.nodes[outer].upper_bound)
+          @expanded_sizes[i] = child - i + (copies * @expanded_sizes[child])
+          return
         end
-        [outer, min]
+
+        size = 1 #: usize
+        child = i + 1
+        while child < node.subtree_end
+          size += @expanded_sizes[child]
+          child = @tree.nodes[child].subtree_end
+        end
+        @expanded_sizes[i] = size
+      end
+
+      #: (usize index) -> void
+      def reduce(index)
+        nodes = @tree.nodes
+        outer = nodes[index]
+        min = outer.lower_bound
+        max = outer.upper_bound
+        @reduced[index] = index
+        @reduced_mins[index] = min
+        return if outer.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE || !(max.nil? ? min <= 1 : min.zero? && max == 1)
+
+        inner = index + 1
+        inner += 1 while nodes[inner].type == C::NODE_TYPE_GROUP && nodes[inner].subtree_end > inner + 1
+        node = nodes[inner]
+        return if node.type != C::NODE_TYPE_QUANTIFIER || node.quantifier_type != outer.quantifier_type ||
+                  node.lower_bound != 1 || !node.upper_bound.nil?
+
+        x = inner + 1
+        return if @nullable.nullable?(x) || @tree.sets_groups?(x) || @tree.keep_reachable?(x)
+
+        @reduced[index] = @reduced[inner]
+        @reduced_mins[index] = max.nil? && min == 1 ? 1 : 0
+      end
+
+      #: (usize child, u32 min, u32? max) -> u32
+      def num_copies(child, min, max)
+        return min + num_rest_copies(child, 0, max.nil? ? nil : max - min) if unrolled?(child, min)
+
+        num_rest_copies(child, min, max)
+      end
+
+      #: (usize child, u32 min, u32? max) -> u32
+      def num_rest_copies(child, min, max)
+        return 1 if max.nil? || rest_kind(child, min, max) != OPTIONALS
+
+        max
       end
     end
   end

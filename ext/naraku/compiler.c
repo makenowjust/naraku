@@ -729,7 +729,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_nullable_t nullable;
   ink_nullable_init(compiler, arena, &nullable, &tree);
   ink_tree_rewrites_t rewrites;
-  ink_tree_rewrites_init(&rewrites, &tree, enc, &char_sets, &nullable);
+  ink_tree_rewrites_init(compiler, arena, &rewrites, &tree, enc, &char_sets, &nullable);
   VALUE result = rb_ary_new_capa((long)tree.nodes->len);
   for (size_t i = 0; i < tree.nodes->len; i++) {
     nk_node_type_t type = tree.nodes->items[i].type;
@@ -741,7 +741,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
     }
     VALUE nested = Qnil;
     if (type == NK_NODE_TYPE_QUANTIFIER) {
-      ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(compiler, arena, &rewrites, i);
+      ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(&rewrites, i);
       nested = rb_assoc_new(SIZET2NUM(repetition.node), UINT2NUM(repetition.min));
     }
     bool keep = ink_tree_keep_reachable(compiler, arena, &tree, i);
