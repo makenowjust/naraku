@@ -485,15 +485,9 @@ static VALUE flat_node_to_ruby(const ink_flat_node_t* node) {
   SET(h, "depth", INT2NUM(node->depth));
   SET(h, "span_offset", SIZET2NUM(node->span_offset));
   SET(h, "span_length", SIZET2NUM(node->span_length));
-  SET(h, "has_name", NK_RBOOL(node->has_name));
   SET(h, "name", bytes_of_flat(node->name, node->name_len));
   SET(h, "name_offset", SIZET2NUM(node->name_offset));
   SET(h, "name_length", SIZET2NUM(node->name_length));
-  SET(h, "ref_target_kind", INT2FIX(node->ref_target_kind));
-  SET(h, "call_target_kind", INT2FIX(node->call_target_kind));
-  SET(h, "target_capture_num", UINT2NUM(node->target_capture_num));
-  SET(h, "capture_entry_index", SIZET2NUM(node->capture_entry_index));
-  SET(h, "has_flags", NK_RBOOL(node->has_flags));
   return rb_obj_freeze(h);
 }
 

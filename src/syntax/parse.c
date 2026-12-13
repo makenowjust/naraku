@@ -695,6 +695,10 @@ static inline ink_flat_node_t* node_at(ink_parser_t* parser, size_t index) {
   return &parser->nodes[index].flat;
 }
 
+static inline ink_flat_node_ast_t* ast_at(ink_parser_t* parser, size_t index) {
+  return &parser->nodes[index].ast;
+}
+
 static inline size_t node_start(const ink_parser_t* parser, size_t index) {
   return index + 1 - parser->nodes[index].flat.subtree_end;
 }
@@ -751,15 +755,18 @@ static nk_error_t push_node(
         .depth = 0,
         .span_offset = span_offset_from_bytes(parser, span_bytes),
         .span_length = span_length_from_bytes(span_bytes, span_bytes_end),
-        .has_name = false,
         .name = NULL,
         .name_len = 0,
         .name_offset = 0,
         .name_length = 0,
+      },
+    .ast =
+      {
+        .capture_entry_index = INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED,
+        .target_capture_num = 0,
         .ref_target_kind = NK_REF_TARGET_KIND_CAPTURE_NUM,
         .call_target_kind = NK_CALL_TARGET_KIND_ROOT,
-        .target_capture_num = 0,
-        .capture_entry_index = INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED,
+        .has_name = false,
         .has_flags = false,
       },
     .buf = {.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL},
@@ -1184,11 +1191,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
       ink_flat_node_t* back_ref = node_at(parser, index);
       set_char_settings(back_ref, current_char_settings(parser));
-      back_ref->ref_target_kind = tok->data.back_ref.target_kind;
+      ast_at(parser, index)->ref_target_kind = tok->data.back_ref.target_kind;
       if (tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME) {
         set_node_name(back_ref, &tok->data.back_ref.name_buf);
       }
-      back_ref->target_capture_num = tok->data.back_ref.capture_num;
+      ast_at(parser, index)->target_capture_num = tok->data.back_ref.capture_num;
       back_ref->has_depth = tok->data.back_ref.has_depth;
       back_ref->depth = tok->data.back_ref.depth;
       *out_index = index;
@@ -1202,11 +1209,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* call = node_at(parser, index);
-      call->call_target_kind = tok->data.call.target_kind;
+      ast_at(parser, index)->call_target_kind = tok->data.call.target_kind;
       if (tok->data.call.target_kind == NK_CALL_TARGET_KIND_NAME) {
         set_node_name(call, &tok->data.call.name_buf);
       }
-      call->target_capture_num = tok->data.call.capture_num;
+      ast_at(parser, index)->target_capture_num = tok->data.call.capture_num;
       *out_index = index;
       break;
     }
@@ -1253,7 +1260,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* capture = node_at(parser, index);
-      capture->has_name = true;
+      ast_at(parser, index)->has_name = true;
       set_node_name(capture, &name_buf);
       capture->name_offset = name_offset;
       capture->name_length = name_length;
@@ -1310,7 +1317,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       if (err != NK_SUCCESS) {
         return err;
       }
-      node_at(parser, index)->has_flags = has_flags;
+      ast_at(parser, index)->has_flags = has_flags;
       *out_index = index;
       break;
     }
@@ -1405,11 +1412,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* conditional = node_at(parser, index);
-      conditional->ref_target_kind = target_kind;
+      ast_at(parser, index)->ref_target_kind = target_kind;
       if (target_kind == NK_REF_TARGET_KIND_NAME) {
         set_node_name(conditional, &name_buf);
       }
-      conditional->target_capture_num = capture_num;
+      ast_at(parser, index)->target_capture_num = capture_num;
       conditional->has_depth = has_depth;
       conditional->depth = depth;
       *out_index = index;
@@ -1440,7 +1447,7 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
     size_t target = *out_index;
     bool is_in_group_with_flags = false;
     while (node_at(parser, target)->type == NK_NODE_TYPE_GROUP) {
-      is_in_group_with_flags |= node_at(parser, target)->has_flags;
+      is_in_group_with_flags |= ast_at(parser, target)->has_flags;
       target--;
     }
     const ink_flat_node_t* inner = node_at(parser, target);

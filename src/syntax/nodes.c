@@ -89,6 +89,7 @@ static inline nk_pbuf_t view_of(const uint8_t* bytes, size_t len) {
 
 typedef struct {
   const ink_flat_node_t* nodes;
+  const ink_flat_node_ast_t* asts;
   const ink_flat_class_expr_t* exprs;
   // Of the nodes and then of the expressions, in the block; `SIZE_MAX` for an end of a range.
   size_t* offsets;
@@ -248,6 +249,7 @@ static inline nk_node_t* only_child(const builder_t* builder, size_t index) {
 
 static void fill_node(const builder_t* builder, size_t index) {
   const ink_flat_node_t* flat = &builder->nodes[index];
+  const ink_flat_node_ast_t* ast = &builder->asts[index];
   nk_node_t* node = node_of(builder, index);
   node->type = flat->type;
   node->span_offset = flat->span_offset;
@@ -316,10 +318,10 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
       back_ref->char_settings = char_settings_of(flat);
-      back_ref->target_kind = flat->ref_target_kind;
+      back_ref->target_kind = ast->ref_target_kind;
       back_ref->name_buf = view_of(flat->name, flat->name_len);
-      back_ref->capture_num = flat->target_capture_num;
-      back_ref->resolved_capture_name_map_entry_index = flat->capture_entry_index;
+      back_ref->capture_num = ast->target_capture_num;
+      back_ref->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       back_ref->resolved_capture_num_count = flat->capture_nums_len;
       back_ref->has_depth = flat->has_depth;
       back_ref->depth = flat->depth;
@@ -328,9 +330,9 @@ static void fill_node(const builder_t* builder, size_t index) {
     case NK_NODE_TYPE_CALL:
     {
       nk_call_node_t* call = (nk_call_node_t*)node;
-      call->target_kind = flat->call_target_kind;
+      call->target_kind = ast->call_target_kind;
       call->name_buf = view_of(flat->name, flat->name_len);
-      call->capture_num = flat->target_capture_num;
+      call->capture_num = ast->target_capture_num;
       call->resolved_capture_num = flat->capture_num;
       break;
     }
@@ -356,7 +358,7 @@ static void fill_node(const builder_t* builder, size_t index) {
     case NK_NODE_TYPE_CAPTURE:
     {
       nk_capture_node_t* capture = (nk_capture_node_t*)node;
-      capture->has_name = flat->has_name;
+      capture->has_name = ast->has_name;
       capture->name_buf = view_of(flat->name, flat->name_len);
       capture->name_offset = flat->name_offset;
       capture->name_length = flat->name_length;
@@ -367,7 +369,7 @@ static void fill_node(const builder_t* builder, size_t index) {
     case NK_NODE_TYPE_GROUP:
     {
       nk_group_node_t* group = (nk_group_node_t*)node;
-      group->has_flags = flat->has_flags;
+      group->has_flags = ast->has_flags;
       group->child = only_child(builder, index);
       break;
     }
@@ -380,10 +382,10 @@ static void fill_node(const builder_t* builder, size_t index) {
     case NK_NODE_TYPE_CONDITIONAL:
     {
       nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
-      conditional->target_kind = flat->ref_target_kind;
+      conditional->target_kind = ast->ref_target_kind;
       conditional->name_buf = view_of(flat->name, flat->name_len);
-      conditional->capture_num = flat->target_capture_num;
-      conditional->resolved_capture_name_map_entry_index = flat->capture_entry_index;
+      conditional->capture_num = ast->target_capture_num;
+      conditional->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       conditional->resolved_capture_num_count = flat->capture_nums_len;
       conditional->has_depth = flat->has_depth;
       conditional->depth = flat->depth;
@@ -431,6 +433,7 @@ nk_error_t nk_parse_result_root(const nk_parse_result_t* result, nk_node_t** out
   }
   builder_t builder = {
     .nodes = nodes,
+    .asts = ink_parse_result_flat_node_asts(result),
     .exprs = exprs,
     .offsets = offsets,
     .exprs_offset = nodes_len,

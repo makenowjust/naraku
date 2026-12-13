@@ -20,6 +20,7 @@ struct nk_parse_result {
   size_t capture_entries_len;
   // NULL after an error in parsing.
   const ink_flat_node_t* flat_nodes;
+  const ink_flat_node_ast_t* flat_node_asts;
   size_t flat_nodes_len;
   const ink_flat_class_expr_t* flat_class_exprs;
   size_t flat_class_exprs_len;
@@ -53,7 +54,8 @@ static inline size_t parse_class_expr_start(const ink_parser_t* parser, size_t i
   return index + 1 - parser->class_exprs[index].flat.subtree_end;
 }
 
-static void place_nodes(const ink_parser_t* parser, size_t* depths, ink_flat_node_t* out) {
+static void
+place_nodes(const ink_parser_t* parser, size_t* depths, ink_flat_node_t* out, ink_flat_node_ast_t* out_asts) {
   for (size_t i = parser->nodes_len; i-- > 0;) {
     size_t start = parse_node_start(parser, i);
     for (size_t child = i; child > start;) {
@@ -64,6 +66,7 @@ static void place_nodes(const ink_parser_t* parser, size_t* depths, ink_flat_nod
     size_t at = start + depths[i];
     out[at] = parser->nodes[i].flat;
     out[at].subtree_end = at + parser->nodes[i].flat.subtree_end;
+    out_asts[at] = parser->nodes[i].ast;
   }
 }
 
@@ -87,7 +90,7 @@ static void place_class_exprs(const ink_parser_t* parser, size_t* depths, ink_fl
 //
 // ==========================================================================
 
-static nk_error_t set_capture_num(ink_parser_t* parser, ink_flat_node_t* nodes, size_t len) {
+static nk_error_t set_capture_num(ink_parser_t* parser, ink_flat_node_t* nodes, ink_flat_node_ast_t* asts, size_t len) {
   if (!parser->has_named_captures) {
     return NK_SUCCESS;
   }
@@ -98,10 +101,10 @@ static nk_error_t set_capture_num(ink_parser_t* parser, ink_flat_node_t* nodes, 
     if (node->type != NK_NODE_TYPE_CAPTURE) {
       continue;
     }
-    if (!node->has_name) {
+    if (!asts[i].has_name) {
       // An unnamed group does not capture in a pattern with named groups.
       node->type = NK_NODE_TYPE_GROUP;
-      node->has_flags = false;
+      asts[i].has_flags = false;
       node->capture_num = 0;
       continue;
     }
@@ -164,9 +167,9 @@ static inline bool is_valid_numeric_capture_ref(const ink_parser_t* parser, uint
 // without them, only by numbers.
 
 // A back reference or a condition.
-static nk_error_t resolve_ref(ink_parser_t* parser, ink_flat_node_t* node) {
+static nk_error_t resolve_ref(ink_parser_t* parser, ink_flat_node_t* node, ink_flat_node_ast_t* ast) {
   if (parser->has_named_captures) {
-    if (node->ref_target_kind != NK_REF_TARGET_KIND_NAME) {
+    if (ast->ref_target_kind != NK_REF_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
@@ -178,31 +181,31 @@ static nk_error_t resolve_ref(ink_parser_t* parser, ink_flat_node_t* node) {
     }
     // All the groups of the name are the candidates, also the ones defined
     // after the reference, as `MatchData` resolves the name.
-    node->capture_entry_index = entry_index;
+    ast->capture_entry_index = entry_index;
     node->capture_nums_len = parser->capture_entries[entry_index].capture_nums_len;
     return NK_SUCCESS;
   }
 
   if (
-    node->ref_target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, node->target_capture_num)
+    ast->ref_target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, ast->target_capture_num)
   ) {
     set_error_span_from_node(parser, node);
     return NK_ERR_UNDEFINED_GROUP;
   }
-  node->capture_entry_index = (size_t)node->target_capture_num - 1;
+  ast->capture_entry_index = (size_t)ast->target_capture_num - 1;
   node->capture_nums_len = 1;
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_call(ink_parser_t* parser, ink_flat_node_t* node) {
-  if (node->call_target_kind == NK_CALL_TARGET_KIND_ROOT) {
+static nk_error_t resolve_call(ink_parser_t* parser, ink_flat_node_t* node, const ink_flat_node_ast_t* ast) {
+  if (ast->call_target_kind == NK_CALL_TARGET_KIND_ROOT) {
     node->capture_num = 0;
     return NK_SUCCESS;
   }
 
   if (parser->has_named_captures) {
-    if (node->call_target_kind != NK_CALL_TARGET_KIND_NAME) {
+    if (ast->call_target_kind != NK_CALL_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
@@ -222,26 +225,26 @@ static nk_error_t resolve_call(ink_parser_t* parser, ink_flat_node_t* node) {
   }
 
   if (
-    node->call_target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, node->target_capture_num)
+    ast->call_target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, ast->target_capture_num)
   ) {
     set_error_span_from_node(parser, node);
     return NK_ERR_UNDEFINED_GROUP;
   }
-  node->capture_num = node->target_capture_num;
+  node->capture_num = ast->target_capture_num;
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_refs(ink_parser_t* parser, ink_flat_node_t* nodes, size_t len) {
+static nk_error_t resolve_refs(ink_parser_t* parser, ink_flat_node_t* nodes, ink_flat_node_ast_t* asts, size_t len) {
   for (size_t i = 0; i < len; i++) {
     nk_error_t err = NK_SUCCESS;
     switch (nodes[i].type) {
       case NK_NODE_TYPE_BACK_REF:
       case NK_NODE_TYPE_CONDITIONAL:
-        err = resolve_ref(parser, &nodes[i]);
+        err = resolve_ref(parser, &nodes[i], &asts[i]);
         break;
       case NK_NODE_TYPE_CALL:
-        err = resolve_call(parser, &nodes[i]);
+        err = resolve_call(parser, &nodes[i], &asts[i]);
         break;
       default:
         break;
@@ -253,17 +256,17 @@ static nk_error_t resolve_refs(ink_parser_t* parser, ink_flat_node_t* nodes, siz
   return NK_SUCCESS;
 }
 
-static nk_error_t postprocess(ink_parser_t* parser, ink_flat_node_t* nodes, size_t len) {
+static nk_error_t postprocess(ink_parser_t* parser, ink_flat_node_t* nodes, ink_flat_node_ast_t* asts, size_t len) {
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   ink_clear_capture_data(parser);
 
-  nk_error_t err = set_capture_num(parser, nodes, len);
+  nk_error_t err = set_capture_num(parser, nodes, asts, len);
   if (err == NK_SUCCESS) {
     err = build_capture_entries(parser, nodes, len);
   }
   if (err == NK_SUCCESS) {
-    err = resolve_refs(parser, nodes, len);
+    err = resolve_refs(parser, nodes, asts, len);
   }
   return err;
 }
@@ -307,7 +310,8 @@ static nk_error_t flatten(const ink_parser_t* parser, nk_parse_result_t* result)
   size_t nodes_len = parser->nodes_len;
   size_t exprs_len = parser->class_exprs_len;
   size_t nodes_size = align_size(nodes_len * sizeof(ink_flat_node_t));
-  size_t size = nodes_size + exprs_len * sizeof(ink_flat_class_expr_t);
+  size_t asts_size = align_size(nodes_len * sizeof(ink_flat_node_ast_t));
+  size_t size = nodes_size + asts_size + exprs_len * sizeof(ink_flat_class_expr_t);
   size_t* depths = NARAKU_XMALLOC((nodes_len + exprs_len) * sizeof(size_t));
   void* block = NARAKU_XMALLOC(size);
   if (depths == NULL || block == NULL) {
@@ -317,11 +321,13 @@ static nk_error_t flatten(const ink_parser_t* parser, nk_parse_result_t* result)
   }
   memset(depths, 0, (nodes_len + exprs_len) * sizeof(size_t));
   ink_flat_node_t* nodes = block;
-  ink_flat_class_expr_t* exprs = (ink_flat_class_expr_t*)((uint8_t*)block + nodes_size);
-  place_nodes(parser, depths, nodes);
+  ink_flat_node_ast_t* asts = (ink_flat_node_ast_t*)((uint8_t*)block + nodes_size);
+  ink_flat_class_expr_t* exprs = (ink_flat_class_expr_t*)((uint8_t*)block + nodes_size + asts_size);
+  place_nodes(parser, depths, nodes, asts);
   place_class_exprs(parser, depths + nodes_len, exprs);
   NARAKU_XFREE_SIZED(depths, (nodes_len + exprs_len) * sizeof(size_t));
   result->flat_nodes = nodes;
+  result->flat_node_asts = asts;
   result->flat_nodes_len = nodes_len;
   result->flat_class_exprs = exprs;
   result->flat_class_exprs_len = exprs_len;
@@ -402,7 +408,7 @@ static nk_error_t fill_data(const ink_parser_t* parser, nk_parse_result_t* resul
     node->buf = copy_bytes(&copier, node->buf, node->buf_len);
     node->name = copy_bytes(&copier, node->name, node->name_len);
     if (node->capture_nums_len > 0) {
-      node->capture_nums = entries[node->capture_entry_index].capture_nums;
+      node->capture_nums = entries[result->flat_node_asts[i].capture_entry_index].capture_nums;
     }
   }
   for (size_t i = 0; i < result->flat_class_exprs_len; i++) {
@@ -466,7 +472,12 @@ nk_error_t nk_parse(
     finish_err = flatten(&parser, result);
     ink_parser_free_nodes(&parser);
     if (finish_err == NK_SUCCESS) {
-      err = postprocess(&parser, (ink_flat_node_t*)result->flat_nodes, result->flat_nodes_len);
+      err = postprocess(
+        &parser,
+        (ink_flat_node_t*)result->flat_nodes,
+        (ink_flat_node_ast_t*)result->flat_node_asts,
+        result->flat_nodes_len
+      );
     }
   }
   if (err != NK_SUCCESS) {
@@ -475,6 +486,7 @@ nk_error_t nk_parse(
     result->flat_block = NULL;
     result->flat_block_size = 0;
     result->flat_nodes = NULL;
+    result->flat_node_asts = NULL;
     result->flat_nodes_len = 0;
     result->flat_class_exprs = NULL;
     result->flat_class_exprs_len = 0;
@@ -534,6 +546,10 @@ nk_error_t ink_parse_result_flat_nodes(
   *out_flat_nodes = result->flat_nodes;
   *out_flat_nodes_len = result->flat_nodes_len;
   return result->flat_nodes == NULL ? NK_ERR_INVALID_PARSE_RESULT : NK_SUCCESS;
+}
+
+const ink_flat_node_ast_t* ink_parse_result_flat_node_asts(const nk_parse_result_t* result) {
+  return result->flat_node_asts;
 }
 
 nk_error_t ink_parse_result_flat_class_exprs(

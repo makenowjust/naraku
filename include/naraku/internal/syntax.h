@@ -33,69 +33,80 @@ typedef struct {
 
 #define INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
+// C99 leaves a bit-field of an enum to the compiler, which `__extension__` lets through -Wpedantic.
+#if defined(__GNUC__) || defined(__clang__)
+#define INK_ENUM_BIT_FIELD __extension__
+#else
+#define INK_ENUM_BIT_FIELD
+#endif
+
 /**
  * A node of a parsed pattern, in pre-order, followed by its descendants up to
  * `subtree_end`. The expressions of the character classes, and the items of
  * the sets out of a class, are in the class expressions.
  */
 typedef struct {
-  nk_node_type_t type;
   size_t subtree_end;
   const uint8_t* buf;
   size_t buf_len;
-  uint32_t lower_bound;
-  // 0 for the whole pattern.
-  uint32_t capture_num;
   const uint32_t* capture_nums;
   size_t capture_nums_len;
-  bool has_empty_string;
-  // Whether a back reference or a condition has a level.
-  bool has_depth;
-  bool has_upper_bound;
-  uint32_t upper_bound;
-  nk_assertion_type_t assertion_type;
   // The index in the class expressions.
   size_t expr;
-  bool ignore_case;
-  nk_case_fold_t case_fold;
-  nk_charset_mode_t charset_mode;
-  bool string_escapes;
-  bool class_sets;
-  bool allows_newline;
-  nk_quantifier_type_t quantifier_type;
-  bool is_ascii_only;
-  int32_t depth;
   size_t span_offset;
   size_t span_length;
   // The name of a group, or the one that a reference or a call is written with.
-  bool has_name;
   const uint8_t* name;
   size_t name_len;
   size_t name_offset;
   size_t name_length;
-  nk_ref_target_kind_t ref_target_kind;
-  nk_call_target_kind_t call_target_kind;
+  uint32_t lower_bound;
+  // 0 for the whole pattern.
+  uint32_t capture_num;
+  uint32_t upper_bound;
+  int32_t depth;
+  nk_case_fold_t case_fold;
+  INK_ENUM_BIT_FIELD nk_node_type_t type : 8;
+  INK_ENUM_BIT_FIELD nk_assertion_type_t assertion_type : 8;
+  INK_ENUM_BIT_FIELD nk_charset_mode_t charset_mode : 8;
+  INK_ENUM_BIT_FIELD nk_quantifier_type_t quantifier_type : 8;
+  bool has_empty_string : 1;
+  // Whether a back reference or a condition has a level.
+  bool has_depth : 1;
+  bool has_upper_bound : 1;
+  bool ignore_case : 1;
+  bool string_escapes : 1;
+  bool class_sets : 1;
+  bool allows_newline : 1;
+  bool is_ascii_only : 1;
+} ink_flat_node_t;
+
+/** The fields of a node that only the AST reads, at the index of the node. */
+typedef struct {
+  size_t capture_entry_index;
   // The number that a reference or a call is written with.
   uint32_t target_capture_num;
-  size_t capture_entry_index;
-  bool has_flags;
-} ink_flat_node_t;
+  INK_ENUM_BIT_FIELD nk_ref_target_kind_t ref_target_kind : 8;
+  INK_ENUM_BIT_FIELD nk_call_target_kind_t call_target_kind : 8;
+  bool has_name : 1;
+  bool has_flags : 1;
+} ink_flat_node_ast_t;
 
 /** An expression of a character class, in pre-order as `ink_flat_node_t`. */
 typedef struct {
-  nk_class_expr_type_t type;
   size_t subtree_end;
-  uint32_t code;
-  bool is_positive;
-  bool is_ascii_only;
-  nk_char_type_t char_type;
-  nk_posix_char_class_t posix_class;
   const uint8_t* name;
   size_t name_len;
   size_t name_offset;
   size_t name_length;
   size_t span_offset;
   size_t span_length;
+  uint32_t code;
+  INK_ENUM_BIT_FIELD nk_class_expr_type_t type : 8;
+  INK_ENUM_BIT_FIELD nk_char_type_t char_type : 8;
+  INK_ENUM_BIT_FIELD nk_posix_char_class_t posix_class : 8;
+  bool is_positive : 1;
+  bool is_ascii_only : 1;
 } ink_flat_class_expr_t;
 
 /**
@@ -104,6 +115,7 @@ typedef struct {
  */
 typedef struct {
   ink_flat_node_t flat;
+  ink_flat_node_ast_t ast;
   nk_pbuf_t buf;
 } ink_parse_node_t;
 
@@ -291,6 +303,9 @@ nk_error_t ink_parse_result_flat_nodes(
   const ink_flat_node_t** out_flat_nodes,
   size_t* out_flat_nodes_len
 );
+
+/** The fields that only the AST reads, beside `ink_parse_result_flat_nodes`; NULL after an error in parsing. */
+const ink_flat_node_ast_t* ink_parse_result_flat_node_asts(const nk_parse_result_t* result);
 
 /** `NK_ERR_INVALID_PARSE_RESULT` after an error in parsing. */
 nk_error_t ink_parse_result_flat_class_exprs(
