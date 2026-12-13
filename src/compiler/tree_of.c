@@ -68,35 +68,46 @@ static void push_written(
   array->items[array->len++] = (written_t){.node = node, .count = count};
 }
 
-static ink_u8_array_t* bytes_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_pbuf_t* pbuf) {
+// The empty arrays are shared by all the nodes and expressions of the tree, which nothing changes.
+typedef struct {
+  ink_compiler_t* compiler;
+  ink_arena_t* arena;
+  const ink_parser_t* parser;
+  ink_tree_class_expr_array_t* exprs;
+  ink_u8_array_t* no_bytes;
+  ink_u32_array_t* no_nums;
+} builder_t;
+
+static ink_u8_array_t* bytes_of(const builder_t* builder, const nk_pbuf_t* pbuf) {
   size_t len = pbuf->bytes == NULL ? 0 : (size_t)(pbuf->bytes_end - pbuf->bytes);
   if (len == 0) {
-    return ink_u8_array_new(compiler, arena);
+    return builder->no_bytes;
   }
   void* items;
-  ink_u8_array_t* bytes = ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u8_array_t), len, 1, &items);
+  ink_u8_array_t* bytes =
+    ink_compiler_alloc_with_items(builder->compiler, builder->arena, sizeof(ink_u8_array_t), len, 1, &items);
   memcpy(items, pbuf->bytes, len);
   *bytes = (ink_u8_array_t){.items = (uint8_t*)items, .len = len, .cap = len};
   return bytes;
 }
 
-static ink_u32_array_t* capture_nums_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_parser_t* parser,
-  const nk_node_t* node,
-  size_t count
-) {
+static ink_u32_array_t* capture_nums_of(const builder_t* builder, const nk_node_t* node, size_t count) {
   if (count == 0) {
-    return ink_u32_array_new(compiler, arena);
+    return builder->no_nums;
   }
   void* items;
-  ink_u32_array_t* nums =
-    ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u32_array_t), count, sizeof(uint32_t), &items);
+  ink_u32_array_t* nums = ink_compiler_alloc_with_items(
+    builder->compiler,
+    builder->arena,
+    sizeof(ink_u32_array_t),
+    count,
+    sizeof(uint32_t),
+    &items
+  );
   *nums = (ink_u32_array_t){.items = (uint32_t*)items, .len = 0, .cap = count};
-  nk_error_t err = ink_node_get_resolved_capture_nums(parser, node, nums->items);
+  nk_error_t err = ink_node_get_resolved_capture_nums(builder->parser, node, nums->items);
   if (err != NK_SUCCESS) {
-    ink_compiler_throw(compiler, err);
+    ink_compiler_throw(builder->compiler, err);
   }
   nums->len = count;
   return nums;
@@ -163,21 +174,20 @@ class_expr(nk_class_expr_type_t type, size_t span_offset, size_t span_length, in
   };
 }
 
-static ink_tree_class_expr_t
-range_end_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_class_expr_t* range, int end) {
+static ink_tree_class_expr_t range_end_of(const builder_t* builder, const nk_class_expr_t* range, int end) {
   const nk_char_name_ref_t* name = end == 1 ? range->data.range.begin_name : range->data.range.end_name;
   if (name == NULL) {
-    ink_tree_class_expr_t written = class_expr(NK_CLASS_EXPR_CODE, 0, 0, ink_u8_array_new(compiler, arena));
+    ink_tree_class_expr_t written = class_expr(NK_CLASS_EXPR_CODE, 0, 0, builder->no_bytes);
     written.code = end == 1 ? range->data.range.begin_code : range->data.range.end_code;
     return written;
   }
-  ink_tree_class_expr_t written = class_expr(NK_CLASS_EXPR_CHAR_NAME, 0, 0, bytes_of(compiler, arena, &name->name_buf));
+  ink_tree_class_expr_t written = class_expr(NK_CLASS_EXPR_CHAR_NAME, 0, 0, bytes_of(builder, &name->name_buf));
   written.name_offset = name->name_offset;
   written.name_length = name->name_length;
   return written;
 }
 
-static ink_tree_class_expr_t class_expr_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_class_expr_t* expr) {
+static ink_tree_class_expr_t class_expr_of(const builder_t* builder, const nk_class_expr_t* expr) {
   const nk_pbuf_t* name = NULL;
   const nk_pbuf_t empty = {0};
   switch (expr->type) {
@@ -191,8 +201,7 @@ static ink_tree_class_expr_t class_expr_of(ink_compiler_t* compiler, ink_arena_t
       name = &empty;
       break;
   }
-  ink_tree_class_expr_t out =
-    class_expr(expr->type, expr->span_offset, expr->span_length, bytes_of(compiler, arena, name));
+  ink_tree_class_expr_t out = class_expr(expr->type, expr->span_offset, expr->span_length, bytes_of(builder, name));
   switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
       out.code = expr->data.code.code;
@@ -257,6 +266,58 @@ push_expr(ink_compiler_t* compiler, ink_arena_t* arena, expr_stack_t* stack, con
   stack->items[stack->len++] = (expr_item_t){.expr = expr, .end = end};
 }
 
+static size_t count_class_exprs(const builder_t* builder, const nk_class_expr_t* root) {
+  expr_stack_t stack;
+  stack.items = NULL;
+  stack.len = 0;
+  stack.cap = 0;
+  push_expr(builder->compiler, builder->arena, &stack, root, 0);
+  size_t count = 0;
+  while (stack.len > 0) {
+    const nk_class_expr_t* expr = stack.items[--stack.len].expr;
+    count++;
+    switch (expr->type) {
+      case NK_CLASS_EXPR_RANGE:
+        count += 2;
+        break;
+      case NK_CLASS_EXPR_STRING:
+      case NK_CLASS_EXPR_UNION:
+      case NK_CLASS_EXPR_INTERSECTION:
+      case NK_CLASS_EXPR_DIFFERENCE:
+      case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
+        for (size_t k = 0; k < expr->data.nary.children_len; k++) {
+          push_expr(builder->compiler, builder->arena, &stack, expr->data.nary.children[k], 0);
+        }
+        break;
+      case NK_CLASS_EXPR_COMPLEMENT:
+        push_expr(builder->compiler, builder->arena, &stack, expr->data.complement.child, 0);
+        break;
+      default:
+        break;
+    }
+  }
+  return count;
+}
+
+static size_t count_exprs(const builder_t* builder, const nk_node_t* node) {
+  switch (node->type) {
+    case NK_NODE_TYPE_CHAR_CLASS:
+      return count_class_exprs(builder, ((const nk_char_class_node_t*)node)->expr);
+    case NK_NODE_TYPE_CHAR_TYPE:
+    case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_CHAR_NAME:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+static ink_tree_class_expr_t* next_expr(const builder_t* builder) {
+  ink_tree_class_expr_array_t* exprs = builder->exprs;
+  INK_ASSERT(exprs->len < exprs->cap);
+  return &exprs->items[exprs->len++];
+}
+
 static bool
 has_empty_string(ink_compiler_t* compiler, ink_arena_t* arena, const ink_tree_class_expr_array_t* exprs, size_t start) {
   size_t len = exprs->len - start;
@@ -298,30 +359,26 @@ has_empty_string(ink_compiler_t* compiler, ink_arena_t* arena, const ink_tree_cl
 }
 
 // Adds `root` to `exprs` in pre-order, and returns the index of the first.
-static size_t add_class_exprs(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const nk_class_expr_t* root,
-  ink_tree_class_expr_array_t* exprs,
-  bool* out_has_empty_string
-) {
+static size_t add_class_exprs(const builder_t* builder, const nk_class_expr_t* root, bool* out_has_empty_string) {
+  ink_tree_class_expr_array_t* exprs = builder->exprs;
   size_t start = exprs->len;
+  bool has_empty_leaf = false;
   expr_stack_t stack;
   stack.items = NULL;
   stack.len = 0;
   stack.cap = 0;
-  push_expr(compiler, arena, &stack, root, 0);
+  push_expr(builder->compiler, builder->arena, &stack, root, 0);
   while (stack.len > 0) {
     expr_item_t item = stack.items[--stack.len];
-    ink_tree_class_expr_t written =
-      item.end == 0 ? class_expr_of(compiler, arena, item.expr) : range_end_of(compiler, arena, item.expr, item.end);
+    ink_tree_class_expr_t* written = next_expr(builder);
+    *written = item.end == 0 ? class_expr_of(builder, item.expr) : range_end_of(builder, item.expr, item.end);
     size_t count = 0;
     if (item.end == 0) {
       switch (item.expr->type) {
         case NK_CLASS_EXPR_RANGE:
           count = 2;
-          push_expr(compiler, arena, &stack, item.expr, 2);
-          push_expr(compiler, arena, &stack, item.expr, 1);
+          push_expr(builder->compiler, builder->arena, &stack, item.expr, 2);
+          push_expr(builder->compiler, builder->arena, &stack, item.expr, 1);
           break;
         case NK_CLASS_EXPR_STRING:
         case NK_CLASS_EXPR_UNION:
@@ -329,30 +386,33 @@ static size_t add_class_exprs(
         case NK_CLASS_EXPR_DIFFERENCE:
         case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
           count = item.expr->data.nary.children_len;
+          if (
+            count == 0 && (item.expr->type == NK_CLASS_EXPR_STRING || item.expr->type == NK_CLASS_EXPR_INTERSECTION)
+          ) {
+            has_empty_leaf = true;
+          }
           for (size_t k = count; k-- > 0;) {
-            push_expr(compiler, arena, &stack, item.expr->data.nary.children[k], 0);
+            push_expr(builder->compiler, builder->arena, &stack, item.expr->data.nary.children[k], 0);
           }
           break;
         case NK_CLASS_EXPR_COMPLEMENT:
           count = 1;
-          push_expr(compiler, arena, &stack, item.expr->data.complement.child, 0);
+          push_expr(builder->compiler, builder->arena, &stack, item.expr->data.complement.child, 0);
           break;
         default:
           break;
       }
     }
-    written.subtree_end = count;
-    ink_tree_class_expr_array_push(compiler, arena, exprs, written);
+    written->subtree_end = count;
   }
   close_subtrees(exprs, start);
-  *out_has_empty_string = has_empty_string(compiler, arena, exprs, start);
+  *out_has_empty_string = has_empty_leaf && has_empty_string(builder->compiler, builder->arena, exprs, start);
   return start;
 }
 
 // A character type, property or name out of a class is a class item of its
 // own; returns its index.
-static size_t
-add_item(ink_compiler_t* compiler, ink_arena_t* arena, const nk_node_t* node, ink_tree_class_expr_array_t* exprs) {
+static size_t add_item(const builder_t* builder, const nk_node_t* node) {
   const nk_pbuf_t empty = {0};
   const nk_pbuf_t* name = &empty;
   if (node->type == NK_NODE_TYPE_CHAR_PROP) {
@@ -360,43 +420,39 @@ add_item(ink_compiler_t* compiler, ink_arena_t* arena, const nk_node_t* node, in
   } else if (node->type == NK_NODE_TYPE_CHAR_NAME) {
     name = &((const nk_char_name_node_t*)node)->name.name_buf;
   }
-  ink_tree_class_expr_t item =
-    class_expr(NK_CLASS_EXPR_CODE, node->span_offset, node->span_length, bytes_of(compiler, arena, name));
+  size_t index = builder->exprs->len;
+  ink_tree_class_expr_t* item = next_expr(builder);
+  *item = class_expr(NK_CLASS_EXPR_CODE, node->span_offset, node->span_length, bytes_of(builder, name));
   switch (node->type) {
     case NK_NODE_TYPE_CHAR_TYPE:
-      item.type = NK_CLASS_EXPR_CHAR_TYPE;
-      item.is_positive = ((const nk_char_type_node_t*)node)->is_positive;
-      item.is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
-      item.char_type = ((const nk_char_type_node_t*)node)->char_type;
+      item->type = NK_CLASS_EXPR_CHAR_TYPE;
+      item->is_positive = ((const nk_char_type_node_t*)node)->is_positive;
+      item->is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
+      item->char_type = ((const nk_char_type_node_t*)node)->char_type;
       break;
     case NK_NODE_TYPE_CHAR_PROP:
-      item.type = NK_CLASS_EXPR_CHAR_PROP;
-      item.is_positive = ((const nk_char_prop_node_t*)node)->is_positive;
-      item.name_offset = ((const nk_char_prop_node_t*)node)->name_offset;
-      item.name_length = ((const nk_char_prop_node_t*)node)->name_length;
+      item->type = NK_CLASS_EXPR_CHAR_PROP;
+      item->is_positive = ((const nk_char_prop_node_t*)node)->is_positive;
+      item->name_offset = ((const nk_char_prop_node_t*)node)->name_offset;
+      item->name_length = ((const nk_char_prop_node_t*)node)->name_length;
       break;
     default:
-      item.type = NK_CLASS_EXPR_CHAR_NAME;
-      item.name_offset = ((const nk_char_name_node_t*)node)->name.name_offset;
-      item.name_length = ((const nk_char_name_node_t*)node)->name.name_length;
+      item->type = NK_CLASS_EXPR_CHAR_NAME;
+      item->name_offset = ((const nk_char_name_node_t*)node)->name.name_offset;
+      item->name_length = ((const nk_char_name_node_t*)node)->name.name_length;
       break;
   }
-  size_t index = exprs->len;
-  item.subtree_end = index + 1;
-  ink_tree_class_expr_array_push(compiler, arena, exprs, item);
+  item->subtree_end = index + 1;
   return index;
 }
 
 // A node without its end, with the defaults of `Tree.node_of`.
-static ink_tree_node_t node_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_parser_t* parser,
-  const nk_node_t* node,
-  ink_tree_class_expr_array_t* exprs
-) {
-  ink_tree_node_t item = {
+static void node_of(const builder_t* builder, const nk_node_t* node, ink_tree_node_t* item) {
+  const nk_pbuf_t empty = {0};
+  *item = (ink_tree_node_t){
     .type = node->type,
+    .buf = bytes_of(builder, node->type == NK_NODE_TYPE_LITERAL ? &((const nk_literal_node_t*)node)->buf : &empty),
+    .capture_nums = builder->no_nums,
     .upper_bound = UINT64_MAX,
     .assertion_type = NK_ASSERTION_TYPE_BEGIN_OF_LINE,
     .case_fold = {.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE},
@@ -405,105 +461,95 @@ static ink_tree_node_t node_of(
     .span_offset = node->span_offset,
     .span_length = node->span_length,
   };
-  const nk_pbuf_t empty = {0};
   const nk_char_settings_t* settings = NULL;
-  item.buf =
-    bytes_of(compiler, arena, node->type == NK_NODE_TYPE_LITERAL ? &((const nk_literal_node_t*)node)->buf : &empty);
-  switch (node->type) {
-    case NK_NODE_TYPE_BACK_REF:
-      item.capture_nums =
-        capture_nums_of(compiler, arena, parser, node, ((const nk_back_ref_node_t*)node)->resolved_capture_num_count);
-      break;
-    case NK_NODE_TYPE_CONDITIONAL:
-      item.capture_nums = capture_nums_of(
-        compiler,
-        arena,
-        parser,
-        node,
-        ((const nk_conditional_node_t*)node)->resolved_capture_num_count
-      );
-      break;
-    default:
-      item.capture_nums = ink_u32_array_new(compiler, arena);
-      break;
-  }
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
       settings = &((const nk_literal_node_t*)node)->char_settings;
       break;
     case NK_NODE_TYPE_CHAR_CLASS:
       settings = &((const nk_char_class_node_t*)node)->char_settings;
-      item.class_sets = ((const nk_char_class_node_t*)node)->class_sets;
-      item.string_escapes = ((const nk_char_class_node_t*)node)->string_escapes;
-      item.expr =
-        add_class_exprs(compiler, arena, ((const nk_char_class_node_t*)node)->expr, exprs, &item.has_empty_string);
+      item->class_sets = ((const nk_char_class_node_t*)node)->class_sets;
+      item->string_escapes = ((const nk_char_class_node_t*)node)->string_escapes;
+      item->expr = add_class_exprs(builder, ((const nk_char_class_node_t*)node)->expr, &item->has_empty_string);
       break;
     case NK_NODE_TYPE_CHAR_TYPE:
       settings = &((const nk_char_type_node_t*)node)->char_settings;
-      item.is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
-      item.expr = add_item(compiler, arena, node, exprs);
+      item->is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
+      item->expr = add_item(builder, node);
       break;
     case NK_NODE_TYPE_CHAR_PROP:
       settings = &((const nk_char_prop_node_t*)node)->char_settings;
-      item.class_sets = ((const nk_char_prop_node_t*)node)->class_sets;
-      item.string_escapes = ((const nk_char_prop_node_t*)node)->string_escapes;
-      item.expr = add_item(compiler, arena, node, exprs);
+      item->class_sets = ((const nk_char_prop_node_t*)node)->class_sets;
+      item->string_escapes = ((const nk_char_prop_node_t*)node)->string_escapes;
+      item->expr = add_item(builder, node);
       break;
     case NK_NODE_TYPE_CHAR_NAME:
       settings = &((const nk_char_name_node_t*)node)->char_settings;
-      item.string_escapes = ((const nk_char_name_node_t*)node)->string_escapes;
-      item.expr = add_item(compiler, arena, node, exprs);
+      item->string_escapes = ((const nk_char_name_node_t*)node)->string_escapes;
+      item->expr = add_item(builder, node);
       break;
     case NK_NODE_TYPE_DOT:
-      item.allows_newline = ((const nk_dot_node_t*)node)->allows_newline;
+      item->allows_newline = ((const nk_dot_node_t*)node)->allows_newline;
       break;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
-      item.charset_mode = ((const nk_grapheme_cluster_node_t*)node)->charset_mode;
+      item->charset_mode = ((const nk_grapheme_cluster_node_t*)node)->charset_mode;
       break;
     case NK_NODE_TYPE_BACK_REF:
       settings = &((const nk_back_ref_node_t*)node)->char_settings;
-      item.has_depth = ((const nk_back_ref_node_t*)node)->has_depth;
-      item.depth = ((const nk_back_ref_node_t*)node)->has_depth ? ((const nk_back_ref_node_t*)node)->depth : 0;
+      item->capture_nums =
+        capture_nums_of(builder, node, ((const nk_back_ref_node_t*)node)->resolved_capture_num_count);
+      item->has_depth = ((const nk_back_ref_node_t*)node)->has_depth;
+      item->depth = ((const nk_back_ref_node_t*)node)->has_depth ? ((const nk_back_ref_node_t*)node)->depth : 0;
       break;
     case NK_NODE_TYPE_CALL:
-      item.capture_num = ((const nk_call_node_t*)node)->resolved_capture_num;
+      item->capture_num = ((const nk_call_node_t*)node)->resolved_capture_num;
       break;
     case NK_NODE_TYPE_ASSERTION:
-      item.assertion_type = ((const nk_assertion_node_t*)node)->type;
-      item.charset_mode = ((const nk_assertion_node_t*)node)->charset_mode;
-      item.is_ascii_only = ((const nk_assertion_node_t*)node)->is_ascii_only;
+      item->assertion_type = ((const nk_assertion_node_t*)node)->type;
+      item->charset_mode = ((const nk_assertion_node_t*)node)->charset_mode;
+      item->is_ascii_only = ((const nk_assertion_node_t*)node)->is_ascii_only;
       break;
     case NK_NODE_TYPE_QUANTIFIER:
-      item.lower_bound = ((const nk_quantifier_node_t*)node)->min;
-      item.upper_bound =
+      item->lower_bound = ((const nk_quantifier_node_t*)node)->min;
+      item->upper_bound =
         ((const nk_quantifier_node_t*)node)->has_max ? ((const nk_quantifier_node_t*)node)->max : UINT64_MAX;
-      item.quantifier_type = ((const nk_quantifier_node_t*)node)->type;
+      item->quantifier_type = ((const nk_quantifier_node_t*)node)->type;
       break;
     case NK_NODE_TYPE_CAPTURE:
-      item.capture_num = ((const nk_capture_node_t*)node)->capture_num;
+      item->capture_num = ((const nk_capture_node_t*)node)->capture_num;
       break;
     case NK_NODE_TYPE_CONDITIONAL:
-      item.has_depth = ((const nk_conditional_node_t*)node)->has_depth;
-      item.depth = ((const nk_conditional_node_t*)node)->has_depth ? ((const nk_conditional_node_t*)node)->depth : 0;
+      item->capture_nums =
+        capture_nums_of(builder, node, ((const nk_conditional_node_t*)node)->resolved_capture_num_count);
+      item->has_depth = ((const nk_conditional_node_t*)node)->has_depth;
+      item->depth = ((const nk_conditional_node_t*)node)->has_depth ? ((const nk_conditional_node_t*)node)->depth : 0;
       break;
     default:
       break;
   }
   if (settings != NULL) {
-    item.ignore_case = settings->ignore_case;
-    item.case_fold = settings->case_fold;
-    item.charset_mode = settings->charset_mode;
+    item->ignore_case = settings->ignore_case;
+    item->case_fold = settings->case_fold;
+    item->charset_mode = settings->charset_mode;
   }
-  return item;
 }
 
 ink_tree_t*
 ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* parser, const nk_node_t* root) {
+  builder_t builder = {
+    .compiler = compiler,
+    .arena = arena,
+    .parser = parser,
+    .exprs = NULL,
+    .no_bytes = ink_u8_array_new(compiler, arena),
+    .no_nums = ink_u32_array_new(compiler, arena),
+  };
   pointer_stack_t stack;
   stack.items = NULL;
   stack.len = 0;
   stack.cap = 0;
   written_array_t written = {0};
+  size_t num_exprs = 0;
   push_pointer(compiler, arena, &stack, root);
   while (stack.len > 0) {
     const nk_node_t* node = (const nk_node_t*)stack.items[--stack.len];
@@ -518,6 +564,7 @@ ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* pa
       }
     }
     push_written(compiler, arena, &written, node, count);
+    num_exprs += count_exprs(&builder, node);
   }
   void* items;
   ink_tree_node_array_t* nodes = ink_compiler_alloc_with_items(
@@ -529,10 +576,25 @@ ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* pa
     &items
   );
   *nodes = (ink_tree_node_array_t){.items = (ink_tree_node_t*)items, .len = 0, .cap = written.len};
-  ink_tree_class_expr_array_t* exprs = ink_tree_class_expr_array_new(compiler, arena);
-  for (size_t i = 0; i < written.len; i++) {
-    nodes->items[i] = node_of(compiler, arena, parser, written.items[i].node, exprs);
+  ink_tree_class_expr_array_t* exprs = NULL;
+  if (num_exprs == 0) {
+    exprs = ink_tree_class_expr_array_new(compiler, arena);
+  } else {
+    exprs = ink_compiler_alloc_with_items(
+      compiler,
+      arena,
+      sizeof(ink_tree_class_expr_array_t),
+      num_exprs,
+      sizeof(ink_tree_class_expr_t),
+      &items
+    );
+    *exprs = (ink_tree_class_expr_array_t){.items = (ink_tree_class_expr_t*)items, .len = 0, .cap = num_exprs};
   }
+  builder.exprs = exprs;
+  for (size_t i = 0; i < written.len; i++) {
+    node_of(&builder, written.items[i].node, &nodes->items[i]);
+  }
+  INK_ASSERT(exprs->len == num_exprs);
   nodes->len = written.len;
   for (size_t i = nodes->len; i-- > 0;) {
     size_t child = i + 1;
