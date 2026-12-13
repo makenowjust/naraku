@@ -129,12 +129,6 @@ module Kikyo
           [text("#{array}items"), text("#{array}len")]
         when :bytes then c_bytes(arg).values_at(0, 1)
         when :bytes_end then c_bytes(arg).values_at(0, 2)
-        when :pbuf
-          from, _, to = c_bytes(arg)
-          name = temp_name(input.params[0].name || 'buf')
-          fields = [[:type, text('NK_PBUF_VIEW')], [:cap, text('0')], [:bytes, from], [:bytes_end, to]]
-          @out.statement("nk_pbuf_t #{name} = ", Braced.new('nk_pbuf_t', fields), ';')
-          [text("&#{name}", UNARY)]
         end
       end
     end

@@ -229,7 +229,7 @@ module Kikyo
       def to_s = name
     end
 
-    # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array`, `:pbuf` or `:cap` (the capacity of an output).
+    # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
     # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
@@ -337,7 +337,6 @@ module Kikyo
           kind, array = type.name == 'uint8_t' ? [:bytes, Types::STRING] : [:array, Types::Array.new(elem)]
           return [Input.new(kind:, type: array, object: nil, params: params[i, 2]), 2]
         end
-        return [Input.new(kind: :pbuf, type: Types::STRING, object: nil, params: [params[i]]), 1] if type.name == 'nk_pbuf_t'
 
         struct = mapping.headers.struct(type.name)
         raise Unsupported, "#{where} is out of the parameters of Naraku::C" unless struct
