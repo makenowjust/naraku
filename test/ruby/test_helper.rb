@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'naraku'
 require 'minitest/autorun'
 
@@ -16,23 +17,19 @@ module NarakuTestCodes
   end
 end
 
-# The parts take the tests in turn, in the order of their names, so that the
-# tests of each charset are spread over them.
-module NarakuTestShard
-  def self.index_and_count = @index_and_count ||= ENV.fetch('NARAKU_TEST_SHARD').split('/').map { Integer(it) }
-
-  def self.positions
-    @positions ||= Minitest::Runnable.runnables.flat_map do |klass|
-      klass.methods_matching(/\Atest_/).map { "#{klass}##{it}" }
-    end.sort.each_with_index.to_h
+module NarakuTestQueue
+  def self.take?(name)
+    path = File.join(ENV.fetch('NARAKU_TEST_QUEUE'), Digest::SHA256.hexdigest(name))
+    File.open(path, File::WRONLY | File::CREAT | File::EXCL) { true }
+  rescue Errno::EEXIST
+    false
   end
 
-  def runnable_methods
-    index, count = NarakuTestShard.index_and_count
-    super.select { NarakuTestShard.positions.fetch("#{self}##{it}") % count == index }
+  def run(klass, method_name, reporter)
+    super if NarakuTestQueue.take?("#{klass}##{method_name}")
   end
 end
-Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
+Minitest::Test.singleton_class.prepend(NarakuTestQueue) if ENV.key?('NARAKU_TEST_QUEUE')
 
 # For the watchdog of the memory to name the test it kills.
 module NarakuTestRunning
