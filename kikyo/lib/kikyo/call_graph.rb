@@ -7,7 +7,8 @@ module Kikyo
   module CallGraph
     module_function
 
-    # A `clear` makes a method fallible, as it takes the compiler as an allocation does.
+    # A `clear` makes a method fallible, as it takes the compiler as an allocation does. A method of
+    # `%a{kikyo:noarena}` that only raises or calls such methods takes the compiler without an arena (`throws`).
     def mark(functions)
       calls = {}
       rescued = {}.compare_by_identity
@@ -19,32 +20,36 @@ module Kikyo
         method.uses_self = method.initializer?
         IR.walk(function.body) do |ir|
           case ir
-          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
-               IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage, IR::CArrayField,
-               IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
+          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
+               IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
+               IR::Stage, IR::CArrayField, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
             method.fallible = true
           when IR::RescueCall then rescued_c_calls[ir.call] = true
           when IR::CCall
-            method.fallible = true if ir.fallible?
+            if ir.function.outputs.any?(&:allocates?) then method.fallible = true
+            elsif ir.fallible? then raises(method)
+            end
             method.c_errors = true if ir.function.error? && !rescued_c_calls.key?(ir)
+          when IR::RaisePattern, IR::RaiseInternal then raises(method)
           when IR::RaiseException
-            method.fallible = true
+            raises(method)
             method.exceptions |= [ir.exception]
           when IR::RaiseCError
-            method.fallible = true
+            raises(method)
             method.c_errors = true
           when IR::NewInstance
             method.fallible = true
             calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
-          when IR::RescueClasses then rescued[ir.call] = ir.clauses.flat_map(&:exceptions)
+          when IR::RescueClasses
+            raises(method)
+            rescued[ir.call] = ir.clauses.flat_map(&:exceptions)
           when IR::Call then calls[method] << ir
           end
         end
       end
       no_recursion(calls)
-      propagate(calls, :fallible) { true }
+      propagate_arenas(calls)
       propagate(calls, :c_errors) { true }
       propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
       propagate_exceptions(calls, rescued)
@@ -62,6 +67,35 @@ module Kikyo
 
         method.rescued = true
         calls.fetch(method, []).each { queue << it.callee }
+      end
+    end
+
+    def raises(method)
+      if method.noarena
+        method.throws = true
+      else
+        method.fallible = true
+      end
+    end
+
+    # A method that is not of `%a{kikyo:noarena}` takes an arena to call one that throws.
+    def propagate_arenas(calls)
+      loop do
+        changed = false
+        calls.each do |method, list|
+          list.each do |call|
+            callee = call.callee
+            if !method.fallible && (callee.fallible || (!method.noarena && callee.throws))
+              method.fallible = true
+              changed = true
+            end
+            next unless method.noarena && !method.throws && callee.throws
+
+            method.throws = true
+            changed = true
+          end
+        end
+        break unless changed
       end
     end
 

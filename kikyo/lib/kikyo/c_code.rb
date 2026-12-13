@@ -102,6 +102,7 @@ module Kikyo
     def signature(method)
       params = []
       params.push('ink_compiler_t* compiler', 'ink_arena_t* arena') if method.fallible
+      params.push('ink_compiler_t* compiler') if method.throws
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.zip(method.pointer_params) do |(name, type), pointer|
         params << (pointer ? "const #{type.c}* #{CCode.local_name(name)}" : "#{Types.c_value(type)} #{CCode.local_name(name)}")

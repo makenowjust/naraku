@@ -48,6 +48,9 @@ module Kikyo
 
     def call_statement(call) = @out.statement('', call, ';')
 
+    # The compiler, for a method of `%a{kikyo:noarena}` that may raise.
+    def thrown_to(method) = method.throws ? [text('compiler')] : []
+
     # The view of the items of a field is a struct of the function unless it
     # is kept, and then it is allocated where the objects that keep it are.
     def field_view(ir, items, length)
@@ -104,7 +107,7 @@ module Kikyo
     # statements before `rescue`: its arguments and its result.
     def rescued_fields(ir)
       callee = ir.call.callee
-      fields = [['ink_arena_t*', 'arena']]
+      fields = callee.fallible ? [['ink_arena_t*', 'arena']] : []
       fields << ["#{callee.namespace.c_struct}*", 'self'] if callee.instance? && callee.uses_self
       callee.params.each { |name, type| fields << [Types.c_value(type), CCode.local_name(name)] }
       fields << [Types.c_value(callee.return_type), 'result'] unless callee.return_type == Types::VOID
@@ -139,7 +142,7 @@ module Kikyo
     # a `case` would be out of the enum.
     def rescue_classes_statement(ir)
       call = ir.call
-      values = [['arena', arena_for(call)]]
+      values = call.callee.fallible ? [['arena', arena_for(call)]] : []
       values << ['self', call.receiver ? value(call.receiver) : text('self')] if call.callee.instance? && call.callee.uses_self
       call.callee.params.map(&:first).zip(call.args) { |name, arg| values << [CCode.local_name(name), value(arg)] }
       @out.statement("#{rescued_struct(@method)} rescued = ", Braced.new(rescued_struct(@method), values), ';')

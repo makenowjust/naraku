@@ -137,7 +137,9 @@ module Kikyo
   class MethodDecl
     attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
     # `uses_self` and `exceptions` include those of the methods it calls.
-    attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :c_errors
+    attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :noarena, :c_errors
+    # Whether it takes the compiler but no arena: a method of `%a{kikyo:noarena}` that may raise.
+    attr_accessor :throws
     # Whether it may run in the statements of a method before its `rescue`.
     attr_accessor :rescued
 
@@ -162,6 +164,8 @@ module Kikyo
       @uses_self = false
       @exceptions = []
       @stage = false
+      @noarena = false
+      @throws = false
       @rescued = false
       @body_of = nil
       @pointer_params = params.map { false }
@@ -597,10 +601,11 @@ module Kikyo
         end
       method_type, strings = method_type(file, node, annotations)
       stage = strings.include?('kikyo:stage')
+      noarena = strings.include?('kikyo:noarena')
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
-      c_name = c_function_name(file, node, strings, method_type, kind, stage)
+      c_name = c_function_name(file, node, strings, method_type, kind, stage, noarena)
       unless c_name || method_type.type_params.empty?
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a(kikyo:c: NAME) has")
       end
@@ -615,11 +620,14 @@ module Kikyo
         return_type = resolve_type(method_type.type.return_type, ns, file, line)
         return_type = Types::VOID if kind == :instance && name == :initialize
         ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
-                                          private:).tap { it.stage = stage }
+                                          private:).tap do |decl|
+          decl.stage = stage
+          decl.noarena = noarena
+        end
       end
     end
 
-    def c_function_name(file, node, strings, method_type, kind, stage)
+    def c_function_name(file, node, strings, method_type, kind, stage, noarena)
       found = strings.grep(/\Akikyo:c:/)
       return nil if found.empty?
 
@@ -627,6 +635,7 @@ module Kikyo
       raise Error.at(file.path, node, "the C of #{node.name} is one function: %a(kikyo:c: NAME)") unless found.size == 1 && name
       raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is a method of self or a module_function") if kind == :instance
       raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not a stage") if stage
+      raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not %a{kikyo:noarena}") if noarena
 
       variables = method_type.type_params.map(&:name)
       unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables
@@ -660,7 +669,7 @@ module Kikyo
       raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
       strings = types[0].annotations.map { it.string.strip }
-      unknown = strings.reject { it == 'kikyo:stage' || it.start_with?('kikyo:c:') }
+      unknown = strings.reject { %w[kikyo:stage kikyo:noarena].include?(it) || it.start_with?('kikyo:c:') }
       raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
 
       [types[0].method_type, strings]
