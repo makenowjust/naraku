@@ -174,7 +174,7 @@ class TranslatedCompilerTest < Minitest::Test
   Lengths.singleton_class.prepend(LengthsRecorder)
 
   module AutomatonRecorder
-    def new(ir, enc, encoding_cache, max_states, *)
+    def new(ir, enc, encoding_cache, max_states)
       if (automata = Thread.current[:naraku_automata])
         automata << [*Marshal.load(Marshal.dump([ir.recorded_calls || [], ir.shortest_match_contents])), ENCODINGS.fetch(enc),
                      max_states]
@@ -831,34 +831,6 @@ class TranslatedCompilerTest < Minitest::Test
     most = Alphabet::MAX_CLASSES - 3
     refute_nil check_alphabet([], [], alphabet_codes(most))
     assert_nil check_alphabet([], [], alphabet_codes(most + 1))
-    refute_nil check_alphabet([], [], alphabet_codes(5), max_classes: 8)
-    assert_nil check_alphabet([], [], alphabet_codes(6), max_classes: 8)
-    assert_nil check_alphabet([], [], alphabet_codes(most), max_classes: Alphabet::MAX_CLASSES - 1)
-    refute_nil check_alphabet([], [], alphabet_codes(most), max_classes: Alphabet::MAX_CLASSES + 1)
-  end
-
-  def test_alphabets_at_the_most_classes_of_nested_sets
-    [[5, false], [6, true]].each do |count, over|
-      sets = alphabet_nested_sets(count)
-      states = alphabet_set_states(count)
-      result = check_alphabet(sets, [], states, max_classes: 8)
-      over ? assert_nil(result, count) : refute_nil(result, count)
-      check_alphabet(sets, [], states, alphabet_builtins(count), max_classes: 8)
-      check_alphabet(sets, [], states, alphabet_builtins(count / 2), max_classes: 8)
-      check_alphabet(sets, [], [*states, [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]], alphabet_builtins(count),
-                     max_classes: 8)
-    end
-    refute_nil check_alphabet(alphabet_nested_sets(1021), [], alphabet_set_states(1021))
-    assert_nil check_alphabet(alphabet_nested_sets(1022), [], alphabet_set_states(1022))
-  end
-
-  def test_alphabets_at_the_fewest_classes
-    refute_nil check_alphabet([], [], [], max_classes: 3)
-    assert_nil check_alphabet([], [], [], max_classes: 2)
-    loose = [[C::NFA_END_STRING_LOOSE, 0, 0]]
-    refute_nil check_alphabet([], [], loose, max_classes: 5)
-    assert_nil check_alphabet([], [], loose, max_classes: 4)
-    assert_nil check_alphabet([], [], loose, max_classes: 0)
   end
 
   def test_alphabets_at_the_most_builtins
@@ -866,11 +838,6 @@ class TranslatedCompilerTest < Minitest::Test
       check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count))
       check_alphabet([*alphabet_nested_sets(count), [0..0x100, 0x200..MAX_CODE]], [], alphabet_set_states(count + 1),
                      alphabet_builtins(count + 1))
-    end
-    [4, 5].each do |count|
-      check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count), max_builtins: 4)
-      check_alphabet(alphabet_nested_sets(count), [], alphabet_set_states(count), alphabet_builtins(count),
-                     max_builtins: Alphabet::MAX_BUILTINS + 1)
     end
   end
 
@@ -1275,23 +1242,20 @@ class TranslatedCompilerTest < Minitest::Test
 
   # The classes kept in the cache of one implementation are those that the
   # other makes, and those without the cache.
-  def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding,
-                     max_classes: Alphabet::MAX_CLASSES, max_builtins: Alphabet::MAX_BUILTINS)
+  def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
     alphabet = lambda do |builtins, cache|
       ir = IR.new
       ir.sets.concat(sets)
       ir.strs.concat(strs)
       ir.builtin_sets.concat(builtins)
-      Alphabet.of(ir, states, enc, cache, max_classes, max_builtins)
+      Alphabet.of(ir, states, enc, cache)
     end
     ruby_cache = Naraku::C.encoding_cache_new
     c_cache = Naraku::C.encoding_cache_new
     expected = alphabet.call([], ruby_cache)
     message = [sets, strs, states, builtin_sets].inspect[0, 2000]
-    limits = [max_classes, max_builtins]
-    [alphabet.call(builtin_sets, ruby_cache), C.alphabet_of(sets, strs, states, builtin_sets, enc, c_cache, *limits),
-     C.alphabet_of(sets, strs, states, builtin_sets, enc, ruby_cache, *limits), alphabet.call(builtin_sets, c_cache)]
-      .each do |actual|
+    [alphabet.call(builtin_sets, ruby_cache), C.alphabet_of(sets, strs, states, builtin_sets, enc, c_cache),
+     C.alphabet_of(sets, strs, states, builtin_sets, enc, ruby_cache), alphabet.call(builtin_sets, c_cache)].each do |actual|
       expected.nil? ? assert_nil(actual, message) : assert_equal(expected, actual, message)
     end
     expected
@@ -1354,8 +1318,7 @@ class TranslatedCompilerTest < Minitest::Test
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     ir.shortest_match_contents.concat(contents.map(&:dup))
-    automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states, Alphabet::MAX_CLASSES,
-                              Alphabet::MAX_BUILTINS)
+    automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
     nfa = automaton.to_a
     too_large = automaton.too_large?
     absences = ir.num_shortest_matches.positive? ? automaton.absences : nil

@@ -227,16 +227,12 @@ void ink_automaton_init(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  size_t max_states,
-  uint32_t max_alphabet_classes,
-  uint32_t max_alphabet_builtins
+  size_t max_states
 ) {
   self->ir = ir;
   self->enc = enc;
   self->encoding_cache = encoding_cache;
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
-  self->max_alphabet_classes = max_alphabet_classes;
-  self->max_alphabet_builtins = max_alphabet_builtins;
   self->too_large = false;
   // The shortest match whose contents are made, `nil` for the pattern.
   self->absence = SIZE_MAX;
@@ -270,16 +266,8 @@ ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
     reverse_search_start = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start);
   }
   ink_alphabet_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states);
-  ink_alphabet_classes_optional_t alphabet = ink_alphabet_of(
-    compiler,
-    arena,
-    self->ir,
-    nfa,
-    self->enc,
-    self->encoding_cache,
-    self->max_alphabet_classes,
-    self->max_alphabet_builtins
-  );
+  ink_alphabet_classes_optional_t alphabet =
+    ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache);
   INK_ASSERT(start <= UINT32_MAX);
   INK_ASSERT(search_start <= UINT32_MAX);
   ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states);
@@ -396,16 +384,7 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
     ink_automaton_state_array_t* joined =
       ink_automaton_state_array_concat(compiler, scratch, forward_states, backward_states);
     ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined);
-    alphabet = ink_alphabet_of(
-      compiler,
-      arena,
-      self->ir,
-      nfa_states,
-      self->enc,
-      self->encoding_cache,
-      self->max_alphabet_classes,
-      self->max_alphabet_builtins
-    );
+    alphabet = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache);
   }
   if (!alphabet.present) {
     for (size_t i = 0; i < absences->len; i++) {

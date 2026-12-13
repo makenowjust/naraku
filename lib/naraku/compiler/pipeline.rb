@@ -15,8 +15,6 @@ module Naraku
         :fast_compile, #: bool
         # In bytes.
         :max_nfa_size, #: usize
-        :max_alphabet_classes, #: u32
-        :max_alphabet_builtins, #: u32
         :max_linear_memo_keys_per_char, #: u64
         :no_backtrack, #: bool
         :must_be_memoizable, #: bool
@@ -121,8 +119,7 @@ module Naraku
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
-        automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE,
-                                  settings.max_alphabet_classes, settings.max_alphabet_builtins)
+        automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?

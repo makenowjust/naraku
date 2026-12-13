@@ -196,9 +196,7 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     ir,
     enc,
     encoding_cache,
-    settings->max_nfa_size / INK_NFA_STATE_SIZE,
-    settings->max_alphabet_classes,
-    settings->max_alphabet_builtins
+    settings->max_nfa_size / INK_NFA_STATE_SIZE
   );
   ink_automaton_nfa_optional_t nfa = ink_automaton_to_a(compiler, arena, automaton);
   ink_automaton_absences_optional_t absences = (ink_automaton_absences_optional_t){.present = false};

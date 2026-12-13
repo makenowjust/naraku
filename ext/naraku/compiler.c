@@ -21,7 +21,7 @@ typedef struct {
   nk_encoding_cache_t* encoding_cache;
   unary_t unary;
   binary_t binary;
-  VALUE args[7];
+  VALUE args[5];
   VALUE (*body)(VALUE);
   VALUE result;
 } call_t;
@@ -1508,16 +1508,8 @@ static VALUE alphabet_body(VALUE arg) {
     };
     ink_ir_builtin_set_array_push(compiler, arena, &ir.builtin_sets, item);
   }
-  ink_alphabet_classes_optional_t classes = ink_alphabet_of(
-    compiler,
-    arena,
-    &ir,
-    states,
-    naraku_encoding_get(call->args[4]),
-    call->encoding_cache,
-    NUM2UINT(call->args[5]),
-    NUM2UINT(call->args[6])
-  );
+  ink_alphabet_classes_optional_t classes =
+    ink_alphabet_of(compiler, arena, &ir, states, naraku_encoding_get(call->args[4]), call->encoding_cache);
   return classes_to_ruby(classes);
 }
 
@@ -1529,13 +1521,11 @@ static VALUE c_internal_alphabet_of(
   VALUE states,
   VALUE builtin_sets,
   VALUE enc,
-  VALUE encoding_cache,
-  VALUE max_classes,
-  VALUE max_builtins
+  VALUE encoding_cache
 ) {
   call_t call = {
     .encoding_cache = naraku_c_encoding_cache_get(encoding_cache),
-    .args = {sets, strs, states, builtin_sets, enc, max_classes, max_builtins},
+    .args = {sets, strs, states, builtin_sets, enc},
   };
   return with_compiler(alphabet_body, &call);
 }
@@ -1707,9 +1697,7 @@ static VALUE automaton_body(VALUE arg) {
     &ir,
     naraku_encoding_get(call->args[2]),
     call->encoding_cache,
-    size_from_ruby(call->args[3]),
-    NK_DEFAULT_MAX_ALPHABET_CLASSES,
-    NK_DEFAULT_MAX_ALPHABET_BUILTINS
+    size_from_ruby(call->args[3])
   );
   ink_automaton_nfa_optional_t nfa = ink_automaton_to_a(compiler, arena, &automaton);
   VALUE nfa_value = Qnil;
@@ -2056,7 +2044,7 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
   rb_define_module_function(mInternal, "pipeline_check", c_internal_pipeline_check, 4);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
-  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 8);
+  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
   rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 4);
   rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
   rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);

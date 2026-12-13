@@ -27,7 +27,7 @@ module Naraku
       MAX_CLASSES = 1024 #: u32
 
       # A class of the built-in classes is a bit set of them.
-      MAX_BUILTINS = 64 #: u32
+      MAX_BUILTINS = 64 #: usize
 
       NEWLINE = 0x0A #: u32
 
@@ -37,8 +37,8 @@ module Naraku
       # encoding cache, by their keys, and parted by the other sets and the
       # codes.
       #
-      #: (IR ir, Array[nfa_state] states, C::Encoding enc, C::EncodingCache encoding_cache, u32 max_classes, u32 max_builtins) -> classes?
-      def of(ir, states, enc, encoding_cache, max_classes, max_builtins)
+      #: (IR ir, Array[nfa_state] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
+      def of(ir, states, enc, encoding_cache)
         sets = [] #: Array[Array[C::range]]
         builtin_sets = [] #: Array[Array[C::range]]
         keys = [] #: Array[u32]
@@ -62,15 +62,13 @@ module Naraku
           end
         end
         sets << [NEWLINE..NEWLINE] if lines
-        if keys.size > [max_builtins, MAX_BUILTINS].min
+        if keys.size > MAX_BUILTINS
           builtin_sets.each { sets << it }
           keys.clear
         end
         sets = sets.uniq
         codes = codes.uniq.sort
-        reserved = loose ? 3 : 2 #: u32
-        most = [max_classes, MAX_CLASSES].min
-        limit = most < reserved ? 0 : most - reserved #: usize
+        limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
         intervals = [] #: Array[u32]
         if keys.empty?
           intervals = intervals_of(sets, codes)

@@ -32,8 +32,6 @@ CHECK_MEMO_DEP(NEAREST_END)
 typedef char memo_max_groups_check_t[INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION == INK_MEMO_MAX_GROUPS ? 1 : -1];
 typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == INK_TEDDY_MAX_LITERALS ? 1 : -1];
 typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
-typedef char default_max_classes_check_t[NK_DEFAULT_MAX_ALPHABET_CLASSES == INK_ALPHABET_MAX_CLASSES ? 1 : -1];
-typedef char default_max_builtins_check_t[NK_DEFAULT_MAX_ALPHABET_BUILTINS == INK_ALPHABET_MAX_BUILTINS ? 1 : -1];
 typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
 typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
 
@@ -289,8 +287,6 @@ settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bo
     .optimize = options->optimize,
     .fast_compile = options->fast_compile && match_options.upgrade_len != 0 && match_options.upgrade_ticks != 0,
     .max_nfa_size = parser->limits.max_nfa_size,
-    .max_alphabet_classes = parser->limits.max_alphabet_classes,
-    .max_alphabet_builtins = parser->limits.max_alphabet_builtins,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
     .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
     .must_be_memoizable =
