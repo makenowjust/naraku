@@ -187,8 +187,45 @@ static void test_heads_of_schemes(const void* arg) {
   }
 }
 
+static void test_prefilter_bytes_of_schemes(const void* arg) {
+  (void)arg;
+  ink_insn_t match;
+  CHECK(ink_insn_encode(opcode("match"), NULL, &match), "MATCH");
+  ink_program_desc_t desc = {.insns = &match, .num_insns = 1, .prefilter = NO_PREFILTER};
+  bool seen[NK_SCHEME_COUNT] = {false};
+  for (size_t e = 0; e < test_encoding_count; e++) {
+    const nk_encoding_t* enc = test_encodings[e].encoding;
+    if (seen[enc->scheme]) {
+      continue;
+    }
+    seen[enc->scheme] = true;
+    nk_program_t* prog = NULL;
+    CHECK_EQ(ink_program_new(enc, &desc, &prog), NK_SUCCESS, "%s: the program", test_encodings[e].name);
+    if (prog == NULL) {
+      continue;
+    }
+    const ink_program_body_t* body = prog->body;
+    size_t num_bytes = 0;
+    uint8_t bytes[3] = {0};
+    for (unsigned b = 0; b < 256; b++) {
+      if (body->prefilter_table[b] != 0) {
+        if (num_bytes < 3) {
+          bytes[num_bytes] = (uint8_t)b;
+        }
+        num_bytes++;
+      }
+    }
+    CHECK_EQ(body->prefilter_num_bytes, num_bytes, "%s: the number of the bytes", test_encodings[e].name);
+    for (size_t k = 0; k < 3; k++) {
+      CHECK_EQ(body->prefilter_bytes[k], bytes[k], "%s: the byte %zu", test_encodings[e].name, k);
+    }
+    nk_program_free(prog);
+  }
+}
+
 void engine_program_size_register(test_add_fn_t add) {
   add("engine_program_size/heads_of_schemes", test_heads_of_schemes, NULL);
+  add("engine_program_size/prefilter_bytes_of_schemes", test_prefilter_bytes_of_schemes, NULL);
   add("engine_program_size/set_of_all_codes", test_set_of_all_codes, NULL);
   add("engine_program_size/head_of_prefilter", test_head_of_prefilter, NULL);
   add("engine_program_size/classes_without_dfa", test_classes_without_dfa, NULL);

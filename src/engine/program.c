@@ -381,9 +381,18 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_byte(sets + 32 * pf->offset2) >= 0;
 }
 
-// `entries` is NULL if the table is the static array of the scheme, and may be
-// the bytes of the head.
-static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
+// A program of another scheme has these in its block.
+typedef struct {
+  bool heads[256];
+  uint8_t entries[INK_PEEK_SIZE];
+  // The bytes below 256 whose entries are not 0: their number and the first three.
+  uint16_t num_bytes;
+  uint8_t bytes[3];
+} scheme_bytes_t;
+
+// `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
+// the head.
+static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
     const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? ink_str_bytes(prog, pf->head) : NULL;
@@ -404,15 +413,20 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
     }
     entries[INK_PEEK_SIZE - 1] = head != NULL && head[INK_PEEK_SIZE - 1] == 0 ? 0 : 1;
   }
-  uint16_t num_bytes = 0;
-  for (size_t b = 0; b < 256; b++) {
-    num_bytes = (uint16_t)(num_bytes + (prog->prefilter_table[b] != 0));
-  }
-  prog->prefilter_num_bytes = num_bytes;
-  memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
-  for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
-    if (prog->prefilter_table[b] != 0) {
-      prog->prefilter_bytes[k++] = (uint8_t)b;
+  if (entries == NULL) {
+    prog->prefilter_num_bytes = scheme->num_bytes;
+    memcpy(prog->prefilter_bytes, scheme->bytes, sizeof(prog->prefilter_bytes));
+  } else {
+    uint16_t num_bytes = 0;
+    for (size_t b = 0; b < 256; b++) {
+      num_bytes = (uint16_t)(num_bytes + (entries[b] != 0));
+    }
+    prog->prefilter_num_bytes = num_bytes;
+    memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
+    for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
+      if (entries[b] != 0) {
+        prog->prefilter_bytes[k++] = (uint8_t)b;
+      }
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
@@ -740,12 +754,6 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 #define ALIGN 8
 #define ALIGN_32 4
 
-// A program of another scheme has these in its block.
-typedef struct {
-  bool heads[256];
-  uint8_t entries[INK_PEEK_SIZE];
-} scheme_bytes_t;
-
 #define R4(f, b) f(b), f((b) + 1), f((b) + 2), f((b) + 3)
 #define R16(f, b) R4(f, b), R4(f, (b) + 4), R4(f, (b) + 8), R4(f, (b) + 12)
 #define R64(f, b) R16(f, b), R16(f, (b) + 16), R16(f, (b) + 32), R16(f, (b) + 48)
@@ -758,9 +766,9 @@ typedef struct {
 #define NO_ENTRY(b) 2
 
 static const scheme_bytes_t scheme_bytes[] = {
-  {{R256(ALL_HEAD)}, {R256(ALL_ENTRY), 1}},
-  {{R256(UTF_8_HEAD)}, {R256(UTF_8_ENTRY), 1}},
-  {{R256(NO_HEAD)}, {R256(NO_ENTRY), 1}},
+  {{R256(ALL_HEAD)}, {R256(ALL_ENTRY), 1}, 256, {0, 1, 2}},
+  {{R256(UTF_8_HEAD)}, {R256(UTF_8_ENTRY), 1}, 256, {0, 1, 2}},
+  {{R256(NO_HEAD)}, {R256(NO_ENTRY), 1}, 256, {0, 1, 2}},
 };
 
 #undef R256
@@ -1265,7 +1273,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (prog->fast_compile) {
     prog->memo_countdown_keys = desc->num_places;
   }
-  set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL);
+  set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL, scheme);
   set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
