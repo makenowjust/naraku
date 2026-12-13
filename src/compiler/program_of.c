@@ -84,21 +84,20 @@ static void parts_of(
   const ink_pipeline_lowered_t* lowered,
   ink_program_desc_t* desc
 ) {
-  size_t num_units = 0;
-  for (size_t i = 0; i < lowered->insns->len; i++) {
-    num_units += ink_insn_units((size_t)lowered->insns->items[i].op);
-  }
+  size_t num_units = lowered->num_units;
   ink_insn_t* insns = alloc_items(compiler, arena, num_units, sizeof(ink_insn_t));
   size_t unit = 0;
   for (size_t i = 0; i < lowered->insns->len; i++) {
     const ink_lowering_insn_t* insn = &lowered->insns->items[i];
     const uint32_t operands[3] = {insn->a, insn->b, insn->c};
+    INK_ASSERT(unit + ink_insn_units((size_t)insn->op) <= num_units);
     // The parts of the program are at most `Pipeline::MAX_PARTS`.
     if (!ink_insn_encode((size_t)insn->op, operands, &insns[unit])) {
       ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
     }
     unit += ink_insn_units((size_t)insn->op);
   }
+  INK_ASSERT(unit == num_units);
   desc->insns = insns;
   desc->num_insns = num_units;
 
