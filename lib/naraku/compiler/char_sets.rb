@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # The sets of characters of the nodes that read one character, as code
     # ranges in the encoding the pattern is compiled for.
-    class CharSets # :nodoc:
+    class CharSets # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   %a{fields: prop mode}
       #   type prop_key = [u32, C::charset_mode_t]
@@ -571,12 +571,22 @@ module Naraku
       #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
       def combine(tree, i, e, results)
         union = tree.exprs[i].type == C::CLASS_EXPR_UNION
-        result = union ? [] : [0..CodeRanges::MAX_CODE] #: Array[C::range]
+        size = 0 #: usize
+        child = i + 1
+        while union && child < tree.exprs[i].subtree_end
+          size += results[child - e].size
+          child = tree.exprs[child].subtree_end
+        end
+        result = union ? Array.new(size, 0..0) : [0..CodeRanges::MAX_CODE] #: Array[C::range]
+        k = 0 #: usize
         child = i + 1
         while child < tree.exprs[i].subtree_end
           other = results[child - e]
           if union
-            other.each { result << it }
+            other.each do |range|
+              result[k] = range
+              k += 1
+            end
           else
             result = CodeRanges.intersection(result, other)
           end
@@ -639,13 +649,18 @@ module Naraku
 
       #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[Array[C::range]]
       def children_sets(tree, i, e, results)
-        sets = [] #: Array[Array[C::range]]
+        count = 0 #: usize
         child = i + 1
         while child < tree.exprs[i].subtree_end
-          sets << results[child - e]
+          count += 1
           child = tree.exprs[child].subtree_end
         end
-        sets
+        child = i + 1
+        Array.new(count) do
+          set = results[child - e]
+          child = tree.exprs[child].subtree_end
+          set
+        end
       end
 
       # The union of the children of the union `i`; each child that has

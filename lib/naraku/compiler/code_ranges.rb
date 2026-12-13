@@ -94,13 +94,19 @@ module Naraku
       #
       #: (Array[Array[C::range]] sets) -> bool
       def disjoint?(sets)
-        sorted = [] #: Array[C::range]
+        size = 0 #: usize
+        sets.each { size += it.size unless it.size > SORTED_SET }
+        sorted = Array.new(size, 0..0) #: Array[C::range]
         large = [] #: Array[Array[C::range]]
+        at = 0 #: usize
         sets.each do |set|
           if set.size > SORTED_SET
             large << set
           else
-            set.each { sorted << it }
+            set.each do |range|
+              sorted[at] = range
+              at += 1
+            end
           end
         end
         sorted.sort_by!(&:first)

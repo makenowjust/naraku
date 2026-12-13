@@ -380,11 +380,11 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
         break;
     }
   }
-  self->successors = (ink_usize_array_array_t){NULL, 0, 0};
-  for (size_t j = 0; j < ir->blocks.len; j++) {
+  ink_usize_array_array_init_sized(compiler, arena, &self->successors, ir->blocks.len);
+  for (size_t j = 0; j < self->successors.len; j++) {
     ink_ir_block_t item = ir->blocks.items[j];
     ink_usize_array_t* successors = ink_ir_successors(compiler, arena, item.term);
-    ink_usize_array_array_push(compiler, arena, &self->successors, successors);
+    self->successors.items[j] = successors;
   }
   self->places = ink_memo_locations_places(compiler, arena, ir);
 }
@@ -653,8 +653,8 @@ static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
 
 static ink_u32_array_array_t*
 ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
-  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+  ink_u32_array_array_t* own = ink_u32_array_array_new_sized(compiler, arena, self->ir->blocks.len);
+  for (size_t i = 0; i < own->len; i++) {
     ink_ir_block_t block = self->ir->blocks.items[i];
     ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_op_array_t* ops = block.ops;
@@ -701,32 +701,33 @@ ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink
           break;
       }
     }
-    ink_u32_array_array_push(compiler, arena, own, groups);
+    own->items[i] = groups;
   }
   return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
 }
 
 static ink_u32_array_array_t*
 ink_memo_locations_groups_tested(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
-  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+  ink_u32_array_array_t* own = ink_u32_array_array_new_sized(compiler, arena, self->ir->blocks.len);
+  for (size_t i = 0; i < own->len; i++) {
     ink_ir_block_t block = self->ir->blocks.items[i];
     ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_term_t term = block.term;
     if (term.tag == INK_IR_TERM_IF_SET) {
       ink_u32_array_push(compiler, arena, groups, term.as.if_set.group);
     }
-    ink_u32_array_array_push(compiler, arena, own, groups);
+    own->items[i] = groups;
   }
   return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_BIT_GROUPS);
 }
 
 static ink_memo_locations_group_word_array_array_t*
 ink_memo_locations_sets_compared(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_memo_locations_group_word_array_array_t* sets = ink_memo_locations_group_word_array_array_new(compiler, arena);
-  for (size_t i = 0, count = self->ir->repeats->len; i < count; i++) {
+  ink_memo_locations_group_word_array_array_t* sets =
+    ink_memo_locations_group_word_array_array_new_sized(compiler, arena, self->ir->repeats->len);
+  for (size_t i = 0; i < sets->len; i++) {
     ink_memo_locations_group_word_array_t* no_groups = ink_memo_locations_no_groups(compiler, arena);
-    ink_memo_locations_group_word_array_array_push(compiler, arena, sets, no_groups);
+    sets->items[i] = no_groups;
   }
   for (size_t i = 0; i < self->ir->blocks.len; i++) {
     ink_ir_block_t block = self->ir->blocks.items[i];
@@ -754,8 +755,8 @@ static ink_u32_array_array_t* ink_memo_locations_groups_compared(
   bool in_forward,
   size_t most
 ) {
-  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
-  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+  ink_u32_array_array_t* own = ink_u32_array_array_new_sized(compiler, arena, self->ir->blocks.len);
+  for (size_t i = 0; i < own->len; i++) {
     ink_ir_block_t block = self->ir->blocks.items[i];
     ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_term_t term = block.term;
@@ -775,7 +776,7 @@ static ink_u32_array_array_t* ink_memo_locations_groups_compared(
         );
       }
     }
-    ink_u32_array_array_push(compiler, arena, own, groups);
+    own->items[i] = groups;
   }
   return ink_memo_locations_reach(compiler, arena, self, own, most);
 }

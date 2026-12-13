@@ -241,16 +241,27 @@ bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
-  ink_range_array_t* sorted = ink_range_array_new(compiler, scratch);
+  size_t size = 0;
+  for (size_t i = 0; i < sets->len; i++) {
+    ink_range_array_t* item = sets->items[i];
+    if (item->len <= INK_CODE_RANGES_SORTED_SET) {
+      INK_ASSERT(size <= SIZE_MAX - item->len);
+      size += item->len;
+    }
+  }
+  ink_range_array_t* sorted = ink_range_array_new_filled(compiler, scratch, size, (nk_range_t){.first = 0, .last = 0});
   ink_range_array_array_t* large = ink_range_array_array_new(compiler, scratch);
+  size_t at = 0;
   for (size_t i = 0; i < sets->len; i++) {
     ink_range_array_t* set = sets->items[i];
     if (set->len > INK_CODE_RANGES_SORTED_SET) {
       ink_range_array_array_push(compiler, scratch, large, set);
     } else {
       for (size_t j = 0; j < set->len; j++) {
-        nk_range_t item = set->items[j];
-        ink_range_array_push(compiler, scratch, sorted, item);
+        nk_range_t range = set->items[j];
+        sorted->items[at] = range;
+        INK_ASSERT(at <= SIZE_MAX - 1);
+        at += 1;
       }
     }
   }

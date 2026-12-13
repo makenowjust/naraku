@@ -2286,15 +2286,18 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
     returned = ink_prefilter_reader_sets_fields(compiler, arena, self, needle.value.sets, min_distance, max_distance);
     goto leave;
   }
-  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
-  ink_u8_array_t* ranks = ink_u8_array_new(compiler, scratch);
   ink_first_bytes_byte_set_array_t* sets = needle.value.sets;
-  for (size_t j = 0; j < sets->len; j++) {
-    ink_first_bytes_byte_set_t set = sets->items[j];
-    INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) >= 1);
-    INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) - 1 <= UINT8_MAX);
-    ink_u8_array_push(compiler, scratch, bytes, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
-    ink_u8_array_push(compiler, scratch, ranks, ink_prefilter_reader_rank(self, bytes->items[bytes->len - 1]));
+  ink_u8_array_t* bytes = ink_u8_array_new_sized(compiler, scratch, sets->len);
+  for (size_t j = 0; j < bytes->len; j++) {
+    ink_first_bytes_byte_set_t item = sets->items[j];
+    INK_ASSERT(ink_first_bytes_byte_set_bit_length(item) >= 1);
+    INK_ASSERT(ink_first_bytes_byte_set_bit_length(item) - 1 <= UINT8_MAX);
+    bytes->items[j] = (uint8_t)(ink_first_bytes_byte_set_bit_length(item) - 1);
+  }
+  ink_u8_array_t* ranks = ink_u8_array_new_sized(compiler, scratch, bytes->len);
+  for (size_t j = 0; j < ranks->len; j++) {
+    uint8_t item = bytes->items[j];
+    ranks->items[j] = ink_prefilter_reader_rank(self, item);
   }
   size_t first = 0;
   for (size_t item = 0, count = bytes->len; item < count; item++) {
@@ -2515,14 +2518,26 @@ ink_prefilter_reader_pack_literals(ink_compiler_t* compiler, ink_arena_t* arena,
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
-  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
+  size_t size = 0;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_u8_array_t* item = literals->items[i];
+    INK_ASSERT(1 <= SIZE_MAX - item->len);
+    INK_ASSERT(size <= SIZE_MAX - (1 + item->len));
+    size += 1 + item->len;
+  }
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, size, 0);
+  size_t k = 0;
   for (size_t i = 0; i < literals->len; i++) {
     ink_u8_array_t* literal = literals->items[i];
     INK_ASSERT(literal->len <= UINT8_MAX);
-    ink_u8_array_push(compiler, scratch, bytes, (uint8_t)literal->len);
+    bytes->items[k] = (uint8_t)literal->len;
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    k += 1;
     for (size_t j = 0; j < literal->len; j++) {
-      uint8_t item = literal->items[j];
-      ink_u8_array_push(compiler, scratch, bytes, item);
+      uint8_t byte = literal->items[j];
+      bytes->items[k] = byte;
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
   }
   returned = ink_u8_array_dup(compiler, arena, bytes);

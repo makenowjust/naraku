@@ -119,15 +119,15 @@ void ink_lengths_init(
   // The edges from each block, and those to it, are those of the ranges
   // of the starts; the most of an edge is 0 if it is bounded, and
   // otherwise unbounded, and the least is 0.
-  self->succ_starts = (ink_usize_array_t){NULL, 0, 0};
-  ink_usize_array_reserve(compiler, arena, &self->succ_starts, 2);
-  ink_usize_array_push(compiler, arena, &self->succ_starts, 0);
+  INK_ASSERT(ir->blocks.len <= SIZE_MAX - 1);
+  ink_usize_array_fill(compiler, arena, &self->succ_starts, ir->blocks.len + 1, 0);
   self->succs = (ink_usize_array_t){NULL, 0, 0};
   self->succ_bounded = (ink_bool_array_t){NULL, 0, 0};
   for (size_t i = 0; i < ir->blocks.len; i++) {
     ink_ir_block_t b = ir->blocks.items[i];
     ink_lengths_add_successors(compiler, arena, self, b.term);
-    ink_usize_array_push(compiler, arena, &self->succ_starts, self->succs.len);
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    self->succ_starts.items[i + 1] = self->succs.len;
   }
   self->depths = ink_lengths_depths(compiler, arena, self);
   ink_lengths_length_array_t* weights = ink_lengths_weights(compiler, arena, self);
@@ -714,18 +714,17 @@ static void ink_lengths_fill_predecessors(ink_compiler_t* compiler, ink_arena_t*
 
 static ink_lengths_length_array_t*
 ink_lengths_weights(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self) {
-  ink_lengths_length_array_t* weights = ink_lengths_length_array_new(compiler, arena);
-  for (size_t i = 0; i < self->depths->len; i++) {
+  ink_lengths_length_array_t* array = ink_lengths_length_array_new_sized(compiler, arena, self->depths->len);
+  for (size_t i = 0; i < array->len; i++) {
     size_t depth = self->depths->items[i];
-    ink_lengths_length_t value = (ink_lengths_length_t){0};
     if (depth != SIZE_MAX) {
-      value = ink_lengths_weight(compiler, arena, self, i, depth);
+      ink_lengths_length_t weight = ink_lengths_weight(compiler, arena, self, i, depth);
+      array->items[i] = weight;
     } else {
-      value = (ink_lengths_length_t){.min = 0, .max = 0};
+      array->items[i] = (ink_lengths_length_t){.min = 0, .max = 0};
     }
-    ink_lengths_length_array_push(compiler, arena, weights, value);
   }
-  return weights;
+  return array;
 }
 
 static ink_lengths_length_t
@@ -1371,10 +1370,8 @@ static ink_usize_array_t* ink_lengths_dominators(ink_compiler_t* compiler, ink_a
     goto leave;
   }
   size_t sink = self->ir->blocks.len;
-  ink_usize_array_t* succ_starts = NULL;
-  succ_starts = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_reserve(compiler, scratch, succ_starts, 2);
-  ink_usize_array_push(compiler, scratch, succ_starts, 0);
+  INK_ASSERT(sink <= SIZE_MAX - 2);
+  ink_usize_array_t* succ_starts = ink_usize_array_new_filled(compiler, scratch, sink + 2, 0);
   ink_usize_array_t* succs = ink_usize_array_new(compiler, scratch);
   ink_usize_array_t* added = ink_usize_array_new_filled(compiler, scratch, sink, sink);
   for (size_t b = 0; b < sink; b++) {
@@ -1395,9 +1392,11 @@ static ink_usize_array_t* ink_lengths_dominators(ink_compiler_t* compiler, ink_a
         ink_usize_array_push(compiler, scratch, succs, sink);
       }
     }
-    ink_usize_array_push(compiler, scratch, succ_starts, succs->len);
+    INK_ASSERT(b <= SIZE_MAX - 1);
+    succ_starts->items[b + 1] = succs->len;
   }
-  ink_usize_array_push(compiler, scratch, succ_starts, succs->len);
+  INK_ASSERT(sink <= SIZE_MAX - 1);
+  succ_starts->items[sink + 1] = succs->len;
   INK_ASSERT(sink <= SIZE_MAX - 2);
   ink_usize_array_t* pred_starts = ink_usize_array_new_filled(compiler, scratch, sink + 2, 0);
   for (size_t j = 0; j < succs->len; j++) {
@@ -1445,13 +1444,13 @@ static ink_usize_array_t* ink_lengths_dominators(ink_compiler_t* compiler, ink_a
     b = idom->items[b];
   }
   ink_usize_array_push(compiler, scratch, chain, 0);
-  ink_usize_array_t* required = ink_usize_array_new(compiler, arena);
-  for (size_t i = 0, count_4 = chain->len; i < count_4; i++) {
+  ink_usize_array_t* array = ink_usize_array_new_sized(compiler, arena, chain->len);
+  for (size_t i = 0; i < array->len; i++) {
     INK_ASSERT(chain->len >= 1);
     INK_ASSERT(chain->len - 1 >= i);
-    ink_usize_array_push(compiler, arena, required, chain->items[chain->len - 1 - i]);
+    array->items[i] = chain->items[chain->len - 1 - i];
   }
-  returned = required;
+  returned = array;
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;

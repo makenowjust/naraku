@@ -201,8 +201,7 @@ module Naraku
             @range_heads[region.entry] = kind.shortest_match unless kind.shortest_match.nil?
           end
         end
-        @successors = []
-        ir.blocks.each { @successors << ir.successors(it.term) }
+        @successors = ir.blocks.map { ir.successors(it.term) }
         @places = MemoLocations.places(ir)
       end
 
@@ -327,8 +326,7 @@ module Naraku
 
       #: () -> Array[Array[u32]]
       def groups_read
-        own = [] #: Array[Array[u32]]
-        @ir.blocks.each do |block|
+        own = @ir.blocks.map do |block|
           groups = [] #: Array[u32]
           block.ops.each do |op|
             case op
@@ -336,27 +334,25 @@ module Naraku
               @ir.group_lists[op.groups].each { insert_least(groups, it, MAX_VALUE_GROUPS) }
             end
           end
-          own << groups
+          groups
         end
         reach(own, MAX_VALUE_GROUPS)
       end
 
       #: () -> Array[Array[u32]]
       def groups_tested
-        own = [] #: Array[Array[u32]]
-        @ir.blocks.each do |block|
+        own = @ir.blocks.map do |block|
           groups = [] #: Array[u32]
           term = block.term
           groups << term.group if term.is_a?(IR::IfSet)
-          own << groups
+          groups
         end
         reach(own, MAX_BIT_GROUPS)
       end
 
       #: () -> Array[Array[group_word]]
       def sets_compared
-        sets = [] #: Array[Array[group_word]]
-        @ir.repeats.size.times { sets << no_groups }
+        sets = Array.new(@ir.repeats.size) { no_groups }
         @ir.blocks.each do |block|
           term = block.term
           next unless term.is_a?(IR::Repeat) && checks_with_groups?(term.repeat)
@@ -371,8 +367,7 @@ module Naraku
       #
       #: (Array[Array[group_word]] sets, Array[group_word] forward, bool in_forward, usize most) -> Array[Array[u32]]
       def groups_compared(sets, forward, in_forward, most)
-        own = [] #: Array[Array[u32]]
-        @ir.blocks.each do |block|
+        own = @ir.blocks.map do |block|
           groups = [] #: Array[u32]
           term = block.term
           if term.is_a?(IR::RepeatEnd)
@@ -381,7 +376,7 @@ module Naraku
               add_numbers(groups, k, in_forward ? both : word ^ both, most)
             end
           end
-          own << groups
+          groups
         end
         reach(own, most)
       end
