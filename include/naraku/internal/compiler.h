@@ -4340,6 +4340,26 @@ ink_u8_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_
 }
 
 /**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void
+ink_u8_array_init_capacity(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* result, size_t cap) {
+  *result = (ink_u8_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(uint8_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_u8_array_t* ink_u8_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_u8_array_t* result = (ink_u8_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_t));
+  ink_u8_array_init_capacity(compiler, arena, result, cap);
+  return result;
+}
+
+/**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
 static inline void
@@ -4383,17 +4403,6 @@ static inline int ink_u8_array_compare(const ink_u8_array_t* left, const ink_u8_
 static inline const uint8_t* ink_u8_array_at(const ink_u8_array_t* array, size_t index) {
   INK_ASSERT(index <= array->len);
   return index == 0 ? array->items : array->items + index;
-}
-
-/**
- * Makes an empty array with room for `cap` items, into which a function of the C API writes.
- */
-static inline ink_u8_array_t* ink_u8_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
-  ink_u8_array_t* result = ink_u8_array_new(compiler, arena);
-  if (cap > 0) {
-    result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(uint8_t));
-  }
-  return result;
 }
 
 /**
@@ -6488,6 +6497,33 @@ ink_lowering_insn_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_l
 }
 
 /**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void ink_lowering_insn_array_init_capacity(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lowering_insn_array_t* result,
+  size_t cap
+) {
+  *result = (ink_lowering_insn_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items =
+      (ink_lowering_insn_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_lowering_insn_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_lowering_insn_array_t*
+ink_lowering_insn_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_lowering_insn_array_t* result =
+    (ink_lowering_insn_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_insn_array_t));
+  ink_lowering_insn_array_init_capacity(compiler, arena, result, cap);
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_memo_locations_location_optional_array_t*
@@ -7013,6 +7049,33 @@ static inline void ink_tree_lowering_frame_array_room(
 }
 
 /**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void ink_tree_lowering_frame_array_init_capacity(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_frame_array_t* result,
+  size_t cap
+) {
+  *result = (ink_tree_lowering_frame_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items = (ink_tree_lowering_frame_t*)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_tree_lowering_frame_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_tree_lowering_frame_array_t*
+ink_tree_lowering_frame_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_tree_lowering_frame_array_t* result =
+    (ink_tree_lowering_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_frame_array_t));
+  ink_tree_lowering_frame_array_init_capacity(compiler, arena, result, cap);
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_tree_lowering_point_array_t*
@@ -7053,6 +7116,33 @@ static inline void ink_tree_lowering_point_array_room(
     ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_point_t));
     array->items = (ink_tree_lowering_point_t*)items;
   }
+}
+
+/**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void ink_tree_lowering_point_array_init_capacity(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_point_array_t* result,
+  size_t cap
+) {
+  *result = (ink_tree_lowering_point_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items = (ink_tree_lowering_point_t*)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_tree_lowering_point_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_tree_lowering_point_array_t*
+ink_tree_lowering_point_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_tree_lowering_point_array_t* result =
+    (ink_tree_lowering_point_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_point_array_t));
+  ink_tree_lowering_point_array_init_capacity(compiler, arena, result, cap);
+  return result;
 }
 
 /**
@@ -7136,6 +7226,33 @@ static inline void ink_tree_lowering_fixup_array_room(
     ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_fixup_t));
     array->items = (ink_tree_lowering_fixup_t*)items;
   }
+}
+
+/**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void ink_tree_lowering_fixup_array_init_capacity(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_fixup_array_t* result,
+  size_t cap
+) {
+  *result = (ink_tree_lowering_fixup_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items = (ink_tree_lowering_fixup_t*)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_tree_lowering_fixup_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_tree_lowering_fixup_array_t*
+ink_tree_lowering_fixup_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_tree_lowering_fixup_array_t* result =
+    (ink_tree_lowering_fixup_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_fixup_array_t));
+  ink_tree_lowering_fixup_array_init_capacity(compiler, arena, result, cap);
+  return result;
 }
 
 /**

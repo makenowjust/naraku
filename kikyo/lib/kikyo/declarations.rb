@@ -160,13 +160,6 @@ module Kikyo
       @pointer_params = params.map { false }
     end
 
-    def self.stage?(file, node, type)
-      unknown = type.annotations.map(&:string) - ['stage']
-      raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
-
-      !type.annotations.empty?
-    end
-
     def instance? = kind == :instance
     def initializer? = instance? && name == :initialize
 
@@ -184,6 +177,11 @@ module Kikyo
 
   # A declaration of `@rbs skip`: Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
+
+  CFunctionMethod = Data.define(:name, :namespace, :c_name, :params, :return_type, :unresolved, :node) do
+    def instance? = false
+    def to_s = "#{namespace.name}.#{name}"
+  end
 
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
@@ -224,17 +222,21 @@ module Kikyo
 
     def methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
-    def resolve_type(type, ns, file, line)
+    def resolve_type(type, ns, file, line, variables: [])
       case type
       when RBS::Types::Bases::Bool then Types::BOOL
       when RBS::Types::Bases::Void then Types::VOID
+      when RBS::Types::Variable
+        raise Error.new(file.path, line, "a type out of the subset: #{type}") unless variables.include?(type.name)
+
+        Types::Variable.new(type.name)
       when RBS::Types::Optional
-        inner = resolve_type(type.type, ns, file, line)
+        inner = resolve_type(type.type, ns, file, line, variables:)
         raise Error.new(file.path, line, "a type out of the subset: #{type} (nil of #{inner})") unless Types.optional_of?(inner)
 
         Types::Optional.new(inner)
       when RBS::Types::Alias then resolve_alias(type.name, ns, file, line)
-      when RBS::Types::ClassInstance then resolve_class(type, ns, file, line)
+      when RBS::Types::ClassInstance then resolve_class(type, ns, file, line, variables)
       else raise Error.new(file.path, line, "a type out of the subset: #{type}")
       end
     end
@@ -273,8 +275,8 @@ module Kikyo
       found
     end
 
-    def resolve_class(type, ns, file, line)
-      args = type.args.map { resolve_type(it, ns, file, line) }
+    def resolve_class(type, ns, file, line, variables)
+      args = type.args.map { resolve_type(it, ns, file, line, variables:) }
       case [type.name.to_s, args.size]
       in ['Array', 1] then Types::Array.new(args[0])
       in ['String', 0] then Types::STRING
@@ -283,7 +285,9 @@ module Kikyo
       in [_, 0]
         names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
         klass = lookup_namespace(names, ns)
-        lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class? && !klass.skipped) or
+        raise Error.new(file.path, line, "#{type} is Ruby only (@rbs skip)") if klass.is_a?(Namespace) && klass.skipped
+
+        lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class?) or
           raise Error.new(file.path, line, "unknown type: #{type}")
       else raise Error.new(file.path, line, "unknown type: #{type}")
       end
@@ -552,18 +556,55 @@ module Kikyo
         elsif ns.class? then :instance
         else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
         end
-      method_type, stage = method_type(file, node, annotations)
+      method_type, strings = method_type(file, node, annotations)
+      stage = strings.include?('stage')
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
+      c_name = c_function_name(file, node, strings, method_type, kind, stage)
+      unless c_name || method_type.type_params.empty?
+        raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a(kikyo:c: NAME) has")
+      end
+
       ns.methods[name] = nil
+      line = node.location.start_line
       @pending << lambda do
-        params = params(file, ns, node, method_type)
-        return_type = resolve_type(method_type.type.return_type, ns, file, node.location.start_line)
+        typed = params(file, node, method_type)
+        next ns.methods[name] = c_function(file, ns, node, c_name, method_type, typed) if c_name
+
+        params = typed.map { |param, type| [param, resolve_type(type, ns, file, line)] }
+        return_type = resolve_type(method_type.type.return_type, ns, file, line)
         return_type = Types::VOID if kind == :instance && name == :initialize
         ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                           private:).tap { it.stage = stage }
       end
+    end
+
+    def c_function_name(file, node, strings, method_type, kind, stage)
+      found = strings.grep(/\Akikyo:c:/)
+      return nil if found.empty?
+
+      name = found[0][/\Akikyo:c:\s*([a-z]\w*(?:\{\w+\}\w*)*)\z/, 1]
+      raise Error.at(file.path, node, "the C of #{node.name} is one function: %a(kikyo:c: NAME)") unless found.size == 1 && name
+      raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is a method of self or a module_function") if kind == :instance
+      raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not a stage") if stage
+
+      variables = method_type.type_params.map(&:name)
+      unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables
+      raise Error.at(file.path, node, "{#{unknown[0]}} of %a(kikyo:c: #{name}) is not a type variable of #{node.name}") unless unknown.empty?
+
+      name
+    end
+
+    def c_function(file, ns, node, c_name, method_type, typed)
+      line = node.location.start_line
+      variables = method_type.type_params.map(&:name)
+      params = typed.map { |param, type| [param, resolve_type(type, ns, file, line, variables:)] }
+      return_type = resolve_type(method_type.type.return_type, ns, file, line, variables:)
+      CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params:, return_type:, unresolved: nil, node:)
+    rescue Error => e
+      unresolved = e.message.delete_prefix("#{e.path}:#{e.line}: ")
+      CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params: nil, return_type: nil, unresolved:, node:)
     end
 
     def method_type(file, node, annotations)
@@ -575,14 +616,18 @@ module Kikyo
         rbs = file.trailing_type(node)
         raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
 
-        return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), false]
+        return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), []]
       end
       raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
-      [types[0].method_type, MethodDecl.stage?(file, node, types[0])]
+      strings = types[0].annotations.map { it.string.strip }
+      unknown = strings.reject { it == 'stage' || it.start_with?('kikyo:c:') }
+      raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
+
+      [types[0].method_type, strings]
     end
 
-    def params(file, ns, node, method_type)
+    def params(file, node, method_type)
       params = node.parameters
       others = params && [*params.optionals, params.rest, *params.posts, *params.keywords, params.keyword_rest, params.block]
       raise Error.at(file.path, node, "the parameters of #{node.name} are positional and required") if others&.any?
@@ -601,7 +646,7 @@ module Kikyo
       names.zip(types).map do |name, param|
         raise Error.at(file.path, node, "the parameter #{param.name} of the type of #{node.name} is #{name}") if param.name && param.name != name
 
-        [name, resolve_type(param.type, ns, file, node.location.start_line)]
+        [name, param.type]
       end
     end
 

@@ -181,6 +181,7 @@ module Naraku
   end
 end
 
+require_relative 'compiler/runtime'
 require_relative 'compiler/code_ranges'
 require_relative 'compiler/names'
 require_relative 'compiler/case_folds'

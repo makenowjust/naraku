@@ -118,6 +118,31 @@ module Kikyo
 
     def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
 
+    Variable = Data.define(:name) do
+      def to_s = name.to_s
+    end
+
+    def self.variables(type)
+      case type
+      when Variable then [type.name]
+      when Array, Set then variables(type.elem)
+      when Optional then variables(type.inner)
+      when Map then variables(type.key) | variables(type.value)
+      else []
+      end
+    end
+
+    def self.substitute(type, bindings)
+      case type
+      when Variable then bindings.fetch(type.name)
+      when Array then Array.new(substitute(type.elem, bindings))
+      when Set then Set.new(substitute(type.elem, bindings))
+      when Optional then Optional.new(substitute(type.inner, bindings))
+      when Map then Map.new(substitute(type.key, bindings), substitute(type.value, bindings))
+      else type
+      end
+    end
+
     Str = Data.define do
       def to_s = 'String'
       def stem = 'ink_u8_array'

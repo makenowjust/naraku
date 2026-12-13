@@ -108,7 +108,7 @@ module Naraku
 
       # The tree, and the indices of the nodes of the parser by identity.
       #
-      # @rbs skip
+      #: %a(kikyo:c: ink_tree_of) (Naraku::Node root) -> [Tree, Hash[Naraku::Node, Integer]]
       def self.of(root)
         written = []
         stack = [root]

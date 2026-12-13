@@ -4,8 +4,12 @@
 module CompilerTranslation
   DIR = 'lib/naraku/compiler'
 
+  # Kikyo reads it with the others but writes no C of it, as each of its methods names its C (`%a(kikyo:c: NAME)`).
+  RUNTIME = 'lib/naraku/compiler/runtime.rb'
+
   # Each file comes after those whose classes it has in its instance variables.
-  FILES = %w[
+  FILES = %W[
+    #{RUNTIME}
     lib/naraku/compiler/code_ranges.rb
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
@@ -40,5 +44,5 @@ module CompilerTranslation
 
   def self.source(path) = "src/compiler/generated/#{path.delete_prefix("#{DIR}/").delete_suffix('.rb')}.c"
 
-  PARTS = [*FILES.map { source(it) }, 'src/compiler/runtime.c'].sort.freeze
+  PARTS = [*(FILES - [RUNTIME]).map { source(it) }, 'src/compiler/runtime.c'].sort.freeze
 end

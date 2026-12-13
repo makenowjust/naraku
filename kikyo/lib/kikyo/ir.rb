@@ -71,7 +71,7 @@ module Kikyo
       def type = callee.return_type
       def range = type.range
     end
-    NewArray = Data.define(:type, :node)
+    NewArray = Data.define(:type, :capacity, :node)
     FilledArray = Data.define(:type, :size, :value, :node)
     # `type` is that of the array, or a String of an array of `u8`.
     DupArray = Data.define(:array, :type, :node)

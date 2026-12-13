@@ -216,7 +216,7 @@ module Kikyo
       call if call.is_a?(IR::CCall) && call.function.error?
     end
 
-    def c_called(call) = "#{call.node.receiver.slice}.#{call.node.name}"
+    def c_called(call) = [call.node.receiver&.slice, call.node.name].compact.join('.')
 
     # In C, an error code of the C API other than the rescued call's would pass up, where the Ruby rescues it.
     def c_errors_rescued(function)

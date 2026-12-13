@@ -5,9 +5,9 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The functions of the header that make an array of a known length at once:
-  # for `map` and `Array.new(n) { ... }`, and frozen arrays, which are one
-  # object with their items.
+  # The functions of the header that make an array of a known length or room
+  # at once: for `map`, `Array.new(n) { ... }` and `ink_{T}_array_new_capacity`,
+  # and frozen arrays, which are one object with their items.
   module CSizedArrays
     include CCode
 
@@ -69,6 +69,30 @@ module Kikyo
       out.indented do
         cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
         call_line(out, '', array_fn(type, :init_sized), %w[compiler arena result len])
+        out.line('return result;')
+      end
+      out.line('}')
+    end
+
+    def array_new_capacity(out, type)
+      out.line
+      out.doc(['Makes `result` an empty array with room for `cap` items.'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
+      out.function_head('static inline void', Call.new(array_fn(type, :init_capacity), params), ' {')
+      out.indented do
+        out.line("*result = (#{type.c}){NULL, 0, 0};")
+        out.line('if (cap > 0) {')
+        out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
+        out.line('}')
+      end
+      out.line('}')
+      out.line
+      out.doc(['Makes an empty array with room for `cap` items.'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_capacity), params), ' {')
+      out.indented do
+        cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        call_line(out, '', array_fn(type, :init_capacity), %w[compiler arena result cap])
         out.line('return result;')
       end
       out.line('}')

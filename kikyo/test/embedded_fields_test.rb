@@ -6,6 +6,13 @@ require_relative '../lib/kikyo'
 class EmbeddedFieldsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
+  RUNTIME = <<~RUBY
+    module Runtime
+      #: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]
+      def self.array_with_capacity(capacity) = []
+    end
+  RUBY
+
   def test_new_containers_of_initialize_in_the_struct
     header, c = translate(holder(<<~RUBY))
       #: (u32 n) -> void
@@ -114,6 +121,32 @@ class EmbeddedFieldsTest < Minitest::Test
       }
     C
     assert_includes c, "  ink_u32_array_t* array = ink_u32_array_new_frozen(compiler, arena, n);\n"
+  end
+
+  def test_arrays_with_capacity_in_the_struct_and_behind_a_pointer
+    header, c = translate(<<~RUBY, declarations: RUNTIME + holder(<<~DECL))
+      #: (u32 n) -> Array[u32]
+      def f(n) = Runtime.array_with_capacity(n)
+    RUBY
+      #: (u32 n) -> void
+      def initialize(n)
+        @items = Runtime.array_with_capacity(n)
+        @index = {}
+        @counts = []
+        @pair = []
+      end
+    DECL
+    assert_includes header, "  ink_u32_array_t items;\n"
+    assert_includes header, <<~C
+      ink_u32_array_init_capacity(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* result, size_t cap) {
+        *result = (ink_u32_array_t){NULL, 0, 0};
+        if (cap > 0) {
+          result->items = (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(uint32_t));
+        }
+      }
+    C
+    assert_includes c, "  ink_u32_array_init_capacity(compiler, arena, &self->items, n);\n"
+    assert_includes c, "  return ink_u32_array_new_capacity(compiler, arena, n);\n"
   end
 
   private

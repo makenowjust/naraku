@@ -235,6 +235,7 @@ module Kikyo
           next if frozen[ir] && FROZEN_COPIES.none? { ir.is_a?(it) }
 
           case ir
+          when IR::NewArray then used[Types.storage(ir.type)] << :capacity if ir.capacity
           when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
           when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
@@ -262,6 +263,7 @@ module Kikyo
         array_concat(out, type) if used[type].include?(:concat)
         array_slice(out, type) if used[type].include?(:slice)
         array_reserve(out, type) if used[type].include?(:reserve)
+        array_new_capacity(out, type) if used[type].include?(:capacity)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_compare(out, type) if used[type].include?(:compare)
