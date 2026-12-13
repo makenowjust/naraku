@@ -136,25 +136,15 @@ typedef struct {
   uint8_t source[];
 } full_compile_source_t;
 
-static size_t full_compile_source_size(const void* source) {
-  return sizeof(full_compile_source_t) + ((const full_compile_source_t*)source)->source_len;
-}
-
-static void full_compile_source_free(void* source) {
-  NARAKU_XFREE_SIZED(source, full_compile_source_size(source));
-}
-
 static nk_error_t
 full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_program_body_t** out);
 
 static const ink_full_compile_ops_t full_compile_ops = {
   .compile = full_compile,
-  .size = full_compile_source_size,
-  .free = full_compile_source_free,
 };
 
-// Frees the program if it fails.
-static nk_error_t with_full_compile_source(
+// In the tail of the program, which `compile_options_of` asks for.
+static void with_full_compile_source(
   nk_program_t* prog,
   const uint8_t* source,
   size_t source_len,
@@ -162,13 +152,10 @@ static nk_error_t with_full_compile_source(
   const nk_pattern_options_t* options
 ) {
   if (prog == NULL || !prog->body->fast_compile) {
-    return NK_SUCCESS;
+    return;
   }
-  full_compile_source_t* full = NARAKU_XMALLOC(sizeof(full_compile_source_t) + source_len);
-  if (full == NULL) {
-    nk_program_free(prog);
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
+  full_compile_source_t* full = ink_program_tail(prog);
+  INK_ASSERT(full != NULL && prog->tail_size == sizeof(full_compile_source_t) + source_len);
   full->source_enc = source_enc;
   full->options = *options;
   full->options.parser_options.stack_base = 0;
@@ -176,11 +163,11 @@ static nk_error_t with_full_compile_source(
   if (source_len > 0) {
     memcpy(full->source, source, source_len);
   }
-  ink_program_set_full_compile_ops(prog, &full_compile_ops, full);
-  return NK_SUCCESS;
+  ink_program_set_full_compile_ops(prog, &full_compile_ops);
 }
 
-static ink_compile_options_t compile_options_of(const nk_pattern_options_t* options, bool fast_compile) {
+static ink_compile_options_t
+compile_options_of(const nk_pattern_options_t* options, bool fast_compile, size_t source_len) {
   return (ink_compile_options_t){
     .optimize = true,
     .fast_compile = fast_compile,
@@ -189,6 +176,7 @@ static ink_compile_options_t compile_options_of(const nk_pattern_options_t* opti
     .match_options = &options->match_options,
     .no_backtrack = options->no_backtrack,
     .must_be_memoizable = options->must_be_memoizable,
+    .program_tail_size = sizeof(full_compile_source_t) + source_len,
   };
 }
 
@@ -438,7 +426,7 @@ nk_error_t ink_pattern_new(
   }
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
-  ink_compile_options_t compile_options = compile_options_of(&options, true);
+  ink_compile_options_t compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
   compiled_t compiled = {
     .parser = parser,
     .tree = checked.tree,
@@ -449,7 +437,7 @@ nk_error_t ink_pattern_new(
   err = ink_compiler_run(&compiler, compile_tree, &compiled);
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS) {
-    err = with_full_compile_source(compiled.program, source, (size_t)(source_end - source), parser->enc, &options);
+    with_full_compile_source(compiled.program, source, (size_t)(source_end - source), parser->enc, &options);
   }
   *out_program = err == NK_SUCCESS ? compiled.program : NULL;
   if (err == NK_SUCCESS || program_error(err)) {
@@ -621,7 +609,7 @@ static nk_error_t program_of_source(
   if (err == NK_SUCCESS) {
     ink_compiler_t compiler;
     ink_compiler_init(&compiler, parser.limits.max_parse_arena_size);
-    ink_compile_options_t options = compile_options_of(pattern_options, fast_compile);
+    ink_compile_options_t options = compile_options_of(pattern_options, fast_compile, source_len);
     compiled_t compiled = {
       .parser = &parser,
       .root = root,
@@ -633,7 +621,7 @@ static nk_error_t program_of_source(
     set_compiler_error(&compiler, err, out_error);
     ink_compiler_free(&compiler);
     if (err == NK_SUCCESS) {
-      err = with_full_compile_source(compiled.program, source, source_len, source_enc, pattern_options);
+      with_full_compile_source(compiled.program, source, source_len, source_enc, pattern_options);
     }
     if (err == NK_SUCCESS) {
       *out_program = compiled.program;

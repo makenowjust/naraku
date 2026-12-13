@@ -415,18 +415,8 @@ failing_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_
   return NK_ERR_MEMORY_ALLOCATION_FAILED;
 }
 
-static size_t failing_size(const void* source) {
-  return full_compile_ops->size(source);
-}
-
-static void failing_free(void* source) {
-  full_compile_ops->free(source);
-}
-
 static const ink_full_compile_ops_t failing_ops = {
   .compile = failing_compile,
-  .size = failing_size,
-  .free = failing_free,
 };
 
 static void test_failed_upgrade(const void* arg) {

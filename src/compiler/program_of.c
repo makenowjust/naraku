@@ -391,7 +391,7 @@ nk_program_t* ink_program_of_tree(
   desc.match_options = &match_options;
   desc.compiled = true;
   nk_program_t* prog;
-  nk_error_t err = ink_program_new(enc, &desc, &prog);
+  nk_error_t err = ink_program_new_with_tail(enc, &desc, options->program_tail_size, &prog);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
