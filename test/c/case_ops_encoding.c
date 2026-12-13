@@ -437,7 +437,7 @@ static bool name_in_encoding(
   return true;
 }
 
-static void op_prop_name(case_call_t* call) {
+static void op_encoding_prop_name(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
   uint8_t bytes[128 * 4];
@@ -1649,7 +1649,7 @@ const case_op_t case_encoding_ops[] = {
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},
   {"has_same_as", 4, 4, op_has_same_as, "mode"},
-  {"prop_name", 2, 2, op_prop_name, "mode"},
+  {"encoding_prop_name", 2, 2, op_encoding_prop_name, "mode"},
   {"prop_kind", 2, 2, op_prop_kind, "mode"},
   {"prop_id", 1, 1, op_prop_id, ""},
   {"same_prop", 2, 2, op_same_prop, ""},
