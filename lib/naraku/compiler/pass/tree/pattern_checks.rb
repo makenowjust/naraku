@@ -119,12 +119,12 @@ module Naraku
           case node[:type]
           when C::NODE_TYPE_CHAR_PROP
             expr = @exprs[node[:expr]]
-            @names.prop(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:class_sets],
-                        node[:string_escapes])
+            @names.prop(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS),
+                        node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
           when C::NODE_TYPE_CHAR_NAME
             expr = @exprs[node[:expr]]
-            @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:string_escapes])
-          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(i, node[:class_sets])
+            @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
+          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(i, node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS))
           end
         end
       end

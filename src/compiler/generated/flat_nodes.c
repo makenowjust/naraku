@@ -24,7 +24,7 @@ ink_flat_nodes_groups_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_flat_
 }
 
 uint64_t ink_flat_nodes_upper_bound(const ink_flat_node_t* node) {
-  return node->has_upper_bound ? node->upper_bound : UINT64_MAX;
+  return (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? node->upper_bound : UINT64_MAX;
 }
 
 bool ink_flat_nodes_sets_groups(ink_flat_node_array_t* nodes, size_t index) {
@@ -55,8 +55,8 @@ bool ink_flat_nodes_calls(ink_flat_node_array_t* nodes) {
 bool ink_flat_nodes_reads_levels(ink_flat_node_array_t* nodes) {
   bool found = false;
   for (size_t i = 0; i < nodes->len; i++) {
-    const ink_flat_node_t* item = &nodes->items[i];
-    if ((item->type == NK_NODE_TYPE_BACK_REF || item->type == NK_NODE_TYPE_CONDITIONAL) && item->has_depth) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if ((node->type == NK_NODE_TYPE_BACK_REF || node->type == NK_NODE_TYPE_CONDITIONAL) && (node->flags & INK_FLAT_NODE_FLAG_HAS_DEPTH) != 0) {
       found = true;
       break;
     }

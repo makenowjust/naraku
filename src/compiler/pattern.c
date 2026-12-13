@@ -93,7 +93,8 @@ static bool ascii_only(
                       expr->name_len,
                       &prop
                     ) == NK_SUCCESS &&
-                    (prop.kind == NK_PROP_NAME_CHAR || (node->string_escapes && node->class_sets));
+                    (prop.kind == NK_PROP_NAME_CHAR || (ink_flat_node_has(node, INK_FLAT_NODE_FLAG_STRING_ESCAPES) &&
+                                                        ink_flat_node_has(node, INK_FLAT_NODE_FLAG_CLASS_SETS)));
           }
           if (!ascii) {
             return false;

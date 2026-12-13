@@ -18,7 +18,7 @@ module Naraku
       end
 
       #: (Internal::flat_node_t node) -> u32?
-      def upper_bound(node) = node[:has_upper_bound] ? node[:upper_bound] : nil
+      def upper_bound(node) = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? node[:upper_bound] : nil
 
       #: (Array[Internal::flat_node_t] nodes, usize index) -> bool
       def sets_groups?(nodes, index)
@@ -36,7 +36,12 @@ module Naraku
       def calls?(nodes) = nodes.any? { it[:type] == C::NODE_TYPE_CALL }
 
       #: (Array[Internal::flat_node_t] nodes) -> bool
-      def reads_levels?(nodes) = nodes.any? { (it[:type] == C::NODE_TYPE_BACK_REF || it[:type] == C::NODE_TYPE_CONDITIONAL) && it[:has_depth] } # rubocop:disable Style/MultipleComparison
+      def reads_levels?(nodes)
+        nodes.any? do |node|
+          (node[:type] == C::NODE_TYPE_BACK_REF || node[:type] == C::NODE_TYPE_CONDITIONAL) && # rubocop:disable Style/MultipleComparison
+            node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_DEPTH)
+        end
+      end
 
       #: (Array[Internal::flat_node_t] nodes, Array[usize] groups, usize index) -> bool
       def keep_reachable?(nodes, groups, index)

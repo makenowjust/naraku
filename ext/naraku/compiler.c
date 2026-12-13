@@ -468,20 +468,13 @@ static VALUE flat_node_to_ruby(const ink_flat_node_t* node) {
   SET(h, "lower_bound", UINT2NUM(node->lower_bound));
   SET(h, "capture_num", UINT2NUM(node->capture_num));
   SET(h, "capture_nums", rb_obj_freeze(naraku_c_codes_new(node->capture_nums, node->capture_nums_len)));
-  SET(h, "has_empty_string", NK_RBOOL(node->has_empty_string));
-  SET(h, "has_depth", NK_RBOOL(node->has_depth));
-  SET(h, "has_upper_bound", NK_RBOOL(node->has_upper_bound));
+  SET(h, "flags", UINT2NUM(node->flags));
   SET(h, "upper_bound", UINT2NUM(node->upper_bound));
   SET(h, "assertion_type", INT2FIX(node->assertion_type));
   SET(h, "expr", SIZET2NUM(node->expr));
-  SET(h, "ignore_case", NK_RBOOL(node->ignore_case));
   SET(h, "case_fold", naraku_c_case_fold_new(node->case_fold));
   SET(h, "charset_mode", INT2FIX(node->charset_mode));
-  SET(h, "string_escapes", NK_RBOOL(node->string_escapes));
-  SET(h, "class_sets", NK_RBOOL(node->class_sets));
-  SET(h, "allows_newline", NK_RBOOL(node->allows_newline));
   SET(h, "quantifier_type", INT2FIX(node->quantifier_type));
-  SET(h, "is_ascii_only", NK_RBOOL(node->is_ascii_only));
   SET(h, "depth", INT2NUM(node->depth));
   SET(h, "span_offset", SIZET2NUM(node->span_offset));
   SET(h, "span_length", SIZET2NUM(node->span_length));
@@ -496,8 +489,7 @@ static VALUE flat_class_expr_to_ruby(const ink_flat_class_expr_t* expr) {
   SET(h, "type", INT2FIX(expr->type));
   SET(h, "subtree_end", SIZET2NUM(expr->subtree_end));
   SET(h, "code", UINT2NUM(expr->code));
-  SET(h, "is_positive", NK_RBOOL(expr->is_positive));
-  SET(h, "is_ascii_only", NK_RBOOL(expr->is_ascii_only));
+  SET(h, "flags", UINT2NUM(expr->flags));
   SET(h, "char_type", INT2FIX(expr->char_type));
   SET(h, "posix_class", INT2FIX(expr->posix_class));
   SET(h, "name", bytes_of_flat(expr->name, expr->name_len));
@@ -1914,6 +1906,18 @@ void Init_naraku_compiler(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+#define DEFINE_FLAG(name) rb_define_const(mInternal, &(#name)[sizeof("INK_") - 1], UINT2NUM(name))
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_DEPTH);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_IGNORE_CASE);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_STRING_ESCAPES);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_CLASS_SETS);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE);
+  DEFINE_FLAG(INK_FLAT_NODE_FLAG_IS_ASCII_ONLY);
+  DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
+  DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
+#undef DEFINE_FLAG
   rb_define_module_function(mInternal, "code_ranges_normalize", c_internal_code_ranges_normalize, 1);
   rb_define_module_function(mInternal, "code_ranges_union", c_internal_code_ranges_union, 2);
   rb_define_module_function(mInternal, "code_ranges_complement", c_internal_code_ranges_complement, 1);

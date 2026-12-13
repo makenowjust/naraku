@@ -97,7 +97,7 @@ module Naraku
         node = @nodes[i]
         expr = @exprs[node[:expr]]
         _, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode],
-                                    node[:string_escapes])
+                                    node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
         encode_all(codes)
       end
 

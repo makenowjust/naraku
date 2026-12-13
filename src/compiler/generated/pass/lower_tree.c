@@ -529,7 +529,7 @@ bool ink_tree_lowering_lowers(
         goto leave;
       case NK_NODE_TYPE_CHAR_CLASS:
       case NK_NODE_TYPE_CHAR_PROP:
-        if (node->class_sets) {
+        if ((node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0) {
           returned = false;
           goto leave;
         }
@@ -864,7 +864,7 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       returned = ink_tree_lowering_class_facts(compiler, arena, self, i);
       goto leave;
     case NK_NODE_TYPE_DOT:
-      if (node->allows_newline) {
+      if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ALL_BYTES);
         goto leave;
       }
@@ -1060,7 +1060,7 @@ static ink_tree_lowering_facts_t ink_tree_lowering_literal_facts(
   size_t i,
   ink_u8_array_t* buf
 ) {
-  if (!self->nodes->items[i].ignore_case) {
+  if (!((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0)) {
     return ink_tree_lowering_read_facts(ink_first_byte_sets_str(self->facts_bits, buf));
   }
   return ink_tree_lowering_folded_literal_facts(compiler, arena, self, i, buf);
@@ -1119,7 +1119,7 @@ leave:
 
 static ink_tree_lowering_facts_t
 ink_tree_lowering_class_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i) {
-  if (self->nodes->items[i].ignore_case) {
+  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     ink_char_sets_char_set_t char_set = ink_char_sets_ignore_case(compiler, arena, self->char_sets, i);
     ink_range_array_t* ranges = char_set.singles;
     ink_u32_array_array_t* sequences = char_set.sequences;
@@ -1479,7 +1479,7 @@ static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
     }
   }
   ink_tree_lowering_task_array_t* others = ink_tree_lowering_task_array_new(compiler, scratch);
-  if (self->nodes->items[i].ignore_case) {
+  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     for (size_t j = 0; j < nonempty->len; j++) {
       ink_u32_array_t* folded = nonempty->items[j];
       ink_u32_array_array_t* folded_firsts =
@@ -1635,7 +1635,7 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
         } else {
           bytes = self->strings.items[i];
         }
-        if (node->ignore_case) {
+        if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
           ink_u32_array_t* part = self->literal_parts.items[i]->items[0];
           bool folded_from_others = ink_tree_reads_folded_from_others(compiler, arena, self->reads, part->items[0], i);
           if (folded_from_others) {
@@ -1684,7 +1684,7 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       }
       case NK_NODE_TYPE_DOT:
       {
-        if (node->allows_newline) {
+        if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
           ink_range_array_t* array_2 = NULL;
           array_2 = ink_range_array_new(compiler, scratch);
           ink_range_array_reserve(compiler, scratch, array_2, 2);
@@ -2521,7 +2521,7 @@ static size_t ink_tree_lowering_build(
       returned = nxt;
       goto leave;
     case NK_NODE_TYPE_DOT:
-      if (node->allows_newline) {
+      if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         ink_tree_lowering_emit_op(
           compiler,
           arena,
@@ -2735,7 +2735,7 @@ static void ink_tree_lowering_build_literal(
   ink_u8_array_t* buf,
   bool forward
 ) {
-  if (self->nodes->items[i].ignore_case) {
+  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     ink_tree_lowering_build_folded_literal(compiler, arena, self, i, forward);
   } else {
     ink_tree_lowering_read_str(compiler, arena, self, buf, forward);
@@ -2851,9 +2851,9 @@ static void ink_tree_lowering_build_back_ref(
   ink_u32_array_t* capture_nums = &capture_nums_view;
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
-  if (node->has_depth) {
+  if ((node->flags & INK_FLAT_NODE_FLAG_HAS_DEPTH) != 0) {
     uint32_t level = ink_tree_lowering_level_of(self, i);
-    if (node->ignore_case) {
+    if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
       fold = ink_ir_fold(
         compiler,
         arena,
@@ -2885,7 +2885,7 @@ static void ink_tree_lowering_build_back_ref(
         0
       );
     }
-  } else if (node->ignore_case) {
+  } else if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     fold = ink_ir_fold(
       compiler,
       arena,
@@ -2969,8 +2969,13 @@ static size_t ink_tree_lowering_build_assertion(
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
     {
-      ink_range_array_t* word_2 =
-        ink_char_sets_word(compiler, arena, self->char_sets, node->charset_mode, node->is_ascii_only);
+      ink_range_array_t* word_2 = ink_char_sets_word(
+        compiler,
+        arena,
+        self->char_sets,
+        node->charset_mode,
+        (node->flags & INK_FLAT_NODE_FLAG_IS_ASCII_ONLY) != 0
+      );
       size_t word = ink_ir_set(compiler, arena, self->ir, word_2);
       ink_lowering_opcode_t value = INK_LOWERING_OPCODE_MATCH;
       if (node->assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {

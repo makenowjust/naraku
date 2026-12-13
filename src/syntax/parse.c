@@ -125,13 +125,12 @@ static nk_error_t push_class_expr(
   parser->class_exprs[index] = (ink_parse_class_expr_t){
     .flat =
       {
-        .type = type,
+        .type = (nk_class_expr_type_value_t)type,
         .subtree_end = index + 1 - start,
         .code = 0,
-        .is_positive = true,
-        .is_ascii_only = false,
         .char_type = NK_CHAR_TYPE_WORD,
         .posix_class = NK_POSIX_CHAR_CLASS_ALNUM,
+        .flags = INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE,
         .name = NULL,
         .name_len = 0,
         .name_offset = 0,
@@ -420,13 +419,13 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
   switch (tok->type) {
     case TK_CHAR_TYPE:
       expr->type = NK_CLASS_EXPR_CHAR_TYPE;
-      expr->char_type = tok->data.char_type.type;
-      expr->is_positive = tok->data.char_type.is_positive;
-      expr->is_ascii_only = parser->char_type_is_ascii_only;
+      expr->char_type = (nk_char_type_value_t)tok->data.char_type.type;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_type.is_positive);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
       break;
     case TK_CHAR_PROP:
       expr->type = NK_CLASS_EXPR_CHAR_PROP;
-      expr->is_positive = tok->data.char_prop.is_positive;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_prop.is_positive);
       set_class_expr_name(
         parser,
         expr,
@@ -437,9 +436,9 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
       break;
     case TK_POSIX_CHAR_CLASS:
       expr->type = NK_CLASS_EXPR_POSIX_CLASS;
-      expr->posix_class = tok->data.posix_char_class.char_class;
-      expr->is_positive = tok->data.posix_char_class.is_positive;
-      expr->is_ascii_only = parser->posix_char_class_is_ascii_only;
+      expr->posix_class = (nk_posix_char_class_value_t)tok->data.posix_char_class.char_class;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.posix_char_class.is_positive);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->posix_char_class_is_ascii_only);
       break;
     default:
       return NK_ERR_PARSER_BUG;
@@ -730,7 +729,7 @@ static nk_error_t push_node(
   parser->nodes[index] = (ink_parse_node_t){
     .flat =
       {
-        .type = type,
+        .type = (nk_node_type_value_t)type,
         .subtree_end = index + 1 - start,
         .buf = NULL,
         .buf_len = 0,
@@ -738,20 +737,13 @@ static nk_error_t push_node(
         .capture_num = 0,
         .capture_nums = NULL,
         .capture_nums_len = 0,
-        .has_empty_string = false,
-        .has_depth = false,
-        .has_upper_bound = false,
         .upper_bound = 0,
         .assertion_type = NK_ASSERTION_TYPE_BEGIN_OF_LINE,
         .expr = 0,
-        .ignore_case = false,
         .case_fold = {.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE},
         .charset_mode = NK_CHARSET_COMPAT,
-        .string_escapes = false,
-        .class_sets = false,
-        .allows_newline = false,
         .quantifier_type = NK_QUANTIFIER_TYPE_GREEDY,
-        .is_ascii_only = false,
+        .flags = 0,
         .depth = 0,
         .span_offset = span_offset_from_bytes(parser, span_bytes),
         .span_length = span_length_from_bytes(span_bytes, span_bytes_end),
@@ -781,9 +773,9 @@ push_leaf_from_token(ink_parser_t* parser, nk_node_type_t type, const token_t* t
 }
 
 static inline void set_char_settings(ink_flat_node_t* node, nk_char_settings_t settings) {
-  node->ignore_case = settings.ignore_case;
+  ink_flat_node_set(node, INK_FLAT_NODE_FLAG_IGNORE_CASE, settings.ignore_case);
   node->case_fold = settings.case_fold;
-  node->charset_mode = settings.charset_mode;
+  node->charset_mode = (nk_charset_mode_value_t)settings.charset_mode;
 }
 
 static inline void set_node_name(ink_flat_node_t* node, const nk_pbuf_t* name_buf) {
@@ -1038,11 +1030,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* char_class = node_at(parser, index);
-      char_class->class_sets = parser->class_sets;
-      char_class->string_escapes = parser->string_escapes;
+      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->class_sets);
+      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
       set_char_settings(char_class, current_char_settings(parser));
       char_class->expr = class_expr_start(parser, expr);
-      char_class->has_empty_string = parser->class_exprs[expr].has_empty_string;
+      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING, parser->class_exprs[expr].has_empty_string);
       *out_index = index;
       break;
     }
@@ -1053,7 +1045,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       if (err != NK_SUCCESS) {
         return err;
       }
-      node_at(parser, index)->allows_newline = parser->dot_allows_newline;
+      ink_flat_node_set(node_at(parser, index), INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE, parser->dot_allows_newline);
       *out_index = index;
       break;
     }
@@ -1066,12 +1058,15 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
       ink_flat_node_t* assertion = node_at(parser, index);
       nk_assertion_type_t type = tok->data.assertion.type;
-      assertion->assertion_type = type;
-      assertion->charset_mode = current_charset_mode(parser);
+      assertion->assertion_type = (nk_assertion_type_value_t)type;
+      assertion->charset_mode = (nk_charset_mode_value_t)current_charset_mode(parser);
       // The word characters of `\b` follow `a`, as the POSIX brackets.
-      assertion->is_ascii_only =
+      ink_flat_node_set(
+        assertion,
+        INK_FLAT_NODE_FLAG_IS_ASCII_ONLY,
         (type == NK_ASSERTION_TYPE_WORD_BOUNDARY || type == NK_ASSERTION_TYPE_NON_WORD_BOUNDARY) &&
-        parser->posix_char_class_is_ascii_only;
+          parser->posix_char_class_is_ascii_only
+      );
       *out_index = index;
       break;
     }
@@ -1089,11 +1084,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_class_expr_t* expr = class_expr_at(parser, item);
-      expr->char_type = tok->data.char_type.type;
-      expr->is_positive = tok->data.char_type.is_positive;
-      expr->is_ascii_only = parser->char_type_is_ascii_only;
+      expr->char_type = (nk_char_type_value_t)tok->data.char_type.type;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_type.is_positive);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
       ink_flat_node_t* char_type = node_at(parser, index);
-      char_type->is_ascii_only = parser->char_type_is_ascii_only;
+      ink_flat_node_set(char_type, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
       set_char_settings(char_type, current_char_settings(parser));
       *out_index = index;
       break;
@@ -1110,7 +1105,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_class_expr_t* expr = class_expr_at(parser, item);
-      expr->is_positive = tok->data.char_prop.is_positive;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_prop.is_positive);
       set_class_expr_name(
         parser,
         expr,
@@ -1120,8 +1115,8 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       );
       ink_flat_node_t* char_prop = node_at(parser, index);
       set_char_settings(char_prop, current_char_settings(parser));
-      char_prop->class_sets = parser->class_sets;
-      char_prop->string_escapes = parser->string_escapes;
+      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->class_sets);
+      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
       *out_index = index;
       break;
     }
@@ -1145,7 +1140,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       );
       ink_flat_node_t* char_name = node_at(parser, index);
       set_char_settings(char_name, current_char_settings(parser));
-      char_name->string_escapes = parser->string_escapes;
+      ink_flat_node_set(char_name, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
       *out_index = index;
       break;
     }
@@ -1156,7 +1151,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       if (err != NK_SUCCESS) {
         return err;
       }
-      node_at(parser, index)->charset_mode = current_charset_mode(parser);
+      node_at(parser, index)->charset_mode = (nk_charset_mode_value_t)current_charset_mode(parser);
       *out_index = index;
       break;
     }
@@ -1191,12 +1186,12 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
       ink_flat_node_t* back_ref = node_at(parser, index);
       set_char_settings(back_ref, current_char_settings(parser));
-      ast_at(parser, index)->ref_target_kind = tok->data.back_ref.target_kind;
+      ast_at(parser, index)->ref_target_kind = (nk_ref_target_kind_value_t)tok->data.back_ref.target_kind;
       if (tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME) {
         set_node_name(back_ref, &tok->data.back_ref.name_buf);
       }
       ast_at(parser, index)->target_capture_num = tok->data.back_ref.capture_num;
-      back_ref->has_depth = tok->data.back_ref.has_depth;
+      ink_flat_node_set(back_ref, INK_FLAT_NODE_FLAG_HAS_DEPTH, tok->data.back_ref.has_depth);
       back_ref->depth = tok->data.back_ref.depth;
       *out_index = index;
       break;
@@ -1209,7 +1204,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* call = node_at(parser, index);
-      ast_at(parser, index)->call_target_kind = tok->data.call.target_kind;
+      ast_at(parser, index)->call_target_kind = (nk_call_target_kind_value_t)tok->data.call.target_kind;
       if (tok->data.call.target_kind == NK_CALL_TARGET_KIND_NAME) {
         set_node_name(call, &tok->data.call.name_buf);
       }
@@ -1282,9 +1277,9 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* lookaround = node_at(parser, index);
-      lookaround->assertion_type = type;
-      lookaround->charset_mode = current_charset_mode(parser);
-      lookaround->is_ascii_only = false;
+      lookaround->assertion_type = (nk_assertion_type_value_t)type;
+      lookaround->charset_mode = (nk_charset_mode_value_t)current_charset_mode(parser);
+      ink_flat_node_set(lookaround, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY, false);
       *out_index = index;
       break;
     }
@@ -1412,12 +1407,12 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* conditional = node_at(parser, index);
-      ast_at(parser, index)->ref_target_kind = target_kind;
+      ast_at(parser, index)->ref_target_kind = (nk_ref_target_kind_value_t)target_kind;
       if (target_kind == NK_REF_TARGET_KIND_NAME) {
         set_node_name(conditional, &name_buf);
       }
       ast_at(parser, index)->target_capture_num = capture_num;
-      conditional->has_depth = has_depth;
+      ink_flat_node_set(conditional, INK_FLAT_NODE_FLAG_HAS_DEPTH, has_depth);
       conditional->depth = depth;
       *out_index = index;
       break;
@@ -1458,7 +1453,12 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
     if (inner->type == NK_NODE_TYPE_QUANTIFIER && !is_in_group_with_flags) {
       warn_nested_quantifier(
         parser,
-        simple_quantifier_of(inner->lower_bound, inner->has_upper_bound, inner->upper_bound, inner->quantifier_type),
+        simple_quantifier_of(
+          inner->lower_bound,
+          ink_flat_node_has(inner, INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND),
+          inner->upper_bound,
+          inner->quantifier_type
+        ),
         tok
       );
     }
@@ -1477,9 +1477,9 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
     }
     ink_flat_node_t* quantifier = node_at(parser, index);
     quantifier->lower_bound = tok->data.quantifier.min;
-    quantifier->has_upper_bound = tok->data.quantifier.has_max;
+    ink_flat_node_set(quantifier, INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND, tok->data.quantifier.has_max);
     quantifier->upper_bound = tok->data.quantifier.max;
-    quantifier->quantifier_type = tok->data.quantifier.type;
+    quantifier->quantifier_type = (nk_quantifier_type_value_t)tok->data.quantifier.type;
     *out_index = index;
 
     err = ink_lex(parser, tok);

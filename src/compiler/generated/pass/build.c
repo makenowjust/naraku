@@ -269,7 +269,10 @@ static void ink_builder_find_called_groups(ink_builder_t* self) {
 static void ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   for (size_t i = 0; i < self->nodes->len; i++) {
     const ink_flat_node_t* node = &self->nodes->items[i];
-    if (!(node->class_sets && (node->type == NK_NODE_TYPE_CHAR_CLASS || node->type == NK_NODE_TYPE_CHAR_PROP))) {
+    nk_node_type_t type = node->type;
+    if (
+      !((node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0 && (type == NK_NODE_TYPE_CHAR_CLASS || type == NK_NODE_TYPE_CHAR_PROP))
+    ) {
       continue;
     }
     ink_class_set_t* set =
@@ -430,7 +433,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       ink_builder_build_char_set(compiler, arena, self, i);
       break;
     case NK_NODE_TYPE_DOT:
-      if (node->allows_newline) {
+      if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         ink_builder_read_any(compiler, arena, self, self->block);
       } else {
         ink_builder_add_read(
@@ -553,7 +556,7 @@ static void ink_builder_build_literal(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  if (!self->nodes->items[i].ignore_case) {
+  if (!((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0)) {
     ink_builder_read_str(compiler, arena, self, buf);
     goto leave;
   }
@@ -668,7 +671,7 @@ static void ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* ar
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   const ink_flat_node_t* node = &self->nodes->items[i];
-  if (node->class_sets) {
+  if ((node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0) {
     ink_builder_read_sequences(
       compiler,
       arena,
@@ -680,7 +683,7 @@ static void ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* ar
     );
   } else {
     ink_range_array_t* ranges = NULL;
-    if (node->ignore_case) {
+    if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
       ink_char_sets_char_set_t char_set = ink_char_sets_ignore_case(compiler, arena, self->char_sets, i);
       ranges = char_set.singles;
       ink_u32_array_array_t* sequences = char_set.sequences;
@@ -717,7 +720,7 @@ static void ink_builder_read_sequences(
     }
   }
   ink_builder_task_array_t* others = ink_builder_task_array_new(compiler, scratch);
-  if (self->nodes->items[i].ignore_case) {
+  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     for (size_t j = 0; j < nonempty->len; j++) {
       ink_u32_array_t* item = nonempty->items[j];
       ink_builder_add_folded_ways(compiler, arena, self, others, i, item);
@@ -940,8 +943,13 @@ static void ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* a
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
     {
-      ink_range_array_t* word_2 =
-        ink_char_sets_word(compiler, arena, self->char_sets, node->charset_mode, node->is_ascii_only);
+      ink_range_array_t* word_2 = ink_char_sets_word(
+        compiler,
+        arena,
+        self->char_sets,
+        node->charset_mode,
+        (node->flags & INK_FLAT_NODE_FLAG_IS_ASCII_ONLY) != 0
+      );
       size_t word = ink_ir_set(compiler, arena, self->ir, word_2);
       ink_ir_op_t op = (ink_ir_op_t){0};
       if (node->assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {
@@ -1450,9 +1458,9 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
   ink_u32_array_t* capture_nums = &capture_nums_view;
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
-  if (node->has_depth) {
+  if ((node->flags & INK_FLAT_NODE_FLAG_HAS_DEPTH) != 0) {
     uint32_t level = ink_builder_level_of(self, i);
-    if (node->ignore_case) {
+    if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
       fold = ink_builder_fold_of(compiler, arena, self, i);
       ink_builder_add_read(
         compiler,
@@ -1490,7 +1498,7 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
         }
       );
     }
-  } else if (node->ignore_case) {
+  } else if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
     fold = ink_builder_fold_of(compiler, arena, self, i);
     ink_builder_add_read(
       compiler,
@@ -1547,7 +1555,7 @@ static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t*
     uint32_t num = descending->items[j];
     size_t following = ink_ir_new_block(compiler, arena, self->ir);
     ink_ir_term_t test = (ink_ir_term_t){0};
-    if (node->has_depth) {
+    if ((node->flags & INK_FLAT_NODE_FLAG_HAS_DEPTH) != 0) {
       test = (ink_ir_term_t){
         .tag = INK_IR_TERM_IF_SET_LEVEL,
         .as.if_set_level.group = num,

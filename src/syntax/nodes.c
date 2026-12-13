@@ -147,7 +147,7 @@ static size_t place(const builder_t* builder, size_t nodes_len) {
 
 static inline nk_char_settings_t char_settings_of(const ink_flat_node_t* node) {
   return (nk_char_settings_t){
-    .ignore_case = node->ignore_case,
+    .ignore_case = ink_flat_node_has(node, INK_FLAT_NODE_FLAG_IGNORE_CASE),
     .case_fold = node->case_fold,
     .charset_mode = node->charset_mode,
   };
@@ -194,17 +194,17 @@ static void fill_class_expr(const builder_t* builder, size_t index) {
       break;
     }
     case NK_CLASS_EXPR_CHAR_TYPE:
-      expr->data.char_type.is_positive = flat->is_positive;
-      expr->data.char_type.is_ascii_only = flat->is_ascii_only;
+      expr->data.char_type.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
+      expr->data.char_type.is_ascii_only = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
       expr->data.char_type.char_type = flat->char_type;
       break;
     case NK_CLASS_EXPR_POSIX_CLASS:
-      expr->data.posix_class.is_positive = flat->is_positive;
-      expr->data.posix_class.is_ascii_only = flat->is_ascii_only;
+      expr->data.posix_class.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
+      expr->data.posix_class.is_ascii_only = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
       expr->data.posix_class.posix_class = flat->posix_class;
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
-      expr->data.char_prop.is_positive = flat->is_positive;
+      expr->data.char_prop.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
       expr->data.char_prop.name_buf = view_of(flat->name, flat->name_len);
       expr->data.char_prop.name_offset = flat->name_offset;
       expr->data.char_prop.name_length = flat->name_length;
@@ -273,8 +273,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_char_class_node_t* char_class = (nk_char_class_node_t*)node;
       char_class->char_settings = char_settings_of(flat);
-      char_class->class_sets = flat->class_sets;
-      char_class->string_escapes = flat->string_escapes;
+      char_class->class_sets = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_CLASS_SETS);
+      char_class->string_escapes = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_STRING_ESCAPES);
       fill_char_class(builder, flat->expr);
       char_class->expr = expr_of(builder, flat->expr);
       break;
@@ -283,8 +283,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_char_type_node_t* char_type = (nk_char_type_node_t*)node;
       char_type->char_settings = char_settings_of(flat);
-      char_type->is_positive = item->is_positive;
-      char_type->is_ascii_only = flat->is_ascii_only;
+      char_type->is_positive = ink_flat_class_expr_has(item, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
+      char_type->is_ascii_only = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY);
       char_type->char_type = item->char_type;
       break;
     }
@@ -292,9 +292,9 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_char_prop_node_t* char_prop = (nk_char_prop_node_t*)node;
       char_prop->char_settings = char_settings_of(flat);
-      char_prop->class_sets = flat->class_sets;
-      char_prop->string_escapes = flat->string_escapes;
-      char_prop->is_positive = item->is_positive;
+      char_prop->class_sets = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_CLASS_SETS);
+      char_prop->string_escapes = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_STRING_ESCAPES);
+      char_prop->is_positive = ink_flat_class_expr_has(item, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
       char_prop->name_buf = view_of(item->name, item->name_len);
       char_prop->name_offset = item->name_offset;
       char_prop->name_length = item->name_length;
@@ -304,12 +304,12 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_char_name_node_t* char_name = (nk_char_name_node_t*)node;
       char_name->char_settings = char_settings_of(flat);
-      char_name->string_escapes = flat->string_escapes;
+      char_name->string_escapes = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_STRING_ESCAPES);
       char_name->name = char_name_ref_of(item);
       break;
     }
     case NK_NODE_TYPE_DOT:
-      ((nk_dot_node_t*)node)->allows_newline = flat->allows_newline;
+      ((nk_dot_node_t*)node)->allows_newline = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE);
       break;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
       ((nk_grapheme_cluster_node_t*)node)->charset_mode = flat->charset_mode;
@@ -323,7 +323,7 @@ static void fill_node(const builder_t* builder, size_t index) {
       back_ref->capture_num = ast->target_capture_num;
       back_ref->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       back_ref->resolved_capture_num_count = flat->capture_nums_len;
-      back_ref->has_depth = flat->has_depth;
+      back_ref->has_depth = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_HAS_DEPTH);
       back_ref->depth = flat->depth;
       break;
     }
@@ -341,7 +341,7 @@ static void fill_node(const builder_t* builder, size_t index) {
       nk_assertion_node_t* assertion = (nk_assertion_node_t*)node;
       assertion->type = flat->assertion_type;
       assertion->charset_mode = flat->charset_mode;
-      assertion->is_ascii_only = flat->is_ascii_only;
+      assertion->is_ascii_only = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY);
       assertion->child = only_child(builder, index);
       break;
     }
@@ -350,7 +350,7 @@ static void fill_node(const builder_t* builder, size_t index) {
       nk_quantifier_node_t* quantifier = (nk_quantifier_node_t*)node;
       quantifier->child = only_child(builder, index);
       quantifier->min = flat->lower_bound;
-      quantifier->has_max = flat->has_upper_bound;
+      quantifier->has_max = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND);
       quantifier->max = flat->upper_bound;
       quantifier->type = flat->quantifier_type;
       break;
@@ -387,7 +387,7 @@ static void fill_node(const builder_t* builder, size_t index) {
       conditional->capture_num = ast->target_capture_num;
       conditional->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       conditional->resolved_capture_num_count = flat->capture_nums_len;
-      conditional->has_depth = flat->has_depth;
+      conditional->has_depth = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_HAS_DEPTH);
       conditional->depth = flat->depth;
       size_t no = builder->nodes[index + 1].subtree_end;
       conditional->yes_child = node_of(builder, index + 1);

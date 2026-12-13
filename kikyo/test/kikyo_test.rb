@@ -602,6 +602,33 @@ class KikyoTest < Minitest::Test
     assert_match(/the view of the field buf is kept/, error.message)
   end
 
+  def test_integer_types_of_the_enums_of_the_c_api
+    _, c = translate(<<~RUBY)
+      #: (Internal::flat_node_t node) -> bool
+      def char_class_with_sets?(node)
+        flags = node[:flags]
+        node[:type] == C::NODE_TYPE_CHAR_CLASS && flags.anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS) &&
+          flags.allbits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE | Internal::FLAT_NODE_FLAG_STRING_ESCAPES) &&
+          !flags.zero?
+      end
+    RUBY
+    assert_includes c, 'ink_flat_node_flag_set_t flags = node->flags;'
+    assert_includes c, 'return node->type == NK_NODE_TYPE_CHAR_CLASS && (flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0 &&'
+    assert_includes c, '(flags & (ink_flat_node_flag_set_t)(INK_FLAT_NODE_FLAG_IGNORE_CASE | INK_FLAT_NODE_FLAG_STRING_ESCAPES)) == ' \
+                       '(ink_flat_node_flag_set_t)(INK_FLAT_NODE_FLAG_IGNORE_CASE | INK_FLAT_NODE_FLAG_STRING_ESCAPES) &&'
+    assert_includes c, '!(flags == 0);'
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: (Internal::flat_node_t node) -> usize
+      def width(node) = node[:flags].bit_length
+    RUBY
+    assert_match(/bit_length of Naraku::Internal::flat_node_flag_set_t, a set of the C API/, error.message)
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: (Internal::flat_node_t node) -> bool
+      def literal?(node) = node[:type] == Internal::FLAT_NODE_FLAG_IGNORE_CASE
+    RUBY
+    assert_match(/Internal::flat_node_flag_set_t/, error.message)
+  end
+
   def test_raise_of_a_pattern_error
     _, c = translate(<<~RUBY)
       #: (usize offset) -> void

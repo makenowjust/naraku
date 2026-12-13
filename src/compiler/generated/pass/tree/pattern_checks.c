@@ -190,8 +190,8 @@ static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t
           expr->name_offset,
           expr->name_length,
           node->charset_mode,
-          node->class_sets,
-          node->string_escapes
+          (node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0,
+          (node->flags & INK_FLAT_NODE_FLAG_STRING_ESCAPES) != 0
         );
         break;
       }
@@ -208,12 +208,18 @@ static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t
           expr->name_offset,
           expr->name_length,
           node->charset_mode,
-          node->string_escapes
+          (node->flags & INK_FLAT_NODE_FLAG_STRING_ESCAPES) != 0
         );
         break;
       }
       case NK_NODE_TYPE_CHAR_CLASS:
-        ink_char_sets_check_names(compiler, arena, self->char_sets, i, node->class_sets);
+        ink_char_sets_check_names(
+          compiler,
+          arena,
+          self->char_sets,
+          i,
+          (node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0
+        );
         break;
       default:
         break;

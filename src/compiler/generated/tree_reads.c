@@ -178,7 +178,7 @@ ink_tree_reads_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink
     expr->name_offset,
     expr->name_length,
     node->charset_mode,
-    node->string_escapes
+    (node->flags & INK_FLAT_NODE_FLAG_STRING_ESCAPES) != 0
   );
   ink_u32_array_t* codes = char_name.codes;
   returned = ink_tree_reads_encode_all(compiler, arena, self, codes);

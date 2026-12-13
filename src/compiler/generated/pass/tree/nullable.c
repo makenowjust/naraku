@@ -77,7 +77,7 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
         break;
       }
       case NK_NODE_TYPE_CHAR_CLASS:
-        nullable->items[i] = node->has_empty_string;
+        nullable->items[i] = (node->flags & INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING) != 0;
         break;
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:

@@ -133,7 +133,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      if (node->ignore_case) {
+      if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
         returned = NULL;
         goto leave;
       }
@@ -162,7 +162,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     case NK_NODE_TYPE_DOT:
     {
       ink_range_array_t* value_2 = NULL;
-      if (node->allows_newline) {
+      if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         ink_range_array_t* array_2 = NULL;
         array_2 = ink_range_array_new(compiler, arena);
         ink_range_array_reserve(compiler, arena, array_2, 2);
@@ -193,7 +193,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
     {
-      bool either = node->class_sets || node->ignore_case;
+      bool either = (node->flags & (ink_flat_node_flag_set_t)(INK_FLAT_NODE_FLAG_CLASS_SETS | INK_FLAT_NODE_FLAG_IGNORE_CASE)) != 0;
       if (!either) {
         ink_u32_array_array_t* strings = ink_char_sets_strings(compiler, scratch, self->char_sets, i);
         either = strings->len != 0;

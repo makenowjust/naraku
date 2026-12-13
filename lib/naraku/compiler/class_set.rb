@@ -264,8 +264,8 @@ module Naraku
           @folds = folds
           @mode = node[:charset_mode]
           @case_fold = node[:case_fold]
-          @string_escapes = node[:string_escapes]
-          @ignore_case = node[:ignore_case]
+          @string_escapes = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
+          @ignore_case = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           @nodes = []
           @keys = []
           @key_indices = {}
@@ -294,7 +294,7 @@ module Naraku
               operations << [expr[:subtree_end], operation(expr)]
               e += 1
             when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
-              if expr[:is_positive]
+              if expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE)
                 item(e)
               else
                 complement = add_node(:complement, [], [], expr[:span_offset], expr[:span_length])

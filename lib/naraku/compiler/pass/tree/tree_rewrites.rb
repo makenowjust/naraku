@@ -83,15 +83,15 @@ module Naraku
         node = nodes[i]
         case node[:type]
         when C::NODE_TYPE_LITERAL
-          return nil if node[:ignore_case]
+          return nil if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
 
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], node[:buf])
           char[:status] == C::CHAR_VALID && char[:len] == node[:buf].bytesize ? [char[:code]..char[:code]] : nil
         when C::NODE_TYPE_DOT
-          node[:allows_newline] ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
+          node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
         when C::NODE_TYPE_CHAR_TYPE then @char_sets.of_node(i)
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          return nil if node[:class_sets] || node[:ignore_case] || !@char_sets.strings(i).empty?
+          return nil if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS | Internal::FLAT_NODE_FLAG_IGNORE_CASE) || !@char_sets.strings(i).empty?
 
           @char_sets.of_node(i)
         end

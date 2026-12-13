@@ -89,7 +89,7 @@ module Naraku
       def named(e, positive, mode)
         expr = @exprs[e]
         number = expr[:type] == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr[:char_type]) : posix_class_prop(expr[:posix_class])
-        of_prop(number, expr[:is_ascii_only], positive, mode)
+        of_prop(number, expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY), positive, mode)
       end
 
       #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
@@ -109,7 +109,7 @@ module Naraku
         node = @nodes[i]
         case node[:type]
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          written_set(node[:expr], node[:charset_mode], node[:string_escapes])
+          written_set(node[:expr], node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
         else raise ArgumentError, "not a set: #{node[:type]}"
         end
       end
@@ -126,7 +126,7 @@ module Naraku
       def check_names(i, class_sets)
         node = @nodes[i]
         mode = node[:charset_mode]
-        string_escapes = node[:string_escapes]
+        string_escapes = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
         e = node[:expr]
         while e < @exprs[node[:expr]][:subtree_end]
           expr = @exprs[e]
@@ -166,7 +166,7 @@ module Naraku
           if operation?(expr[:type])
             k += 1
           else
-            results[k - e] = written_item(k, node[:charset_mode], node[:string_escapes], node[:class_sets])
+            results[k - e] = written_item(k, node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES), node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS))
             k = expr[:subtree_end]
           end
         end
@@ -200,7 +200,7 @@ module Naraku
       def complements_of_strings(i)
         node = @nodes[i]
         complements = [] #: Array[usize]
-        return complements if node[:class_sets] || !node[:string_escapes]
+        return complements if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS) || !node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
 
         e = node[:expr]
         k = e
@@ -244,8 +244,8 @@ module Naraku
         case_fold = node[:case_fold]
         complement, e, positive = outermost(i)
         written =
-          positive ? of_expr(e, mode, node[:string_escapes], true, true) : written_set(e, mode, node[:string_escapes])
-        widened = widen(written, of_expr(e, mode, node[:string_escapes], false, positive), case_fold, mode)
+          positive ? of_expr(e, mode, node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES), true, true) : written_set(e, mode, node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
+        widened = widen(written, of_expr(e, mode, node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES), false, positive), case_fold, mode)
         return [CodeRanges.complement(widened), []] if complement
 
         folded_strings = [] #: Array[Array[u32]]
@@ -332,7 +332,7 @@ module Naraku
         node = @nodes[i]
         expr = @exprs[node[:expr]]
         case node[:type]
-        when C::NODE_TYPE_CHAR_PROP then [!expr[:is_positive], node[:expr], true]
+        when C::NODE_TYPE_CHAR_PROP then [!expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), node[:expr], true]
         when C::NODE_TYPE_CHAR_CLASS then expr[:type] == C::CLASS_EXPR_COMPLEMENT ? [true, node[:expr] + 1, false] : [false, node[:expr], false]
         else raise ArgumentError, "not a set that folds: #{node[:type]}"
         end
@@ -468,7 +468,7 @@ module Naraku
       #: (usize i) -> Array[Array[u32]]
       def written_strings(i)
         node = @nodes[i]
-        return [] unless node[:type] == C::NODE_TYPE_CHAR_CLASS && node[:string_escapes]
+        return [] unless node[:type] == C::NODE_TYPE_CHAR_CLASS && node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
 
         complement, e, = outermost(i)
         complement ? [] : strings_of(e, node[:charset_mode])
@@ -621,20 +621,20 @@ module Naraku
         when C::CLASS_EXPR_CODE then [expr[:code]..expr[:code]]
         when C::CLASS_EXPR_RANGE then range(e, mode, string_escapes)
         when C::CLASS_EXPR_CHAR_TYPE
-          return [] if !ascii_items && expr[:is_ascii_only]
+          return [] if !ascii_items && expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
 
-          named(e, positive || expr[:is_positive], mode)
+          named(e, positive || expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
         when C::CLASS_EXPR_POSIX_CLASS
-          return [] if !ascii_items && (expr[:is_ascii_only] || expr[:posix_class] == C::POSIX_CHAR_CLASS_ASCII)
+          return [] if !ascii_items && (expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY) || expr[:posix_class] == C::POSIX_CHAR_CLASS_ASCII)
 
-          named(e, positive || expr[:is_positive], mode)
+          named(e, positive || expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
         when C::CLASS_EXPR_CHAR_PROP
           _, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, false, string_escapes)
           return [] if !ascii_items && number == C::CHAR_PROP_ASCII
 
           ranges = prop(number, mode)
           builtin(CharSets.builtin_key(number, mode, false),
-                  positive || expr[:is_positive] ? ranges : CodeRanges.complement(ranges))
+                  positive || expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? ranges : CodeRanges.complement(ranges))
         when C::CLASS_EXPR_CHAR_NAME
           # A named character sequence is a string.
           kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
@@ -653,7 +653,8 @@ module Naraku
         return [] unless kind == C::PROP_NAME_CHAR
 
         ranges = prop(number, mode)
-        builtin(CharSets.builtin_key(number, mode, false), expr[:is_positive] ? ranges : CodeRanges.complement(ranges))
+        builtin(CharSets.builtin_key(number, mode, false),
+                expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? ranges : CodeRanges.complement(ranges))
       end
 
       # Each child that has characters of those before it is added to `found`.

@@ -583,8 +583,8 @@ void ink_class_set_reader_init(
   self->folds = folds;
   self->mode = node->charset_mode;
   self->case_fold = node->case_fold;
-  self->string_escapes = node->string_escapes;
-  self->ignore_case = node->ignore_case;
+  self->string_escapes = (node->flags & INK_FLAT_NODE_FLAG_STRING_ESCAPES) != 0;
+  self->ignore_case = (node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0;
   self->nodes = ink_class_set_node_array_new(compiler, arena);
   self->keys = ink_class_set_key_array_new(compiler, arena);
   self->key_indices = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
@@ -642,7 +642,7 @@ static void ink_class_set_reader_expression(
       case NK_CLASS_EXPR_POSIX_CLASS:
       case NK_CLASS_EXPR_CHAR_PROP:
       {
-        if (expr->is_positive) {
+        if ((expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0) {
           ink_class_set_reader_item(compiler, arena, self, e);
         } else {
           ink_range_array_t* array = ink_range_array_new(compiler, arena);

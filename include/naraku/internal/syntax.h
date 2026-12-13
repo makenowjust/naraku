@@ -33,12 +33,29 @@ typedef struct {
 
 #define INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
-// C99 leaves a bit-field of an enum to the compiler, which `__extension__` lets through -Wpedantic.
-#if defined(__GNUC__) || defined(__clang__)
-#define INK_ENUM_BIT_FIELD __extension__
-#else
-#define INK_ENUM_BIT_FIELD
-#endif
+typedef uint8_t nk_node_type_value_t;
+typedef uint8_t nk_assertion_type_value_t;
+typedef uint8_t nk_charset_mode_value_t;
+typedef uint8_t nk_quantifier_type_value_t;
+typedef uint8_t nk_ref_target_kind_value_t;
+typedef uint8_t nk_call_target_kind_value_t;
+typedef uint8_t nk_class_expr_type_value_t;
+typedef uint8_t nk_char_type_value_t;
+typedef uint8_t nk_posix_char_class_value_t;
+
+typedef enum {
+  INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING = 1 << 0,
+  // Whether a back reference or a condition has a level.
+  INK_FLAT_NODE_FLAG_HAS_DEPTH = 1 << 1,
+  INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND = 1 << 2,
+  INK_FLAT_NODE_FLAG_IGNORE_CASE = 1 << 3,
+  INK_FLAT_NODE_FLAG_STRING_ESCAPES = 1 << 4,
+  INK_FLAT_NODE_FLAG_CLASS_SETS = 1 << 5,
+  INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE = 1 << 6,
+  INK_FLAT_NODE_FLAG_IS_ASCII_ONLY = 1 << 7,
+} ink_flat_node_flag_t;
+
+typedef uint8_t ink_flat_node_flag_set_t;
 
 /**
  * A node of a parsed pattern, in pre-order, followed by its descendants up to
@@ -66,19 +83,11 @@ typedef struct {
   uint32_t upper_bound;
   int32_t depth;
   nk_case_fold_t case_fold;
-  INK_ENUM_BIT_FIELD nk_node_type_t type : 8;
-  INK_ENUM_BIT_FIELD nk_assertion_type_t assertion_type : 8;
-  INK_ENUM_BIT_FIELD nk_charset_mode_t charset_mode : 8;
-  INK_ENUM_BIT_FIELD nk_quantifier_type_t quantifier_type : 8;
-  bool has_empty_string : 1;
-  // Whether a back reference or a condition has a level.
-  bool has_depth : 1;
-  bool has_upper_bound : 1;
-  bool ignore_case : 1;
-  bool string_escapes : 1;
-  bool class_sets : 1;
-  bool allows_newline : 1;
-  bool is_ascii_only : 1;
+  nk_node_type_value_t type;
+  nk_assertion_type_value_t assertion_type;
+  nk_charset_mode_value_t charset_mode;
+  nk_quantifier_type_value_t quantifier_type;
+  ink_flat_node_flag_set_t flags;
 } ink_flat_node_t;
 
 /** The fields of a node that only the AST reads, at the index of the node. */
@@ -86,11 +95,18 @@ typedef struct {
   size_t capture_entry_index;
   // The number that a reference or a call is written with.
   uint32_t target_capture_num;
-  INK_ENUM_BIT_FIELD nk_ref_target_kind_t ref_target_kind : 8;
-  INK_ENUM_BIT_FIELD nk_call_target_kind_t call_target_kind : 8;
-  bool has_name : 1;
-  bool has_flags : 1;
+  nk_ref_target_kind_value_t ref_target_kind;
+  nk_call_target_kind_value_t call_target_kind;
+  bool has_name;
+  bool has_flags;
 } ink_flat_node_ast_t;
+
+typedef enum {
+  INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE = 1 << 0,
+  INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY = 1 << 1,
+} ink_flat_class_expr_flag_t;
+
+typedef uint8_t ink_flat_class_expr_flag_set_t;
 
 /** An expression of a character class, in pre-order as `ink_flat_node_t`. */
 typedef struct {
@@ -102,12 +118,27 @@ typedef struct {
   size_t span_offset;
   size_t span_length;
   uint32_t code;
-  INK_ENUM_BIT_FIELD nk_class_expr_type_t type : 8;
-  INK_ENUM_BIT_FIELD nk_char_type_t char_type : 8;
-  INK_ENUM_BIT_FIELD nk_posix_char_class_t posix_class : 8;
-  bool is_positive : 1;
-  bool is_ascii_only : 1;
+  nk_class_expr_type_value_t type;
+  nk_char_type_value_t char_type;
+  nk_posix_char_class_value_t posix_class;
+  ink_flat_class_expr_flag_set_t flags;
 } ink_flat_class_expr_t;
+
+static inline bool ink_flat_node_has(const ink_flat_node_t* node, ink_flat_node_flag_t flag) {
+  return (node->flags & flag) != 0;
+}
+
+static inline void ink_flat_node_set(ink_flat_node_t* node, ink_flat_node_flag_t flag, bool on) {
+  node->flags = (ink_flat_node_flag_set_t)(on ? node->flags | flag : node->flags & ~(unsigned)flag);
+}
+
+static inline bool ink_flat_class_expr_has(const ink_flat_class_expr_t* expr, ink_flat_class_expr_flag_t flag) {
+  return (expr->flags & flag) != 0;
+}
+
+static inline void ink_flat_class_expr_set(ink_flat_class_expr_t* expr, ink_flat_class_expr_flag_t flag, bool on) {
+  expr->flags = (ink_flat_class_expr_flag_set_t)(on ? expr->flags | flag : expr->flags & ~(unsigned)flag);
+}
 
 /**
  * A node while parsing, in post-order: its `subtree_end` is the number of the
