@@ -531,7 +531,9 @@ static ink_range_array_t* ink_class_set_chars_of_keys(
     ink_u32_array_t* chars = self->keys->items[k].chars;
     for (size_t j = 0; j < chars->len; j++) {
       uint32_t item = chars->items[j];
-      ink_range_array_push(compiler, scratch, ranges, (nk_range_t){.first = item, .last = item});
+      ink_range_array_room(compiler, scratch, ranges);
+      ranges->items[ranges->len] = (nk_range_t){.first = item, .last = item};
+      ranges->len++;
     }
   }
   returned = ink_code_ranges_normalize(compiler, arena, ranges);
@@ -552,7 +554,9 @@ ink_class_set_close(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_
     }
     for (size_t j = 0; j < codes->len; j++) {
       uint32_t item = codes->items[j];
-      ink_range_array_push(compiler, scratch, added, (nk_range_t){.first = item, .last = item});
+      ink_range_array_room(compiler, scratch, added);
+      added->items[added->len] = (nk_range_t){.first = item, .last = item};
+      added->len++;
     }
   }
   returned = ink_code_ranges_union(compiler, arena, ranges, added);
@@ -932,19 +936,16 @@ static size_t ink_class_set_reader_add_node(
   size_t span_length
 ) {
   INK_ASSERT(self->nodes->len <= SIZE_MAX - 1);
-  ink_class_set_node_array_push(
-    compiler,
-    arena,
-    self->nodes,
-    (ink_class_set_node_t){
-      .kind = kind,
-      .subtree_end = self->nodes->len + 1,
-      .ranges = ranges,
-      .keys = keys,
-      .span_offset = span_offset,
-      .span_length = span_length,
-    }
-  );
+  ink_class_set_node_array_room(compiler, arena, self->nodes);
+  self->nodes->items[self->nodes->len] = (ink_class_set_node_t){
+    .kind = kind,
+    .subtree_end = self->nodes->len + 1,
+    .ranges = ranges,
+    .keys = keys,
+    .span_offset = span_offset,
+    .span_length = span_length,
+  };
+  self->nodes->len++;
   INK_ASSERT(self->nodes->len >= 1);
   return self->nodes->len - 1;
 }

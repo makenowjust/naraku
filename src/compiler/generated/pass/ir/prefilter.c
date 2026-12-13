@@ -257,14 +257,14 @@ ink_prefilter_fields_t ink_prefilter_of_first_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
-  ink_first_bytes_t* first_bytes,
-  ink_first_bytes_t* first_units
+  ink_first_bytes_byte_set_t first,
+  bool units,
+  ink_first_bytes_byte_set_t first_unit
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
   uint32_t no_bound = INK_PREFILTER_NO_BOUND;
-  ink_first_bytes_byte_set_t first = ink_first_bytes_at(first_bytes, 0);
   ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
   if (
     !ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING) &&
@@ -312,11 +312,11 @@ ink_prefilter_fields_t ink_prefilter_of_first_bytes(
     };
     goto leave;
   }
-  if (first_units == NULL) {
+  if (!units) {
     returned = ink_prefilter_none();
     goto leave;
   }
-  table = ink_prefilter_head_bits(compiler, scratch, ink_first_bytes_at(first_units, 0));
+  table = ink_prefilter_head_bits(compiler, scratch, first_unit);
   if (table == NULL) {
     returned = ink_prefilter_none();
     goto leave;
@@ -859,18 +859,15 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
       } else if (self->ir->looks.items[op.as.look_begin.look].backward) {
         i = j + 1;
       } else {
-        ink_prefilter_rows_frame_array_push(
-          compiler,
-          arena,
-          frames,
-          (ink_prefilter_rows_frame_t){
-            .resume = j + 1,
-            .stop = stop,
-            .pos = pos,
-            .row = self->row,
-            .row_pos = self->row_pos,
-          }
-        );
+        ink_prefilter_rows_frame_array_room(compiler, arena, frames);
+        frames->items[frames->len] = (ink_prefilter_rows_frame_t){
+          .resume = j + 1,
+          .stop = stop,
+          .pos = pos,
+          .row = self->row,
+          .row_pos = self->row_pos,
+        };
+        frames->len++;
         self->row = ink_prefilter_rows_new_row(compiler, arena, self);
         stop = j;
         INK_ASSERT(i <= SIZE_MAX - 1);
@@ -968,12 +965,9 @@ static void ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* aren
   ink_lengths_length_t length = self->row_pos;
   size_t min = length.min;
   size_t max = length.max;
-  ink_prefilter_rows_row_array_push(
-    compiler,
-    arena,
-    &self->rows,
-    (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max}
-  );
+  ink_prefilter_rows_row_array_room(compiler, arena, &self->rows);
+  self->rows.items[self->rows.len] = (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max};
+  self->rows.len++;
   self->row = ink_prefilter_rows_new_row(compiler, arena, self);
 }
 
@@ -1195,12 +1189,10 @@ static void ink_prefilter_literals_paths(
         for (size_t k = 0; k < self->spelled.len; k++) {
           ink_u8_array_t* item = self->spelled.items[k];
           INK_ASSERT(i <= SIZE_MAX - 1);
-          ink_prefilter_literals_literal_place_array_push(
-            compiler,
-            arena,
-            &self->stack,
-            (ink_prefilter_literals_literal_place_t){.block = block, .index = i + 1, .prefix = item}
-          );
+          ink_prefilter_literals_literal_place_array_room(compiler, arena, &self->stack);
+          self->stack.items[self->stack.len] =
+            (ink_prefilter_literals_literal_place_t){.block = block, .index = i + 1, .prefix = item};
+          self->stack.len++;
         }
         goto leave;
       }
@@ -1239,12 +1231,10 @@ static void ink_prefilter_literals_paths_after(
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
           size_t item = blocks->items[i];
-          ink_prefilter_literals_literal_place_array_push(
-            compiler,
-            arena,
-            &self->stack,
-            (ink_prefilter_literals_literal_place_t){.block = item, .index = 0, .prefix = prefix}
-          );
+          ink_prefilter_literals_literal_place_array_room(compiler, arena, &self->stack);
+          self->stack.items[self->stack.len] =
+            (ink_prefilter_literals_literal_place_t){.block = item, .index = 0, .prefix = prefix};
+          self->stack.len++;
         }
       }
       break;
@@ -1760,12 +1750,9 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
           size_t item = blocks->items[i];
-          ink_prefilter_reader_entered_array_push(
-            compiler,
-            scratch,
-            queue,
-            (ink_prefilter_reader_entered_t){.block = item, .line = line}
-          );
+          ink_prefilter_reader_entered_array_room(compiler, scratch, queue);
+          queue->items[queue->len] = (ink_prefilter_reader_entered_t){.block = item, .line = line};
+          queue->len++;
         }
         break;
       }

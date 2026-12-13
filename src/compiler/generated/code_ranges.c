@@ -64,24 +64,19 @@ ink_range_array_t* ink_code_ranges_complement(ink_compiler_t* compiler, ink_aren
       INK_ASSERT(next_code >= 0);
       INK_ASSERT(next_code <= UINT32_MAX);
       INK_ASSERT((int64_t)range.first - 1 >= 0);
-      ink_range_array_push(
-        compiler,
-        arena,
-        result,
-        (nk_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)range.first - 1)}
-      );
+      ink_range_array_room(compiler, arena, result);
+      result->items[result->len] =
+        (nk_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)range.first - 1)};
+      result->len++;
     }
     next_code = (int64_t)range.last + 1;
   }
   if (next_code <= INK_CODE_RANGES_MAX_CODE) {
     INK_ASSERT(next_code >= 0);
     INK_ASSERT(next_code <= UINT32_MAX);
-    ink_range_array_push(
-      compiler,
-      arena,
-      result,
-      (nk_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE}
-    );
+    ink_range_array_room(compiler, arena, result);
+    result->items[result->len] = (nk_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE};
+    result->len++;
   }
   return result;
 }
@@ -95,7 +90,9 @@ ink_code_ranges_intersection(ink_compiler_t* compiler, ink_arena_t* arena, ink_r
     uint32_t first = ink_max_u32(a->items[i].first, b->items[j].first);
     uint32_t last = ink_min_u32(a->items[i].last, b->items[j].last);
     if (first <= last) {
-      ink_range_array_push(compiler, arena, result, (nk_range_t){.first = first, .last = last});
+      ink_range_array_room(compiler, arena, result);
+      result->items[result->len] = (nk_range_t){.first = first, .last = last};
+      result->len++;
     }
     if (a->items[i].last < b->items[j].last) {
       INK_ASSERT(i <= SIZE_MAX - 1);

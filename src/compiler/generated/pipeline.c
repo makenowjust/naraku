@@ -268,15 +268,19 @@ ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   ink_lowering_memoization_t memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
   ink_prefilter_fields_t prefilter = ink_prefilter_none();
   if (first_bytes != NULL) {
-    ink_first_bytes_t* first_units = NULL;
-    if (ink_first_bytes_units(enc)) {
+    bool units = ink_first_bytes_units(enc);
+    ink_first_bytes_byte_set_t first_unit = (ink_first_bytes_byte_set_t){0};
+    if (units) {
       ink_first_bytes_t* first_bytes_3 =
         (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
       *first_bytes_3 = (ink_first_bytes_t){0};
       ink_first_bytes_init(compiler, scratch, first_bytes_3, ir, enc, encoding_cache, true);
-      first_units = first_bytes_3;
+      first_unit = ink_first_bytes_at(first_bytes_3, 0);
+    } else {
+      first_unit = (ink_first_bytes_byte_set_t){{0}};
     }
-    prefilter = ink_prefilter_of_first_bytes(compiler, arena, ir, first_bytes, first_units);
+    prefilter =
+      ink_prefilter_of_first_bytes(compiler, arena, ir, ink_first_bytes_at(first_bytes, 0), units, first_unit);
   }
   returned = (ink_pipeline_lowered_t){
     .insns = lowering->insns,
@@ -303,6 +307,82 @@ ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   };
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+ink_bool_array_t* ink_pipeline_tree_lowering_calls(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_t* tree,
+  const ink_pipeline_settings_t* settings
+) {
+  if (!(ink_pipeline_fast_compile(settings) && settings->optimize)) {
+    return NULL;
+  }
+  return ink_tree_lowering_calls_of(compiler, arena, tree);
+}
+
+ink_pipeline_lowered_t ink_pipeline_compile_tree(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  uint32_t num_captures,
+  const ink_pipeline_settings_t* settings,
+  ink_bool_array_t* inlined
+) {
+  ink_compiler_begin_stage(compiler);
+  ink_pipeline_lowered_t lowered =
+    ink_pipeline_lower_tree(compiler, arena, tree, enc, encoding_cache, num_captures, inlined);
+  ink_compiler_copy_stage(compiler);
+  lowered = ink_pipeline_lowered_copy(compiler, arena, lowered);
+  ink_compiler_end_stage(compiler);
+  ink_pipeline_check_parts(compiler, arena, &lowered, settings);
+  ink_pipeline_check_execution_settings(compiler, arena, &lowered, settings);
+  return lowered;
+}
+
+ink_pipeline_lowered_t ink_pipeline_lower_tree(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  uint32_t num_captures,
+  ink_bool_array_t* inlined
+) {
+  ink_tree_lowering_t* lowering =
+    (ink_tree_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_t));
+  *lowering = (ink_tree_lowering_t){0};
+  ink_tree_lowering_init(compiler, arena, lowering, tree, enc, encoding_cache, inlined);
+  ink_tree_lowering_lower(compiler, arena, lowering, num_captures);
+  ink_ir_t* ir = lowering->ir;
+  ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);
+  ink_memo_locations_dep_array_t* array_2 = ink_memo_locations_dep_array_new(compiler, arena);
+  ink_lowering_memoization_t memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
+  return (ink_pipeline_lowered_t){
+    .insns = lowering->insns,
+    .num_units = lowering->num_units,
+    .strs = ir->strs,
+    .fold_strs = ir->fold_strs,
+    .folds = ir->folds,
+    .sets = ir->sets,
+    .group_lists = ir->group_lists,
+    .repeats = ir->repeats,
+    .repeat_exits = lowering->repeat_exits,
+    .num_atomics = ir->num_atomics,
+    .num_looks = ir->num_looks,
+    .num_shortest_matches = 0,
+    .num_captures = ir->num_captures,
+    .memo = memo,
+    .memo_backward = false,
+    .prefilter = lowering->prefilter,
+    .nfa = (ink_automaton_nfa_optional_t){.present = false},
+    .nfa_too_large = false,
+    .absences = (ink_automaton_absences_optional_t){.present = false},
+    .fast_compile = true,
+    .num_places = lowering->num_places,
+  };
 }
 
 void ink_pipeline_check_parts(

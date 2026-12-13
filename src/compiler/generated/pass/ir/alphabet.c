@@ -203,7 +203,9 @@ ink_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* 
     } else {
       INK_ASSERT(code <= UINT32_MAX);
       INK_ASSERT(code <= UINT32_MAX);
-      ink_range_array_push(compiler, arena, ranges, (nk_range_t){.first = (uint32_t)code, .last = (uint32_t)code});
+      ink_range_array_room(compiler, arena, ranges);
+      ranges->items[ranges->len] = (nk_range_t){.first = (uint32_t)code, .last = (uint32_t)code};
+      ranges->len++;
     }
   }
   return ranges;
@@ -682,12 +684,9 @@ ink_alphabet_merge(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t
   for (size_t i = 0; i < intervals->len; i++) {
     uint32_t first = intervals->items[i];
     if (ranges->len == 0 || ranges->items[ranges->len - 1].klass != classes->items[i]) {
-      ink_alphabet_class_range_array_push(
-        compiler,
-        arena,
-        ranges,
-        (ink_alphabet_class_range_t){.first = first, .klass = classes->items[i]}
-      );
+      ink_alphabet_class_range_array_room(compiler, arena, ranges);
+      ranges->items[ranges->len] = (ink_alphabet_class_range_t){.first = first, .klass = classes->items[i]};
+      ranges->len++;
     }
   }
   return ranges;

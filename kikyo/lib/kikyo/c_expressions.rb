@@ -164,6 +164,20 @@ module Kikyo
       array
     end
 
+    def push_item(ir)
+      unless IR.push_in_place?(ir)
+        array = value(ir.array)
+        item = value(ir.value)
+        return call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
+      end
+
+      array = stable(value(ir.array), ir.array.type, 'array')
+      item = value(ir.value)
+      call_statement(Call.new(array_fn(ir.array.type, :room), [text('compiler'), arena_for(ir), array]))
+      @out.statement("#{deref(array)}items[#{deref(array)}len] = ", item, ';')
+      @out.line("#{deref(array)}len++;")
+    end
+
     def nonempty(array_ir)
       array = stable(value(array_ir), array_ir.type, 'array')
       assert_line("#{deref(array)}len > 0")

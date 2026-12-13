@@ -24,10 +24,9 @@ module Naraku
       # The prefilter of the first bytes alone: the first byte if it is one,
       # or else the table of the first bytes, or of the first units.
       #
-      #: (IR ir, FirstBytes first_bytes, FirstBytes? first_units) -> fields
-      def self.of_first_bytes(ir, first_bytes, first_units)
+      #: (IR ir, FirstBytes::byte_set first, bool units, FirstBytes::byte_set first_unit) -> fields
+      def self.of_first_bytes(ir, first, units, first_unit)
         no_bound = Internal::PREFILTER_NO_BOUND
-        first = first_bytes[0]
         bytes = first & FirstBytes::ALL_BYTES
         if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
           literal = [] #: Array[u8]
@@ -37,9 +36,9 @@ module Naraku
         end
         table = head_bits(first)
         return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD, ir.str(table), 0, no_bound, no_bound] if table
-        return none if first_units.nil?
+        return none unless units
 
-        table = head_bits(first_units[0])
+        table = head_bits(first_unit)
         return none if table.nil?
 
         [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD_BY_UNITS, ir.str(table), 0, no_bound, no_bound]

@@ -17,7 +17,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
 );
 static ink_first_bytes_byte_set_t
 ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_byte_set_t value);
-static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* table);
 static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -25,14 +24,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
   size_t fold_str,
   size_t fold
 );
-static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges);
-static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self);
-static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges);
-static uint32_t ink_first_bytes_lead_byte(uint32_t code);
-static ink_first_bytes_byte_set_t ink_first_bytes_lead_run(uint32_t low, uint32_t high);
-static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges);
-static ink_first_bytes_byte_set_t ink_first_bytes_unit_bits(ink_first_bytes_t* self, ink_u8_array_t* str);
-static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last);
 
 void ink_first_bytes_init(
   ink_compiler_t* compiler,
@@ -44,15 +35,18 @@ void ink_first_bytes_init(
   bool units
 ) {
   self->ir = ir;
-  self->enc = enc;
   self->units = units;
   self->sets = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->fold_strs = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->peeks = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  ink_first_byte_sets_t* first_byte_sets =
+    (ink_first_byte_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_byte_sets_t));
+  *first_byte_sets = (ink_first_byte_sets_t){0};
   ink_case_folds_t* case_folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t));
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, arena, case_folds, enc, encoding_cache);
-  self->case_folds = case_folds;
+  ink_first_byte_sets_init(first_byte_sets, enc, case_folds, units);
+  self->bits = first_byte_sets;
   ink_first_bytes_byte_set_array_fill(
     compiler,
     arena,
@@ -99,7 +93,7 @@ ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
   if (index < self->peeks.len) {
     cached = self->peeks.entries[index].value;
   } else {
-    cached = ink_first_bytes_table_bits(self->ir->strs->items[str]);
+    cached = ink_first_byte_sets_table_bits(self->ir->strs->items[str]);
     ink_usize_to_first_bytes_byte_set_map_put_with_hash(compiler, arena, &self->peeks, str, hash, cached);
   }
   return cached;
@@ -224,15 +218,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
 ) {
   switch (op.tag) {
     case INK_IR_OP_STR:
-    {
-      ink_first_bytes_byte_set_t value_2 = (ink_first_bytes_byte_set_t){0};
-      if (self->units) {
-        value_2 = ink_first_bytes_unit_bits(self, self->ir->strs->items[op.as.str.str]);
-      } else {
-        value_2 = ink_first_bytes_byte_set_bit(self->ir->strs->items[op.as.str.str]->items[0]);
-      }
-      return value_2;
-    }
+      return ink_first_byte_sets_str(self->bits, self->ir->strs->items[op.as.str.str]);
     case INK_IR_OP_CHAR_SET:
     {
       ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
@@ -241,7 +227,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       if (index < self->sets.len) {
         cached = self->sets.entries[index].value;
       } else {
-        cached = ink_first_bytes_first_bytes(self, self->ir->sets->items[op.as.char_set.set]);
+        cached = ink_first_byte_sets_set(self->bits, self->ir->sets->items[op.as.char_set.set]);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
@@ -280,18 +266,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_GRAPHEME_CLUSTER:
       return INK_FIRST_BYTES_ALL_BYTES;
     case INK_IR_OP_ANY_BUT_NEWLINE:
-    {
-      ink_first_bytes_byte_set_t value_3 = (ink_first_bytes_byte_set_t){0};
-      if (self->units || ink_first_bytes_ascii_compatible(self)) {
-        value_3 = ink_first_bytes_byte_set_xor(
-          INK_FIRST_BYTES_ALL_BYTES,
-          ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE)
-        );
-      } else {
-        value_3 = INK_FIRST_BYTES_ALL_BYTES;
-      }
-      return value_3;
-    }
+      return ink_first_byte_sets_any_but_newline(self->bits);
     case INK_IR_OP_BACK_REF:
     case INK_IR_OP_BACK_REF_BACK:
     case INK_IR_OP_BACK_REF_FOLD:
@@ -312,24 +287,24 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       return ink_first_bytes_end_look(self, op.as.look_end.look, value);
     case INK_IR_OP_PEEK:
     {
-      ink_first_bytes_byte_set_t value_4 = (ink_first_bytes_byte_set_t){0};
+      ink_first_bytes_byte_set_t value_2 = (ink_first_bytes_byte_set_t){0};
       if (self->units) {
-        value_4 = value;
+        value_2 = value;
       } else {
         ink_first_bytes_byte_set_t peek_bits = ink_first_bytes_peek_bits(compiler, arena, self, op.as.peek.table);
-        value_4 = ink_first_bytes_byte_set_and(value, peek_bits);
+        value_2 = ink_first_bytes_byte_set_and(value, peek_bits);
       }
-      return value_4;
+      return value_2;
     }
     case INK_IR_OP_LOOK_BEGIN:
     {
-      ink_first_bytes_byte_set_t value_5 = (ink_first_bytes_byte_set_t){0};
+      ink_first_bytes_byte_set_t value_3 = (ink_first_bytes_byte_set_t){0};
       if (self->ir->looks.items[op.as.look_begin.look].backward) {
-        value_5 = self->after_looks.items[op.as.look_begin.look];
+        value_3 = self->after_looks.items[op.as.look_begin.look];
       } else {
-        value_5 = ink_first_bytes_byte_set_and(value, self->after_looks.items[op.as.look_begin.look]);
+        value_3 = ink_first_bytes_byte_set_and(value, self->after_looks.items[op.as.look_begin.look]);
       }
-      return value_5;
+      return value_3;
     }
     default:
       return value;
@@ -346,16 +321,6 @@ ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_b
   return INK_FIRST_BYTES_ANYTHING;
 }
 
-static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* table) {
-  ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
-  for (size_t i = 0, count = table->len; i < count; i++) {
-    if (table->items[i] % 2 != 0) {
-      bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_set_bit(i));
-    }
-  }
-  return bits;
-}
-
 static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -363,190 +328,15 @@ static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
   size_t fold_str,
   size_t fold
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_first_bytes_byte_set_t returned = (ink_first_bytes_byte_set_t){0};
-  ink_u32_array_t* codes = self->ir->fold_strs->items[fold_str];
   ink_ir_case_folding_t case_folding = ink_ir_case_fold_of(self->ir, fold);
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
-  ink_u32_array_t* chars = ink_u32_array_new(compiler, scratch);
-  for (size_t i = 0, count = ink_min_usize(codes->len, NK_MAX_FOLD_LEN); i < count; i++) {
-    INK_ASSERT(i <= SIZE_MAX - 1);
-    ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, codes, 0, i + 1);
-    ink_u32_array_t* folding_to =
-      ink_case_folds_folding_to(compiler, scratch, self->case_folds, part, case_fold, charset_mode);
-    for (size_t j = 0; j < folding_to->len; j++) {
-      uint32_t item = folding_to->items[j];
-      ink_u32_array_push(compiler, scratch, chars, item);
-    }
-  }
-  ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, chars);
-  ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, unique->len);
-  for (size_t j = 0; j < mapped->len; j++) {
-    uint32_t item = unique->items[j];
-    mapped->items[j] = (nk_range_t){.first = item, .last = item};
-  }
-  ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, scratch, mapped);
-  returned = ink_first_bytes_first_bytes(self, normalize);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-/**
- * An invalid byte sequence is read as the code 0.
- */
-static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges) {
-  bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (!(utf_8 || self->units || ink_first_bytes_ascii_compatible(self))) {
-    return INK_FIRST_BYTES_ALL_BYTES;
-  }
-  ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){0};
-  if (utf_8) {
-    bytes = ink_first_bytes_utf_8_first_bytes(ranges);
-  } else {
-    bytes = ink_first_bytes_ascii_first_bytes(ranges);
-  }
-  bool invalid = false;
-  for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t item = ranges->items[i];
-    if (item.first == 0) {
-      invalid = true;
-      break;
-    }
-  }
-  return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_bytes_byte_range(0x80, 0xFF)) : bytes;
-}
-
-static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self) {
-  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-}
-
-static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges) {
-  ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
-  uint32_t low = 0;
-  uint32_t high = 0;
-  bool found = false;
-  for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t range = ranges->items[i];
-    if (range.first > INK_FIRST_BYTES_MAX_UTF_8_CODE) {
-      continue;
-    }
-    uint32_t first = ink_first_bytes_lead_byte(range.first);
-    uint32_t last = ink_first_bytes_lead_byte(ink_min_u32(range.last, INK_FIRST_BYTES_MAX_UTF_8_CODE));
-    if (found && first >= low && first <= (int64_t)high + 1) {
-      high = ink_max_u32(high, last);
-    } else {
-      if (found) {
-        bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_run(low, high));
-      }
-      low = first;
-      high = last;
-      found = true;
-    }
-  }
-  if (found) {
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_run(low, high));
-  }
-  return bits;
-}
-
-static uint32_t ink_first_bytes_lead_byte(uint32_t code) {
-  if (code <= 0x7F) {
-    return code;
-  }
-  if (code <= 0x7FF) {
-    return 0xC0 | (code >> 6);
-  }
-  if (code <= 0xFFFF) {
-    return 0xE0 | (code >> 12);
-  }
-  return 0xF0 | (code >> 18);
-}
-
-/**
- * No character begins with a byte between ASCII and the lead bytes.
- */
-static ink_first_bytes_byte_set_t ink_first_bytes_lead_run(uint32_t low, uint32_t high) {
-  if (high <= 0x7F || low >= INK_FIRST_BYTES_MIN_LEAD_BYTE) {
-    return ink_first_bytes_byte_range(low, high);
-  }
-  return ink_first_bytes_byte_set_or(
-    ink_first_bytes_byte_range(low, 0x7F),
-    ink_first_bytes_byte_range(INK_FIRST_BYTES_MIN_LEAD_BYTE, high)
-  );
-}
-
-/**
- * Any character out of ASCII begins with a byte out of it.
- */
-static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges) {
-  ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
-  for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t range = ranges->items[i];
-    if (range.first <= 0x7F) {
-      bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_range(range.first, ink_min_u32(range.last, 0x7F)));
-    }
-  }
-  ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){0};
-  bool found = false;
-  for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t item = ranges->items[i];
-    if (item.last > 0x7F) {
-      found = true;
-      break;
-    }
-  }
-  if (found) {
-    value = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_range(0x80, 0xFF));
-  } else {
-    value = bits;
-  }
-  return value;
-}
-
-static ink_first_bytes_byte_set_t ink_first_bytes_unit_bits(ink_first_bytes_t* self, ink_u8_array_t* str) {
-  size_t size = 2;
-  bool big = false;
-  switch (self->enc->scheme) {
-    case NK_SCHEME_UTF_16BE:
-    case NK_SCHEME_WTF_16BE:
-      big = true;
-      break;
-    case NK_SCHEME_UTF_32LE:
-      size = 4;
-      break;
-    case NK_SCHEME_UTF_32BE:
-      size = 4;
-      big = true;
-      break;
-    default:
-      break;
-  }
-  if (str->len < size) {
-    return ink_first_bytes_byte_range(0x80, 0xFF);
-  }
-  uint32_t code = 0;
-  for (size_t i = 0; i < size; i++) {
-    size_t value = 0;
-    if (big) {
-      value = i;
-    } else {
-      INK_ASSERT(size >= 1);
-      INK_ASSERT(size - 1 >= i);
-      value = size - 1 - i;
-    }
-    INK_ASSERT((int64_t)code * 256 + str->items[value] <= UINT32_MAX);
-    code = (uint32_t)((int64_t)code * 256 + str->items[value]);
-  }
-  return code < 0x80 ? ink_first_bytes_byte_set_bit(code) : ink_first_bytes_byte_range(0x80, 0xFF);
-}
-
-static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last) {
-  INK_ASSERT(255 - (int64_t)last >= 0);
-  INK_ASSERT(256 - (int64_t)first >= 0);
-  return ink_first_bytes_byte_set_xor(
-    ink_first_bytes_byte_set_shift_right(INK_FIRST_BYTES_ALL_BYTES, (size_t)(255 - (int64_t)last)),
-    ink_first_bytes_byte_set_shift_right(INK_FIRST_BYTES_ALL_BYTES, (size_t)(256 - (int64_t)first))
+  return ink_first_byte_sets_fold_str(
+    compiler,
+    arena,
+    self->bits,
+    self->ir->fold_strs->items[fold_str],
+    charset_mode,
+    case_fold
   );
 }

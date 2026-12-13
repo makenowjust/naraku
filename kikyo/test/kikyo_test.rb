@@ -607,13 +607,29 @@ class KikyoTest < Minitest::Test
     assert_includes c, <<~C
       nk_range_t item = ranges->items[i];
           INK_ASSERT((int64_t)item.last + 1 <= UINT32_MAX);
-          ink_range_array_push(
-            compiler,
-            arena,
-            result,
-            (nk_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)}
-          );
+          ink_range_array_room(compiler, arena, result);
+          result->items[result->len] = (nk_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)};
+          result->len++;
     C
+  end
+
+  def test_a_struct_pushed_in_place
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize]\n")
+      #: (Array[span] spans, usize low) -> void
+      def add(spans, low)
+        spans << [low, spans.size]
+        spans << [low, last_high(spans)]
+      end
+
+      #: (Array[span] spans) -> usize
+      def last_high(spans) = spans.empty? ? 0 : spans.last[1]
+    RUBY
+    assert_includes c, <<~C
+      ink_sample_span_array_room(compiler, arena, spans);
+        spans->items[spans->len] = (ink_sample_span_t){.low = low, .high = spans->len};
+        spans->len++;
+    C
+    assert_includes c, "    spans,\n    (ink_sample_span_t){.low = low, .high = ink_sample_last_high(spans)}\n  );\n"
   end
 
   def test_raise_of_an_error_of_the_c_api
@@ -1559,15 +1575,15 @@ class KikyoTest < Minitest::Test
                        "ranges_of_the_first_set->len > 10 ||\n    ranges_of_the_second_set->len > 10\n  ) {\n"
   end
 
-  def test_a_compound_literal_too_long_for_its_line_as_an_argument
+  def test_a_compound_literal_too_long_for_its_line
     _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
       #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
       def add(spans, lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last)
         spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
       end
     RUBY
-    assert_includes c, "    spans,\n    (ink_sample_span_t){\n      .low = lowest_code_of_the_span_that_is_read_first,\n      " \
-                       ".high = highest_code_of_the_span_that_is_read_last,\n    }\n  );\n"
+    assert_includes c, "  spans->items[spans->len] = (ink_sample_span_t){\n    .low = lowest_code_of_the_span_that_is_read_first,\n    " \
+                       ".high = highest_code_of_the_span_that_is_read_last,\n  };\n"
   end
 
   def test_errors_of_unions

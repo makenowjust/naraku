@@ -84,6 +84,7 @@ Kikyo allocates each object in the arena that the caller passes if the object ma
 
 An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and no stage gives it out; reading the variable gives its address.
 A method takes a Struct or a Data that it does not assign as a `const` pointer.
+A push of a Struct or a Data made of reads and arithmetic makes room in the array first and writes the item in its slot.
 `map` and `Array.new(n) { ... }` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
 A set of bits given to an array of `uint64_t` of the C API is passed as its words.
 

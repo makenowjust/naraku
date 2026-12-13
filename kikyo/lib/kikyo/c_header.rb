@@ -238,6 +238,7 @@ module Kikyo
           when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
           when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
+          when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
           # `include?` of elements compared by a function is written after that function.
           when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
@@ -256,6 +257,7 @@ module Kikyo
       all_types.grep(Types::Array).each do |type|
         array_new(out, type)
         array_push(out, type)
+        array_room(out, type) if used[type].include?(:room)
         array_dup(out, type) if used[type].include?(:dup)
         array_concat(out, type) if used[type].include?(:concat)
         array_slice(out, type) if used[type].include?(:slice)
@@ -355,6 +357,24 @@ module Kikyo
         end
         out.line('}')
         out.line('array->items[array->len++] = item;')
+      end
+      out.line('}')
+    end
+
+    def array_room(out, type)
+      elem = Types.c_value(type.elem)
+      out.line
+      out.doc(['Makes room for one more item at the end of `array`.'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array")]
+      out.function_head('static inline void', Call.new(array_fn(type, :room), params), ' {')
+      out.indented do
+        out.line('if (array->len == array->cap) {')
+        out.indented do
+          out.line('void* items = array->items;')
+          call_line(out, '', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
+          out.line("array->items = (#{elem}*)items;")
+        end
+        out.line('}')
       end
       out.line('}')
     end

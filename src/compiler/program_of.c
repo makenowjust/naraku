@@ -330,10 +330,24 @@ static ink_program_desc_t lower(
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  ink_pipeline_settings_t settings
+  ink_pipeline_settings_t settings,
+  const ink_compile_options_t* options
 ) {
+  ink_bool_array_t* inlined =
+    options->no_tree_lowering ? NULL : ink_pipeline_tree_lowering_calls(compiler, arena, tree, &settings);
   ink_pipeline_lowered_t lowered =
-    ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
+    inlined != NULL
+      ? ink_pipeline_compile_tree(
+          compiler,
+          arena,
+          tree,
+          enc,
+          encoding_cache,
+          parser->num_capture_groups,
+          &settings,
+          inlined
+        )
+      : ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
   return desc_of(compiler, arena, lowered);
 }
 
@@ -358,7 +372,16 @@ ink_program_desc_t ink_lower(
   const ink_compile_options_t* options
 ) {
   ink_tree_t* tree = checked_tree_of(compiler, parser, root, enc, encoding_cache);
-  return lower(compiler, &compiler->arenas[0], parser, tree, enc, encoding_cache, settings_of(parser, options, false));
+  return lower(
+    compiler,
+    &compiler->arenas[0],
+    parser,
+    tree,
+    enc,
+    encoding_cache,
+    settings_of(parser, options, false),
+    options
+  );
 }
 
 nk_program_t* ink_program_of_tree(
@@ -370,7 +393,7 @@ nk_program_t* ink_program_of_tree(
   const ink_compile_options_t* options
 ) {
   ink_pipeline_settings_t settings = settings_of(parser, options, true);
-  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], parser, tree, enc, encoding_cache, settings);
+  ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], parser, tree, enc, encoding_cache, settings, options);
   nk_match_limits_t match_limits = match_limits_of(parser, options);
   nk_match_options_t match_options = match_options_of(parser, options);
   desc.no_backtrack = settings.no_backtrack;

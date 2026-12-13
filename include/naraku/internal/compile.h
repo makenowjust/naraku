@@ -26,6 +26,8 @@ typedef struct {
   const nk_match_options_t* match_options;
   bool no_backtrack;
   bool must_be_memoizable;
+  /** A fast compile through the IR of each pattern, for the tests. */
+  bool no_tree_lowering;
 } ink_compile_options_t;
 
 /**

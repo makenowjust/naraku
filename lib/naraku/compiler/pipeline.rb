@@ -141,13 +141,47 @@ module Naraku
         memo = [[], [], false] #: Lowering::memoization
         prefilter = Prefilter.none
         unless first_bytes.nil?
-          first_units = nil #: FirstBytes?
-          first_units = FirstBytes.new(ir, enc, encoding_cache, true) if FirstBytes.units?(enc)
-          prefilter = Prefilter.of_first_bytes(ir, first_bytes, first_units)
+          units = FirstBytes.units?(enc)
+          first_unit = units ? FirstBytes.new(ir, enc, encoding_cache, true)[0] : 0 #: FirstBytes::byte_set
+          prefilter = Prefilter.of_first_bytes(ir, first_bytes[0], units, first_unit)
         end
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
                     false, prefilter, nil, false, nil, true, lowering.num_places)
+      end
+
+      # The calls that `compile_tree` expands, or `nil` if the pattern is
+      # compiled by `compile`.
+      #
+      #: (Tree tree, Settings settings) -> Array[bool]?
+      def tree_lowering_calls(tree, settings)
+        return nil unless fast_compile?(settings) && settings.optimize
+
+        TreeLowering.calls_of(tree)
+      end
+
+      # `compile` of a fast compile without the IR, for `inlined` of
+      # `tree_lowering_calls`.
+      #
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings,
+      #   Array[bool] inlined) -> Lowered
+      def compile_tree(tree, enc, encoding_cache, num_captures, settings, inlined)
+        lowered = lower_tree(tree, enc, encoding_cache, num_captures, inlined)
+        check_parts(lowered, settings)
+        check_execution_settings(lowered, settings)
+        lowered
+      end
+
+      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Array[bool] inlined)
+      #   -> Lowered
+      def lower_tree(tree, enc, encoding_cache, num_captures, inlined)
+        lowering = TreeLowering.new(tree, enc, encoding_cache, inlined)
+        lowering.lower(num_captures)
+        ir = lowering.ir
+        memo = [[], [], false] #: Lowering::memoization
+        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
+                    lowering.repeat_exits, ir.num_atomics, ir.num_looks, 0, ir.num_captures, memo, false,
+                    lowering.prefilter, nil, false, nil, true, lowering.num_places)
       end
 
       #: (Lowered lowered, Settings settings) -> void

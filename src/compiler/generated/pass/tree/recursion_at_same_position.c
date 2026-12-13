@@ -317,12 +317,10 @@ static void ink_recursion_at_same_position_add_calls(
     ink_tree_node_t node = nodes->items[index];
     switch (node.type) {
       case NK_NODE_TYPE_CALL:
-        ink_recursion_at_same_position_edge_array_push(
-          compiler,
-          arena,
-          edges,
-          (ink_recursion_at_same_position_edge_t){.from = from, .call = index, .dir = dir, .reading = reading}
-        );
+        ink_recursion_at_same_position_edge_array_room(compiler, arena, edges);
+        edges->items[edges->len] =
+          (ink_recursion_at_same_position_edge_t){.from = from, .call = index, .dir = dir, .reading = reading};
+        edges->len++;
         break;
       case NK_NODE_TYPE_ASSERTION:
         switch (node.assertion_type) {
@@ -442,12 +440,10 @@ static void ink_recursion_at_same_position_add_children(
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
   while (child < nodes->items[index].subtree_end) {
-    ink_recursion_at_same_position_visit_array_push(
-      compiler,
-      arena,
-      pending,
-      (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = *reading}
-    );
+    ink_recursion_at_same_position_visit_array_room(compiler, arena, pending);
+    pending->items[pending->len] =
+      (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = *reading};
+    pending->len++;
     child = nodes->items[child].subtree_end;
   }
 }
@@ -538,12 +534,9 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
         continue;
       }
       visited->items[target] = true;
-      ink_recursion_at_same_position_cursor_array_push(
-        compiler,
-        scratch,
-        stack,
-        (ink_recursion_at_same_position_cursor_t){.key = target, .next = 0}
-      );
+      ink_recursion_at_same_position_cursor_array_room(compiler, scratch, stack);
+      stack->items[stack->len] = (ink_recursion_at_same_position_cursor_t){.key = target, .next = 0};
+      stack->len++;
     }
   }
   ink_usize_array_t* component = ink_usize_array_new_filled(compiler, arena, num_keys, num_keys);

@@ -21,22 +21,8 @@ static void ink_builder_build_literal(
   size_t i,
   ink_u8_array_t* buf
 );
-static bool ink_builder_folded_from_others(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  uint32_t code,
-  const ink_tree_node_t* node
-);
-static ink_u32_array_t*
-ink_builder_codes_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes);
-static ink_u8_array_t*
-ink_builder_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t code);
-static ink_u8_array_t*
-ink_builder_encode_all(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u32_array_t* codes);
 static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i);
-static nk_scheme_t ink_builder_scheme(ink_builder_t* self);
 static void ink_builder_add_read(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -57,8 +43,6 @@ static void ink_builder_read_fold_str(
   ink_u32_array_t* codes,
   size_t i
 );
-static ink_u8_array_t*
-ink_builder_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_read_sequences(
   ink_compiler_t* compiler,
@@ -77,28 +61,6 @@ static void ink_builder_add_folded_ways(
   size_t i,
   ink_u32_array_t* folded
 );
-static size_t ink_builder_new_trie(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_u32_array_array_t* sequences
-);
-static size_t ink_builder_trie_child(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  size_t node,
-  ink_u8_array_t* unit
-);
-static size_t ink_builder_add_trie_child(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  size_t node,
-  ink_u8_array_t* unit
-);
-static size_t
-ink_builder_add_trie_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* unit);
 static void ink_builder_add_trie_ways(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -144,7 +106,6 @@ static void ink_builder_absence_ranges(
 );
 static void ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
-static ink_u32_array_t* ink_builder_descending(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* nums);
 static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i);
 static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_build_call(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
@@ -244,10 +205,10 @@ void ink_builder_init(
   self->subroutines = (ink_builder_subroutine_array_t){NULL, 0, 0};
   self->subroutine_entries = (ink_usize_array_t){NULL, 0, 0};
   self->subroutine_indices = (ink_builder_subroutine_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  self->trie_units = (ink_u8_array_array_t){NULL, 0, 0};
-  self->trie_children = (ink_usize_array_array_t){NULL, 0, 0};
-  self->trie_terminals = (ink_bool_array_t){NULL, 0, 0};
-  self->trie_indices = (ink_builder_trie_edge_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  ink_tree_reads_t* tree_reads = (ink_tree_reads_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_reads_t));
+  *tree_reads = (ink_tree_reads_t){0};
+  ink_tree_reads_init(compiler, arena, tree_reads, tree, enc, names, folds);
+  self->reads = tree_reads;
 }
 
 ink_ir_t*
@@ -447,7 +408,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       break;
     case NK_NODE_TYPE_CHAR_NAME:
     {
-      ink_u8_array_t* char_name_bytes = ink_builder_char_name_bytes(compiler, scratch, self, i);
+      ink_u8_array_t* char_name_bytes = ink_tree_reads_char_name_bytes(compiler, scratch, self->reads, i);
       ink_builder_build_literal(compiler, arena, self, i, char_name_bytes);
       break;
     }
@@ -567,11 +528,6 @@ ink_builder_children_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builde
   return children;
 }
 
-/**
- * Under `i`, a literal reads the characters whose case foldings, joined,
- * are its case folding; the codes that only their own characters fold to
- * are read as their bytes.
- */
 static void ink_builder_build_literal(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -581,42 +537,11 @@ static void ink_builder_build_literal(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_tree_node_t node = self->tree->nodes->items[i];
-  if (!node.ignore_case) {
+  if (!self->tree->nodes->items[i].ignore_case) {
     ink_builder_read_str(compiler, arena, self, buf);
     goto leave;
   }
-  ink_u32_array_t* folded = ink_u32_array_new(compiler, scratch);
-  ink_u32_array_t* codes_of = ink_builder_codes_of(compiler, scratch, self, buf);
-  for (size_t j = 0; j < codes_of->len; j++) {
-    uint32_t code = codes_of->items[j];
-    ink_u32_array_t* fold =
-      ink_case_folds_fold(compiler, scratch, self->folds, code, node.case_fold, node.charset_mode);
-    for (size_t m = 0; m < fold->len; m++) {
-      uint32_t item = fold->items[m];
-      ink_u32_array_push(compiler, scratch, folded, item);
-    }
-  }
-  ink_u32_array_array_t* parts = ink_u32_array_array_new(compiler, scratch);
-  for (size_t j = 0; j < folded->len; j++) {
-    uint32_t code = folded->items[j];
-    bool either = parts->len == 0;
-    if (!either) {
-      bool folded_from_others =
-        ink_builder_folded_from_others(compiler, arena, self, parts->items[parts->len - 1]->items[0], &node);
-      bool folded_from_others_2 = ink_builder_folded_from_others(compiler, arena, self, code, &node);
-      either = folded_from_others != folded_from_others_2;
-    }
-    if (either) {
-      ink_u32_array_t* array = NULL;
-      array = ink_u32_array_new(compiler, scratch);
-      ink_u32_array_reserve(compiler, scratch, array, 2);
-      ink_u32_array_push(compiler, scratch, array, code);
-      ink_u32_array_array_push(compiler, scratch, parts, array);
-    } else {
-      ink_u32_array_push(compiler, scratch, parts->items[parts->len - 1], code);
-    }
-  }
+  ink_u32_array_array_t* parts = ink_tree_reads_literal_parts(compiler, scratch, self->reads, i, buf);
   for (size_t k = 0, count = parts->len; k < count; k++) {
     ink_u32_array_t* part = NULL;
     if (self->dir == INK_DIRECTION_FORWARD) {
@@ -626,75 +551,16 @@ static void ink_builder_build_literal(
       INK_ASSERT(parts->len - 1 >= k);
       part = parts->items[parts->len - 1 - k];
     }
-    bool folded_from_others_3 = ink_builder_folded_from_others(compiler, arena, self, part->items[0], &node);
-    if (folded_from_others_3) {
+    bool folded_from_others = ink_tree_reads_folded_from_others(compiler, arena, self->reads, part->items[0], i);
+    if (folded_from_others) {
       ink_builder_read_fold_str(compiler, arena, self, part, i);
     } else {
-      ink_u8_array_t* encode_all = ink_builder_encode_all(compiler, scratch, self, part);
+      ink_u8_array_t* encode_all = ink_tree_reads_encode_all(compiler, scratch, self->reads, part);
       ink_builder_read_str(compiler, arena, self, encode_all);
     }
   }
 leave:
   ink_arena_release(scratch, scratch_mark);
-}
-
-static bool ink_builder_folded_from_others(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  uint32_t code,
-  const ink_tree_node_t* node
-) {
-  return ink_case_folds_folded_from_others(compiler, arena, self->folds, code, node->case_fold, node->charset_mode);
-}
-
-static ink_u32_array_t*
-ink_builder_codes_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes) {
-  ink_u32_array_t* codes = ink_u32_array_new(compiler, arena);
-  size_t pos = 0;
-  while (pos < bytes->len) {
-    INK_ASSERT(bytes->len >= pos);
-    size_t length = bytes->len - pos;
-    INK_ASSERT(pos <= bytes->len);
-    INK_ASSERT(length <= bytes->len - pos);
-    nk_char_t char_ = nk_scheme_next(ink_builder_scheme(self), ink_u8_array_at(bytes, pos), length);
-    ink_u32_array_push(compiler, arena, codes, char_.code);
-    INK_ASSERT(pos <= SIZE_MAX - char_.len);
-    pos += char_.len;
-  }
-  return codes;
-}
-
-static ink_u8_array_t*
-ink_builder_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t code) {
-  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
-  ink_u8_array_t* bytes = NULL;
-  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
-  nk_encode_t result = nk_scheme_encode(ink_builder_scheme(self), code, bytes->items, cap);
-  bytes->len = result.written < cap ? result.written : cap;
-  uint8_t status = result.status;
-  if (status != NK_ENCODE_OK) {
-    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
-  }
-  return bytes;
-}
-
-static ink_u8_array_t*
-ink_builder_encode_all(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u32_array_t* codes) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
-  for (size_t i = 0; i < codes->len; i++) {
-    uint32_t code = codes->items[i];
-    ink_u8_array_t* char_ = ink_builder_encode(compiler, scratch, self, code);
-    for (size_t item = 0, count = char_->len; item < count; item++) {
-      ink_u8_array_push(compiler, scratch, bytes, char_->items[item]);
-    }
-  }
-  returned = ink_u8_array_dup(compiler, arena, bytes);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
 }
 
 static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
@@ -709,10 +575,6 @@ static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, 
 
 static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i) {
   return self->tree->nodes->items[i].charset_mode;
-}
-
-static nk_scheme_t ink_builder_scheme(ink_builder_t* self) {
-  return self->enc->scheme;
 }
 
 static void ink_builder_add_read(
@@ -782,29 +644,6 @@ static void ink_builder_read_fold_str(
   );
 }
 
-static ink_u8_array_t*
-ink_builder_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  ink_tree_node_t node = self->tree->nodes->items[i];
-  ink_tree_class_expr_t expr = self->tree->exprs->items[node.expr];
-  ink_names_char_name_t char_name = ink_names_char_name(
-    compiler,
-    scratch,
-    self->names,
-    expr.name,
-    expr.name_offset,
-    expr.name_length,
-    node.charset_mode,
-    node.string_escapes
-  );
-  ink_u32_array_t* codes = char_name.codes;
-  returned = ink_builder_encode_all(compiler, arena, self, codes);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
 /**
  * Without `(*class_sets)`, a set reads a character before its sequences,
  * the shorter first; under it, the longer first. Neither is atomic.
@@ -868,7 +707,8 @@ static void ink_builder_read_sequences(
       ink_builder_add_folded_ways(compiler, arena, self, others, i, item);
     }
   } else {
-    size_t new_trie = ink_builder_new_trie(compiler, arena, self, nonempty);
+    size_t new_trie =
+      ink_tree_reads_new_trie(compiler, arena, self->reads, nonempty, self->dir == INK_DIRECTION_FORWARD);
     ink_builder_add_trie_ways(compiler, arena, self, others, new_trie, shorter_first);
   }
   ink_builder_task_array_t* ways = ink_builder_task_array_new(compiler, scratch);
@@ -915,26 +755,13 @@ static void ink_builder_add_folded_ways(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_tree_node_t node = self->tree->nodes->items[i];
-  size_t n = 1;
-  while (n < folded->len) {
-    ink_u32_array_t* first = NULL;
-    if (self->dir == INK_DIRECTION_FORWARD) {
-      first = ink_u32_array_slice(compiler, scratch, folded, 0, n);
-    } else {
-      INK_ASSERT(folded->len >= n);
-      first = ink_u32_array_slice(compiler, scratch, folded, folded->len - n, n);
-    }
-    ink_u32_array_t* rest = NULL;
-    if (self->dir == INK_DIRECTION_FORWARD) {
-      INK_ASSERT(folded->len >= n);
-      rest = ink_u32_array_slice(compiler, arena, folded, n, folded->len - n);
-    } else {
-      INK_ASSERT(folded->len >= n);
-      rest = ink_u32_array_slice(compiler, arena, folded, 0, folded->len - n);
-    }
-    ink_u32_array_t* chars =
-      ink_case_folds_folding_to(compiler, scratch, self->folds, first, node.case_fold, node.charset_mode);
+  bool forward = self->dir == INK_DIRECTION_FORWARD;
+  ink_u32_array_array_t* folded_firsts =
+    ink_tree_reads_folded_firsts(compiler, scratch, self->reads, i, folded, forward);
+  for (size_t k = 0; k < folded_firsts->len; k++) {
+    ink_u32_array_t* chars = folded_firsts->items[k];
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    ink_u32_array_t* rest = ink_tree_reads_folded_rest(compiler, arena, folded, k + 1, forward);
     if (chars->len != 0) {
       ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, chars->len);
       for (size_t j = 0; j < mapped->len; j++) {
@@ -954,104 +781,10 @@ static void ink_builder_add_folded_ways(
         }
       );
     }
-    INK_ASSERT(n <= SIZE_MAX - 1);
-    n += 1;
   }
   ink_arena_release(scratch, scratch_mark);
 }
 
-static size_t ink_builder_new_trie(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_u32_array_array_t* sequences
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = 0;
-  ink_u8_array_t* array = ink_u8_array_new(compiler, arena);
-  size_t root = ink_builder_add_trie_node(compiler, arena, self, array);
-  for (size_t i = 0; i < sequences->len; i++) {
-    ink_u32_array_t* codes = sequences->items[i];
-    size_t node = root;
-    size_t k = 0;
-    while (k < codes->len) {
-      uint32_t value = 0;
-      if (self->dir == INK_DIRECTION_FORWARD) {
-        value = codes->items[k];
-      } else {
-        INK_ASSERT(codes->len >= 1);
-        INK_ASSERT(codes->len - 1 >= k);
-        value = codes->items[codes->len - 1 - k];
-      }
-      ink_u8_array_t* char_ = ink_builder_encode(compiler, arena, self, value);
-      if (self->dir == INK_DIRECTION_FORWARD) {
-        for (size_t b = 0, count = char_->len; b < count; b++) {
-          ink_u8_array_t* unit = NULL;
-          unit = ink_u8_array_new(compiler, scratch);
-          ink_u8_array_reserve(compiler, scratch, unit, 2);
-          ink_u8_array_push(compiler, scratch, unit, char_->items[b]);
-          ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, unit);
-          node = ink_builder_trie_child(compiler, arena, self, node, copy);
-        }
-      } else {
-        node = ink_builder_trie_child(compiler, arena, self, node, char_);
-      }
-      INK_ASSERT(k <= SIZE_MAX - 1);
-      k += 1;
-    }
-    self->trie_terminals.items[node] = true;
-  }
-  returned = root;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-static size_t ink_builder_trie_child(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  size_t node,
-  ink_u8_array_t* unit
-) {
-  ink_builder_trie_edge_t key = (ink_builder_trie_edge_t){.node = node, .unit = unit};
-  size_t cached = 0;
-  uint64_t hash;
-  size_t index = ink_builder_trie_edge_to_usize_map_find(&self->trie_indices, key, &hash);
-  if (index < self->trie_indices.len) {
-    cached = self->trie_indices.entries[index].value;
-  } else {
-    cached = ink_builder_add_trie_child(compiler, arena, self, node, unit);
-    ink_builder_trie_edge_to_usize_map_put_with_hash(compiler, arena, &self->trie_indices, key, hash, cached);
-  }
-  return cached;
-}
-
-static size_t ink_builder_add_trie_child(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  size_t node,
-  ink_u8_array_t* unit
-) {
-  size_t child = ink_builder_add_trie_node(compiler, arena, self, unit);
-  ink_usize_array_push(compiler, arena, self->trie_children.items[node], child);
-  return child;
-}
-
-static size_t
-ink_builder_add_trie_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* unit) {
-  ink_u8_array_array_push(compiler, arena, &self->trie_units, unit);
-  ink_usize_array_t* array = ink_usize_array_new(compiler, arena);
-  ink_usize_array_array_push(compiler, arena, &self->trie_children, array);
-  ink_bool_array_push(compiler, arena, &self->trie_terminals, false);
-  INK_ASSERT(self->trie_units.len >= 1);
-  return self->trie_units.len - 1;
-}
-
-/**
- * The ways from a node read different units, so at most one can match.
- */
 static void ink_builder_add_trie_ways(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -1060,36 +793,11 @@ static void ink_builder_add_trie_ways(
   size_t node,
   bool shorter_first
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* array = self->trie_children.items[node];
-  for (size_t i = 0; i < array->len; i++) {
-    size_t first = array->items[i];
-    ink_usize_array_t* path = NULL;
-    path = ink_usize_array_new(compiler, scratch);
-    ink_usize_array_reserve(compiler, scratch, path, 2);
-    ink_usize_array_push(compiler, scratch, path, first);
-    size_t child = first;
-    while (self->trie_children.items[child]->len == 1 && !self->trie_terminals.items[child]) {
-      child = self->trie_children.items[child]->items[0];
-      ink_usize_array_push(compiler, scratch, path, child);
-    }
-    ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
-    for (size_t k = 0, count = path->len; k < count; k++) {
-      size_t value = 0;
-      if (self->dir == INK_DIRECTION_FORWARD) {
-        value = k;
-      } else {
-        INK_ASSERT(path->len >= 1);
-        INK_ASSERT(path->len - 1 >= k);
-        value = path->len - 1 - k;
-      }
-      ink_u8_array_t* unit = self->trie_units.items[path->items[value]];
-      for (size_t item = 0, count_2 = unit->len; item < count_2; item++) {
-        ink_u8_array_push(compiler, scratch, bytes, unit->items[item]);
-      }
-    }
-    ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, bytes);
+  ink_tree_reads_trie_way_array_t* trie_ways =
+    ink_tree_reads_trie_ways(compiler, arena, self->reads, node, self->dir == INK_DIRECTION_FORWARD);
+  for (size_t i = 0; i < trie_ways->len; i++) {
+    size_t child = trie_ways->items[i].node;
+    ink_u8_array_t* bytes = trie_ways->items[i].bytes;
     ink_builder_task_array_push(
       compiler,
       arena,
@@ -1097,12 +805,11 @@ static void ink_builder_add_trie_ways(
       (ink_builder_task_t){
         .tag = INK_BUILDER_TASK_READ_TRIE,
         .as.read_trie.trie = child,
-        .as.read_trie.bytes = copy,
+        .as.read_trie.bytes = bytes,
         .as.read_trie.shorter_first = shorter_first,
       }
     );
   }
-  ink_arena_release(scratch, scratch_mark);
 }
 
 static void ink_builder_read_trie(
@@ -1117,7 +824,7 @@ static void ink_builder_read_trie(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_builder_read_str(compiler, arena, self, bytes);
   ink_builder_task_array_t* ways = ink_builder_task_array_new(compiler, scratch);
-  bool terminal = self->trie_terminals.items[trie];
+  bool terminal = ink_tree_reads_trie_terminal(self->reads, trie);
   if (terminal && shorter_first) {
     ink_builder_task_array_push(compiler, scratch, ways, (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_NOTHING});
   }
@@ -1135,47 +842,25 @@ static void ink_builder_read_trie(
 static void ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* array = NULL;
-  array = ink_u32_array_new(compiler, scratch);
-  ink_u32_array_reserve(compiler, scratch, array, 2);
-  ink_u32_array_push(compiler, scratch, array, 0x0D);
-  ink_u32_array_push(compiler, scratch, array, 0x0A);
-  ink_u8_array_t* crlf = ink_builder_encode_all(compiler, arena, self, array);
-  ink_u32_array_t* codes = NULL;
-  codes = ink_u32_array_new(compiler, scratch);
-  ink_u32_array_reserve(compiler, scratch, codes, 4);
-  ink_u32_array_push(compiler, scratch, codes, 0x0A);
-  ink_u32_array_push(compiler, scratch, codes, 0x0B);
-  ink_u32_array_push(compiler, scratch, codes, 0x0C);
-  ink_u32_array_push(compiler, scratch, codes, 0x0D);
-  if ((nk_scheme_info(ink_builder_scheme(self))->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
-    ink_u32_array_push(compiler, scratch, codes, 0x85);
-    ink_u32_array_push(compiler, scratch, codes, 0x2028);
-    ink_u32_array_push(compiler, scratch, codes, 0x2029);
-  }
-  ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, codes->len);
-  for (size_t i = 0; i < mapped->len; i++) {
-    uint32_t item = codes->items[i];
-    mapped->items[i] = (nk_range_t){.first = item, .last = item};
-  }
-  ink_range_array_t* newlines = ink_code_ranges_normalize(compiler, arena, mapped);
   ink_builder_begin_atomic(compiler, arena, self);
-  ink_builder_task_array_t* array_2 = NULL;
-  array_2 = ink_builder_task_array_new(compiler, scratch);
-  ink_builder_task_array_reserve(compiler, scratch, array_2, 2);
+  ink_builder_task_array_t* array = NULL;
+  array = ink_builder_task_array_new(compiler, scratch);
+  ink_builder_task_array_reserve(compiler, scratch, array, 2);
+  ink_u8_array_t* crlf = ink_tree_reads_crlf(compiler, arena, self->reads);
   ink_builder_task_array_push(
     compiler,
     scratch,
-    array_2,
+    array,
     (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_STR, .as.read_str.bytes = crlf}
   );
+  ink_range_array_t* newlines = ink_tree_reads_newlines(compiler, arena, self->reads);
   ink_builder_task_array_push(
     compiler,
     scratch,
-    array_2,
+    array,
     (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = newlines}
   );
-  ink_builder_push_ways(compiler, arena, self, array_2);
+  ink_builder_push_ways(compiler, arena, self, array);
   ink_arena_release(scratch, scratch_mark);
 }
 
@@ -1590,12 +1275,10 @@ static void ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* are
   );
   size_t x = ink_ir_new_block(compiler, arena, self->ir);
   size_t step = ink_ir_new_block(compiler, arena, self->ir);
-  ink_ir_shortest_match_contents_array_push(
-    compiler,
-    arena,
-    &self->ir->shortest_match_contents,
-    (ink_ir_shortest_match_contents_t){.entry = x, .backward = self->dir == INK_DIRECTION_BACKWARD}
-  );
+  ink_ir_shortest_match_contents_array_room(compiler, arena, &self->ir->shortest_match_contents);
+  self->ir->shortest_match_contents.items[self->ir->shortest_match_contents.len] =
+    (ink_ir_shortest_match_contents_t){.entry = x, .backward = self->dir == INK_DIRECTION_BACKWARD};
+  self->ir->shortest_match_contents.len++;
   ink_ir_add_op(
     compiler,
     arena,
@@ -1746,7 +1429,7 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t fold = 0;
   ink_tree_node_t node = self->tree->nodes->items[i];
-  ink_u32_array_t* descending = ink_builder_descending(compiler, scratch, node.capture_nums);
+  ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, node.capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
   if (node.has_depth) {
     uint32_t level = ink_builder_level_of(self, i);
@@ -1816,42 +1499,6 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
 }
 
 /**
- * Compares two items by the key of the block of `sort_by` in `descending`.
- */
-static inline int ink_builder_descending_block(const uint32_t* left, const uint32_t* right, const void* context) {
-  (void)context;
-  uint32_t item_left = *left;
-  uint32_t item_right = *right;
-  uint32_t key_left = item_left;
-  uint32_t key_right = item_right;
-  return (key_left > key_right) - (key_left < key_right);
-}
-
-#define INK_SORT_NAME ink_builder_descending_block_sort
-#define INK_SORT_ITEM uint32_t
-#define INK_SORT_CONTEXT const void*
-#define INK_SORT_COMPARE ink_builder_descending_block
-#include <naraku/internal/compiler_sort.h>
-
-static ink_u32_array_t* ink_builder_descending(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* nums) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* returned = NULL;
-  ink_u32_array_t* sorted = NULL;
-  sorted = ink_u32_array_dup(compiler, scratch, nums);
-  ink_builder_descending_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
-  ink_u32_array_t* result = ink_u32_array_new(compiler, arena);
-  for (size_t item = 0, count = sorted->len; item < count; item++) {
-    INK_ASSERT(sorted->len >= 1);
-    INK_ASSERT(sorted->len - 1 >= item);
-    ink_u32_array_push(compiler, arena, result, sorted->items[sorted->len - 1 - item]);
-  }
-  returned = result;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-/**
  * In two's complement.
  */
 static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i) {
@@ -1873,7 +1520,7 @@ static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t*
   ink_tree_node_t node = self->tree->nodes->items[i];
   size_t yes = ink_ir_new_block(compiler, arena, self->ir);
   size_t check = self->block;
-  ink_u32_array_t* descending = ink_builder_descending(compiler, scratch, node.capture_nums);
+  ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, node.capture_nums);
   for (size_t j = 0; j < descending->len; j++) {
     uint32_t num = descending->items[j];
     size_t following = ink_ir_new_block(compiler, arena, self->ir);

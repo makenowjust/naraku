@@ -158,12 +158,9 @@ size_t ink_ir_new_region(
   size_t parent,
   size_t entry
 ) {
-  ink_ir_region_array_push(
-    compiler,
-    arena,
-    &self->regions,
-    (ink_ir_region_t){.kind = kind, .parent = parent, .entry = entry}
-  );
+  ink_ir_region_array_room(compiler, arena, &self->regions);
+  self->regions.items[self->regions.len] = (ink_ir_region_t){.kind = kind, .parent = parent, .entry = entry};
+  self->regions.len++;
   INK_ASSERT(self->regions.len >= 1);
   return self->regions.len - 1;
 }
@@ -281,7 +278,9 @@ void ink_ir_note_builtin(
   if (either) {
     return;
   }
-  ink_ir_builtin_set_array_push(compiler, arena, &self->builtin_sets, (ink_ir_builtin_set_t){.set = set, .key = key});
+  ink_ir_builtin_set_array_room(compiler, arena, &self->builtin_sets);
+  self->builtin_sets.items[self->builtin_sets.len] = (ink_ir_builtin_set_t){.set = set, .key = key};
+  self->builtin_sets.len++;
 }
 
 uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set) {
@@ -320,12 +319,10 @@ size_t ink_ir_new_repeat(
   bool checks_empty,
   bool sets_groups
 ) {
-  ink_ir_repetition_array_push(
-    compiler,
-    arena,
-    self->repeats,
-    (ink_ir_repetition_t){.min = min, .max = max, .checks_empty = checks_empty}
-  );
+  ink_ir_repetition_array_room(compiler, arena, self->repeats);
+  self->repeats->items[self->repeats->len] =
+    (ink_ir_repetition_t){.min = min, .max = max, .checks_empty = checks_empty};
+  self->repeats->len++;
   ink_bool_array_push(compiler, arena, &self->repeat_sets_groups, sets_groups);
   INK_ASSERT(self->repeats->len >= 1);
   return self->repeats->len - 1;
@@ -346,12 +343,10 @@ size_t ink_ir_new_look(
   bool sets_groups,
   bool backward
 ) {
-  ink_ir_look_array_push(
-    compiler,
-    arena,
-    &self->looks,
-    (ink_ir_look_t){.positive = positive, .sets_groups = sets_groups, .backward = backward}
-  );
+  ink_ir_look_array_room(compiler, arena, &self->looks);
+  self->looks.items[self->looks.len] =
+    (ink_ir_look_t){.positive = positive, .sets_groups = sets_groups, .backward = backward};
+  self->looks.len++;
   INK_ASSERT(self->num_looks <= SIZE_MAX - 1);
   self->num_looks += 1;
   INK_ASSERT(self->num_looks >= 1);

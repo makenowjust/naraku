@@ -1487,12 +1487,9 @@ static ink_usize_array_t* ink_lengths_postorder(
         continue;
       }
       seen->items[succ] = true;
-      ink_lengths_frame_array_push(
-        compiler,
-        scratch,
-        stack,
-        (ink_lengths_frame_t){.node = succ, .at = starts->items[succ]}
-      );
+      ink_lengths_frame_array_room(compiler, scratch, stack);
+      stack->items[stack->len] = (ink_lengths_frame_t){.node = succ, .at = starts->items[succ]};
+      stack->len++;
     } else {
       ink_usize_array_push(compiler, arena, order, node);
       INK_ASSERT(stack->len > 0);

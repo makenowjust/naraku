@@ -10,6 +10,7 @@ module CompilerTranslation
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
     lib/naraku/compiler/tree.rb
+    lib/naraku/compiler/tree_reads.rb
     lib/naraku/compiler/char_sets.rb
     lib/naraku/compiler/class_set.rb
     lib/naraku/compiler/pass/tree/nullable.rb
@@ -20,12 +21,14 @@ module CompilerTranslation
     lib/naraku/compiler/ir.rb
     lib/naraku/compiler/pass/build.rb
     lib/naraku/compiler/pass/ir/alphabet.rb
+    lib/naraku/compiler/first_byte_sets.rb
     lib/naraku/compiler/pass/ir/first_bytes.rb
     lib/naraku/compiler/pass/ir/lengths.rb
     lib/naraku/compiler/pass/ir/automaton.rb
     lib/naraku/compiler/pass/ir/prefilter.rb
     lib/naraku/compiler/pass/ir/memo_locations.rb
     lib/naraku/compiler/pass/lower.rb
+    lib/naraku/compiler/pass/lower_tree.rb
     lib/naraku/compiler/pipeline.rb
   ].freeze
 
