@@ -14,8 +14,6 @@ module Naraku
 
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
 
-    def self.array_with_capacity(_capacity) = [] # :nodoc:
-
     # :call-seq:
     #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, **options) -> Naraku::Program
     #
@@ -183,6 +181,7 @@ module Naraku
   end
 end
 
+require_relative 'compiler/runtime'
 require_relative 'compiler/code_ranges'
 require_relative 'compiler/names'
 require_relative 'compiler/case_folds'

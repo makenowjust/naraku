@@ -37,6 +37,9 @@ The types are written as RBS inline annotations.
 | Instance variable | `# @rbs @nodes: Array[Node]`, or `attr_reader :x #: T` |
 | Type alias | `type NAME = TYPE` in a `# @rbs!` block |
 | Not translated | `# @rbs skip` before a method, constant or class |
+| C of a method | `# @rbs %a{kikyo:c: ink_tree_of}` before `#:`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` (`# @rbs %a{kikyo:c: ink_{T}_array_new_capacity}` with `#: [T] (usize capacity) -> Array[T]`) |
+
+A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
 
 The available types are:
 
@@ -86,7 +89,7 @@ An instance has an Array, a String, a Hash or a Set of an instance variable in i
 A method takes a Struct or a Data that it does not assign as a `const` pointer.
 A push of a Struct or a Data made of reads and arithmetic makes room in the array first and writes the item in its slot.
 `map`, `Array.new(n) { ... }` and `flatten` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
-`Compiler.array_with_capacity(n)`, which is `[]` in Ruby, makes an empty array with room for `n` items.
+`ink_{T}_array_new_capacity(compiler, arena, n)` makes an empty array with room for `n` items.
 A set of bits given to an array of `uint64_t` of the C API is passed as its words.
 
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.

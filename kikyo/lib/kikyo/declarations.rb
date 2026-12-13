@@ -10,6 +10,11 @@ require_relative 'types'
 
 module Kikyo
   class SourceFile
+    # RBS reads no `%a{...}` alone on an `# @rbs` line, and ends one at its first `}`.
+    LINE_ANNOTATION = /\A#\s*@rbs\s+%a\{(?<text>.*)\}\s*\z/
+
+    LineAnnotation = Data.define(:string, :line)
+
     attr_reader :path, :source, :prism, :comments, :buffer
 
     def initialize(path, source)
@@ -48,8 +53,13 @@ module Kikyo
     def signature?(block) = block.comments.first.location.slice.match?(/\A#\s*@rbs!\s*\z/)
 
     def annotations(block)
-      found = []
-      block.each_paragraph([]) do |paragraph|
+      lines, comments = block.comments.partition { it.location.slice.match?(LINE_ANNOTATION) }
+      found = lines.map { LineAnnotation.new(string: it.location.slice[LINE_ANNOTATION, :text].strip, line: it.location.start_line) }
+      rbs =
+        if lines.empty? then block
+        elsif !comments.empty? then RBS::AST::Ruby::CommentBlock.new(@buffer, comments)
+        end
+      rbs&.each_paragraph([]) do |paragraph|
         case paragraph
         when RBS::AST::Ruby::CommentBlock::AnnotationSyntaxError
           raise Error.new(path, paragraph.location.start_line, "a syntax error of the annotation: #{paragraph.error.message}")
@@ -185,6 +195,11 @@ module Kikyo
   # A declaration of `@rbs skip`: Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
 
+  CFunctionMethod = Data.define(:name, :namespace, :c_name, :params, :return_type, :unresolved, :node) do
+    def instance? = false
+    def to_s = "#{namespace.name}.#{name}"
+  end
+
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
   class Program
@@ -224,17 +239,21 @@ module Kikyo
 
     def methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
-    def resolve_type(type, ns, file, line)
+    def resolve_type(type, ns, file, line, variables: [])
       case type
       when RBS::Types::Bases::Bool then Types::BOOL
       when RBS::Types::Bases::Void then Types::VOID
+      when RBS::Types::Variable
+        raise Error.new(file.path, line, "a type out of the subset: #{type}") unless variables.include?(type.name)
+
+        Types::Variable.new(type.name)
       when RBS::Types::Optional
-        inner = resolve_type(type.type, ns, file, line)
+        inner = resolve_type(type.type, ns, file, line, variables:)
         raise Error.new(file.path, line, "a type out of the subset: #{type} (nil of #{inner})") unless Types.optional_of?(inner)
 
         Types::Optional.new(inner)
       when RBS::Types::Alias then resolve_alias(type.name, ns, file, line)
-      when RBS::Types::ClassInstance then resolve_class(type, ns, file, line)
+      when RBS::Types::ClassInstance then resolve_class(type, ns, file, line, variables)
       else raise Error.new(file.path, line, "a type out of the subset: #{type}")
       end
     end
@@ -273,8 +292,8 @@ module Kikyo
       found
     end
 
-    def resolve_class(type, ns, file, line)
-      args = type.args.map { resolve_type(it, ns, file, line) }
+    def resolve_class(type, ns, file, line, variables)
+      args = type.args.map { resolve_type(it, ns, file, line, variables:) }
       case [type.name.to_s, args.size]
       in ['Array', 1] then Types::Array.new(args[0])
       in ['String', 0] then Types::STRING
@@ -391,6 +410,10 @@ module Kikyo
     def read_statement(file, ns, node, state)
       annotations, doc = file.leading_annotations(node)
       skip = annotations.any?(RBS::AST::Ruby::Annotations::SkipAnnotation)
+      if !node.is_a?(Prism::DefNode) && (line = annotations.grep(SourceFile::LineAnnotation).first)
+        raise Error.new(file.path, line.line, "%a{#{line.string}} on an @rbs line is of a method")
+      end
+
       case node
       when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, skip)
       when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip)
@@ -540,7 +563,10 @@ module Kikyo
 
     def read_method(file, ns, node, doc, annotations, skip, state)
       name = node.name
+      lines = annotations.grep(SourceFile::LineAnnotation)
       if skip
+        raise Error.new(file.path, lines[0].line, "#{name} is Ruby only (@rbs skip), and has no %a{#{lines[0].string}}") unless lines.empty?
+
         ns.methods[name] = Skipped.new(name:, namespace: ns, node:)
         return
       end
@@ -552,18 +578,54 @@ module Kikyo
         elsif ns.class? then :instance
         else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
         end
-      method_type, stage = method_type(file, node, annotations)
+      method_type, stage = method_type(file, node, annotations - lines)
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
+      c_name = c_function_name(file, node, lines, method_type, kind, stage)
+      unless c_name || method_type.type_params.empty?
+        raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a{kikyo:c: NAME} has")
+      end
+
       ns.methods[name] = nil
+      line = node.location.start_line
       @pending << lambda do
-        params = params(file, ns, node, method_type)
-        return_type = resolve_type(method_type.type.return_type, ns, file, node.location.start_line)
+        typed = params(file, node, method_type)
+        next ns.methods[name] = c_function(file, ns, node, c_name, method_type, typed) if c_name
+
+        params = typed.map { |param, type| [param, resolve_type(type, ns, file, line)] }
+        return_type = resolve_type(method_type.type.return_type, ns, file, line)
         return_type = Types::VOID if kind == :instance && name == :initialize
         ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                           private:).tap { it.stage = stage }
       end
+    end
+
+    def c_function_name(file, node, lines, method_type, kind, stage)
+      return nil if lines.empty?
+
+      line = lines[0].line
+      name = lines[0].string[/\Akikyo:c:\s*(\w*(?:\{\w+\}\w*)*)\z/, 1]
+      raise Error.new(file.path, line, "an annotation out of the subset of a method: %a{#{lines[0].string}}") unless lines.size == 1 && name&.match?(/\A[a-z]/)
+      raise Error.new(file.path, line, "#{node.name} of %a{kikyo:c: #{name}} is a method of self or a module_function") if kind == :instance
+      raise Error.new(file.path, line, "#{node.name} of %a{kikyo:c: #{name}} is not a stage") if stage
+
+      variables = method_type.type_params.map(&:name)
+      unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables
+      raise Error.new(file.path, line, "{#{unknown[0]}} of %a{kikyo:c: #{name}} is not a type variable of #{node.name}") unless unknown.empty?
+
+      name
+    end
+
+    def c_function(file, ns, node, c_name, method_type, typed)
+      line = node.location.start_line
+      variables = method_type.type_params.map(&:name)
+      params = typed.map { |param, type| [param, resolve_type(type, ns, file, line, variables:)] }
+      return_type = resolve_type(method_type.type.return_type, ns, file, line, variables:)
+      CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params:, return_type:, unresolved: nil, node:)
+    rescue Error => e
+      unresolved = e.message.delete_prefix("#{e.path}:#{e.line}: ")
+      CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params: nil, return_type: nil, unresolved:, node:)
     end
 
     def method_type(file, node, annotations)
@@ -582,7 +644,7 @@ module Kikyo
       [types[0].method_type, MethodDecl.stage?(file, node, types[0])]
     end
 
-    def params(file, ns, node, method_type)
+    def params(file, node, method_type)
       params = node.parameters
       others = params && [*params.optionals, params.rest, *params.posts, *params.keywords, params.keyword_rest, params.block]
       raise Error.at(file.path, node, "the parameters of #{node.name} are positional and required") if others&.any?
@@ -601,7 +663,7 @@ module Kikyo
       names.zip(types).map do |name, param|
         raise Error.at(file.path, node, "the parameter #{param.name} of the type of #{node.name} is #{name}") if param.name && param.name != name
 
-        [name, resolve_type(param.type, ns, file, node.location.start_line)]
+        [name, param.type]
       end
     end
 

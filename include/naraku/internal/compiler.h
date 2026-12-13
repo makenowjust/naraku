@@ -4340,7 +4340,7 @@ ink_u8_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_
 }
 
 /**
- * Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
 static inline void
 ink_u8_array_init_capacity(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* result, size_t cap) {
@@ -4351,7 +4351,7 @@ ink_u8_array_init_capacity(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_
 }
 
 /**
- * Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes an empty array with room for `cap` items.
  */
 static inline ink_u8_array_t* ink_u8_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
   ink_u8_array_t* result = (ink_u8_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_t));
@@ -6497,7 +6497,7 @@ ink_lowering_insn_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_l
 }
 
 /**
- * Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
 static inline void ink_lowering_insn_array_init_capacity(
   ink_compiler_t* compiler,
@@ -6513,7 +6513,7 @@ static inline void ink_lowering_insn_array_init_capacity(
 }
 
 /**
- * Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes an empty array with room for `cap` items.
  */
 static inline ink_lowering_insn_array_t*
 ink_lowering_insn_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
@@ -7049,7 +7049,7 @@ static inline void ink_tree_lowering_frame_array_room(
 }
 
 /**
- * Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
 static inline void ink_tree_lowering_frame_array_init_capacity(
   ink_compiler_t* compiler,
@@ -7065,7 +7065,7 @@ static inline void ink_tree_lowering_frame_array_init_capacity(
 }
 
 /**
- * Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes an empty array with room for `cap` items.
  */
 static inline ink_tree_lowering_frame_array_t*
 ink_tree_lowering_frame_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
@@ -7119,7 +7119,7 @@ static inline void ink_tree_lowering_point_array_room(
 }
 
 /**
- * Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
 static inline void ink_tree_lowering_point_array_init_capacity(
   ink_compiler_t* compiler,
@@ -7135,7 +7135,7 @@ static inline void ink_tree_lowering_point_array_init_capacity(
 }
 
 /**
- * Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes an empty array with room for `cap` items.
  */
 static inline ink_tree_lowering_point_array_t*
 ink_tree_lowering_point_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
@@ -7229,7 +7229,7 @@ static inline void ink_tree_lowering_fixup_array_room(
 }
 
 /**
- * Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
 static inline void ink_tree_lowering_fixup_array_init_capacity(
   ink_compiler_t* compiler,
@@ -7245,7 +7245,7 @@ static inline void ink_tree_lowering_fixup_array_init_capacity(
 }
 
 /**
- * Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).
+ * Makes an empty array with room for `cap` items.
  */
 static inline ink_tree_lowering_fixup_array_t*
 ink_tree_lowering_fixup_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {

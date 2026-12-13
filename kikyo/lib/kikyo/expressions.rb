@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_api_checks'
+require_relative 'c_functions'
 require_relative 'ir'
 require_relative 'operators'
 require_relative 'types'
@@ -9,6 +10,7 @@ module Kikyo
   module Expressions
     include Operators
     include CApiChecks
+    include CFunctions
 
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
     INT_BITS_TESTS = %i[anybits? nobits?].freeze
@@ -229,7 +231,7 @@ module Kikyo
 
       name = node.name
       args = node.arguments&.arguments || []
-      return self_call(node, args) if node.receiver.nil?
+      return self_call(node, args, expected) if node.receiver.nil?
       return unary_not(node) if name == :!
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
@@ -418,13 +420,14 @@ module Kikyo
       IR::Not.new(condition(node.receiver), node)
     end
 
-    def self_call(node, args)
+    def self_call(node, args, expected)
       case node.name
       when :raise, :loop then raise error(node, "#{node.name} is a statement")
       end
       method = @ns.methods[node.name]
       raise error(node, "unknown method #{node.name}") unless method
       raise error(node, "#{node.name} is Ruby only (@rbs skip)") if method.is_a?(Skipped)
+      return c_function_call(method, args, node, expected) if method.is_a?(CFunctionMethod)
       raise error(node, "#{method} is called without its receiver from #{@method}") if @method.instance? != method.instance?
 
       IR::Call.new(method, nil, call_args(method, args, node), node)
@@ -449,12 +452,6 @@ module Kikyo
 
         return IR::FilledArray.new(type, value(args[0], Types::USIZE), coerce(fill, type.elem, node), node)
       end
-      if names == %w[Compiler] && node.name == :array_with_capacity
-        raise error(node, "Compiler.array_with_capacity needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Array)
-        raise error(node, 'Compiler.array_with_capacity takes the capacity') unless args.size == 1
-
-        return IR::NewArray.new(expected, value(args[0], Types::USIZE), node)
-      end
       if names == %w[Set] && node.name == :new
         raise error(node, "Set.new needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Set)
         raise error(node, 'Set.new of the subset takes no arguments; add the members') unless args.empty?
@@ -473,6 +470,7 @@ module Kikyo
       method = target.methods[node.name]
       raise error(node, "unknown method #{target.name}.#{node.name}") unless method
       raise error(node, "#{target.name}.#{node.name} is Ruby only (@rbs skip)") if method.is_a?(Skipped)
+      return c_function_call(method, args, node, expected) if method.is_a?(CFunctionMethod)
       raise error(node, "#{method} is an instance method") if method.instance?
 
       IR::Call.new(method, nil, call_args(method, args, node), node)

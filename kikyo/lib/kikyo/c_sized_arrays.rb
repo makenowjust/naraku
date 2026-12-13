@@ -6,9 +6,8 @@ require_relative 'types'
 
 module Kikyo
   # The functions of the header that make an array of a known length or room
-  # at once: for `map`, `Array.new(n) { ... }` and
-  # `Compiler.array_with_capacity(n)`, and frozen arrays, which are one object
-  # with their items.
+  # at once: for `map`, `Array.new(n) { ... }` and `ink_{T}_array_new_capacity`,
+  # and frozen arrays, which are one object with their items.
   module CSizedArrays
     include CCode
 
@@ -77,7 +76,7 @@ module Kikyo
 
     def array_new_capacity(out, type)
       out.line
-      out.doc(['Makes `result` an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).'])
+      out.doc(['Makes `result` an empty array with room for `cap` items.'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
       out.function_head('static inline void', Call.new(array_fn(type, :init_capacity), params), ' {')
       out.indented do
@@ -88,7 +87,7 @@ module Kikyo
       end
       out.line('}')
       out.line
-      out.doc(['Makes an empty array with room for `cap` items (`Compiler.array_with_capacity(cap)`).'])
+      out.doc(['Makes an empty array with room for `cap` items.'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap')]
       out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do

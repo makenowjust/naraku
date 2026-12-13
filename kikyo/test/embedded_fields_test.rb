@@ -6,6 +6,14 @@ require_relative '../lib/kikyo'
 class EmbeddedFieldsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
+  RUNTIME = <<~RUBY
+    module Runtime
+      # @rbs %a{kikyo:c: ink_{T}_array_new_capacity}
+      #: [T] (usize capacity) -> Array[T]
+      def self.array_with_capacity(capacity) = []
+    end
+  RUBY
+
   def test_new_containers_of_initialize_in_the_struct
     header, c = translate(holder(<<~RUBY))
       #: (u32 n) -> void
@@ -117,13 +125,13 @@ class EmbeddedFieldsTest < Minitest::Test
   end
 
   def test_arrays_with_capacity_in_the_struct_and_behind_a_pointer
-    header, c = translate(<<~RUBY, declarations: holder(<<~DECL))
+    header, c = translate(<<~RUBY, declarations: RUNTIME + holder(<<~DECL))
       #: (u32 n) -> Array[u32]
-      def f(n) = Compiler.array_with_capacity(n)
+      def f(n) = Runtime.array_with_capacity(n)
     RUBY
       #: (u32 n) -> void
       def initialize(n)
-        @items = Compiler.array_with_capacity(n)
+        @items = Runtime.array_with_capacity(n)
         @index = {}
         @counts = []
         @pair = []
