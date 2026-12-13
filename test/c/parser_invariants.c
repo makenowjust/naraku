@@ -722,12 +722,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
       (int)err
     );
     err = parse_char_prop_with(enc, "\\p{Lu}", false, &ignored);
-    CHECK(
-      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
-      "encoding %zu: \\p{Lu} without the switch: %d",
-      e,
-      (int)err
-    );
+    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "encoding %zu: \\p{Lu} without the switch: %d", e, (int)err);
 
     nk_ranges_t ranges;
     err = nk_encoding_prop_ranges(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);

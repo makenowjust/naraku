@@ -111,8 +111,9 @@ nk_error_t nk_encoding_prop_name_lookup(
   if (err != NK_SUCCESS) {
     return err;
   }
-  bool allowed = prop.kind == NK_PROP_NAME_CHAR ? char_prop_name_allowed(m, enc->scheme, prop.char_prop)
-                                                : nk_encoding_string_prop_kind(enc, m, prop.string_prop) != NK_PROP_UNSUPPORTED;
+  bool allowed = prop.kind == NK_PROP_NAME_CHAR
+                   ? char_prop_name_allowed(m, enc->scheme, prop.char_prop)
+                   : nk_encoding_string_prop_kind(enc, m, prop.string_prop) != NK_PROP_UNSUPPORTED;
   if (!allowed) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }

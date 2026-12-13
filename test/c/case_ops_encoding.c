@@ -400,7 +400,14 @@ static void op_has_same_as(case_call_t* call) {
 }
 
 // Each byte of the token is a code, encoded in the encoding, or the byte itself without `enc`.
-static bool name_in_encoding(case_call_t* call, const char* token, const nk_encoding_t* enc, uint8_t* out, size_t cap, size_t* out_len) {
+static bool name_in_encoding(
+  case_call_t* call,
+  const char* token,
+  const nk_encoding_t* enc,
+  uint8_t* out,
+  size_t cap,
+  size_t* out_len
+) {
   size_t name_len = strlen(token);
   const uint8_t* name = (const uint8_t*)token;
   if (strchr(token, '\'') != NULL) {
@@ -722,7 +729,8 @@ static nk_error_t lookup_char_name(
   uint8_t* exact = test_xmalloc(len + 1);
   memcpy(exact, bytes, len);
   memset(out, 0xA5, sizeof(*out));
-  nk_error_t err = enc == NULL ? nk_char_name_lookup(exact, len, out) : nk_encoding_char_name_lookup(enc, m, exact, len, out);
+  nk_error_t err =
+    enc == NULL ? nk_char_name_lookup(exact, len, out) : nk_encoding_char_name_lookup(enc, m, exact, len, out);
   free(exact);
   if (err == NK_SUCCESS) {
     size_t count = out->codes_len;

@@ -40,9 +40,7 @@ module Naraku
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> char_name
       def char_name(name, name_offset, name_length, mode, string_escapes)
         found = C.encoding_char_name_lookup(@enc, mode, name)
-        if found[:kind] == C::CHAR_NAME_SEQUENCE && !string_escapes
-          raise PatternError.new(C::ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length)
-        end
+        raise PatternError.new(C::ERR_STRING_ESCAPES_REQUIRED, name_offset, name_length) if found[:kind] == C::CHAR_NAME_SEQUENCE && !string_escapes
 
         [found[:kind], found[:codes]]
       rescue C::Error => e
