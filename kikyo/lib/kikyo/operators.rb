@@ -146,6 +146,7 @@ module Kikyo
     def operator_value(current, node)
       op = node.binary_operator
       return bitwise_assign(op, current, node) if BITWISE_OPS.include?(op)
+      return coerce(bitwise(op, current, expression(node.value), node), current.type, node) if op == :<< && current.type.is_a?(Types::Int)
       raise error(node, "the operator #{op}= is out of the subset") unless ARITH_OPS.include?(op)
 
       coerce(arith(op, current, expression(node.value, current.type), node), current.type, node)

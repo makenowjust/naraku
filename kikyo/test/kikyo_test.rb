@@ -443,6 +443,18 @@ class KikyoTest < Minitest::Test
                             'ink_u64_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const uint64_t* items, size_t len) {'
   end
 
+  def test_a_shift_assigned
+    _, c = translate(<<~RUBY)
+      #: (u32 len) -> u64
+      def key(len)
+        key = len #: u64
+        key <<= 16
+        key
+      end
+    RUBY
+    assert_includes c, 'key = key << 16;'
+  end
+
   def test_calls_of_the_c_api_with_outputs
     header, c = translate(<<~RUBY)
       #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
