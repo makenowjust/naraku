@@ -50,7 +50,7 @@ The available types are:
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
-- `T?`, except for `bool`, sets of bits, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `%a{kikyo:c_enum: X_t}`, which must be an `int`;
+- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `%a{kikyo:c_enum: X_t}`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.

@@ -1117,6 +1117,37 @@ class KikyoTest < Minitest::Test
                        'ink_sample_bits_has_bit(set, 3);'
   end
 
+  def test_optional_sets_of_bits
+    types = "# @rbs!\n#   %a{kikyo:bits: 130}\n#   type bits = Integer\n"
+    _, c = translate(<<~RUBY, declarations: types)
+      FULL = (1 << 130) - 1 #: bits
+
+      #: (bits set, usize n) -> bits?
+      def flipped(set, n)
+        return nil if n.zero?
+
+        (set ^ FULL) | (1 << 129)
+      end
+
+      #: (bits set, usize n) -> bool
+      def flips?(set, n)
+        flipped = flipped(set, n)
+        !flipped.nil?
+      end
+    RUBY
+    none = '(ink_sample_bits_t){{0, 0, UINT64_C(1) << 2}}'
+    assert_includes c, "return #{none};"
+    assert_includes c, "return !ink_sample_bits_equal(flipped, #{none});"
+    assert_includes c, 'return ink_sample_bits_or(ink_sample_bits_xor(set, INK_SAMPLE_FULL), ink_sample_bits_bit(129));'
+
+    error = assert_raises(Kikyo::Error) { translate("#: (bits set) -> bits\ndef flip(set) = ~set\n", declarations: types) }
+    assert_match(/~/, error.message)
+    error = assert_raises(Kikyo::Error) do
+      translate("#: () -> bits?\ndef none = nil\n", declarations: "# @rbs!\n#   %a{kikyo:bits: 128}\n#   type bits = Integer\n")
+    end
+    assert_includes error.message, 'a type out of the subset: bits? (nil of Naraku::Compiler::Sample::bits)'
+  end
+
   def test_hashes_keyed_by_sets_of_bits
     header, = translate(<<~RUBY, declarations: <<~TYPES)
       #: (Hash[pair, u32] counts, bits a, bits b) -> u32

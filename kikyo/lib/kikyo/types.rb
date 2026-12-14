@@ -215,6 +215,8 @@ module Kikyo
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
+      return !type.int && !(type.width % 64).zero? if type.is_a?(Bits)
+
       [Union, Tuple, Record, Enum, Opaque, *POINTERS].any? { type.is_a?(it) }
     end
 
@@ -246,6 +248,9 @@ module Kikyo
       case inner
       when Int then CExpressions::BOUNDS.fetch(type.c)[1]
       when Enum then "(#{inner.c})#{inner.none}"
+      when Bits
+        words = ::Array.new(inner.words) { it == inner.width / 64 ? "UINT64_C(1) << #{inner.width % 64}" : '0' }
+        "(#{inner.c}){{#{words.join(', ')}}}"
       when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
       when Opaque, *POINTERS then 'NULL'
       else "(#{type.c}){.present = false}"
