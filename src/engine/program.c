@@ -733,7 +733,8 @@ static bool options_valid(const nk_match_options_t* options) {
 #endif
 
 // `align` is a power of 2; the division is only for the counts that may overflow.
-static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
+// Always inlined, because gcc does not inline most of the calls even if it is `static inline`.
+NARAKU_INLINE bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) & ~(align - 1);
   size_t small_limit = (size_t)1 << (sizeof(size_t) * 4 - 2);
   bool small = count < small_limit && size < small_limit && begin <= SIZE_MAX / 2;
