@@ -234,6 +234,7 @@ module Kikyo
       return self_call(node, args, expected) if node.receiver.nil?
       return unary_not(node) if name == :!
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
+      return quantified(items(node.receiver), name, node) if QUANTIFIERS.key?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
       return bits_count(node) if name == :count && binary_digits?(node.receiver)
       return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)

@@ -604,39 +604,35 @@ void ink_pipeline_check_parts(
   const ink_pipeline_lowered_t* lowered,
   const ink_pipeline_settings_t* settings
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  (void)arena;
   ink_lowering_memoization_t memoization = lowered->memo;
   ink_lowering_memo_location_array_t* locations = memoization.locations;
-  ink_usize_array_t* counts = NULL;
-  counts = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_reserve(compiler, scratch, counts, 11);
-  ink_usize_array_push(compiler, scratch, counts, lowered->num_units);
-  INK_ASSERT(locations->len <= SIZE_MAX - 1);
-  ink_usize_array_push(compiler, scratch, counts, locations->len + 1);
-  ink_usize_array_push(compiler, scratch, counts, lowered->strs->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->fold_strs->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->folds->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->sets->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->group_lists->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->repeats->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered->num_atomics);
-  ink_usize_array_push(compiler, scratch, counts, lowered->num_looks);
-  ink_usize_array_push(compiler, scratch, counts, lowered->num_shortest_matches);
   bool found = false;
-  for (size_t i = 0; i < counts->len; i++) {
-    size_t item = counts->items[i];
+  INK_ASSERT(locations->len <= SIZE_MAX - 1);
+  const size_t items[] = {
+    lowered->num_units,
+    locations->len + 1,
+    lowered->strs->len,
+    lowered->fold_strs->len,
+    lowered->folds->len,
+    lowered->sets->len,
+    lowered->group_lists->len,
+    lowered->repeats->len,
+    lowered->num_atomics,
+    lowered->num_looks,
+    lowered->num_shortest_matches,
+  };
+  for (size_t i = 0; i < 11; i++) {
+    size_t item = items[i];
     if (item > INK_PIPELINE_MAX_PARTS) {
       found = true;
       break;
     }
   }
   if (!found) {
-    goto leave;
+    return;
   }
   ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, settings->pattern_length);
-leave:
-  ink_arena_release(scratch, scratch_mark);
 }
 
 void ink_pipeline_check_execution_settings(

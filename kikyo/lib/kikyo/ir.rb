@@ -98,6 +98,8 @@ module Kikyo
       def type = Types::USIZE
     end
     ArrayLiteral = Data.define(:type, :elements, :node)
+    # The integers of an array literal that only `any?`, `all?` or `none?` reads, in a C array of the function.
+    Items = Data.define(:type, :elements, :node)
     Slice = Data.define(:array, :start, :length, :node) do
       def type = Types.thawed(array.type)
     end

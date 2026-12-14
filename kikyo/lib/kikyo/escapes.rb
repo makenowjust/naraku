@@ -522,6 +522,9 @@ module Kikyo
         nodes = add(ir, ir.array, :items, ir.value)
         write(ir, nodes)
         nodes
+      when IR::Items
+        ir.elements.each { value(it) }
+        []
       when IR::Quantified
         elements(ir.array, ir.params).each { |local, nodes| bind(local, nodes) }
         value(ir.cond)

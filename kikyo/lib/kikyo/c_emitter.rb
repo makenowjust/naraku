@@ -11,6 +11,7 @@ require_relative 'c_multi_assigns'
 require_relative 'c_new_arrays'
 require_relative 'c_int_bits'
 require_relative 'c_optionals'
+require_relative 'c_quantifiers'
 require_relative 'c_record_pointers'
 require_relative 'escapes'
 require_relative 'ir'
@@ -24,6 +25,7 @@ module Kikyo
     include COptionals
     include CIntBits
     include CBlocks
+    include CQuantifiers
     include CCalls
     include CApiCalls
     include CArenas

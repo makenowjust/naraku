@@ -574,26 +574,5 @@ module Kikyo
       @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array)]), ';')
       call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
     end
-
-    def quantified_into(lvalue, ir, declare: false)
-      found, initial = { any: %w[true false], all: %w[false true], none: %w[false true] }.fetch(ir.kind)
-      @out.line("#{'bool ' if declare}#{lvalue} = #{initial};")
-      array = loop_array(ir.array)
-      index = fresh_index
-      @loop_indices.push(index)
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
-      @out.indented do
-        element_lines(ir.array.type.elem, ir.params, "#{array}items[#{index}]")
-        cond = ir.kind == :all ? negate(ir.cond) : value(ir.cond)
-        @out.line("if (#{cond.flat}) {")
-        @out.indented do
-          @out.line("#{lvalue} = #{found};")
-          @out.line('break;')
-        end
-        @out.line('}')
-      end
-      @out.line('}')
-      @loop_indices.pop
-    end
   end
 end

@@ -249,10 +249,9 @@ module Naraku
       #: (Lowered lowered, Settings settings) -> void
       def check_parts(lowered, settings)
         locations, = lowered.memo
-        counts = [lowered.num_units, locations.size + 1, lowered.strs.size, lowered.fold_strs.size,
-                  lowered.folds.size, lowered.sets.size, lowered.group_lists.size, lowered.repeats.size,
-                  lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches] #: Array[usize]
-        return unless counts.any? { it > MAX_PARTS }
+        return unless [lowered.num_units, locations.size + 1, lowered.strs.size, lowered.fold_strs.size,
+                       lowered.folds.size, lowered.sets.size, lowered.group_lists.size, lowered.repeats.size,
+                       lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches].any? { it > MAX_PARTS }
 
         raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length)
       end

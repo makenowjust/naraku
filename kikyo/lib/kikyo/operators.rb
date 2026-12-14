@@ -68,11 +68,13 @@ module Kikyo
       IR::IntLit.new(ir.value, other.type, ir.node)
     end
 
-    def common_type(left, right, node)
-      types = [left.type, right.type].grep(Types::Int)
+    def common_type(left, right, node) = common_of_types(left.type, right.type, node)
+
+    def common_of_types(left, right, node)
+      types = [left, right].grep(Types::Int)
       return types[0] if types.size == 1
-      return left.type if types.empty? # both literal (a constant)
-      return left.type if left.type == right.type
+      return left if types.empty? # both literal (a constant)
+      return left if left == right
 
       a, b = types
       return a if a.include?(b.range)
@@ -80,6 +82,18 @@ module Kikyo
       return Types::I64 if !a.wide? && !b.wide?
 
       raise error(node, "#{a} and #{b} have no common type")
+    end
+
+    def items(node)
+      raise error(node, 'an array literal of any?, all? or none? has values') if node.elements.empty?
+      raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)
+
+      values = node.elements.map { expression(it) }
+      raise error(node, 'an array literal of any?, all? or none? is of integers') unless values.all? { int_like?(it) }
+
+      type = values.map(&:type).reduce { |left, right| common_of_types(left, right, node) }
+      type = Types::I64 if type.is_a?(Types::Literal)
+      IR::Items.new(Types::Array.new(type), values.map { coerce(it, type, node) }, node)
     end
 
     # The receiver is a variable, as `a <= x && x <= b` reads `x` twice.

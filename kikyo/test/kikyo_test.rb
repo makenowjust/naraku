@@ -1506,6 +1506,17 @@ class KikyoTest < Minitest::Test
     assert_includes error.message, 'any? of the subset takes a block or a class of a union'
   end
 
+  def test_quantifiers_of_an_array_literal
+    header, c = translate(<<~RUBY)
+      #: (u32 first, usize second) -> bool
+      def large?(first, second) = [first, second, 3].any? { it > 100 }
+    RUBY
+    refute_includes header, 'ink_arena_t* arena'
+    assert_includes c, "const size_t items[] = {first, second, 3};\n  for (size_t i = 0; i < 3; i++) {"
+    error = assert_raises(Kikyo::Error) { translate("#: (bool a) -> bool\ndef f(a) = [a, true].all? { it }\n") }
+    assert_includes error.message, 'an array literal of any?, all? or none? is of integers'
+  end
+
   def test_values_or_nil
     header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   %a{kikyo:fields: low high}\n#   type span = [u32, u32]\n")
       #: (u32? limit, Array[u32] codes) -> span?
