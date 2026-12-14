@@ -1959,7 +1959,7 @@ static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) 
   ink_onepass_parts_t parts = {.words = &words, .set_ends = &set_ends, .peeks = &peeks};
   nk_program_t* prog;
   nk_error_t err =
-    ink_onepass_program_of_walk(result, enc, &call->compile.options, block, &bound, &parts, walked, &prog);
+    ink_onepass_program_of_walk(result, enc, &call->compile.options, block, bound.size, &bound, &parts, walked, &prog);
   ALLOCV_END(set_ends_store);
   ALLOCV_END(peeks_store);
   naraku_c_check_error(err);

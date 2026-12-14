@@ -67,13 +67,14 @@ nk_error_t ink_onepass_program(
 
 /**
  * The program of `walked`, of the walk in `parts`, whose arrays of the program
- * are in `block` where `bound` places them; frees `block`.
+ * are in `block`, of `block_size` bytes, where `bound` places them; takes `block`.
  */
 nk_error_t ink_onepass_program_of_walk(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   uint8_t* block,
+  size_t block_size,
   const ink_program_body_layout_t* bound,
   const ink_onepass_parts_t* parts,
   ink_onepass_walked_t walked,

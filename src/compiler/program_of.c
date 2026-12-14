@@ -543,6 +543,7 @@ nk_error_t ink_onepass_program_of_walk(
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   uint8_t* block,
+  size_t block_size,
   const ink_program_body_layout_t* bound,
   const ink_onepass_parts_t* parts,
   ink_onepass_walked_t walked,
@@ -581,10 +582,18 @@ nk_error_t ink_onepass_program_of_walk(
   move_array(block, layout.strs_at, bound->strs_at, num_strs * sizeof(ink_str_t));
   move_array(block, layout.ranges_at, bound->ranges_at, counts.ranges * sizeof(uint32_t));
   move_array(block, layout.bytes_at, bound->bytes_at, num_bytes);
-  if (layout.size < bound->size) {
-    uint8_t* fitted_block = NARAKU_XREALLOC_SIZED(block, layout.size, bound->size);
+  // The sets are at the same place in both layouts, and `parts` may be in the block after `layout.size`.
+  ink_code_set_t* sets = (ink_code_set_t*)(void*)(block + layout.sets_at);
+  size_t start = 0;
+  for (size_t i = 0; i < counts.sets; i++) {
+    size_t end = parts->set_ends->items[i];
+    sets[i].num_ranges = (end - start) / 2;
+    start = end;
+  }
+  if (layout.size < block_size) {
+    uint8_t* fitted_block = NARAKU_XREALLOC_SIZED(block, layout.size, block_size);
     if (fitted_block == NULL) {
-      NARAKU_XFREE_SIZED(block, bound->size);
+      NARAKU_XFREE_SIZED(block, block_size);
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     block = fitted_block;
@@ -594,12 +603,9 @@ nk_error_t ink_onepass_program_of_walk(
   body->prefilter = pf;
   body->fast_compile = true;
   const uint32_t* ranges = (const uint32_t*)(const void*)(block + layout.ranges_at);
-  size_t start = 0;
   for (size_t i = 0; i < counts.sets; i++) {
-    size_t end = parts->set_ends->items[i];
-    body->sets[i].num_ranges = (end - start) / 2;
-    body->sets[i].ranges = ranges + start;
-    start = end;
+    body->sets[i].ranges = ranges;
+    ranges += 2 * body->sets[i].num_ranges;
   }
   nk_error_t err = ink_program_body_finish(body, &layout, true, num_places);
   if (err != NK_SUCCESS) {
@@ -691,14 +697,13 @@ nk_error_t ink_onepass_program(
   size_t peeks_size = work_size(b.peeks, sizeof(ink_onepass_peek_t));
   size_t warnings_size = work_size(b.warnings, sizeof(ink_onepass_warning_t));
   size_t set_ends_size = work_size(b.sets, sizeof(size_t));
-  size_t size = frames_size + class_frames_size + peeks_size + warnings_size + set_ends_size;
-  uint8_t* work = size > 0 ? NARAKU_XMALLOC(size) : NULL;
-  uint8_t* block = NARAKU_XMALLOC(bound.size);
-  if ((size > 0 && work == NULL) || block == NULL) {
-    NARAKU_XFREE_SIZED(work, size);
-    NARAKU_XFREE_SIZED(block, bound.size);
+  size_t work_at = work_size(bound.size, 1);
+  size_t size = work_at + frames_size + class_frames_size + peeks_size + warnings_size + set_ends_size;
+  uint8_t* block = NARAKU_XMALLOC(size);
+  if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
+  uint8_t* work = block + work_at;
   ink_onepass_frame_array_t frames = {.items = (ink_onepass_frame_t*)(void*)work, .len = b.frames, .cap = b.frames};
   uint8_t* at = work + frames_size;
   ink_onepass_class_frame_array_t class_frames = {
@@ -733,18 +738,16 @@ nk_error_t ink_onepass_program(
   };
   ink_onepass_walked_optional_t walked = ink_onepass_walk(&nodes, &exprs, &parts);
   if (!walked.present) {
-    NARAKU_XFREE_SIZED(work, size);
-    NARAKU_XFREE_SIZED(block, bound.size);
+    NARAKU_XFREE_SIZED(block, size);
     return NK_SUCCESS;
   }
   err = out_warnings != NULL ? onepass_warnings(&warnings, walked.value.counts.warnings, out_warnings, out_num_warnings)
                              : NK_SUCCESS;
   if (err == NK_SUCCESS) {
-    err = ink_onepass_program_of_walk(result, enc, options, block, &bound, &parts, walked.value, out_program);
+    err = ink_onepass_program_of_walk(result, enc, options, block, size, &bound, &parts, walked.value, out_program);
   } else {
-    NARAKU_XFREE_SIZED(block, bound.size);
+    NARAKU_XFREE_SIZED(block, size);
   }
-  NARAKU_XFREE_SIZED(work, size);
   if (err != NK_SUCCESS && out_warnings != NULL) {
     NARAKU_XFREE_SIZED(*out_warnings, *out_num_warnings * sizeof(nk_parser_warning_t));
     *out_warnings = NULL;
