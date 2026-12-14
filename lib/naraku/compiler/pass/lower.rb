@@ -65,8 +65,7 @@ module Naraku
       # The memo locations laid out, memoized or not.
       attr_reader :num_places #: usize
 
-      # 2 of each unit.
-      attr_reader :words #: Array[u32]
+      attr_reader :insns #: Array[Internal::insn_t]
 
       attr_reader :memo #: memoization
 
@@ -106,7 +105,7 @@ module Naraku
       #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
       def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize)
         @ir = ir
-        @words = []
+        @insns = []
         @last_insn = 0
         @optimize = optimize
         @max_linear_keys = max_linear_keys
@@ -190,7 +189,7 @@ module Naraku
           keys += n
           linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
           start = starts[block_deps] ||= add_deps(deps, block_deps)
-          Lowering.put_operand(@words, insn, memo_operand(Lowering.code_at(@words, insn)), locations.size)
+          Lowering.put_operand(@insns, insn, memo_operand(Lowering.code_at(@insns, insn)), locations.size)
           locations << [start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @num_places && keys <= @max_linear_keys
@@ -237,41 +236,49 @@ module Naraku
         end
       end
 
-      # Writes the instruction at the unit `unit` of `words`, which has its
-      # words.
+      # Writes the instruction at the unit `unit` of `insns`, which has its
+      # units.
       #
-      #: %a{kikyo:noarena} (Array[u32] words, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
-      def self.put_insn(words, unit, op, a, b, c)
+      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
+      def self.put_insn(insns, unit, op, a, b, c)
         code = Internal.insn_code(op)
-        at = 2 * unit
-        words[at] = code
-        words[at + 1] = 0
-        if units(op) == 2
-          words[at + 2] = 0
-          words[at + 3] = 0
-        end
+        insns[unit] = { words: [code, 0] }
+        insns[unit + 1] = { words: [0, 0] } if units(op) == 2
         n = Internal.insn_num_operands(code)
-        put_operand(words, unit, 0, a) if n.positive?
-        put_operand(words, unit, 1, b) if n > 1
-        put_operand(words, unit, 2, c) if n > 2
+        put_operand(insns, unit, 0, a) if n.positive?
+        put_operand(insns, unit, 1, b) if n > 1
+        put_operand(insns, unit, 2, c) if n > 2
       end
 
       # The operand `i` of the instruction at `unit` is `value`; a value above
       # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
       #
-      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i, u32 value) -> void
-      def self.put_operand(words, unit, i, value)
-        base = 2 * unit
-        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
+      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, usize i, u32 value) -> void
+      def self.put_operand(insns, unit, i, value)
+        first = insns[unit][:words][0]
+        second = insns[unit][:words][1]
+        slot = Internal.insn_operand_slot(first & 0xFF, i)
         if slot.zero?
-          words[base] = (words[base] & 0xFF) | ((value & NO_MEMO) << 8)
+          insns[unit] = { words: [(first & 0xFF) | ((value & NO_MEMO) << 8), second] }
+        elsif slot == 1
+          insns[unit] = { words: [first, value] }
         else
-          words[base + slot] = value
+          insns[unit + 1] = { words: [value, insns[unit + 1][:words][1]] }
         end
       end
 
-      #: %a{kikyo:noarena} (Array[u32] words, usize unit) -> u32
-      def self.code_at(words, unit) = words[2 * unit] & 0xFF
+      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, usize i) -> u32
+      def self.operand(insns, unit, i)
+        first = insns[unit][:words][0]
+        slot = Internal.insn_operand_slot(first & 0xFF, i)
+        return first >> 8 if slot.zero?
+        return insns[unit][:words][1] if slot == 1
+
+        insns[unit + 1][:words][0]
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit) -> u32
+      def self.code_at(insns, unit) = insns[unit][:words][0] & 0xFF
 
       private
 
@@ -748,8 +755,8 @@ module Naraku
 
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        (2 * Lowering.units(op)).times { @words << 0 }
-        Lowering.put_insn(@words, @num_units, op, a, b, c)
+        Lowering.units(op).times { @insns << { words: [0, 0] } }
+        Lowering.put_insn(@insns, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += Lowering.units(op)
       end
@@ -770,7 +777,7 @@ module Naraku
       end
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc) = Lowering.put_operand(@words, at, operand, pc)
+      def fix(at, operand, pc) = Lowering.put_operand(@insns, at, operand, pc)
     end
   end
 end

@@ -1856,6 +1856,30 @@ static size_t array_len(VALUE ary) {
   return (size_t)RARRAY_LEN(ary);
 }
 
+static ink_insn_t insn_from_ruby(VALUE insn) {
+  VALUE words = rb_hash_fetch(insn, ID2SYM(rb_intern("words")));
+  return (ink_insn_t){.words = {NUM2UINT(rb_ary_entry(words, 0)), NUM2UINT(rb_ary_entry(words, 1))}};
+}
+
+static ink_str_t str_from_ruby(VALUE str) {
+  return (ink_str_t){
+    .offset = NUM2UINT(rb_hash_fetch(str, ID2SYM(rb_intern("offset")))),
+    .len = NUM2UINT(rb_hash_fetch(str, ID2SYM(rb_intern("len")))),
+  };
+}
+
+static void insns_from_ruby(VALUE ary, ink_insn_t* out) {
+  for (long i = 0; i < RARRAY_LEN(ary); i++) {
+    out[i] = insn_from_ruby(rb_ary_entry(ary, i));
+  }
+}
+
+static void strs_from_ruby(VALUE ary, ink_str_t* out) {
+  for (long i = 0; i < RARRAY_LEN(ary); i++) {
+    out[i] = str_from_ruby(rb_ary_entry(ary, i));
+  }
+}
+
 static void u32s_from_ruby(VALUE ary, uint32_t* out) {
   for (long i = 0; i < RARRAY_LEN(ary); i++) {
     out[i] = NUM2UINT(rb_ary_entry(ary, i));
@@ -1865,7 +1889,7 @@ static void u32s_from_ruby(VALUE ary, uint32_t* out) {
 static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) {
   onepass_call_t* call = (onepass_call_t*)arg;
   const nk_encoding_t* enc = naraku_encoding_get(call->compile.parsed.call.args[0]);
-  VALUE words_ary = field(call->parts, "words");
+  VALUE insns_ary = field(call->parts, "insns");
   VALUE strs_ary = field(call->parts, "strs");
   VALUE bytes_ary = field(call->parts, "bytes");
   VALUE ranges_ary = field(call->parts, "ranges");
@@ -1904,13 +1928,13 @@ static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) 
       .str = NUM2SIZET(field(peek, "str")),
     };
   }
-  size_t num_words = array_len(words_ary);
-  size_t num_str_words = array_len(strs_ary);
+  size_t num_insns = array_len(insns_ary);
+  size_t num_strs = array_len(strs_ary);
   size_t num_bytes = array_len(bytes_ary);
   size_t num_range_codes = array_len(ranges_ary);
   ink_program_body_counts_t counts_of_bound = {
-    .num_insns = num_words / 2,
-    .num_strs = num_str_words / 2 + 1,
+    .num_insns = num_insns,
+    .num_strs = num_strs + 1,
     .num_bytes = num_bytes + INK_PEEK_TABLE_LEN,
     .num_sets = num_sets,
     .num_ranges = num_range_codes / 2,
@@ -1925,16 +1949,16 @@ static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) 
   if (block == NULL) {
     naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
-  u32s_from_ruby(words_ary, (uint32_t*)(void*)(block + bound.insns_at));
-  u32s_from_ruby(strs_ary, (uint32_t*)(void*)(block + bound.strs_at));
+  insns_from_ruby(insns_ary, (ink_insn_t*)(void*)(block + bound.insns_at));
+  strs_from_ruby(strs_ary, (ink_str_t*)(void*)(block + bound.strs_at));
   u32s_from_ruby(ranges_ary, (uint32_t*)(void*)(block + bound.ranges_at));
   for (size_t i = 0; i < num_bytes; i++) {
     block[bound.bytes_at + i] = (uint8_t)NUM2UINT(rb_ary_entry(bytes_ary, (long)i));
   }
-  ink_u32_array_t words = {.items = (uint32_t*)(void*)(block + bound.insns_at), .len = num_words, .cap = num_words};
+  ink_insn_array_t insns = {.items = (ink_insn_t*)(void*)(block + bound.insns_at), .len = num_insns, .cap = num_insns};
   ink_usize_array_t set_ends = {.items = set_end_items, .len = num_sets, .cap = num_sets};
   ink_onepass_peek_array_t peeks = {.items = peek_items, .len = num_peeks, .cap = num_peeks};
-  ink_onepass_parts_t parts = {.words = &words, .set_ends = &set_ends, .peeks = &peeks};
+  ink_onepass_parts_t parts = {.insns = &insns, .set_ends = &set_ends, .peeks = &peeks};
   nk_program_t* prog;
   nk_error_t err =
     ink_onepass_program_of_walk(result, enc, &call->compile.options, block, bound.size, &bound, &parts, walked, &prog);
@@ -2212,6 +2236,24 @@ static ink_automaton_absences_optional_t absences_from_ruby(VALUE absences, VALU
   };
 }
 
+static ink_insn_array_t* insns_into_room(VALUE ary, VALUE keep) {
+  size_t n = array_len(ary);
+  ink_insn_array_t* array = lowered_room(keep, 1, sizeof(ink_insn_array_t));
+  ink_insn_t* items = lowered_room(keep, n, sizeof(ink_insn_t));
+  insns_from_ruby(ary, items);
+  *array = (ink_insn_array_t){.items = items, .len = n, .cap = n};
+  return array;
+}
+
+static ink_str_array_t* strs_into_room(VALUE ary, VALUE keep) {
+  size_t n = array_len(ary);
+  ink_str_array_t* array = lowered_room(keep, 1, sizeof(ink_str_array_t));
+  ink_str_t* items = lowered_room(keep, n, sizeof(ink_str_t));
+  strs_from_ruby(ary, items);
+  *array = (ink_str_array_t){.items = items, .len = n, .cap = n};
+  return array;
+}
+
 static ink_u32_array_t* u32s_into_room(VALUE ary, VALUE keep) {
   size_t n = array_len(ary);
   ink_u32_array_t* array = lowered_room(keep, 1, sizeof(ink_u32_array_t));
@@ -2243,8 +2285,8 @@ static ink_tree_lowering_parts_t tree_parts_from_ruby(VALUE parts, VALUE keep) {
   }
   *set_shared = (ink_bool_array_t){.items = shared, .len = num_sets, .cap = num_sets};
   return (ink_tree_lowering_parts_t){
-    .words = u32s_into_room(field(parts, "words"), keep),
-    .strs = u32s_into_room(field(parts, "strs"), keep),
+    .insns = insns_into_room(field(parts, "insns"), keep),
+    .strs = strs_into_room(field(parts, "strs"), keep),
     .bytes = bytes,
     .ranges = u32s_into_room(field(parts, "ranges"), keep),
     .set_ends = set_ends,
@@ -2294,7 +2336,7 @@ static VALUE lowered_program_parsed(const nk_parse_result_t* result, VALUE arg) 
       .prefilter = prefilter,
       .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
       .absences = absences_from_ruby(field(lowering, "absences"), keep),
-      .words = *u32s_into_room(field(lowering, "words"), keep),
+      .insns = *insns_into_room(field(lowering, "insns"), keep),
     };
     err = ink_program_of_lowering(result, enc, options, call->no_backtrack, &ir_lowering, &prog);
   }

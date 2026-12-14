@@ -187,7 +187,7 @@ static void put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
 // NULL for a fast compile without the IR, whose strings and sets are in
 // `parts` and not in the IR.
 typedef struct {
-  const ink_u32_array_t* words;
+  const ink_insn_array_t* insns;
   const ink_tree_lowering_parts_t* parts;
   size_t num_units;
   const ink_usize_array_t* repeat_exits;
@@ -200,13 +200,13 @@ typedef struct {
 } lowered_t;
 
 static size_t str_len(const ink_ir_t* ir, const lowered_t* l, size_t i) {
-  return l->parts != NULL ? l->parts->strs->items[2 * i + 1] : ir->strs.items[i]->len;
+  return l->parts != NULL ? l->parts->strs->items[i].len : ir->strs.items[i]->len;
 }
 
 static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_program_body_counts_t* c) {
   *c = (ink_program_body_counts_t){
     .num_insns = l->num_units,
-    .num_strs = l->parts != NULL ? l->parts->strs->len / 2 : ir->strs.len,
+    .num_strs = l->parts != NULL ? l->parts->strs->len : ir->strs.len,
     .num_fold_strs = ir->fold_strs.len,
     .num_folds = ir->folds.len,
     .num_sets = l->parts != NULL ? l->parts->set_ends->len : ir->sets.len,
@@ -309,7 +309,7 @@ static nk_error_t lowered_parts(
   size_t offset = 0;
   if (l->parts != NULL) {
     copy_items(bytes, l->parts->bytes->items, l->parts->bytes->len, 1);
-    copy_items(prog->strs, l->parts->strs->items, l->parts->strs->len, sizeof(uint32_t));
+    copy_items(prog->strs, l->parts->strs->items, l->parts->strs->len, sizeof(ink_str_t));
   }
   for (size_t i = 0; l->parts == NULL && i < ir->strs.len; i++) {
     const ink_u8_array_t* str = ir->strs.items[i];
@@ -413,7 +413,7 @@ static nk_error_t program_of_lowered(
   if (err != NK_SUCCESS) {
     return err;
   }
-  const ink_insn_t* insns = (const ink_insn_t*)(const void*)l->words->items;
+  const ink_insn_t* insns = l->insns->items;
   ink_prefilter_t prefilter = prefilter_of(l->prefilter);
   counts.has_head = (prefilter.flags & INK_PREFILTER_HEAD) != 0;
   if (counts.has_head && prefilter.head < counts.num_strs && str_len(ir, l, prefilter.head) == INK_PEEK_SIZE) {
@@ -477,7 +477,7 @@ nk_error_t ink_program_of_lowering(
   nk_program_t** out
 ) {
   lowered_t l = {
-    .words = &lowering->words,
+    .insns = &lowering->insns,
     .num_units = lowering->num_units,
     .repeat_exits = &lowering->repeat_exits,
     .num_places = lowering->num_places,
@@ -498,7 +498,7 @@ nk_error_t ink_program_of_tree_lowering(
   nk_program_t** out
 ) {
   lowered_t l = {
-    .words = lowering->parts.words,
+    .insns = lowering->parts.insns,
     .parts = &lowering->parts,
     .num_units = lowering->num_units,
     .repeat_exits = &lowering->repeat_exits,
@@ -682,7 +682,7 @@ nk_error_t ink_onepass_program_of_walk(
     const ink_onepass_peek_t* peek = &parts->peeks->items[k];
     ink_peek_table(peek->way_bytes.words, 5, peek->exit_bytes.words, 5, bytes + strs[peek->str].offset);
   }
-  size_t num_places = ink_onepass_places(parts->words, counts.units);
+  size_t num_places = ink_onepass_places(parts->insns, counts.units);
   size_t num_strs = counts.strs;
   size_t num_bytes = counts.bytes;
   ink_prefilter_t pf = onepass_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
@@ -846,12 +846,12 @@ nk_error_t ink_onepass_program(
   };
   at += warnings_size;
   ink_usize_array_t set_ends = {.items = (size_t*)(void*)at, .len = b.sets, .cap = b.sets};
-  ink_u32_array_t words = {.items = (uint32_t*)(void*)(block + bound.insns_at), .len = 2 * b.units, .cap = 2 * b.units};
-  ink_u32_array_t strs = {.items = (uint32_t*)(void*)(block + bound.strs_at), .len = 2 * b.strs, .cap = 2 * b.strs};
+  ink_insn_array_t insns = {.items = (ink_insn_t*)(void*)(block + bound.insns_at), .len = b.units, .cap = b.units};
+  ink_str_array_t strs = {.items = (ink_str_t*)(void*)(block + bound.strs_at), .len = b.strs, .cap = b.strs};
   ink_u8_array_t bytes = {.items = block + bound.bytes_at, .len = b.bytes, .cap = b.bytes};
   ink_u32_array_t ranges = {.items = (uint32_t*)(void*)(block + bound.ranges_at), .len = b.ranges, .cap = b.ranges};
   ink_onepass_parts_t parts = {
-    .words = &words,
+    .insns = &insns,
     .strs = &strs,
     .bytes = &bytes,
     .ranges = &ranges,

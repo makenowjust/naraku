@@ -111,7 +111,7 @@ module Naraku
       return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= Pipeline::MAX_PARTS }
 
       parts = Onepass::Parts.new(
-        Array.new(2 * bounds.units, 0), Array.new(2 * bounds.strs, 0), Array.new(bounds.bytes, 0),
+        Array.new(bounds.units) { { words: [0, 0] } }, Array.new(bounds.strs) { { offset: 0, len: 0 } }, Array.new(bounds.bytes, 0),
         Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, false, 0) },
         Array.new(bounds.warnings) { Onepass::Warning.new(0, 0, 0) },
         Array.new(bounds.frames) { Onepass::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },

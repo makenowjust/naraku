@@ -2625,6 +2625,15 @@ typedef struct {
 } ink_lowering_memoization_t;
 
 /**
+ * An array of `ink_insn_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_insn_t* items;
+  size_t len;
+  size_t cap;
+} ink_insn_array_t;
+
+/**
  * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
@@ -2806,15 +2815,23 @@ typedef struct {
 } ink_tree_lowering_subroutine_t;
 
 /**
- * The arrays of the program that `lower` writes: the instructions, 2
- * words of each unit; the offset in `bytes` and the length of each
- * string; the first and the last code of each range of the sets, and
- * where the ranges of each set end; and whether each set is of all the
- * codes, which has no ranges.
+ * An array of `ink_str_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_u32_array_t* words;
-  ink_u32_array_t* strs;
+  ink_str_t* items;
+  size_t len;
+  size_t cap;
+} ink_str_array_t;
+
+/**
+ * The arrays of the program that `lower` writes: the instructions; the
+ * strings, by their offsets in `bytes`; the first and the last code of
+ * each range of the sets, and where the ranges of each set end; and
+ * whether each set is of all the codes, which has no ranges.
+ */
+typedef struct {
+  ink_insn_array_t* insns;
+  ink_str_array_t* strs;
   ink_u8_array_t* bytes;
   ink_u32_array_t* ranges;
   ink_usize_array_t* set_ends;
@@ -3137,10 +3154,9 @@ typedef struct {
  * The arrays of the walk: those of the program, as it has them, and those of the work.
  */
 typedef struct {
-  // 2 of each unit.
-  ink_u32_array_t* words;
-  // The offset in `bytes` and the length of each string.
-  ink_u32_array_t* strs;
+  ink_insn_array_t* insns;
+  // By their offsets in `bytes`.
+  ink_str_array_t* strs;
   ink_u8_array_t* bytes;
   // The first and the last code of each range of the sets.
   ink_u32_array_t* ranges;
@@ -3834,8 +3850,7 @@ typedef struct {
   size_t num_units;
   // The memo locations laid out, memoized or not.
   size_t num_places;
-  // 2 of each unit.
-  ink_u32_array_t words;
+  ink_insn_array_t insns;
   ink_lowering_memoization_t memo;
   // Whether a memo location is in a lookbehind.
   bool memo_backward;
@@ -6529,6 +6544,28 @@ static inline void ink_lowering_memo_location_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline ink_insn_array_t* ink_insn_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_insn_array_t* array = (ink_insn_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_insn_array_t));
+  *array = (ink_insn_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void
+ink_insn_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_insn_array_t* array, ink_insn_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_insn_t));
+    array->items = (ink_insn_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline ink_memo_locations_location_optional_array_t*
 ink_memo_locations_location_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_location_optional_array_t* array = (ink_memo_locations_location_optional_array_t*)
@@ -6841,6 +6878,39 @@ static inline ink_lowering_char_loop_optional_array_t* ink_lowering_char_loop_op
     ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_char_loop_optional_array_t));
   ink_lowering_char_loop_optional_array_fill(compiler, arena, result, len, item);
   return result;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_str_array_t* ink_str_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_str_array_t* array = (ink_str_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_str_array_t));
+  *array = (ink_str_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void
+ink_str_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_str_array_t* array, ink_str_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_str_t));
+    array->items = (ink_str_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_str_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_str_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_str_t));
+    array->items = (ink_str_t*)items;
+  }
 }
 
 /**
@@ -14678,18 +14748,20 @@ size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, in
 size_t ink_lowering_units(ink_opcode_t op);
 
 /**
- * Writes the instruction at the unit `unit` of `words`, which has its
- * words.
+ * Writes the instruction at the unit `unit` of `insns`, which has its
+ * units.
  */
-void ink_lowering_put_insn(ink_u32_array_t* words, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
+void ink_lowering_put_insn(ink_insn_array_t* insns, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
 
 /**
  * The operand `i` of the instruction at `unit` is `value`; a value above
  * the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
  */
-void ink_lowering_put_operand(ink_u32_array_t* words, size_t unit, size_t i, uint32_t value);
+void ink_lowering_put_operand(ink_insn_array_t* insns, size_t unit, size_t i, uint32_t value);
 
-uint32_t ink_lowering_code_at(ink_u32_array_t* words, size_t unit);
+uint32_t ink_lowering_operand(ink_insn_array_t* insns, size_t unit, size_t i);
+
+uint32_t ink_lowering_code_at(ink_insn_array_t* insns, size_t unit);
 
 void ink_tree_lowering_init(
   ink_compiler_t* compiler,
@@ -14770,13 +14842,6 @@ ink_onepass_counts_t ink_onepass_emit(
   uint32_t b,
   uint32_t c
 );
-
-/**
- * The operand `i` of the instruction at `unit` is `value`.
- */
-void ink_onepass_put_operand(ink_u32_array_t* words, size_t unit, size_t i, uint32_t value);
-
-uint32_t ink_onepass_operand(ink_u32_array_t* words, size_t unit, size_t i);
 
 /**
  * The target of the instruction at the unit `at` is the next unit.
@@ -14955,7 +15020,7 @@ ink_onepass_counts_t ink_onepass_put_set(
 /**
  * The memo places of a fast compile: the heads of the loops.
  */
-size_t ink_onepass_places(ink_u32_array_t* words, size_t len);
+size_t ink_onepass_places(ink_insn_array_t* insns, size_t len);
 
 /**
  * In C, `build` frees the arrays of the nodes, and the result is in the arena after it.

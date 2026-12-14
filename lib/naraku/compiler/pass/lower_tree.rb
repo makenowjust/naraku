@@ -95,14 +95,13 @@ module Naraku
       #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | EndCapture | EndAtomic | EndLook
       #             | EndNegLook | Goto | RepeatEnd | Optional | RepeatRest | Match | Subroutine | Return
 
-      # The arrays of the program that `lower` writes: the instructions, 2
-      # words of each unit; the offset in `bytes` and the length of each
-      # string; the first and the last code of each range of the sets, and
-      # where the ranges of each set end; and whether each set is of all the
-      # codes, which has no ranges.
+      # The arrays of the program that `lower` writes: the instructions; the
+      # strings, by their offsets in `bytes`; the first and the last code of
+      # each range of the sets, and where the ranges of each set end; and
+      # whether each set is of all the codes, which has no ranges.
       Parts = Data.define(
-        :words, #: Array[u32]
-        :strs, #: Array[u32]
+        :insns, #: Array[Internal::insn_t]
+        :strs, #: Array[Internal::str_t]
         :bytes, #: Array[u8]
         :ranges, #: Array[u32]
         :set_ends, #: Array[usize]
@@ -1079,8 +1078,8 @@ module Naraku
 
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        (2 * Lowering.units(op)).times { @parts.words << 0 }
-        Lowering.put_insn(@parts.words, @num_units, op, a, b, c)
+        Lowering.units(op).times { @parts.insns << { words: [0, 0] } }
+        Lowering.put_insn(@parts.insns, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += Lowering.units(op)
       end
@@ -1136,7 +1135,8 @@ module Naraku
         found = head
         while found.positive?
           index = found - 1
-          if @parts.strs[(2 * index) + 1] == len && same_bytes?(@parts.strs[2 * index], start, len)
+          str = @parts.strs[index]
+          if str[:len] == len && same_bytes?(str[:offset], start, len)
             @num_bytes = start
             @parts.bytes.pop while @parts.bytes.size > start
             return index
@@ -1144,8 +1144,7 @@ module Naraku
           found = @str_next[index]
         end
         index = @num_strs
-        @parts.strs << start
-        @parts.strs << len
+        @parts.strs << { offset: start, len: }
         @str_next << head
         @str_heads[key] = index + 1
         @num_strs += 1
@@ -1249,7 +1248,7 @@ module Naraku
       def label_operand(operand, target) = @fixups << [@last_insn, operand - 1, target]
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc) = Lowering.put_operand(@parts.words, at, operand, pc)
+      def fix(at, operand, pc) = Lowering.put_operand(@parts.insns, at, operand, pc)
 
       #: (label target) -> usize
       def start_of(target)
@@ -1611,8 +1610,7 @@ module Naraku
       #: () -> void
       def drop_memo
         @num_units -= 1
-        @parts.words.pop
-        @parts.words.pop
+        @parts.insns.pop
       end
 
       # Whether the block has nothing but its MEMO yet.

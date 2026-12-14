@@ -149,7 +149,7 @@ void ink_lowering_init(
   bool optimize
 ) {
   self->ir = ir;
-  self->words = (ink_u32_array_t){NULL, 0, 0};
+  self->insns = (ink_insn_array_t){NULL, 0, 0};
   self->last_insn = 0;
   self->optimize = optimize;
   self->max_linear_keys = max_linear_keys;
@@ -306,9 +306,9 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
     }
     INK_ASSERT(locations->len <= UINT32_MAX);
     ink_lowering_put_operand(
-      &self->words,
+      &self->insns,
       insn,
-      ink_lowering_memo_operand(ink_lowering_code_at(&self->words, insn)),
+      ink_lowering_memo_operand(ink_lowering_code_at(&self->insns, insn)),
       (uint32_t)locations->len
     );
     size_t look_end = ink_lowering_look_end(compiler, arena, self, look);
@@ -414,46 +414,55 @@ size_t ink_lowering_units(ink_opcode_t op) {
   }
 }
 
-void ink_lowering_put_insn(ink_u32_array_t* words, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c) {
+void ink_lowering_put_insn(ink_insn_array_t* insns, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c) {
   uint32_t code = ink_insn_code(op);
-  INK_ASSERT(unit <= SIZE_MAX / 2);
-  size_t at = 2 * unit;
-  words->items[at] = code;
-  INK_ASSERT(at <= SIZE_MAX - 1);
-  words->items[at + 1] = 0;
+  insns->items[unit] = (ink_insn_t){.words = {code, 0}};
   if (ink_lowering_units(op) == 2) {
-    INK_ASSERT(at <= SIZE_MAX - 2);
-    words->items[at + 2] = 0;
-    INK_ASSERT(at <= SIZE_MAX - 3);
-    words->items[at + 3] = 0;
+    INK_ASSERT(unit <= SIZE_MAX - 1);
+    insns->items[unit + 1] = (ink_insn_t){.words = {0, 0}};
   }
   size_t n = ink_insn_num_operands(code);
   if (n > 0) {
-    ink_lowering_put_operand(words, unit, 0, a);
+    ink_lowering_put_operand(insns, unit, 0, a);
   }
   if (n > 1) {
-    ink_lowering_put_operand(words, unit, 1, b);
+    ink_lowering_put_operand(insns, unit, 1, b);
   }
   if (n > 2) {
-    ink_lowering_put_operand(words, unit, 2, c);
+    ink_lowering_put_operand(insns, unit, 2, c);
   }
 }
 
-void ink_lowering_put_operand(ink_u32_array_t* words, size_t unit, size_t i, uint32_t value) {
-  INK_ASSERT(unit <= SIZE_MAX / 2);
-  size_t base = 2 * unit;
-  size_t slot = ink_insn_operand_slot(words->items[base] & 0xFF, i);
+void ink_lowering_put_operand(ink_insn_array_t* insns, size_t unit, size_t i, uint32_t value) {
+  uint32_t first = insns->items[unit].words[0];
+  uint32_t second = insns->items[unit].words[1];
+  size_t slot = ink_insn_operand_slot(first & 0xFF, i);
   if (slot == 0) {
-    words->items[base] = (words->items[base] & 0xFF) | ((value & INK_LOWERING_NO_MEMO) << 8);
+    insns->items[unit] = (ink_insn_t){.words = {(first & 0xFF) | ((value & INK_LOWERING_NO_MEMO) << 8), second}};
+  } else if (slot == 1) {
+    insns->items[unit] = (ink_insn_t){.words = {first, value}};
   } else {
-    INK_ASSERT(base <= SIZE_MAX - slot);
-    words->items[base + slot] = value;
+    INK_ASSERT(unit <= SIZE_MAX - 1);
+    INK_ASSERT(unit <= SIZE_MAX - 1);
+    insns->items[unit + 1] = (ink_insn_t){.words = {value, insns->items[unit + 1].words[1]}};
   }
 }
 
-uint32_t ink_lowering_code_at(ink_u32_array_t* words, size_t unit) {
-  INK_ASSERT(unit <= SIZE_MAX / 2);
-  return words->items[2 * unit] & 0xFF;
+uint32_t ink_lowering_operand(ink_insn_array_t* insns, size_t unit, size_t i) {
+  uint32_t first = insns->items[unit].words[0];
+  size_t slot = ink_insn_operand_slot(first & 0xFF, i);
+  if (slot == 0) {
+    return first >> 8;
+  }
+  if (slot == 1) {
+    return insns->items[unit].words[1];
+  }
+  INK_ASSERT(unit <= SIZE_MAX - 1);
+  return insns->items[unit + 1].words[0];
+}
+
+uint32_t ink_lowering_code_at(ink_insn_array_t* insns, size_t unit) {
+  return insns->items[unit].words[0] & 0xFF;
 }
 
 static size_t ink_lowering_add_deps(
@@ -1567,12 +1576,10 @@ static void ink_lowering_emit(
   uint32_t b,
   uint32_t c
 ) {
-  size_t value = ink_lowering_units(op);
-  INK_ASSERT(value <= SIZE_MAX / 2);
-  for (size_t i = 0, count = 2 * value; i < count; i++) {
-    ink_u32_array_push(compiler, arena, &self->words, 0);
+  for (size_t i = 0, count = ink_lowering_units(op); i < count; i++) {
+    ink_insn_array_push(compiler, arena, &self->insns, (ink_insn_t){.words = {0, 0}});
   }
-  ink_lowering_put_insn(&self->words, self->num_units, op, a, b, c);
+  ink_lowering_put_insn(&self->insns, self->num_units, op, a, b, c);
   self->last_insn = self->num_units;
   INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
   self->num_units += ink_lowering_units(op);
@@ -1607,5 +1614,5 @@ static void ink_lowering_label_operand(
 
 static void ink_lowering_fix(ink_lowering_t* self, size_t at, size_t operand, size_t pc) {
   INK_ASSERT(pc <= UINT32_MAX);
-  ink_lowering_put_operand(&self->words, at, operand, (uint32_t)pc);
+  ink_lowering_put_operand(&self->insns, at, operand, (uint32_t)pc);
 }

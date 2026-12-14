@@ -77,10 +77,9 @@ module Naraku
 
       # The arrays of the walk: those of the program, as it has them, and those of the work.
       Parts = Data.define(
-        # 2 of each unit.
-        :words, #: Array[u32]
-        # The offset in `bytes` and the length of each string.
-        :strs, #: Array[u32]
+        :insns, #: Array[Internal::insn_t]
+        # By their offsets in `bytes`.
+        :strs, #: Array[Internal::str_t]
         :bytes, #: Array[u8]
         # The first and the last code of each range of the sets.
         :ranges, #: Array[u32]
@@ -254,48 +253,17 @@ module Naraku
 
       #: %a{kikyo:noarena} (Parts parts, Counts counts, Lowering::opcode op, u32 a, u32 b, u32 c) -> Counts
       def emit(parts, counts, op, a, b, c)
-        code = Internal.insn_code(op)
-        at = 2 * counts.units
-        units = Lowering.units(op)
-        parts.words[at] = code
-        parts.words[at + 1] = 0
-        if units == 2
-          parts.words[at + 2] = 0
-          parts.words[at + 3] = 0
-        end
-        n = Internal.insn_num_operands(code)
-        put_operand(parts.words, counts.units, 0, a) if n.positive?
-        put_operand(parts.words, counts.units, 1, b) if n > 1
-        put_operand(parts.words, counts.units, 2, c) if n > 2
-        Counts.new(counts.units + units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings)
-      end
-
-      # The operand `i` of the instruction at `unit` is `value`.
-      #
-      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i, u32 value) -> void
-      def put_operand(words, unit, i, value)
-        base = 2 * unit
-        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
-        if slot.zero?
-          words[base] = (words[base] & 0xFF) | (value << 8)
-        else
-          words[base + slot] = value
-        end
-      end
-
-      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i) -> u32
-      def operand(words, unit, i)
-        base = 2 * unit
-        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
-        slot.zero? ? words[base] >> 8 : words[base + slot]
+        Lowering.put_insn(parts.insns, counts.units, op, a, b, c)
+        Counts.new(counts.units + Lowering.units(op), counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks,
+                   counts.warnings)
       end
 
       # The target of the instruction at the unit `at` is the next unit.
       #
       #: %a{kikyo:noarena} (Parts parts, Counts counts, usize at) -> void
       def fix_here(parts, counts, at)
-        split = (parts.words[2 * at] & 0xFF) == Internal.insn_code(:split_peek)
-        put_operand(parts.words, at, split ? 1 : 0, counts.units)
+        split = Lowering.code_at(parts.insns, at) == Internal.insn_code(:split_peek)
+        Lowering.put_operand(parts.insns, at, split ? 1 : 0, counts.units)
       end
 
       #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Facts facts, u32 a, u32 b, u32 c) -> void
@@ -429,8 +397,8 @@ module Naraku
 
           jump = parts.frames[d].b
           while jump != NO_JUMP
-            next_jump = operand(parts.words, jump, 0)
-            put_operand(parts.words, jump, 0, counts.units)
+            next_jump = Lowering.operand(parts.insns, jump, 0)
+            Lowering.put_operand(parts.insns, jump, 0, counts.units)
             jump = next_jump
           end
           Walked.new(counts, facts)
@@ -486,8 +454,7 @@ module Naraku
             parts.bytes[counts.bytes + k] = buf.getbyte(k)
             k += 1
           end
-          parts.strs[2 * counts.strs] = counts.bytes
-          parts.strs[(2 * counts.strs) + 1] = buf.bytesize
+          parts.strs[counts.strs] = { offset: counts.bytes, len: buf.bytesize }
           added = Counts.new(counts.units, counts.strs + 1, counts.bytes + buf.bytesize, counts.sets, counts.ranges, counts.peeks,
                              counts.warnings)
           Walked.new(emit(parts, added, :str, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
@@ -754,8 +721,7 @@ module Naraku
         parts.peeks[counts.peeks].exit_bytes = 0
         parts.peeks[counts.peeks].waits = true
         parts.peeks[counts.peeks].str = counts.strs
-        parts.strs[2 * counts.strs] = counts.bytes
-        parts.strs[(2 * counts.strs) + 1] = TreeRewrites::INK_PEEK_SIZE
+        parts.strs[counts.strs] = { offset: counts.bytes, len: TreeRewrites::INK_PEEK_SIZE }
         Counts.new(counts.units, counts.strs + 1, counts.bytes + TreeRewrites::INK_PEEK_SIZE, counts.sets, counts.ranges,
                    counts.peeks + 1, counts.warnings)
       end
@@ -793,12 +759,12 @@ module Naraku
 
       # The memo places of a fast compile: the heads of the loops.
       #
-      #: %a{kikyo:noarena} (Array[u32] words, usize len) -> usize
-      def places(words, len)
+      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize len) -> usize
+      def places(insns, len)
         count = 0 #: usize
         k = 0 #: usize
         while k < len
-          code = words[2 * k] & 0xFF
+          code = Lowering.code_at(insns, k)
           count += 1 if code == Internal.insn_code(:memo) || code == Internal.insn_code(:loop_set)
           k += Internal.insn_units(code)
         end

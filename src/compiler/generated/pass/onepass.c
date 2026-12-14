@@ -243,32 +243,11 @@ ink_onepass_counts_t ink_onepass_emit(
   uint32_t b,
   uint32_t c
 ) {
-  uint32_t code = ink_insn_code(op);
-  INK_ASSERT(counts->units <= SIZE_MAX / 2);
-  size_t at = 2 * counts->units;
-  size_t units = ink_lowering_units(op);
-  parts->words->items[at] = code;
-  INK_ASSERT(at <= SIZE_MAX - 1);
-  parts->words->items[at + 1] = 0;
-  if (units == 2) {
-    INK_ASSERT(at <= SIZE_MAX - 2);
-    parts->words->items[at + 2] = 0;
-    INK_ASSERT(at <= SIZE_MAX - 3);
-    parts->words->items[at + 3] = 0;
-  }
-  size_t n = ink_insn_num_operands(code);
-  if (n > 0) {
-    ink_onepass_put_operand(parts->words, counts->units, 0, a);
-  }
-  if (n > 1) {
-    ink_onepass_put_operand(parts->words, counts->units, 1, b);
-  }
-  if (n > 2) {
-    ink_onepass_put_operand(parts->words, counts->units, 2, c);
-  }
-  INK_ASSERT(counts->units <= SIZE_MAX - units);
+  ink_lowering_put_insn(parts->insns, counts->units, op, a, b, c);
+  size_t value = ink_lowering_units(op);
+  INK_ASSERT(counts->units <= SIZE_MAX - value);
   return (ink_onepass_counts_t){
-    .units = counts->units + units,
+    .units = counts->units + value,
     .strs = counts->strs,
     .bytes = counts->bytes,
     .sets = counts->sets,
@@ -278,39 +257,10 @@ ink_onepass_counts_t ink_onepass_emit(
   };
 }
 
-void ink_onepass_put_operand(ink_u32_array_t* words, size_t unit, size_t i, uint32_t value) {
-  INK_ASSERT(unit <= SIZE_MAX / 2);
-  size_t base = 2 * unit;
-  size_t slot = ink_insn_operand_slot(words->items[base] & 0xFF, i);
-  if (slot == 0) {
-    INK_ASSERT(8 < 32);
-    INK_ASSERT(value <= UINT32_MAX >> 8);
-    words->items[base] = (words->items[base] & 0xFF) | (value << 8);
-  } else {
-    INK_ASSERT(base <= SIZE_MAX - slot);
-    words->items[base + slot] = value;
-  }
-}
-
-uint32_t ink_onepass_operand(ink_u32_array_t* words, size_t unit, size_t i) {
-  INK_ASSERT(unit <= SIZE_MAX / 2);
-  size_t base = 2 * unit;
-  size_t slot = ink_insn_operand_slot(words->items[base] & 0xFF, i);
-  uint32_t value = 0;
-  if (slot == 0) {
-    value = words->items[base] >> 8;
-  } else {
-    INK_ASSERT(base <= SIZE_MAX - slot);
-    value = words->items[base + slot];
-  }
-  return value;
-}
-
 void ink_onepass_fix_here(const ink_onepass_parts_t* parts, const ink_onepass_counts_t* counts, size_t at) {
-  INK_ASSERT(at <= SIZE_MAX / 2);
-  bool split = (parts->words->items[2 * at] & 0xFF) == ink_insn_code(INK_OP_SPLIT_PEEK);
+  bool split = ink_lowering_code_at(parts->insns, at) == ink_insn_code(INK_OP_SPLIT_PEEK);
   INK_ASSERT(counts->units <= UINT32_MAX);
-  ink_onepass_put_operand(parts->words, at, split ? 1 : 0, (uint32_t)counts->units);
+  ink_lowering_put_operand(parts->insns, at, split ? 1 : 0, (uint32_t)counts->units);
 }
 
 void ink_onepass_enter(
@@ -525,9 +475,9 @@ ink_onepass_walked_optional_t ink_onepass_close(
       }
       uint32_t jump = parts->frames->items[d].b;
       while (jump != INK_ONEPASS_NO_JUMP) {
-        uint32_t next_jump = ink_onepass_operand(parts->words, jump, 0);
+        uint32_t next_jump = ink_lowering_operand(parts->insns, jump, 0);
         INK_ASSERT(counts->units <= UINT32_MAX);
-        ink_onepass_put_operand(parts->words, jump, 0, (uint32_t)counts->units);
+        ink_lowering_put_operand(parts->insns, jump, 0, (uint32_t)counts->units);
         jump = next_jump;
       }
       return (ink_onepass_walked_optional_t){
@@ -641,13 +591,9 @@ ink_onepass_walked_optional_t ink_onepass_leaf_of(
         INK_ASSERT(k <= SIZE_MAX - 1);
         k += 1;
       }
-      INK_ASSERT(counts.strs <= SIZE_MAX / 2);
       INK_ASSERT(counts.bytes <= UINT32_MAX);
-      parts->strs->items[2 * counts.strs] = (uint32_t)counts.bytes;
-      INK_ASSERT(counts.strs <= SIZE_MAX / 2);
-      INK_ASSERT(2 * counts.strs <= SIZE_MAX - 1);
       INK_ASSERT(buf->len <= UINT32_MAX);
-      parts->strs->items[2 * counts.strs + 1] = (uint32_t)buf->len;
+      parts->strs->items[counts.strs] = (ink_str_t){.offset = (uint32_t)counts.bytes, .len = (uint32_t)buf->len};
       INK_ASSERT(counts.strs <= SIZE_MAX - 1);
       INK_ASSERT(counts.bytes <= SIZE_MAX - buf->len);
       added = (ink_onepass_counts_t){
@@ -1155,12 +1101,9 @@ ink_onepass_counts_t ink_onepass_add_peek(
   parts->peeks->items[counts->peeks].exit_bytes = (ink_first_bytes_byte_set_t){{0}};
   parts->peeks->items[counts->peeks].waits = true;
   parts->peeks->items[counts->peeks].str = counts->strs;
-  INK_ASSERT(counts->strs <= SIZE_MAX / 2);
   INK_ASSERT(counts->bytes <= UINT32_MAX);
-  parts->strs->items[2 * counts->strs] = (uint32_t)counts->bytes;
-  INK_ASSERT(counts->strs <= SIZE_MAX / 2);
-  INK_ASSERT(2 * counts->strs <= SIZE_MAX - 1);
-  parts->strs->items[2 * counts->strs + 1] = (uint32_t)INK_TREE_REWRITES_INK_PEEK_SIZE;
+  parts->strs->items[counts->strs] =
+    (ink_str_t){.offset = (uint32_t)counts->bytes, .len = (uint32_t)INK_TREE_REWRITES_INK_PEEK_SIZE};
   INK_ASSERT(counts->strs <= SIZE_MAX - 1);
   INK_ASSERT(counts->bytes <= SIZE_MAX - INK_TREE_REWRITES_INK_PEEK_SIZE);
   INK_ASSERT(counts->peeks <= SIZE_MAX - 1);
@@ -1245,12 +1188,11 @@ ink_onepass_counts_t ink_onepass_put_set(
   };
 }
 
-size_t ink_onepass_places(ink_u32_array_t* words, size_t len) {
+size_t ink_onepass_places(ink_insn_array_t* insns, size_t len) {
   size_t count = 0;
   size_t k = 0;
   while (k < len) {
-    INK_ASSERT(k <= SIZE_MAX / 2);
-    uint32_t code = words->items[2 * k] & 0xFF;
+    uint32_t code = ink_lowering_code_at(insns, k);
     if (code == ink_insn_code(INK_OP_MEMO) || code == ink_insn_code(INK_OP_LOOP_SET)) {
       INK_ASSERT(count <= SIZE_MAX - 1);
       count += 1;
