@@ -48,20 +48,36 @@ ink_program_desc_t ink_lower(
   const ink_compile_options_t* options
 );
 
-/** Whether `Pipeline.onepass` may give the program of a pattern of `settings` in `enc`. */
+/** Whether the onepass compile may take a pattern of `settings` in `enc`. */
 bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
 
 /**
- * The program of the onepass compile of `result`, as `ink_program_of_flat_nodes`;
- * `settings` are those of `ink_compile_settings_of` with `options`.
+ * The program of the onepass compile of `result`, as `ink_program_of`, and
+ * the warnings of its checks if `out_warnings` is not NULL; `*out_program`
+ * is NULL if the onepass compile does not take the pattern.
  */
-nk_program_t* ink_program_of_onepass(
-  ink_compiler_t* compiler,
+nk_error_t ink_onepass_program(
   const nk_parse_result_t* result,
-  const ink_pipeline_lowered_t* lowered,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
-  const ink_pipeline_settings_t* settings
+  nk_parser_warning_t** out_warnings,
+  size_t* out_num_warnings,
+  nk_program_t** out_program
+);
+
+/**
+ * The program of `walked`, of the walk in `parts`, whose arrays of the program
+ * are in `block` where `bound` places them; frees `block`.
+ */
+nk_error_t ink_onepass_program_of_walk(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  uint8_t* block,
+  const ink_program_body_layout_t* bound,
+  const ink_onepass_parts_t* parts,
+  ink_onepass_walked_t walked,
+  nk_program_t** out_program
 );
 
 /** The settings of the compile of `result` with `options`. */

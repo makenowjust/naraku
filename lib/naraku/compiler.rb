@@ -54,7 +54,11 @@ module Naraku
         end
       end
 
-      lowered = pipeline_compile(pipeline_settings)
+      settings = pipeline_settings
+      program = onepass?(settings) && onepass_program
+      return program if program
+
+      lowered = pipeline_compile(settings)
       Program.new(@enc, @encoding_cache, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -90,11 +94,6 @@ module Naraku
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      lowered = onepass?(settings) && Pipeline.onepass(nodes, exprs, num_captures)&.lowered
-      if lowered
-        Pipeline.check_parts(lowered, settings)
-        return lowered
-      end
       return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if Pipeline.tree_lowering?(nodes, settings)
 
       Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
@@ -104,6 +103,30 @@ module Naraku
     def onepass?(settings)
       settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
         [Scheme::UTF_8, Scheme::US_ASCII, Scheme::SINGLE_BYTE].include?(@enc.scheme)
+    end
+
+    # The program of the onepass compile, made by the C of the program from
+    # the arrays that the walk writes; nil if it does not take the pattern.
+    def onepass_program
+      nodes = Internal.parse_result_flat_nodes(@result.c_result)
+      exprs = Internal.parse_result_flat_class_exprs(@result.c_result)
+      bounds = Onepass.bounds(nodes, exprs)
+      return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= Pipeline::MAX_PARTS }
+
+      parts = Onepass::Parts.new(
+        Array.new(2 * bounds.units, 0), Array.new(2 * bounds.strs, 0), Array.new(bounds.bytes, 0),
+        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, false, 0) },
+        Array.new(bounds.warnings) { Onepass::Warning.new(0, 0, 0) },
+        Array.new(bounds.frames) { Onepass::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },
+        Array.new(bounds.class_frames) { Onepass::ClassFrame.new(0, 0) }
+      )
+      walked = Onepass.walk(nodes, exprs, parts)
+      return nil if walked.nil?
+
+      options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
+      Program.new(@enc, @encoding_cache) do
+        C::Program.allocate.tap { Internal.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
+      end
     end
 
     def checked_flat_nodes

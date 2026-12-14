@@ -345,8 +345,7 @@ leave:
 ink_u8_array_t*
 ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_compiler_frame_t scratch_frame;
-  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
   if (ink_first_bytes_byte_set_all_bits(first, INK_FIRST_BYTES_ALL_BYTES)) {
     returned = NULL;
@@ -365,7 +364,7 @@ ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_
   ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, table);
   returned = copy;
 leave:
-  ink_compiler_leave(compiler, &scratch_frame);
+  ink_arena_release(scratch, scratch_mark);
   return returned;
 }
 

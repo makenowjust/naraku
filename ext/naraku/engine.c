@@ -1007,6 +1007,20 @@ static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
   return rb_str_new_cstr(ink_insn_operand_kind(opcode, index));
 }
 
+static VALUE c_internal_insn_code(VALUE self, VALUE op) {
+  const char* name = rb_id2name(SYM2ID(op));
+  for (size_t code = 0; code < ink_insn_count(); code++) {
+    if (strcmp(ink_insn_name(code), name) == 0) {
+      return SIZET2NUM(code);
+    }
+  }
+  rb_raise(rb_eArgError, "unknown opcode: %s", name);
+}
+
+static VALUE c_internal_insn_operand_slot(VALUE self, VALUE op, VALUE i) {
+  return SIZET2NUM(ink_insn_operand_slot(opcode_of(op), NUM2SIZET(i)));
+}
+
 static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
   const char* name = ink_nfa_op_name(NUM2SIZET(op));
   return name != NULL ? rb_str_new_cstr(name) : Qnil;
@@ -1312,6 +1326,8 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
   rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
   rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mInternal, "insn_operand_slot", c_internal_insn_operand_slot, 2);
+  rb_define_module_function(mInternal, "insn_code", c_internal_insn_code, 1);
   rb_define_module_function(mInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
   rb_define_module_function(mInternal, "match_state_set_memo_mode", c_internal_match_state_set_memo_mode, 2);
   rb_define_module_function(mInternal, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);

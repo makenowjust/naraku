@@ -349,9 +349,6 @@ typedef struct {
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
   ink_pattern_checks_warning_array_t* warnings;
-  // Only when a program is asked for, since `ink_pipeline_check` alone is faster for the check.
-  bool onepass;
-  ink_pipeline_onepassed_optional_t onepassed;
 } checked_t;
 
 static void check_flat_nodes(ink_compiler_t* compiler, void* context) {
@@ -359,19 +356,6 @@ static void check_flat_nodes(ink_compiler_t* compiler, void* context) {
   ink_flat_nodes_of(compiler, &compiler->arenas[0], checked->result, &checked->nodes, &checked->exprs);
   if (!checked->fixed) {
     checked->fixed = !ascii_only(checked->result, checked->nodes, checked->exprs);
-  }
-  if (checked->onepass) {
-    checked->onepassed = ink_pipeline_onepass(
-      compiler,
-      &compiler->arenas[0],
-      checked->nodes,
-      checked->exprs,
-      nk_parse_result_num_capture_groups(checked->result)
-    );
-    if (checked->onepassed.present) {
-      checked->warnings = checked->onepassed.value.warnings;
-      return;
-    }
   }
   const nk_encoding_t* enc = checked->fixed ? checked->enc : &nk_encoding_us_ascii;
   checked->warnings = ink_pipeline_check(
@@ -392,25 +376,11 @@ typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   const ink_compile_options_t* options;
-  // The parts of the program of the onepass compile, or NULL.
-  const ink_pipeline_lowered_t* onepass;
-  const ink_pipeline_settings_t* settings;
   nk_program_t* program;
 } compiled_t;
 
 static void compile_flat_nodes(ink_compiler_t* compiler, void* context) {
   compiled_t* compiled = context;
-  if (compiled->onepass != NULL) {
-    compiled->program = ink_program_of_onepass(
-      compiler,
-      compiled->result,
-      compiled->onepass,
-      compiled->enc,
-      compiled->options,
-      compiled->settings
-    );
-    return;
-  }
   if (compiled->nodes == NULL) {
     ink_flat_nodes_of(compiler, &compiler->arenas[0], compiled->result, &compiled->nodes, &compiled->exprs);
   }
@@ -423,6 +393,53 @@ static void compile_flat_nodes(ink_compiler_t* compiler, void* context) {
     compiled->encoding_cache,
     compiled->options
   );
+}
+
+// The pattern of `program`, of the onepass compile, which takes the warnings
+// and gives `program` to the pattern only if it is made.
+static nk_error_t onepass_pattern(
+  const nk_parse_result_t* result,
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  bool fixed,
+  nk_pattern_options_t options,
+  nk_parser_warning_t* warnings,
+  size_t num_warnings,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
+) {
+  const ink_flat_node_t* node_items;
+  size_t num_nodes;
+  const ink_flat_class_expr_t* expr_items;
+  size_t num_exprs;
+  nk_error_t err = ink_parse_result_flat_nodes(result, &node_items, &num_nodes);
+  if (err == NK_SUCCESS) {
+    err = ink_parse_result_flat_class_exprs(result, &expr_items, &num_exprs);
+  }
+  if (err == NK_SUCCESS) {
+    err = pattern_of(result, source, (size_t)(source_end - source), options, warnings, num_warnings, out_pattern);
+  }
+  NARAKU_XFREE_SIZED(warnings, num_warnings * sizeof(nk_parser_warning_t));
+  if (err != NK_SUCCESS) {
+    nk_program_free(*out_program);
+    *out_program = NULL;
+    return err;
+  }
+  ink_flat_node_array_t nodes = {.items = (ink_flat_node_t*)node_items, .len = num_nodes, .cap = num_nodes};
+  ink_flat_class_expr_array_t exprs = {.items = (ink_flat_class_expr_t*)expr_items, .len = num_exprs, .cap = num_exprs};
+  fixed = fixed || !ascii_only(result, &nodes, &exprs);
+  (*out_pattern)->enc = fixed ? enc : &nk_encoding_us_ascii;
+  (*out_pattern)->fixed_encoding = fixed;
+  (*out_pattern)->class_set_complements = class_set_complements(&nodes, &exprs);
+  with_full_compile_source(
+    *out_program,
+    source,
+    (size_t)(source_end - source),
+    ink_parse_result_encoding(result),
+    &options
+  );
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_pattern_new(
@@ -465,8 +482,33 @@ nk_error_t ink_pattern_new(
     }
     return err;
   }
-  ink_compiler_t compiler;
   const nk_parse_result_t* result = *out_result;
+  ink_compile_options_t compile_options;
+  if (out_program != NULL) {
+    compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
+    ink_pipeline_settings_t settings = ink_compile_settings_of(result, &compile_options);
+    if (ink_onepass_allowed(&settings, enc)) {
+      nk_parser_warning_t* warnings;
+      size_t num_warnings;
+      err = ink_onepass_program(result, enc, &compile_options, &warnings, &num_warnings, out_program);
+      if (err != NK_SUCCESS || *out_program != NULL) {
+        return err != NK_SUCCESS ? err
+                                 : onepass_pattern(
+                                     result,
+                                     source,
+                                     source_end,
+                                     enc,
+                                     fixed,
+                                     options,
+                                     warnings,
+                                     num_warnings,
+                                     out_pattern,
+                                     out_program
+                                   );
+      }
+    }
+  }
+  ink_compiler_t compiler;
   ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
   checked_t checked = {
     .result = result,
@@ -474,13 +516,6 @@ nk_error_t ink_pattern_new(
     .encoding_cache = encoding_cache,
     .fixed = fixed,
   };
-  ink_compile_options_t compile_options;
-  ink_pipeline_settings_t settings;
-  if (out_program != NULL) {
-    compile_options = compile_options_of(&options, true, (size_t)(source_end - source));
-    settings = ink_compile_settings_of(result, &compile_options);
-    checked.onepass = ink_onepass_allowed(&settings, enc);
-  }
   err = ink_compiler_run(&compiler, check_flat_nodes, &checked);
   fixed = checked.fixed;
   const nk_encoding_t* pattern_enc = fixed ? enc : &nk_encoding_us_ascii;
@@ -512,11 +547,7 @@ nk_error_t ink_pattern_new(
     .enc = enc,
     .encoding_cache = encoding_cache,
     .options = &compile_options,
-    .settings = &settings,
   };
-  if (checked.onepassed.present) {
-    compiled.onepass = &checked.onepassed.value.lowered;
-  }
   err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS) {
@@ -703,18 +734,24 @@ static nk_error_t program_of_source(
   nk_error_t err =
     nk_parse(source, source + source_len, source_enc, pattern_options->parser_options, out_error, &result);
   if (err == NK_SUCCESS) {
-    ink_compiler_t compiler;
-    ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
     ink_compile_options_t options = compile_options_of(pattern_options, fast_compile, source_len);
+    ink_pipeline_settings_t settings = ink_compile_settings_of(result, &options);
     compiled_t compiled = {
       .result = result,
       .enc = enc,
       .encoding_cache = encoding_cache,
       .options = &options,
     };
-    err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
-    set_compiler_error(&compiler, err, out_error);
-    ink_compiler_free(&compiler);
+    if (ink_onepass_allowed(&settings, enc)) {
+      err = ink_onepass_program(result, enc, &options, NULL, NULL, &compiled.program);
+    }
+    if (err == NK_SUCCESS && compiled.program == NULL) {
+      ink_compiler_t compiler;
+      ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
+      err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
+      set_compiler_error(&compiler, err, out_error);
+      ink_compiler_free(&compiler);
+    }
     if (err == NK_SUCCESS) {
       with_full_compile_source(compiled.program, source, source_len, source_enc, pattern_options);
     }

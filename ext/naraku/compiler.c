@@ -1,5 +1,6 @@
 #include "naraku_ext.h"
 
+#include <naraku/internal/allocator.h>
 #include <naraku/internal/compile.h>
 #include <naraku/internal/compiler.h>
 
@@ -1856,6 +1857,134 @@ c_internal_program_of(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache,
   return with_parse_result(result, program_of_parsed, (VALUE)&call);
 }
 
+typedef struct {
+  compile_call_t compile;
+  VALUE parts;
+  VALUE walked;
+} onepass_call_t;
+
+static VALUE field(VALUE value, const char* name) {
+  return rb_funcall(value, rb_intern(name), 0);
+}
+
+static ink_first_bytes_byte_set_t byte_set_from_ruby(VALUE bits) {
+  ink_first_bytes_byte_set_t set;
+  rb_integer_pack(bits, set.words, 5, sizeof(uint64_t), 0, INTEGER_PACK_LSWORD_FIRST | INTEGER_PACK_NATIVE_BYTE_ORDER);
+  return set;
+}
+
+static size_t array_len(VALUE ary) {
+  Check_Type(ary, T_ARRAY);
+  return (size_t)RARRAY_LEN(ary);
+}
+
+static void u32s_from_ruby(VALUE ary, uint32_t* out) {
+  for (long i = 0; i < RARRAY_LEN(ary); i++) {
+    out[i] = NUM2UINT(rb_ary_entry(ary, i));
+  }
+}
+
+static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) {
+  onepass_call_t* call = (onepass_call_t*)arg;
+  const nk_encoding_t* enc = naraku_encoding_get(call->compile.parsed.call.args[0]);
+  VALUE words_ary = field(call->parts, "words");
+  VALUE strs_ary = field(call->parts, "strs");
+  VALUE bytes_ary = field(call->parts, "bytes");
+  VALUE ranges_ary = field(call->parts, "ranges");
+  VALUE set_ends_ary = field(call->parts, "set_ends");
+  VALUE peeks_ary = field(call->parts, "peeks");
+  VALUE counts = field(call->walked, "counts");
+  VALUE facts = field(call->walked, "facts");
+  ink_onepass_walked_t walked = {
+    .counts =
+      {
+        .units = NUM2SIZET(field(counts, "units")),
+        .strs = NUM2SIZET(field(counts, "strs")),
+        .bytes = NUM2SIZET(field(counts, "bytes")),
+        .sets = NUM2SIZET(field(counts, "sets")),
+        .ranges = NUM2SIZET(field(counts, "ranges")),
+        .peeks = NUM2SIZET(field(counts, "peeks")),
+        .warnings = NUM2SIZET(field(counts, "warnings")),
+      },
+    .facts = {.first = byte_set_from_ruby(field(facts, "first")), .nullable = RTEST(field(facts, "nullable"))},
+  };
+  size_t num_sets = array_len(set_ends_ary);
+  size_t num_peeks = array_len(peeks_ary);
+  VALUE set_ends_store;
+  VALUE peeks_store;
+  size_t* set_end_items = ALLOCV_N(size_t, set_ends_store, num_sets + 1);
+  ink_onepass_peek_t* peek_items = ALLOCV_N(ink_onepass_peek_t, peeks_store, num_peeks + 1);
+  for (size_t i = 0; i < num_sets; i++) {
+    set_end_items[i] = NUM2SIZET(rb_ary_entry(set_ends_ary, (long)i));
+  }
+  for (size_t i = 0; i < num_peeks; i++) {
+    VALUE peek = rb_ary_entry(peeks_ary, (long)i);
+    peek_items[i] = (ink_onepass_peek_t){
+      .way_bytes = byte_set_from_ruby(field(peek, "way_bytes")),
+      .exit_bytes = byte_set_from_ruby(field(peek, "exit_bytes")),
+      .waits = RTEST(field(peek, "waits")),
+      .str = NUM2SIZET(field(peek, "str")),
+    };
+  }
+  size_t num_words = array_len(words_ary);
+  size_t num_str_words = array_len(strs_ary);
+  size_t num_bytes = array_len(bytes_ary);
+  size_t num_range_codes = array_len(ranges_ary);
+  ink_program_body_counts_t counts_of_bound = {
+    .num_insns = num_words / 2,
+    .num_strs = num_str_words / 2 + 1,
+    .num_bytes = num_bytes + INK_PEEK_TABLE_LEN,
+    .num_sets = num_sets,
+    .num_ranges = num_range_codes / 2,
+    .has_head = true,
+    .entries_in_head = true,
+  };
+  ink_program_body_layout_t bound;
+  if (!ink_program_body_layout(enc, &counts_of_bound, &bound)) {
+    naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  uint8_t* block = NARAKU_XMALLOC(bound.size);
+  if (block == NULL) {
+    naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  u32s_from_ruby(words_ary, (uint32_t*)(void*)(block + bound.insns_at));
+  u32s_from_ruby(strs_ary, (uint32_t*)(void*)(block + bound.strs_at));
+  u32s_from_ruby(ranges_ary, (uint32_t*)(void*)(block + bound.ranges_at));
+  for (size_t i = 0; i < num_bytes; i++) {
+    block[bound.bytes_at + i] = (uint8_t)NUM2UINT(rb_ary_entry(bytes_ary, (long)i));
+  }
+  ink_u32_array_t words = {.items = (uint32_t*)(void*)(block + bound.insns_at), .len = num_words, .cap = num_words};
+  ink_usize_array_t set_ends = {.items = set_end_items, .len = num_sets, .cap = num_sets};
+  ink_onepass_peek_array_t peeks = {.items = peek_items, .len = num_peeks, .cap = num_peeks};
+  ink_onepass_parts_t parts = {.words = &words, .set_ends = &set_ends, .peeks = &peeks};
+  nk_program_t* prog;
+  nk_error_t err =
+    ink_onepass_program_of_walk(result, enc, &call->compile.options, block, &bound, &parts, walked, &prog);
+  ALLOCV_END(set_ends_store);
+  ALLOCV_END(peeks_store);
+  naraku_c_check_error(err);
+  naraku_internal_program_set(call->compile.program, prog);
+  return Qnil;
+}
+
+static VALUE c_internal_onepass_program(
+  VALUE self,
+  VALUE result,
+  VALUE enc,
+  VALUE options,
+  VALUE parts,
+  VALUE walked,
+  VALUE program
+) {
+  onepass_call_t call = {
+    .compile = {.parsed = {.call = {.args = {enc}}}, .program = program},
+    .parts = parts,
+    .walked = walked,
+  };
+  compile_options_get(options, &call.compile);
+  return with_parse_result(result, onepass_program_parsed, (VALUE)&call);
+}
+
 static VALUE c_internal_names_prop(VALUE self, VALUE enc, VALUE query) {
   return names(enc, ID2SYM(rb_intern("prop")), query);
 }
@@ -1959,4 +2088,5 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
   rb_define_module_function(mInternal, "lower", c_internal_lower, 4);
   rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
+  rb_define_module_function(mInternal, "onepass_program", c_internal_onepass_program, 6);
 }

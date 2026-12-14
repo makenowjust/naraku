@@ -266,6 +266,9 @@ bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, in
 
 #define INK_PEEK_TABLE_LEN 257
 
+/** The opcode `op`, as the low byte of the first word of its instruction has it. */
+uint32_t ink_insn_code(ink_opcode_t op);
+
 size_t
 ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table);
 

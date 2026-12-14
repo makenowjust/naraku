@@ -3,23 +3,12 @@
 module Naraku
   class Compiler
     # The checks of the pattern and its fast compile in one walk of the nodes
-    # (the onepass compile). The walk makes nothing: it writes in the arrays
-    # that `Pipeline.onepass` makes before it, of the most items that the
-    # nodes and the expressions may write. A pattern that it does not take has
-    # the checks of `Pipeline.check` and the fast compile of
-    # `Pipeline.compile_tree`.
+    # (the onepass compile). The walk makes nothing: it writes the
+    # instructions, the strings and the ranges of the sets in the arrays of
+    # the program, of the most items that `bounds` finds, and stops with `nil`
+    # at a node or an error that it does not take, which `Pipeline.check` and
+    # the fast compile of `Pipeline.compile_tree` take.
     module Onepass # :nodoc: # rubocop:disable Metrics/ModuleLength
-      # A node out of the onepass compile, or an error, which `Pipeline.check`
-      # gives in its order.
-      class Unsupported < StandardError; end
-
-      # @rbs!
-      #   type str_kind = :literal | :peek
-      #
-      #   # A string of the program: of the literal node or of the peek `index`.
-      #   %a{kikyo:fields: kind index}
-      #   type str_item = [str_kind, usize]
-
       ASCII = (1 << 128) - 1 #: FirstBytes::byte_set
       # The bytes from 0x80, which begin the characters from 0x80 and the
       # invalid bytes; in a set of codes, all the codes from 0x80.
@@ -34,12 +23,14 @@ module Naraku
         :nullable #: bool
       )
 
-      # How much of the arrays of `Pipeline.onepass` the walk has written.
+      # How much of the arrays of `Parts` the walk has written.
       Counts = Data.define(
-        :insns, #: usize
         :units, #: usize
         :strs, #: usize
+        :bytes, #: usize
         :sets, #: usize
+        # In codes, 2 of each range.
+        :ranges, #: usize
         :peeks, #: usize
         :warnings #: usize
       )
@@ -72,7 +63,9 @@ module Naraku
       Peek = Struct.new(
         :way_bytes, #: FirstBytes::byte_set
         :exit_bytes, #: FirstBytes::byte_set
-        :waits #: bool
+        :waits, #: bool
+        # The string of its table, whose bytes are written after the walk.
+        :str #: usize
       )
 
       # A duplicate of a union, ordered by its expression in the class.
@@ -82,11 +75,17 @@ module Naraku
         :span_length #: usize
       )
 
-      # The arrays of the walk.
+      # The arrays of the walk: those of the program, as it has them, and those of the work.
       Parts = Data.define(
-        :insns, #: Array[Lowering::insn]
-        :strs, #: Array[str_item]
-        :sets, #: Array[FirstBytes::byte_set]
+        # 2 of each unit.
+        :words, #: Array[u32]
+        # The offset in `bytes` and the length of each string.
+        :strs, #: Array[u32]
+        :bytes, #: Array[u8]
+        # The first and the last code of each range of the sets.
+        :ranges, #: Array[u32]
+        # Where the ranges of each set end in `ranges`.
+        :set_ends, #: Array[usize]
         :peeks, #: Array[Peek]
         :warnings, #: Array[Warning]
         :frames, #: Array[Frame]
@@ -97,9 +96,11 @@ module Naraku
       # whether the nodes are all of the kinds that the walk may take.
       Bounds = Data.define(
         :kinds, #: bool
-        :insns, #: usize
+        :units, #: usize
         :strs, #: usize
+        :bytes, #: usize
         :sets, #: usize
+        :ranges, #: usize
         :peeks, #: usize
         :warnings, #: usize
         :frames, #: usize
@@ -114,21 +115,25 @@ module Naraku
       module_function
 
       # By the kinds of the nodes, the most that the walk writes: of a literal,
-      # a string and a `STR`; of a class or a type, a set and a `SET`; of a
-      # dot or an anchor, an instruction; of a capture, its 2 instructions; of
-      # a quantifier, a string, a peek and a set, and of its instructions 2
-      # (a `SPLIT_PEEK`, a `SET` and a `LOOP_SET`, or a `PUSH` and a `JUMP`)
-      # if it is bounded and otherwise 4 (a `MEMO`, a `PUSH` and 2 `JUMP`s);
-      # of an alternation, a `PUSH` and a `JUMP` of each child; of a group or
-      # a concatenation, nothing; a frame of each group, capture,
-      # concatenation, alternation and quantifier; and the `MATCH`. Of the classes: a warning of
-      # each child of a union, and a frame of each union and complement.
+      # a string of its bytes and a `STR`; of a class or a type, a set and a
+      # `SET`; of a dot or an anchor, an instruction; of a capture, its 2
+      # instructions; of a quantifier, a string of a table, a peek and a set
+      # of 2 ranges, and of its instructions 2 (a `SPLIT_PEEK`, a `SET` and a
+      # `LOOP_SET`, or a `PUSH` and a `JUMP`) if it is bounded and otherwise 4
+      # (a `MEMO`, a `PUSH` and 2 `JUMP`s); of an alternation, a `PUSH` and a
+      # `JUMP` of each child; of a group or a concatenation, nothing; a frame
+      # of each group, capture, concatenation, alternation and quantifier; and
+      # the `MATCH`. Of the classes: a range of each code and complement, 5 of
+      # a type, a warning of each child of a union, and a frame of each union
+      # and complement.
       #
       #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs) -> Bounds
       def bounds(nodes, exprs)
-        insns = 1 #: usize
+        units = 1 #: usize
         strs = 0 #: usize
+        bytes = 0 #: usize
         sets = 0 #: usize
+        ranges = 0 #: usize
         peeks = 0 #: usize
         frames = 0 #: usize
         kinds = true
@@ -136,24 +141,27 @@ module Naraku
           kinds = false if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
           case node[:type]
           when C::NODE_TYPE_LITERAL
-            insns += 1
+            units += 1
             strs += 1
+            bytes += node[:buf].bytesize
           when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_TYPE
-            insns += 1
+            units += 1
             sets += 1
-          when C::NODE_TYPE_CAPTURE then insns += 2
+          when C::NODE_TYPE_CAPTURE then units += 2
           when C::NODE_TYPE_QUANTIFIER
-            insns += node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
+            units += node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
             strs += 1
+            bytes += TreeRewrites::INK_PEEK_SIZE
             sets += 1
+            ranges += 4
             peeks += 1
           when C::NODE_TYPE_ALT
             c = i + 1
             while c < node[:subtree_end]
-              insns += 2
+              units += 2
               c = nodes[c][:subtree_end]
             end
-          when C::NODE_TYPE_DOT, C::NODE_TYPE_ASSERTION then insns += 1
+          when C::NODE_TYPE_DOT, C::NODE_TYPE_ASSERTION then units += 1
           else kinds = false unless node[:type] == C::NODE_TYPE_GROUP || node[:type] == C::NODE_TYPE_CONCAT # rubocop:disable Style/MultipleComparison
           end
           case node[:type]
@@ -164,6 +172,8 @@ module Naraku
         class_frames = 0 #: usize
         exprs.each_with_index do |expr, e|
           type = expr[:type]
+          ranges += 2 if type == C::CLASS_EXPR_CODE || type == C::CLASS_EXPR_COMPLEMENT # rubocop:disable Style/MultipleComparison
+          ranges += 10 if type == C::CLASS_EXPR_CHAR_TYPE
           next unless type == C::CLASS_EXPR_UNION || type == C::CLASS_EXPR_COMPLEMENT # rubocop:disable Style/MultipleComparison
 
           class_frames += 1
@@ -175,19 +185,21 @@ module Naraku
             c = exprs[c][:subtree_end]
           end
         end
-        Bounds.new(kinds, insns, strs, sets, peeks, warnings, frames, class_frames)
+        Bounds.new(kinds, units, strs, bytes, sets, ranges, peeks, warnings, frames, class_frames)
       end
 
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts) -> Walked
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts) -> Walked?
       def walk(nodes, exprs, parts)
         frames = parts.frames
-        counts = Counts.new(0, 0, 0, 0, 0, 0)
+        counts = Counts.new(0, 0, 0, 0, 0, 0, 0)
         depth = 0 #: usize
         i = 0 #: usize
         while true # rubocop:disable Style/InfiniteLoop
           while depth.positive? && i == nodes[frames[depth - 1].node][:subtree_end]
             depth -= 1
             closed = close(nodes, parts, counts, depth)
+            return nil if closed.nil?
+
             counts = closed.counts
             return finish(parts, counts, closed.facts) if depth.zero?
 
@@ -195,25 +207,32 @@ module Naraku
           end
           counts = before_child(nodes, parts, counts, depth - 1, i) if depth.positive?
           node = nodes[i]
-          raise Unsupported if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          return nil if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
 
+          opens = false
           leaf = nil #: Walked?
           case node[:type]
           when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT
             counts = open_node(parts, counts, depth, i, node)
-            depth += 1
-            i += 1
+            opens = true
           when C::NODE_TYPE_QUANTIFIER
             if loop_of_set?(nodes, i)
               leaf = char_loop(nodes, exprs, parts, counts, i)
             else
-              counts = open_quantifier(parts, counts, depth, i, node)
-              depth += 1
-              i += 1
+              opened = open_quantifier(parts, counts, depth, i, node)
+              return nil if opened.nil?
+
+              counts = opened
+              opens = true
             end
           else leaf = leaf_of(nodes, exprs, parts, counts, i)
           end
-          next if leaf.nil?
+          if opens
+            depth += 1
+            i += 1
+            next
+          end
+          return nil if leaf.nil?
 
           counts = leaf.counts
           i = node[:subtree_end]
@@ -221,7 +240,7 @@ module Naraku
 
           counts = child_done(nodes, parts, counts, depth - 1, i, leaf.facts)
         end
-        raise Unsupported
+        nil
       end
 
       # The match ends the program, and the exits that wait for what follows
@@ -235,19 +254,48 @@ module Naraku
 
       #: %a{kikyo:noarena} (Parts parts, Counts counts, Lowering::opcode op, u32 a, u32 b, u32 c) -> Counts
       def emit(parts, counts, op, a, b, c)
-        parts.insns[counts.insns] = [op, a, b, c]
-        Counts.new(counts.insns + 1, counts.units + Lowering.units(op), counts.strs, counts.sets, counts.peeks, counts.warnings)
+        code = Internal.insn_code(op)
+        at = 2 * counts.units
+        units = Lowering.units(op)
+        parts.words[at] = code
+        parts.words[at + 1] = 0
+        if units == 2
+          parts.words[at + 2] = 0
+          parts.words[at + 3] = 0
+        end
+        n = Internal.insn_num_operands(code)
+        put_operand(parts.words, counts.units, 0, a) if n.positive?
+        put_operand(parts.words, counts.units, 1, b) if n > 1
+        put_operand(parts.words, counts.units, 2, c) if n > 2
+        Counts.new(counts.units + units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings)
       end
 
-      # The target of the instruction `at`, of the unit `unit`, is the next unit.
+      # The operand `i` of the instruction at `unit` is `value`.
+      #
+      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i, u32 value) -> void
+      def put_operand(words, unit, i, value)
+        base = 2 * unit
+        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
+        if slot.zero?
+          words[base] = (words[base] & 0xFF) | (value << 8)
+        else
+          words[base + slot] = value
+        end
+      end
+
+      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i) -> u32
+      def operand(words, unit, i)
+        base = 2 * unit
+        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
+        slot.zero? ? words[base] >> 8 : words[base + slot]
+      end
+
+      # The target of the instruction at the unit `at` is the next unit.
       #
       #: %a{kikyo:noarena} (Parts parts, Counts counts, usize at) -> void
       def fix_here(parts, counts, at)
-        if parts.insns[at][0] == :split_peek
-          parts.insns[at][2] = counts.units
-        else
-          parts.insns[at][1] = counts.units
-        end
+        split = (parts.words[2 * at] & 0xFF) == Internal.insn_code(:split_peek)
+        put_operand(parts.words, at, split ? 1 : 0, counts.units)
       end
 
       #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Facts facts, u32 a, u32 b, u32 c) -> void
@@ -278,13 +326,13 @@ module Naraku
         end
       end
 
-      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Internal::flat_node_t node) -> Counts
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Internal::flat_node_t node) -> Counts?
       def open_quantifier(parts, counts, d, i, node)
         min = node[:lower_bound]
         bounded = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
         if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || node[:subtree_end] == i + 1 || min > 1 ||
            (bounded && node[:upper_bound] != 1)
-          raise Unsupported
+          return nil
         end
 
         greedy = node[:quantifier_type] == C::QUANTIFIER_TYPE_GREEDY
@@ -294,22 +342,17 @@ module Naraku
           return counts
         end
         if bounded && greedy
-          parts.peeks[counts.peeks].way_bytes = 0
-          parts.peeks[counts.peeks].exit_bytes = 0
-          parts.peeks[counts.peeks].waits = true
-          parts.strs[counts.strs] = [:peek, counts.peeks]
-          added = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets, counts.peeks + 1, counts.warnings)
-          after = emit(parts, added, :split_peek, counts.strs, 0, 0)
-          enter(parts, after, d, i, empty, counts.insns, counts.peeks, 0)
+          after = emit(parts, add_peek(parts, counts, 0), :split_peek, counts.strs, 0, 0)
+          enter(parts, after, d, i, empty, counts.units, counts.peeks, 0)
           return after
         end
         if bounded
           after = emit(parts, counts, :push, 0, 0, 0)
-          exit = counts.insns
+          exit = counts.units
           unless greedy
-            exit = after.insns
+            exit = after.units
             after = emit(parts, after, :jump, 0, 0, 0)
-            fix_here(parts, after, counts.insns)
+            fix_here(parts, after, counts.units)
           end
           enter(parts, after, d, i, empty, exit, 0, 0)
           return after
@@ -318,11 +361,11 @@ module Naraku
         exit = NO_JUMP
         if min.zero?
           after = emit(parts, after, :memo, Lowering::NO_MEMO, 0, 0)
-          exit = after.insns
+          exit = after.units
           after = emit(parts, after, :push, 0, 0, 0)
           unless greedy
             push = exit
-            exit = after.insns
+            exit = after.units
             after = emit(parts, after, :jump, 0, 0, 0)
             fix_here(parts, after, push)
           end
@@ -337,7 +380,7 @@ module Naraku
         node = nodes[parts.frames[d].node]
         return counts unless node[:type] == C::NODE_TYPE_ALT && nodes[i][:subtree_end] != node[:subtree_end]
 
-        parts.frames[d].a = counts.insns
+        parts.frames[d].a = counts.units
         emit(parts, counts, :push, 0, 0, 0)
       end
 
@@ -356,7 +399,7 @@ module Naraku
           parts.frames[d].c = 1
           return counts if i == node[:subtree_end]
 
-          jump = counts.insns
+          jump = counts.units
           after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
           parts.frames[d].b = jump
           fix_here(parts, after, parts.frames[d].a)
@@ -375,7 +418,7 @@ module Naraku
         end
       end
 
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Parts parts, Counts counts, usize d) -> Walked
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Parts parts, Counts counts, usize d) -> Walked?
       def close(nodes, parts, counts, d)
         node = nodes[parts.frames[d].node]
         facts = Facts.new(parts.frames[d].first_bytes, parts.frames[d].nullable)
@@ -386,8 +429,8 @@ module Naraku
 
           jump = parts.frames[d].b
           while jump != NO_JUMP
-            next_jump = parts.insns[jump][1]
-            parts.insns[jump][1] = counts.units
+            next_jump = operand(parts.words, jump, 0)
+            put_operand(parts.words, jump, 0, counts.units)
             jump = next_jump
           end
           Walked.new(counts, facts)
@@ -396,7 +439,7 @@ module Naraku
         end
       end
 
-      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, Internal::flat_node_t node, Facts body) -> Walked
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, Internal::flat_node_t node, Facts body) -> Walked?
       def close_quantifier(parts, counts, d, node, body)
         min = node[:lower_bound]
         bounded = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
@@ -413,7 +456,7 @@ module Naraku
           fix_here(parts, counts, parts.frames[d].a)
           return Walked.new(counts, optional)
         end
-        raise Unsupported if body.nullable
+        return nil if body.nullable
 
         follow(parts, parts.frames[d].peeks, counts.peeks, optional)
         if min.zero?
@@ -424,13 +467,13 @@ module Naraku
         after = emit(parts, counts, :memo, Lowering::NO_MEMO, 0, 0)
         return Walked.new(emit(parts, after, :push, parts.frames[d].c, 0, 0), body) unless greedy
 
-        exit = after.insns
+        exit = after.units
         after = emit(parts, emit(parts, after, :push, 0, 0, 0), :jump, parts.frames[d].c, 0, 0)
         fix_here(parts, after, exit)
         Walked.new(after, body)
       end
 
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def leaf_of(nodes, exprs, parts, counts, i)
         node = nodes[i]
         case node[:type]
@@ -438,29 +481,35 @@ module Naraku
           buf = node[:buf]
           return Walked.new(counts, Facts.new(0, true)) if buf.bytesize.zero?
 
-          parts.strs[counts.strs] = [:literal, i]
-          added = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets, counts.peeks, counts.warnings)
+          k = 0 #: usize
+          while k < buf.bytesize
+            parts.bytes[counts.bytes + k] = buf.getbyte(k)
+            k += 1
+          end
+          parts.strs[2 * counts.strs] = counts.bytes
+          parts.strs[(2 * counts.strs) + 1] = buf.bytesize
+          added = Counts.new(counts.units, counts.strs + 1, counts.bytes + buf.bytesize, counts.sets, counts.ranges, counts.peeks,
+                             counts.warnings)
           Walked.new(emit(parts, added, :str, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_CLASS
           classed = char_set(nodes, exprs, parts, counts, i)
-          raise Unsupported if classed.facts.first.nobits?(FirstBytes::ALL_BYTES)
+          return nil if classed.nil? || classed.facts.first.nobits?(FirstBytes::ALL_BYTES)
 
           counts = classed.counts
-          parts.sets[counts.sets] = classed.facts.first
-          added = Counts.new(counts.insns, counts.units, counts.strs, counts.sets + 1, counts.peeks, counts.warnings)
+          added = put_set(parts, counts, classed.facts.first)
           Walked.new(emit(parts, added, :set, counts.sets, 0, 0), Facts.new(first_bytes_of_set(classed.facts.first), false))
         when C::NODE_TYPE_DOT
           op = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? :any : :any_but_newline #: Lowering::opcode
           Walked.new(emit(parts, counts, op, 0, 0, 0), Facts.new(FirstBytes::ALL_BYTES, false))
         when C::NODE_TYPE_ASSERTION
-          raise Unsupported unless node[:subtree_end] == i + 1
+          anchor = assertion_op(node[:assertion_type])
+          return nil if anchor.nil? || node[:subtree_end] != i + 1
 
-          Walked.new(emit(parts, counts, assertion_op(node[:assertion_type]), 0, 0, 0), Facts.new(0, true))
-        else raise Unsupported
+          Walked.new(emit(parts, counts, anchor, 0, 0, 0), Facts.new(0, true))
         end
       end
 
-      #: %a{kikyo:noarena} (C::assertion_type_t type) -> Lowering::opcode
+      #: %a{kikyo:noarena} (C::assertion_type_t type) -> Lowering::opcode?
       def assertion_op(type)
         case type
         when C::ASSERTION_TYPE_BEGIN_OF_LINE then :begin_line
@@ -468,7 +517,6 @@ module Naraku
         when C::ASSERTION_TYPE_BEGIN_OF_STRING then :begin_string
         when C::ASSERTION_TYPE_END_OF_STRING_STRICT then :end_string
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then :end_string_loose
-        else raise Unsupported
         end
       end
 
@@ -518,7 +566,7 @@ module Naraku
 
       # The exit of the loop waits for what follows it.
       #
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def char_loop(nodes, exprs, parts, counts, i)
         c = lone_child(nodes, i + 1)
         child = nodes[c]
@@ -529,18 +577,15 @@ module Naraku
           set = child[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << TreeRewrites::NEWLINE)
         else
           classed = char_set(nodes, exprs, parts, counts, c)
+          return nil if classed.nil?
+
           counts = classed.counts
           set = classed.facts.first
         end
-        raise Unsupported if set.nobits?(FirstBytes::ALL_BYTES)
+        return nil if set.nobits?(FirstBytes::ALL_BYTES)
 
         first = first_bytes_of_set(set)
-        parts.sets[counts.sets] = set
-        parts.peeks[counts.peeks].way_bytes = first
-        parts.peeks[counts.peeks].exit_bytes = 0
-        parts.peeks[counts.peeks].waits = true
-        parts.strs[counts.strs] = [:peek, counts.peeks]
-        after = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets + 1, counts.peeks + 1, counts.warnings)
+        after = add_peek(parts, put_set(parts, counts, set), first)
         after = emit(parts, after, :set, counts.sets, 0, 0) if nodes[i][:lower_bound] == 1
         Walked.new(emit(parts, after, :loop_set, counts.sets, counts.strs, Lowering::NO_MEMO), Facts.new(first, nodes[i][:lower_bound].zero?))
       end
@@ -550,11 +595,16 @@ module Naraku
       # facts; a set of other codes is out of the onepass compile. The
       # warnings of the unions are in the order of the expressions.
       #
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def char_set(nodes, exprs, parts, counts, i)
         node = nodes[i]
         e = node[:expr]
-        return Walked.new(counts, Facts.new(named_set(exprs[e]), false)) if node[:type] == C::NODE_TYPE_CHAR_TYPE
+        if node[:type] == C::NODE_TYPE_CHAR_TYPE
+          named = named_set(exprs[e])
+          return nil if named.nil?
+
+          return Walked.new(counts, Facts.new(named, false))
+        end
 
         frames = parts.class_frames
         warnings = counts.warnings
@@ -568,7 +618,7 @@ module Naraku
             set ^= FirstBytes::ALL_BYTES if exprs[done][:type] == C::CLASS_EXPR_COMPLEMENT
             if depth.zero?
               sort_warnings(parts.warnings, counts.warnings, warnings)
-              after = Counts.new(counts.insns, counts.units, counts.strs, counts.sets, counts.peeks, warnings)
+              after = Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, warnings)
               return Walked.new(after, Facts.new(set, false))
             end
 
@@ -582,7 +632,10 @@ module Naraku
             depth += 1
             k += 1
           else
-            set = class_item(exprs, k)
+            item = class_item(exprs, k)
+            return nil if item.nil?
+
+            set = item
             done = k
             k = expr[:subtree_end]
             return Walked.new(counts, Facts.new(set, false)) if depth.zero?
@@ -590,7 +643,7 @@ module Naraku
             warnings = class_child_done(exprs, parts, warnings, depth - 1, done, set)
           end
         end
-        raise Unsupported
+        nil
       end
 
       #: %a{kikyo:noarena} (Array[Internal::flat_class_expr_t] exprs, Parts parts, usize warnings, usize d, usize child, FirstBytes::byte_set set) -> usize
@@ -633,7 +686,7 @@ module Naraku
       # A range out of order is an error of `Pipeline.check`, which may give
       # another error first.
       #
-      #: %a{kikyo:noarena} (Array[Internal::flat_class_expr_t] exprs, usize e) -> FirstBytes::byte_set
+      #: %a{kikyo:noarena} (Array[Internal::flat_class_expr_t] exprs, usize e) -> FirstBytes::byte_set?
       def class_item(exprs, e)
         expr = exprs[e]
         case expr[:type]
@@ -647,14 +700,14 @@ module Naraku
           end
         when C::CLASS_EXPR_CHAR_TYPE then return named_set(expr)
         end
-        raise Unsupported
+        nil
       end
 
       # `\d \s \w \h` of ASCII.
       #
-      #: %a{kikyo:noarena} (Internal::flat_class_expr_t expr) -> FirstBytes::byte_set
+      #: %a{kikyo:noarena} (Internal::flat_class_expr_t expr) -> FirstBytes::byte_set?
       def named_set(expr)
-        raise Unsupported unless expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
+        return nil unless expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
 
         digits = code_range(0x30, 0x39)
         set = 0 #: FirstBytes::byte_set
@@ -663,7 +716,7 @@ module Naraku
         when C::CHAR_TYPE_SPACE then set = code_range(0x09, 0x0D) | (1 << 0x20)
         when C::CHAR_TYPE_WORD then set = digits | code_range(0x41, 0x5A) | (1 << 0x5F) | code_range(0x61, 0x7A)
         when C::CHAR_TYPE_HEX_DIGIT then set = digits | code_range(0x41, 0x46) | code_range(0x61, 0x66)
-        else raise Unsupported
+        else return nil
         end
         expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? set : set ^ FirstBytes::ALL_BYTES
       end
@@ -692,11 +745,27 @@ module Naraku
         end
       end
 
-      # In the order of the codes; the set is not empty.
+      # A peek of the first bytes `way`, which waits for the nodes after it,
+      # and the string of its table.
       #
-      #: (FirstBytes::byte_set set) -> Array[C::range]
-      def ranges_of(set)
-        ranges = [] #: Array[C::range]
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, FirstBytes::byte_set way) -> Counts
+      def add_peek(parts, counts, way)
+        parts.peeks[counts.peeks].way_bytes = way
+        parts.peeks[counts.peeks].exit_bytes = 0
+        parts.peeks[counts.peeks].waits = true
+        parts.peeks[counts.peeks].str = counts.strs
+        parts.strs[2 * counts.strs] = counts.bytes
+        parts.strs[(2 * counts.strs) + 1] = TreeRewrites::INK_PEEK_SIZE
+        Counts.new(counts.units, counts.strs + 1, counts.bytes + TreeRewrites::INK_PEEK_SIZE, counts.sets, counts.ranges,
+                   counts.peeks + 1, counts.warnings)
+      end
+
+      # The set of the codes `set`, which is not empty, as its ranges in the
+      # order of the codes.
+      #
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, FirstBytes::byte_set set) -> Counts
+      def put_set(parts, counts, set)
+        at = counts.ranges
         start = 0 #: u32
         open = false
         b = 0 #: u32
@@ -705,29 +774,36 @@ module Naraku
             start = b unless open
             open = true
           elsif open
-            ranges << (start..(b - 1))
+            parts.ranges[at] = start
+            parts.ranges[at + 1] = b - 1
+            at += 2
             open = false
           end
           b += 1
         end
         if set.anybits?(HIGH)
-          ranges << ((open ? start : 0x80)..CodeRanges::MAX_CODE)
+          parts.ranges[at] = open ? start : 0x80
+          parts.ranges[at + 1] = CodeRanges::MAX_CODE
+          at += 2
         elsif open
-          ranges << (start..0x7F)
+          parts.ranges[at] = start
+          parts.ranges[at + 1] = 0x7F
+          at += 2
         end
-        ranges
+        parts.set_ends[counts.sets] = at
+        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, at, counts.peeks, counts.warnings)
       end
 
       # The memo places of a fast compile: the heads of the loops.
       #
-      #: %a{kikyo:noarena} (Array[Lowering::insn] insns, usize len) -> usize
-      def places(insns, len)
+      #: %a{kikyo:noarena} (Array[u32] words, usize len) -> usize
+      def places(words, len)
         count = 0 #: usize
         k = 0 #: usize
         while k < len
-          op = insns[k][0]
-          count += 1 if op == :memo || op == :loop_set # rubocop:disable Style/MultipleComparison
-          k += 1
+          code = words[2 * k] & 0xFF
+          count += 1 if code == Internal.insn_code(:memo) || code == Internal.insn_code(:loop_set)
+          k += Internal.insn_units(code)
         end
         count
       end

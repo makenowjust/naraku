@@ -382,3 +382,7 @@ ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, si
   out_table[last] = (uint8_t)((first_last & 1) | ((rest_last & 1) << 1));
   return INK_PEEK_TABLE_LEN;
 }
+
+uint32_t ink_insn_code(ink_opcode_t op) {
+  return (uint32_t)op;
+}
