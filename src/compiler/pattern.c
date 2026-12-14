@@ -9,7 +9,6 @@
 #include <string.h>
 
 struct nk_pattern {
-  uint8_t* source;
   size_t source_len;
   // The encoding that the source is parsed in.
   const nk_encoding_t* source_enc;
@@ -29,6 +28,7 @@ struct nk_pattern {
   size_t name_bytes_len;
   uint32_t* group_nums;
   size_t num_group_nums;
+  uint8_t source[];
 };
 
 static nk_error_t set_error(nk_parser_error_t* out_error, nk_error_t err, size_t offset, size_t length) {
@@ -301,7 +301,10 @@ static nk_error_t pattern_of(
   size_t num_more,
   nk_pattern_t** out_pattern
 ) {
-  nk_pattern_t* pattern = NARAKU_XMALLOC(sizeof(nk_pattern_t));
+  if (source_len > SIZE_MAX - sizeof(nk_pattern_t)) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_pattern_t* pattern = NARAKU_XMALLOC(sizeof(nk_pattern_t) + source_len);
   if (pattern == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -309,15 +312,12 @@ static nk_error_t pattern_of(
   size_t num_parser_warnings;
   const nk_parser_warning_t* warnings = nk_parse_result_warnings(result, &num_parser_warnings);
   size_t num_warnings = num_parser_warnings + num_more;
-  pattern->source = NARAKU_XMALLOC(source_len > 0 ? source_len : 1);
   pattern->warnings = num_warnings > 0 ? NARAKU_XMALLOC(num_warnings * sizeof(nk_parser_warning_t)) : NULL;
-  nk_error_t err = pattern->source == NULL || (num_warnings > 0 && pattern->warnings == NULL)
-                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                     : names_of(result, pattern);
+  nk_error_t err =
+    num_warnings > 0 && pattern->warnings == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED : names_of(result, pattern);
   if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(pattern->source, source_len > 0 ? source_len : 1);
     NARAKU_XFREE_SIZED(pattern->warnings, num_warnings * sizeof(nk_parser_warning_t));
-    NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t));
+    NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t) + source_len);
     return err;
   }
   if (source_len > 0) {
@@ -633,9 +633,8 @@ void nk_pattern_free(nk_pattern_t* pattern) {
     return;
   }
   free_names(pattern);
-  NARAKU_XFREE_SIZED(pattern->source, pattern->source_len > 0 ? pattern->source_len : 1);
   NARAKU_XFREE_SIZED(pattern->warnings, pattern->num_warnings * sizeof(nk_parser_warning_t));
-  NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t));
+  NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t) + pattern->source_len);
 }
 
 const nk_parser_warning_t* nk_pattern_warnings(const nk_pattern_t* pattern, size_t* out_len) {
