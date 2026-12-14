@@ -325,6 +325,35 @@ void ink_flat_nodes_of(
     (ink_flat_class_expr_array_t){.items = (ink_flat_class_expr_t*)exprs, .len = exprs_len, .cap = exprs_len};
 }
 
+bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc) {
+  nk_scheme_t scheme = enc->scheme;
+  return settings->fast_compile && settings->optimize && !settings->no_backtrack && !settings->must_be_memoizable &&
+         (scheme == NK_SCHEME_UTF_8 || scheme == NK_SCHEME_US_ASCII || scheme == NK_SCHEME_SINGLE_BYTE);
+}
+
+static nk_program_t* program_of_desc(
+  ink_compiler_t* compiler,
+  const nk_parse_result_t* result,
+  ink_program_desc_t desc,
+  ink_pipeline_settings_t settings,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options
+) {
+  nk_match_limits_t match_limits = match_limits_of(result, options);
+  nk_match_options_t match_options = match_options_of(result, options);
+  desc.no_backtrack = settings.no_backtrack;
+  desc.pattern_limits = nk_parse_result_limits(result);
+  desc.match_limits = &match_limits;
+  desc.match_options = &match_options;
+  desc.compiled = true;
+  nk_program_t* prog;
+  nk_error_t err = ink_program_new_with_tail(enc, &desc, options->program_tail_size, &prog);
+  if (err != NK_SUCCESS) {
+    ink_compiler_throw(compiler, err);
+  }
+  return prog;
+}
+
 // The arrays of the nodes are in `arena`, which the first stage of the flow
 // frees; the parts lowered are in `arena` after the last stage.
 static ink_program_desc_t lower(
@@ -338,6 +367,13 @@ static ink_program_desc_t lower(
   ink_pipeline_settings_t settings
 ) {
   uint32_t num_captures = nk_parse_result_num_capture_groups(result);
+  if (ink_onepass_allowed(&settings, enc)) {
+    ink_pipeline_onepassed_optional_t onepassed = ink_pipeline_onepass(compiler, arena, nodes, exprs, num_captures);
+    if (onepassed.present) {
+      ink_pipeline_check_parts(compiler, arena, &onepassed.value.lowered, &settings);
+      return desc_of(compiler, arena, onepassed.value.lowered);
+    }
+  }
   ink_pipeline_lowered_t lowered =
     ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)
       ? ink_pipeline_compile_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings)
@@ -390,19 +426,23 @@ nk_program_t* ink_program_of_flat_nodes(
 ) {
   ink_pipeline_settings_t settings = settings_of(result, options, true);
   ink_program_desc_t desc = lower(compiler, &compiler->arenas[0], result, nodes, exprs, enc, encoding_cache, settings);
-  nk_match_limits_t match_limits = match_limits_of(result, options);
-  nk_match_options_t match_options = match_options_of(result, options);
-  desc.no_backtrack = settings.no_backtrack;
-  desc.pattern_limits = nk_parse_result_limits(result);
-  desc.match_limits = &match_limits;
-  desc.match_options = &match_options;
-  desc.compiled = true;
-  nk_program_t* prog;
-  nk_error_t err = ink_program_new_with_tail(enc, &desc, options->program_tail_size, &prog);
-  if (err != NK_SUCCESS) {
-    ink_compiler_throw(compiler, err);
-  }
-  return prog;
+  return program_of_desc(compiler, result, desc, settings, enc, options);
+}
+
+ink_pipeline_settings_t ink_compile_settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
+  return settings_of(result, options, true);
+}
+
+nk_program_t* ink_program_of_onepass(
+  ink_compiler_t* compiler,
+  const nk_parse_result_t* result,
+  const ink_pipeline_lowered_t* lowered,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  const ink_pipeline_settings_t* settings
+) {
+  ink_pipeline_check_parts(compiler, &compiler->arenas[0], lowered, settings);
+  return program_of_desc(compiler, result, desc_of(compiler, &compiler->arenas[0], *lowered), *settings, enc, options);
 }
 
 typedef struct {

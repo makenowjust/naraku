@@ -1,0 +1,736 @@
+# frozen_string_literal: true
+
+module Naraku
+  class Compiler
+    # The checks of the pattern and its fast compile in one walk of the nodes
+    # (the onepass compile). The walk makes nothing: it writes in the arrays
+    # that `Pipeline.onepass` makes before it, of the most items that the
+    # nodes and the expressions may write. A pattern that it does not take has
+    # the checks of `Pipeline.check` and the fast compile of
+    # `Pipeline.compile_tree`.
+    module Onepass # :nodoc: # rubocop:disable Metrics/ModuleLength
+      # A node out of the onepass compile, or an error, which `Pipeline.check`
+      # gives in its order.
+      class Unsupported < StandardError; end
+
+      # @rbs!
+      #   type str_kind = :literal | :peek
+      #
+      #   # A string of the program: of the literal node or of the peek `index`.
+      #   %a{kikyo:fields: kind index}
+      #   type str_item = [str_kind, usize]
+
+      ASCII = (1 << 128) - 1 #: FirstBytes::byte_set
+      # The bytes from 0x80, which begin the characters from 0x80 and the
+      # invalid bytes; in a set of codes, all the codes from 0x80.
+      HIGH = ((1 << 256) - 1) ^ ((1 << 128) - 1) #: FirstBytes::byte_set
+
+      # The end of the chain of the jumps of an alternation.
+      NO_JUMP = 0xFFFF_FFFF #: u32
+
+      # The bytes that a match may begin with, and whether it may be empty.
+      Facts = Data.define(
+        :first, #: FirstBytes::byte_set
+        :nullable #: bool
+      )
+
+      # How much of the arrays of `Pipeline.onepass` the walk has written.
+      Counts = Data.define(
+        :insns, #: usize
+        :units, #: usize
+        :strs, #: usize
+        :sets, #: usize
+        :peeks, #: usize
+        :warnings #: usize
+      )
+
+      # A node that the walk is in: an alternation has the push of its branch,
+      # the chain of its jumps and whether a branch is done; a quantifier the
+      # instruction that its exit is fixed in, the head of its loop or its
+      # peek, and where its body begins.
+      Frame = Struct.new(
+        :node, #: usize
+        :a, #: u32
+        :b, #: u32
+        :c, #: u32
+        :first_bytes, #: FirstBytes::byte_set
+        :nullable, #: bool
+        # The peeks before the node, and before its last child.
+        :peeks, #: usize
+        :child_peeks #: usize
+      )
+
+      # A union or a complement of a class that the walk is in.
+      ClassFrame = Struct.new(
+        :expr, #: usize
+        :set #: FirstBytes::byte_set
+      )
+
+      # The way of a `SPLIT_PEEK` or a `LOOP_SET` by the first bytes, and the
+      # first bytes of what follows its exit, which the nodes after it add to
+      # while they may be empty.
+      Peek = Struct.new(
+        :way_bytes, #: FirstBytes::byte_set
+        :exit_bytes, #: FirstBytes::byte_set
+        :waits #: bool
+      )
+
+      # A duplicate of a union, ordered by its expression in the class.
+      Warning = Struct.new(
+        :expr, #: usize
+        :span_offset, #: usize
+        :span_length #: usize
+      )
+
+      # The arrays of the walk.
+      Parts = Data.define(
+        :insns, #: Array[Lowering::insn]
+        :strs, #: Array[str_item]
+        :sets, #: Array[FirstBytes::byte_set]
+        :peeks, #: Array[Peek]
+        :warnings, #: Array[Warning]
+        :frames, #: Array[Frame]
+        :class_frames #: Array[ClassFrame]
+      )
+
+      # The most items that the walk writes in each array of `Parts`, and
+      # whether the nodes are all of the kinds that the walk may take.
+      Bounds = Data.define(
+        :kinds, #: bool
+        :insns, #: usize
+        :strs, #: usize
+        :sets, #: usize
+        :peeks, #: usize
+        :warnings, #: usize
+        :frames, #: usize
+        :class_frames #: usize
+      )
+
+      Walked = Data.define(
+        :counts, #: Counts
+        :facts #: Facts
+      )
+
+      module_function
+
+      # By the kinds of the nodes, the most that the walk writes: of a literal,
+      # a string and a `STR`; of a class or a type, a set and a `SET`; of a
+      # dot or an anchor, an instruction; of a capture, its 2 instructions; of
+      # a quantifier, a string, a peek and a set, and of its instructions 2
+      # (a `SPLIT_PEEK`, a `SET` and a `LOOP_SET`, or a `PUSH` and a `JUMP`)
+      # if it is bounded and otherwise 4 (a `MEMO`, a `PUSH` and 2 `JUMP`s);
+      # of an alternation, a `PUSH` and a `JUMP` of each child; of a group or
+      # a concatenation, nothing; a frame of each group, capture,
+      # concatenation, alternation and quantifier; and the `MATCH`. Of the classes: a warning of
+      # each child of a union, and a frame of each union and complement.
+      #
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs) -> Bounds
+      def bounds(nodes, exprs)
+        insns = 1 #: usize
+        strs = 0 #: usize
+        sets = 0 #: usize
+        peeks = 0 #: usize
+        frames = 0 #: usize
+        kinds = true
+        nodes.each_with_index do |node, i|
+          kinds = false if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          case node[:type]
+          when C::NODE_TYPE_LITERAL
+            insns += 1
+            strs += 1
+          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_TYPE
+            insns += 1
+            sets += 1
+          when C::NODE_TYPE_CAPTURE then insns += 2
+          when C::NODE_TYPE_QUANTIFIER
+            insns += node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
+            strs += 1
+            sets += 1
+            peeks += 1
+          when C::NODE_TYPE_ALT
+            c = i + 1
+            while c < node[:subtree_end]
+              insns += 2
+              c = nodes[c][:subtree_end]
+            end
+          when C::NODE_TYPE_DOT, C::NODE_TYPE_ASSERTION then insns += 1
+          else kinds = false unless node[:type] == C::NODE_TYPE_GROUP || node[:type] == C::NODE_TYPE_CONCAT # rubocop:disable Style/MultipleComparison
+          end
+          case node[:type]
+          when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT, C::NODE_TYPE_QUANTIFIER then frames += 1
+          end
+        end
+        warnings = 0 #: usize
+        class_frames = 0 #: usize
+        exprs.each_with_index do |expr, e|
+          type = expr[:type]
+          next unless type == C::CLASS_EXPR_UNION || type == C::CLASS_EXPR_COMPLEMENT # rubocop:disable Style/MultipleComparison
+
+          class_frames += 1
+          next unless type == C::CLASS_EXPR_UNION
+
+          c = e + 1
+          while c < expr[:subtree_end]
+            warnings += 1
+            c = exprs[c][:subtree_end]
+          end
+        end
+        Bounds.new(kinds, insns, strs, sets, peeks, warnings, frames, class_frames)
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts) -> Walked
+      def walk(nodes, exprs, parts)
+        frames = parts.frames
+        counts = Counts.new(0, 0, 0, 0, 0, 0)
+        depth = 0 #: usize
+        i = 0 #: usize
+        while true # rubocop:disable Style/InfiniteLoop
+          while depth.positive? && i == nodes[frames[depth - 1].node][:subtree_end]
+            depth -= 1
+            closed = close(nodes, parts, counts, depth)
+            counts = closed.counts
+            return finish(parts, counts, closed.facts) if depth.zero?
+
+            counts = child_done(nodes, parts, counts, depth - 1, i, closed.facts)
+          end
+          counts = before_child(nodes, parts, counts, depth - 1, i) if depth.positive?
+          node = nodes[i]
+          raise Unsupported if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+
+          leaf = nil #: Walked?
+          case node[:type]
+          when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT
+            counts = open_node(parts, counts, depth, i, node)
+            depth += 1
+            i += 1
+          when C::NODE_TYPE_QUANTIFIER
+            if loop_of_set?(nodes, i)
+              leaf = char_loop(nodes, exprs, parts, counts, i)
+            else
+              counts = open_quantifier(parts, counts, depth, i, node)
+              depth += 1
+              i += 1
+            end
+          else leaf = leaf_of(nodes, exprs, parts, counts, i)
+          end
+          next if leaf.nil?
+
+          counts = leaf.counts
+          i = node[:subtree_end]
+          return finish(parts, counts, leaf.facts) if depth.zero?
+
+          counts = child_done(nodes, parts, counts, depth - 1, i, leaf.facts)
+        end
+        raise Unsupported
+      end
+
+      # The match ends the program, and the exits that wait for what follows
+      # them may be at the end of the match.
+      #
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, Facts facts) -> Walked
+      def finish(parts, counts, facts)
+        follow(parts, 0, counts.peeks, Facts.new(FirstBytes::ANYTHING, true))
+        Walked.new(emit(parts, counts, :match, 0, 0, 0), facts)
+      end
+
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, Lowering::opcode op, u32 a, u32 b, u32 c) -> Counts
+      def emit(parts, counts, op, a, b, c)
+        parts.insns[counts.insns] = [op, a, b, c]
+        Counts.new(counts.insns + 1, counts.units + Lowering.units(op), counts.strs, counts.sets, counts.peeks, counts.warnings)
+      end
+
+      # The target of the instruction `at`, of the unit `unit`, is the next unit.
+      #
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize at) -> void
+      def fix_here(parts, counts, at)
+        if parts.insns[at][0] == :split_peek
+          parts.insns[at][2] = counts.units
+        else
+          parts.insns[at][1] = counts.units
+        end
+      end
+
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Facts facts, u32 a, u32 b, u32 c) -> void
+      def enter(parts, counts, d, i, facts, a, b, c)
+        parts.frames[d].node = i
+        parts.frames[d].a = a
+        parts.frames[d].b = b
+        parts.frames[d].c = c
+        parts.frames[d].first_bytes = facts.first
+        parts.frames[d].nullable = facts.nullable
+        parts.frames[d].peeks = counts.peeks
+        parts.frames[d].child_peeks = counts.peeks
+      end
+
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Internal::flat_node_t node) -> Counts
+      def open_node(parts, counts, d, i, node)
+        case node[:type]
+        when C::NODE_TYPE_CAPTURE
+          after = emit(parts, counts, :capture_begin, node[:capture_num], 0, 0)
+          enter(parts, after, d, i, Facts.new(0, true), 0, 0, 0)
+          after
+        when C::NODE_TYPE_ALT
+          enter(parts, counts, d, i, Facts.new(0, false), 0, NO_JUMP, 0)
+          counts
+        else
+          enter(parts, counts, d, i, Facts.new(0, true), 0, 0, 0)
+          counts
+        end
+      end
+
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, usize i, Internal::flat_node_t node) -> Counts
+      def open_quantifier(parts, counts, d, i, node)
+        min = node[:lower_bound]
+        bounded = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
+        if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || node[:subtree_end] == i + 1 || min > 1 ||
+           (bounded && node[:upper_bound] != 1)
+          raise Unsupported
+        end
+
+        greedy = node[:quantifier_type] == C::QUANTIFIER_TYPE_GREEDY
+        empty = Facts.new(0, true)
+        if bounded && min == 1
+          enter(parts, counts, d, i, empty, 0, 0, 0)
+          return counts
+        end
+        if bounded && greedy
+          parts.peeks[counts.peeks].way_bytes = 0
+          parts.peeks[counts.peeks].exit_bytes = 0
+          parts.peeks[counts.peeks].waits = true
+          parts.strs[counts.strs] = [:peek, counts.peeks]
+          added = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets, counts.peeks + 1, counts.warnings)
+          after = emit(parts, added, :split_peek, counts.strs, 0, 0)
+          enter(parts, after, d, i, empty, counts.insns, counts.peeks, 0)
+          return after
+        end
+        if bounded
+          after = emit(parts, counts, :push, 0, 0, 0)
+          exit = counts.insns
+          unless greedy
+            exit = after.insns
+            after = emit(parts, after, :jump, 0, 0, 0)
+            fix_here(parts, after, counts.insns)
+          end
+          enter(parts, after, d, i, empty, exit, 0, 0)
+          return after
+        end
+        after = counts
+        exit = NO_JUMP
+        if min.zero?
+          after = emit(parts, after, :memo, Lowering::NO_MEMO, 0, 0)
+          exit = after.insns
+          after = emit(parts, after, :push, 0, 0, 0)
+          unless greedy
+            push = exit
+            exit = after.insns
+            after = emit(parts, after, :jump, 0, 0, 0)
+            fix_here(parts, after, push)
+          end
+        end
+        enter(parts, after, d, i, empty, exit, counts.units, after.units)
+        after
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Parts parts, Counts counts, usize d, usize i) -> Counts
+      def before_child(nodes, parts, counts, d, i)
+        parts.frames[d].child_peeks = counts.peeks
+        node = nodes[parts.frames[d].node]
+        return counts unless node[:type] == C::NODE_TYPE_ALT && nodes[i][:subtree_end] != node[:subtree_end]
+
+        parts.frames[d].a = counts.insns
+        emit(parts, counts, :push, 0, 0, 0)
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Parts parts, Counts counts, usize d, usize i, Facts facts) -> Counts
+      def child_done(nodes, parts, counts, d, i, facts)
+        node = nodes[parts.frames[d].node]
+        case node[:type]
+        when C::NODE_TYPE_ALT
+          if parts.frames[d].c.zero?
+            parts.frames[d].first_bytes = facts.first
+            parts.frames[d].nullable = facts.nullable
+          else
+            parts.frames[d].first_bytes = parts.frames[d].first_bytes | facts.first
+            parts.frames[d].nullable = parts.frames[d].nullable || facts.nullable
+          end
+          parts.frames[d].c = 1
+          return counts if i == node[:subtree_end]
+
+          jump = counts.insns
+          after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
+          parts.frames[d].b = jump
+          fix_here(parts, after, parts.frames[d].a)
+          after
+        when C::NODE_TYPE_QUANTIFIER
+          parts.frames[d].first_bytes = facts.first
+          parts.frames[d].nullable = facts.nullable
+          counts
+        else
+          follow(parts, parts.frames[d].peeks, parts.frames[d].child_peeks, facts)
+          return counts unless parts.frames[d].nullable
+
+          parts.frames[d].first_bytes = parts.frames[d].first_bytes | facts.first
+          parts.frames[d].nullable = facts.nullable
+          counts
+        end
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Parts parts, Counts counts, usize d) -> Walked
+      def close(nodes, parts, counts, d)
+        node = nodes[parts.frames[d].node]
+        facts = Facts.new(parts.frames[d].first_bytes, parts.frames[d].nullable)
+        case node[:type]
+        when C::NODE_TYPE_CAPTURE then Walked.new(emit(parts, counts, :capture_end, node[:capture_num], 0, 0), facts)
+        when C::NODE_TYPE_ALT
+          return Walked.new(counts, Facts.new(0, true)) if parts.frames[d].c.zero?
+
+          jump = parts.frames[d].b
+          while jump != NO_JUMP
+            next_jump = parts.insns[jump][1]
+            parts.insns[jump][1] = counts.units
+            jump = next_jump
+          end
+          Walked.new(counts, facts)
+        when C::NODE_TYPE_QUANTIFIER then close_quantifier(parts, counts, d, node, facts)
+        else Walked.new(counts, facts)
+        end
+      end
+
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize d, Internal::flat_node_t node, Facts body) -> Walked
+      def close_quantifier(parts, counts, d, node, body)
+        min = node[:lower_bound]
+        bounded = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
+        greedy = node[:quantifier_type] == C::QUANTIFIER_TYPE_GREEDY
+        optional = Facts.new(body.first, true)
+        return Walked.new(counts, body) if bounded && min == 1
+
+        if bounded && greedy
+          parts.peeks[parts.frames[d].b].way_bytes = body.nullable ? FirstBytes::ANYTHING : body.first
+          fix_here(parts, counts, parts.frames[d].a)
+          return Walked.new(counts, optional)
+        end
+        if bounded
+          fix_here(parts, counts, parts.frames[d].a)
+          return Walked.new(counts, optional)
+        end
+        raise Unsupported if body.nullable
+
+        follow(parts, parts.frames[d].peeks, counts.peeks, optional)
+        if min.zero?
+          after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
+          fix_here(parts, after, parts.frames[d].a)
+          return Walked.new(after, optional)
+        end
+        after = emit(parts, counts, :memo, Lowering::NO_MEMO, 0, 0)
+        return Walked.new(emit(parts, after, :push, parts.frames[d].c, 0, 0), body) unless greedy
+
+        exit = after.insns
+        after = emit(parts, emit(parts, after, :push, 0, 0, 0), :jump, parts.frames[d].c, 0, 0)
+        fix_here(parts, after, exit)
+        Walked.new(after, body)
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      def leaf_of(nodes, exprs, parts, counts, i)
+        node = nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL
+          buf = node[:buf]
+          return Walked.new(counts, Facts.new(0, true)) if buf.bytesize.zero?
+
+          parts.strs[counts.strs] = [:literal, i]
+          added = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets, counts.peeks, counts.warnings)
+          Walked.new(emit(parts, added, :str, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
+        when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_CLASS
+          classed = char_set(nodes, exprs, parts, counts, i)
+          raise Unsupported if classed.facts.first.nobits?(FirstBytes::ALL_BYTES)
+
+          counts = classed.counts
+          parts.sets[counts.sets] = classed.facts.first
+          added = Counts.new(counts.insns, counts.units, counts.strs, counts.sets + 1, counts.peeks, counts.warnings)
+          Walked.new(emit(parts, added, :set, counts.sets, 0, 0), Facts.new(first_bytes_of_set(classed.facts.first), false))
+        when C::NODE_TYPE_DOT
+          op = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? :any : :any_but_newline #: Lowering::opcode
+          Walked.new(emit(parts, counts, op, 0, 0, 0), Facts.new(FirstBytes::ALL_BYTES, false))
+        when C::NODE_TYPE_ASSERTION
+          raise Unsupported unless node[:subtree_end] == i + 1
+
+          Walked.new(emit(parts, counts, assertion_op(node[:assertion_type]), 0, 0, 0), Facts.new(0, true))
+        else raise Unsupported
+        end
+      end
+
+      #: %a{kikyo:noarena} (C::assertion_type_t type) -> Lowering::opcode
+      def assertion_op(type)
+        case type
+        when C::ASSERTION_TYPE_BEGIN_OF_LINE then :begin_line
+        when C::ASSERTION_TYPE_END_OF_LINE then :end_line
+        when C::ASSERTION_TYPE_BEGIN_OF_STRING then :begin_string
+        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then :end_string
+        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then :end_string_loose
+        else raise Unsupported
+        end
+      end
+
+      # The first bytes of a character of the byte `byte` first.
+      #
+      #: %a{kikyo:noarena} (u8 byte) -> FirstBytes::byte_set
+      def byte_bits(byte) = byte < 0x80 ? 1 << byte : HIGH
+
+      # An invalid byte is read as the code 0, so a set of it may begin at any
+      # byte from 0x80.
+      #
+      #: %a{kikyo:noarena} (FirstBytes::byte_set set) -> FirstBytes::byte_set
+      def first_bytes_of_set(set) = set.anybits?(1) ? set | HIGH : set
+
+      # Whether the quantifier `i` is a greedy `*` or `+` of a node that reads
+      # a character, also in groups of only it, as a `LOOP_SET`.
+      #
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, usize i) -> bool
+      def loop_of_set?(nodes, i)
+        node = nodes[i]
+        if node[:quantifier_type] != C::QUANTIFIER_TYPE_GREEDY || node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ||
+           node[:lower_bound] > 1 || node[:subtree_end] == i + 1
+          return false
+        end
+
+        child = nodes[lone_child(nodes, i + 1)]
+        return false if child[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+
+        case child[:type]
+        when C::NODE_TYPE_LITERAL
+          buf = child[:buf]
+          buf.bytesize == 1 && buf.getbyte(0) < 0x80
+        when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_DOT then true
+        else false
+        end
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, usize i) -> usize
+      def lone_child(nodes, i)
+        c = i
+        while nodes[c][:type] == C::NODE_TYPE_GROUP && nodes[c][:subtree_end] > c + 1 && nodes[c + 1][:subtree_end] == nodes[c][:subtree_end] &&
+              !nodes[c][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          c += 1
+        end
+        c
+      end
+
+      # The exit of the loop waits for what follows it.
+      #
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      def char_loop(nodes, exprs, parts, counts, i)
+        c = lone_child(nodes, i + 1)
+        child = nodes[c]
+        set = 0 #: FirstBytes::byte_set
+        case child[:type]
+        when C::NODE_TYPE_LITERAL then set = 1 << child[:buf].getbyte(0)
+        when C::NODE_TYPE_DOT
+          set = child[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << TreeRewrites::NEWLINE)
+        else
+          classed = char_set(nodes, exprs, parts, counts, c)
+          counts = classed.counts
+          set = classed.facts.first
+        end
+        raise Unsupported if set.nobits?(FirstBytes::ALL_BYTES)
+
+        first = first_bytes_of_set(set)
+        parts.sets[counts.sets] = set
+        parts.peeks[counts.peeks].way_bytes = first
+        parts.peeks[counts.peeks].exit_bytes = 0
+        parts.peeks[counts.peeks].waits = true
+        parts.strs[counts.strs] = [:peek, counts.peeks]
+        after = Counts.new(counts.insns, counts.units, counts.strs + 1, counts.sets + 1, counts.peeks + 1, counts.warnings)
+        after = emit(parts, after, :set, counts.sets, 0, 0) if nodes[i][:lower_bound] == 1
+        Walked.new(emit(parts, after, :loop_set, counts.sets, counts.strs, Lowering::NO_MEMO), Facts.new(first, nodes[i][:lower_bound].zero?))
+      end
+
+      # The set of the codes of the class or the type `i`, those below 0x80 as
+      # their bytes and all those from 0x80 as `HIGH`, as the first of the
+      # facts; a set of other codes is out of the onepass compile. The
+      # warnings of the unions are in the order of the expressions.
+      #
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked
+      def char_set(nodes, exprs, parts, counts, i)
+        node = nodes[i]
+        e = node[:expr]
+        return Walked.new(counts, Facts.new(named_set(exprs[e]), false)) if node[:type] == C::NODE_TYPE_CHAR_TYPE
+
+        frames = parts.class_frames
+        warnings = counts.warnings
+        depth = 0 #: usize
+        k = e
+        while true # rubocop:disable Style/InfiniteLoop
+          while depth.positive? && k == exprs[frames[depth - 1].expr][:subtree_end]
+            depth -= 1
+            done = frames[depth].expr
+            set = frames[depth].set
+            set ^= FirstBytes::ALL_BYTES if exprs[done][:type] == C::CLASS_EXPR_COMPLEMENT
+            if depth.zero?
+              sort_warnings(parts.warnings, counts.warnings, warnings)
+              after = Counts.new(counts.insns, counts.units, counts.strs, counts.sets, counts.peeks, warnings)
+              return Walked.new(after, Facts.new(set, false))
+            end
+
+            warnings = class_child_done(exprs, parts, warnings, depth - 1, done, set)
+          end
+          expr = exprs[k]
+          case expr[:type]
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_COMPLEMENT
+            frames[depth].expr = k
+            frames[depth].set = 0
+            depth += 1
+            k += 1
+          else
+            set = class_item(exprs, k)
+            done = k
+            k = expr[:subtree_end]
+            return Walked.new(counts, Facts.new(set, false)) if depth.zero?
+
+            warnings = class_child_done(exprs, parts, warnings, depth - 1, done, set)
+          end
+        end
+        raise Unsupported
+      end
+
+      #: %a{kikyo:noarena} (Array[Internal::flat_class_expr_t] exprs, Parts parts, usize warnings, usize d, usize child, FirstBytes::byte_set set) -> usize
+      def class_child_done(exprs, parts, warnings, d, child, set)
+        frame = parts.class_frames[d]
+        found = exprs[frame.expr][:type] == C::CLASS_EXPR_UNION && frame.set.anybits?(set)
+        parts.class_frames[d].set = frame.set | set
+        return warnings unless found
+
+        expr = exprs[child]
+        parts.warnings[warnings].expr = child
+        parts.warnings[warnings].span_offset = expr[:span_offset]
+        parts.warnings[warnings].span_length = expr[:span_length]
+        warnings + 1
+      end
+
+      # The warnings from `first` to `last`, by their expressions.
+      #
+      #: %a{kikyo:noarena} (Array[Warning] warnings, usize first, usize last) -> void
+      def sort_warnings(warnings, first, last)
+        k = first + 1
+        while k < last
+          j = k
+          while j > first && warnings[j - 1].expr > warnings[j].expr
+            expr = warnings[j].expr
+            offset = warnings[j].span_offset
+            length = warnings[j].span_length
+            warnings[j].expr = warnings[j - 1].expr
+            warnings[j].span_offset = warnings[j - 1].span_offset
+            warnings[j].span_length = warnings[j - 1].span_length
+            warnings[j - 1].expr = expr
+            warnings[j - 1].span_offset = offset
+            warnings[j - 1].span_length = length
+            j -= 1
+          end
+          k += 1
+        end
+      end
+
+      # A range out of order is an error of `Pipeline.check`, which may give
+      # another error first.
+      #
+      #: %a{kikyo:noarena} (Array[Internal::flat_class_expr_t] exprs, usize e) -> FirstBytes::byte_set
+      def class_item(exprs, e)
+        expr = exprs[e]
+        case expr[:type]
+        when C::CLASS_EXPR_CODE
+          return 1 << expr[:code] if expr[:code] < 0x80
+        when C::CLASS_EXPR_RANGE
+          first = exprs[e + 1]
+          last = exprs[first[:subtree_end]]
+          if first[:type] == C::CLASS_EXPR_CODE && last[:type] == C::CLASS_EXPR_CODE && first[:code] <= last[:code] && last[:code] < 0x80
+            return code_range(first[:code], last[:code])
+          end
+        when C::CLASS_EXPR_CHAR_TYPE then return named_set(expr)
+        end
+        raise Unsupported
+      end
+
+      # `\d \s \w \h` of ASCII.
+      #
+      #: %a{kikyo:noarena} (Internal::flat_class_expr_t expr) -> FirstBytes::byte_set
+      def named_set(expr)
+        raise Unsupported unless expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
+
+        digits = code_range(0x30, 0x39)
+        set = 0 #: FirstBytes::byte_set
+        case expr[:char_type]
+        when C::CHAR_TYPE_DIGIT then set = digits
+        when C::CHAR_TYPE_SPACE then set = code_range(0x09, 0x0D) | (1 << 0x20)
+        when C::CHAR_TYPE_WORD then set = digits | code_range(0x41, 0x5A) | (1 << 0x5F) | code_range(0x61, 0x7A)
+        when C::CHAR_TYPE_HEX_DIGIT then set = digits | code_range(0x41, 0x46) | code_range(0x61, 0x66)
+        else raise Unsupported
+        end
+        expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? set : set ^ FirstBytes::ALL_BYTES
+      end
+
+      # Of codes below 0x80.
+      #
+      #: %a{kikyo:noarena} (u32 first, u32 last) -> FirstBytes::byte_set
+      def code_range(first, last)
+        below = 128 - first #: usize
+        upto = 127 - last #: usize
+        (ASCII >> upto) ^ (ASCII >> below)
+      end
+
+      # What `facts` are of follows the waiting exits of the peeks from `first`
+      # to `last`, which it ends unless it may be empty.
+      #
+      #: %a{kikyo:noarena} (Parts parts, usize first, usize last, Facts facts) -> void
+      def follow(parts, first, last, facts)
+        k = first
+        while k < last
+          if parts.peeks[k].waits
+            parts.peeks[k].exit_bytes = parts.peeks[k].exit_bytes | facts.first
+            parts.peeks[k].waits = facts.nullable
+          end
+          k += 1
+        end
+      end
+
+      # In the order of the codes; the set is not empty.
+      #
+      #: (FirstBytes::byte_set set) -> Array[C::range]
+      def ranges_of(set)
+        ranges = [] #: Array[C::range]
+        start = 0 #: u32
+        open = false
+        b = 0 #: u32
+        while b < 0x80
+          if set.anybits?(1 << b)
+            start = b unless open
+            open = true
+          elsif open
+            ranges << (start..(b - 1))
+            open = false
+          end
+          b += 1
+        end
+        if set.anybits?(HIGH)
+          ranges << ((open ? start : 0x80)..CodeRanges::MAX_CODE)
+        elsif open
+          ranges << (start..0x7F)
+        end
+        ranges
+      end
+
+      # The memo places of a fast compile: the heads of the loops.
+      #
+      #: %a{kikyo:noarena} (Array[Lowering::insn] insns, usize len) -> usize
+      def places(insns, len)
+        count = 0 #: usize
+        k = 0 #: usize
+        while k < len
+          op = insns[k][0]
+          count += 1 if op == :memo || op == :loop_set # rubocop:disable Style/MultipleComparison
+          k += 1
+        end
+        count
+      end
+    end
+  end
+end

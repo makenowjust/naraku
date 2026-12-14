@@ -48,6 +48,25 @@ ink_program_desc_t ink_lower(
   const ink_compile_options_t* options
 );
 
+/** Whether `Pipeline.onepass` may give the program of a pattern of `settings` in `enc`. */
+bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
+
+/**
+ * The program of the onepass compile of `result`, as `ink_program_of_flat_nodes`;
+ * `settings` are those of `ink_compile_settings_of` with `options`.
+ */
+nk_program_t* ink_program_of_onepass(
+  ink_compiler_t* compiler,
+  const nk_parse_result_t* result,
+  const ink_pipeline_lowered_t* lowered,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  const ink_pipeline_settings_t* settings
+);
+
+/** The settings of the compile of `result` with `options`. */
+ink_pipeline_settings_t ink_compile_settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options);
+
 /**
  * The program of the flat nodes of `result`, in the first of the arenas of
  * `compiler`, after `Pipeline.check`; the arenas are freed. The caller frees

@@ -90,9 +90,20 @@ module Naraku
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
+      lowered = onepass?(settings) && Pipeline.onepass(nodes, exprs, num_captures)&.lowered
+      if lowered
+        Pipeline.check_parts(lowered, settings)
+        return lowered
+      end
       return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if Pipeline.tree_lowering?(nodes, settings)
 
       Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
+    end
+
+    # As `ink_onepass_allowed` of the C.
+    def onepass?(settings)
+      settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
+        [Scheme::UTF_8, Scheme::US_ASCII, Scheme::SINGLE_BYTE].include?(@enc.scheme)
     end
 
     def checked_flat_nodes
@@ -207,4 +218,5 @@ require_relative 'compiler/pass/ir/alphabet'
 require_relative 'compiler/pass/ir/automaton'
 require_relative 'compiler/pass/lower'
 require_relative 'compiler/pass/lower_tree'
+require_relative 'compiler/pass/onepass'
 require_relative 'compiler/pipeline'

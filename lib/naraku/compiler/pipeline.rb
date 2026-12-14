@@ -161,6 +161,91 @@ module Naraku
                     lowering.prefilter, nil, false, nil, true, lowering.num_places)
       end
 
+      # The checks and the fast compile of the onepass compile.
+      Onepassed = Data.define(
+        :lowered, #: Lowered
+        :warnings #: Array[PatternChecks::warning]
+      )
+
+      # The checks of `check` and the program of `compile_tree` together, of a
+      # pattern that the onepass compile takes; nil for another pattern.
+      #
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, u32 num_captures) -> Onepassed?
+      def onepass(nodes, exprs, num_captures)
+        bounds = Onepass.bounds(nodes, exprs)
+        return nil unless bounds.kinds
+
+        insn = [:match, 0, 0, 0] #: Lowering::insn
+        item = [:literal, 0] #: Onepass::str_item
+        parts = Onepass::Parts.new(
+          Array.new(bounds.insns, insn),
+          Array.new(bounds.strs, item),
+          Array.new(bounds.sets, 0),
+          Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, false) },
+          Array.new(bounds.warnings) { Onepass::Warning.new(0, 0, 0) },
+          Array.new(bounds.frames) { Onepass::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },
+          Array.new(bounds.class_frames) { Onepass::ClassFrame.new(0, 0) }
+        )
+        walked = Onepass.walk(nodes, exprs, parts)
+        onepassed(nodes, parts, walked, num_captures)
+      rescue Onepass::Unsupported
+        nil
+      end
+
+      #: (Array[Internal::flat_node_t] nodes, Onepass::Parts parts, Onepass::Walked walked, u32 num_captures) -> Onepassed
+      def onepassed(nodes, parts, walked, num_captures)
+        counts = walked.counts
+        warnings = [] #: Array[PatternChecks::warning]
+        counts.warnings.times do |k|
+          warning = parts.warnings[k]
+          warnings << [C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, warning.span_offset, warning.span_length]
+        end
+        strs = Array.new(counts.strs) do |k|
+          kind, index = parts.strs[k]
+          kind == :literal ? nodes[index][:buf] : Internal.peek_table(parts.peeks[index].way_bytes, parts.peeks[index].exit_bytes)
+        end
+        prefilter = onepass_prefilter(strs, walked.facts)
+        sets = Array.new(counts.sets) { Onepass.ranges_of(parts.sets[it]) }
+        insns = parts.insns[0, counts.insns]
+        memo = [[], [], false] #: Lowering::memoization
+        fold_strs = [] #: Array[Array[u32]]
+        folds = [] #: Array[IR::fold]
+        group_lists = [] #: Array[Array[u32]]
+        repeats = [] #: Array[IR::repetition]
+        repeat_exits = [] #: Array[usize]
+        lowered = Lowered.new(insns, counts.units, strs, fold_strs, folds, sets, group_lists, repeats, repeat_exits, 0, 0, 0,
+                              num_captures, memo, false, prefilter, nil, false, nil, true, Onepass.places(insns, counts.insns))
+        Onepassed.new(lowered, warnings)
+      end
+
+      # As `Prefilter.of_first_bytes` of the first bytes of the pattern, which
+      # adds its table to `strs`; a literal of one byte is a string of the byte
+      # alone, so that the search takes a program of only it as a literal.
+      #
+      #: (Array[String] strs, Onepass::Facts facts) -> Prefilter::fields
+      def onepass_prefilter(strs, facts)
+        return Prefilter.none if facts.nullable
+
+        no_bound = Internal::PREFILTER_NO_BOUND
+        bytes = facts.first & FirstBytes::ALL_BYTES
+        if !facts.first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
+          byte = bytes.bit_length - 1
+          str = 0 #: usize
+          str += 1 while str < strs.size && !(strs[str].bytesize == 1 && strs[str].getbyte(0) == byte)
+          if str == strs.size
+            literal = [] #: Array[u8]
+            literal << byte
+            strs << literal.pack('C*')
+          end
+          return [Internal::PREFILTER_LITERAL, str, 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
+        end
+        table = Prefilter.head_bits(facts.first)
+        return Prefilter.none if table.nil?
+
+        strs << table
+        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD, strs.size - 1, 0, no_bound, no_bound]
+      end
+
       #: (Lowered lowered, Settings settings) -> void
       def check_parts(lowered, settings)
         locations, = lowered.memo
