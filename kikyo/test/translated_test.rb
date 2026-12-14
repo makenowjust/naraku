@@ -1058,14 +1058,14 @@ class TranslatedCompilerTest < Minitest::Test
     message = [bytes, enc.name, options, optimize, fast_compile].inspect
     modes = { optimize:, fast_compile: }
     begin
-      args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **modes).lower
-    rescue Naraku::ParseError
-      assert_raises(Naraku::ParseError, message) do
-        Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, **modes).lower
+      args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **modes).compile.args
+    rescue Naraku::Error => e
+      assert_raises(e.class, message) do
+        Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, **modes).compile
       end
       return :error
     end
-    assert_equal args, Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, **modes).lower, message
+    assert_equal args, Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, **modes).compile.args, message
     :program
   end
 

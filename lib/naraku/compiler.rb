@@ -64,18 +64,6 @@ module Naraku
       raise_at(e.code, e.offset, e.length)
     end
 
-    # Without the checks of the execution settings.
-    def lower # :nodoc:
-      if @implementation == :c
-        options = c_options(Program.settings_of(match_options: @match_options))
-        return Program.args_of(Internal.lower(@result.c_result, @enc.c_encoding, @encoding_cache, options))
-      end
-
-      program_args(pipeline_compile(pipeline_settings(checks: false)))
-    rescue PatternError => e
-      raise_at(e.code, e.offset, e.length)
-    end
-
     def build # :nodoc:
       nodes, exprs = checked_flat_nodes
       Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)

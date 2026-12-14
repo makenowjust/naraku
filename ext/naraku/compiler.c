@@ -1802,32 +1802,6 @@ static void compile_options_get(VALUE value, compile_call_t* call) {
   }
 }
 
-static VALUE lower_body(VALUE arg) {
-  compile_call_t* call = (compile_call_t*)arg;
-  ink_compiler_t* compiler = &call->parsed.call.compiler;
-  const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
-  ink_program_desc_t desc =
-    ink_lower(compiler, call->parsed.result, enc, call->parsed.call.encoding_cache, &call->options);
-  nk_program_t* prog;
-  check(compiler, ink_program_new(enc, &desc, &prog));
-  nk_program_free(prog);
-  return naraku_internal_program_desc_new(&desc);
-}
-
-static VALUE lower_parsed(const nk_parse_result_t* result, VALUE arg) {
-  compile_call_t* call = (compile_call_t*)arg;
-  call->parsed.result = result;
-  return with_compiler(lower_body, &call->parsed.call);
-}
-
-static VALUE c_internal_lower(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE options) {
-  compile_call_t call = {
-    .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}}
-  };
-  compile_options_get(options, &call);
-  return with_parse_result(result, lower_parsed, (VALUE)&call);
-}
-
 static VALUE program_of_body(VALUE arg) {
   compile_call_t* call = (compile_call_t*)arg;
   ink_compiler_t* compiler = &call->parsed.call.compiler;
@@ -2086,7 +2060,6 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
   rb_define_module_function(mInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
   rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
-  rb_define_module_function(mInternal, "lower", c_internal_lower, 4);
   rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
   rb_define_module_function(mInternal, "onepass_program", c_internal_onepass_program, 6);
 }
