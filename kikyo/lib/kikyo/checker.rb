@@ -85,6 +85,7 @@ module Kikyo
 
     def pointer_param?(function, local)
       return false unless local.type.is_a?(Types::Record)
+      return false if local.type.extern && @program.changed_records[local.type.c]
 
       assigned = false
       IR.walk(function.body) { assigned = true if it.is_a?(IR::LocalTarget) && it.local.equal?(local) }

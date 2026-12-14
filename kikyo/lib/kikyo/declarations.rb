@@ -214,6 +214,10 @@ module Kikyo
     # The error code of each is `INK_COMPILER_EXCEPTIONS` and its index.
     attr_reader :exceptions
 
+    # The C of the structs of the C API whose arrays the translated methods
+    # change, which are read by copies, not by pointers to their items.
+    def changed_records = @changed_records ||= {}
+
     def initialize(paths, sources: {})
       @top = Namespace.new([], nil)
       @top.kind = :module

@@ -466,6 +466,24 @@ class KikyoTest < Minitest::Test
     assert_includes c, "ink_insn_t ink_sample_insn(uint32_t a, uint32_t b) {\n  return (ink_insn_t){.words = {a, b}};\n}"
   end
 
+  def test_arrays_of_a_struct_of_the_c_api_that_change
+    _, c = translate(<<~RUBY)
+      #: (Array[Internal::nfa_state_t] states, u32 arg) -> void
+      def add(states, arg)
+        states << { op: Internal::NFA_CODE, arg:, next: 0 }
+      end
+
+      #: (Array[Internal::nfa_state_t] states) -> u32
+      def first_arg(states)
+        states.each { |state| return state[:arg] }
+        0
+      end
+    RUBY
+    assert_includes c, 'states->items[states->len] = (ink_nfa_state_t){.op = INK_NFA_CODE, .arg = arg, .next = 0};'
+    assert_includes c, "ink_nfa_state_t state = states->items[i];\n    return state.arg;"
+    refute_includes c, 'const ink_nfa_state_t*'
+  end
+
   def test_calls_of_the_c_api_with_outputs
     header, c = translate(<<~RUBY)
       #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]

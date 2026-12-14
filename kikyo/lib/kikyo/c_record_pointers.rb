@@ -13,7 +13,8 @@ module Kikyo
     private
 
     # The locals of the Structs of the C API that only take items of arrays or
-    # other such locals, which point to them, as they are read only.
+    # other such locals, which point to them, as they are read only, of the
+    # structs whose arrays are not changed.
     def record_pointers(function)
       blocks = []
       targets = {}.compare_by_identity
@@ -31,7 +32,7 @@ module Kikyo
       excluded = {}.compare_by_identity
       blocks.each { |block| block.captures.each { excluded[it] = true } }
       params = function.params.zip(function.decl.pointer_params).to_h.compare_by_identity
-      pointers.select! { |local, _| extern_record?(local.type) && !params.key?(local) && !excluded[local] }
+      pointers.select! { |local, _| read_in_place?(local.type) && !params.key?(local) && !excluded[local] }
       assigns.each { targets.delete(it.target) }
       targets.each_key { pointers.delete(it.local) }
       loop do
@@ -49,7 +50,7 @@ module Kikyo
       end
     end
 
-    def extern_record?(type) = type.is_a?(Types::Record) && type.extern
+    def read_in_place?(type) = type.is_a?(Types::Record) && type.extern && !@program.changed_records[type.c]
 
     def pointer_assign(local, expr)
       pointer = expr.is_a?(Deref) ? expr.pointer : "&#{expr.flat}"
