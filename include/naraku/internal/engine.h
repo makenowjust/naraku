@@ -616,9 +616,10 @@ bool ink_program_all_codes(const uint32_t* ranges, size_t num_ranges);
 
 /**
  * The set `i` of `prog` has the `num_ranges` ranges at `*ranges`, which the
- * caller has written there; `*ranges` goes past them unless they are shared.
+ * caller has written there, and `*ranges` goes past them; or those of all the
+ * codes if `shared`.
  */
-void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, uint32_t** ranges);
+void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, bool shared, uint32_t** ranges);
 
 /** Whether an instruction, an NFA or the needle of the prefilter reads the string `str`, apart from the head. */
 bool ink_program_str_read_apart_from_head(

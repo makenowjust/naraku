@@ -846,10 +846,10 @@ static bool all_codes_set(const ink_code_set_t* set) {
   return ink_program_all_codes(set->ranges, set->num_ranges);
 }
 
-void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, uint32_t** ranges) {
+void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, bool shared, uint32_t** ranges) {
   ink_code_set_t* set = &prog->sets[i];
   set->num_ranges = num_ranges;
-  if (ink_program_all_codes(*ranges, num_ranges)) {
+  if (shared) {
     set->ranges = all_codes;
     return;
   }
@@ -1021,10 +1021,11 @@ nk_error_t ink_program_body_absences(
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
   for (size_t i = 0; i < prog->num_sets; i++) {
     const ink_code_set_t* set = &prog->sets[i];
-    if (!all_codes_set(set) && set->num_ranges > 0) {
+    bool shared = all_codes_set(set);
+    if (!shared && set->num_ranges > 0) {
       memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
     }
-    ink_program_body_put_set(sub, i, set->num_ranges, &ranges);
+    ink_program_body_put_set(sub, i, set->num_ranges, shared, &ranges);
   }
   copy_nfa(&sub->nfa, nfa);
   copy_nfa(&sub->reverse_nfa, reverse_nfa);
@@ -1404,10 +1405,11 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
   for (size_t i = 0; i < desc->num_sets; i++) {
     size_t n = desc->sets[i].num_ranges;
-    if (!all_codes_set(&desc->sets[i]) && n > 0) {
+    bool shared = all_codes_set(&desc->sets[i]);
+    if (!shared && n > 0) {
       memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
     }
-    ink_program_body_put_set(prog, i, n, &ranges);
+    ink_program_body_put_set(prog, i, n, shared, &ranges);
   }
   if (desc->num_repeats > 0) {
     memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
