@@ -118,7 +118,10 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 );
 
-/** The caller frees `*out_result`, which may be NULL, even on error. */
+/**
+ * As `nk_pattern_new`; on an error, `*out_result` (if `out_result` is not NULL)
+ * is the parse of `source`, which may be NULL, and the caller frees it.
+ */
 nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -127,16 +130,16 @@ nk_error_t ink_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program,
+  nk_program_t** out_onepass_program,
   nk_parse_result_t** out_result
 );
 
-/** The pattern made again from its source, with its first program, as `nk_pattern_new`. */
+/** The pattern made again from its source, as `nk_pattern_new`. */
 nk_error_t ink_pattern_copy(
   const nk_pattern_t* pattern,
   nk_encoding_cache_t* encoding_cache,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program
+  nk_program_t** out_onepass_program
 );
 
 #endif  // NARAKU_INTERNAL_COMPILE_H

@@ -967,8 +967,8 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
   return set_name_group_numbers(reg);
 }
 
-// The pattern made with no first program has an error that the encoding of a
-// program may change; compiling it again in the same encoding returns it.
+// The program of the onepass compile, or of `nk_program_new`; the programs of
+// the other encodings parse the source again, so as not to keep the parse result.
 static nk_error_t first_program(
   nk_pattern_t* pattern,
   const nk_encoding_t* enc,
@@ -976,13 +976,15 @@ static nk_error_t first_program(
   nk_parser_error_t* out_error,
   nk_program_t** program
 ) {
-  if (*program != NULL) {
-    return NK_SUCCESS;
+  nk_error_t err = NK_SUCCESS;
+  if (*program == NULL) {
+    if (nk_pattern_fixed_encoding(pattern)) {
+      enc = nk_pattern_encoding(pattern);
+    }
+    err = nk_program_new(pattern, enc, cache, out_error, program);
   }
-  if (nk_pattern_fixed_encoding(pattern)) {
-    enc = nk_pattern_encoding(pattern);
-  }
-  return nk_program_new(pattern, enc, cache, out_error, program);
+  nk_pattern_release_parse_result(pattern);
+  return err;
 }
 
 static int compile(

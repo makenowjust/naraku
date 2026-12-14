@@ -8,8 +8,9 @@
 typedef struct nk_pattern nk_pattern_t;
 ```
 
-A pattern parsed with its options, and its encoding. It keeps the source but
-not the tree, and parses the source again for a program of another encoding.
+A regular expression parsed and checked, with its options and its encoding.
+It keeps its source and its parse result, from which `nk_program_new` makes
+the programs of the encodings until `nk_pattern_release_parse_result`.
 
 ## `nk_pattern_options_t`
 
@@ -128,26 +129,22 @@ nk_error_t nk_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program
+  nk_program_t** out_onepass_program
 );
 ```
 
-Parses the pattern from `source` to `source_end` in `enc`, fixes its
-encoding or not, and compiles it into `*out_program` for `enc`, or for UTF-8
-or ASCII-8BIT if an escape switched the pattern to it. It builds what it
-needs into `encoding_cache`, which may be NULL, as `nk_search` does.
+Parses the pattern from `source` to `source_end` in `enc`, checks it, and
+fixes its encoding or not. It builds what it needs into `encoding_cache`,
+which may be NULL, as `nk_search` does. On an error of parsing or of the
+checks, which every encoding of a program has, there is no pattern;
+`*out_error` (if not NULL) is the error with its place, or `NK_SUCCESS` for
+none, such as on an error of the memory. The errors of compiling a program,
+which the encoding may change, are those of `nk_program_new`.
 
-An error that every encoding of a program has, such as an error of parsing,
-is returned with no pattern; `*out_error` (if not NULL) is the error with its
-place, or `NK_SUCCESS` for none, such as on an error of the memory. On an
-error that the encoding of a program may change, such as
-`NK_ERR_COMPLEMENT_OF_STRINGS`, `NK_ERR_NOT_MEMOIZABLE` and the limits of
-compiling, the pattern is made with its warnings and `*out_program` is NULL;
-`nk_program_new` of the encoding returns the error.
-
-With `out_program` NULL, it compiles no program: it returns the errors and
-the warnings that the checks of the pattern find, and not the errors of
-compiling a program, which `nk_program_new` returns.
+With `out_onepass_program` not NULL, a pattern that the onepass compile
+takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
+or ASCII-8BIT if an escape switched the pattern to it; for another pattern,
+`*out_onepass_program` is NULL on success.
 
 ## `nk_pattern_free`
 
@@ -156,6 +153,16 @@ void nk_pattern_free(nk_pattern_t* pattern);
 ```
 
 Frees the pattern; its programs live on.
+
+## `nk_pattern_release_parse_result`
+
+```c
+void nk_pattern_release_parse_result(nk_pattern_t* pattern);
+```
+
+Frees the parse result that the pattern keeps, after which `nk_program_new`
+parses the source again, and does nothing if it is freed. The caller ensures
+that no other call with the pattern, such as `nk_program_new`, is running.
 
 ## `nk_pattern_encoding`
 
@@ -263,10 +270,12 @@ nk_error_t nk_program_new(
 );
 ```
 
-Compiles the pattern for the strings in `enc`. `*out_error` (if not NULL) is
-the error with its place, one that the encoding may change (`nk_pattern_new`),
-or `NK_SUCCESS` for none. It builds what it needs into `encoding_cache`, which
-may be NULL, as `nk_search` does.
+Makes a program of the pattern for the strings in `enc`, from the parse
+result that the pattern keeps, or from its source parsed again after
+`nk_pattern_release_parse_result`, with the same program and the same error.
+`*out_error` (if not NULL) is the error with its place, one that the encoding
+may change, or `NK_SUCCESS` for none. It builds what it needs into
+`encoding_cache`, which may be NULL, as `nk_search` does.
 
 ## `nk_program_free`
 

@@ -21,6 +21,9 @@ static nk_program_t* compile_with(const char* source, nk_pattern_options_t optio
     cache == NULL
       ? NK_ERR_MEMORY_ALLOCATION_FAILED
       : nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &program);
+  if (err == NK_SUCCESS && program == NULL) {
+    err = nk_program_new(pattern, &nk_encoding_utf_8, cache, NULL, &program);
+  }
   CHECK_EQ(err, NK_SUCCESS, "the program of %s", source);
   nk_pattern_free(pattern);
   nk_encoding_cache_free(cache);
