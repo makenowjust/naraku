@@ -90,20 +90,20 @@ static inline bool is_at_end(ink_parser_t* parser) {
 
 static bool pass_interpolations(ink_parser_t* parser) {
   while (is_at_end(parser)) {
-    if (parser->interpolations_len == 0) {
+    if (parser->next_parts_len == 0) {
       return false;
     }
-    parser->last_interpolation_bytes = parser->pattern_bytes_end;
-    parser->interpolations++;
-    parser->interpolations_len--;
-    parser->pattern_bytes_end =
-      parser->interpolations_len > 0 ? parser->interpolations[0] : parser->fragments_bytes_end;
+    parser->pattern_bytes = parser->next_parts->bytes;
+    parser->pattern_bytes_end = parser->next_parts->bytes_end;
+    parser->last_interpolation_bytes = parser->pattern_bytes;
+    parser->next_parts++;
+    parser->next_parts_len--;
   }
   return true;
 }
 
 static inline bool is_at_end_of_pattern(ink_parser_t* parser) {
-  return is_at_end(parser) && (parser->interpolations_len == 0 || !pass_interpolations(parser));
+  return is_at_end(parser) && (parser->next_parts_len == 0 || !pass_interpolations(parser));
 }
 
 static inline bool is_after_interpolation(const ink_parser_t* parser, const token_t* token) {
@@ -1393,6 +1393,23 @@ static nk_error_t lex_name(
   while (!is_at_end(parser)) {
     if (limit != NULL && parser->pattern_bytes >= limit) {
       return NK_SUCCESS;
+    }
+
+    if (
+      parser->ascii_compatible && out_name_buf->type == INK_PBUF_VIEW &&
+      ink_bytes_end(out_name_buf->bytes, out_name_buf->bytes_len) == parser->pattern_bytes
+    ) {
+      const uint8_t* bytes = parser->pattern_bytes;
+      const uint8_t* end = limit != NULL && limit < parser->pattern_bytes_end ? limit : parser->pattern_bytes_end;
+      while (bytes < end && *bytes < 0x80 && *bytes != terminator && *bytes != '\\' &&
+             !(is_group_name && *bytes == ')')) {
+        bytes++;
+      }
+      if (bytes != parser->pattern_bytes) {
+        out_name_buf->bytes_len += (size_t)(bytes - parser->pattern_bytes);
+        parser->pattern_bytes = bytes;
+        continue;
+      }
     }
 
     int8_t width;
@@ -3535,9 +3552,7 @@ static inline bool is_extended_mode_special(uint8_t c) {
 }
 
 static bool give_up_cut_token(ink_parser_t* parser, token_t* out_token, nk_error_t err, bool in_char_class) {
-  if (
-    parser->interpolations_len == 0 || parser->pattern_bytes < parser->pattern_bytes_end || ink_is_fragment_error(err)
-  ) {
+  if (parser->next_parts_len == 0 || parser->pattern_bytes < parser->pattern_bytes_end || ink_is_fragment_error(err)) {
     return false;
   }
   const uint8_t* bytes = out_token->span_bytes;
@@ -3605,6 +3620,26 @@ nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token) {
 
   end_token(parser, out_token);
   return NK_SUCCESS;
+}
+
+bool ink_lex_skip_literals(ink_parser_t* parser) {
+  if (!parser->ascii_compatible || parser->code_escape_brace_bytes != NULL) {
+    return false;
+  }
+  const uint8_t* bytes = parser->pattern_bytes;
+  const uint8_t* end = parser->pattern_bytes_end;
+  if (parser->extended_mode) {
+    while (bytes < end && *bytes < 0x80 && !lex_special_ascii[*bytes] && !is_extended_mode_special(*bytes)) {
+      bytes++;
+    }
+  } else {
+    while (bytes < end && *bytes < 0x80 && !lex_special_ascii[*bytes]) {
+      bytes++;
+    }
+  }
+  bool skipped = bytes != parser->pattern_bytes;
+  parser->pattern_bytes = bytes;
+  return skipped;
 }
 
 /**

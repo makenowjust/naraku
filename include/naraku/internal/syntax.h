@@ -211,11 +211,14 @@ typedef struct ink_parser {
   bool code_escape_is_unicode;
   // Where the line continuations that the lexer passed over last begin, or NULL.
   const uint8_t* line_continuations_bytes;
-  // In the fragments of a literal, the places of the interpolations ahead, the first of which is `pattern_bytes_end`.
-  const uint8_t* const* interpolations;
-  size_t interpolations_len;
+  // In the fragments of a literal, its parts between the interpolations, the
+  // first of which begins at `pattern_bytes_begin`, and those ahead of the one
+  // read. The offsets go on across the parts as if they were joined.
+  const struct ink_part* parts;  // NULL for a pattern of one part
+  size_t parts_len;
+  const struct ink_part* next_parts;
+  size_t next_parts_len;
   const uint8_t* last_interpolation_bytes;  // NULL until one is passed
-  const uint8_t* fragments_bytes_end;
   // Whether a character out of ASCII has been read as it is written, out of a class.
   bool has_non_ascii_literal;
   uint32_t num_capture_groups;
@@ -324,14 +327,38 @@ nk_error_t ink_parser_init(
   ink_parser_t* out_parser
 );
 
+/** A part of the fragments of a literal between its interpolations. */
+typedef struct ink_part {
+  const uint8_t* bytes;
+  const uint8_t* bytes_end;
+} ink_part_t;
+
 typedef struct {
-  const uint8_t* const* bytes;
-  size_t len;
-} ink_interpolations_t;
+  const ink_part_t* parts;
+  size_t len;  // at least 1
+} ink_parts_t;
 
 bool ink_is_fragment_error(nk_error_t err);
 
-void ink_parser_set_interpolations(ink_parser_t* parser, const ink_interpolations_t* interpolations);
+/** The pattern of the parser is the parts, after an interpolation each but the first. */
+void ink_parser_set_parts(ink_parser_t* parser, const ink_parts_t* parts);
+
+/** Where `bytes` in a part is, among the parts joined. */
+size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes);
+
+/** The bytes at `offset` among the parts joined. */
+const uint8_t* ink_parser_parts_bytes_at(const ink_parser_t* parser, size_t offset);
+
+/** The end of the part that `bytes` is in. */
+const uint8_t* ink_parser_parts_end_of(const ink_parser_t* parser, const uint8_t* bytes);
+
+static inline size_t ink_parser_offset(const ink_parser_t* parser, const uint8_t* bytes) {
+  return parser->parts == NULL ? (size_t)(bytes - parser->pattern_bytes_begin) : ink_parser_parts_offset(parser, bytes);
+}
+
+static inline const uint8_t* ink_parser_bytes_at(const ink_parser_t* parser, size_t offset) {
+  return parser->parts == NULL ? parser->pattern_bytes_begin + offset : ink_parser_parts_bytes_at(parser, offset);
+}
 
 /** The nodes, in post-order, live until `ink_parser_free` is called. */
 nk_error_t ink_parser_parse(ink_parser_t* parser);
@@ -378,7 +405,11 @@ size_t ink_parse_result_memory_size(const nk_parse_result_t* result);
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(ink_parser_t* parser);
 
-/** `nk_parse_light` by `scheme` alone. */
+/**
+ * `nk_parse_light` by `scheme` alone. With `parts`, the pattern is the parts
+ * of fragments in place of `pattern_bytes`, of which only the errors of the
+ * fragments are reported.
+ */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   size_t pattern_bytes_len,
@@ -386,7 +417,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   nk_parser_options_t options,
   bool fixed_encoding,
   bool no_encoding,
-  const ink_interpolations_t* interpolations,
+  const ink_parts_t* parts,
   const nk_parse_light_callbacks_t* callbacks
 );
 
@@ -411,7 +442,7 @@ nk_error_t ink_switched_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
-  const ink_interpolations_t* interpolations,
+  const ink_parts_t* parts,
   nk_parse_light_encoding_t* out_encoding
 );
 

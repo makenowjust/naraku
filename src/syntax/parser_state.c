@@ -52,10 +52,11 @@ nk_error_t ink_parser_init(
   out_parser->code_escape_max_digits = 0;
   out_parser->code_escape_is_unicode = false;
   out_parser->line_continuations_bytes = NULL;
-  out_parser->interpolations = NULL;
-  out_parser->interpolations_len = 0;
+  out_parser->parts = NULL;
+  out_parser->parts_len = 0;
+  out_parser->next_parts = NULL;
+  out_parser->next_parts_len = 0;
   out_parser->last_interpolation_bytes = NULL;
-  out_parser->fragments_bytes_end = pattern_bytes_end;
   out_parser->has_non_ascii_literal = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
@@ -125,12 +126,50 @@ bool ink_is_fragment_error(nk_error_t err) {
   }
 }
 
-void ink_parser_set_interpolations(ink_parser_t* parser, const ink_interpolations_t* interpolations) {
-  parser->interpolations = interpolations->bytes;
-  parser->interpolations_len = interpolations->len;
-  if (interpolations->len > 0) {
-    parser->pattern_bytes_end = interpolations->bytes[0];
+void ink_parser_set_parts(ink_parser_t* parser, const ink_parts_t* parts) {
+  parser->parts = parts->len > 1 ? parts->parts : NULL;
+  parser->parts_len = parts->len;
+  parser->next_parts = parts->parts + 1;
+  parser->next_parts_len = parts->len - 1;
+  parser->pattern_bytes_begin = parts->parts[0].bytes;
+  parser->pattern_bytes = parts->parts[0].bytes;
+  parser->pattern_bytes_end = parts->parts[0].bytes_end;
+}
+
+// A place at the end of a part and at the beginning of the next is the same
+// offset, so the first part that has it gives the offset.
+size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes) {
+  size_t base = 0;
+  for (size_t i = 0; i < parser->parts_len; i++) {
+    const ink_part_t* part = &parser->parts[i];
+    if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes <= (uintptr_t)part->bytes_end) {
+      return base + (size_t)(bytes - part->bytes);
+    }
+    base += (size_t)(part->bytes_end - part->bytes);
   }
+  return base;
+}
+
+const uint8_t* ink_parser_parts_bytes_at(const ink_parser_t* parser, size_t offset) {
+  for (size_t i = 0; i < parser->parts_len; i++) {
+    const ink_part_t* part = &parser->parts[i];
+    size_t len = (size_t)(part->bytes_end - part->bytes);
+    if (offset <= len) {
+      return part->bytes + offset;
+    }
+    offset -= len;
+  }
+  return parser->parts[parser->parts_len - 1].bytes_end;
+}
+
+const uint8_t* ink_parser_parts_end_of(const ink_parser_t* parser, const uint8_t* bytes) {
+  for (size_t i = 0; i < parser->parts_len; i++) {
+    const ink_part_t* part = &parser->parts[i];
+    if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes < (uintptr_t)part->bytes_end) {
+      return part->bytes_end;
+    }
+  }
+  return parser->pattern_bytes_end;
 }
 
 nk_error_t ink_parser_add_warning(ink_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {

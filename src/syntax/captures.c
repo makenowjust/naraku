@@ -8,6 +8,10 @@
 // The table of the captures of a parser and the map from the names to them.
 
 #define CAPTURE_NAMES_MAP_MIN_BUCKETS 16
+#define CAPTURE_ENTRIES_MIN_CAP 8
+// While the names fit in the first array of the entries, they are found by
+// comparing them one by one, without allocating the map.
+#define CAPTURE_NAMES_SCAN_MAX CAPTURE_ENTRIES_MIN_CAP
 
 static inline bool checked_add_size(size_t left, size_t right, size_t* out) {
   if (left > SIZE_MAX - right) {
@@ -234,7 +238,7 @@ nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index) {
   if (parser->capture_entries_len >= parser->capture_entries_cap) {
     size_t new_cap = 0;
     if (parser->capture_entries_cap == 0) {
-      new_cap = 8;
+      new_cap = CAPTURE_ENTRIES_MIN_CAP;
     } else {
       if (!checked_mul_size(parser->capture_entries_cap, 2, &new_cap)) {
         return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -264,12 +268,38 @@ nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index) {
   return NK_SUCCESS;
 }
 
+static nk_error_t scan_capture_entries(const ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
+  for (size_t i = 0; i < parser->capture_entries_len; i++) {
+    if (pbuf_equal(&parser->capture_entries[i].name_buf, name_buf)) {
+      *out_index = i;
+      return NK_SUCCESS;
+    }
+  }
+  return NK_ERR_UNDEFINED_GROUP;
+}
+
+static nk_error_t capture_names_map_build(ink_parser_t* parser) {
+  nk_error_t err = capture_names_map_init(&parser->arena, &parser->capture_names_map);
+  for (size_t i = 0; err == NK_SUCCESS && i < parser->capture_entries_len; i++) {
+    err = capture_names_map_put(&parser->arena, parser->capture_names_map, &parser->capture_entries[i].name_buf, i);
+  }
+  return err;
+}
+
 nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
-    nk_error_t err = capture_names_map_init(&parser->arena, &parser->capture_names_map);
+    if (scan_capture_entries(parser, name_buf, out_index) == NK_SUCCESS) {
+      return NK_SUCCESS;
+    }
+    nk_error_t err = ink_append_capture_entry(parser, out_index);
     if (err != NK_SUCCESS) {
       return err;
     }
+    parser->capture_entries[*out_index].name_buf = *name_buf;
+    if (parser->capture_entries_len > CAPTURE_NAMES_SCAN_MAX) {
+      return capture_names_map_build(parser);
+    }
+    return NK_SUCCESS;
   }
 
   if (capture_names_map_get(parser->capture_names_map, name_buf, out_index) == NK_SUCCESS) {
@@ -286,7 +316,11 @@ nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* na
 
 nk_error_t ink_find_capture_entry(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
-    return NK_ERR_UNDEFINED_GROUP;
+    // The entries without the names of the groups have no names to find.
+    if (!parser->has_named_captures) {
+      return NK_ERR_UNDEFINED_GROUP;
+    }
+    return scan_capture_entries(parser, name_buf, out_index);
   }
   return capture_names_map_get(parser->capture_names_map, name_buf, out_index);
 }
