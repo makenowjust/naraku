@@ -238,6 +238,27 @@ module EnginePrefilterTest
     end
   end
 
+  # A string of a class is cut by bytes in the trie, into parts shorter than a unit.
+  def test_searches_strings_of_classes_by_units
+    cases = {
+      '(*string_escapes)(*class_sets)[\\x{2615}\\q{\\x{2623}y|#x|\\x{2624}}]' => [[0x23, 0x78], [0x2623, 0x79], [0x61, 0x23, 0x78]],
+      '(*string_escapes)(*class_sets)\\p{RGI_Emoji}' => [[0x23, 0xFE0F, 0x20E3], [0x61, 0x38, 0xFE0F, 0x20E3], [0x31, 0xFE0F, 0x20E3]],
+    }
+    UNITS.each do |enc, format|
+      cases.each do |pattern, strings|
+        regexps = [{ optimize: false }, {}, { fast_compile: true }].map do |options|
+          new_regexp(pattern.unpack('C*').pack(format), enc, **options)
+        end
+        strings.each do |units|
+          bytes = units.pack(format).b
+          expected, *actuals = regexps.map { it.matches(bytes, enc).map(&:to_a) }
+          refute_empty expected, "the matches of /#{pattern}/ in #{bytes.inspect} (#{enc.name})"
+          actuals.each { assert_equal expected, it, "the matches of /#{pattern}/ in #{bytes.inspect} (#{enc.name})" }
+        end
+      end
+    end
+  end
+
   def test_long_searches
     LONG_CASES.each do |enc, pattern, strings|
       regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
