@@ -107,8 +107,8 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   //   without has the returned `size_t` elements. A `const T**` and the `size_t*` after it are a frozen Array.
   // - Integers, enumerators and bits are Integers; `bool` is true or false. A struct, also one that a `const T*`
   //   without a length points to, is a Hash of all its fields.
-  // - Bytes and `nk_pbuf_t` are a String; another pointer and a length, an Array. `nk_ranges_t` is an Array of
-  //   inclusive Ranges, and `nk_strings_t` an Array of Arrays.
+  // - Bytes are a String; another pointer and a length, an Array. `nk_ranges_t` is an Array of inclusive Ranges, and
+  //   `nk_strings_t` an Array of Arrays.
   // - What a `_cached` function gives from the cache is deeply frozen.
   // - A pointer to `nk_NAME_t` that lives over the calls is an object of the class `NAME` in CamelCase, `nil` for
   //   NULL; `NAME_t(object)` reads its fields.

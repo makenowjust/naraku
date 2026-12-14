@@ -86,7 +86,7 @@ const nk_parse_result_t* naraku_c_parse_result_get(VALUE result);
 typedef struct {
   VALUE pattern;  // frozen, so that a callback cannot change its bytes
   const uint8_t* pattern_bytes;
-  const uint8_t* pattern_bytes_end;
+  size_t pattern_bytes_len;
   nk_parser_options_t options;
   nk_parse_light_callbacks_t callbacks;
   VALUE data;

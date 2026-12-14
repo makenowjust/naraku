@@ -281,7 +281,7 @@ static VALUE free_pattern_parse_result(VALUE arg) {
 
 typedef struct {
   const uint8_t* bytes;
-  const uint8_t* end;
+  size_t len;
   const nk_encoding_t* enc;
   nk_pattern_options_t options;
   nk_encoding_cache_t* cache;
@@ -301,7 +301,7 @@ pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encod
   a->data->pattern = NULL;
   a->program = program_alloc(c_cProgram);
   a->bytes = NARAKU_BYTES_PTR(source);
-  a->end = a->bytes + NARAKU_BYTES_LEN(source);
+  a->len = NARAKU_BYTES_LEN(source);
 }
 
 static nk_program_t** pattern_onepass_program(pattern_args_t* a) {
@@ -320,7 +320,7 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
   pattern_args_t a;
   pattern_args(&a, source, enc, options, naraku_c_encoding_cache_or_null(encoding_cache));
   nk_error_t err =
-    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_onepass_program(&a));
+    nk_pattern_new(a.bytes, a.len, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_onepass_program(&a));
   RB_GC_GUARD(source);
   return pattern_result(&a, err);
 }
@@ -332,7 +332,7 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
   nk_parse_result_t* parsed = NULL;
   nk_error_t err = ink_pattern_new(
     a.bytes,
-    a.end,
+    a.len,
     a.enc,
     a.options,
     a.cache,
@@ -416,8 +416,7 @@ static VALUE c_pattern_group_number(VALUE self, VALUE pattern, VALUE name, VALUE
   if (!NIL_P(match)) {
     m.tried_at = match_get(match, n, m.captures);
   }
-  const uint8_t* bytes = NARAKU_BYTES_PTR(name);
-  uint32_t num = nk_pattern_group_number(pat, bytes, bytes + NARAKU_BYTES_LEN(name), NIL_P(match) ? NULL : &m);
+  uint32_t num = nk_pattern_group_number(pat, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), NIL_P(match) ? NULL : &m);
   ALLOCV_END(buf_v);
   RB_GC_GUARD(pattern);
   RB_GC_GUARD(name);

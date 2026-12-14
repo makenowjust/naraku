@@ -3,7 +3,7 @@
 
 nk_prism_regexp_result_t nk_prism_parse_regexp(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_prism_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -21,7 +21,7 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
   }
   nk_parse_light_result_t result = ink_parse_light_by_scheme(
     pattern_bytes,
-    pattern_bytes_end,
+    pattern_bytes_len,
     enc->scheme,
     options,
     fixed_encoding,

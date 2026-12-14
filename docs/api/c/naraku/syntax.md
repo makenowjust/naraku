@@ -2,34 +2,6 @@
 
 # naraku/syntax.h
 
-## `nk_pbuf_type_t`
-
-```c
-typedef enum {
-  NK_PBUF_VIEW,
-  NK_PBUF_OWNED,
-} nk_pbuf_type_t;
-```
-
-Enumeration of pattern buffer types.
-
-- `NK_PBUF_VIEW` = 0
-- `NK_PBUF_OWNED` = 1
-
-## `nk_pbuf_t`
-
-```c
-typedef struct {
-  nk_pbuf_type_t type;
-  size_t cap;
-  const uint8_t* bytes;
-  const uint8_t* bytes_end;
-} nk_pbuf_t;
-```
-
-Structure representing a pattern buffer: a view into the pattern, or a buffer
-of the parser or of the parse result.
-
 ## `nk_node_t`
 
 ```c
@@ -281,7 +253,8 @@ settings at its position.
 ```c
 struct nk_literal_node {
   nk_node_t base;
-  nk_pbuf_t buf;
+  const uint8_t* bytes;
+  size_t bytes_len;
   nk_char_settings_t char_settings;
 };
 ```
@@ -350,7 +323,8 @@ Enumeration of POSIX character classes.
 
 ```c
 typedef struct {
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
 } nk_char_name_ref_t;
@@ -431,7 +405,8 @@ struct nk_class_expr {
     } posix_class;
     struct {
       bool is_positive;
-      nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;
+      size_t name_bytes_len;
       size_t name_offset;
       size_t name_length;
     } char_prop;
@@ -487,7 +462,8 @@ struct nk_char_prop_node {
   bool class_sets;
   bool string_escapes;
   bool is_positive;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
 };
@@ -574,7 +550,8 @@ struct nk_back_ref_node {
   nk_node_t base;
   nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
@@ -607,7 +584,8 @@ Enumeration of the targets of a call (`\g<...>`).
 struct nk_call_node {
   nk_node_t base;
   nk_call_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   uint32_t resolved_capture_num;
 };
@@ -704,7 +682,8 @@ Structure representing a quantifier node in the regex AST.
 struct nk_capture_node {
   nk_node_t base;
   bool has_name;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   uint32_t capture_num;
@@ -754,7 +733,8 @@ Structure representing an absence node in the regex AST (`(?~...)`).
 struct nk_conditional_node {
   nk_node_t base;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
@@ -919,7 +899,7 @@ The tree of a parsed pattern and what the parser read of the pattern.
 ```c
 typedef struct {
   const uint8_t* name_bytes;
-  const uint8_t* name_bytes_end;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   const uint32_t* capture_nums;
@@ -935,7 +915,7 @@ name or, in a pattern without names, the number of a group.
 ```c
 nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_error_t* out_error,
@@ -1040,7 +1020,7 @@ typedef struct {
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
-    const uint8_t* name_bytes_end,
+    size_t name_bytes_len,
     size_t name_offset,
     size_t name_length,
     const uint32_t* capture_nums,
@@ -1100,7 +1080,7 @@ The result of `nk_parse_light`.
 ```c
 nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -1118,7 +1098,7 @@ decides its encoding as `nk_pattern_new` does with `fixed_encoding` and
 ```c
 typedef struct {
   const uint8_t* bytes;
-  const uint8_t* bytes_end;
+  size_t bytes_len;
   bool after_interpolation;
 } nk_fragment_t;
 ```

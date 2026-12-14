@@ -43,7 +43,7 @@ typedef struct {
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
-    const uint8_t* name_bytes_end,
+    size_t name_bytes_len,
     size_t name_offset,
     size_t name_length,
     const uint32_t* capture_nums,
@@ -66,7 +66,7 @@ typedef struct {
 NARAKU_EXPORTED_FUNCTION
 nk_prism_regexp_result_t nk_prism_parse_regexp(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_prism_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,

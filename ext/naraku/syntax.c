@@ -145,7 +145,7 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
   memcpy(data->pattern, RSTRING_PTR(pattern_bytes), data->pattern_len);
 
   nk_parser_error_t error;
-  nk_error_t err = nk_parse(data->pattern, data->pattern + data->pattern_len, encoding, opts, &error, &data->result);
+  nk_error_t err = nk_parse(data->pattern, data->pattern_len, encoding, opts, &error, &data->result);
   if (data->result == NULL) {
     naraku_c_check_error(err);
   }
@@ -226,7 +226,7 @@ static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
     const nk_capture_entry_t* entry = &entries[i];
     VALUE name = Qnil;
     if (entry->name_bytes != NULL) {
-      name = rb_str_new((const char*)entry->name_bytes, (long)(entry->name_bytes_end - entry->name_bytes));
+      name = rb_str_new((const char*)entry->name_bytes, (long)entry->name_bytes_len);
       rb_enc_associate_index(name, data->encindex);
     }
     VALUE h = rb_hash_new();
@@ -247,10 +247,14 @@ static VALUE c_parse_result_free(VALUE self, VALUE result) {
   return Qnil;
 }
 
-static VALUE pbuf_to_str(const nk_pbuf_t* pbuf, int encindex) {
-  VALUE str = rb_str_new((const char*)pbuf->bytes, (long)(pbuf->bytes_end - pbuf->bytes));
+static VALUE bytes_to_str(const uint8_t* bytes, size_t len, int encindex) {
+  VALUE str = rb_str_new((const char*)bytes, (long)len);
   rb_enc_associate_index(str, encindex);
   return str;
+}
+
+static VALUE name_to_str(const nk_char_name_ref_t* name, int encindex) {
+  return bytes_to_str(name->name_bytes, name->name_bytes_len, encindex);
 }
 
 // ----------------------------------------------------------------------------
@@ -275,14 +279,14 @@ static VALUE class_expr_to_h(const parse_result_data_t* data, const nk_class_exp
       break;
     case NK_CLASS_EXPR_RANGE:
       if (expr->data.range.begin_name != NULL) {
-        SET(h, "begin_name", pbuf_to_str(&expr->data.range.begin_name->name_buf, data->encindex));
+        SET(h, "begin_name", name_to_str(expr->data.range.begin_name, data->encindex));
         SET(h, "begin_name_offset", SIZET2NUM(expr->data.range.begin_name->name_offset));
         SET(h, "begin_name_length", SIZET2NUM(expr->data.range.begin_name->name_length));
       } else {
         SET(h, "begin_code", UINT2NUM(expr->data.range.begin_code));
       }
       if (expr->data.range.end_name != NULL) {
-        SET(h, "end_name", pbuf_to_str(&expr->data.range.end_name->name_buf, data->encindex));
+        SET(h, "end_name", name_to_str(expr->data.range.end_name, data->encindex));
         SET(h, "end_name_offset", SIZET2NUM(expr->data.range.end_name->name_offset));
         SET(h, "end_name_length", SIZET2NUM(expr->data.range.end_name->name_length));
       } else {
@@ -301,12 +305,16 @@ static VALUE class_expr_to_h(const parse_result_data_t* data, const nk_class_exp
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));
-      SET(h, "name", pbuf_to_str(&expr->data.char_prop.name_buf, data->encindex));
+      SET(
+        h,
+        "name",
+        bytes_to_str(expr->data.char_prop.name_bytes, expr->data.char_prop.name_bytes_len, data->encindex)
+      );
       SET(h, "name_offset", SIZET2NUM(expr->data.char_prop.name_offset));
       SET(h, "name_length", SIZET2NUM(expr->data.char_prop.name_length));
       break;
     case NK_CLASS_EXPR_CHAR_NAME:
-      SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf, data->encindex));
+      SET(h, "name", name_to_str(&expr->data.char_name, data->encindex));
       SET(h, "name_offset", SIZET2NUM(expr->data.char_name.name_offset));
       SET(h, "name_length", SIZET2NUM(expr->data.char_name.name_length));
       break;
@@ -357,7 +365,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
     case NK_NODE_TYPE_LITERAL:
     {
       const nk_literal_node_t* literal = (const nk_literal_node_t*)node;
-      SET(h, "buf", pbuf_to_str(&literal->buf, data->encindex));
+      SET(h, "buf", bytes_to_str(literal->bytes, literal->bytes_len, data->encindex));
       set_char_settings(h, &literal->char_settings);
       break;
     }
@@ -386,7 +394,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
       SET(h, "class_sets", NK_RBOOL(char_prop->class_sets));
       SET(h, "string_escapes", NK_RBOOL(char_prop->string_escapes));
       SET(h, "is_positive", NK_RBOOL(char_prop->is_positive));
-      SET(h, "name", pbuf_to_str(&char_prop->name_buf, data->encindex));
+      SET(h, "name", bytes_to_str(char_prop->name_bytes, char_prop->name_bytes_len, data->encindex));
       SET(h, "name_offset", SIZET2NUM(char_prop->name_offset));
       SET(h, "name_length", SIZET2NUM(char_prop->name_length));
       break;
@@ -396,7 +404,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
       const nk_char_name_node_t* char_name = (const nk_char_name_node_t*)node;
       set_char_settings(h, &char_name->char_settings);
       SET(h, "string_escapes", NK_RBOOL(char_name->string_escapes));
-      SET(h, "name", pbuf_to_str(&char_name->name.name_buf, data->encindex));
+      SET(h, "name", name_to_str(&char_name->name, data->encindex));
       SET(h, "name_offset", SIZET2NUM(char_name->name.name_offset));
       SET(h, "name_length", SIZET2NUM(char_name->name.name_length));
       break;
@@ -418,7 +426,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
       SET(h, "target_kind", INT2FIX(back_ref->target_kind));
       set_char_settings(h, &back_ref->char_settings);
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&back_ref->name_buf, data->encindex) : Qnil);
+      SET(h, "name", by_name ? bytes_to_str(back_ref->name_bytes, back_ref->name_bytes_len, data->encindex) : Qnil);
       SET(h, "capture_num", by_name ? Qnil : UINT2NUM(back_ref->capture_num));
       SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, back_ref->resolved_capture_num_count));
       SET(h, "has_depth", NK_RBOOL(back_ref->has_depth));
@@ -431,7 +439,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
       SET(h, "target_kind", INT2FIX(call->target_kind));
       bool by_name = call->target_kind == NK_CALL_TARGET_KIND_NAME;
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&call->name_buf, data->encindex) : Qnil);
+      SET(h, "name", by_name ? bytes_to_str(call->name_bytes, call->name_bytes_len, data->encindex) : Qnil);
       SET(h, "capture_num", call->target_kind == NK_CALL_TARGET_KIND_CAPTURE_NUM ? UINT2NUM(call->capture_num) : Qnil);
       SET(h, "resolved_capture_num", UINT2NUM(call->resolved_capture_num));
       break;
@@ -459,7 +467,11 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
     {
       const nk_capture_node_t* capture = (const nk_capture_node_t*)node;
       SET(h, "has_name", NK_RBOOL(capture->has_name));
-      SET(h, "name", capture->has_name ? pbuf_to_str(&capture->name_buf, data->encindex) : Qnil);
+      SET(
+        h,
+        "name",
+        capture->has_name ? bytes_to_str(capture->name_bytes, capture->name_bytes_len, data->encindex) : Qnil
+      );
       SET(h, "name_offset", capture->has_name ? SIZET2NUM(capture->name_offset) : Qnil);
       SET(h, "name_length", capture->has_name ? SIZET2NUM(capture->name_length) : Qnil);
       SET(h, "capture_num", UINT2NUM(capture->capture_num));
@@ -485,7 +497,11 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
       bool by_name = conditional->target_kind == NK_REF_TARGET_KIND_NAME;
       SET(h, "target_kind", INT2FIX(conditional->target_kind));
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&conditional->name_buf, data->encindex) : Qnil);
+      SET(
+        h,
+        "name",
+        by_name ? bytes_to_str(conditional->name_bytes, conditional->name_bytes_len, data->encindex) : Qnil
+      );
       SET(h, "capture_num", by_name ? Qnil : UINT2NUM(conditional->capture_num));
       SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, conditional->resolved_capture_num_count));
       SET(h, "has_depth", NK_RBOOL(conditional->has_depth));
@@ -579,7 +595,7 @@ static void on_error(void* data, nk_error_t error, size_t offset, size_t length)
 typedef struct {
   naraku_c_light_parse_t* parse;
   const uint8_t* name_bytes;
-  const uint8_t* name_bytes_end;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   const uint32_t* capture_nums;
@@ -588,7 +604,7 @@ typedef struct {
 
 static VALUE call_named_capture(VALUE arg) {
   named_capture_t* capture = (named_capture_t*)arg;
-  VALUE name = rb_str_new((const char*)capture->name_bytes, (long)(capture->name_bytes_end - capture->name_bytes));
+  VALUE name = rb_str_new((const char*)capture->name_bytes, (long)capture->name_bytes_len);
   rb_enc_associate_index(name, capture->parse->encindex);
   VALUE args[5] = {
     capture->parse->data,
@@ -603,7 +619,7 @@ static VALUE call_named_capture(VALUE arg) {
 static void on_named_capture(
   void* data,
   const uint8_t* name_bytes,
-  const uint8_t* name_bytes_end,
+  size_t name_bytes_len,
   size_t name_offset,
   size_t name_length,
   const uint32_t* capture_nums,
@@ -616,7 +632,7 @@ static void on_named_capture(
   named_capture_t arg = {
     parse,
     name_bytes,
-    name_bytes_end,
+    name_bytes_len,
     name_offset,
     name_length,
     capture_nums,
@@ -644,7 +660,7 @@ void naraku_c_light_parse_begin(naraku_c_light_parse_t* parse, VALUE pattern_byt
 
   parse->pattern = rb_str_new_frozen(pattern_bytes);
   parse->pattern_bytes = NARAKU_BYTES_PTR(parse->pattern);
-  parse->pattern_bytes_end = parse->pattern_bytes + NARAKU_BYTES_LEN(parse->pattern);
+  parse->pattern_bytes_len = NARAKU_BYTES_LEN(parse->pattern);
 }
 
 VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_light_result_t* result) {
@@ -677,7 +693,7 @@ static VALUE c_parse_light(
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
   nk_parse_light_result_t result = nk_parse_light(
     parse.pattern_bytes,
-    parse.pattern_bytes_end,
+    parse.pattern_bytes_len,
     encoding,
     parse.options,
     RTEST(fixed_encoding),
@@ -753,7 +769,7 @@ void naraku_c_fragments_parse_begin(
     VALUE string = RARRAY_AREF(parse->strings, i);
     parse->fragments[i] = (nk_fragment_t){
       .bytes = NARAKU_BYTES_PTR(string),
-      .bytes_end = NARAKU_BYTES_PTR(string) + NARAKU_BYTES_LEN(string),
+      .bytes_len = NARAKU_BYTES_LEN(string),
       .after_interpolation = RTEST(RARRAY_AREF(after_interpolations, i)),
     };
   }

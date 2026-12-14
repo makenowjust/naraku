@@ -173,7 +173,7 @@ class CModuleTest < Minitest::Test
       refute_nil names, "the signature of #{name}"
       signature.inputs.each_with_index do |input, i|
         # A String of bytes is named as its pointer, or as the bytes.
-        next if %i[bytes bytes_end].include?(input.kind)
+        next if input.kind == :bytes
 
         assert_equal input.params.first.name, names[i], "the argument #{i} of #{name}"
       end

@@ -15,6 +15,18 @@
 #include <intrin.h>
 #endif
 
+typedef enum {
+  INK_PBUF_VIEW,
+  INK_PBUF_OWNED,
+} ink_pbuf_type_t;
+
+typedef struct {
+  ink_pbuf_type_t type;
+  size_t cap;
+  const uint8_t* bytes;
+  size_t bytes_len;
+} ink_pbuf_t;
+
 typedef struct ink_capture_names_map ink_capture_names_map_t;
 
 /**
@@ -22,7 +34,7 @@ typedef struct ink_capture_names_map ink_capture_names_map_t;
  * or the number of a group without the names.
  */
 typedef struct {
-  nk_pbuf_t name_buf;  // empty without the names
+  ink_pbuf_t name_buf;  // empty without the names
   // In the first group of the name.
   size_t name_offset;
   size_t name_length;
@@ -147,7 +159,7 @@ static inline void ink_flat_class_expr_set(ink_flat_class_expr_t* expr, ink_flat
 typedef struct {
   ink_flat_node_t flat;
   ink_flat_node_ast_t ast;
-  nk_pbuf_t buf;
+  ink_pbuf_t buf;
 } ink_parse_node_t;
 
 /** An expression while parsing, in post-order as `ink_parse_node_t`. */
@@ -271,9 +283,9 @@ static inline bool ink_stack_exhausted(const ink_parser_t* parser) {
 }
 
 /** A new buffer, if needed, is allocated from `arena`. */
-nk_error_t ink_pbuf_append(ink_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2);
+nk_error_t ink_pbuf_append(ink_arena_t* arena, ink_pbuf_t* buf1, const ink_pbuf_t* buf2);
 
-nk_error_t ink_pbuf_append_code(ink_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code);
+nk_error_t ink_pbuf_append_code(ink_arena_t* arena, ink_pbuf_t* buf, nk_scheme_t scheme, uint32_t code);
 
 nk_error_t ink_encode_code_check(nk_scheme_t scheme, uint32_t code);
 
@@ -288,7 +300,7 @@ void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setti
 
 typedef struct {
   bool in_use;
-  nk_pbuf_t name_buf;  // a view, which lives as long as the parser
+  ink_pbuf_t name_buf;  // a view, which lives as long as the parser
   size_t capture_entry_index;
 } ink_capture_names_map_bucket_t;
 
@@ -297,6 +309,10 @@ struct ink_capture_names_map {
   size_t buckets_len;
   size_t buckets_used;
 };
+
+static inline const uint8_t* ink_bytes_end(const uint8_t* bytes, size_t len) {
+  return bytes == NULL ? NULL : bytes + len;
+}
 
 /** By `scheme` alone with `enc` NULL, for the light parser. */
 nk_error_t ink_parser_init(
@@ -365,7 +381,7 @@ nk_error_t ink_parse_light(ink_parser_t* parser);
 /** `nk_parse_light` by `scheme` alone. */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   nk_scheme_t scheme,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -407,9 +423,9 @@ nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index);
 
 nk_error_t ink_append_capture_num(ink_arena_t* arena, ink_capture_entry_t* entry, uint32_t capture_num);
 
-nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index);
 
 /** `NK_ERR_UNDEFINED_GROUP` if none. */
-nk_error_t ink_find_capture_entry(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+nk_error_t ink_find_capture_entry(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index);
 
 #endif  // NARAKU_INTERNAL_SYNTAX_H

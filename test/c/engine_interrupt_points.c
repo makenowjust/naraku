@@ -236,7 +236,7 @@ static nk_program_t* compile(const char* source) {
   nk_program_t* prog = NULL;
   nk_error_t err = nk_pattern_new(
     bytes,
-    bytes + strlen(source),
+    strlen(source),
     &nk_encoding_utf_8,
     nk_pattern_options_default(),
     encoding_cache,

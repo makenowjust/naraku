@@ -1283,16 +1283,16 @@ static nk_error_t lex_continued_escape_bytes(
  * `\` followed by a character that is not printable ASCII is the character
  * itself, as outside a name.
  */
-static nk_error_t lex_escaped_char_in_name(ink_parser_t* parser, int8_t width, nk_pbuf_t* out_name_buf) {
+static nk_error_t lex_escaped_char_in_name(ink_parser_t* parser, int8_t width, ink_pbuf_t* out_name_buf) {
   const uint8_t* char_bytes = parser->pattern_bytes;
   parser->pattern_bytes += width;
-  nk_pbuf_t char_pbuf = {.type = NK_PBUF_VIEW, .bytes = char_bytes, .bytes_end = parser->pattern_bytes};
+  ink_pbuf_t char_pbuf = {.type = INK_PBUF_VIEW, .bytes = char_bytes, .bytes_len = (size_t)width};
   return ink_pbuf_append(&parser->arena, out_name_buf, &char_pbuf);
 }
 
 static nk_error_t append_escaped_code_to_name(
   ink_parser_t* parser,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   uint32_t code,
   const uint8_t* code_bytes,
   const uint8_t* code_bytes_end
@@ -1316,7 +1316,7 @@ static nk_error_t lex_code_escape_in_name(
   const uint8_t* escape_bytes,
   int8_t width,
   uint32_t code,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   bool* out_is_handled
 ) {
   *out_is_handled = false;
@@ -1383,11 +1383,12 @@ static nk_error_t lex_name(
   uint32_t terminator,
   const uint8_t* limit,
   bool is_group_name,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   nk_error_t unterminated_error
 ) {
-  out_name_buf->type = NK_PBUF_VIEW;
-  out_name_buf->bytes = out_name_buf->bytes_end = parser->pattern_bytes;
+  out_name_buf->type = INK_PBUF_VIEW;
+  out_name_buf->bytes = parser->pattern_bytes;
+  out_name_buf->bytes_len = 0;
 
   while (!is_at_end(parser)) {
     if (limit != NULL && parser->pattern_bytes >= limit) {
@@ -1453,10 +1454,10 @@ static nk_error_t lex_name(
       continue;
     }
 
-    nk_pbuf_t literal_pbuf = {
-      .type = NK_PBUF_VIEW,
+    ink_pbuf_t literal_pbuf = {
+      .type = INK_PBUF_VIEW,
       .bytes = parser->pattern_bytes - width,
-      .bytes_end = parser->pattern_bytes
+      .bytes_len = (size_t)width
     };
     err = ink_pbuf_append(&parser->arena, out_name_buf, &literal_pbuf);
     if (err != NK_SUCCESS) {
@@ -1468,7 +1469,7 @@ static nk_error_t lex_name(
 }
 
 // The name of a group, or the target of a reference, given up after an error.
-#define EMPTY_NAME_BUF ((nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL})
+#define EMPTY_NAME_BUF ((ink_pbuf_t){.type = INK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_len = 0})
 
 /**
  * `*out_terminator_bytes` is NULL if the name is not terminated: `)` ends a
@@ -1711,7 +1712,7 @@ static nk_error_t lex_capture_num_or_name(
   const uint8_t* limit,
   uint32_t* out_num,
   bool* out_has_name,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   nk_error_t unterminated_error
 ) {
   *out_has_name = true;
@@ -1786,7 +1787,7 @@ static nk_error_t lex_capture_num_or_name(
       return err;
     }
 
-    if (out_name_buf->bytes >= out_name_buf->bytes_end) {
+    if (out_name_buf->bytes_len == 0) {
       err = peek(parser, &width, &code);
       if (err != NK_SUCCESS) {
         return err;
@@ -1896,7 +1897,7 @@ static nk_error_t lex_capture_num_or_name_with_depth(
   uint32_t terminator,
   uint32_t* out_num,
   bool* out_has_name,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   bool* out_has_depth,
   int32_t* out_depth,
   nk_error_t unterminated_error
@@ -2086,7 +2087,7 @@ static nk_error_t lex_char_prop_escape(ink_parser_t* parser, uint32_t code, toke
     }
   }
 
-  nk_pbuf_t name_buf;
+  ink_pbuf_t name_buf;
   err = lex_name(parser, '}', NULL, false, &name_buf, NK_ERR_UNTERMINATED_CHAR_PROP);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNTERMINATED_CHAR_PROP) {
@@ -2102,7 +2103,7 @@ static nk_error_t lex_char_prop_escape(ink_parser_t* parser, uint32_t code, toke
     return err;
   }
 
-  if (name_buf.bytes >= name_buf.bytes_end) {
+  if (name_buf.bytes_len == 0) {
     set_error_span_to_current(parser, out_token->span_bytes);
     err = recover_from_error(parser, NK_ERR_EMPTY_CHAR_PROP_NAME);
     if (err != NK_SUCCESS) {
@@ -2125,7 +2126,7 @@ static nk_error_t lex_char_prop_escape(ink_parser_t* parser, uint32_t code, toke
 static nk_error_t lex_char_name_escape(ink_parser_t* parser, token_t* out_token) {
   const uint8_t* name_bytes = parser->pattern_bytes;
 
-  nk_pbuf_t name_buf;
+  ink_pbuf_t name_buf;
   nk_error_t err = lex_name(parser, '}', NULL, false, &name_buf, NK_ERR_UNTERMINATED_CHAR_NAME);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNTERMINATED_CHAR_NAME) {
@@ -2142,7 +2143,7 @@ static nk_error_t lex_char_name_escape(ink_parser_t* parser, token_t* out_token)
     return err;
   }
 
-  if (name_buf.bytes >= name_buf.bytes_end) {
+  if (name_buf.bytes_len == 0) {
     set_error_span_to_current(parser, out_token->span_bytes);
     err = recover_from_error(parser, NK_ERR_EMPTY_CHAR_NAME);
     if (err != NK_SUCCESS) {
@@ -2947,7 +2948,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                 uint32_t name_terminator = code == '\'' ? '\'' : '>';
                 uint32_t capture_num;
                 bool has_name;
-                nk_pbuf_t name_buf = EMPTY_NAME_BUF;
+                ink_pbuf_t name_buf = EMPTY_NAME_BUF;
                 nk_error_t err;
                 if (begins_capture_num(parser)) {
                   // A number is not a name of a group.
@@ -3015,7 +3016,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
 
                 uint32_t capture_num;
                 bool has_name;
-                nk_pbuf_t name_buf;
+                ink_pbuf_t name_buf;
                 bool has_depth;
                 int32_t depth;
 
@@ -3331,7 +3332,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
 
             uint32_t name_terminator = next_code == '\'' ? '\'' : '>';
             bool has_name = true;
-            nk_pbuf_t name_buf;
+            ink_pbuf_t name_buf;
             uint32_t capture_num;
             bool has_depth;
             int32_t depth;
@@ -3410,7 +3411,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
             uint32_t name_terminator = next_code == '\'' ? '\'' : '>';
             uint32_t capture_num;
             bool has_name;
-            nk_pbuf_t name_buf;
+            ink_pbuf_t name_buf;
             err = lex_capture_num_or_name(
               parser,
               subexp_call_begin,
@@ -3652,12 +3653,13 @@ static const uint8_t* find_posix_bracket_end(ink_parser_t* parser, int8_t delimi
 static nk_error_t lex_posix_char_class_name(
   ink_parser_t* parser,
   bool* out_is_closed,
-  nk_pbuf_t* out_name_buf,
+  ink_pbuf_t* out_name_buf,
   const uint8_t** out_name_bytes_end_for_error_report
 ) {
   *out_is_closed = false;
-  out_name_buf->type = NK_PBUF_VIEW;
-  out_name_buf->bytes = out_name_buf->bytes_end = parser->pattern_bytes;
+  out_name_buf->type = INK_PBUF_VIEW;
+  out_name_buf->bytes = parser->pattern_bytes;
+  out_name_buf->bytes_len = 0;
 
   while (!is_at_end(parser)) {
     int8_t width;
@@ -3738,7 +3740,7 @@ static nk_error_t lex_posix_char_class_name(
 
     // After `:`, the look-ahead for `]` may have passed over line
     // continuations.
-    nk_pbuf_t literal_pbuf = {.type = NK_PBUF_VIEW, .bytes = char_bytes, .bytes_end = char_bytes + width};
+    ink_pbuf_t literal_pbuf = {.type = INK_PBUF_VIEW, .bytes = char_bytes, .bytes_len = (size_t)width};
     err = ink_pbuf_append(&parser->arena, out_name_buf, &literal_pbuf);
     if (err != NK_SUCCESS) {
       return err;
@@ -4039,7 +4041,7 @@ static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_toke
         }
 
         bool is_closed = false;
-        nk_pbuf_t name_buf;
+        ink_pbuf_t name_buf;
         const uint8_t* name_bytes_end_for_error_report;
         nk_error_t err = lex_posix_char_class_name(parser, &is_closed, &name_buf, &name_bytes_end_for_error_report);
         if (err != NK_SUCCESS) {
@@ -4048,7 +4050,12 @@ static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_toke
 
         if (is_closed) {
           nk_posix_char_class_t char_class;
-          nk_error_t err = name_to_posix_char_class(parser->scheme, name_buf.bytes, name_buf.bytes_end, &char_class);
+          nk_error_t err = name_to_posix_char_class(
+            parser->scheme,
+            name_buf.bytes,
+            ink_bytes_end(name_buf.bytes, name_buf.bytes_len),
+            &char_class
+          );
           if (err == NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME) {
             set_error_span_to_current(parser, out_token->span_bytes);
           } else if (err != NK_SUCCESS) {

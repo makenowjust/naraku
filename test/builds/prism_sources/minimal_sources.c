@@ -39,14 +39,14 @@ int main(void) {
 
   static const uint8_t named[] = "(?<a>x)";
   nk_prism_regexp_result_t r =
-    nk_prism_parse_regexp(named, named + 7, &nk_prism_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
+    nk_prism_parse_regexp(named, 7, &nk_prism_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
   check(r.error == NK_SUCCESS && r.num_capture_groups == 1 && r.has_named_captures, "the named capture of a regexp");
 
   static const uint8_t escaped[] = "\\xE9";
   static const uint8_t plain[] = "a";
   const nk_fragment_t fragments[] = {
-    {.bytes = escaped, .bytes_end = escaped + 4, .after_interpolation = false},
-    {.bytes = plain, .bytes_end = plain + 1, .after_interpolation = true},
+    {.bytes = escaped, .bytes_len = 4, .after_interpolation = false},
+    {.bytes = plain, .bytes_len = 1, .after_interpolation = true},
   };
   nk_prism_fragments_result_t f = nk_prism_parse_regexp_fragments(
     fragments,

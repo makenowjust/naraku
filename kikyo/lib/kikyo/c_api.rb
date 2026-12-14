@@ -199,7 +199,6 @@ module Kikyo
         when 'nk_ranges_t' then return Types::Array.new(RANGE)
         when 'nk_fold_classes_t' then return Types::Array.new(Types::INTS.fetch(:u32))
         when 'nk_strings_t' then return STRINGS
-        when 'nk_pbuf_t' then return Types::STRING
         end
         if (enum = @headers.enum(c))
           return @c_enum&.call(c) || enum_type(enum)
@@ -274,7 +273,7 @@ module Kikyo
       def to_s = name
     end
 
-    # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array` or `:cap` (the capacity of an output).
+    # `kind`: `:value`, `:pointer`, `:bytes`, `:array` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
     # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
@@ -373,10 +372,6 @@ module Kikyo
         raise Unsupported, "#{where} is out of the parameters of Naraku::C" unless type.pointers == 1
 
         target = type.target
-        if type.const && type.name == 'uint8_t' && after && after.type.text.strip == 'const uint8_t *' && after.name.to_s.end_with?('_end')
-          return [Input.new(kind: :bytes_end, type: Types::STRING, object: nil, params: params[i, 2]), 2]
-        end
-
         if type.const && after && after.type.name == 'size_t' && !after.type.pointer?
           elem = mapping.value_type(target)
           kind, array = type.name == 'uint8_t' ? [:bytes, Types::STRING] : [:array, Types::Array.new(elem)]

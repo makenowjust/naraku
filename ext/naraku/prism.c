@@ -36,7 +36,7 @@ static VALUE c_prism_parse_regexp(
   };
   nk_prism_regexp_result_t result = nk_prism_parse_regexp(
     parse.pattern_bytes,
-    parse.pattern_bytes_end,
+    parse.pattern_bytes_len,
     encoding,
     parse.options,
     RTEST(fixed_encoding),

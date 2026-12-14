@@ -124,7 +124,7 @@ nk_error_t ink_program_of(
  */
 nk_error_t ink_pattern_new(
   const uint8_t* source,
-  const uint8_t* source_end,
+  size_t source_len,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
   nk_encoding_cache_t* encoding_cache,

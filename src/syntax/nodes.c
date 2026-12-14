@@ -83,10 +83,6 @@ static size_t count_expr_children(const ink_flat_class_expr_t* exprs, size_t ind
   return count;
 }
 
-static inline nk_pbuf_t view_of(const uint8_t* bytes, size_t len) {
-  return (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = bytes, .bytes_end = bytes == NULL ? NULL : bytes + len};
-}
-
 typedef struct {
   const ink_flat_node_t* nodes;
   const ink_flat_node_ast_t* asts;
@@ -155,7 +151,8 @@ static inline nk_char_settings_t char_settings_of(const ink_flat_node_t* node) {
 
 static inline nk_char_name_ref_t char_name_ref_of(const ink_flat_class_expr_t* expr) {
   return (nk_char_name_ref_t){
-    .name_buf = view_of(expr->name, expr->name_len),
+    .name_bytes = expr->name,
+    .name_bytes_len = expr->name_len,
     .name_offset = expr->name_offset,
     .name_length = expr->name_length,
   };
@@ -205,7 +202,8 @@ static void fill_class_expr(const builder_t* builder, size_t index) {
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
       expr->data.char_prop.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
-      expr->data.char_prop.name_buf = view_of(flat->name, flat->name_len);
+      expr->data.char_prop.name_bytes = flat->name;
+      expr->data.char_prop.name_bytes_len = flat->name_len;
       expr->data.char_prop.name_offset = flat->name_offset;
       expr->data.char_prop.name_length = flat->name_length;
       break;
@@ -265,7 +263,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     case NK_NODE_TYPE_LITERAL:
     {
       nk_literal_node_t* literal = (nk_literal_node_t*)node;
-      literal->buf = view_of(flat->buf, flat->buf_len);
+      literal->bytes = flat->buf;
+      literal->bytes_len = flat->buf_len;
       literal->char_settings = char_settings_of(flat);
       break;
     }
@@ -295,7 +294,8 @@ static void fill_node(const builder_t* builder, size_t index) {
       char_prop->class_sets = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_CLASS_SETS);
       char_prop->string_escapes = ink_flat_node_has(flat, INK_FLAT_NODE_FLAG_STRING_ESCAPES);
       char_prop->is_positive = ink_flat_class_expr_has(item, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
-      char_prop->name_buf = view_of(item->name, item->name_len);
+      char_prop->name_bytes = item->name;
+      char_prop->name_bytes_len = item->name_len;
       char_prop->name_offset = item->name_offset;
       char_prop->name_length = item->name_length;
       break;
@@ -319,7 +319,8 @@ static void fill_node(const builder_t* builder, size_t index) {
       nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
       back_ref->char_settings = char_settings_of(flat);
       back_ref->target_kind = ast->ref_target_kind;
-      back_ref->name_buf = view_of(flat->name, flat->name_len);
+      back_ref->name_bytes = flat->name;
+      back_ref->name_bytes_len = flat->name_len;
       back_ref->capture_num = ast->target_capture_num;
       back_ref->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       back_ref->resolved_capture_num_count = flat->capture_nums_len;
@@ -331,7 +332,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_call_node_t* call = (nk_call_node_t*)node;
       call->target_kind = ast->call_target_kind;
-      call->name_buf = view_of(flat->name, flat->name_len);
+      call->name_bytes = flat->name;
+      call->name_bytes_len = flat->name_len;
       call->capture_num = ast->target_capture_num;
       call->resolved_capture_num = flat->capture_num;
       break;
@@ -359,7 +361,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_capture_node_t* capture = (nk_capture_node_t*)node;
       capture->has_name = ast->has_name;
-      capture->name_buf = view_of(flat->name, flat->name_len);
+      capture->name_bytes = flat->name;
+      capture->name_bytes_len = flat->name_len;
       capture->name_offset = flat->name_offset;
       capture->name_length = flat->name_length;
       capture->capture_num = flat->capture_num;
@@ -383,7 +386,8 @@ static void fill_node(const builder_t* builder, size_t index) {
     {
       nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
       conditional->target_kind = ast->ref_target_kind;
-      conditional->name_buf = view_of(flat->name, flat->name_len);
+      conditional->name_bytes = flat->name;
+      conditional->name_bytes_len = flat->name_len;
       conditional->capture_num = ast->target_capture_num;
       conditional->resolved_capture_name_map_entry_index = ast->capture_entry_index;
       conditional->resolved_capture_num_count = flat->capture_nums_len;

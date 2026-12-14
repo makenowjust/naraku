@@ -92,18 +92,18 @@ typedef struct {
     } char_type;
     struct {
       bool is_positive;
-      nk_pbuf_t name_buf;
+      ink_pbuf_t name_buf;
       const uint8_t* name_bytes;
       const uint8_t* name_bytes_end;
     } char_prop;
     struct {
-      nk_pbuf_t name_buf;
+      ink_pbuf_t name_buf;
       const uint8_t* name_bytes;
       const uint8_t* name_bytes_end;
     } char_name;
     struct {
       nk_ref_target_kind_t target_kind;
-      nk_pbuf_t name_buf;
+      ink_pbuf_t name_buf;
       uint32_t capture_num;
       bool has_depth;
       int32_t depth;
@@ -134,13 +134,13 @@ typedef struct {
       uint64_t setting_value;  // in nanoseconds for `(*timeout=...)`
     } switch_;
     struct {
-      nk_pbuf_t name_buf;
+      ink_pbuf_t name_buf;
       const uint8_t* name_bytes;  // the name as written, with its escapes
       const uint8_t* name_bytes_end;
     } named_group;
     struct {
       nk_call_target_kind_t target_kind;
-      nk_pbuf_t name_buf;
+      ink_pbuf_t name_buf;
       uint32_t capture_num;
     } call;
     struct {

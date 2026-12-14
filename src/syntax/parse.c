@@ -162,12 +162,12 @@ static nk_error_t push_class_expr(
 static inline void set_class_expr_name(
   ink_parser_t* parser,
   ink_flat_class_expr_t* expr,
-  const nk_pbuf_t* name_buf,
+  const ink_pbuf_t* name_buf,
   const uint8_t* name_bytes,
   const uint8_t* name_bytes_end
 ) {
   expr->name = name_buf->bytes;
-  expr->name_len = name_buf->bytes == NULL ? 0 : (size_t)(name_buf->bytes_end - name_buf->bytes);
+  expr->name_len = name_buf->bytes_len;
   expr->name_offset = span_offset_from_bytes(parser, name_bytes);
   expr->name_length = span_length_from_bytes(name_bytes, name_bytes_end);
 }
@@ -782,7 +782,7 @@ static nk_error_t push_node(
         .has_name = false,
         .has_flags = false,
       },
-    .buf = {.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL},
+    .buf = {.type = INK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_len = 0},
   };
   *out_index = index;
   return NK_SUCCESS;
@@ -799,16 +799,16 @@ static inline void set_char_settings(ink_flat_node_t* node, nk_char_settings_t s
   node->charset_mode = (nk_charset_mode_value_t)settings.charset_mode;
 }
 
-static inline void set_node_name(ink_flat_node_t* node, const nk_pbuf_t* name_buf) {
+static inline void set_node_name(ink_flat_node_t* node, const ink_pbuf_t* name_buf) {
   node->name = name_buf->bytes;
-  node->name_len = name_buf->bytes == NULL ? 0 : (size_t)(name_buf->bytes_end - name_buf->bytes);
+  node->name_len = name_buf->bytes_len;
 }
 
-static inline void set_literal_buf(ink_parser_t* parser, size_t index, nk_pbuf_t buf) {
+static inline void set_literal_buf(ink_parser_t* parser, size_t index, ink_pbuf_t buf) {
   parser->nodes[index].buf = buf;
   ink_flat_node_t* node = node_at(parser, index);
   node->buf = buf.bytes;
-  node->buf_len = buf.bytes == NULL ? 0 : (size_t)(buf.bytes_end - buf.bytes);
+  node->buf_len = buf.bytes_len;
 }
 
 // A character type, property or name out of a class is a class item of its own.
@@ -978,7 +978,7 @@ static nk_error_t parse_group_alt_body_impl(ink_parser_t* parser, token_t* tok) 
   return NK_SUCCESS;
 }
 
-static nk_error_t append_code_to_literal(ink_parser_t* parser, const token_t* tok, nk_pbuf_t* buf) {
+static nk_error_t append_code_to_literal(ink_parser_t* parser, const token_t* tok, ink_pbuf_t* buf) {
   uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t width;
   nk_error_t err = ink_encode_code(parser->scheme, tok->data.code.value, bytes, sizeof(bytes), &width);
@@ -986,7 +986,7 @@ static nk_error_t append_code_to_literal(ink_parser_t* parser, const token_t* to
     set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
     return err;
   }
-  nk_pbuf_t code_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = bytes + width};
+  ink_pbuf_t code_buf = {.type = INK_PBUF_VIEW, .bytes = bytes, .bytes_len = width};
   return ink_pbuf_append(&parser->arena, buf, &code_buf);
 }
 
@@ -1002,11 +1002,9 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       if (err != NK_SUCCESS) {
         return err;
       }
-      set_literal_buf(
-        parser,
-        index,
-        (nk_pbuf_t){.type = NK_PBUF_VIEW, .bytes = tok->data.literal.bytes, .bytes_end = tok->data.literal.bytes_end}
-      );
+      const uint8_t* bytes = tok->data.literal.bytes;
+      size_t bytes_len = (size_t)(tok->data.literal.bytes_end - bytes);
+      set_literal_buf(parser, index, (ink_pbuf_t){.type = INK_PBUF_VIEW, .bytes = bytes, .bytes_len = bytes_len});
       set_char_settings(node_at(parser, index), current_char_settings(parser));
       *out_index = index;
       break;
@@ -1015,7 +1013,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     {
       // Under `(*string_escapes)`, a quantifier repeats the string of the
       // codes as a whole.
-      nk_pbuf_t buf = {.type = NK_PBUF_VIEW, .bytes = NULL, .bytes_end = NULL};
+      ink_pbuf_t buf = {.type = INK_PBUF_VIEW, .bytes = NULL, .bytes_len = 0};
       nk_error_t err = append_code_to_literal(parser, tok, &buf);
       while (err == NK_SUCCESS && has_more_codes_of_string(parser, tok)) {
         err = ink_lex_code_in_brace(parser, tok);
@@ -1262,7 +1260,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
 
-      nk_pbuf_t name_buf = tok->data.named_group.name_buf;
+      ink_pbuf_t name_buf = tok->data.named_group.name_buf;
       size_t name_offset = span_offset_from_bytes(parser, tok->data.named_group.name_bytes);
       size_t name_length =
         span_length_from_bytes(tok->data.named_group.name_bytes, tok->data.named_group.name_bytes_end);
@@ -1376,7 +1374,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     {
       uint32_t capture_num = tok->data.back_ref.capture_num;
       nk_ref_target_kind_t target_kind = tok->data.back_ref.target_kind;
-      nk_pbuf_t name_buf = tok->data.back_ref.name_buf;
+      ink_pbuf_t name_buf = tok->data.back_ref.name_buf;
       bool has_depth = tok->data.back_ref.has_depth;
       int32_t depth = tok->data.back_ref.depth;
       const uint8_t* open_bytes = tok->span_bytes;
@@ -1542,7 +1540,7 @@ static nk_error_t parse_concat(ink_parser_t* parser, token_t* tok, size_t* out_i
 
     if (last_is_literal && node_at(parser, child)->type == NK_NODE_TYPE_LITERAL) {
       // Both are leaves, the last two nodes.
-      nk_pbuf_t buf = parser->nodes[last].buf;
+      ink_pbuf_t buf = parser->nodes[last].buf;
       err = ink_pbuf_append(&parser->arena, &buf, &parser->nodes[child].buf);
       if (err != NK_SUCCESS) {
         return err;
