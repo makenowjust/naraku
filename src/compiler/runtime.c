@@ -371,9 +371,11 @@ ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, si
     uint64_t rest_word = word_at(rest, rest_len, i);
     for (size_t j = 0; j < 8; j++) {
       uint64_t ways = spread_bits(first_word >> (j * 8)) | (spread_bits(rest_word >> (j * 8)) << 1);
-      for (size_t k = 0; k < 8; k++) {
-        out_table[i * 64 + j * 8 + k] = (uint8_t)(ways >> (k * 8));
-      }
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+      ways = __builtin_bswap64(ways);
+#endif
+      // One store of the 8 bytes, because gcc keeps the loop of 8 stores of a byte.
+      memcpy(out_table + i * 64 + j * 8, &ways, sizeof(ways));
     }
   }
   size_t last = INK_PEEK_TABLE_LEN - 1;
