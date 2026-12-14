@@ -464,6 +464,7 @@ class KikyoTest < Minitest::Test
       def second(insn) = insn[:words][1]
     RUBY
     assert_includes c, "ink_insn_t ink_sample_insn(uint32_t a, uint32_t b) {\n  return (ink_insn_t){.words = {a, b}};\n}"
+    assert_includes c, "uint32_t ink_sample_second(const ink_insn_t* insn) {\n  return insn->words[1];\n}"
   end
 
   def test_arrays_of_a_struct_of_the_c_api_that_change

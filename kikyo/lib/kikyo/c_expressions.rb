@@ -112,8 +112,7 @@ module Kikyo
       when IR::MinMax, IR::BitLength then int_function(ir)
       when IR::IntTest then int_test(ir)
       when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
-      when IR::Compose then compose(ir)
-      when IR::FixedArrayLiteral then Initializer.new(ir.elements.map { value(it) })
+      when IR::Compose, IR::FixedArrayLiteral, IR::FixedElement then struct_value(ir)
       when IR::ToUnion then to_union(ir)
       when IR::Call
         return hoist(ir) if ir.callee.fallible
@@ -507,8 +506,12 @@ module Kikyo
       end
     end
 
-    def compose(ir)
-      Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
+    def struct_value(ir)
+      case ir
+      when IR::Compose then Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
+      when IR::FixedArrayLiteral then Initializer.new(ir.elements.map { value(it) })
+      else text("#{member(IR::Member.new(ir.base, ir.field, ir.node)).flat}[#{value(ir.index).flat}]")
+      end
     end
 
     def hoist(ir)

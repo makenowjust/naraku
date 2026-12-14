@@ -78,6 +78,8 @@ module Kikyo
     Compose = Data.define(:type, :values, :node)
     # The items of a field of a fixed array, in a struct of the C API.
     FixedArrayLiteral = Data.define(:type, :elements, :node)
+    # An item of a field of a fixed array of a struct of the C API, read in place.
+    FixedElement = Data.define(:base, :field, :index, :type, :node)
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
     BitLength = Data.define(:operand, :type, :range, :node)
     IntTest = Data.define(:test, :operand, :node) do

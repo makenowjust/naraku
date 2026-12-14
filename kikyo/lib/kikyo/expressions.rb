@@ -496,6 +496,10 @@ module Kikyo
         return slice(array, args, node) if args.size == 2
         raise error(node, '[] of an array takes an index (or a start and a length)') unless args.size == 1
 
+        if array.is_a?(IR::CArrayField) && array.base.type.field_type(array.field).is_a?(Types::FixedArray)
+          return IR::FixedElement.new(array.base, array.field, value(args[0], Types::USIZE), array.type.elem, node)
+        end
+
         IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
       when :dup
         no_args.call
