@@ -252,8 +252,11 @@ typedef enum {
   INK_NFA_OP_COUNT,
 } ink_nfa_op_t;
 
+/** An `ink_nfa_op_t`. */
+typedef uint32_t ink_nfa_op_value_t;
+
 typedef struct {
-  uint32_t op;
+  ink_nfa_op_value_t op;
   uint32_t arg;
   uint32_t next;
 } ink_nfa_state_t;
