@@ -315,7 +315,7 @@ class CTest < Minitest::Test
     end
     error, pattern, program = C.pattern_new('\p{Hiragana}', SHIFT_JIS, PATTERN_OPTIONS, nil)
     assert_equal NO_ERROR, error
-    C.program_free(program)
+    assert_nil program
     error, program = C.program_new(pattern, C::Encoding::EUC_JP, nil)
     assert_equal NO_ERROR, error
     C.program_free(program)
@@ -889,6 +889,22 @@ class CTest < Minitest::Test
     pattern = new_pattern('\q[aa]', C.encoding_cache_new)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 0, length: 2 },
                   { warning: C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, offset: 4, length: 1 }], C.pattern_warnings(pattern)
+  end
+
+  def test_pattern_release_parse_result
+    cache = C.encoding_cache_new
+    pattern = new_pattern('(?<x>a|bc)+\k<x>d', cache)
+    kept = [UTF_8, SHIFT_JIS].map { C.program_new(pattern, it, cache) }
+    assert_nil C.pattern_release_parse_result(pattern)
+    assert_nil C.pattern_release_parse_result(pattern)
+    [UTF_8, SHIFT_JIS].zip(kept) do |enc, (error, program)|
+      assert_equal NO_ERROR, error
+      parsed_error, parsed = C.program_new(pattern, enc, cache)
+      assert_equal NO_ERROR, parsed_error
+      assert_equal Naraku::Internal.program_t(program), Naraku::Internal.program_t(parsed)
+    end
+    C.pattern_free(pattern)
+    assert_raises(ArgumentError) { C.pattern_release_parse_result(pattern) }
   end
 
   def test_pattern_errors

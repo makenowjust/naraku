@@ -304,14 +304,14 @@ pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encod
   a->end = a->bytes + NARAKU_BYTES_LEN(source);
 }
 
-static nk_program_t** pattern_program(pattern_args_t* a) {
+static nk_program_t** pattern_onepass_program(pattern_args_t* a) {
   return &((program_data_t*)rb_check_typeddata(a->program, &program_type))->prog;
 }
 
-// `[error, pattern, program]`, with `nil` for the program if the pattern has no first program.
+// `[error, pattern, program]`, with `nil` for the program if the onepass compile does not take the pattern.
 static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
   VALUE result = made_or_error(err, &a->error, a->obj);
-  rb_ary_push(result, *pattern_program(a) != NULL ? a->program : Qnil);
+  rb_ary_push(result, *pattern_onepass_program(a) != NULL ? a->program : Qnil);
   return result;
 }
 
@@ -320,7 +320,7 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
   pattern_args_t a;
   pattern_args(&a, source, enc, options, naraku_c_encoding_cache_or_null(encoding_cache));
   nk_error_t err =
-    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_program(&a));
+    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_onepass_program(&a));
   RB_GC_GUARD(source);
   return pattern_result(&a, err);
 }
@@ -338,7 +338,7 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
     a.cache,
     &a.error,
     &a.data->pattern,
-    pattern_program(&a),
+    pattern_onepass_program(&a),
     &parsed
   );
   RB_GC_GUARD(source);
@@ -428,6 +428,11 @@ static VALUE c_pattern_free(VALUE self, VALUE pattern) {
   pattern_data_t* data = (pattern_data_t*)rb_check_typeddata(pattern, &pattern_type);
   nk_pattern_free(data->pattern);
   data->pattern = NULL;
+  return Qnil;
+}
+
+static VALUE c_pattern_release_parse_result(VALUE self, VALUE pattern) {
+  nk_pattern_release_parse_result((nk_pattern_t*)pattern_get(pattern));
   return Qnil;
 }
 
@@ -1276,6 +1281,7 @@ void Init_naraku_engine(void) {
 
   rb_define_module_function(mC, "pattern_new", c_pattern_new, 4);
   rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
+  rb_define_module_function(mC, "pattern_release_parse_result", c_pattern_release_parse_result, 1);
   rb_define_module_function(mC, "pattern_warnings", c_pattern_warnings, 1);
   rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
   rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
