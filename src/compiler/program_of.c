@@ -537,8 +537,13 @@ nk_program_t* ink_program_of_flat_nodes(
     err = ink_program_of_tree_lowering(result, enc, options, lowering, &prog);
   } else {
     ink_ir_t* ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
+    // As a stage, the lowering runs in arenas of its own, which are freed with
+    // those of the IR once the program is made.
+    ink_compiler_begin_stage(compiler);
     ink_lowering_t* lowering = ink_pipeline_lower(compiler, arena, ir, enc, encoding_cache, &settings);
     err = ink_program_of_lowering(result, enc, options, settings.no_backtrack, lowering, &prog);
+    ink_compiler_copy_stage(compiler);
+    ink_compiler_end_stage(compiler);
   }
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
