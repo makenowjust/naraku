@@ -2831,18 +2831,6 @@ typedef struct {
 } ink_tree_lowering_parts_t;
 
 /**
- * The most items that `lower` writes in each array of `Parts`: units,
- * strings, bytes, sets and ranges.
- */
-typedef struct {
-  size_t units;
-  size_t strs;
-  size_t bytes;
-  size_t sets;
-  size_t ranges;
-} ink_tree_lowering_bounds_t;
-
-/**
  * What a node reads first and lets pass to what follows it.
  */
 typedef struct {
@@ -3855,6 +3843,8 @@ typedef struct {
   size_t num_units;
   // The memo locations laid out, memoized or not.
   size_t num_places;
+  // 2 of each unit.
+  ink_u32_array_t words;
   ink_lowering_memoization_t memo;
   // Whether a memo location is in a lookbehind.
   bool memo_backward;
@@ -3862,7 +3852,6 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
-  ink_u32_array_t* words;
   size_t last_insn;
   bool optimize;
   uint64_t max_linear_keys;
@@ -3895,12 +3884,12 @@ typedef struct {
   ink_usize_array_t repeat_exits;
   size_t num_places;
   ink_prefilter_fields_t prefilter;
+  ink_tree_lowering_parts_t parts;
   size_t num_strs;
   size_t num_bytes;
   size_t num_sets;
   // In words, 2 of each range.
   size_t num_ranges;
-  ink_first_bytes_byte_set_t first_unit;
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
   ink_usize_array_t* groups;
@@ -3934,7 +3923,6 @@ typedef struct {
   size_t current;
   size_t ops_in_block;
   size_t memo_insn;
-  ink_tree_lowering_parts_t parts;
   size_t last_insn;
   ink_u64_to_usize_map_t str_heads;
   ink_usize_array_t str_next;
@@ -14496,19 +14484,6 @@ ink_prefilter_fields_t ink_prefilter_of(
   ink_first_bytes_t* first_units
 );
 
-/**
- * The prefilter of the first bytes alone: the first byte if it is one,
- * or else the table of the first bytes, or of the first units.
- */
-ink_prefilter_fields_t ink_prefilter_of_first_bytes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* ir,
-  ink_first_bytes_byte_set_t first,
-  bool units,
-  ink_first_bytes_byte_set_t first_unit
-);
-
 ink_u8_array_t* ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
 
 ink_prefilter_fields_t ink_prefilter_none(void);
@@ -14666,9 +14641,6 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
-/**
- * `words` has room for `Lowering.units_bound(ir)` units.
- */
 void ink_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -14678,8 +14650,7 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize,
-  ink_u32_array_t* words
+  bool optimize
 );
 
 void ink_lowering_lower_program(
@@ -14726,14 +14697,8 @@ size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, in
 size_t ink_lowering_units(ink_opcode_t op);
 
 /**
- * The most units that `lower_program` writes for `ir`: a MEMO and two
- * units for each operation of a block, and its terminator, of at most
- * three units, or a choice of two units for each of its branches.
- */
-size_t ink_lowering_units_bound(ink_ir_t* ir);
-
-/**
- * Writes the instruction at the unit `unit` of `words`.
+ * Writes the instruction at the unit `unit` of `words`, which has its
+ * words.
  */
 void ink_lowering_put_insn(ink_u32_array_t* words, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
 
@@ -14768,10 +14733,7 @@ bool ink_tree_lowering_lowers(
 
 bool ink_tree_lowering_lookahead(nk_assertion_type_t type);
 
-/**
- * The facts of the nodes, which `bounds` and `lower` read.
- */
-void ink_tree_lowering_analyze_nodes(
+void ink_tree_lowering_lower(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
@@ -14779,99 +14741,15 @@ void ink_tree_lowering_analyze_nodes(
 );
 
 /**
- * The most items that `lower` writes, of each node for each time that it
- * is built, inline, unrolled and in the subroutines of the groups around
- * it: units, a string of 257 bytes for each choice and a lookahead of a
- * byte, the strings and the bytes of the literals, the sets, and the
- * ranges of a set four times, as itself, in a union, in a loop of a
- * character and in another union; and a string of the prefilter.
- */
-ink_tree_lowering_bounds_t
-ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
-
-/**
- * The most units of a build of the node `i` but those of its children.
- */
-size_t ink_tree_lowering_node_units(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_lowering_t* self,
-  size_t i,
-  bool calls
-);
-
-/**
- * The most choices of a build of the node `i` that read a table of the
- * first bytes, and its lookahead of a byte. The choices of the ways of
- * the strings of a class are at most two of each string, as the branches
- * of their trie to more strings and to its end, and one of each code of
- * a string read by its case folding.
- */
-size_t
-ink_tree_lowering_node_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
-
-/**
- * The most strings that a build of the node `i` reads but the tables of
- * its choices: those of a literal, and those of a class, at most one of
- * each choice and of each end of its strings.
- */
-size_t ink_tree_lowering_node_strs(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
-
-/**
- * The most sets that a build of the node `i` reads: its own, that of a
- * loop of a character or a union, and those of the codes of a class
- * read by their case folding.
- */
-size_t ink_tree_lowering_node_sets(ink_tree_lowering_t* self, size_t i);
-
-/**
- * The most bytes of the strings that a build of the node `i` reads.
- */
-size_t ink_tree_lowering_node_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
-
-/**
- * The most ranges of the set that a build of the node `i` reads.
- */
-size_t ink_tree_lowering_node_ranges(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
-
-bool ink_tree_lowering_word_boundary(nk_assertion_type_t type);
-
-/**
- * The codes of the strings of a class, and one for the end of each.
- */
-size_t ink_tree_lowering_sequence_codes(ink_tree_lowering_t* self, size_t i);
-
-/**
- * The most times that a build of the quantifier `i` builds its child.
- */
-size_t ink_tree_lowering_builds_of_child(ink_tree_lowering_t* self, size_t i);
-
-/**
- * The optional iterations that a build of the quantifier `i` writes one
- * by one after those unrolled, or 0.
- */
-size_t ink_tree_lowering_optionals_of(ink_tree_lowering_t* self, size_t i);
-
-/**
- * Writes the program in `parts`, which has room for `bounds`.
- */
-void ink_tree_lowering_lower(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_lowering_t* self,
-  const ink_tree_lowering_parts_t* parts
-);
-
-/**
- * As `Prefilter.of` by the first bytes alone: a literal of the byte if
- * they are one, otherwise a table of the heads, of the units where the
- * bytes are all.
+ * The prefilter of the first bytes alone: the first byte if it is one,
+ * or else the table of the first bytes, or of the first units.
  */
 ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_first_bytes_byte_set_t first
+  ink_first_bytes_byte_set_t first,
+  ink_first_bytes_byte_set_t first_unit
 );
 
 /**
@@ -15141,8 +15019,7 @@ ink_ir_t* ink_pipeline_build(
 
 /**
  * The lowering, the prefilter and the automata add strings and sets to
- * the IR, in this order. `words` has room for `Lowering.units_bound(ir)`
- * units.
+ * the IR, in this order.
  */
 ink_lowering_t* ink_pipeline_lower(
   ink_compiler_t* compiler,
@@ -15150,8 +15027,7 @@ ink_lowering_t* ink_pipeline_lower(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  const ink_pipeline_settings_t* settings,
-  ink_u32_array_t* words
+  const ink_pipeline_settings_t* settings
 );
 
 /**
@@ -15165,28 +15041,17 @@ bool ink_pipeline_tree_lowering(
 );
 
 /**
- * The facts of the nodes of `TreeLowering`, before `lower_tree`.
+ * `lower` of a fast compile without the IR.
  */
-ink_tree_lowering_t* ink_pipeline_analyze_tree(
+ink_tree_lowering_t* ink_pipeline_lower_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  uint32_t num_captures
-);
-
-/**
- * `lower` of a fast compile without the IR, into `parts`, which has room
- * for `lowering.bounds`.
- */
-void ink_pipeline_lower_tree(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_lowering_t* lowering,
-  const ink_pipeline_settings_t* settings,
-  const ink_tree_lowering_parts_t* parts
+  uint32_t num_captures,
+  const ink_pipeline_settings_t* settings
 );
 
 void ink_pipeline_check_parts(

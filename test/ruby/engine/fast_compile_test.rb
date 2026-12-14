@@ -122,13 +122,7 @@ class EngineFastCompilePlacesTest < Minitest::Test
       pipeline.check(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, false)
       settings = settings(source, result)
       assert pipeline.tree_lowering?(nodes, settings), source
-      lowering = pipeline.analyze_tree(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups)
-      bounds = lowering.bounds
-      parts = Naraku::Compiler::TreeLowering::Parts.new(
-        Array.new(2 * bounds.units, 0), Array.new(2 * bounds.strs, 0), Array.new(bounds.bytes, 0),
-        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.sets, false)
-      )
-      pipeline.lower_tree(lowering, settings, parts)
+      lowering = pipeline.lower_tree(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings)
       assert_equal expected, lowering.num_places, source
     end
   end

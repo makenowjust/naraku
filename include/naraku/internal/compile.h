@@ -68,34 +68,22 @@ nk_error_t ink_onepass_program_of_walk(
   nk_program_t** out_program
 );
 
-/**
- * The program of `lowering`, whose instructions are the first units of
- * `block`, of `block_size` bytes, which this takes over.
- */
+/** The program of `lowering`, whose arrays are copied into its block. */
 nk_error_t ink_program_of_lowering(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   bool no_backtrack,
-  uint8_t* block,
-  size_t block_size,
   const ink_lowering_t* lowering,
   nk_program_t** out
 );
 
-/**
- * As `ink_program_of_lowering`, of a fast compile without the IR, whose
- * instructions, strings and ranges `parts` has in `block` where `bound`
- * places them.
- */
+/** As `ink_program_of_lowering`, of a fast compile without the IR. */
 nk_error_t ink_program_of_tree_lowering(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
-  uint8_t* block,
-  const ink_program_body_layout_t* bound,
   const ink_tree_lowering_t* lowering,
-  const ink_tree_lowering_parts_t* parts,
   nk_program_t** out
 );
 

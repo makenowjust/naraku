@@ -34,7 +34,8 @@ module Naraku
       #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize)
+        # Kikyo calls a stage only as a statement, which frees its arenas but the result.
+        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize) # rubocop:disable Style/RedundantAssignment
         ir
       end
 
@@ -74,11 +75,10 @@ module Naraku
       end
 
       # The lowering, the prefilter and the automata add strings and sets to
-      # the IR, in this order. `words` has room for `Lowering.units_bound(ir)`
-      # units.
+      # the IR, in this order.
       #
-      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings, Array[u32] words) -> Lowering
-      def lower(ir, enc, encoding_cache, settings, words)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowering
+      def lower(ir, enc, encoding_cache, settings)
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
         memo_backward = memo_locations.backward?(locations)
@@ -87,7 +87,7 @@ module Naraku
         first_units = nil #: FirstBytes?
         first_units = FirstBytes.new(ir, enc, encoding_cache, true) if settings.optimize && FirstBytes.units?(enc)
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
-                                settings.optimize, words)
+                                settings.optimize)
         lowering.lower_program(enc)
         lowering.memoize(memo_backward)
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
@@ -110,23 +110,15 @@ module Naraku
           TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
       end
 
-      # The facts of the nodes of `TreeLowering`, before `lower_tree`.
+      # `lower` of a fast compile without the IR.
       #
       #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures) -> TreeLowering
-      def analyze_tree(nodes, exprs, enc, encoding_cache, num_captures)
+      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> TreeLowering
+      def lower_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
         lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache)
-        lowering.analyze_nodes(num_captures)
-        lowering
-      end
-
-      # `lower` of a fast compile without the IR, into `parts`, which has room
-      # for `lowering.bounds`.
-      #
-      #: (TreeLowering lowering, Settings settings, TreeLowering::Parts parts) -> void
-      def lower_tree(lowering, settings, parts)
-        lowering.lower(parts)
+        lowering.lower(num_captures)
         check_parts(lowering.num_units, 0, lowering.num_strs, lowering.num_sets, lowering.ir, settings)
+        lowering
       end
 
       #: (usize num_units, usize num_memo_locations, usize num_strs, usize num_sets, IR ir, Settings settings) -> void

@@ -13,6 +13,7 @@ ink_ir_t* ink_pipeline_compile(
   uint32_t num_captures,
   const ink_pipeline_settings_t* settings
 ) {
+  // Kikyo calls a stage only as a statement, which frees its arenas but the result.
   ink_compiler_begin_stage(compiler);
   ink_ir_t* ir =
     ink_pipeline_build(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings->optimize);
@@ -137,8 +138,7 @@ ink_lowering_t* ink_pipeline_lower(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  const ink_pipeline_settings_t* settings,
-  ink_u32_array_t* words
+  const ink_pipeline_settings_t* settings
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
@@ -176,8 +176,7 @@ ink_lowering_t* ink_pipeline_lower(
     locations,
     first_bytes,
     settings->max_linear_memo_keys_per_char,
-    settings->optimize,
-    words
+    settings->optimize
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memoize(compiler, arena, lowering, memo_backward);
@@ -243,32 +242,22 @@ bool ink_pipeline_tree_lowering(
   return returned;
 }
 
-ink_tree_lowering_t* ink_pipeline_analyze_tree(
+ink_tree_lowering_t* ink_pipeline_lower_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  uint32_t num_captures
+  uint32_t num_captures,
+  const ink_pipeline_settings_t* settings
 ) {
   ink_tree_lowering_t* lowering =
     (ink_tree_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_t));
   *lowering = (ink_tree_lowering_t){0};
   ink_usize_array_t* groups_of = ink_flat_nodes_groups_of(compiler, arena, nodes);
   ink_tree_lowering_init(compiler, arena, lowering, nodes, exprs, groups_of, enc, encoding_cache);
-  ink_tree_lowering_analyze_nodes(compiler, arena, lowering, num_captures);
-  return lowering;
-}
-
-void ink_pipeline_lower_tree(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_lowering_t* lowering,
-  const ink_pipeline_settings_t* settings,
-  const ink_tree_lowering_parts_t* parts
-) {
-  ink_tree_lowering_lower(compiler, arena, lowering, parts);
+  ink_tree_lowering_lower(compiler, arena, lowering, num_captures);
   ink_pipeline_check_parts(
     compiler,
     arena,
@@ -279,6 +268,7 @@ void ink_pipeline_lower_tree(
     lowering->ir,
     settings
   );
+  return lowering;
 }
 
 void ink_pipeline_check_parts(

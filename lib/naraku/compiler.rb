@@ -81,23 +81,17 @@ module Naraku
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      tree = Pipeline.tree_lowering?(nodes, settings)
-      if tree
-        lowering = Pipeline.analyze_tree(nodes, exprs, enc, @encoding_cache, num_captures)
-        bounds = lowering.bounds
-        words = TreeLowering::Parts.new(Array.new(2 * bounds.units, 0), Array.new(2 * bounds.strs, 0),
-                                        Array.new(bounds.bytes, 0), Array.new(bounds.ranges, 0),
-                                        Array.new(bounds.sets, 0), Array.new(bounds.sets, false))
-        Pipeline.lower_tree(lowering, settings, words)
-      else
-        ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
-        words = Array.new(2 * Lowering.units_bound(ir), 0)
-        lowering = Pipeline.lower(ir, enc, @encoding_cache, settings, words)
-      end
       options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
       Program.new(@enc, @encoding_cache) do
-        C::Program.allocate.tap do
-          Internal.lowered_program(@result.c_result, enc, options, settings.no_backtrack, tree, lowering, words, it)
+        C::Program.allocate.tap do |program|
+          if Pipeline.tree_lowering?(nodes, settings)
+            lowering = Pipeline.lower_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings)
+            Internal.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
+          else
+            ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
+            lowering = Pipeline.lower(ir, enc, @encoding_cache, settings)
+            Internal.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
+          end
         end
       end
     end

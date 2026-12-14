@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # Lowers the IR to the instructions of a program of the virtual machine,
     # in the words of the engine, with the memo locations of the program.
-    class Lowering # :nodoc:
+    class Lowering # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   %a{kikyo:c_enum: ink_opcode_t}
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
@@ -65,6 +65,9 @@ module Naraku
       # The memo locations laid out, memoized or not.
       attr_reader :num_places #: usize
 
+      # 2 of each unit.
+      attr_reader :words #: Array[u32]
+
       attr_reader :memo #: memoization
 
       # Whether a memo location is in a lookbehind.
@@ -78,7 +81,6 @@ module Naraku
 
       attr_reader :absences #: Automaton::absences?
 
-      # @rbs @words: Array[u32]
       # @rbs @last_insn: usize
       # @rbs @optimize: bool
       # @rbs @max_linear_keys: u64
@@ -100,13 +102,11 @@ module Naraku
       # @rbs @position: Array[usize?]
       # @rbs @peek_tables: Hash[peek_ways, usize]
 
-      # `words` has room for `Lowering.units_bound(ir)` units.
-      #
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
-      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize, Array[u32] words) -> void
-      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize, words)
+      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
+      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize)
         @ir = ir
-        @words = words
+        @words = []
         @last_insn = 0
         @optimize = optimize
         @max_linear_keys = max_linear_keys
@@ -237,22 +237,8 @@ module Naraku
         end
       end
 
-      # The most units that `lower_program` writes for `ir`: a MEMO and two
-      # units for each operation of a block, and its terminator, of at most
-      # three units, or a choice of two units for each of its branches.
-      #
-      #: %a{kikyo:noarena} (IR ir) -> usize
-      def self.units_bound(ir)
-        n = 0 #: usize
-        ir.blocks.each do |block|
-          term = block.term
-          branches = term.is_a?(IR::Split) ? term.blocks.size : 0
-          n += 1 + (2 * block.ops.size) + [3, 2 * branches].max
-        end
-        n
-      end
-
-      # Writes the instruction at the unit `unit` of `words`.
+      # Writes the instruction at the unit `unit` of `words`, which has its
+      # words.
       #
       #: %a{kikyo:noarena} (Array[u32] words, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
       def self.put_insn(words, unit, op, a, b, c)
@@ -762,6 +748,7 @@ module Naraku
 
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
+        (2 * Lowering.units(op)).times { @words << 0 }
         Lowering.put_insn(@words, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += Lowering.units(op)
