@@ -90,20 +90,20 @@ static inline bool is_at_end(ink_parser_t* parser) {
 
 static bool pass_interpolations(ink_parser_t* parser) {
   while (is_at_end(parser)) {
-    if (parser->interpolations_len == 0) {
+    if (parser->next_parts_len == 0) {
       return false;
     }
-    parser->last_interpolation_bytes = parser->pattern_bytes_end;
-    parser->interpolations++;
-    parser->interpolations_len--;
-    parser->pattern_bytes_end =
-      parser->interpolations_len > 0 ? parser->interpolations[0] : parser->fragments_bytes_end;
+    parser->pattern_bytes = parser->next_parts->bytes;
+    parser->pattern_bytes_end = parser->next_parts->bytes_end;
+    parser->last_interpolation_bytes = parser->pattern_bytes;
+    parser->next_parts++;
+    parser->next_parts_len--;
   }
   return true;
 }
 
 static inline bool is_at_end_of_pattern(ink_parser_t* parser) {
-  return is_at_end(parser) && (parser->interpolations_len == 0 || !pass_interpolations(parser));
+  return is_at_end(parser) && (parser->next_parts_len == 0 || !pass_interpolations(parser));
 }
 
 static inline bool is_after_interpolation(const ink_parser_t* parser, const token_t* token) {
@@ -3552,9 +3552,7 @@ static inline bool is_extended_mode_special(uint8_t c) {
 }
 
 static bool give_up_cut_token(ink_parser_t* parser, token_t* out_token, nk_error_t err, bool in_char_class) {
-  if (
-    parser->interpolations_len == 0 || parser->pattern_bytes < parser->pattern_bytes_end || ink_is_fragment_error(err)
-  ) {
+  if (parser->next_parts_len == 0 || parser->pattern_bytes < parser->pattern_bytes_end || ink_is_fragment_error(err)) {
     return false;
   }
   const uint8_t* bytes = out_token->span_bytes;

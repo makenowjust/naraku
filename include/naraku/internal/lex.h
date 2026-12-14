@@ -184,7 +184,8 @@ static inline void set_error_span_to_current(ink_parser_t* parser, const uint8_t
 }
 
 static inline void set_error_span_to_char_at(ink_parser_t* parser, const uint8_t* bytes) {
-  nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+  const uint8_t* end = parser->parts == NULL ? parser->pattern_bytes_end : ink_parser_parts_end_of(parser, bytes);
+  nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(end - bytes));
   set_error_span(parser, bytes, bytes + (r.status == NK_CHAR_VALID ? r.len : 1));
 }
 
@@ -195,12 +196,9 @@ static inline void report_warning(
   const uint8_t* warning_bytes,
   const uint8_t* warning_bytes_end
 ) {
-  nk_error_t err = ink_parser_add_warning(
-    parser,
-    warning,
-    (size_t)(warning_bytes - parser->pattern_bytes_begin),
-    (size_t)(warning_bytes_end - warning_bytes)
-  );
+  size_t offset = ink_parser_offset(parser, warning_bytes);
+  nk_error_t err =
+    ink_parser_add_warning(parser, warning, offset, ink_parser_offset(parser, warning_bytes_end) - offset);
   if (err != NK_SUCCESS && parser->warnings_error == NK_SUCCESS) {
     parser->warnings_error = err;
   }
@@ -212,12 +210,11 @@ static inline nk_error_t recover_from_error(ink_parser_t* parser, nk_error_t err
   if (!parser->recovers_errors) {
     return err;
   }
-  const uint8_t* bytes = parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes;
-  const uint8_t* bytes_end =
-    parser->error_bytes_end != NULL && parser->error_bytes_end >= bytes ? parser->error_bytes_end : bytes;
+  size_t offset = ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes);
+  size_t offset_end = parser->error_bytes_end != NULL ? ink_parser_offset(parser, parser->error_bytes_end) : offset;
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
-  return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
+  return ink_parser_add_error(parser, err, offset, offset_end >= offset ? offset_end - offset : 0);
 }
 
 // Memoization needs backtracking, which `(**no_backtrack)` takes away.
