@@ -22,7 +22,7 @@ typedef enum {
 
 typedef struct {
   ink_pbuf_type_t type;
-  size_t cap;  // only for buffers in the arena
+  size_t cap;
   const uint8_t* bytes;
   size_t bytes_len;
 } ink_pbuf_t;
