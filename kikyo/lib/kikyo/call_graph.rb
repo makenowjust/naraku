@@ -20,7 +20,7 @@ module Kikyo
         method.uses_self = method.initializer?
         IR.walk(function.body) do |ir|
           case ir
-          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
+          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
                IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
                IR::Stage, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
             method.fallible = true

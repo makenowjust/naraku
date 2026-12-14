@@ -107,7 +107,7 @@ module Kikyo
         IR::NewMap.new(expected, node)
       when Prism::IndexOrWriteNode then map_cache(node)
       when Prism::StringNode
-        raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && expected == Types::STRING
+        raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && [nil, Types::STRING].include?(expected)
 
         IR::NewArray.new(Types::STRING, nil, node)
       # The value of `name:` (a keyword of the same name as a local).
@@ -359,6 +359,7 @@ module Kikyo
       in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
       in [:b, 0] then IR::DupArray.new(string, string.type, node)
       in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
+      in [:<<, _] then raise error(node, '<< of a String of the subset is a statement')
       in [:byteslice, _]
         raise error(node, 'byteslice of the subset is an argument of bytes of a function of the C API (a view of them)')
       else raise error(node, "a method of a String out of the subset: #{name}")

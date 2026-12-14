@@ -475,6 +475,12 @@ module Kikyo
       end
       if %i[<< push].include?(node.name) && node.receiver
         array = expression(node.receiver)
+        if node.name == :<< && array.type == Types::STRING
+          args = node.arguments&.arguments || []
+          raise error(node, '<< of a String of the subset adds one String') unless args.size == 1
+
+          return [IR::Append.new(array, value(args[0], Types::STRING), node)]
+        end
         if array.type.is_a?(Types::Array)
           args = node.arguments&.arguments || []
           raise error(node, "#{node.name} of the subset adds one value") unless args.size == 1

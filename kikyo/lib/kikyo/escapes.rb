@@ -279,6 +279,11 @@ module Kikyo
         values = ir.values.map { value(it) }
         ir.targets.zip(values, receivers) { |target, nodes, receiver| assign(target, nodes, receiver) }
       when IR::Push then write(ir, add(ir, ir.array, :items, ir.value))
+      when IR::Append
+        nodes = value(ir.string)
+        place(ir, nodes)
+        value(ir.value)
+        write(ir, nodes)
       when IR::MapPut then put(ir, ir.map, ir.key, ir.value)
       when IR::SetAdd then add(ir, ir.set, :items, ir.item)
       when IR::SetMerge

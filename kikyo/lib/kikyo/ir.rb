@@ -234,6 +234,8 @@ module Kikyo
     # The values are taken before the targets are written.
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
+    # `string << other`: the bytes of `other` at the end of `string`.
+    Append = Data.define(:string, :value, :node)
     Drop = Data.define(:array, :node)
     # Puts the items back into the arena, with the objects that only they have.
     Clear = Data.define(:target, :node)

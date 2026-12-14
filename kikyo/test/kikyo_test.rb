@@ -443,6 +443,20 @@ class KikyoTest < Minitest::Test
                             'ink_u64_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const uint64_t* items, size_t len) {'
   end
 
+  def test_strings_appended
+    header, c = translate(<<~RUBY)
+      #: (String a, String b) -> String
+      def joined(a, b)
+        s = ''.b
+        s << a
+        s << b
+        s
+      end
+    RUBY
+    assert_includes c, "ink_u8_array_append(compiler, arena, s, a);\n  ink_u8_array_append(compiler, arena, s, b);"
+    assert_includes header, 'ink_u8_array_append(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* array, const ink_u8_array_t* other) {'
+  end
+
   def test_a_shift_assigned
     _, c = translate(<<~RUBY)
       #: (u32 len) -> u64
@@ -2378,6 +2392,7 @@ class KikyoTest < Minitest::Test
         [2, 'a struct of the C API (nk_case_fold_t) is a Hash: struct[:name] reads a field'],
       "#: () -> C::case_fold_t\ndef f = { kind: C::CASE_FOLD_FULL }\n" =>
         [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
+      "#: (String a) -> String\ndef f(a) = a << a\n" => [2, '<< of a String of the subset is a statement'],
       "#: (u32 a) -> Internal::insn_t\ndef f(a) = { words: [a] }\n" =>
         [2, 'the field words of ink_insn_t is u32[2]: an array literal of 2 items'],
       "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
