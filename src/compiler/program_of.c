@@ -25,10 +25,6 @@ typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == I
 typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
 typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
 typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
-// The ranges of a code set are those of the Lowering, read as `first, last, ...`.
-typedef char range_size_check_t[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
-typedef char range_first_check_t[offsetof(nk_range_t, first) == 0 ? 1 : -1];
-typedef char range_last_check_t[offsetof(nk_range_t, last) == sizeof(uint32_t) ? 1 : -1];
 
 static nk_match_options_t match_options_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
@@ -332,8 +328,9 @@ static nk_error_t lowered_parts(
   for (size_t i = 0; l->parts == NULL && i < ir->sets.len; i++) {
     const ink_range_array_t* set = ir->sets.items[i];
     bool shared = set_shared(set);
-    if (!shared) {
-      copy_items(ranges, set->items, set->len, sizeof(nk_range_t));
+    for (size_t k = 0; !shared && k < set->len; k++) {
+      ranges[2 * k] = set->items[k].first;
+      ranges[2 * k + 1] = set->items[k].last;
     }
     ink_program_body_put_set(prog, i, set->len, shared, &ranges);
   }
