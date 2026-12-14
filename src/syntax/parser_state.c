@@ -281,8 +281,12 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
 void ink_parser_free_nodes(ink_parser_t* parser) {
   size_t heap = ink_parser_heap_arrays_size(parser);
   parser->arena.size_limit = parser->arena.size_limit > SIZE_MAX - heap ? SIZE_MAX : parser->arena.size_limit + heap;
-  NARAKU_XFREE_SIZED(parser->nodes, parser->nodes_cap * sizeof(ink_parse_node_t));
-  NARAKU_XFREE_SIZED(parser->class_exprs, parser->class_exprs_cap * sizeof(ink_parse_class_expr_t));
+  if (parser->nodes != parser->inline_nodes) {
+    NARAKU_XFREE_SIZED(parser->nodes, parser->nodes_cap * sizeof(ink_parse_node_t));
+  }
+  if (parser->class_exprs != parser->inline_class_exprs) {
+    NARAKU_XFREE_SIZED(parser->class_exprs, parser->class_exprs_cap * sizeof(ink_parse_class_expr_t));
+  }
   parser->nodes = NULL;
   parser->nodes_len = 0;
   parser->nodes_cap = 0;
