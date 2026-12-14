@@ -162,15 +162,13 @@ static void ink_tree_lowering_emit_op(
 static void ink_tree_lowering_flush_strs(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
 static size_t
 ink_tree_lowering_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, ink_u8_array_t* bytes);
-static void ink_tree_lowering_put_bytes(
+static size_t ink_tree_lowering_add_str(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_u8_array_t* bytes
+  ink_u8_array_array_t* pieces
 );
-static size_t
-ink_tree_lowering_add_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t start);
-static bool ink_tree_lowering_same_bytes(ink_tree_lowering_t* self, size_t at, size_t start, size_t len);
+static bool ink_tree_lowering_same_bytes(ink_tree_lowering_t* self, size_t at, ink_u8_array_array_t* pieces);
 static size_t ink_tree_lowering_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -508,21 +506,21 @@ void ink_tree_lowering_init(
   self->ir = ir;
   ink_insn_array_t* array_6 = ink_insn_array_new(compiler, arena);
   ink_str_array_t* array_7 = ink_str_array_new(compiler, arena);
-  ink_u8_array_t* array_8 = ink_u8_array_new(compiler, arena);
+  ink_u8_array_t* array_8 = ink_u8_array_new(compiler, scratch);
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, array_8);
   ink_u32_array_t* array_9 = ink_u32_array_new(compiler, arena);
   ink_usize_array_t* array_10 = ink_usize_array_new(compiler, arena);
   ink_bool_array_t* array_11 = ink_bool_array_new(compiler, arena);
   self->parts = (ink_tree_lowering_parts_t){
     .insns = array_6,
     .strs = array_7,
-    .bytes = array_8,
+    .bytes = copy,
     .ranges = array_9,
     .set_ends = array_10,
     .set_shared = array_11,
   };
   self->last_insn = 0;
   self->num_strs = 0;
-  self->num_bytes = 0;
   self->num_sets = 0;
   self->num_ranges = 0;
   self->str_heads = (ink_u64_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
@@ -2307,59 +2305,60 @@ static void ink_tree_lowering_flush_strs(ink_compiler_t* compiler, ink_arena_t* 
   if (self->strs.len == 0) {
     return;
   }
-  size_t start = self->num_bytes;
-  for (size_t i = 0; i < self->strs.len; i++) {
-    ink_u8_array_t* item = self->strs.items[i];
-    ink_tree_lowering_put_bytes(compiler, arena, self, item);
-  }
+  size_t index = ink_tree_lowering_add_str(compiler, arena, self, &self->strs);
   ink_u8_array_array_clear(compiler, &self->strs);
-  size_t add_str = ink_tree_lowering_add_str(compiler, arena, self, start);
-  size_t value = add_str;
-  INK_ASSERT(value <= UINT32_MAX);
-  ink_tree_lowering_emit(compiler, arena, self, INK_OP_STR, (uint32_t)value, 0, 0);
+  INK_ASSERT(index <= UINT32_MAX);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_STR, (uint32_t)index, 0, 0);
 }
 
 static size_t
 ink_tree_lowering_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, ink_u8_array_t* bytes) {
-  size_t start = self->num_bytes;
-  ink_tree_lowering_put_bytes(compiler, arena, self, bytes);
-  return ink_tree_lowering_add_str(compiler, arena, self, start);
-}
-
-static void ink_tree_lowering_put_bytes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_lowering_t* self,
-  ink_u8_array_t* bytes
-) {
-  for (size_t item = 0, count = bytes->len; item < count; item++) {
-    ink_u8_array_push(compiler, arena, self->parts.bytes, bytes->items[item]);
-  }
-  INK_ASSERT(self->num_bytes <= SIZE_MAX - bytes->len);
-  self->num_bytes += bytes->len;
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t returned = 0;
+  ink_u8_array_array_t* array = NULL;
+  array = ink_u8_array_array_new(compiler, scratch);
+  ink_u8_array_array_reserve(compiler, scratch, array, 2);
+  ink_u8_array_array_push(compiler, scratch, array, bytes);
+  returned = ink_tree_lowering_add_str(compiler, arena, self, array);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 /**
- * The string of the bytes from `start` to the end, which are dropped if
- * a string before them has them.
+ * The string of the bytes of `pieces` one after another, or the string
+ * before that has them.
  */
-static size_t
-ink_tree_lowering_add_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t start) {
+static size_t ink_tree_lowering_add_str(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  ink_u8_array_array_t* pieces
+) {
   size_t index = 0;
-  INK_ASSERT(self->num_bytes >= start);
-  size_t len = self->num_bytes - start;
+  size_t len = 0;
+  uint64_t first = 0;
+  uint64_t last = 0;
+  for (size_t i = 0; i < pieces->len; i++) {
+    ink_u8_array_t* piece = pieces->items[i];
+    if (piece->len == 0) {
+      continue;
+    }
+    if (len == 0) {
+      first = piece->items[0];
+    }
+    INK_ASSERT(piece->len >= 1);
+    last = piece->items[piece->len - 1];
+    INK_ASSERT(len <= SIZE_MAX - piece->len);
+    len += piece->len;
+  }
   uint64_t key = len;
   INK_ASSERT(16 < 64);
   INK_ASSERT(key <= UINT64_MAX >> 16);
   key = key << 16;
-  if (len > 0) {
-    uint64_t first = self->parts.bytes->items[start];
-    INK_ASSERT(self->num_bytes >= 1);
-    uint64_t last = self->parts.bytes->items[self->num_bytes - 1];
-    INK_ASSERT(8 < 64);
-    INK_ASSERT(first <= UINT64_MAX >> 8);
-    key = key | ((first << 8) | last);
-  }
+  INK_ASSERT(8 < 64);
+  INK_ASSERT(first <= UINT64_MAX >> 8);
+  key = key | ((first << 8) | last);
   size_t head = 0;
   uint64_t hash;
   size_t index_2 = ink_u64_to_usize_map_find(&self->str_heads, key, &hash);
@@ -2374,22 +2373,24 @@ ink_tree_lowering_add_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree
     INK_ASSERT(found >= 1);
     index = found - 1;
     ink_str_t str = self->parts.strs->items[index];
-    if (str.len == len && ink_tree_lowering_same_bytes(self, str.offset, start, len)) {
-      self->num_bytes = start;
-      while (self->parts.bytes->len > start) {
-        INK_ASSERT(self->parts.bytes->len > 0);
-        self->parts.bytes->len--;
-      }
+    if (str.len == len && ink_tree_lowering_same_bytes(self, str.offset, pieces)) {
       return index;
     }
     found = self->str_next.items[index];
   }
   index = self->num_strs;
-  INK_ASSERT(start <= UINT32_MAX);
+  INK_ASSERT(self->parts.bytes->len <= UINT32_MAX);
   INK_ASSERT(len <= UINT32_MAX);
-  ink_str_array_room(compiler, arena, self->parts.strs);
-  self->parts.strs->items[self->parts.strs->len] = (ink_str_t){.offset = (uint32_t)start, .len = (uint32_t)len};
-  self->parts.strs->len++;
+  ink_str_array_push(
+    compiler,
+    arena,
+    self->parts.strs,
+    (ink_str_t){.offset = (uint32_t)self->parts.bytes->len, .len = (uint32_t)len}
+  );
+  for (size_t i = 0; i < pieces->len; i++) {
+    ink_u8_array_t* item = pieces->items[i];
+    ink_u8_array_append(compiler, arena, self->parts.bytes, item);
+  }
   ink_usize_array_push(compiler, arena, &self->str_next, head);
   INK_ASSERT(index <= SIZE_MAX - 1);
   ink_u64_to_usize_map_put(compiler, arena, &self->str_heads, key, index + 1);
@@ -2398,16 +2399,20 @@ ink_tree_lowering_add_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree
   return index;
 }
 
-static bool ink_tree_lowering_same_bytes(ink_tree_lowering_t* self, size_t at, size_t start, size_t len) {
-  size_t k = 0;
-  while (k < len) {
-    INK_ASSERT(at <= SIZE_MAX - k);
-    INK_ASSERT(start <= SIZE_MAX - k);
-    if (self->parts.bytes->items[at + k] != self->parts.bytes->items[start + k]) {
-      return false;
+static bool ink_tree_lowering_same_bytes(ink_tree_lowering_t* self, size_t at, ink_u8_array_array_t* pieces) {
+  size_t k = at;
+  for (size_t j = 0; j < pieces->len; j++) {
+    ink_u8_array_t* piece = pieces->items[j];
+    size_t i = 0;
+    while (i < piece->len) {
+      if (self->parts.bytes->items[k] != piece->items[i]) {
+        return false;
+      }
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    k += 1;
   }
   return true;
 }

@@ -102,7 +102,7 @@ module Naraku
       Parts = Data.define(
         :insns, #: Array[Internal::insn_t]
         :strs, #: Array[Internal::str_t]
-        :bytes, #: Array[u8]
+        :bytes, #: String
         :ranges, #: Array[u32]
         :set_ends, #: Array[usize]
         :set_shared #: Array[bool]
@@ -166,7 +166,6 @@ module Naraku
       attr_reader :prefilter #: Prefilter::fields
       attr_reader :parts #: Parts
       attr_reader :num_strs #: usize
-      attr_reader :num_bytes #: usize
       attr_reader :num_sets #: usize
       # In words, 2 of each range.
       attr_reader :num_ranges #: usize
@@ -259,10 +258,9 @@ module Naraku
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
         @ir = IR.new
-        @parts = Parts.new([], [], [], [], [], [])
+        @parts = Parts.new([], [], ''.b, [], [], [])
         @last_insn = 0
         @num_strs = 0
-        @num_bytes = 0
         @num_sets = 0
         @num_ranges = 0
         @str_heads = {}
@@ -1095,10 +1093,9 @@ module Naraku
       def flush_strs
         return if @strs.empty?
 
-        start = @num_bytes
-        @strs.each { put_bytes(it) }
+        index = add_str(@strs)
         @strs.clear
-        emit(:str, add_str(start), 0, 0)
+        emit(:str, index, 0, 0)
       end
 
       # ----------------------------------------------------------------------
@@ -1106,58 +1103,55 @@ module Naraku
       # ----------------------------------------------------------------------
 
       #: (String bytes) -> usize
-      def str(bytes)
-        start = @num_bytes
-        put_bytes(bytes)
-        add_str(start)
-      end
+      def str(bytes) = add_str([bytes])
 
-      #: (String bytes) -> void
-      def put_bytes(bytes)
-        bytes.bytesize.times { @parts.bytes << bytes.getbyte(it) }
-        @num_bytes += bytes.bytesize
-      end
-
-      # The string of the bytes from `start` to the end, which are dropped if
-      # a string before them has them.
+      # The string of the bytes of `pieces` one after another, or the string
+      # before that has them.
       #
-      #: (usize start) -> usize
-      def add_str(start)
-        len = @num_bytes - start
+      #: (Array[String] pieces) -> usize
+      def add_str(pieces)
+        len = 0 #: usize
+        first = 0 #: u64
+        last = 0 #: u64
+        pieces.each do |piece|
+          next if piece.empty?
+
+          first = piece.getbyte(0) if len.zero?
+          last = piece.getbyte(piece.bytesize - 1)
+          len += piece.bytesize
+        end
         key = len #: u64
         key <<= 16
-        if len.positive?
-          first = @parts.bytes[start] #: u64
-          last = @parts.bytes[@num_bytes - 1] #: u64
-          key |= (first << 8) | last
-        end
+        key |= (first << 8) | last
         head = @str_heads[key] ||= 0
         found = head
         while found.positive?
           index = found - 1
           str = @parts.strs[index]
-          if str[:len] == len && same_bytes?(str[:offset], start, len)
-            @num_bytes = start
-            @parts.bytes.pop while @parts.bytes.size > start
-            return index
-          end
+          return index if str[:len] == len && same_bytes?(str[:offset], pieces)
+
           found = @str_next[index]
         end
         index = @num_strs
-        @parts.strs << { offset: start, len: }
+        @parts.strs << { offset: @parts.bytes.bytesize, len: }
+        pieces.each { @parts.bytes << it }
         @str_next << head
         @str_heads[key] = index + 1
         @num_strs += 1
         index
       end
 
-      #: (usize at, usize start, usize len) -> bool
-      def same_bytes?(at, start, len)
-        k = 0 #: usize
-        while k < len
-          return false if @parts.bytes[at + k] != @parts.bytes[start + k]
+      #: (usize at, Array[String] pieces) -> bool
+      def same_bytes?(at, pieces)
+        k = at
+        pieces.each do |piece|
+          i = 0 #: usize
+          while i < piece.bytesize
+            return false if @parts.bytes.getbyte(k) != piece.getbyte(i)
 
-          k += 1
+            i += 1
+            k += 1
+          end
         end
         true
       end

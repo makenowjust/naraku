@@ -2266,13 +2266,12 @@ static ink_u32_array_t* u32s_into_room(VALUE ary, VALUE keep) {
 }
 
 static ink_tree_lowering_parts_t tree_parts_from_ruby(VALUE parts, VALUE keep) {
-  VALUE bytes_ary = field(parts, "bytes");
-  size_t num_bytes = array_len(bytes_ary);
+  VALUE bytes_str = field(parts, "bytes");
+  Check_Type(bytes_str, T_STRING);
+  rb_ary_push(keep, bytes_str);
+  size_t num_bytes = (size_t)RSTRING_LEN(bytes_str);
   ink_u8_array_t* bytes = lowered_room(keep, 1, sizeof(ink_u8_array_t));
-  uint8_t* byte_items = lowered_room(keep, num_bytes, 1);
-  for (size_t i = 0; i < num_bytes; i++) {
-    byte_items[i] = (uint8_t)NUM2UINT(rb_ary_entry(bytes_ary, (long)i));
-  }
+  uint8_t* byte_items = (uint8_t*)RSTRING_PTR(bytes_str);
   *bytes = (ink_u8_array_t){.items = byte_items, .len = num_bytes, .cap = num_bytes};
   ink_usize_array_t* set_ends = lowered_room(keep, 1, sizeof(ink_usize_array_t));
   *set_ends = usizes_from_ruby(field(parts, "set_ends"), keep);

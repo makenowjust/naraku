@@ -3892,7 +3892,6 @@ typedef struct {
   ink_prefilter_fields_t prefilter;
   ink_tree_lowering_parts_t parts;
   size_t num_strs;
-  size_t num_bytes;
   size_t num_sets;
   // In words, 2 of each range.
   size_t num_ranges;
@@ -4401,6 +4400,28 @@ static inline ink_u8_array_t* ink_u8_array_concat(
 }
 
 /**
+ * Adds the items of `other` at the end of `array` (`array << other` of Strings).
+ */
+static inline void
+ink_u8_array_append(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* array, const ink_u8_array_t* other) {
+  size_t len = other->len;
+  if (len == 0) {
+    return;
+  }
+  if (len > SIZE_MAX - array->len) {
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  if (array->cap - array->len < len) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + len, sizeof(uint8_t));
+    array->items = (uint8_t*)items;
+  }
+  // `other` may be `array`, whose items have moved.
+  memcpy(array->items + array->len, other->items, len * sizeof(uint8_t));
+  array->len += len;
+}
+
+/**
  * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
 static inline void
@@ -4615,6 +4636,15 @@ ink_u8_array_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u
     result->len = array->len;
   }
   return result;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void
+ink_u8_array_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* result, size_t cap) {
+  result->items =
+    (ink_u8_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_u8_array_t*));
 }
 
 /**
@@ -6900,17 +6930,6 @@ ink_str_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_str_array_t
     array->items = (ink_str_t*)items;
   }
   array->items[array->len++] = item;
-}
-
-/**
- * Makes room for one more item at the end of `array`.
- */
-static inline void ink_str_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_str_array_t* array) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_str_t));
-    array->items = (ink_str_t*)items;
-  }
 }
 
 /**
