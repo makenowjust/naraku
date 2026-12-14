@@ -113,6 +113,7 @@ module Kikyo
       when IR::IntTest then int_test(ir)
       when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
       when IR::Compose then compose(ir)
+      when IR::FixedArrayLiteral then Initializer.new(ir.elements.map { value(it) })
       when IR::ToUnion then to_union(ir)
       when IR::Call
         return hoist(ir) if ir.callee.fallible

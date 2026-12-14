@@ -455,6 +455,17 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'key = key << 16;'
   end
 
+  def test_a_fixed_array_of_a_struct_of_the_c_api
+    _, c = translate(<<~RUBY)
+      #: (u32 a, u32 b) -> Internal::insn_t
+      def insn(a, b) = { words: [a, b] }
+
+      #: (Internal::insn_t insn) -> u32
+      def second(insn) = insn[:words][1]
+    RUBY
+    assert_includes c, "ink_insn_t ink_sample_insn(uint32_t a, uint32_t b) {\n  return (ink_insn_t){.words = {a, b}};\n}"
+  end
+
   def test_calls_of_the_c_api_with_outputs
     header, c = translate(<<~RUBY)
       #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
@@ -2348,6 +2359,8 @@ class KikyoTest < Minitest::Test
         [2, 'a struct of the C API (nk_case_fold_t) is a Hash: struct[:name] reads a field'],
       "#: () -> C::case_fold_t\ndef f = { kind: C::CASE_FOLD_FULL }\n" =>
         [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
+      "#: (u32 a) -> Internal::insn_t\ndef f(a) = { words: [a] }\n" =>
+        [2, 'the field words of ink_insn_t is u32[2]: an array literal of 2 items'],
       "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
         [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
       "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = C.encoding_char_name_lookup(enc, C::CHARSET_COMPAT, name)[:codes_len]\n" =>

@@ -76,6 +76,8 @@ module Kikyo
     # `type` is that of the array, or a String of an array of `u8`.
     DupArray = Data.define(:array, :type, :node)
     Compose = Data.define(:type, :values, :node)
+    # The items of a field of a fixed array, in a struct of the C API.
+    FixedArrayLiteral = Data.define(:type, :elements, :node)
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
     BitLength = Data.define(:operand, :type, :range, :node)
     IntTest = Data.define(:test, :operand, :node) do

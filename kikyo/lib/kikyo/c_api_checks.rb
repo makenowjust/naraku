@@ -131,7 +131,19 @@ module Kikyo
       missing = record.fields - values.keys
       raise error(node, "a Hash of #{record.c} has all its fields (not #{missing.join(', ')})") unless missing.empty?
 
-      IR::Compose.new(record, record.fields.map { value(values[it], c_field_type(record, it, node)) }, node)
+      IR::Compose.new(record, record.fields.map { field_value(record, it, values[it], node) }, node)
+    end
+
+    # A field of a fixed array of integers or structs takes an array literal of its length.
+    def field_value(record, field, arg, node)
+      type = record.field_type(field)
+      return value(arg, c_field_type(record, field, node)) unless type.is_a?(Types::FixedArray)
+
+      unless arg.is_a?(Prism::ArrayNode) && arg.elements.size == type.length
+        raise error(arg, "the field #{field} of #{record.c} is #{type}: an array literal of #{type.length} items")
+      end
+
+      IR::FixedArrayLiteral.new(type, arg.elements.map { value(it, type.elem) }, arg)
     end
 
     def c_field(base, args, node)
