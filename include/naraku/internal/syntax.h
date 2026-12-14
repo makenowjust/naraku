@@ -298,6 +298,10 @@ struct ink_capture_names_map {
   size_t buckets_used;
 };
 
+static inline const uint8_t* ink_bytes_end(const uint8_t* bytes, size_t len) {
+  return bytes == NULL ? NULL : bytes + len;
+}
+
 /** By `scheme` alone with `enc` NULL, for the light parser. */
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
@@ -365,7 +369,7 @@ nk_error_t ink_parse_light(ink_parser_t* parser);
 /** `nk_parse_light` by `scheme` alone. */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   nk_scheme_t scheme,
   nk_parser_options_t options,
   bool fixed_encoding,

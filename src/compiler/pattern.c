@@ -48,8 +48,8 @@ static bool group_names_in_ascii(const nk_parse_result_t* result) {
   size_t len;
   const nk_capture_entry_t* entries = nk_parse_result_capture_entries(result, &len);
   for (size_t i = 0; i < len; i++) {
-    for (const uint8_t* p = entries[i].name_bytes; p != NULL && p < entries[i].name_bytes_end; p++) {
-      if (*p >= 0x80) {
+    for (size_t k = 0; k < entries[i].name_bytes_len; k++) {
+      if (entries[i].name_bytes[k] >= 0x80) {
         return false;
       }
     }
@@ -248,7 +248,7 @@ static nk_error_t names_of(const nk_parse_result_t* result, nk_pattern_t* patter
   }
   for (size_t i = 0; i < n; i++) {
     const nk_capture_entry_t* entry = &entries[i];
-    pattern->name_bytes_len += (size_t)(entry->name_bytes_end - entry->name_bytes);
+    pattern->name_bytes_len += entry->name_bytes_len;
     pattern->num_group_nums += entry->capture_nums_len;
   }
   pattern->num_names = n;
@@ -267,7 +267,7 @@ static nk_error_t names_of(const nk_parse_result_t* result, nk_pattern_t* patter
   uint32_t* nums = pattern->group_nums;
   for (size_t i = 0; i < n; i++) {
     const nk_capture_entry_t* entry = &entries[i];
-    size_t len = (size_t)(entry->name_bytes_end - entry->name_bytes);
+    size_t len = entry->name_bytes_len;
     if (len > 0) {
       memcpy(bytes, entry->name_bytes, len);
     }
@@ -442,7 +442,7 @@ static nk_error_t parse_and_check(
   const nk_encoding_t* enc = *inout_enc;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
-  nk_error_t err = nk_parse(source, source_end, enc, options.parser_options, &error, &pattern->result);
+  nk_error_t err = nk_parse(source, pattern->source_len, enc, options.parser_options, &error, &pattern->result);
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
     nk_parse_light_encoding_t switched;
     nk_error_t switch_err =
@@ -457,7 +457,7 @@ static nk_error_t parse_and_check(
       *inout_enc = enc;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = nk_parse(source, source_end, enc, options.parser_options, &error, &pattern->result);
+      err = nk_parse(source, pattern->source_len, enc, options.parser_options, &error, &pattern->result);
     }
   }
   if (err != NK_SUCCESS) {
@@ -546,8 +546,7 @@ nk_error_t ink_pattern_new(
   nk_pattern_free(pattern);
   if (out_result != NULL) {
     // The result of the pattern points into its copy of the source, which is freed with it.
-    const uint8_t* source_end = source == NULL ? NULL : source + source_len;
-    nk_parse(source, source_end, enc, options.parser_options, NULL, out_result);
+    nk_parse(source, source_len, enc, options.parser_options, NULL, out_result);
   }
   return err;
 }
@@ -752,8 +751,7 @@ static nk_error_t program_of_source(
 ) {
   *out_program = NULL;
   nk_parse_result_t* result = NULL;
-  nk_error_t err =
-    nk_parse(source, source + source_len, source_enc, pattern_options->parser_options, out_error, &result);
+  nk_error_t err = nk_parse(source, source_len, source_enc, pattern_options->parser_options, out_error, &result);
   if (err == NK_SUCCESS) {
     err = program_of_result(
       result,

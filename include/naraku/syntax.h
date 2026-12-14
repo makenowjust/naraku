@@ -557,7 +557,7 @@ typedef struct nk_parse_result nk_parse_result_t;
  */
 typedef struct {
   const uint8_t* name_bytes;  // NULL in a pattern without names
-  const uint8_t* name_bytes_end;
+  size_t name_bytes_len;
   // In the first group of the name.
   size_t name_offset;
   size_t name_length;
@@ -574,7 +574,7 @@ typedef struct {
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_error_t* out_error,
@@ -646,7 +646,7 @@ typedef struct {
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
-    const uint8_t* name_bytes_end,
+    size_t name_bytes_len,
     size_t name_offset,
     size_t name_length,
     const uint32_t* capture_nums,
@@ -688,7 +688,7 @@ typedef struct {
 NARAKU_EXPORTED_FUNCTION
 nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -705,7 +705,7 @@ nk_parse_light_result_t nk_parse_light(
 /** A part of a regexp literal between its interpolations, as it is written. */
 typedef struct {
   const uint8_t* bytes;
-  const uint8_t* bytes_end;
+  size_t bytes_len;
   /** Otherwise, the fragment goes on from the one before it, as the rest of a part split in two. */
   bool after_interpolation;
 } nk_fragment_t;

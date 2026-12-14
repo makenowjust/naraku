@@ -145,7 +145,7 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
   memcpy(data->pattern, RSTRING_PTR(pattern_bytes), data->pattern_len);
 
   nk_parser_error_t error;
-  nk_error_t err = nk_parse(data->pattern, data->pattern + data->pattern_len, encoding, opts, &error, &data->result);
+  nk_error_t err = nk_parse(data->pattern, data->pattern_len, encoding, opts, &error, &data->result);
   if (data->result == NULL) {
     naraku_c_check_error(err);
   }
@@ -226,7 +226,7 @@ static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
     const nk_capture_entry_t* entry = &entries[i];
     VALUE name = Qnil;
     if (entry->name_bytes != NULL) {
-      name = rb_str_new((const char*)entry->name_bytes, (long)(entry->name_bytes_end - entry->name_bytes));
+      name = rb_str_new((const char*)entry->name_bytes, (long)entry->name_bytes_len);
       rb_enc_associate_index(name, data->encindex);
     }
     VALUE h = rb_hash_new();
@@ -579,7 +579,7 @@ static void on_error(void* data, nk_error_t error, size_t offset, size_t length)
 typedef struct {
   naraku_c_light_parse_t* parse;
   const uint8_t* name_bytes;
-  const uint8_t* name_bytes_end;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   const uint32_t* capture_nums;
@@ -588,7 +588,7 @@ typedef struct {
 
 static VALUE call_named_capture(VALUE arg) {
   named_capture_t* capture = (named_capture_t*)arg;
-  VALUE name = rb_str_new((const char*)capture->name_bytes, (long)(capture->name_bytes_end - capture->name_bytes));
+  VALUE name = rb_str_new((const char*)capture->name_bytes, (long)capture->name_bytes_len);
   rb_enc_associate_index(name, capture->parse->encindex);
   VALUE args[5] = {
     capture->parse->data,
@@ -603,7 +603,7 @@ static VALUE call_named_capture(VALUE arg) {
 static void on_named_capture(
   void* data,
   const uint8_t* name_bytes,
-  const uint8_t* name_bytes_end,
+  size_t name_bytes_len,
   size_t name_offset,
   size_t name_length,
   const uint32_t* capture_nums,
@@ -616,7 +616,7 @@ static void on_named_capture(
   named_capture_t arg = {
     parse,
     name_bytes,
-    name_bytes_end,
+    name_bytes_len,
     name_offset,
     name_length,
     capture_nums,
@@ -644,7 +644,7 @@ void naraku_c_light_parse_begin(naraku_c_light_parse_t* parse, VALUE pattern_byt
 
   parse->pattern = rb_str_new_frozen(pattern_bytes);
   parse->pattern_bytes = NARAKU_BYTES_PTR(parse->pattern);
-  parse->pattern_bytes_end = parse->pattern_bytes + NARAKU_BYTES_LEN(parse->pattern);
+  parse->pattern_bytes_len = NARAKU_BYTES_LEN(parse->pattern);
 }
 
 VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_light_result_t* result) {
@@ -677,7 +677,7 @@ static VALUE c_parse_light(
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
   nk_parse_light_result_t result = nk_parse_light(
     parse.pattern_bytes,
-    parse.pattern_bytes_end,
+    parse.pattern_bytes_len,
     encoding,
     parse.options,
     RTEST(fixed_encoding),
@@ -753,7 +753,7 @@ void naraku_c_fragments_parse_begin(
     VALUE string = RARRAY_AREF(parse->strings, i);
     parse->fragments[i] = (nk_fragment_t){
       .bytes = NARAKU_BYTES_PTR(string),
-      .bytes_end = NARAKU_BYTES_PTR(string) + NARAKU_BYTES_LEN(string),
+      .bytes_len = NARAKU_BYTES_LEN(string),
       .after_interpolation = RTEST(RARRAY_AREF(after_interpolations, i)),
     };
   }

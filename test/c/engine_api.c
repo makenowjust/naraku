@@ -1383,15 +1383,7 @@ static void test_pattern_encodings(const void* arg) {
     nk_error_t err = nk_pattern_new(bytes, c->source_len, c->enc, options, cache, NULL, &pattern, &program);
     CHECK_EQ(err, c->error, "the error of the case %zu", i);
     nk_parse_light_result_t lights[] = {
-      nk_parse_light(
-        bytes,
-        bytes + c->source_len,
-        c->enc,
-        options.parser_options,
-        c->fixed_encoding,
-        c->no_encoding,
-        NULL
-      ),
+      nk_parse_light(bytes, c->source_len, c->enc, options.parser_options, c->fixed_encoding, c->no_encoding, NULL),
       test_prism_parse_regexp(c->enc, bytes, c->source_len, options.parser_options, c->fixed_encoding, c->no_encoding),
     };
     for (size_t l = 0; l < sizeof(lights) / sizeof(lights[0]); l++) {

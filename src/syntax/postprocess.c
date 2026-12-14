@@ -412,7 +412,7 @@ static nk_error_t fill_data(const ink_parser_t* parser, nk_parse_result_t* resul
     memcpy(nums, entry->capture_nums, entry->capture_nums_len * sizeof(uint32_t));
     entries[i] = (nk_capture_entry_t){
       .name_bytes = name,
-      .name_bytes_end = named ? name + name_len : NULL,
+      .name_bytes_len = name_len,
       .name_offset = named ? entry->name_offset : 0,
       .name_length = named ? entry->name_length : 0,
       .capture_nums = nums,
@@ -469,7 +469,7 @@ void nk_parse_result_free(nk_parse_result_t* result) {
 
 nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_error_t* out_error,
@@ -478,7 +478,8 @@ nk_error_t nk_parse(
   *out_result = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
   ink_parser_t parser;
-  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, enc, enc->scheme, options, &parser);
+  nk_error_t err =
+    ink_parser_init(pattern_bytes, ink_bytes_end(pattern_bytes, pattern_bytes_len), enc, enc->scheme, options, &parser);
   if (err != NK_SUCCESS) {
     return err;
   }

@@ -299,7 +299,7 @@ static void* parse_deep_nesting(void* arg) {
   deep_nesting_t* deep = arg;
   deep->err = nk_parse(
     (const uint8_t*)deep->pattern,
-    (const uint8_t*)deep->pattern + strlen(deep->pattern),
+    strlen(deep->pattern),
     &nk_encoding_utf_8,
     deep->options,
     NULL,

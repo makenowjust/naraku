@@ -196,8 +196,7 @@ nk_parse_light_result_t test_prism_parse_regexp(
       prism = test_prism_pairs[i].prism;
     }
   }
-  nk_prism_regexp_result_t r =
-    nk_prism_parse_regexp(pattern, pattern + n, prism, options, fixed_encoding, no_encoding, NULL);
+  nk_prism_regexp_result_t r = nk_prism_parse_regexp(pattern, n, prism, options, fixed_encoding, no_encoding, NULL);
   return (nk_parse_light_result_t){
     .error = r.error,
     .error_offset = r.error_offset,

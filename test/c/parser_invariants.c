@@ -231,9 +231,8 @@ static void check_warnings(const nk_parse_result_t* result, size_t n, const char
   }
 }
 
-static bool same_bytes(const uint8_t* a, const uint8_t* a_end, const uint8_t* b, const uint8_t* b_end) {
-  size_t len = (size_t)(a_end - a);
-  return len == (size_t)(b_end - b) && (len == 0 || memcmp(a, b, len) == 0);
+static bool same_bytes(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len) {
+  return a_len == b_len && (a_len == 0 || memcmp(a, b, a_len) == 0);
 }
 
 typedef struct {
@@ -257,7 +256,7 @@ static void light_warning(void* data, nk_warning_t warning, size_t offset, size_
 static void light_named_capture(
   void* data,
   const uint8_t* name_bytes,
-  const uint8_t* name_bytes_end,
+  size_t name_bytes_len,
   size_t name_offset,
   size_t name_length,
   const uint32_t* capture_nums,
@@ -273,7 +272,7 @@ static void light_named_capture(
   }
   const nk_capture_entry_t* entry = &entries[i];
   if (
-    !same_bytes(entry->name_bytes, entry->name_bytes_end, name_bytes, name_bytes_end) ||
+    !same_bytes(entry->name_bytes, entry->name_bytes_len, name_bytes, name_bytes_len) ||
     entry->name_offset != name_offset || entry->name_length != name_length ||
     entry->capture_nums_len != capture_nums_len ||
     memcmp(entry->capture_nums, capture_nums, capture_nums_len * sizeof(uint32_t)) != 0
@@ -324,7 +323,7 @@ static void check_light_encoding(
   bool no_encoding,
   const char* hex
 ) {
-  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, no_encoding, NULL);
+  nk_parse_light_result_t light = nk_parse_light(pattern, n, enc, options, false, no_encoding, NULL);
   nk_parse_light_result_t prism = test_prism_parse_regexp(enc, pattern, n, options, false, no_encoding);
   CHECK(
     prism.error == light.error && prism.encoding == light.encoding,
@@ -398,10 +397,10 @@ static void check_one_fragment(
 ) {
   recorded_errors_t light_errors = {.in_first_fragment = true};
   nk_parse_light_callbacks_t light_callbacks = {.data = &light_errors, .error = record_light_error};
-  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, false, &light_callbacks);
+  nk_parse_light_result_t light = nk_parse_light(pattern, n, enc, options, false, false, &light_callbacks);
   recorded_errors_t fragment_errors = {.in_first_fragment = true};
   nk_parse_fragments_callbacks_t callbacks = {.data = &fragment_errors, .error = record_fragment_error};
-  const nk_fragment_t fragment = {.bytes = pattern, .bytes_end = pattern + n, .after_interpolation = false};
+  const nk_fragment_t fragment = {.bytes = pattern, .bytes_len = n, .after_interpolation = false};
   nk_parse_fragments_result_t fragments = nk_parse_fragments(&fragment, 1, enc, options, false, false, &callbacks);
   CHECK(fragment_errors.in_first_fragment, "%s: an error out of the one fragment", hex);
 
@@ -461,7 +460,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   const char* hex = test_hex(pattern, n);
   nk_parse_result_t* full = NULL;
   nk_parser_error_t full_error;
-  nk_error_t full_err = nk_parse(pattern, pattern + n, enc, options, &full_error, &full);
+  nk_error_t full_err = nk_parse(pattern, n, enc, options, &full_error, &full);
   if (full == NULL) {
     CHECK(false, "init of %s", hex);
     return false;
@@ -473,7 +472,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     .warning = light_warning,
     .named_capture = light_named_capture,
   };
-  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, true, false, &callbacks);
+  nk_parse_light_result_t light = nk_parse_light(pattern, n, enc, options, true, false, &callbacks);
   nk_error_t light_err = light.error;
 
   bool compared = false;
@@ -515,8 +514,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       .of_pattern = true,
     };
     nk_parse_light_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
-    nk_parse_light_result_t recovering =
-      nk_parse_light(pattern, pattern + n, enc, options, true, false, &error_callbacks);
+    nk_parse_light_result_t recovering = nk_parse_light(pattern, n, enc, options, true, false, &error_callbacks);
     if (recovering.error != NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
       CHECK(
         recovering.error == light_err && recovering.error_offset == light.error_offset &&
@@ -564,7 +562,7 @@ bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t 
   const char* hex = test_hex(pattern, n);
   nk_parse_result_t* result = NULL;
   nk_parser_error_t error;
-  nk_error_t err = nk_parse(pattern, pattern + n, enc, options, &error, &result);
+  nk_error_t err = nk_parse(pattern, n, enc, options, &error, &result);
   if (!CHECK(result != NULL, "init of %s: %d", hex, (int)err)) {
     return false;
   }
@@ -646,8 +644,7 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
   nk_parser_options_t options = nk_parser_options_default();
   options.unicode_consistent = consistent;
   nk_parse_result_t* result = NULL;
-  nk_error_t err =
-    nk_parse((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, NULL, &result);
+  nk_error_t err = nk_parse((const uint8_t*)pattern, strlen(pattern), enc, options, NULL, &result);
   *out_char_prop = NK_MAX_CHAR_PROP + 1;
   nk_node_t* root = NULL;
   if (err == NK_SUCCESS) {
@@ -810,7 +807,7 @@ static void test_parse_result(const void* arg) {
   const uint8_t* p = (const uint8_t*)pattern;
   nk_parser_error_t error;
   nk_parse_result_t* result = NULL;
-  nk_error_t err = nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
+  nk_error_t err = nk_parse(p, strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
   if (!CHECK_EQ(err, NK_SUCCESS, "parse") || !CHECK(result != NULL, "the result")) {
     nk_parse_result_free(result);
     return;
@@ -840,7 +837,7 @@ static void test_parse_result(const void* arg) {
   CHECK(nk_parse_result_has_named_captures(result), "the names");
   const nk_capture_entry_t* entries = nk_parse_result_capture_entries(result, &len);
   if (CHECK_EQ(len, 1u, "the entries")) {
-    CHECK(entries[0].name_bytes_end - entries[0].name_bytes == 1 && entries[0].name_bytes[0] == 'a', "the name");
+    CHECK(entries[0].name_bytes_len == 1 && entries[0].name_bytes[0] == 'a', "the name");
     CHECK_EQ(entries[0].name_offset, 24u, "the offset of the name");
     CHECK_EQ(entries[0].capture_nums_len, 2u, "the numbers of the name");
   }
@@ -849,7 +846,7 @@ static void test_parse_result(const void* arg) {
   pattern = "(a)(b)";
   p = (const uint8_t*)pattern;
   CHECK_EQ(
-    nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result),
+    nk_parse(p, strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result),
     NK_SUCCESS,
     "unnamed"
   );
@@ -868,7 +865,7 @@ static void test_parse_error(const void* arg) {
   const uint8_t* p = (const uint8_t*)pattern;
   nk_parser_error_t error;
   nk_parse_result_t* result = NULL;
-  nk_error_t err = nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
+  nk_error_t err = nk_parse(p, strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
   CHECK_EQ(nk_error_category(err), NK_ERROR_CATEGORY_PATTERN, "the error");
   CHECK_EQ(error.error, err, "the error with its place");
   CHECK_EQ(error.offset, 25u, "the offset");
@@ -893,7 +890,7 @@ static void test_parse_error(const void* arg) {
 
   nk_parser_options_t options = nk_parser_options_default();
   options.case_fold.kind = (nk_case_fold_kind_t)9;
-  err = nk_parse(p, p + 2, &nk_encoding_utf_8, options, &error, &result);
+  err = nk_parse(p, 2, &nk_encoding_utf_8, options, &error, &result);
   CHECK_EQ(err, NK_ERR_INVALID_CASE_FOLD, "the options");
   CHECK_EQ(error.error, NK_SUCCESS, "no place");
   CHECK(result == NULL, "no result of the options");

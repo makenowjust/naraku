@@ -133,8 +133,7 @@ static void make_pattern(void) {
 
 static nk_error_t parse(void) {
   nk_parse_result_t* result;
-  nk_error_t err =
-    nk_parse(pattern, pattern + pattern_len, &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
+  nk_error_t err = nk_parse(pattern, pattern_len, &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
   nk_parse_result_free(result);
   return err;
 }
@@ -271,7 +270,7 @@ static nk_error_t build_fold_classes(void) {
 static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
   const uint8_t* p = (const uint8_t*)source;
   nk_parse_result_t* result = NULL;
-  nk_error_t err = nk_parse(p, p + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
+  nk_error_t err = nk_parse(p, strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
   nk_encoding_cache_t* cache = NULL;
   if (err == NK_SUCCESS) {
     cache = nk_encoding_cache_new();

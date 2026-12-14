@@ -919,7 +919,7 @@ The tree of a parsed pattern and what the parser read of the pattern.
 ```c
 typedef struct {
   const uint8_t* name_bytes;
-  const uint8_t* name_bytes_end;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   const uint32_t* capture_nums;
@@ -935,7 +935,7 @@ name or, in a pattern without names, the number of a group.
 ```c
 nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_error_t* out_error,
@@ -1040,7 +1040,7 @@ typedef struct {
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
-    const uint8_t* name_bytes_end,
+    size_t name_bytes_len,
     size_t name_offset,
     size_t name_length,
     const uint32_t* capture_nums,
@@ -1100,7 +1100,7 @@ The result of `nk_parse_light`.
 ```c
 nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -1118,7 +1118,7 @@ decides its encoding as `nk_pattern_new` does with `fixed_encoding` and
 ```c
 typedef struct {
   const uint8_t* bytes;
-  const uint8_t* bytes_end;
+  size_t bytes_len;
   bool after_interpolation;
 } nk_fragment_t;
 ```

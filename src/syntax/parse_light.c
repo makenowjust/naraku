@@ -1433,7 +1433,7 @@ parse_light_with(light_parser_t* light, const ink_interpolations_t* interpolatio
 
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   nk_scheme_t scheme,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -1441,6 +1441,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   const ink_interpolations_t* interpolations,
   const nk_parse_light_callbacks_t* callbacks
 ) {
+  const uint8_t* pattern_bytes_end = ink_bytes_end(pattern_bytes, pattern_bytes_len);
   nk_parse_light_result_t result = {.encoding = NK_PARSE_LIGHT_ENCODING_GIVEN};
   ink_parser_t parser;
   light_parser_t light = {.parser = &parser};
@@ -1508,7 +1509,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
       callbacks->named_capture(
         callbacks->data,
         entry->name_buf.bytes,
-        entry->name_buf.bytes_end,
+        (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes),
         entry->name_offset,
         entry->name_length,
         entry->capture_nums,
@@ -1523,7 +1524,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
 
 nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
   bool fixed_encoding,
@@ -1532,7 +1533,7 @@ nk_parse_light_result_t nk_parse_light(
 ) {
   return ink_parse_light_by_scheme(
     pattern_bytes,
-    pattern_bytes_end,
+    pattern_bytes_len,
     enc->scheme,
     options,
     fixed_encoding,
@@ -1557,7 +1558,7 @@ static void place_in_fragments(
 ) {
   size_t i = 0;
   while (i + 1 < fragments_len) {
-    size_t len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    size_t len = fragments[i].bytes_len;
     if (offset < len) {
       break;
     }
@@ -1590,7 +1591,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   size_t len = 0;
   size_t interpolations_len = 0;
   for (size_t i = 0; i < fragments_len; i++) {
-    size_t fragment_len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    size_t fragment_len = fragments[i].bytes_len;
     if (fragment_len >= SIZE_MAX - len) {
       result.error = NK_ERR_MEMORY_ALLOCATION_FAILED;
       return result;
@@ -1622,7 +1623,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
     if (fragments[i].after_interpolation) {
       interpolations[j++] = p;
     }
-    size_t fragment_len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    size_t fragment_len = fragments[i].bytes_len;
     if (fragment_len > 0) {
       memcpy(p, fragments[i].bytes, fragment_len);
     }
@@ -1637,7 +1638,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   };
   nk_parse_light_result_t light = ink_parse_light_by_scheme(
     bytes,
-    bytes + len,
+    len,
     scheme,
     options,
     fixed_encoding,
