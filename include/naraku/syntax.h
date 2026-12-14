@@ -17,29 +17,6 @@ extern "C" {
 
 // ============================================================================
 //
-// Pattern buffer:
-//
-// ============================================================================
-
-/** Enumeration of pattern buffer types. */
-typedef enum {
-  NK_PBUF_VIEW,
-  NK_PBUF_OWNED,
-} nk_pbuf_type_t;
-
-/**
- * Structure representing a pattern buffer: a view into the pattern, or a buffer
- * of the parser or of the parse result.
- */
-typedef struct {
-  nk_pbuf_type_t type;
-  size_t cap;  // only for buffers in the arena
-  const uint8_t* bytes;
-  const uint8_t* bytes_end;
-} nk_pbuf_t;
-
-// ============================================================================
-//
 // Node types:
 //
 // ============================================================================
@@ -118,7 +95,8 @@ typedef struct {
  */
 struct nk_literal_node {
   nk_node_t base;
-  nk_pbuf_t buf;
+  const uint8_t* bytes;
+  size_t bytes_len;
   nk_char_settings_t char_settings;
 };
 
@@ -153,7 +131,8 @@ typedef enum {
  * is written: the parser does not look it up.
  */
 typedef struct {
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
 } nk_char_name_ref_t;
@@ -211,7 +190,8 @@ struct nk_class_expr {
     } posix_class;
     struct {
       bool is_positive;
-      nk_pbuf_t name_buf;  // without `^`
+      const uint8_t* name_bytes;  // without `^`
+      size_t name_bytes_len;
       size_t name_offset;
       size_t name_length;
     } char_prop;
@@ -255,7 +235,8 @@ struct nk_char_prop_node {
   bool class_sets;
   bool string_escapes;
   bool is_positive;
-  nk_pbuf_t name_buf;  // without `^`
+  const uint8_t* name_bytes;  // without `^`
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
 };
@@ -305,7 +286,8 @@ struct nk_back_ref_node {
   nk_node_t base;
   nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
@@ -323,7 +305,8 @@ typedef enum {
 struct nk_call_node {
   nk_node_t base;
   nk_call_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   uint32_t resolved_capture_num;  // `0` means root
 };
@@ -377,7 +360,8 @@ struct nk_quantifier_node {
 struct nk_capture_node {
   nk_node_t base;
   bool has_name;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   size_t name_offset;
   size_t name_length;
   uint32_t capture_num;  // 0 for an unnumbered capture
@@ -407,7 +391,8 @@ struct nk_absence_node {
 struct nk_conditional_node {
   nk_node_t base;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  size_t name_bytes_len;
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;

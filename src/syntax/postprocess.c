@@ -31,8 +31,8 @@ struct nk_parse_result {
   size_t data_size;
 };
 
-static inline nk_pbuf_t view_of(const uint8_t* bytes, size_t len) {
-  return (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = bytes, .bytes_end = bytes == NULL ? NULL : bytes + len};
+static inline ink_pbuf_t view_of(const uint8_t* bytes, size_t len) {
+  return (ink_pbuf_t){.type = INK_PBUF_VIEW, .cap = 0, .bytes = bytes, .bytes_len = len};
 }
 
 static inline void set_error_span_from_node(ink_parser_t* parser, const ink_flat_node_t* node) {
@@ -140,7 +140,7 @@ static nk_error_t build_capture_entries(ink_parser_t* parser, const ink_flat_nod
     if (node->type != NK_NODE_TYPE_CAPTURE) {
       continue;
     }
-    nk_pbuf_t name_buf = view_of(node->name, node->name_len);
+    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
     size_t entry_index = SIZE_MAX;
     nk_error_t err = ink_capture_entry_for_name(parser, &name_buf, &entry_index);
     if (err != NK_SUCCESS) {
@@ -173,7 +173,7 @@ static nk_error_t resolve_ref(ink_parser_t* parser, ink_flat_node_t* node, ink_f
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
-    nk_pbuf_t name_buf = view_of(node->name, node->name_len);
+    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
@@ -209,7 +209,7 @@ static nk_error_t resolve_call(ink_parser_t* parser, ink_flat_node_t* node, cons
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
-    nk_pbuf_t name_buf = view_of(node->name, node->name_len);
+    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
@@ -366,8 +366,7 @@ static nk_error_t fill_data(const ink_parser_t* parser, nk_parse_result_t* resul
     const ink_capture_entry_t* entry = &parser->capture_entries[i];
     nums_len += entry->capture_nums_len;
     if (parser->has_named_captures) {
-      bytes_len +=
-        bytes_to_copy(parser, entry->name_buf.bytes, (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes));
+      bytes_len += bytes_to_copy(parser, entry->name_buf.bytes, entry->name_buf.bytes_len);
     }
   }
   ink_flat_node_t* nodes = (ink_flat_node_t*)result->flat_nodes;
@@ -407,7 +406,7 @@ static nk_error_t fill_data(const ink_parser_t* parser, nk_parse_result_t* resul
   for (size_t i = 0; i < entries_len; i++) {
     const ink_capture_entry_t* entry = &parser->capture_entries[i];
     bool named = parser->has_named_captures;
-    size_t name_len = named ? (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes) : 0;
+    size_t name_len = named ? entry->name_buf.bytes_len : 0;
     const uint8_t* name = named ? copy_bytes(&copier, entry->name_buf.bytes, name_len) : NULL;
     memcpy(nums, entry->capture_nums, entry->capture_nums_len * sizeof(uint32_t));
     entries[i] = (nk_capture_entry_t){

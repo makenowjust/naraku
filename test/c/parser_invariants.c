@@ -663,8 +663,8 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
         err = nk_encoding_prop_name_lookup(
           enc,
           char_prop->char_settings.charset_mode,
-          char_prop->name_buf.bytes,
-          (size_t)(char_prop->name_buf.bytes_end - char_prop->name_buf.bytes),
+          char_prop->name_bytes,
+          char_prop->name_bytes_len,
           &prop
         );
         if (err == NK_SUCCESS) {

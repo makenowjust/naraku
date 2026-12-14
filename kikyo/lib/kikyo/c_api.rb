@@ -199,7 +199,6 @@ module Kikyo
         when 'nk_ranges_t' then return Types::Array.new(RANGE)
         when 'nk_fold_classes_t' then return Types::Array.new(Types::INTS.fetch(:u32))
         when 'nk_strings_t' then return STRINGS
-        when 'nk_pbuf_t' then return Types::STRING
         end
         if (enum = @headers.enum(c))
           return @c_enum&.call(c) || enum_type(enum)

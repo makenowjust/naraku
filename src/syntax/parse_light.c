@@ -28,14 +28,14 @@ typedef struct {
   // `nk_ref_target_kind_t` for a back reference and a condition,
   // `nk_call_target_kind_t` for a call.
   int target_kind;
-  nk_pbuf_t name_buf;
+  ink_pbuf_t name_buf;
   uint32_t capture_num;
   const uint8_t* span_bytes;
   const uint8_t* span_bytes_end;
 } ref_t;
 
 typedef struct {
-  nk_pbuf_t name_buf;
+  ink_pbuf_t name_buf;
   const uint8_t* name_bytes;
   const uint8_t* name_bytes_end;
 } group_name_t;
@@ -78,7 +78,7 @@ static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
     *out_index = SIZE_MAX;
   }
   int name_kind = ref.kind == REF_CALL ? (int)NK_CALL_TARGET_KIND_NAME : (int)NK_REF_TARGET_KIND_NAME;
-  if (ref.target_kind == name_kind && ref.name_buf.bytes >= ref.name_buf.bytes_end) {
+  if (ref.target_kind == name_kind && ref.name_buf.bytes_len == 0) {
     return NK_SUCCESS;  // the target was an error, after recovering
   }
   nk_error_t err =
@@ -94,7 +94,7 @@ static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
 }
 
 static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
-  if (tok->data.named_group.name_buf.bytes >= tok->data.named_group.name_buf.bytes_end) {
+  if (tok->data.named_group.name_buf.bytes_len == 0) {
     return NK_SUCCESS;  // the name was an error, after recovering
   }
   nk_error_t err = arena_array_reserve(
@@ -140,11 +140,11 @@ static const char* const POSIX_PROP_NAMES[] = {
   "punct",
 };
 
-static bool is_posix_prop_name(const nk_pbuf_t* name_buf) {
+static bool is_posix_prop_name(const ink_pbuf_t* name_buf) {
   char normalized[8];
   size_t len = 0;
-  for (const uint8_t* p = name_buf->bytes; p < name_buf->bytes_end; p++) {
-    uint8_t c = *p;
+  for (size_t i = 0; i < name_buf->bytes_len; i++) {
+    uint8_t c = name_buf->bytes[i];
     if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
       continue;
     }
@@ -174,10 +174,10 @@ static void read_char_prop(light_parser_t* light, const token_t* tok) {
 }
 
 static void read_char_name(light_parser_t* light, const token_t* tok) {
-  const nk_pbuf_t* name = &tok->data.char_name.name_buf;
+  const ink_pbuf_t* name = &tok->data.char_name.name_buf;
   if (
-    !light->fixes_encoding && (!light->parser->unicode_consistent ||
-                               !ink_char_name_in_ascii(name->bytes, (size_t)(name->bytes_end - name->bytes)))
+    !light->fixes_encoding &&
+    (!light->parser->unicode_consistent || !ink_char_name_in_ascii(name->bytes, name->bytes_len))
   ) {
     light->fixes_encoding = true;
   }
@@ -185,9 +185,9 @@ static void read_char_name(light_parser_t* light, const token_t* tok) {
 
 bool ink_group_names_in_ascii(const ink_parser_t* parser) {
   for (size_t i = 0; i < parser->capture_entries_len; i++) {
-    const nk_pbuf_t* name = &parser->capture_entries[i].name_buf;
-    for (const uint8_t* p = name->bytes; p < name->bytes_end; p++) {
-      if (*p >= 0x80) {
+    const ink_pbuf_t* name = &parser->capture_entries[i].name_buf;
+    for (size_t k = 0; k < name->bytes_len; k++) {
+      if (name->bytes[k] >= 0x80) {
         return false;
       }
     }
@@ -1509,7 +1509,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
       callbacks->named_capture(
         callbacks->data,
         entry->name_buf.bytes,
-        (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes),
+        entry->name_buf.bytes_len,
         entry->name_offset,
         entry->name_length,
         entry->capture_nums,

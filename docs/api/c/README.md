@@ -32,7 +32,7 @@ at once. A matching may run inside another one, from its interrupt check.
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |
-| [naraku/syntax.h](naraku/syntax.md) | 83 | 25 |
+| [naraku/syntax.h](naraku/syntax.md) | 81 | 25 |
 | [naraku/unfold_limit.h](naraku/unfold_limit.md) | 2 | 0 |
 | [naraku/unicode_versions.h](naraku/unicode_versions.md) | 2 | 0 |
 
