@@ -1395,6 +1395,23 @@ static nk_error_t lex_name(
       return NK_SUCCESS;
     }
 
+    if (
+      parser->ascii_compatible && out_name_buf->type == INK_PBUF_VIEW &&
+      ink_bytes_end(out_name_buf->bytes, out_name_buf->bytes_len) == parser->pattern_bytes
+    ) {
+      const uint8_t* bytes = parser->pattern_bytes;
+      const uint8_t* end = limit != NULL && limit < parser->pattern_bytes_end ? limit : parser->pattern_bytes_end;
+      while (bytes < end && *bytes < 0x80 && *bytes != terminator && *bytes != '\\' &&
+             !(is_group_name && *bytes == ')')) {
+        bytes++;
+      }
+      if (bytes != parser->pattern_bytes) {
+        out_name_buf->bytes_len += (size_t)(bytes - parser->pattern_bytes);
+        parser->pattern_bytes = bytes;
+        continue;
+      }
+    }
+
     int8_t width;
     uint32_t code;
     nk_error_t err = consume(parser, &width, &code);
