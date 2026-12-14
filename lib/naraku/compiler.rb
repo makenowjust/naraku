@@ -12,8 +12,6 @@ module Naraku
     # the C translated by Kikyo, and `:ruby`.
     IMPLEMENTATIONS = %i[c ruby].freeze
 
-    OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
-
     # :call-seq:
     #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, **options) -> Naraku::Program
     #
