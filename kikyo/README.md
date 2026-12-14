@@ -71,6 +71,7 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
 - `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
+- `<<` is of an unsigned integer, and shifts less than its width and no bit out of it.
 - A comparison of `i64` and `u64` is outside the subset.
 - An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
 - `byteslice` is allowed only as an argument of a call of the C API.
@@ -80,7 +81,8 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `a.clear` is allowed only on a collection that nothing else may still hold.
 - A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
   It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
-- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, and calls no method or function of the C API that does; it may make a Struct or a Data, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
+- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
+- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `%a{kikyo:noarena}`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
 ## Generated C
 

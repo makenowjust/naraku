@@ -39,7 +39,7 @@ module Kikyo
       when IR::MapCache, IR::MapPut then 'grows a Hash in an arena'
       when IR::SetAdd, IR::SetMerge then 'grows a Set in an arena'
       when IR::NewInstance then "makes an instance of #{ir.type.klass.name} in an arena"
-      when IR::CArrayField then 'reads an array of the C API into an arena'
+      when IR::CArrayField then 'reads an array of the C API into an arena' unless ir.view?
       when IR::Clear then 'puts the items of a collection back into its arena'
       when IR::Stage then 'runs a stage in arenas of its own'
       when IR::CCall then "puts the results of #{ir.function.name} in an arena" if ir.function.outputs.any?(&:allocates?)

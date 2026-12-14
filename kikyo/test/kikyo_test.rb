@@ -1180,6 +1180,25 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_shift_left_of_integers
+    _, c = translate(<<~RUBY)
+      #: (u64 x, u32 n) -> u64
+      def up(x, n) = x << n
+
+      #: (u8 n) -> u32
+      def bit(n)
+        k = n & 7
+        1 << k
+      end
+    RUBY
+    assert_includes c, <<~C
+      INK_ASSERT(n < 64);
+        INK_ASSERT(x <= UINT64_MAX >> n);
+        return x << n;
+    C
+    assert_includes c, "  return 1 << k;\n"
+  end
+
   def test_bits_tests_of_integers
     _, c = translate(<<~RUBY)
       FLAG = 0x04 #: u32
@@ -1925,6 +1944,64 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_noarena_methods_with_views_of_fields
+    header, c = translate(<<~RUBY)
+      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, usize i) -> u8
+      def first_byte(nodes, i)
+        buf = nodes[i][:buf]
+        buf.bytesize.zero? ? 0 : buf.getbyte(0)
+      end
+    RUBY
+    assert_includes header, "uint8_t ink_sample_first_byte(ink_flat_node_array_t* nodes, size_t i);\n"
+    assert_includes c, "  ink_u8_array_t buf_view;\n"
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: %a{kikyo:noarena} (Internal::flat_node_t node) -> String
+      def buf(node) = node[:buf]
+    RUBY
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 1}: buf is %a{kikyo:noarena}, but keeps the view `node[:buf]` in an arena"
+  end
+
+  def test_noarena_methods_that_write_fields_of_their_own_structs
+    declarations = "Counts = Struct.new(\n  :ones, #: u32\n  :others #: u32\n)\n"
+    _, c = translate(<<~RUBY, declarations:)
+      #: %a{kikyo:noarena} (Array[u32] codes) -> Counts
+      def counts(codes)
+        counts = Counts.new(0, 0)
+        codes.each do |code|
+          if code == 1
+            counts.ones = counts.ones + 1
+          else
+            counts.others = counts.others + 1
+          end
+        end
+        counts
+      end
+    RUBY
+    assert_includes c, "ink_sample_counts_t ink_sample_counts(ink_u32_array_t* codes) {\n"
+    assert_includes c, 'counts.ones = (uint32_t)((int64_t)counts.ones + 1);'
+    first_line = FIRST_LINE + declarations.lines.size + 1
+    noarena = "#: %a{kikyo:noarena} (Counts given) -> u32\n"
+    {
+      "def f(given)\n  given.ones = 1\n  0\nend\n" => [3, 'the fields of the parameter given are written'],
+      "def f(given)\n  counts = given\n  counts.ones = 1\n  0\nend\n" => [3, 'counts, whose fields are written, is set to other than a new'],
+      "def f(given)\n  counts = Counts.new(0, 0)\n  counts.ones = 1\n  other = counts\n  other.others\nend\n" =>
+        [5, 'counts, whose fields are written, is read as a whole'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY, declarations:) }
+      #: (Array[u32] codes) -> u32
+      def f(codes)
+        counts = Counts.new(0, 0)
+        counts.ones = codes.size
+        counts.ones
+      end
+    RUBY
+    assert_includes error.message, 'a field is written in an element of an array or an instance variable, not in a copy'
+  end
+
   def test_errors_of_noarena_methods
     declarations = "class Counter\n  attr_reader :count #: u32\n\n  #: () -> void\n  def initialize\n    @count = 0\n  end\nend\n\n" \
                    "class Unsupported < StandardError; end\n"
@@ -2321,6 +2398,18 @@ class KikyoTest < Minitest::Test
     assert_equal 1, sample.down(0x80000000, 31)
     error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.down(0x80000000, 32) }
     assert_equal "#{PATH}:#{first + 7}: 32 is out of 0..31", error.message
+  end
+
+  def test_ruby_checks_of_shifts_left
+    sample = checked_sample(<<~RUBY)
+      #: (u32 x, usize n) -> u32
+      def up(x, n) = x << n
+    RUBY
+    assert_equal 0x80000000, sample.up(1, 31)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.up(1, 32) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: 32 is out of 0..31", error.message
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.up(3, 31) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: #{3 << 31} is out of 0..4294967295", error.message
   end
 
   def test_ruby_checks_of_starts_of_parts

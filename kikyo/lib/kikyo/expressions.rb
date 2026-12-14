@@ -263,7 +263,7 @@ module Kikyo
 
         return arith(name, receiver, expression(args[0], operand_type(receiver)), node)
       end
-      if BITWISE_OPS.include?(name)
+      if BITWISE_OPS.include?(name) || (name == :<< && int_like?(receiver))
         raise error(node, "#{name} takes one value") unless args.size == 1
 
         return bitwise(name, receiver, expression(args[0]), node)

@@ -55,7 +55,14 @@ module Kikyo
     # is kept, and then it is allocated where the objects that keep it are.
     def field_view(ir, items, length)
       type = Types.storage(ir.type)
-      return Call.new(array_fn(type, :view), [text('compiler'), arena_for(ir), text(items), text(length)]) if @escapes_of.kept?(ir)
+      if @escapes_of.kept?(ir)
+        if @method.noarena
+          name = (@method.body_of || @method).name
+          raise Error.at(@file.path, ir.node, "#{name} is %a{kikyo:noarena}, but keeps the view `#{ir.node.slice}` in an arena")
+        end
+
+        return Call.new(array_fn(type, :view), [text('compiler'), arena_for(ir), text(items), text(length)])
+      end
 
       slot = temp_name("#{ir.field}_view")
       @names << slot

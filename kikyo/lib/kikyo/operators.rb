@@ -159,6 +159,7 @@ module Kikyo
         range = (lr.begin >> [rr.end, bits].min)..(lr.end >> rr.begin)
         return IR::Bitwise.new(op, coerce(left, type, node), right, type, range, rr.end >= bits, node)
       end
+      return shift_left(left, right, lr, rr, node) if op == :<<
 
       type = common_type(left, right, node)
       range =
@@ -167,6 +168,19 @@ module Kikyo
         else 0..((1 << [lr.end, rr.end].max.bit_length) - 1)
         end
       IR::Bitwise.new(op, coerce(left, type, node), coerce(right, type, node), type, range, false, node)
+    end
+
+    # The C asserts that the shift is less than the width of the type and that
+    # no bit is shifted out, unless the ranges show it.
+    def shift_left(left, right, lr, rr, node)
+      type = left.type.is_a?(Types::Int) ? left.type : common_type(left, right, node)
+      bits = type.max.bit_length
+      raise error(node, "<< of #{type}, a signed type") if type.signed?
+
+      range = (lr.begin << [rr.begin, bits].min)..(lr.end << [rr.end, bits].min)
+      check = rr.end >= bits || !type.include?(range)
+      range = [range.begin, type.max].min..[range.end, type.max].min
+      IR::Bitwise.new(:<<, coerce(left, type, node), right, type, range, check, node)
     end
 
     def bitwise_assign(op, current, node)

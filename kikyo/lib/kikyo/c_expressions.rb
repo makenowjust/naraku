@@ -21,7 +21,7 @@ module Kikyo
 
     BITS_FUNCTIONS = { :| => :or, :& => :and, :^ => :xor, :>> => :shift_right }.freeze
 
-    BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT }.freeze
+    BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT, :<< => SHIFT }.freeze
 
     PLACE = /\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/
 
@@ -78,6 +78,8 @@ module Kikyo
       if ir.check
         right = reusable(ir.right, right)
         assert_line("#{operand(right, RELATIONAL + 1)} < #{ir.type.max.bit_length}")
+        left = reusable(ir.left, left) if ir.op == :<<
+        assert_line("#{operand(left, RELATIONAL + 1)} <= #{BOUNDS.fetch(ir.type.c)[1]} >> #{operand(right, UNARY)}") if ir.op == :<<
       end
       text("#{operand(left, UNARY)} #{ir.op} #{operand(right, UNARY)}", BITWISE.fetch(ir.op))
     end
