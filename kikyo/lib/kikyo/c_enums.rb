@@ -26,7 +26,10 @@ module Kikyo
 
         raise Error.new(file.path, line, ":#{symbol} of #{name} has no enumerator #{prefix}_#{symbol.upcase} of #{c}")
       end
-      Types::Enum.new(name:, c:, stem: c_base, prefix:, symbols:, doc:, extern: true)
+      none = enum.enumerators.values.max + 1
+      raise Error.new(file.path, line, "#{c} has no value for nil above its enumerators within int") if none > (2**31) - 1
+
+      Types::Enum.new(name:, c:, stem: c_base, prefix:, symbols:, doc:, extern: true, none:)
     end
   end
 end

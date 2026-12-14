@@ -11,4 +11,9 @@ size_t fx_units(ink_opcode_t op);
 
 ink_opcode_t fx_inverse(ink_opcode_t op);
 
+// No value above its enumerators is an `int`.
+typedef enum { FX_WIDE_FIRST, FX_WIDE_LAST = 2147483647 } fx_wide_t;
+
+fx_wide_t fx_wide(void);
+
 #endif  // KIKYO_TEST_FIXTURES_OPCODES_H

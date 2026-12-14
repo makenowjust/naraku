@@ -641,6 +641,43 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return fx_units(fx_inverse(x)) + fx_units(INK_OP_JUMP);'
   end
 
+  def test_optional_enums
+    body = <<~RUBY
+      #: (usize n) -> op?
+      def op_of(n)
+        case n
+        when 0 then :match
+        when 1 then :jump
+        end
+      end
+
+      #: (usize n) -> bool
+      def jump?(n)
+        op = op_of(n)
+        return false if op.nil?
+
+        op == :jump
+      end
+    RUBY
+    header, c = translate(body, declarations: "# @rbs!\n#   type op = :match | :jump | :push\n")
+    assert_includes header, "ink_sample_op_t ink_sample_op_of(size_t n);\n"
+    assert_includes c, 'return (ink_sample_op_t)3;'
+    assert_includes c, 'if (op == (ink_sample_op_t)3) {'
+
+    header, c = translate(body, declarations: "# @rbs!\n#   %a{kikyo:c_enum: ink_opcode_t}\n#   type op = :match | :jump\n")
+    none = Integer(c[/return \(ink_opcode_t\)(\d+);/, 1])
+    assert_operator none, :>, 0
+    assert_includes header, "ink_opcode_t ink_sample_op_of(size_t n);\n"
+    assert_includes c, "if (op == (ink_opcode_t)#{none}) {"
+
+    fixture = "\n# @rbs %a{kikyo:c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx}\nmodule Fixture\nend\n"
+    error = assert_raises(Kikyo::Error) do
+      translate("#: () -> wide\ndef wide = :first\n",
+                declarations: "# @rbs!\n#   %a{kikyo:c_enum: fx_wide_t}\n#   type wide = :first | :last\n#{fixture}")
+    end
+    assert_includes error.message, 'fx_wide_t has no value for nil above its enumerators within int'
+  end
+
   def test_integer_types_of_the_enums_of_the_c_api
     _, c = translate(<<~RUBY)
       #: (Internal::flat_node_t node) -> bool
