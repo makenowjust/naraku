@@ -611,6 +611,58 @@ nk_error_t ink_program_body_finish(
   size_t num_places
 );
 
+/** Whether the ranges, `first, last, ...`, are those of all the codes, which the programs share. */
+bool ink_program_all_codes(const uint32_t* ranges, size_t num_ranges);
+
+/**
+ * The set `i` of `prog` has the `num_ranges` ranges at `*ranges`, which the
+ * caller has written there; `*ranges` goes past them unless they are shared.
+ */
+void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, uint32_t** ranges);
+
+/** Whether an instruction, an NFA or the needle of the prefilter reads the string `str`, apart from the head. */
+bool ink_program_str_read_apart_from_head(
+  const ink_insn_t* insns,
+  size_t num_insns,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_prefilter_t* prefilter,
+  uint32_t str
+);
+
+#define INK_PROGRAM_KEPT_FOLDS 8
+
+/**
+ * Counts the case folding `i` in `num_own_folds`, keeping its shared ASCII in
+ * `kept` if `i` is below `INK_PROGRAM_KEPT_FOLDS`; false if it is not valid.
+ */
+bool ink_program_count_fold(
+  const nk_encoding_t* enc,
+  const ink_fold_t* fold,
+  size_t i,
+  const uint32_t** kept,
+  ink_program_body_counts_t* counts
+);
+
+/** Sets the ASCII of the case foldings of `prog`, whose modes the caller has written, with `kept` of their counts. */
+void ink_program_body_put_folds(
+  ink_program_body_t* prog,
+  const ink_program_body_layout_t* layout,
+  const uint32_t* const* kept
+);
+
+/**
+ * Makes the program of the automata of the absence operators of `prog`, whose
+ * absences, strings and sets the caller has written, before its finish.
+ */
+nk_error_t ink_program_body_absences(
+  ink_program_body_t* prog,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_alphabet_t* alphabet,
+  bool compiled
+);
+
 /** As `ink_program_new_with_tail` of a desc of these settings, of `body`, which it takes over; frees `body` if it
  * fails. */
 nk_error_t ink_program_of_body(
