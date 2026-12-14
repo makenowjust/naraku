@@ -153,6 +153,8 @@ module Kikyo
     end
 
     def type(out, type)
+      return if type.is_a?(Types::Enum) && type.extern
+
       out.line
       case type
       when Types::Enum

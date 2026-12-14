@@ -4,19 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../engine/generated/insns.h"
-
-// The Lowering has the opcodes of the engine in order, but not the internal
-// ones, which are checked against themselves.
-#define INK_LOWERING_OPCODE_SEARCH_NEXT INK_OP_SEARCH_NEXT
-#define INK_LOWERING_OPCODE_NO_MATCH INK_OP_NO_MATCH
-#define INK_LOWERING_OPCODE_RUN_BACK INK_OP_RUN_BACK
-#define CHECK_OPCODE(NAME, name, n, units, k0, k1, k2, s0, s1, s2) \
-  typedef char lowering_opcode_##name##_check_t[(int)INK_LOWERING_OPCODE_##NAME == (int)INK_OP_##NAME ? 1 : -1];
-INK_INSNS(CHECK_OPCODE)
-#undef CHECK_OPCODE
-typedef char lowering_opcode_count_check_t[(int)INK_LOWERING_OPCODE_RETURN + 1 == (int)INK_OP_COUNT ? 1 : -1];
-
 #define CHECK_MEMO_DEP(NAME) \
   typedef char memo_dep_##NAME##_check_t[INK_MEMO_LOCATIONS_##NAME == (uint32_t)INK_MEMO_DEP_##NAME ? 1 : -1];
 CHECK_MEMO_DEP(COUNT)

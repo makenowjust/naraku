@@ -6,7 +6,7 @@ module Naraku
     # locations of the program.
     class Lowering # :nodoc:
       # @rbs!
-      #   # In the order of `ink_opcode_t`.
+      #   %a{kikyo:c_enum: ink_opcode_t}
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
       #               | :any | :any_but_newline | :grapheme_cluster | :str_fold | :str_back | :set_back | :any_back
       #               | :any_but_newline_back | :grapheme_cluster_back | :str_fold_back | :begin_line | :end_line

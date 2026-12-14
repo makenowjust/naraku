@@ -14,6 +14,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/insns.h>
 #include <naraku/internal/jump.h>
 #include <naraku/internal/syntax.h>
 #include <naraku/syntax.h>

@@ -42,7 +42,9 @@ module Kikyo
     VOID = Simple.new(:void, 'void')
     C_ERROR = Simple.new(:'Naraku::C::Error', 'nk_error_t')
 
-    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc) do
+    # `extern`: of an enum of the C API (`%a{kikyo:c_enum: X_t}`), which Kikyo does not write.
+    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc, :extern) do
+      def initialize(extern: false, **) = super
       def to_s = name.to_s
       def constant(symbol) = "#{prefix}_#{symbol.to_s.upcase}"
     end

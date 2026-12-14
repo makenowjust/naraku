@@ -101,7 +101,7 @@ module GeneratedRules
         generator: g::UnicodeTables.method(:upper_or_title), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
         inputs: unicode_versions
       },
-      generated_source('src/engine', 'insns.h') => {
+      'include/naraku/internal/insns.h' => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
       CompilerTranslation::HEADER => {

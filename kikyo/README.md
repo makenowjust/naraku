@@ -46,7 +46,7 @@ A method, constant or class of `# @rbs skip` is Ruby only, and a translated meth
 The available types are:
 
 - `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
-- an enum, `type kind = :ranges | :strings`;
+- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `%a{kikyo:c_enum: X_t}` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;

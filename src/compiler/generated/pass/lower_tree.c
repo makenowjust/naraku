@@ -145,7 +145,7 @@ static void ink_tree_lowering_emit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_lowering_opcode_t op,
+  ink_opcode_t op,
   uint32_t a,
   uint32_t b,
   uint32_t c
@@ -154,7 +154,7 @@ static void ink_tree_lowering_emit_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_lowering_opcode_t op,
+  ink_opcode_t op,
   uint32_t a,
   uint32_t b,
   uint32_t c
@@ -1932,7 +1932,7 @@ ink_tree_lowering_place(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_l
   }
   INK_ASSERT(self->insns->len != SIZE_MAX);
   self->memo_insn = self->insns->len;
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
 }
 
 static size_t
@@ -1999,7 +1999,7 @@ static void ink_tree_lowering_begin_subroutine(
   );
   size_t entry = ink_tree_lowering_new_point(compiler, arena, self, new_frame, false);
   ink_usize_array_push(compiler, arena, &self->subroutine_entries, entry);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
   ink_usize_array_push(compiler, arena, &self->pending, entry);
 }
 
@@ -2038,7 +2038,7 @@ static size_t ink_tree_lowering_call_subroutine(
   self->subroutine_calls.items[index] = self->subroutine_calls.items[index] + 1;
   size_t after = ink_tree_lowering_new_point(compiler, arena, self, nxt, !self->frames.items[nxt].sure);
   ink_tree_lowering_flush_strs(compiler, arena, self);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_CALL, 0, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_CALL, 0, 0, 0);
   ink_tree_lowering_label_operand(
     compiler,
     arena,
@@ -2136,7 +2136,7 @@ static void ink_tree_lowering_emit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_lowering_opcode_t op,
+  ink_opcode_t op,
   uint32_t a,
   uint32_t b,
   uint32_t c
@@ -2152,7 +2152,7 @@ static void ink_tree_lowering_emit_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_lowering_opcode_t op,
+  ink_opcode_t op,
   uint32_t a,
   uint32_t b,
   uint32_t c
@@ -2175,7 +2175,7 @@ static void ink_tree_lowering_flush_strs(ink_compiler_t* compiler, ink_arena_t* 
   }
   ink_u8_array_array_clear(compiler, &self->strs);
   INK_ASSERT(str <= UINT32_MAX);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_STR, (uint32_t)str, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_STR, (uint32_t)str, 0, 0);
 }
 
 static size_t ink_tree_lowering_joined_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self) {
@@ -2254,7 +2254,7 @@ static size_t ink_tree_lowering_start_of(ink_tree_lowering_t* self, ink_tree_low
 
 static void
 ink_tree_lowering_jump(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point) {
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_JUMP, 0, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_JUMP, 0, 0, 0);
   ink_tree_lowering_label_operand(
     compiler,
     arena,
@@ -2280,7 +2280,7 @@ static void ink_tree_lowering_read_str(
     size_t str = ink_ir_str(compiler, arena, self->ir, bytes);
     size_t value = str;
     INK_ASSERT(value <= UINT32_MAX);
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_STR_BACK, (uint32_t)value, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_STR_BACK, (uint32_t)value, 0, 0);
   }
 }
 
@@ -2293,15 +2293,7 @@ static void ink_tree_lowering_read_set(
 ) {
   size_t set = ink_ir_set(compiler, arena, self->ir, ranges);
   INK_ASSERT(set <= UINT32_MAX);
-  ink_tree_lowering_emit_op(
-    compiler,
-    arena,
-    self,
-    forward ? INK_LOWERING_OPCODE_SET : INK_LOWERING_OPCODE_SET_BACK,
-    (uint32_t)set,
-    0,
-    0
-  );
+  ink_tree_lowering_emit_op(compiler, arena, self, forward ? INK_OP_SET : INK_OP_SET_BACK, (uint32_t)set, 0, 0);
 }
 
 static void ink_tree_lowering_read_fold_str(
@@ -2326,7 +2318,7 @@ static void ink_tree_lowering_read_fold_str(
     compiler,
     arena,
     self,
-    forward ? INK_LOWERING_OPCODE_STR_FOLD : INK_LOWERING_OPCODE_STR_FOLD_BACK,
+    forward ? INK_OP_STR_FOLD : INK_OP_STR_FOLD_BACK,
     (uint32_t)fold_str,
     (uint32_t)fold,
     0
@@ -2385,7 +2377,7 @@ ink_tree_lowering_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
         compiler,
         arena,
         self,
-        forward ? INK_LOWERING_OPCODE_CAPTURE_END : INK_LOWERING_OPCODE_CAPTURE_END_BACK,
+        forward ? INK_OP_CAPTURE_END : INK_OP_CAPTURE_END_BACK,
         task.as.end_capture.group,
         0,
         0
@@ -2394,42 +2386,18 @@ ink_tree_lowering_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
       return nxt;
     case INK_TREE_LOWERING_TASK_END_ATOMIC:
       INK_ASSERT(task.as.end_atomic.atomic <= UINT32_MAX);
-      ink_tree_lowering_emit_op(
-        compiler,
-        arena,
-        self,
-        INK_LOWERING_OPCODE_ATOMIC_END,
-        (uint32_t)task.as.end_atomic.atomic,
-        0,
-        0
-      );
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_ATOMIC_END, (uint32_t)task.as.end_atomic.atomic, 0, 0);
       INK_ASSERT(nxt != SIZE_MAX);
       return nxt;
     case INK_TREE_LOWERING_TASK_END_LOOK:
       INK_ASSERT(task.as.end_look.look <= UINT32_MAX);
-      ink_tree_lowering_emit_op(
-        compiler,
-        arena,
-        self,
-        INK_LOWERING_OPCODE_LOOK_END,
-        (uint32_t)task.as.end_look.look,
-        0,
-        0
-      );
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_LOOK_END, (uint32_t)task.as.end_look.look, 0, 0);
       INK_ASSERT(nxt != SIZE_MAX);
       return nxt;
     case INK_TREE_LOWERING_TASK_END_NEG_LOOK:
       ink_tree_lowering_flush_strs(compiler, arena, self);
       INK_ASSERT(task.as.end_neg_look.look <= UINT32_MAX);
-      ink_tree_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_LOWERING_OPCODE_NEG_LOOK_END,
-        (uint32_t)task.as.end_neg_look.look,
-        0,
-        0
-      );
+      ink_tree_lowering_emit(compiler, arena, self, INK_OP_NEG_LOOK_END, (uint32_t)task.as.end_neg_look.look, 0, 0);
       return SIZE_MAX;
     case INK_TREE_LOWERING_TASK_GOTO:
       return ink_tree_lowering_goto(compiler, arena, self, task.as.goto_.point);
@@ -2485,11 +2453,11 @@ ink_tree_lowering_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
     }
     case INK_TREE_LOWERING_TASK_RETURN:
       ink_tree_lowering_flush_strs(compiler, arena, self);
-      ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_RETURN, 0, 0, 0);
+      ink_tree_lowering_emit(compiler, arena, self, INK_OP_RETURN, 0, 0, 0);
       return SIZE_MAX;
     default:
       ink_tree_lowering_flush_strs(compiler, arena, self);
-      ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MATCH, 0, 0, 0);
+      ink_tree_lowering_emit(compiler, arena, self, INK_OP_MATCH, 0, 0, 0);
       return SIZE_MAX;
   }
 }
@@ -2540,21 +2508,13 @@ static size_t ink_tree_lowering_build(
       return nxt;
     case NK_NODE_TYPE_DOT:
       if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
-        ink_tree_lowering_emit_op(
-          compiler,
-          arena,
-          self,
-          forward ? INK_LOWERING_OPCODE_ANY : INK_LOWERING_OPCODE_ANY_BACK,
-          0,
-          0,
-          0
-        );
+        ink_tree_lowering_emit_op(compiler, arena, self, forward ? INK_OP_ANY : INK_OP_ANY_BACK, 0, 0, 0);
       } else {
         ink_tree_lowering_emit_op(
           compiler,
           arena,
           self,
-          forward ? INK_LOWERING_OPCODE_ANY_BUT_NEWLINE : INK_LOWERING_OPCODE_ANY_BUT_NEWLINE_BACK,
+          forward ? INK_OP_ANY_BUT_NEWLINE : INK_OP_ANY_BUT_NEWLINE_BACK,
           0,
           0,
           0
@@ -2567,7 +2527,7 @@ static size_t ink_tree_lowering_build(
         compiler,
         arena,
         self,
-        forward ? INK_LOWERING_OPCODE_GRAPHEME_CLUSTER : INK_LOWERING_OPCODE_GRAPHEME_CLUSTER_BACK,
+        forward ? INK_OP_GRAPHEME_CLUSTER : INK_OP_GRAPHEME_CLUSTER_BACK,
         node->charset_mode,
         0,
         0
@@ -2654,7 +2614,7 @@ static size_t ink_tree_lowering_build(
       return value_7;
     }
     case NK_NODE_TYPE_KEEP:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_KEEP, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_KEEP, 0, 0, 0);
       INK_ASSERT(nxt != SIZE_MAX);
       return nxt;
     case NK_NODE_TYPE_CONCAT:
@@ -2780,7 +2740,7 @@ static size_t ink_tree_lowering_begin_atomic(
 ) {
   size_t atomic = ink_ir_new_atomic(self->ir);
   INK_ASSERT(atomic <= UINT32_MAX);
-  ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_ATOMIC_BEGIN, (uint32_t)atomic, 0, 0);
+  ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_ATOMIC_BEGIN, (uint32_t)atomic, 0, 0);
   return ink_tree_lowering_new_frame(
     compiler,
     arena,
@@ -2804,7 +2764,7 @@ static size_t ink_tree_lowering_build_capture(
   uint32_t num = self->nodes->items[i].capture_num;
   size_t after = nxt;
   if (num > 0) {
-    ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_CAPTURE_BEGIN, num, 0, 0);
+    ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_CAPTURE_BEGIN, num, 0, 0);
     after = ink_tree_lowering_new_frame(
       compiler,
       arena,
@@ -2862,22 +2822,24 @@ static void ink_tree_lowering_build_back_ref(
           .locale = node->case_fold.locale,
         }
       );
-      ink_lowering_opcode_t value = INK_LOWERING_OPCODE_MATCH;
-      if (forward) {
-        value = INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD;
-      } else {
-        value = INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD_BACK;
-      }
       INK_ASSERT(groups <= UINT32_MAX);
       INK_ASSERT(fold <= UINT32_MAX);
-      ink_tree_lowering_emit_op(compiler, arena, self, value, (uint32_t)groups, (uint32_t)fold, level);
+      ink_tree_lowering_emit_op(
+        compiler,
+        arena,
+        self,
+        forward ? INK_OP_BACK_REF_LEVEL_FOLD : INK_OP_BACK_REF_LEVEL_FOLD_BACK,
+        (uint32_t)groups,
+        (uint32_t)fold,
+        level
+      );
     } else {
       INK_ASSERT(groups <= UINT32_MAX);
       ink_tree_lowering_emit_op(
         compiler,
         arena,
         self,
-        forward ? INK_LOWERING_OPCODE_BACK_REF_LEVEL : INK_LOWERING_OPCODE_BACK_REF_LEVEL_BACK,
+        forward ? INK_OP_BACK_REF_LEVEL : INK_OP_BACK_REF_LEVEL_BACK,
         (uint32_t)groups,
         level,
         0
@@ -2900,7 +2862,7 @@ static void ink_tree_lowering_build_back_ref(
       compiler,
       arena,
       self,
-      forward ? INK_LOWERING_OPCODE_BACK_REF_FOLD : INK_LOWERING_OPCODE_BACK_REF_FOLD_BACK,
+      forward ? INK_OP_BACK_REF_FOLD : INK_OP_BACK_REF_FOLD_BACK,
       (uint32_t)groups,
       (uint32_t)fold,
       0
@@ -2911,7 +2873,7 @@ static void ink_tree_lowering_build_back_ref(
       compiler,
       arena,
       self,
-      forward ? INK_LOWERING_OPCODE_BACK_REF : INK_LOWERING_OPCODE_BACK_REF_BACK,
+      forward ? INK_OP_BACK_REF : INK_OP_BACK_REF_BACK,
       (uint32_t)groups,
       0,
       0
@@ -2947,22 +2909,22 @@ static size_t ink_tree_lowering_build_assertion(
   const ink_flat_node_t* node = &self->nodes->items[i];
   switch (node->assertion_type) {
     case NK_ASSERTION_TYPE_BEGIN_OF_LINE:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_BEGIN_LINE, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_BEGIN_LINE, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_END_OF_LINE:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_END_LINE, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_END_LINE, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_BEGIN_OF_STRING:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_BEGIN_STRING, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_BEGIN_STRING, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_END_OF_STRING_STRICT:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_END_STRING, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_END_STRING, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_END_OF_STRING_LOOSE:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_END_STRING_LOOSE, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_END_STRING_LOOSE, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_BEGIN_OF_MATCHING:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_BEGIN_MATCHING, 0, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_BEGIN_MATCHING, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
@@ -2975,29 +2937,21 @@ static size_t ink_tree_lowering_build_assertion(
         (node->flags & INK_FLAT_NODE_FLAG_IS_ASCII_ONLY) != 0
       );
       size_t word = ink_ir_set(compiler, arena, self->ir, word_2);
-      ink_lowering_opcode_t value = INK_LOWERING_OPCODE_MATCH;
+      ink_opcode_t value = INK_OP_MATCH;
       if (node->assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {
-        value = INK_LOWERING_OPCODE_WORD_BOUNDARY;
+        value = INK_OP_WORD_BOUNDARY;
       } else {
-        value = INK_LOWERING_OPCODE_NOT_WORD_BOUNDARY;
+        value = INK_OP_NOT_WORD_BOUNDARY;
       }
       INK_ASSERT(word <= UINT32_MAX);
       ink_tree_lowering_emit_op(compiler, arena, self, value, (uint32_t)word, 0, 0);
       break;
     }
     case NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_GRAPHEME_BOUNDARY, node->charset_mode, 0, 0);
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_GRAPHEME_BOUNDARY, node->charset_mode, 0, 0);
       break;
     case NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY:
-      ink_tree_lowering_emit_op(
-        compiler,
-        arena,
-        self,
-        INK_LOWERING_OPCODE_NOT_GRAPHEME_BOUNDARY,
-        node->charset_mode,
-        0,
-        0
-      );
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_NOT_GRAPHEME_BOUNDARY, node->charset_mode, 0, 0);
       break;
     case NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD:
       return ink_tree_lowering_build_lookaround(compiler, arena, self, i, true, true, nxt, back);
@@ -3039,7 +2993,7 @@ static size_t ink_tree_lowering_build_lookaround(
       size_t str = ink_ir_str(compiler, arena, self->ir, peek);
       size_t value = str;
       INK_ASSERT(value <= UINT32_MAX);
-      ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_PEEK, (uint32_t)value, 0, 0);
+      ink_tree_lowering_emit(compiler, arena, self, INK_OP_PEEK, (uint32_t)value, 0, 0);
     }
     INK_ASSERT(nxt != SIZE_MAX);
     return nxt;
@@ -3048,7 +3002,7 @@ static size_t ink_tree_lowering_build_lookaround(
   bool inner_back = back || !look_forward;
   if (positive) {
     INK_ASSERT(look <= UINT32_MAX);
-    ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_LOOK_BEGIN, (uint32_t)look, 0, 0);
+    ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_LOOK_BEGIN, (uint32_t)look, 0, 0);
     after = ink_tree_lowering_new_frame(
       compiler,
       arena,
@@ -3107,7 +3061,7 @@ static size_t ink_tree_lowering_build_lookaround(
   after = ink_tree_lowering_new_point(compiler, arena, self, nxt, false);
   ink_tree_lowering_flush_strs(compiler, arena, self);
   INK_ASSERT(look <= UINT32_MAX);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_NEG_LOOK_BEGIN, (uint32_t)look, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_NEG_LOOK_BEGIN, (uint32_t)look, 0, 0);
   ink_tree_lowering_label_operand(
     compiler,
     arena,
@@ -3139,7 +3093,7 @@ static size_t ink_tree_lowering_push_ways(
   }
   if (ways->len == 0) {
     ink_tree_lowering_flush_strs(compiler, arena, self);
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_FAIL, 0, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_FAIL, 0, 0, 0);
     return SIZE_MAX;
   }
   size_t join = ink_tree_lowering_new_point(compiler, arena, self, nxt, !self->frames.items[nxt].sure);
@@ -3308,15 +3262,7 @@ static size_t ink_tree_lowering_loop_peek(
   size_t peek_str_in = ink_lowering_peek_str_in(compiler, arena, self->ir, table);
   size_t value = peek_str_in;
   INK_ASSERT(value <= UINT32_MAX);
-  ink_tree_lowering_emit(
-    compiler,
-    arena,
-    self,
-    INK_LOWERING_OPCODE_LOOP_PEEK,
-    (uint32_t)value,
-    0,
-    INK_LOWERING_NO_MEMO
-  );
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_LOWERING_NO_MEMO);
   ink_tree_lowering_label_operand(
     compiler,
     arena,
@@ -3366,11 +3312,11 @@ static void ink_tree_lowering_choose(
     );
   }
   if (table == SIZE_MAX) {
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_PUSH, 0, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_PUSH, 0, 0, 0);
     ink_tree_lowering_label_operand(compiler, arena, self, 1, target);
   } else {
     INK_ASSERT(table <= UINT32_MAX);
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_SPLIT_PEEK, (uint32_t)table, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_SPLIT_PEEK, (uint32_t)table, 0, 0);
     ink_tree_lowering_label_operand(compiler, arena, self, 2, target);
   }
 }
@@ -3384,7 +3330,7 @@ static void ink_tree_lowering_emit_stubs(ink_compiler_t* compiler, ink_arena_t* 
     ink_first_bytes_byte_set_array_t* rest = stub.rest;
     ink_usize_array_push(compiler, arena, &self->stub_starts, self->num_units);
     ink_tree_lowering_choose(compiler, arena, self, targets, from, rest);
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_JUMP, 0, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_JUMP, 0, 0, 0);
     ink_tree_lowering_label_operand(
       compiler,
       arena,
@@ -3702,7 +3648,7 @@ static size_t ink_tree_lowering_counted_repeat(
   ink_usize_array_push(compiler, arena, &self->repeat_exit_points, 0);
   if (checks_empty || !(min == 0) || max != UINT64_MAX) {
     INK_ASSERT(repeat <= UINT32_MAX);
-    ink_tree_lowering_emit_op(compiler, arena, self, INK_LOWERING_OPCODE_REPEAT_INIT, (uint32_t)repeat, 0, 0);
+    ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_REPEAT_INIT, (uint32_t)repeat, 0, 0);
   }
   size_t incoming = 1;
   if (max != UINT64_MAX && (uint32_t)max > min) {
@@ -3789,7 +3735,7 @@ static size_t ink_tree_lowering_enter_char_loop(
     compiler,
     arena,
     self,
-    INK_LOWERING_OPCODE_LOOP_SET,
+    INK_OP_LOOP_SET,
     (uint32_t)char_set,
     (uint32_t)value,
     INK_LOWERING_NO_MEMO
@@ -3818,15 +3764,7 @@ static size_t ink_tree_lowering_enter_loop_head(
     size_t peek_str_in = ink_lowering_peek_str_in(compiler, arena, self->ir, table);
     size_t value = peek_str_in;
     INK_ASSERT(value <= UINT32_MAX);
-    ink_tree_lowering_emit(
-      compiler,
-      arena,
-      self,
-      INK_LOWERING_OPCODE_LOOP_PEEK,
-      (uint32_t)value,
-      0,
-      INK_LOWERING_NO_MEMO
-    );
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_LOWERING_NO_MEMO);
     ink_tree_lowering_label_operand(
       compiler,
       arena,
@@ -3835,7 +3773,7 @@ static size_t ink_tree_lowering_enter_loop_head(
       (ink_tree_lowering_label_t){.kind = INK_TREE_LOWERING_LABEL_KIND_THROUGH, .index = loop->body}
     );
   } else {
-    ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+    ink_tree_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
     ink_first_bytes_byte_set_array_t* rest = ink_first_bytes_byte_set_array_new(compiler, arena);
     if (!loop->backward) {
       rest = ink_first_bytes_byte_set_array_new(compiler, arena);
@@ -3868,14 +3806,14 @@ static size_t ink_tree_lowering_enter_repeat_head(
     compiler,
     arena,
     self,
-    loop->greedy ? INK_LOWERING_OPCODE_REPEAT_GREEDY : INK_LOWERING_OPCODE_REPEAT_LAZY,
+    loop->greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_LAZY,
     (uint32_t)repeat,
     INK_LOWERING_NO_MEMO,
     0
   );
   self->repeat_exit_points.items[repeat] = loop->exit;
   INK_ASSERT(repeat <= UINT32_MAX);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_LOOP_ENTER, (uint32_t)repeat, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_LOOP_ENTER, (uint32_t)repeat, 0, 0);
   ink_usize_array_push(compiler, arena, &self->pending, loop->exit);
   return ink_tree_lowering_enter(compiler, arena, self, loop->body);
 }
@@ -3889,7 +3827,7 @@ static size_t ink_tree_lowering_repeat_end(
 ) {
   ink_tree_lowering_flush_strs(compiler, arena, self);
   INK_ASSERT(repeat <= UINT32_MAX);
-  ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_REPEAT_END, (uint32_t)repeat, 0, 0);
+  ink_tree_lowering_emit(compiler, arena, self, INK_OP_REPEAT_END, (uint32_t)repeat, 0, 0);
   ink_tree_lowering_label_operand(
     compiler,
     arena,

@@ -6,7 +6,7 @@
 #include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
 
-#include "generated/insns.h"
+#include <naraku/internal/insns.h>
 
 #include <string.h>
 

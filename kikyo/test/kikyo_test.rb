@@ -611,6 +611,36 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'ink_u8_array_t* buf = ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
   end
 
+  def test_enums_of_the_enums_of_the_c_api
+    declarations = <<~RUBY
+      # @rbs!
+      #   %a{kikyo:c_enum: ink_opcode_t}
+      #   type op = :match | :jump | :push
+    RUBY
+    header, c = translate(<<~RUBY, declarations:)
+      #: (bool back) -> op
+      def op(back) = back ? :jump : :push
+
+      #: (op x) -> bool
+      def jump?(x) = x == :jump
+    RUBY
+    refute_includes header, 'typedef enum'
+    assert_includes header, "ink_opcode_t ink_sample_op(bool back);\n"
+    assert_includes c, 'return back ? INK_OP_JUMP : INK_OP_PUSH;'
+    assert_includes c, 'return x == INK_OP_JUMP;'
+    error = assert_raises(Kikyo::Error) do
+      translate("#: () -> op\ndef op = :jump\n", declarations: declarations.sub(':push', ':pop'))
+    end
+    assert_includes error.message, ':pop of Naraku::Compiler::Sample::op has no enumerator INK_OP_POP of ink_opcode_t'
+
+    fixture = "\n# @rbs %a{kikyo:c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx}\nmodule Fixture\nend\n"
+    _, c = translate(<<~RUBY, declarations: declarations + fixture)
+      #: (op x) -> usize
+      def units(x) = Fixture.units(Fixture.inverse(x)) + Fixture.units(:jump)
+    RUBY
+    assert_includes c, 'return fx_units(fx_inverse(x)) + fx_units(INK_OP_JUMP);'
+  end
+
   def test_integer_types_of_the_enums_of_the_c_api
     _, c = translate(<<~RUBY)
       #: (Internal::flat_node_t node) -> bool
