@@ -14782,10 +14782,9 @@ void ink_tree_lowering_analyze_nodes(
  * The most items that `lower` writes, of each node for each time that it
  * is built, inline, unrolled and in the subroutines of the groups around
  * it: units, a string of 257 bytes for each choice and a lookahead of a
- * byte, the bytes of the literals, and the ranges of a set four times,
- * as itself, in a union, in a loop of a character and in another union.
- * Each string and set is of an instruction, and the prefilter adds a
- * string.
+ * byte, the strings and the bytes of the literals, the sets, and the
+ * ranges of a set four times, as itself, in a union, in a loop of a
+ * character and in another union; and a string of the prefilter.
  */
 ink_tree_lowering_bounds_t
 ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
@@ -14803,10 +14802,27 @@ size_t ink_tree_lowering_node_units(
 
 /**
  * The most choices of a build of the node `i` that read a table of the
- * first bytes, and its lookahead of a byte.
+ * first bytes, and its lookahead of a byte. The choices of the ways of
+ * the strings of a class are at most two of each string, as the branches
+ * of their trie to more strings and to its end, and one of each code of
+ * a string read by its case folding.
  */
 size_t
 ink_tree_lowering_node_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+
+/**
+ * The most strings that a build of the node `i` reads but the tables of
+ * its choices: those of a literal, and those of a class, at most one of
+ * each choice and of each end of its strings.
+ */
+size_t ink_tree_lowering_node_strs(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+
+/**
+ * The most sets that a build of the node `i` reads: its own, that of a
+ * loop of a character or a union, and those of the codes of a class
+ * read by their case folding.
+ */
+size_t ink_tree_lowering_node_sets(ink_tree_lowering_t* self, size_t i);
 
 /**
  * The most bytes of the strings that a build of the node `i` reads.

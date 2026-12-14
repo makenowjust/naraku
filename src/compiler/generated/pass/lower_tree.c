@@ -659,7 +659,9 @@ ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_
   size_t times = 1;
   size_t groups = 0;
   size_t units = 2;
+  size_t strs = 2;
   size_t bytes = INK_TREE_REWRITES_INK_PEEK_SIZE;
+  size_t sets = 1;
   size_t ranges = 4;
   for (size_t i = 0; i < self->nodes->len; i++) {
     const ink_flat_node_t* node = &self->nodes->items[i];
@@ -701,26 +703,36 @@ ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_
     size_t value_2 = value * builds;
     INK_ASSERT(units <= SIZE_MAX - value_2);
     units = units + value_2;
-    size_t node_choices = ink_tree_lowering_node_choices(compiler, arena, self, i);
-    size_t value_3 = node_choices;
-    INK_ASSERT(value_3 == 0 || INK_TREE_REWRITES_INK_PEEK_SIZE <= SIZE_MAX / value_3);
+    size_t choices = ink_tree_lowering_node_choices(compiler, arena, self, i);
+    size_t node_strs = ink_tree_lowering_node_strs(compiler, arena, self, i);
+    size_t value_3 = node_strs;
+    INK_ASSERT(choices <= SIZE_MAX - value_3);
+    size_t value_4 = choices + value_3;
+    INK_ASSERT(builds == 0 || value_4 <= SIZE_MAX / builds);
+    size_t value_5 = value_4 * builds;
+    INK_ASSERT(strs <= SIZE_MAX - value_5);
+    strs = strs + value_5;
+    INK_ASSERT(choices == 0 || INK_TREE_REWRITES_INK_PEEK_SIZE <= SIZE_MAX / choices);
     size_t node_bytes = ink_tree_lowering_node_bytes(compiler, arena, self, i);
-    size_t value_4 = INK_TREE_REWRITES_INK_PEEK_SIZE * value_3;
-    size_t value_5 = node_bytes;
-    INK_ASSERT(value_4 <= SIZE_MAX - value_5);
-    size_t value_6 = value_4 + value_5;
-    INK_ASSERT(builds == 0 || value_6 <= SIZE_MAX / builds);
-    size_t value_7 = value_6 * builds;
-    INK_ASSERT(bytes <= SIZE_MAX - value_7);
-    bytes = bytes + value_7;
-    size_t node_ranges = ink_tree_lowering_node_ranges(compiler, arena, self, i);
-    size_t value_8 = node_ranges;
-    INK_ASSERT(value_8 <= SIZE_MAX / 8);
-    size_t value_9 = 8 * value_8;
+    size_t value_6 = node_bytes;
+    INK_ASSERT(INK_TREE_REWRITES_INK_PEEK_SIZE * choices <= SIZE_MAX - value_6);
+    size_t value_7 = INK_TREE_REWRITES_INK_PEEK_SIZE * choices + value_6;
+    INK_ASSERT(builds == 0 || value_7 <= SIZE_MAX / builds);
+    size_t value_8 = value_7 * builds;
+    INK_ASSERT(bytes <= SIZE_MAX - value_8);
+    bytes = bytes + value_8;
+    size_t value_9 = ink_tree_lowering_node_sets(self, i);
     INK_ASSERT(builds == 0 || value_9 <= SIZE_MAX / builds);
-    size_t value_10 = value_9 * builds;
-    INK_ASSERT(ranges <= SIZE_MAX - value_10);
-    ranges = ranges + value_10;
+    INK_ASSERT(sets <= SIZE_MAX - value_9 * builds);
+    sets += value_9 * builds;
+    size_t node_ranges = ink_tree_lowering_node_ranges(compiler, arena, self, i);
+    size_t value_10 = node_ranges;
+    INK_ASSERT(value_10 <= SIZE_MAX / 8);
+    size_t value_11 = 8 * value_10;
+    INK_ASSERT(builds == 0 || value_11 <= SIZE_MAX / builds);
+    size_t value_12 = value_11 * builds;
+    INK_ASSERT(ranges <= SIZE_MAX - value_12);
+    ranges = ranges + value_12;
     ink_usize_array_push(compiler, scratch, ends, node->subtree_end);
     ink_usize_array_push(compiler, scratch, saved_times, times);
     ink_bool_array_push(compiler, scratch, captures, capture);
@@ -731,15 +743,7 @@ ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_
       times *= ink_tree_lowering_builds_of_child(self, i);
     }
   }
-  INK_ASSERT(units <= SIZE_MAX - 2);
-  INK_ASSERT(units <= SIZE_MAX - 1);
-  returned = (ink_tree_lowering_bounds_t){
-    .units = units,
-    .strs = units + 2,
-    .bytes = bytes,
-    .sets = units + 1,
-    .ranges = ranges,
-  };
+  returned = (ink_tree_lowering_bounds_t){.units = units, .strs = strs, .bytes = bytes, .sets = sets, .ranges = ranges};
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
@@ -760,12 +764,10 @@ size_t ink_tree_lowering_node_units(
     case NK_NODE_TYPE_CHAR_CLASS:
     {
       size_t value = ink_tree_lowering_sequence_codes(self, i);
-      INK_ASSERT(value == 0 || NK_SCHEME_MAX_CHAR_LEN <= SIZE_MAX / value);
-      size_t value_2 = NK_SCHEME_MAX_CHAR_LEN * value;
-      INK_ASSERT(value_2 <= SIZE_MAX - 2);
-      size_t value_3 = value_2 + 2;
-      INK_ASSERT(value_3 <= SIZE_MAX / 8);
-      return 8 * value_3;
+      INK_ASSERT(value <= SIZE_MAX - 2);
+      size_t value_2 = value + 2;
+      INK_ASSERT(value_2 <= SIZE_MAX / 8);
+      return 8 * value_2;
     }
     case NK_NODE_TYPE_NEWLINE:
       return 10;
@@ -776,11 +778,11 @@ size_t ink_tree_lowering_node_units(
       return 3;
     case NK_NODE_TYPE_QUANTIFIER:
     {
-      size_t value_4 = ink_tree_lowering_optionals_of(self, i);
-      INK_ASSERT(value_4 <= SIZE_MAX / 3);
-      size_t value_5 = 3 * value_4;
-      INK_ASSERT(8 <= SIZE_MAX - value_5);
-      return 8 + value_5;
+      size_t value_3 = ink_tree_lowering_optionals_of(self, i);
+      INK_ASSERT(value_3 <= SIZE_MAX / 3);
+      size_t value_4 = 3 * value_3;
+      INK_ASSERT(8 <= SIZE_MAX - value_4);
+      return 8 + value_4;
     }
     case NK_NODE_TYPE_CAPTURE:
       return calls ? 6 : 2;
@@ -804,28 +806,71 @@ ink_tree_lowering_node_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
     {
+      INK_ASSERT(self->sequences.items[i]->len <= SIZE_MAX / 2);
       size_t value = ink_tree_lowering_sequence_codes(self, i);
-      INK_ASSERT(value == 0 || NK_SCHEME_MAX_CHAR_LEN <= SIZE_MAX / value);
-      size_t value_2 = NK_SCHEME_MAX_CHAR_LEN * value;
+      INK_ASSERT(value <= SIZE_MAX - 2 * self->sequences.items[i]->len);
+      size_t value_2 = value + 2 * self->sequences.items[i]->len;
       INK_ASSERT(value_2 <= SIZE_MAX - 2);
-      size_t value_3 = value_2 + 2;
-      INK_ASSERT(value_3 <= SIZE_MAX / 2);
-      return 2 * value_3;
+      return value_2 + 2;
     }
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_ASSERTION:
       return 2;
     case NK_NODE_TYPE_QUANTIFIER:
     {
-      size_t value_4 = ink_tree_lowering_optionals_of(self, i);
-      INK_ASSERT(2 <= SIZE_MAX - value_4);
-      return 2 + value_4;
+      size_t value_3 = ink_tree_lowering_optionals_of(self, i);
+      INK_ASSERT(2 <= SIZE_MAX - value_3);
+      return 2 + value_3;
     }
     case NK_NODE_TYPE_ALT:
       ink_tree_lowering_collect_children(compiler, arena, self, i);
       return self->children.len;
     default:
       return 0;
+  }
+}
+
+size_t ink_tree_lowering_node_strs(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i) {
+  const ink_flat_node_t* node = &self->nodes->items[i];
+  switch (node->type) {
+    case NK_NODE_TYPE_LITERAL:
+    case NK_NODE_TYPE_CHAR_NAME:
+      return ink_max_usize(1, self->literal_parts.items[i]->len);
+    case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_CHAR_CLASS:
+    {
+      size_t node_choices = ink_tree_lowering_node_choices(compiler, arena, self, i);
+      size_t value = node_choices;
+      INK_ASSERT(value <= SIZE_MAX - self->sequences.items[i]->len);
+      return value + self->sequences.items[i]->len;
+    }
+    case NK_NODE_TYPE_NEWLINE:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+size_t ink_tree_lowering_node_sets(ink_tree_lowering_t* self, size_t i) {
+  switch (self->nodes->items[i].type) {
+    case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_CHAR_CLASS:
+    {
+      size_t value = ink_tree_lowering_sequence_codes(self, i);
+      INK_ASSERT(2 <= SIZE_MAX - value);
+      return 2 + value;
+    }
+    case NK_NODE_TYPE_GROUP:
+    case NK_NODE_TYPE_CONCAT:
+    case NK_NODE_TYPE_CAPTURE:
+    case NK_NODE_TYPE_ATOMIC:
+    case NK_NODE_TYPE_KEEP:
+    case NK_NODE_TYPE_BACK_REF:
+    case NK_NODE_TYPE_CALL:
+    case NK_NODE_TYPE_GRAPHEME_CLUSTER:
+      return 0;
+    default:
+      return 2;
   }
 }
 

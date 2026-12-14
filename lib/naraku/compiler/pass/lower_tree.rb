@@ -377,10 +377,9 @@ module Naraku
       # The most items that `lower` writes, of each node for each time that it
       # is built, inline, unrolled and in the subroutines of the groups around
       # it: units, a string of 257 bytes for each choice and a lookahead of a
-      # byte, the bytes of the literals, and the ranges of a set four times,
-      # as itself, in a union, in a loop of a character and in another union.
-      # Each string and set is of an instruction, and the prefilter adds a
-      # string.
+      # byte, the strings and the bytes of the literals, the sets, and the
+      # ranges of a set four times, as itself, in a union, in a loop of a
+      # character and in another union; and a string of the prefilter.
       #
       #: () -> Bounds
       def bounds
@@ -391,7 +390,9 @@ module Naraku
         times = 1 #: usize
         groups = 0 #: usize
         units = 2 #: usize
+        strs = 2 #: usize
         bytes = TreeRewrites::INK_PEEK_SIZE
+        sets = 1 #: usize
         ranges = 4 #: usize
         @nodes.each_with_index do |node, i|
           while !ends.empty? && ends[ends.size - 1] <= i
@@ -403,14 +404,17 @@ module Naraku
           groups += 1 if capture
           builds = times * (1 + (2 * groups))
           units += node_units(i, calls) * builds
-          bytes += ((TreeRewrites::INK_PEEK_SIZE * node_choices(i)) + node_bytes(i)) * builds
+          choices = node_choices(i)
+          strs += (choices + node_strs(i)) * builds
+          bytes += ((TreeRewrites::INK_PEEK_SIZE * choices) + node_bytes(i)) * builds
+          sets += node_sets(i) * builds
           ranges += 8 * node_ranges(i) * builds
           ends << node[:subtree_end]
           saved_times << times
           captures << capture
           times *= builds_of_child(i) if node[:type] == C::NODE_TYPE_QUANTIFIER
         end
-        Bounds.new(units, units + 2, bytes, units + 1, ranges)
+        Bounds.new(units, strs, bytes, sets, ranges)
       end
 
       # The most units of a build of the node `i` but those of its children.
@@ -420,7 +424,7 @@ module Naraku
         node = @nodes[i]
         case node[:type]
         when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME then [1, @literal_parts[i].size].max
-        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 8 * ((C::SCHEME_MAX_CHAR_LEN * sequence_codes(i)) + 2)
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 8 * (sequence_codes(i) + 2)
         when C::NODE_TYPE_NEWLINE then 10
         when C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_BACK_REF, C::NODE_TYPE_CALL then 3
         when C::NODE_TYPE_QUANTIFIER then 8 + (3 * optionals_of(i))
@@ -434,19 +438,52 @@ module Naraku
       end
 
       # The most choices of a build of the node `i` that read a table of the
-      # first bytes, and its lookahead of a byte.
+      # first bytes, and its lookahead of a byte. The choices of the ways of
+      # the strings of a class are at most two of each string, as the branches
+      # of their trie to more strings and to its end, and one of each code of
+      # a string read by its case folding.
       #
       #: (usize i) -> usize
       def node_choices(i)
         node = @nodes[i]
         case node[:type]
-        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 2 * ((C::SCHEME_MAX_CHAR_LEN * sequence_codes(i)) + 2)
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then sequence_codes(i) + (2 * @sequences[i].size) + 2
         when C::NODE_TYPE_NEWLINE, C::NODE_TYPE_ASSERTION then 2
         when C::NODE_TYPE_QUANTIFIER then 2 + optionals_of(i)
         when C::NODE_TYPE_ALT
           collect_children(i)
           @children.size
         else 0
+        end
+      end
+
+      # The most strings that a build of the node `i` reads but the tables of
+      # its choices: those of a literal, and those of a class, at most one of
+      # each choice and of each end of its strings.
+      #
+      #: (usize i) -> usize
+      def node_strs(i)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME then [1, @literal_parts[i].size].max
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then node_choices(i) + @sequences[i].size
+        when C::NODE_TYPE_NEWLINE then 1
+        else 0
+        end
+      end
+
+      # The most sets that a build of the node `i` reads: its own, that of a
+      # loop of a character or a union, and those of the codes of a class
+      # read by their case folding.
+      #
+      #: (usize i) -> usize
+      def node_sets(i)
+        case @nodes[i][:type]
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 2 + sequence_codes(i)
+        when C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT, C::NODE_TYPE_CAPTURE, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_KEEP,
+             C::NODE_TYPE_BACK_REF, C::NODE_TYPE_CALL, C::NODE_TYPE_GRAPHEME_CLUSTER
+          0
+        else 2
         end
       end
 
