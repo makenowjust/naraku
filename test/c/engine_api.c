@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The pattern of `source` in UTF-8, with its first program in `*out_program`.
+// The pattern of `source` in UTF-8, with its onepass program in `*out_program`.
 static nk_pattern_t*
 new_pattern(const char* source, nk_pattern_options_t options, nk_encoding_cache_t* cache, nk_program_t** out_program) {
   nk_pattern_t* pattern = NULL;
@@ -26,9 +26,33 @@ static nk_program_t* new_program(const nk_pattern_t* pattern, const nk_encoding_
   return program;
 }
 
+// The onepass program in `*program`, or else that of `nk_program_new` in `enc`
+// or in the fixed encoding of the pattern.
+static nk_error_t first_program(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* cache,
+  nk_program_t** program
+) {
+  if (*program != NULL) {
+    return NK_SUCCESS;
+  }
+  return nk_program_new(
+    pattern,
+    nk_pattern_fixed_encoding(pattern) ? nk_pattern_encoding(pattern) : enc,
+    cache,
+    NULL,
+    program
+  );
+}
+
 static nk_program_t* compile(const char* source, nk_pattern_options_t options, nk_encoding_cache_t* cache) {
   nk_program_t* program = NULL;
-  nk_pattern_free(new_pattern(source, options, cache, &program));
+  nk_pattern_t* pattern = new_pattern(source, options, cache, &program);
+  if (pattern != NULL) {
+    first_program(pattern, &nk_encoding_utf_8, cache, &program);
+  }
+  nk_pattern_free(pattern);
   CHECK(program != NULL, "the program of %s", source);
   return program;
 }
@@ -76,8 +100,8 @@ typedef struct {
   size_t length;
 } error_case_t;
 
-// The errors that every encoding of a program has, which `nk_pattern_new`
-// returns with no pattern, before those that the encoding may change.
+// The errors of parsing and of the checks, which `nk_pattern_new` returns with
+// no pattern, before those that the encoding may change.
 static void test_pattern_errors(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -124,8 +148,8 @@ static void test_pattern_errors(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// An error that the encoding of a program may change leaves the pattern with
-// no first program, and `nk_program_new` of the encoding returns it.
+// An error that the encoding of a program may change is not one of
+// `nk_pattern_new`, and `nk_program_new` of the encoding returns it.
 static void test_program_errors(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -137,7 +161,7 @@ static void test_program_errors(const void* arg) {
   nk_program_t* program = NULL;
   nk_pattern_t* pattern = new_pattern("(a*)\\1", options, cache, &program);
   if (pattern != NULL) {
-    CHECK(program == NULL, "no first program");
+    CHECK(program == NULL, "no onepass program");
     nk_parser_error_t error = {.error = NK_SUCCESS};
     nk_error_t err = nk_program_new(pattern, &nk_encoding_utf_8, cache, &error, &program);
     CHECK_EQ(err, NK_ERR_NOT_MEMOIZABLE, "an error of compiling");
@@ -150,12 +174,12 @@ static void test_program_errors(const void* arg) {
   options.parser_options.ignore_case = true;
   pattern = new_pattern("(*class_sets)[^[:alpha:]][aa]", options, cache, &program);
   if (pattern != NULL) {
-    CHECK(program == NULL, "no first program of a complement of strings in UTF-8");
+    CHECK(program == NULL, "no onepass program of a complement of strings in UTF-8");
     size_t len = 0;
     const nk_parser_warning_t* warnings = nk_pattern_warnings(pattern, &len);
     CHECK(
       len == 1 && warnings[0].warning == NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS && warnings[0].offset == 27,
-      "the warning of a pattern with no first program"
+      "the warning of a pattern with no onepass program"
     );
     nk_parser_error_t error = {.error = NK_SUCCESS};
     CHECK_EQ(
@@ -177,15 +201,19 @@ static void test_program_errors(const void* arg) {
     NK_SUCCESS,
     "the pattern in US-ASCII"
   );
-  CHECK(program != NULL && program->enc == &nk_encoding_us_ascii, "the first program in US-ASCII");
+  CHECK(program == NULL, "no onepass program of a pattern of the case folding");
+  if (pattern != NULL) {
+    program = new_program(pattern, &nk_encoding_us_ascii, cache);
+    CHECK(program != NULL && program->enc == &nk_encoding_us_ascii, "the program in US-ASCII");
+  }
   nk_program_free(program);
   nk_pattern_free(pattern);
   nk_encoding_cache_free(cache);
 }
 
-// With no `out_program`, `nk_pattern_new` stops after the checks: it returns
-// their errors and warnings, and `nk_program_new` the errors of compiling.
-static void test_pattern_without_program(const void* arg) {
+// With no `out_onepass_program`, `nk_pattern_new` returns the errors and the
+// warnings of the checks, and `nk_program_new` the errors of compiling.
+static void test_pattern_without_onepass_program(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (!CHECK(cache != NULL, "the encoding cache")) {
@@ -220,6 +248,162 @@ static void test_pattern_without_program(const void* arg) {
     "an error of the checks"
   );
   CHECK(pattern == NULL && error.error == NK_ERR_KEEP_IN_LOOKAROUND, "no pattern on an error of the checks");
+  nk_encoding_cache_free(cache);
+}
+
+// Whether the programs have the same counts and the same bytes of the arrays
+// of their bodies, but the pointers into each block at the same offsets; the
+// header of a body has padding that no one writes.
+static bool same_program(const nk_program_t* a, const nk_program_t* b) {
+  const ink_program_body_t* x = ink_program_body(a);
+  const ink_program_body_t* y = ink_program_body(b);
+  if (
+    a->enc != b->enc || a->num_captures != b->num_captures || a->max_dfa_cache_size != b->max_dfa_cache_size ||
+    a->max_pike_cache_size != b->max_pike_cache_size || a->full_compile_ops != b->full_compile_ops ||
+    a->tail_size != b->tail_size || memcmp(&a->match_limits, &b->match_limits, sizeof(a->match_limits)) != 0 ||
+    memcmp(&a->match_options, &b->match_options, sizeof(a->match_options)) != 0 || x->size != y->size ||
+    x->num_insns != y->num_insns || x->num_strs != y->num_strs || x->num_fold_strs != y->num_fold_strs ||
+    x->num_folds != y->num_folds || x->num_sets != y->num_sets || x->num_group_lists != y->num_group_lists ||
+    x->num_repeats != y->num_repeats || x->num_memo_locations != y->num_memo_locations ||
+    x->memo_keys != y->memo_keys || x->prefilter.kind != y->prefilter.kind || x->fast_compile != y->fast_compile ||
+    x->absences_data != NULL || y->absences_data != NULL
+  ) {
+    return false;
+  }
+  const uint8_t* p = (const uint8_t*)x;
+  const uint8_t* q = (const uint8_t*)y;
+  for (size_t i = sizeof(ink_program_body_t); i < x->size; i += sizeof(uintptr_t)) {
+    size_t n = x->size - i < sizeof(uintptr_t) ? x->size - i : sizeof(uintptr_t);
+    if (memcmp(p + i, q + i, n) == 0) {
+      continue;
+    }
+    uintptr_t u = 0;
+    uintptr_t v = 0;
+    memcpy(&u, p + i, n);
+    memcpy(&v, q + i, n);
+    bool inside = n == sizeof(uintptr_t) && u >= (uintptr_t)p && u <= (uintptr_t)p + x->size && v >= (uintptr_t)q &&
+                  v <= (uintptr_t)q + y->size;
+    if (!inside || u - (uintptr_t)p != v - (uintptr_t)q) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The onepass compile makes the program of `nk_pattern_new` only for the
+// patterns that it takes, the same as that of `nk_program_new`; for the others
+// the program is NULL with no error.
+static void test_onepass_program(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  nk_pattern_options_t memoizable = nk_pattern_options_default();
+  memoizable.must_be_memoizable = true;
+  const struct {
+    const char* source;
+    const nk_encoding_t* enc;
+    nk_pattern_options_t options;
+    bool taken;
+  } cases[] = {
+    {"abc", &nk_encoding_utf_8, nk_pattern_options_default(), true},
+    {"\\A(?:[a-z]+|\\d)*x?\\z", &nk_encoding_utf_8, nk_pattern_options_default(), true},
+    {"(a)\\1", &nk_encoding_utf_8, nk_pattern_options_default(), false},
+    {"(?<=a)b", &nk_encoding_utf_8, nk_pattern_options_default(), false},
+    {"(?i)a", &nk_encoding_utf_8, nk_pattern_options_default(), false},
+    {"abc", &nk_encoding_utf_8, memoizable, false},
+    {"abc", &nk_encoding_euc_jp, nk_pattern_options_default(), false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const uint8_t* bytes = (const uint8_t*)cases[i].source;
+    nk_pattern_t* pattern = NULL;
+    nk_program_t* onepass = NULL;
+    nk_parser_error_t error = {.error = NK_ERR_INTERNAL_ERROR};
+    nk_error_t err = nk_pattern_new(
+      bytes,
+      bytes + strlen(cases[i].source),
+      cases[i].enc,
+      cases[i].options,
+      cache,
+      &error,
+      &pattern,
+      &onepass
+    );
+    if (!CHECK_EQ(err, NK_SUCCESS, "the pattern of the case %zu", i)) {
+      continue;
+    }
+    CHECK_EQ(error.error, NK_SUCCESS, "no error of the case %zu", i);
+    CHECK_EQ(onepass != NULL, cases[i].taken, "the onepass program of the case %zu", i);
+    nk_program_t* program = new_program(pattern, cases[i].enc, cache);
+    if (onepass != NULL && program != NULL) {
+      CHECK(same_program(onepass, program), "the program of nk_program_new of the case %zu", i);
+    }
+    nk_program_free(program);
+    nk_program_free(onepass);
+    nk_pattern_free(pattern);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+// `nk_program_new` makes the same program and the same error from the parse
+// result that the pattern keeps as from its source after it is released.
+static void test_program_of_parse_result(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  nk_pattern_options_t memoizable = nk_pattern_options_default();
+  memoizable.must_be_memoizable = true;
+  nk_pattern_options_t ignore_case = nk_pattern_options_default();
+  ignore_case.parser_options.ignore_case = true;
+  const struct {
+    const char* source;
+    nk_pattern_options_t options;
+  } cases[] = {
+    {"abc", nk_pattern_options_default()},
+    {"(?<x>a|bc)+\\k<x>d", nk_pattern_options_default()},
+    {"(?i)stra\\u00DFe|\\p{Greek}+", nk_pattern_options_default()},
+    {"(a(?:b|c)*?)\\1(?=d)\\g<1>?", nk_pattern_options_default()},
+    {"(a*)\\1", memoizable},
+    {"(*class_sets)[^[:alpha:]][aa]", ignore_case},
+  };
+  const nk_encoding_t* encodings[] = {&nk_encoding_utf_8, &nk_encoding_euc_jp, &nk_encoding_us_ascii};
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_pattern_t* pattern = new_pattern(cases[i].source, cases[i].options, cache, NULL);
+    if (pattern == NULL) {
+      continue;
+    }
+    nk_program_t* kept[sizeof(encodings) / sizeof(encodings[0])] = {NULL};
+    nk_parser_error_t kept_errors[sizeof(encodings) / sizeof(encodings[0])];
+    nk_error_t kept_errs[sizeof(encodings) / sizeof(encodings[0])];
+    for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
+      kept_errs[e] = nk_program_new(pattern, encodings[e], cache, &kept_errors[e], &kept[e]);
+    }
+    nk_pattern_release_parse_result(pattern);
+    nk_pattern_release_parse_result(pattern);
+    for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
+      nk_program_t* parsed = NULL;
+      nk_parser_error_t error;
+      nk_error_t err = nk_program_new(pattern, encodings[e], cache, &error, &parsed);
+      CHECK_EQ(err, kept_errs[e], "the error of %s in the encoding %zu", cases[i].source, e);
+      CHECK(
+        error.error == kept_errors[e].error && error.offset == kept_errors[e].offset &&
+          error.length == kept_errors[e].length,
+        "the place of the error of %s in the encoding %zu",
+        cases[i].source,
+        e
+      );
+      CHECK_EQ(parsed != NULL, kept[e] != NULL, "the program of %s in the encoding %zu", cases[i].source, e);
+      if (parsed != NULL && kept[e] != NULL) {
+        CHECK(same_program(parsed, kept[e]), "the same program of %s in the encoding %zu", cases[i].source, e);
+      }
+      nk_program_free(parsed);
+      nk_program_free(kept[e]);
+    }
+    nk_pattern_free(pattern);
+  }
   nk_encoding_cache_free(cache);
 }
 
@@ -288,6 +472,7 @@ static void test_num_captures(const void* arg) {
     }
     size_t n = nk_pattern_num_captures(pattern);
     CHECK_EQ(n, cases[i].num_captures, "the groups of %s", cases[i].source);
+    first_program(pattern, &nk_encoding_utf_8, cache, &first);
     if (CHECK(first != NULL, "the first program of %s", cases[i].source)) {
       CHECK_EQ(nk_program_num_captures(first), n, "the groups of the first program of %s", cases[i].source);
     }
@@ -1243,6 +1428,7 @@ static void test_pattern_encodings(const void* arg) {
     CHECK(nk_pattern_encoding(pattern) == c->pattern_enc, "the encoding of the case %zu", i);
     CHECK_EQ(nk_pattern_fixed_encoding(pattern), c->fixed, "whether the case %zu is fixed", i);
     const nk_encoding_t* written = c->fixed ? c->pattern_enc : c->enc;
+    first_program(pattern, c->enc, cache, &program);
     CHECK(program != NULL && program->enc == written, "the program of the case %zu", i);
     nk_program_free(program);
     nk_pattern_free(pattern);
@@ -1326,6 +1512,9 @@ static void test_group_names(const void* arg) {
       &program
     );
   }
+  if (pattern != NULL) {
+    first_program(pattern, &nk_encoding_utf_8, cache, &program);
+  }
   if (pattern != NULL && program != NULL) {
     size_t len = 0;
     const nk_group_name_t* names = nk_pattern_group_names(pattern, &len);
@@ -1392,6 +1581,9 @@ static void check_backward(const backward_case_t* c, const char* str, size_t len
   nk_pattern_t* pattern = NULL;
   nk_program_t* program = NULL;
   nk_error_t err = nk_pattern_new(bytes, bytes + strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
+  if (err == NK_SUCCESS) {
+    err = first_program(pattern, c->enc, cache, &program);
+  }
   nk_pattern_free(pattern);
   if (!CHECK_EQ(err, NK_SUCCESS, "the pattern /%s/", c->source)) {
     return;
@@ -1582,7 +1774,9 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/pattern_errors", test_pattern_errors, NULL);
   add("engine_api/program_errors", test_program_errors, NULL);
-  add("engine_api/pattern_without_program", test_pattern_without_program, NULL);
+  add("engine_api/pattern_without_onepass_program", test_pattern_without_onepass_program, NULL);
+  add("engine_api/onepass_program", test_onepass_program, NULL);
+  add("engine_api/program_of_parse_result", test_program_of_parse_result, NULL);
   add("engine_api/may_have_program_errors", test_may_have_program_errors, NULL);
   add("engine_api/num_captures", test_num_captures, NULL);
   add("engine_api/host_settings", test_host_settings, NULL);

@@ -72,13 +72,13 @@ module Naraku
       @compile_options = { implementation:, fast_compile:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
-      @c_pattern, c_program = c_pattern(enc, fixed_encoding, no_encoding)
+      @c_pattern, onepass_program = c_pattern(enc, fixed_encoding, no_encoding)
       @fixed_encoding = C.pattern_fixed_encoding(@c_pattern)
       @enc = Encoding.from_c(C.pattern_encoding(@c_pattern))
       @source_enc = @fixed_encoding ? @enc : enc
       @names = C.pattern_group_names(@c_pattern).to_h { |name, nums| [name.freeze, nums.freeze] }.freeze
       @programs = {}
-      @programs[@source_enc] = configure(Program.new(@source_enc, @encoding_cache) { c_program }) if @by_c && c_program
+      @programs[@source_enc] = configure(Program.new(@source_enc, @encoding_cache) { onepass_program }) if @by_c && onepass_program
     end
 
     # Whether the encoding of the pattern is fixed.
@@ -168,8 +168,8 @@ module Naraku
         match_options: Program.options_of(Program::DEFAULT_MATCH_OPTIONS, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
-      error, pattern, program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
-      return [pattern, program] if pattern
+      error, pattern, onepass_program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
+      return [pattern, onepass_program] if pattern
 
       raise ParseError.new(
         error[:error], error[:offset], error[:length],

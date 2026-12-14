@@ -14,6 +14,7 @@
 #include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine_bytes.h>
+#include <naraku/internal/insns.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 
@@ -251,8 +252,11 @@ typedef enum {
   INK_NFA_OP_COUNT,
 } ink_nfa_op_t;
 
+/** An `ink_nfa_op_t`. */
+typedef uint32_t ink_nfa_op_value_t;
+
 typedef struct {
-  uint32_t op;
+  ink_nfa_op_value_t op;
   uint32_t arg;
   uint32_t next;
 } ink_nfa_state_t;
@@ -544,6 +548,137 @@ static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_
 
 bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout);
 
+/** The numbers of the items of the arrays of a program, which place them in its block. */
+typedef struct {
+  /** Without the instructions at the bottom. */
+  size_t num_insns;
+  size_t num_strs;
+  size_t num_bytes;
+  size_t num_fold_strs;
+  size_t num_codes;
+  size_t num_folds;
+  /** The case foldings whose ASCII is not shared. */
+  size_t num_own_folds;
+  size_t num_sets;
+  /** The ranges of the sets but those of all the codes, which are shared. */
+  size_t num_ranges;
+  size_t num_group_lists;
+  size_t num_nums;
+  size_t num_repeats;
+  size_t num_memo_locations;
+  size_t num_memo_deps;
+  size_t num_shortest_matches;
+  ink_prefilter_kind_t prefilter_kind;
+  bool has_head;
+  /** The table of the prefilter is the string of the head, at `head_offset` of the bytes. */
+  bool entries_in_head;
+  size_t head_offset;
+  size_t num_nfa_states;
+  size_t num_reverse_nfa_states;
+  size_t num_alphabet_ranges;
+  size_t num_alphabet_classes;
+} ink_program_body_counts_t;
+
+typedef struct ink_scheme_bytes ink_scheme_bytes_t;
+
+/** Where the arrays of a program are in its block, by their offsets. */
+typedef struct {
+  ink_program_body_counts_t counts;
+  /** NULL if the block has the heads of the scheme, `heads`. */
+  const ink_scheme_bytes_t* scheme;
+  bool heads[256];
+  bool own_entries;
+  size_t size;
+  size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
+    ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
+    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,
+    prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at, ascii_folds_at;
+} ink_program_body_layout_t;
+
+/** Returns false if the block would be larger than `SIZE_MAX`. */
+bool ink_program_body_layout(
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* counts,
+  ink_program_body_layout_t* out
+);
+
+/** Makes `block`, of `layout->size` bytes, a program whose arrays are where `layout` places them, empty. */
+ink_program_body_t*
+ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout);
+
+/** Verifies `prog`, whose arrays and fields the caller has written, and frees it if it fails. */
+nk_error_t ink_program_body_finish(
+  ink_program_body_t* prog,
+  const ink_program_body_layout_t* layout,
+  bool compiled,
+  size_t num_places
+);
+
+/** Whether the ranges, `first, last, ...`, are those of all the codes, which the programs share. */
+bool ink_program_all_codes(const uint32_t* ranges, size_t num_ranges);
+
+/**
+ * The set `i` of `prog` has the `num_ranges` ranges at `*ranges`, which the
+ * caller has written there, and `*ranges` goes past them; or those of all the
+ * codes if `shared`.
+ */
+void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, bool shared, uint32_t** ranges);
+
+/** Whether an instruction, an NFA or the needle of the prefilter reads the string `str`, apart from the head. */
+bool ink_program_str_read_apart_from_head(
+  const ink_insn_t* insns,
+  size_t num_insns,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_prefilter_t* prefilter,
+  uint32_t str
+);
+
+#define INK_PROGRAM_KEPT_FOLDS 8
+
+/**
+ * Counts the case folding `i` in `num_own_folds`, keeping its shared ASCII in
+ * `kept` if `i` is below `INK_PROGRAM_KEPT_FOLDS`; false if it is not valid.
+ */
+bool ink_program_count_fold(
+  const nk_encoding_t* enc,
+  const ink_fold_t* fold,
+  size_t i,
+  const uint32_t** kept,
+  ink_program_body_counts_t* counts
+);
+
+/** Sets the ASCII of the case foldings of `prog`, whose modes the caller has written, with `kept` of their counts. */
+void ink_program_body_put_folds(
+  ink_program_body_t* prog,
+  const ink_program_body_layout_t* layout,
+  const uint32_t* const* kept
+);
+
+/**
+ * Makes the program of the automata of the absence operators of `prog`, whose
+ * absences, strings and sets the caller has written, before its finish.
+ */
+nk_error_t ink_program_body_absences(
+  ink_program_body_t* prog,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_alphabet_t* alphabet,
+  bool compiled
+);
+
+/** As `ink_program_new_with_tail` of a desc of these settings, of `body`, which it takes over; frees `body` if it
+ * fails. */
+nk_error_t ink_program_of_body(
+  ink_program_body_t* body,
+  const nk_pattern_limits_t* pattern_limits,
+  const nk_match_limits_t* match_limits,
+  const nk_match_options_t* match_options,
+  bool compiled,
+  size_t tail_size,
+  nk_program_t** out
+);
+
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
 
@@ -608,11 +743,32 @@ size_t ink_insn_count(void);
 
 const char* ink_insn_name(size_t op);
 
-size_t ink_insn_num_operands(size_t op);
+#define INK_INSN_NUM_OPERANDS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) n,
+#define INK_INSN_UNITS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) units,
+#define INK_INSN_SLOTS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) {s0, s1, s2},
+
+static inline size_t ink_insn_num_operands(size_t op) {
+  static const uint8_t nums[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_NUM_OPERANDS_OF)};
+  return op < INK_OP_COUNT ? nums[op] : 0;
+}
+
+/** The slot of the operand `i` of an instruction of `op`, also the index of its word: `INK_SLOT_A` is above the opcode.
+ */
+static inline size_t ink_insn_operand_slot(size_t op, size_t i) {
+  static const uint8_t slots[INK_OP_ALL_COUNT][3] = {INK_INSNS(INK_INSN_SLOTS_OF)};
+  return op < INK_OP_COUNT && i < ink_insn_num_operands(op) ? slots[op][i] : INK_SLOT_A;
+}
+
+static inline size_t ink_insn_units(size_t op) {
+  static const uint8_t units[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_UNITS_OF)};
+  return op < INK_OP_COUNT ? units[op] : 0;
+}
+
+#undef INK_INSN_NUM_OPERANDS_OF
+#undef INK_INSN_UNITS_OF
+#undef INK_INSN_SLOTS_OF
 
 const char* ink_insn_operand_kind(size_t op, size_t i);
-
-size_t ink_insn_units(size_t op);
 
 /** Returns false if `op` is not an opcode of a program or an operand in the slot `a` is above `INK_SLOT_A_MAX`. */
 bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out);

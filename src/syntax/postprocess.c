@@ -24,7 +24,7 @@ struct nk_parse_result {
   size_t flat_nodes_len;
   const ink_flat_class_expr_t* flat_class_exprs;
   size_t flat_class_exprs_len;
-  // What the fields above point to, but the pattern.
+  // What the fields above point to, but the pattern; the result is at the head of `flat_block` if it is not NULL.
   void* flat_block;
   size_t flat_block_size;
   void* data;
@@ -306,26 +306,46 @@ static const uint8_t* copy_bytes(byte_copier_t* copier, const uint8_t* bytes, si
   return copy;
 }
 
-static nk_error_t flatten(const ink_parser_t* parser, nk_parse_result_t* result) {
+static nk_error_t flatten(ink_parser_t* parser, nk_parse_result_t* result) {
   size_t nodes_len = parser->nodes_len;
   size_t exprs_len = parser->class_exprs_len;
   size_t nodes_size = align_size(nodes_len * sizeof(ink_flat_node_t));
   size_t asts_size = align_size(nodes_len * sizeof(ink_flat_node_ast_t));
-  size_t size = nodes_size + asts_size + exprs_len * sizeof(ink_flat_class_expr_t);
-  size_t* depths = NARAKU_XMALLOC((nodes_len + exprs_len) * sizeof(size_t));
-  void* block = NARAKU_XMALLOC(size);
+  size_t result_size = align_size(sizeof(nk_parse_result_t));
+  size_t size = result_size + nodes_size + asts_size + exprs_len * sizeof(ink_flat_class_expr_t);
+  size_t depths_len = nodes_len + exprs_len;
+  size_t depths_size = depths_len * sizeof(size_t);
+  // As many as the nodes and the expressions in the parser, for a pattern without their arrays of the heap.
+  size_t stack_depths[2 * INK_PARSER_INLINE_ITEMS];
+  bool on_stack = depths_len <= 2 * INK_PARSER_INLINE_ITEMS;
+  // More depths take the room of the chunk of the arena, whose limit has counted it, or else the heap.
+  ink_arena_t* arena = &parser->arena;
+  ink_arena_mark_t mark = ink_arena_mark(arena);
+  size_t aligned_size = ink_arena_align_up(depths_size);
+  bool in_arena = !on_stack && ink_arena_fits(arena, depths_size) && ink_arena_no_free_object(arena, aligned_size);
+  bool in_heap = !on_stack && !in_arena;
+  size_t* depths = on_stack   ? stack_depths
+                   : in_arena ? ink_arena_bump(arena, aligned_size)
+                              : NARAKU_XMALLOC(depths_size);
+  uint8_t* block = NARAKU_XMALLOC(size);
   if (depths == NULL || block == NULL) {
-    NARAKU_XFREE_SIZED(depths, (nodes_len + exprs_len) * sizeof(size_t));
+    if (in_heap) {
+      NARAKU_XFREE_SIZED(depths, depths_size);
+    }
+    ink_arena_release(arena, mark);
     NARAKU_XFREE_SIZED(block, size);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  memset(depths, 0, (nodes_len + exprs_len) * sizeof(size_t));
-  ink_flat_node_t* nodes = block;
-  ink_flat_node_ast_t* asts = (ink_flat_node_ast_t*)((uint8_t*)block + nodes_size);
-  ink_flat_class_expr_t* exprs = (ink_flat_class_expr_t*)((uint8_t*)block + nodes_size + asts_size);
+  memset(depths, 0, depths_size);
+  ink_flat_node_t* nodes = (ink_flat_node_t*)(void*)(block + result_size);
+  ink_flat_node_ast_t* asts = (ink_flat_node_ast_t*)(void*)(block + result_size + nodes_size);
+  ink_flat_class_expr_t* exprs = (ink_flat_class_expr_t*)(void*)(block + result_size + nodes_size + asts_size);
   place_nodes(parser, depths, nodes, asts);
   place_class_exprs(parser, depths + nodes_len, exprs);
-  NARAKU_XFREE_SIZED(depths, (nodes_len + exprs_len) * sizeof(size_t));
+  if (in_heap) {
+    NARAKU_XFREE_SIZED(depths, depths_size);
+  }
+  ink_arena_release(arena, mark);
   result->flat_nodes = nodes;
   result->flat_node_asts = asts;
   result->flat_nodes_len = nodes_len;
@@ -439,9 +459,12 @@ void nk_parse_result_free(nk_parse_result_t* result) {
   if (result == NULL) {
     return;
   }
-  NARAKU_XFREE_SIZED(result->flat_block, result->flat_block_size);
   NARAKU_XFREE_SIZED(result->data, result->data_size);
-  NARAKU_XFREE_SIZED(result, sizeof(nk_parse_result_t));
+  if (result->flat_block != NULL) {
+    NARAKU_XFREE_SIZED(result->flat_block, result->flat_block_size);
+  } else {
+    NARAKU_XFREE_SIZED(result, sizeof(nk_parse_result_t));
+  }
 }
 
 nk_error_t nk_parse(
@@ -459,12 +482,9 @@ nk_error_t nk_parse(
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_parse_result_t* result = NARAKU_XMALLOC(sizeof(nk_parse_result_t));
-  if (result == NULL) {
-    ink_parser_free(&parser);
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  memset(result, 0, sizeof(*result));
+  nk_parse_result_t made;
+  memset(&made, 0, sizeof(made));
+  nk_parse_result_t* result = &made;
 
   err = ink_parser_parse(&parser);
   nk_error_t finish_err = NK_SUCCESS;
@@ -494,9 +514,17 @@ nk_error_t nk_parse(
   if (finish_err == NK_SUCCESS) {
     finish_err = fill_data(&parser, result, err == NK_SUCCESS);
   }
+  nk_parse_result_t* kept = made.flat_block != NULL ? made.flat_block : NARAKU_XMALLOC(sizeof(nk_parse_result_t));
+  if (finish_err == NK_SUCCESS && kept == NULL) {
+    finish_err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   if (finish_err != NK_SUCCESS) {
     ink_parser_free(&parser);
-    nk_parse_result_free(result);
+    if (made.flat_block == NULL) {
+      NARAKU_XFREE_SIZED(kept, sizeof(nk_parse_result_t));
+    }
+    NARAKU_XFREE_SIZED(made.data, made.data_size);
+    NARAKU_XFREE_SIZED(made.flat_block, made.flat_block_size);
     return finish_err;
   }
 
@@ -508,7 +536,8 @@ nk_error_t nk_parse(
   result->num_capture_groups = parser.num_capture_groups;
   result->has_named_captures = parser.has_named_captures;
   ink_parser_free(&parser);
-  *out_result = result;
+  *kept = made;
+  *out_result = kept;
   return err;
 }
 
@@ -571,7 +600,7 @@ size_t ink_parse_result_pattern_length(const nk_parse_result_t* result) {
 }
 
 size_t ink_parse_result_memory_size(const nk_parse_result_t* result) {
-  return sizeof(nk_parse_result_t) + result->flat_block_size + result->data_size;
+  return (result->flat_block != NULL ? 0 : sizeof(nk_parse_result_t)) + result->flat_block_size + result->data_size;
 }
 
 nk_error_t

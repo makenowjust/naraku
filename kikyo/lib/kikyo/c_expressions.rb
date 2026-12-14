@@ -21,7 +21,7 @@ module Kikyo
 
     BITS_FUNCTIONS = { :| => :or, :& => :and, :^ => :xor, :>> => :shift_right }.freeze
 
-    BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT }.freeze
+    BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT, :<< => SHIFT }.freeze
 
     PLACE = /\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/
 
@@ -78,6 +78,8 @@ module Kikyo
       if ir.check
         right = reusable(ir.right, right)
         assert_line("#{operand(right, RELATIONAL + 1)} < #{ir.type.max.bit_length}")
+        left = reusable(ir.left, left) if ir.op == :<<
+        assert_line("#{operand(left, RELATIONAL + 1)} <= #{BOUNDS.fetch(ir.type.c)[1]} >> #{operand(right, UNARY)}") if ir.op == :<<
       end
       text("#{operand(left, UNARY)} #{ir.op} #{operand(right, UNARY)}", BITWISE.fetch(ir.op))
     end
@@ -110,7 +112,7 @@ module Kikyo
       when IR::MinMax, IR::BitLength then int_function(ir)
       when IR::IntTest then int_test(ir)
       when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
-      when IR::Compose then compose(ir)
+      when IR::Compose, IR::FixedArrayLiteral, IR::FixedElement then struct_value(ir)
       when IR::ToUnion then to_union(ir)
       when IR::Call
         return hoist(ir) if ir.callee.fallible
@@ -504,8 +506,12 @@ module Kikyo
       end
     end
 
-    def compose(ir)
-      Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
+    def struct_value(ir)
+      case ir
+      when IR::Compose then Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
+      when IR::FixedArrayLiteral then Initializer.new(ir.elements.map { value(it) })
+      else text("#{member(IR::Member.new(ir.base, ir.field, ir.node)).flat}[#{value(ir.index).flat}]")
+      end
     end
 
     def hoist(ir)
@@ -571,27 +577,6 @@ module Kikyo
       type = ir.type
       @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array)]), ';')
       call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
-    end
-
-    def quantified_into(lvalue, ir, declare: false)
-      found, initial = { any: %w[true false], all: %w[false true], none: %w[false true] }.fetch(ir.kind)
-      @out.line("#{'bool ' if declare}#{lvalue} = #{initial};")
-      array = loop_array(ir.array)
-      index = fresh_index
-      @loop_indices.push(index)
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
-      @out.indented do
-        element_lines(ir.array.type.elem, ir.params, "#{array}items[#{index}]")
-        cond = ir.kind == :all ? negate(ir.cond) : value(ir.cond)
-        @out.line("if (#{cond.flat}) {")
-        @out.indented do
-          @out.line("#{lvalue} = #{found};")
-          @out.line('break;')
-        end
-        @out.line('}')
-      end
-      @out.line('}')
-      @loop_indices.pop
     end
   end
 end

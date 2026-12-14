@@ -107,7 +107,7 @@ module Kikyo
         IR::NewMap.new(expected, node)
       when Prism::IndexOrWriteNode then map_cache(node)
       when Prism::StringNode
-        raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && expected == Types::STRING
+        raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && [nil, Types::STRING].include?(expected)
 
         IR::NewArray.new(Types::STRING, nil, node)
       # The value of `name:` (a keyword of the same name as a local).
@@ -234,6 +234,7 @@ module Kikyo
       return self_call(node, args, expected) if node.receiver.nil?
       return unary_not(node) if name == :!
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
+      return quantified(items(node.receiver), name, node) if QUANTIFIERS.key?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
       return bits_count(node) if name == :count && binary_digits?(node.receiver)
       return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
@@ -263,7 +264,7 @@ module Kikyo
 
         return arith(name, receiver, expression(args[0], operand_type(receiver)), node)
       end
-      if BITWISE_OPS.include?(name)
+      if BITWISE_OPS.include?(name) || (name == :<< && int_like?(receiver))
         raise error(node, "#{name} takes one value") unless args.size == 1
 
         return bitwise(name, receiver, expression(args[0]), node)
@@ -358,6 +359,7 @@ module Kikyo
       in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
       in [:b, 0] then IR::DupArray.new(string, string.type, node)
       in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
+      in [:<<, _] then raise error(node, '<< of a String of the subset is a statement')
       in [:byteslice, _]
         raise error(node, 'byteslice of the subset is an argument of bytes of a function of the C API (a view of them)')
       else raise error(node, "a method of a String out of the subset: #{name}")
@@ -494,6 +496,10 @@ module Kikyo
       when :[]
         return slice(array, args, node) if args.size == 2
         raise error(node, '[] of an array takes an index (or a start and a length)') unless args.size == 1
+
+        if array.is_a?(IR::CArrayField) && array.base.type.field_type(array.field).is_a?(Types::FixedArray)
+          return IR::FixedElement.new(array.base, array.field, value(args[0], Types::USIZE), array.type.elem, node)
+        end
 
         IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
       when :dup

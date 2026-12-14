@@ -16,6 +16,10 @@ module Kikyo
 
       def check_writes
         @writes.each do |ir, nodes, callee|
+          if ir.is_a?(IR::Append) && nodes.any? { it.find.constant || it.find.frozen }
+            raise Error.at(@function.decl.file.path, ir.node, 'this may write a String that is a constant or frozen')
+          end
+
           view = nodes.map { it.find.view }.compact.first or next
 
           who = callee ? "#{callee} may write" : 'this may write'

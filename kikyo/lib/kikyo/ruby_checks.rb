@@ -127,7 +127,11 @@ module Kikyo
           when IR::Some then int(ir.value.node, ir.type.inner, ir.type.inner.max - 1) if ir.check
           when IR::BitsBit then edit(ir.index.node, [:int, 0, ir.type.width - 1, where(ir.node)])
           when IR::BitsOp then edit(ir.right.node, [:int, 0, ir.left.type.width, where(ir.node)]) if ir.op == :>>
-          when IR::Bitwise then edit(ir.right.node, [:int, 0, ir.type.max.bit_length - 1, where(ir.node)]) if ir.check
+          when IR::Bitwise
+            if ir.check
+              edit(ir.right.node, [:int, 0, ir.type.max.bit_length - 1, where(ir.node)])
+              int(ir.node, ir.type) if ir.op == :<<
+            end
           when IR::Slice then edit(ir.start.node, [:start, ir.node.receiver, where(ir.node)])
           when IR::ByteView then edit(ir.node, [:byteslice, ir.node, where(ir.node)])
           end

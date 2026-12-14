@@ -122,9 +122,8 @@ class EngineFastCompilePlacesTest < Minitest::Test
       pipeline.check(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, false)
       settings = settings(source, result)
       assert pipeline.tree_lowering?(nodes, settings), source
-      lowered = pipeline.compile_tree(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings)
-      assert lowered.fast_compile, source
-      assert_equal expected, lowered.num_places, source
+      lowering = pipeline.lower_tree(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings)
+      assert_equal expected, lowering.num_places, source
     end
   end
 

@@ -8,7 +8,7 @@
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/engine_state.h>
 
-#include "generated/insns.h"
+#include <naraku/internal/insns.h>
 
 #include <stddef.h>
 #include <string.h>

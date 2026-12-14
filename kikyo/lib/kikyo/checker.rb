@@ -11,6 +11,7 @@ require_relative 'ir'
 require_relative 'library_blocks'
 require_relative 'multiple_assignments'
 require_relative 'stages'
+require_relative 'written_structs'
 
 module Kikyo
   # Checks the bodies of the methods against the subset and the types, and makes their `IR`.
@@ -22,6 +23,7 @@ module Kikyo
     include ExceptionClasses
     include Stages
     include NoArena
+    include WrittenStructs
 
     JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
     ENDS = [IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
@@ -58,8 +60,10 @@ module Kikyo
     def function_of(method, node)
       start(method)
       params = method.params.map { |name, type| declare(name, type) }
+      @params = params
       body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
       body = stage_statements(body, params)
+      written_structs(body)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
 
@@ -69,6 +73,7 @@ module Kikyo
       @ns = method.namespace
       @scopes = [{}]
       @locals = []
+      @written_structs = []
       @loops = 0
       @loop_floor = 0
       @narrowings = []
@@ -80,6 +85,7 @@ module Kikyo
 
     def pointer_param?(function, local)
       return false unless local.type.is_a?(Types::Record)
+      return false if local.type.extern && @program.changed_records[local.type.c]
 
       assigned = false
       IR.walk(function.body) { assigned = true if it.is_a?(IR::LocalTarget) && it.local.equal?(local) }
@@ -321,11 +327,21 @@ module Kikyo
       end
     end
 
-    # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local.
+    # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local,
+    # but in a local of a Struct of its own in a method of `%a{kikyo:noarena}` (`written_structs`).
     def place(base, node)
       case base
       when IR::Element, IR::FieldRef then base
       when IR::Member then place(base.base, node) && base
+      when IR::LocalRef
+        unless @method.noarena && base.type.is_a?(Types::Record)
+          raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
+        end
+
+        raise error(node, "the fields of the parameter #{base.local.name} are written") if @params.include?(base.local)
+
+        @written_structs << base.local unless @written_structs.include?(base.local)
+        base
       else raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
       end
     end
@@ -459,6 +475,12 @@ module Kikyo
       end
       if %i[<< push].include?(node.name) && node.receiver
         array = expression(node.receiver)
+        if node.name == :<< && array.type == Types::STRING
+          args = node.arguments&.arguments || []
+          raise error(node, '<< of a String of the subset adds one String') unless args.size == 1
+
+          return [IR::Append.new(array, value(args[0], Types::STRING), node)]
+        end
         if array.type.is_a?(Types::Array)
           args = node.arguments&.arguments || []
           raise error(node, "#{node.name} of the subset adds one value") unless args.size == 1

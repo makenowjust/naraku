@@ -156,6 +156,9 @@ typedef struct {
   bool has_empty_string;
 } ink_parse_class_expr_t;
 
+/** The nodes and the expressions in the parser before the first array of the heap, counted as it would be. */
+#define INK_PARSER_INLINE_ITEMS 16
+
 typedef struct ink_parser {
   const nk_encoding_t* enc;  // `NULL` in the light parser
   nk_scheme_t scheme;
@@ -207,12 +210,15 @@ typedef struct ink_parser {
   uint32_t parse_depth;
   uint32_t lookaround_depth;
 
+  // `inline_nodes` and `inline_class_exprs` until they grow out of them.
   ink_parse_node_t* nodes;
   size_t nodes_len;
   size_t nodes_cap;
   ink_parse_class_expr_t* class_exprs;
   size_t class_exprs_len;
   size_t class_exprs_cap;
+  ink_parse_node_t inline_nodes[INK_PARSER_INLINE_ITEMS];
+  ink_parse_class_expr_t inline_class_exprs[INK_PARSER_INLINE_ITEMS];
 
   bool has_named_captures;
   ink_capture_entry_t* capture_entries;

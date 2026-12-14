@@ -333,6 +333,10 @@ static nk_error_t compile_by_api(void) {
       &pattern,
       &prog
     );
+    if (err == NK_SUCCESS && prog == NULL) {
+      const nk_encoding_t* enc = nk_pattern_fixed_encoding(pattern) ? nk_pattern_encoding(pattern) : patterns[i].enc;
+      err = nk_program_new(pattern, enc, cache, NULL, &prog);
+    }
     if (err == NK_SUCCESS && !nk_pattern_fixed_encoding(pattern)) {
       err = nk_program_new(pattern, &nk_encoding_euc_jp, cache, NULL, &other);
     }
@@ -405,7 +409,8 @@ static nk_program_t* program_by_api(const char* source) {
   nk_pattern_options_t options = nk_pattern_options_default();
   if (
     cache == NULL ||
-    nk_pattern_new(p, p + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &prog) != NK_SUCCESS
+    nk_pattern_new(p, p + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &prog) != NK_SUCCESS ||
+    (prog == NULL && nk_program_new(pattern, &nk_encoding_utf_8, cache, NULL, &prog) != NK_SUCCESS)
   ) {
     fprintf(stderr, "the programs to match by the API\n");
     abort();

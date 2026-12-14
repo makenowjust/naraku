@@ -17,6 +17,7 @@
 #include "generated/pass/ir/prefilter.c"
 #include "generated/pass/lower.c"
 #include "generated/pass/lower_tree.c"
+#include "generated/pass/onepass.c"
 #include "generated/pass/tree/inlined_calls.c"
 #include "generated/pass/tree/nullable.c"
 #include "generated/pass/tree/pattern_checks.c"

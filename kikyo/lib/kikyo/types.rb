@@ -42,7 +42,10 @@ module Kikyo
     VOID = Simple.new(:void, 'void')
     C_ERROR = Simple.new(:'Naraku::C::Error', 'nk_error_t')
 
-    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc) do
+    # `extern`: of an enum of the C API (`%a{kikyo:c_enum: X_t}`), which Kikyo does not write.
+    # `nil` of `T?` is `none`, the value after the symbols, or after the enumerators of an enum of the C API.
+    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc, :extern, :none) do
+      def initialize(symbols:, extern: false, none: symbols.size, **) = super
       def to_s = name.to_s
       def constant(symbol) = "#{prefix}_#{symbol.to_s.upcase}"
     end
@@ -212,7 +215,9 @@ module Kikyo
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
-      [Union, Tuple, Record, Opaque, *POINTERS].any? { type.is_a?(it) }
+      return !type.int && !(type.width % 64).zero? if type.is_a?(Bits)
+
+      [Union, Tuple, Record, Enum, Opaque, *POINTERS].any? { type.is_a?(it) }
     end
 
     def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
@@ -242,6 +247,10 @@ module Kikyo
       inner = type.inner
       case inner
       when Int then CExpressions::BOUNDS.fetch(type.c)[1]
+      when Enum then "(#{inner.c})#{inner.none}"
+      when Bits
+        words = ::Array.new(inner.words) { it == inner.width / 64 ? "UINT64_C(1) << #{inner.width % 64}" : '0' }
+        "(#{inner.c}){{#{words.join(', ')}}}"
       when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
       when Opaque, *POINTERS then 'NULL'
       else "(#{type.c}){.present = false}"
@@ -261,7 +270,7 @@ module Kikyo
 
     # Whether the values of `type` are compared by `==` of C.
     def self.scalar?(type)
-      type.is_a?(Int) || type.is_a?(Enum) || type == BOOL || (type.is_a?(Optional) && type.inner.is_a?(Int))
+      type.is_a?(Int) || type.is_a?(Enum) || type == BOOL || (type.is_a?(Optional) && (type.inner.is_a?(Int) || type.inner.is_a?(Enum)))
     end
   end
 end

@@ -10,7 +10,7 @@ module Naraku
       Settings = Struct.new(
         :optimize, #: bool
         # Without the automata and the memo locations, and with a prefilter of
-        # the first bytes alone, by `compile_tree` where `tree_lowering?`; the
+        # the first bytes alone, by `lower_tree` where `tree_lowering?`; the
         # full compile otherwise.
         :fast_compile, #: bool
         # In bytes.
@@ -20,34 +20,6 @@ module Naraku
         :must_be_memoizable, #: bool
         # The span of an error of the execution settings.
         :pattern_length #: usize
-      )
-
-      # Nothing else of the stage.
-      Lowered = Struct.new(
-        :insns, #: Array[Lowering::insn]
-        # In units of 8 bytes.
-        :num_units, #: usize
-        :strs, #: Array[String]
-        :fold_strs, #: Array[Array[u32]]
-        :folds, #: Array[IR::fold]
-        :sets, #: Array[Array[C::range]]
-        :group_lists, #: Array[Array[u32]]
-        :repeats, #: Array[IR::repetition]
-        :repeat_exits, #: Array[usize]
-        :num_atomics, #: usize
-        :num_looks, #: usize
-        :num_shortest_matches, #: usize
-        :num_captures, #: u32
-        :memo, #: Lowering::memoization
-        # Whether a memo location is in a lookbehind.
-        :memo_backward, #: bool
-        :prefilter, #: Prefilter::fields
-        :nfa, #: Automaton::nfa?
-        :nfa_too_large, #: bool
-        :absences, #: Automaton::absences?
-        :fast_compile, #: bool
-        # The memo locations laid out, of a fast compile too.
-        :num_places #: usize
       )
 
       # The most units of the instructions, and of each part they refer to by
@@ -60,13 +32,11 @@ module Naraku
       # In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
       #
       #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
+      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize)
-        lowered = lower(ir, enc, encoding_cache, settings)
-        check_parts(lowered, settings)
-        check_execution_settings(lowered, settings)
-        lowered
+        # Kikyo calls a stage only as a statement, which frees its arenas but the result.
+        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize) # rubocop:disable Style/RedundantAssignment
+        ir
       end
 
       # The errors of the pattern that the encoding of a program does not
@@ -107,7 +77,7 @@ module Naraku
       # The lowering, the prefilter and the automata add strings and sets to
       # the IR, in this order.
       #
-      #: %a{kikyo:stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowering
       def lower(ir, enc, encoding_cache, settings)
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
@@ -119,18 +89,20 @@ module Naraku
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
                                 settings.optimize)
         lowering.lower_program(enc)
-        memo = lowering.memoization
+        lowering.memoize(memo_backward)
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
         automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
-        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
-                    lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    memo_backward, prefilter, nfa, automaton.too_large?, absences, false, lowering.num_places)
+        lowering.add_automata(prefilter, nfa, automaton.too_large?, absences)
+        locations_of, = lowering.memo
+        check_parts(lowering.num_units, locations_of.size, ir.strs.size, ir.sets.size, ir, settings)
+        check_execution_settings(lowering, settings)
+        lowering
       end
 
-      # Whether `compile_tree` compiles the pattern, not `compile`.
+      # Whether `lower_tree` lowers the pattern, not `lower`.
       #
       #: (Array[Internal::flat_node_t] nodes, Settings settings) -> bool
       def tree_lowering?(nodes, settings)
@@ -138,47 +110,33 @@ module Naraku
           TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
       end
 
-      # `compile` of a fast compile without the IR.
+      # `lower` of a fast compile without the IR.
       #
       #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
-      def compile_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        lowered = lower_tree(nodes, exprs, enc, encoding_cache, num_captures)
-        check_parts(lowered, settings)
-        check_execution_settings(lowered, settings)
-        lowered
-      end
-
-      #: %a{kikyo:stage} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures) -> Lowered
-      def lower_tree(nodes, exprs, enc, encoding_cache, num_captures)
+      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> TreeLowering
+      def lower_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
         lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache)
         lowering.lower(num_captures)
-        ir = lowering.ir
-        memo = [[], [], false] #: Lowering::memoization
-        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
-                    lowering.repeat_exits, ir.num_atomics, ir.num_looks, 0, ir.num_captures, memo, false,
-                    lowering.prefilter, nil, false, nil, true, lowering.num_places)
+        check_parts(lowering.num_units, 0, lowering.num_strs, lowering.num_sets, lowering.ir, settings)
+        lowering
       end
 
-      #: (Lowered lowered, Settings settings) -> void
-      def check_parts(lowered, settings)
-        locations, = lowered.memo
-        counts = [lowered.num_units, locations.size + 1, lowered.strs.size, lowered.fold_strs.size,
-                  lowered.folds.size, lowered.sets.size, lowered.group_lists.size, lowered.repeats.size,
-                  lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches] #: Array[usize]
-        return unless counts.any? { it > MAX_PARTS }
+      #: (usize num_units, usize num_memo_locations, usize num_strs, usize num_sets, IR ir, Settings settings) -> void
+      def check_parts(num_units, num_memo_locations, num_strs, num_sets, ir, settings)
+        return unless [num_units, num_memo_locations + 1, num_strs, ir.fold_strs.size, ir.folds.size, num_sets,
+                       ir.group_lists.size, ir.repeats.size, ir.num_atomics, ir.num_looks,
+                       ir.num_shortest_matches].any? { it > MAX_PARTS }
 
         raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length)
       end
 
-      #: (Lowered lowered, Settings settings) -> void
-      def check_execution_settings(lowered, settings)
-        if settings.no_backtrack && lowered.nfa.nil?
-          code = lowered.nfa_too_large ? C::ERR_NFA_SIZE_LIMIT_EXCEEDED : C::ERR_BACKTRACKING_REQUIRED
+      #: (Lowering lowering, Settings settings) -> void
+      def check_execution_settings(lowering, settings)
+        if settings.no_backtrack && lowering.nfa.nil?
+          code = lowering.nfa_too_large ? C::ERR_NFA_SIZE_LIMIT_EXCEEDED : C::ERR_BACKTRACKING_REQUIRED
           raise PatternError.new(code, 0, settings.pattern_length)
         end
-        _, _, linear = lowered.memo
+        _, _, linear = lowering.memo
         raise PatternError.new(C::ERR_NOT_MEMOIZABLE, 0, settings.pattern_length) if settings.must_be_memoizable && !linear
       end
     end

@@ -10,7 +10,7 @@
 #include <naraku/internal/engine_state.h>
 #include <naraku/scheme.h>
 
-#include "generated/insns.h"
+#include <naraku/internal/insns.h>
 
 #include <string.h>
 

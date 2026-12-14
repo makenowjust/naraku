@@ -15,13 +15,15 @@ static inline size_t span_length_from_bytes(const uint8_t* span_bytes, const uin
   return (size_t)(span_bytes_end - span_bytes);
 }
 
-// The nodes and the expressions grow out of the arena, which keeps no old arrays, but within its limit.
-static nk_error_t heap_array_reserve(ink_parser_t* parser, void** elems, size_t len, size_t* cap, size_t elem_size) {
+// The nodes and the expressions grow out of the arena, which keeps no old arrays, but within its limit, which
+// counts the items in the parser as those of the heap.
+static nk_error_t
+heap_array_reserve(ink_parser_t* parser, void** elems, void* inline_elems, size_t len, size_t* cap, size_t elem_size) {
   if (len < *cap) {
     return NK_SUCCESS;
   }
 
-  size_t new_cap = *cap == 0 ? 16 : *cap * 2;
+  size_t new_cap = *cap == 0 ? INK_PARSER_INLINE_ITEMS : *cap * 2;
   if (new_cap > SIZE_MAX / elem_size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -31,7 +33,17 @@ static nk_error_t heap_array_reserve(ink_parser_t* parser, void** elems, size_t 
   if (arena->size > arena->size_limit || added > arena->size_limit - arena->size) {
     return NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED;
   }
-  void* grown = NARAKU_XREALLOC_SIZED(*elems, new_cap * elem_size, *cap * elem_size);
+  void* grown;
+  if (*cap == 0) {
+    grown = inline_elems;
+  } else if (*elems == inline_elems) {
+    grown = NARAKU_XMALLOC(new_cap * elem_size);
+    if (grown != NULL) {
+      memcpy(grown, inline_elems, *cap * elem_size);
+    }
+  } else {
+    grown = NARAKU_XREALLOC_SIZED(*elems, new_cap * elem_size, *cap * elem_size);
+  }
   if (grown == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -116,6 +128,7 @@ static nk_error_t push_class_expr(
   nk_error_t err = heap_array_reserve(
     parser,
     (void**)&parser->class_exprs,
+    parser->inline_class_exprs,
     parser->class_exprs_len,
     &parser->class_exprs_cap,
     sizeof(ink_parse_class_expr_t)
@@ -722,8 +735,14 @@ static nk_error_t push_node(
   size_t start,
   size_t* out_index
 ) {
-  nk_error_t err =
-    heap_array_reserve(parser, (void**)&parser->nodes, parser->nodes_len, &parser->nodes_cap, sizeof(ink_parse_node_t));
+  nk_error_t err = heap_array_reserve(
+    parser,
+    (void**)&parser->nodes,
+    parser->inline_nodes,
+    parser->nodes_len,
+    &parser->nodes_cap,
+    sizeof(ink_parse_node_t)
+  );
   if (err != NK_SUCCESS) {
     return err;
   }

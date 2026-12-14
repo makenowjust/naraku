@@ -4,6 +4,7 @@ require 'prism'
 require 'rbs'
 
 require_relative 'c_api'
+require_relative 'c_enums'
 require_relative 'error'
 require_relative 'headers'
 require_relative 'types'
@@ -199,6 +200,8 @@ module Kikyo
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
   class Program
+    include CEnums
+
     ROOT = %w[Naraku Compiler].freeze
 
     State = Struct.new(:module_function, :private)
@@ -210,6 +213,10 @@ module Kikyo
 
     # The error code of each is `INK_COMPILER_EXCEPTIONS` and its index.
     attr_reader :exceptions
+
+    # The C of the structs of the C API whose arrays the translated methods
+    # change, which are read by copies, not by pointers to their items.
+    def changed_records = @changed_records ||= {}
 
     def initialize(paths, sources: {})
       @top = Namespace.new([], nil)
@@ -226,6 +233,7 @@ module Kikyo
       headers = Headers.of(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
       @c_api = CApi::Mapping.new(headers, @c_modules, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
       @c_modules.each { it.mapping = @c_api }
+      @c_api.c_enum = method(:c_enum_of)
       resolve_pending
     end
 
@@ -338,6 +346,9 @@ module Kikyo
 
           member.literal
         end
+        c_enum = annotation(rbs, 'kikyo:c_enum')
+        return c_enum_type(c_enum, file, line, name, c_base, symbols, doc) if c_enum
+
         Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
       when RBS::Types::ClassInstance
         width = annotation(rbs, 'kikyo:bits') or return resolve_type(type, ns, file, line)
@@ -763,7 +774,7 @@ module Kikyo
         raise Error.new(file.path, line, 'an @rbs! block of the subset declares types (type NAME = TYPE)') unless decl.is_a?(RBS::AST::Declarations::TypeAlias)
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
 
-        unknown = decl.annotations.map(&:string).reject { it.start_with?('kikyo:bits:', 'kikyo:fields:') }
+        unknown = decl.annotations.map(&:string).reject { it.start_with?('kikyo:bits:', 'kikyo:fields:', 'kikyo:c_enum:') }
         raise Error.new(file.path, line, "an annotation out of the subset of a type: %a{#{unknown.first}}") unless unknown.empty?
 
         ns.aliases[decl.name.name] = [ns, file, decl, line]

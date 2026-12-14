@@ -253,95 +253,6 @@ ink_prefilter_fields_t ink_prefilter_of(
   return returned;
 }
 
-ink_prefilter_fields_t ink_prefilter_of_first_bytes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* ir,
-  ink_first_bytes_byte_set_t first,
-  bool units,
-  ink_first_bytes_byte_set_t first_unit
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
-  uint32_t no_bound = INK_PREFILTER_NO_BOUND;
-  ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
-  if (
-    !ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING) &&
-    ink_first_bytes_byte_set_count(bytes) == 1
-  ) {
-    ink_u8_array_t* literal = ink_u8_array_new(compiler, scratch);
-    INK_ASSERT(ink_first_bytes_byte_set_bit_length(bytes) >= 1);
-    INK_ASSERT(ink_first_bytes_byte_set_bit_length(bytes) - 1 <= UINT8_MAX);
-    ink_u8_array_push(compiler, scratch, literal, (uint8_t)(ink_first_bytes_byte_set_bit_length(bytes) - 1));
-    ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, literal);
-    size_t str = ink_ir_str(compiler, arena, ir, copy);
-    INK_ASSERT(str <= UINT32_MAX);
-    returned = (ink_prefilter_fields_t){
-      .kind = INK_PREFILTER_LITERAL,
-      .str = (uint32_t)str,
-      .offset = 0,
-      .offset2 = 0,
-      .min_distance = 0,
-      .max_distance = 0,
-      .flags = 0,
-      .head = 0,
-      .min_len = 0,
-      .max_to_end = no_bound,
-      .max_reach = no_bound,
-    };
-    goto leave;
-  }
-  ink_u8_array_t* table = ink_prefilter_head_bits(compiler, scratch, first);
-  if (table != NULL) {
-    size_t str_2 = ink_ir_str(compiler, arena, ir, table);
-    size_t value = str_2;
-    INK_ASSERT(value <= UINT32_MAX);
-    returned = (ink_prefilter_fields_t){
-      .kind = INK_PREFILTER_NONE,
-      .str = 0,
-      .offset = 0,
-      .offset2 = 0,
-      .min_distance = 0,
-      .max_distance = 0,
-      .flags = INK_PREFILTER_HEAD,
-      .head = (uint32_t)value,
-      .min_len = 0,
-      .max_to_end = no_bound,
-      .max_reach = no_bound,
-    };
-    goto leave;
-  }
-  if (!units) {
-    returned = ink_prefilter_none();
-    goto leave;
-  }
-  table = ink_prefilter_head_bits(compiler, scratch, first_unit);
-  if (table == NULL) {
-    returned = ink_prefilter_none();
-    goto leave;
-  }
-  size_t str_3 = ink_ir_str(compiler, arena, ir, table);
-  size_t value_2 = str_3;
-  INK_ASSERT(value_2 <= UINT32_MAX);
-  returned = (ink_prefilter_fields_t){
-    .kind = INK_PREFILTER_NONE,
-    .str = 0,
-    .offset = 0,
-    .offset2 = 0,
-    .min_distance = 0,
-    .max_distance = 0,
-    .flags = INK_PREFILTER_HEAD_BY_UNITS,
-    .head = (uint32_t)value_2,
-    .min_len = 0,
-    .max_to_end = no_bound,
-    .max_reach = no_bound,
-  };
-leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
 ink_u8_array_t*
 ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -431,7 +342,7 @@ size_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term) {
     case INK_IR_TERM_REPEAT:
     {
       size_t value = SIZE_MAX;
-      if (ir->repeats->items[term.as.repeat.repeat].min > 0) {
+      if (ir->repeats.items[term.as.repeat.repeat].min > 0) {
         INK_ASSERT(term.as.repeat.body != SIZE_MAX);
         value = term.as.repeat.body;
       } else {
@@ -510,7 +421,7 @@ bool ink_prefilter_byte_sets_append(
   switch (op.tag) {
     case INK_IR_OP_STR:
     {
-      ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
+      ink_u8_array_t* bytes = self->ir->strs.items[op.as.str.str];
       ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, bytes, max);
       return bytes->len <= max;
     }
@@ -567,7 +478,7 @@ void ink_prefilter_byte_sets_append_set(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* ranges = self->ir->sets->items[set];
+  ink_range_array_t* ranges = self->ir->sets.items[set];
   if (ranges->len == 0 || ranges->items[0].first == 0) {
     goto leave;
   }
@@ -643,7 +554,7 @@ static bool ink_prefilter_byte_sets_append_fold(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
   size_t first = sets->len;
-  for (size_t i = 0, count = self->ir->fold_strs->items[fold_str]->len; i < count; i++) {
+  for (size_t i = 0, count = self->ir->fold_strs.items[fold_str]->len; i < count; i++) {
     ink_u8_array_array_t* encoded = ink_prefilter_byte_sets_fold_variants(compiler, scratch, self, fold_str, fold, i);
     if (encoded->len == 0) {
       returned = false;
@@ -677,7 +588,7 @@ static ink_u8_array_array_t* ink_prefilter_byte_sets_fold_variants(
   size_t fold,
   size_t i
 ) {
-  if (self->ir->fold_strs->items[fold_str]->items[i] == 0) {
+  if (self->ir->fold_strs.items[fold_str]->items[i] == 0) {
     return ink_u8_array_array_new(compiler, arena);
   }
   ink_lengths_fold_option_array_t* options =
@@ -1240,7 +1151,7 @@ static void ink_prefilter_literals_paths_after(
       break;
     }
     case INK_IR_TERM_REPEAT:
-      if (self->ir->repeats->items[term.as.repeat.repeat].min > 0) {
+      if (self->ir->repeats.items[term.as.repeat.repeat].min > 0) {
         ink_prefilter_literals_literal_place_array_push(
           compiler,
           arena,
@@ -1627,7 +1538,7 @@ static bool ink_prefilter_reader_push_next_blocks(
     }
     case INK_IR_TERM_REPEAT:
       ink_usize_array_push(compiler, arena, queue, term.as.repeat.body);
-      if (!(self->ir->repeats->items[term.as.repeat.repeat].min > 0)) {
+      if (!(self->ir->repeats.items[term.as.repeat.repeat].min > 0)) {
         ink_usize_array_push(compiler, arena, queue, term.as.repeat.exit);
       }
       break;
@@ -1886,7 +1797,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
       switch (op.tag) {
         case INK_IR_OP_BACK_REF:
         {
-          ink_u32_array_t* array = self->ir->group_lists->items[op.as.back_ref.groups];
+          ink_u32_array_t* array = self->ir->group_lists.items[op.as.back_ref.groups];
           for (size_t k = 0; k < array->len; k++) {
             uint32_t item = array->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1895,7 +1806,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_BACK:
         {
-          ink_u32_array_t* array_2 = self->ir->group_lists->items[op.as.back_ref_back.groups];
+          ink_u32_array_t* array_2 = self->ir->group_lists.items[op.as.back_ref_back.groups];
           for (size_t k = 0; k < array_2->len; k++) {
             uint32_t item = array_2->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1904,7 +1815,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_FOLD:
         {
-          ink_u32_array_t* array_3 = self->ir->group_lists->items[op.as.back_ref_fold.groups];
+          ink_u32_array_t* array_3 = self->ir->group_lists.items[op.as.back_ref_fold.groups];
           for (size_t k = 0; k < array_3->len; k++) {
             uint32_t item = array_3->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1913,7 +1824,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_FOLD_BACK:
         {
-          ink_u32_array_t* array_4 = self->ir->group_lists->items[op.as.back_ref_fold_back.groups];
+          ink_u32_array_t* array_4 = self->ir->group_lists.items[op.as.back_ref_fold_back.groups];
           for (size_t k = 0; k < array_4->len; k++) {
             uint32_t item = array_4->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1922,7 +1833,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_LEVEL:
         {
-          ink_u32_array_t* array_5 = self->ir->group_lists->items[op.as.back_ref_level.groups];
+          ink_u32_array_t* array_5 = self->ir->group_lists.items[op.as.back_ref_level.groups];
           for (size_t k = 0; k < array_5->len; k++) {
             uint32_t item = array_5->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1931,7 +1842,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_LEVEL_BACK:
         {
-          ink_u32_array_t* array_6 = self->ir->group_lists->items[op.as.back_ref_level_back.groups];
+          ink_u32_array_t* array_6 = self->ir->group_lists.items[op.as.back_ref_level_back.groups];
           for (size_t k = 0; k < array_6->len; k++) {
             uint32_t item = array_6->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1940,7 +1851,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_LEVEL_FOLD:
         {
-          ink_u32_array_t* array_7 = self->ir->group_lists->items[op.as.back_ref_level_fold.groups];
+          ink_u32_array_t* array_7 = self->ir->group_lists.items[op.as.back_ref_level_fold.groups];
           for (size_t k = 0; k < array_7->len; k++) {
             uint32_t item = array_7->items[k];
             ink_u32_set_add(compiler, arena, groups, item);
@@ -1949,7 +1860,7 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
         }
         case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
         {
-          ink_u32_array_t* array_8 = self->ir->group_lists->items[op.as.back_ref_level_fold_back.groups];
+          ink_u32_array_t* array_8 = self->ir->group_lists.items[op.as.back_ref_level_fold_back.groups];
           for (size_t k = 0; k < array_8->len; k++) {
             uint32_t item = array_8->items[k];
             ink_u32_set_add(compiler, arena, groups, item);

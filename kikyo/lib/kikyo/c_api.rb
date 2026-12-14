@@ -90,6 +90,8 @@ module Kikyo
       ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
 
       attr_reader :headers
+      # The enum of the translated files of `%a{kikyo:c_enum: c}`, or nil.
+      attr_writer :c_enum
 
       # `referenced`: the macros that the translated files use, evaluated at once.
       def initialize(headers, modules, referenced: [])
@@ -156,7 +158,7 @@ module Kikyo
         return Types::INTS.fetch(INTS[type.name]) if INTS.key?(type.name)
 
         found = named_type(type.name)
-        unsupported.call unless found.is_a?(Types::Int) || found.is_a?(Types::Record) || found == Types::BOOL || found.is_a?(Types::Bits)
+        unsupported.call unless [Types::Int, Types::Record, Types::Bits, Types::Enum].any? { found.is_a?(it) } || found == Types::BOOL
         found
       end
 
@@ -200,7 +202,7 @@ module Kikyo
         when 'nk_pbuf_t' then return Types::STRING
         end
         if (enum = @headers.enum(c))
-          return enum_type(enum)
+          return @c_enum&.call(c) || enum_type(enum)
         end
 
         if (struct = @headers.struct(c))

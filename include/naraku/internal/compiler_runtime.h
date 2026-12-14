@@ -14,6 +14,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/insns.h>
 #include <naraku/internal/jump.h>
 #include <naraku/internal/syntax.h>
 #include <naraku/syntax.h>
@@ -264,6 +265,11 @@ static inline void ink_compiler_slots_put(ink_compiler_slots_t* slots, uint64_t 
 bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_compiler_slots_t* slots, size_t len);
 
 #define INK_PEEK_TABLE_LEN 257
+
+/** The opcode `op`, as the low byte of the first word of its instruction has it. */
+static inline uint32_t ink_insn_code(ink_opcode_t op) {
+  return (uint32_t)op;
+}
 
 size_t
 ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table);

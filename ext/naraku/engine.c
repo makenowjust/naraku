@@ -304,14 +304,14 @@ pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encod
   a->end = a->bytes + NARAKU_BYTES_LEN(source);
 }
 
-static nk_program_t** pattern_program(pattern_args_t* a) {
+static nk_program_t** pattern_onepass_program(pattern_args_t* a) {
   return &((program_data_t*)rb_check_typeddata(a->program, &program_type))->prog;
 }
 
-// `[error, pattern, program]`, with `nil` for the program if the pattern has no first program.
+// `[error, pattern, program]`, with `nil` for the program if the onepass compile does not take the pattern.
 static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
   VALUE result = made_or_error(err, &a->error, a->obj);
-  rb_ary_push(result, *pattern_program(a) != NULL ? a->program : Qnil);
+  rb_ary_push(result, *pattern_onepass_program(a) != NULL ? a->program : Qnil);
   return result;
 }
 
@@ -320,7 +320,7 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
   pattern_args_t a;
   pattern_args(&a, source, enc, options, naraku_c_encoding_cache_or_null(encoding_cache));
   nk_error_t err =
-    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_program(&a));
+    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_onepass_program(&a));
   RB_GC_GUARD(source);
   return pattern_result(&a, err);
 }
@@ -338,7 +338,7 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
     a.cache,
     &a.error,
     &a.data->pattern,
-    pattern_program(&a),
+    pattern_onepass_program(&a),
     &parsed
   );
   RB_GC_GUARD(source);
@@ -428,6 +428,11 @@ static VALUE c_pattern_free(VALUE self, VALUE pattern) {
   pattern_data_t* data = (pattern_data_t*)rb_check_typeddata(pattern, &pattern_type);
   nk_pattern_free(data->pattern);
   data->pattern = NULL;
+  return Qnil;
+}
+
+static VALUE c_pattern_release_parse_result(VALUE self, VALUE pattern) {
+  nk_pattern_release_parse_result((nk_pattern_t*)pattern_get(pattern));
   return Qnil;
 }
 
@@ -800,100 +805,6 @@ static ink_program_desc_t program_desc_get(
   return desc;
 }
 
-VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
-  VALUE insns = rb_ary_new();
-  for (size_t pc = 0; pc < desc->num_insns; pc += ink_insn_units(ink_insn_op(&desc->insns[pc]))) {
-    uint32_t op = ink_insn_op(&desc->insns[pc]);
-    rb_ary_push(insns, UINT2NUM(op));
-    for (size_t j = 0; j < 3; j++) {
-      rb_ary_push(insns, UINT2NUM(ink_insn_operand(&desc->insns[pc], j)));
-    }
-  }
-  VALUE strs = rb_ary_new_capa((long)desc->num_strs);
-  for (size_t i = 0; i < desc->num_strs; i++) {
-    rb_ary_push(strs, rb_str_new((const char*)desc->strs[i].bytes, (long)desc->strs[i].len));
-  }
-  VALUE fold_strs = rb_ary_new_capa((long)desc->num_fold_strs);
-  for (size_t i = 0; i < desc->num_fold_strs; i++) {
-    rb_ary_push(fold_strs, naraku_c_codes_new(desc->fold_strs[i].codes, desc->fold_strs[i].len));
-  }
-  VALUE folds = rb_ary_new_capa((long)(3 * desc->num_folds));
-  for (size_t i = 0; i < desc->num_folds; i++) {
-    rb_ary_push(folds, INT2NUM(desc->folds[i].mode));
-    rb_ary_push(folds, INT2NUM(desc->folds[i].case_fold.kind));
-    rb_ary_push(folds, INT2NUM(desc->folds[i].case_fold.locale));
-  }
-  VALUE sets = rb_ary_new_capa((long)desc->num_sets);
-  for (size_t i = 0; i < desc->num_sets; i++) {
-    rb_ary_push(sets, naraku_c_codes_new(desc->sets[i].ranges, 2 * desc->sets[i].num_ranges));
-  }
-  VALUE group_lists = rb_ary_new_capa((long)desc->num_group_lists);
-  for (size_t i = 0; i < desc->num_group_lists; i++) {
-    rb_ary_push(group_lists, naraku_c_codes_new(desc->group_lists[i].nums, desc->group_lists[i].len));
-  }
-  VALUE repeats = rb_ary_new_capa((long)(4 * desc->num_repeats));
-  for (size_t i = 0; i < desc->num_repeats; i++) {
-    const ink_repeat_t* repeat = &desc->repeats[i];
-    rb_ary_push(repeats, UINT2NUM(repeat->min));
-    rb_ary_push(repeats, repeat->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(repeat->max));
-    rb_ary_push(repeats, NK_RBOOL(repeat->checks_empty));
-    rb_ary_push(repeats, UINT2NUM(repeat->exit));
-  }
-  VALUE memo_locations = rb_ary_new_capa((long)(4 * desc->num_memo_locations));
-  for (size_t i = 0; i < desc->num_memo_locations; i++) {
-    const ink_memo_location_t* location = &desc->memo_locations[i];
-    rb_ary_push(memo_locations, UINT2NUM(location->dep_begin));
-    rb_ary_push(memo_locations, UINT2NUM(location->num_deps));
-    rb_ary_push(memo_locations, location->look_end == INK_NO_MEMO ? Qnil : UINT2NUM(location->look_end));
-    rb_ary_push(memo_locations, NK_RBOOL(location->look_captures));
-  }
-  VALUE memo_deps = rb_ary_new_capa((long)(3 * desc->num_memo_deps));
-  for (size_t i = 0; i < desc->num_memo_deps; i++) {
-    rb_ary_push(memo_deps, UINT2NUM(desc->memo_deps[i].kind));
-    rb_ary_push(memo_deps, UINT2NUM(desc->memo_deps[i].index));
-    rb_ary_push(memo_deps, UINT2NUM(desc->memo_deps[i].radix));
-  }
-  VALUE absences = Qnil;
-  if (desc->absences != NULL) {
-    absences = rb_ary_new_capa((long)(3 * desc->num_shortest_matches));
-    for (size_t i = 0; i < desc->num_shortest_matches; i++) {
-      rb_ary_push(absences, UINT2NUM(desc->absences[i].flags));
-      rb_ary_push(absences, UINT2NUM(desc->absences[i].search));
-      rb_ary_push(absences, UINT2NUM(desc->absences[i].start));
-    }
-  }
-  VALUE h = rb_hash_new();
-  SET(h, "insns", insns);
-  SET(h, "strs", strs);
-  SET(h, "fold_strs", fold_strs);
-  SET(h, "folds", folds);
-  SET(h, "sets", sets);
-  SET(h, "group_lists", group_lists);
-  SET(h, "repeats", repeats);
-  SET(h, "num_atomics", SIZET2NUM(desc->num_atomics));
-  SET(h, "num_looks", SIZET2NUM(desc->num_looks));
-  SET(h, "num_shortest_matches", SIZET2NUM(desc->num_shortest_matches));
-  SET(h, "num_captures", SIZET2NUM(desc->num_captures));
-  SET(h, "num_places", SIZET2NUM(desc->num_places));
-  SET(h, "memo_locations", memo_locations);
-  SET(h, "memo_deps", memo_deps);
-  SET(h, "memo_linear", NK_RBOOL(desc->memo_linear));
-  SET(h, "memo_backward", NK_RBOOL(desc->memo_backward));
-  SET(h, "no_backtrack", NK_RBOOL(desc->no_backtrack));
-  SET(h, "prefilter", prefilter_new(&desc->prefilter));
-  SET(h, "nfa", nfa_new(&desc->nfa));
-  SET(h, "reverse_nfa", nfa_new(&desc->reverse_nfa));
-  SET(h, "alphabet", alphabet_new(&desc->alphabet));
-  SET(h, "absences", absences);
-  SET(h, "absences_nfa", nfa_new(&desc->absences_nfa));
-  SET(h, "absences_reverse_nfa", nfa_new(&desc->absences_reverse_nfa));
-  SET(h, "absences_alphabet", alphabet_new(&desc->absences_alphabet));
-  SET(h, "pattern_limits", desc->pattern_limits != NULL ? naraku_c_pattern_limits_new(desc->pattern_limits) : Qnil);
-  SET(h, "match_limits", desc->match_limits != NULL ? naraku_c_match_limits_new(desc->match_limits) : Qnil);
-  SET(h, "match_options", desc->match_options != NULL ? naraku_c_match_options_new(desc->match_options) : Qnil);
-  return h;
-}
-
 // ----------------------------------------------------------------------------
 // The programs
 // ----------------------------------------------------------------------------
@@ -934,15 +845,98 @@ static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
   return has;
 }
 
+static const ink_nfa_t no_nfa = {.num_states = 0};
+static const ink_alphabet_t no_alphabet = {.num_classes = 0};
+
+// The parts of the body as a desc of `Internal.program_new`, with its keys.
 static VALUE body_fields(const ink_program_body_t* prog) {
-  VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
+  VALUE insns = rb_ary_new();
+  for (size_t pc = 0; pc < prog->num_insns; pc += ink_insn_units(ink_insn_op(&prog->insns[pc]))) {
+    rb_ary_push(insns, UINT2NUM(ink_insn_op(&prog->insns[pc])));
+    for (size_t j = 0; j < 3; j++) {
+      rb_ary_push(insns, UINT2NUM(ink_insn_operand(&prog->insns[pc], j)));
+    }
+  }
+  VALUE strs = rb_ary_new_capa((long)prog->num_strs);
+  for (size_t i = 0; i < prog->num_strs; i++) {
+    rb_ary_push(strs, rb_str_new((const char*)ink_str_bytes(prog, i), (long)prog->strs[i].len));
+  }
+  VALUE fold_strs = rb_ary_new_capa((long)prog->num_fold_strs);
+  for (size_t i = 0; i < prog->num_fold_strs; i++) {
+    rb_ary_push(fold_strs, naraku_c_codes_new(prog->fold_strs[i].codes, prog->fold_strs[i].len));
+  }
+  VALUE folds = rb_ary_new_capa((long)(3 * prog->num_folds));
+  for (size_t i = 0; i < prog->num_folds; i++) {
+    rb_ary_push(folds, INT2NUM(prog->folds[i].mode));
+    rb_ary_push(folds, INT2NUM(prog->folds[i].case_fold.kind));
+    rb_ary_push(folds, INT2NUM(prog->folds[i].case_fold.locale));
+  }
+  VALUE sets = rb_ary_new_capa((long)prog->num_sets);
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    rb_ary_push(sets, naraku_c_codes_new(prog->sets[i].ranges, 2 * prog->sets[i].num_ranges));
+  }
+  VALUE group_lists = rb_ary_new_capa((long)prog->num_group_lists);
+  for (size_t i = 0; i < prog->num_group_lists; i++) {
+    rb_ary_push(group_lists, naraku_c_codes_new(prog->group_lists[i].nums, prog->group_lists[i].len));
+  }
+  VALUE repeats = rb_ary_new_capa((long)(4 * prog->num_repeats));
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* repeat = &prog->repeats[i];
-    VALUE max = repeat->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(repeat->max);
-    rb_ary_push(repeats, rb_assoc_new(UINT2NUM(repeat->min), max));
+    rb_ary_push(repeats, UINT2NUM(repeat->min));
+    rb_ary_push(repeats, repeat->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(repeat->max));
+    rb_ary_push(repeats, NK_RBOOL(repeat->checks_empty));
+    rb_ary_push(repeats, UINT2NUM(repeat->exit));
   }
+  VALUE memo_locations = rb_ary_new_capa((long)(4 * prog->num_memo_locations));
+  for (size_t i = 0; i < prog->num_memo_locations; i++) {
+    const ink_memo_location_t* location = &prog->memo_locations[i];
+    rb_ary_push(memo_locations, UINT2NUM(location->dep_begin));
+    rb_ary_push(memo_locations, UINT2NUM(location->num_deps));
+    rb_ary_push(memo_locations, location->look_end == INK_NO_MEMO ? Qnil : UINT2NUM(location->look_end));
+    rb_ary_push(memo_locations, NK_RBOOL(location->look_captures));
+  }
+  VALUE memo_deps = rb_ary_new_capa((long)(3 * prog->num_memo_deps));
+  for (size_t i = 0; i < prog->num_memo_deps; i++) {
+    rb_ary_push(memo_deps, UINT2NUM(prog->memo_deps[i].kind));
+    rb_ary_push(memo_deps, UINT2NUM(prog->memo_deps[i].index));
+    rb_ary_push(memo_deps, UINT2NUM(prog->memo_deps[i].radix));
+  }
+  VALUE absences = Qnil;
+  if (prog->num_shortest_matches > 0) {
+    absences = rb_ary_new_capa((long)(3 * prog->num_shortest_matches));
+    for (size_t i = 0; i < prog->num_shortest_matches; i++) {
+      rb_ary_push(absences, UINT2NUM(prog->absences[i].flags));
+      rb_ary_push(absences, UINT2NUM(prog->absences[i].search));
+      rb_ary_push(absences, UINT2NUM(prog->absences[i].start));
+    }
+  }
+  const ink_program_body_t* automata = prog->absences_data;
   VALUE h = rb_hash_new();
+  SET(h, "insns", insns);
+  SET(h, "strs", strs);
+  SET(h, "fold_strs", fold_strs);
+  SET(h, "folds", folds);
+  SET(h, "sets", sets);
+  SET(h, "group_lists", group_lists);
   SET(h, "repeats", repeats);
+  SET(h, "num_atomics", SIZET2NUM(prog->num_atomics));
+  SET(h, "num_looks", SIZET2NUM(prog->num_looks));
+  SET(h, "num_shortest_matches", SIZET2NUM(prog->num_shortest_matches));
+  SET(h, "num_captures", SIZET2NUM(prog->num_captures));
+  SET(h, "num_places", SIZET2NUM(prog->fast_compile ? prog->memo_countdown_keys : 0));
+  SET(h, "memo_locations", memo_locations);
+  SET(h, "memo_deps", memo_deps);
+  SET(h, "memo_linear", NK_RBOOL(prog->memo_linear));
+  SET(h, "memo_backward", NK_RBOOL(prog->memo_backward));
+  SET(h, "no_backtrack", NK_RBOOL(prog->no_backtrack));
+  SET(h, "prefilter", prefilter_new(&prog->prefilter));
+  SET(h, "nfa", nfa_new(&prog->nfa));
+  SET(h, "reverse_nfa", nfa_new(&prog->reverse_nfa));
+  SET(h, "alphabet", alphabet_new(&prog->alphabet));
+  SET(h, "absences", absences);
+  SET(h, "absences_nfa", nfa_new(automata != NULL ? &automata->nfa : &no_nfa));
+  SET(h, "absences_reverse_nfa", nfa_new(automata != NULL ? &automata->reverse_nfa : &no_nfa));
+  SET(h, "absences_alphabet", alphabet_new(automata != NULL ? &automata->alphabet : &no_alphabet));
   SET(h, "memo_keys", SIZET2NUM(prog->memo_keys));
   SET(h, "memo_all_keys", SIZET2NUM(prog->memo_all_keys));
   SET(h, "memo_countdown_keys", SIZET2NUM(prog->memo_countdown_keys));
@@ -1005,6 +999,20 @@ static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
     rb_raise(rb_eArgError, "invalid operand");
   }
   return rb_str_new_cstr(ink_insn_operand_kind(opcode, index));
+}
+
+static VALUE c_internal_insn_code(VALUE self, VALUE op) {
+  const char* name = rb_id2name(SYM2ID(op));
+  for (size_t code = 0; code < ink_insn_count(); code++) {
+    if (strcmp(ink_insn_name(code), name) == 0) {
+      return SIZET2NUM(code);
+    }
+  }
+  rb_raise(rb_eArgError, "unknown opcode: %s", name);
+}
+
+static VALUE c_internal_insn_operand_slot(VALUE self, VALUE op, VALUE i) {
+  return SIZET2NUM(ink_insn_operand_slot(opcode_of(op), NUM2SIZET(i)));
 }
 
 static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
@@ -1273,6 +1281,7 @@ void Init_naraku_engine(void) {
 
   rb_define_module_function(mC, "pattern_new", c_pattern_new, 4);
   rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
+  rb_define_module_function(mC, "pattern_release_parse_result", c_pattern_release_parse_result, 1);
   rb_define_module_function(mC, "pattern_warnings", c_pattern_warnings, 1);
   rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
   rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
@@ -1312,6 +1321,8 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
   rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
   rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mInternal, "insn_operand_slot", c_internal_insn_operand_slot, 2);
+  rb_define_module_function(mInternal, "insn_code", c_internal_insn_code, 1);
   rb_define_module_function(mInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
   rb_define_module_function(mInternal, "match_state_set_memo_mode", c_internal_match_state_set_memo_mode, 2);
   rb_define_module_function(mInternal, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);

@@ -6,10 +6,6 @@ module Naraku
     # states of the NFA do not tell apart.
     module Alphabet # :nodoc:
       # @rbs!
-      #   # The argument of SPLIT is the state after `next`.
-      #   %a{kikyo:fields: op arg next}
-      #   type nfa_state = [Internal::nfa_op_t, u32, u32]
-      #
       #   # `ranges` are pairs of a first code and a class, up to the next first code.
       #   %a{kikyo:fields: num_classes invalid end final_newline ranges}
       #   type classes = [u32, u32, u32, u32, Array[u32]]
@@ -37,7 +33,7 @@ module Naraku
       # encoding cache, by their keys, and parted by the other sets and the
       # codes.
       #
-      #: (IR ir, Array[nfa_state] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
+      #: (IR ir, Array[Internal::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
       def of(ir, states, enc, encoding_cache)
         sets = [] #: Array[Array[C::range]]
         builtin_sets = [] #: Array[Array[C::range]]
@@ -45,8 +41,9 @@ module Naraku
         codes = [] #: Array[u32]
         lines = false
         loose = false
-        states.each do |op, arg, _|
-          case op
+        states.each do |state|
+          arg = state[:arg]
+          case state[:op]
           when Internal::NFA_CODE then codes << arg
           when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY
             key = ir.builtin_key(arg)

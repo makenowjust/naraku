@@ -6,7 +6,7 @@
 #include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
 
-#include "generated/insns.h"
+#include <naraku/internal/insns.h>
 
 #include <string.h>
 
@@ -40,19 +40,11 @@ const char* ink_insn_name(size_t op) {
   return op < INK_OP_COUNT ? insn_infos[op].name : NULL;
 }
 
-size_t ink_insn_num_operands(size_t op) {
-  return op < INK_OP_COUNT ? insn_infos[op].num_operands : 0;
-}
-
 const char* ink_insn_operand_kind(size_t op, size_t i) {
   if (op >= INK_OP_COUNT || i >= insn_infos[op].num_operands) {
     return NULL;
   }
   return operand_kind_names[insn_infos[op].kinds[i]];
-}
-
-size_t ink_insn_units(size_t op) {
-  return op < INK_OP_COUNT ? insn_infos[op].units : 0;
 }
 
 bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out) {
@@ -382,13 +374,14 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
 }
 
 // A program of another scheme has these in its block.
-typedef struct {
+struct ink_scheme_bytes {
   bool heads[256];
   uint8_t entries[INK_PEEK_SIZE];
   // The bytes below 256 whose entries are not 0: their number and the first three.
   uint16_t num_bytes;
   uint8_t bytes[3];
-} scheme_bytes_t;
+};
+typedef ink_scheme_bytes_t scheme_bytes_t;
 
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
@@ -739,9 +732,13 @@ static bool options_valid(const nk_match_options_t* options) {
 #define VERIFY_COMPILED false
 #endif
 
-static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
-  size_t begin = (*offset + align - 1) / align * align;
-  if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
+// `align` is a power of 2; the division is only for the counts that may overflow.
+// Always inlined, because gcc does not inline most of the calls even if it is `static inline`.
+NARAKU_INLINE bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
+  size_t begin = (*offset + align - 1) & ~(align - 1);
+  size_t small_limit = (size_t)1 << (sizeof(size_t) * 4 - 2);
+  bool small = count < small_limit && size < small_limit && begin <= SIZE_MAX / 2;
+  if (begin < *offset || (!small && size != 0 && count > (SIZE_MAX - begin) / size)) {
     return false;
   }
   *at = begin;
@@ -831,8 +828,6 @@ static void ascii_folds_of(const nk_encoding_t* enc, const ink_fold_t* fold, uin
   }
 }
 
-#define SHARED_FOLDS_KEPT 8
-
 static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
   for (size_t i = 0; i < sizeof(shared_ascii_folds) / sizeof(shared_ascii_folds[0]); i++) {
     if (memcmp(shared_ascii_folds[i], folds, sizeof(shared_ascii_folds[i])) == 0) {
@@ -844,15 +839,37 @@ static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
 
 static const uint32_t all_codes[] = {0, UINT32_MAX};
 
-static bool all_codes_set(const ink_code_set_t* set) {
-  return set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX;
+bool ink_program_all_codes(const uint32_t* ranges, size_t num_ranges) {
+  return num_ranges == 1 && ranges[0] == 0 && ranges[1] == UINT32_MAX;
 }
 
-static bool str_read_apart_from_head(const ink_program_desc_t* desc, uint32_t str) {
-  for (size_t pc = 0; pc < desc->num_insns;) {
-    const ink_insn_t* insn = &desc->insns[pc];
+static bool all_codes_set(const ink_code_set_t* set) {
+  return ink_program_all_codes(set->ranges, set->num_ranges);
+}
+
+void ink_program_body_put_set(ink_program_body_t* prog, size_t i, size_t num_ranges, bool shared, uint32_t** ranges) {
+  ink_code_set_t* set = &prog->sets[i];
+  set->num_ranges = num_ranges;
+  if (shared) {
+    set->ranges = all_codes;
+    return;
+  }
+  set->ranges = *ranges;
+  *ranges += 2 * num_ranges;
+}
+
+bool ink_program_str_read_apart_from_head(
+  const ink_insn_t* insns,
+  size_t num_insns,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_prefilter_t* prefilter,
+  uint32_t str
+) {
+  for (size_t pc = 0; pc < num_insns;) {
+    const ink_insn_t* insn = &insns[pc];
     uint32_t op = ink_insn_op(insn);
-    if (op >= INK_OP_COUNT || insn_infos[op].units > desc->num_insns - pc) {
+    if (op >= INK_OP_COUNT || insn_infos[op].units > num_insns - pc) {
       return true;
     }
     const insn_info_t* info = &insn_infos[op];
@@ -865,7 +882,7 @@ static bool str_read_apart_from_head(const ink_program_desc_t* desc, uint32_t st
     }
     pc += info->units;
   }
-  const ink_nfa_t* nfas[] = {&desc->nfa, &desc->reverse_nfa};
+  const ink_nfa_t* nfas[] = {nfa, reverse_nfa};
   for (size_t k = 0; k < 2; k++) {
     for (size_t i = 0; i < nfas[k]->num_states; i++) {
       if (nfas[k]->states[i].op == INK_NFA_PEEK && nfas[k]->states[i].arg == str) {
@@ -873,9 +890,51 @@ static bool str_read_apart_from_head(const ink_program_desc_t* desc, uint32_t st
       }
     }
   }
-  ink_prefilter_kind_t kind = desc->prefilter.kind;
+  ink_prefilter_kind_t kind = prefilter->kind;
   return (kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS) &&
-         desc->prefilter.str == str;
+         prefilter->str == str;
+}
+
+bool ink_program_count_fold(
+  const nk_encoding_t* enc,
+  const ink_fold_t* fold,
+  size_t i,
+  const uint32_t** kept,
+  ink_program_body_counts_t* counts
+) {
+  if ((uint32_t)fold->mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(fold->case_fold)) {
+    return false;
+  }
+  uint32_t folds[0x80];
+  ascii_folds_of(enc, fold, folds);
+  const uint32_t* shared = shared_ascii_folds_of(folds);
+  counts->num_own_folds += shared == NULL;
+  if (i < INK_PROGRAM_KEPT_FOLDS) {
+    kept[i] = shared;
+  }
+  return true;
+}
+
+void ink_program_body_put_folds(
+  ink_program_body_t* prog,
+  const ink_program_body_layout_t* layout,
+  const uint32_t* const* kept
+) {
+  uint32_t* own_ascii_folds = (uint32_t*)(void*)((uint8_t*)prog + layout->ascii_folds_at);
+  for (size_t i = 0; i < prog->num_folds; i++) {
+    ink_fold_t* fold = &prog->folds[i];
+    uint32_t folds[0x80];
+    fold->ascii = i < INK_PROGRAM_KEPT_FOLDS ? kept[i] : NULL;
+    if (fold->ascii == NULL) {
+      ascii_folds_of(prog->enc, fold, folds);
+      fold->ascii = i < INK_PROGRAM_KEPT_FOLDS ? NULL : shared_ascii_folds_of(folds);
+    }
+    if (fold->ascii == NULL) {
+      memcpy(own_ascii_folds, folds, sizeof(folds));
+      fold->ascii = own_ascii_folds;
+      own_ascii_folds += 0x80;
+    }
+  }
 }
 
 static void set_ascii_bitmap(ink_code_set_t* set) {
@@ -891,10 +950,6 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   }
 }
 
-// The program of the automata of the absence operators shares the sets and the
-// strings of `prog`, and its instructions FAIL.
-static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t** out);
-
 static void body_free(ink_program_body_t* body) {
   if (body != NULL) {
     body_free(body->absences_data);
@@ -906,8 +961,22 @@ static size_t body_size(const ink_program_body_t* body) {
   return body->size + (body->absences_data != NULL ? body_size(body->absences_data) : 0);
 }
 
-static nk_error_t
-new_absences_data(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t* prog) {
+static void copy_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
+  if (from->num_states > 0) {
+    memcpy((ink_nfa_state_t*)(uintptr_t)to->states, from->states, from->num_states * sizeof(ink_nfa_state_t));
+  }
+  to->num_states = from->num_states;
+}
+
+// The program of the automata of the absence operators has the sets and the
+// strings of `prog`, and its instructions FAIL.
+nk_error_t ink_program_body_absences(
+  ink_program_body_t* prog,
+  const ink_nfa_t* nfa,
+  const ink_nfa_t* reverse_nfa,
+  const ink_alphabet_t* alphabet,
+  bool compiled
+) {
   bool any = false;
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
     any = any || (prog->absences[i].flags & INK_ABSENCE_DFA) != 0;
@@ -916,28 +985,58 @@ new_absences_data(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_
     }
   }
   if (!any) {
-    return desc->absences_alphabet.num_classes == 0 ? NK_SUCCESS : NK_ERR_INVALID_PROGRAM;
+    return alphabet->num_classes == 0 ? NK_SUCCESS : NK_ERR_INVALID_PROGRAM;
   }
-  const ink_insn_t fail = {.words = {INK_OP_FAIL, 0}};
-  ink_program_desc_t automata = {
-    .insns = &fail,
+  ink_program_body_counts_t counts = {
     .num_insns = 1,
-    .strs = desc->strs,
-    .num_strs = desc->num_strs,
-    .sets = desc->sets,
-    .num_sets = desc->num_sets,
-    .num_captures = desc->num_captures,
-    .nfa = desc->absences_nfa,
-    .reverse_nfa = desc->absences_reverse_nfa,
-    .alphabet = desc->absences_alphabet,
-    .compiled = desc->compiled,
+    .num_strs = prog->num_strs,
+    .num_sets = prog->num_sets,
+    .num_nfa_states = nfa->num_states,
+    .num_reverse_nfa_states = reverse_nfa->num_states,
+    .num_alphabet_ranges = alphabet->num_ranges,
+    .num_alphabet_classes = alphabet->num_classes,
   };
-  automata.nfa.start = 0;
-  automata.nfa.search_start = 0;
-  automata.reverse_nfa.start = 0;
-  automata.reverse_nfa.search_start = 0;
-  ink_program_body_t* sub;
-  nk_error_t err = body_new(enc, &automata, &sub);
+  for (size_t i = 0; i < prog->num_strs; i++) {
+    counts.num_bytes += prog->strs[i].len;
+  }
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    counts.num_ranges += all_codes_set(&prog->sets[i]) ? 0 : prog->sets[i].num_ranges;
+  }
+  ink_program_body_layout_t layout;
+  if (!ink_program_body_layout(prog->enc, &counts, &layout)) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  uint8_t* block = NARAKU_XMALLOC(layout.size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  ink_program_body_t* sub = ink_program_body_init(block, prog->enc, &layout);
+  sub->num_captures = prog->num_captures;
+  sub->insns[0] = (ink_insn_t){.words = {INK_OP_FAIL, 0}};
+  if (prog->num_strs > 0) {
+    memcpy(sub->strs, prog->strs, prog->num_strs * sizeof(ink_str_t));
+  }
+  if (counts.num_bytes > 0) {
+    memcpy(block + layout.bytes_at, prog->str_bytes, counts.num_bytes);
+  }
+  uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    const ink_code_set_t* set = &prog->sets[i];
+    bool shared = all_codes_set(set);
+    if (!shared && set->num_ranges > 0) {
+      memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
+    }
+    ink_program_body_put_set(sub, i, set->num_ranges, shared, &ranges);
+  }
+  copy_nfa(&sub->nfa, nfa);
+  copy_nfa(&sub->reverse_nfa, reverse_nfa);
+  if (alphabet->num_ranges > 0) {
+    memcpy((uint32_t*)(uintptr_t)sub->alphabet.ranges, alphabet->ranges, 2 * alphabet->num_ranges * sizeof(uint32_t));
+  }
+  const uint32_t* alphabet_ranges = sub->alphabet.ranges;
+  sub->alphabet = *alphabet;
+  sub->alphabet.ranges = alphabet_ranges;
+  nk_error_t err = ink_program_body_finish(sub, &layout, compiled, 0);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -957,295 +1056,158 @@ new_absences_data(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_
   return NK_SUCCESS;
 }
 
-static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t** out) {
-  *out = NULL;
+bool ink_program_body_layout(
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* counts,
+  ink_program_body_layout_t* out
+) {
+  const ink_program_body_counts_t* c = counts;
+  out->counts = *counts;
   size_t size =
-    offsetof(ink_program_body_t, ascii_classes) + (desc->alphabet.num_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
-  size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
-    ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
-    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,
-    prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at, ascii_folds_at;
-  size_t total_bytes = 0;
-  size_t total_codes = 0;
-  size_t total_nums = 0;
-  size_t total_ranges = 0;
-  size_t head_offset = 0;
-  for (size_t i = 0; i < desc->num_strs; i++) {
-    if (desc->strs[i].len > SIZE_MAX - total_bytes) {
-      return NK_ERR_INVALID_PROGRAM;
-    }
-    if (i == desc->prefilter.head) {
-      head_offset = total_bytes;
-    }
-    total_bytes += desc->strs[i].len;
-  }
-  // The strings are by their 32-bit offsets.
-  if (total_bytes > UINT32_MAX) {
-    return NK_ERR_INVALID_PROGRAM;
-  }
-  for (size_t i = 0; i < desc->num_fold_strs; i++) {
-    if (desc->fold_strs[i].len > SIZE_MAX - total_codes) {
-      return NK_ERR_INVALID_PROGRAM;
-    }
-    total_codes += desc->fold_strs[i].len;
-  }
-  for (size_t i = 0; i < desc->num_group_lists; i++) {
-    if (desc->group_lists[i].len > SIZE_MAX - total_nums) {
-      return NK_ERR_INVALID_PROGRAM;
-    }
-    total_nums += desc->group_lists[i].len;
-  }
-  for (size_t i = 0; i < desc->num_sets; i++) {
-    if (desc->sets[i].num_ranges > SIZE_MAX / 2 - total_ranges) {
-      return NK_ERR_INVALID_PROGRAM;
-    }
-    total_ranges += all_codes_set(&desc->sets[i]) ? 0 : desc->sets[i].num_ranges;
-  }
-  bool heads[256];
+    offsetof(ink_program_body_t, ascii_classes) + (c->num_alphabet_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
   const scheme_bytes_t* scheme = shared_scheme_bytes(enc->scheme);
   if (scheme == NULL) {
-    ink_scheme_heads(enc->scheme, heads);
-    scheme = scheme_bytes_of(heads);
+    ink_scheme_heads(enc->scheme, out->heads);
+    scheme = scheme_bytes_of(out->heads);
   }
-  size_t own_folds = 0;
-  const uint32_t* shared_folds[SHARED_FOLDS_KEPT];
-  for (size_t i = 0; i < desc->num_folds; i++) {
-    const ink_fold_t* fold = &desc->folds[i];
-    if ((uint32_t)fold->mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(fold->case_fold)) {
-      return NK_ERR_INVALID_PROGRAM;
-    }
-    uint32_t folds[0x80];
-    ascii_folds_of(enc, fold, folds);
-    const uint32_t* shared = shared_ascii_folds_of(folds);
-    own_folds += shared == NULL;
-    if (i < SHARED_FOLDS_KEPT) {
-      shared_folds[i] = shared;
-    }
-  }
-  bool has_head = (desc->prefilter.flags & INK_PREFILTER_HEAD) != 0;
-  bool own_entries = scheme == NULL || has_head;
-  // The table of the prefilter takes the place of a head that nothing else reads.
-  bool entries_in_head = has_head && desc->prefilter.head < desc->num_strs &&
-                         desc->strs[desc->prefilter.head].len == INK_PEEK_SIZE &&
-                         !str_read_apart_from_head(desc, desc->prefilter.head);
+  out->scheme = scheme;
+  out->own_entries = scheme == NULL || c->has_head;
   if (
-    !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
-    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN, &folds_at) ||
-    !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
-    !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
-    !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_bases_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
-    !reserve(&size, desc->num_memo_deps, sizeof(size_t), ALIGN, &memo_strides_at) ||
-    desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
-    !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN_32, &insns_at) ||
-    !reserve(&size, desc->num_strs, sizeof(ink_str_t), ALIGN_32, &strs_at) ||
-    !reserve(&size, 0x80 * own_folds, sizeof(uint32_t), ALIGN_32, &ascii_folds_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &memo_locations_at) ||
-    !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &memo_deps_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_value_bits_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_location_groups_at) ||
-    !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
+    !reserve(&size, c->num_fold_strs, sizeof(ink_codes_t), ALIGN, &out->fold_strs_at) ||
+    !reserve(&size, c->num_folds, sizeof(ink_fold_t), ALIGN, &out->folds_at) ||
+    !reserve(&size, c->num_sets, sizeof(ink_code_set_t), ALIGN, &out->sets_at) ||
+    !reserve(&size, c->num_group_lists, sizeof(ink_groups_t), ALIGN, &out->group_lists_at) ||
+    !reserve(&size, c->num_repeats, sizeof(ink_repeat_t), ALIGN, &out->repeats_at) ||
+    !reserve(&size, c->num_memo_locations, sizeof(size_t), ALIGN, &out->memo_bases_at) ||
+    !reserve(&size, c->num_memo_locations, sizeof(size_t), ALIGN, &out->memo_plain_keys_at) ||
+    !reserve(&size, c->num_memo_deps, sizeof(size_t), ALIGN, &out->memo_strides_at) ||
+    c->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
+    !reserve(&size, c->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN_32, &out->insns_at) ||
+    !reserve(&size, c->num_strs, sizeof(ink_str_t), ALIGN_32, &out->strs_at) ||
+    !reserve(&size, 0x80 * c->num_own_folds, sizeof(uint32_t), ALIGN_32, &out->ascii_folds_at) ||
+    !reserve(&size, c->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &out->memo_locations_at) ||
+    !reserve(&size, c->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &out->memo_deps_at) ||
+    !reserve(&size, c->num_memo_locations, sizeof(uint32_t), ALIGN_32, &out->memo_value_bits_at) ||
+    !reserve(&size, c->num_memo_locations, sizeof(uint32_t), ALIGN_32, &out->memo_location_groups_at) ||
+    !reserve(&size, c->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &out->absences_at) ||
     !reserve(
       &size,
-      desc->prefilter.kind == INK_PREFILTER_SETS ? 2 * 256 : 0,
+      c->prefilter_kind == INK_PREFILTER_SETS ? 2 * 256 : 0,
       sizeof(uint16_t),
       ALIGN_32,
-      &prefilter_shift_at
+      &out->prefilter_shift_at
     ) ||
     !reserve(
       &size,
-      desc->prefilter.kind == INK_PREFILTER_LITERALS,
+      c->prefilter_kind == INK_PREFILTER_LITERALS,
       sizeof(ink_teddy_t),
       ALIGN_32,
-      &prefilter_teddy_at
+      &out->prefilter_teddy_at
     ) ||
-    !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &nfa_at) ||
-    !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &reverse_nfa_at) ||
-    desc->alphabet.num_ranges > SIZE_MAX / 2 ||
-    !reserve(&size, 2 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN_32, &alphabet_at) ||
-    !reserve(&size, desc->alphabet.num_classes, sizeof(uint32_t), ALIGN_32, &class_codes_at) ||
-    !reserve(&size, total_codes, sizeof(uint32_t), ALIGN_32, &codes_at) ||
-    !reserve(&size, total_nums, sizeof(uint32_t), ALIGN_32, &nums_at) ||
-    !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN_32, &ranges_at) ||
-    !reserve(&size, total_bytes, 1, 1, &bytes_at) || !reserve(&size, scheme == NULL ? 256 : 0, 1, 1, &heads_at) ||
-    !reserve(&size, own_entries && !entries_in_head ? INK_PEEK_SIZE : 0, 1, 1, &prefilter_table_at)
+    !reserve(&size, c->num_nfa_states, sizeof(ink_nfa_state_t), ALIGN_32, &out->nfa_at) ||
+    !reserve(&size, c->num_reverse_nfa_states, sizeof(ink_nfa_state_t), ALIGN_32, &out->reverse_nfa_at) ||
+    c->num_alphabet_ranges > SIZE_MAX / 2 ||
+    !reserve(&size, 2 * c->num_alphabet_ranges, sizeof(uint32_t), ALIGN_32, &out->alphabet_at) ||
+    !reserve(&size, c->num_alphabet_classes, sizeof(uint32_t), ALIGN_32, &out->class_codes_at) ||
+    !reserve(&size, c->num_codes, sizeof(uint32_t), ALIGN_32, &out->codes_at) ||
+    !reserve(&size, c->num_nums, sizeof(uint32_t), ALIGN_32, &out->nums_at) || c->num_ranges > SIZE_MAX / 2 ||
+    !reserve(&size, 2 * c->num_ranges, sizeof(uint32_t), ALIGN_32, &out->ranges_at) ||
+    !reserve(&size, c->num_bytes, 1, 1, &out->bytes_at) ||
+    !reserve(&size, scheme == NULL ? 256 : 0, 1, 1, &out->heads_at) ||
+    !reserve(&size, out->own_entries && !c->entries_in_head ? INK_PEEK_SIZE : 0, 1, 1, &out->prefilter_table_at)
   ) {
-    return NK_ERR_INVALID_PROGRAM;
+    return false;
   }
-  if (entries_in_head) {
-    prefilter_table_at = bytes_at + head_offset;
+  if (c->entries_in_head) {
+    out->prefilter_table_at = out->bytes_at + c->head_offset;
   }
+  out->size = size;
+  return true;
+}
 
-  uint8_t* block = NARAKU_XMALLOC(size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
+ink_program_body_t*
+ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout) {
+  const ink_program_body_counts_t* c = &layout->counts;
   ink_program_body_t* prog = (ink_program_body_t*)(void*)block;
   prog->enc = enc;
   prog->scheme_flags = nk_scheme_info(enc->scheme)->flags;
-  prog->insns = (ink_insn_t*)(void*)(block + insns_at);
-  prog->num_insns = desc->num_insns;
-  prog->strs = (ink_str_t*)(void*)(block + strs_at);
-  prog->str_bytes = block + bytes_at;
-  prog->num_strs = desc->num_strs;
-  prog->fold_strs = (ink_codes_t*)(void*)(block + fold_strs_at);
-  prog->num_fold_strs = desc->num_fold_strs;
-  prog->folds = (ink_fold_t*)(void*)(block + folds_at);
-  prog->num_folds = desc->num_folds;
-  prog->sets = (ink_code_set_t*)(void*)(block + sets_at);
-  prog->num_sets = desc->num_sets;
-  prog->group_lists = (ink_groups_t*)(void*)(block + group_lists_at);
-  prog->num_group_lists = desc->num_group_lists;
-  prog->repeats = (ink_repeat_t*)(void*)(block + repeats_at);
-  prog->num_repeats = desc->num_repeats;
-  prog->num_atomics = desc->num_atomics;
-  prog->num_looks = desc->num_looks;
-  prog->num_shortest_matches = desc->num_shortest_matches;
-  prog->num_captures = desc->num_captures;
-  prog->memo_locations = (ink_memo_location_t*)(void*)(block + memo_locations_at);
-  prog->num_memo_locations = desc->num_memo_locations;
-  prog->memo_deps = (ink_memo_dep_t*)(void*)(block + memo_deps_at);
-  prog->num_memo_deps = desc->num_memo_deps;
-  prog->memo_linear = desc->memo_linear;
-  prog->no_backtrack = desc->no_backtrack;
-  prog->memo_backward = desc->memo_backward;
-  prog->prefilter = desc->prefilter;
+  prog->insns = (ink_insn_t*)(void*)(block + layout->insns_at);
+  prog->num_insns = c->num_insns;
+  prog->strs = (ink_str_t*)(void*)(block + layout->strs_at);
+  prog->str_bytes = block + layout->bytes_at;
+  prog->num_strs = c->num_strs;
+  prog->fold_strs = (ink_codes_t*)(void*)(block + layout->fold_strs_at);
+  prog->num_fold_strs = c->num_fold_strs;
+  prog->folds = (ink_fold_t*)(void*)(block + layout->folds_at);
+  prog->num_folds = c->num_folds;
+  prog->sets = (ink_code_set_t*)(void*)(block + layout->sets_at);
+  prog->num_sets = c->num_sets;
+  prog->group_lists = (ink_groups_t*)(void*)(block + layout->group_lists_at);
+  prog->num_group_lists = c->num_group_lists;
+  prog->repeats = (ink_repeat_t*)(void*)(block + layout->repeats_at);
+  prog->num_repeats = c->num_repeats;
+  prog->num_atomics = 0;
+  prog->num_looks = 0;
+  prog->num_shortest_matches = c->num_shortest_matches;
+  prog->num_captures = 0;
+  prog->memo_locations = (ink_memo_location_t*)(void*)(block + layout->memo_locations_at);
+  prog->num_memo_locations = c->num_memo_locations;
+  prog->memo_deps = (ink_memo_dep_t*)(void*)(block + layout->memo_deps_at);
+  prog->num_memo_deps = c->num_memo_deps;
+  prog->memo_linear = false;
+  prog->no_backtrack = false;
+  prog->memo_backward = false;
+  prog->prefilter = (ink_prefilter_t){.kind = c->prefilter_kind};
   prog->prefilter_needle.shift = NULL;
-  if (desc->prefilter.kind == INK_PREFILTER_SETS) {
-    prog->prefilter_needle.shift = (uint16_t*)(void*)(block + prefilter_shift_at);
-  } else if (desc->prefilter.kind == INK_PREFILTER_LITERALS) {
-    prog->prefilter_needle.teddy = (ink_teddy_t*)(void*)(block + prefilter_teddy_at);
+  if (c->prefilter_kind == INK_PREFILTER_SETS) {
+    prog->prefilter_needle.shift = (uint16_t*)(void*)(block + layout->prefilter_shift_at);
+  } else if (c->prefilter_kind == INK_PREFILTER_LITERALS) {
+    prog->prefilter_needle.teddy = (ink_teddy_t*)(void*)(block + layout->prefilter_teddy_at);
   }
-  if (scheme == NULL) {
-    memcpy(block + heads_at, heads, sizeof(heads));
-    prog->heads = (const bool*)(void*)(block + heads_at);
+  if (layout->scheme == NULL) {
+    memcpy(block + layout->heads_at, layout->heads, sizeof(layout->heads));
+    prog->heads = (const bool*)(void*)(block + layout->heads_at);
   } else {
-    prog->heads = scheme->heads;
+    prog->heads = layout->scheme->heads;
   }
-  prog->prefilter_table = own_entries ? block + prefilter_table_at : scheme->entries;
-  prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
-  prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
-  prog->memo_location_groups = (uint32_t*)(void*)(block + memo_location_groups_at);
-  prog->memo_plain_keys = (size_t*)(void*)(block + memo_plain_keys_at);
-  prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
-  prog->absences = (ink_absence_t*)(void*)(block + absences_at);
+  prog->prefilter_table = layout->own_entries ? block + layout->prefilter_table_at : layout->scheme->entries;
+  prog->memo_bases = (size_t*)(void*)(block + layout->memo_bases_at);
+  prog->memo_value_bits = (uint32_t*)(void*)(block + layout->memo_value_bits_at);
+  prog->memo_location_groups = (uint32_t*)(void*)(block + layout->memo_location_groups_at);
+  prog->memo_plain_keys = (size_t*)(void*)(block + layout->memo_plain_keys_at);
+  prog->memo_strides = (size_t*)(void*)(block + layout->memo_strides_at);
+  prog->absences = (ink_absence_t*)(void*)(block + layout->absences_at);
   prog->absences_data = NULL;
-  prog->fast_compile = desc->fast_compile;
+  prog->fast_compile = false;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
-  prog->size = size;
+  prog->size = layout->size;
+  prog->nfa = (ink_nfa_t){.states = (ink_nfa_state_t*)(void*)(block + layout->nfa_at)};
+  prog->reverse_nfa = (ink_nfa_t){.states = (ink_nfa_state_t*)(void*)(block + layout->reverse_nfa_at)};
+  prog->alphabet = (ink_alphabet_t){.ranges = (uint32_t*)(void*)(block + layout->alphabet_at)};
+  prog->class_codes = (uint32_t*)(void*)(block + layout->class_codes_at);
+  return prog;
+}
 
-  if (desc->num_insns > 0) {
-    memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
-  }
-  ink_insn_t* bottom = prog->insns + desc->num_insns;
+nk_error_t ink_program_body_finish(
+  ink_program_body_t* prog,
+  const ink_program_body_layout_t* layout,
+  bool compiled,
+  size_t num_places
+) {
+  ink_insn_t* bottom = prog->insns + prog->num_insns;
   memset(bottom, 0, NUM_BOTTOM_INSNS * sizeof(ink_insn_t));
   bottom[0].words[0] = INK_OP_SEARCH_NEXT;
   bottom[1].words[0] = INK_OP_NO_MATCH;
   bottom[2].words[0] = INK_OP_RUN_BACK;
-  uint8_t* bytes = block + bytes_at;
-  size_t offset = 0;
-  for (size_t i = 0; i < desc->num_strs; i++) {
-    size_t len = desc->strs[i].len;
-    if (len > 0) {
-      memcpy(bytes + offset, desc->strs[i].bytes, len);
-    }
-    prog->strs[i].offset = (uint32_t)offset;
-    prog->strs[i].len = (uint32_t)len;
-    offset += len;
-  }
-  uint32_t* codes = (uint32_t*)(void*)(block + codes_at);
-  for (size_t i = 0; i < desc->num_fold_strs; i++) {
-    size_t len = desc->fold_strs[i].len;
-    if (len > 0) {
-      memcpy(codes, desc->fold_strs[i].codes, len * sizeof(uint32_t));
-    }
-    prog->fold_strs[i].codes = codes;
-    prog->fold_strs[i].len = len;
-    codes += len;
-  }
-  uint32_t* nums = (uint32_t*)(void*)(block + nums_at);
-  for (size_t i = 0; i < desc->num_group_lists; i++) {
-    size_t len = desc->group_lists[i].len;
-    if (len > 0) {
-      memcpy(nums, desc->group_lists[i].nums, len * sizeof(uint32_t));
-    }
-    prog->group_lists[i].nums = nums;
-    prog->group_lists[i].len = len;
-    nums += len;
-  }
-  uint32_t* own_ascii_folds = (uint32_t*)(void*)(block + ascii_folds_at);
-  for (size_t i = 0; i < desc->num_folds; i++) {
-    ink_fold_t* fold = &prog->folds[i];
-    fold->mode = desc->folds[i].mode;
-    fold->case_fold = desc->folds[i].case_fold;
-    uint32_t folds[0x80];
-    fold->ascii = i < SHARED_FOLDS_KEPT ? shared_folds[i] : NULL;
-    if (fold->ascii == NULL) {
-      ascii_folds_of(enc, fold, folds);
-      fold->ascii = i < SHARED_FOLDS_KEPT ? NULL : shared_ascii_folds_of(folds);
-    }
-    if (fold->ascii == NULL) {
-      memcpy(own_ascii_folds, folds, sizeof(folds));
-      fold->ascii = own_ascii_folds;
-      own_ascii_folds += 0x80;
-    }
-  }
-  uint32_t* ranges = (uint32_t*)(void*)(block + ranges_at);
-  for (size_t i = 0; i < desc->num_sets; i++) {
-    size_t n = desc->sets[i].num_ranges;
-    prog->sets[i].num_ranges = n;
-    if (all_codes_set(&desc->sets[i])) {
-      prog->sets[i].ranges = all_codes;
-      continue;
-    }
-    if (n > 0) {
-      memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
-    }
-    prog->sets[i].ranges = ranges;
-    ranges += 2 * n;
-  }
-  if (desc->num_repeats > 0) {
-    memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
-  }
-  if (desc->num_memo_locations > 0) {
-    memcpy(prog->memo_locations, desc->memo_locations, desc->num_memo_locations * sizeof(ink_memo_location_t));
-  }
-  if (desc->num_memo_deps > 0) {
-    memcpy(prog->memo_deps, desc->memo_deps, desc->num_memo_deps * sizeof(ink_memo_dep_t));
-  }
-  for (size_t i = 0; i < desc->num_shortest_matches; i++) {
-    prog->absences[i] = desc->absences != NULL ? desc->absences[i] : (ink_absence_t){.flags = 0};
-  }
-  ink_nfa_state_t* nfa_states = (ink_nfa_state_t*)(void*)(block + nfa_at);
-  ink_nfa_state_t* reverse_nfa_states = (ink_nfa_state_t*)(void*)(block + reverse_nfa_at);
-  if (desc->nfa.num_states > 0) {
-    memcpy(nfa_states, desc->nfa.states, desc->nfa.num_states * sizeof(ink_nfa_state_t));
-  }
-  if (desc->reverse_nfa.num_states > 0) {
-    memcpy(reverse_nfa_states, desc->reverse_nfa.states, desc->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
-  }
-  prog->nfa = desc->nfa;
-  prog->nfa.states = nfa_states;
-  prog->reverse_nfa = desc->reverse_nfa;
-  prog->reverse_nfa.states = reverse_nfa_states;
-  uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + alphabet_at);
-  if (desc->alphabet.num_ranges > 0) {
-    memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));
-  }
-  prog->alphabet = desc->alphabet;
-  prog->alphabet.ranges = alphabet_ranges;
-  prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
-
   bool valid;
-  if (!desc->compiled || VERIFY_COMPILED) {
-    size_t starts_words = desc->num_insns / 64 + 1;
-    size_t bits_size = (starts_words + desc->num_memo_locations / 64 + 1) * sizeof(uint64_t);
+  if (!compiled || VERIFY_COMPILED) {
+    size_t starts_words = prog->num_insns / 64 + 1;
+    size_t bits_size = (starts_words + prog->num_memo_locations / 64 + 1) * sizeof(uint64_t);
     uint64_t* bits = NARAKU_XMALLOC(bits_size);
     if (bits == NULL) {
-      NARAKU_XFREE_SIZED(prog, size);
+      body_free(prog);
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     memset(bits, 0, bits_size);
@@ -1253,27 +1215,22 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
             prefilter_valid(prog) && nfa_valid(prog, &prog->nfa) && nfa_valid(prog, &prog->reverse_nfa) &&
             alphabet_valid(prog) && no_backtrack_valid(prog);
     NARAKU_XFREE_SIZED(bits, bits_size);
-    INK_ASSERT(valid || !desc->compiled);
+    INK_ASSERT(valid || !compiled);
   } else {
     valid = memo_locations_valid(prog, NULL);
   }
   if (!valid) {
-    NARAKU_XFREE_SIZED(prog, size);
+    body_free(prog);
     return NK_ERR_INVALID_PROGRAM;
   }
   if (!ink_reg_layout(prog, &prog->layout)) {
-    NARAKU_XFREE_SIZED(prog, size);
+    body_free(prog);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  nk_error_t err = new_absences_data(enc, desc, prog);
-  if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(prog, size);
-    return err;
-  }
   if (prog->fast_compile) {
-    prog->memo_countdown_keys = desc->num_places;
+    prog->memo_countdown_keys = num_places;
   }
-  set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL, scheme);
+  set_prefilter_tables(prog, layout->own_entries ? (uint8_t*)prog + layout->prefilter_table_at : NULL, layout->scheme);
   set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
@@ -1317,8 +1274,185 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
                           ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
                           prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
                           pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
-  *out = prog;
   return NK_SUCCESS;
+}
+
+static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t** out) {
+  *out = NULL;
+  ink_program_body_counts_t counts = {
+    .num_insns = desc->num_insns,
+    .num_strs = desc->num_strs,
+    .num_fold_strs = desc->num_fold_strs,
+    .num_folds = desc->num_folds,
+    .num_sets = desc->num_sets,
+    .num_group_lists = desc->num_group_lists,
+    .num_repeats = desc->num_repeats,
+    .num_memo_locations = desc->num_memo_locations,
+    .num_memo_deps = desc->num_memo_deps,
+    .num_shortest_matches = desc->num_shortest_matches,
+    .prefilter_kind = desc->prefilter.kind,
+    .num_nfa_states = desc->nfa.num_states,
+    .num_reverse_nfa_states = desc->reverse_nfa.num_states,
+    .num_alphabet_ranges = desc->alphabet.num_ranges,
+    .num_alphabet_classes = desc->alphabet.num_classes,
+  };
+  for (size_t i = 0; i < desc->num_strs; i++) {
+    if (desc->strs[i].len > SIZE_MAX - counts.num_bytes) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    if (i == desc->prefilter.head) {
+      counts.head_offset = counts.num_bytes;
+    }
+    counts.num_bytes += desc->strs[i].len;
+  }
+  // The strings are by their 32-bit offsets.
+  if (counts.num_bytes > UINT32_MAX) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  for (size_t i = 0; i < desc->num_fold_strs; i++) {
+    if (desc->fold_strs[i].len > SIZE_MAX - counts.num_codes) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    counts.num_codes += desc->fold_strs[i].len;
+  }
+  for (size_t i = 0; i < desc->num_group_lists; i++) {
+    if (desc->group_lists[i].len > SIZE_MAX - counts.num_nums) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    counts.num_nums += desc->group_lists[i].len;
+  }
+  for (size_t i = 0; i < desc->num_sets; i++) {
+    if (desc->sets[i].num_ranges > SIZE_MAX / 2 - counts.num_ranges) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    counts.num_ranges += all_codes_set(&desc->sets[i]) ? 0 : desc->sets[i].num_ranges;
+  }
+  const uint32_t* kept_folds[INK_PROGRAM_KEPT_FOLDS];
+  for (size_t i = 0; i < desc->num_folds; i++) {
+    if (!ink_program_count_fold(enc, &desc->folds[i], i, kept_folds, &counts)) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+  }
+  counts.has_head = (desc->prefilter.flags & INK_PREFILTER_HEAD) != 0;
+  // The table of the prefilter takes the place of a head that nothing else reads.
+  counts.entries_in_head = counts.has_head && desc->prefilter.head < desc->num_strs &&
+                           desc->strs[desc->prefilter.head].len == INK_PEEK_SIZE &&
+                           !ink_program_str_read_apart_from_head(
+                             desc->insns,
+                             desc->num_insns,
+                             &desc->nfa,
+                             &desc->reverse_nfa,
+                             &desc->prefilter,
+                             desc->prefilter.head
+                           );
+  ink_program_body_layout_t layout;
+  if (!ink_program_body_layout(enc, &counts, &layout)) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+
+  uint8_t* block = NARAKU_XMALLOC(layout.size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
+  prog->num_atomics = desc->num_atomics;
+  prog->num_looks = desc->num_looks;
+  prog->num_captures = desc->num_captures;
+  prog->memo_linear = desc->memo_linear;
+  prog->no_backtrack = desc->no_backtrack;
+  prog->memo_backward = desc->memo_backward;
+  prog->prefilter = desc->prefilter;
+  prog->fast_compile = desc->fast_compile;
+
+  if (desc->num_insns > 0) {
+    memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
+  }
+  uint8_t* bytes = block + layout.bytes_at;
+  size_t offset = 0;
+  for (size_t i = 0; i < desc->num_strs; i++) {
+    size_t len = desc->strs[i].len;
+    if (len > 0) {
+      memcpy(bytes + offset, desc->strs[i].bytes, len);
+    }
+    prog->strs[i].offset = (uint32_t)offset;
+    prog->strs[i].len = (uint32_t)len;
+    offset += len;
+  }
+  uint32_t* codes = (uint32_t*)(void*)(block + layout.codes_at);
+  for (size_t i = 0; i < desc->num_fold_strs; i++) {
+    size_t len = desc->fold_strs[i].len;
+    if (len > 0) {
+      memcpy(codes, desc->fold_strs[i].codes, len * sizeof(uint32_t));
+    }
+    prog->fold_strs[i].codes = codes;
+    prog->fold_strs[i].len = len;
+    codes += len;
+  }
+  uint32_t* nums = (uint32_t*)(void*)(block + layout.nums_at);
+  for (size_t i = 0; i < desc->num_group_lists; i++) {
+    size_t len = desc->group_lists[i].len;
+    if (len > 0) {
+      memcpy(nums, desc->group_lists[i].nums, len * sizeof(uint32_t));
+    }
+    prog->group_lists[i].nums = nums;
+    prog->group_lists[i].len = len;
+    nums += len;
+  }
+  for (size_t i = 0; i < desc->num_folds; i++) {
+    prog->folds[i].mode = desc->folds[i].mode;
+    prog->folds[i].case_fold = desc->folds[i].case_fold;
+  }
+  ink_program_body_put_folds(prog, &layout, kept_folds);
+  uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
+  for (size_t i = 0; i < desc->num_sets; i++) {
+    size_t n = desc->sets[i].num_ranges;
+    bool shared = all_codes_set(&desc->sets[i]);
+    if (!shared && n > 0) {
+      memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
+    }
+    ink_program_body_put_set(prog, i, n, shared, &ranges);
+  }
+  if (desc->num_repeats > 0) {
+    memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
+  }
+  if (desc->num_memo_locations > 0) {
+    memcpy(prog->memo_locations, desc->memo_locations, desc->num_memo_locations * sizeof(ink_memo_location_t));
+  }
+  if (desc->num_memo_deps > 0) {
+    memcpy(prog->memo_deps, desc->memo_deps, desc->num_memo_deps * sizeof(ink_memo_dep_t));
+  }
+  for (size_t i = 0; i < desc->num_shortest_matches; i++) {
+    prog->absences[i] = desc->absences != NULL ? desc->absences[i] : (ink_absence_t){.flags = 0};
+  }
+  copy_nfa(&prog->nfa, &desc->nfa);
+  prog->nfa.start = desc->nfa.start;
+  prog->nfa.search_start = desc->nfa.search_start;
+  copy_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
+  prog->reverse_nfa.start = desc->reverse_nfa.start;
+  prog->reverse_nfa.search_start = desc->reverse_nfa.search_start;
+  uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + layout.alphabet_at);
+  if (desc->alphabet.num_ranges > 0) {
+    memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));
+  }
+  prog->alphabet = desc->alphabet;
+  prog->alphabet.ranges = alphabet_ranges;
+
+  nk_error_t err = ink_program_body_absences(
+    prog,
+    &desc->absences_nfa,
+    &desc->absences_reverse_nfa,
+    &desc->absences_alphabet,
+    desc->compiled
+  );
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(prog, layout.size);
+    return err;
+  }
+  err = ink_program_body_finish(prog, &layout, desc->compiled, desc->num_places);
+  if (err == NK_SUCCESS) {
+    *out = prog;
+  }
+  return err;
 }
 
 // ============================================================================
@@ -1338,15 +1472,37 @@ nk_error_t ink_program_new_with_tail(
   nk_program_t** out
 ) {
   *out = NULL;
-  nk_match_options_t options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
-  if ((!desc->compiled || VERIFY_COMPILED) && !options_valid(&options)) {
-    INK_ASSERT(!desc->compiled);
-    return NK_ERR_INVALID_PROGRAM;
-  }
   ink_program_body_t* body;
   nk_error_t err = body_new(enc, desc, &body);
   if (err != NK_SUCCESS) {
     return err;
+  }
+  return ink_program_of_body(
+    body,
+    desc->pattern_limits,
+    desc->match_limits,
+    desc->match_options,
+    desc->compiled,
+    tail_size,
+    out
+  );
+}
+
+nk_error_t ink_program_of_body(
+  ink_program_body_t* body,
+  const nk_pattern_limits_t* pattern_limits,
+  const nk_match_limits_t* match_limits,
+  const nk_match_options_t* match_options,
+  bool compiled,
+  size_t tail_size,
+  nk_program_t** out
+) {
+  *out = NULL;
+  nk_match_options_t options = match_options != NULL ? *match_options : nk_match_options_default();
+  if ((!compiled || VERIFY_COMPILED) && !options_valid(&options)) {
+    INK_ASSERT(!compiled);
+    body_free(body);
+    return NK_ERR_INVALID_PROGRAM;
   }
   if (!body->fast_compile || tail_size > SIZE_MAX - sizeof(nk_program_t)) {
     tail_size = 0;
@@ -1357,13 +1513,12 @@ nk_error_t ink_program_new_with_tail(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   *program = (nk_program_t){
-    .enc = enc,
+    .enc = body->enc,
     .num_captures = body->num_captures,
-    .max_dfa_cache_size =
-      desc->pattern_limits != NULL ? desc->pattern_limits->max_dfa_cache_size : NK_DEFAULT_MAX_DFA_CACHE_SIZE,
+    .max_dfa_cache_size = pattern_limits != NULL ? pattern_limits->max_dfa_cache_size : NK_DEFAULT_MAX_DFA_CACHE_SIZE,
     .max_pike_cache_size =
-      desc->pattern_limits != NULL ? desc->pattern_limits->max_pike_cache_size : NK_DEFAULT_MAX_PIKE_CACHE_SIZE,
-    .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
+      pattern_limits != NULL ? pattern_limits->max_pike_cache_size : NK_DEFAULT_MAX_PIKE_CACHE_SIZE,
+    .match_limits = match_limits != NULL ? *match_limits : nk_match_limits_default(),
     .match_options = options,
     .body = body,
     .tail_size = tail_size,

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_api_arrays'
+require_relative 'c_appended_arrays'
 require_relative 'c_code'
 require_relative 'c_bits'
 require_relative 'c_constants'
@@ -18,6 +19,7 @@ module Kikyo
     include CCode
     include CApiArrays
     include CSizedArrays
+    include CAppendedArrays
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
@@ -153,6 +155,8 @@ module Kikyo
     end
 
     def type(out, type)
+      return if type.is_a?(Types::Enum) && type.extern
+
       out.line
       case type
       when Types::Enum
@@ -242,6 +246,7 @@ module Kikyo
           when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
           when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
           when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
+          when IR::Append then used[Types.storage(ir.string.type)] << :append
           # `include?` of elements compared by a function is written after that function.
           when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
@@ -264,6 +269,7 @@ module Kikyo
         array_room(out, type) if used[type].include?(:room)
         array_dup(out, type) if used[type].include?(:dup)
         array_concat(out, type) if used[type].include?(:concat)
+        array_append(out, type) if used[type].include?(:append)
         array_slice(out, type) if used[type].include?(:slice)
         array_reserve(out, type) if used[type].include?(:reserve)
         array_new_capacity(out, type) if used[type].include?(:capacity)

@@ -288,6 +288,10 @@ module Naraku
     # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
     def fast_compile? = Internal.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
 
+    # The arguments of `new` after the encoding, of the body that the matchings
+    # begin by, without the settings.
+    def args = Program.args_of(Internal.program_t(@program)) # :nodoc:
+
     # Whether a matching has upgraded the fast compile.
     def upgraded? = Internal.program_t(@program)[:upgraded] # :nodoc:
 
@@ -299,7 +303,7 @@ module Naraku
     end
 
     # Those of the full compile.
-    def repeats = full_compile_t[:repeats] # :nodoc:
+    def repeats = full_compile_t[:repeats].each_slice(4).map { |min, max| [min, max] } # :nodoc:
 
     # The keys that the countdown of `:auto` counts before using the memo table.
     def memo_countdown_keys = full_compile_t[:memo_countdown_keys] # :nodoc:

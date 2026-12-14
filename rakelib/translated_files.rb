@@ -34,6 +34,7 @@ module CompilerTranslation
     lib/naraku/compiler/pass/ir/memo_locations.rb
     lib/naraku/compiler/pass/lower.rb
     lib/naraku/compiler/pass/lower_tree.rb
+    lib/naraku/compiler/pass/onepass.rb
     lib/naraku/compiler/pipeline.rb
   ].freeze
 

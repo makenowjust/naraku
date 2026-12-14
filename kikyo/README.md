@@ -46,11 +46,11 @@ A method, constant or class of `# @rbs skip` is Ruby only, and a translated meth
 The available types are:
 
 - `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
-- an enum, `type kind = :ranges | :strings`;
+- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `%a{kikyo:c_enum: X_t}` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
-- `T?`, except for `bool`, enums, sets of bits, `u64` and `i64`;
+- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `%a{kikyo:c_enum: X_t}`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
@@ -71,6 +71,7 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
 - `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
+- `<<` is of an unsigned integer, and shifts less than its width and no bit out of it.
 - A comparison of `i64` and `u64` is outside the subset.
 - An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
 - `byteslice` is allowed only as an argument of a call of the C API.
@@ -80,7 +81,8 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `a.clear` is allowed only on a collection that nothing else may still hold.
 - A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
   It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
-- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, and calls no method or function of the C API that does; it may make a Struct or a Data, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
+- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
+- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `%a{kikyo:noarena}`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
 ## Generated C
 

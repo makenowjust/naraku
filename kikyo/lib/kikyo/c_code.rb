@@ -42,6 +42,12 @@ module Kikyo
       def flat = "(#{type}){#{fields.map { |field, value| ".#{field} = #{value.flat}" }.join(', ')}}"
     end
 
+    # The initializer of a C array.
+    Initializer = Data.define(:items) do
+      def prec = PRIMARY
+      def flat = "{#{items.map(&:flat).join(', ')}}"
+    end
+
     Chain = Data.define(:op, :operands, :prec) do
       def flat = operands.join(" #{op} ")
     end
@@ -142,8 +148,14 @@ module Kikyo
       # Breaks a statement that does not fit as clang-format does.
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
-        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced) || expr.is_a?(Chain) || expr.is_a?(Cast))
+        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced) || expr.is_a?(Chain) || expr.is_a?(Cast) || expr.is_a?(Initializer))
         return chain(prefix, expr, suffix) if expr.is_a?(Chain)
+
+        if expr.is_a?(Initializer)
+          line("#{prefix}{")
+          indented { expr.items.each { statement('', it, ',') } }
+          return line("}#{suffix}")
+        end
 
         if prefix.end_with?(' = ') && !prefix.start_with?('.') && fits?("  #{expr.flat}#{suffix}")
           line(prefix.rstrip)

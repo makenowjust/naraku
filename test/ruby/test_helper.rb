@@ -65,9 +65,8 @@ module NarakuImplementations
     Naraku::Compiler.compile(pattern, result, enc, NARAKU_ENCODING_CACHE, implementation:, **)
   end
 
-  def lower_tree(pattern, result, enc, **)
-    Naraku::Compiler.new(pattern, result, enc, NARAKU_ENCODING_CACHE, implementation:, **).lower
-  end
+  # The arguments of `Naraku::Program.new` of the program compiled, as `Program.args_of` gives them.
+  def lower_tree(pattern, result, enc, **) = compile_tree(pattern, result, enc, **).args
 end
 
 module NarakuRangeCheck

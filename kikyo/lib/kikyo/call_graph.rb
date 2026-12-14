@@ -20,10 +20,12 @@ module Kikyo
         method.uses_self = method.initializer?
         IR.walk(function.body) do |ir|
           case ir
-          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
+          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
                IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
-               IR::Stage, IR::CArrayField, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
+               IR::Stage, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
             method.fallible = true
+          # A view that a method of `%a{kikyo:noarena}` keeps is an error where it is written.
+          when IR::CArrayField then method.fallible = true unless method.noarena && ir.view?
           when IR::RescueCall then rescued_c_calls[ir.call] = true
           when IR::CCall
             if ir.function.outputs.any?(&:allocates?) then method.fallible = true

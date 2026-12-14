@@ -35,18 +35,60 @@ typedef struct {
   size_t program_tail_size;
 } ink_compile_options_t;
 
+/** Whether the onepass compile may take a pattern of `settings` in `enc`. */
+bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
+
 /**
- * `Pipeline.check` and `Pipeline.compile` without the checks of the execution
- * settings, for the tests. The objects of the arenas of `compiler` before the
- * call are freed, and the description is in the first of the arenas after it.
+ * The program of the onepass compile of `result`, as `ink_program_of`, and
+ * the warnings of its checks if `out_warnings` is not NULL; `*out_program`
+ * is NULL if the onepass compile does not take the pattern.
  */
-ink_program_desc_t ink_lower(
-  ink_compiler_t* compiler,
+nk_error_t ink_onepass_program(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options
+  const ink_compile_options_t* options,
+  nk_parser_warning_t** out_warnings,
+  size_t* out_num_warnings,
+  nk_program_t** out_program
 );
+
+/**
+ * The program of `walked`, of the walk in `parts`, whose arrays of the program
+ * are in `block`, of `block_size` bytes, where `bound` places them; takes `block`.
+ */
+nk_error_t ink_onepass_program_of_walk(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  uint8_t* block,
+  size_t block_size,
+  const ink_program_body_layout_t* bound,
+  const ink_onepass_parts_t* parts,
+  ink_onepass_walked_t walked,
+  nk_program_t** out_program
+);
+
+/** The program of `lowering`, whose arrays are copied into its block. */
+nk_error_t ink_program_of_lowering(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  bool no_backtrack,
+  const ink_lowering_t* lowering,
+  nk_program_t** out
+);
+
+/** As `ink_program_of_lowering`, of a fast compile without the IR. */
+nk_error_t ink_program_of_tree_lowering(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  const ink_tree_lowering_t* lowering,
+  nk_program_t** out
+);
+
+/** The settings of the compile of `result` with `options`. */
+ink_pipeline_settings_t ink_compile_settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options);
 
 /**
  * The program of the flat nodes of `result`, in the first of the arenas of
@@ -76,7 +118,10 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 );
 
-/** The caller frees `*out_result`, which may be NULL, even on error. */
+/**
+ * As `nk_pattern_new`; on an error, `*out_result` (if `out_result` is not NULL)
+ * is the parse of `source`, which may be NULL, and the caller frees it.
+ */
 nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -85,16 +130,16 @@ nk_error_t ink_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program,
+  nk_program_t** out_onepass_program,
   nk_parse_result_t** out_result
 );
 
-/** The pattern made again from its source, with its first program, as `nk_pattern_new`. */
+/** The pattern made again from its source, as `nk_pattern_new`. */
 nk_error_t ink_pattern_copy(
   const nk_pattern_t* pattern,
   nk_encoding_cache_t* encoding_cache,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program
+  nk_program_t** out_onepass_program
 );
 
 #endif  // NARAKU_INTERNAL_COMPILE_H

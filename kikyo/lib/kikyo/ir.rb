@@ -76,6 +76,10 @@ module Kikyo
     # `type` is that of the array, or a String of an array of `u8`.
     DupArray = Data.define(:array, :type, :node)
     Compose = Data.define(:type, :values, :node)
+    # The items of a field of a fixed array, in a struct of the C API.
+    FixedArrayLiteral = Data.define(:type, :elements, :node)
+    # An item of a field of a fixed array of a struct of the C API, read in place.
+    FixedElement = Data.define(:base, :field, :index, :type, :node)
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
     BitLength = Data.define(:operand, :type, :range, :node)
     IntTest = Data.define(:test, :operand, :node) do
@@ -98,6 +102,8 @@ module Kikyo
       def type = Types::USIZE
     end
     ArrayLiteral = Data.define(:type, :elements, :node)
+    # The integers of an array literal that only `any?`, `all?` or `none?` reads, in a C array of the function.
+    Items = Data.define(:type, :elements, :node)
     Slice = Data.define(:array, :start, :length, :node) do
       def type = Types.thawed(array.type)
     end
@@ -228,6 +234,8 @@ module Kikyo
     # The values are taken before the targets are written.
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
+    # `string << other`: the bytes of `other` at the end of `string`.
+    Append = Data.define(:string, :value, :node)
     Drop = Data.define(:array, :node)
     # Puts the items back into the arena, with the objects that only they have.
     Clear = Data.define(:target, :node)

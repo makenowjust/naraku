@@ -125,7 +125,4 @@ VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_p
 // this raises.
 void naraku_internal_program_set(VALUE program, nk_program_t* prog);
 
-// As `Naraku::Internal.program_new` takes it.
-VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc);
-
 #endif  // NARAKU_EXT_H

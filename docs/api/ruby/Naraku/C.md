@@ -869,6 +869,14 @@ pattern_num_captures(pattern)
 
 [`nk_pattern_num_captures`](../../c/naraku/engine.md#nk_pattern_num_captures)
 
+### `.pattern_release_parse_result`
+
+```ruby
+pattern_release_parse_result(pattern)
+```
+
+[`nk_pattern_release_parse_result`](../../c/naraku/engine.md#nk_pattern_release_parse_result)
+
 ### `.pattern_warnings`
 
 ```ruby

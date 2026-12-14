@@ -11,6 +11,7 @@ require_relative 'c_multi_assigns'
 require_relative 'c_new_arrays'
 require_relative 'c_int_bits'
 require_relative 'c_optionals'
+require_relative 'c_quantifiers'
 require_relative 'c_record_pointers'
 require_relative 'escapes'
 require_relative 'ir'
@@ -24,6 +25,7 @@ module Kikyo
     include COptionals
     include CIntBits
     include CBlocks
+    include CQuantifiers
     include CCalls
     include CApiCalls
     include CArenas
@@ -124,7 +126,7 @@ module Kikyo
       case ir
       when IR::Call then ir.callee.fallible
       when IR::CCall then ir.fallible?
-      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
+      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace,
            IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
            IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
         true
@@ -167,6 +169,9 @@ module Kikyo
       when IR::Assign then assign(ir)
       when IR::MultiAssign then multi_assign(ir)
       when IR::Push then push_item(ir)
+      when IR::Append
+        string = value(ir.string)
+        call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text('compiler'), arena_for(ir), string, value(ir.value)]))
       when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
       when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes[@function.decl].clear_contents(ir))
       when IR::MapPut

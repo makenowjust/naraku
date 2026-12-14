@@ -23,7 +23,7 @@ module Naraku
       #   type rooted = [Array[state], usize]
       #
       #   %a{kikyo:fields: states start search_start reverse_states reverse_start reverse_search_start alphabet}
-      #   type nfa = [Array[Alphabet::nfa_state], u32, u32, Array[Alphabet::nfa_state], u32, u32, Alphabet::classes?]
+      #   type nfa = [Array[Internal::nfa_state_t], u32, u32, Array[Internal::nfa_state_t], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
@@ -31,7 +31,7 @@ module Naraku
       #   type absence = [Internal::absence_flag_t, u32, u32]
       #
       #   %a{kikyo:fields: absences forward_states backward_states alphabet}
-      #   type absences = [Array[absence], Array[Alphabet::nfa_state], Array[Alphabet::nfa_state], Alphabet::classes?]
+      #   type absences = [Array[absence], Array[Internal::nfa_state_t], Array[Internal::nfa_state_t], Alphabet::classes?]
       #
       #   %a{kikyo:fields: search reversed}
       #   type absence_automata = [rooted, rooted]
@@ -323,10 +323,10 @@ module Naraku
 
       # The argument of SPLIT is its other state.
       #
-      #: (Array[state] states) -> Array[Alphabet::nfa_state]
+      #: (Array[state] states) -> Array[Internal::nfa_state_t]
       def nfa_states(states)
-        out = Array.new(states.size, [Internal::NFA_FAIL, 0, 0]) #: Array[Alphabet::nfa_state]
-        states.each_with_index { |(op, arg, nxt, alt), i| out[i] = [nfa_op(op), op == :split ? alt : arg, nxt] }
+        out = Runtime.array_with_capacity(states.size) #: Array[Internal::nfa_state_t]
+        states.each { |op, arg, nxt, alt| out << { op: nfa_op(op), arg: op == :split ? alt : arg, next: nxt } }
         out
       end
 
