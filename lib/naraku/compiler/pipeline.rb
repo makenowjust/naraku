@@ -10,8 +10,8 @@ module Naraku
       Settings = Struct.new(
         :optimize, #: bool
         # Without the automata and the memo locations, and with a prefilter of
-        # the first bytes alone, unless the pattern needs an automaton or the
-        # memo table.
+        # the first bytes alone, by `compile_tree` where `tree_lowering?`; the
+        # full compile otherwise.
         :fast_compile, #: bool
         # In bytes.
         :max_nfa_size, #: usize
@@ -62,8 +62,7 @@ module Naraku
       #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize,
-                   settings.optimize && !fast_compile?(settings))
+        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize)
         lowered = lower(ir, enc, encoding_cache, settings)
         check_parts(lowered, settings)
         check_execution_settings(lowered, settings)
@@ -91,15 +90,15 @@ module Naraku
       end
 
       #: %a{kikyo:stage} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize, bool inline_calls) -> IR
-      def build(nodes, exprs, enc, encoding_cache, num_captures, optimize, inline_calls)
+      #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
+      def build(nodes, exprs, enc, encoding_cache, num_captures, optimize)
         groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, folds)
         nullable = Nullable.new(nodes, groups)
         inlined = Array.new(nodes.size, false)
-        inlined = InlinedCalls.new(nodes, groups).find if inline_calls
+        inlined = InlinedCalls.new(nodes, groups).find if optimize
         rewrites = TreeRewrites.new(nodes, groups, enc, char_sets, nullable, inlined)
         builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)
@@ -110,8 +109,6 @@ module Naraku
       #
       #: %a{kikyo:stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
       def lower(ir, enc, encoding_cache, settings)
-        return lower_fast_compile(ir, enc, encoding_cache, settings) if fast_compile?(settings)
-
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
         memo_backward = memo_locations.backward?(locations)
@@ -120,7 +117,7 @@ module Naraku
         first_units = nil #: FirstBytes?
         first_units = FirstBytes.new(ir, enc, encoding_cache, true) if settings.optimize && FirstBytes.units?(enc)
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
-                                settings.optimize, false)
+                                settings.optimize)
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
@@ -133,34 +130,12 @@ module Naraku
                     memo_backward, prefilter, nfa, automaton.too_large?, absences, false, lowering.num_places)
       end
 
-      #: (Settings settings) -> bool
-      def fast_compile?(settings) = settings.fast_compile && !settings.no_backtrack && !settings.must_be_memoizable
-
-      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
-      def lower_fast_compile(ir, enc, encoding_cache, settings)
-        locations = {} #: Hash[usize, MemoLocations::location]
-        first_bytes = nil #: FirstBytes?
-        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize
-        lowering = Lowering.new(ir, MemoLocations.places(ir), locations, first_bytes, settings.max_linear_memo_keys_per_char,
-                                settings.optimize, true)
-        lowering.lower_program(enc)
-        memo = [[], [], false] #: Lowering::memoization
-        prefilter = Prefilter.none
-        unless first_bytes.nil?
-          units = FirstBytes.units?(enc)
-          first_unit = units ? FirstBytes.new(ir, enc, encoding_cache, true)[0] : 0 #: FirstBytes::byte_set
-          prefilter = Prefilter.of_first_bytes(ir, first_bytes[0], units, first_unit)
-        end
-        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
-                    lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    false, prefilter, nil, false, nil, true, lowering.num_places)
-      end
-
       # Whether `compile_tree` compiles the pattern, not `compile`.
       #
       #: (Array[Internal::flat_node_t] nodes, Settings settings) -> bool
       def tree_lowering?(nodes, settings)
-        fast_compile?(settings) && settings.optimize && TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
+        settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
+          TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
       end
 
       # `compile` of a fast compile without the IR.

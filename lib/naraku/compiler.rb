@@ -21,13 +21,15 @@ module Naraku
     # for `enc`, raising a `Naraku::ParseError` for an error of the pattern.
     # `encoding_cache` is a `Naraku::C::EncodingCache` that the caller reuses
     # across compilations. `fast_compile` leaves out the automata, the memoization
-    # and the prefilter but one of the first bytes alone.
+    # and the prefilter but one of the first bytes alone, with `optimize` and of
+    # a pattern that the lowering without the IR takes; any other pattern has
+    # the full compile.
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
     def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, # rubocop:disable Metrics/ParameterLists
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
-                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, tree_lowering: true)
+                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
       @pattern = pattern
@@ -42,7 +44,6 @@ module Naraku
       @no_backtrack = no_backtrack
       @must_be_memoizable = must_be_memoizable
       @max_linear_memo_keys_per_char = max_linear_memo_keys_per_char
-      @tree_lowering = tree_lowering
     end
 
     def compile # :nodoc:
@@ -72,9 +73,8 @@ module Naraku
     end
 
     def build # :nodoc:
-      inline_calls = @optimize && !Pipeline.fast_compile?(pipeline_settings)
       nodes, exprs = checked_flat_nodes
-      Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, inline_calls)
+      Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -90,7 +90,7 @@ module Naraku
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if @tree_lowering && Pipeline.tree_lowering?(nodes, settings)
+      return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if Pipeline.tree_lowering?(nodes, settings)
 
       Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
     end
@@ -108,7 +108,7 @@ module Naraku
       {
         optimize: @optimize, fast_compile: @fast_compile, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         match_limits: settings[:match_limits], match_options: settings[:match_options], no_backtrack: @no_backtrack,
-        must_be_memoizable: @must_be_memoizable, no_tree_lowering: !@tree_lowering
+        must_be_memoizable: @must_be_memoizable
       }
     end
 

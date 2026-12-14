@@ -32,7 +32,9 @@ Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of `p
 for `enc`, raising a [`Naraku::ParseError`](ParseError.md) for an error of the pattern.
 `encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller reuses
 across compilations. `fast_compile` leaves out the automata, the memoization
-and the prefilter but one of the first bytes alone.
+and the prefilter but one of the first bytes alone, with `optimize` and of
+a pattern that the lowering without the IR takes; any other pattern has
+the full compile.
 
 Defined in `lib/naraku/compiler.rb`.
 

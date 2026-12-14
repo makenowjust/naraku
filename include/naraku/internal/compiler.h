@@ -3063,8 +3063,8 @@ typedef struct {
 typedef struct {
   bool optimize;
   // Without the automata and the memo locations, and with a prefilter of
-  // the first bytes alone, unless the pattern needs an automaton or the
-  // memo table.
+  // the first bytes alone, by `compile_tree` where `tree_lowering?`; the
+  // full compile otherwise.
   bool fast_compile;
   // In bytes.
   size_t max_nfa_size;
@@ -3752,7 +3752,6 @@ typedef struct {
   // The memo locations laid out, memoized or not.
   size_t num_places;
   bool optimize;
-  bool fast_compile;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
   ink_memo_locations_location_optional_array_t memo_deps;
@@ -3774,8 +3773,7 @@ typedef struct {
 } ink_lowering_t;
 
 /**
- * Lowers a tree to the program of a fast compile that `Builder` and
- * `Lowering` make, without the IR.
+ * Lowers a tree to the program of a fast compile, without the IR.
  */
 typedef struct {
   ink_ir_t* ir;
@@ -14656,10 +14654,6 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
-/**
- * A fast compile has a MEMO of no location at each memo location not
- * in the instruction of the head of a loop, so that its visits count.
- */
 void ink_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -14669,8 +14663,7 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize,
-  bool fast_compile
+  bool optimize
 );
 
 void ink_lowering_lower_program(
@@ -14776,8 +14769,7 @@ ink_ir_t* ink_pipeline_build(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  bool optimize,
-  bool inline_calls
+  bool optimize
 );
 
 /**
@@ -14785,17 +14777,6 @@ ink_ir_t* ink_pipeline_build(
  * the IR, in this order.
  */
 ink_pipeline_lowered_t ink_pipeline_lower(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* ir,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  const ink_pipeline_settings_t* settings
-);
-
-bool ink_pipeline_fast_compile(const ink_pipeline_settings_t* settings);
-
-ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,

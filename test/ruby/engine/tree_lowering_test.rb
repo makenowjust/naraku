@@ -12,11 +12,6 @@ module EngineTreeLoweringTest
 
   OPS = Naraku::Compiler::OPCODES.invert.freeze
 
-  LABELS = { jump: [1], push: [1], split_peek: [2], loop_peek: [2], repeat_end: [2], neg_look_begin: [2],
-             shortest_match_begin: [2], jump_if_set: [2], jump_if_set_level: [3], call: [1] }.freeze
-
-  ENDS = %i[jump match fail neg_look_end shortest_match_end repeat_end return].freeze
-
   STRINGS = ['', 'a', 'ab', 'ba', 'aab', 'abab', 'abba', 'aaab', "a\nb", 'sß', 'aあb', '()', '(a(b))', 'ÉSs'].freeze
 
   NO_UPGRADE = { upgrade_len: 1 << 40, upgrade_ticks: 1 << 40 }.freeze
@@ -52,7 +47,7 @@ module EngineTreeLoweringTest
       counts = [4, 8, 16, 32].map do |depth|
         bytes = (2..depth).reduce("a#{quantifier}") { |source, _| "(?:#{source})#{quantifier}" }.b
         assert_equal :tree, check(bytes, enc, {}), bytes
-        lowered(bytes, Naraku.parse(bytes, enc), enc, true).insns.size
+        lowered(bytes, Naraku.parse(bytes, enc), enc).insns.size
       end
       counts.each_cons(2) { |shallow, deep| assert_operator deep, :<=, 2 * shallow, "#{quantifier}: #{counts}" }
     end
@@ -65,7 +60,7 @@ module EngineTreeLoweringTest
       [4, 8, 16].each do |depth|
         groups = (1...depth).map { |k| "(?<g#{k}>#{format(body, k - 1)}){0}" }.join
         bytes = "(?<g0>\\d{1,4}){0}#{groups}\\g<g#{depth - 1}>".b
-        counts << lowered(bytes, Naraku.parse(bytes, enc), enc, false, fast_compile: false).insns.size
+        counts << lowered(bytes, Naraku.parse(bytes, enc), enc, fast_compile: false).insns.size
         assert_operator counts.last, :<=, 2 * counts[-2], "#{body}: #{counts}" if counts.size > 1
       end
     end
@@ -88,42 +83,40 @@ module EngineTreeLoweringTest
     counts
   end
 
-  # `:tree` where the pattern is lowered without the IR.
+  # `:tree` where the pattern is lowered without the IR, to a fast compile that
+  # matches as the full compile; `:full` where the fast compile is the full one.
   def check(bytes, enc, options)
     result = Naraku.parse(bytes, enc, **options)
     message = [bytes, enc.name, options].inspect
     nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
-    if Naraku::Compiler::FlatNodes.calls?(nodes)
-      assert_same_matches(bytes, result, enc, message)
-    else
-      ir = lowered(bytes, result, enc, false)
-      lowered = lowered(bytes, result, enc, true)
-      assert_equal canonical(ir), canonical(lowered), message
+    fast, full = [true, false].map do |fast_compile|
+      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, fast_compile:,
+                                                                          match_options: NO_UPGRADE)
     end
-    Naraku::Compiler::TreeLowering.lowers?(nodes, Naraku::Compiler::FlatNodes.groups_of(nodes)) ? :tree : :ir
+    refute_predicate full, :fast_compile?, message
+    tree = Naraku::Compiler::TreeLowering.lowers?(nodes, Naraku::Compiler::FlatNodes.groups_of(nodes))
+    # A program of the compiler in Ruby has no mark of a fast compile.
+    assert_equal tree, fast.fast_compile?, message if implementation == :c
+    assert_equal matches(full, enc), matches(fast, enc), message
+    tree ? :tree : :full
   rescue Naraku::ParseError, Naraku::Compiler::PatternError
     :error
   end
 
-  def assert_same_matches(bytes, result, enc, message)
-    ir, tree = [false, true].map do |tree_lowering|
-      program = Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, fast_compile: true,
-                                                                                    match_options: NO_UPGRADE, tree_lowering:)
-      STRINGS.filter_map do |source|
-        string = source.encode(enc.name).b
-      rescue EncodingError
-        nil
-      else
-        [source, program.search(string, 0), program.search_backward(string, string.bytesize)]
-      end
+  def matches(program, enc)
+    STRINGS.filter_map do |source|
+      string = source.encode(enc.name).b
+    rescue EncodingError
+      nil
+    else
+      [source, program.search(string, 0), program.search_backward(string, string.bytesize)]
     end
-    assert_equal ir, tree, message
   end
 
-  def lowered(bytes, result, enc, tree_lowering, fast_compile: true)
+  def lowered(bytes, result, enc, fast_compile: true)
     if implementation == :c
       options = { optimize: true, fast_compile:, max_linear_memo_keys_per_char: 512, match_limits: nil,
-                  match_options: nil, no_backtrack: false, must_be_memoizable: false, no_tree_lowering: !tree_lowering }
+                  match_options: nil, no_backtrack: false, must_be_memoizable: false }
       return lowered_of_desc(Naraku::Internal.lower(result.c_result, enc.c_encoding, NARAKU_ENCODING_CACHE, options))
     end
 
@@ -135,7 +128,7 @@ module EngineTreeLoweringTest
                                       max_linear_memo_keys_per_char: 512, no_backtrack: false, must_be_memoizable: false,
                                       pattern_length: bytes.bytesize)
     args = [nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, settings]
-    lowered = tree_lowering && pipeline.tree_lowering?(nodes, settings) ? pipeline.compile_tree(*args) : pipeline.compile(*args)
+    lowered = pipeline.tree_lowering?(nodes, settings) ? pipeline.compile_tree(*args) : pipeline.compile(*args)
     Lowered.new(insns: lowered.insns, strs: lowered.strs, fold_strs: lowered.fold_strs, folds: lowered.folds,
                 sets: lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } },
                 group_lists: lowered.group_lists,
@@ -151,66 +144,6 @@ module EngineTreeLoweringTest
     Lowered.new(insns: insns.each_slice(4).map { |op, a, b, c| [OPS.fetch(op), a, b, c] }, strs:, fold_strs:, folds:,
                 sets:, group_lists:, repeats: repeats.each_slice(4).to_a, num_atomics:, num_looks:,
                 num_shortest_matches:, num_captures:, prefilter:, num_places: desc[:num_places])
-  end
-
-  # The instructions from the first, each followed by the next one and then
-  # by those of its labels, with a jump read as its target, the labels as the
-  # indices in this order, and the parts as their contents.
-  def canonical(lowered)
-    insns = lowered.insns
-    index_of = {}
-    pc = 0
-    insns.each_with_index do |(op, *), i|
-      index_of[pc] = i
-      pc += Naraku::Compiler::Lowering.units(op)
-    end
-    target = lambda do |i|
-      i = index_of.fetch(insns[i][1]) while insns[i][0] == :jump
-      i
-    end
-    labels = lambda do |i|
-      op, a, = insns[i]
-      found = (LABELS[op] || []).map { index_of.fetch(insns[i][it]) }
-      found << index_of.fetch(lowered.repeats[a][3]) if %i[repeat_greedy repeat_lazy].include?(op)
-      found.map { target.call(it) }
-    end
-    order = {}
-    pending = [0]
-    until pending.empty?
-      i = target.call(pending.pop)
-      next if order.key?(i)
-
-      order[i] = order.size
-      labels.call(i).reverse_each { pending << it }
-      pending << (i + 1) unless ENDS.include?(insns[i][0])
-    end
-    looks = {}
-    atomics = {}
-    repeats = {}
-    insns = order.keys.map do |i|
-      op, a, b, c = insns[i]
-      operands =
-        case op
-        when :str, :str_back, :peek, :split_peek, :loop_peek then [lowered.strs[a]]
-        when :loop_set then [lowered.sets[a], lowered.strs[b], c]
-        when :set, :set_back, :word_boundary, :not_word_boundary then [lowered.sets[a]]
-        when :str_fold, :str_fold_back then [lowered.fold_strs[a], lowered.folds[b]]
-        when :back_ref, :back_ref_back then [lowered.group_lists[a]]
-        when :back_ref_fold, :back_ref_fold_back then [lowered.group_lists[a], lowered.folds[b]]
-        when :repeat_init, :loop_enter, :repeat_end then [repeats[a] ||= [repeats.size, *lowered.repeats[a].first(3)]]
-        when :repeat_greedy, :repeat_lazy then [repeats[a] ||= [repeats.size, *lowered.repeats[a].first(3)], b]
-        when :atomic_begin, :atomic_end then [atomics[a] ||= atomics.size]
-        when :look_begin, :look_end, :neg_look_begin, :neg_look_end then [looks[a] ||= looks.size]
-        when :jump, :push then []
-        else [a, b, c]
-        end
-      [op, operands, labels.call(i).map { order.fetch(it) }]
-    end
-    prefilter = lowered.prefilter.dup
-    prefilter[1] = lowered.strs[prefilter[1]] if prefilter[0] == Naraku::Internal::PREFILTER_LITERAL
-    prefilter[7] = lowered.strs[prefilter[7]] unless prefilter[6].zero?
-    [insns, prefilter, lowered.num_places, lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
-     lowered.num_captures]
   end
 end
 
