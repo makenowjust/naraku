@@ -1829,6 +1829,145 @@ class KikyoTest < Minitest::Test
     end
   end
 
+  def test_noarena_methods_without_the_compiler_and_an_arena
+    _, c = translate(<<~RUBY)
+      #: %a{kikyo:noarena} (Array[code_range] ranges, u32 code) -> bool
+      def covers?(ranges, code)
+        found = false
+        ranges.each { |first, last| found = true if first <= code && code <= last }
+        found
+      end
+
+      #: %a{kikyo:noarena} (u32 code) -> code_range
+      def pair(code) = [code, code]
+
+      #: %a{kikyo:noarena} (C::case_fold_t case_fold) -> bool
+      def valid?(case_fold) = C.case_fold_valid(case_fold)
+
+      #: (Array[code_range] ranges, u32 code, C::case_fold_t case_fold) -> Array[code_range]
+      def collect(ranges, code, case_fold)
+        found = [] #: Array[code_range]
+        found << pair(code) if covers?(ranges, code) && valid?(case_fold)
+        found
+      end
+    RUBY
+    assert_includes c, "bool ink_sample_covers(ink_code_range_array_t* ranges, uint32_t code) {\n"
+    assert_includes c, "ink_code_range_t ink_sample_pair(uint32_t code) {\n  return (ink_code_range_t){.first = code, .last = code};\n}"
+    assert_includes c, "bool ink_sample_valid(const nk_case_fold_t* case_fold) {\n  return nk_case_fold_valid(*case_fold);\n}"
+    assert_includes c, "  if (ink_sample_covers(ranges, code) && ink_sample_valid(case_fold)) {\n    " \
+                       "ink_code_range_array_push(compiler, arena, found, ink_sample_pair(code));\n"
+  end
+
+  def test_noarena_methods_that_raise_take_only_the_compiler
+    header, c = translate(<<~RUBY, declarations: "class Unsupported < StandardError; end\n")
+      #: %a{kikyo:noarena} (u32 x) -> u32
+      def checked(x)
+        raise Unsupported if x.zero?
+
+        x
+      end
+
+      #: %a{kikyo:noarena} (u32 x) -> u32
+      def twice(x) = checked(x) + checked(x)
+
+      #: %a{kikyo:noarena} (u32 x) -> u32
+      def or_zero(x)
+        twice(x)
+      rescue Unsupported
+        0
+      end
+
+      #: (Array[u32] codes, u32 x) -> Array[u32]
+      def collect(codes, x)
+        codes << twice(x)
+        codes << or_zero(x)
+        codes
+      end
+    RUBY
+    assert_includes header, "uint32_t ink_sample_checked(ink_compiler_t* compiler, uint32_t x);\n"
+    assert_includes header, "uint32_t ink_sample_twice(ink_compiler_t* compiler, uint32_t x);\n"
+    assert_includes header, "uint32_t ink_sample_or_zero(ink_compiler_t* compiler, uint32_t x);\n"
+    assert_includes c, <<~C
+      uint32_t ink_sample_checked(ink_compiler_t* compiler, uint32_t x) {
+        if (x == 0) {
+          ink_compiler_throw(compiler, INK_SAMPLE_UNSUPPORTED);
+        }
+        return x;
+      }
+    C
+    assert_includes c, 'int64_t value = (int64_t)ink_sample_checked(compiler, x) + ink_sample_checked(compiler, x);'
+    assert_includes c, <<~C
+      static uint32_t ink_sample_or_zero_body(ink_compiler_t* compiler, uint32_t x) {
+        return ink_sample_twice(compiler, x);
+      }
+
+      typedef struct {
+        uint32_t x;
+        uint32_t result;
+      } ink_sample_or_zero_rescued_t;
+
+      static void ink_sample_or_zero_rescued(ink_compiler_t* compiler, void* context) {
+        ink_sample_or_zero_rescued_t* rescued = (ink_sample_or_zero_rescued_t*)context;
+        rescued->result = ink_sample_or_zero_body(compiler, rescued->x);
+      }
+
+      uint32_t ink_sample_or_zero(ink_compiler_t* compiler, uint32_t x) {
+        nk_error_t err;
+        ink_sample_or_zero_rescued_t rescued = (ink_sample_or_zero_rescued_t){.x = x};
+        err = ink_compiler_run(compiler, ink_sample_or_zero_rescued, &rescued);
+    C
+    assert_includes c, <<~C
+      ink_u32_array_t* ink_sample_collect(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* codes, uint32_t x) {
+        ink_u32_array_push(compiler, arena, codes, ink_sample_twice(compiler, x));
+        ink_u32_array_push(compiler, arena, codes, ink_sample_or_zero(compiler, x));
+        return codes;
+      }
+    C
+  end
+
+  def test_errors_of_noarena_methods
+    declarations = "class Counter\n  attr_reader :count #: u32\n\n  #: () -> void\n  def initialize\n    @count = 0\n  end\nend\n\n" \
+                   "class Unsupported < StandardError; end\n"
+    first_line = FIRST_LINE + declarations.lines.size + 1
+    noarena = "#: %a{kikyo:noarena} (Array[u32] codes, u32 x) -> u32\n"
+    {
+      "def f(codes, x)\n  codes << x\n  x\nend\n" => [3, 'f is %a{kikyo:noarena}, but `codes << x` grows an array in an arena'],
+      "def f(codes, x)\n  ys = [x] #: Array[u32]\n  ys.size\nend\n" => [3, 'f is %a{kikyo:noarena}, but `[x]` makes an array in an arena'],
+      "def f(codes, x) = codes.dup.size\n" => [2, 'f is %a{kikyo:noarena}, but `codes.dup` copies an array into an arena'],
+      "def f(codes, x) = codes.map { it + 1 }.size\n" => [2, 'f is %a{kikyo:noarena}, but `codes.map { it + 1 }` makes an array in an arena'],
+      "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is %a{kikyo:noarena}, but `Set.new` makes a Set in an arena'],
+      "def f(codes, x) = Counter.new.count\n" =>
+        [2, 'f is %a{kikyo:noarena}, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
+      "def f(codes, x)\n  codes.clear\n  x\nend\n" => [3, 'f is %a{kikyo:noarena}, but `codes.clear` puts the items of a collection back into its arena'],
+      "def f(codes, x) = g(codes, x)\n#: (Array[u32] codes, u32 x) -> u32\ndef g(codes, x)\n  codes << x\n  x\nend\n" =>
+        [2, 'f is %a{kikyo:noarena}, but `g(codes, x)` calls g, which takes an arena'],
+      "def f(codes, x)\n  codes << x\n  raise Unsupported if x.zero?\n\n  x\nrescue Unsupported\n  0\nend\n" =>
+        [3, 'f is %a{kikyo:noarena}, but `codes << x` grows an array in an arena'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      #: %a{kikyo:noarena} (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
+      def unfolded(enc, case_fold, codes)
+        total = 0 #: usize
+        C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
+        total
+      end
+    RUBY
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 3}: unfolded is %a{kikyo:noarena}, but " \
+                                   '`C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes)` puts the results of ' \
+                                   'nk_encoding_unfold_prefixes in an arena'
+
+    error = assert_raises(Kikyo::Error) do
+      translate("#: %a(kikyo:c: ink_{T}_array_new_capacity) %a{kikyo:noarena} [T] (usize capacity) -> Array[T]\n" \
+                "def with_capacity(capacity) = []\n")
+    end
+    assert_includes error.message, 'with_capacity of %a(kikyo:c: ink_{T}_array_new_capacity) is not %a{kikyo:noarena}'
+  end
+
   def test_two_types_of_a_name_in_c
     declarations = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{kikyo:fields: first last}\n#   type range = [u32, u32]\n"
     error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", declarations:) }

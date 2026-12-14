@@ -115,7 +115,7 @@ module Kikyo
       when IR::Call
         return hoist(ir) if ir.callee.fallible
 
-        args = []
+        args = thrown_to(ir.callee)
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(call_args(ir.callee, ir.args))
         Call.new(ir.callee.c_name, args)
@@ -563,7 +563,7 @@ module Kikyo
       @out.line("*#{lvalue} = (#{type.c}){0};")
       return unless ir.init
 
-      args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : []), text(lvalue), *call_args(ir.init, ir.args)]
+      args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *call_args(ir.init, ir.args)]
       call_statement(Call.new(ir.init.c_name, args))
     end
 

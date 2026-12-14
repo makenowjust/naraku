@@ -66,6 +66,7 @@ module Kikyo
                             return_type: method.return_type, node: method.node, file: method.file,
                             doc: ["The statements of `#{method.name}` before its `rescue`."], private: true)
       decl.body_of = method
+      decl.noarena = method.noarena
       decl
     end
 

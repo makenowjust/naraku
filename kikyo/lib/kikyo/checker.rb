@@ -6,6 +6,7 @@ require_relative 'declarations'
 require_relative 'exception_classes'
 require_relative 'expressions'
 require_relative 'narrowings'
+require_relative 'noarena'
 require_relative 'ir'
 require_relative 'library_blocks'
 require_relative 'multiple_assignments'
@@ -20,6 +21,7 @@ module Kikyo
     include MultipleAssignments
     include ExceptionClasses
     include Stages
+    include NoArena
 
     JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
     ENDS = [IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
@@ -31,6 +33,7 @@ module Kikyo
     def check_all
       functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
+      noarena_methods(functions)
       functions.each do |function|
         function.decl.pointer_params = function.params.map { pointer_param?(function, it) }
         blocks_cannot_fail(function)
@@ -100,7 +103,7 @@ module Kikyo
         IR.walk(ir.body) do |inner|
           fails =
             case inner
-            when IR::Call then inner.callee.fallible
+            when IR::Call then inner.callee.fallible || inner.callee.throws
             when IR::CCall then inner.fallible?
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
                  IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze

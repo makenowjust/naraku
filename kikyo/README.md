@@ -38,6 +38,7 @@ The types are written as RBS inline annotations.
 | Type alias | `type NAME = TYPE` in a `# @rbs!` block |
 | Not translated | `# @rbs skip` before a method, constant or class |
 | C of a method | `#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` |
+| Method of no arena | `#: %a{kikyo:noarena} (u32 code, Array[C::range] ranges) -> bool`: the method takes no arena in C, and Kikyo reports what in its body would take one |
 | Module of C | `# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}` before an empty `module C`: Kikyo reads the header, and `C.f`, `C::X`, `C::x_t` and `C::Encoding` are `nk_f`, `NK_X`, `nk_x_t` and `nk_encoding_t` of it |
 
 A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
@@ -79,10 +80,12 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `a.clear` is allowed only on a collection that nothing else may still hold.
 - A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
   It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
+- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, and calls no method or function of the C API that does; it may make a Struct or a Data, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
 
 ## Generated C
 
 A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
+A method that does none of these takes neither, and a method of `%a{kikyo:noarena}` takes only the compiler if it may raise.
 An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
 A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
 

@@ -108,7 +108,7 @@ module Kikyo
         end
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
         # A function that may fail only by raising may not use them.
-        out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
+        out.line('(void)compiler;') if (method.fallible || method.throws) && body.none? { it.match?(/\bcompiler\b/) }
         scratch = body.any? { it.match?(/\bscratch\b/) }
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
         out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
