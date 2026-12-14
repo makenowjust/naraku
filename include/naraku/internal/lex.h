@@ -310,6 +310,12 @@ static inline void warn_nested_quantifier(ink_parser_t* parser, simple_quantifie
 /** On an error, the place of the error is set. */
 nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token);
 
+/**
+ * Passes over the literals that `ink_lex` would read next one by one, each a
+ * character of ASCII, and returns whether there were any.
+ */
+bool ink_lex_skip_literals(ink_parser_t* parser);
+
 nk_error_t ink_lex_in_char_class(ink_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
 /** `TK_END` at the end of the pattern, where the string disjunction is not closed. */

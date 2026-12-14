@@ -1051,6 +1051,11 @@ static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, light_
   // A sequence of more elements is neither an assertion nor a quantifier.
   bool is_first = true;
   while (true) {
+    // A quantifier after a literal looks at no more than that it repeats a
+    // literal, so the token of the first literal of a run stands for the last.
+    if (tok->type == TK_LITERAL && ink_lex_skip_literals(light->parser)) {
+      is_first = false;
+    }
     light_shape_t shape = LIGHT_SHAPE_OTHER;
     nk_error_t err = light_parse_element(light, tok, &shape);
     if (err != NK_SUCCESS) {
