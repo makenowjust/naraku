@@ -306,27 +306,39 @@ static const uint8_t* copy_bytes(byte_copier_t* copier, const uint8_t* bytes, si
   return copy;
 }
 
-static nk_error_t flatten(const ink_parser_t* parser, nk_parse_result_t* result) {
+static nk_error_t flatten(ink_parser_t* parser, nk_parse_result_t* result) {
   size_t nodes_len = parser->nodes_len;
   size_t exprs_len = parser->class_exprs_len;
   size_t nodes_size = align_size(nodes_len * sizeof(ink_flat_node_t));
   size_t asts_size = align_size(nodes_len * sizeof(ink_flat_node_ast_t));
   size_t result_size = align_size(sizeof(nk_parse_result_t));
   size_t size = result_size + nodes_size + asts_size + exprs_len * sizeof(ink_flat_class_expr_t);
-  size_t* depths = NARAKU_XMALLOC((nodes_len + exprs_len) * sizeof(size_t));
+  size_t depths_size = (nodes_len + exprs_len) * sizeof(size_t);
+  // The depths take the room of the chunk of the arena, whose limit has counted it, or else the heap.
+  ink_arena_t* arena = &parser->arena;
+  ink_arena_mark_t mark = ink_arena_mark(arena);
+  size_t aligned_size = ink_arena_align_up(depths_size == 0 ? 1 : depths_size);
+  bool in_arena = ink_arena_fits(arena, depths_size) && ink_arena_no_free_object(arena, aligned_size);
+  size_t* depths = in_arena ? ink_arena_bump(arena, aligned_size) : NARAKU_XMALLOC(depths_size);
   uint8_t* block = NARAKU_XMALLOC(size);
   if (depths == NULL || block == NULL) {
-    NARAKU_XFREE_SIZED(depths, (nodes_len + exprs_len) * sizeof(size_t));
+    if (!in_arena) {
+      NARAKU_XFREE_SIZED(depths, depths_size);
+    }
+    ink_arena_release(arena, mark);
     NARAKU_XFREE_SIZED(block, size);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  memset(depths, 0, (nodes_len + exprs_len) * sizeof(size_t));
+  memset(depths, 0, depths_size);
   ink_flat_node_t* nodes = (ink_flat_node_t*)(void*)(block + result_size);
   ink_flat_node_ast_t* asts = (ink_flat_node_ast_t*)(void*)(block + result_size + nodes_size);
   ink_flat_class_expr_t* exprs = (ink_flat_class_expr_t*)(void*)(block + result_size + nodes_size + asts_size);
   place_nodes(parser, depths, nodes, asts);
   place_class_exprs(parser, depths + nodes_len, exprs);
-  NARAKU_XFREE_SIZED(depths, (nodes_len + exprs_len) * sizeof(size_t));
+  if (!in_arena) {
+    NARAKU_XFREE_SIZED(depths, depths_size);
+  }
+  ink_arena_release(arena, mark);
   result->flat_nodes = nodes;
   result->flat_node_asts = asts;
   result->flat_nodes_len = nodes_len;
