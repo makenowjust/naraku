@@ -77,8 +77,8 @@ module Naraku
 
     private
 
-    # The program that the C of the program makes from the instructions that
-    # the lowering writes and the arrays of its IR.
+    # The program that the C of the program makes from the arrays that the
+    # lowering writes and those of its IR.
     def lowered_program(settings)
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
@@ -86,7 +86,10 @@ module Naraku
       tree = Pipeline.tree_lowering?(nodes, settings)
       if tree
         lowering = Pipeline.analyze_tree(nodes, exprs, enc, @encoding_cache, num_captures)
-        words = Array.new(2 * lowering.units_bound, 0)
+        bounds = lowering.bounds
+        words = TreeLowering::Parts.new(Array.new(2 * bounds.units, 0), Array.new(2 * bounds.strs, 0),
+                                        Array.new(bounds.bytes, 0), Array.new(bounds.ranges, 0),
+                                        Array.new(bounds.sets, 0), Array.new(bounds.sets, false))
         Pipeline.lower_tree(lowering, settings, words)
       else
         ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)

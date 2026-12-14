@@ -2815,6 +2815,34 @@ typedef struct {
 } ink_tree_lowering_subroutine_t;
 
 /**
+ * The arrays of the program that `lower` writes: the instructions, 2
+ * words of each unit; the offset in `bytes` and the length of each
+ * string; the first and the last code of each range of the sets, and
+ * where the ranges of each set end; and whether each set is of all the
+ * codes, which has no ranges.
+ */
+typedef struct {
+  ink_u32_array_t* words;
+  ink_u32_array_t* strs;
+  ink_u8_array_t* bytes;
+  ink_u32_array_t* ranges;
+  ink_usize_array_t* set_ends;
+  ink_bool_array_t* set_shared;
+} ink_tree_lowering_parts_t;
+
+/**
+ * The most items that `lower` writes in each array of `Parts`: units,
+ * strings, bytes, sets and ranges.
+ */
+typedef struct {
+  size_t units;
+  size_t strs;
+  size_t bytes;
+  size_t sets;
+  size_t ranges;
+} ink_tree_lowering_bounds_t;
+
+/**
  * What a node reads first and lets pass to what follows it.
  */
 typedef struct {
@@ -2982,6 +3010,25 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_tree_lowering_loop_array_t;
+
+/**
+ * An entry of `ink_u64_to_usize_map_t`.
+ */
+typedef struct {
+  uint64_t key;
+  size_t value;
+} ink_u64_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `uint64_t` to `size_t`, in an arena of the compiler: its
+ * entries in the order of insertion, and their hash table.
+ */
+typedef struct {
+  ink_u64_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_u64_to_usize_map_t;
 
 /**
  * An array of `ink_tree_lowering_fixup_t` in an arena of the compiler.
@@ -3848,6 +3895,11 @@ typedef struct {
   ink_usize_array_t repeat_exits;
   size_t num_places;
   ink_prefilter_fields_t prefilter;
+  size_t num_strs;
+  size_t num_bytes;
+  size_t num_sets;
+  // In words, 2 of each range.
+  size_t num_ranges;
   ink_first_bytes_byte_set_t first_unit;
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
@@ -3882,8 +3934,12 @@ typedef struct {
   size_t current;
   size_t ops_in_block;
   size_t memo_insn;
-  ink_u32_array_t* words;
+  ink_tree_lowering_parts_t parts;
   size_t last_insn;
+  ink_u64_to_usize_map_t str_heads;
+  ink_usize_array_t str_next;
+  ink_u64_to_usize_map_t set_heads;
+  ink_usize_array_t set_next;
   ink_u8_array_array_t strs;
   ink_tree_lowering_fixup_array_t fixups;
   ink_tree_lowering_stub_array_t stubs;
@@ -9738,6 +9794,67 @@ static inline void ink_lowering_peek_ways_table_add(
 /**
  * The hash of `key` in a hash table.
  */
+static inline uint64_t ink_u64_key_hash(uint64_t key) {
+  return ink_compiler_hash_mix(0, (uint64_t)key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_u64_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    uint64_t entry_key = *(uint64_t const*)entry;
+    if (entry_key == key) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_u64_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      uint64_t entry_key = *(uint64_t const*)entry;
+      ink_compiler_slots_put(slots, ink_u64_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
 static inline uint64_t ink_prefilter_literals_literal_place_key_hash(ink_prefilter_literals_literal_place_t key) {
   return ink_prefilter_literals_literal_place_hash(0, key);
 }
@@ -11953,6 +12070,78 @@ static inline void ink_lowering_peek_ways_to_usize_map_put(
     ink_lowering_peek_ways_key_hash(key),
     value
   );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline ink_u64_to_usize_map_t* ink_u64_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_u64_to_usize_map_t* table =
+    (ink_u64_to_usize_map_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u64_to_usize_map_t));
+  *table = (ink_u64_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return table;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_u64_to_usize_map_index(const ink_u64_to_usize_map_t* table, uint64_t key) {
+  return ink_u64_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_u64_to_usize_map_entry_t),
+    key,
+    ink_u64_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t ink_u64_to_usize_map_find(const ink_u64_to_usize_map_t* map, uint64_t key, uint64_t* hash) {
+  *hash = ink_u64_key_hash(key);
+  return ink_u64_table_find(&map->slots, map->entries, map->len, sizeof(ink_u64_to_usize_map_entry_t), key, *hash);
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_u64_to_usize_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u64_to_usize_map_t* map,
+  uint64_t key,
+  uint64_t hash,
+  size_t value
+) {
+  size_t index =
+    ink_u64_table_find(&map->slots, map->entries, map->len, sizeof(ink_u64_to_usize_map_entry_t), key, hash);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u64_to_usize_map_entry_t));
+    map->entries = (ink_u64_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_u64_to_usize_map_entry_t){key, value};
+  ink_u64_table_add(compiler, arena, &map->slots, map->entries, map->len, sizeof(ink_u64_to_usize_map_entry_t), hash);
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_u64_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u64_to_usize_map_t* map,
+  uint64_t key,
+  size_t value
+) {
+  ink_u64_to_usize_map_put_with_hash(compiler, arena, map, key, ink_u64_key_hash(key), value);
 }
 
 /**
@@ -14580,7 +14769,7 @@ bool ink_tree_lowering_lowers(
 bool ink_tree_lowering_lookahead(nk_assertion_type_t type);
 
 /**
- * The facts of the nodes, which `units_bound` and `lower` read.
+ * The facts of the nodes, which `bounds` and `lower` read.
  */
 void ink_tree_lowering_analyze_nodes(
   ink_compiler_t* compiler,
@@ -14590,11 +14779,16 @@ void ink_tree_lowering_analyze_nodes(
 );
 
 /**
- * The most units that `lower` writes: those of each node for each time
- * that it is built, inline, unrolled and in the subroutines of the groups
- * around it, and the MATCH.
+ * The most items that `lower` writes, of each node for each time that it
+ * is built, inline, unrolled and in the subroutines of the groups around
+ * it: units, a string of 257 bytes for each choice and a lookahead of a
+ * byte, the bytes of the literals, and the ranges of a set four times,
+ * as itself, in a union, in a loop of a character and in another union.
+ * Each string and set is of an instruction, and the prefilter adds a
+ * string.
  */
-size_t ink_tree_lowering_units_bound(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
+ink_tree_lowering_bounds_t
+ink_tree_lowering_bounds(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
 
 /**
  * The most units of a build of the node `i` but those of its children.
@@ -14608,6 +14802,30 @@ size_t ink_tree_lowering_node_units(
 );
 
 /**
+ * The most choices of a build of the node `i` that read a table of the
+ * first bytes, and its lookahead of a byte.
+ */
+size_t
+ink_tree_lowering_node_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+
+/**
+ * The most bytes of the strings that a build of the node `i` reads.
+ */
+size_t ink_tree_lowering_node_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+
+/**
+ * The most ranges of the set that a build of the node `i` reads.
+ */
+size_t ink_tree_lowering_node_ranges(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
+
+bool ink_tree_lowering_word_boundary(nk_assertion_type_t type);
+
+/**
+ * The codes of the strings of a class, and one for the end of each.
+ */
+size_t ink_tree_lowering_sequence_codes(ink_tree_lowering_t* self, size_t i);
+
+/**
  * The most times that a build of the quantifier `i` builds its child.
  */
 size_t ink_tree_lowering_builds_of_child(ink_tree_lowering_t* self, size_t i);
@@ -14619,14 +14837,25 @@ size_t ink_tree_lowering_builds_of_child(ink_tree_lowering_t* self, size_t i);
 size_t ink_tree_lowering_optionals_of(ink_tree_lowering_t* self, size_t i);
 
 /**
- * Writes the instructions in `words`, which has room for `units_bound`
- * units.
+ * Writes the program in `parts`, which has room for `bounds`.
  */
 void ink_tree_lowering_lower(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_u32_array_t* words
+  const ink_tree_lowering_parts_t* parts
+);
+
+/**
+ * As `Prefilter.of` by the first bytes alone: a literal of the byte if
+ * they are one, otherwise a table of the heads, of the units where the
+ * bytes are all.
+ */
+ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  ink_first_bytes_byte_set_t first
 );
 
 /**
@@ -14933,15 +15162,15 @@ ink_tree_lowering_t* ink_pipeline_analyze_tree(
 );
 
 /**
- * `lower` of a fast compile without the IR. `words` has room for
- * `lowering.units_bound` units.
+ * `lower` of a fast compile without the IR, into `parts`, which has room
+ * for `lowering.bounds`.
  */
 void ink_pipeline_lower_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* lowering,
   const ink_pipeline_settings_t* settings,
-  ink_u32_array_t* words
+  const ink_tree_lowering_parts_t* parts
 );
 
 void ink_pipeline_check_parts(
@@ -14949,6 +15178,8 @@ void ink_pipeline_check_parts(
   ink_arena_t* arena,
   size_t num_units,
   size_t num_memo_locations,
+  size_t num_strs,
+  size_t num_sets,
   ink_ir_t* ir,
   const ink_pipeline_settings_t* settings
 );

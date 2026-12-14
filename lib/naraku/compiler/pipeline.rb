@@ -97,7 +97,7 @@ module Naraku
         absences = automaton.absences if ir.num_shortest_matches.positive?
         lowering.add_automata(prefilter, nfa, automaton.too_large?, absences)
         locations_of, = lowering.memo
-        check_parts(lowering.num_units, locations_of.size, ir, settings)
+        check_parts(lowering.num_units, locations_of.size, ir.strs.size, ir.sets.size, ir, settings)
         check_execution_settings(lowering, settings)
         lowering
       end
@@ -120,18 +120,18 @@ module Naraku
         lowering
       end
 
-      # `lower` of a fast compile without the IR. `words` has room for
-      # `lowering.units_bound` units.
+      # `lower` of a fast compile without the IR, into `parts`, which has room
+      # for `lowering.bounds`.
       #
-      #: (TreeLowering lowering, Settings settings, Array[u32] words) -> void
-      def lower_tree(lowering, settings, words)
-        lowering.lower(words)
-        check_parts(lowering.num_units, 0, lowering.ir, settings)
+      #: (TreeLowering lowering, Settings settings, TreeLowering::Parts parts) -> void
+      def lower_tree(lowering, settings, parts)
+        lowering.lower(parts)
+        check_parts(lowering.num_units, 0, lowering.num_strs, lowering.num_sets, lowering.ir, settings)
       end
 
-      #: (usize num_units, usize num_memo_locations, IR ir, Settings settings) -> void
-      def check_parts(num_units, num_memo_locations, ir, settings)
-        return unless [num_units, num_memo_locations + 1, ir.strs.size, ir.fold_strs.size, ir.folds.size, ir.sets.size,
+      #: (usize num_units, usize num_memo_locations, usize num_strs, usize num_sets, IR ir, Settings settings) -> void
+      def check_parts(num_units, num_memo_locations, num_strs, num_sets, ir, settings)
+        return unless [num_units, num_memo_locations + 1, num_strs, ir.fold_strs.size, ir.folds.size, num_sets,
                        ir.group_lists.size, ir.repeats.size, ir.num_atomics, ir.num_looks,
                        ir.num_shortest_matches].any? { it > MAX_PARTS }
 

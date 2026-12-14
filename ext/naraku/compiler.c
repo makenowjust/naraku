@@ -2213,6 +2213,81 @@ static ink_automaton_absences_optional_t absences_from_ruby(VALUE absences, VALU
   };
 }
 
+// The words, the integers of 32 bits that the lowering wrote.
+static void words_from_ruby(VALUE ary, size_t n, uint32_t* out) {
+  for (size_t i = 0; i < n; i++) {
+    out[i] = (uint32_t)NUM2ULL(rb_ary_entry(ary, (long)i));
+  }
+}
+
+static nk_error_t tree_program_of_ruby(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  VALUE lowering,
+  VALUE parts,
+  ink_ir_t* ir,
+  VALUE keep,
+  nk_program_t** out
+) {
+  VALUE words_ary = field(parts, "words");
+  VALUE strs_ary = field(parts, "strs");
+  VALUE bytes_ary = field(parts, "bytes");
+  VALUE ranges_ary = field(parts, "ranges");
+  VALUE set_ends_ary = field(parts, "set_ends");
+  VALUE set_shared_ary = field(parts, "set_shared");
+  ink_tree_lowering_t tree = {
+    .ir = ir,
+    .num_units = NUM2SIZET(field(lowering, "num_units")),
+    .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
+    .num_places = NUM2SIZET(field(lowering, "num_places")),
+    .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
+    .num_strs = NUM2SIZET(field(lowering, "num_strs")),
+    .num_bytes = NUM2SIZET(field(lowering, "num_bytes")),
+    .num_sets = NUM2SIZET(field(lowering, "num_sets")),
+    .num_ranges = NUM2SIZET(field(lowering, "num_ranges")),
+  };
+  size_t num_sets = array_len(set_ends_ary);
+  if (
+    2 * tree.num_units > array_len(words_ary) || 2 * tree.num_strs > array_len(strs_ary) ||
+    tree.num_bytes > array_len(bytes_ary) || tree.num_ranges > array_len(ranges_ary) || tree.num_sets > num_sets ||
+    array_len(set_shared_ary) != num_sets
+  ) {
+    rb_raise(rb_eArgError, "the parts are fewer than the lowering wrote");
+  }
+  ink_usize_array_t set_ends = usizes_from_ruby(set_ends_ary, keep);
+  bool* shared = lowered_room(keep, num_sets, sizeof(bool));
+  for (size_t i = 0; i < num_sets; i++) {
+    shared[i] = RTEST(rb_ary_entry(set_shared_ary, (long)i));
+  }
+  ink_bool_array_t set_shared = {.items = shared, .len = num_sets, .cap = num_sets};
+  ink_program_body_counts_t bound_counts = {
+    .num_insns = array_len(words_ary) / 2,
+    .num_strs = array_len(strs_ary) / 2,
+    .num_bytes = array_len(bytes_ary),
+    .num_sets = num_sets,
+    .num_ranges = array_len(ranges_ary) / 2,
+  };
+  ink_program_body_layout_t bound;
+  if (!ink_program_body_layout(enc, &bound_counts, &bound)) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  uint8_t* block = NARAKU_XMALLOC(bound.size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  words_from_ruby(words_ary, 2 * tree.num_units, (uint32_t*)(void*)(block + bound.insns_at));
+  words_from_ruby(strs_ary, 2 * tree.num_strs, (uint32_t*)(void*)(block + bound.strs_at));
+  words_from_ruby(ranges_ary, tree.num_ranges, (uint32_t*)(void*)(block + bound.ranges_at));
+  for (size_t i = 0; i < tree.num_bytes; i++) {
+    block[bound.bytes_at + i] = (uint8_t)NUM2ULL(rb_ary_entry(bytes_ary, (long)i));
+  }
+  ink_tree_lowering_parts_t views = {.set_ends = &set_ends, .set_shared = &set_shared};
+  ink_u32_array_t strs = {.items = (uint32_t*)(void*)(block + bound.strs_at), .len = 2 * tree.num_strs};
+  views.strs = &strs;
+  return ink_program_of_tree_lowering(result, enc, options, block, &bound, &tree, &views, out);
+}
+
 typedef struct {
   compile_call_t compile;
   VALUE lowering;
@@ -2229,58 +2304,42 @@ static VALUE lowered_program_parsed(const nk_parse_result_t* result, VALUE arg) 
   ink_ir_t ir = {0};
   ir_from_ruby(field(lowering, "ir"), keep, &ir);
   size_t num_units = NUM2SIZET(field(lowering, "num_units"));
-  if (num_units == 0 || 2 * num_units > array_len(call->words)) {
-    rb_raise(rb_eArgError, "the words are fewer than the units");
-  }
-  ink_usize_array_t repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep);
-  size_t num_places = NUM2SIZET(field(lowering, "num_places"));
-  ink_prefilter_fields_t prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter"));
-  ink_lowering_t ir_lowering = {0};
-  ink_tree_lowering_t tree_lowering = {0};
+  nk_program_t* prog;
+  const ink_compile_options_t* options = &call->compile.options;
+  nk_error_t err;
   if (call->tree) {
-    tree_lowering = (ink_tree_lowering_t){
-      .ir = &ir,
-      .num_units = num_units,
-      .repeat_exits = repeat_exits,
-      .num_places = num_places,
-      .prefilter = prefilter,
-    };
+    err = tree_program_of_ruby(result, enc, options, lowering, call->words, &ir, keep, &prog);
   } else {
-    ir_lowering = (ink_lowering_t){
+    if (num_units == 0 || 2 * num_units > array_len(call->words)) {
+      rb_raise(rb_eArgError, "the words are fewer than the units");
+    }
+    ink_lowering_t ir_lowering = {
       .ir = &ir,
-      .repeat_exits = repeat_exits,
+      .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
       .num_units = num_units,
-      .num_places = num_places,
+      .num_places = NUM2SIZET(field(lowering, "num_places")),
       .memo = memo_from_ruby(field(lowering, "memo"), keep),
       .memo_backward = RTEST(field(lowering, "memo_backward")),
-      .prefilter = prefilter,
+      .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
       .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
       .absences = absences_from_ruby(field(lowering, "absences"), keep),
     };
+    size_t block_size = num_units * sizeof(ink_insn_t);
+    uint8_t* block = NARAKU_XMALLOC(block_size);
+    if (block == NULL) {
+      naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+    }
+    words_from_ruby(call->words, 2 * num_units, (uint32_t*)(void*)block);
+    err = ink_program_of_lowering(result, enc, options, call->no_backtrack, block, block_size, &ir_lowering, &prog);
   }
-  size_t block_size = num_units * sizeof(ink_insn_t);
-  uint8_t* block = NARAKU_XMALLOC(block_size);
-  if (block == NULL) {
-    naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
-  }
-  // The words are the integers of 32 bits that the lowering wrote.
-  for (size_t i = 0; i < 2 * num_units; i++) {
-    ((uint32_t*)(void*)block)[i] = (uint32_t)NUM2ULL(rb_ary_entry(call->words, (long)i));
-  }
-  nk_program_t* prog;
-  const ink_compile_options_t* options = &call->compile.options;
-  nk_error_t err =
-    call->tree
-      ? ink_program_of_tree_lowering(result, enc, options, block, block_size, &tree_lowering, &prog)
-      : ink_program_of_lowering(result, enc, options, call->no_backtrack, block, block_size, &ir_lowering, &prog);
   RB_GC_GUARD(keep);
   naraku_c_check_error(err);
   naraku_internal_program_set(call->compile.program, prog);
   return Qnil;
 }
 
-// `lowering` is a `Lowering`, or a `TreeLowering` if `tree`, that has written
-// its instructions in `words`.
+// `lowering` is a `Lowering` that has written its instructions in `words`,
+// or a `TreeLowering` if `tree` that has written its parts in `words`.
 static VALUE c_internal_lowered_program(
   VALUE self,
   VALUE result,

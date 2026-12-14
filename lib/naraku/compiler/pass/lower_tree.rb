@@ -95,6 +95,30 @@ module Naraku
       #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | EndCapture | EndAtomic | EndLook
       #             | EndNegLook | Goto | RepeatEnd | Optional | RepeatRest | Match | Subroutine | Return
 
+      # The arrays of the program that `lower` writes: the instructions, 2
+      # words of each unit; the offset in `bytes` and the length of each
+      # string; the first and the last code of each range of the sets, and
+      # where the ranges of each set end; and whether each set is of all the
+      # codes, which has no ranges.
+      Parts = Data.define(
+        :words, #: Array[u32]
+        :strs, #: Array[u32]
+        :bytes, #: Array[u8]
+        :ranges, #: Array[u32]
+        :set_ends, #: Array[usize]
+        :set_shared #: Array[bool]
+      )
+
+      # The most items that `lower` writes in each array of `Parts`: units,
+      # strings, bytes, sets and ranges.
+      Bounds = Data.define(
+        :units, #: usize
+        :strs, #: usize
+        :bytes, #: usize
+        :sets, #: usize
+        :ranges #: usize
+      )
+
       # What a node reads first and lets pass to what follows it.
       Facts = Struct.new(
         :own, #: FirstBytes::byte_set
@@ -151,6 +175,11 @@ module Naraku
       attr_reader :repeat_exits #: Array[usize]
       attr_reader :num_places #: usize
       attr_reader :prefilter #: Prefilter::fields
+      attr_reader :num_strs #: usize
+      attr_reader :num_bytes #: usize
+      attr_reader :num_sets #: usize
+      # In words, 2 of each range.
+      attr_reader :num_ranges #: usize
 
       # @rbs @first_unit: FirstBytes::byte_set
       # @rbs @nodes: Array[Internal::flat_node_t]
@@ -186,8 +215,13 @@ module Naraku
       # @rbs @current: usize
       # @rbs @ops_in_block: usize
       # @rbs @memo_insn: usize?
-      # @rbs @words: Array[u32]
+      # @rbs @parts: Parts
       # @rbs @last_insn: usize
+      # The strings and the sets by their keys, the last of each key and 1 past it, and that of the same key before each.
+      # @rbs @str_heads: Hash[u64, usize]
+      # @rbs @str_next: Array[usize]
+      # @rbs @set_heads: Hash[u64, usize]
+      # @rbs @set_next: Array[usize]
       # @rbs @strs: Array[String]
       # @rbs @fixups: Array[fixup]
       # @rbs @stubs: Array[stub]
@@ -236,8 +270,16 @@ module Naraku
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
         @ir = IR.new
-        @words = []
+        @parts = Parts.new([], [], [], [], [], [])
         @last_insn = 0
+        @num_strs = 0
+        @num_bytes = 0
+        @num_sets = 0
+        @num_ranges = 0
+        @str_heads = {}
+        @str_next = []
+        @set_heads = {}
+        @set_next = []
         @num_units = 0
         @repeat_exits = []
         @num_places = 0
@@ -314,7 +356,7 @@ module Naraku
         type == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD || type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD # rubocop:disable Style/MultipleComparison
       end
 
-      # The facts of the nodes, which `units_bound` and `lower` read.
+      # The facts of the nodes, which `bounds` and `lower` read.
       #
       #: (u32 num_captures) -> void
       def analyze_nodes(num_captures)
@@ -332,19 +374,25 @@ module Naraku
         analyze
       end
 
-      # The most units that `lower` writes: those of each node for each time
-      # that it is built, inline, unrolled and in the subroutines of the groups
-      # around it, and the MATCH.
+      # The most items that `lower` writes, of each node for each time that it
+      # is built, inline, unrolled and in the subroutines of the groups around
+      # it: units, a string of 257 bytes for each choice and a lookahead of a
+      # byte, the bytes of the literals, and the ranges of a set four times,
+      # as itself, in a union, in a loop of a character and in another union.
+      # Each string and set is of an instruction, and the prefilter adds a
+      # string.
       #
-      #: () -> usize
-      def units_bound
+      #: () -> Bounds
+      def bounds
         calls = FlatNodes.calls?(@nodes)
         ends = [] #: Array[usize]
         saved_times = [] #: Array[usize]
         captures = [] #: Array[bool]
         times = 1 #: usize
         groups = 0 #: usize
-        n = 2 #: usize
+        units = 2 #: usize
+        bytes = TreeRewrites::INK_PEEK_SIZE
+        ranges = 4 #: usize
         @nodes.each_with_index do |node, i|
           while !ends.empty? && ends[ends.size - 1] <= i
             ends.pop
@@ -353,13 +401,16 @@ module Naraku
           end
           capture = calls && node[:type] == C::NODE_TYPE_CAPTURE && node[:capture_num].positive?
           groups += 1 if capture
-          n += node_units(i, calls) * times * (1 + (2 * groups))
+          builds = times * (1 + (2 * groups))
+          units += node_units(i, calls) * builds
+          bytes += ((TreeRewrites::INK_PEEK_SIZE * node_choices(i)) + node_bytes(i)) * builds
+          ranges += 8 * node_ranges(i) * builds
           ends << node[:subtree_end]
           saved_times << times
           captures << capture
           times *= builds_of_child(i) if node[:type] == C::NODE_TYPE_QUANTIFIER
         end
-        n
+        Bounds.new(units, units + 2, bytes, units + 1, ranges)
       end
 
       # The most units of a build of the node `i` but those of its children.
@@ -369,14 +420,10 @@ module Naraku
         node = @nodes[i]
         case node[:type]
         when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME then [1, @literal_parts[i].size].max
-        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          codes = 0 #: usize
-          @sequences[i].each { codes += it.size + 1 }
-          8 * ((C::SCHEME_MAX_CHAR_LEN * codes) + 2)
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 8 * ((C::SCHEME_MAX_CHAR_LEN * sequence_codes(i)) + 2)
         when C::NODE_TYPE_NEWLINE then 10
         when C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_BACK_REF, C::NODE_TYPE_CALL then 3
-        when C::NODE_TYPE_QUANTIFIER
-          8 + (3 * optionals_of(i))
+        when C::NODE_TYPE_QUANTIFIER then 8 + (3 * optionals_of(i))
         when C::NODE_TYPE_CAPTURE then calls ? 6 : 2
         when C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT then 0
         when C::NODE_TYPE_ALT
@@ -384,6 +431,74 @@ module Naraku
           (3 * @children.size) + 2
         else 1
         end
+      end
+
+      # The most choices of a build of the node `i` that read a table of the
+      # first bytes, and its lookahead of a byte.
+      #
+      #: (usize i) -> usize
+      def node_choices(i)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then 2 * ((C::SCHEME_MAX_CHAR_LEN * sequence_codes(i)) + 2)
+        when C::NODE_TYPE_NEWLINE, C::NODE_TYPE_ASSERTION then 2
+        when C::NODE_TYPE_QUANTIFIER then 2 + optionals_of(i)
+        when C::NODE_TYPE_ALT
+          collect_children(i)
+          @children.size
+        else 0
+        end
+      end
+
+      # The most bytes of the strings that a build of the node `i` reads.
+      #
+      #: (usize i) -> usize
+      def node_bytes(i)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME
+          bytes = node[:type] == C::NODE_TYPE_LITERAL ? node[:buf].bytesize : @strings[i].bytesize
+          codes = 0 #: usize
+          @literal_parts[i].each { codes += it.size }
+          [bytes, C::SCHEME_MAX_CHAR_LEN * codes].max
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then C::SCHEME_MAX_CHAR_LEN * sequence_codes(i)
+        when C::NODE_TYPE_NEWLINE then @reads.crlf.bytesize
+        else 0
+        end
+      end
+
+      # The most ranges of the set that a build of the node `i` reads.
+      #
+      #: (usize i) -> usize
+      def node_ranges(i)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME then 1
+        when C::NODE_TYPE_CHAR_TYPE then @ranges[i].size
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then @ranges[i].size + sequence_codes(i)
+        when C::NODE_TYPE_DOT then 2
+        when C::NODE_TYPE_NEWLINE then @reads.newlines.size
+        when C::NODE_TYPE_ASSERTION
+          return 0 unless word_boundary?(node[:assertion_type])
+
+          @ranges[i] = @char_sets.word(node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IS_ASCII_ONLY))
+          @ranges[i].size
+        else 0
+        end
+      end
+
+      #: (C::assertion_type_t type) -> bool
+      def word_boundary?(type)
+        type == C::ASSERTION_TYPE_WORD_BOUNDARY || type == C::ASSERTION_TYPE_NON_WORD_BOUNDARY # rubocop:disable Style/MultipleComparison
+      end
+
+      # The codes of the strings of a class, and one for the end of each.
+      #
+      #: (usize i) -> usize
+      def sequence_codes(i)
+        codes = 0 #: usize
+        @sequences[i].each { codes += it.size + 1 }
+        codes
       end
 
       # The most times that a build of the quantifier `i` builds its child.
@@ -414,12 +529,11 @@ module Naraku
         rest_max
       end
 
-      # Writes the instructions in `words`, which has room for `units_bound`
-      # units.
+      # Writes the program in `parts`, which has room for `bounds`.
       #
-      #: (Array[u32] words) -> void
-      def lower(words)
-        @words = words
+      #: (Parts parts) -> void
+      def lower(parts)
+        @parts = parts
         @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
         k = 0 #: usize
@@ -435,7 +549,30 @@ module Naraku
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @repeat_exit_points.each { @repeat_exits << @points[it].start }
-        @prefilter = Prefilter.of_first_bytes(@ir, @own[0] | @pass[0], @units, @first_unit)
+        @prefilter = prefilter_of(@own[0] | @pass[0])
+      end
+
+      # As `Prefilter.of` by the first bytes alone: a literal of the byte if
+      # they are one, otherwise a table of the heads, of the units where the
+      # bytes are all.
+      #
+      #: (FirstBytes::byte_set first) -> Prefilter::fields
+      def prefilter_of(first)
+        no_bound = Internal::PREFILTER_NO_BOUND
+        bytes = first & FirstBytes::ALL_BYTES
+        if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
+          literal = [] #: Array[u8]
+          literal << (bytes.bit_length - 1)
+          return [Internal::PREFILTER_LITERAL, str(literal.pack('C*')), 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
+        end
+        table = Prefilter.head_bits(first)
+        return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD, str(table), 0, no_bound, no_bound] if table
+        return Prefilter.none unless @units
+
+        table = Prefilter.head_bits(@first_unit)
+        return Prefilter.none if table.nil?
+
+        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD_BY_UNITS, str(table), 0, no_bound, no_bound]
       end
 
       private
@@ -884,7 +1021,7 @@ module Naraku
             ways = alt_ways(i)
             way = ways[0]
             case way
-            when ReadSet then return @ir.set(way.ranges)
+            when ReadSet then return set(way.ranges)
             when Build then i = way.node
             else return nil
             end
@@ -899,14 +1036,14 @@ module Naraku
             char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
             return nil unless char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
 
-            return @ir.set([char[:code]..char[:code]])
-          when C::NODE_TYPE_CHAR_TYPE then return @ir.set(@ranges[i])
+            return set([char[:code]..char[:code]])
+          when C::NODE_TYPE_CHAR_TYPE then return set(@ranges[i])
           when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-            return @sequences[i].empty? ? @ir.set(@ranges[i]) : nil
+            return @sequences[i].empty? ? set(@ranges[i]) : nil
           when C::NODE_TYPE_DOT
-            return @ir.set([0..CodeRanges::MAX_CODE]) if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
+            return set([0..CodeRanges::MAX_CODE]) if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
 
-            return @ir.set([0..(Lowering::NEWLINE - 1), (Lowering::NEWLINE + 1)..CodeRanges::MAX_CODE])
+            return set([0..(Lowering::NEWLINE - 1), (Lowering::NEWLINE + 1)..CodeRanges::MAX_CODE])
           else return nil
           end
         end
@@ -1118,7 +1255,7 @@ module Naraku
 
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        Lowering.put_insn(@words, @num_units, op, a, b, c)
+        Lowering.put_insn(@parts.words, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += Lowering.units(op)
       end
@@ -1134,23 +1271,158 @@ module Naraku
       def flush_strs
         return if @strs.empty?
 
-        str = @strs.size > 1 ? joined_str : @ir.str(@strs[0])
+        start = @num_bytes
+        @strs.each { put_bytes(it) }
         @strs.clear
-        emit(:str, str, 0, 0)
+        emit(:str, add_str(start), 0, 0)
       end
 
-      #: () -> usize
-      def joined_str
-        bytes = [] #: Array[u8]
-        @strs.each { |part| part.bytesize.times { bytes << part.getbyte(it) } }
-        @ir.str(bytes.pack('C*'))
+      # ----------------------------------------------------------------------
+      # Strings and sets
+      # ----------------------------------------------------------------------
+
+      #: (String bytes) -> usize
+      def str(bytes)
+        start = @num_bytes
+        put_bytes(bytes)
+        add_str(start)
+      end
+
+      #: (String bytes) -> void
+      def put_bytes(bytes)
+        bytes.bytesize.times { @parts.bytes[@num_bytes + it] = bytes.getbyte(it) }
+        @num_bytes += bytes.bytesize
+      end
+
+      # The string of the bytes from `start` to the end, which are dropped if
+      # a string before them has them.
+      #
+      #: (usize start) -> usize
+      def add_str(start)
+        len = @num_bytes - start
+        key = len #: u64
+        key <<= 16
+        if len.positive?
+          first = @parts.bytes[start] #: u64
+          last = @parts.bytes[@num_bytes - 1] #: u64
+          key |= (first << 8) | last
+        end
+        head = @str_heads[key] ||= 0
+        found = head
+        while found.positive?
+          index = found - 1
+          if @parts.strs[(2 * index) + 1] == len && same_bytes?(@parts.strs[2 * index], start, len)
+            @num_bytes = start
+            return index
+          end
+          found = @str_next[index]
+        end
+        index = @num_strs
+        @parts.strs[2 * index] = start
+        @parts.strs[(2 * index) + 1] = len
+        @str_next << head
+        @str_heads[key] = index + 1
+        @num_strs += 1
+        index
+      end
+
+      #: (usize at, usize start, usize len) -> bool
+      def same_bytes?(at, start, len)
+        k = 0 #: usize
+        while k < len
+          return false if @parts.bytes[at + k] != @parts.bytes[start + k]
+
+          k += 1
+        end
+        true
+      end
+
+      # The set of `ranges`; that of all the codes has no ranges of its own.
+      #
+      #: (Array[C::range] ranges) -> usize
+      def set(ranges)
+        shared = ranges.size == 1 && ranges[0].first.zero? && ranges[0].last == CodeRanges::MAX_CODE
+        start = @num_ranges
+        unless shared
+          ranges.each do |range|
+            @parts.ranges[@num_ranges] = range.first
+            @parts.ranges[@num_ranges + 1] = range.last
+            @num_ranges += 2
+          end
+        end
+        key = ranges.size #: u64
+        key <<= 32
+        unless ranges.empty?
+          first = ranges[0].first #: u64
+          key |= first
+        end
+        head = @set_heads[key] ||= 0
+        found = head
+        while found.positive?
+          index = found - 1
+          if same_set?(index, start, shared)
+            @num_ranges = start
+            return index
+          end
+          found = @set_next[index]
+        end
+        index = @num_sets
+        @parts.set_ends[index] = @num_ranges
+        @parts.set_shared[index] = shared
+        @set_next << head
+        @set_heads[key] = index + 1
+        @num_sets += 1
+        index
+      end
+
+      # Whether the set `index` has the ranges from `start` to the end.
+      #
+      #: (usize index, usize start, bool shared) -> bool
+      def same_set?(index, start, shared)
+        return false if @parts.set_shared[index] != shared
+        return true if shared
+
+        first = 0 #: usize
+        first = @parts.set_ends[index - 1] if index.positive?
+        return false if @parts.set_ends[index] - first != @num_ranges - start
+
+        same_ranges?(first, start, @num_ranges - start)
+      end
+
+      #: (usize at, usize start, usize len) -> bool
+      def same_ranges?(at, start, len)
+        k = 0 #: usize
+        while k < len
+          return false if @parts.ranges[at + k] != @parts.ranges[start + k]
+
+          k += 1
+        end
+        true
+      end
+
+      # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil`
+      # if both may succeed from each.
+      #
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      def peek_table(a, b)
+        return nil if (a & b) == FirstBytes::ANYTHING
+
+        @peek_tables[[a, b]] ||= str(Internal.peek_table(a, b))
+      end
+
+      #: (usize? table) -> usize
+      def peek_str(table)
+        return table unless table.nil?
+
+        all_ways = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
+        str(all_ways.pack('C*'))
       end
 
       #: (usize operand, label target) -> void
       def label_operand(operand, target) = @fixups << [@last_insn, operand - 1, target]
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc) = Lowering.put_operand(@words, at, operand, pc)
+      def fix(at, operand, pc) = Lowering.put_operand(@parts.words, at, operand, pc)
 
       #: (label target) -> usize
       def start_of(target)
@@ -1178,14 +1450,13 @@ module Naraku
           @strs << bytes
         else
           flush_strs
-          emit(:str_back, @ir.str(bytes), 0, 0)
+          emit(:str_back, str(bytes), 0, 0)
         end
       end
 
       #: (Array[C::range] ranges, bool forward) -> void
       def read_set(ranges, forward)
-        set = @ir.set(ranges)
-        emit_op(forward ? :set : :set_back, set, 0, 0)
+        emit_op(forward ? :set : :set_back, set(ranges), 0, 0)
       end
 
       #: (Array[u32] codes, usize i, bool forward) -> void
@@ -1398,7 +1669,7 @@ module Naraku
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then emit_op(:end_string_loose, 0, 0, 0)
         when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then emit_op(:begin_matching, 0, 0, 0)
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
-          word = @ir.set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
+          word = set(@ranges[i])
           emit_op(node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? :word_boundary : :not_word_boundary, word, 0, 0)
         when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then emit_op(:grapheme_boundary, node[:charset_mode], 0, 0)
         when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then emit_op(:not_grapheme_boundary, node[:charset_mode], 0, 0)
@@ -1420,7 +1691,7 @@ module Naraku
           @ops_in_block += 1
           unless !terminator_back?(nxt) && FirstByteSets.table_bits(peek).allbits?(@frames[nxt].first_bytes)
             flush_strs
-            emit(:peek, @ir.str(peek), 0, 0)
+            emit(:peek, str(peek), 0, 0)
           end
           return nxt
         end
@@ -1524,8 +1795,8 @@ module Naraku
         @num_units -= 1
         @memo_insn = nil
         table = nil #: usize?
-        table = Lowering.peek_table_in(@ir, @peek_tables, @points[targets[0]].first_bytes, rest[1]) unless rest.empty?
-        emit(:loop_peek, Lowering.peek_str_in(@ir, table), 0, Lowering::NO_MEMO)
+        table = peek_table(@points[targets[0]].first_bytes, rest[1]) unless rest.empty?
+        emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
         label_operand(2, [:through, targets[0]])
         @pending.pop
         enter(targets[1])
@@ -1542,7 +1813,7 @@ module Naraku
           target = [:stub, @stubs.size - 1]
         end
         table = nil #: usize?
-        table = Lowering.peek_table_in(@ir, @peek_tables, @points[targets[from]].first_bytes, rest[from + 1]) unless rest.empty?
+        table = peek_table(@points[targets[from]].first_bytes, rest[from + 1]) unless rest.empty?
         if table.nil?
           emit(:push, 0, 0, 0)
           label_operand(1, target)
@@ -1684,8 +1955,8 @@ module Naraku
       #: (usize head, Loop loop, usize char_set) -> usize
       def enter_char_loop(head, loop, char_set)
         place(head)
-        table = Lowering.peek_table_in(@ir, @peek_tables, @points[loop.body].first_bytes, @points[loop.exit].first_bytes)
-        emit(:loop_set, char_set, Lowering.peek_str_in(@ir, table), Lowering::NO_MEMO)
+        table = peek_table(@points[loop.body].first_bytes, @points[loop.exit].first_bytes)
+        emit(:loop_set, char_set, peek_str(table), Lowering::NO_MEMO)
         enter(loop.exit)
       end
 
@@ -1698,8 +1969,8 @@ module Naraku
         exit_first = @points[loop.exit].first_bytes
         if loop.greedy
           table = nil #: usize?
-          table = Lowering.peek_table_in(@ir, @peek_tables, body_first, exit_first) unless loop.backward
-          emit(:loop_peek, Lowering.peek_str_in(@ir, table), 0, Lowering::NO_MEMO)
+          table = peek_table(body_first, exit_first) unless loop.backward
+          emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
           label_operand(2, [:through, loop.body])
         else
           emit(:memo, Lowering::NO_MEMO, 0, 0)

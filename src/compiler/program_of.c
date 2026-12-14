@@ -190,8 +190,12 @@ static void put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
 }
 
 // The parts of a lowering besides its IR; `memo`, `nfa` and `absences` are
-// NULL for a fast compile without the IR.
+// NULL for a fast compile without the IR, whose strings and sets are in
+// `parts`, in the block where `bound` places them, and not in the IR.
 typedef struct {
+  const ink_tree_lowering_t* tree;
+  const ink_tree_lowering_parts_t* parts;
+  const ink_program_body_layout_t* bound;
   size_t num_units;
   const ink_usize_array_t* repeat_exits;
   size_t num_places;
@@ -202,13 +206,17 @@ typedef struct {
   const ink_automaton_absences_optional_t* absences;
 } lowered_t;
 
+static size_t str_len(const ink_ir_t* ir, const lowered_t* l, size_t i) {
+  return l->parts != NULL ? l->parts->strs->items[2 * i + 1] : ir->strs.items[i]->len;
+}
+
 static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_program_body_counts_t* c) {
   *c = (ink_program_body_counts_t){
     .num_insns = l->num_units,
-    .num_strs = ir->strs.len,
+    .num_strs = l->tree != NULL ? l->tree->num_strs : ir->strs.len,
     .num_fold_strs = ir->fold_strs.len,
     .num_folds = ir->folds.len,
-    .num_sets = ir->sets.len,
+    .num_sets = l->tree != NULL ? l->tree->num_sets : ir->sets.len,
     .num_group_lists = ir->group_lists.len,
     .num_repeats = ir->repeats.len,
     .num_shortest_matches = ir->num_shortest_matches,
@@ -225,15 +233,18 @@ static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_pro
     c->num_alphabet_ranges = alphabet.num_ranges;
     c->num_alphabet_classes = alphabet.num_classes;
   }
-  for (size_t i = 0; i < ir->strs.len; i++) {
+  for (size_t i = 0; i < c->num_strs; i++) {
     if (i == l->prefilter->head) {
       c->head_offset = c->num_bytes;
     }
-    c->num_bytes += ir->strs.items[i]->len;
+    c->num_bytes += str_len(ir, l, i);
   }
   // The strings are by their 32-bit offsets.
   if (c->num_bytes > UINT32_MAX) {
     return NK_ERR_INVALID_PROGRAM;
+  }
+  if (l->tree != NULL) {
+    c->num_ranges = l->tree->num_ranges / 2;
   }
   for (size_t i = 0; i < ir->fold_strs.len; i++) {
     c->num_codes += ir->fold_strs.items[i]->len;
@@ -241,7 +252,7 @@ static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_pro
   for (size_t i = 0; i < ir->group_lists.len; i++) {
     c->num_nums += ir->group_lists.items[i]->len;
   }
-  for (size_t i = 0; i < ir->sets.len; i++) {
+  for (size_t i = 0; l->tree == NULL && i < ir->sets.len; i++) {
     c->num_ranges += set_shared(ir->sets.items[i]) ? 0 : ir->sets.items[i]->len;
   }
   return NK_SUCCESS;
@@ -303,7 +314,7 @@ static nk_error_t lowered_parts(
   uint8_t* block = (uint8_t*)prog;
   uint8_t* bytes = block + layout->bytes_at;
   size_t offset = 0;
-  for (size_t i = 0; i < ir->strs.len; i++) {
+  for (size_t i = 0; l->tree == NULL && i < ir->strs.len; i++) {
     const ink_u8_array_t* str = ir->strs.items[i];
     copy_items(bytes + offset, str->items, str->len, 1);
     prog->strs[i] = (ink_str_t){.offset = (uint32_t)offset, .len = (uint32_t)str->len};
@@ -321,13 +332,20 @@ static nk_error_t lowered_parts(
   }
   ink_program_body_put_folds(prog, layout, kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout->ranges_at);
-  for (size_t i = 0; i < ir->sets.len; i++) {
+  for (size_t i = 0; l->tree == NULL && i < ir->sets.len; i++) {
     const ink_range_array_t* set = ir->sets.items[i];
     bool shared = set_shared(set);
     if (!shared) {
       copy_items(ranges, set->items, set->len, sizeof(nk_range_t));
     }
     ink_program_body_put_set(prog, i, set->len, shared, &ranges);
+  }
+  size_t start = 0;
+  for (size_t i = 0; l->tree != NULL && i < l->tree->num_sets; i++) {
+    size_t end = l->parts->set_ends->items[i];
+    bool shared = l->parts->set_shared->items[i];
+    ink_program_body_put_set(prog, i, shared ? 1 : (end - start) / 2, shared, &ranges);
+    start = end;
   }
   uint32_t* nums = (uint32_t*)(void*)(block + layout->nums_at);
   for (size_t i = 0; i < ir->group_lists.len; i++) {
@@ -371,8 +389,30 @@ static nk_error_t lowered_parts(
   return lowered_memo(l, prog);
 }
 
-// The program of `ir` and `l`, whose instructions are the first units of
-// `block`, of `block_size` bytes, which this takes over.
+typedef struct {
+  size_t from;
+  size_t to;
+  size_t size;
+} array_move_t;
+
+// The arrays are in the same order before and after, so that those that go
+// back move first and those that go on move last.
+static void move_arrays(uint8_t* block, const array_move_t* moves, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    if (moves[i].size > 0 && moves[i].to < moves[i].from) {
+      memmove(block + moves[i].to, block + moves[i].from, moves[i].size);
+    }
+  }
+  for (size_t i = n; i > 0; i--) {
+    if (moves[i - 1].size > 0 && moves[i - 1].to > moves[i - 1].from) {
+      memmove(block + moves[i - 1].to, block + moves[i - 1].from, moves[i - 1].size);
+    }
+  }
+}
+
+// The program of `ir` and `l`, whose instructions are in `block`, of
+// `block_size` bytes, which this takes over: its first units, or where
+// `l->bound` places them.
 static nk_error_t program_of_lowered(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
@@ -399,9 +439,10 @@ static nk_error_t program_of_lowered(
     NARAKU_XFREE_SIZED(block, block_size);
     return err;
   }
+  size_t insns_at = l->bound != NULL ? l->bound->insns_at : 0;
   ink_prefilter_t prefilter = prefilter_of(l->prefilter);
   counts.has_head = (prefilter.flags & INK_PREFILTER_HEAD) != 0;
-  if (counts.has_head && prefilter.head < ir->strs.len && ir->strs.items[prefilter.head]->len == INK_PEEK_SIZE) {
+  if (counts.has_head && prefilter.head < counts.num_strs && str_len(ir, l, prefilter.head) == INK_PEEK_SIZE) {
     ink_nfa_t forward = {.num_states = 0};
     ink_nfa_t reverse = {.num_states = 0};
     if (l->nfa != NULL && l->nfa->present) {
@@ -410,7 +451,7 @@ static nk_error_t program_of_lowered(
     }
     // The table of the prefilter takes the place of a head that nothing else reads.
     counts.entries_in_head = !ink_program_str_read_apart_from_head(
-      (const ink_insn_t*)(const void*)block,
+      (const ink_insn_t*)(const void*)(block + insns_at),
       l->num_units,
       &forward,
       &reverse,
@@ -423,6 +464,18 @@ static nk_error_t program_of_lowered(
     NARAKU_XFREE_SIZED(block, block_size);
     return NK_ERR_INVALID_PROGRAM;
   }
+  array_move_t moves[] = {
+    {insns_at, layout.insns_at, l->num_units * sizeof(ink_insn_t)},
+    {l->bound != NULL ? l->bound->strs_at : 0,
+     layout.strs_at,
+     l->bound != NULL ? counts.num_strs * sizeof(ink_str_t) : 0},
+    {l->bound != NULL ? l->bound->ranges_at : 0, layout.ranges_at, 2 * counts.num_ranges * sizeof(uint32_t)},
+    {l->bound != NULL ? l->bound->bytes_at : 0, layout.bytes_at, l->bound != NULL ? counts.num_bytes : 0},
+  };
+  size_t num_moves = l->bound != NULL ? 4 : 1;
+  if (layout.size <= block_size) {
+    move_arrays(block, moves, num_moves);
+  }
   if (layout.size != block_size) {
     uint8_t* resized = NARAKU_XREALLOC_SIZED(block, layout.size, block_size);
     if (resized == NULL) {
@@ -431,7 +484,9 @@ static nk_error_t program_of_lowered(
     }
     block = resized;
   }
-  memmove(block + layout.insns_at, block, l->num_units * sizeof(ink_insn_t));
+  if (layout.size > block_size) {
+    move_arrays(block, moves, num_moves);
+  }
   ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
   prog->no_backtrack = no_backtrack;
   prog->fast_compile = fast_compile;
@@ -492,17 +547,21 @@ nk_error_t ink_program_of_tree_lowering(
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   uint8_t* block,
-  size_t block_size,
+  const ink_program_body_layout_t* bound,
   const ink_tree_lowering_t* lowering,
+  const ink_tree_lowering_parts_t* parts,
   nk_program_t** out
 ) {
   lowered_t l = {
+    .tree = lowering,
+    .parts = parts,
+    .bound = bound,
     .num_units = lowering->num_units,
     .repeat_exits = &lowering->repeat_exits,
     .num_places = lowering->num_places,
     .prefilter = &lowering->prefilter,
   };
-  return program_of_lowered(result, enc, options, false, true, block, block_size, lowering->ir, &l, out);
+  return program_of_lowered(result, enc, options, false, true, block, bound->size, lowering->ir, &l, out);
 }
 
 typedef struct {
@@ -512,18 +571,88 @@ typedef struct {
   nk_encoding_cache_t* encoding_cache;
   const ink_pipeline_settings_t* settings;
   ink_u32_array_t words;
+  ink_tree_lowering_parts_t parts;
   ink_lowering_t* lowering;
-} lower_words_t;
+} lower_call_t;
 
-static void lower_words(ink_compiler_t* compiler, void* context) {
-  lower_words_t* call = context;
+static void lower_body(ink_compiler_t* compiler, void* context) {
+  lower_call_t* call = context;
   ink_arena_t* arena = &compiler->arenas[0];
   if (call->tree != NULL) {
-    ink_pipeline_lower_tree(compiler, arena, call->tree, call->settings, &call->words);
+    ink_pipeline_lower_tree(compiler, arena, call->tree, call->settings, &call->parts);
     return;
   }
   call->lowering =
     ink_pipeline_lower(compiler, arena, call->ir, call->enc, call->encoding_cache, call->settings, &call->words);
+}
+
+// Lowers in `block`, which is freed if it fails.
+static void lower_in(ink_compiler_t* compiler, lower_call_t* call, uint8_t* block, size_t block_size) {
+  nk_error_t err = ink_compiler_run(compiler, lower_body, call);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(block, block_size);
+    ink_compiler_throw(compiler, err);
+  }
+}
+
+static uint8_t* new_block(ink_compiler_t* compiler, size_t size) {
+  uint8_t* block = NARAKU_XMALLOC(size);
+  if (block == NULL) {
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  return block;
+}
+
+static nk_program_t* program_of_tree(
+  ink_compiler_t* compiler,
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  lower_call_t* call
+) {
+  ink_arena_t* arena = &compiler->arenas[0];
+  ink_tree_lowering_bounds_t b = ink_tree_lowering_bounds(compiler, arena, call->tree);
+  ink_program_body_counts_t bound_counts = {
+    .num_insns = b.units,
+    .num_strs = b.strs,
+    .num_bytes = b.bytes,
+    .num_sets = b.sets,
+    .num_ranges = b.ranges / 2,
+  };
+  ink_program_body_layout_t bound;
+  if (!ink_program_body_layout(enc, &bound_counts, &bound)) {
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  ink_usize_array_t set_ends = {
+    .items = ink_compiler_alloc(compiler, arena, b.sets * sizeof(size_t) + 1),
+    .cap = b.sets
+  };
+  ink_bool_array_t set_shared = {
+    .items = ink_compiler_alloc(compiler, arena, b.sets * sizeof(bool) + 1),
+    .cap = b.sets
+  };
+  set_ends.len = b.sets;
+  set_shared.len = b.sets;
+  uint8_t* block = new_block(compiler, bound.size);
+  ink_u32_array_t words = {.items = (uint32_t*)(void*)(block + bound.insns_at), .len = 2 * b.units, .cap = 2 * b.units};
+  ink_u32_array_t strs = {.items = (uint32_t*)(void*)(block + bound.strs_at), .len = 2 * b.strs, .cap = 2 * b.strs};
+  ink_u8_array_t bytes = {.items = block + bound.bytes_at, .len = b.bytes, .cap = b.bytes};
+  ink_u32_array_t ranges = {.items = (uint32_t*)(void*)(block + bound.ranges_at), .len = b.ranges, .cap = b.ranges};
+  call->parts = (ink_tree_lowering_parts_t){
+    .words = &words,
+    .strs = &strs,
+    .bytes = &bytes,
+    .ranges = &ranges,
+    .set_ends = &set_ends,
+    .set_shared = &set_shared,
+  };
+  lower_in(compiler, call, block, bound.size);
+  nk_program_t* prog;
+  nk_error_t err = ink_program_of_tree_lowering(result, enc, options, block, &bound, call->tree, &call->parts, &prog);
+  if (err != NK_SUCCESS) {
+    ink_compiler_throw(compiler, err);
+  }
+  return prog;
 }
 
 static void checked_flat_nodes_of(
@@ -550,34 +679,23 @@ nk_program_t* ink_program_of_flat_nodes(
   ink_pipeline_settings_t settings = settings_of(result, options, true);
   ink_arena_t* arena = &compiler->arenas[0];
   uint32_t num_captures = nk_parse_result_num_capture_groups(result);
-  lower_words_t call = {.enc = enc, .encoding_cache = encoding_cache, .settings = &settings};
-  size_t units;
+  lower_call_t call = {.enc = enc, .encoding_cache = encoding_cache, .settings = &settings};
   if (ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)) {
     call.tree = ink_pipeline_analyze_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures);
-    units = ink_tree_lowering_units_bound(compiler, arena, call.tree);
-  } else {
-    call.ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
-    units = ink_lowering_units_bound(call.ir);
+    return program_of_tree(compiler, result, enc, options, &call);
   }
+  call.ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
+  size_t units = ink_lowering_units_bound(call.ir);
   if (units == 0 || units > SIZE_MAX / sizeof(ink_insn_t)) {
     ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   size_t block_size = units * sizeof(ink_insn_t);
-  uint8_t* block = NARAKU_XMALLOC(block_size);
-  if (block == NULL) {
-    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  }
+  uint8_t* block = new_block(compiler, block_size);
   call.words = (ink_u32_array_t){.items = (uint32_t*)(void*)block, .len = 2 * units, .cap = 2 * units};
-  nk_error_t err = ink_compiler_run(compiler, lower_words, &call);
-  if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(block, block_size);
-    ink_compiler_throw(compiler, err);
-  }
+  lower_in(compiler, &call, block, block_size);
   nk_program_t* prog;
-  err =
-    call.tree != NULL
-      ? ink_program_of_tree_lowering(result, enc, options, block, block_size, call.tree, &prog)
-      : ink_program_of_lowering(result, enc, options, settings.no_backtrack, block, block_size, call.lowering, &prog);
+  nk_error_t err =
+    ink_program_of_lowering(result, enc, options, settings.no_backtrack, block, block_size, call.lowering, &prog);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }

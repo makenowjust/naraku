@@ -207,7 +207,16 @@ ink_lowering_t* ink_pipeline_lower(
   ink_lowering_add_automata(lowering, prefilter, nfa, ink_automaton_too_large(automaton), absences);
   ink_lowering_memoization_t memoization = lowering->memo;
   ink_lowering_memo_location_array_t* locations_of = memoization.locations;
-  ink_pipeline_check_parts(compiler, arena, lowering->num_units, locations_of->len, ir, settings);
+  ink_pipeline_check_parts(
+    compiler,
+    arena,
+    lowering->num_units,
+    locations_of->len,
+    ir->strs.len,
+    ir->sets.len,
+    ir,
+    settings
+  );
   ink_pipeline_check_execution_settings(compiler, arena, lowering, settings);
   returned = lowering;
   ink_arena_release(scratch, scratch_mark);
@@ -257,10 +266,19 @@ void ink_pipeline_lower_tree(
   ink_arena_t* arena,
   ink_tree_lowering_t* lowering,
   const ink_pipeline_settings_t* settings,
-  ink_u32_array_t* words
+  const ink_tree_lowering_parts_t* parts
 ) {
-  ink_tree_lowering_lower(compiler, arena, lowering, words);
-  ink_pipeline_check_parts(compiler, arena, lowering->num_units, 0, lowering->ir, settings);
+  ink_tree_lowering_lower(compiler, arena, lowering, parts);
+  ink_pipeline_check_parts(
+    compiler,
+    arena,
+    lowering->num_units,
+    0,
+    lowering->num_strs,
+    lowering->num_sets,
+    lowering->ir,
+    settings
+  );
 }
 
 void ink_pipeline_check_parts(
@@ -268,6 +286,8 @@ void ink_pipeline_check_parts(
   ink_arena_t* arena,
   size_t num_units,
   size_t num_memo_locations,
+  size_t num_strs,
+  size_t num_sets,
   ink_ir_t* ir,
   const ink_pipeline_settings_t* settings
 ) {
@@ -277,10 +297,10 @@ void ink_pipeline_check_parts(
   const size_t items[] = {
     num_units,
     num_memo_locations + 1,
-    ir->strs.len,
+    num_strs,
     ir->fold_strs.len,
     ir->folds.len,
-    ir->sets.len,
+    num_sets,
     ir->group_lists.len,
     ir->repeats.len,
     ir->num_atomics,
