@@ -1180,49 +1180,66 @@ ink_onepass_counts_t ink_onepass_put_set(
   const ink_onepass_counts_t* counts,
   ink_first_bytes_byte_set_t set
 ) {
-  size_t at = counts->ranges;
-  uint32_t start = 0;
-  bool open = false;
-  uint32_t b = 0;
-  while (b < 0x80) {
-    if (ink_first_bytes_byte_set_has_bit(set, b)) {
-      if (!open) {
-        start = b;
-      }
-      open = true;
-    } else if (open) {
-      parts->ranges->items[at] = start;
-      INK_ASSERT(at <= SIZE_MAX - 1);
-      INK_ASSERT((int64_t)b - 1 >= 0);
-      parts->ranges->items[at + 1] = (uint32_t)((int64_t)b - 1);
-      INK_ASSERT(at <= SIZE_MAX - 2);
-      at += 2;
-      open = false;
-    }
-    INK_ASSERT((int64_t)b + 1 <= UINT32_MAX);
-    b += 1;
+  ink_first_bytes_byte_set_t low = ink_first_bytes_byte_set_and(set, INK_ONEPASS_ASCII);
+  bool high = ink_first_bytes_byte_set_any_bits(set, INK_ONEPASS_HIGH);
+  bool joined = high && ink_first_bytes_byte_set_has_bit(low, 0x7F);
+  size_t runs = ink_first_bytes_byte_set_count(
+    ink_first_bytes_byte_set_and(
+      low,
+      ink_first_bytes_byte_set_xor(ink_first_bytes_byte_set_shift_right(low, 1), INK_ONEPASS_ASCII)
+    )
+  );
+  if (high && !joined) {
+    INK_ASSERT(runs <= SIZE_MAX - 1);
+    runs += 1;
   }
-  if (ink_first_bytes_byte_set_any_bits(set, INK_ONEPASS_HIGH)) {
-    parts->ranges->items[at] = open ? start : 0x80;
+  INK_ASSERT(runs <= SIZE_MAX / 2);
+  INK_ASSERT(counts->ranges <= SIZE_MAX - 2 * runs);
+  size_t last = counts->ranges + 2 * runs;
+  size_t at = last;
+  if (high && !joined) {
+    INK_ASSERT(at >= 2);
+    at -= 2;
+    parts->ranges->items[at] = 0x80;
     INK_ASSERT(at <= SIZE_MAX - 1);
     parts->ranges->items[at + 1] = INK_CODE_RANGES_MAX_CODE;
-    INK_ASSERT(at <= SIZE_MAX - 2);
-    at += 2;
-  } else if (open) {
-    parts->ranges->items[at] = start;
-    INK_ASSERT(at <= SIZE_MAX - 1);
-    parts->ranges->items[at + 1] = 0x7F;
-    INK_ASSERT(at <= SIZE_MAX - 2);
-    at += 2;
   }
-  parts->set_ends->items[counts->sets] = at;
+  ink_first_bytes_byte_set_t rest = low;
+  while (!ink_first_bytes_byte_set_zero_bits(rest)) {
+    INK_ASSERT(ink_first_bytes_byte_set_bit_length(rest) >= 1);
+    size_t top = ink_first_bytes_byte_set_bit_length(rest) - 1;
+    INK_ASSERT(0x80 >= top);
+    size_t first = ink_first_bytes_byte_set_bit_length(
+      ink_first_bytes_byte_set_and(
+        ink_first_bytes_byte_set_xor(rest, INK_ONEPASS_ASCII),
+        ink_first_bytes_byte_set_shift_right(INK_ONEPASS_ASCII, 0x80 - top)
+      )
+    );
+    INK_ASSERT(at >= 2);
+    at -= 2;
+    INK_ASSERT(first <= UINT32_MAX);
+    parts->ranges->items[at] = (uint32_t)first;
+    INK_ASSERT(at <= SIZE_MAX - 1);
+    uint32_t value = 0;
+    if (joined) {
+      value = INK_CODE_RANGES_MAX_CODE;
+    } else {
+      INK_ASSERT(top <= UINT32_MAX);
+      value = (uint32_t)top;
+    }
+    parts->ranges->items[at + 1] = value;
+    joined = false;
+    INK_ASSERT(0x80 >= first);
+    rest = ink_first_bytes_byte_set_and(rest, ink_first_bytes_byte_set_shift_right(INK_ONEPASS_ASCII, 0x80 - first));
+  }
+  parts->set_ends->items[counts->sets] = last;
   INK_ASSERT(counts->sets <= SIZE_MAX - 1);
   return (ink_onepass_counts_t){
     .units = counts->units,
     .strs = counts->strs,
     .bytes = counts->bytes,
     .sets = counts->sets + 1,
-    .ranges = at,
+    .ranges = last,
     .peeks = counts->peeks,
     .warnings = counts->warnings,
   };

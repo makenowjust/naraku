@@ -15156,7 +15156,7 @@ ink_onepass_counts_t ink_onepass_add_peek(
 
 /**
  * The set of the codes `set`, which is not empty, as its ranges in the
- * order of the codes.
+ * order of the codes, written from the last by the highest bits.
  */
 ink_onepass_counts_t ink_onepass_put_set(
   const ink_onepass_parts_t* parts,

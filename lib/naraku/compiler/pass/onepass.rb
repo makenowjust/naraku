@@ -761,37 +761,34 @@ module Naraku
       end
 
       # The set of the codes `set`, which is not empty, as its ranges in the
-      # order of the codes.
+      # order of the codes, written from the last by the highest bits.
       #
       #: %a{kikyo:noarena} (Parts parts, Counts counts, FirstBytes::byte_set set) -> Counts
       def put_set(parts, counts, set)
-        at = counts.ranges
-        start = 0 #: u32
-        open = false
-        b = 0 #: u32
-        while b < 0x80
-          if set.anybits?(1 << b)
-            start = b unless open
-            open = true
-          elsif open
-            parts.ranges[at] = start
-            parts.ranges[at + 1] = b - 1
-            at += 2
-            open = false
-          end
-          b += 1
-        end
-        if set.anybits?(HIGH)
-          parts.ranges[at] = open ? start : 0x80
+        low = set & ASCII
+        high = set.anybits?(HIGH)
+        joined = high && low.anybits?(1 << 0x7F)
+        runs = (low & ((low >> 1) ^ ASCII)).to_s(2).count('1')
+        runs += 1 if high && !joined
+        last = counts.ranges + (2 * runs)
+        at = last
+        if high && !joined
+          at -= 2
+          parts.ranges[at] = 0x80
           parts.ranges[at + 1] = CodeRanges::MAX_CODE
-          at += 2
-        elsif open
-          parts.ranges[at] = start
-          parts.ranges[at + 1] = 0x7F
-          at += 2
         end
-        parts.set_ends[counts.sets] = at
-        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, at, counts.peeks, counts.warnings)
+        rest = low
+        until rest.zero?
+          top = rest.bit_length - 1
+          first = ((rest ^ ASCII) & (ASCII >> (0x80 - top))).bit_length
+          at -= 2
+          parts.ranges[at] = first
+          parts.ranges[at + 1] = joined ? CodeRanges::MAX_CODE : top
+          joined = false
+          rest &= ASCII >> (0x80 - first)
+        end
+        parts.set_ends[counts.sets] = last
+        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, last, counts.peeks, counts.warnings)
       end
 
       # The memo places of a fast compile: the heads of the loops.
