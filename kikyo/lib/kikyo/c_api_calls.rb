@@ -127,8 +127,7 @@ module Kikyo
 
           array = deref(stable(value(arg), arg.type, 'array'))
           [text("#{array}items"), text("#{array}len")]
-        when :bytes then c_bytes(arg).values_at(0, 1)
-        when :bytes_end then c_bytes(arg).values_at(0, 2)
+        when :bytes then c_bytes(arg)
         end
       end
     end
@@ -142,9 +141,7 @@ module Kikyo
       end
     end
 
-    # `[from, length, to]`, `to` the pointer after the last byte.
     def c_bytes(arg)
-      at = array_fn(Types::STRING, :at)
       if arg.is_a?(IR::ByteView)
         string = stable(value(arg.string), Types::STRING, 'bytes')
         start = stable(value(arg.start), Types::USIZE, 'start')
@@ -152,13 +149,11 @@ module Kikyo
         len = "#{deref(string)}len"
         assert_line("#{operand(start, RELATIONAL + 1)} <= #{len}")
         assert_line("#{operand(length, RELATIONAL + 1)} <= #{len} - #{operand(start, ADDITIVE + 1)}")
-        end_index = text("#{operand(start, ADDITIVE)} + #{operand(length, ADDITIVE + 1)}", ADDITIVE)
-        return [Call.new(at, [string, start]), length, Call.new(at, [string, end_index])]
+        return [Call.new(array_fn(Types::STRING, :at), [string, start]), length]
       end
 
-      string = stable(value(arg), Types::STRING, 'bytes')
-      s = deref(string)
-      [text("#{s}items"), text("#{s}len"), Call.new(at, [string, text("#{s}len")])]
+      s = deref(stable(value(arg), Types::STRING, 'bytes'))
+      [text("#{s}items"), text("#{s}len")]
     end
 
     def c_pointer(arg, input)

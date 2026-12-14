@@ -36,10 +36,7 @@ module Kikyo
     end
 
     def c_api_functions(ir, used)
-      bytes = Types.storage(Types::STRING)
-      ir.function.inputs.zip(ir.args).each do |input, arg|
-        used[bytes] << :at if input.kind == :bytes_end || arg.is_a?(IR::ByteView)
-      end
+      used[Types.storage(Types::STRING)] << :at if ir.args.any?(IR::ByteView)
       ir.function.outputs.each do |output|
         type = Types.storage(output.type)
         case output.kind

@@ -273,7 +273,7 @@ module Kikyo
       def to_s = name
     end
 
-    # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array` or `:cap` (the capacity of an output).
+    # `kind`: `:value`, `:pointer`, `:bytes`, `:array` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
     # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
@@ -372,10 +372,6 @@ module Kikyo
         raise Unsupported, "#{where} is out of the parameters of Naraku::C" unless type.pointers == 1
 
         target = type.target
-        if type.const && type.name == 'uint8_t' && after && after.type.text.strip == 'const uint8_t *' && after.name.to_s.end_with?('_end')
-          return [Input.new(kind: :bytes_end, type: Types::STRING, object: nil, params: params[i, 2]), 2]
-        end
-
         if type.const && after && after.type.name == 'size_t' && !after.type.pointer?
           elem = mapping.value_type(target)
           kind, array = type.name == 'uint8_t' ? [:bytes, Types::STRING] : [:array, Types::Array.new(elem)]
