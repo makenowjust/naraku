@@ -1587,6 +1587,33 @@ static void report_fragment_error(void* data, nk_error_t error, size_t offset, s
   errors->callbacks->error(errors->callbacks->data, error, fragment_index, fragment_offset, length);
 }
 
+// The fragments joined, and the places of the interpolations in them, are
+// counted against the limit of the arena whether or not they are joined, so
+// that the result does not depend on how the fragments lie in memory.
+static nk_error_t check_joined_size(size_t len, size_t interpolations_len, size_t size_limit) {
+  size_t margin = 2 * INK_ARENA_ALIGN;
+  if (
+    len <= SIZE_MAX - 1 - margin && interpolations_len <= (SIZE_MAX - 1 - len - margin) / sizeof(const uint8_t*) &&
+    len + 1 + interpolations_len * sizeof(const uint8_t*) + margin <= size_limit
+  ) {
+    return NK_SUCCESS;
+  }
+
+  ink_arena_t arena;
+  ink_arena_init(&arena, size_limit);
+  void* bytes = NULL;
+  nk_error_t err = ink_arena_alloc(&arena, len + 1, &bytes);
+  if (err == NK_SUCCESS && interpolations_len > SIZE_MAX / sizeof(const uint8_t*)) {
+    err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  if (err == NK_SUCCESS && interpolations_len > 0) {
+    void* interpolations = NULL;
+    err = ink_arena_alloc(&arena, interpolations_len * sizeof(const uint8_t*), &interpolations);
+  }
+  ink_arena_free(&arena);
+  return err;
+}
+
 nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   const nk_fragment_t* fragments,
   size_t fragments_len,
@@ -1603,6 +1630,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   // the places in them need.
   size_t len = 0;
   size_t parts_len = 1;
+  size_t interpolations_len = 0;
   bool joins = false;
   bool part_has_bytes = false;
   const uint8_t* first_bytes = NULL;
@@ -1616,6 +1644,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
     len += fragment_len;
     if (fragments[i].after_interpolation) {
       parts_len++;
+      interpolations_len++;
       part_has_bytes = false;
     }
     if (fragment_len == 0) {
@@ -1631,8 +1660,13 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
     last_bytes_end = fragments[i].bytes + fragment_len;
   }
 
+  result.error = check_joined_size(len, interpolations_len, options.limits.max_parse_arena_size);
+  if (result.error != NK_SUCCESS) {
+    return result;
+  }
+
   ink_arena_t arena;
-  ink_arena_init(&arena, options.limits.max_parse_arena_size);
+  ink_arena_init(&arena, SIZE_MAX);
   ink_part_t inline_parts[8];
   ink_part_t* parts = inline_parts;
   if (parts_len > sizeof(inline_parts) / sizeof(inline_parts[0])) {
