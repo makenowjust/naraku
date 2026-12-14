@@ -40,23 +40,11 @@ const char* ink_insn_name(size_t op) {
   return op < INK_OP_COUNT ? insn_infos[op].name : NULL;
 }
 
-size_t ink_insn_num_operands(size_t op) {
-  return op < INK_OP_COUNT ? insn_infos[op].num_operands : 0;
-}
-
-size_t ink_insn_operand_slot(size_t op, size_t i) {
-  return op < INK_OP_COUNT && i < insn_infos[op].num_operands ? insn_infos[op].slots[i] : INK_SLOT_A;
-}
-
 const char* ink_insn_operand_kind(size_t op, size_t i) {
   if (op >= INK_OP_COUNT || i >= insn_infos[op].num_operands) {
     return NULL;
   }
   return operand_kind_names[insn_infos[op].kinds[i]];
-}
-
-size_t ink_insn_units(size_t op) {
-  return op < INK_OP_COUNT ? insn_infos[op].units : 0;
 }
 
 bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out) {

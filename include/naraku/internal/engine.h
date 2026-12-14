@@ -14,6 +14,7 @@
 #include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine_bytes.h>
+#include <naraku/internal/insns.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 
@@ -686,15 +687,32 @@ size_t ink_insn_count(void);
 
 const char* ink_insn_name(size_t op);
 
-size_t ink_insn_num_operands(size_t op);
+#define INK_INSN_NUM_OPERANDS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) n,
+#define INK_INSN_UNITS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) units,
+#define INK_INSN_SLOTS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) {s0, s1, s2},
 
-const char* ink_insn_operand_kind(size_t op, size_t i);
+static inline size_t ink_insn_num_operands(size_t op) {
+  static const uint8_t nums[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_NUM_OPERANDS_OF)};
+  return op < INK_OP_COUNT ? nums[op] : 0;
+}
 
 /** The slot of the operand `i` of an instruction of `op`, also the index of its word: `INK_SLOT_A` is above the opcode.
  */
-size_t ink_insn_operand_slot(size_t op, size_t i);
+static inline size_t ink_insn_operand_slot(size_t op, size_t i) {
+  static const uint8_t slots[INK_OP_ALL_COUNT][3] = {INK_INSNS(INK_INSN_SLOTS_OF)};
+  return op < INK_OP_COUNT && i < ink_insn_num_operands(op) ? slots[op][i] : INK_SLOT_A;
+}
 
-size_t ink_insn_units(size_t op);
+static inline size_t ink_insn_units(size_t op) {
+  static const uint8_t units[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_UNITS_OF)};
+  return op < INK_OP_COUNT ? units[op] : 0;
+}
+
+#undef INK_INSN_NUM_OPERANDS_OF
+#undef INK_INSN_UNITS_OF
+#undef INK_INSN_SLOTS_OF
+
+const char* ink_insn_operand_kind(size_t op, size_t i);
 
 /** Returns false if `op` is not an opcode of a program or an operand in the slot `a` is above `INK_SLOT_A_MAX`. */
 bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out);
