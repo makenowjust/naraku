@@ -15,7 +15,7 @@ new_pattern(const char* source, nk_pattern_options_t options, nk_encoding_cache_
   nk_pattern_t* pattern = NULL;
   const uint8_t* bytes = (const uint8_t*)source;
   nk_error_t err =
-    nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, out_program);
+    nk_pattern_new(bytes, strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, out_program);
   CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source);
   return pattern;
 }
@@ -125,7 +125,7 @@ static void test_pattern_errors(const void* arg) {
     nk_parser_error_t error = {.error = NK_SUCCESS};
     nk_error_t err = nk_pattern_new(
       bytes,
-      bytes + strlen(c->source),
+      strlen(c->source),
       &nk_encoding_utf_8,
       nk_pattern_options_default(),
       cache,
@@ -197,7 +197,7 @@ static void test_program_errors(const void* arg) {
   program = NULL;
   pattern = NULL;
   CHECK_EQ(
-    nk_pattern_new(source, source + 25, &nk_encoding_us_ascii, options, cache, NULL, &pattern, &program),
+    nk_pattern_new(source, 25, &nk_encoding_us_ascii, options, cache, NULL, &pattern, &program),
     NK_SUCCESS,
     "the pattern in US-ASCII"
   );
@@ -243,7 +243,7 @@ static void test_pattern_without_onepass_program(const void* arg) {
   pattern = NULL;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   CHECK_EQ(
-    nk_pattern_new(source, source + 8, &nk_encoding_utf_8, nk_pattern_options_default(), cache, &error, &pattern, NULL),
+    nk_pattern_new(source, 8, &nk_encoding_utf_8, nk_pattern_options_default(), cache, &error, &pattern, NULL),
     NK_ERR_KEEP_IN_LOOKAROUND,
     "an error of the checks"
   );
@@ -320,16 +320,8 @@ static void test_onepass_program(const void* arg) {
     nk_pattern_t* pattern = NULL;
     nk_program_t* onepass = NULL;
     nk_parser_error_t error = {.error = NK_ERR_INTERNAL_ERROR};
-    nk_error_t err = nk_pattern_new(
-      bytes,
-      bytes + strlen(cases[i].source),
-      cases[i].enc,
-      cases[i].options,
-      cache,
-      &error,
-      &pattern,
-      &onepass
-    );
+    nk_error_t err =
+      nk_pattern_new(bytes, strlen(cases[i].source), cases[i].enc, cases[i].options, cache, &error, &pattern, &onepass);
     if (!CHECK_EQ(err, NK_SUCCESS, "the pattern of the case %zu", i)) {
       continue;
     }
@@ -1388,7 +1380,7 @@ static void test_pattern_encodings(const void* arg) {
     const uint8_t* bytes = (const uint8_t*)c->source;
     nk_pattern_t* pattern = NULL;
     nk_program_t* program = NULL;
-    nk_error_t err = nk_pattern_new(bytes, bytes + c->source_len, c->enc, options, cache, NULL, &pattern, &program);
+    nk_error_t err = nk_pattern_new(bytes, c->source_len, c->enc, options, cache, NULL, &pattern, &program);
     CHECK_EQ(err, c->error, "the error of the case %zu", i);
     nk_parse_light_result_t lights[] = {
       nk_parse_light(
@@ -1467,7 +1459,7 @@ static void test_matching_encodings(const void* arg) {
     nk_program_t* program = NULL;
     nk_error_t err = nk_pattern_new(
       bytes,
-      bytes + cases[i].source_len,
+      cases[i].source_len,
       cases[i].enc,
       nk_pattern_options_default(),
       cache,
@@ -1503,7 +1495,7 @@ static void test_group_names(const void* arg) {
     const uint8_t* bytes = (const uint8_t*)source;
     nk_pattern_new(
       bytes,
-      bytes + strlen(source),
+      strlen(source),
       &nk_encoding_utf_8,
       nk_pattern_options_default(),
       cache,
@@ -1525,10 +1517,10 @@ static void test_group_names(const void* arg) {
     const uint8_t a[] = "a";
     const uint8_t b[] = "b";
     const uint8_t c[] = "c";
-    CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, NULL), 3, "the last group of b");
-    CHECK_EQ(nk_pattern_group_number(pattern, a, a + 1, NULL), 2, "the group of a");
-    CHECK_EQ(nk_pattern_group_number(pattern, c, c + 1, NULL), 0, "no group of c");
-    CHECK_EQ(nk_pattern_group_number(pattern, b, b, NULL), 0, "no group of the empty name");
+    CHECK_EQ(nk_pattern_group_number(pattern, b, 1, NULL), 3, "the last group of b");
+    CHECK_EQ(nk_pattern_group_number(pattern, a, 1, NULL), 2, "the group of a");
+    CHECK_EQ(nk_pattern_group_number(pattern, c, 1, NULL), 0, "no group of c");
+    CHECK_EQ(nk_pattern_group_number(pattern, b, 0, NULL), 0, "no group of the empty name");
     const struct {
       const char* str;
       uint32_t num;
@@ -1544,7 +1536,7 @@ static void test_group_names(const void* arg) {
         "nk_search"
       );
       if (CHECK(matched, "a match of %s", matches[i].str)) {
-        CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, &match), matches[i].num, "b in %s", matches[i].str);
+        CHECK_EQ(nk_pattern_group_number(pattern, b, 1, &match), matches[i].num, "b in %s", matches[i].str);
       }
     }
   }
@@ -1580,7 +1572,7 @@ static void check_backward(const backward_case_t* c, const char* str, size_t len
   options.fixed_encoding = true;
   nk_pattern_t* pattern = NULL;
   nk_program_t* program = NULL;
-  nk_error_t err = nk_pattern_new(bytes, bytes + strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
+  nk_error_t err = nk_pattern_new(bytes, strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
   if (err == NK_SUCCESS) {
     err = first_program(pattern, c->enc, cache, &program);
   }

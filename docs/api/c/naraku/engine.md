@@ -123,7 +123,7 @@ A name of groups, in the bytes of the pattern, and the numbers of its groups in 
 ```c
 nk_error_t nk_pattern_new(
   const uint8_t* source,
-  const uint8_t* source_end,
+  size_t source_len,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
   nk_encoding_cache_t* encoding_cache,
@@ -133,13 +133,13 @@ nk_error_t nk_pattern_new(
 );
 ```
 
-Parses the pattern from `source` to `source_end` in `enc`, checks it, and
-fixes its encoding or not. It builds what it needs into `encoding_cache`,
-which may be NULL, as `nk_search` does. On an error of parsing or of the
-checks, which every encoding of a program has, there is no pattern;
-`*out_error` (if not NULL) is the error with its place, or `NK_SUCCESS` for
-none, such as on an error of the memory. The errors of compiling a program,
-which the encoding may change, are those of `nk_program_new`.
+Parses the `source_len` bytes of `source` in `enc`, checks it, and fixes its
+encoding or not. It builds what it needs into `encoding_cache`, which may be
+NULL, as `nk_search` does. On an error of parsing or of the checks, which
+every encoding of a program has, there is no pattern; `*out_error` (if not
+NULL) is the error with its place, or `NK_SUCCESS` for none, such as on an
+error of the memory. The errors of compiling a program, which the encoding
+may change, are those of `nk_program_new`.
 
 With `out_onepass_program` not NULL, a pattern that the onepass compile
 takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
@@ -228,18 +228,14 @@ the pattern.
 ## `nk_pattern_group_number`
 
 ```c
-uint32_t nk_pattern_group_number(
-  const nk_pattern_t* pattern,
-  const uint8_t* name,
-  const uint8_t* name_end,
-  const nk_match_t* match
-);
+uint32_t
+nk_pattern_group_number(const nk_pattern_t* pattern, const uint8_t* name, size_t name_len, const nk_match_t* match);
 ```
 
-Returns the number of the group that the name from `name` to `name_end`
-refers to, or 0 if no group has the name: of the groups of the name, the one
-of the largest number that `match` sets, or the largest one if `match` is
-NULL or sets none.
+Returns the number of the group that the `name_len` bytes of `name` refer to,
+or 0 if no group has the name: of the groups of the name, the one of the
+largest number that `match` sets, or the largest one if `match` is NULL or
+sets none.
 
 ## `nk_pattern_warnings`
 

@@ -18,9 +18,8 @@ static nk_program_t* compile_with(const char* source, nk_pattern_options_t optio
   nk_program_t* program = NULL;
   const uint8_t* bytes = (const uint8_t*)source;
   nk_error_t err =
-    cache == NULL
-      ? NK_ERR_MEMORY_ALLOCATION_FAILED
-      : nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &program);
+    cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                  : nk_pattern_new(bytes, strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &program);
   if (err == NK_SUCCESS && program == NULL) {
     err = nk_program_new(pattern, &nk_encoding_utf_8, cache, NULL, &program);
   }
@@ -542,16 +541,7 @@ static void* run_worker(void* arg) {
   nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
   const uint8_t* source = (const uint8_t*)w->source;
   if (encoding_cache != NULL) {
-    nk_pattern_new(
-      source,
-      source + strlen(w->source),
-      &nk_encoding_utf_8,
-      options,
-      encoding_cache,
-      NULL,
-      &pattern,
-      &program
-    );
+    nk_pattern_new(source, strlen(w->source), &nk_encoding_utf_8, options, encoding_cache, NULL, &pattern, &program);
   }
   if (pattern != NULL && program == NULL) {
     nk_program_new(pattern, &nk_encoding_utf_8, encoding_cache, NULL, &program);

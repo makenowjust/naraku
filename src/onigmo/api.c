@@ -1019,7 +1019,8 @@ static int compile(
   if (cache == NULL) {
     return ONIGERR_MEMORY;
   }
-  nk_error_t err = nk_pattern_new(pattern, pattern_end, nk, options, cache, &error, &compiled, &program);
+  nk_error_t err =
+    nk_pattern_new(pattern, (size_t)(pattern_end - pattern), nk, options, cache, &error, &compiled, &program);
   if (err == NK_SUCCESS) {
     err = first_program(compiled, nk, cache, &error, &program);
     if (err != NK_SUCCESS) {

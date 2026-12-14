@@ -518,7 +518,7 @@ static nk_error_t parse_and_check(
 
 nk_error_t ink_pattern_new(
   const uint8_t* source,
-  const uint8_t* source_end,
+  size_t source_len,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
   nk_encoding_cache_t* encoding_cache,
@@ -535,7 +535,7 @@ nk_error_t ink_pattern_new(
     *out_result = NULL;
   }
   set_error(out_error, NK_SUCCESS, 0, 0);
-  nk_pattern_t* pattern = pattern_alloc(source, (size_t)(source_end - source));
+  nk_pattern_t* pattern = pattern_alloc(source, source_len);
   nk_error_t err = pattern == NULL
                      ? NK_ERR_MEMORY_ALLOCATION_FAILED
                      : parse_and_check(pattern, &enc, options, encoding_cache, out_error, out_onepass_program);
@@ -546,6 +546,7 @@ nk_error_t ink_pattern_new(
   nk_pattern_free(pattern);
   if (out_result != NULL) {
     // The result of the pattern points into its copy of the source, which is freed with it.
+    const uint8_t* source_end = source == NULL ? NULL : source + source_len;
     nk_parse(source, source_end, enc, options.parser_options, NULL, out_result);
   }
   return err;
@@ -553,7 +554,7 @@ nk_error_t ink_pattern_new(
 
 nk_error_t nk_pattern_new(
   const uint8_t* source,
-  const uint8_t* source_end,
+  size_t source_len,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
   nk_encoding_cache_t* encoding_cache,
@@ -572,7 +573,7 @@ nk_error_t nk_pattern_new(
   }
   nk_error_t err = ink_pattern_new(
     source,
-    source_end,
+    source_len,
     enc,
     options,
     encoding_cache != NULL ? encoding_cache : own,
@@ -591,10 +592,9 @@ nk_error_t ink_pattern_copy(
   nk_pattern_t** out_pattern,
   nk_program_t** out_onepass_program
 ) {
-  const uint8_t* source = pattern->source;
   nk_error_t err = nk_pattern_new(
-    source,
-    source + pattern->source_len,
+    pattern->source,
+    pattern->source_len,
     pattern->source_enc,
     pattern->options,
     encoding_cache,
@@ -674,13 +674,9 @@ const nk_group_name_t* nk_pattern_group_names(const nk_pattern_t* pattern, size_
   return pattern->names;
 }
 
-uint32_t nk_pattern_group_number(
-  const nk_pattern_t* pattern,
-  const uint8_t* name,
-  const uint8_t* name_end,
-  const nk_match_t* match
-) {
-  nk_group_name_t key = {.name = name, .name_len = (size_t)(name_end - name)};
+uint32_t
+nk_pattern_group_number(const nk_pattern_t* pattern, const uint8_t* name, size_t name_len, const nk_match_t* match) {
+  nk_group_name_t key = {.name = name, .name_len = name_len};
   const nk_group_name_t* key_ptr = &key;
   const nk_group_name_t* const* found =
     pattern->num_names == 0

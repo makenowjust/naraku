@@ -341,7 +341,7 @@ static void check_light_encoding(
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   nk_pattern_t* compiled = NULL;
   nk_program_t* program = NULL;
-  nk_error_t err = nk_pattern_new(pattern, pattern + n, enc, pattern_options, cache, NULL, &compiled, &program);
+  nk_error_t err = nk_pattern_new(pattern, n, enc, pattern_options, cache, NULL, &compiled, &program);
   if (err == NK_SUCCESS) {
     CHECK(light.error == NK_SUCCESS, "%s: error %d of the light parser, compiled", hex, (int)light.error);
     CHECK(
@@ -742,7 +742,7 @@ static nk_error_t compile_name(const char* pattern) {
   nk_program_t* program = NULL;
   nk_error_t err = nk_pattern_new(
     (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
+    strlen(pattern),
     &nk_encoding_utf_8,
     options,
     NULL,
