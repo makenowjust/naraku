@@ -51,7 +51,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
-  ink_alphabet_nfa_state_array_t* states,
+  ink_nfa_state_array_t* states,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 ) {
@@ -67,9 +67,9 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   bool lines = false;
   bool loose = false;
   for (size_t i = 0; i < states->len; i++) {
-    ink_nfa_op_t op = states->items[i].op;
-    uint32_t arg = states->items[i].arg;
-    switch (op) {
+    ink_nfa_state_t state = states->items[i];
+    uint32_t arg = state.arg;
+    switch (state.op) {
       case INK_NFA_CODE:
         ink_u32_array_push(compiler, scratch, codes, arg);
         break;

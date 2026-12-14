@@ -68,7 +68,7 @@ static size_t ink_automaton_add_search(
   ink_automaton_state_array_t* states,
   size_t start
 );
-static ink_alphabet_nfa_state_array_t*
+static ink_nfa_state_array_t*
 ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states);
 static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op);
 static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term);
@@ -265,12 +265,12 @@ ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
   } else {
     reverse_search_start = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start);
   }
-  ink_alphabet_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states);
+  ink_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states);
   ink_alphabet_classes_optional_t alphabet =
     ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache);
   INK_ASSERT(start <= UINT32_MAX);
   INK_ASSERT(search_start <= UINT32_MAX);
-  ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states);
+  ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states);
   INK_ASSERT(reverse_start <= UINT32_MAX);
   INK_ASSERT(reverse_search_start <= UINT32_MAX);
   return (ink_automaton_nfa_optional_t){
@@ -383,7 +383,7 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   if (forward_states->len != 0) {
     ink_automaton_state_array_t* joined =
       ink_automaton_state_array_concat(compiler, scratch, forward_states, backward_states);
-    ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined);
+    ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined);
     alphabet = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache);
   }
   if (!alphabet.present) {
@@ -398,8 +398,8 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
     forward_states = ink_automaton_state_array_new(compiler, scratch);
     backward_states = ink_automaton_state_array_new(compiler, scratch);
   }
-  ink_alphabet_nfa_state_array_t* nfa_states_2 = ink_automaton_nfa_states(compiler, arena, forward_states);
-  ink_alphabet_nfa_state_array_t* nfa_states_3 = ink_automaton_nfa_states(compiler, arena, backward_states);
+  ink_nfa_state_array_t* nfa_states_2 = ink_automaton_nfa_states(compiler, arena, forward_states);
+  ink_nfa_state_array_t* nfa_states_3 = ink_automaton_nfa_states(compiler, arena, backward_states);
   returned = (ink_automaton_absences_t){
     .absences = absences,
     .forward_states = nfa_states_2,
@@ -855,14 +855,9 @@ static size_t ink_automaton_add_search(
 /**
  * The argument of SPLIT is its other state.
  */
-static ink_alphabet_nfa_state_array_t*
+static ink_nfa_state_array_t*
 ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states) {
-  ink_alphabet_nfa_state_array_t* out = ink_alphabet_nfa_state_array_new_filled(
-    compiler,
-    arena,
-    states->len,
-    (ink_alphabet_nfa_state_t){.op = INK_NFA_FAIL, .arg = 0, .next = 0}
-  );
+  ink_nfa_state_array_t* out = ink_nfa_state_array_new_capacity(compiler, arena, states->len);
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_op_t op = states->items[i].op;
     size_t arg = states->items[i].arg;
@@ -878,7 +873,12 @@ ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_autom
       value = (uint32_t)arg;
     }
     INK_ASSERT(nxt <= UINT32_MAX);
-    out->items[i] = (ink_alphabet_nfa_state_t){.op = nfa_op, .arg = value, .next = (uint32_t)nxt};
+    ink_nfa_state_array_push(
+      compiler,
+      arena,
+      out,
+      (ink_nfa_state_t){.op = nfa_op, .arg = value, .next = (uint32_t)nxt}
+    );
   }
   return out;
 }

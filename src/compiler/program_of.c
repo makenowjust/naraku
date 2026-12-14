@@ -120,15 +120,9 @@ bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encod
          (scheme == NK_SCHEME_UTF_8 || scheme == NK_SCHEME_US_ASCII || scheme == NK_SCHEME_SINGLE_BYTE);
 }
 
-// The states of the NFAs of the compiler are those of the engine.
-typedef char nfa_state_size_check_t[sizeof(ink_alphabet_nfa_state_t) == sizeof(ink_nfa_state_t) ? 1 : -1];
-typedef char nfa_state_arg_check_t[offsetof(ink_alphabet_nfa_state_t, arg) == offsetof(ink_nfa_state_t, arg) ? 1 : -1];
-typedef char
-  nfa_state_next_check_t[offsetof(ink_alphabet_nfa_state_t, next) == offsetof(ink_nfa_state_t, next) ? 1 : -1];
-
-static ink_nfa_t nfa_view(const ink_alphabet_nfa_state_array_t* states, uint32_t start, uint32_t search_start) {
+static ink_nfa_t nfa_view(const ink_nfa_state_array_t* states, uint32_t start, uint32_t search_start) {
   return (ink_nfa_t){
-    .states = (const ink_nfa_state_t*)(const void*)states->items,
+    .states = states->items,
     .num_states = states->len,
     .start = start,
     .search_start = search_start,

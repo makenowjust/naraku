@@ -1345,16 +1345,27 @@ static ink_nfa_op_t nfa_op_from_ruby(VALUE value) {
   return (ink_nfa_op_t)op;
 }
 
-static VALUE nfa_states_to_ruby(const ink_alphabet_nfa_state_array_t* states) {
+static VALUE nfa_state_to_ruby(const ink_nfa_state_t* state) {
+  VALUE h = rb_hash_new();
+  rb_hash_aset(h, ID2SYM(rb_intern("op")), UINT2NUM(state->op));
+  rb_hash_aset(h, ID2SYM(rb_intern("arg")), UINT2NUM(state->arg));
+  rb_hash_aset(h, ID2SYM(rb_intern("next")), UINT2NUM(state->next));
+  return h;
+}
+
+static ink_nfa_state_t nfa_state_from_ruby(VALUE state) {
+  Check_Type(state, T_HASH);
+  return (ink_nfa_state_t){
+    .op = nfa_op_from_ruby(rb_hash_fetch(state, ID2SYM(rb_intern("op")))),
+    .arg = code_from_ruby(rb_hash_fetch(state, ID2SYM(rb_intern("arg")))),
+    .next = code_from_ruby(rb_hash_fetch(state, ID2SYM(rb_intern("next")))),
+  };
+}
+
+static VALUE nfa_states_to_ruby(const ink_nfa_state_array_t* states) {
   VALUE ary = rb_ary_new_capa((long)states->len);
   for (size_t i = 0; i < states->len; i++) {
-    const ink_alphabet_nfa_state_t* state = &states->items[i];
-    VALUE values[] = {
-      INT2FIX(state->op),
-      UINT2NUM(state->arg),
-      UINT2NUM(state->next),
-    };
-    rb_ary_push(ary, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+    rb_ary_push(ary, nfa_state_to_ruby(&states->items[i]));
   }
   return ary;
 }
@@ -1391,16 +1402,9 @@ static VALUE alphabet_body(VALUE arg) {
   for (long i = 0; i < RARRAY_LEN(strs); i++) {
     ink_u8_array_array_push(compiler, arena, &ir.strs, bytes_from_ruby(compiler, arena, rb_ary_entry(strs, i)));
   }
-  ink_alphabet_nfa_state_array_t* states = ink_alphabet_nfa_state_array_new(compiler, arena);
+  ink_nfa_state_array_t* states = ink_nfa_state_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(states_ary); i++) {
-    VALUE state = rb_ary_entry(states_ary, i);
-    Check_Type(state, T_ARRAY);
-    ink_alphabet_nfa_state_t item = {
-      .op = nfa_op_from_ruby(rb_ary_entry(state, 0)),
-      .arg = code_from_ruby(rb_ary_entry(state, 1)),
-      .next = code_from_ruby(rb_ary_entry(state, 2)),
-    };
-    ink_alphabet_nfa_state_array_push(compiler, arena, states, item);
+    ink_nfa_state_array_push(compiler, arena, states, nfa_state_from_ruby(rb_ary_entry(states_ary, i)));
   }
   VALUE builtin_sets = call->args[3];
   Check_Type(builtin_sets, T_ARRAY);
@@ -1989,19 +1993,14 @@ static ink_u32_array_t* u32_arrays_from_ruby(VALUE ary, VALUE keep, ink_u32_arra
   return arrays;
 }
 
-static ink_alphabet_nfa_state_array_t* states_from_ruby(VALUE ary, VALUE keep) {
+static ink_nfa_state_array_t* states_from_ruby(VALUE ary, VALUE keep) {
   size_t n = array_len(ary);
-  ink_alphabet_nfa_state_t* states = lowered_room(keep, n, sizeof(ink_alphabet_nfa_state_t));
+  ink_nfa_state_t* states = lowered_room(keep, n, sizeof(ink_nfa_state_t));
   for (size_t i = 0; i < n; i++) {
-    VALUE state = rb_ary_entry(ary, (long)i);
-    states[i] = (ink_alphabet_nfa_state_t){
-      .op = (ink_nfa_op_t)NUM2UINT(rb_ary_entry(state, 0)),
-      .arg = NUM2UINT(rb_ary_entry(state, 1)),
-      .next = NUM2UINT(rb_ary_entry(state, 2)),
-    };
+    states[i] = nfa_state_from_ruby(rb_ary_entry(ary, (long)i));
   }
-  ink_alphabet_nfa_state_array_t* array = lowered_room(keep, 1, sizeof(ink_alphabet_nfa_state_array_t));
-  *array = (ink_alphabet_nfa_state_array_t){.items = states, .len = n, .cap = n};
+  ink_nfa_state_array_t* array = lowered_room(keep, 1, sizeof(ink_nfa_state_array_t));
+  *array = (ink_nfa_state_array_t){.items = states, .len = n, .cap = n};
   return array;
 }
 

@@ -812,8 +812,8 @@ class TranslatedCompilerTest < Minitest::Test
   def test_alphabets_of_the_inputs
     calls = record_alphabets { compile_inputs }
     refute_empty calls
-    assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_PEEK } })
-    assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_END_STRING_LOOSE } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_PEEK } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_END_STRING_LOOSE } })
     assert(calls.any? { |_, _, _, builtin_sets| !builtin_sets.empty? })
     calls.each { check_alphabet(*it) }
   end
@@ -834,10 +834,10 @@ class TranslatedCompilerTest < Minitest::Test
 
   def test_alphabets_at_the_limits
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
-    check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
+    check_alphabet([], [table], [nfa_state(C::NFA_PEEK, 0), nfa_state(C::NFA_END_STRING_LOOSE, 0)])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
-                   [[C::NFA_SET, 0, 0], [C::NFA_SET, 1, 0], [C::NFA_CODE, MAX_CODE, 0]])
-    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [[C::NFA_WORD_BOUNDARY, 0, 0], [C::NFA_BEGIN_LINE, 0, 0]])
+                   [nfa_state(C::NFA_SET, 0), nfa_state(C::NFA_SET, 1), nfa_state(C::NFA_CODE, MAX_CODE)])
+    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [nfa_state(C::NFA_WORD_BOUNDARY, 0), nfa_state(C::NFA_BEGIN_LINE, 0)])
   end
 
   def test_case_folds_of_the_encodings
@@ -1210,11 +1210,13 @@ class TranslatedCompilerTest < Minitest::Test
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
-  def alphabet_codes(count) = Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] }
+  def alphabet_codes(count) = Array.new(count) { nfa_state(C::NFA_CODE, 0x100 + it) }
 
   def alphabet_nested_sets(count) = Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] }
 
-  def alphabet_set_states(count) = Array.new(count) { [C::NFA_SET, it, 0] }
+  def alphabet_set_states(count) = Array.new(count) { nfa_state(C::NFA_SET, it) }
+
+  def nfa_state(op, arg) = { op:, arg:, next: 0 }
 
   def alphabet_builtins(count) = Array.new(count) { [it, it] }
 

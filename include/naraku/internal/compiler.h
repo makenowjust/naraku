@@ -1433,15 +1433,6 @@ typedef struct {
 } ink_builder_subroutine_to_usize_map_t;
 
 /**
- * The argument of SPLIT is the state after `next`.
- */
-typedef struct {
-  ink_nfa_op_t op;
-  uint32_t arg;
-  uint32_t next;
-} ink_alphabet_nfa_state_t;
-
-/**
  * `ranges` are pairs of a first code and a class, up to the next first code.
  */
 typedef struct {
@@ -2000,13 +1991,13 @@ typedef struct {
 } ink_automaton_rooted_t;
 
 /**
- * An array of `ink_alphabet_nfa_state_t` in an arena of the compiler.
+ * An array of `ink_nfa_state_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_alphabet_nfa_state_t* items;
+  ink_nfa_state_t* items;
   size_t len;
   size_t cap;
-} ink_alphabet_nfa_state_array_t;
+} ink_nfa_state_array_t;
 
 /**
  * `ink_alphabet_classes_t` or none (`nil` of Ruby): its value if `present`.
@@ -2017,10 +2008,10 @@ typedef struct {
 } ink_alphabet_classes_optional_t;
 
 typedef struct {
-  ink_alphabet_nfa_state_array_t* states;
+  ink_nfa_state_array_t* states;
   uint32_t start;
   uint32_t search_start;
-  ink_alphabet_nfa_state_array_t* reverse_states;
+  ink_nfa_state_array_t* reverse_states;
   uint32_t reverse_start;
   uint32_t reverse_search_start;
   ink_alphabet_classes_optional_t alphabet;
@@ -2047,8 +2038,8 @@ typedef struct {
 
 typedef struct {
   ink_automaton_absence_array_t* absences;
-  ink_alphabet_nfa_state_array_t* forward_states;
-  ink_alphabet_nfa_state_array_t* backward_states;
+  ink_nfa_state_array_t* forward_states;
+  ink_nfa_state_array_t* backward_states;
   ink_alphabet_classes_optional_t alphabet;
 } ink_automaton_absences_t;
 
@@ -6004,64 +5995,54 @@ static inline ink_automaton_state_array_t* ink_automaton_state_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_alphabet_nfa_state_array_t*
-ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_alphabet_nfa_state_array_t* array =
-    (ink_alphabet_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_nfa_state_array_t));
-  *array = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
+static inline ink_nfa_state_array_t* ink_nfa_state_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_nfa_state_array_t* array =
+    (ink_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_nfa_state_array_t));
+  *array = (ink_nfa_state_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_alphabet_nfa_state_array_push(
+static inline void ink_nfa_state_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_alphabet_nfa_state_array_t* array,
-  ink_alphabet_nfa_state_t item
+  ink_nfa_state_array_t* array,
+  ink_nfa_state_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_nfa_state_t));
-    array->items = (ink_alphabet_nfa_state_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_nfa_state_t));
+    array->items = (ink_nfa_state_t*)items;
   }
   array->items[array->len++] = item;
 }
 
 /**
- * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an empty array with room for `cap` items.
  */
-static inline void ink_alphabet_nfa_state_array_fill(
+static inline void ink_nfa_state_array_init_capacity(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_alphabet_nfa_state_array_t* result,
-  size_t len,
-  ink_alphabet_nfa_state_t item
+  ink_nfa_state_array_t* result,
+  size_t cap
 ) {
-  *result = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
-  if (len > 0) {
-    result->items = (ink_alphabet_nfa_state_t*)
-      ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_alphabet_nfa_state_t));
+  *result = (ink_nfa_state_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items =
+      (ink_nfa_state_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_nfa_state_t));
   }
-  for (size_t i = 0; i < len; i++) {
-    result->items[i] = item;
-  }
-  result->len = len;
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes an empty array with room for `cap` items.
  */
-static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_new_filled(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  size_t len,
-  ink_alphabet_nfa_state_t item
-) {
-  ink_alphabet_nfa_state_array_t* result =
-    (ink_alphabet_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_nfa_state_array_t));
-  ink_alphabet_nfa_state_array_fill(compiler, arena, result, len, item);
+static inline ink_nfa_state_array_t*
+ink_nfa_state_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_nfa_state_array_t* result =
+    (ink_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_nfa_state_array_t));
+  ink_nfa_state_array_init_capacity(compiler, arena, result, cap);
   return result;
 }
 
@@ -14255,7 +14236,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
-  ink_alphabet_nfa_state_array_t* states,
+  ink_nfa_state_array_t* states,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 );
