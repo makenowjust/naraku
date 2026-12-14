@@ -7,7 +7,7 @@ module Naraku
     # instructions, the strings and the ranges of the sets in the arrays of
     # the program, of the most items that `bounds` finds, and stops with `nil`
     # at a node or an error that it does not take, which `Pipeline.check` and
-    # the fast compile of `Pipeline.compile_tree` take.
+    # the fast compile of `Pipeline.lower_tree` take.
     module Onepass # :nodoc: # rubocop:disable Metrics/ModuleLength
       ASCII = (1 << 128) - 1 #: FirstBytes::byte_set
       # The bytes from 0x80, which begin the characters from 0x80 and the

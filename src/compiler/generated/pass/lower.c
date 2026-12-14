@@ -25,7 +25,7 @@ static ink_u8_array_t* ink_lowering_joined_strs(
   size_t last
 );
 static void ink_lowering_emit_stubs(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
-static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_ir_op_t op);
+static void ink_lowering_emit_op(ink_lowering_t* self, ink_ir_op_t op);
 static ink_opcode_t ink_lowering_assertion_opcode(ink_ir_assertion_t assertion);
 static void ink_lowering_emit_term(
   ink_compiler_t* compiler,
@@ -118,16 +118,8 @@ static bool ink_lowering_placed_next(
 static ink_lowering_label_t ink_lowering_label(size_t block);
 static size_t
 ink_lowering_start_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_lowering_label_t target);
-static void ink_lowering_emit(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lowering_t* self,
-  ink_opcode_t op,
-  uint32_t a,
-  uint32_t b,
-  uint32_t c
-);
-static size_t ink_lowering_memo_operand(ink_opcode_t op);
+static void ink_lowering_emit(ink_lowering_t* self, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
+static size_t ink_lowering_memo_operand(uint32_t code);
 static void ink_lowering_label_operand(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -146,9 +138,12 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize
+  bool optimize,
+  ink_u32_array_t* words
 ) {
   self->ir = ir;
+  self->words = words;
+  self->last_insn = 0;
   self->optimize = optimize;
   self->max_linear_keys = max_linear_keys;
   self->memo_places = memo_places;
@@ -165,21 +160,28 @@ void ink_lowering_init(
     self->memo_deps.items[block] = (ink_memo_locations_location_optional_t){.present = true, .value = location};
   }
   self->first_bytes = first_bytes;
-  self->memo = (ink_lowering_memoized_array_t){NULL, 0, 0};
+  self->memoized = (ink_lowering_memoized_array_t){NULL, 0, 0};
   self->num_places = 0;
+  ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);
+  ink_memo_locations_dep_array_t* array_2 = ink_memo_locations_dep_array_new(compiler, arena);
+  self->memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
+  self->memo_backward = false;
+  self->prefilter = ink_prefilter_none();
+  self->nfa = (ink_automaton_nfa_optional_t){.present = false};
+  self->nfa_too_large = false;
+  self->absences = (ink_automaton_absences_optional_t){.present = false};
   self->location = SIZE_MAX;
   ink_usize_optional_array_fill(compiler, arena, &self->look_ends, ir->num_looks, SIZE_MAX);
-  self->insns = ink_lowering_insn_array_new(compiler, arena);
   self->num_units = 0;
   self->fixups = (ink_lowering_fixup_array_t){NULL, 0, 0};
   ink_lowering_label_optional_array_fill(
     compiler,
     arena,
     &self->exit_labels,
-    ir->repeats->len,
+    ir->repeats.len,
     (ink_lowering_label_optional_t){.present = false}
   );
-  self->repeat_exits = ink_usize_array_new_filled(compiler, arena, ir->repeats->len, 0);
+  ink_usize_array_fill(compiler, arena, &self->repeat_exits, ir->repeats.len, 0);
   ink_usize_optional_array_fill(compiler, arena, &self->block_starts, ir->blocks.len, SIZE_MAX);
   self->stub_starts = (ink_usize_array_t){NULL, 0, 0};
   self->stubs = (ink_lowering_stub_array_t){NULL, 0, 0};
@@ -232,7 +234,7 @@ void ink_lowering_lower_program(
     ink_lowering_label_optional_t target = self->exit_labels.items[repeat];
     if (target.present) {
       size_t start_of_2 = ink_lowering_start_of(compiler, arena, self, target.value);
-      self->repeat_exits->items[repeat] = start_of_2;
+      self->repeat_exits.items[repeat] = start_of_2;
     }
   }
   ink_lowering_fixup_array_clear(compiler, &self->fixups);
@@ -247,20 +249,18 @@ void ink_lowering_lower_program(
   ink_lowering_peek_ways_to_usize_map_clear(compiler, &self->peek_tables);
 }
 
-ink_lowering_memoization_t
-ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self) {
+void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, bool backward) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_lowering_memoization_t returned = (ink_lowering_memoization_t){0};
   ink_lowering_memo_location_array_t* locations = ink_lowering_memo_location_array_new(compiler, arena);
   ink_memo_locations_dep_array_t* deps = ink_memo_locations_dep_array_new(compiler, arena);
   ink_memo_locations_dep_array_to_usize_map_t* starts =
     ink_memo_locations_dep_array_to_usize_map_new(compiler, scratch);
   uint64_t keys = 0;
   bool linear = ink_lowering_linear_constructs(self);
-  for (size_t i = 0; i < self->memo.len; i++) {
-    size_t insn = self->memo.items[i].insn;
-    size_t block = self->memo.items[i].block;
+  for (size_t i = 0; i < self->memoized.len; i++) {
+    size_t insn = self->memoized.items[i].insn;
+    size_t block = self->memoized.items[i].block;
     ink_memo_locations_location_optional_t location = self->memo_deps.items[block];
     if (!location.present) {
       ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
@@ -269,7 +269,7 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
     ink_memo_locations_dep_array_t* block_deps = location_2.deps;
     size_t look = location_2.look;
     bool captures = location_2.captures;
-    uint64_t n = ink_memo_locations_keys(block_deps, look, self->ir->repeats);
+    uint64_t n = ink_memo_locations_keys(block_deps, look, &self->ir->repeats);
     INK_ASSERT(INK_LOWERING_MAX_MEMO_KEYS >= keys);
     if (n > INK_LOWERING_MAX_MEMO_KEYS - keys) {
       linear = false;
@@ -297,7 +297,13 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       start = ink_lowering_add_deps(compiler, arena, deps, block_deps);
       ink_memo_locations_dep_array_to_usize_map_put_with_hash(compiler, scratch, starts, block_deps, hash, start);
     }
-    ink_lowering_fix(self, insn, ink_lowering_memo_operand(self->insns->items[insn].op), locations->len);
+    INK_ASSERT(locations->len <= UINT32_MAX);
+    ink_lowering_put_operand(
+      self->words,
+      insn,
+      ink_lowering_memo_operand(ink_lowering_code_at(self->words, insn)),
+      (uint32_t)locations->len
+    );
     size_t look_end = ink_lowering_look_end(compiler, arena, self, look);
     ink_lowering_memo_location_array_push(
       compiler,
@@ -312,12 +318,25 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
     );
   }
   linear = linear && locations->len == self->num_places && keys <= self->max_linear_keys;
-  ink_lowering_memoized_array_clear(compiler, &self->memo);
+  ink_lowering_memoized_array_clear(compiler, &self->memoized);
   ink_memo_locations_location_optional_array_clear(compiler, &self->memo_deps);
   ink_usize_optional_array_clear(compiler, &self->look_ends);
-  returned = (ink_lowering_memoization_t){.locations = locations, .deps = deps, .linear = linear};
+  self->memo = (ink_lowering_memoization_t){.locations = locations, .deps = deps, .linear = linear};
+  self->memo_backward = backward;
   ink_arena_release(scratch, scratch_mark);
-  return returned;
+}
+
+void ink_lowering_add_automata(
+  ink_lowering_t* self,
+  ink_prefilter_fields_t prefilter,
+  ink_automaton_nfa_optional_t nfa,
+  bool nfa_too_large,
+  ink_automaton_absences_optional_t absences
+) {
+  self->prefilter = prefilter;
+  self->nfa = nfa;
+  self->nfa_too_large = nfa_too_large;
+  self->absences = absences;
 }
 
 size_t ink_lowering_peek_table_in(
@@ -386,6 +405,69 @@ size_t ink_lowering_units(ink_opcode_t op) {
     default:
       return 1;
   }
+}
+
+size_t ink_lowering_units_bound(ink_ir_t* ir) {
+  size_t n = 0;
+  for (size_t i = 0; i < ir->blocks.len; i++) {
+    ink_ir_block_t block = ir->blocks.items[i];
+    ink_ir_term_t term = block.term;
+    size_t branches = 0;
+    if (term.tag == INK_IR_TERM_SPLIT) {
+      branches = term.as.split.blocks->len;
+    } else {
+      branches = 0;
+    }
+    INK_ASSERT(block.ops->len <= SIZE_MAX / 2);
+    INK_ASSERT(1 <= SIZE_MAX - 2 * block.ops->len);
+    INK_ASSERT(branches <= SIZE_MAX / 2);
+    INK_ASSERT(1 + 2 * block.ops->len <= SIZE_MAX - ink_max_usize(3, 2 * branches));
+    INK_ASSERT(n <= SIZE_MAX - (1 + 2 * block.ops->len + ink_max_usize(3, 2 * branches)));
+    n += 1 + 2 * block.ops->len + ink_max_usize(3, 2 * branches);
+  }
+  return n;
+}
+
+void ink_lowering_put_insn(ink_u32_array_t* words, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c) {
+  uint32_t code = ink_insn_code(op);
+  INK_ASSERT(unit <= SIZE_MAX / 2);
+  size_t at = 2 * unit;
+  words->items[at] = code;
+  INK_ASSERT(at <= SIZE_MAX - 1);
+  words->items[at + 1] = 0;
+  if (ink_lowering_units(op) == 2) {
+    INK_ASSERT(at <= SIZE_MAX - 2);
+    words->items[at + 2] = 0;
+    INK_ASSERT(at <= SIZE_MAX - 3);
+    words->items[at + 3] = 0;
+  }
+  size_t n = ink_insn_num_operands(code);
+  if (n > 0) {
+    ink_lowering_put_operand(words, unit, 0, a);
+  }
+  if (n > 1) {
+    ink_lowering_put_operand(words, unit, 1, b);
+  }
+  if (n > 2) {
+    ink_lowering_put_operand(words, unit, 2, c);
+  }
+}
+
+void ink_lowering_put_operand(ink_u32_array_t* words, size_t unit, size_t i, uint32_t value) {
+  INK_ASSERT(unit <= SIZE_MAX / 2);
+  size_t base = 2 * unit;
+  size_t slot = ink_insn_operand_slot(words->items[base] & 0xFF, i);
+  if (slot == 0) {
+    words->items[base] = (words->items[base] & 0xFF) | ((value & INK_LOWERING_NO_MEMO) << 8);
+  } else {
+    INK_ASSERT(base <= SIZE_MAX - slot);
+    words->items[base + slot] = value;
+  }
+}
+
+uint32_t ink_lowering_code_at(ink_u32_array_t* words, size_t unit) {
+  INK_ASSERT(unit <= SIZE_MAX / 2);
+  return words->items[2 * unit] & 0xFF;
 }
 
 static size_t ink_lowering_add_deps(
@@ -543,12 +625,12 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
       both_2 = memo_location;
     }
     if (both_2) {
-      ink_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+      ink_lowering_emit(self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
     }
   }
   for (size_t i = 0; i < ops->len; i++) {
     ink_ir_op_t item = ops->items[i];
-    ink_lowering_emit_op(compiler, arena, self, item);
+    ink_lowering_emit_op(self, item);
   }
   ink_lowering_emit_term(compiler, arena, self, self->ir->blocks.items[block].term, block);
 }
@@ -635,7 +717,7 @@ static ink_u8_array_t* ink_lowering_joined_strs(
   while (i < last) {
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_STR) {
-      ink_u8_array_t* str = self->ir->strs->items[op.as.str.str];
+      ink_u8_array_t* str = self->ir->strs.items[op.as.str.str];
       for (size_t item = 0, count = str->len; item < count; item++) {
         ink_u8_array_push(compiler, scratch, bytes, str->items[item]);
       }
@@ -658,65 +740,55 @@ static void ink_lowering_emit_stubs(ink_compiler_t* compiler, ink_arena_t* arena
     ink_first_bytes_byte_set_array_t* rest = stub.rest;
     ink_usize_array_push(compiler, arena, &self->stub_starts, self->num_units);
     ink_lowering_choose(compiler, arena, self, targets, from, rest, block);
-    ink_lowering_emit(compiler, arena, self, INK_OP_JUMP, 0, 0, 0);
+    ink_lowering_emit(self, INK_OP_JUMP, 0, 0, 0);
     ink_lowering_label_operand(compiler, arena, self, 1, ink_lowering_label(targets->items[from]));
     INK_ASSERT(i <= SIZE_MAX - 1);
     i += 1;
   }
 }
 
-static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_ir_op_t op) {
+static void ink_lowering_emit_op(ink_lowering_t* self, ink_ir_op_t op) {
   switch (op.tag) {
     case INK_IR_OP_STR:
       INK_ASSERT(op.as.str.str <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_STR, (uint32_t)op.as.str.str, 0, 0);
+      ink_lowering_emit(self, INK_OP_STR, (uint32_t)op.as.str.str, 0, 0);
       break;
     case INK_IR_OP_CHAR_SET:
       INK_ASSERT(op.as.char_set.set <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_SET, (uint32_t)op.as.char_set.set, 0, 0);
+      ink_lowering_emit(self, INK_OP_SET, (uint32_t)op.as.char_set.set, 0, 0);
       break;
     case INK_IR_OP_ANY:
-      ink_lowering_emit(compiler, arena, self, INK_OP_ANY, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_ANY, 0, 0, 0);
       break;
     case INK_IR_OP_ANY_BUT_NEWLINE:
-      ink_lowering_emit(compiler, arena, self, INK_OP_ANY_BUT_NEWLINE, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_ANY_BUT_NEWLINE, 0, 0, 0);
       break;
     case INK_IR_OP_GRAPHEME_CLUSTER:
-      ink_lowering_emit(compiler, arena, self, INK_OP_GRAPHEME_CLUSTER, op.as.grapheme_cluster.mode, 0, 0);
+      ink_lowering_emit(self, INK_OP_GRAPHEME_CLUSTER, op.as.grapheme_cluster.mode, 0, 0);
       break;
     case INK_IR_OP_STR_FOLD:
       INK_ASSERT(op.as.str_fold.fold_str <= UINT32_MAX);
       INK_ASSERT(op.as.str_fold.fold <= UINT32_MAX);
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_STR_FOLD,
-        (uint32_t)op.as.str_fold.fold_str,
-        (uint32_t)op.as.str_fold.fold,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_STR_FOLD, (uint32_t)op.as.str_fold.fold_str, (uint32_t)op.as.str_fold.fold, 0);
       break;
     case INK_IR_OP_STR_BACK:
       INK_ASSERT(op.as.str_back.str <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_STR_BACK, (uint32_t)op.as.str_back.str, 0, 0);
+      ink_lowering_emit(self, INK_OP_STR_BACK, (uint32_t)op.as.str_back.str, 0, 0);
       break;
     case INK_IR_OP_CHAR_SET_BACK:
       INK_ASSERT(op.as.char_set_back.set <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_SET_BACK, (uint32_t)op.as.char_set_back.set, 0, 0);
+      ink_lowering_emit(self, INK_OP_SET_BACK, (uint32_t)op.as.char_set_back.set, 0, 0);
       break;
     case INK_IR_OP_ANY_BACK:
-      ink_lowering_emit(compiler, arena, self, INK_OP_ANY_BACK, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_ANY_BACK, 0, 0, 0);
       break;
     case INK_IR_OP_ANY_BUT_NEWLINE_BACK:
-      ink_lowering_emit(compiler, arena, self, INK_OP_ANY_BUT_NEWLINE_BACK, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_ANY_BUT_NEWLINE_BACK, 0, 0, 0);
       break;
     case INK_IR_OP_STR_FOLD_BACK:
       INK_ASSERT(op.as.str_fold_back.fold_str <= UINT32_MAX);
       INK_ASSERT(op.as.str_fold_back.fold <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_STR_FOLD_BACK,
         (uint32_t)op.as.str_fold_back.fold_str,
@@ -725,52 +797,50 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
       );
       break;
     case INK_IR_OP_GRAPHEME_CLUSTER_BACK:
-      ink_lowering_emit(compiler, arena, self, INK_OP_GRAPHEME_CLUSTER_BACK, op.as.grapheme_cluster_back.mode, 0, 0);
+      ink_lowering_emit(self, INK_OP_GRAPHEME_CLUSTER_BACK, op.as.grapheme_cluster_back.mode, 0, 0);
       break;
     case INK_IR_OP_ASSERT:
-      ink_lowering_emit(compiler, arena, self, ink_lowering_assertion_opcode(op.as.assert.assertion), 0, 0, 0);
+      ink_lowering_emit(self, ink_lowering_assertion_opcode(op.as.assert.assertion), 0, 0, 0);
       break;
     case INK_IR_OP_PEEK:
       INK_ASSERT(op.as.peek.table <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_PEEK, (uint32_t)op.as.peek.table, 0, 0);
+      ink_lowering_emit(self, INK_OP_PEEK, (uint32_t)op.as.peek.table, 0, 0);
       break;
     case INK_IR_OP_WORD_BOUNDARY:
       INK_ASSERT(op.as.word_boundary.set <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_WORD_BOUNDARY, (uint32_t)op.as.word_boundary.set, 0, 0);
+      ink_lowering_emit(self, INK_OP_WORD_BOUNDARY, (uint32_t)op.as.word_boundary.set, 0, 0);
       break;
     case INK_IR_OP_NOT_WORD_BOUNDARY:
       INK_ASSERT(op.as.not_word_boundary.set <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_NOT_WORD_BOUNDARY, (uint32_t)op.as.not_word_boundary.set, 0, 0);
+      ink_lowering_emit(self, INK_OP_NOT_WORD_BOUNDARY, (uint32_t)op.as.not_word_boundary.set, 0, 0);
       break;
     case INK_IR_OP_GRAPHEME_BOUNDARY:
-      ink_lowering_emit(compiler, arena, self, INK_OP_GRAPHEME_BOUNDARY, op.as.grapheme_boundary.mode, 0, 0);
+      ink_lowering_emit(self, INK_OP_GRAPHEME_BOUNDARY, op.as.grapheme_boundary.mode, 0, 0);
       break;
     case INK_IR_OP_NOT_GRAPHEME_BOUNDARY:
-      ink_lowering_emit(compiler, arena, self, INK_OP_NOT_GRAPHEME_BOUNDARY, op.as.not_grapheme_boundary.mode, 0, 0);
+      ink_lowering_emit(self, INK_OP_NOT_GRAPHEME_BOUNDARY, op.as.not_grapheme_boundary.mode, 0, 0);
       break;
     case INK_IR_OP_CAPTURE_BEGIN:
-      ink_lowering_emit(compiler, arena, self, INK_OP_CAPTURE_BEGIN, op.as.capture_begin.group, 0, 0);
+      ink_lowering_emit(self, INK_OP_CAPTURE_BEGIN, op.as.capture_begin.group, 0, 0);
       break;
     case INK_IR_OP_CAPTURE_END:
-      ink_lowering_emit(compiler, arena, self, INK_OP_CAPTURE_END, op.as.capture_end.group, 0, 0);
+      ink_lowering_emit(self, INK_OP_CAPTURE_END, op.as.capture_end.group, 0, 0);
       break;
     case INK_IR_OP_CAPTURE_END_BACK:
-      ink_lowering_emit(compiler, arena, self, INK_OP_CAPTURE_END_BACK, op.as.capture_end_back.group, 0, 0);
+      ink_lowering_emit(self, INK_OP_CAPTURE_END_BACK, op.as.capture_end_back.group, 0, 0);
       break;
     case INK_IR_OP_BACK_REF:
       INK_ASSERT(op.as.back_ref.groups <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_BACK_REF, (uint32_t)op.as.back_ref.groups, 0, 0);
+      ink_lowering_emit(self, INK_OP_BACK_REF, (uint32_t)op.as.back_ref.groups, 0, 0);
       break;
     case INK_IR_OP_BACK_REF_BACK:
       INK_ASSERT(op.as.back_ref_back.groups <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_BACK_REF_BACK, (uint32_t)op.as.back_ref_back.groups, 0, 0);
+      ink_lowering_emit(self, INK_OP_BACK_REF_BACK, (uint32_t)op.as.back_ref_back.groups, 0, 0);
       break;
     case INK_IR_OP_BACK_REF_FOLD:
       INK_ASSERT(op.as.back_ref_fold.groups <= UINT32_MAX);
       INK_ASSERT(op.as.back_ref_fold.fold <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_FOLD,
         (uint32_t)op.as.back_ref_fold.groups,
@@ -782,8 +852,6 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
       INK_ASSERT(op.as.back_ref_fold_back.groups <= UINT32_MAX);
       INK_ASSERT(op.as.back_ref_fold_back.fold <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_FOLD_BACK,
         (uint32_t)op.as.back_ref_fold_back.groups,
@@ -794,8 +862,6 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
     case INK_IR_OP_BACK_REF_LEVEL:
       INK_ASSERT(op.as.back_ref_level.groups <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_LEVEL,
         (uint32_t)op.as.back_ref_level.groups,
@@ -806,8 +872,6 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
     case INK_IR_OP_BACK_REF_LEVEL_BACK:
       INK_ASSERT(op.as.back_ref_level_back.groups <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_LEVEL_BACK,
         (uint32_t)op.as.back_ref_level_back.groups,
@@ -819,8 +883,6 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
       INK_ASSERT(op.as.back_ref_level_fold.groups <= UINT32_MAX);
       INK_ASSERT(op.as.back_ref_level_fold.fold <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_LEVEL_FOLD,
         (uint32_t)op.as.back_ref_level_fold.groups,
@@ -832,8 +894,6 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
       INK_ASSERT(op.as.back_ref_level_fold_back.groups <= UINT32_MAX);
       INK_ASSERT(op.as.back_ref_level_fold_back.fold <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         INK_OP_BACK_REF_LEVEL_FOLD_BACK,
         (uint32_t)op.as.back_ref_level_fold_back.groups,
@@ -842,53 +902,37 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
       );
       break;
     case INK_IR_OP_KEEP:
-      ink_lowering_emit(compiler, arena, self, INK_OP_KEEP, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_KEEP, 0, 0, 0);
       break;
     case INK_IR_OP_REPEAT_INIT:
       INK_ASSERT(op.as.repeat_init.repeat <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_REPEAT_INIT, (uint32_t)op.as.repeat_init.repeat, 0, 0);
+      ink_lowering_emit(self, INK_OP_REPEAT_INIT, (uint32_t)op.as.repeat_init.repeat, 0, 0);
       break;
     case INK_IR_OP_ATOMIC_BEGIN:
       INK_ASSERT(op.as.atomic_begin.atomic <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_ATOMIC_BEGIN, (uint32_t)op.as.atomic_begin.atomic, 0, 0);
+      ink_lowering_emit(self, INK_OP_ATOMIC_BEGIN, (uint32_t)op.as.atomic_begin.atomic, 0, 0);
       break;
     case INK_IR_OP_ATOMIC_END:
       INK_ASSERT(op.as.atomic_end.atomic <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_ATOMIC_END, (uint32_t)op.as.atomic_end.atomic, 0, 0);
+      ink_lowering_emit(self, INK_OP_ATOMIC_END, (uint32_t)op.as.atomic_end.atomic, 0, 0);
       break;
     case INK_IR_OP_LOOK_BEGIN:
       INK_ASSERT(op.as.look_begin.look <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_LOOK_BEGIN, (uint32_t)op.as.look_begin.look, 0, 0);
+      ink_lowering_emit(self, INK_OP_LOOK_BEGIN, (uint32_t)op.as.look_begin.look, 0, 0);
       break;
     case INK_IR_OP_LOOK_END:
       INK_ASSERT(self->num_units != SIZE_MAX);
       self->look_ends.items[op.as.look_end.look] = self->num_units;
       INK_ASSERT(op.as.look_end.look <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_LOOK_END, (uint32_t)op.as.look_end.look, 0, 0);
+      ink_lowering_emit(self, INK_OP_LOOK_END, (uint32_t)op.as.look_end.look, 0, 0);
       break;
     case INK_IR_OP_SHORTEST_MATCH_FROM:
       INK_ASSERT(op.as.shortest_match_from.shortest_match <= UINT32_MAX);
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_SHORTEST_MATCH_FROM,
-        (uint32_t)op.as.shortest_match_from.shortest_match,
-        0,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_SHORTEST_MATCH_FROM, (uint32_t)op.as.shortest_match_from.shortest_match, 0, 0);
       break;
     case INK_IR_OP_BEFORE_SHORTEST_MATCH:
       INK_ASSERT(op.as.before_shortest_match.shortest_match <= UINT32_MAX);
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_BEFORE_SHORTEST_MATCH,
-        (uint32_t)op.as.before_shortest_match.shortest_match,
-        0,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_BEFORE_SHORTEST_MATCH, (uint32_t)op.as.before_shortest_match.shortest_match, 0, 0);
       break;
     default:
       break;
@@ -943,7 +987,7 @@ static void ink_lowering_emit_term(
     size_t peek_str = ink_lowering_peek_str(compiler, arena, self, peek_table);
     size_t value = peek_str;
     INK_ASSERT(value <= UINT32_MAX);
-    ink_lowering_emit(compiler, arena, self, op, (uint32_t)operand, (uint32_t)value, INK_LOWERING_NO_MEMO);
+    ink_lowering_emit(self, op, (uint32_t)operand, (uint32_t)value, INK_LOWERING_NO_MEMO);
     ink_lowering_jump(compiler, arena, self, out, block);
     return;
   }
@@ -959,8 +1003,6 @@ static void ink_lowering_emit_term(
       ink_lowering_memo_location(compiler, arena, self);
       INK_ASSERT(term.as.repeat.repeat <= UINT32_MAX);
       ink_lowering_emit(
-        compiler,
-        arena,
         self,
         term.as.repeat.greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_LAZY,
         (uint32_t)term.as.repeat.repeat,
@@ -970,7 +1012,7 @@ static void ink_lowering_emit_term(
       self->exit_labels.items[term.as.repeat.repeat] =
         (ink_lowering_label_optional_t){.present = true, .value = ink_lowering_label(term.as.repeat.exit)};
       INK_ASSERT(term.as.repeat.repeat <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_LOOP_ENTER, (uint32_t)term.as.repeat.repeat, 0, 0);
+      ink_lowering_emit(self, INK_OP_LOOP_ENTER, (uint32_t)term.as.repeat.repeat, 0, 0);
       bool placed_next = ink_lowering_placed_next(compiler, arena, self, block, term.as.repeat.body);
       if (!placed_next) {
         ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
@@ -979,12 +1021,12 @@ static void ink_lowering_emit_term(
     }
     case INK_IR_TERM_REPEAT_END:
       INK_ASSERT(term.as.repeat_end.repeat <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_REPEAT_END, (uint32_t)term.as.repeat_end.repeat, 0, 0);
+      ink_lowering_emit(self, INK_OP_REPEAT_END, (uint32_t)term.as.repeat_end.repeat, 0, 0);
       ink_lowering_label_operand(compiler, arena, self, 2, ink_lowering_label(term.as.repeat_end.head));
       break;
     case INK_IR_TERM_NEG_LOOK:
       INK_ASSERT(term.as.neg_look.look <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_NEG_LOOK_BEGIN, (uint32_t)term.as.neg_look.look, 0, 0);
+      ink_lowering_emit(self, INK_OP_NEG_LOOK_BEGIN, (uint32_t)term.as.neg_look.look, 0, 0);
       ink_lowering_label_operand(compiler, arena, self, 2, ink_lowering_label(term.as.neg_look.after));
       ink_lowering_jump(compiler, arena, self, term.as.neg_look.body, block);
       break;
@@ -992,65 +1034,41 @@ static void ink_lowering_emit_term(
       INK_ASSERT(self->num_units != SIZE_MAX);
       self->look_ends.items[term.as.neg_look_end.look] = self->num_units;
       INK_ASSERT(term.as.neg_look_end.look <= UINT32_MAX);
-      ink_lowering_emit(compiler, arena, self, INK_OP_NEG_LOOK_END, (uint32_t)term.as.neg_look_end.look, 0, 0);
+      ink_lowering_emit(self, INK_OP_NEG_LOOK_END, (uint32_t)term.as.neg_look_end.look, 0, 0);
       break;
     case INK_IR_TERM_IF_SET:
-      ink_lowering_emit(compiler, arena, self, INK_OP_JUMP_IF_SET, term.as.if_set.group, 0, 0);
+      ink_lowering_emit(self, INK_OP_JUMP_IF_SET, term.as.if_set.group, 0, 0);
       ink_lowering_label_operand(compiler, arena, self, 2, ink_lowering_label(term.as.if_set.yes));
       ink_lowering_jump(compiler, arena, self, term.as.if_set.no, block);
       break;
     case INK_IR_TERM_IF_SET_LEVEL:
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_JUMP_IF_SET_LEVEL,
-        term.as.if_set_level.group,
-        term.as.if_set_level.level,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_JUMP_IF_SET_LEVEL, term.as.if_set_level.group, term.as.if_set_level.level, 0);
       ink_lowering_label_operand(compiler, arena, self, 3, ink_lowering_label(term.as.if_set_level.yes));
       ink_lowering_jump(compiler, arena, self, term.as.if_set_level.no, block);
       break;
     case INK_IR_TERM_CALL:
-      ink_lowering_emit(compiler, arena, self, INK_OP_CALL, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_CALL, 0, 0, 0);
       ink_lowering_label_operand(compiler, arena, self, 1, ink_lowering_label(term.as.call.target));
       ink_lowering_jump(compiler, arena, self, term.as.call.after, block);
       break;
     case INK_IR_TERM_RETURN:
-      ink_lowering_emit(compiler, arena, self, INK_OP_RETURN, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_RETURN, 0, 0, 0);
       break;
     case INK_IR_TERM_SHORTEST_MATCH:
       INK_ASSERT(term.as.shortest_match.shortest_match <= UINT32_MAX);
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_SHORTEST_MATCH_BEGIN,
-        (uint32_t)term.as.shortest_match.shortest_match,
-        0,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_SHORTEST_MATCH_BEGIN, (uint32_t)term.as.shortest_match.shortest_match, 0, 0);
       ink_lowering_label_operand(compiler, arena, self, 2, ink_lowering_label(term.as.shortest_match.after));
       ink_lowering_jump(compiler, arena, self, term.as.shortest_match.body, block);
       break;
     case INK_IR_TERM_SHORTEST_MATCH_END:
       INK_ASSERT(term.as.shortest_match_end.shortest_match <= UINT32_MAX);
-      ink_lowering_emit(
-        compiler,
-        arena,
-        self,
-        INK_OP_SHORTEST_MATCH_END,
-        (uint32_t)term.as.shortest_match_end.shortest_match,
-        0,
-        0
-      );
+      ink_lowering_emit(self, INK_OP_SHORTEST_MATCH_END, (uint32_t)term.as.shortest_match_end.shortest_match, 0, 0);
       break;
     case INK_IR_TERM_MATCH:
-      ink_lowering_emit(compiler, arena, self, INK_OP_MATCH, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_MATCH, 0, 0, 0);
       break;
     case INK_IR_TERM_FAIL:
-      ink_lowering_emit(compiler, arena, self, INK_OP_FAIL, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_FAIL, 0, 0, 0);
       break;
     default:
       ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
@@ -1069,7 +1087,7 @@ ink_lowering_jump(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* 
   if (either) {
     return;
   }
-  ink_lowering_emit(compiler, arena, self, INK_OP_JUMP, 0, 0, 0);
+  ink_lowering_emit(self, INK_OP_JUMP, 0, 0, 0);
   ink_lowering_label_operand(compiler, arena, self, 1, ink_lowering_label(to));
 }
 
@@ -1082,7 +1100,7 @@ static void ink_lowering_split(
 ) {
   switch (targets->len) {
     case 0:
-      ink_lowering_emit(compiler, arena, self, INK_OP_FAIL, 0, 0, 0);
+      ink_lowering_emit(self, INK_OP_FAIL, 0, 0, 0);
       break;
     case 1:
       ink_lowering_jump(compiler, arena, self, targets->items[0], block);
@@ -1102,7 +1120,7 @@ static void ink_lowering_split(
         size_t peek_str = ink_lowering_peek_str(compiler, arena, self, table);
         size_t value = peek_str;
         INK_ASSERT(value <= UINT32_MAX);
-        ink_lowering_emit(compiler, arena, self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_LOWERING_NO_MEMO);
+        ink_lowering_emit(self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_LOWERING_NO_MEMO);
         ink_lowering_label_operand(
           compiler,
           arena,
@@ -1143,11 +1161,11 @@ static void ink_lowering_choose(
   }
   size_t table = ink_lowering_table(compiler, arena, self, targets, from, rest);
   if (table == SIZE_MAX) {
-    ink_lowering_emit(compiler, arena, self, INK_OP_PUSH, 0, 0, 0);
+    ink_lowering_emit(self, INK_OP_PUSH, 0, 0, 0);
     ink_lowering_label_operand(compiler, arena, self, 1, target);
   } else {
     INK_ASSERT(table <= UINT32_MAX);
-    ink_lowering_emit(compiler, arena, self, INK_OP_SPLIT_PEEK, (uint32_t)table, 0, 0);
+    ink_lowering_emit(self, INK_OP_SPLIT_PEEK, (uint32_t)table, 0, 0);
     ink_lowering_label_operand(compiler, arena, self, 2, target);
   }
 }
@@ -1361,7 +1379,7 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
     }
     case INK_IR_OP_STR:
     {
-      ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
+      ink_u8_array_t* bytes = self->ir->strs.items[op.as.str.str];
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, bytes->items, bytes->len);
       if (char_.status == NK_CHAR_VALID && char_.len == bytes->len) {
         ink_range_array_t* array_3 = NULL;
@@ -1449,9 +1467,9 @@ static bool ink_lowering_memo_location(ink_compiler_t* compiler, ink_arena_t* ar
   if (location == SIZE_MAX || !self->memo_deps.items[location].present) {
     return false;
   }
-  ink_lowering_memoized_array_room(compiler, arena, &self->memo);
-  self->memo.items[self->memo.len] = (ink_lowering_memoized_t){.insn = self->insns->len, .block = location};
-  self->memo.len++;
+  ink_lowering_memoized_array_room(compiler, arena, &self->memoized);
+  self->memoized.items[self->memoized.len] = (ink_lowering_memoized_t){.insn = self->num_units, .block = location};
+  self->memoized.len++;
   return true;
 }
 
@@ -1490,32 +1508,24 @@ ink_lowering_start_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
   return start;
 }
 
-static void ink_lowering_emit(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lowering_t* self,
-  ink_opcode_t op,
-  uint32_t a,
-  uint32_t b,
-  uint32_t c
-) {
-  ink_lowering_insn_array_room(compiler, arena, self->insns);
-  self->insns->items[self->insns->len] = (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c};
-  self->insns->len++;
+static void ink_lowering_emit(ink_lowering_t* self, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c) {
+  ink_lowering_put_insn(self->words, self->num_units, op, a, b, c);
+  self->last_insn = self->num_units;
   INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
   self->num_units += ink_lowering_units(op);
 }
 
-static size_t ink_lowering_memo_operand(ink_opcode_t op) {
-  switch (op) {
-    case INK_OP_MEMO:
-      return 1;
-    case INK_OP_REPEAT_GREEDY:
-    case INK_OP_REPEAT_LAZY:
-      return 2;
-    default:
-      return 3;
+/**
+ * The operand that is the memo location of an instruction of `code`.
+ */
+static size_t ink_lowering_memo_operand(uint32_t code) {
+  if (code == ink_insn_code(INK_OP_MEMO)) {
+    return 0;
   }
+  if (code == ink_insn_code(INK_OP_REPEAT_GREEDY) || code == ink_insn_code(INK_OP_REPEAT_LAZY)) {
+    return 1;
+  }
+  return 2;
 }
 
 static void ink_lowering_label_operand(
@@ -1525,26 +1535,14 @@ static void ink_lowering_label_operand(
   size_t operand,
   ink_lowering_label_t target
 ) {
-  INK_ASSERT(self->insns->len >= 1);
+  INK_ASSERT(operand >= 1);
   ink_lowering_fixup_array_room(compiler, arena, &self->fixups);
   self->fixups.items[self->fixups.len] =
-    (ink_lowering_fixup_t){.insn = self->insns->len - 1, .operand = operand, .label = target};
+    (ink_lowering_fixup_t){.insn = self->last_insn, .operand = operand - 1, .label = target};
   self->fixups.len++;
 }
 
 static void ink_lowering_fix(ink_lowering_t* self, size_t at, size_t operand, size_t pc) {
-  switch (operand) {
-    case 1:
-      INK_ASSERT(pc <= UINT32_MAX);
-      self->insns->items[at].a = (uint32_t)pc;
-      break;
-    case 2:
-      INK_ASSERT(pc <= UINT32_MAX);
-      self->insns->items[at].b = (uint32_t)pc;
-      break;
-    default:
-      INK_ASSERT(pc <= UINT32_MAX);
-      self->insns->items[at].c = (uint32_t)pc;
-      break;
-  }
+  INK_ASSERT(pc <= UINT32_MAX);
+  ink_lowering_put_operand(self->words, at, operand, (uint32_t)pc);
 }

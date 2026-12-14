@@ -79,16 +79,16 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
       {
         uint64_t key = ink_ir_builtin_key(ir, arg);
         if (key == UINT64_MAX) {
-          ink_range_array_array_push(compiler, scratch, sets, ir->sets->items[arg]);
+          ink_range_array_array_push(compiler, scratch, sets, ir->sets.items[arg]);
         } else if (!ink_u32_array_include(keys, (uint32_t)key)) {
           ink_u32_array_push(compiler, scratch, keys, (uint32_t)key);
-          ink_range_array_array_push(compiler, scratch, builtin_sets, ir->sets->items[arg]);
+          ink_range_array_array_push(compiler, scratch, builtin_sets, ir->sets.items[arg]);
         }
         break;
       }
       case INK_NFA_PEEK:
       {
-        ink_range_array_t* peek_set = ink_alphabet_peek_set(compiler, arena, ir->strs->items[arg]);
+        ink_range_array_t* peek_set = ink_alphabet_peek_set(compiler, arena, ir->strs.items[arg]);
         ink_range_array_array_push(compiler, scratch, sets, peek_set);
         break;
       }

@@ -13,7 +13,7 @@ class EngineInsnsTest < Minitest::Test
     lowering = Naraku::Compiler::Lowering.allocate
     Naraku::Program::INSNS.each do |name, kinds|
       memo = kinds.index(:memo)
-      assert_equal memo + 1, lowering.send(:memo_operand, name.to_sym), name if memo
+      assert_equal memo, lowering.send(:memo_operand, Naraku::Internal.insn_code(name.to_sym)), name if memo
     end
   end
 end

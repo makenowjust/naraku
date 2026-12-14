@@ -172,12 +172,12 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
   switch (op.tag) {
     case INK_IR_OP_STR:
     {
-      size_t size = self->ir->strs->items[op.as.str.str]->len;
+      size_t size = self->ir->strs.items[op.as.str.str]->len;
       INK_ASSERT(size != SIZE_MAX);
       return (ink_lengths_length_t){.min = size, .max = size};
     }
     case INK_IR_OP_CHAR_SET:
-      return ink_lengths_char_length_of_set(self, self->ir->sets->items[op.as.char_set.set]);
+      return ink_lengths_char_length_of_set(self, self->ir->sets.items[op.as.char_set.set]);
     case INK_IR_OP_ANY:
     case INK_IR_OP_ANY_BUT_NEWLINE:
     {
@@ -243,7 +243,7 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_lengths_fold_option_array_t* returned = NULL;
-  ink_u32_array_t* codes = self->ir->fold_strs->items[fold_str];
+  ink_u32_array_t* codes = self->ir->fold_strs.items[fold_str];
   ink_ir_case_folding_t case_folding = ink_ir_case_fold_of(self->ir, fold);
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
@@ -420,7 +420,7 @@ static ink_lengths_length_t ink_lengths_fold_length(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_lengths_length_t returned = (ink_lengths_length_t){0};
-  size_t n = self->ir->fold_strs->items[fold_str]->len;
+  size_t n = self->ir->fold_strs.items[fold_str]->len;
   INK_ASSERT(n <= SIZE_MAX - 1);
   ink_usize_optional_array_t* mins = ink_usize_optional_array_new_filled(compiler, scratch, n + 1, SIZE_MAX);
   INK_ASSERT(n <= SIZE_MAX - 1);
@@ -498,7 +498,7 @@ static ink_lengths_fold_way_array_t* ink_lengths_fold_ways(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_lengths_fold_way_array_t* returned = NULL;
-  if (self->ir->fold_strs->items[fold_str]->items[i] == 0) {
+  if (self->ir->fold_strs.items[fold_str]->items[i] == 0) {
     ink_lengths_fold_way_array_t* array = NULL;
     array = ink_lengths_fold_way_array_new(compiler, arena);
     ink_lengths_fold_way_array_reserve(compiler, arena, array, 2);

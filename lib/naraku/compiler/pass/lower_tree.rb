@@ -2,7 +2,8 @@
 
 module Naraku
   class Compiler
-    # Lowers a tree to the program of a fast compile, without the IR.
+    # Lowers a tree to the instructions of the program of a fast compile, in
+    # the words of the engine, without the IR.
     class TreeLowering # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   type label_kind = :through | :start | :stub | :call
@@ -146,12 +147,12 @@ module Naraku
       MATCH_FRAME = 0 #: usize
 
       attr_reader :ir #: IR
-      attr_reader :insns #: Array[Lowering::insn]
       attr_reader :num_units #: usize
       attr_reader :repeat_exits #: Array[usize]
       attr_reader :num_places #: usize
       attr_reader :prefilter #: Prefilter::fields
 
+      # @rbs @first_unit: FirstBytes::byte_set
       # @rbs @nodes: Array[Internal::flat_node_t]
       # @rbs @exprs: Array[Internal::flat_class_expr_t]
       # @rbs @groups: Array[usize]
@@ -185,6 +186,8 @@ module Naraku
       # @rbs @current: usize
       # @rbs @ops_in_block: usize
       # @rbs @memo_insn: usize?
+      # @rbs @words: Array[u32]
+      # @rbs @last_insn: usize
       # @rbs @strs: Array[String]
       # @rbs @fixups: Array[fixup]
       # @rbs @stubs: Array[stub]
@@ -233,7 +236,8 @@ module Naraku
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
         @ir = IR.new
-        @insns = Runtime.array_with_capacity(n)
+        @words = []
+        @last_insn = 0
         @num_units = 0
         @repeat_exits = []
         @num_places = 0
@@ -247,6 +251,7 @@ module Naraku
         @current = 0
         @ops_in_block = 0
         @memo_insn = nil
+        @first_unit = 0
         @strs = []
         @fixups = Runtime.array_with_capacity(n)
         @stubs = []
@@ -309,20 +314,112 @@ module Naraku
         type == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD || type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD # rubocop:disable Style/MultipleComparison
       end
 
+      # The facts of the nodes, which `units_bound` and `lower` read.
+      #
       #: (u32 num_captures) -> void
-      def lower(num_captures)
+      def analyze_nodes(num_captures)
         @ir.num_captures = num_captures
         collect_class_sets
         order_calls
-        first_unit = 0 #: FirstBytes::byte_set
+        @first_unit = 0
         if @units
           @facts_bits = @unit_bits
           analyze
-          first_unit = @own[0] | @pass[0]
+          @first_unit = @own[0] | @pass[0]
           clear_facts
           @facts_bits = @bits
         end
         analyze
+      end
+
+      # The most units that `lower` writes: those of each node for each time
+      # that it is built, inline, unrolled and in the subroutines of the groups
+      # around it, and the MATCH.
+      #
+      #: () -> usize
+      def units_bound
+        calls = FlatNodes.calls?(@nodes)
+        ends = [] #: Array[usize]
+        saved_times = [] #: Array[usize]
+        captures = [] #: Array[bool]
+        times = 1 #: usize
+        groups = 0 #: usize
+        n = 2 #: usize
+        @nodes.each_with_index do |node, i|
+          while !ends.empty? && ends[ends.size - 1] <= i
+            ends.pop
+            times = saved_times.pop
+            groups -= 1 if captures.pop
+          end
+          capture = calls && node[:type] == C::NODE_TYPE_CAPTURE && node[:capture_num].positive?
+          groups += 1 if capture
+          n += node_units(i, calls) * times * (1 + (2 * groups))
+          ends << node[:subtree_end]
+          saved_times << times
+          captures << capture
+          times *= builds_of_child(i) if node[:type] == C::NODE_TYPE_QUANTIFIER
+        end
+        n
+      end
+
+      # The most units of a build of the node `i` but those of its children.
+      #
+      #: (usize i, bool calls) -> usize
+      def node_units(i, calls)
+        node = @nodes[i]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME then [1, @literal_parts[i].size].max
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
+          codes = 0 #: usize
+          @sequences[i].each { codes += it.size + 1 }
+          8 * ((C::SCHEME_MAX_CHAR_LEN * codes) + 2)
+        when C::NODE_TYPE_NEWLINE then 10
+        when C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_BACK_REF, C::NODE_TYPE_CALL then 3
+        when C::NODE_TYPE_QUANTIFIER
+          8 + (3 * optionals_of(i))
+        when C::NODE_TYPE_CAPTURE then calls ? 6 : 2
+        when C::NODE_TYPE_GROUP, C::NODE_TYPE_CONCAT then 0
+        when C::NODE_TYPE_ALT
+          collect_children(i)
+          (3 * @children.size) + 2
+        else 1
+        end
+      end
+
+      # The most times that a build of the quantifier `i` builds its child.
+      #
+      #: (usize i) -> usize
+      def builds_of_child(i)
+        index, min = @rewrites.reduce_nested(i)
+        builds = [1, optionals_of(i)].max
+        builds += min if @rewrites.unrolled?(index + 1, min)
+        builds
+      end
+
+      # The optional iterations that a build of the quantifier `i` writes one
+      # by one after those unrolled, or 0.
+      #
+      #: (usize i) -> usize
+      def optionals_of(i)
+        index, min = @rewrites.reduce_nested(i)
+        max = FlatNodes.upper_bound(@nodes[index])
+        rest_min = min
+        rest_max = max
+        if @rewrites.unrolled?(index + 1, min)
+          rest_min = 0
+          rest_max = max.nil? ? nil : max - min
+        end
+        return 0 if rest_max.nil? || @rewrites.rest_kind(index + 1, rest_min, rest_max) != TreeRewrites::OPTIONALS
+
+        rest_max
+      end
+
+      # Writes the instructions in `words`, which has room for `units_bound`
+      # units.
+      #
+      #: (Array[u32] words) -> void
+      def lower(words)
+        @words = words
         @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
         k = 0 #: usize
@@ -338,7 +435,7 @@ module Naraku
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @repeat_exit_points.each { @repeat_exits << @points[it].start }
-        @prefilter = Prefilter.of_first_bytes(@ir, @own[0] | @pass[0], @units, first_unit)
+        @prefilter = Prefilter.of_first_bytes(@ir, @own[0] | @pass[0], @units, @first_unit)
       end
 
       private
@@ -901,7 +998,7 @@ module Naraku
         @num_places += 1
         return if @points[point].head
 
-        @memo_insn = @insns.size
+        @memo_insn = @num_units
         emit(:memo, Lowering::NO_MEMO, 0, 0)
       end
 
@@ -1021,7 +1118,8 @@ module Naraku
 
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        @insns << [op, a, b, c]
+        Lowering.put_insn(@words, @num_units, op, a, b, c)
+        @last_insn = @num_units
         @num_units += Lowering.units(op)
       end
 
@@ -1049,16 +1147,10 @@ module Naraku
       end
 
       #: (usize operand, label target) -> void
-      def label_operand(operand, target) = @fixups << [@insns.size - 1, operand, target]
+      def label_operand(operand, target) = @fixups << [@last_insn, operand - 1, target]
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc)
-        case operand
-        when 1 then @insns[at][1] = pc
-        when 2 then @insns[at][2] = pc
-        else @insns[at][3] = pc
-        end
-      end
+      def fix(at, operand, pc) = Lowering.put_operand(@words, at, operand, pc)
 
       #: (label target) -> usize
       def start_of(target)
@@ -1421,7 +1513,7 @@ module Naraku
       #: () -> bool
       def memo_only?
         memo = @memo_insn
-        !memo.nil? && memo + 1 == @insns.size
+        !memo.nil? && memo + 1 == @num_units
       end
 
       # A memo location whose block has nothing but a choice of a block before
@@ -1429,7 +1521,6 @@ module Naraku
       #
       #: (Array[usize] targets, Array[FirstBytes::byte_set] rest) -> usize
       def loop_peek(targets, rest)
-        @insns.pop
         @num_units -= 1
         @memo_insn = nil
         table = nil #: usize?
@@ -1483,7 +1574,6 @@ module Naraku
         if @ops_in_block.zero?
           @points[@current].through = point
           unless @memo_insn.nil?
-            @insns.pop
             @num_units -= 1
             @num_places -= 1
             @memo_insn = nil

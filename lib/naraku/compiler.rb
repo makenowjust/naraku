@@ -58,8 +58,7 @@ module Naraku
       program = onepass?(settings) && onepass_program
       return program if program
 
-      lowered = pipeline_compile(settings)
-      Program.new(@enc, @encoding_cache, *program_args(lowered), program_settings(@result.execution_settings))
+      lowered_program(settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -78,13 +77,28 @@ module Naraku
 
     private
 
-    def pipeline_compile(settings)
+    # The program that the C of the program makes from the instructions that
+    # the lowering writes and the arrays of its IR.
+    def lowered_program(settings)
       nodes, exprs = checked_flat_nodes
       enc = @enc.c_encoding
       num_captures = @result.num_capture_groups
-      return Pipeline.compile_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings) if Pipeline.tree_lowering?(nodes, settings)
-
-      Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
+      tree = Pipeline.tree_lowering?(nodes, settings)
+      if tree
+        lowering = Pipeline.analyze_tree(nodes, exprs, enc, @encoding_cache, num_captures)
+        words = Array.new(2 * lowering.units_bound, 0)
+        Pipeline.lower_tree(lowering, settings, words)
+      else
+        ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
+        words = Array.new(2 * Lowering.units_bound(ir), 0)
+        lowering = Pipeline.lower(ir, enc, @encoding_cache, settings, words)
+      end
+      options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
+      Program.new(@enc, @encoding_cache) do
+        C::Program.allocate.tap do
+          Internal.lowered_program(@result.c_result, enc, options, settings.no_backtrack, tree, lowering, words, it)
+        end
+      end
     end
 
     # As `ink_onepass_allowed` of the C.
@@ -147,34 +161,6 @@ module Naraku
       )
     end
 
-    def program_args(lowered)
-      insns = lowered.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
-      [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } }, lowered.group_lists,
-       repeats_args(lowered), lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
-       lowered.num_captures, memo_args(lowered), lowered.prefilter, lowered.nfa && nfa_args(lowered.nfa)]
-    end
-
-    def repeats_args(lowered) = lowered.repeats.zip(lowered.repeat_exits).flat_map { |repeat, exit| [*repeat, exit] }
-
-    def memo_args(lowered)
-      locations, deps, linear = lowered.memo
-      absences = lowered.absences
-      [locations.flatten, deps.flatten, linear, lowered.memo_backward, absences && absences_args(absences)]
-    end
-
-    def nfa_args(nfa)
-      states, start, search_start, reverse_states, reverse_start, reverse_search_start, alphabet = nfa
-      [states_args(states), start, search_start, states_args(reverse_states), reverse_start, reverse_search_start,
-       alphabet]
-    end
-
-    def absences_args(absences)
-      flags_and_starts, forward_states, backward_states, alphabet = absences
-      [flags_and_starts.flatten, states_args(forward_states), states_args(backward_states), alphabet]
-    end
-
-    def states_args(states) = states.flat_map(&:itself)
-
     def upgrade_options(settings)
       options = { upgrade_len: C::DEFAULT_UPGRADE_LEN, upgrade_ticks: C::DEFAULT_UPGRADE_TICKS }.merge(@match_options.slice(:upgrade_len, :upgrade_ticks))
       options.merge(settings.slice(:upgrade_len, :upgrade_ticks))
@@ -182,15 +168,6 @@ module Naraku
 
     # The matchings upgrade the fast compile from the start.
     def upgrades_at_start?(settings) = upgrade_options(settings).value?(0)
-
-    def program_settings(settings)
-      limits = @match_limits.to_h { |field, host| [field, [host, settings[field]].compact.min] }
-      options = { memo_table: :auto }.merge(@match_options)
-      options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
-      options.merge!(upgrade_options(settings))
-      { pattern_limits: @result.limits, match_limits: MatchLimits.new(**limits), match_options: options,
-        no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
-    end
 
     class PatternError < StandardError # :nodoc:
       attr_reader :code, :offset, :length

@@ -240,7 +240,7 @@ void ink_automaton_init(
   ink_usize_array_fill(compiler, arena, &self->visits, ir->blocks.len, 0);
   self->visit = 0;
   self->skipped_states = 0;
-  ink_u32_array_optional_array_fill(compiler, arena, &self->decoded, ir->strs->len, NULL);
+  ink_u32_array_optional_array_fill(compiler, arena, &self->decoded, ir->strs.len, NULL);
 }
 
 /**
@@ -707,7 +707,7 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
       case INK_IR_TERM_REPEAT:
       {
         size_t repeat = term.as.repeat.repeat;
-        if (self->ir->repeats->items[repeat].checks_empty && self->ir->repeat_sets_groups.items[repeat]) {
+        if (self->ir->repeats.items[repeat].checks_empty && self->ir->repeat_sets_groups.items[repeat]) {
           ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
         }
         ink_usize_array_push(compiler, scratch, queue, term.as.repeat.body);
@@ -954,7 +954,7 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
       .body_state = SIZE_MAX,
     }
   );
-  self->repeat_regions = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats->len, SIZE_MAX);
+  self->repeat_regions = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats.len, SIZE_MAX);
   for (size_t i = 0; i < self->ir->regions.len; i++) {
     ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
@@ -1289,13 +1289,13 @@ static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertio
 static ink_u32_array_t*
 ink_automaton_str_codes(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t str) {
   if (str >= self->decoded.len) {
-    return ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
+    return ink_automaton_decode(compiler, arena, self, self->ir->strs.items[str]);
   }
   ink_u32_array_t* cached = self->decoded.items[str];
   if (cached != NULL) {
     return cached;
   }
-  ink_u32_array_t* codes = ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
+  ink_u32_array_t* codes = ink_automaton_decode(compiler, arena, self, self->ir->strs.items[str]);
   self->decoded.items[str] = codes;
   return codes;
 }
@@ -1335,7 +1335,7 @@ static size_t ink_automaton_emit_fold(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   size_t returned = 0;
-  ink_u32_array_t* codes = self->ir->fold_strs->items[fold_str];
+  ink_u32_array_t* codes = self->ir->fold_strs.items[fold_str];
   ink_ir_case_folding_t case_folding = ink_ir_case_fold_of(self->ir, fold);
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
@@ -1531,7 +1531,7 @@ static size_t ink_automaton_head_state(
   if (term.tag != INK_IR_TERM_REPEAT) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[term.as.repeat.repeat];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   if (max == UINT64_MAX && k > min) {
@@ -1579,7 +1579,7 @@ static size_t ink_automaton_next_head_state(
   if (term.tag != INK_IR_TERM_REPEAT) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[term.as.repeat.repeat];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool both = max == UINT64_MAX;
@@ -1623,7 +1623,7 @@ static size_t ink_automaton_new_head_state(
   size_t ctx,
   size_t k
 ) {
-  ink_ir_repetition_t repetition = self->ir->repeats->items[repeat];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[repeat];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool checks_empty = repetition.checks_empty;
@@ -1700,7 +1700,7 @@ static size_t ink_automaton_repeat_end(
   if (ctx == 0 || self->contexts->items[ctx].repeat != repeat) {
     ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
-  ink_ir_repetition_t repetition = self->ir->repeats->items[repeat];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[repeat];
   uint32_t min = repetition.min;
   bool checks_empty = repetition.checks_empty;
   ink_automaton_context_t context = self->contexts->items[ctx];

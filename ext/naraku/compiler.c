@@ -1136,23 +1136,23 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     };
     rb_ary_push(regions, rb_ary_new_from_values(3, values));
   }
-  VALUE strs = rb_ary_new_capa((long)ir->strs->len);
-  for (size_t i = 0; i < ir->strs->len; i++) {
-    rb_ary_push(strs, bytes_to_ruby(ir->strs->items[i]));
+  VALUE strs = rb_ary_new_capa((long)ir->strs.len);
+  for (size_t i = 0; i < ir->strs.len; i++) {
+    rb_ary_push(strs, bytes_to_ruby(ir->strs.items[i]));
   }
-  VALUE folds = rb_ary_new_capa((long)ir->folds->len);
-  for (size_t i = 0; i < ir->folds->len; i++) {
-    const ink_ir_fold_t* fold = &ir->folds->items[i];
+  VALUE folds = rb_ary_new_capa((long)ir->folds.len);
+  for (size_t i = 0; i < ir->folds.len; i++) {
+    const ink_ir_fold_t* fold = &ir->folds.items[i];
     VALUE values[] = {INT2FIX(fold->charset_mode), INT2FIX(fold->kind), INT2FIX(fold->locale)};
     rb_ary_push(folds, rb_ary_new_from_values(3, values));
   }
-  VALUE sets = rb_ary_new_capa((long)ir->sets->len);
-  for (size_t i = 0; i < ir->sets->len; i++) {
-    rb_ary_push(sets, ranges_to_ruby(ir->sets->items[i]));
+  VALUE sets = rb_ary_new_capa((long)ir->sets.len);
+  for (size_t i = 0; i < ir->sets.len; i++) {
+    rb_ary_push(sets, ranges_to_ruby(ir->sets.items[i]));
   }
-  VALUE repeats = rb_ary_new_capa((long)ir->repeats->len);
-  for (size_t i = 0; i < ir->repeats->len; i++) {
-    const ink_ir_repetition_t* repeat = &ir->repeats->items[i];
+  VALUE repeats = rb_ary_new_capa((long)ir->repeats.len);
+  for (size_t i = 0; i < ir->repeats.len; i++) {
+    const ink_ir_repetition_t* repeat = &ir->repeats.items[i];
     VALUE max = repeat->max == UINT64_MAX ? Qnil : ULL2NUM(repeat->max);
     VALUE values[] = {UINT2NUM(repeat->min), max, NK_RBOOL(repeat->checks_empty)};
     rb_ary_push(repeats, rb_ary_new_from_values(3, values));
@@ -1163,13 +1163,13 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     VALUE values[] = {NK_RBOOL(look->positive), NK_RBOOL(look->sets_groups), NK_RBOOL(look->backward)};
     rb_ary_push(looks, rb_ary_new_from_values(3, values));
   }
-  VALUE fold_strs = rb_ary_new_capa((long)ir->fold_strs->len);
-  for (size_t i = 0; i < ir->fold_strs->len; i++) {
-    rb_ary_push(fold_strs, codes_to_ruby(ir->fold_strs->items[i]));
+  VALUE fold_strs = rb_ary_new_capa((long)ir->fold_strs.len);
+  for (size_t i = 0; i < ir->fold_strs.len; i++) {
+    rb_ary_push(fold_strs, codes_to_ruby(ir->fold_strs.items[i]));
   }
-  VALUE group_lists = rb_ary_new_capa((long)ir->group_lists->len);
-  for (size_t i = 0; i < ir->group_lists->len; i++) {
-    rb_ary_push(group_lists, codes_to_ruby(ir->group_lists->items[i]));
+  VALUE group_lists = rb_ary_new_capa((long)ir->group_lists.len);
+  for (size_t i = 0; i < ir->group_lists.len; i++) {
+    rb_ary_push(group_lists, codes_to_ruby(ir->group_lists.items[i]));
   }
   VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets.len);
   for (size_t i = 0; i < ir->builtin_sets.len; i++) {
@@ -1386,10 +1386,10 @@ static VALUE alphabet_body(VALUE arg) {
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir);
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
-    ink_range_array_array_push(compiler, arena, ir.sets, ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i)));
+    ink_range_array_array_push(compiler, arena, &ir.sets, ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i)));
   }
   for (long i = 0; i < RARRAY_LEN(strs); i++) {
-    ink_u8_array_array_push(compiler, arena, ir.strs, bytes_from_ruby(compiler, arena, rb_ary_entry(strs, i)));
+    ink_u8_array_array_push(compiler, arena, &ir.strs, bytes_from_ruby(compiler, arena, rb_ary_entry(strs, i)));
   }
   ink_alphabet_nfa_state_array_t* states = ink_alphabet_nfa_state_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(states_ary); i++) {
@@ -1475,8 +1475,8 @@ static VALUE first_bytes_body(VALUE arg) {
     rb_ary_push(after_ops, ary);
     rb_ary_push(backward, NK_RBOOL(ink_first_bytes_backward(&ir, i)));
   }
-  VALUE peeks = rb_ary_new_capa((long)ir.strs->len);
-  for (size_t i = 0; i < ir.strs->len; i++) {
+  VALUE peeks = rb_ary_new_capa((long)ir.strs.len);
+  for (size_t i = 0; i < ir.strs.len; i++) {
     ink_first_bytes_byte_set_t bits = ink_first_bytes_peek_bits(compiler, arena, &first_bytes, i);
     rb_ary_push(peeks, byte_set_to_ruby(bits));
   }
@@ -1511,7 +1511,7 @@ static VALUE fold_options_to_ruby(
   size_t fold_str,
   size_t fold
 ) {
-  size_t len = lengths->ir->fold_strs->items[fold_str]->len;
+  size_t len = lengths->ir->fold_strs.items[fold_str]->len;
   VALUE codes = rb_ary_new_capa((long)len);
   for (size_t i = 0; i < len; i++) {
     ink_lengths_fold_option_array_t* options = ink_lengths_fold_options(compiler, arena, lengths, fold_str, fold, i);
@@ -1680,7 +1680,7 @@ static VALUE memo_locations_body(VALUE arg) {
       memo_deps_to_ruby(location.deps),
       optional_size_to_ruby(location.look),
       NK_RBOOL(location.captures),
-      ULL2NUM(ink_memo_locations_keys(location.deps, location.look, ir.repeats)),
+      ULL2NUM(ink_memo_locations_keys(location.deps, location.look, &ir.repeats)),
     };
     rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
@@ -1759,9 +1759,9 @@ static VALUE prefilter_body(VALUE arg) {
     UINT2NUM(fields.max_to_end),
     UINT2NUM(fields.max_reach),
   };
-  VALUE strs = rb_ary_new_capa((long)ir.strs->len);
-  for (size_t i = 0; i < ir.strs->len; i++) {
-    rb_ary_push(strs, bytes_to_ruby(ir.strs->items[i]));
+  VALUE strs = rb_ary_new_capa((long)ir.strs.len);
+  for (size_t i = 0; i < ir.strs.len; i++) {
+    rb_ary_push(strs, bytes_to_ruby(ir.strs.items[i]));
   }
   VALUE result[] = {rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values), strs};
   return rb_ary_new_from_values((long)(sizeof(result) / sizeof(result[0])), result);
@@ -1959,6 +1959,350 @@ static VALUE c_internal_onepass_program(
   return with_parse_result(result, onepass_program_parsed, (VALUE)&call);
 }
 
+// ----------------------------------------------------------------------------
+// The program of a lowering in Ruby
+// ----------------------------------------------------------------------------
+
+static void* lowered_room(VALUE keep, size_t n, size_t size) {
+  VALUE buf = rb_str_new(NULL, (long)(n > 0 ? n * size : 1));
+  rb_ary_push(keep, buf);
+  return RSTRING_PTR(buf);
+}
+
+static uint64_t u64_or_max(VALUE value) {
+  return NIL_P(value) ? UINT64_MAX : NUM2ULL(value);
+}
+
+static ink_u32_array_t* u32_arrays_from_ruby(VALUE ary, VALUE keep, ink_u32_array_t*** out_items) {
+  size_t n = array_len(ary);
+  ink_u32_array_t* arrays = lowered_room(keep, n, sizeof(ink_u32_array_t));
+  ink_u32_array_t** items = lowered_room(keep, n, sizeof(ink_u32_array_t*));
+  for (size_t i = 0; i < n; i++) {
+    VALUE codes = rb_ary_entry(ary, (long)i);
+    size_t len = array_len(codes);
+    uint32_t* buf = lowered_room(keep, len, sizeof(uint32_t));
+    u32s_from_ruby(codes, buf);
+    arrays[i] = (ink_u32_array_t){.items = buf, .len = len, .cap = len};
+    items[i] = &arrays[i];
+  }
+  *out_items = items;
+  return arrays;
+}
+
+static ink_alphabet_nfa_state_array_t* states_from_ruby(VALUE ary, VALUE keep) {
+  size_t n = array_len(ary);
+  ink_alphabet_nfa_state_t* states = lowered_room(keep, n, sizeof(ink_alphabet_nfa_state_t));
+  for (size_t i = 0; i < n; i++) {
+    VALUE state = rb_ary_entry(ary, (long)i);
+    states[i] = (ink_alphabet_nfa_state_t){
+      .op = (ink_nfa_op_t)NUM2UINT(rb_ary_entry(state, 0)),
+      .arg = NUM2UINT(rb_ary_entry(state, 1)),
+      .next = NUM2UINT(rb_ary_entry(state, 2)),
+    };
+  }
+  ink_alphabet_nfa_state_array_t* array = lowered_room(keep, 1, sizeof(ink_alphabet_nfa_state_array_t));
+  *array = (ink_alphabet_nfa_state_array_t){.items = states, .len = n, .cap = n};
+  return array;
+}
+
+static ink_alphabet_classes_optional_t classes_from_ruby(VALUE value, VALUE keep) {
+  if (NIL_P(value)) {
+    return (ink_alphabet_classes_optional_t){.present = false};
+  }
+  VALUE ranges = rb_ary_entry(value, 4);
+  size_t n = array_len(ranges);
+  ink_u32_array_t* array = lowered_room(keep, 1, sizeof(ink_u32_array_t));
+  uint32_t* items = lowered_room(keep, n, sizeof(uint32_t));
+  u32s_from_ruby(ranges, items);
+  *array = (ink_u32_array_t){.items = items, .len = n, .cap = n};
+  return (ink_alphabet_classes_optional_t){
+    .present = true,
+    .value = {
+      .num_classes = NUM2UINT(rb_ary_entry(value, 0)),
+      .invalid = NUM2UINT(rb_ary_entry(value, 1)),
+      .end = NUM2UINT(rb_ary_entry(value, 2)),
+      .final_newline = NUM2UINT(rb_ary_entry(value, 3)),
+      .ranges = array,
+    },
+  };
+}
+
+static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
+  VALUE strs = field(ir, "strs");
+  size_t num_strs = array_len(strs);
+  ink_u8_array_t* str_arrays = lowered_room(keep, num_strs, sizeof(ink_u8_array_t));
+  ink_u8_array_t** str_items = lowered_room(keep, num_strs, sizeof(ink_u8_array_t*));
+  for (size_t i = 0; i < num_strs; i++) {
+    VALUE str = rb_ary_entry(strs, (long)i);
+    StringValue(str);
+    size_t len = (size_t)RSTRING_LEN(str);
+    str_arrays[i] = (ink_u8_array_t){.items = (uint8_t*)RSTRING_PTR(str), .len = len, .cap = len};
+    str_items[i] = &str_arrays[i];
+  }
+  out->strs = (ink_u8_array_array_t){.items = str_items, .len = num_strs, .cap = num_strs};
+
+  ink_u32_array_t** fold_str_items;
+  VALUE fold_strs = field(ir, "fold_strs");
+  u32_arrays_from_ruby(fold_strs, keep, &fold_str_items);
+  out->fold_strs =
+    (ink_u32_array_array_t){.items = fold_str_items, .len = array_len(fold_strs), .cap = array_len(fold_strs)};
+  ink_u32_array_t** group_list_items;
+  VALUE group_lists = field(ir, "group_lists");
+  u32_arrays_from_ruby(group_lists, keep, &group_list_items);
+  out->group_lists =
+    (ink_u32_array_array_t){.items = group_list_items, .len = array_len(group_lists), .cap = array_len(group_lists)};
+
+  VALUE folds = field(ir, "folds");
+  size_t num_folds = array_len(folds);
+  ink_ir_fold_t* fold_items = lowered_room(keep, num_folds, sizeof(ink_ir_fold_t));
+  for (size_t i = 0; i < num_folds; i++) {
+    VALUE fold = rb_ary_entry(folds, (long)i);
+    fold_items[i] = (ink_ir_fold_t){
+      .charset_mode = (nk_charset_mode_t)NUM2INT(rb_ary_entry(fold, 0)),
+      .kind = (nk_case_fold_kind_t)NUM2INT(rb_ary_entry(fold, 1)),
+      .locale = (nk_case_fold_locale_t)NUM2INT(rb_ary_entry(fold, 2)),
+    };
+  }
+  out->folds = (ink_ir_fold_array_t){.items = fold_items, .len = num_folds, .cap = num_folds};
+
+  VALUE sets = field(ir, "sets");
+  size_t num_sets = array_len(sets);
+  ink_range_array_t* set_arrays = lowered_room(keep, num_sets, sizeof(ink_range_array_t));
+  ink_range_array_t** set_items = lowered_room(keep, num_sets, sizeof(ink_range_array_t*));
+  for (size_t i = 0; i < num_sets; i++) {
+    VALUE ranges = rb_ary_entry(sets, (long)i);
+    size_t n = array_len(ranges);
+    nk_range_t* items = lowered_room(keep, n, sizeof(nk_range_t));
+    for (size_t k = 0; k < n; k++) {
+      VALUE range = rb_ary_entry(ranges, (long)k);
+      items[k] = (nk_range_t){
+        .first = NUM2UINT(rb_funcall(range, rb_intern("first"), 0)),
+        .last = NUM2UINT(rb_funcall(range, rb_intern("last"), 0)),
+      };
+    }
+    set_arrays[i] = (ink_range_array_t){.items = items, .len = n, .cap = n};
+    set_items[i] = &set_arrays[i];
+  }
+  out->sets = (ink_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
+
+  VALUE repeats = field(ir, "repeats");
+  size_t num_repeats = array_len(repeats);
+  ink_ir_repetition_t* repeat_items = lowered_room(keep, num_repeats, sizeof(ink_ir_repetition_t));
+  for (size_t i = 0; i < num_repeats; i++) {
+    VALUE repeat = rb_ary_entry(repeats, (long)i);
+    repeat_items[i] = (ink_ir_repetition_t){
+      .min = NUM2UINT(rb_ary_entry(repeat, 0)),
+      .max = u64_or_max(rb_ary_entry(repeat, 1)),
+      .checks_empty = RTEST(rb_ary_entry(repeat, 2)),
+    };
+  }
+  out->repeats = (ink_ir_repetition_array_t){.items = repeat_items, .len = num_repeats, .cap = num_repeats};
+  out->num_atomics = NUM2SIZET(field(ir, "num_atomics"));
+  out->num_looks = NUM2SIZET(field(ir, "num_looks"));
+  out->num_shortest_matches = NUM2SIZET(field(ir, "num_shortest_matches"));
+  out->num_captures = NUM2UINT(field(ir, "num_captures"));
+}
+
+static ink_usize_array_t usizes_from_ruby(VALUE ary, VALUE keep) {
+  size_t n = array_len(ary);
+  size_t* items = lowered_room(keep, n, sizeof(size_t));
+  for (size_t i = 0; i < n; i++) {
+    items[i] = NUM2SIZET(rb_ary_entry(ary, (long)i));
+  }
+  return (ink_usize_array_t){.items = items, .len = n, .cap = n};
+}
+
+static ink_prefilter_fields_t prefilter_fields_from_ruby(VALUE fields) {
+  return (ink_prefilter_fields_t){
+    .kind = NUM2UINT(rb_ary_entry(fields, 0)),
+    .str = NUM2UINT(rb_ary_entry(fields, 1)),
+    .offset = NUM2UINT(rb_ary_entry(fields, 2)),
+    .offset2 = NUM2UINT(rb_ary_entry(fields, 3)),
+    .min_distance = NUM2UINT(rb_ary_entry(fields, 4)),
+    .max_distance = NUM2UINT(rb_ary_entry(fields, 5)),
+    .flags = (ink_prefilter_flag_t)NUM2UINT(rb_ary_entry(fields, 6)),
+    .head = NUM2UINT(rb_ary_entry(fields, 7)),
+    .min_len = NUM2UINT(rb_ary_entry(fields, 8)),
+    .max_to_end = NUM2UINT(rb_ary_entry(fields, 9)),
+    .max_reach = NUM2UINT(rb_ary_entry(fields, 10)),
+  };
+}
+
+static ink_lowering_memoization_t memo_from_ruby(VALUE memo, VALUE keep) {
+  VALUE locations = rb_ary_entry(memo, 0);
+  size_t num_locations = array_len(locations);
+  ink_lowering_memo_location_array_t* location_array =
+    lowered_room(keep, 1, sizeof(ink_lowering_memo_location_array_t));
+  ink_lowering_memo_location_t* location_items =
+    lowered_room(keep, num_locations, sizeof(ink_lowering_memo_location_t));
+  for (size_t i = 0; i < num_locations; i++) {
+    VALUE location = rb_ary_entry(locations, (long)i);
+    VALUE look_end = rb_ary_entry(location, 2);
+    location_items[i] = (ink_lowering_memo_location_t){
+      .dep_begin = NUM2SIZET(rb_ary_entry(location, 0)),
+      .num_deps = NUM2SIZET(rb_ary_entry(location, 1)),
+      .look_end = NIL_P(look_end) ? SIZE_MAX : NUM2SIZET(look_end),
+      .captures = RTEST(rb_ary_entry(location, 3)),
+    };
+  }
+  *location_array =
+    (ink_lowering_memo_location_array_t){.items = location_items, .len = num_locations, .cap = num_locations};
+  VALUE deps = rb_ary_entry(memo, 1);
+  size_t num_deps = array_len(deps);
+  ink_memo_locations_dep_array_t* dep_array = lowered_room(keep, 1, sizeof(ink_memo_locations_dep_array_t));
+  ink_memo_locations_dep_t* dep_items = lowered_room(keep, num_deps, sizeof(ink_memo_locations_dep_t));
+  for (size_t i = 0; i < num_deps; i++) {
+    VALUE dep = rb_ary_entry(deps, (long)i);
+    dep_items[i] = (ink_memo_locations_dep_t){
+      .kind = NUM2UINT(rb_ary_entry(dep, 0)),
+      .index = NUM2SIZET(rb_ary_entry(dep, 1)),
+      .radix = NUM2ULL(rb_ary_entry(dep, 2)),
+    };
+  }
+  *dep_array = (ink_memo_locations_dep_array_t){.items = dep_items, .len = num_deps, .cap = num_deps};
+  return (ink_lowering_memoization_t){
+    .locations = location_array,
+    .deps = dep_array,
+    .linear = RTEST(rb_ary_entry(memo, 2)),
+  };
+}
+
+static ink_automaton_nfa_optional_t nfa_from_ruby(VALUE nfa, VALUE keep) {
+  if (NIL_P(nfa)) {
+    return (ink_automaton_nfa_optional_t){.present = false};
+  }
+  return (ink_automaton_nfa_optional_t){
+    .present = true,
+    .value = {
+      .states = states_from_ruby(rb_ary_entry(nfa, 0), keep),
+      .start = NUM2UINT(rb_ary_entry(nfa, 1)),
+      .search_start = NUM2UINT(rb_ary_entry(nfa, 2)),
+      .reverse_states = states_from_ruby(rb_ary_entry(nfa, 3), keep),
+      .reverse_start = NUM2UINT(rb_ary_entry(nfa, 4)),
+      .reverse_search_start = NUM2UINT(rb_ary_entry(nfa, 5)),
+      .alphabet = classes_from_ruby(rb_ary_entry(nfa, 6), keep),
+    },
+  };
+}
+
+static ink_automaton_absences_optional_t absences_from_ruby(VALUE absences, VALUE keep) {
+  if (NIL_P(absences)) {
+    return (ink_automaton_absences_optional_t){.present = false};
+  }
+  VALUE list = rb_ary_entry(absences, 0);
+  size_t n = array_len(list);
+  ink_automaton_absence_array_t* array = lowered_room(keep, 1, sizeof(ink_automaton_absence_array_t));
+  ink_automaton_absence_t* items = lowered_room(keep, n, sizeof(ink_automaton_absence_t));
+  for (size_t i = 0; i < n; i++) {
+    VALUE absence = rb_ary_entry(list, (long)i);
+    items[i] = (ink_automaton_absence_t){
+      .flags = (ink_absence_flag_t)NUM2UINT(rb_ary_entry(absence, 0)),
+      .search = NUM2UINT(rb_ary_entry(absence, 1)),
+      .reverse = NUM2UINT(rb_ary_entry(absence, 2)),
+    };
+  }
+  *array = (ink_automaton_absence_array_t){.items = items, .len = n, .cap = n};
+  return (ink_automaton_absences_optional_t){
+    .present = true,
+    .value = {
+      .absences = array,
+      .forward_states = states_from_ruby(rb_ary_entry(absences, 1), keep),
+      .backward_states = states_from_ruby(rb_ary_entry(absences, 2), keep),
+      .alphabet = classes_from_ruby(rb_ary_entry(absences, 3), keep),
+    },
+  };
+}
+
+typedef struct {
+  compile_call_t compile;
+  VALUE lowering;
+  VALUE words;
+  bool tree;
+  bool no_backtrack;
+} lowered_call_t;
+
+static VALUE lowered_program_parsed(const nk_parse_result_t* result, VALUE arg) {
+  lowered_call_t* call = (lowered_call_t*)arg;
+  const nk_encoding_t* enc = naraku_encoding_get(call->compile.parsed.call.args[0]);
+  VALUE keep = rb_ary_new();
+  VALUE lowering = call->lowering;
+  ink_ir_t ir = {0};
+  ir_from_ruby(field(lowering, "ir"), keep, &ir);
+  size_t num_units = NUM2SIZET(field(lowering, "num_units"));
+  if (num_units == 0 || 2 * num_units > array_len(call->words)) {
+    rb_raise(rb_eArgError, "the words are fewer than the units");
+  }
+  ink_usize_array_t repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep);
+  size_t num_places = NUM2SIZET(field(lowering, "num_places"));
+  ink_prefilter_fields_t prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter"));
+  ink_lowering_t ir_lowering = {0};
+  ink_tree_lowering_t tree_lowering = {0};
+  if (call->tree) {
+    tree_lowering = (ink_tree_lowering_t){
+      .ir = &ir,
+      .num_units = num_units,
+      .repeat_exits = repeat_exits,
+      .num_places = num_places,
+      .prefilter = prefilter,
+    };
+  } else {
+    ir_lowering = (ink_lowering_t){
+      .ir = &ir,
+      .repeat_exits = repeat_exits,
+      .num_units = num_units,
+      .num_places = num_places,
+      .memo = memo_from_ruby(field(lowering, "memo"), keep),
+      .memo_backward = RTEST(field(lowering, "memo_backward")),
+      .prefilter = prefilter,
+      .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
+      .absences = absences_from_ruby(field(lowering, "absences"), keep),
+    };
+  }
+  size_t block_size = num_units * sizeof(ink_insn_t);
+  uint8_t* block = NARAKU_XMALLOC(block_size);
+  if (block == NULL) {
+    naraku_c_check_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  // The words are the integers of 32 bits that the lowering wrote.
+  for (size_t i = 0; i < 2 * num_units; i++) {
+    ((uint32_t*)(void*)block)[i] = (uint32_t)NUM2ULL(rb_ary_entry(call->words, (long)i));
+  }
+  nk_program_t* prog;
+  const ink_compile_options_t* options = &call->compile.options;
+  nk_error_t err =
+    call->tree
+      ? ink_program_of_tree_lowering(result, enc, options, block, block_size, &tree_lowering, &prog)
+      : ink_program_of_lowering(result, enc, options, call->no_backtrack, block, block_size, &ir_lowering, &prog);
+  RB_GC_GUARD(keep);
+  naraku_c_check_error(err);
+  naraku_internal_program_set(call->compile.program, prog);
+  return Qnil;
+}
+
+// `lowering` is a `Lowering`, or a `TreeLowering` if `tree`, that has written
+// its instructions in `words`.
+static VALUE c_internal_lowered_program(
+  VALUE self,
+  VALUE result,
+  VALUE enc,
+  VALUE options,
+  VALUE no_backtrack,
+  VALUE tree,
+  VALUE lowering,
+  VALUE words,
+  VALUE program
+) {
+  lowered_call_t call = {
+    .compile = {.parsed = {.call = {.args = {enc}}}, .program = program},
+    .lowering = lowering,
+    .words = words,
+    .tree = RTEST(tree),
+    .no_backtrack = RTEST(no_backtrack),
+  };
+  compile_options_get(options, &call.compile);
+  return with_parse_result(result, lowered_program_parsed, (VALUE)&call);
+}
+
 static VALUE c_internal_names_prop(VALUE self, VALUE enc, VALUE query) {
   return names(enc, ID2SYM(rb_intern("prop")), query);
 }
@@ -2062,4 +2406,5 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
   rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
   rb_define_module_function(mInternal, "onepass_program", c_internal_onepass_program, 6);
+  rb_define_module_function(mInternal, "lowered_program", c_internal_lowered_program, 8);
 }

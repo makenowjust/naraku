@@ -226,7 +226,7 @@ void ink_memo_locations_add_ways_out(ink_ir_t* ir, ink_ir_term_t term, ink_usize
     }
     case INK_IR_TERM_REPEAT:
     {
-      ink_ir_repetition_t repetition = ir->repeats->items[term.as.repeat.repeat];
+      ink_ir_repetition_t repetition = ir->repeats.items[term.as.repeat.repeat];
       uint32_t min = repetition.min;
       uint64_t max = repetition.max;
       INK_ASSERT(incoming->items[term.as.repeat.body] <= SIZE_MAX - 1);
@@ -242,7 +242,7 @@ void ink_memo_locations_add_ways_out(ink_ir_t* ir, ink_ir_term_t term, ink_usize
     case INK_IR_TERM_REPEAT_END:
       INK_ASSERT(incoming->items[term.as.repeat_end.head] <= SIZE_MAX - 1);
       incoming->items[term.as.repeat_end.head] = incoming->items[term.as.repeat_end.head] + 1;
-      if (ir->repeats->items[term.as.repeat_end.repeat].checks_empty) {
+      if (ir->repeats.items[term.as.repeat_end.repeat].checks_empty) {
         INK_ASSERT(incoming->items[term.as.repeat_end.exit] <= SIZE_MAX - 1);
         incoming->items[term.as.repeat_end.exit] = incoming->items[term.as.repeat_end.exit] + 1;
       }
@@ -286,7 +286,7 @@ bool ink_memo_locations_fixed_head(ink_ir_t* ir, ink_ir_term_t term) {
   if (term.tag != INK_IR_TERM_REPEAT) {
     return false;
   }
-  ink_ir_repetition_t repetition = ir->repeats->items[term.as.repeat.repeat];
+  ink_ir_repetition_t repetition = ir->repeats.items[term.as.repeat.repeat];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   return max != UINT64_MAX && (uint32_t)max == min;
@@ -513,7 +513,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     if (both) {
       ink_memo_locations_count_left(self, deps, head);
     }
-    if (ink_memo_locations_keys(deps, look, self->ir->repeats) > INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION) {
+    if (ink_memo_locations_keys(deps, look, &self->ir->repeats) > INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION) {
       continue;
     }
     for (size_t k = 0; k < groups->len; k++) {
@@ -663,7 +663,7 @@ ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink
       switch (op.tag) {
         case INK_IR_OP_BACK_REF:
         {
-          ink_u32_array_t* array = self->ir->group_lists->items[op.as.back_ref.groups];
+          ink_u32_array_t* array = self->ir->group_lists.items[op.as.back_ref.groups];
           for (size_t k = 0; k < array->len; k++) {
             uint32_t item = array->items[k];
             ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
@@ -672,7 +672,7 @@ ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink
         }
         case INK_IR_OP_BACK_REF_BACK:
         {
-          ink_u32_array_t* array_2 = self->ir->group_lists->items[op.as.back_ref_back.groups];
+          ink_u32_array_t* array_2 = self->ir->group_lists.items[op.as.back_ref_back.groups];
           for (size_t k = 0; k < array_2->len; k++) {
             uint32_t item = array_2->items[k];
             ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
@@ -681,7 +681,7 @@ ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink
         }
         case INK_IR_OP_BACK_REF_FOLD:
         {
-          ink_u32_array_t* array_3 = self->ir->group_lists->items[op.as.back_ref_fold.groups];
+          ink_u32_array_t* array_3 = self->ir->group_lists.items[op.as.back_ref_fold.groups];
           for (size_t k = 0; k < array_3->len; k++) {
             uint32_t item = array_3->items[k];
             ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
@@ -690,7 +690,7 @@ ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink
         }
         case INK_IR_OP_BACK_REF_FOLD_BACK:
         {
-          ink_u32_array_t* array_4 = self->ir->group_lists->items[op.as.back_ref_fold_back.groups];
+          ink_u32_array_t* array_4 = self->ir->group_lists.items[op.as.back_ref_fold_back.groups];
           for (size_t k = 0; k < array_4->len; k++) {
             uint32_t item = array_4->items[k];
             ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
@@ -724,7 +724,7 @@ ink_memo_locations_groups_tested(ink_compiler_t* compiler, ink_arena_t* arena, i
 static ink_memo_locations_group_word_array_array_t*
 ink_memo_locations_sets_compared(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
   ink_memo_locations_group_word_array_array_t* sets =
-    ink_memo_locations_group_word_array_array_new_sized(compiler, arena, self->ir->repeats->len);
+    ink_memo_locations_group_word_array_array_new_sized(compiler, arena, self->ir->repeats.len);
   for (size_t i = 0; i < sets->len; i++) {
     ink_memo_locations_group_word_array_t* no_groups = ink_memo_locations_no_groups(compiler, arena);
     sets->items[i] = no_groups;
@@ -786,7 +786,7 @@ static ink_u32_array_array_t* ink_memo_locations_groups_compared(
  * unchecked.
  */
 static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, size_t k) {
-  ink_ir_repetition_t repetition = self->ir->repeats->items[k];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[k];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool checks_empty = repetition.checks_empty;
@@ -1016,7 +1016,7 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_usize_array_t* atomics = ink_usize_array_new(compiler, scratch);
   if (head != SIZE_MAX) {
     ink_memo_locations_add_count_dep(compiler, arena, self, deps, head, true);
-    if (self->ir->repeats->items[head].checks_empty && self->ir->repeat_sets_groups.items[head]) {
+    if (self->ir->repeats.items[head].checks_empty && self->ir->repeat_sets_groups.items[head]) {
       ink_memo_locations_dep_array_room(compiler, arena, deps);
       deps->items[deps->len] =
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = head, .radix = 1};
@@ -1053,7 +1053,7 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
       {
         size_t k = kind.as.repeat_region.repeat;
         ink_memo_locations_add_count_dep(compiler, arena, self, deps, k, false);
-        if (self->ir->repeats->items[k].checks_empty) {
+        if (self->ir->repeats.items[k].checks_empty) {
           uint32_t value = 0;
           if (self->ir->repeat_sets_groups.items[k]) {
             value = INK_MEMO_LOCATIONS_EMPTY_SKIP;
@@ -1117,7 +1117,7 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
     if (kind != INK_MEMO_LOCATIONS_COUNT) {
       continue;
     }
-    ink_ir_repetition_t repetition = self->ir->repeats->items[k];
+    ink_ir_repetition_t repetition = self->ir->repeats.items[k];
     uint32_t min = repetition.min;
     uint64_t max = repetition.max;
     if (!(max != UINT64_MAX && (uint32_t)max > min)) {
@@ -1177,7 +1177,7 @@ static void ink_memo_locations_add_count_dep(
   size_t k,
   bool head
 ) {
-  ink_ir_repetition_t repetition = self->ir->repeats->items[k];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[k];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   if (max != UINT64_MAX) {

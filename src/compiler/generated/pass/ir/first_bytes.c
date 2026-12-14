@@ -93,7 +93,7 @@ ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
   if (index < self->peeks.len) {
     cached = self->peeks.entries[index].value;
   } else {
-    cached = ink_first_byte_sets_table_bits(self->ir->strs->items[str]);
+    cached = ink_first_byte_sets_table_bits(self->ir->strs.items[str]);
     ink_usize_to_first_bytes_byte_set_map_put_with_hash(compiler, arena, &self->peeks, str, hash, cached);
   }
   return cached;
@@ -218,7 +218,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
 ) {
   switch (op.tag) {
     case INK_IR_OP_STR:
-      return ink_first_byte_sets_str(self->bits, self->ir->strs->items[op.as.str.str]);
+      return ink_first_byte_sets_str(self->bits, self->ir->strs.items[op.as.str.str]);
     case INK_IR_OP_CHAR_SET:
     {
       ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
@@ -227,7 +227,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       if (index < self->sets.len) {
         cached = self->sets.entries[index].value;
       } else {
-        cached = ink_first_byte_sets_set(self->bits, self->ir->sets->items[op.as.char_set.set]);
+        cached = ink_first_byte_sets_set(self->bits, self->ir->sets.items[op.as.char_set.set]);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
@@ -335,7 +335,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
     compiler,
     arena,
     self->bits,
-    self->ir->fold_strs->items[fold_str],
+    self->ir->fold_strs.items[fold_str],
     charset_mode,
     &case_fold
   );

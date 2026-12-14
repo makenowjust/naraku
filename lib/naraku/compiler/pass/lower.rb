@@ -2,8 +2,8 @@
 
 module Naraku
   class Compiler
-    # Lowers the IR to a program of the virtual machine, with the memo
-    # locations of the program.
+    # Lowers the IR to the instructions of a program of the virtual machine,
+    # in the words of the engine, with the memo locations of the program.
     class Lowering # :nodoc:
       # @rbs!
       #   %a{kikyo:c_enum: ink_opcode_t}
@@ -19,10 +19,6 @@ module Naraku
       #               | :look_begin | :look_end | :neg_look_begin | :neg_look_end | :shortest_match_begin
       #               | :shortest_match_from | :shortest_match_end | :before_shortest_match
       #               | :loop_before_shortest_match | :call | :return
-      #
-      #   # Its labels are indices of units of 8 bytes.
-      #   %a{kikyo:fields: op a b c}
-      #   type insn = [opcode, u32, u32, u32]
       #
       #   type label_kind = :block | :stub
       #
@@ -61,8 +57,6 @@ module Naraku
 
       attr_reader :ir #: IR
 
-      attr_reader :insns #: Array[insn]
-
       # 0 for a repetition not laid out.
       attr_reader :repeat_exits #: Array[usize]
 
@@ -71,11 +65,26 @@ module Naraku
       # The memo locations laid out, memoized or not.
       attr_reader :num_places #: usize
 
+      attr_reader :memo #: memoization
+
+      # Whether a memo location is in a lookbehind.
+      attr_reader :memo_backward #: bool
+
+      attr_reader :prefilter #: Prefilter::fields
+
+      attr_reader :nfa #: Automaton::nfa?
+
+      attr_reader :nfa_too_large #: bool
+
+      attr_reader :absences #: Automaton::absences?
+
+      # @rbs @words: Array[u32]
+      # @rbs @last_insn: usize
       # @rbs @optimize: bool
       # @rbs @max_linear_keys: u64
       # @rbs @memo_places: Hash[usize, bool]
       # @rbs @memo_deps: Array[MemoLocations::location?]
-      # @rbs @memo: Array[memoized]
+      # @rbs @memoized: Array[memoized]
       # @rbs @location: usize?
       # @rbs @look_ends: Array[usize?]
       # @rbs @fixups: Array[fixup]
@@ -91,21 +100,30 @@ module Naraku
       # @rbs @position: Array[usize?]
       # @rbs @peek_tables: Hash[peek_ways, usize]
 
+      # `words` has room for `Lowering.units_bound(ir)` units.
+      #
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
-      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
-      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize)
+      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize, Array[u32] words) -> void
+      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize, words)
         @ir = ir
+        @words = words
+        @last_insn = 0
         @optimize = optimize
         @max_linear_keys = max_linear_keys
         @memo_places = memo_places
         @memo_deps = Array.new(ir.blocks.size, nil)
         memo_locations.each { |block, location| @memo_deps[block] = location }
         @first_bytes = first_bytes
-        @memo = []
+        @memoized = []
         @num_places = 0
+        @memo = [[], [], false]
+        @memo_backward = false
+        @prefilter = Prefilter.none
+        @nfa = nil
+        @nfa_too_large = false
+        @absences = nil
         @location = nil
         @look_ends = Array.new(ir.num_looks, nil)
-        @insns = []
         @num_units = 0
         @fixups = []
         @exit_labels = Array.new(ir.repeats.size, nil)
@@ -151,14 +169,14 @@ module Naraku
       # The limit is of the memory: the time for each position is bounded by
       # the iterations of the repetitions as if they were written out.
       #
-      #: () -> memoization
-      def memoization
+      #: (bool backward) -> void
+      def memoize(backward)
         locations = [] #: Array[memo_location]
         deps = [] #: Array[MemoLocations::dep]
         starts = {} #: Hash[Array[MemoLocations::dep], usize]
         keys = 0 #: u64
         linear = linear_constructs?
-        @memo.each do |insn, block|
+        @memoized.each do |insn, block|
           location = @memo_deps[block]
           raise 'a memo location without its dependencies' if location.nil?
 
@@ -172,14 +190,23 @@ module Naraku
           keys += n
           linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
           start = starts[block_deps] ||= add_deps(deps, block_deps)
-          fix(insn, memo_operand(@insns[insn][0]), locations.size)
+          Lowering.put_operand(@words, insn, memo_operand(Lowering.code_at(@words, insn)), locations.size)
           locations << [start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @num_places && keys <= @max_linear_keys
-        @memo.clear
+        @memoized.clear
         @memo_deps.clear
         @look_ends.clear
-        [locations, deps, linear]
+        @memo = [locations, deps, linear]
+        @memo_backward = backward
+      end
+
+      #: (Prefilter::fields prefilter, Automaton::nfa? nfa, bool nfa_too_large, Automaton::absences? absences) -> void
+      def add_automata(prefilter, nfa, nfa_too_large, absences)
+        @prefilter = prefilter
+        @nfa = nfa
+        @nfa_too_large = nfa_too_large
+        @absences = absences
       end
 
       # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
@@ -209,6 +236,56 @@ module Naraku
         else 1
         end
       end
+
+      # The most units that `lower_program` writes for `ir`: a MEMO and two
+      # units for each operation of a block, and its terminator, of at most
+      # three units, or a choice of two units for each of its branches.
+      #
+      #: %a{kikyo:noarena} (IR ir) -> usize
+      def self.units_bound(ir)
+        n = 0 #: usize
+        ir.blocks.each do |block|
+          term = block.term
+          branches = term.is_a?(IR::Split) ? term.blocks.size : 0
+          n += 1 + (2 * block.ops.size) + [3, 2 * branches].max
+        end
+        n
+      end
+
+      # Writes the instruction at the unit `unit` of `words`.
+      #
+      #: %a{kikyo:noarena} (Array[u32] words, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
+      def self.put_insn(words, unit, op, a, b, c)
+        code = Internal.insn_code(op)
+        at = 2 * unit
+        words[at] = code
+        words[at + 1] = 0
+        if units(op) == 2
+          words[at + 2] = 0
+          words[at + 3] = 0
+        end
+        n = Internal.insn_num_operands(code)
+        put_operand(words, unit, 0, a) if n.positive?
+        put_operand(words, unit, 1, b) if n > 1
+        put_operand(words, unit, 2, c) if n > 2
+      end
+
+      # The operand `i` of the instruction at `unit` is `value`; a value above
+      # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
+      #
+      #: %a{kikyo:noarena} (Array[u32] words, usize unit, usize i, u32 value) -> void
+      def self.put_operand(words, unit, i, value)
+        base = 2 * unit
+        slot = Internal.insn_operand_slot(words[base] & 0xFF, i)
+        if slot.zero?
+          words[base] = (words[base] & 0xFF) | ((value & NO_MEMO) << 8)
+        else
+          words[base + slot] = value
+        end
+      end
+
+      #: %a{kikyo:noarena} (Array[u32] words, usize unit) -> u32
+      def self.code_at(words, unit) = words[2 * unit] & 0xFF
 
       private
 
@@ -657,7 +734,7 @@ module Naraku
         @location = nil
         return false if location.nil? || @memo_deps[location].nil?
 
-        @memo << [@insns.size, location]
+        @memoized << [@num_units, location]
         true
       end
 
@@ -685,32 +762,28 @@ module Naraku
 
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        @insns << [op, a, b, c]
+        Lowering.put_insn(@words, @num_units, op, a, b, c)
+        @last_insn = @num_units
         @num_units += Lowering.units(op)
       end
 
-      #: (opcode op) -> usize
-      def memo_operand(op)
-        case op
-        when :memo then 1
-        when :repeat_greedy, :repeat_lazy then 2
-        else 3
-        end
+      # The operand that is the memo location of an instruction of `code`.
+      #
+      #: (u32 code) -> usize
+      def memo_operand(code)
+        return 0 if code == Internal.insn_code(:memo)
+        return 1 if code == Internal.insn_code(:repeat_greedy) || code == Internal.insn_code(:repeat_lazy)
+
+        2
       end
 
       #: (usize operand, label target) -> void
       def label_operand(operand, target)
-        @fixups << [@insns.size - 1, operand, target]
+        @fixups << [@last_insn, operand - 1, target]
       end
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc)
-        case operand
-        when 1 then @insns[at][1] = pc
-        when 2 then @insns[at][2] = pc
-        else @insns[at][3] = pc
-        end
-      end
+      def fix(at, operand, pc) = Lowering.put_operand(@words, at, operand, pc)
     end
   end
 end

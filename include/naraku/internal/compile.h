@@ -35,19 +35,6 @@ typedef struct {
   size_t program_tail_size;
 } ink_compile_options_t;
 
-/**
- * `Pipeline.check` and `Pipeline.compile` without the checks of the execution
- * settings, for the tests. The objects of the arenas of `compiler` before the
- * call are freed, and the description is in the first of the arenas after it.
- */
-ink_program_desc_t ink_lower(
-  ink_compiler_t* compiler,
-  const nk_parse_result_t* result,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options
-);
-
 /** Whether the onepass compile may take a pattern of `settings` in `enc`. */
 bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
 
@@ -79,6 +66,32 @@ nk_error_t ink_onepass_program_of_walk(
   const ink_onepass_parts_t* parts,
   ink_onepass_walked_t walked,
   nk_program_t** out_program
+);
+
+/**
+ * The program of `lowering`, whose instructions are the first units of
+ * `block`, of `block_size` bytes, which this takes over.
+ */
+nk_error_t ink_program_of_lowering(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  bool no_backtrack,
+  uint8_t* block,
+  size_t block_size,
+  const ink_lowering_t* lowering,
+  nk_program_t** out
+);
+
+/** As `ink_program_of_lowering`, of a fast compile without the IR. */
+nk_error_t ink_program_of_tree_lowering(
+  const nk_parse_result_t* result,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  uint8_t* block,
+  size_t block_size,
+  const ink_tree_lowering_t* lowering,
+  nk_program_t** out
 );
 
 /** The settings of the compile of `result` with `options`. */
