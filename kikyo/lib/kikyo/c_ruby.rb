@@ -32,6 +32,7 @@ module Kikyo
       @inputs = INTEGERS.transform_values(&:first).merge(inputs)
       @results = INTEGERS.transform_values(&:last).merge(results)
       @arrays = arrays
+      @array_inputs = {}
       @buffers = buffers
       @records = records
       @views = views
@@ -39,6 +40,11 @@ module Kikyo
       @copies = copies
       @helpers = helpers
       @owners = owners
+    end
+
+    # Opt in to copying an Array of values into temporary storage for one call.
+    def array_input(name, element: @inputs.fetch(name))
+      @array_inputs[name] = element
     end
 
     # Override the default Hash representation at the Ruby boundary.

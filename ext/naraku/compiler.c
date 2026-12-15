@@ -372,78 +372,6 @@ static VALUE char_name_to_ruby(ink_names_char_name_t name) {
 
 // `Tree` and `Nullable`.
 
-#define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
-
-static VALUE bytes_of_flat(const uint8_t* bytes, size_t len) {
-  return rb_obj_freeze(rb_str_new((const char*)bytes, (long)len));
-}
-
-// The Hashes of `Naraku::Internal.parse_result_flat_nodes`, with the fields of the structs but the lengths of the
-// arrays.
-static VALUE flat_node_to_ruby(const ink_flat_node_t* node) {
-  VALUE h = rb_hash_new();
-  SET(h, "type", INT2FIX(node->type));
-  SET(h, "subtree_end", SIZET2NUM(node->subtree_end));
-  SET(h, "buf", bytes_of_flat(node->buf, node->buf_len));
-  SET(h, "lower_bound", UINT2NUM(node->lower_bound));
-  SET(h, "capture_num", UINT2NUM(node->capture_num));
-  SET(h, "capture_nums", rb_obj_freeze(naraku_c_codes_new(node->capture_nums, node->capture_nums_len)));
-  SET(h, "flags", UINT2NUM(node->flags));
-  SET(h, "upper_bound", UINT2NUM(node->upper_bound));
-  SET(h, "assertion_type", INT2FIX(node->assertion_type));
-  SET(h, "expr", SIZET2NUM(node->expr));
-  SET(h, "case_fold", naraku_c_case_fold_new(node->case_fold));
-  SET(h, "charset_mode", INT2FIX(node->charset_mode));
-  SET(h, "quantifier_type", INT2FIX(node->quantifier_type));
-  SET(h, "depth", INT2NUM(node->depth));
-  SET(h, "span_offset", SIZET2NUM(node->span_offset));
-  SET(h, "span_length", SIZET2NUM(node->span_length));
-  SET(h, "name", bytes_of_flat(node->name, node->name_len));
-  SET(h, "name_offset", SIZET2NUM(node->name_offset));
-  SET(h, "name_length", SIZET2NUM(node->name_length));
-  return rb_obj_freeze(h);
-}
-
-static VALUE flat_class_expr_to_ruby(const ink_flat_class_expr_t* expr) {
-  VALUE h = rb_hash_new();
-  SET(h, "type", INT2FIX(expr->type));
-  SET(h, "subtree_end", SIZET2NUM(expr->subtree_end));
-  SET(h, "code", UINT2NUM(expr->code));
-  SET(h, "flags", UINT2NUM(expr->flags));
-  SET(h, "char_type", INT2FIX(expr->char_type));
-  SET(h, "posix_class", INT2FIX(expr->posix_class));
-  SET(h, "name", bytes_of_flat(expr->name, expr->name_len));
-  SET(h, "name_offset", SIZET2NUM(expr->name_offset));
-  SET(h, "name_length", SIZET2NUM(expr->name_length));
-  SET(h, "span_offset", SIZET2NUM(expr->span_offset));
-  SET(h, "span_length", SIZET2NUM(expr->span_length));
-  return rb_obj_freeze(h);
-}
-
-static VALUE c_internal_parse_result_flat_nodes(VALUE self, VALUE result) {
-  const ink_flat_node_t* nodes;
-  size_t len;
-  naraku_c_check_error(ink_parse_result_flat_nodes(naraku_c_parse_result_get(result), &nodes, &len));
-  VALUE ary = rb_ary_new_capa((long)len);
-  for (size_t i = 0; i < len; i++) {
-    rb_ary_push(ary, flat_node_to_ruby(&nodes[i]));
-  }
-  RB_GC_GUARD(result);
-  return rb_obj_freeze(ary);
-}
-
-static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) {
-  const ink_flat_class_expr_t* exprs;
-  size_t len;
-  naraku_c_check_error(ink_parse_result_flat_class_exprs(naraku_c_parse_result_get(result), &exprs, &len));
-  VALUE ary = rb_ary_new_capa((long)len);
-  for (size_t i = 0; i < len; i++) {
-    rb_ary_push(ary, flat_class_expr_to_ruby(&exprs[i]));
-  }
-  RB_GC_GUARD(result);
-  return rb_obj_freeze(ary);
-}
-
 // The flat nodes of the parse result `result`, a `Naraku::C::ParseResult`.
 typedef struct {
   ink_flat_node_array_t* nodes;
@@ -1039,22 +967,23 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
 }
 
 static VALUE build_body(VALUE arg) {
-  parsed_call_t* parsed = (parsed_call_t*)arg;
-  ink_compiler_t* compiler = &parsed->call.compiler;
+  call_t* call = (call_t*)arg;
+  const nk_parse_result_t* result = naraku_c_parse_result_get(call->args[0]);
+  ink_compiler_t* compiler = &call->compiler;
   ink_arena_t* arena = &compiler->arenas[0];
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
-  ink_flat_nodes_of(compiler, arena, parsed->result, &nodes, &exprs);
-  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
-  bool optimize = RTEST(parsed->call.args[1]);
+  ink_flat_nodes_of(compiler, arena, result, &nodes, &exprs);
+  const nk_encoding_t* enc = naraku_encoding_get(call->args[1]);
+  bool optimize = RTEST(call->args[2]);
   ink_ir_t* ir = ink_pipeline_build(
     compiler,
     arena,
     nodes,
     exprs,
     enc,
-    parsed->call.encoding_cache,
-    nk_parse_result_num_capture_groups(parsed->result),
+    call->encoding_cache,
+    nk_parse_result_num_capture_groups(result),
     optimize
   );
   VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents.len);
@@ -1063,19 +992,6 @@ static VALUE build_body(VALUE arg) {
     rb_ary_push(contents, rb_assoc_new(SIZET2NUM(x->entry), NK_RBOOL(x->backward)));
   }
   return rb_assoc_new(ir_to_ruby(compiler, arena, ir), contents);
-}
-
-static VALUE build_parsed(const nk_parse_result_t* result, VALUE arg) {
-  parsed_call_t parsed = *(const parsed_call_t*)arg;
-  parsed.result = result;
-  return with_compiler(build_body, &parsed.call);
-}
-
-static VALUE c_internal_pipeline_build(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE optimize) {
-  parsed_call_t parsed = {
-    .call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, optimize}}
-  };
-  return with_parse_result(result, build_parsed, (VALUE)&parsed);
 }
 
 // `calls` are `[name, *args]` of the methods of `IR`.

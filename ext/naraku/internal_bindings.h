@@ -6,6 +6,66 @@ static VALUE c_internal_unicode_is_upper_or_titlecase(VALUE self, VALUE code, VA
   return NK_RBOOL(ink_unicode_is_upper_or_titlecase(arg0, arg1));
 }
 
+static VALUE c_internal_encoding_fold_members_cached(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg3 = naraku_c_encoding_cache_get(cache);
+  const uint32_t* output0 = NULL;
+  size_t output0_len = 0;
+  naraku_c_check_error(ink_encoding_fold_members_cached(arg0, arg1, arg2, arg3, &output0, &output0_len));
+  VALUE converted = rb_obj_freeze(naraku_c_codes_new(output0, output0_len));
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
+static VALUE c_internal_encoding_cached_alphabet(VALUE self, VALUE enc, VALUE cache, VALUE key) {
+  Check_Type(key, T_ARRAY);
+  size_t arg2_len = (size_t)RARRAY_LEN(key);
+  VALUE arg2_store = 0;
+  uint32_t* arg2 = ALLOCV_N(uint32_t, arg2_store, arg2_len + 1);
+  for (size_t i = 0; i < arg2_len; i++) {
+    arg2[i] = NUM2UINT(rb_ary_entry(key, (long)i));
+  }
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
+  const uint32_t* output0 = NULL;
+  size_t output0_len = 0;
+  naraku_c_check_error(ink_encoding_cached_alphabet(arg0, arg1, arg2, arg2_len, &output0, &output0_len));
+  VALUE converted = rb_obj_freeze(naraku_c_codes_new(output0, output0_len));
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  ALLOCV_END(arg2_store);
+  return converted;
+}
+
+static VALUE c_internal_encoding_cache_alphabet(VALUE self, VALUE enc, VALUE cache, VALUE key, VALUE classes) {
+  Check_Type(key, T_ARRAY);
+  size_t arg2_len = (size_t)RARRAY_LEN(key);
+  VALUE arg2_store = 0;
+  uint32_t* arg2 = ALLOCV_N(uint32_t, arg2_store, arg2_len + 1);
+  for (size_t i = 0; i < arg2_len; i++) {
+    arg2[i] = NUM2UINT(rb_ary_entry(key, (long)i));
+  }
+  Check_Type(classes, T_ARRAY);
+  size_t arg3_len = (size_t)RARRAY_LEN(classes);
+  VALUE arg3_store = 0;
+  uint32_t* arg3 = ALLOCV_N(uint32_t, arg3_store, arg3_len + 1);
+  for (size_t i = 0; i < arg3_len; i++) {
+    arg3[i] = NUM2UINT(rb_ary_entry(classes, (long)i));
+  }
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
+  naraku_c_check_error(ink_encoding_cache_alphabet(arg0, arg1, arg2, arg2_len, arg3, arg3_len));
+  VALUE converted = Qnil;
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  ALLOCV_END(arg2_store);
+  ALLOCV_END(arg3_store);
+  return converted;
+}
+
 static void register_internal_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */

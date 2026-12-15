@@ -880,6 +880,22 @@ class TranslatedCompilerTest < Minitest::Test
     assert_predicate exprs.first, :frozen?
   end
 
+  def test_cached_alphabet_arrays
+    enc = Naraku::Encoding::UTF_8.c_encoding
+    cache = Naraku::C.encoding_cache_new
+    key = [1, 2]
+    classes = (0...1024).to_a
+    assert_equal [], C.encoding_cached_alphabet(enc, cache, key)
+    assert_nil C.encoding_cache_alphabet(enc, cache, key, classes)
+    copy = C.encoding_cached_alphabet(enc, cache, key)
+    assert_equal classes, copy
+    assert_predicate copy, :frozen?
+    assert_raises(TypeError) { C.encoding_cached_alphabet(enc, cache, nil) }
+    assert_raises(TypeError) { C.encoding_cache_alphabet(enc, cache, key, [nil]) }
+  ensure
+    Naraku::C.encoding_cache_free(cache)
+  end
+
   def test_names_of_the_encodings
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings

@@ -165,9 +165,9 @@ module Kikyo
         raise CApi::Unsupported, 'expected an error or void return' unless %i[void error].include?(signature.returned.kind)
 
         body = []
-        guards = []
+        cleanup = []
         borrow = []
-        args = signature.inputs.each_with_index.flat_map { |input, i| convert_input(body, borrow, guards, input, i, tags) }
+        args = signature.inputs.each_with_index.flat_map { |input, i| convert_input(body, borrow, cleanup, input, i, tags) }
         names = signature.inputs.map { it.params.first.name }
         raise CApi::Unsupported, "missing parent handle #{tags['keep'].last}" if tags['keep'] && !names.include?(tags['keep'].last)
 
@@ -192,7 +192,7 @@ module Kikyo
         lines = CCode::Lines.new
         lines.indented { lines.statement(signature.error? ? "#{fn.return_type.name} err = " : '', call, ';') }
         body.concat(lines.lines.map { it.delete_prefix('  ') })
-        guards.each { body << "RB_GC_GUARD(#{it});" }
+        body.concat(cleanup)
         if signature.error?
           detail = outputs.find { @helpers[:error_details]&.key?(it.type.name) }
           body << if detail

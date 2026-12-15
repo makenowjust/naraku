@@ -160,6 +160,12 @@ a Hash with Symbol keys. Results made from Hashes, Arrays and Strings are
 frozen, including nested values. Conversion leaves the caller's inputs alone.
 Handles to mutable state retain their identity and lifetime.
 
+A pair of output parameters such as `const demo_item_t** out_items` and
+`size_t* out_len` supplies a borrowed array that the wrapper copies into a frozen
+Ruby Array. For a variable-length input like `const uint32_t* key, size_t key_len`,
+call `emitter.array_input('uint32_t')` to copy the Ruby Array into temporary
+storage. The C function must finish using that storage before it returns.
+
 The translator and the extension use the same array field rules. For example,
 
 ```c

@@ -81,11 +81,11 @@ module Kikyo
           inputs = signature.inputs
         end
         names = inputs.map { it.params.first.name or raise CApi::Unsupported, 'unnamed argument' }
-        guards = []
+        cleanup = []
         # Ruby coercions (e.g. to_int) can free a cache or resize a string.
         # Borrow pointers only once these calls have finished.
         borrow = []
-        args = inputs.each_with_index.map { |input, i| convert_input(body, borrow, guards, input, i, tags) }
+        args = inputs.each_with_index.map { |input, i| convert_input(body, borrow, cleanup, input, i, tags) }
         body.concat(borrow)
         if tags['return']
           body << "const uint8_t* message = #{fn.name}(#{args.flatten.join(', ')});"
@@ -111,15 +111,15 @@ module Kikyo
         else
           value = convert_call(body, fn, signature, args, tags)
         end
-        if guards.any?
+        if cleanup.any?
           body << "VALUE converted = #{value};"
-          guards.each { body << "RB_GC_GUARD(#{it});" }
+          body.concat(cleanup)
           value = 'converted'
         end
         [names, [*body, "return #{value};"]]
       end
 
-      def convert_input(body, borrow, guards, input, i, tags)
+      def convert_input(body, borrow, cleanup, input, i, tags)
         param = input.params.first
         name = param.name
         type = param.type
@@ -140,12 +140,22 @@ module Kikyo
         when :bytes
           body << "StringValue(#{name});"
           body << "#{@helpers.fetch(:nonempty)}(#{name});" if tags['nonempty'] == [name]
-          guards << name
+          cleanup << "RB_GC_GUARD(#{name});"
           borrow << "const uint8_t* #{var} = (const uint8_t*)RSTRING_PTR(#{name});"
           borrow << "size_t #{var}_len = (size_t)RSTRING_LEN(#{name});"
           [var, "#{var}_len"]
         when :array
           key, limit = tags['buffer']
+          if !key && (convert = @array_inputs[type.name])
+            body << "Check_Type(#{name}, T_ARRAY);"
+            body << "size_t #{var}_len = (size_t)RARRAY_LEN(#{name});"
+            body << "VALUE #{var}_store = 0;"
+            body << "#{type.name}* #{var} = ALLOCV_N(#{type.name}, #{var}_store, #{var}_len + 1);"
+            body << "for (size_t i = 0; i < #{var}_len; i++) {"
+            body << "  #{var}[i] = #{convert}(rb_ary_entry(#{name}, (long)i));" << '}'
+            cleanup << "ALLOCV_END(#{var}_store);"
+            return [var, "#{var}_len"]
+          end
           read = @buffers[type.name]
           raise CApi::Unsupported, "no bounded input conversion for #{name}" unless key == name && read
 
@@ -153,7 +163,7 @@ module Kikyo
           body << "size_t #{var}_len = #{read}(#{name}, #{var}, #{limit});"
           [var, "#{var}_len"]
         when :value, :pointer
-          guards << name if type.pointer?
+          cleanup << "RB_GC_GUARD(#{name});" if type.pointer?
           if tags['position']&.first == name
             expr = "#{@helpers.fetch(:position)}(#{tags['position'].last}, #{name})"
           elsif type.pointer? && (read = @records[type.name])
@@ -183,7 +193,12 @@ module Kikyo
         outputs = signature.outputs.map.with_index do |output, i|
           type = output.param.type.name
           var = "output#{i}"
-          if output.kind == :capped
+          case output.kind
+          when :view
+            body << "const #{type}* #{var} = NULL;"
+            body << "size_t #{var}_len = 0;"
+            ["&#{var}", "&#{var}_len"]
+          when :capped
             raise CApi::Unsupported, 'expected one byte buffer' unless type == 'uint8_t' && signature.outputs.one?
 
             buf = "arg#{output.cap}_buf"
@@ -191,7 +206,7 @@ module Kikyo
             ptr = "NIL_P(#{buf}) ? NULL : #{ptr}" if tags['nullable'] == [output.param.name]
             body << "uint8_t* #{var} = #{ptr};"
             var
-          elsif output.kind == :fixed
+          when :fixed
             body << "#{type} #{var}[#{output.fixed}];"
             var
           else
@@ -201,7 +216,10 @@ module Kikyo
             "&#{var}"
           end
         end
-        slots = signature.slots.map { |kind, index, part| kind == :input ? args[index].fetch(part) : outputs.fetch(index) }
+        slots = signature.slots.map do |kind, index, part|
+          slot = kind == :input ? args.fetch(index) : outputs.fetch(index)
+          part ? slot.fetch(part) : slot
+        end
         call = "#{fn.name}(#{slots.join(', ')})"
         values = []
         if tags['owned']

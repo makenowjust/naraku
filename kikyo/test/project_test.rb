@@ -256,6 +256,7 @@ class KikyoProjectTest < Minitest::Test
           size_t offset;
         } demo_entry_t;
         const demo_entry_t* demo_entries(size_t* out_len);
+        void demo_select(const uint32_t* keys, size_t keys_len, const demo_item_t** out_items, size_t* out_len);
         typedef struct { const uint32_t* raw; size_t unrelated; } demo_unknown_t;
         demo_unknown_t demo_unknown(void);
         typedef struct { size_t written; } demo_result_t;
@@ -265,6 +266,13 @@ class KikyoProjectTest < Minitest::Test
       api = project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
       emitter = Kikyo::CRuby.new(api)
       out = StringIO.new
+      assert_raises(Kikyo::CApi::Unsupported) { emitter.function(out, 'demo_select', wrapper: 'c_select') }
+      arrays = Kikyo::CRuby.new(api)
+      arrays.array_input('uint32_t')
+      assert_equal 1, arrays.function(out, 'demo_select', wrapper: 'c_select')
+      assert_includes out.string, 'demo_select(arg0, arg0_len, &output0, &output0_len)'
+      assert_includes out.string, 'ALLOCV_END(arg0_store)'
+      assert_includes out.string, 'rb_obj_freeze(output0_array)'
       assert_equal 0, emitter.function(out, 'demo_entries', wrapper: 'c_entries')
       assert_equal 1, emitter.function(out, 'demo_write', wrapper: 'c_write')
       assert_includes out.string, 'rb_str_new('

@@ -26,6 +26,12 @@ module Kikyo
         return "rb_obj_freeze(arg#{output.cap}_buf)" if output.kind == :capped
 
         type = output.param.type.target
+        if output.kind == :view
+          convert = @arrays[type.name]
+          return freeze_result("#{convert}(#{var}, #{var}_len)") if convert
+
+          return array_result(body, CApi::Headers.type(type.name), var, "#{var}_len", "#{var}_array")
+        end
         if tags['cleanup']&.first == output.param.name
           copy = @copies.fetch(type.name)
           release = tags['cleanup'].last
@@ -61,7 +67,14 @@ module Kikyo
           expr = "#{convert}(#{value})"
           return type.pointer? ? freeze_result(expr) : expr
         end
-        return "INT2NUM(#{value})" if !type.pointer? && @mapping.headers.enum(type.name)
+        unless type.pointer?
+          return "INT2NUM(#{value})" if @mapping.headers.enum(type.name)
+
+          base = @mapping.headers.typedef(type.name)
+          if base && !base.pointer? && !base.array? && (convert = @results[base.name])
+            return "#{convert}(#{value})"
+          end
+        end
 
         record_result(body, type, value, context:, parents:)
       end
