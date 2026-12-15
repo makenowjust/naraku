@@ -454,7 +454,7 @@ NARAKU_INLINE nk_error_t dfa_search(
     cache,
     &state->dfa_work,
     &state->interrupt_point,
-    &cursor,
+    anchored ? NULL : &cursor,
     str,
     len,
     start,
