@@ -173,8 +173,7 @@ Defined in `lib/naraku/program.rb`. Calls [`nk_program_size`](../../c/naraku/eng
 stateless?
 ```
 
-Whether the program is stateless, so that its matchings write nothing to
-it, as it is after `complete` has returned true.
+Whether the matchings write nothing to the program.
 
 Defined in `lib/naraku/program.rb`. Calls [`nk_program_stateless`](../../c/naraku/engine.md#nk_program_stateless) (through [`Naraku::C.program_stateless`](C.md#program_stateless)).
 

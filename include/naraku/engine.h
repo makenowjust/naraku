@@ -248,8 +248,8 @@ NARAKU_EXPORTED_FUNCTION
 bool nk_program_complete(nk_program_t* program);
 
 /**
- * Returns whether the program is stateless, so that the matchings of several
- * threads may use it at once, as it is after `nk_program_complete` has returned true.
+ * Returns whether the matchings write nothing to the program, so that several
+ * threads may match with it at once.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_program_stateless(const nk_program_t* program);

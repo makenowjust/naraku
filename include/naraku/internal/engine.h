@@ -539,7 +539,6 @@ struct nk_program {
   size_t tail_size;
   /** The ticks that the matchings by a fast compile have taken. */
   size_t accumulated_ticks;
-  /** NULL until a matching first needs it; always NULL with `INK_STATELESS_STATUS_CACHE_PER_MATCH`. */
   ink_program_cache_t* cache;
   ink_stateless_status_t stateless_status;
 };
@@ -746,7 +745,6 @@ static inline bool ink_program_body_uses_cache(const ink_program_body_t* body) {
   return body->alphabet.num_classes > 0 || body->nfa.num_states > 0 || body->absences_data != NULL;
 }
 
-/** The caller ensures that no matching is running with the program. */
 void ink_program_set_cache_per_match(nk_program_t* prog);
 
 size_t ink_insn_count(void);

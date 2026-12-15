@@ -308,8 +308,8 @@ limits. The caller ensures that no other matching is running with the program.
 bool nk_program_stateless(const nk_program_t* program);
 ```
 
-Returns whether the program is stateless, so that the matchings of several
-threads may use it at once, as it is after `nk_program_complete` has returned true.
+Returns whether the matchings write nothing to the program, so that several
+threads may match with it at once.
 
 ## `nk_program_num_captures`
 
