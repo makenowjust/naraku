@@ -259,6 +259,47 @@ module EnginePrefilterTest
     end
   end
 
+  # The emoji below U+FF are the keycaps of `#`, `*` and the digits, `©` and `®`.
+  def test_heads_by_units_of_strings_of_classes
+    heads = [0x23, 0x2A, *0x30..0x39, 0xA9, 0xAE, 0xFF]
+    UNITS.each do |enc, format|
+      next if enc.name.start_with?('WTF')
+
+      pattern = '(*string_escapes)(*class_sets)\\p{RGI_Emoji}'.unpack('C*').pack(format).b
+      [{}, { fast_compile: true }].each do |options|
+        args = lower_tree(pattern, Naraku.parse(pattern, enc), enc, **options)
+        assert_includes describe_args(args), 'head_by_units', "#{enc.name} #{options}"
+        assert_equal heads, head_units(args), "#{enc.name} #{options}"
+      end
+    end
+  end
+
+  def test_searches_by_units_from_0x80
+    heads = { '[\\x{C0}-\\x{D6}]+' => [*0xC0..0xD6], '\\x{FE}|\\x{FF}|\\x{100}' => [0xFE, 0xFF], '[\\x{0}\\x{A0}]' => [0x00, 0xA0, 0xFF] }
+    UNITS.each do |enc, format|
+      size = format.start_with?('v', 'n') ? 2 : 4
+      heads.each do |pattern, units|
+        [{}, { fast_compile: true }].each do |options|
+          bytes = pattern.unpack('C*').pack(format).b
+          assert_equal units, head_units(lower_tree(bytes, Naraku.parse(bytes, enc), enc, **options)), "/#{pattern}/ (#{enc.name}) #{options}"
+        end
+      end
+      {
+        ['[\\x{C0}-\\x{D6}]+', [0x80, 0xBF, 0xC0, 0xD7, 0x1C0, 0xC000, 0xFE, 0xD6, 0xFF, 0xC5, 0xC6, 0x20]] => [[2, 3], [7, 8], [9, 11]],
+        ['\\x{FE}|\\x{FF}|\\x{100}', [0xFD, 0x1FE, 0xFE00, 0xFE, 0x200, 0x100]] => [[3, 4], [5, 6]],
+        # In WTF-16, a surrogate alone is a character.
+        ['[\\x{0}\\x{A0}]', [0x80, 0xDC00, 0x1A0, 0xA0, 0xA1]] => enc.name.start_with?('WTF') ? [[3, 4]] : [[1, 2], [3, 4]],
+      }.each do |(pattern, units), expected|
+        bytes = units.pack(format).b
+        [{ optimize: false }, {}, { fast_compile: true }].each do |options|
+          regexp = new_regexp(pattern.unpack('C*').pack(format), enc, **options)
+          assert_equal expected.map { |first, last| [first * size, last * size] }, regexp.matches(bytes, enc).map(&:range),
+                       "/#{pattern}/ in #{bytes.inspect} (#{enc.name}) #{options}"
+        end
+      end
+    end
+  end
+
   def test_long_searches
     LONG_CASES.each do |enc, pattern, strings|
       regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
@@ -358,14 +399,21 @@ module EnginePrefilterTest
     starts << (units.size * size)
   end
 
-  def describe(pattern, enc, optimize: true)
-    kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:)[-2]
+  def describe(pattern, enc, optimize: true) = describe_args(lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:))
+
+  def describe_args(args)
+    kind, _, _, _, min, max, flags, _, min_len, max_to_end = args[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Internal.const_get("PREFILTER_#{it.upcase}")) })
     words << "min=#{min_len}" if min_len.positive?
     words << "end=#{max_to_end}" unless max_to_end == Naraku::Internal::PREFILTER_NO_BOUND
     words.join(' ')
+  end
+
+  def head_units(args)
+    table = args[1][args[-2][7]]
+    (0..0xFF).select { table.getbyte(it).positive? }
   end
 
   def constant_name(value)

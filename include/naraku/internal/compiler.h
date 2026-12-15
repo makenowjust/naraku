@@ -1805,6 +1805,18 @@ typedef struct {
   size_t fold;
 } ink_first_bytes_folded_str_t;
 
+typedef struct {
+  size_t block;
+  size_t op;
+} ink_first_bytes_op_place_t;
+
+typedef struct {
+  size_t block;
+  size_t op;
+  uint32_t code;
+  size_t read;
+} ink_first_bytes_unit_place_t;
+
 /**
  * An entry of `ink_usize_to_first_bytes_byte_set_map_t`.
  */
@@ -1843,6 +1855,26 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t;
+
+/**
+ * An entry of `ink_first_bytes_op_place_to_first_bytes_byte_set_map_t`.
+ */
+typedef struct {
+  ink_first_bytes_op_place_t key;
+  ink_first_bytes_byte_set_t value;
+} ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_first_bytes_op_place_t` to
+ * `ink_first_bytes_byte_set_t`, in an arena of the compiler: its entries in the
+ * order of insertion, and their hash table.
+ */
+typedef struct {
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_first_bytes_op_place_to_first_bytes_byte_set_map_t;
 
 /**
  * An array of `ink_first_bytes_byte_set_t` in an arena of the compiler.
@@ -2953,6 +2985,12 @@ typedef struct {
   ink_first_bytes_byte_set_array_t* rest;
 } ink_tree_lowering_stub_t;
 
+typedef struct {
+  size_t node;
+  uint32_t code;
+  size_t read;
+} ink_tree_lowering_unit_way_t;
+
 /**
  * An array of `ink_u8_array_t*` in an arena of the compiler.
  */
@@ -3392,6 +3430,26 @@ typedef struct {
 } ink_alphabet_builtin_bits_array_t;
 
 /**
+ * An array of `ink_first_bytes_unit_place_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_first_bytes_unit_place_t* items;
+  size_t len;
+  size_t cap;
+} ink_first_bytes_unit_place_array_t;
+
+/**
+ * A Set of Ruby of `ink_first_bytes_unit_place_t`, in an arena of the compiler:
+ * its entries in the order of insertion, and their hash table.
+ */
+typedef struct {
+  ink_first_bytes_unit_place_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_first_bytes_unit_place_set_t;
+
+/**
  * An array of `nk_unfold_prefix_t` in an arena of the compiler.
  */
 typedef struct {
@@ -3475,6 +3533,15 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_memo_locations_dep_array_to_usize_map_t;
+
+/**
+ * An array of `ink_tree_lowering_unit_way_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_tree_lowering_unit_way_t* items;
+  size_t len;
+  size_t cap;
+} ink_tree_lowering_unit_way_array_t;
 
 /**
  * The case folding of the encoding a pattern is compiled for, with the
@@ -3698,13 +3765,15 @@ typedef struct {
  * group or a lookaround, reaching its end is a success. The sets of the
  * blocks read backward are not those of their positions. By the units, in
  * a scheme of 16 or 32-bit units, a set has the bit of the code of each
- * unit below 0x80, and the bits from 0x80 for any other unit.
+ * unit below 0xFF, and the bit 0xFF for any other unit; the set of a block
+ * that does not begin at the boundary of a unit means nothing.
  */
 typedef struct {
   ink_ir_t* ir;
   ink_usize_to_first_bytes_byte_set_map_t sets;
   ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t fold_strs;
   ink_usize_to_first_bytes_byte_set_map_t peeks;
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_t short_strs;
   ink_first_byte_sets_t* bits;
   ink_first_bytes_byte_set_array_t entries;
   ink_first_bytes_byte_set_array_t after_looks;
@@ -8176,6 +8245,49 @@ static inline void ink_alphabet_builtin_bits_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline ink_first_bytes_unit_place_array_t*
+ink_first_bytes_unit_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_first_bytes_unit_place_array_t* array = (ink_first_bytes_unit_place_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_unit_place_array_t));
+  *array = (ink_first_bytes_unit_place_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_first_bytes_unit_place_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_unit_place_array_t* array,
+  ink_first_bytes_unit_place_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_unit_place_t));
+    array->items = (ink_first_bytes_unit_place_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_first_bytes_unit_place_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_unit_place_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_unit_place_t));
+    array->items = (ink_first_bytes_unit_place_t*)items;
+  }
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline ink_unfold_prefix_array_t* ink_unfold_prefix_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_unfold_prefix_array_t* array =
     (ink_unfold_prefix_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_unfold_prefix_array_t));
@@ -8365,6 +8477,34 @@ static inline void ink_prefilter_reader_entered_array_reserve(
 ) {
   result->items = (ink_prefilter_reader_entered_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_reader_entered_t));
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_tree_lowering_unit_way_array_t*
+ink_tree_lowering_unit_way_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_tree_lowering_unit_way_array_t* array = (ink_tree_lowering_unit_way_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_unit_way_array_t));
+  *array = (ink_tree_lowering_unit_way_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_tree_lowering_unit_way_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_unit_way_array_t* array,
+  ink_tree_lowering_unit_way_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_unit_way_t));
+    array->items = (ink_tree_lowering_unit_way_t*)items;
+  }
+  array->items[array->len++] = item;
 }
 
 /**
@@ -8645,6 +8785,41 @@ static inline uint64_t ink_first_bytes_folded_str_hash(uint64_t hash, ink_first_
 static inline bool
 ink_first_bytes_folded_str_equal(ink_first_bytes_folded_str_t left, ink_first_bytes_folded_str_t right) {
   return left.fold_str == right.fold_str && left.fold == right.fold;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_first_bytes_op_place_hash(uint64_t hash, ink_first_bytes_op_place_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.op);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_first_bytes_op_place_equal(ink_first_bytes_op_place_t left, ink_first_bytes_op_place_t right) {
+  return left.block == right.block && left.op == right.op;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_first_bytes_unit_place_hash(uint64_t hash, ink_first_bytes_unit_place_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.op);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.code);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.read);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool
+ink_first_bytes_unit_place_equal(ink_first_bytes_unit_place_t left, ink_first_bytes_unit_place_t right) {
+  return left.block == right.block && left.op == right.op && left.code == right.code && left.read == right.read;
 }
 
 /**
@@ -9486,6 +9661,67 @@ static inline void ink_first_bytes_folded_str_table_add(
 /**
  * The hash of `key` in a hash table.
  */
+static inline uint64_t ink_first_bytes_op_place_key_hash(ink_first_bytes_op_place_t key) {
+  return ink_first_bytes_op_place_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_first_bytes_op_place_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_first_bytes_op_place_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_first_bytes_op_place_t entry_key = *(ink_first_bytes_op_place_t const*)entry;
+    if (ink_first_bytes_op_place_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_first_bytes_op_place_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_first_bytes_op_place_t entry_key = *(ink_first_bytes_op_place_t const*)entry;
+      ink_compiler_slots_put(slots, ink_first_bytes_op_place_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
 static inline uint64_t ink_lengths_folded_str_key_hash(ink_lengths_folded_str_t key) {
   return ink_lengths_folded_str_hash(0, key);
 }
@@ -9905,6 +10141,67 @@ static inline void ink_u64_table_add(
       const unsigned char* entry = data + i * entry_size;
       uint64_t entry_key = *(uint64_t const*)entry;
       ink_compiler_slots_put(slots, ink_u64_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_first_bytes_unit_place_key_hash(ink_first_bytes_unit_place_t key) {
+  return ink_first_bytes_unit_place_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_first_bytes_unit_place_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_first_bytes_unit_place_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_first_bytes_unit_place_t entry_key = *(ink_first_bytes_unit_place_t const*)entry;
+    if (ink_first_bytes_unit_place_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_first_bytes_unit_place_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_first_bytes_unit_place_t entry_key = *(ink_first_bytes_unit_place_t const*)entry;
+      ink_compiler_slots_put(slots, ink_first_bytes_unit_place_key_hash(entry_key), i);
     }
   }
   ink_compiler_slots_put(slots, hash, len - 1);
@@ -11452,6 +11749,122 @@ static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
+static inline ink_first_bytes_op_place_to_first_bytes_byte_set_map_t*
+ink_first_bytes_op_place_to_first_bytes_byte_set_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_t* table =
+    (ink_first_bytes_op_place_to_first_bytes_byte_set_map_t*)
+      ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_t));
+  *table = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  return table;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_first_bytes_op_place_to_first_bytes_byte_set_map_index(
+  const ink_first_bytes_op_place_to_first_bytes_byte_set_map_t* table,
+  ink_first_bytes_op_place_t key
+) {
+  return ink_first_bytes_op_place_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t),
+    key,
+    ink_first_bytes_op_place_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t ink_first_bytes_op_place_to_first_bytes_byte_set_map_find(
+  const ink_first_bytes_op_place_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_op_place_t key,
+  uint64_t* hash
+) {
+  *hash = ink_first_bytes_op_place_key_hash(key);
+  return ink_first_bytes_op_place_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_first_bytes_op_place_to_first_bytes_byte_set_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_op_place_t key,
+  uint64_t hash,
+  ink_first_bytes_byte_set_t value
+) {
+  size_t index = ink_first_bytes_op_place_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t),
+    key,
+    hash
+  );
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t)
+    );
+    map->entries = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t){key, value};
+  ink_first_bytes_op_place_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t),
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_first_bytes_op_place_to_first_bytes_byte_set_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_op_place_t key,
+  ink_first_bytes_byte_set_t value
+) {
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_first_bytes_op_place_key_hash(key),
+    value
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
 static inline ink_lengths_folded_str_to_lengths_length_map_t*
 ink_lengths_folded_str_to_lengths_length_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_folded_str_to_lengths_length_map_t* table = (ink_lengths_folded_str_to_lengths_length_map_t*)
@@ -12271,6 +12684,70 @@ static inline void ink_usize_to_memo_locations_location_map_put(
     map->entries,
     map->len,
     sizeof(ink_usize_to_memo_locations_location_map_entry_t),
+    hash
+  );
+}
+
+/**
+ * Makes an empty Set (`Set.new`).
+ */
+static inline ink_first_bytes_unit_place_set_t*
+ink_first_bytes_unit_place_set_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_first_bytes_unit_place_set_t* table =
+    (ink_first_bytes_unit_place_set_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_unit_place_set_t));
+  *table = (ink_first_bytes_unit_place_set_t){NULL, 0, 0, {NULL, 0}};
+  return table;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t
+ink_first_bytes_unit_place_set_index(const ink_first_bytes_unit_place_set_t* table, ink_first_bytes_unit_place_t key) {
+  return ink_first_bytes_unit_place_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_first_bytes_unit_place_t),
+    key,
+    ink_first_bytes_unit_place_key_hash(key)
+  );
+}
+
+/**
+ * Adds `item` to `set` if it does not have it (`set << item`).
+ */
+static inline void ink_first_bytes_unit_place_set_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_unit_place_set_t* set,
+  ink_first_bytes_unit_place_t item
+) {
+  uint64_t hash = ink_first_bytes_unit_place_key_hash(item);
+  size_t index = ink_first_bytes_unit_place_table_find(
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(ink_first_bytes_unit_place_t),
+    item,
+    hash
+  );
+  if (index < set->len) {
+    return;
+  }
+  if (set->len == set->cap) {
+    void* entries = set->entries;
+    ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(ink_first_bytes_unit_place_t));
+    set->entries = (ink_first_bytes_unit_place_t*)entries;
+  }
+  set->entries[set->len++] = item;
+  ink_first_bytes_unit_place_table_add(
+    compiler,
+    arena,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(ink_first_bytes_unit_place_t),
     hash
   );
 }
@@ -14451,7 +14928,10 @@ void ink_first_byte_sets_init(
   bool units
 );
 
-ink_first_bytes_byte_set_t ink_first_byte_sets_str(ink_first_byte_sets_t* self, ink_u8_array_t* str);
+ink_first_bytes_byte_set_t
+ink_first_byte_sets_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_byte_sets_t* self, ink_u8_array_t* str);
+
+size_t ink_first_byte_sets_unit_size(ink_first_byte_sets_t* self);
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_any_but_newline(ink_first_byte_sets_t* self);
 
@@ -14468,6 +14948,13 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
  * An invalid byte sequence is read as the code 0.
  */
 ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, ink_range_array_t* ranges);
+
+/**
+ * `code` has the first `read` bytes of a unit, fewer than a unit.
+ */
+uint32_t ink_first_byte_sets_read_unit(ink_first_byte_sets_t* self, uint32_t code, size_t read, ink_u8_array_t* str);
+
+ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(uint32_t code);
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_table_bits(ink_u8_array_t* table);
 

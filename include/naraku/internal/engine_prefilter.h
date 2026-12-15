@@ -445,7 +445,7 @@ static inline size_t ink_unit_entry(const uint8_t* p, size_t unit, bool big) {
   for (size_t i = 0; i < unit; i++) {
     code |= (uint32_t)p[i] << (8 * (big ? unit - 1 - i : i));
   }
-  return code < 0x80 ? code : 0x80;
+  return code < 0xFF ? code : 0xFF;
 }
 
 static inline size_t

@@ -55,6 +55,13 @@ static ink_tree_lowering_facts_t ink_tree_lowering_task_facts(
   ink_tree_lowering_t* self,
   ink_tree_lowering_task_t task
 );
+static ink_first_bytes_byte_set_t ink_tree_lowering_trie_first(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  size_t trie,
+  ink_u8_array_t* bytes
+);
 static uint8_t
 ink_tree_lowering_trie_term(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t trie);
 static ink_tree_lowering_facts_t
@@ -1173,11 +1180,9 @@ ink_tree_lowering_newline_facts(ink_compiler_t* compiler, ink_arena_t* arena, in
   ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
   ink_u8_array_t* crlf = ink_tree_reads_crlf(compiler, scratch, self->reads);
   ink_range_array_t* newlines = ink_tree_reads_newlines(compiler, scratch, self->reads);
+  ink_first_bytes_byte_set_t str = ink_first_byte_sets_str(compiler, arena, self->facts_bits, crlf);
   returned = (ink_tree_lowering_facts_t){
-    .own = ink_first_bytes_byte_set_or(
-      ink_first_byte_sets_str(self->facts_bits, crlf),
-      ink_first_byte_sets_set(self->facts_bits, newlines)
-    ),
+    .own = ink_first_bytes_byte_set_or(str, ink_first_byte_sets_set(self->facts_bits, newlines)),
     .pass = (ink_first_bytes_byte_set_t){{0}},
     .sure = false,
     .term = INK_TREE_LOWERING_TERMINATED,
@@ -1195,7 +1200,8 @@ static ink_tree_lowering_facts_t ink_tree_lowering_literal_facts(
   ink_u8_array_t* buf
 ) {
   if (!((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0)) {
-    return ink_tree_lowering_read_facts(ink_first_byte_sets_str(self->facts_bits, buf));
+    ink_first_bytes_byte_set_t str = ink_first_byte_sets_str(compiler, arena, self->facts_bits, buf);
+    return ink_tree_lowering_read_facts(str);
   }
   return ink_tree_lowering_folded_literal_facts(compiler, arena, self, i, buf);
 }
@@ -1239,8 +1245,9 @@ static ink_tree_lowering_facts_t ink_tree_lowering_folded_literal_facts(
     goto leave;
   }
   ink_u8_array_t* bytes = ink_tree_reads_encode_all(compiler, scratch, self->reads, first);
+  ink_first_bytes_byte_set_t str = ink_first_byte_sets_str(compiler, arena, self->facts_bits, bytes);
   returned = (ink_tree_lowering_facts_t){
-    .own = ink_first_byte_sets_str(self->facts_bits, bytes),
+    .own = str,
     .pass = (ink_first_bytes_byte_set_t){{0}},
     .sure = false,
     .term = INK_TREE_LOWERING_PURE,
@@ -1369,9 +1376,11 @@ static ink_tree_lowering_facts_t ink_tree_lowering_task_facts(
     }
     case INK_TREE_LOWERING_TASK_READ_TRIE:
     {
+      ink_first_bytes_byte_set_t trie_first =
+        ink_tree_lowering_trie_first(compiler, arena, self, task.as.read_trie.trie, task.as.read_trie.bytes);
       uint8_t trie_term = ink_tree_lowering_trie_term(compiler, arena, self, task.as.read_trie.trie);
       return (ink_tree_lowering_facts_t){
-        .own = ink_first_byte_sets_str(self->facts_bits, task.as.read_trie.bytes),
+        .own = trie_first,
         .pass = (ink_first_bytes_byte_set_t){{0}},
         .sure = false,
         .term = trie_term,
@@ -1381,6 +1390,67 @@ static ink_tree_lowering_facts_t ink_tree_lowering_task_facts(
     default:
       return ink_tree_lowering_empty_facts();
   }
+}
+
+static ink_first_bytes_byte_set_t ink_tree_lowering_trie_first(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  size_t trie,
+  ink_u8_array_t* bytes
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_first_bytes_byte_set_t returned = (ink_first_bytes_byte_set_t){0};
+  size_t size = ink_first_byte_sets_unit_size(self->facts_bits);
+  if (bytes->len >= size) {
+    returned = ink_first_byte_sets_str(compiler, arena, self->facts_bits, bytes);
+    goto leave;
+  }
+  ink_first_bytes_byte_set_t first = (ink_first_bytes_byte_set_t){{0}};
+  ink_tree_lowering_unit_way_array_t* stack = ink_tree_lowering_unit_way_array_new(compiler, scratch);
+  ink_tree_lowering_unit_way_array_push(
+    compiler,
+    scratch,
+    stack,
+    (ink_tree_lowering_unit_way_t){
+      .node = trie,
+      .code = ink_first_byte_sets_read_unit(self->facts_bits, 0, 0, bytes),
+      .read = bytes->len,
+    }
+  );
+  while (stack->len != 0) {
+    INK_ASSERT(stack->len > 0);
+    ink_tree_lowering_unit_way_t last = stack->items[stack->len - 1];
+    stack->len--;
+    ink_tree_lowering_unit_way_t way = last;
+    ink_tree_lowering_unit_way_t unit_way = way;
+    size_t node = unit_way.node;
+    uint32_t code = unit_way.code;
+    size_t read = unit_way.read;
+    ink_tree_reads_trie_way_array_t* trie_ways = ink_tree_reads_trie_ways(compiler, scratch, self->reads, node, true);
+    for (size_t i = 0; i < trie_ways->len; i++) {
+      size_t child = trie_ways->items[i].node;
+      ink_u8_array_t* tail = trie_ways->items[i].bytes;
+      uint32_t longer = ink_first_byte_sets_read_unit(self->facts_bits, code, read, tail);
+      INK_ASSERT(read <= SIZE_MAX - tail->len);
+      if (read + tail->len >= size) {
+        first = ink_first_bytes_byte_set_or(first, ink_first_byte_sets_unit_bits(longer));
+      } else {
+        INK_ASSERT(read <= SIZE_MAX - tail->len);
+        ink_tree_lowering_unit_way_array_push(
+          compiler,
+          scratch,
+          stack,
+          (ink_tree_lowering_unit_way_t){.node = child, .code = longer, .read = read + tail->len}
+        );
+      }
+    }
+  }
+  returned = first;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static uint8_t
@@ -1935,10 +2005,10 @@ static size_t ink_tree_lowering_new_frame(
       first = ink_first_byte_sets_set(self->bits, task.as.read_folded.ranges);
       break;
     case INK_TREE_LOWERING_TASK_READ_STR:
-      first = ink_first_byte_sets_str(self->bits, task.as.read_str.bytes);
+      first = ink_first_byte_sets_str(compiler, arena, self->bits, task.as.read_str.bytes);
       break;
     case INK_TREE_LOWERING_TASK_READ_TRIE:
-      first = ink_first_byte_sets_str(self->bits, task.as.read_trie.bytes);
+      first = ink_first_byte_sets_str(compiler, arena, self->bits, task.as.read_trie.bytes);
       break;
     case INK_TREE_LOWERING_TASK_READ_NOTHING:
     case INK_TREE_LOWERING_TASK_END_CAPTURE:
