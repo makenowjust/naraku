@@ -160,7 +160,6 @@ typedef struct {
 #define INK_IN_FRAME_REGS 4
 
 typedef struct {
-  /** The cache of the matchings by the state if `dfa_work.own_cache`; NULL until one first needs it. */
   ink_program_cache_t* cache;
   ink_memo_table_t memo;
   ink_absences_t absences;
@@ -236,7 +235,6 @@ static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_mat
 
 nk_error_t ink_match_state_own_cache(ink_match_state_t* state, ink_program_cache_t** out);
 
-/** The cache of the DFA and the Pike VM for the matchings by `state`. */
 static inline nk_error_t ink_match_state_cache(ink_match_state_t* state, ink_program_cache_t** out) {
   if (!state->dfa_work.own_cache) {
     return ink_program_cache_of(state->program, out);

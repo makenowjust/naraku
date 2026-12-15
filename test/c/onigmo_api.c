@@ -296,8 +296,6 @@ static void test_scan(const void* arg) {
   onig_free(reg);
 }
 
-// A pattern that `nk_program_new` makes a fast compile of, and an execution
-// setting that keeps it, are a full compile from `onig_new`.
 static void test_full_compile(const void* arg) {
   (void)arg;
   static const char* const sources[] = {"\\A(?:(a|ab|b)*c|(?:ab)*d)", "(**upgrade_len=8)\\A(?:(a|ab|b)*c|(?:ab)*d)"};

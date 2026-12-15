@@ -176,10 +176,6 @@ typedef struct {
   ink_dfa_scratch_t* scratch;
   size_t limit;
   bool no_match_at_first;
-  /**
-   * Whether the matchings by the match state use a cache of their own instead
-   * of that of the program; here, where the match state has room for it.
-   */
   bool own_cache;
 } ink_dfa_work_t;
 
