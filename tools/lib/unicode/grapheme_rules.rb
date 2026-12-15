@@ -40,7 +40,11 @@ module Unicode
       raise "unknown values of Indic_Conjunct_Break: #{unknown.join(', ')}" unless unknown.empty?
 
       gcb_of = {}
-      gcb.each { |value, set| set.each_range { |r| r.each { gcb_of[it] = value } } }
+      gcb.each do |value, set|
+        next if value == 'Other'
+
+        set.each_range { |r| r.each { gcb_of[it] = value } }
+      end
       ext = {}
       ext_pict.each_range { |r| r.each { ext[it] = true } }
       incb_of = {}

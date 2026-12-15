@@ -272,6 +272,9 @@ ASCIIの文字だけを含むときと、US-ASCIIとASCII-8BITでは、この集
 名前には一般カテゴリ (`Lu` など)、スクリプト (`Hiragana` など)、ブロック (`In_Hiragana` など)、二値のプロパティ (`Alphabetic` など)、POSIXの名前 (`Alpha` など) を書けます。
 `名前=値` の形 (`Script=Greek`、`gc=Lu`、`scx=Hira`、`Age=6.0` など) も書けます。
 `Age=版` は、その版かそれより前の版で割り当てられた文字の集合です (`\p{Age=6.0}` は、Unicode 6.0までに割り当てられた文字)。
+`Age=Unassigned` (`Age=NA`) は、どの版でも割り当てられていない符号位置の集合です。
+`gc=Cn` と違い、noncharacter (U+FDD0 など) を含みません。
+Unicodeの文字データベースの版を上げると、この集合は縮みます。
 
 名前を比べるときは、ASCIIの大文字・小文字の違いと、空白、`-`、`_` を無視します。
 無視する空白は[UAX #44](https://www.unicode.org/reports/tr44/) のUAX44-LM3と同じです。
@@ -292,10 +295,18 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/\p{^Lu}/ =~ "Ba"` => MATCH `[(1, 2)]`
 > * `/\p{Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
 > * `/\p{Script=Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]` (onigmo=ERROR `"invalid character property name {Script=Hiragana}"`)
+> * `/\p{In_Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
+> * `/\p{In_No_Block}/ =~ "a\u{2FE0}"` => MATCH `[(1, 4)]`
+> * `/\p{InNoBlock}/ =~ "\u{2FE0}"` => MATCH `[(0, 3)]`
+> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
 > * `/\p{gc=Lu}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {gc=Lu}"`)
 > * `/\p{Age=6.0}/ =~ "a"` => MATCH `[(0, 1)]`
 > * `/\p{Age=2.1}/ =~ "\u{20AC}"` => MATCH `[(0, 3)]`
 > * `/\p{Age=1.1}/ =~ "\u{20AC}"` => NO MATCH
+> * `/\p{Age=Unassigned}/ =~ "a\u{378}"` => MATCH `[(1, 3)]` (onigmo=ERROR `"invalid character property name {Age=Unassigned}"`)
+> * `/\p{Age=NA}/ =~ "a\u{FDD0}"` => NO MATCH (onigmo=ERROR `"invalid character property name {Age=NA}"`)
+> * `/\p{GCB=Other}/ =~ "\u{9}a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {GCB=Other}"`)
+> * `/\p{Grapheme_Cluster_Break=XX}/ =~ "\u{9}"` => NO MATCH (onigmo=ERROR `"invalid character property name {Grapheme_Cluster_Break=XX}"`)
 > * `/\p{l u}/ =~ "aB"` => MATCH `[(1, 2)]`
 > * `/\p{L<TAB>u}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {L\tu}"`)
 > * `/(?a)\p{Alpha}/ =~ "あ"` => MATCH `[(0, 3)]`

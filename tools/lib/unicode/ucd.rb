@@ -93,6 +93,8 @@ module Unicode
         blocks[block] << range
       end
 
+      blocks['No_Block'] = ~blocks.values.reduce(RangeSet.new, :|)
+
       blocks
     end
 
@@ -108,6 +110,8 @@ module Unicode
 
         ages[age] << range
       end
+
+      ages['Unassigned'] = ~ages.values.reduce(RangeSet.new, :|)
 
       ages
     end
@@ -171,6 +175,8 @@ module Unicode
         gcb[prop] ||= RangeSet.new
         gcb[prop] << range
       end
+
+      gcb['Other'] = ~gcb.values.reduce(RangeSet.new, :|)
 
       gcb
     end
