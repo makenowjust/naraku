@@ -621,6 +621,8 @@ static void register_compiler_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  /* :nodoc: */
+  VALUE mCompilerInternal = rb_define_module_under(mNaraku, "CompilerInternal");
 
   rb_define_const(mInternal, "FLAT_NODE_FLAG_HAS_EMPTY_STRING", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING));
   rb_define_const(mInternal, "FLAT_NODE_FLAG_HAS_DEPTH", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_DEPTH));
@@ -633,49 +635,49 @@ static void register_compiler_bindings(void) {
   rb_define_const(mInternal, "FLAT_CLASS_EXPR_FLAG_IS_POSITIVE", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE));
   rb_define_const(mInternal, "FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY));
 
-  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
-  rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);
-  rb_define_module_function(mInternal, "case_folds_init", c_internal_case_folds_init, 4);
-  rb_define_module_function(mInternal, "char_sets_check_names", c_internal_char_sets_check_names, 4);
-  rb_define_module_function(mInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 4);
-  rb_define_module_function(mInternal, "char_sets_named", c_internal_char_sets_named, 4);
-  rb_define_module_function(mInternal, "char_sets_of_node", c_internal_char_sets_of_node, 4);
-  rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
-  rb_define_module_function(mInternal, "char_sets_range", c_internal_char_sets_range, 4);
-  rb_define_module_function(mInternal, "char_sets_strings", c_internal_char_sets_strings, 4);
-  rb_define_module_function(mInternal, "char_sets_word", c_internal_char_sets_word, 4);
-  rb_define_module_function(mInternal, "class_set_init", c_internal_class_set_init, 4);
-  rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
-  rb_define_module_function(mInternal, "code_ranges_complement", c_internal_code_ranges_complement, 1);
-  rb_define_module_function(mInternal, "code_ranges_difference", c_internal_code_ranges_difference, 2);
-  rb_define_module_function(mInternal, "code_ranges_include", c_internal_code_ranges_include, 2);
-  rb_define_module_function(mInternal, "code_ranges_intersection", c_internal_code_ranges_intersection, 2);
-  rb_define_module_function(mInternal, "code_ranges_normalize", c_internal_code_ranges_normalize, 1);
-  rb_define_module_function(mInternal, "code_ranges_union", c_internal_code_ranges_union, 2);
-  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 4);
-  rb_define_module_function(mInternal, "inlined_calls_find", c_internal_inlined_calls_find, 1);
-  rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
-  rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
-  rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
-  rb_define_module_function(mInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
-  rb_define_module_function(mInternal, "names_char_name", c_internal_names_char_name, 2);
-  rb_define_module_function(mInternal, "names_prop", c_internal_names_prop, 2);
-  rb_define_module_function(mInternal, "names_range_end", c_internal_names_range_end, 2);
-  rb_define_module_function(mInternal, "nullable_nullable", c_internal_nullable_nullable, 1);
-  rb_define_module_function(mInternal, "onepass_program", c_internal_onepass_program, 6);
   rb_define_module_function(mInternal, "parse_result_flat_class_exprs", c_internal_parse_result_flat_class_exprs, 1);
   rb_define_module_function(mInternal, "parse_result_flat_nodes", c_internal_parse_result_flat_nodes, 1);
-  rb_define_module_function(mInternal, "pipeline_build", c_internal_pipeline_build, 4);
-  rb_define_module_function(mInternal, "pipeline_check", c_internal_pipeline_check, 4);
-  rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
-  rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
-  rb_define_module_function(mInternal, "program_of_lowering", c_internal_program_of_lowering, 6);
-  rb_define_module_function(mInternal, "program_of_tree_lowering", c_internal_program_of_tree_lowering, 5);
+  rb_define_module_function(mCompilerInternal, "alphabet_of", c_internal_alphabet_of, 6);
+  rb_define_module_function(mCompilerInternal, "automaton_init", c_internal_automaton_init, 5);
+  rb_define_module_function(mCompilerInternal, "case_folds_init", c_internal_case_folds_init, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_check_names", c_internal_char_sets_check_names, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_named", c_internal_char_sets_named, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_of_node", c_internal_char_sets_of_node, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_range", c_internal_char_sets_range, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_strings", c_internal_char_sets_strings, 4);
+  rb_define_module_function(mCompilerInternal, "char_sets_word", c_internal_char_sets_word, 4);
+  rb_define_module_function(mCompilerInternal, "class_set_init", c_internal_class_set_init, 4);
+  rb_define_module_function(mCompilerInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
+  rb_define_module_function(mCompilerInternal, "code_ranges_complement", c_internal_code_ranges_complement, 1);
+  rb_define_module_function(mCompilerInternal, "code_ranges_difference", c_internal_code_ranges_difference, 2);
+  rb_define_module_function(mCompilerInternal, "code_ranges_include", c_internal_code_ranges_include, 2);
+  rb_define_module_function(mCompilerInternal, "code_ranges_intersection", c_internal_code_ranges_intersection, 2);
+  rb_define_module_function(mCompilerInternal, "code_ranges_normalize", c_internal_code_ranges_normalize, 1);
+  rb_define_module_function(mCompilerInternal, "code_ranges_union", c_internal_code_ranges_union, 2);
+  rb_define_module_function(mCompilerInternal, "first_bytes_init", c_internal_first_bytes_init, 4);
+  rb_define_module_function(mCompilerInternal, "inlined_calls_find", c_internal_inlined_calls_find, 1);
+  rb_define_module_function(mCompilerInternal, "ir_init", c_internal_ir_init, 1);
+  rb_define_module_function(mCompilerInternal, "lengths_init", c_internal_lengths_init, 2);
+  rb_define_module_function(mCompilerInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
+  rb_define_module_function(mCompilerInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
+  rb_define_module_function(mCompilerInternal, "names_char_name", c_internal_names_char_name, 2);
+  rb_define_module_function(mCompilerInternal, "names_prop", c_internal_names_prop, 2);
+  rb_define_module_function(mCompilerInternal, "names_range_end", c_internal_names_range_end, 2);
+  rb_define_module_function(mCompilerInternal, "nullable_nullable", c_internal_nullable_nullable, 1);
+  rb_define_module_function(mCompilerInternal, "onepass_program", c_internal_onepass_program, 6);
+  rb_define_module_function(mCompilerInternal, "pipeline_build", c_internal_pipeline_build, 4);
+  rb_define_module_function(mCompilerInternal, "pipeline_check", c_internal_pipeline_check, 4);
+  rb_define_module_function(mCompilerInternal, "prefilter_of", c_internal_prefilter_of, 3);
+  rb_define_module_function(mCompilerInternal, "program_of", c_internal_program_of, 5);
+  rb_define_module_function(mCompilerInternal, "program_of_lowering", c_internal_program_of_lowering, 6);
+  rb_define_module_function(mCompilerInternal, "program_of_tree_lowering", c_internal_program_of_tree_lowering, 5);
   rb_define_module_function(
-    mInternal,
+    mCompilerInternal,
     "recursion_at_same_position_find",
     c_internal_recursion_at_same_position_find,
     1
   );
-  rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
+  rb_define_module_function(mCompilerInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
 }

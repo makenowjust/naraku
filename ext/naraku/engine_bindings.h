@@ -39,18 +39,6 @@ static VALUE c_internal_program_has_dfa(VALUE self, VALUE prog) {
   return converted;
 }
 
-static VALUE c_internal_program_upgrade(VALUE self, VALUE prog, VALUE cache) {
-  const nk_program_t* arg0 = naraku_c_program_get(prog);
-  nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
-  const ink_program_body_t* ignored0 = {0};
-  bool ignored1 = {0};
-  naraku_c_check_error(ink_program_upgrade(arg0, arg1, &ignored0, &ignored1));
-  VALUE converted = Qnil;
-  RB_GC_GUARD(prog);
-  RB_GC_GUARD(cache);
-  return converted;
-}
-
 static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
   ink_memo_mode_t arg1 = memo_mode_get(mode);
   nk_match_state_t* arg0 = naraku_c_match_state_get(state);
@@ -87,6 +75,18 @@ static VALUE c_internal_match_state_engines_used(VALUE self, VALUE state) {
   const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
   VALUE converted = UINT2NUM(ink_match_state_engines_used(arg0));
   RB_GC_GUARD(state);
+  return converted;
+}
+
+static VALUE c_internal_program_upgrade(VALUE self, VALUE prog, VALUE cache) {
+  const nk_program_t* arg0 = naraku_c_program_get(prog);
+  nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
+  const ink_program_body_t* ignored0 = {0};
+  bool ignored1 = {0};
+  naraku_c_check_error(ink_program_upgrade(arg0, arg1, &ignored0, &ignored1));
+  VALUE converted = Qnil;
+  RB_GC_GUARD(prog);
+  RB_GC_GUARD(cache);
   return converted;
 }
 
@@ -221,6 +221,8 @@ static void register_engine_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  /* :nodoc: */
+  VALUE mCompilerInternal = rb_define_module_under(mNaraku, "CompilerInternal");
 
   rb_define_const(mInternal, "NFA_CODE", ULL2NUM(INK_NFA_CODE));
   rb_define_const(mInternal, "NFA_SET", ULL2NUM(INK_NFA_SET));
@@ -263,9 +265,7 @@ static void register_engine_bindings(void) {
 
   rb_define_module_function(mInternal, "insn_code", c_internal_insn_code, 1);
   rb_define_module_function(mInternal, "insn_count", c_internal_insn_count, 0);
-  rb_define_module_function(mInternal, "insn_name", c_internal_insn_name, 1);
   rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
-  rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
   rb_define_module_function(mInternal, "insn_operand_slot", c_internal_insn_operand_slot, 2);
   rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
   rb_define_module_function(mInternal, "match_state_absence_reads", c_internal_match_state_absence_reads, 1);
@@ -273,12 +273,14 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mInternal, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);
   rb_define_module_function(mInternal, "match_state_set_engine", c_internal_match_state_set_engine, 2);
   rb_define_module_function(mInternal, "match_state_set_memo_mode", c_internal_match_state_set_memo_mode, 2);
-  rb_define_module_function(mInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
-  rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 4);
   rb_define_module_function(mInternal, "program_has_dfa", c_internal_program_has_dfa, 1);
   rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
-  rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
-  rb_define_module_function(mInternal, "program_t", c_internal_program_t, 1);
-  rb_define_module_function(mInternal, "program_upgrade", c_internal_program_upgrade, 2);
-  rb_define_module_function(mInternal, "search_again", c_internal_search_again, 7);
+  rb_define_module_function(mCompilerInternal, "insn_name", c_internal_insn_name, 1);
+  rb_define_module_function(mCompilerInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mCompilerInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
+  rb_define_module_function(mCompilerInternal, "pattern_new", c_internal_pattern_new, 4);
+  rb_define_module_function(mCompilerInternal, "program_new", c_internal_program_new, 3);
+  rb_define_module_function(mCompilerInternal, "program_t", c_internal_program_t, 1);
+  rb_define_module_function(mCompilerInternal, "program_upgrade", c_internal_program_upgrade, 2);
+  rb_define_module_function(mCompilerInternal, "search_again", c_internal_search_again, 7);
 }

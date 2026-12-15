@@ -168,7 +168,7 @@ module Naraku
         match_options: Program.options_of(Program::DEFAULT_MATCH_OPTIONS, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
-      error, pattern, onepass_program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
+      error, pattern, onepass_program = CompilerInternal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
       return [pattern, onepass_program] if pattern
 
       raise ParseError.new(

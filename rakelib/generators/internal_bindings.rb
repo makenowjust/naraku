@@ -6,8 +6,8 @@ require_relative 'compiler_c'
 require_relative '../translated_files'
 
 module Generators
-  # Naraku::Internal exposes only the operations used by the Ruby compiler
-  # and tests. Some take batches of queries rather than the raw C arguments.
+  # Internal mirrors calls available to translated Ruby through compiler_runtime.h.
+  # CompilerInternal is for Ruby callers of the compiled code and custom adapters.
   module InternalBindings
     module_function
 
@@ -66,32 +66,37 @@ module Generators
 
     def emit(out, group)
       out.puts "// #{GeneratedFiles.notice(__FILE__)}", ''
-      methods = {}
+      runtime = {}
+      compiler_only = {}
       case group
       when 'compiler'
-        direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
-        Programs.new(emitter, headers).compiler(out, methods)
-        compiler(out, methods)
+        direct(out, runtime, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
+        Programs.new(emitter, headers).compiler(out, compiler_only)
+        compiler(out, compiler_only)
       when 'engine'
-        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa program_upgrade
+        direct(out, runtime, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
-                                match_state_absence_reads match_state_engines_used search_again])
-        instruction_names(out, methods)
-        Programs.new(emitter, headers).engine(out, methods)
+                                match_state_absence_reads match_state_engines_used])
+        direct(out, compiler_only, %w[program_upgrade search_again])
+        instruction_names(out, compiler_only)
+        Programs.new(emitter, headers).engine(out, compiler_only)
       when 'internal'
-        direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
-                                encoding_cache_alphabet peek_table])
+        direct(out, compiler_only, %w[unicode_is_upper_or_titlecase])
+        direct(out, runtime, %w[encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet peek_table])
       else
         raise ArgumentError, "unknown binding group #{group}"
       end
       out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
-               '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");', ''
+               '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");',
+               '  /* :nodoc: */', '  VALUE mCompilerInternal = rb_define_module_under(mNaraku, "CompilerInternal");', ''
       if (enums = ENUMS[group])
         emitter.enum_constants(out, 'mInternal', prefix: 'INK_', only: enums)
         out.puts
       end
-      methods.sort.each do |name, arity|
-        out.puts Kikyo::CRuby.registration('mInternal', name, "c_internal_#{name}", arity)
+      { 'mInternal' => runtime, 'mCompilerInternal' => compiler_only }.each do |mod, methods|
+        methods.sort.each do |name, arity|
+          out.puts Kikyo::CRuby.registration(mod, name, "c_internal_#{name}", arity)
+        end
       end
       out.puts '}'
     end

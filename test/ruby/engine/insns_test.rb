@@ -5,7 +5,7 @@ require_relative '../test_helper'
 class EngineInsnsTest < Minitest::Test
   def test_instruction_codes
     Naraku::Internal.insn_count.times do |code|
-      assert_equal code, Naraku::Internal.insn_code(Naraku::Internal.insn_name(code).to_sym)
+      assert_equal code, Naraku::Internal.insn_code(Naraku::CompilerInternal.insn_name(code).to_sym)
     end
     assert_raises(ArgumentError) { Naraku::Internal.insn_code(:unknown_opcode) }
   end

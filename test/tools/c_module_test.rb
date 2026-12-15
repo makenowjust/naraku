@@ -64,7 +64,7 @@ class CModuleTest < Minitest::Test
     %w[compiler engine internal].each do |name|
       out = StringIO.new
       Generators::InternalBindings.emit(out, name)
-      callbacks = out.string.scan(/rb_define_module_function\(\s*mInternal,\s*"\w+",\s*(c_internal_\w+)/).flatten
+      callbacks = out.string.scan(/rb_define_module_function\(\s*m(?:Compiler)?Internal,\s*"\w+",\s*(c_internal_\w+)/).flatten
       definitions = out.string.scan(/^static VALUE\s+(c_internal_\w+)\(/).flatten
       refute_empty callbacks
       assert_empty callbacks - definitions
@@ -134,7 +134,11 @@ class CModuleTest < Minitest::Test
 
   def internal = MODEL.namespaces.fetch('Naraku::Internal')
 
-  def internal_names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+  def compiler_internal = MODEL.namespaces.fetch('Naraku::CompilerInternal')
+
+  def internal_names
+    [internal, compiler_internal].flat_map { |mod| mod.definitions.values.select { it.kind == :class_method }.map(&:name) }
+  end
 
   def internal_functions = internal_names.reject { it.end_with?('_t') }
 
@@ -142,19 +146,42 @@ class CModuleTest < Minitest::Test
 
   def test_internal_functions_are_functions_of_the_internal_headers
     assert internal.hidden
+    assert compiler_internal.hidden
+    assert_equal internal_names.uniq, internal_names
     refute_empty internal_functions
     functions = CModuleTest.declarations('internal')[:function]
     assert_empty(internal_functions.reject { functions.include?("ink_#{it}") })
     assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
   end
 
-  def self.compiler_calls
-    @compiler_calls ||= begin
-      _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { CompilerTranslation::PROJECT.translate(CompilerTranslation::FILES) }
-      calls = {}
-      Kikyo::IR.walk(functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
-      calls.values
+  def self.translation
+    Dir.chdir(File.expand_path('../..', __dir__)) { Generators::CompilerC.translate(CompilerTranslation::FILES) }
+  end
+
+  def test_internal_methods_are_available_to_translated_ruby
+    api = CModuleTest.translation.program.c_api
+    internal.definitions.each_value do |entry|
+      next unless entry.kind == :class_method
+
+      signature = api.function("ink_#{entry.name}")
+      refute_nil signature, entry.name
+      assert_equal signature.inputs.size, entry.arity, entry.name
     end
+  end
+
+  def test_compiler_bindings_are_only_exposed_to_ruby_callers
+    translation = CModuleTest.translation
+    refute_includes translation.program.c_modules.map(&:name), compiler_internal.name
+    exports = translation.cext_exports.map { it.c_name.delete_prefix('ink_') }
+    refute_empty exports
+    names = compiler_internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+    assert_empty (exports + Generators::InternalBindings::COMPILER_CALLS.keys) - names
+  end
+
+  def self.compiler_calls
+    calls = {}
+    Kikyo::IR.walk(translation.functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
+    calls.values
   end
 
   def self.params_of(entry)

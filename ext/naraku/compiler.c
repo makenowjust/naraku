@@ -8,7 +8,7 @@
 
 // ============================================================================
 //
-// `Naraku::Internal`: the compiler on the values of the Ruby, for the tests.
+// `Naraku::CompilerInternal` runs the compiled passes on Ruby values.
 //
 // ============================================================================
 

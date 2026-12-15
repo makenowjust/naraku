@@ -7,7 +7,7 @@ class ApiInRubyTest < Minitest::Test
 
   NARAKU = ObjectSpace.each_object(Module).select { it.name == 'Naraku' || it.name&.start_with?('Naraku::') }.sort_by(&:name).freeze
 
-  IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Internal)(::|\z)/) }.map(&:freeze)
+  IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|CompilerInternal|Internal)(::|\z)/) }.map(&:freeze)
 
   REOPENED = [Naraku::C::Error].freeze
 
@@ -39,7 +39,7 @@ class ApiInRubyTest < Minitest::Test
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
                     Naraku::C::MatchState Naraku::C::Node Naraku::C::ParseResult Naraku::C::Pattern Naraku::C::PrismEncoding
-                    Naraku::C::Program Naraku::Internal], IN_C.map(&:name)
+                    Naraku::C::Program Naraku::CompilerInternal Naraku::Internal], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     %w[Naraku::Encoding Naraku::Scheme Naraku::Scheme::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
@@ -87,7 +87,7 @@ class ApiInRubyTest < Minitest::Test
     in_c = API.flat_map do |mod|
       mod.constants(false).reject { in_lib?(mod.const_source_location(it, false)) }.map { "#{mod.name}::#{it}" }
     end
-    assert_equal %w[Naraku::C Naraku::Internal], in_c.sort
+    assert_equal %w[Naraku::C Naraku::CompilerInternal Naraku::Internal], in_c.sort
     IN_C.each do |mod|
       mod.constants(false).each do |name|
         location = mod.const_source_location(name, false)

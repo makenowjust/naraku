@@ -31,7 +31,8 @@ class TranslatedCompilerTest < Minitest::Test
   Automaton = Naraku::Compiler::Automaton
   MemoLocations = Naraku::Compiler::MemoLocations
   Prefilter = Naraku::Compiler::Prefilter
-  C = Naraku::Internal
+  C = Naraku::CompilerInternal
+  Internal = Naraku::Internal
   MAX_CODE = CodeRanges::MAX_CODE
   KINDS = %i[union intersection difference symmetric_difference].freeze
   CASE_FOLD_KINDS = %i[full simple].freeze
@@ -66,7 +67,7 @@ class TranslatedCompilerTest < Minitest::Test
       super.tap { PARSED[it] = result }
     end
   end
-  C.singleton_class.prepend(ParsedRecorder)
+  Internal.singleton_class.prepend(ParsedRecorder)
 
   module Recorder
     def new(*args)
@@ -261,7 +262,7 @@ class TranslatedCompilerTest < Minitest::Test
   def test_peek_table
     first = (1 << 256) | (1 << 63) | 1
     rest = (1 << 256) | (1 << 64)
-    table = C.peek_table(first, rest)
+    table = Internal.peek_table(first, rest)
     assert_predicate table, :frozen?
     assert_equal Encoding::BINARY, table.encoding
     assert_equal Array.new(257) { |i| first[i] | (rest[i] << 1) }, table.bytes
@@ -828,8 +829,8 @@ class TranslatedCompilerTest < Minitest::Test
   def test_alphabets_of_the_inputs
     calls = record_alphabets { compile_inputs }
     refute_empty calls
-    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_PEEK } })
-    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_END_STRING_LOOSE } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == Internal::NFA_PEEK } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == Internal::NFA_END_STRING_LOOSE } })
     assert(calls.any? { |_, _, _, builtin_sets| !builtin_sets.empty? })
     calls.each { check_alphabet(*it) }
   end
@@ -850,10 +851,10 @@ class TranslatedCompilerTest < Minitest::Test
 
   def test_alphabets_at_the_limits
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
-    check_alphabet([], [table], [nfa_state(C::NFA_PEEK, 0), nfa_state(C::NFA_END_STRING_LOOSE, 0)])
+    check_alphabet([], [table], [nfa_state(Internal::NFA_PEEK, 0), nfa_state(Internal::NFA_END_STRING_LOOSE, 0)])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
-                   [nfa_state(C::NFA_SET, 0), nfa_state(C::NFA_SET, 1), nfa_state(C::NFA_CODE, MAX_CODE)])
-    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [nfa_state(C::NFA_WORD_BOUNDARY, 0), nfa_state(C::NFA_BEGIN_LINE, 0)])
+                   [nfa_state(Internal::NFA_SET, 0), nfa_state(Internal::NFA_SET, 1), nfa_state(Internal::NFA_CODE, MAX_CODE)])
+    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [nfa_state(Internal::NFA_WORD_BOUNDARY, 0), nfa_state(Internal::NFA_BEGIN_LINE, 0)])
   end
 
   def test_case_folds_of_the_encodings
@@ -878,13 +879,13 @@ class TranslatedCompilerTest < Minitest::Test
     assert_raises(TypeError) { C.names_prop(enc.c_encoding, nil) }
     assert_raises(ArgumentError) { C.names_char_name(enc.c_encoding, []) }
     assert_raises(ArgumentError) { C.char_sets_word(enc.c_encoding, NARAKU_ENCODING_CACHE, parsed, []) }
-    nodes = C.parse_result_flat_nodes(parsed)
+    nodes = Internal.parse_result_flat_nodes(parsed)
     assert_predicate nodes, :frozen?
     assert_predicate nodes.first, :frozen?
     assert_predicate nodes.first.fetch(:capture_nums), :frozen?
     assert_predicate nodes.first.fetch(:name), :frozen?
     refute nodes.first.key?(:capture_nums_len)
-    exprs = C.parse_result_flat_class_exprs(parsed)
+    exprs = Internal.parse_result_flat_class_exprs(parsed)
     assert_predicate exprs, :frozen?
     assert_predicate exprs.first, :frozen?
   end
@@ -894,13 +895,13 @@ class TranslatedCompilerTest < Minitest::Test
     cache = Naraku::C.encoding_cache_new
     key = [1, 2]
     classes = (0...1024).to_a
-    assert_equal [], C.encoding_cached_alphabet(enc, cache, key)
-    assert_nil C.encoding_cache_alphabet(enc, cache, key, classes)
-    copy = C.encoding_cached_alphabet(enc, cache, key)
+    assert_equal [], Internal.encoding_cached_alphabet(enc, cache, key)
+    assert_nil Internal.encoding_cache_alphabet(enc, cache, key, classes)
+    copy = Internal.encoding_cached_alphabet(enc, cache, key)
     assert_equal classes, copy
     assert_predicate copy, :frozen?
-    assert_raises(TypeError) { C.encoding_cached_alphabet(enc, cache, nil) }
-    assert_raises(TypeError) { C.encoding_cache_alphabet(enc, cache, key, [nil]) }
+    assert_raises(TypeError) { Internal.encoding_cached_alphabet(enc, cache, nil) }
+    assert_raises(TypeError) { Internal.encoding_cache_alphabet(enc, cache, key, [nil]) }
   ensure
     Naraku::C.encoding_cache_free(cache)
   end
@@ -975,8 +976,8 @@ class TranslatedCompilerTest < Minitest::Test
   rescue Naraku::ParseError
     nil
   else
-    nodes = C.parse_result_flat_nodes(result.c_result)
-    exprs = C.parse_result_flat_class_exprs(result.c_result)
+    nodes = Internal.parse_result_flat_nodes(result.c_result)
+    exprs = Internal.parse_result_flat_class_exprs(result.c_result)
     message = [bytes, enc.name, options].inspect
     begin
       ruby = Pipeline.check(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, true)
@@ -1005,7 +1006,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def read_class_sets(nodes, enc)
-    exprs = C.parse_result_flat_class_exprs(PARSED.fetch(nodes))
+    exprs = Internal.parse_result_flat_class_exprs(PARSED.fetch(nodes))
     names = Naraku::Compiler::Names.new(enc.c_encoding)
     folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE)
     char_sets = CharSets.new(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, names, folds)
@@ -1086,8 +1087,8 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     result = Naraku.parse(bytes, enc, **options)
-    nodes = C.parse_result_flat_nodes(result.c_result)
-    exprs = C.parse_result_flat_class_exprs(result.c_result)
+    nodes = Internal.parse_result_flat_nodes(result.c_result)
+    exprs = Internal.parse_result_flat_class_exprs(result.c_result)
     begin
       ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize)
     rescue Naraku::Compiler::PatternError => e
@@ -1259,11 +1260,11 @@ class TranslatedCompilerTest < Minitest::Test
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
-  def alphabet_codes(count) = Array.new(count) { nfa_state(C::NFA_CODE, 0x100 + it) }
+  def alphabet_codes(count) = Array.new(count) { nfa_state(Internal::NFA_CODE, 0x100 + it) }
 
   def alphabet_nested_sets(count) = Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] }
 
-  def alphabet_set_states(count) = Array.new(count) { nfa_state(C::NFA_SET, it) }
+  def alphabet_set_states(count) = Array.new(count) { nfa_state(Internal::NFA_SET, it) }
 
   def nfa_state(op, arg) = { op:, arg:, next: 0 }
 
@@ -1363,7 +1364,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(C::ABSENCE_DFA) }
+  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Internal::ABSENCE_DFA) }
 
   def check_memo_locations(calls)
     ir = IR.new
@@ -1506,7 +1507,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_tree_rewrites(nodes, enc)
     result = PARSED.fetch(nodes)
-    exprs = C.parse_result_flat_class_exprs(result)
+    exprs = Internal.parse_result_flat_class_exprs(result)
     groups = FlatNodes.groups_of(nodes)
     nullable = Nullable.new(nodes, groups)
     char_sets = CharSets.new(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, Names.new(enc.c_encoding),
