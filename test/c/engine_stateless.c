@@ -560,7 +560,7 @@ static void test_failed_upgrade(const void* arg) {
 static uint32_t initial_by_states(const ink_dfa_t* d, uint32_t ctx, uint32_t root) {
   for (size_t i = 1; i < d->num_states; i++) {
     const ink_dfa_state_t* st = &d->states[i];
-    if (st->ctx == ctx && st->len == 1 && d->pool[st->at] == root) {
+    if ((st->ctx & d->key_mask) == ctx && st->len == 1 && d->pool[st->at] == root) {
       return (uint32_t)i << d->shift;
     }
   }

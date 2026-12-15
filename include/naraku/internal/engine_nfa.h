@@ -108,7 +108,6 @@ typedef struct {
   uint32_t at;
   uint32_t len;
   uint32_t ctx;
-  bool overreads;
 } ink_dfa_state_t;
 
 typedef struct {

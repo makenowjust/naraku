@@ -31,6 +31,7 @@
 #define CTX_FINAL (UINT32_C(1) << 2)
 #define CTX_WORD (UINT32_C(1) << 3)
 #define CTX_PEEK (CTX_WORD << INK_DFA_MAX_LOOKS)
+#define CTX_OVERREADS (UINT32_C(1) << 30)
 #define CTX_BEGIN_MATCHING (UINT32_C(1) << 31)
 
 // A search that drops the states too soon too often gives up.
@@ -546,7 +547,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
     for (size_t i = 1; i < d->num_states; i++) {
       const ink_dfa_state_t* st = &d->states[i];
       size_t mask = table_cap - 1;
-      size_t at = hash_of(st->ctx, d->pool + st->at, st->len) & mask;
+      size_t at = hash_of(st->ctx & ~CTX_OVERREADS, d->pool + st->at, st->len) & mask;
       while (table[at] != 0) {
         at = (at + 1) & mask;
       }
@@ -570,7 +571,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
 static void clear(ink_dfa_t* d) {
   d->num_states = 1;
   d->pool_len = 0;
-  d->states[DEAD] = (ink_dfa_state_t){.at = 0, .len = 0, .ctx = 0, .overreads = false};
+  d->states[DEAD] = (ink_dfa_state_t){.at = 0, .len = 0, .ctx = 0};
   for (size_t c = 0; c < d->num_classes; c++) {
     d->trans[c] = DEAD | T_SPECIAL;
   }
@@ -597,7 +598,9 @@ find(const ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h,
   size_t i = h & mask;
   for (; d->table[i] != 0; i = (i + 1) & mask) {
     const ink_dfa_state_t* st = &d->states[d->table[i] - 1];
-    if (st->ctx == ctx && st->len == n && memcmp(d->pool + st->at, list, n * sizeof(uint32_t)) == 0) {
+    if (
+      (st->ctx & ~CTX_OVERREADS) == ctx && st->len == n && memcmp(d->pool + st->at, list, n * sizeof(uint32_t)) == 0
+    ) {
       *out = d->table[i] - 1;
       return true;
     }
@@ -631,7 +634,7 @@ add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t
   }
   uint32_t index = (uint32_t)d->num_states++;
   d->states[index] =
-    (ink_dfa_state_t){.at = (uint32_t)d->pool_len, .len = (uint32_t)n, .ctx = ctx, .overreads = overreads};
+    (ink_dfa_state_t){.at = (uint32_t)d->pool_len, .len = (uint32_t)n, .ctx = overreads ? ctx | CTX_OVERREADS : ctx};
   memcpy(d->pool + d->pool_len, list, n * sizeof(uint32_t));
   d->pool_len += n;
   uint32_t* row = d->trans + ((size_t)index << d->shift);
@@ -762,7 +765,7 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   if ((err = ink_interrupt_point(x->interrupt_point)) != NK_SUCCESS) {
     return err;
   }
-  return find_again(d, x, read, st.ctx, saved, st.len, row, fits);
+  return find_again(d, x, read, st.ctx & ~CTX_OVERREADS, saved, st.len, row, fits);
 }
 
 static nk_error_t end_tries(ink_dfa_t* d, search_t* x, size_t read, uint32_t* row, bool* fits, bool stateless) {
@@ -783,12 +786,13 @@ static nk_error_t end_tries(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   if (n == st.len) {
     return NK_SUCCESS;
   }
+  uint32_t ctx = st.ctx & ~CTX_OVERREADS;
   if (!stateless) {
-    return find_again(d, x, read, st.ctx, list, n, row, fits);
+    return find_again(d, x, read, ctx, list, n, row, fits);
   }
   uint32_t index = DEAD;
   size_t at;
-  *fits = n == 0 || find(d, st.ctx, list, n, hash_of(st.ctx, list, n), &at, &index);
+  *fits = n == 0 || find(d, ctx, list, n, hash_of(ctx, list, n), &at, &index);
   *row = index << d->shift;
   return NK_SUCCESS;
 }
@@ -888,8 +892,8 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
   const ink_nfa_state_t* states = nfa->states;
   ink_dfa_state_t st = d->states[*cur >> d->shift];
   uint32_t bits = d->class_bits[c];
-  uint32_t before = d->reverse ? bits : st.ctx;
-  uint32_t after = d->reverse ? st.ctx : bits;
+  uint32_t before = d->reverse ? bits : st.ctx & ~CTX_OVERREADS;
+  uint32_t after = d->reverse ? st.ctx & ~CTX_OVERREADS : bits;
   uint32_t stamp = new_stamp(w);
   size_t top = 0;
   size_t n = 0;
@@ -958,7 +962,9 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
   if (d->reverse && m > 1) {
     qsort(w->next, m, sizeof(uint32_t), compare_states);
   }
-  if (interrupted && (err = find_again(d, x, read, st.ctx, w->saved, st.len, cur, fits)) != NK_SUCCESS) {
+  if (
+    interrupted && (err = find_again(d, x, read, st.ctx & ~CTX_OVERREADS, w->saved, st.len, cur, fits)) != NK_SUCCESS
+  ) {
     return err;
   }
   uint32_t ctx = bits & d->key_mask;
@@ -970,7 +976,7 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
         memcpy(w->saved, d->pool + st.at, st.len * sizeof(uint32_t));
       }
       uint32_t again = DEAD;
-      err = drop_and_add(d, x, read, st.ctx, w->saved, st.len, &again, ctx, w->next, m, &index, fits);
+      err = drop_and_add(d, x, read, st.ctx & ~CTX_OVERREADS, w->saved, st.len, &again, ctx, w->next, m, &index, fits);
       *cur = again << d->shift;
     }
   }
@@ -1230,7 +1236,9 @@ NARAKU_INLINE nk_error_t forward_by(
           return NK_SUCCESS;
         }
         if (watch) {
-          give_up_at = d->states[t >> d->shift].overreads ? pos + 1 + OVERREAD_FACTOR * (pos - start + 1) : SIZE_MAX;
+          give_up_at = (d->states[t >> d->shift].ctx & CTX_OVERREADS) != 0
+                         ? pos + 1 + OVERREAD_FACTOR * (pos - start + 1)
+                         : SIZE_MAX;
           stop = fast_end < stop_at ? fast_end : stop_at;
           if (give_up_at < stop) {
             stop = give_up_at;
@@ -1265,7 +1273,9 @@ NARAKU_INLINE nk_error_t forward_by(
     if ((t & T_MATCHED) != 0) {
       *end = pos;
       if (watch) {
-        give_up_at = d->states[t >> d->shift].overreads ? pos + clen + OVERREAD_FACTOR * (pos - start + 1) : SIZE_MAX;
+        give_up_at = (d->states[t >> d->shift].ctx & CTX_OVERREADS) != 0
+                       ? pos + clen + OVERREAD_FACTOR * (pos - start + 1)
+                       : SIZE_MAX;
       }
     }
     cur = t & ~T_FLAGS;
