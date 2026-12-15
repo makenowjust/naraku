@@ -137,6 +137,47 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_caller_allocated_state
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'demo.h')
+      header = <<~C
+        /**
+         * @kikyo init: !zero
+         * @kikyo destroy: demo_destroy
+         */
+        typedef struct { int field; } demo_state_t;
+        void demo_destroy(demo_state_t* state);
+      C
+      read = lambda do |source|
+        File.write(path, source)
+        project = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir])
+        project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      end
+      api = read.call(header)
+      assert api.headers.opaque?('demo_state_t')
+      emitter = Kikyo::CRuby.new(api, owners: { 'demo_state_t' => 'wrapper_state' })
+      out = StringIO.new
+      state = emitter.objects.fetch(0)
+      state.definition(out, 'wrapper_state')
+      state.register(out, 'wrapper_state', 'mDemo', allocatable: false)
+      emitter.function(out, 'demo_destroy', wrapper: 'c_destroy')
+      assert_includes out.string, 'demo_state_t state;'
+      assert_includes out.string, 'destroy(&data->state);'
+      assert_includes out.string, 'rb_define_alloc_func'
+      assert_includes out.string, 'wrapper_state_destroy(wrapper_state_data(state), demo_destroy);'
+      plain = read.call(header.sub('@kikyo destroy: demo_destroy', ''))
+      out = StringIO.new
+      Kikyo::CRuby.new(plain).objects.fetch(0).definition(out, 'wrapper_state')
+      assert_includes out.string, 'RUBY_DEFAULT_FREE'
+      refute_includes out.string, 'destroyed'
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('!zero', 'zero')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('@kikyo init: !zero', '')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('struct { int field; }', 'struct demo_state')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('demo_state_t*', 'const demo_state_t*')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('destroy: demo_destroy', 'free: demo_destroy')) }
+    end
+  end
+
   def test_header_directives
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'demo.h')
@@ -158,6 +199,7 @@ class KikyoProjectTest < Minitest::Test
       end
       api = read.call
       assert api.headers.opaque?('demo_state_t')
+      assert_empty Kikyo::CRuby.new(api).objects
       refute api.headers.opaque?('demo_point_t')
       assert_equal 'DEMO_SIZE', api.function('demo_read').outputs.first.fixed
       assert_equal ['C only'], api.headers.annotations('demo_reset')['skip']

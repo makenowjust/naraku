@@ -7,6 +7,8 @@ VALUE naraku_c_encoding_cache_new_owner(void);
 nk_encoding_cache_t** naraku_c_encoding_cache_slot(VALUE obj);
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
+nk_match_state_t* naraku_c_match_state_get(VALUE obj);
+
 VALUE naraku_c_pattern_new_owner(void);
 nk_pattern_t** naraku_c_pattern_slot(VALUE obj);
 nk_pattern_t* naraku_c_pattern_get(VALUE obj);
@@ -126,9 +128,6 @@ VALUE naraku_adapt_grapheme_cache_init(naraku_adapt_grapheme_cache_init_fn* call
 
 typedef void naraku_adapt_head_cache_init_fn(nk_head_cache_t*, uint64_t*, size_t);
 VALUE naraku_adapt_head_cache_init(naraku_adapt_head_cache_init_fn* call, VALUE cache, VALUE bits_cap);
-
-typedef void naraku_adapt_match_state_destroy_fn(nk_match_state_t*);
-VALUE naraku_adapt_match_state_destroy(naraku_adapt_match_state_destroy_fn* call, VALUE state);
 
 typedef nk_error_t naraku_adapt_parse_fn(
   const uint8_t*,

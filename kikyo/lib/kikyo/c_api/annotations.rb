@@ -9,7 +9,7 @@ module Kikyo
 
       def opaque?(name)
         record = struct(name)
-        record && (!record.complete? || annotations(name).key?('opaque') || annotations(name).key?('free'))
+        record && (!record.complete? || annotations(name).any? { |key, _| %w[opaque init free destroy].include?(key) })
       end
 
       private
@@ -76,16 +76,19 @@ module Kikyo
       def valid_struct_annotation?(name, key, values)
         return values.empty? if key == 'opaque'
 
+        tags = annotations(name)
+        return values == ['!zero'] && struct(name).complete? && !tags.key?('free') if key == 'init'
+
         op = function(values.first)
         return false unless opaque?(name) && values.one? && op&.params&.one?
 
         type = op.params.first.type
         return false unless type.pointers == 1 && type.name == name
 
-        return !type.const && op.return_type.text == 'void' if key == 'free'
         return op.return_type.text == 'size_t' && annotations(name).key?('free') if key == 'size'
+        return false if type.const || op.return_type.text != 'void'
 
-        false
+        key == 'free' || (key == 'destroy' && tags.key?('init'))
       end
     end
   end

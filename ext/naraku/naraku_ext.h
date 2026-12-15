@@ -15,7 +15,6 @@
 #include "adapters.h"
 
 VALUE naraku_c_freeze_value(VALUE value);
-nk_match_state_t* naraku_c_match_state_get(VALUE obj);
 const nk_prism_encoding_t* naraku_c_prism_encoding_get(VALUE enc);
 nk_scheme_info_t naraku_c_scheme_info_get(VALUE value);
 nk_case_map_op_t naraku_c_case_map_op(VALUE op);

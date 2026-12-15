@@ -120,12 +120,36 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo nullable: cache` | Accept `nil` for this pointer. |
 | `@kikyo return: cstring, nullable` | Copy a NUL-terminated string or return `nil` for NULL. |
 | `@kikyo cleanup: out_ranges, nk_ranges_free` | Use `rb_ensure` to release an output even if conversion raises. |
-| `@kikyo opaque` | Treat a complete struct as a handle. Incomplete structs are already opaque. |
+| `@kikyo opaque` | Treat a complete struct as a handle. This alone generates no allocator. |
 | `@kikyo free: nk_program_free` | Generate a single-owner TypedData class with explicit release and GC cleanup. |
+| `@kikyo init: !zero` | Generate a Ruby allocator for a complete struct with zero-initialized storage. |
+| `@kikyo destroy: nk_match_state_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
 | `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
 | `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |
 | `@kikyo borrowed: out_enc, static` | Convert a borrowed pointer to an existing object with static lifetime. |
 | `@kikyo skip: REASON` | Exclude a function from the CRuby extension. It remains available to translated code. |
+
+Incomplete structs and types with `init` or `free` are implicitly opaque.
+With only `opaque`, the host supplies handles through function results,
+output parameters or constants such as `Naraku::C::Encoding::UTF_8`.
+A host can also provide a custom allocator.
+
+For caller-provided storage, declare initialization and cleanup separately.
+
+```c
+/**
+ * @kikyo init: !zero
+ * @kikyo destroy: nk_match_state_destroy
+ */
+```
+
+Ruby's `MatchState.allocate` provides zeroed storage at a stable address
+on the heap, equivalent to `nk_match_state_t state = {0};` in C. The
+`!` distinguishes the reserved initializer from a C identifier.
+Omit `destroy` if the struct has no internal resources to release.
+Explicit destruction makes the object unusable. GC runs the destructor
+if needed, then frees the storage. Use `free` when C allocates and
+releases the struct itself.
 
 Use an adapter for callbacks, dependent lifetimes and protocols spanning several
 arguments. Kikyo generates its function pointer type in `ext/naraku/adapters.h`.

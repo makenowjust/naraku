@@ -71,7 +71,8 @@ typedef struct nk_program nk_program_t;
  * Where a matching, or a series of matchings that `nk_search_next` goes on with,
  * works, by one program in one string. It is zeroed (as by `= {0}`) before the
  * first, and is not moved until `nk_match_state_destroy` after the last.
- * @kikyo opaque
+ * @kikyo init: !zero
+ * @kikyo destroy: nk_match_state_destroy
  */
 typedef struct {
 #if defined(__GNUC__) || defined(__clang__)

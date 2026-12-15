@@ -51,7 +51,6 @@ module Generators
       'pattern_group_names' => %w[pattern],
       'pattern_group_number' => %w[pattern name match],
       'program_new' => %w[pattern enc encoding_cache],
-      'match_state_destroy' => %w[state],
       'search' => %w[program settings state encoding_cache str start],
       'search_exists' => %w[program settings state encoding_cache str start],
       'search_next' => %w[program settings state encoding_cache str previous],
@@ -80,7 +79,7 @@ module Generators
     }.freeze
 
     def owners
-      @owners ||= mapping.headers.structs.keys.select { mapping.headers.annotations(it)['free'] }.to_h do |type|
+      @owners ||= mapping.headers.structs.keys.select { mapping.headers.annotations(it).keys.intersect?(%w[free init]) }.to_h do |type|
         [type, "naraku_c_#{type.delete_prefix('nk_').delete_suffix('_t')}"]
       end
     end
@@ -94,7 +93,7 @@ module Generators
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_charset_mode_t' => 'naraku_c_charset_mode',
           'const nk_prism_encoding_t *' => 'naraku_c_prism_encoding_get',
           '_Bool' => 'RTEST', 'bool' => 'RTEST',
-          'const nk_parse_result_t *' => 'naraku_c_parse_result_get', 'const nk_match_state_t *' => 'naraku_c_match_state_get',
+          'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
           'nk_char_prop_t' => 'NUM2UINT', 'nk_string_prop_t' => 'NUM2UINT',
           'nk_normalization_form_t' => '(nk_normalization_form_t)NUM2INT',
           'nk_case_map_op_t' => 'naraku_c_case_map_op', 'nk_case_map_locale_t' => '(nk_case_map_locale_t)NUM2INT'

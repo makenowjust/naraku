@@ -22,42 +22,6 @@ void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
   *slot = prog;
 }
 
-// ----------------------------------------------------------------------------
-// `Naraku::C::MatchState`: an `nk_match_state_t`
-// ----------------------------------------------------------------------------
-
-typedef struct {
-  nk_match_state_t state;
-  bool destroyed;
-} match_state_data_t;
-
-static void match_state_data_free(void* ptr) {
-  match_state_data_t* data = (match_state_data_t*)ptr;
-  if (!data->destroyed) {
-    nk_match_state_destroy(&data->state);
-  }
-  xfree(data);
-}
-
-static const rb_data_type_t match_state_type = {
-  .wrap_struct_name = "Naraku::C::MatchState",
-  .function = {.dmark = NULL, .dfree = match_state_data_free, .dsize = NULL},
-  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
-};
-
-static VALUE match_state_alloc(VALUE klass) {
-  match_state_data_t* data;
-  return TypedData_Make_Struct(klass, match_state_data_t, &match_state_type, data);
-}
-
-nk_match_state_t* naraku_c_match_state_get(VALUE obj) {
-  match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(obj, &match_state_type);
-  if (data->destroyed) {
-    rb_raise(rb_eArgError, "the match state is destroyed");
-  }
-  return &data->state;
-}
-
 // `raised` is the exception that the clock or the interrupt check raised in a
 // matching, which stops it.
 typedef struct {
@@ -852,15 +816,6 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 // The match states
 // ----------------------------------------------------------------------------
 
-VALUE naraku_adapt_match_state_destroy(naraku_adapt_match_state_destroy_fn* call, VALUE state) {
-  match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(state, &match_state_type);
-  if (!data->destroyed) {
-    call(&data->state);
-    data->destroyed = true;
-  }
-  return Qnil;
-}
-
 static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
   nk_match_state_t* st = naraku_c_match_state_get(state);
   int m = NUM2INT(mode);
@@ -1118,9 +1073,6 @@ void Init_naraku_engine(void) {
   VALUE mC = rb_define_module_under(mNaraku, "C");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
-
-  VALUE cMatchState = rb_define_class_under(mC, "MatchState", rb_cObject);
-  rb_define_alloc_func(cMatchState, match_state_alloc);
 
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 
