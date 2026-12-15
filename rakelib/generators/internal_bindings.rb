@@ -14,8 +14,6 @@ module Generators
       'class_set_init' => %w[class_set_body nodes keys fold_classes ignore_case],
       'case_folds_init' => %w[case_folds_body enc encoding_cache keys queries],
       'nullable_nullable' => %w[nullable_body result],
-      'recursion_at_same_position_find' => %w[recursion_body result],
-      'inlined_calls_find' => %w[inlined_calls_body result],
       'tree_rewrites_init' => %w[tree_rewrites_body enc encoding_cache result],
       'class_set_reader_init' => %w[class_set_reader_body enc encoding_cache result i],
       'pipeline_check' => %w[check_body enc encoding_cache result warnings],
@@ -25,7 +23,6 @@ module Generators
       'lengths_init' => %w[lengths_body calls enc],
       'automaton_init' => %w[automaton_body calls contents enc encoding_cache max_states],
       'memo_locations_init' => %w[memo_locations_body calls],
-      'memo_locations_keys' => %w[memo_keys_body deps look repeats],
       'prefilter_of' => %w[prefilter_body calls enc encoding_cache],
     }.freeze
 
@@ -124,19 +121,30 @@ module Generators
     def compiler(out, methods)
       translation = CompilerC.translate(CompilerTranslation::FILES)
       exported = translation.cext_bindings(
-        out, prefix: 'c_internal', runner: 'run_export',
-             inputs: { 'uint32_t' => 'code_from_ruby' },
-             arena_inputs: { 'ink_range_array_t*' => 'ranges_from_ruby' },
-             results: { 'ink_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL' }
+        out,
+        prefix: 'c_internal', runner: 'run_export',
+        inputs: {
+          'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'size_t?' => 'optional_size_from_ruby',
+          'nk_charset_mode_t' => 'charset_mode_from_ruby'
+        },
+        arena_inputs: {
+          'ink_range_array_t*' => 'ranges_from_ruby', 'ink_u8_array_t*' => 'bytes_from_ruby',
+          'ink_memo_locations_dep_array_t*' => 'memo_deps_from_ruby', 'ink_ir_repetition_array_t*' => 'repeats_from_ruby'
+        },
+        receivers: {
+          'ink_names_t' => { reader: 'names_from_ruby', arity: 1, unpack: 'check_name_query' },
+          'ink_char_sets_t' => { reader: 'char_sets_from_ruby', arity: 3, unpack: 'check_char_set_args' },
+          'ink_inlined_calls_t' => { reader: 'inlined_calls_from_ruby', arity: 1 },
+          'ink_recursion_at_same_position_t' => { reader: 'recursion_from_ruby', arity: 1 },
+        },
+        results: {
+          'ink_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL', 'size_t?' => 'optional_size_to_ruby',
+          'ink_names_prop_name_t' => 'prop_name_to_ruby', 'ink_names_char_name_t' => 'char_name_to_ruby',
+          'ink_u32_array_array_t*' => 'code_lists_to_ruby', 'ink_char_sets_char_set_t' => 'char_set_to_ruby',
+          'ink_bool_array_t*' => 'bools_to_ruby'
+        }
       )
       methods.merge!(exported) { |name| raise "duplicate binding #{name}" }
-      %w[prop char_name range_end].each do |op|
-        wrapper(out, methods, "names_#{op}", %w[enc query], %(return names(enc, ID2SYM(rb_intern("#{op}")), query);))
-      end
-      %w[of_node strings check_names ignore_case range named word prop].each do |op|
-        wrapper(out, methods, "char_sets_#{op}", %w[enc encoding_cache result args],
-                %(return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("#{op}")), args);))
-      end
       COMPILER_CALLS.each do |name, (body, *args)|
         fields = []
         fields << '.encoding_cache = naraku_c_encoding_cache_get(encoding_cache)' if args.include?('encoding_cache')

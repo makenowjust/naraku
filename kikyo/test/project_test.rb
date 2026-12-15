@@ -88,6 +88,33 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_cext_instance_method
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+    translation = compile(project, <<~RUBY)
+      module Demo
+        class Counter
+          # @rbs @value: u32
+
+          #: (u32 value) -> void
+          def initialize(value)
+            @value = value
+          end
+
+          # @kikyo cext
+          #: (u32 n) -> bool
+          def matches?(n) = @value == n
+        end
+      end
+    RUBY
+    out = StringIO.new
+    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, runner: 'run') }
+    assert_includes error.message, 'no receiver conversion for demo_counter_t'
+    receivers = { 'demo_counter_t' => { reader: 'counter_get', arity: 1 } }
+    assert_equal({ 'counter_matches' => 2 }, translation.cext_bindings(out, receivers:, runner: 'run'))
+    assert_includes out.string, 'demo_counter_matches(instance, input0)'
+    assert_operator out.string.index('NUM2UINT(args[1])'), :<, out.string.index('counter_get(')
+  end
+
   def test_cext_exports_require_runtime_and_conversion
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, SOURCE.sub('#: (u32 ctx)', "# @kikyo cext\n    #: (u32 ctx)"))

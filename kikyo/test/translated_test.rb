@@ -863,6 +863,23 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  def test_cext_queries
+    enc = Naraku::Encoding::UTF_8
+    parsed = Naraku.parse('[a]'.b, enc).c_result
+    assert_raises(TypeError) { C.names_prop(enc.c_encoding, nil) }
+    assert_raises(ArgumentError) { C.names_char_name(enc.c_encoding, []) }
+    assert_raises(ArgumentError) { C.char_sets_word(enc.c_encoding, NARAKU_ENCODING_CACHE, parsed, []) }
+    nodes = C.parse_result_flat_nodes(parsed)
+    assert_predicate nodes, :frozen?
+    assert_predicate nodes.first, :frozen?
+    assert_predicate nodes.first.fetch(:capture_nums), :frozen?
+    assert_predicate nodes.first.fetch(:name), :frozen?
+    refute nodes.first.key?(:capture_nums_len)
+    exprs = C.parse_result_flat_class_exprs(parsed)
+    assert_predicate exprs, :frozen?
+    assert_predicate exprs.first, :frozen?
+  end
+
   def test_names_of_the_encodings
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings

@@ -17,6 +17,7 @@ module Naraku
         @groups = groups
       end
 
+      # @kikyo cext
       #: () -> Array[bool]
       def find
         nodes = @nodes

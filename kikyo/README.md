@@ -31,7 +31,7 @@ functions with the default prefix `kikyo`. Pass `project:` to use your own confi
 
 ### CRuby bindings for translated Ruby methods
 
-Use `# @kikyo cext` on a public module function or singleton method to expose it
+Use `# @kikyo cext` on a public translated method to expose it
 through a separate extension. The annotation leaves the generated C library
 independent of Ruby. After the example above, write the wrappers and registration
 function to a separate file.
@@ -67,6 +67,25 @@ or need a runtime context require a `runner:` function. The runner invokes the
 generated callback with a context, an arena and the Ruby arguments, then cleans
 up even when an exception occurs. See `run_export` in
 [`ext/naraku/compiler.c`](../ext/naraku/compiler.c) for an example.
+
+For optional types, append `?` to the C type in the conversion table. For example,
+`size_t?` lets the host convert a sentinel to `nil` without changing the conversion
+of ordinary `size_t` values.
+
+An instance method needs a receiver for each call. Configure `receivers:` by C
+struct name and pass a `runner:`. For example, Naraku uses the following entry.
+
+```ruby
+receivers = {
+  'ink_char_sets_t' => { reader: 'char_sets_from_ruby', arity: 3, unpack: 'check_char_set_args' }
+}
+```
+
+The reader takes the context, arena and first three Ruby arguments and returns
+a pointer valid for the call. The optional `unpack:` function checks the remaining
+Ruby Array and its expected length before Kikyo reads its elements as arguments.
+Omit `unpack:` to pass each argument separately. Kikyo converts the arguments
+before obtaining the receiver, since Ruby coercions can release a native handle.
 
 ### Runtime
 
@@ -309,7 +328,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo noarena` | Check that the method needs no arena. |
-| `@kikyo cext` | Generate a CRuby wrapper for a translated module function or singleton method. |
+| `@kikyo cext` | Generate a CRuby wrapper for a public translated method other than `initialize`. |
 | `@kikyo stage` | Run the method as a compilation stage. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 

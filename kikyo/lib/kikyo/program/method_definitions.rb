@@ -28,8 +28,8 @@ module Kikyo
         c_name = c_function_name(file, node, directives, method_type, kind, stage, noarena)
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
-        if directives.key?('cext') && (private || kind == :instance || c_name)
-          raise Error.at(file.path, node, '@kikyo cext requires a public translated module function or singleton method')
+        if directives.key?('cext') && (private || (kind == :instance && name == :initialize) || c_name)
+          raise Error.at(file.path, node, '@kikyo cext requires a public translated method other than initialize')
         end
 
         ns.methods[name] = nil

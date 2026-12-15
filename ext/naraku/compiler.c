@@ -345,51 +345,29 @@ static VALUE bytes_to_ruby(const ink_u8_array_t* bytes) {
   return rb_str_new((const char*)bytes->items, (long)bytes->len);
 }
 
-static VALUE names_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  ink_names_t names;
-  ink_names_init(&names, naraku_encoding_get(call->args[0]));
-  ID method = SYM2ID(call->args[1]);
-  VALUE query = call->args[2];
-  Check_Type(query, T_ARRAY);
-  bool is_prop = method == rb_intern("prop");
-  if (RARRAY_LEN(query) != (is_prop ? 6 : 5)) {
-    rb_raise(
-      rb_eArgError,
-      is_prop ? "a query of a property is [name, name_offset, name_length, mode, class_sets, string_escapes]"
-              : "a query of a name is [name, name_offset, name_length, mode, string_escapes]"
-    );
-  }
-  ink_u8_array_t* name = bytes_from_ruby(compiler, arena, rb_ary_entry(query, 0));
-  size_t name_offset = size_from_ruby(rb_ary_entry(query, 1));
-  size_t name_length = size_from_ruby(rb_ary_entry(query, 2));
-  nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(query, 3));
-  if (is_prop) {
-    bool class_sets = RTEST(rb_ary_entry(query, 4));
-    bool string_escapes = RTEST(rb_ary_entry(query, 5));
-    ink_names_prop_name_t prop =
-      ink_names_prop(compiler, arena, &names, name, name_offset, name_length, mode, class_sets, string_escapes);
-    return rb_assoc_new(INT2FIX(prop.kind), UINT2NUM(prop.number));
-  }
-  bool string_escapes = RTEST(rb_ary_entry(query, 4));
-  if (method == rb_intern("char_name")) {
-    ink_names_char_name_t char_name =
-      ink_names_char_name(compiler, arena, &names, name, name_offset, name_length, mode, string_escapes);
-    return rb_assoc_new(INT2FIX(char_name.kind), codes_to_ruby(char_name.codes));
-  }
-  if (method != rb_intern("range_end")) {
-    rb_raise(rb_eArgError, "an unknown method of the names: %" PRIsVALUE, call->args[1]);
-  }
-  uint32_t code = ink_names_range_end(compiler, arena, &names, name, name_offset, name_length, mode, string_escapes);
-  return UINT2NUM(code);
+static ink_names_t* names_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE enc) {
+  ink_names_t* names = ink_compiler_alloc(compiler, arena, sizeof(*names));
+  ink_names_init(names, naraku_encoding_get(enc));
+  return names;
 }
 
-static VALUE names(VALUE enc, VALUE method, VALUE query) {
-  Check_Type(method, T_SYMBOL);
-  call_t call = {.args = {enc, method, query}};
-  return with_compiler(names_body, &call);
+static void check_name_query(VALUE query, long arity) {
+  Check_Type(query, T_ARRAY);
+  if (RARRAY_LEN(query) != arity) {
+    rb_raise(
+      rb_eArgError,
+      arity == 6 ? "a query of a property is [name, name_offset, name_length, mode, class_sets, string_escapes]"
+                 : "a query of a name is [name, name_offset, name_length, mode, string_escapes]"
+    );
+  }
+}
+
+static VALUE prop_name_to_ruby(ink_names_prop_name_t prop) {
+  return rb_assoc_new(INT2FIX(prop.kind), UINT2NUM(prop.number));
+}
+
+static VALUE char_name_to_ruby(ink_names_char_name_t name) {
+  return rb_assoc_new(INT2FIX(name.kind), codes_to_ruby(name.codes));
 }
 
 // `Tree` and `Nullable`.
@@ -521,28 +499,37 @@ static VALUE nullable_body(VALUE arg) {
   return rb_assoc_new(sizes_to_ruby(flat.groups), nodes);
 }
 
-static VALUE inlined_calls_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  flat_t flat = flat_of(compiler, arena, call->args[0]);
-  ink_inlined_calls_t inlined_calls;
-  ink_inlined_calls_init(&inlined_calls, flat.nodes, flat.groups);
-  ink_bool_array_t* inlined = ink_inlined_calls_find(compiler, arena, &inlined_calls);
-  return bools_to_ruby(inlined);
+static ink_inlined_calls_t* inlined_calls_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE result) {
+  flat_t flat = flat_of(compiler, arena, result);
+  ink_inlined_calls_t* calls = ink_compiler_alloc(compiler, arena, sizeof(*calls));
+  ink_inlined_calls_init(calls, flat.nodes, flat.groups);
+  return calls;
 }
 
-static VALUE recursion_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  flat_t flat = flat_of(compiler, arena, call->args[0]);
-  ink_nullable_t nullable;
-  ink_nullable_init(compiler, arena, &nullable, flat.nodes, flat.groups);
-  ink_recursion_at_same_position_t recursion;
-  ink_recursion_at_same_position_init(compiler, arena, &recursion, flat.nodes, flat.groups, &nullable);
-  size_t found = ink_recursion_at_same_position_find(compiler, arena, &recursion);
-  return found == SIZE_MAX ? Qnil : SIZET2NUM(found);
+static ink_recursion_at_same_position_t*
+recursion_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE result) {
+  flat_t flat = flat_of(compiler, arena, result);
+  ink_nullable_t* nullable = ink_compiler_alloc(compiler, arena, sizeof(*nullable));
+  ink_nullable_init(compiler, arena, nullable, flat.nodes, flat.groups);
+  ink_recursion_at_same_position_t* recursion = ink_compiler_alloc(compiler, arena, sizeof(*recursion));
+  ink_recursion_at_same_position_init(compiler, arena, recursion, flat.nodes, flat.groups, nullable);
+  return recursion;
+}
+
+static ink_char_sets_t* char_sets_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* cache,
+  flat_t flat
+) {
+  ink_names_t* names = ink_compiler_alloc(compiler, arena, sizeof(*names));
+  ink_names_init(names, enc);
+  ink_case_folds_t* folds = ink_compiler_alloc(compiler, arena, sizeof(*folds));
+  ink_case_folds_init(compiler, arena, folds, enc, cache);
+  ink_char_sets_t* sets = ink_compiler_alloc(compiler, arena, sizeof(*sets));
+  ink_char_sets_init(compiler, arena, sets, flat.nodes, flat.exprs, enc, cache, names, folds);
+  return sets;
 }
 
 // `TreeRewrites`.
@@ -553,17 +540,12 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_arena_t* arena = &compiler->arenas[0];
   const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
   flat_t flat = flat_of(compiler, arena, call->args[1]);
-  ink_names_t names;
-  ink_names_init(&names, enc);
-  ink_case_folds_t folds;
-  ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache);
-  ink_char_sets_t char_sets;
-  ink_char_sets_init(compiler, arena, &char_sets, flat.nodes, flat.exprs, enc, call->encoding_cache, &names, &folds);
+  ink_char_sets_t* sets = char_sets_of(compiler, arena, enc, call->encoding_cache, flat);
   ink_nullable_t nullable;
   ink_nullable_init(compiler, arena, &nullable, flat.nodes, flat.groups);
   ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, arena, flat.nodes->len, false);
   ink_tree_rewrites_t rewrites;
-  ink_tree_rewrites_init(compiler, arena, &rewrites, flat.nodes, flat.groups, enc, &char_sets, &nullable, inlined);
+  ink_tree_rewrites_init(compiler, arena, &rewrites, flat.nodes, flat.groups, enc, sets, &nullable, inlined);
   VALUE result = rb_ary_new_capa((long)flat.nodes->len);
   for (size_t i = 0; i < flat.nodes->len; i++) {
     nk_node_type_t type = flat.nodes->items[i].type;
@@ -588,62 +570,22 @@ static VALUE tree_rewrites_body(VALUE arg) {
 
 // `CharSets`.
 
-static VALUE char_sets_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
-  flat_t flat = flat_of(compiler, arena, call->args[1]);
-  ID method = SYM2ID(call->args[2]);
-  VALUE args = call->args[3];
+static ink_char_sets_t*
+char_sets_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE enc, VALUE cache, VALUE result) {
+  nk_encoding_cache_t* encoding_cache = naraku_c_encoding_cache_get(cache);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  return char_sets_of(compiler, arena, encoding, encoding_cache, flat_of(compiler, arena, result));
+}
+
+static void check_char_set_args(VALUE args, long arity) {
   Check_Type(args, T_ARRAY);
-  ink_names_t names;
-  ink_names_init(&names, enc);
-  ink_case_folds_t folds;
-  ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache);
-  ink_char_sets_t char_sets;
-  ink_char_sets_init(compiler, arena, &char_sets, flat.nodes, flat.exprs, enc, call->encoding_cache, &names, &folds);
-  ink_range_array_t* ranges;
-  if (method == rb_intern("strings")) {
-    size_t i = size_from_ruby(rb_ary_entry(args, 0));
-    ink_u32_array_array_t* strings = ink_char_sets_strings(compiler, arena, &char_sets, i);
-    return code_lists_to_ruby(strings);
+  if (RARRAY_LEN(args) != arity) {
+    rb_raise(rb_eArgError, "expected %ld arguments for the character set", arity);
   }
-  if (method == rb_intern("check_names")) {
-    size_t i = size_from_ruby(rb_ary_entry(args, 0));
-    ink_char_sets_check_names(compiler, arena, &char_sets, i, RTEST(rb_ary_entry(args, 1)));
-    return Qnil;
-  }
-  if (method == rb_intern("ignore_case")) {
-    size_t i = size_from_ruby(rb_ary_entry(args, 0));
-    ink_char_sets_char_set_t set = ink_char_sets_ignore_case(compiler, arena, &char_sets, i);
-    return rb_assoc_new(ranges_to_ruby(set.singles), code_lists_to_ruby(set.sequences));
-  }
-  if (method == rb_intern("of_node")) {
-    size_t i = size_from_ruby(rb_ary_entry(args, 0));
-    ranges = ink_char_sets_of_node(compiler, arena, &char_sets, i);
-  } else if (method == rb_intern("range")) {
-    size_t e = size_from_ruby(rb_ary_entry(args, 0));
-    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 1));
-    bool string_escapes = RTEST(rb_ary_entry(args, 2));
-    ranges = ink_char_sets_range(compiler, arena, &char_sets, e, mode, string_escapes);
-  } else if (method == rb_intern("named")) {
-    size_t e = size_from_ruby(rb_ary_entry(args, 0));
-    bool positive = RTEST(rb_ary_entry(args, 1));
-    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 2));
-    ranges = ink_char_sets_named(compiler, arena, &char_sets, e, positive, mode);
-  } else if (method == rb_intern("word")) {
-    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 0));
-    bool ascii_only = RTEST(rb_ary_entry(args, 1));
-    ranges = ink_char_sets_word(compiler, arena, &char_sets, mode, ascii_only);
-  } else if (method == rb_intern("prop")) {
-    uint32_t prop = code_from_ruby(rb_ary_entry(args, 0));
-    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 1));
-    ranges = ink_char_sets_prop(compiler, arena, &char_sets, prop, mode);
-  } else {
-    rb_raise(rb_eArgError, "an unknown method of the character sets: %" PRIsVALUE, call->args[2]);
-  }
-  return ranges_to_ruby(ranges);
+}
+
+static VALUE char_set_to_ruby(ink_char_sets_char_set_t set) {
+  return rb_assoc_new(ranges_to_ruby(set.singles), code_lists_to_ruby(set.sequences));
 }
 
 // `ClassSet::Reader`.
@@ -655,14 +597,9 @@ static VALUE class_set_reader_body(VALUE arg) {
   const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
   flat_t flat = flat_of(compiler, arena, call->args[1]);
   size_t i = size_from_ruby(call->args[2]);
-  ink_names_t names;
-  ink_names_init(&names, enc);
-  ink_case_folds_t folds;
-  ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache);
-  ink_char_sets_t char_sets;
-  ink_char_sets_init(compiler, arena, &char_sets, flat.nodes, flat.exprs, enc, call->encoding_cache, &names, &folds);
+  ink_char_sets_t* sets = char_sets_of(compiler, arena, enc, call->encoding_cache, flat);
   ink_class_set_reader_t reader;
-  ink_class_set_reader_init(compiler, arena, &reader, flat.nodes, flat.exprs, i, &names, &char_sets, &folds);
+  ink_class_set_reader_init(compiler, arena, &reader, flat.nodes, flat.exprs, i, sets->names, sets, sets->folds);
   VALUE nodes = rb_ary_new_capa((long)reader.nodes->len);
   for (size_t k = 0; k < reader.nodes->len; k++) {
     ink_class_set_node_t node = reader.nodes->items[k];
@@ -702,13 +639,6 @@ static VALUE check_body(VALUE arg) {
     rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
   return result;
-}
-
-// The charset modes of `args` are Symbols.
-static VALUE char_sets(VALUE enc, VALUE encoding_cache, VALUE result, VALUE method, VALUE args) {
-  Check_Type(method, T_SYMBOL);
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result, method, args}};
-  return with_compiler(char_sets_body, &call);
 }
 
 // `IR` and `Alphabet`.
@@ -1563,17 +1493,13 @@ static VALUE memo_locations_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE memo_keys_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  VALUE deps_ary = call->args[0];
-  VALUE repeats_ary = call->args[2];
+static ink_memo_locations_dep_array_t*
+memo_deps_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE deps_ary) {
   Check_Type(deps_ary, T_ARRAY);
-  Check_Type(repeats_ary, T_ARRAY);
   ink_memo_locations_dep_array_t* deps = ink_memo_locations_dep_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(deps_ary); i++) {
     VALUE dep = rb_ary_entry(deps_ary, i);
+    Check_Type(dep, T_ARRAY);
     ink_memo_locations_dep_t value = {
       .kind = code_from_ruby(rb_ary_entry(dep, 0)),
       .index = size_from_ruby(rb_ary_entry(dep, 1)),
@@ -1581,9 +1507,15 @@ static VALUE memo_keys_body(VALUE arg) {
     };
     ink_memo_locations_dep_array_push(compiler, arena, deps, value);
   }
+  return deps;
+}
+
+static ink_ir_repetition_array_t* repeats_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE repeats_ary) {
+  Check_Type(repeats_ary, T_ARRAY);
   ink_ir_repetition_array_t* repeats = ink_ir_repetition_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(repeats_ary); i++) {
     VALUE repeat = rb_ary_entry(repeats_ary, i);
+    Check_Type(repeat, T_ARRAY);
     VALUE max = rb_ary_entry(repeat, 1);
     ink_ir_repetition_t value = {
       .min = code_from_ruby(rb_ary_entry(repeat, 0)),
@@ -1592,7 +1524,7 @@ static VALUE memo_keys_body(VALUE arg) {
     };
     ink_ir_repetition_array_push(compiler, arena, repeats, value);
   }
-  return ULL2NUM(ink_memo_locations_keys(deps, optional_size_from_ruby(call->args[1]), repeats));
+  return repeats;
 }
 
 static VALUE prefilter_body(VALUE arg) {

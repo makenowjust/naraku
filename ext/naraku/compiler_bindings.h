@@ -70,48 +70,204 @@ static VALUE c_internal_code_ranges_include(VALUE self, VALUE value0, VALUE valu
   return run_export(c_internal_code_ranges_include_body, values);
 }
 
-static VALUE c_internal_names_prop(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("prop")), query);
+static VALUE c_internal_names_prop_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_name_query(args[1], 6);
+  ink_u8_array_t* input0 = bytes_from_ruby(compiler, arena, rb_ary_entry(args[1], 0));
+  size_t input1 = size_from_ruby(rb_ary_entry(args[1], 1));
+  size_t input2 = size_from_ruby(rb_ary_entry(args[1], 2));
+  nk_charset_mode_t input3 = charset_mode_from_ruby(rb_ary_entry(args[1], 3));
+  bool input4 = RTEST(rb_ary_entry(args[1], 4));
+  bool input5 = RTEST(rb_ary_entry(args[1], 5));
+  ink_names_t* instance = names_from_ruby(compiler, arena, args[0]);
+  ink_names_prop_name_t output =
+    ink_names_prop(compiler, arena, instance, input0, input1, input2, input3, input4, input5);
+  return prop_name_to_ruby(output);
 }
 
-static VALUE c_internal_names_char_name(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("char_name")), query);
+static VALUE c_internal_names_prop(VALUE self, VALUE value0, VALUE value1) {
+  const VALUE values[] = {value0, value1};
+  return run_export(c_internal_names_prop_body, values);
 }
 
-static VALUE c_internal_names_range_end(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("range_end")), query);
+static VALUE c_internal_names_char_name_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_name_query(args[1], 5);
+  ink_u8_array_t* input0 = bytes_from_ruby(compiler, arena, rb_ary_entry(args[1], 0));
+  size_t input1 = size_from_ruby(rb_ary_entry(args[1], 1));
+  size_t input2 = size_from_ruby(rb_ary_entry(args[1], 2));
+  nk_charset_mode_t input3 = charset_mode_from_ruby(rb_ary_entry(args[1], 3));
+  bool input4 = RTEST(rb_ary_entry(args[1], 4));
+  ink_names_t* instance = names_from_ruby(compiler, arena, args[0]);
+  ink_names_char_name_t output = ink_names_char_name(compiler, arena, instance, input0, input1, input2, input3, input4);
+  return char_name_to_ruby(output);
 }
 
-static VALUE c_internal_char_sets_of_node(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("of_node")), args);
+static VALUE c_internal_names_char_name(VALUE self, VALUE value0, VALUE value1) {
+  const VALUE values[] = {value0, value1};
+  return run_export(c_internal_names_char_name_body, values);
 }
 
-static VALUE c_internal_char_sets_strings(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("strings")), args);
+static VALUE c_internal_names_range_end_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_name_query(args[1], 5);
+  ink_u8_array_t* input0 = bytes_from_ruby(compiler, arena, rb_ary_entry(args[1], 0));
+  size_t input1 = size_from_ruby(rb_ary_entry(args[1], 1));
+  size_t input2 = size_from_ruby(rb_ary_entry(args[1], 2));
+  nk_charset_mode_t input3 = charset_mode_from_ruby(rb_ary_entry(args[1], 3));
+  bool input4 = RTEST(rb_ary_entry(args[1], 4));
+  ink_names_t* instance = names_from_ruby(compiler, arena, args[0]);
+  uint32_t output = ink_names_range_end(compiler, arena, instance, input0, input1, input2, input3, input4);
+  return UINT2NUM(output);
 }
 
-static VALUE c_internal_char_sets_check_names(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("check_names")), args);
+static VALUE c_internal_names_range_end(VALUE self, VALUE value0, VALUE value1) {
+  const VALUE values[] = {value0, value1};
+  return run_export(c_internal_names_range_end_body, values);
 }
 
-static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("ignore_case")), args);
+static VALUE c_internal_char_sets_prop_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 2);
+  uint32_t input0 = code_from_ruby(rb_ary_entry(args[3], 0));
+  nk_charset_mode_t input1 = charset_mode_from_ruby(rb_ary_entry(args[3], 1));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_range_array_t* output = ink_char_sets_prop(compiler, arena, instance, input0, input1);
+  return ranges_to_ruby(output);
 }
 
-static VALUE c_internal_char_sets_range(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("range")), args);
+static VALUE c_internal_char_sets_prop(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_prop_body, values);
 }
 
-static VALUE c_internal_char_sets_named(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("named")), args);
+static VALUE c_internal_char_sets_word_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 2);
+  nk_charset_mode_t input0 = charset_mode_from_ruby(rb_ary_entry(args[3], 0));
+  bool input1 = RTEST(rb_ary_entry(args[3], 1));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_range_array_t* output = ink_char_sets_word(compiler, arena, instance, input0, input1);
+  return ranges_to_ruby(output);
 }
 
-static VALUE c_internal_char_sets_word(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("word")), args);
+static VALUE c_internal_char_sets_word(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_word_body, values);
 }
 
-static VALUE c_internal_char_sets_prop(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("prop")), args);
+static VALUE c_internal_char_sets_named_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 3);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  bool input1 = RTEST(rb_ary_entry(args[3], 1));
+  nk_charset_mode_t input2 = charset_mode_from_ruby(rb_ary_entry(args[3], 2));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_range_array_t* output = ink_char_sets_named(compiler, arena, instance, input0, input1, input2);
+  return ranges_to_ruby(output);
+}
+
+static VALUE c_internal_char_sets_named(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_named_body, values);
+}
+
+static VALUE c_internal_char_sets_range_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 3);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  nk_charset_mode_t input1 = charset_mode_from_ruby(rb_ary_entry(args[3], 1));
+  bool input2 = RTEST(rb_ary_entry(args[3], 2));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_range_array_t* output = ink_char_sets_range(compiler, arena, instance, input0, input1, input2);
+  return ranges_to_ruby(output);
+}
+
+static VALUE c_internal_char_sets_range(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_range_body, values);
+}
+
+static VALUE c_internal_char_sets_of_node_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 1);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_range_array_t* output = ink_char_sets_of_node(compiler, arena, instance, input0);
+  return ranges_to_ruby(output);
+}
+
+static VALUE c_internal_char_sets_of_node(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_of_node_body, values);
+}
+
+static VALUE c_internal_char_sets_strings_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 1);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_u32_array_array_t* output = ink_char_sets_strings(compiler, arena, instance, input0);
+  return code_lists_to_ruby(output);
+}
+
+static VALUE c_internal_char_sets_strings(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_strings_body, values);
+}
+
+static VALUE c_internal_char_sets_check_names_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 2);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  bool input1 = RTEST(rb_ary_entry(args[3], 1));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_char_sets_check_names(compiler, arena, instance, input0, input1);
+  return Qnil;
+}
+
+static VALUE c_internal_char_sets_check_names(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_check_names_body, values);
+}
+
+static VALUE c_internal_char_sets_ignore_case_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  check_char_set_args(args[3], 1);
+  size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
+  ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
+  ink_char_sets_char_set_t output = ink_char_sets_ignore_case(compiler, arena, instance, input0);
+  return char_set_to_ruby(output);
+}
+
+static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_char_sets_ignore_case_body, values);
+}
+
+static VALUE c_internal_inlined_calls_find_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  ink_inlined_calls_t* instance = inlined_calls_from_ruby(compiler, arena, args[0]);
+  ink_bool_array_t* output = ink_inlined_calls_find(compiler, arena, instance);
+  return bools_to_ruby(output);
+}
+
+static VALUE c_internal_inlined_calls_find(VALUE self, VALUE value0) {
+  const VALUE values[] = {value0};
+  return run_export(c_internal_inlined_calls_find_body, values);
+}
+
+static VALUE
+c_internal_recursion_at_same_position_find_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  ink_recursion_at_same_position_t* instance = recursion_from_ruby(compiler, arena, args[0]);
+  size_t output = ink_recursion_at_same_position_find(compiler, arena, instance);
+  return optional_size_to_ruby(output);
+}
+
+static VALUE c_internal_recursion_at_same_position_find(VALUE self, VALUE value0) {
+  const VALUE values[] = {value0};
+  return run_export(c_internal_recursion_at_same_position_find_body, values);
+}
+
+static VALUE c_internal_memo_locations_keys_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  ink_memo_locations_dep_array_t* input0 = memo_deps_from_ruby(compiler, arena, args[0]);
+  size_t input1 = optional_size_from_ruby(args[1]);
+  ink_ir_repetition_array_t* input2 = repeats_from_ruby(compiler, arena, args[2]);
+  uint64_t output = ink_memo_locations_keys(input0, input1, input2);
+  return ULL2NUM(output);
+}
+
+static VALUE c_internal_memo_locations_keys(VALUE self, VALUE value0, VALUE value1, VALUE value2) {
+  const VALUE values[] = {value0, value1, value2};
+  return run_export(c_internal_memo_locations_keys_body, values);
 }
 
 static VALUE c_internal_class_set_init(VALUE self, VALUE nodes, VALUE keys, VALUE fold_classes, VALUE ignore_case) {
@@ -127,16 +283,6 @@ static VALUE c_internal_case_folds_init(VALUE self, VALUE enc, VALUE encoding_ca
 static VALUE c_internal_nullable_nullable(VALUE self, VALUE result) {
   call_t call = {.args = {result}};
   return with_compiler(nullable_body, &call);
-}
-
-static VALUE c_internal_recursion_at_same_position_find(VALUE self, VALUE result) {
-  call_t call = {.args = {result}};
-  return with_compiler(recursion_body, &call);
-}
-
-static VALUE c_internal_inlined_calls_find(VALUE self, VALUE result) {
-  call_t call = {.args = {result}};
-  return with_compiler(inlined_calls_body, &call);
 }
 
 static VALUE c_internal_tree_rewrites_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result) {
@@ -197,11 +343,6 @@ c_internal_automaton_init(VALUE self, VALUE calls, VALUE contents, VALUE enc, VA
 static VALUE c_internal_memo_locations_init(VALUE self, VALUE calls) {
   call_t call = {.args = {calls}};
   return with_compiler(memo_locations_body, &call);
-}
-
-static VALUE c_internal_memo_locations_keys(VALUE self, VALUE deps, VALUE look, VALUE repeats) {
-  call_t call = {.args = {deps, look, repeats}};
-  return with_compiler(memo_keys_body, &call);
 }
 
 static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache) {
