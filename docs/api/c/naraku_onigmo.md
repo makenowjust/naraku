@@ -1034,7 +1034,9 @@ struct re_pattern_buffer {
 };
 ```
 
-(No description.)
+A compiled pattern. As in Onigmo, the matchings do not change it, so the
+threads may pass one to `onig_search`, `onig_match` and the functions that
+call them at once.
 
 ## `OnigRegexType`
 
@@ -1052,7 +1054,9 @@ typedef struct re_pattern_buffer {
 } OnigRegexType;
 ```
 
-(No description.)
+A compiled pattern. As in Onigmo, the matchings do not change it, so the
+threads may pass one to `onig_search`, `onig_match` and the functions that
+call them at once.
 
 ## `OnigRegex`
 
@@ -1490,8 +1494,6 @@ const char* onig_copyright(void);
 - `onig_null_warn`
 - `ONIG_NULL_WARN`
 - `ONIG_CHAR_TABLE_SIZE`
-- `struct re_pattern_buffer`
-- `OnigRegexType`
 - `OnigRegex`
 - `regex_t`
 - `OnigCompileInfo`

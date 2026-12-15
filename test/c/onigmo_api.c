@@ -10,6 +10,7 @@
 #include <naraku/internal/onigmo_encodings.h>
 #include <naraku/scheme.h>
 
+#include <pthread.h>
 #include <string.h>
 
 #define CHECK_STR(actual, expected, ...) CHECK(strcmp((actual), (expected)) == 0, __VA_ARGS__)
@@ -295,11 +296,20 @@ static void test_scan(const void* arg) {
   onig_free(reg);
 }
 
-// Matched by the fast compile, which upgrades on a short string after the
-// visits of its memo places and on a long one from the start.
-static void test_fast_compile(const void* arg) {
+// A pattern that `nk_program_new` makes a fast compile of, and an execution
+// setting that keeps it, are a full compile from `onig_new`.
+static void test_full_compile(const void* arg) {
   (void)arg;
-  OnigRegex reg = new_regex("\\A(?:(a|ab|b)*c|(?:ab)*d)", ONIG_OPTION_NONE);
+  static const char* const sources[] = {"\\A(?:(a|ab|b)*c|(?:ab)*d)", "(**upgrade_len=8)\\A(?:(a|ab|b)*c|(?:ab)*d)"};
+  for (size_t k = 0; k < sizeof(sources) / sizeof(sources[0]); k++) {
+    OnigRegex reg = new_regex(sources[k], ONIG_OPTION_NONE);
+    if (reg != NULL) {
+      CHECK(!reg->program->body->fast_compile, "/%s/: a full compile", sources[k]);
+      CHECK(reg->program->fast_compile_body == NULL, "/%s/: no body of a fast compile", sources[k]);
+      onig_free(reg);
+    }
+  }
+  OnigRegex reg = new_regex(sources[0], ONIG_OPTION_NONE);
   if (reg == NULL) {
     return;
   }
@@ -322,31 +332,110 @@ static void test_fast_compile(const void* arg) {
     CHECK(region_is(region, 2, looped), "the region of a search of %zu bytes by the loop", len);
   }
   CHECK_EQ(onig_check_linear_time(reg), 1, "linear time by the full compile");
+  CHECK(!reg->program->body->fast_compile, "still a full compile");
   onig_region_free(region, 1);
   onig_free(reg);
 }
 
-static void test_program_cache(const void* arg) {
+static void test_no_program_cache(const void* arg) {
   (void)arg;
-  OnigRegex reg = new_regex("a[bc]+d", ONIG_OPTION_NONE);
-  if (reg == NULL) {
-    return;
-  }
-  CHECK(reg->program->cache == NULL, "no cache before a search");
+  static const char* const sources[] = {"a[bc]+d", "(**no_backtrack)a([bc]+)d", "a(?~bb)d"};
   static char str[NK_DEFAULT_UPGRADE_LEN + 8];
   size_t len = sizeof(str) - 1;
   memset(str, 'x', len - 5);
   memcpy(str + len - 5, "abcbd", 6);
-  CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "the first search");
-  const ink_program_cache_t* cache = reg->program->cache;
-  if (CHECK(cache != NULL, "the cache after the first search")) {
-    size_t states = cache->dfas[INK_DFA_FORWARD].num_states;
-    CHECK(states > 0, "the states of the DFA after the first search");
-    CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "the second search");
-    CHECK(reg->program->cache == cache, "the cache of the first search kept");
-    CHECK_EQ(cache->dfas[INK_DFA_FORWARD].num_states, states, "the states of the first search kept");
+  const OnigUChar* s = bytes(str);
+  for (size_t k = 0; k < sizeof(sources) / sizeof(sources[0]); k++) {
+    OnigRegex reg = new_regex(sources[k], ONIG_OPTION_NONE);
+    if (reg == NULL) {
+      continue;
+    }
+    CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "/%s/: the first search", sources[k]);
+    CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "/%s/: the second search", sources[k]);
+    CHECK_EQ(onig_match(reg, s, s + len, s + len - 5, NULL, ONIG_OPTION_NONE), 5, "/%s/: a match", sources[k]);
+    CHECK(reg->program->cache == NULL, "/%s/: no cache in the program", sources[k]);
+    onig_free(reg);
   }
-  onig_free(reg);
+}
+
+#define THREADS 4
+#define ROUNDS 1000
+
+static const char THREADS_STR[] = "xx foo123 bar 2024-01-02 aaaaaaaaaaaaaaaaaaaaaaaaab";
+
+static const struct {
+  const char* source;
+  OnigPosition begin;
+  OnigPosition end;
+} THREAD_CASES[] = {
+  {"(\\d{4})-(\\d\\d)-(\\d\\d)", 14, 24},
+  {"foo\\d+", 3, 9},
+  {"(a+)+b", 25, 51},
+  {"(?i)foo|bar", 3, 6},
+  {"(**no_backtrack)(\\d+)-(\\d+)", 14, 21},
+  {"\\d+-(?~ )", 14, 24},
+};
+
+#define NUM_THREAD_CASES (sizeof(THREAD_CASES) / sizeof(THREAD_CASES[0]))
+
+typedef struct {
+  OnigRegex* regs;
+  size_t wrong;
+} onig_worker_t;
+
+static void* run_onig_worker(void* arg) {
+  onig_worker_t* w = arg;
+  const OnigUChar* s = bytes(THREADS_STR);
+  const OnigUChar* end = s + sizeof(THREADS_STR) - 1;
+  OnigRegion* region = onig_region_new();
+  for (size_t round = 0; round < ROUNDS; round++) {
+    for (size_t k = 0; k < NUM_THREAD_CASES; k++) {
+      OnigRegex reg = w->regs[k];
+      if (reg == NULL) {
+        continue;
+      }
+      OnigPosition begin = THREAD_CASES[k].begin;
+      OnigPosition found = onig_search(reg, s, end, s + round % 4, end, region, ONIG_OPTION_NONE);
+      if (found != begin || region->beg[0] != begin || region->end[0] != THREAD_CASES[k].end) {
+        w->wrong++;
+      }
+      OnigPosition len = onig_match(reg, s, end, s + begin, region, ONIG_OPTION_NONE);
+      if (len != THREAD_CASES[k].end - begin) {
+        w->wrong++;
+      }
+    }
+  }
+  onig_region_free(region, 1);
+  return NULL;
+}
+
+static void test_threads(const void* arg) {
+  (void)arg;
+  OnigRegex regs[NUM_THREAD_CASES];
+  for (size_t k = 0; k < NUM_THREAD_CASES; k++) {
+    regs[k] = new_regex(THREAD_CASES[k].source, ONIG_OPTION_NONE);
+  }
+  onig_worker_t workers[THREADS];
+  pthread_t threads[THREADS];
+  bool started[THREADS];
+  for (size_t t = 0; t < THREADS; t++) {
+    workers[t] = (onig_worker_t){.regs = regs, .wrong = 0};
+    started[t] = pthread_create(&threads[t], NULL, run_onig_worker, &workers[t]) == 0;
+    CHECK(started[t], "the thread %zu", t);
+  }
+  for (size_t t = 0; t < THREADS; t++) {
+    if (started[t]) {
+      pthread_join(threads[t], NULL);
+      CHECK_EQ(workers[t].wrong, 0, "the wrong matches of the thread %zu", t);
+    }
+  }
+  for (size_t k = 0; k < NUM_THREAD_CASES; k++) {
+    if (regs[k] != NULL) {
+      CHECK(regs[k]->program->cache == NULL, "/%s/: no cache in the program", THREAD_CASES[k].source);
+      CHECK(!regs[k]->program->body->fast_compile, "/%s/: a full compile", THREAD_CASES[k].source);
+      onig_free(regs[k]);
+    }
+  }
 }
 
 static void test_copy(const void* arg) {
@@ -620,8 +709,9 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/scan", test_scan, NULL);
   add("onigmo_api/copy", test_copy, NULL);
   add("onigmo_api/timelimit", test_timelimit, NULL);
-  add("onigmo_api/fast_compile", test_fast_compile, NULL);
-  add("onigmo_api/program_cache", test_program_cache, NULL);
+  add("onigmo_api/full_compile", test_full_compile, NULL);
+  add("onigmo_api/no_program_cache", test_no_program_cache, NULL);
+  add("onigmo_api/threads", test_threads, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);
   add("onigmo_api/mbc_case_fold", test_mbc_case_fold, NULL);

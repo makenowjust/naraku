@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-nk_error_t ink_program_make_cache(const nk_program_t* prog) {
+nk_error_t ink_program_make_cache(const nk_program_t* prog, ink_program_cache_t** out) {
   ink_program_cache_t* cache = NARAKU_XMALLOC(sizeof(ink_program_cache_t));
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -16,7 +16,7 @@ nk_error_t ink_program_make_cache(const nk_program_t* prog) {
     cache->dfas[r].limit = dfa_limit;
   }
   cache->classes.limit = prog->max_pike_cache_size;
-  ((nk_program_t*)(uintptr_t)prog)->cache = cache;
+  *out = cache;
   return NK_SUCCESS;
 }
 

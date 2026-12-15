@@ -154,6 +154,7 @@ nk_error_t ink_match_state_make_extra(ink_match_state_t* state) {
 }
 
 static void free_extra(ink_match_extra_t* extra) {
+  ink_program_cache_free(extra->cache);
   ink_memo_free(&extra->memo);
   if (extra->absences.tables != NULL) {
     ink_absences_free(&extra->absences);
@@ -168,6 +169,22 @@ static void free_extra(ink_match_extra_t* extra) {
   free_if_any(extra->back_marks, extra->back_marks_cap * sizeof(size_t));
   free_if_any(extra->back_bits, extra->back_bits_cap * sizeof(uint64_t));
   NARAKU_XFREE_SIZED(extra, sizeof(ink_match_extra_t));
+}
+
+void ink_match_state_use_own_cache(nk_match_state_t* match_state, const nk_program_t* prog) {
+  ink_match_state_t* state = ink_match_state_of(match_state);
+  state->program = prog;
+  state->dfa_work.own_cache = true;
+}
+
+nk_error_t ink_match_state_own_cache(ink_match_state_t* state, ink_program_cache_t** out) {
+  ink_match_extra_t* extra;
+  nk_error_t err = ink_match_state_extra(state, &extra);
+  if (err == NK_SUCCESS && extra->cache == NULL) {
+    err = ink_program_make_cache(state->program, &extra->cache);
+  }
+  *out = err == NK_SUCCESS ? extra->cache : NULL;
+  return err;
 }
 
 static MATCHING_NOINLINE void destroy_owned(ink_match_state_t* state) {
@@ -366,7 +383,7 @@ static nk_error_t pike_search(
 ) {
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
   ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
+  nk_error_t err = ink_match_state_cache(state, &cache);
   ink_match_extra_t* extra;
   if (err != NK_SUCCESS || (err = ink_match_state_extra(state, &extra)) != NK_SUCCESS) {
     return err;
@@ -448,7 +465,7 @@ NARAKU_INLINE nk_error_t dfa_search(
     start = first;
   }
   ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
+  nk_error_t err = ink_match_state_cache(state, &cache);
   if (err != NK_SUCCESS) {
     *done = true;
     return err;
@@ -1057,7 +1074,7 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   ink_match_state_t* st = c->state;
   st->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
   ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(st->program, &cache);
+  nk_error_t err = ink_match_state_cache(st, &cache);
   if (err != NK_SUCCESS) {
     return err;
   }

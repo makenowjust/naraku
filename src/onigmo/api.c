@@ -5,6 +5,7 @@
 #include <naraku/error.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/compile.h>
+#include <naraku/internal/engine.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/scheme.h>
 
@@ -967,8 +968,10 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
   return set_name_group_numbers(reg);
 }
 
-// The program of the onepass compile, or of `nk_program_new`; the programs of
-// the other encodings parse the source again, so as not to keep the parse result.
+// The full compile of the onepass compile, or of `nk_program_new`; the
+// programs of the other encodings parse the source again, so as not to keep the
+// parse result. A full compile is not written by its matchings, which the
+// threads may run at once.
 static nk_error_t first_program(
   nk_pattern_t* pattern,
   const nk_encoding_t* enc,
@@ -984,7 +987,18 @@ static nk_error_t first_program(
     err = nk_program_new(pattern, enc, cache, out_error, program);
   }
   nk_pattern_release_parse_result(pattern);
-  return err;
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  const ink_program_body_t* body;
+  err = ink_program_upgrade(*program, cache, &body, NULL);
+  if (err != NK_SUCCESS) {
+    nk_program_free(*program);
+    *program = NULL;
+    return err;
+  }
+  nk_program_release_fast_compile(*program);
+  return NK_SUCCESS;
 }
 
 static int compile(
@@ -1334,6 +1348,7 @@ static OnigPosition run_matching(
   nk_match_settings_t settings = {0};
   settings_of(reg, &limits, &settings);
   nk_match_state_t state = {0};
+  ink_match_state_use_own_cache(&state, reg->program);
   nk_match_t match = {.captures = captures};
   bool matched = false;
   nk_error_t err;

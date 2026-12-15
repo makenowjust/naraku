@@ -892,7 +892,7 @@ static nk_error_t absence_ahead(
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
   ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
+  nk_error_t err = ink_match_state_cache(state, &cache);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -960,7 +960,7 @@ static nk_error_t absence_behind(
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
   ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
+  nk_error_t err = ink_match_state_cache(state, &cache);
   if (err != NK_SUCCESS) {
     return err;
   }

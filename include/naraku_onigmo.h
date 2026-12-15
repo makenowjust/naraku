@@ -684,6 +684,11 @@ ONIG_EXTERN void onig_null_warn(const char* s);
 
 #define ONIG_CHAR_TABLE_SIZE 256
 
+/**
+ * A compiled pattern. As in Onigmo, the matchings do not change it, so the
+ * threads may pass one to `onig_search`, `onig_match` and the functions that
+ * call them at once.
+ */
 typedef struct re_pattern_buffer {
   struct nk_pattern* pattern;
   struct nk_program* program;

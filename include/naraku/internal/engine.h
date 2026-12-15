@@ -729,15 +729,25 @@ static inline const ink_program_body_t* ink_program_body(const nk_program_t* pro
   return prog->body;
 }
 
-nk_error_t ink_program_make_cache(const nk_program_t* prog);
+/** Makes an empty cache of the limits of `prog` at `*out`. */
+nk_error_t ink_program_make_cache(const nk_program_t* prog, ink_program_cache_t** out);
 
 void ink_program_cache_free(ink_program_cache_t* cache);
 
 static inline nk_error_t ink_program_cache_of(const nk_program_t* prog, ink_program_cache_t** out) {
-  nk_error_t err = prog->cache != NULL ? NK_SUCCESS : ink_program_make_cache(prog);
-  *out = prog->cache;
+  // The program does not change but in its cache.
+  ink_program_cache_t** cache = &((nk_program_t*)(uintptr_t)prog)->cache;
+  nk_error_t err = *cache != NULL ? NK_SUCCESS : ink_program_make_cache(prog, cache);
+  *out = *cache;
   return err;
 }
+
+/**
+ * Makes the matchings of `prog` by `state`, which is zeroed, keep a cache of
+ * their own, which `nk_match_state_destroy` frees, instead of that of `prog`,
+ * so that they write nothing to a full compile.
+ */
+void ink_match_state_use_own_cache(nk_match_state_t* state, const nk_program_t* prog);
 
 size_t ink_insn_count(void);
 
