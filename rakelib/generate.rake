@@ -2,6 +2,7 @@
 
 require 'etc'
 require 'fileutils'
+require 'open3'
 
 require_relative 'generated_files'
 require_relative 'translated_files'
@@ -279,6 +280,22 @@ def generate_api_doc
   end
 end
 
+# GitHub folds the files marked `linguist-generated` in the diffs of pull
+# requests and leaves them out of the languages of the repository.
+def check_generated_attributes
+  targets = GeneratedRules.all.keys
+  out, status = Open3.capture2('git', 'check-attr', '--stdin', '-z', 'linguist-generated', stdin_data: targets.map { "#{it}\0" }.join)
+  abort '`git check-attr` failed: the check needs the repository' unless status.success?
+
+  # The output is a NUL-terminated triple of the path, the attribute, and its value for each path.
+  unmarked = out.split("\0").each_slice(3).filter_map { |path, _, value| path unless value == 'set' }
+  abort <<~MESSAGE unless unmarked.empty?
+    The generated files are not marked `linguist-generated` in .gitattributes:
+    #{unmarked.map { "  #{it}" }.join("\n")}
+  MESSAGE
+  puts 'The generated files are marked `linguist-generated` in .gitattributes.'
+end
+
 # The files whose inputs have not changed since they were last checked are
 # compared by the digest of their last output.
 def check_generated
@@ -310,6 +327,10 @@ desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the heade
 task(:doc) { generate_api_doc }
 
 namespace :lint do
-  desc 'Check that the generated files in the repository match the generators (all with FORCE=1; JOBS=N)'
-  task(generated: 'data:mappings') { check_generated }
+  desc 'Check that the generated files in the repository are marked `linguist-generated` in .gitattributes and match ' \
+       'the generators (all with FORCE=1; JOBS=N)'
+  task(generated: 'data:mappings') do
+    check_generated_attributes
+    check_generated
+  end
 end
