@@ -662,16 +662,6 @@ static VALUE c_internal_program_t(VALUE self, VALUE program) {
   return h;
 }
 
-static VALUE c_internal_program_upgrade(VALUE self, VALUE program, VALUE encoding_cache) {
-  const ink_program_body_t* full;
-  naraku_c_check_error(
-    ink_program_upgrade(naraku_c_program_get(program), naraku_c_encoding_cache_get(encoding_cache), &full, NULL)
-  );
-  RB_GC_GUARD(program);
-  RB_GC_GUARD(encoding_cache);
-  return Qnil;
-}
-
 // ----------------------------------------------------------------------------
 // The instructions and the states of an NFA
 // ----------------------------------------------------------------------------

@@ -39,6 +39,18 @@ static VALUE c_internal_program_has_dfa(VALUE self, VALUE prog) {
   return converted;
 }
 
+static VALUE c_internal_program_upgrade(VALUE self, VALUE prog, VALUE cache) {
+  const nk_program_t* arg0 = naraku_c_program_get(prog);
+  nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
+  const ink_program_body_t* ignored0 = {0};
+  bool ignored1 = {0};
+  naraku_c_check_error(ink_program_upgrade(arg0, arg1, &ignored0, &ignored1));
+  VALUE converted = Qnil;
+  RB_GC_GUARD(prog);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
 static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
   ink_memo_mode_t arg1 = memo_mode_get(mode);
   nk_match_state_t* arg0 = naraku_c_match_state_get(state);

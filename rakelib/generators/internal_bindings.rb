@@ -37,8 +37,7 @@ module Generators
         'program_of' => 5, 'onepass_program' => 6, 'program_of_lowering' => 6, 'program_of_tree_lowering' => 5
       },
       'engine' => {
-        'pattern_new' => 4, 'program_new' => 3, 'program_t' => 1,
-        'program_upgrade' => 2
+        'pattern_new' => 4, 'program_new' => 3, 'program_t' => 1
       },
       'internal' => {},
     }.freeze
@@ -63,7 +62,7 @@ module Generators
           'nk_charset_mode_t' => 'naraku_c_charset_mode', 'nk_case_fold_t' => 'naraku_c_case_fold_get',
           'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
           'const nk_match_state_t *' => 'naraku_c_match_state_get', 'nk_match_state_t *' => 'naraku_c_match_state_get',
-          'const ink_program_body_t *' => 'program_body_get',
+          'const nk_program_t *' => 'naraku_c_program_get', 'const ink_program_body_t *' => 'program_body_get',
           'ink_memo_mode_t' => 'memo_mode_get', 'ink_engine_t' => 'engine_get'
         },
         results: {
@@ -84,7 +83,7 @@ module Generators
         direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
         exported = compiler(out, methods)
       when 'engine'
-        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
+        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa program_upgrade
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
                                 match_state_absence_reads match_state_engines_used search_again])
         instruction_names(out, methods)

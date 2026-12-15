@@ -711,6 +711,8 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
  * cache of its own if it is NULL) at the first upgrade; the body of `prog` if
  * it is not a fast compile or has no compiler. `*out_replaced` (if not NULL)
  * is whether this call replaced the body.
+ *
+ * @kikyo discard: out, out_replaced
  */
 nk_error_t ink_program_upgrade(
   const nk_program_t* prog,

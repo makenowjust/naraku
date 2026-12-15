@@ -76,6 +76,9 @@ module Kikyo
             inputs << input
             index += count
           end
+        elsif (discard = tags['discard'])
+          signature = CApi::Signature.of(fn.with(params: fn.params[0...-discard.size]), @mapping)
+          inputs = signature.inputs
         else
           signature = @mapping.function(fn.name)
           inputs = signature.inputs
@@ -219,6 +222,13 @@ module Kikyo
         slots = signature.slots.map do |kind, index, part|
           slot = kind == :input ? args.fetch(index) : outputs.fetch(index)
           part ? slot.fetch(part) : slot
+        end
+        if (discard = tags['discard'])
+          fn.params.last(discard.size).each_with_index do |param, i|
+            type = c_type(param.type).delete_suffix('*')
+            body << "#{type} ignored#{i} = {0};"
+            slots << "&ignored#{i}"
+          end
         end
         call = "#{fn.name}(#{slots.join(', ')})"
         values = []

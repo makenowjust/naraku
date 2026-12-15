@@ -356,6 +356,8 @@ class KikyoProjectTest < Minitest::Test
         size_t demo_read(uint32_t* out_values);
         /** @kikyo buffer: a, b, DEMO_SIZE */
         void demo_pair(const uint32_t* a, size_t a_len, const uint32_t* b, size_t b_len);
+        /** @kikyo discard: out_item, out_count */
+        void demo_refresh(uint32_t id, const demo_point_t** out_item, size_t* out_count);
         /** @kikyo skip: C only */
         void demo_reset(demo_state_t* state);
       C
@@ -370,7 +372,16 @@ class KikyoProjectTest < Minitest::Test
       assert_equal 'DEMO_SIZE', api.function('demo_read').outputs.first.fixed
       assert_equal ['C only'], api.headers.annotations('demo_reset')['skip']
       assert_raises(Kikyo::CApi::Unsupported) { Kikyo::CRuby.new(api).function(StringIO.new, 'demo_reset', wrapper: 'reset') }
+      out = StringIO.new
+      assert_equal 1, Kikyo::CRuby.new(api).function(out, 'demo_refresh', wrapper: 'refresh')
+      assert_includes out.string, 'demo_refresh(arg0, &ignored0, &ignored1)'
       header = File.read(path)
+      ['demo_point_t** out_item', 'const demo_point_t* out_item'].each do |invalid|
+        File.write(path, header.sub('const demo_point_t** out_item', invalid))
+        assert_raises(Kikyo::CApi::Headers::Error) { read.call }
+      end
+      File.write(path, header.sub('discard: out_item, out_count', 'discard: out_item'))
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call }
       ['a, a', 'a, missing', 'a, b_len'].each do |params|
         File.write(path, header.sub('buffer: a, b', "buffer: #{params}"))
         assert_raises(Kikyo::CApi::Headers::Error) { read.call }

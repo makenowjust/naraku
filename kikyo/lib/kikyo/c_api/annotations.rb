@@ -60,6 +60,7 @@ module Kikyo
         when 'fixed'
           values.size == 2 && type&.pointers == 1 && !type.const && param.start_with?('out_') && macro?(arg)
         when 'buffer' then valid_buffer?(fn, values)
+        when 'discard' then valid_discard?(fn, values)
         when 'cleanup'
           release = function(arg)
           values.size == 2 && param.start_with?('out_') && type&.pointer? && release&.params&.one? &&
@@ -72,6 +73,22 @@ module Kikyo
         when 'nullable' then values.one? && type&.pointer?
         when 'nonempty' then values.one? && type&.text == 'const uint8_t *'
         when 'position' then values.size == 2 && type&.text == 'size_t' && fn.params.any? { it.name == arg && it.type.text == 'const uint8_t *' }
+        end
+      end
+
+      # Discard only non-owning outputs. A writable T** may transfer ownership.
+      def valid_discard?(fn, names)
+        return false if names.empty? || fn.return_type.pointer? || annotations(fn.name).size != 1
+
+        outputs = fn.params.last(names.size)
+        return false unless outputs.map(&:name) == names
+
+        outputs.all? do |param|
+          type = param.type
+          next false unless param.name == 'out' || param.name.start_with?('out_')
+
+          (type.pointers == 2 && type.const) ||
+            (type.pointers == 1 && !type.const && %w[bool _Bool size_t int32_t uint32_t int64_t uint64_t].include?(type.name))
         end
       end
 

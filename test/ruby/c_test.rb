@@ -1029,6 +1029,16 @@ class CTest < Minitest::Test
     assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
   end
 
+  def test_internal_program_upgrade
+    cache = C.encoding_cache_new
+    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    assert Naraku::Internal.program_t(program).fetch(:fast_compile)
+    2.times { assert_nil Naraku::Internal.program_upgrade(program, cache) }
+    assert Naraku::Internal.program_t(program).fetch(:upgraded)
+    C.program_free(program)
+    assert_raises(ArgumentError) { Naraku::Internal.program_upgrade(program, cache) }
+  end
+
   def test_match_state_upgraded_and_program_release_fast_compile
     cache = C.encoding_cache_new
     program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
