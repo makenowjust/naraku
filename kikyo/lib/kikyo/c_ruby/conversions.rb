@@ -41,6 +41,11 @@ module Kikyo
         return result(body, type, var) if output.kind == :value
         raise CApi::Unsupported, "missing cleanup for #{type}" unless output.kind == :fixed
 
+        if type.name == 'uint8_t'
+          body << "if (written > #{output.fixed}) {"
+          body << '  rb_raise(rb_eRuntimeError, "invalid output length");' << '}'
+          return "rb_obj_freeze(rb_str_new((const char*)#{var}, (long)written))"
+        end
         if (convert = @arrays[type.name])
           return freeze_result("#{convert}(#{var}, written)")
         end

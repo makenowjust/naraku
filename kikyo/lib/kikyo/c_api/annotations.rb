@@ -57,9 +57,9 @@ module Kikyo
           valid_lifetime?(fn, key, values, type)
         when 'skip' then values.empty? || (values.one? && !param.empty?)
         when 'return' then values == %w[cstring nullable] && fn.return_type.text == 'const uint8_t *'
-        when 'fixed', 'buffer'
-          values.size == 2 && type&.pointers == 1 && type.const == (key == 'buffer') &&
-            (key == 'buffer' || param.start_with?('out_')) && macro?(arg)
+        when 'fixed'
+          values.size == 2 && type&.pointers == 1 && !type.const && param.start_with?('out_') && macro?(arg)
+        when 'buffer' then valid_buffer?(fn, values)
         when 'cleanup'
           release = function(arg)
           values.size == 2 && param.start_with?('out_') && type&.pointer? && release&.params&.one? &&
@@ -72,6 +72,15 @@ module Kikyo
         when 'nullable' then values.one? && type&.pointer?
         when 'nonempty' then values.one? && type&.text == 'const uint8_t *'
         when 'position' then values.size == 2 && type&.text == 'size_t' && fn.params.any? { it.name == arg && it.type.text == 'const uint8_t *' }
+        end
+      end
+
+      def valid_buffer?(fn, values)
+        *names, limit = values
+        names.any? && names.uniq == names && macro?(limit) && names.all? do |input|
+          fn.params.each_cons(2).any? do |data, length|
+            data.name == input && data.type.const && data.type.pointers == 1 && length.type.text == 'size_t'
+          end
         end
       end
 

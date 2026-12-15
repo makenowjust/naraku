@@ -354,6 +354,8 @@ class KikyoProjectTest < Minitest::Test
         typedef struct { uint32_t x; } demo_point_t;
         /** @kikyo fixed: out_values, DEMO_SIZE */
         size_t demo_read(uint32_t* out_values);
+        /** @kikyo buffer: a, b, DEMO_SIZE */
+        void demo_pair(const uint32_t* a, size_t a_len, const uint32_t* b, size_t b_len);
         /** @kikyo skip: C only */
         void demo_reset(demo_state_t* state);
       C
@@ -368,7 +370,12 @@ class KikyoProjectTest < Minitest::Test
       assert_equal 'DEMO_SIZE', api.function('demo_read').outputs.first.fixed
       assert_equal ['C only'], api.headers.annotations('demo_reset')['skip']
       assert_raises(Kikyo::CApi::Unsupported) { Kikyo::CRuby.new(api).function(StringIO.new, 'demo_reset', wrapper: 'reset') }
-      File.write(path, File.read(path).sub('fixed: out_values', 'fixed: out_missing'))
+      header = File.read(path)
+      ['a, a', 'a, missing', 'a, b_len'].each do |params|
+        File.write(path, header.sub('buffer: a, b', "buffer: #{params}"))
+        assert_raises(Kikyo::CApi::Headers::Error) { read.call }
+      end
+      File.write(path, header.sub('fixed: out_values', 'fixed: out_missing'))
       error = assert_raises(Kikyo::CApi::Headers::Error) { read.call }
       assert_includes error.message, 'demo_read'
     end

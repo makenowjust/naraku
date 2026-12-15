@@ -66,6 +66,19 @@ static VALUE c_internal_encoding_cache_alphabet(VALUE self, VALUE enc, VALUE cac
   return converted;
 }
 
+static VALUE c_internal_peek_table(VALUE self, VALUE first, VALUE rest) {
+  uint64_t arg0[INK_PEEK_TABLE_WORDS];
+  size_t arg0_len = bits_words(first, arg0, INK_PEEK_TABLE_WORDS);
+  uint64_t arg1[INK_PEEK_TABLE_WORDS];
+  size_t arg1_len = bits_words(rest, arg1, INK_PEEK_TABLE_WORDS);
+  uint8_t output0[INK_PEEK_TABLE_LEN];
+  size_t written = ink_peek_table(arg0, arg0_len, arg1, arg1_len, output0);
+  if (written > INK_PEEK_TABLE_LEN) {
+    rb_raise(rb_eRuntimeError, "invalid output length");
+  }
+  return rb_obj_freeze(rb_str_new((const char*)output0, (long)written));
+}
+
 static void register_internal_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */

@@ -145,8 +145,8 @@ module Kikyo
           borrow << "size_t #{var}_len = (size_t)RSTRING_LEN(#{name});"
           [var, "#{var}_len"]
         when :array
-          key, limit = tags['buffer']
-          if !key && (convert = @array_inputs[type.name])
+          *bounded, limit = tags.fetch('buffer', [])
+          if !bounded.include?(name) && (convert = @array_inputs[type.name])
             body << "Check_Type(#{name}, T_ARRAY);"
             body << "size_t #{var}_len = (size_t)RARRAY_LEN(#{name});"
             body << "VALUE #{var}_store = 0;"
@@ -157,7 +157,7 @@ module Kikyo
             return [var, "#{var}_len"]
           end
           read = @buffers[type.name]
-          raise CApi::Unsupported, "no bounded input conversion for #{name}" unless key == name && read
+          raise CApi::Unsupported, "no bounded input conversion for #{name}" unless bounded.include?(name) && read
 
           body << "#{type.name} #{var}[#{limit}];"
           body << "size_t #{var}_len = #{read}(#{name}, #{var}, #{limit});"

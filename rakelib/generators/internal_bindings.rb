@@ -40,7 +40,7 @@ module Generators
         'pattern_new' => 4, 'program_new' => 3, 'program_t' => 1,
         'program_upgrade' => 2
       },
-      'internal' => { 'peek_table' => 2 },
+      'internal' => {},
     }.freeze
 
     def mapping
@@ -70,7 +70,8 @@ module Generators
           'bool' => 'NK_RBOOL', 'nk_case_fold_t' => 'naraku_c_case_fold_new',
           'uint8_t' => 'INT2FIX'
         },
-        arrays: { 'uint32_t' => 'naraku_c_codes_new' }, helpers: { check_error: 'naraku_c_check_error' }
+        arrays: { 'uint32_t' => 'naraku_c_codes_new' }, buffers: { 'uint64_t' => 'bits_words' },
+        helpers: { check_error: 'naraku_c_check_error' }
       ).tap { it.array_input('uint32_t') }
     end
 
@@ -88,7 +89,8 @@ module Generators
                                 match_state_absence_reads match_state_engines_used search_again])
         instruction_names(out, methods)
       when 'internal'
-        direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet])
+        direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
+                                encoding_cache_alphabet peek_table])
       end
       out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
                '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");', ''

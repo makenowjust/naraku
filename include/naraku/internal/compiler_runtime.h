@@ -265,6 +265,7 @@ static inline void ink_compiler_slots_put(ink_compiler_slots_t* slots, uint64_t 
 bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_compiler_slots_t* slots, size_t len);
 
 #define INK_PEEK_TABLE_LEN 257
+#define INK_PEEK_TABLE_WORDS ((INK_PEEK_TABLE_LEN + 63) / 64)
 
 /** The opcode `op`, as the low byte of the first word of its instruction has it. */
 static inline uint32_t ink_insn_code(ink_opcode_t op) {
@@ -272,6 +273,7 @@ static inline uint32_t ink_insn_code(ink_opcode_t op) {
 }
 
 /**
+ * @kikyo buffer: first, rest, INK_PEEK_TABLE_WORDS
  * @kikyo fixed: out_table, INK_PEEK_TABLE_LEN
  */
 size_t

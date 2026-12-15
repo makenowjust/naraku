@@ -258,6 +258,15 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  def test_peek_table
+    first = (1 << 256) | (1 << 63) | 1
+    rest = (1 << 256) | (1 << 64)
+    table = C.peek_table(first, rest)
+    assert_predicate table, :frozen?
+    assert_equal Encoding::BINARY, table.encoding
+    assert_equal Array.new(257) { |i| first[i] | (rest[i] << 1) }, table.bytes
+  end
+
   def test_ranges_at_the_ends
     sets = [[0..0], [MAX_CODE..MAX_CODE], [0..MAX_CODE], [0..0, MAX_CODE..MAX_CODE], []]
     sets.product(sets).each { |a, b| check_binary(a, b) }

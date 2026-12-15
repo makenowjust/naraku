@@ -222,8 +222,8 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 
 | Directive | Meaning |
 | --- | --- |
-| `@kikyo fixed: out_codes, MAX_CODES` | Allocate a fixed output array. The function returns its element count. |
-| `@kikyo buffer: codes, MAX_CODES` | Convert an input array into bounded temporary storage. |
+| `@kikyo fixed: out_codes, MAX_CODES` | Allocate a fixed output array. The function returns its element count. A byte buffer becomes a frozen binary String. |
+| `@kikyo buffer: codes, MAX_CODES` | Convert an input array into bounded temporary storage. List multiple inputs before the limit when they share a capacity. |
 | `@kikyo capacity: cap, MAX_BYTES` | Check the Ruby capacity against a C macro before allocating the output buffer. |
 | `@kikyo inout: state` | Copy a Ruby Hash into a mutable value struct and return its updated fields after the ordinary return value. |
 | `@kikyo nonempty: p` | Require a nonempty byte string. |
