@@ -2,7 +2,6 @@
 
 require 'etc'
 require 'fileutils'
-require 'open3'
 
 require_relative 'generated_files'
 require_relative 'translated_files'
@@ -28,6 +27,13 @@ module GeneratedRules
   def api_doc_inputs = [*FileList['include/*.h'].sort, *FileList['include/naraku/*.h'].sort]
 
   def api_doc_headers = api_doc_inputs.map { it.delete_prefix('include/') }
+
+  # The documentation of the API, whose pages of C and of the Ruby extension are
+  # in the directories that only the generators write.
+  API_DOC_DIR = 'docs/api'
+  C_API_DOC_DIR = "#{API_DOC_DIR}/c".freeze
+  RUBY_API_DOC_DIR = "#{API_DOC_DIR}/ruby".freeze
+  API_DOC_GENERATED_DIRS = [C_API_DOC_DIR, RUBY_API_DOC_DIR].freeze
 
   def line_directives? = ENV['LINE_DIRECTIVES'] == '1'
 
@@ -158,23 +164,24 @@ module GeneratedRules
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
       **api_doc_headers.to_h do |name|
-        ["docs/api/c/#{name.delete_suffix('.h')}.md",
+        ["#{C_API_DOC_DIR}/#{name.delete_suffix('.h')}.md",
          { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc' }]
       end,
-      'docs/api/c/README.md' => {
+      "#{C_API_DOC_DIR}/README.md" => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
       },
+      # The path of a page is relative to the documentation, as its links are.
       **g::RubyApiDoc.namespace_paths.to_h do |path|
-        ["docs/api/#{g::RubyApiDoc.page_path(path)}",
+        ["#{API_DOC_DIR}/#{g::RubyApiDoc.page_path(path)}",
          { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc' }]
       end,
-      'docs/api/ruby/README.md' => {
+      "#{RUBY_API_DOC_DIR}/README.md" => {
         generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc'
       },
     }
     charset_files = rules.keys.grep(%r{/generated/charset_}).sort
     sources = [*FileList['src/**/*.c'], *rules.keys.grep(%r{\Asrc/.*\.c\z})].uniq.sort
-    rules.merge(
+    rules = rules.merge(
       'include/naraku/unfold_limit.h' => {
         generator: g::Charsets.method(:unfold_limit), args: [UNICODE_VERSION, *charset_files],
         inputs: [*unicode, *charset_files]
@@ -184,6 +191,12 @@ module GeneratedRules
       },
       'sources.mk' => {
         generator: g::Encodings.method(:sources), args: [], inputs: [*encodings, *sources]
+      }
+    )
+    rules.merge(
+      '.gitattributes' => {
+        generator: g::GitAttributes.method(:generate), args: [API_DOC_GENERATED_DIRS, [*rules.keys, '.gitattributes'].sort],
+        inputs: []
       }
     )
   end
@@ -280,22 +293,6 @@ def generate_api_doc
   end
 end
 
-# GitHub folds the files marked `linguist-generated` in the diffs of pull
-# requests and leaves them out of the languages of the repository.
-def check_generated_attributes
-  targets = GeneratedRules.all.keys
-  out, status = Open3.capture2('git', 'check-attr', '--stdin', '-z', 'linguist-generated', stdin_data: targets.map { "#{it}\0" }.join)
-  abort '`git check-attr` failed: the check needs the repository' unless status.success?
-
-  # The output is a NUL-terminated triple of the path, the attribute, and its value for each path.
-  unmarked = out.split("\0").each_slice(3).filter_map { |path, _, value| path unless value == 'set' }
-  abort <<~MESSAGE unless unmarked.empty?
-    The generated files are not marked `linguist-generated` in .gitattributes:
-    #{unmarked.map { "  #{it}" }.join("\n")}
-  MESSAGE
-  puts 'The generated files are marked `linguist-generated` in .gitattributes.'
-end
-
 # The files whose inputs have not changed since they were last checked are
 # compared by the digest of their last output.
 def check_generated
@@ -327,10 +324,6 @@ desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the heade
 task(:doc) { generate_api_doc }
 
 namespace :lint do
-  desc 'Check that the generated files in the repository are marked `linguist-generated` in .gitattributes and match ' \
-       'the generators (all with FORCE=1; JOBS=N)'
-  task(generated: 'data:mappings') do
-    check_generated_attributes
-    check_generated
-  end
+  desc 'Check that the generated files in the repository match the generators (all with FORCE=1; JOBS=N)'
+  task(generated: 'data:mappings') { check_generated }
 end
