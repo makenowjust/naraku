@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+module Kikyo
+  class Program
+    module Constants
+      private
+
+      def read_constant(file, ns, node, doc, skip)
+        name = node.name.to_s
+        return ns.constants[name] = Skipped.new(name:, namespace: ns, node:) if skip
+
+        value = node.value
+        if struct_new?(value)
+          ns.records[name] = read_record(file, ns, name, value, doc, data: false)
+        elsif data_define?(file, value)
+          ns.records[name] = read_record(file, ns, name, value, doc, data: true)
+        elsif (rbs = file.trailing_type(node))
+          @pending << lambda do
+            type = resolve_type(rbs, ns, file, node.location.start_line)
+            case type
+            when Types::Int, Types::Bits
+              const_value = constant_bits(file, ns, value)
+              fits = type.is_a?(Types::Int) ? type.include?(const_value..const_value) : const_value.between?(0, type.max)
+              raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
+            when Types::Str
+              raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(Prism::StringNode)
+
+              const_value = value.unescaped.b.freeze
+            else
+              raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits, a String or a Struct: #{name}")
+            end
+            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: const_value, doc:, node:)
+          end
+        else
+          raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @rbs skip)")
+        end
+      end
+
+      def constant_bits(file, ns, node)
+        case node
+        when Prism::IntegerNode then node.value
+        when Prism::ParenthesesNode
+          body = node.body
+          raise Error.at(file.path, node, 'parentheses of a constant have an expression') unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+          constant_bits(file, ns, body.body[0])
+        when Prism::ConstantReadNode
+          const = ns.constants[node.name.to_s]
+          unless const.is_a?(Constant) && const.value.is_a?(Integer)
+            raise Error.at(file.path, node, "#{node.name} is not a constant of an integer before it of the module")
+          end
+
+          const.value
+        when Prism::CallNode
+          args = node.arguments&.arguments || []
+          unless %i[<< >> | & ^ + - *].include?(node.name) && node.receiver && args.size == 1 && !node.block
+            raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
+          end
+
+          constant_bits(file, ns, node.receiver).public_send(node.name, constant_bits(file, ns, args[0]))
+        else raise Error.at(file.path, node, "an expression out of a constant: #{node.type}")
+        end
+      end
+
+      def struct_new?(node)
+        node.is_a?(Prism::CallNode) && node.name == :new && node.receiver.is_a?(Prism::ConstantReadNode) &&
+          node.receiver.name == :Struct && node.block.nil?
+      end
+
+      def data_define?(file, node)
+        return false unless node.is_a?(Prism::CallNode) && node.name == :define && node.receiver.is_a?(Prism::ConstantReadNode) &&
+                            node.receiver.name == :Data
+
+        block = node.block
+        return true if block.nil?
+
+        body = statements(block.is_a?(Prism::BlockNode) ? block.body : nil)
+        unless block.is_a?(Prism::BlockNode) && body.all?(Prism::DefNode)
+          raise Error.at(file.path, node, 'the block of a Data of the subset has methods (which are Ruby only)')
+        end
+
+        true
+      end
+
+      def read_record(file, ns, name, node, doc, data:)
+        members = node.arguments&.arguments || []
+        fields = []
+        types = []
+        docs = []
+        members.each do |member|
+          raise Error.at(file.path, member, 'a member of a Struct is a symbol') unless member.is_a?(Prism::SymbolNode)
+
+          rbs = file.trailing_type(member) or raise Error.at(file.path, member, "the member #{member.unescaped} needs its type: #: TYPE")
+          fields << member.unescaped.to_sym
+          types << rbs
+          docs << (file.leading_block(member)&.then { file.doc_lines(it) } || [])
+        end
+        stem = "#{ns.c_prefix}_#{Names.snake(name)}"
+        record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{stem}_t", stem:, fields:, types: [], docs:, doc:,
+                                   extern: false, data:)
+        @pending << -> { types.each { record.types << resolve_type(it, ns, file, node.location.start_line) } }
+        record
+      end
+    end
+  end
+end

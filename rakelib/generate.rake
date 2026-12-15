@@ -63,7 +63,7 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    kikyo = [*ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.rb'),
+    kikyo = [*ruby_files('kikyo/lib/**/*.rb'),
              *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'

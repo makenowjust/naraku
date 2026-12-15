@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+module Kikyo
+  class Checker
+    module Assignments
+      private
+
+      def local_writes(node)
+        return [local_write(node)] unless node.value.is_a?(Prism::LocalVariableWriteNode)
+
+        inner = local_writes(node.value)
+        [*inner, local_write(node, IR::LocalRef.new(inner.last.target.local, node.value))]
+      end
+
+      def local_write(node, assigned = nil)
+        annotated = @file.trailing_type(node)
+        existing = (@scopes[-1 - node.depth] || {})[node.name]
+        if existing
+          raise error(node, "the type of #{node.name} is given where it is first written") if annotated
+
+          rhs = assigned ? coerce(assigned, existing.type, node.value) : value(node.value, existing.type)
+          assigned(existing, node)
+          return IR::Assign.new(IR::LocalTarget.new(existing, node), rhs, node)
+        end
+
+        if annotated
+          type = @program.resolve_type(annotated, @ns, @file, node.location.start_line)
+          rhs = assigned ? coerce(assigned, type, node.value) : value(node.value, type)
+        else
+          rhs = assigned || expression(node.value)
+          type = rhs.type
+          raise error(node, "the type of #{node.name} is not known: #: TYPE") if type.is_a?(Types::Literal) || type == Types::VOID
+        end
+        local = declare(node.name, type, @scopes[-1 - node.depth])
+        IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)
+      end
+
+      def element_of_target(target, node)
+        case target
+        when IR::ElementTarget then IR::Element.new(target.array, target.index, :index, node)
+        when IR::MemberTarget then IR::Member.new(target.base, target.field, node)
+        end
+      end
+
+      def field_of(name, node)
+        raise error(node, "an instance variable is of an instance method: #{name}") unless @method.instance?
+
+        @ns.fields[name.to_s.delete_prefix('@').to_sym] or raise error(node, "#{name} is not declared: # @rbs #{name}: TYPE")
+      end
+
+      def index_target(receiver_node, args, node)
+        raise error(node, 'an index of the subset is one value') unless args.size == 1
+
+        receiver = expression(receiver_node)
+        case receiver.type
+        when Types::Array then IR::ElementTarget.new(mutable(receiver, :[]=, node), value(args[0], Types::USIZE), node)
+        when Types::Tuple
+          raise error(node, 'a range of the C API is a Range of Ruby, whose ends are not written') if receiver.type == CApi::Mapping::RANGE
+
+          IR::MemberTarget.new(place(receiver, node), tuple_field(receiver.type, args[0]), node)
+        else raise error(node, "an assignment by index to #{receiver.type}")
+        end
+      end
+
+      # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local,
+      # but in a local of a Struct of its own in a method of `%a{kikyo:noarena}` (`written_structs`).
+      def place(base, node)
+        case base
+        when IR::Element, IR::FieldRef then base
+        when IR::Member then place(base.base, node) && base
+        when IR::LocalRef
+          unless @method.noarena && base.type.is_a?(Types::Record)
+            raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
+          end
+
+          raise error(node, "the fields of the parameter #{base.local.name} are written") if @params.include?(base.local)
+
+          @written_structs << base.local unless @written_structs.include?(base.local)
+          base
+        else raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
+        end
+      end
+
+      def tuple_field(type, index_node)
+        unless index_node.is_a?(Prism::IntegerNode) && index_node.value.between?(0, type.fields.size - 1)
+          raise error(index_node, "an index of the tuple #{type} is a literal from 0 to #{type.fields.size - 1}")
+        end
+
+        type.fields[index_node.value]
+      end
+
+      def instance_field_write(instance, node)
+        klass = instance.type.klass
+        field = klass.fields[node.name.to_s.delete_suffix('=').to_sym]
+        raise error(node, "#{klass.name}##{node.name} is not a writer of an attribute") unless field&.writer
+
+        target = IR::InstanceFieldTarget.new(instance, field, node)
+        IR::Assign.new(target, value(node.arguments.arguments[0], field.type), node)
+      end
+    end
+  end
+end

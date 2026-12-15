@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+require_relative '../c_code'
+
+module Kikyo
+  class CHeader
+    module TypeDefinitions
+      include CCode
+
+      private
+
+      # Each type is after the types it refers to.
+      def all_types
+        return @all_types if @all_types
+
+        found = []
+        visit = lambda do |type|
+          type = Types.storage(type)
+          return if found.include?(type) || !type.is_a?(Data)
+
+          case type
+          when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
+          when Types::Array, Types::Set then visit.call(type.elem)
+          when Types::Map then [type.key, type.value].each { visit.call(it) }
+          when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
+          when Types::Optional
+            visit.call(type.inner)
+            return unless type.boxed?
+          when Types::Enum then nil
+          when Types::Bits then return if type.int
+          else return
+          end
+          found << type
+        end
+        @program.each_namespace do |ns|
+          ns.records.each_value { visit.call(it) }
+          ns.aliases.each_value { |decl| visit.call(@program.resolve_type(RBS::Types::Alias.new(name: decl[2].name, args: [], location: nil), ns, decl[1], decl[3])) }
+          ns.fields.each_value { visit.call(it.type) }
+        end
+        @functions.map(&:decl).each do |method|
+          method.params.each { visit.call(it[1]) }
+          visit.call(method.return_type)
+        end
+        @functions.each do |function|
+          function.locals.each { visit.call(it.type) }
+          c_api_types(function).each { visit.call(it) }
+        end
+        @all_types = found
+      end
+
+      # A type that has an instance of a class in it goes after the structs of
+      # the classes, which cannot have it in their instance variables.
+      def types(out)
+        # C has no empty struct.
+        declared = all_types.reject { it == CApi::Mapping::RANGE || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
+        declared.group_by(&:c).each do |c, same|
+          raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
+        end
+        with_instances, others = declared.partition { instance_in?(it) }
+        others.each { type(out, it) }
+        @program.each_namespace do |ns|
+          next unless ns.class? && !ns.skipped && !ns.fields.empty?
+
+          ns.fields.each_value do |field|
+            next unless with_instances.include?(Types.storage(field.type))
+
+            raise Error.new(@path, 1, "@#{field.name} of #{ns.name} is a #{field.type}, which has an instance in it")
+          end
+          out.line
+          out.doc(ns.doc)
+          struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? it.type.c : it.type, it.doc] })
+        end
+        with_instances.each { type(out, it) }
+      end
+
+      def instance_in?(type)
+        type = Types.storage(type)
+        case type
+        when Types::Instance then true
+        when Types::Tuple, Types::Record then type.types.any? { instance_in?(it) }
+        when Types::Array, Types::Set then instance_in?(type.elem)
+        when Types::Map then instance_in?(type.key) || instance_in?(type.value)
+        when Types::Union then type.variants.any? { instance_in?(it) }
+        when Types::Optional then instance_in?(type.inner)
+        else false
+        end
+      end
+
+      def type(out, type)
+        return if type.is_a?(Types::Enum) && type.extern
+
+        out.line
+        case type
+        when Types::Enum
+          out.doc(type.doc)
+          out.line('typedef enum {')
+          out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
+          out.line("} #{type.c};")
+        when Types::Tuple
+          out.doc(type.doc)
+          struct(out, type.c, type.fields.zip(type.types).map { |f, t| [f, t, []] })
+        when Types::Record
+          out.doc(type.doc)
+          struct(out, type.c, type.fields.zip(type.types, type.docs))
+        when Types::Union then union_type(out, type)
+        when Types::Bits then Bits.new(type).write(out)
+        when Types::Optional
+          out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
+          struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
+        when Types::Array
+          out.doc(["An array of `#{Types.c_value(type.elem)}` in an arena of the compiler."])
+          struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
+        when Types::Map, Types::Set then table_types(out, type)
+        end
+      end
+
+      def union_type(out, type)
+        out.doc(type.doc)
+        out.line('typedef struct {')
+        out.indented do
+          out.line("#{type.tag.c} tag;")
+          variants = type.variants.reject { it.fields.empty? }
+          unless variants.empty?
+            out.line('union {')
+            out.indented { variants.each { out.line("#{it.c} #{type.member_of(it)};") } }
+            out.line('} as;')
+          end
+        end
+        out.line("} #{type.c};")
+      end
+
+      # The type of a field is a type of Kikyo, `:pointer` to an array of `elem`,
+      # or the text of a type of C.
+      def struct(out, name, fields, elem = nil)
+        out.line('typedef struct {')
+        out.indented do
+          fields.each do |field, type, doc|
+            out.comment(doc)
+            c =
+              case type
+              when :pointer then "#{Types.c_value(elem)}*"
+              when String then type
+              else Types.c_value(type)
+              end
+            out.line("#{c} #{field};")
+          end
+        end
+        out.line("} #{name};")
+      end
+
+      def table_types(out, type)
+        if type.is_a?(Types::Map)
+          out.doc(wrap("An entry of `#{type.c}`."))
+          struct(out, type.entry_c, [[:key, type.key, []], [:value, type.value, []]])
+          out.line
+          what = "A Hash of Ruby from `#{Types.c_value(type.key)}` to `#{Types.c_value(type.value)}`"
+        else
+          what = "A Set of Ruby of `#{Types.c_value(type.elem)}`"
+        end
+        out.doc(wrap("#{what}, in an arena of the compiler: its entries in the order of insertion, and their hash table."))
+        struct(out, type.c, [[:entries, "#{type.entry_c}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, 'ink_compiler_slots_t', []]])
+      end
+    end
+  end
+end

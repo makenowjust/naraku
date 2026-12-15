@@ -1,49 +1,60 @@
 # frozen_string_literal: true
 
-require_relative 'c_api_calls'
-require_relative 'c_arenas'
-require_relative 'c_blocks'
-require_relative 'c_calls'
 require_relative 'c_code'
-require_relative 'c_embedded'
-require_relative 'c_expressions'
-require_relative 'c_multi_assigns'
-require_relative 'c_new_arrays'
-require_relative 'c_int_bits'
-require_relative 'c_optionals'
-require_relative 'c_quantifiers'
-require_relative 'c_record_pointers'
+require_relative 'c_copies'
 require_relative 'escapes'
 require_relative 'ir'
-require_relative 'placement'
+
+require_relative 'c_emitter/api_calls'
+require_relative 'c_emitter/arenas'
+require_relative 'c_emitter/arithmetic'
+require_relative 'c_emitter/assignments'
+require_relative 'c_emitter/blocks'
+require_relative 'c_emitter/branches'
+require_relative 'c_emitter/calls'
+require_relative 'c_emitter/embedded'
+require_relative 'c_emitter/expressions'
+require_relative 'c_emitter/int_bits'
+require_relative 'c_emitter/loops'
+require_relative 'c_emitter/multiple_assignments'
+require_relative 'c_emitter/new_arrays'
+require_relative 'c_emitter/optionals'
+require_relative 'c_emitter/placement'
+require_relative 'c_emitter/quantifiers'
+require_relative 'c_emitter/record_pointers'
+require_relative 'c_emitter/statements'
 
 module Kikyo
   # Writes the C source of the functions of a translated file.
   class CEmitter
     include CCode
-    include CExpressions
-    include COptionals
-    include CIntBits
-    include CBlocks
-    include CQuantifiers
-    include CCalls
-    include CApiCalls
-    include CArenas
-    include CEmbedded
-    include CNewArrays
-    include CMultiAssigns
-    include CRecordPointers
+    include ApiCalls
+    include Arenas
+    include Arithmetic
+    include Assignments
+    include Blocks
+    include Branches
+    include Calls
+    include Embedded
+    include Expressions
+    include IntBits
+    include Loops
+    include MultipleAssignments
+    include NewArrays
+    include Optionals
+    include Quantifiers
+    include RecordPointers
+    include Statements
 
-    INDEX_NAMES = %w[i j k m n].freeze
     NEW_ARRAYS = [IR::MapArray, IR::BlockArray, IR::Freeze].freeze
 
-    def initialize(program, functions, header:, line_directives: false)
+    def initialize(program, functions, header:, line_directives: false, analysis: Escapes.analyze(functions))
       @program = program
       @functions = functions
       @header = header
       @line_directives = line_directives
-      @escapes = Escapes.of(functions)
-      @embedded = EmbeddedFields.new(functions, @escapes)
+      @escapes = analysis.by_decl
+      @embedded = analysis.embedded
     end
 
     def source(path)
@@ -56,7 +67,10 @@ module Kikyo
       statics = functions.select { it.decl.private }
       unless statics.empty?
         out.line
-        statics.each { out.function_head("static #{signature(it.decl)[0]}", signature(it.decl)[1], ';') }
+        statics.each do |function|
+          ret, call = signature(function.decl)
+          out.function_head("static #{ret}", call, ';')
+        end
       end
       @block_names = {}.compare_by_identity
       functions.each do |function|
@@ -162,390 +176,8 @@ module Kikyo
       @out.comment(lines) unless lines.empty?
     end
 
-    def statement(ir)
-      comments(ir) if ir.node && !ir.is_a?(IR::Return)
-      line_directive(@out, ir.node) if ir.node
-      case ir
-      when IR::Assign then assign(ir)
-      when IR::MultiAssign then multi_assign(ir)
-      when IR::Push then push_item(ir)
-      when IR::Append
-        string = value(ir.string)
-        call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text('compiler'), arena_for(ir), string, value(ir.value)]))
-      when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
-      when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes[@function.decl].clear_contents(ir))
-      when IR::MapPut
-        map = value(ir.map)
-        key = value(ir.key)
-        call_statement(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, value(ir.value)]))
-      when IR::SetAdd
-        set = value(ir.set)
-        call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, value(ir.item)]))
-      when IR::SetMerge then merge_into_set(ir)
-      when IR::MapCache then cache_into(nil, ir)
-      when IR::Perform then perform(ir.call)
-      when IR::SortInPlace
-        call_statement(sort_call(ir.block, text('arena'), stable(value(ir.array), ir.array.type, 'array')))
-      when IR::If then if_statement(ir)
-      when IR::Case then case_statement(ir)
-      when IR::While then while_statement(ir)
-      when IR::Loop
-        @out.line('for (;;) {')
-        @out.indented { block(ir.body, @placement.id_of(ir.body)) }
-        @out.line('}')
-      when IR::Each then each_loop(ir)
-      when IR::Times then times_loop(ir)
-      when IR::Break then @out.line('break;')
-      when IR::Next then @out.line('continue;')
-      when IR::Return then return_statement(ir)
-      when IR::RaisePattern
-        call_statement(Call.new('ink_compiler_error', [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]))
-      when IR::RaiseCError then throw_statement(value(ir.code))
-      when IR::RaiseInternal then throw_statement(text('NK_ERR_INTERNAL_ERROR'))
-      when IR::RaiseException then throw_statement(text(ir.exception.c_code))
-      when IR::RescueCall then rescue_call_statement(ir)
-      when IR::CResults then c_results_statement(ir)
-      when IR::Stage then stage_statement(ir)
-      when IR::RescueClasses then rescue_classes_statement(ir)
-      else raise "unknown statement #{ir.class}"
-      end
-    end
-
-    def assign(ir)
-      target = ir.target
-      return pointer_assign(target.local, value(ir.value)) if target.is_a?(IR::LocalTarget) && @record_pointers[target.local]
-
-      if target.is_a?(IR::FieldTarget) && @embedded.embedded?(@method.namespace, target.field.name)
-        embedded_into("self->#{target.field.name}", ir.value)
-      elsif target.is_a?(IR::LocalTarget) && !@declared[target.local]
-        local = target.local
-        @declared[local] = true
-        into(local.c_name, ir.value, declare: local.type)
-      elsif (arith = compound(target, ir.value))
-        right = value(arith.right)
-        if ir.value.is_a?(IR::Convert) && ir.value.check
-          assert_in(arith.range, arith_text(arith, value(arith.left), right), target.type)
-        elsif arith.overflow
-          overflow_asserts(arith, value(arith.left), right)
-        end
-        @out.statement("#{lvalue(target)} #{arith.op}= ", right, ';')
-      else
-        into(lvalue(target), ir.value, direct: target.is_a?(IR::LocalTarget) || target.is_a?(IR::FieldTarget))
-      end
-    end
-
-    # `target op= operand`, also for an operation in a wider type converted to
-    # the type of the target, as C computes it in that type.
-    def compound(target, value)
-      type = target.type
-      if value.is_a?(IR::Convert) && type.is_a?(Types::Int) && type.max >= 0xFFFF_FFFF && value.value.is_a?(IR::Arith)
-        arith = value.value
-        return nil unless type.include?(range_of(arith.right))
-      else
-        arith = value
-        return nil unless value.is_a?(IR::Arith) && value.type == type
-      end
-      return nil if hoists?(arith.right)
-
-      same =
-        case [target, arith.left]
-        in [IR::LocalTarget, IR::LocalRef] then target.local.equal?(arith.left.local)
-        in [IR::FieldTarget, IR::FieldRef] then target.field.name == arith.left.field.name
-        else false
-        end
-      arith if same
-    end
-
-    def range_of(ir) = ir.respond_to?(:range) ? ir.range : ir.type.range
-
-    def address_of(lvalue) = lvalue.start_with?('*') ? lvalue.delete_prefix('*') : "&#{lvalue}"
-
-    # `direct`: whether a function can write its result at the address of
-    # `lvalue` (an element of an array may move).
-    def into(lvalue, ir, declare: nil, direct: true)
-      case ir
-      when IR::MapCache, IR::ArrayLiteral
-        if declare || direct
-          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
-          return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
-        end
-      when IR::CCall
-        return c_call_into(ir, [[lvalue, declare]]) if ir.function.statements? && (declare || direct)
-      when *NEW_ARRAYS
-        return new_array_into(lvalue, ir) if declare
-      when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
-           IR::Flatten, IR::Slice, IR::CArrayField
-        if fallible_ir?(ir)
-          if !direct && !declare
-            temp = hoist(ir)
-            @out.line("#{lvalue} = #{temp.flat};")
-            return
-          end
-          if ir.is_a?(IR::SortedCopy)
-            @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
-            return sorted_copy_into(lvalue, ir)
-          end
-
-          @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", fallible_call(ir), ';')
-          return
-        end
-      when IR::NewInstance
-        return new_instance_into(lvalue, ir) if declare
-      when IR::CaseValue, IR::Choice
-        if declare || hoists?(ir)
-          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
-          return branch_into(lvalue, ir, direct || !declare.nil?)
-        end
-      when IR::Quantified
-        quantified_into(lvalue, ir, declare: !declare.nil?)
-        return
-      end
-      expr = value(ir)
-      @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", expr, ';')
-    end
-
-    def branch_into(lvalue, ir, direct)
-      case ir
-      when IR::Choice
-        condition_line('if', value(ir.cond))
-        @out.indented { into(lvalue, ir.then_value, direct:) }
-        @out.line('} else {')
-        @out.indented { into(lvalue, ir.else_value, direct:) }
-        @out.line('}')
-      when IR::CaseValue
-        arms = ir.arms.map { |values, v| [values, -> { into(lvalue, v, direct:) }] }
-        else_arm = ir.else_value && -> { into(lvalue, ir.else_value, direct:) }
-        switch(ir.subject, arms, else_arm, exhaustive: ir.else_value.nil?)
-      end
-    end
-
-    def hoists?(ir)
-      found = false
-      IR.walk(ir) do |node|
-        found = true if fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) || node.is_a?(IR::BsearchIndex) ||
-                        (node.is_a?(IR::CCall) && node.function.statements?)
-      end
-      found
-    end
-
-    def if_statement(ir, else_if: false)
-      temps = @temps.dup
-      lines = @out.capture { @cond = value(ir.cond) }
-      if else_if && !lines.empty?
-        # The statements of the condition go in the else, made there again.
-        @temps = temps
-        @out.line('} else {')
-        @out.indented { if_statement(ir) }
-        @out.line('}')
-        return
-      end
-      @out.add(lines)
-      condition_line(else_if ? '} else if' : 'if', @cond)
-      @out.indented { block(ir.then_body, @placement.id_of(ir.then_body)) }
-      if ir.else_body.size == 1 && ir.else_body[0].is_a?(IR::If) && @placement.top_of(@placement.id_of(ir.else_body)).empty?
-        comments(ir.else_body[0])
-        if_statement(ir.else_body[0], else_if: true)
-        return
-      end
-      unless ir.else_body.empty?
-        @out.line('} else {')
-        @out.indented { block(ir.else_body, @placement.id_of(ir.else_body)) }
-      end
-      @out.line('}')
-    end
-
-    def case_statement(ir)
-      arms = ir.arms.map { |values, body| [values, -> { block(body, @placement.id_of(body)) }, body] }
-      else_arm = ir.else_body.empty? ? nil : -> { block(ir.else_body, @placement.id_of(ir.else_body)) }
-      switch(ir.subject, arms, else_arm, exhaustive: IR.exhaustive?(ir.subject, ir.arms),
-                                         bodies: [*ir.arms.map(&:last), ir.else_body])
-    end
-
-    # With a `break` of a loop in an arm, which would end the switch in C, the
-    # arms are an if-else chain.
-    def switch(subject, arms, else_arm, exhaustive:, bodies: [])
-      subject_c = value(subject)
-      if breaks_loop?(bodies)
-        arms.each_with_index do |(values, writer), i|
-          cond = values.map { "#{subject_c.flat} == #{value(it).flat}" }.join(' || ')
-          @out.line("#{i.zero? ? 'if' : '} else if'} (#{cond}) {")
-          @out.indented { writer.call }
-        end
-        if else_arm
-          @out.line('} else {')
-          @out.indented { else_arm.call }
-        end
-        @out.line('}')
-        return
-      end
-      # C does not know that an enum has no other value: the last arm of an
-      # exhaustive switch whose arms all return is also the default.
-      returns = !else_arm && exhaustive && bodies.size == arms.size + 1 &&
-                bodies[...-1].all? { returns?(it) }
-      # The tag of a union has also that of `nil`, which no arm has.
-      complete = exhaustive && !subject.is_a?(IR::Tag)
-      @out.line("switch (#{subject_c.flat}) {")
-      @out.indented do
-        arms.each_with_index do |(values, writer, body), i|
-          values.each { @out.line("case #{value(it).flat}:") }
-          @out.line('default:') if returns && i == arms.size - 1
-          arm(writer, body)
-        end
-        if else_arm || (!complete && !returns)
-          @out.line('default:')
-          if else_arm
-            arm(else_arm, bodies.size == arms.size + 1 ? bodies.last : nil)
-          else
-            @out.indented { @out.line('break;') }
-          end
-        end
-      end
-      @out.line('}')
-    end
-
-    def returns?(body) = !body.empty? && Checker::ENDS.include?(body.last.class)
-
-    def arm(writer, body)
-      lines = @out.capture { @out.indented { writer.call } }
-      ends = body && (returns?(body) || body.last.is_a?(IR::Next))
-      if lines.any? { declaration_line?(it) }
-        @out.line('{')
-        @out.add(lines)
-        @out.indented { @out.line('break;') } unless ends
-        @out.line('}')
-      else
-        @out.add(lines)
-        @out.indented { @out.line('break;') } unless ends
-      end
-    end
-
-    def declaration_line?(line)
-      line.match?(/\A\s*(?:const )?[a-z_][a-z0-9_]*\** \**[a-z_][a-z0-9_]*(?:(?: = .*)?;| =)\z/) &&
-        !line.match?(/\A\s*(?:return|break|continue|goto)\b/)
-    end
-
-    def breaks_loop?(bodies)
-      found = false
-      walk_out_of_loops(bodies) { found = true if it.is_a?(IR::Break) }
-      found
-    end
-
-    def walk_out_of_loops(stmts, &)
-      stmts.each do |stmt|
-        case stmt
-        when ::Array then walk_out_of_loops(stmt, &)
-        when IR::While, IR::Loop, IR::Each, IR::Times then nil
-        when IR::If
-          walk_out_of_loops(stmt.then_body, &)
-          walk_out_of_loops(stmt.else_body, &)
-        when IR::Case
-          stmt.arms.each { walk_out_of_loops(it[1], &) }
-          walk_out_of_loops(stmt.else_body, &)
-        else yield stmt
-        end
-      end
-    end
-
-    # A condition that does not fit is split as clang-format splits it.
-    def condition_line(keyword, cond)
-      flat = "#{keyword} (#{cond.flat}) {"
-      return @out.line(flat) if @out.fits?(flat)
-
-      @out.line("#{keyword} (")
-      @out.indented { @out.statement('', cond, '') }
-      @out.line(') {')
-    end
-
-    def while_statement(ir)
-      if attempt { @cond = value(ir.cond) }.nil?
-        condition_line('while', @cond)
-        @out.indented { block(ir.body, @placement.id_of(ir.body)) }
-      else
-        @out.line('for (;;) {')
-        @out.indented do
-          condition_line('if', negate(ir.cond))
-          @out.indented { @out.line('break;') }
-          @out.line('}')
-          block(ir.body, @placement.id_of(ir.body))
-        end
-      end
-      @out.line('}')
-    end
-
-    def each_loop(ir)
-      array = loop_array(ir.array)
-      index = ir.index&.c_name || fresh_index
-      @loop_indices.push(index)
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
-      @out.indented do
-        map = ir.array.type.is_a?(Types::Map)
-        element_lines(map ? nil : ir.array.type.elem, ir.params, "#{array}#{map ? 'entries' : 'items'}[#{index}]")
-        block(ir.body, @placement.id_of(ir.body))
-      end
-      @out.line('}')
-      @loop_indices.pop
-    end
-
-    # `elem` is `nil` for the entries of a Hash.
-    def element_lines(elem, params, item)
-      if params.size == 1
-        local = params[0]
-        return unless local
-        return @out.line("const #{local.type.c}* #{local.c_name} = &#{item};") if @record_pointers[local]
-
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item};")
-        return
-      end
-      fields = elem ? elem.fields : %i[key value]
-      params.each_with_index do |local, i|
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item}.#{fields[i]};") if local
-      end
-    end
-
-    # The start of the members of the array of a loop.
-    def loop_array(ir)
-      expr = value(ir)
-      return deref(expr) if expr.is_a?(Address)
-
-      c = expr.flat
-      return "#{c}->" if c.match?(/\A[a-z_][a-z0-9_]*\z/) || c.match?(/\Aself->[a-z_][a-z0-9_]*\z/)
-
-      name = temp_name(c[/([a-z_][a-z0-9_]*)\z/, 1] || 'array')
-      @out.line("#{Types.c_value(ir.type)} #{name} = #{c};")
-      "#{name}->"
-    end
-
-    def merge_into_set(ir)
-      set = value(ir.set)
-      array = loop_array(ir.array)
-      index = fresh_index
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
-      @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}items[#{index}]")])) }
-      @out.line('}')
-    end
-
-    def times_loop(ir)
-      index = ir.index&.c_name || fresh_index
-      @loop_indices.push(index)
-      count = value(ir.count).flat
-      if count.match?(/\A(?:[a-z_][a-z0-9_]*|\d+)\z/)
-        @out.line("for (size_t #{index} = 0; #{index} < #{count}; #{index}++) {")
-      else
-        limit = temp_name('count')
-        @out.line("for (size_t #{index} = 0, #{limit} = #{count}; #{index} < #{limit}; #{index}++) {")
-      end
-      @out.indented { block(ir.body, @placement.id_of(ir.body)) }
-      @out.line('}')
-      @loop_indices.pop
-    end
-
-    def fresh_index
-      INDEX_NAMES.find { !@names.include?(it) && !@loop_indices.include?(it) } ||
-        (2..).lazy.map { "i#{it}" }.find { !@names.include?(it) && !@loop_indices.include?(it) }
-    end
-
     def temp_name(base)
-      base = base.nil? || base.empty? ? 'value' : CCode.local_name(base)
+      base = base.nil? || base.empty? ? 'value' : Names.local_name(base)
       name = base
       n = 1
       while @names.include?(name) || @temps.include?(name) || @loop_indices.include?(name)
@@ -554,33 +186,6 @@ module Kikyo
       end
       @temps << name
       name
-    end
-
-    def return_statement(ir)
-      comments(ir)
-      unless @method.fallible
-        return @out.line('return;') unless ir.value
-
-        return @out.statement('return ', value(ir.value), ';')
-      end
-      return leave(@out, nil) unless ir.value
-      if fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
-         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall) &&
-         NEW_ARRAYS.none? { ir.value.is_a?(it) }
-        return leave(@out, fallible_call(ir.value))
-      end
-
-      leave(@out, value(ir.value))
-    end
-
-    def lvalue(target)
-      case target
-      when IR::LocalTarget then target.local.c_name
-      when IR::FieldTarget then "self->#{target.field.name}"
-      when IR::InstanceFieldTarget then "#{deref(value(target.instance))}#{target.field.name}"
-      when IR::ElementTarget then "#{deref(value(target.array))}items[#{value(target.index).flat}]"
-      when IR::MemberTarget then "#{operand(value(target.base), PRIMARY)}.#{target.field}"
-      end
     end
   end
 end

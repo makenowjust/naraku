@@ -1,34 +1,38 @@
 # frozen_string_literal: true
 
-require_relative 'c_api_arrays'
-require_relative 'c_appended_arrays'
 require_relative 'c_code'
-require_relative 'c_bits'
-require_relative 'c_constants'
 require_relative 'c_copies'
-require_relative 'c_sized_arrays'
-require_relative 'c_tables'
-require_relative 'embedded_fields'
 require_relative 'escapes'
 require_relative 'ir'
+
+require_relative 'c_header/api_arrays'
+require_relative 'c_header/appended_arrays'
+require_relative 'c_header/arrays'
+require_relative 'c_header/bits'
+require_relative 'c_header/constants'
+require_relative 'c_header/sized_arrays'
+require_relative 'c_header/tables'
+require_relative 'c_header/type_definitions'
 
 module Kikyo
   # Writes the header of the translated files. The types of the C API come
   # from its headers, but the arrays of them.
   class CHeader
     include CCode
-    include CApiArrays
-    include CSizedArrays
-    include CAppendedArrays
+    include ApiArrays
+    include AppendedArrays
+    include Arrays
+    include SizedArrays
+    include TypeDefinitions
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
-    def initialize(program, functions, path:)
+    def initialize(program, functions, path:, analysis: Escapes.analyze(functions))
       @program = program
       @functions = functions
       @path = path
-      @escapes = Escapes.of(functions)
-      @embedded = EmbeddedFields.new(functions, @escapes)
+      @escapes = analysis.by_decl
+      @embedded = analysis.embedded
     end
 
     def to_s
@@ -46,13 +50,13 @@ module Kikyo
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
-      constants = CConstants.new(@program)
+      constants = Constants.new(@program)
       constants.write(out)
       exception_codes(out)
       types(out)
       array_functions(out)
       constants.write_strings(out)
-      CTables.new(all_types, @functions).write(out)
+      Tables.new(all_types, @functions).write(out)
       CCopies.new(@functions, @embedded).write(out)
       prototypes(out)
       out.line
@@ -75,454 +79,6 @@ module Kikyo
       out.line
       out.comment(['The codes of the exception classes are those of the internal errors.'])
       out.line("typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + #{exceptions.size} <= 200 ? 1 : -1];")
-    end
-
-    # Each type is after the types it refers to.
-    def all_types
-      return @all_types if @all_types
-
-      found = []
-      visit = lambda do |type|
-        type = Types.storage(type)
-        return if found.include?(type) || !type.is_a?(Data)
-
-        case type
-        when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
-        when Types::Array, Types::Set then visit.call(type.elem)
-        when Types::Map then [type.key, type.value].each { visit.call(it) }
-        when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
-        when Types::Optional
-          visit.call(type.inner)
-          return unless type.boxed?
-        when Types::Enum then nil
-        when Types::Bits then return if type.int
-        else return
-        end
-        found << type
-      end
-      @program.each_namespace do |ns|
-        ns.records.each_value { visit.call(it) }
-        ns.aliases.each_value { |decl| visit.call(@program.resolve_type(RBS::Types::Alias.new(name: decl[2].name, args: [], location: nil), ns, decl[1], decl[3])) }
-        ns.fields.each_value { visit.call(it.type) }
-      end
-      @functions.map(&:decl).each do |method|
-        method.params.each { visit.call(it[1]) }
-        visit.call(method.return_type)
-      end
-      @functions.each do |function|
-        function.locals.each { visit.call(it.type) }
-        c_api_types(function).each { visit.call(it) }
-      end
-      @all_types = found
-    end
-
-    # A type that has an instance of a class in it goes after the structs of
-    # the classes, which cannot have it in their instance variables.
-    def types(out)
-      # C has no empty struct.
-      declared = all_types.reject { it == CApi::Mapping::RANGE || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
-      declared.group_by(&:c).each do |c, same|
-        raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
-      end
-      with_instances, others = declared.partition { instance_in?(it) }
-      others.each { type(out, it) }
-      @program.each_namespace do |ns|
-        next unless ns.class? && !ns.skipped && !ns.fields.empty?
-
-        ns.fields.each_value do |field|
-          next unless with_instances.include?(Types.storage(field.type))
-
-          raise Error.new(@path, 1, "@#{field.name} of #{ns.name} is a #{field.type}, which has an instance in it")
-        end
-        out.line
-        out.doc(ns.doc)
-        struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? it.type.c : it.type, it.doc] })
-      end
-      with_instances.each { type(out, it) }
-    end
-
-    def instance_in?(type)
-      type = Types.storage(type)
-      case type
-      when Types::Instance then true
-      when Types::Tuple, Types::Record then type.types.any? { instance_in?(it) }
-      when Types::Array, Types::Set then instance_in?(type.elem)
-      when Types::Map then instance_in?(type.key) || instance_in?(type.value)
-      when Types::Union then type.variants.any? { instance_in?(it) }
-      when Types::Optional then instance_in?(type.inner)
-      else false
-      end
-    end
-
-    def type(out, type)
-      return if type.is_a?(Types::Enum) && type.extern
-
-      out.line
-      case type
-      when Types::Enum
-        out.doc(type.doc)
-        out.line('typedef enum {')
-        out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
-        out.line("} #{type.c};")
-      when Types::Tuple
-        out.doc(type.doc)
-        struct(out, type.c, type.fields.zip(type.types).map { |f, t| [f, t, []] })
-      when Types::Record
-        out.doc(type.doc)
-        struct(out, type.c, type.fields.zip(type.types, type.docs))
-      when Types::Union then union_type(out, type)
-      when Types::Bits then CBits.new(type).write(out)
-      when Types::Optional
-        out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
-        struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
-      when Types::Array
-        out.doc(["An array of `#{Types.c_value(type.elem)}` in an arena of the compiler."])
-        struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
-      when Types::Map, Types::Set then table_types(out, type)
-      end
-    end
-
-    def union_type(out, type)
-      out.doc(type.doc)
-      out.line('typedef struct {')
-      out.indented do
-        out.line("#{type.tag.c} tag;")
-        variants = type.variants.reject { it.fields.empty? }
-        unless variants.empty?
-          out.line('union {')
-          out.indented { variants.each { out.line("#{it.c} #{type.member_of(it)};") } }
-          out.line('} as;')
-        end
-      end
-      out.line("} #{type.c};")
-    end
-
-    # The type of a field is a type of Kikyo, `:pointer` to an array of `elem`,
-    # or the text of a type of C.
-    def struct(out, name, fields, elem = nil)
-      out.line('typedef struct {')
-      out.indented do
-        fields.each do |field, type, doc|
-          out.comment(doc)
-          c =
-            case type
-            when :pointer then "#{Types.c_value(elem)}*"
-            when String then type
-            else Types.c_value(type)
-            end
-          out.line("#{c} #{field};")
-        end
-      end
-      out.line("} #{name};")
-    end
-
-    def table_types(out, type)
-      if type.is_a?(Types::Map)
-        out.doc(wrap("An entry of `#{type.c}`."))
-        struct(out, type.entry_c, [[:key, type.key, []], [:value, type.value, []]])
-        out.line
-        what = "A Hash of Ruby from `#{Types.c_value(type.key)}` to `#{Types.c_value(type.value)}`"
-      else
-        what = "A Set of Ruby of `#{Types.c_value(type.elem)}`"
-      end
-      out.doc(wrap("#{what}, in an arena of the compiler: its entries in the order of insertion, and their hash table."))
-      struct(out, type.c, [[:entries, "#{type.entry_c}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, 'ink_compiler_slots_t', []]])
-    end
-
-    def array_functions(out)
-      used = Hash.new { |h, k| h[k] = [] }
-      min_max = []
-      bit_lengths = []
-      flattened = []
-      frozen = {}.compare_by_identity
-      @functions.each do |function|
-        IR.walk(function.body) do |ir|
-          sized_functions(ir, used, frozen)
-          next if frozen[ir] && FROZEN_COPIES.none? { ir.is_a?(it) }
-
-          case ir
-          when IR::NewArray then used[Types.storage(ir.type)] << :capacity if ir.capacity
-          when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
-          when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
-          when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
-          when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
-          when IR::Append then used[Types.storage(ir.string.type)] << :append
-          # `include?` of elements compared by a function is written after that function.
-          when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
-          when IR::MinMax then min_max << [ir.op, ir.type]
-          when IR::BitLength then bit_lengths << ir.type
-          when IR::Concat then used[Types.storage(ir.type)] << :concat
-          when IR::Slice then used[Types.storage(ir.type)] << :slice
-          when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
-          when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
-          when IR::Flatten then flattened << Types.storage(ir.array.type)
-          when IR::CCall then c_api_functions(ir, used)
-          when IR::CArrayField then field_array_functions(ir, used, @escapes.fetch(function.decl))
-          end
-        end
-      end
-      min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
-      bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
-      all_types.grep(Types::Array).each do |type|
-        array_new(out, type)
-        array_push(out, type)
-        array_room(out, type) if used[type].include?(:room)
-        array_dup(out, type) if used[type].include?(:dup)
-        array_concat(out, type) if used[type].include?(:concat)
-        array_append(out, type) if used[type].include?(:append)
-        array_slice(out, type) if used[type].include?(:slice)
-        array_reserve(out, type) if used[type].include?(:reserve)
-        array_new_capacity(out, type) if used[type].include?(:capacity)
-        array_new_filled(out, type) if used[type].include?(:new_filled)
-        array_include(out, type) if used[type].include?(:include)
-        array_compare(out, type) if used[type].include?(:compare)
-        array_max(out, type) if used[type].include?(:max)
-        c_api_array_functions(out, type, used[type])
-        sized_array_functions(out, type, used[type])
-      end
-      flattened.uniq.each { array_flatten(out, it) }
-    end
-
-    def array_compare(out, type)
-      out.line
-      out.doc(['The order of `left` and `right` (`left <=> right`).'])
-      out.line("static inline int #{array_fn(type, :compare)}(const #{type.c}* left, const #{type.c}* right) {")
-      out.indented do
-        out.line('size_t len = left->len < right->len ? left->len : right->len;')
-        out.line('for (size_t i = 0; i < len; i++) {')
-        out.indented do
-          out.line('if (left->items[i] != right->items[i]) {')
-          out.indented { out.line('return left->items[i] < right->items[i] ? -1 : 1;') }
-          out.line('}')
-        end
-        out.line('}')
-        out.line('return (left->len > right->len) - (left->len < right->len);')
-      end
-      out.line('}')
-    end
-
-    def array_max(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['The largest item of `array`, which is not empty (`array.max`).'])
-      out.line("static inline #{elem} #{array_fn(type, :max)}(const #{type.c}* array) {")
-      out.indented do
-        out.line("#{elem} max = array->items[0];")
-        out.line('for (size_t i = 1; i < array->len; i++) {')
-        out.indented do
-          out.line('if (array->items[i] > max) {')
-          out.indented { out.line('max = array->items[i];') }
-          out.line('}')
-        end
-        out.line('}')
-        out.line('return max;')
-      end
-      out.line('}')
-    end
-
-    def array_flatten(out, type)
-      flat = Types::Array.new(type.elem.types[0])
-      out.line
-      out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
-      out.function_head("static inline #{flat.c}*", Call.new(array_fn(type, :flatten), params), ' {')
-      fields = type.elem.fields
-      out.indented do
-        call_line(out, "#{flat.c}* result = ", array_fn(flat, :new), %w[compiler arena])
-        out.line('if (array->len > 0) {')
-        out.indented do
-          out.line("if (array->len > SIZE_MAX / #{fields.size}) {")
-          out.indented { out.line('ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);') }
-          out.line('}')
-          alloc_items(out, Types.c_value(flat.elem), "array->len * #{fields.size}")
-          out.line('for (size_t i = 0; i < array->len; i++) {')
-          out.indented do
-            fields.each { |field| out.line("result->items[result->len++] = array->items[i].#{field};") }
-          end
-          out.line('}')
-        end
-        out.line('}')
-        out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_new(out, type)
-      out.line
-      out.doc(['Makes an empty array (`[]`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena')]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new), params), ' {')
-      out.indented do
-        cast_line(out, "#{type.c}* array = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
-        out.line("*array = (#{type.c}){NULL, 0, 0};")
-        out.line('return array;')
-      end
-      out.line('}')
-    end
-
-    def array_push(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Adds `item` at the end of `array` (`array << item`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text("#{elem} item")]
-      out.function_head('static inline void', Call.new(array_fn(type, :push), params), ' {')
-      out.indented do
-        out.line('if (array->len == array->cap) {')
-        out.indented do
-          out.line('void* items = array->items;')
-          call_line(out, '', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
-          out.line("array->items = (#{elem}*)items;")
-        end
-        out.line('}')
-        out.line('array->items[array->len++] = item;')
-      end
-      out.line('}')
-    end
-
-    def array_room(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes room for one more item at the end of `array`.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array")]
-      out.function_head('static inline void', Call.new(array_fn(type, :room), params), ' {')
-      out.indented do
-        out.line('if (array->len == array->cap) {')
-        out.indented do
-          out.line('void* items = array->items;')
-          call_line(out, '', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
-          out.line("array->items = (#{elem}*)items;")
-        end
-        out.line('}')
-      end
-      out.line('}')
-    end
-
-    def array_dup(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes a copy of `array` (`array.dup`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :dup), params), ' {')
-      out.indented do
-        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
-        out.line('if (array->len > 0) {')
-        out.indented do
-          alloc_items(out, elem, 'array->len')
-          call_line(out, '', 'memcpy', ['result->items', 'array->items', "array->len * sizeof(#{elem})"])
-          out.line('result->len = array->len;')
-        end
-        out.line('}')
-        out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_slice(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes `array[start, length]`, where `start` is at most the length of `array`.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text('size_t start'), text('size_t length')]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :slice), params), ' {')
-      out.indented do
-        out.line('INK_ASSERT(start <= array->len);')
-        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
-        out.line('size_t len = array->len - start < length ? array->len - start : length;')
-        out.line('if (len > 0) {')
-        out.indented do
-          alloc_items(out, elem, 'len')
-          call_line(out, '', 'memcpy', ['result->items', 'array->items + start', "len * sizeof(#{elem})"])
-          out.line('result->len = len;')
-        end
-        out.line('}')
-        out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_concat(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes a new array of the items of `left` and then those of `right` (`left + right`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* left"), text("const #{type.c}* right")]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :concat), params), ' {')
-      out.indented do
-        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
-        out.line('if (right->len > SIZE_MAX - left->len) {')
-        out.indented { out.line('ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);') }
-        out.line('}')
-        out.line('size_t len = left->len + right->len;')
-        out.line('if (len > 0) {')
-        out.indented do
-          alloc_items(out, elem, 'len')
-          out.line('if (left->len > 0) {')
-          out.indented { call_line(out, '', 'memcpy', ['result->items', 'left->items', "left->len * sizeof(#{elem})"]) }
-          out.line('}')
-          out.line('if (right->len > 0) {')
-          out.indented { call_line(out, '', 'memcpy', ['result->items + left->len', 'right->items', "right->len * sizeof(#{elem})"]) }
-          out.line('}')
-        end
-        out.line('}')
-        out.line('result->len = len;')
-        out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_reserve(out, type)
-      out.line
-      out.doc(['Makes room for `cap` items (1 or more) in `result`, an empty array.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
-      out.function_head('static inline void', Call.new(array_fn(type, :reserve), params), ' {')
-      out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
-      out.line('}')
-    end
-
-    def array_new_filled(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t len'),
-                text("#{elem} item")]
-      out.function_head('static inline void', Call.new(array_fn(type, :fill), params), ' {')
-      out.indented do
-        out.line("*result = (#{type.c}){NULL, 0, 0};")
-        out.line('if (len > 0) {')
-        out.indented { alloc_items(out, elem, 'len') }
-        out.line('}')
-        out.line('for (size_t i = 0; i < len; i++) {')
-        out.indented { out.line('result->items[i] = item;') }
-        out.line('}')
-        out.line('result->len = len;')
-      end
-      out.line('}')
-      out.line
-      out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item")]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_filled), params), ' {')
-      out.indented do
-        cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
-        call_line(out, '', array_fn(type, :fill), %w[compiler arena result len item])
-        out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_include(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Whether `array` has `item` (`array.include?(item)`).'])
-      out.line("static inline bool #{array_fn(type, :include)}(const #{type.c}* array, #{elem} item) {")
-      out.indented do
-        out.line('for (size_t i = 0; i < array->len; i++) {')
-        out.indented do
-          out.line('if (array->items[i] == item) {')
-          out.indented { out.line('return true;') }
-          out.line('}')
-        end
-        out.line('}')
-        out.line('return false;')
-      end
-      out.line('}')
     end
 
     def bit_length_function(out, type)

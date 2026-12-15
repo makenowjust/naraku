@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'names'
+
 module Kikyo
   # The types of the translated Ruby, each with its C type.
   module Types
@@ -13,6 +15,12 @@ module Kikyo
       def range = min..max
       def wide? = max > 0xFFFF_FFFF
     end
+
+    BOUNDS = {
+      'uint8_t' => %w[0 UINT8_MAX], 'uint16_t' => %w[0 UINT16_MAX], 'uint32_t' => %w[0 UINT32_MAX],
+      'uint64_t' => %w[0 UINT64_MAX], 'int32_t' => %w[INT32_MIN INT32_MAX], 'int64_t' => %w[INT64_MIN INT64_MAX],
+      'size_t' => %w[0 SIZE_MAX]
+    }.freeze
 
     INTS = {
       u8: Int.new(:u8, 'uint8_t', 0, 0xFF),
@@ -66,8 +74,8 @@ module Kikyo
     # The first symbol of `tag`, `:none`, is that of `nil`.
     Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
       def to_s = name.to_s
-      def symbol_of(record) = Kikyo.snake(record.short_name).to_sym
-      def member_of(record) = CCode.local_name(symbol_of(record))
+      def symbol_of(record) = Names.snake(record.short_name).to_sym
+      def member_of(record) = Names.local_name(symbol_of(record))
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
@@ -246,7 +254,7 @@ module Kikyo
     def self.c_nil(type)
       inner = type.inner
       case inner
-      when Int then CExpressions::BOUNDS.fetch(type.c)[1]
+      when Int then BOUNDS.fetch(type.c)[1]
       when Enum then "(#{inner.c})#{inner.none}"
       when Bits
         words = ::Array.new(inner.words) { it == inner.width / 64 ? "UINT64_C(1) << #{inner.width % 64}" : '0' }

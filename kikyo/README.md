@@ -20,6 +20,33 @@ $ FORCE=1 LINE_DIRECTIVES=1 rake generate
 
 Set `CLANG` to the path of the `clang` command that Kikyo uses to read the headers (`clang` by default).
 
+## Source layout
+
+`lib/kikyo.rb` defines `Kikyo.translate`, which returns a program and its typed functions.
+Paths under `lib/kikyo/` follow the namespace under `Kikyo`. For example, `c_api/headers.rb`
+defines `Kikyo::CApi::Headers`. Each entry point loads the files in its directory and
+includes the modules that implement its methods.
+
+To follow a Ruby construct through translation, look for the same file name in each phase.
+For example, `checker/assignments.rb` checks assignments and `c_emitter/assignments.rb`
+emits their C code. The two modules are `Kikyo::Checker::Assignments` and
+`Kikyo::CEmitter::Assignments`.
+
+| Entry point | Responsibility |
+| --- | --- |
+| `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
+| `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
+| `checker.rb` | Check method bodies, build typed IR and check the call graph. |
+| `escapes.rb` | Determine allocation lifetimes and which fields can be embedded in a struct. |
+| `c_header.rb` | Write shared C types, constants, helper functions and prototypes. |
+| `c_emitter.rb` | Write the C function definitions for each source file. |
+| `c_code.rb` | Represent C expressions and format lines of C. |
+| `ruby_checks.rb` | Instrument the Ruby methods with runtime checks for tests. |
+
+`types.rb` and `ir.rb` define the shared types and nodes. The C writers share naming rules in
+`names.rb` and formatting in `c_code.rb`. The generator in `rakelib/generators/compiler_c.rb`
+reuses the escape analysis across the header and all source files of a translation.
+
 ## Translatable Ruby
 
 Kikyo translates a typed subset of Ruby, and reports anything outside it as an error at its line.

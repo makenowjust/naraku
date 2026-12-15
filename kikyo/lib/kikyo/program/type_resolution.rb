@@ -1,0 +1,136 @@
+# frozen_string_literal: true
+
+module Kikyo
+  class Program
+    module TypeResolution
+      def resolve_type(type, ns, file, line, variables: [])
+        case type
+        when RBS::Types::Bases::Bool then Types::BOOL
+        when RBS::Types::Bases::Void then Types::VOID
+        when RBS::Types::Variable
+          raise Error.new(file.path, line, "a type out of the subset: #{type}") unless variables.include?(type.name)
+
+          Types::Variable.new(type.name)
+        when RBS::Types::Optional
+          inner = resolve_type(type.type, ns, file, line, variables:)
+          raise Error.new(file.path, line, "a type out of the subset: #{type} (nil of #{inner})") unless Types.optional_of?(inner)
+
+          Types::Optional.new(inner)
+        when RBS::Types::Alias then resolve_alias(type.name, ns, file, line)
+        when RBS::Types::ClassInstance then resolve_class(type, ns, file, line, variables)
+        else raise Error.new(file.path, line, "a type out of the subset: #{type}")
+        end
+      end
+
+      def lookup(type_name, ns, table)
+        *path, name = type_name.is_a?(::Array) ? type_name : [*type_name.namespace.path.map(&:to_s), type_name.name]
+        key = table == :aliases ? name.to_sym : name.to_s
+        starts = type_name.is_a?(RBS::TypeName) && type_name.namespace.absolute? ? [@top] : ns.nesting
+        starts.each do |start|
+          found = path.reduce(start) { |n, part| n&.children&.[](part) }
+          value = found&.public_send(table)&.[](key)
+          return value if value
+        end
+        nil
+      end
+
+      def lookup_namespace(names, ns)
+        [*ns.nesting, @top].each do |start|
+          found = names.reduce(start) { |n, part| n&.children&.[](part) }
+          return found if found
+        end
+        nil
+      end
+
+      private
+
+      def resolve_class(type, ns, file, line, variables)
+        args = type.args.map { resolve_type(it, ns, file, line, variables:) }
+        case [type.name.to_s, args.size]
+        in ['Array', 1] then Types::Array.new(args[0])
+        in ['String', 0] then Types::STRING
+        in ['Hash', 2] then Types::Map.new(*args).tap { @hashed << [it, file, line] }
+        in ['Set', 1] then Types::Set.new(args[0]).tap { @hashed << [it, file, line] }
+        in [_, 0]
+          names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
+          klass = lookup_namespace(names, ns)
+          raise Error.new(file.path, line, "#{type} is Ruby only (@rbs skip)") if klass.is_a?(Namespace) && klass.skipped
+
+          lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class?) or
+            raise Error.new(file.path, line, "unknown type: #{type}")
+        else raise Error.new(file.path, line, "unknown type: #{type}")
+        end
+      end
+
+      def annotation(decl, key) = decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
+
+      def resolve_alias(type_name, ns, file, line)
+        return Types::INTS.fetch(type_name.name) if type_name.namespace.empty? && Types::INTS.key?(type_name.name)
+
+        begin
+          decl = lookup(type_name, ns, :aliases)
+        rescue CApi::Unsupported => e
+          raise Error.new(file.path, line, e.message)
+        end
+        raise Error.new(file.path, line, "unknown type: #{type_name}") unless decl
+        return decl unless decl.is_a?(::Array)
+
+        @alias_types[decl] ||= alias_type(decl)
+      end
+
+      def alias_type(decl)
+        ns, file, rbs, line = decl
+        type = rbs.type
+        name = "#{ns.name}::#{rbs.name.name}"
+        c_base = "#{ns.c_prefix}_#{rbs.name.name}"
+        doc = rbs.comment&.string.to_s.lines(chomp: true)
+        case type
+        when RBS::Types::Union
+          return union_type(type, ns, file, line, name, c_base, doc) if type.types.all?(RBS::Types::ClassInstance)
+
+          symbols = type.types.map do |member|
+            unless member.is_a?(RBS::Types::Literal) && member.literal.is_a?(Symbol)
+              raise Error.new(file.path, line, "a union of the subset is of symbols (an enum): #{type}")
+            end
+
+            member.literal
+          end
+          c_enum = annotation(rbs, 'kikyo:c_enum')
+          return c_enum_type(c_enum, file, line, name, c_base, symbols, doc) if c_enum
+
+          Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
+        when RBS::Types::ClassInstance
+          width = annotation(rbs, 'kikyo:bits') or return resolve_type(type, ns, file, line)
+          raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
+          raise Error.new(file.path, line, "the bits of #{name} are a positive number: %a{kikyo:bits: N}") unless width.match?(/\A[1-9]\d*\z/)
+
+          Types::Bits.new(name:, c: "#{c_base}_t", stem: c_base, width: Integer(width), doc:)
+        when RBS::Types::Tuple
+          fields = annotation(rbs, 'kikyo:fields')&.split
+          raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{kikyo:fields: NAME...} (#{name})") unless fields&.size == type.types.size
+
+          types = type.types.map { resolve_type(it, ns, file, line) }
+          Types::Tuple.new(name:, c: "#{c_base}_t", stem: c_base, fields: fields.map(&:to_sym), types:, doc:)
+        else resolve_type(type, ns, file, line)
+        end
+      end
+
+      def union_type(type, ns, file, line, name, c_base, doc)
+        variants = type.types.map do |member|
+          record = resolve_type(member, ns, file, line)
+          raise Error.new(file.path, line, "a union of the subset is of the classes of Data, not #{member}") unless record.is_a?(Types::Record) && record.data
+
+          record
+        end
+        symbols = variants.map { Names.snake(it.short_name).to_sym }
+        raise Error.new(file.path, line, "the classes of the union #{name} have the same names") unless symbols.uniq.size == symbols.size
+        raise Error.new(file.path, line, "a class of the union #{name} is named None (the tag of nil)") if symbols.include?(:none)
+
+        tag_doc = ["The classes of the values of `#{c_base}_t` (`:none` for `nil`)."]
+        tag = Types::Enum.new(name: "#{name} tag", c: "#{c_base}_tag_t", stem: "#{c_base}_tag", prefix: c_base.upcase,
+                              symbols: [:none, *symbols], doc: tag_doc)
+        Types::Union.new(name:, c: "#{c_base}_t", stem: c_base, variants:, tag:, doc:)
+      end
+    end
+  end
+end

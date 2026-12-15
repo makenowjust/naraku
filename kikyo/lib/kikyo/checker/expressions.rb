@@ -1,0 +1,216 @@
+# frozen_string_literal: true
+
+require 'prism'
+
+module Kikyo
+  class Checker
+    module Expressions
+      # The nodes that take `T?` from where they go; another node is checked as of `T`.
+      OPTIONAL_NODES = [Prism::NilNode, Prism::IfNode, Prism::CaseNode, Prism::ParenthesesNode].freeze
+
+      private
+
+      def value(node, type)
+        expected = type.is_a?(Types::Optional) && OPTIONAL_NODES.none? { node.is_a?(it) } ? type.inner : type
+        coerce(expression(node, expected), type, node)
+      end
+
+      def condition(node)
+        ir = expression(node, Types::BOOL)
+        return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
+
+        coerce(ir, Types::BOOL, node)
+      end
+
+      def coerce(ir, type, node)
+        from = ir.type
+        if type.is_a?(Types::Int)
+          return int_literal(ir.value, type, node) if from.is_a?(Types::Literal)
+          raise error(node, "#{from} for #{type}") unless from.is_a?(Types::Int)
+          return ir if from == type && type.include?(range_of(ir))
+
+          cast = !type.include?(from.range)
+          check = !type.include?(range_of(ir))
+          return ir unless cast || check
+
+          range = [range_of(ir).begin, type.min].max..[range_of(ir).end, type.max].min
+          return IR::Convert.new(ir, type, range, cast, check, node)
+        end
+        return optional(ir, type, node) if type.is_a?(Types::Optional) && from != type
+        return IR::ToUnion.new(ir, type, from, node) if type.is_a?(Types::Union) && type.variants.include?(from)
+        raise error(node, "#{from} for #{type}") unless from == type || Types.thawed(from) == type
+
+        ir
+      end
+
+      def int_literal(value, type, node)
+        raise error(node, "#{value} is out of #{type}") unless type.include?(value..value)
+
+        IR::IntLit.new(value, type, node)
+      end
+
+      def range_of(ir)
+        return ir.range if ir.respond_to?(:range)
+
+        ir.type.range
+      end
+
+      def expression(node, expected = nil)
+        case node
+        when Prism::IntegerNode
+          return bits_literal(node, expected) if expected.is_a?(Types::Bits)
+
+          expected.is_a?(Types::Int) ? int_literal(node.value, expected, node) : IR::IntLit.new(node.value, Types::Literal.new(node.value), node)
+        when Prism::TrueNode, Prism::FalseNode then IR::BoolLit.new(node.is_a?(Prism::TrueNode), node)
+        when Prism::SymbolNode then symbol(node, expected)
+        when Prism::LocalVariableReadNode then local_read(lookup_local(node.name, node.depth, node), node)
+        when Prism::ItLocalVariableReadNode then local_read(lookup_local(:it, 0, node), node)
+        when Prism::NilNode
+          raise error(node, "nil is of T? (not #{expected || 'unknown'})") unless expected.is_a?(Types::Optional)
+
+          IR::NilLit.new(expected, node)
+        when Prism::InstanceVariableReadNode then IR::FieldRef.new(field_of(node.name, node), node)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node)
+        when Prism::OrNode
+          return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
+
+          left = condition(node.left)
+          IR::Logic.new(:or, left, narrowed(false_facts_of(left)) { condition(node.right) }, node)
+        when Prism::AndNode
+          left = condition(node.left)
+          IR::Logic.new(:and, left, narrowed(facts_of(left)) { condition(node.right) }, node)
+        when Prism::ParenthesesNode
+          stmts = statements_of(node.body)
+          raise error(node, 'parentheses of the subset have an expression') unless stmts.size == 1
+
+          expression(stmts[0], expected)
+        when Prism::IfNode then choice(node, expected)
+        when Prism::CaseNode then case_value(node, expected)
+        when Prism::ArrayNode then array_literal(node, expected)
+        when Prism::RangeNode then range_literal(node, expected)
+        when Prism::HashNode, Prism::KeywordHashNode
+          return struct_literal(node, expected) if expected.is_a?(Types::Record) && expected.extern
+          raise error(node, "a hash literal needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Map)
+          raise error(node, 'a hash literal of the subset is empty ({}); set the values') unless node.elements.empty?
+
+          IR::NewMap.new(expected, node)
+        when Prism::IndexOrWriteNode then map_cache(node)
+        when Prism::StringNode
+          unless node.unescaped.empty? && [nil, Types::STRING].include?(expected)
+            raise error(node, "a string literal of the subset is '', a String of no bytes")
+          end
+
+          IR::NewArray.new(Types::STRING, nil, node)
+        # The value of `name:` (a keyword of the same name as a local).
+        when Prism::ImplicitNode then expression(node.value, expected)
+        when Prism::CallNode then call(node, expected)
+        else raise error(node, "an expression out of the subset: #{node.type}")
+        end
+      end
+
+      # The values are not `bool`: `||=` tells a value from none, not a false one.
+      def map_cache(node)
+        raise error(node, '&. is out of the subset') if node.safe_navigation?
+
+        map = expression(node.receiver)
+        raise error(node, "||= of an index is of a Hash, not #{map.type}") unless map.type.is_a?(Types::Map)
+        raise error(node, "||= of a Hash of #{map.type.value} (false is a value)") if map.type.value == Types::BOOL
+
+        args = node.arguments&.arguments || []
+        raise error(node, 'an index of the subset is one value') unless args.size == 1
+
+        IR::MapCache.new(map, value(args[0], map.type.key), value(node.value, map.type.value), node)
+      end
+
+      def symbol(node, expected)
+        raise error(node, "a symbol is a value of an enum (#{node.unescaped})") unless expected.is_a?(Types::Enum)
+
+        symbol = node.unescaped.to_sym
+        raise error(node, ":#{symbol} is not of #{expected}") unless expected.symbols.include?(symbol)
+
+        IR::EnumLit.new(expected, symbol, node)
+      end
+
+      def constant_name(node)
+        case node
+        when Prism::ConstantReadNode then [node.name.to_s]
+        when Prism::ConstantPathNode
+          raise error(node, 'a constant of the subset is not of the top (::)') unless node.parent
+
+          [*constant_name(node.parent), node.name.to_s]
+        end
+      end
+
+      def constant(node)
+        names = constant_name(node)
+        const =
+          begin
+            @program.lookup(names, @ns, :constants)
+          rescue CApi::Unsupported => e
+            raise error(node, e.message)
+          end
+        raise error(node, "unknown constant #{names.join('::')}") unless const
+        raise error(node, "#{names.join('::')} is Ruby only (@rbs skip)") if const.is_a?(Program::Skipped)
+
+        IR::ConstRef.new(const, node)
+      end
+
+      def choice(node, expected)
+        raise error(node, 'an if of a value has else (and no elsif)') unless node.subsequent.is_a?(Prism::ElseNode)
+
+        cond = condition(node.predicate)
+        then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
+        else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
+        type = expected || then_value.type
+        # A conversion of a branch is of its expression, where the checks of Ruby wrap it.
+        then_node = node.statements.body.first
+        else_node = node.subsequent.statements.body.first
+        IR::Choice.new(cond, coerce(then_value, type, then_node), coerce(else_value, type, else_node), type, node)
+      end
+
+      def single_value(stmts_node, expected, owner)
+        stmts = statements_of(stmts_node)
+        raise error(owner, 'a branch of a value is one expression') unless stmts.size == 1
+
+        expected = expected.inner if expected.is_a?(Types::Optional) && OPTIONAL_NODES.none? { stmts[0].is_a?(it) }
+        expression(stmts[0], expected)
+      end
+
+      def case_value(node, expected)
+        raise error(node, 'a case of a value needs its type from where it goes') unless expected
+
+        subject, arms = case_arms(node) { coerce(single_value(it, expected, node), expected, node) }
+        else_value = node.else_clause&.then { coerce(single_value(it.statements, expected, node), expected, node) }
+        raise error(node, 'a case of a value without else has an arm for each symbol of its enum') if else_value.nil? && !exhaustive?(subject, arms)
+
+        IR::CaseValue.new(subject, arms, else_value, expected, node)
+      end
+
+      def array_literal(node, expected)
+        case expected
+        when Types::Array
+          return IR::NewArray.new(expected, nil, node) if node.elements.empty?
+          raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)
+
+          IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
+        when Types::Tuple
+          raise error(node, 'a range of the C API is a Range of Ruby: first..last makes one') if expected == CApi::Mapping::RANGE
+          raise error(node, "a tuple #{expected} has #{expected.fields.size} values") unless node.elements.size == expected.fields.size
+
+          IR::Compose.new(expected, node.elements.zip(expected.types).map { |v, t| value(v, t) }, node)
+        else raise error(node, "an array literal needs its type from where it goes (#{expected || 'unknown'})")
+        end
+      end
+
+      def range_literal(node, expected)
+        unless expected == CApi::Mapping::RANGE
+          raise error(node, "a range literal of the subset is a range of the C API, C::range (not #{expected || 'unknown'})")
+        end
+        raise error(node, 'a range of the C API has its last: first..last (not first...last)') if node.exclude_end?
+        raise error(node, 'a range of the C API has both ends: first..last') unless node.left && node.right
+
+        IR::Compose.new(expected, [node.left, node.right].map { value(it, Types::INTS.fetch(:u32)) }, node)
+      end
+    end
+  end
+end

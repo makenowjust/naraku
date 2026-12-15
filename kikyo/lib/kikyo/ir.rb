@@ -305,12 +305,20 @@ module Kikyo
       true
     end
 
+    METHOD_ENDS = [Return, RaisePattern, RaiseCError, RaiseInternal, RaiseException].freeze
+
+    JUMPS = [Break, Next, *METHOD_ENDS].freeze
+
+    def self.ends_method?(body) = METHOD_ENDS.include?(body.last.class)
+
+    def self.node?(value) = value.is_a?(Data) && value.class.name.start_with?('Kikyo::IR::')
+
     # Visits the outer nodes first.
     def self.walk(node, &)
       case node
       when ::Array then node.each { walk(it, &) }
-      when Data
-        return unless node.class.name.start_with?('Kikyo::IR::')
+      else
+        return unless node?(node)
 
         yield node
         node.to_h.each_value { walk(it, &) }
