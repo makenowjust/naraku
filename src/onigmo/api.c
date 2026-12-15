@@ -721,6 +721,9 @@ void onig_region_copy(OnigRegion* to, const OnigRegion* from) {
 }
 
 size_t onig_region_memsize(const struct re_registers* regs) {
+  if (regs == NULL) {
+    return 0;
+  }
   size_t size = sizeof(*regs);
   if (regs->beg != NULL) {
     size += (size_t)regs->allocated * sizeof(OnigPosition) * 2;
