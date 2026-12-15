@@ -9,10 +9,10 @@ module Generators
     module_function
 
     def generate(out, lines)
-      width = lines.each_key.map(&:size).max
+      width = lines.map { it[:glob].size }.max
       out.puts "# #{NOTICE}"
       out.puts
-      lines.each { |pattern, attributes| out.puts "#{pattern.ljust(width)} #{attributes}" }
+      lines.each { |line| out.puts "#{line[:glob].ljust(width)} #{line[:attr]}" }
     end
   end
 end

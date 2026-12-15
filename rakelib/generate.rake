@@ -34,20 +34,22 @@ module GeneratedRules
 
   def line_directives? = ENV['LINE_DIRECTIVES'] == '1'
 
-  def generated_line(pattern) = { pattern => 'linguist-generated' }
+  def generated_line(glob) = { glob:, attr: 'linguist-generated' }
 
   def generated_dir_line(dir) = generated_line("/#{generated_source(dir, '**')}")
 
-  FUZZING_CORPUS_GITATTRIBUTES = { '/verify/fuzz/corpus/**' => 'linguist-generated binary' }.freeze
+  FUZZING_CORPUS_GITATTRIBUTES = [
+    { glob: '/verify/fuzz/corpus/**', attr: 'linguist-generated binary' },
+  ].freeze
 
-  def gitattributes_lines(target, rule)
-    lines = rule.fetch(:gitattributes) { generated_line("/#{target}") }
-    lines.each_key do |pattern|
-      next if pattern.start_with?('/') && File.fnmatch(pattern.delete_prefix('/'), target, File::FNM_DOTMATCH)
-
-      raise "the pattern of the line of .gitattributes of #{target} does not match it: #{pattern}"
+  def gitattributes_line(target, rule)
+    line = rule.fetch(:gitattributes) { generated_line("/#{target}") }
+    glob = line[:glob]
+    unless glob.start_with?('/') && File.fnmatch(glob.delete_prefix('/'), target, File::FNM_DOTMATCH)
+      raise "the glob of the line of .gitattributes of #{target} does not match it: #{glob}"
     end
-    lines
+
+    line
   end
 
   def build
@@ -219,8 +221,8 @@ module GeneratedRules
         generator: g::GitAttributes.method(:generate), inputs: []
       }
     )
-    lines = rules.map { |target, rule| gitattributes_lines(target, rule) }
-    rules['.gitattributes'][:args] = [[*lines, Downloads::GITATTRIBUTES, FUZZING_CORPUS_GITATTRIBUTES].reduce(:merge)]
+    lines = rules.map { |target, rule| gitattributes_line(target, rule) }
+    rules['.gitattributes'][:args] = [[*lines, *Downloads::GITATTRIBUTES, *FUZZING_CORPUS_GITATTRIBUTES].uniq]
     rules
   end
 
