@@ -38,8 +38,10 @@ module Naraku
       #
       #: (Array[C::range] ranges) -> FirstBytes::byte_set
       def set(ranges)
+        return unit_set(ranges) if @units
+
         utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
-        return FirstBytes::ALL_BYTES unless utf_8 || @units || ascii_compatible?
+        return FirstBytes::ALL_BYTES unless utf_8 || ascii_compatible?
 
         bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
         invalid = ranges.any? { it.first.zero? }
@@ -109,6 +111,15 @@ module Naraku
         ranges.any? { it.last > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
       end
 
+      # Any unit that is not a character is from 0xD800.
+      #
+      #: (Array[C::range] ranges) -> FirstBytes::byte_set
+      def unit_set(ranges)
+        bits = 0 #: FirstBytes::byte_set
+        ranges.each { |range| bits |= byte_range([range.first, 0xFF].min, [range.last, 0xFF].min) }
+        ranges.any? { it.first.zero? } ? bits | (1 << 0xFF) : bits
+      end
+
       #: (String str) -> FirstBytes::byte_set
       def unit_bits(str)
         size = 2 #: usize
@@ -124,7 +135,7 @@ module Naraku
 
         code = 0 #: u32
         size.times { |i| code = (code * 256) + str.getbyte(big ? i : size - 1 - i) }
-        code < 0x80 ? 1 << code : byte_range(0x80, 0xFF)
+        1 << [code, 0xFF].min
       end
 
       #: (u32 first, u32 last) -> FirstBytes::byte_set

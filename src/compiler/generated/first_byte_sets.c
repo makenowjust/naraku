@@ -8,6 +8,7 @@ static ink_first_bytes_byte_set_t ink_first_byte_sets_utf_8_first_bytes(ink_rang
 static uint32_t ink_first_byte_sets_lead_byte(uint32_t code);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_lead_run(uint32_t low, uint32_t high);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_ascii_first_bytes(ink_range_array_t* ranges);
+static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_set(ink_range_array_t* ranges);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_sets_t* self, ink_u8_array_t* str);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_byte_range(uint32_t first, uint32_t last);
 
@@ -78,8 +79,11 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, ink_range_array_t* ranges) {
+  if (self->units) {
+    return ink_first_byte_sets_unit_set(ranges);
+  }
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (!(utf_8 || self->units || ink_first_byte_sets_ascii_compatible(self))) {
+  if (!(utf_8 || ink_first_byte_sets_ascii_compatible(self))) {
     return INK_FIRST_BYTES_ALL_BYTES;
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){0};
@@ -197,6 +201,35 @@ static ink_first_bytes_byte_set_t ink_first_byte_sets_ascii_first_bytes(ink_rang
   return value;
 }
 
+/**
+ * Any unit that is not a character is from 0xD800.
+ */
+static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_set(ink_range_array_t* ranges) {
+  ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_range_t range = ranges->items[i];
+    bits = ink_first_bytes_byte_set_or(
+      bits,
+      ink_first_byte_sets_byte_range(ink_min_u32(range.first, 0xFF), ink_min_u32(range.last, 0xFF))
+    );
+  }
+  ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){0};
+  bool found = false;
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_range_t item = ranges->items[i];
+    if (item.first == 0) {
+      found = true;
+      break;
+    }
+  }
+  if (found) {
+    value = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_set_bit(0xFF));
+  } else {
+    value = bits;
+  }
+  return value;
+}
+
 static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_sets_t* self, ink_u8_array_t* str) {
   size_t size = 2;
   bool big = false;
@@ -231,7 +264,7 @@ static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_s
     INK_ASSERT((int64_t)code * 256 + str->items[value] <= UINT32_MAX);
     code = (uint32_t)((int64_t)code * 256 + str->items[value]);
   }
-  return code < 0x80 ? ink_first_bytes_byte_set_bit(code) : ink_first_byte_sets_byte_range(0x80, 0xFF);
+  return ink_first_bytes_byte_set_bit(ink_min_u32(code, 0xFF));
 }
 
 static ink_first_bytes_byte_set_t ink_first_byte_sets_byte_range(uint32_t first, uint32_t last) {

@@ -3698,7 +3698,7 @@ typedef struct {
  * group or a lookaround, reaching its end is a success. The sets of the
  * blocks read backward are not those of their positions. By the units, in
  * a scheme of 16 or 32-bit units, a set has the bit of the code of each
- * unit below 0x80, and the bits from 0x80 for any other unit.
+ * unit below 0xFF, and the bit 0xFF for any other unit.
  */
 typedef struct {
   ink_ir_t* ir;
