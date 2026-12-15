@@ -7,12 +7,15 @@ module Kikyo
     class Exports
       include CCode
 
-      def initialize(project, prefix:, inputs: {}, results: {}, arena_inputs: {}, receivers: {}, runner: nil)
+      def initialize(project, prefix:, inputs: {}, results: {}, arena_inputs: {}, arena_results: {}, receivers: {},
+                     arguments: {}, runner: nil)
         @project = project
         @prefix = Names.identifier(prefix)
         @inputs = INTEGERS.transform_values(&:first).merge('bool' => 'RTEST').merge(inputs)
         @results = INTEGERS.transform_values(&:last).merge(results)
         @arena_inputs = arena_inputs
+        @arena_results = arena_results
+        @arguments = arguments
         @receivers = receivers
         @runner = Names.identifier(runner) if runner
       end
@@ -25,7 +28,13 @@ module Kikyo
 
           receiver = decl.instance? ? @receivers[decl.namespace.c_struct] : nil
           fail_at(decl, "no receiver conversion for #{decl.namespace.c_struct}") if decl.instance? && !receiver
-          arity = (receiver ? receiver.fetch(:arity) : 0) + (receiver&.fetch(:unpack, nil) ? 1 : decl.params.size)
+          layout = @arguments[decl.c_name]
+          if layout
+            names = layout.flat_map { it.is_a?(Hash) ? it.fetch(:into) : it }
+            fail_at(decl, 'arguments must cover each parameter once') unless names.tally == decl.params.map(&:first).tally
+          end
+          arity = receiver&.fetch(:unpack, nil) ? 1 : (layout || decl.params).size
+          arity += receiver.fetch(:arity) if receiver
           fail_at(decl, 'CRuby supports at most 15 fixed arguments') if arity > 15
 
           emit(out, decl, "#{@prefix}_#{name}", receiver, arity)
@@ -50,7 +59,8 @@ module Kikyo
       end
 
       def emit(out, decl, wrapper, receiver, arity)
-        scoped = receiver || decl.fallible || decl.throws || decl.params.any? { |_, type| @arena_inputs.key?(conversion_key(type)) }
+        scoped = receiver || decl.fallible || decl.throws || @arguments[decl.c_name]&.any?(Hash) ||
+                 @arena_results.key?(conversion_key(decl.return_type)) || decl.params.any? { |_, type| @arena_inputs.key?(conversion_key(type)) }
         fail_at(decl, "#{decl} requires a runtime runner") if scoped && !@runner
 
         lines = Lines.new
@@ -76,6 +86,34 @@ module Kikyo
         out.puts lines.to_s, ''
       end
 
+      # A Ruby argument may supply several C parameters, in any order.
+      def read_inputs(lines, decl, values)
+        indices = decl.params.map(&:first).each_with_index.to_h
+        layout = @arguments.fetch(decl.c_name, indices.keys)
+        layout.zip(values).each do |param, value|
+          if param.is_a?(Hash)
+            outputs = param.fetch(:into).map do |key|
+              i = indices.fetch(key)
+              lines.line("#{c_value(decl.params[i].last)} input#{i};")
+              "&input#{i}"
+            end
+            args = [ctx, 'arena', value, *outputs].map { text(it) }
+            lines.statement('', Call.new(param.fetch(:reader), args), ';')
+          else
+            i = indices.fetch(param)
+            type = decl.params[i].last
+            key = conversion_key(type)
+            if (reader = @arena_inputs[key])
+              expression = "#{reader}(#{ctx}, arena, #{value})"
+            else
+              reader = @inputs[key] or fail_at(decl, "no input conversion for #{param} (#{key})")
+              expression = "#{reader}(#{value})"
+            end
+            lines.line("#{c_value(type)} input#{i} = #{expression};")
+          end
+        end
+      end
+
       def invoke(lines, decl, values, receiver = nil)
         args = []
         args << text(ctx) if decl.fallible || decl.throws
@@ -85,19 +123,13 @@ module Kikyo
           read = Call.new(receiver.fetch(:reader), inputs)
           args << text('instance') if decl.uses_self
           if (unpack = receiver[:unpack])
-            lines.line("#{unpack}(#{values.first}, #{decl.params.size});")
-            values = decl.params.each_index.map { "rb_ary_entry(#{values.first}, #{it})" }
+            count = @arguments.fetch(decl.c_name, decl.params).size
+            lines.line("#{unpack}(#{values.first}, #{count});")
+            values = Array.new(count) { "rb_ary_entry(#{values.first}, #{it})" }
           end
         end
-        decl.params.each_with_index do |(key, type), i|
-          c = c_value(type)
-          if (reader = @arena_inputs[conversion_key(type)])
-            expression = "#{reader}(#{ctx}, arena, #{values[i]})"
-          else
-            reader = @inputs[conversion_key(type)] or fail_at(decl, "no input conversion for #{key} (#{c})")
-            expression = "#{reader}(#{values[i]})"
-          end
-          lines.line("#{c} input#{i} = #{expression};")
+        read_inputs(lines, decl, values)
+        decl.params.each_index do |i|
           args << text(decl.pointer_params[i] ? "&input#{i}" : "input#{i}")
         end
         # Conversions such as NUM2UINT can call Ruby and invalidate borrowed handles.
@@ -112,10 +144,13 @@ module Kikyo
         else
           c = c_value(decl.return_type)
           lines.statement("#{c} output = ", call, ';')
-          if c == 'bool' && !@results.key?(c)
+          key = conversion_key(decl.return_type)
+          if (writer = @arena_results[key])
+            lines.line("return #{writer}(#{ctx}, arena, output);")
+          elsif c == 'bool' && !@results.key?(c)
             lines.line('return output ? Qtrue : Qfalse;')
           else
-            writer = @results[conversion_key(decl.return_type)] or fail_at(decl, "no result conversion for #{c}")
+            writer = @results[key] or fail_at(decl, "no result conversion for #{key}")
             lines.line("return #{writer}(output);")
           end
         end

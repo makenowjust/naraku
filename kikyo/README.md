@@ -87,6 +87,22 @@ Ruby Array and its expected length before Kikyo reads its elements as arguments.
 Omit `unpack:` to pass each argument separately. Kikyo converts the arguments
 before obtaining the receiver, since Ruby coercions can release a native handle.
 
+Use `arguments:` when one Ruby value supplies several parameters. List arguments
+in the order the extension receives them. Each translated parameter must occur
+exactly once. For example, this entry exposes `pipeline_check` with four arguments.
+
+```ruby
+arguments = {
+  'ink_pipeline_check' => [:enc, :encoding_cache, { reader: 'flat_inputs', into: %i[nodes exprs] }, :warnings]
+}
+```
+
+Kikyo calls `flat_inputs` with the context, arena, third Ruby argument and pointers
+to the two output variables. It passes all five converted parameters to the C
+function in declaration order. A result converter registered in `arena_results:`
+receives the context and arena before the return value. Both conversions run
+inside the runner so temporary storage remains valid until conversion finishes.
+
 ### Runtime
 
 The example needs no runtime. For methods that allocate or raise, Kikyo embeds the

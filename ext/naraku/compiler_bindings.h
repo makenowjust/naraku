@@ -336,6 +336,40 @@ static VALUE c_internal_memo_locations_keys(VALUE self, VALUE value0, VALUE valu
   return run_export(c_internal_memo_locations_keys_body, values);
 }
 
+static VALUE c_internal_pipeline_check_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  const nk_encoding_t* input2 = naraku_encoding_get(args[0]);
+  nk_encoding_cache_t* input3 = naraku_c_encoding_cache_get(args[1]);
+  ink_flat_node_array_t* input0;
+  ink_flat_class_expr_array_t* input1;
+  flat_inputs(compiler, arena, args[2], &input0, &input1);
+  bool input4 = RTEST(args[3]);
+  ink_pattern_checks_warning_array_t* output =
+    ink_pipeline_check(compiler, arena, input0, input1, input2, input3, input4);
+  return warnings_to_ruby(output);
+}
+
+static VALUE c_internal_pipeline_check(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_pipeline_check_body, values);
+}
+
+static VALUE c_internal_pipeline_build_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  ink_flat_node_array_t* input0;
+  ink_flat_class_expr_array_t* input1;
+  uint32_t input4;
+  build_inputs(compiler, arena, args[0], &input0, &input1, &input4);
+  const nk_encoding_t* input2 = naraku_encoding_get(args[1]);
+  nk_encoding_cache_t* input3 = naraku_c_encoding_cache_get(args[2]);
+  bool input5 = RTEST(args[3]);
+  ink_ir_t* output = ink_pipeline_build(compiler, arena, input0, input1, input2, input3, input4, input5);
+  return build_to_ruby(compiler, arena, output);
+}
+
+static VALUE c_internal_pipeline_build(VALUE self, VALUE value0, VALUE value1, VALUE value2, VALUE value3) {
+  const VALUE values[] = {value0, value1, value2, value3};
+  return run_export(c_internal_pipeline_build_body, values);
+}
+
 static VALUE c_internal_class_set_init(VALUE self, VALUE nodes, VALUE keys, VALUE fold_classes, VALUE ignore_case) {
   call_t call = {.args = {nodes, keys, fold_classes, ignore_case}};
   return with_compiler(class_set_body, &call);
@@ -359,16 +393,6 @@ static VALUE c_internal_tree_rewrites_init(VALUE self, VALUE enc, VALUE encoding
 static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE i) {
   call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result, i}};
   return with_compiler(class_set_reader_body, &call);
-}
-
-static VALUE c_internal_pipeline_check(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE warnings) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result, warnings}};
-  return with_compiler(check_body, &call);
-}
-
-static VALUE c_internal_pipeline_build(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE optimize) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {result, enc, optimize}};
-  return with_compiler(build_body, &call);
 }
 
 static VALUE c_internal_ir_init(VALUE self, VALUE calls) {

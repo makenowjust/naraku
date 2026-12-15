@@ -88,6 +88,30 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_cext_grouped_arguments
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+    translation = compile(project, <<~RUBY)
+      module Demo
+        # @kikyo cext
+        #: (u32 x, u32 y, u32 z) -> Array[u32]
+        def self.triple(x, y, z) = [x, y, z]
+      end
+    RUBY
+    out = StringIO.new
+    arguments = { 'demo_triple' => [:y, { reader: 'read_pair', into: %i[z x] }] }
+    results = { 'demo_u32_array_t*' => 'write_array' }
+    methods = translation.cext_bindings(out, arguments:, runner: 'run', arena_results: results)
+    assert_equal({ 'triple' => 2 }, methods)
+    assert_includes out.string, 'NUM2UINT(args[0])'
+    assert_includes out.string, 'args[1], &input2, &input0'
+    assert_includes out.string, 'arena, input0, input1, input2)'
+    assert_includes out.string, 'arena, output)'
+    [%i[x y], %i[x x z], %i[x y unknown]].each do |invalid|
+      error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, arguments: { 'demo_triple' => invalid }) }
+      assert_includes error.message, 'arguments must cover each parameter once'
+    end
+  end
+
   def test_cext_instance_method
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)

@@ -21,8 +21,6 @@ module Generators
       'nullable_nullable' => %w[nullable_body result],
       'tree_rewrites_init' => %w[tree_rewrites_body enc encoding_cache result],
       'class_set_reader_init' => %w[class_set_reader_body enc encoding_cache result i],
-      'pipeline_check' => %w[check_body enc encoding_cache result warnings],
-      'pipeline_build' => %w[build_body result enc encoding_cache optimize],
       'ir_init' => %w[ir_body calls],
       'alphabet_of' => %w[alphabet_body sets strs states builtin_sets enc encoding_cache],
       'first_bytes_init' => %w[first_bytes_body calls enc encoding_cache units],
@@ -144,12 +142,18 @@ module Generators
         prefix: 'c_internal', runner: 'run_export',
         inputs: {
           'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'size_t?' => 'optional_size_from_ruby',
-          'nk_charset_mode_t' => 'charset_mode_from_ruby'
+          'nk_charset_mode_t' => 'charset_mode_from_ruby', 'const nk_encoding_t*' => 'naraku_encoding_get',
+          'nk_encoding_cache_t*' => 'naraku_c_encoding_cache_get'
         },
         arena_inputs: {
           'ink_range_array_t*' => 'ranges_from_ruby', 'ink_u8_array_t*' => 'bytes_from_ruby',
           'ink_memo_locations_dep_array_t*' => 'memo_deps_from_ruby', 'ink_ir_repetition_array_t*' => 'repeats_from_ruby'
         },
+        arguments: {
+          'ink_pipeline_check' => [:enc, :encoding_cache, { reader: 'flat_inputs', into: %i[nodes exprs] }, :warnings],
+          'ink_pipeline_build' => [{ reader: 'build_inputs', into: %i[nodes exprs num_captures] }, :enc, :encoding_cache, :optimize],
+        },
+        arena_results: { 'ink_ir_t*' => 'build_to_ruby' },
         receivers: {
           'ink_names_t' => { reader: 'names_from_ruby', arity: 1, unpack: 'check_name_query' },
           'ink_char_sets_t' => { reader: 'char_sets_from_ruby', arity: 3, unpack: 'check_char_set_args' },
@@ -160,7 +164,7 @@ module Generators
           'ink_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL', 'size_t?' => 'optional_size_to_ruby',
           'ink_names_prop_name_t' => 'prop_name_to_ruby', 'ink_names_char_name_t' => 'char_name_to_ruby',
           'ink_u32_array_array_t*' => 'code_lists_to_ruby', 'ink_char_sets_char_set_t' => 'char_set_to_ruby',
-          'ink_bool_array_t*' => 'bools_to_ruby'
+          'ink_bool_array_t*' => 'bools_to_ruby', 'ink_pattern_checks_warning_array_t*' => 'warnings_to_ruby'
         }
       )
       methods.merge!(exported) { |name| raise "duplicate binding #{name}" }

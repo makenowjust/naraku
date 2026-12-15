@@ -379,9 +379,19 @@ typedef struct {
   ink_usize_array_t* groups;
 } flat_t;
 
+static void flat_inputs(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  VALUE result,
+  ink_flat_node_array_t** nodes,
+  ink_flat_class_expr_array_t** exprs
+) {
+  ink_flat_nodes_of(compiler, arena, naraku_c_parse_result_get(result), nodes, exprs);
+}
+
 static flat_t flat_of(ink_compiler_t* compiler, ink_arena_t* arena, VALUE result) {
   flat_t flat;
-  ink_flat_nodes_of(compiler, arena, naraku_c_parse_result_get(result), &flat.nodes, &flat.exprs);
+  flat_inputs(compiler, arena, result, &flat.nodes, &flat.exprs);
   flat.groups = ink_flat_nodes_groups_of(compiler, arena, flat.nodes);
   return flat;
 }
@@ -552,14 +562,7 @@ static VALUE class_set_reader_body(VALUE arg) {
 
 // `Pipeline.check`.
 
-static VALUE check_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
-  flat_t flat = flat_of(compiler, arena, call->args[1]);
-  ink_pattern_checks_warning_array_t* warnings =
-    ink_pipeline_check(compiler, arena, flat.nodes, flat.exprs, enc, call->encoding_cache, RTEST(call->args[2]));
+static VALUE warnings_to_ruby(const ink_pattern_checks_warning_array_t* warnings) {
   VALUE result = rb_ary_new_capa((long)warnings->len);
   for (size_t i = 0; i < warnings->len; i++) {
     const ink_pattern_checks_warning_t* warning = &warnings->items[i];
@@ -966,26 +969,20 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE build_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  const nk_parse_result_t* result = naraku_c_parse_result_get(call->args[0]);
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  ink_flat_node_array_t* nodes;
-  ink_flat_class_expr_array_t* exprs;
-  ink_flat_nodes_of(compiler, arena, result, &nodes, &exprs);
-  const nk_encoding_t* enc = naraku_encoding_get(call->args[1]);
-  bool optimize = RTEST(call->args[2]);
-  ink_ir_t* ir = ink_pipeline_build(
-    compiler,
-    arena,
-    nodes,
-    exprs,
-    enc,
-    call->encoding_cache,
-    nk_parse_result_num_capture_groups(result),
-    optimize
-  );
+static void build_inputs(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  VALUE value,
+  ink_flat_node_array_t** nodes,
+  ink_flat_class_expr_array_t** exprs,
+  uint32_t* num_captures
+) {
+  const nk_parse_result_t* result = naraku_c_parse_result_get(value);
+  ink_flat_nodes_of(compiler, arena, result, nodes, exprs);
+  *num_captures = nk_parse_result_num_capture_groups(result);
+}
+
+static VALUE build_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir) {
   VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents.len);
   for (size_t i = 0; i < ir->shortest_match_contents.len; i++) {
     const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents.items[i];
