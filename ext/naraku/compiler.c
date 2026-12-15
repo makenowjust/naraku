@@ -2083,19 +2083,4 @@ c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE o
 
 void Init_naraku_compiler(void) {
   register_compiler_bindings();
-  VALUE mNaraku = rb_define_module("Naraku");
-  /* :nodoc: */
-  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
-#define DEFINE_FLAG(name) rb_define_const(mInternal, &(#name)[sizeof("INK_") - 1], UINT2NUM(name))
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_DEPTH);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_IGNORE_CASE);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_STRING_ESCAPES);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_CLASS_SETS);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE);
-  DEFINE_FLAG(INK_FLAT_NODE_FLAG_IS_ASCII_ONLY);
-  DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
-  DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
-#undef DEFINE_FLAG
 }

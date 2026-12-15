@@ -57,9 +57,10 @@ module Kikyo
     end
 
     # Export each enumerator with the C namespace removed.
-    def enum_constants(out, mod, prefix:)
+    def enum_constants(out, mod, prefix:, only: nil)
       lines = CCode::Lines.new
-      @mapping.headers.enums.each_value do |enum|
+      enums = @mapping.headers.enums
+      (only ? enums.fetch_values(*only) : enums.values).each do |enum|
         enum.enumerators.each do |name, value|
           next unless name.start_with?(prefix)
 

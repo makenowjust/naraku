@@ -10,6 +10,11 @@ module Generators
   module InternalBindings
     module_function
 
+    ENUMS = {
+      'compiler' => %w[ink_flat_node_flag_t ink_flat_class_expr_flag_t],
+      'engine' => %w[ink_nfa_op_t ink_memo_mode_t ink_engine_t ink_prefilter_kind_t ink_prefilter_flag_t ink_absence_flag_t],
+    }.freeze
+
     COMPILER_CALLS = {
       'class_set_init' => %w[class_set_body nodes keys fold_classes ignore_case],
       'case_folds_init' => %w[case_folds_body enc encoding_cache keys queries],
@@ -89,6 +94,10 @@ module Generators
       end
       out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
                '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");', ''
+      if (enums = ENUMS[group])
+        emitter.enum_constants(out, 'mInternal', prefix: 'INK_', only: enums)
+        out.puts
+      end
       methods.sort.each do |name, arity|
         headers.functions.fetch("ink_#{name}") unless name == 'program_t' || exported.key?(name)
         out.puts Kikyo::CRuby.registration('mInternal', name, "c_internal_#{name}", arity)

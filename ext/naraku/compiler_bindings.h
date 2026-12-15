@@ -426,6 +426,17 @@ static void register_compiler_bindings(void) {
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
 
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_HAS_EMPTY_STRING", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_HAS_DEPTH", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_DEPTH));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_HAS_UPPER_BOUND", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_IGNORE_CASE", ULL2NUM(INK_FLAT_NODE_FLAG_IGNORE_CASE));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_STRING_ESCAPES", ULL2NUM(INK_FLAT_NODE_FLAG_STRING_ESCAPES));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_CLASS_SETS", ULL2NUM(INK_FLAT_NODE_FLAG_CLASS_SETS));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_ALLOWS_NEWLINE", ULL2NUM(INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE));
+  rb_define_const(mInternal, "FLAT_NODE_FLAG_IS_ASCII_ONLY", ULL2NUM(INK_FLAT_NODE_FLAG_IS_ASCII_ONLY));
+  rb_define_const(mInternal, "FLAT_CLASS_EXPR_FLAG_IS_POSITIVE", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE));
+  rb_define_const(mInternal, "FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY));
+
   rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
   rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);
   rb_define_module_function(mInternal, "case_folds_init", c_internal_case_folds_init, 4);
