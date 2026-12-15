@@ -120,7 +120,7 @@ module Naraku
           size = 4
           big = true
         end
-        return byte_range(0x80, 0xFF) if str.bytesize < size
+        return FirstBytes::ALL_BYTES if str.bytesize < size
 
         code = 0 #: u32
         size.times { |i| code = (code * 256) + str.getbyte(big ? i : size - 1 - i) }

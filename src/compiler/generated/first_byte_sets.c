@@ -216,7 +216,7 @@ static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_s
       break;
   }
   if (str->len < size) {
-    return ink_first_byte_sets_byte_range(0x80, 0xFF);
+    return INK_FIRST_BYTES_ALL_BYTES;
   }
   uint32_t code = 0;
   for (size_t i = 0; i < size; i++) {
