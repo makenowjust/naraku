@@ -1522,6 +1522,8 @@ nk_error_t ink_program_of_body(
     .match_options = options,
     .body = body,
     .tail_size = tail_size,
+    .stateless_status = body->fast_compile || ink_program_body_uses_cache(body) ? INK_STATELESS_STATUS_NOT_TRIED
+                                                                                : INK_STATELESS_STATUS_NO_CACHE_NEEDED,
   };
   *out = program;
   return NK_SUCCESS;
@@ -1569,6 +1571,9 @@ nk_error_t ink_program_upgrade(
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
   program->body = made;
   program->fast_compile_body = body;
+  if (!ink_program_body_uses_cache(made)) {
+    program->stateless_status = INK_STATELESS_STATUS_NO_CACHE_NEEDED;
+  }
   if (out_replaced != NULL) {
     *out_replaced = true;
   }

@@ -684,6 +684,7 @@ ONIG_EXTERN void onig_null_warn(const char* s);
 
 #define ONIG_CHAR_TABLE_SIZE 256
 
+/** As in Onigmo, several threads may match with one at once. */
 typedef struct re_pattern_buffer {
   struct nk_pattern* pattern;
   struct nk_program* program;

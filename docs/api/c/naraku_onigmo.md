@@ -1034,7 +1034,7 @@ struct re_pattern_buffer {
 };
 ```
 
-(No description.)
+As in Onigmo, several threads may match with one at once.
 
 ## `OnigRegexType`
 
@@ -1052,7 +1052,7 @@ typedef struct re_pattern_buffer {
 } OnigRegexType;
 ```
 
-(No description.)
+As in Onigmo, several threads may match with one at once.
 
 ## `OnigRegex`
 
@@ -1490,8 +1490,6 @@ const char* onig_copyright(void);
 - `onig_null_warn`
 - `ONIG_NULL_WARN`
 - `ONIG_CHAR_TABLE_SIZE`
-- `struct re_pattern_buffer`
-- `OnigRegexType`
 - `OnigRegex`
 - `regex_t`
 - `OnigCompileInfo`

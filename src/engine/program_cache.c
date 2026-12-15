@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-nk_error_t ink_program_make_cache(const nk_program_t* prog) {
+nk_error_t ink_program_make_cache(const nk_program_t* prog, ink_program_cache_t** out) {
   ink_program_cache_t* cache = NARAKU_XMALLOC(sizeof(ink_program_cache_t));
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -16,7 +16,7 @@ nk_error_t ink_program_make_cache(const nk_program_t* prog) {
     cache->dfas[r].limit = dfa_limit;
   }
   cache->classes.limit = prog->max_pike_cache_size;
-  ((nk_program_t*)(uintptr_t)prog)->cache = cache;
+  *out = cache;
   return NK_SUCCESS;
 }
 
@@ -90,14 +90,20 @@ static nk_error_t complete_absences(ink_program_cache_t* cache, const ink_progra
 }
 
 bool nk_program_complete(nk_program_t* program) {
-  if (program->completion != INK_COMPLETION_NOT_TRIED) {
-    return program->completion == INK_COMPLETION_STATELESS;
+  if (nk_program_stateless(program)) {
+    return true;
+  }
+  if (program->stateless_status == INK_STATELESS_STATUS_TOO_LARGE) {
+    return false;
   }
   const ink_program_body_t* body;
   if (ink_program_upgrade(program, NULL, &body, NULL) != NK_SUCCESS) {
     return false;
   }
   nk_program_release_fast_compile(program);
+  if (nk_program_stateless(program)) {
+    return true;
+  }
   ink_program_cache_t* cache;
   if (body->fast_compile || ink_program_cache_of(program, &cache) != NK_SUCCESS) {
     return false;
@@ -114,17 +120,32 @@ bool nk_program_complete(nk_program_t* program) {
     return false;
   }
   if (!fits) {
-    program->completion = INK_COMPLETION_FAILED;
+    program->stateless_status = INK_STATELESS_STATUS_TOO_LARGE;
     return false;
   }
   for (size_t r = 0; r < INK_DFA_ROLES; r++) {
     cache->dfas[r].frozen = true;
   }
   cache->classes.frozen = true;
-  program->completion = INK_COMPLETION_STATELESS;
+  program->stateless_status = INK_STATELESS_STATUS_COMPLETED;
   return true;
 }
 
 bool nk_program_stateless(const nk_program_t* program) {
-  return program->completion == INK_COMPLETION_STATELESS;
+  switch (program->stateless_status) {
+    case INK_STATELESS_STATUS_COMPLETED:
+    case INK_STATELESS_STATUS_CACHE_PER_MATCH:
+    case INK_STATELESS_STATUS_NO_CACHE_NEEDED:
+      return true;
+    default:
+      return false;
+  }
+}
+
+void ink_program_set_cache_per_match(nk_program_t* prog) {
+  if (!nk_program_stateless(prog)) {
+    ink_program_cache_free(prog->cache);
+    prog->cache = NULL;
+    prog->stateless_status = INK_STATELESS_STATUS_CACHE_PER_MATCH;
+  }
 }

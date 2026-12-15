@@ -281,8 +281,7 @@ module Naraku
     # stateless: not, from the first try on, if the caches would exceed their limits.
     def complete = C.program_complete(@program)
 
-    # Whether `complete` has made the program stateless, so that its matchings
-    # write nothing to it.
+    # Whether the matchings write nothing to the program.
     def stateless? = C.program_stateless(@program)
 
     # Whether the program is a fast compile, and upgrades to its full compile when it needs to.

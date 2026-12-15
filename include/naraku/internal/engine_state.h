@@ -239,6 +239,7 @@ ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t 
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -252,6 +253,7 @@ nk_error_t ink_vm_match_at(
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,

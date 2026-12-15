@@ -171,6 +171,7 @@ nk_error_t ink_absences_begin_search(
 /** Returns false if the end is neither known nor found by the DFAs. */
 bool ink_absence_nearest(
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const ink_program_body_t* prog,
   uint32_t k,
   const uint8_t* str,

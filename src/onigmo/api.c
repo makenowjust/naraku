@@ -5,6 +5,7 @@
 #include <naraku/error.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/compile.h>
+#include <naraku/internal/engine.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/scheme.h>
 
@@ -969,6 +970,7 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
 
 // The program of the onepass compile, or of `nk_program_new`; the programs of
 // the other encodings parse the source again, so as not to keep the parse result.
+// It is a full compile with a cache per match, so that the matchings of several threads write nothing to it.
 static nk_error_t first_program(
   nk_pattern_t* pattern,
   const nk_encoding_t* enc,
@@ -984,7 +986,19 @@ static nk_error_t first_program(
     err = nk_program_new(pattern, enc, cache, out_error, program);
   }
   nk_pattern_release_parse_result(pattern);
-  return err;
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  const ink_program_body_t* body;
+  err = ink_program_upgrade(*program, cache, &body, NULL);
+  if (err != NK_SUCCESS) {
+    nk_program_free(*program);
+    *program = NULL;
+    return err;
+  }
+  nk_program_release_fast_compile(*program);
+  ink_program_set_cache_per_match(*program);
+  return NK_SUCCESS;
 }
 
 static int compile(

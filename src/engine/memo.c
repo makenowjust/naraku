@@ -880,6 +880,7 @@ static void absence_fill(ink_absence_table_t* t, const absence_string_t* x, size
 // that ends at N: the positions from `pos` to A have N.
 static nk_error_t absence_ahead(
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const ink_program_body_t* prog,
   uint32_t k,
   ink_absence_table_t* t,
@@ -891,14 +892,9 @@ static nk_error_t absence_ahead(
   ink_absences_t* a = &state->extra->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
-  ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   size_t end;
   ink_dfa_result_t result;
-  err = ink_dfa_first(
+  nk_error_t err = ink_dfa_first(
     automata,
     &cache->dfas[INK_DFA_ABSENCE_FORWARD],
     &state->dfa_work,
@@ -951,6 +947,7 @@ static nk_error_t absence_ahead(
 // The same backward, over the whole string from its end.
 static nk_error_t absence_behind(
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const ink_program_body_t* prog,
   uint32_t k,
   ink_absence_table_t* t,
@@ -959,12 +956,8 @@ static nk_error_t absence_behind(
   ink_absences_t* a = &state->extra->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
-  ink_program_cache_t* cache;
-  nk_error_t err = ink_program_cache_of(state->program, &cache);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   size_t pos = x->len;
+  nk_error_t err;
   for (;;) {
     size_t end;
     ink_dfa_result_t result;
@@ -1025,6 +1018,7 @@ static nk_error_t absence_behind(
 
 bool ink_absence_nearest(
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const ink_program_body_t* prog,
   uint32_t k,
   const uint8_t* str,
@@ -1054,7 +1048,7 @@ bool ink_absence_nearest(
   };
   if ((absence->flags & INK_ABSENCE_BACKWARD) != 0) {
     if (t->lo != 0 || t->hi != len + 1) {
-      *err = absence_behind(state, prog, k, t, &x);
+      *err = absence_behind(state, cache, prog, k, t, &x);
     }
   } else if (pos < t->lo || pos >= t->hi) {
     bool before = pos < t->lo;
@@ -1062,7 +1056,7 @@ bool ink_absence_nearest(
     size_t until = before ? t->lo : pos + 1;
     bool gave_up = false;
     while (from < until && !gave_up && *err == NK_SUCCESS) {
-      *err = absence_ahead(state, prog, k, t, &x, from, &from, &gave_up);
+      *err = absence_ahead(state, cache, prog, k, t, &x, from, &from, &gave_up);
     }
     t->gave_up = gave_up;
     if (!gave_up && *err == NK_SUCCESS) {
