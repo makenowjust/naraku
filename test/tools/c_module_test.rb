@@ -97,11 +97,17 @@ class CModuleTest < Minitest::Test
     end
   end
 
+  def test_all_public_enumerators_are_bound
+    constants = c.constants.map(&:name)
+    Generators::CRuby.mapping.headers.enums.each_value do |enum|
+      assert_empty enum.enumerators.keys.map { it.delete_prefix('NK_') } - constants, enum.name
+    end
+  end
+
   def test_functions_of_the_c_api_are_bound_or_listed
     headers = Generators::CRuby.mapping.headers
     unbound = headers.functions.keys.select { headers.annotations(it).key?('skip') }
     assert_equal functions.sort, Generators::CRuby.entries.map { it[1] }.sort
-    assert_empty Generators::CRuby::ADAPTERS.keys - functions
     assert_equal unbound.uniq, unbound
     bound = functions.map { "nk_#{it}" }
     assert_empty unbound & bound, 'the functions that are bound and listed as not bound'

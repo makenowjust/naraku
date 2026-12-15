@@ -53,11 +53,8 @@ module Kikyo
         param, arg = values
         type = fn.params.find { it.name == param }&.type
         case key
-        when 'borrowed'
-          values.size == 2 && arg == 'static' && param.start_with?('out_') && type&.const && type.pointers == 2 &&
-            fn.params.last.name == param && opaque?(type.name)
-        when 'owned'
-          values == ['return'] && fn.return_type.pointers == 1 && !fn.return_type.const && annotations(fn.return_type.name).key?('free')
+        when 'borrowed', 'owned', 'keep'
+          valid_lifetime?(fn, key, values, type)
         when 'skip' then values.empty? || (values.one? && !param.empty?)
         when 'return' then values == %w[cstring nullable] && fn.return_type.text == 'const uint8_t *'
         when 'fixed', 'buffer'
@@ -67,9 +64,41 @@ module Kikyo
           release = function(arg)
           values.size == 2 && param.start_with?('out_') && type&.pointer? && release&.params&.one? &&
             release.params.first.type == type && release.return_type.text == 'void'
+        when 'inout'
+          values.one? && !param.start_with?('out_') && type&.pointers == 1 && !type.const && struct(type.name)&.complete? && !opaque?(type.name)
+        when 'capacity'
+          values.size == 2 && param == 'cap' && type&.text == 'size_t' && macro?(arg) &&
+            fn.params.each_cons(2).any? { |prev, cur| cur.name == param && prev.name.start_with?('out_') && prev.type.text == 'uint8_t *' }
         when 'nullable' then values.one? && type&.pointer?
         when 'nonempty' then values.one? && type&.text == 'const uint8_t *'
         when 'position' then values.size == 2 && type&.text == 'size_t' && fn.params.any? { it.name == arg && it.type.text == 'const uint8_t *' }
+        end
+      end
+
+      def valid_lifetime?(fn, key, values, type)
+        param, arg = values
+        case key
+        when 'borrowed'
+          values.size == 2 && arg == 'static' && param.start_with?('out_') && type&.const && type.pointers == 2 &&
+            fn.params.last.name == param && opaque?(type.name)
+        when 'owned'
+          valid_ownership?(fn, values)
+        when 'keep'
+          values.size == 2 && annotations(fn.name)['owned']&.include?(param) && param.start_with?('out_') &&
+            fn.params.any? { it.name == arg && it.type.pointers == 1 && opaque?(it.type.name) && !arg.start_with?('out_') }
+        end
+      end
+
+      def valid_ownership?(fn, values)
+        if values == ['return']
+          type = fn.return_type
+          return type.pointers == 1 && !type.const && annotations(type.name).key?('free')
+        end
+        return false if values.empty? || values.uniq != values
+
+        values.all? do |key|
+          type = fn.params.find { it.name == key }&.type
+          key.start_with?('out_') && type&.pointers == 2 && !type.const && annotations(type.name).key?('free')
         end
       end
 

@@ -22,32 +22,19 @@ void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
   *slot = prog;
 }
 
-// `raised` is the exception that the clock or the interrupt check raised in a
-// matching, which stops it.
-typedef struct {
-  nk_match_settings_t settings;
-  nk_match_limits_t limits;
-  nk_match_options_t options;
-  VALUE clock;
-  VALUE interrupt_check;
-  VALUE raised;
-  uint64_t now;
-  bool interrupted;
-} settings_data_t;
-
 static VALUE call_clock(VALUE arg) {
-  settings_data_t* data = (settings_data_t*)arg;
+  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)arg;
   data->now = NUM2ULL(rb_funcall(data->clock, rb_intern("call"), 0));
   return Qnil;
 }
 
 static VALUE call_interrupt_check(VALUE arg) {
-  settings_data_t* data = (settings_data_t*)arg;
+  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)arg;
   data->interrupted = RTEST(rb_funcall(data->interrupt_check, rb_intern("call"), 0));
   return Qnil;
 }
 
-static bool call_protected(settings_data_t* data, VALUE (*call)(VALUE)) {
+static bool call_protected(naraku_c_settings_data_t* data, VALUE (*call)(VALUE)) {
   int tag = 0;
   rb_protect(call, (VALUE)data, &tag);
   if (tag != 0) {
@@ -61,7 +48,7 @@ static bool call_protected(settings_data_t* data, VALUE (*call)(VALUE)) {
 // After an exception, the time is 0 and then the largest one, so that the
 // matching stops at its timeout soon.
 static uint64_t clock_of_settings(void* user_data) {
-  settings_data_t* data = (settings_data_t*)user_data;
+  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)user_data;
   if (!NIL_P(data->raised)) {
     return UINT64_MAX;
   }
@@ -69,14 +56,14 @@ static uint64_t clock_of_settings(void* user_data) {
 }
 
 static bool interrupt_check_of_settings(void* user_data) {
-  settings_data_t* data = (settings_data_t*)user_data;
+  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)user_data;
   if (!NIL_P(data->raised)) {
     return true;
   }
   return !call_protected(data, call_interrupt_check) || data->interrupted;
 }
 
-static const nk_match_settings_t* settings_get(VALUE value, settings_data_t* data) {
+static const nk_match_settings_t* settings_get(VALUE value, naraku_c_settings_data_t* data) {
   data->settings = (nk_match_settings_t){0};
   data->clock = Qnil;
   data->interrupt_check = Qnil;
@@ -112,21 +99,14 @@ static const nk_match_settings_t* settings_get(VALUE value, settings_data_t* dat
 // The patterns and the programs
 // ----------------------------------------------------------------------------
 
-static nk_pattern_options_t pattern_options_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 7);
-  return (nk_pattern_options_t){
-    .parser_options = naraku_c_parser_options_get(NARAKU_C_FIELD(hash, "parser_options")),
-    .match_limits = naraku_c_match_limits_get(NARAKU_C_FIELD(hash, "match_limits")),
-    .match_options = naraku_c_match_options_get(NARAKU_C_FIELD(hash, "match_options")),
-    .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
-    .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),
-    .fixed_encoding = RTEST(NARAKU_C_FIELD(hash, "fixed_encoding")),
-    .no_encoding = RTEST(NARAKU_C_FIELD(hash, "no_encoding")),
-  };
-}
-
 // An error of the pattern is in the result, with `nil` for the object; the
 // others raise.
+void naraku_c_check_pattern_error(nk_error_t err, const nk_parser_error_t* error) {
+  if (error->error == NK_SUCCESS) {
+    naraku_c_check_error(err);
+  }
+}
+
 static VALUE made_or_error(nk_error_t err, const nk_parser_error_t* error, VALUE obj) {
   VALUE h = rb_hash_new();
   SET(h, "error", INT2FIX(error->error));
@@ -185,7 +165,7 @@ typedef struct {
 static void
 pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encoding_cache_t* encoding_cache) {
   a->enc = naraku_encoding_get(enc);
-  a->options = pattern_options_get(options);
+  a->options = naraku_c_pattern_options_get(options);
   a->cache = encoding_cache;
   a->obj = naraku_c_pattern_new_owner();
   a->pattern = naraku_c_pattern_slot(a->obj);
@@ -203,21 +183,6 @@ static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
   VALUE result = made_or_error(err, &a->error, a->obj);
   rb_ary_push(result, *pattern_onepass_program(a) != NULL ? a->program : Qnil);
   return result;
-}
-
-VALUE naraku_adapt_pattern_new(
-  naraku_adapt_pattern_new_fn* call,
-  VALUE source,
-  VALUE enc,
-  VALUE options,
-  VALUE encoding_cache
-) {
-  StringValue(source);
-  pattern_args_t a;
-  pattern_args(&a, source, enc, options, naraku_c_encoding_cache_or_null(encoding_cache));
-  nk_error_t err = call(a.bytes, a.len, a.enc, a.options, a.cache, &a.error, a.pattern, pattern_onepass_program(&a));
-  RB_GC_GUARD(source);
-  return pattern_result(&a, err);
 }
 
 static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
@@ -247,67 +212,10 @@ static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE o
   return pattern_result(&a, err);
 }
 
-VALUE naraku_adapt_pattern_group_names(naraku_adapt_pattern_group_names_fn* call, VALUE pattern) {
-  size_t len = 0;
-  const nk_group_name_t* names = call(naraku_c_pattern_get(pattern), &len);
-  VALUE ary = rb_ary_new_capa((long)len);
-  for (size_t i = 0; i < len; i++) {
-    VALUE name = rb_str_new((const char*)names[i].name, (long)names[i].name_len);
-    VALUE nums = rb_ary_new_capa((long)names[i].num_groups);
-    for (size_t k = 0; k < names[i].num_groups; k++) {
-      rb_ary_push(nums, UINT2NUM(names[i].group_nums[k]));
-    }
-    rb_ary_push(ary, rb_assoc_new(name, nums));
-  }
-  RB_GC_GUARD(pattern);
-  return ary;
-}
-
-static size_t match_get(VALUE match, size_t n, size_t* captures);
-
-// `match` is `nil`, or a Hash of the fields of an `nk_match_t` of a program of
-// the pattern.
-VALUE naraku_adapt_pattern_group_number(
-  naraku_adapt_pattern_group_number_fn* call,
-  VALUE pattern,
-  VALUE name,
-  VALUE match
-) {
-  StringValue(name);
-  const nk_pattern_t* pat = naraku_c_pattern_get(pattern);
-  size_t n = 2;
-  size_t len = 0;
-  const nk_group_name_t* names = nk_pattern_group_names(pat, &len);
-  if (len == 0) {
-    return UINT2NUM(0);
-  }
-  for (size_t i = 0; i < len; i++) {
-    if (names[i].num_groups > 0 && 2 * ((size_t)names[i].group_nums[names[i].num_groups - 1] + 1) > n) {
-      n = 2 * ((size_t)names[i].group_nums[names[i].num_groups - 1] + 1);
-    }
-  }
-  VALUE buf_v;
-  nk_match_t m = {.captures = ALLOCV_N(size_t, buf_v, n), .tried_at = 0};
-  if (!NIL_P(match)) {
-    m.tried_at = match_get(match, n, m.captures);
-  }
-  uint32_t num = call(pat, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), NIL_P(match) ? NULL : &m);
-  ALLOCV_END(buf_v);
-  RB_GC_GUARD(pattern);
-  RB_GC_GUARD(name);
-  return UINT2NUM(num);
-}
-
-VALUE naraku_adapt_program_new(naraku_adapt_program_new_fn* call, VALUE pattern, VALUE enc, VALUE encoding_cache) {
-  const nk_pattern_t* pat = naraku_c_pattern_get(pattern);
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_encoding_cache_t* cache = naraku_c_encoding_cache_or_null(encoding_cache);
-  VALUE obj = naraku_c_program_new_owner();
-  nk_program_t** slot = naraku_c_program_slot(obj);
-  nk_parser_error_t error;
-  nk_error_t err = call(pat, encoding, cache, &error, slot);
-  RB_GC_GUARD(pattern);
-  return made_or_error(err, &error, obj);
+size_t naraku_c_pattern_capture_slots(const nk_pattern_t* pattern) {
+  size_t names = 0;
+  nk_pattern_group_names(pattern, &names);
+  return names == 0 ? 0 : 2 * (nk_pattern_num_captures(pattern) + 1);
 }
 
 // ----------------------------------------------------------------------------
@@ -847,43 +755,35 @@ static VALUE written_value(size_t value) {
   return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
 }
 
-typedef struct {
-  const nk_program_t* prog;
-  settings_data_t settings_data;
-  const nk_match_settings_t* settings;
-  nk_match_state_t* state;
-  nk_encoding_cache_t* cache;
-  const uint8_t* str;
-  size_t len;
-  size_t n;
-  nk_match_t match;
-  bool matched;
-} matching_t;
-
-static void matching_begin(
-  matching_t* m,
+void naraku_c_matching_begin(
+  naraku_c_matching_t* m,
   VALUE program,
   VALUE settings,
   VALUE state,
-  nk_encoding_cache_t* encoding_cache,
-  VALUE str
+  VALUE encoding_cache,
+  VALUE str,
+  bool captures_needed
 ) {
-  m->prog = naraku_c_program_get(program);
   m->settings = settings_get(settings, &m->settings_data);
+  m->prog = naraku_c_program_get(program);
   m->state = naraku_c_match_state_get(state);
-  m->cache = encoding_cache;
+  m->cache = naraku_c_encoding_cache_or_null(encoding_cache);
   m->str = NARAKU_BYTES_PTR(str);
   m->len = NARAKU_BYTES_LEN(str);
+  m->matched = false;
+  if (!captures_needed) {
+    m->n = 0;
+    return;
+  }
   m->n = 2 * (nk_program_num_captures(m->prog) + 1);
   size_t* captures = ALLOC_N(size_t, m->n);
   for (size_t i = 0; i < m->n; i++) {
     captures[i] = NOT_WRITTEN;
   }
   m->match = (nk_match_t){.captures = captures, .tried_at = NOT_WRITTEN};
-  m->matched = false;
 }
 
-static void matching_check_error(settings_data_t* data, nk_error_t err) {
+static void matching_check_error(naraku_c_settings_data_t* data, nk_error_t err) {
   VALUE raised = data->raised;
   if (!NIL_P(raised)) {
     data->raised = Qnil;
@@ -892,7 +792,11 @@ static void matching_check_error(settings_data_t* data, nk_error_t err) {
   naraku_c_check_error(err);
 }
 
-static VALUE matching_end(matching_t* m, nk_error_t err) {
+VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err) {
+  if (m->n == 0) {
+    matching_check_error(&m->settings_data, err);
+    return NK_RBOOL(m->matched);
+  }
   VALUE values = rb_ary_new_capa((long)m->n);
   for (size_t i = 0; i < m->n; i++) {
     rb_ary_push(values, written_value(m->match.captures[i]));
@@ -905,84 +809,9 @@ static VALUE matching_end(matching_t* m, nk_error_t err) {
   return rb_ary_new_from_args(2, h, NK_RBOOL(m->matched));
 }
 
-#define MATCHING_GC_GUARD()      \
-  do {                           \
-    RB_GC_GUARD(program);        \
-    RB_GC_GUARD(settings);       \
-    RB_GC_GUARD(state);          \
-    RB_GC_GUARD(encoding_cache); \
-    RB_GC_GUARD(str);            \
-  } while (0)
-
-// Both span searches use the same matching buffer and callback protocol.
-VALUE naraku_adapt_search_in_span(
-  naraku_adapt_search_in_span_fn* call,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE start,
-  VALUE last_start
-) {
-  StringValue(str);
-  size_t pos = NUM2SIZET(start);
-  size_t last = NUM2SIZET(last_start);
-  if (pos > NARAKU_BYTES_LEN(str) || last > NARAKU_BYTES_LEN(str)) {
-    rb_raise(rb_eArgError, "position out of range");
-  }
-  matching_t m;
-  matching_begin(&m, program, settings, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
-  nk_error_t err = call(m.prog, m.settings, m.state, m.cache, m.str, m.len, pos, last, &m.match, &m.matched);
-  MATCHING_GC_GUARD();
-  return matching_end(&m, err);
-}
-
-VALUE naraku_adapt_search(
-  naraku_adapt_search_fn* call,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE start
-) {
-  StringValue(str);
-  size_t pos = naraku_c_position(str, start);
-  matching_t m;
-  matching_begin(&m, program, settings, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
-  nk_error_t err = call(m.prog, m.settings, m.state, m.cache, m.str, m.len, pos, &m.match, &m.matched);
-  MATCHING_GC_GUARD();
-  return matching_end(&m, err);
-}
-
-VALUE naraku_adapt_search_exists(
-  naraku_adapt_search_exists_fn* call,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE start
-) {
-  StringValue(str);
-  size_t pos = naraku_c_position(str, start);
-  const nk_program_t* prog = naraku_c_program_get(program);
-  settings_data_t settings_data;
-  const nk_match_settings_t* match_settings = settings_get(settings, &settings_data);
-  nk_match_state_t* st = naraku_c_match_state_get(state);
-  nk_encoding_cache_t* cache = naraku_c_encoding_cache_or_null(encoding_cache);
-  bool matched = false;
-  const uint8_t* bytes = NARAKU_BYTES_PTR(str);
-  nk_error_t err = call(prog, match_settings, st, cache, bytes, NARAKU_BYTES_LEN(str), pos, &matched);
-  MATCHING_GC_GUARD();
-  matching_check_error(&settings_data, err);
-  return NK_RBOOL(matched);
-}
-
 // Reads `match`, a Hash of the fields of an `nk_match_t` with `n` values of the
 // groups, into `captures`, and returns its `tried_at`.
-static size_t match_get(VALUE match, size_t n, size_t* captures) {
+size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures) {
   VALUE hash = naraku_c_struct(match, 2);
   VALUE values = NARAKU_C_FIELD(hash, "captures");
   Check_Type(values, T_ARRAY);
@@ -993,47 +822,6 @@ static size_t match_get(VALUE match, size_t n, size_t* captures) {
     captures[i] = NUM2SIZET(RARRAY_AREF(values, (long)i));
   }
   return NUM2SIZET(NARAKU_C_FIELD(hash, "tried_at"));
-}
-
-// `previous` is a Hash of the fields of an `nk_match_t`.
-VALUE naraku_adapt_search_next(
-  naraku_adapt_search_next_fn* call,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE previous
-) {
-  StringValue(str);
-  size_t n = 2 * (nk_program_num_captures(naraku_c_program_get(program)) + 1);
-  VALUE buf_v;
-  size_t* captures = ALLOCV_N(size_t, buf_v, n);
-  nk_match_t prev = {.captures = captures, .tried_at = match_get(previous, n, captures)};
-  matching_t m;
-  matching_begin(&m, program, settings, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
-  nk_error_t err = call(m.prog, m.settings, m.state, m.cache, m.str, m.len, &prev, &m.match, &m.matched);
-  ALLOCV_END(buf_v);
-  MATCHING_GC_GUARD();
-  return matching_end(&m, err);
-}
-
-VALUE naraku_adapt_search_backward(
-  naraku_adapt_search_backward_fn* call,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE start
-) {
-  StringValue(str);
-  size_t pos = NUM2SIZET(start);
-  matching_t m;
-  matching_begin(&m, program, settings, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
-  nk_error_t err = call(m.prog, m.settings, m.state, m.cache, m.str, m.len, pos, &m.match, &m.matched);
-  MATCHING_GC_GUARD();
-  return matching_end(&m, err);
 }
 
 static VALUE c_internal_search_again(
@@ -1049,12 +837,13 @@ static VALUE c_internal_search_again(
   StringValue(str);
   size_t pos = naraku_c_position(str, start);
   size_t begin = NUM2SIZET(begin_of_matching);
-  matching_t m;
-  matching_begin(&m, program, settings, state, naraku_c_encoding_cache_get(encoding_cache), str);
+  naraku_c_matching_t m;
+  naraku_c_encoding_cache_get(encoding_cache);
+  naraku_c_matching_begin(&m, program, settings, state, encoding_cache, str, true);
   nk_error_t err =
     ink_search_again(m.prog, m.settings, m.state, m.cache, m.str, m.len, pos, begin, &m.match, &m.matched);
   MATCHING_GC_GUARD();
-  return matching_end(&m, err);
+  return naraku_c_matching_end(&m, err);
 }
 
 // ============================================================================

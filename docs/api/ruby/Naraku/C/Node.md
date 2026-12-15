@@ -2,7 +2,7 @@
 
 # Naraku::C::Node
 
-A class, defined in `ext/naraku/syntax.c`.
+A class, defined in `ext/naraku/bindings.c`.
 
 [`nk_node_t`](../../../c/naraku/syntax.md#nk_node_t)
 

@@ -39,16 +39,6 @@ size_t naraku_c_position(VALUE bytes, VALUE pos) {
   return p;
 }
 
-// `rb_str_buf_new` takes a `long`.
-VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap) {
-  size_t capacity = NUM2SIZET(cap);
-  if (capacity >= (size_t)LONG_MAX) {
-    rb_raise(rb_eArgError, "invalid capacity");
-  }
-  *out_cap = capacity;
-  return rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
-}
-
 VALUE naraku_c_struct(VALUE value, long fields) {
   Check_Type(value, T_HASH);
   if ((long)RHASH_SIZE(value) != fields) {

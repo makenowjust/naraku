@@ -89,19 +89,15 @@ static VALUE c_head_cache_t(VALUE self, VALUE cache) {
   return naraku_c_freeze_value(h);
 }
 
-VALUE naraku_adapt_head_cache_init(naraku_adapt_head_cache_init_fn* call, VALUE cache, VALUE bits_cap) {
+nk_head_cache_t* naraku_c_head_cache_reset(VALUE cache, size_t words) {
   head_cache_t* data = head_cache_get(cache);
-  long words = NUM2LONG(bits_cap);
-  if (words < 0) {
-    rb_raise(rb_eArgError, "negative capacity");
-  }
-  uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, (size_t)words) : NULL;
+  uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, words) : NULL;
   xfree(data->cache.bits);
-  call(&data->cache, bits, (size_t)words);
+  data->cache.bits = bits;
   data->initialized = true;
   data->scheme = HEAD_CACHE_NO_SCHEME;
   data->text = Qnil;
-  return Qnil;
+  return &data->cache;
 }
 
 static void check_head_cache(const head_cache_t* data, nk_scheme_t scheme, VALUE bytes) {
@@ -122,55 +118,17 @@ static void check_head_cache(const head_cache_t* data, nk_scheme_t scheme, VALUE
   }
 }
 
-VALUE naraku_adapt_scheme_char_head_cached(
-  naraku_adapt_scheme_char_head_cached_fn* call,
-  VALUE s,
-  VALUE bytes,
-  VALUE pos,
-  VALUE cache
-) {
+nk_head_cache_t* naraku_c_head_cache_for(VALUE cache, nk_scheme_t scheme, VALUE bytes, VALUE* text) {
   head_cache_t* data = head_cache_get(cache);
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  StringValue(bytes);
   check_head_cache(data, scheme, bytes);
-  size_t p = NUM2SIZET(pos);
-  // Again: the conversion of `pos` may have changed the cache or the bytes.
-  check_head_cache(data, scheme, bytes);
-  if (p > NARAKU_BYTES_LEN(bytes)) {
-    rb_raise(rb_eArgError, "position out of range");
-  }
   if (data->scheme == HEAD_CACHE_NO_SCHEME) {
     data->text = rb_str_new_frozen(bytes);
     data->scheme = (int)scheme;
   }
   // The bytes of the cache, which do not change.
-  VALUE text = data->text;
-  size_t head = call(scheme, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, &data->cache);
-  RB_GC_GUARD(text);
-  return SIZET2NUM(head);
+  *text = data->text;
+  return &data->cache;
 }
-
-VALUE naraku_adapt_scheme_encode(naraku_adapt_scheme_encode_fn* call, VALUE s, VALUE code, VALUE cap) {
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  uint32_t c = NUM2UINT(code);
-  uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
-  nk_encode_t r;
-  if (NIL_P(cap)) {
-    r = call(scheme, c, NULL, 0);
-  } else {
-    long capacity = NUM2LONG(cap);
-    if (capacity < 0 || capacity > NK_SCHEME_MAX_CHAR_LEN) {
-      rb_raise(rb_eArgError, "invalid capacity");
-    }
-    r = call(scheme, c, buf, (size_t)capacity);
-  }
-  VALUE h = rb_hash_new();
-  SET(h, "written", INT2FIX(r.written));
-  SET(h, "status", INT2FIX(r.status));
-  return rb_ary_new_from_args(2, h, NIL_P(cap) ? Qnil : rb_str_new((const char*)buf, r.written));
-}
-
-#define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
 
 void Init_naraku_scheme(void) {
   VALUE mNaraku = rb_define_module("Naraku");
@@ -180,51 +138,6 @@ void Init_naraku_scheme(void) {
 
   rb_define_module_function(mC, "head_cache_t", c_head_cache_t, 1);
 
-  DEFINE_CONSTANT(NK_SCHEME_SINGLE_BYTE);
-  DEFINE_CONSTANT(NK_SCHEME_US_ASCII);
-  DEFINE_CONSTANT(NK_SCHEME_UTF_8);
-  DEFINE_CONSTANT(NK_SCHEME_WTF_8);
-  DEFINE_CONSTANT(NK_SCHEME_CESU_8);
-  DEFINE_CONSTANT(NK_SCHEME_UTF_16LE);
-  DEFINE_CONSTANT(NK_SCHEME_UTF_16BE);
-  DEFINE_CONSTANT(NK_SCHEME_WTF_16LE);
-  DEFINE_CONSTANT(NK_SCHEME_WTF_16BE);
-  DEFINE_CONSTANT(NK_SCHEME_UTF_32LE);
-  DEFINE_CONSTANT(NK_SCHEME_UTF_32BE);
-  DEFINE_CONSTANT(NK_SCHEME_SHIFT_JIS);
-  DEFINE_CONSTANT(NK_SCHEME_EUC_JP);
-  DEFINE_CONSTANT(NK_SCHEME_EUC_KR);
-  DEFINE_CONSTANT(NK_SCHEME_EUC_TW);
-  DEFINE_CONSTANT(NK_SCHEME_BIG5);
-  DEFINE_CONSTANT(NK_SCHEME_BIG5_HKSCS);
-  DEFINE_CONSTANT(NK_SCHEME_BIG5_UAO);
-  DEFINE_CONSTANT(NK_SCHEME_GBK);
-  DEFINE_CONSTANT(NK_SCHEME_CP949);
-  DEFINE_CONSTANT(NK_SCHEME_GB18030);
-  DEFINE_CONSTANT(NK_SCHEME_EMACS_MULE);
-
   rb_define_const(mC, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
   rb_define_const(mC, "SCHEME_MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
-
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_ASCII_COMPATIBLE);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_UNICODE_CODES);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_FIXED_WIDTH);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_SELF_SYNC);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_BACK_NEEDS_START);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_BACK_LINEAR);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES);
-  DEFINE_CONSTANT(NK_SCHEME_FLAG_UNIMPLEMENTED);
-
-  DEFINE_CONSTANT(NK_CHAR_VALID);
-  DEFINE_CONSTANT(NK_CHAR_INVALID);
-  DEFINE_CONSTANT(NK_CHAR_INCOMPLETE);
-
-  DEFINE_CONSTANT(NK_RANGE_7BIT);
-  DEFINE_CONSTANT(NK_RANGE_VALID);
-  DEFINE_CONSTANT(NK_RANGE_BROKEN);
-
-  DEFINE_CONSTANT(NK_ENCODE_OK);
-  DEFINE_CONSTANT(NK_ENCODE_INVALID_CODE);
-  DEFINE_CONSTANT(NK_ENCODE_OUT_OF_RANGE);
-  DEFINE_CONSTANT(NK_ENCODE_NO_ROOM);
 }

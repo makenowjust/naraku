@@ -155,15 +155,9 @@ VALUE naraku_c_fold_classes_new(VALUE arg) {
 // Case mapping
 // ----------------------------------------------------------------------------
 
-static VALUE case_map_state_new(nk_case_map_state_t state) {
-  VALUE h = rb_hash_new();
-  SET(h, "bits", UINT2NUM(state.bits));
-  return h;
-}
-
 static VALUE case_map_state_init(void) {
   nk_case_map_state_t state = NK_CASE_MAP_STATE_INIT;
-  return rb_obj_freeze(case_map_state_new(state));
+  return naraku_c_case_map_state_new(&state);
 }
 
 nk_case_map_op_t naraku_c_case_map_op(VALUE op) {
@@ -174,111 +168,13 @@ nk_case_map_op_t naraku_c_case_map_op(VALUE op) {
   return (nk_case_map_op_t)value;
 }
 
-VALUE naraku_adapt_encoding_case_map(
-  naraku_adapt_encoding_case_map_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE op,
-  VALUE locale,
-  VALUE state,
-  VALUE src,
-  VALUE cap
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_map_op_t operation = naraku_c_case_map_op(op);
-  nk_case_map_locale_t map_locale = (nk_case_map_locale_t)NUM2INT(locale);
-  nk_case_map_state_t st = NK_CASE_MAP_STATE_INIT;
-  if (!NIL_P(state)) {
-    st.bits = NUM2UINT(NARAKU_C_FIELD(naraku_c_struct(state, 1), "bits"));
-  }
-  StringValue(src);
-  size_t capacity;
-  VALUE dst = naraku_c_buffer_new(cap, &capacity);
-  nk_case_map_t r = call(
-    encoding,
-    mode,
-    operation,
-    map_locale,
-    NIL_P(state) ? NULL : &st,
-    NARAKU_BYTES_PTR(src),
-    NARAKU_BYTES_LEN(src),
-    (uint8_t*)RSTRING_PTR(dst),
-    capacity
-  );
-  rb_str_set_len(dst, (long)r.written);
-
-  VALUE h = rb_hash_new();
-  SET(h, "read", SIZET2NUM(r.read));
-  SET(h, "written", SIZET2NUM(r.written));
-  SET(h, "error", INT2NUM(r.error));
-  SET(h, "no_room", NK_RBOOL(r.no_room));
-  SET(h, "modified", NK_RBOOL(r.modified));
-  return rb_ary_new_from_args(3, h, NIL_P(state) ? Qnil : case_map_state_new(st), dst);
-}
-
-// ----------------------------------------------------------------------------
-// Unicode normalization
-// ----------------------------------------------------------------------------
-
-VALUE naraku_adapt_encoding_normalize(
-  naraku_adapt_encoding_normalize_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE form,
-  VALUE src,
-  VALUE cap
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
-  StringValue(src);
-  size_t capacity;
-  VALUE dst = naraku_c_buffer_new(cap, &capacity);
-  nk_normalize_t r =
-    call(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), (uint8_t*)RSTRING_PTR(dst), capacity);
-  rb_str_set_len(dst, (long)r.written);
-
-  VALUE h = rb_hash_new();
-  SET(h, "read", SIZET2NUM(r.read));
-  SET(h, "written", SIZET2NUM(r.written));
-  SET(h, "error", INT2NUM(r.error));
-  SET(h, "no_room", NK_RBOOL(r.no_room));
-  SET(h, "modified", NK_RBOOL(r.modified));
-  return rb_ary_new_from_args(2, h, dst);
-}
-
 // ----------------------------------------------------------------------------
 // Grapheme clusters
 // ----------------------------------------------------------------------------
 
-static VALUE grapheme_state_new(nk_grapheme_state_t state) {
-  VALUE h = rb_hash_new();
-  SET(h, "value", UINT2NUM(state.value));
-  return h;
-}
-
 static VALUE grapheme_state_init(void) {
   nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
-  return rb_obj_freeze(grapheme_state_new(state));
-}
-
-VALUE naraku_adapt_encoding_grapheme_next(
-  naraku_adapt_encoding_grapheme_next_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE state,
-  VALUE bytes
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_grapheme_state_t st = NK_GRAPHEME_STATE_INIT;
-  if (!NIL_P(state)) {
-    st.value = NUM2UINT(NARAKU_C_FIELD(naraku_c_struct(state, 1), "value"));
-  }
-  StringValue(bytes);
-  size_t len = call(encoding, mode, NIL_P(state) ? NULL : &st, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes));
-  return rb_ary_new_from_args(2, SIZET2NUM(len), NIL_P(state) ? Qnil : grapheme_state_new(st));
+  return naraku_c_grapheme_state_new(&state);
 }
 
 static VALUE c_grapheme_cache_t(VALUE self, VALUE cache) {
@@ -287,30 +183,31 @@ static VALUE c_grapheme_cache_t(VALUE self, VALUE cache) {
   SET(h, "bits_cap", SIZET2NUM(data->cache.bits_cap));
   SET(h, "origin", SIZET2NUM(data->cache.origin));
   SET(h, "scanned_to", SIZET2NUM(data->cache.scanned_to));
-  SET(h, "state", grapheme_state_new(data->cache.state));
+  SET(h, "state", naraku_c_grapheme_state_new(&data->cache.state));
   return naraku_c_freeze_value(h);
 }
 
-VALUE naraku_adapt_grapheme_cache_init(naraku_adapt_grapheme_cache_init_fn* call, VALUE cache, VALUE bits_cap) {
+nk_grapheme_cache_t* naraku_c_grapheme_cache_reset(VALUE cache, size_t words) {
   grapheme_cache_t* data = grapheme_cache_get(cache);
-  long words = NUM2LONG(bits_cap);
-  if (words < 0) {
-    rb_raise(rb_eArgError, "negative capacity");
-  }
-  uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, (size_t)words) : NULL;
+  uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, words) : NULL;
   xfree(data->cache.bits);
-  call(&data->cache, bits, (size_t)words);
+  data->cache.bits = bits;
   data->initialized = true;
   data->encoding = NULL;
   data->mode = GRAPHEME_CACHE_NO_MODE;
   data->text = Qnil;
-  return Qnil;
+  return &data->cache;
 }
 
 // Called after the conversions of the other arguments, which may change the
 // cache or the bytes. `*text` is the bytes to read: the cache's own, if any.
-static nk_grapheme_cache_t*
-grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t mode, VALUE bytes, VALUE* text) {
+nk_grapheme_cache_t* naraku_c_grapheme_cache_for(
+  VALUE cache,
+  const nk_encoding_t* encoding,
+  nk_charset_mode_t mode,
+  VALUE bytes,
+  VALUE* text
+) {
   *text = bytes;
   if (NIL_P(cache)) {
     return NULL;
@@ -335,63 +232,6 @@ grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t 
   }
   *text = data->text;
   return &data->cache;
-}
-
-VALUE naraku_adapt_encoding_grapheme_is_boundary(
-  naraku_adapt_encoding_grapheme_is_boundary_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE bytes,
-  VALUE pos,
-  VALUE cache
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(bytes);
-  size_t p = naraku_c_position(bytes, pos);
-  VALUE text;
-  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  bool boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
-  RB_GC_GUARD(text);
-  return NK_RBOOL(boundary);
-}
-
-VALUE naraku_adapt_encoding_grapheme_next_boundary(
-  naraku_adapt_encoding_grapheme_next_boundary_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE bytes,
-  VALUE pos,
-  VALUE cache
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(bytes);
-  size_t p = NUM2SIZET(pos);
-  VALUE text;
-  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  size_t boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
-  RB_GC_GUARD(text);
-  return SIZET2NUM(boundary);
-}
-
-VALUE naraku_adapt_encoding_grapheme_prev_boundary(
-  naraku_adapt_encoding_grapheme_prev_boundary_fn* call,
-  VALUE enc,
-  VALUE m,
-  VALUE bytes,
-  VALUE pos,
-  VALUE cache
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(bytes);
-  size_t p = naraku_c_position(bytes, pos);
-  VALUE text;
-  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  size_t boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
-  RB_GC_GUARD(text);
-  return SIZET2NUM(boundary);
 }
 
 // ============================================================================
@@ -547,16 +387,6 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_t", c_encoding_t, 1);
   rb_define_module_function(mC, "grapheme_cache_t", c_grapheme_cache_t, 1);
 
-  DEFINE_CONSTANT(NK_CHARSET_COMPAT);
-  DEFINE_CONSTANT(NK_CHARSET_CONSISTENT);
-
-  DEFINE_CONSTANT(NK_PROP_NAME_CHAR);
-  DEFINE_CONSTANT(NK_PROP_NAME_STRING);
-
-  DEFINE_CONSTANT(NK_PROP_UNSUPPORTED);
-  DEFINE_CONSTANT(NK_PROP_STATIC);
-  DEFINE_CONSTANT(NK_PROP_DERIVED);
-
   DEFINE_CONSTANT(NK_CHAR_PROP_ALPHA);
   DEFINE_CONSTANT(NK_CHAR_PROP_BLANK);
   DEFINE_CONSTANT(NK_CHAR_PROP_CNTRL);
@@ -572,41 +402,14 @@ void Init_naraku_encoding(void) {
   DEFINE_CONSTANT(NK_CHAR_PROP_ALNUM);
   DEFINE_CONSTANT(NK_CHAR_PROP_ASCII);
 
-  DEFINE_CONSTANT(NK_CHAR_NAME_CHAR);
-  DEFINE_CONSTANT(NK_CHAR_NAME_SEQUENCE);
-
   rb_define_const(mC, "CHAR_NAME_MAX_CODES", INT2FIX(NK_CHAR_NAME_MAX_CODES));
-
-  DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
-  DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);
-
-  DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_NONE);
-  DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_TURKIC);
-  DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_LITHUANIAN);
-  DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_ASCII);
 
   rb_define_const(mC, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
   rb_define_const(mC, "MAX_UNFOLD_LEN", INT2FIX(NK_MAX_UNFOLD_LEN));
   rb_define_const(mC, "MAX_UNFOLD_PREFIXES", INT2FIX(NK_MAX_UNFOLD_PREFIXES));
 
-  DEFINE_CONSTANT(NK_CASE_MAP_UPCASE);
-  DEFINE_CONSTANT(NK_CASE_MAP_DOWNCASE);
-  DEFINE_CONSTANT(NK_CASE_MAP_CAPITALIZE);
-  DEFINE_CONSTANT(NK_CASE_MAP_SWAPCASE);
-  DEFINE_CONSTANT(NK_CASE_MAP_FOLD);
-
-  DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_NONE);
-  DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_TURKIC);
-  DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_LITHUANIAN);
-  DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_ASCII);
-
   rb_define_const(mC, "MAX_CASE_MAP_LEN", INT2FIX(NK_MAX_CASE_MAP_LEN));
   rb_define_const(mC, "CASE_MAP_STATE_INIT", case_map_state_init());
-
-  DEFINE_CONSTANT(NK_NORMALIZATION_NFC);
-  DEFINE_CONSTANT(NK_NORMALIZATION_NFD);
-  DEFINE_CONSTANT(NK_NORMALIZATION_NFKC);
-  DEFINE_CONSTANT(NK_NORMALIZATION_NFKD);
 
   rb_define_const(mC, "GRAPHEME_STATE_INIT", grapheme_state_init());
 

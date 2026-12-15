@@ -623,6 +623,8 @@ typedef struct {
  * and the same `state` (or NULL for a text mapped in one call) to continue.
  * `src` must extend to the end of the text, as the conditions of
  * SpecialCasing.txt look at the characters after.
+ * @kikyo inout: state
+ * @kikyo nullable: state
  */
 NARAKU_EXPORTED_FUNCTION
 nk_case_map_t nk_encoding_case_map(
@@ -764,6 +766,8 @@ typedef struct {
  * the text) to the next boundary. The boundaries are those of UAX #29, except
  * that the compat mode of an encoding not of Unicode codes takes CR LF or one
  * character, as Ruby's `(?>\r\n|(?m:.))`.
+ * @kikyo inout: state
+ * @kikyo nullable: state
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_grapheme_next(

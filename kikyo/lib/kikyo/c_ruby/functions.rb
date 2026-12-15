@@ -15,11 +15,15 @@ module Kikyo
         end
 
         lines = CCode::Lines.new
-        parameters, body = adapter ? [arguments, nil] : direct(fn, tags)
+        raise CApi::Unsupported, 'expected argument names for the custom conversion' if (adapter || block_given?) && !arguments
+
+        parameters, body = adapter || block_given? ? [arguments, nil] : direct(fn, tags)
         params = ['VALUE self', *parameters.map { "VALUE #{it}" }]
         lines.function_head('static VALUE', invocation(wrapper, params), ' {')
         lines.indented do
-          if adapter
+          if block_given?
+            yield fn, lines
+          elsif adapter
             call = invocation(adapter, [name, *parameters])
             lines.statement('VALUE converted = ', call, ';')
             lines.line("return #{freeze_result('converted')};")
@@ -57,12 +61,21 @@ module Kikyo
 
       def direct(fn, tags)
         body = []
+        return owned_outputs(fn, tags) if tags['owned'] && tags['owned'] != ['return']
+
         # Strings and borrowed arrays have a pointer return that is not a Ruby-to-C value.
-        view = @views[fn.return_type.text] if fn.params.last&.name == 'out_len'
+        last = fn.params.last
+        view = last&.name == 'out_len' && last.type.text == 'size_t *' && fn.return_type.const && fn.return_type.pointers == 1
         borrowed = tags['borrowed']
         if tags['return'] || view || borrowed
           params = tags['return'] ? fn.params : fn.params[0...-1]
-          inputs = params.map { CApi::Signature::Input.new(kind: :value, type: nil, object: nil, params: [it]) }
+          inputs = []
+          index = 0
+          while index < params.size
+            input, count = CApi::Signature.input_of(params, index, @mapping, fn.name)
+            inputs << input
+            index += count
+          end
         else
           signature = @mapping.function(fn.name)
           inputs = signature.inputs
@@ -87,7 +100,14 @@ module Kikyo
         elsif view
           body << 'size_t length = 0;'
           body << "#{c_type(fn.return_type)} items = #{fn.name}(#{[*args.flatten, '&length'].join(', ')});"
-          value = freeze_result("#{view}(items, length)")
+          converter = @views[fn.return_type.text]
+          value = if fn.return_type.name == 'uint8_t' && !converter
+                    'rb_obj_freeze(rb_str_new((const char*)items, (long)length))'
+                  elsif converter
+                    freeze_result("#{converter}(items, length)")
+                  else
+                    array_result(body, CApi::Headers.type(fn.return_type.name), 'items', 'length', 'array', context: names.first)
+                  end
         else
           value = convert_call(body, fn, signature, args, tags)
         end
@@ -105,6 +125,18 @@ module Kikyo
         type = param.type
         var = "arg#{i}"
         case input.kind
+        when :cap
+          nullable = tags['nullable']&.first&.start_with?('out_')
+          size = "NUM2SIZET(#{name})"
+          size = "NIL_P(#{name}) ? 0 : #{size}" if nullable
+          body << "size_t #{var} = #{size};"
+          invalid = "#{var} >= (size_t)LONG_MAX"
+          invalid += " || #{var} > #{tags['capacity'].last}" if tags['capacity']
+          body << "if (#{invalid}) {" << '  rb_raise(rb_eArgError, "invalid capacity");' << '}'
+          allocate = "rb_str_buf_new((long)(#{var} > 0 ? #{var} : 1))"
+          allocate = "NIL_P(#{name}) ? Qnil : #{allocate}" if nullable
+          body << "VALUE #{var}_buf = #{allocate};"
+          [var]
         when :bytes
           body << "StringValue(#{name});"
           body << "#{@helpers.fetch(:nonempty)}(#{name});" if tags['nonempty'] == [name]
@@ -125,6 +157,12 @@ module Kikyo
           if tags['position']&.first == name
             expr = "#{@helpers.fetch(:position)}(#{tags['position'].last}, #{name})"
           elsif type.pointer? && (read = @records[type.name])
+            if tags['nullable'] == [name]
+              body << "#{type.name} #{var} = {0};"
+              body << "if (!NIL_P(#{name})) {" << "  #{var} = #{read}(#{name});" << '}'
+              body << "#{type.name}* #{var}_ptr = NIL_P(#{name}) ? NULL : &#{var};"
+              return ["#{var}_ptr"]
+            end
             body << "#{type.name} #{var} = #{read}(#{name});"
             return ["&#{var}"]
           else
@@ -145,7 +183,15 @@ module Kikyo
         outputs = signature.outputs.map.with_index do |output, i|
           type = output.param.type.name
           var = "output#{i}"
-          if output.kind == :fixed
+          if output.kind == :capped
+            raise CApi::Unsupported, 'expected one byte buffer' unless type == 'uint8_t' && signature.outputs.one?
+
+            buf = "arg#{output.cap}_buf"
+            ptr = "(uint8_t*)RSTRING_PTR(#{buf})"
+            ptr = "NIL_P(#{buf}) ? NULL : #{ptr}" if tags['nullable'] == [output.param.name]
+            body << "uint8_t* #{var} = #{ptr};"
+            var
+          elsif output.kind == :fixed
             body << "#{type} #{var}[#{output.fixed}];"
             var
           else
@@ -165,6 +211,17 @@ module Kikyo
           body << "*slot = #{call};"
           return '*slot ? owner : Qnil'
         end
+        capped = signature.outputs.find { it.kind == :capped }
+        if capped || (tags['inout'] && signature.returned.result?)
+          body << "#{c_type(fn.return_type)} returned = #{call};"
+          call = 'returned'
+        end
+        if capped
+          cap = "arg#{capped.cap}"
+          body << "if (!NIL_P(#{cap}_buf)) {"
+          body << "  if (returned.written > #{cap}) {" << '    rb_raise(rb_eRuntimeError, "invalid output length");' << '  }'
+          body << "  rb_str_set_len(#{cap}_buf, (long)returned.written);" << '}'
+        end
         case signature.returned.kind
         when :count then body << "size_t written = #{call};"
         when :void then body << "#{call};"
@@ -176,12 +233,29 @@ module Kikyo
           values << result(body, fn.return_type, call)
         else raise CApi::Unsupported, "unsupported return #{signature.returned.kind}"
         end
+        if (key = tags['inout']&.first)
+          index = signature.inputs.index { it.params.first.name == key }
+          type = signature.inputs.fetch(index).params.first.type
+          raise CApi::Unsupported, "missing inout conversion for #{key}" unless @records[type.name]
+
+          convert = @results.fetch("const #{type.name}*") { raise CApi::Unsupported, "missing result conversion for #{key}" }
+          expr = "#{convert}(&arg#{index})"
+          expr = "NIL_P(#{key}) ? Qnil : #{expr}" if tags['nullable'] == [key]
+          body << "VALUE updated = #{expr};"
+          values << 'updated'
+        end
         signature.outputs.each_with_index do |output, i|
           values << output_value(body, output, "output#{i}", tags)
         end
         return 'Qnil' if values.empty?
         return values.first if values.one?
 
+        if values.join(', ').size > 56
+          values = values.map.with_index do |expr, index|
+            body << "VALUE value#{index} = #{expr};"
+            "value#{index}"
+          end
+        end
         "rb_obj_freeze(rb_ary_new_from_args(#{values.size}, #{values.join(', ')}))"
       end
     end

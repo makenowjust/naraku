@@ -14,7 +14,7 @@ module CompilerTranslation
     },
     lists: { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' },
     strings: 'nk_strings_t',
-    array_field_lengths: { 'nk_char_name_t' => %w[codes codes_len] },
+    array_field_lengths: { 'nk_char_name_t' => %w[codes codes_len], 'nk_group_name_t' => %w[group_nums num_groups] },
     error: Kikyo::Types::Simple.new(:'Naraku::C::Error', 'nk_error_t'),
     located_error: %w[PatternError]
   )

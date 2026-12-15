@@ -128,6 +128,8 @@ typedef struct {
  * takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
  * or ASCII-8BIT if an escape switched the pattern to it; for another pattern,
  * `*out_onepass_program` is NULL on success.
+ * @kikyo owned: out_pattern, out_onepass_program
+ * @kikyo nullable: encoding_cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_pattern_new(
@@ -227,6 +229,8 @@ const nk_execution_settings_t* nk_pattern_execution_settings(const nk_pattern_t*
  * `*out_error` (if not NULL) is the error with its place, one that the encoding
  * may change, or `NK_SUCCESS` for none. It builds what it needs into
  * `encoding_cache`, which may be NULL, as `nk_search` does.
+ * @kikyo owned: out_program
+ * @kikyo nullable: encoding_cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_program_new(

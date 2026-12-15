@@ -2,7 +2,7 @@
 
 # Naraku::C
 
-A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
+A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
 
 ## Modules and classes
 
@@ -488,7 +488,7 @@ encoding_grapheme_is_boundary(enc, m, bytes, pos, cache)
 ### `.encoding_grapheme_next`
 
 ```ruby
-encoding_grapheme_next(enc, m, state, bytes)
+encoding_grapheme_next(enc, m, state, p)
 ```
 
 [`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next)

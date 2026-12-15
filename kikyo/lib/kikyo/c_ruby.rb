@@ -27,9 +27,47 @@ module Kikyo
       @buffers = buffers
       @records = records
       @views = views
+      @field_options = {}
       @copies = copies
       @helpers = helpers
       @owners = owners
+    end
+
+    # Override the default Hash representation at the Ruby boundary.
+    def record_output(name, tuple: false, rename: {}, bytes: {})
+      fields = @mapping.headers.structs.fetch(name).fields.map(&:name)
+      unknown = (rename.keys | bytes.keys) - fields
+      raise CApi::Unsupported, "unknown fields of #{name}: #{unknown.join(', ')}" unless unknown.empty?
+
+      @field_options[name] = { tuple:, rename:, bytes: }
+    end
+
+    # Export each enumerator with the C namespace removed.
+    def enum_constants(out, mod, prefix:)
+      lines = CCode::Lines.new
+      @mapping.headers.enums.each_value do |enum|
+        enum.enumerators.each do |name, value|
+          next unless name.start_with?(prefix)
+
+          convert = value.negative? ? 'LL2NUM' : 'ULL2NUM'
+          call = invocation('rb_define_const', [mod, %("#{name.delete_prefix(prefix)}"), "#{convert}(#{name})"])
+          lines.indented { lines.statement('', call, ';') }
+        end
+      end
+      out.write(lines.to_s)
+    end
+
+    def record_input(out, name, prefix:, check:, field:)
+      fields = @mapping.headers.structs.fetch(name).fields
+      out.puts "#{name} #{prefix}_get(VALUE value) {", "  VALUE hash = #{check}(value, #{fields.size});", "  #{name} result = {"
+      fields.each do |member|
+        type = member.type
+        read = @inputs[type.text] || ("(#{type.name})NUM2INT" if !type.pointer? && @mapping.headers.enum(type.name))
+        raise CApi::Unsupported, "no input conversion for #{name}.#{member.name}" unless read
+
+        out.puts %(    .#{member.name} = #{read}(#{field}(hash, "#{member.name}")),)
+      end
+      out.puts '  };', '  return result;', '}', ''
     end
 
     # The host validates the Hash and reads required fields. No pointer ownership is inferred.
@@ -37,20 +75,16 @@ module Kikyo
       record = @mapping.named_type(name)
       raise CApi::Unsupported, "#{name}: expected a complete struct" unless record.is_a?(Types::Record)
 
-      fields = record.fields.zip(record.types).map do |key, type|
-        raise CApi::Unsupported, "#{name}.#{key}: expected an integer" unless type.is_a?(Types::Int)
+      record_input(out, name, prefix:, check:, field:)
+      fields = record.fields.zip(record.types).to_h do |key, type|
+        raise CApi::Unsupported, "#{name}.#{key}: expected an integer or enum" unless type.is_a?(Types::Int)
 
-        [key, @inputs.fetch(type.c), @results.fetch(type.c)]
+        [key, @mapping.headers.enum(type.c) ? 'INT2NUM' : @results.fetch(type.c)]
       end
-      out.puts "#{name} #{prefix}_get(VALUE value) {"
-      out.puts "  VALUE hash = #{check}(value, #{fields.size});"
-      out.puts "  #{name} result = {"
-      fields.each { |key, get, _| out.puts %(    .#{key} = #{get}(#{field}(hash, "#{key}")),) }
-      out.puts '  };', '  return result;', '}', ''
       out.puts "VALUE #{prefix}_new(const #{name}* value) {", '  VALUE hash = rb_hash_new();'
-      fields.each { |key, _, put| out.puts %(  rb_hash_aset(hash, ID2SYM(rb_intern("#{key}")), #{put}(value->#{key}));) }
+      fields.each { |key, put| out.puts %(  rb_hash_aset(hash, ID2SYM(rb_intern("#{key}")), #{put}(value->#{key}));) }
       out.puts '  return rb_obj_freeze(hash);', '}'
-      fields.to_h { |key, _, put| [key, put] }
+      fields
     end
   end
 end

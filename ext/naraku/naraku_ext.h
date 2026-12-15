@@ -50,8 +50,19 @@ uint8_t naraku_c_byte(VALUE b);
 void naraku_c_check_nonempty(VALUE bytes);
 size_t naraku_c_position(VALUE bytes, VALUE pos);
 
-VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap);
+nk_head_cache_t* naraku_c_head_cache_reset(VALUE cache, size_t words);
+nk_grapheme_cache_t* naraku_c_grapheme_cache_reset(VALUE cache, size_t words);
+nk_head_cache_t* naraku_c_head_cache_for(VALUE cache, nk_scheme_t scheme, VALUE bytes, VALUE* text);
+nk_grapheme_cache_t* naraku_c_grapheme_cache_for(
+  VALUE cache,
+  const nk_encoding_t* encoding,
+  nk_charset_mode_t mode,
+  VALUE bytes,
+  VALUE* text
+);
 
+VALUE naraku_c_case_map_state_new(const nk_case_map_state_t* state);
+VALUE naraku_c_grapheme_state_new(const nk_grapheme_state_t* state);
 // ---- The structs: a struct is a Hash by the names of its fields.
 
 VALUE naraku_c_struct(VALUE value, long fields);
@@ -79,13 +90,79 @@ VALUE naraku_c_match_limits_new(const nk_match_limits_t* limits);
 nk_match_options_t naraku_c_match_options_get(VALUE value);
 VALUE naraku_c_match_options_new(const nk_match_options_t* options);
 
+void naraku_c_check_pattern_error(nk_error_t err, const nk_parser_error_t* error);
+nk_pattern_options_t naraku_c_pattern_options_get(VALUE value);
 nk_parser_options_t naraku_c_parser_options_get(VALUE value);
+VALUE naraku_c_capture_name(VALUE result, const uint8_t* bytes, size_t length);
 VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len);
 VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings);
 
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
 
+// The result keeps the flat nodes for the compiler in C until it is freed: the
+// GC is told of their memory (`kept_size`).
+typedef struct {
+  // `NULL` after `parse_result_free`.
+  nk_parse_result_t* result;
+  uint8_t* pattern;
+  size_t pattern_len;
+  size_t kept_size;
+  int encindex;
+} naraku_c_parse_result_data_t;
+
+size_t naraku_c_pattern_capture_slots(const nk_pattern_t* pat);
+VALUE naraku_c_parse_result_new(VALUE pattern_bytes, naraku_c_parse_result_data_t** out);
+void naraku_c_parse_result_finish(naraku_c_parse_result_data_t* data, nk_error_t err);
+void naraku_c_forget_parse_result(naraku_c_parse_result_data_t* data);
+naraku_c_parse_result_data_t* naraku_c_parse_result_data(VALUE obj);
 const nk_parse_result_t* naraku_c_parse_result_get(VALUE result);
+
+// `raised` is the exception that the clock or the interrupt check raised in a
+// matching, which stops it.
+typedef struct {
+  nk_match_settings_t settings;
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  VALUE clock;
+  VALUE interrupt_check;
+  VALUE raised;
+  uint64_t now;
+  bool interrupted;
+} naraku_c_settings_data_t;
+
+typedef struct {
+  const nk_program_t* prog;
+  naraku_c_settings_data_t settings_data;
+  const nk_match_settings_t* settings;
+  nk_match_state_t* state;
+  nk_encoding_cache_t* cache;
+  const uint8_t* str;
+  size_t len;
+  size_t n;
+  nk_match_t match;
+  bool matched;
+} naraku_c_matching_t;
+
+#define MATCHING_GC_GUARD()      \
+  do {                           \
+    RB_GC_GUARD(program);        \
+    RB_GC_GUARD(settings);       \
+    RB_GC_GUARD(state);          \
+    RB_GC_GUARD(encoding_cache); \
+    RB_GC_GUARD(str);            \
+  } while (0)
+
+void naraku_c_matching_begin(
+  naraku_c_matching_t* m,
+  VALUE program,
+  VALUE settings,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  bool captures_needed
+);
+VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err);
+size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures);
 
 // ---- The light parser: the arguments of `Naraku::C.parse_light` but the
 // encoding, and its result.

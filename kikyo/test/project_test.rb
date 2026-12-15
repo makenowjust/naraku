@@ -178,6 +178,75 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_cruby_nested_sequences
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'demo.h'), <<~C)
+        #include <stddef.h>
+        #include <stdint.h>
+        typedef struct { uint32_t code; } demo_item_t;
+        typedef struct {
+          const uint8_t* name;
+          size_t name_len;
+          const demo_item_t* items;
+          size_t items_len;
+          demo_item_t fallback;
+          size_t offset;
+        } demo_entry_t;
+        const demo_entry_t* demo_entries(size_t* out_len);
+        typedef struct { const uint32_t* raw; size_t unrelated; } demo_unknown_t;
+        demo_unknown_t demo_unknown(void);
+        typedef struct { size_t written; } demo_result_t;
+        demo_result_t demo_write(uint8_t* out_bytes, size_t cap);
+      C
+      project = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir])
+      api = project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      emitter = Kikyo::CRuby.new(api)
+      out = StringIO.new
+      assert_equal 0, emitter.function(out, 'demo_entries', wrapper: 'c_entries')
+      assert_equal 1, emitter.function(out, 'demo_write', wrapper: 'c_write')
+      assert_includes out.string, 'rb_str_new('
+      assert_includes out.string, 'rb_intern("items")'
+      assert_includes out.string, 'rb_intern("fallback")'
+      assert_includes out.string, 'rb_intern("offset")'
+      refute_includes out.string, 'rb_intern("name_len")'
+      refute_includes out.string, 'rb_intern("items_len")'
+      assert_includes out.string, 'rb_str_set_len'
+      assert_raises(Kikyo::CApi::Unsupported) { emitter.function(out, 'demo_unknown', wrapper: 'c_unknown') }
+      File.write(File.join(dir, 'demo.c'), "#include <ruby.h>\n#include \"demo.h\"\n#{out.string}")
+      includes = RbConfig::CONFIG.values_at('rubyhdrdir', 'rubyarchhdrdir').map { "-I#{it}" }
+      _, err, status = Open3.capture3(CLANG, '-std=c99', '-fsyntax-only', *includes, 'demo.c', chdir: dir)
+      assert status.success?, err
+    end
+  end
+
+  def test_invalid_ownership_annotations
+    Dir.mktmpdir do |dir|
+      header = <<~C
+        /** @kikyo free: demo_free */
+        typedef struct demo_handle demo_handle_t;
+        void demo_free(demo_handle_t* handle);
+        /**
+         * @kikyo owned: out_child
+         * @kikyo keep: out_child, parent
+         */
+        void demo_make(demo_handle_t* parent, demo_handle_t** out_child);
+      C
+      read = lambda do |source|
+        File.write(File.join(dir, 'demo.h'), source)
+        project = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir])
+        project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      end
+      emitter = Kikyo::CRuby.new(read.call(header), owners: { 'demo_handle_t' => 'demo_handle' })
+      out = StringIO.new
+      assert_equal 1, emitter.function(out, 'demo_make', wrapper: 'c_make')
+      assert_includes out.string, 'demo_handle_new_owner()'
+      assert_includes out.string, 'rb_ivar_set'
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('** out_child', '* out_child')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('out_child, parent', 'out_child, unknown')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('owned: out_child', 'owned: out_unknown')) }
+    end
+  end
+
   def test_header_directives
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'demo.h')

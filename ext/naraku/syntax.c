@@ -19,18 +19,7 @@
 // `Naraku::C::ParseResult`: an `nk_parse_result_t` and the copy of its pattern
 // ----------------------------------------------------------------------------
 
-// The result keeps the flat nodes for the compiler in C until it is freed: the
-// GC is told of their memory (`kept_size`).
-typedef struct {
-  // `NULL` after `parse_result_free`.
-  nk_parse_result_t* result;
-  uint8_t* pattern;
-  size_t pattern_len;
-  size_t kept_size;
-  int encindex;
-} parse_result_data_t;
-
-static void forget_parse_result(parse_result_data_t* data) {
+void naraku_c_forget_parse_result(naraku_c_parse_result_data_t* data) {
   data->result = NULL;
   if (data->kept_size > 0) {
     rb_gc_adjust_memory_usage(-(ssize_t)data->kept_size);
@@ -41,9 +30,9 @@ static void forget_parse_result(parse_result_data_t* data) {
 }
 
 static void parse_result_data_free(void* ptr) {
-  parse_result_data_t* data = (parse_result_data_t*)ptr;
+  naraku_c_parse_result_data_t* data = (naraku_c_parse_result_data_t*)ptr;
   nk_parse_result_free(data->result);
-  forget_parse_result(data);
+  naraku_c_forget_parse_result(data);
   xfree(data);
 }
 
@@ -55,8 +44,8 @@ static const rb_data_type_t parse_result_type = {
 
 static VALUE c_cParseResult;
 
-static parse_result_data_t* parse_result_get(VALUE obj) {
-  parse_result_data_t* data = (parse_result_data_t*)rb_check_typeddata(obj, &parse_result_type);
+naraku_c_parse_result_data_t* naraku_c_parse_result_data(VALUE obj) {
+  naraku_c_parse_result_data_t* data = (naraku_c_parse_result_data_t*)rb_check_typeddata(obj, &parse_result_type);
   if (data->result == NULL) {
     rb_raise(rb_eArgError, "the parse result is freed");
   }
@@ -64,80 +53,26 @@ static parse_result_data_t* parse_result_get(VALUE obj) {
 }
 
 const nk_parse_result_t* naraku_c_parse_result_get(VALUE result) {
-  return parse_result_get(result)->result;
+  return naraku_c_parse_result_data(result)->result;
 }
 
 // ----------------------------------------------------------------------------
 // `Naraku::C::Node`: the root of a tree of `nk_parse_result_root`
 // ----------------------------------------------------------------------------
 
-typedef struct {
-  // The tree is read only while the parse result lives.
-  VALUE result;
-  nk_node_t* root;
-} node_data_t;
-
-static void node_data_mark(void* ptr) {
-  rb_gc_mark(((node_data_t*)ptr)->result);
-}
-
-static void node_data_free(void* ptr) {
-  nk_node_free(((node_data_t*)ptr)->root);
-  xfree(ptr);
-}
-
-static const rb_data_type_t node_type = {
-  .wrap_struct_name = "Naraku::C::Node",
-  .function = {.dmark = node_data_mark, .dfree = node_data_free, .dsize = NULL},
-  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
-};
-
-static VALUE c_cNode;
-
-static const nk_node_t* node_get(VALUE obj, parse_result_data_t** out_result) {
-  node_data_t* data = (node_data_t*)rb_check_typeddata(obj, &node_type);
-  *out_result = parse_result_get(data->result);
-  return data->root;
-}
-
-// ----------------------------------------------------------------------------
-// The options
-// ----------------------------------------------------------------------------
-
-nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 17);
-  nk_parser_options_t options = {
-    .extended_mode = RTEST(NARAKU_C_FIELD(hash, "extended_mode")),
-    .ignore_case = RTEST(NARAKU_C_FIELD(hash, "ignore_case")),
-    .dot_allows_newline = RTEST(NARAKU_C_FIELD(hash, "dot_allows_newline")),
-    .char_type_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "char_type_is_ascii_only")),
-    .posix_char_class_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "posix_char_class_is_ascii_only")),
-    .class_sets = RTEST(NARAKU_C_FIELD(hash, "class_sets")),
-    .string_escapes = RTEST(NARAKU_C_FIELD(hash, "string_escapes")),
-    .unicode_consistent = RTEST(NARAKU_C_FIELD(hash, "unicode_consistent")),
-    .strict_escapes = RTEST(NARAKU_C_FIELD(hash, "strict_escapes")),
-    .grapheme_cluster_boundaries = RTEST(NARAKU_C_FIELD(hash, "grapheme_cluster_boundaries")),
-    .strict_assertion_quantifiers = RTEST(NARAKU_C_FIELD(hash, "strict_assertion_quantifiers")),
-    .character_names = RTEST(NARAKU_C_FIELD(hash, "character_names")),
-    .possessive_intervals = RTEST(NARAKU_C_FIELD(hash, "possessive_intervals")),
-    .strict_class_ranges = RTEST(NARAKU_C_FIELD(hash, "strict_class_ranges")),
-    .case_fold = naraku_c_case_fold_get(NARAKU_C_FIELD(hash, "case_fold")),
-    .limits = naraku_c_pattern_limits_get(NARAKU_C_FIELD(hash, "limits")),
-    .stack_base = (uintptr_t)NUM2ULL(NARAKU_C_FIELD(hash, "stack_base")),
-  };
-  return options;
+static const nk_node_t* node_get(VALUE obj, naraku_c_parse_result_data_t** out_result) {
+  const nk_node_t* root = naraku_c_node_get(obj);
+  *out_result = naraku_c_parse_result_data(rb_ivar_get(obj, rb_intern("kikyo_parent")));
+  return root;
 }
 
 // ----------------------------------------------------------------------------
 // The parser
 // ----------------------------------------------------------------------------
 
-VALUE naraku_adapt_parse(naraku_adapt_parse_fn* call, VALUE pattern_bytes, VALUE enc, VALUE options) {
-  StringValue(pattern_bytes);
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_parser_options_t opts = naraku_c_parser_options_get(options);
-  parse_result_data_t* data;
-  VALUE obj = TypedData_Make_Struct(c_cParseResult, parse_result_data_t, &parse_result_type, data);
+VALUE naraku_c_parse_result_new(VALUE pattern_bytes, naraku_c_parse_result_data_t** out) {
+  naraku_c_parse_result_data_t* data;
+  VALUE obj = TypedData_Make_Struct(c_cParseResult, naraku_c_parse_result_data_t, &parse_result_type, data);
   data->result = NULL;
   data->kept_size = 0;
   data->encindex = rb_enc_get_index(pattern_bytes);
@@ -145,79 +80,26 @@ VALUE naraku_adapt_parse(naraku_adapt_parse_fn* call, VALUE pattern_bytes, VALUE
   data->pattern = ALLOC_N(uint8_t, data->pattern_len > 0 ? data->pattern_len : 1);
   memcpy(data->pattern, RSTRING_PTR(pattern_bytes), data->pattern_len);
 
-  nk_parser_error_t error;
-  nk_error_t err = call(data->pattern, data->pattern_len, encoding, opts, &error, &data->result);
+  *out = data;
+  return obj;
+}
+
+void naraku_c_parse_result_finish(naraku_c_parse_result_data_t* data, nk_error_t err) {
   if (data->result == NULL) {
     naraku_c_check_error(err);
   }
   data->kept_size = ink_parse_result_memory_size(data->result);
   rb_gc_adjust_memory_usage((ssize_t)data->kept_size);
-  VALUE h = rb_hash_new();
-  SET(h, "error", INT2FIX(error.error));
-  SET(h, "offset", SIZET2NUM(error.offset));
-  SET(h, "length", SIZET2NUM(error.length));
-  return rb_assoc_new(h, obj);
 }
 
-VALUE naraku_adapt_parse_result_root(naraku_adapt_parse_result_root_fn* call, VALUE result) {
-  const nk_parse_result_t* parsed = parse_result_get(result)->result;
-  node_data_t* data;
-  VALUE obj = TypedData_Make_Struct(c_cNode, node_data_t, &node_type, data);
-  data->result = result;
-  data->root = NULL;
-  naraku_c_check_error(call(parsed, &data->root));
-  return obj;
-}
-
-VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len) {
-  VALUE ary = rb_ary_new_capa((long)len);
-  for (size_t i = 0; i < len; i++) {
-    VALUE h = rb_hash_new();
-    SET(h, "warning", INT2FIX(warnings[i].warning));
-    SET(h, "offset", SIZET2NUM(warnings[i].offset));
-    SET(h, "length", SIZET2NUM(warnings[i].length));
-    rb_ary_push(ary, h);
+VALUE naraku_c_capture_name(VALUE result, const uint8_t* bytes, size_t length) {
+  if (bytes == NULL) {
+    return Qnil;
   }
-  return ary;
-}
-
-VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
-  VALUE h = rb_hash_new();
-  SET(h, "specified", UINT2NUM(settings->specified));
-  SET(h, "pattern_limits", naraku_c_pattern_limits_new(&settings->pattern_limits));
-  SET(h, "match_limits", naraku_c_match_limits_new(&settings->match_limits));
-  SET(h, "match_options", naraku_c_match_options_new(&settings->match_options));
-  return h;
-}
-
-VALUE naraku_adapt_parse_result_capture_entries(naraku_adapt_parse_result_capture_entries_fn* call, VALUE result) {
-  parse_result_data_t* data = parse_result_get(result);
-  size_t len = 0;
-  const nk_capture_entry_t* entries = call(data->result, &len);
-  VALUE ary = rb_ary_new_capa((long)len);
-  for (size_t i = 0; i < len; i++) {
-    const nk_capture_entry_t* entry = &entries[i];
-    VALUE name = Qnil;
-    if (entry->name_bytes != NULL) {
-      name = rb_str_new((const char*)entry->name_bytes, (long)entry->name_bytes_len);
-      rb_enc_associate_index(name, data->encindex);
-    }
-    VALUE h = rb_hash_new();
-    SET(h, "name", name);
-    SET(h, "name_offset", SIZET2NUM(entry->name_offset));
-    SET(h, "name_length", SIZET2NUM(entry->name_length));
-    SET(h, "capture_nums", naraku_c_codes_new(entry->capture_nums, entry->capture_nums_len));
-    rb_ary_push(ary, h);
-  }
-  RB_GC_GUARD(result);
-  return ary;
-}
-
-VALUE naraku_adapt_parse_result_free(naraku_adapt_parse_result_free_fn* call, VALUE result) {
-  parse_result_data_t* data = parse_result_get(result);
-  call(data->result);
-  forget_parse_result(data);
-  return Qnil;
+  int index = naraku_c_parse_result_data(result)->encindex;
+  VALUE name = rb_str_new((const char*)bytes, (long)length);
+  rb_enc_associate_index(name, index);
+  return name;
 }
 
 static VALUE bytes_to_str(const uint8_t* bytes, size_t len, int encindex) {
@@ -240,7 +122,7 @@ static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
   SET(h, "charset_mode", INT2FIX(settings->charset_mode));
 }
 
-static VALUE class_expr_to_h(const parse_result_data_t* data, const nk_class_expr_t* expr) {
+static VALUE class_expr_to_h(const naraku_c_parse_result_data_t* data, const nk_class_expr_t* expr) {
   VALUE h = rb_hash_new();
   SET(h, "type", INT2FIX(expr->type));
   SET(h, "span_offset", SIZET2NUM(expr->span_offset));
@@ -312,7 +194,7 @@ static VALUE class_expr_to_h(const parse_result_data_t* data, const nk_class_exp
 }
 
 // `nil` on an error.
-static VALUE resolved_capture_nums(const parse_result_data_t* data, const nk_node_t* node, size_t count) {
+static VALUE resolved_capture_nums(const naraku_c_parse_result_data_t* data, const nk_node_t* node, size_t count) {
   if (count == 0) {
     return rb_ary_new();
   }
@@ -324,7 +206,7 @@ static VALUE resolved_capture_nums(const parse_result_data_t* data, const nk_nod
   return ary;
 }
 
-static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
+static VALUE node_to_h(const naraku_c_parse_result_data_t* data, const nk_node_t* node) {
   if (node == NULL) {
     return Qnil;
   }
@@ -509,7 +391,7 @@ static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
 }
 
 static VALUE c_node_t(VALUE self, VALUE node) {
-  parse_result_data_t* data;
+  naraku_c_parse_result_data_t* data;
   const nk_node_t* root = node_get(node, &data);
   VALUE tree = node_to_h(data, root);
   RB_GC_GUARD(node);
@@ -652,30 +534,6 @@ VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_lig
   return h;
 }
 
-VALUE naraku_adapt_parse_light(
-  naraku_adapt_parse_light_fn* call,
-  VALUE pattern_bytes,
-  VALUE enc,
-  VALUE options,
-  VALUE fixed_encoding,
-  VALUE no_encoding,
-  VALUE callbacks
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  naraku_c_light_parse_t parse;
-  naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
-  nk_parse_light_result_t result = call(
-    parse.pattern_bytes,
-    parse.pattern_bytes_len,
-    encoding,
-    parse.options,
-    RTEST(fixed_encoding),
-    RTEST(no_encoding),
-    &parse.callbacks
-  );
-  return naraku_c_light_parse_end(&parse, &result);
-}
-
 // ----------------------------------------------------------------------------
 // `Naraku::C.parse_fragments`: the fragments of a literal
 // ----------------------------------------------------------------------------
@@ -764,146 +622,17 @@ VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_p
   return h;
 }
 
-VALUE naraku_adapt_parse_fragments(
-  naraku_adapt_parse_fragments_fn* call,
-  VALUE fragments,
-  VALUE enc,
-  VALUE options,
-  VALUE fixed_encoding,
-  VALUE no_encoding,
-  VALUE callbacks
-) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  naraku_c_fragments_parse_t parse;
-  naraku_c_fragments_parse_begin(&parse, fragments, options, callbacks);
-  nk_parse_fragments_result_t result = call(
-    parse.fragments,
-    parse.fragments_len,
-    encoding,
-    parse.options,
-    RTEST(fixed_encoding),
-    RTEST(no_encoding),
-    &parse.callbacks
-  );
-  return naraku_c_fragments_parse_end(&parse, &result);
-}
-
 // ============================================================================
 //
 // Init
 //
 // ============================================================================
 
-#define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
-
 void Init_naraku_syntax(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
   c_cParseResult = rb_define_class_under(mC, "ParseResult", rb_cObject);
   rb_undef_alloc_func(c_cParseResult);
-  c_cNode = rb_define_class_under(mC, "Node", rb_cObject);
-  rb_undef_alloc_func(c_cNode);
 
   rb_define_module_function(mC, "node_t", c_node_t, 1);
-
-  DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
-  DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_CLASS);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_TYPE);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_PROP);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_NAME);
-  DEFINE_CONSTANT(NK_NODE_TYPE_DOT);
-  DEFINE_CONSTANT(NK_NODE_TYPE_NEWLINE);
-  DEFINE_CONSTANT(NK_NODE_TYPE_GRAPHEME_CLUSTER);
-  DEFINE_CONSTANT(NK_NODE_TYPE_KEEP);
-  DEFINE_CONSTANT(NK_NODE_TYPE_BACK_REF);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CALL);
-  DEFINE_CONSTANT(NK_NODE_TYPE_ASSERTION);
-  DEFINE_CONSTANT(NK_NODE_TYPE_QUANTIFIER);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CAPTURE);
-  DEFINE_CONSTANT(NK_NODE_TYPE_GROUP);
-  DEFINE_CONSTANT(NK_NODE_TYPE_ATOMIC);
-  DEFINE_CONSTANT(NK_NODE_TYPE_ABSENCE);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CONDITIONAL);
-  DEFINE_CONSTANT(NK_NODE_TYPE_CONCAT);
-  DEFINE_CONSTANT(NK_NODE_TYPE_ALT);
-
-  DEFINE_CONSTANT(NK_CHAR_TYPE_WORD);
-  DEFINE_CONSTANT(NK_CHAR_TYPE_DIGIT);
-  DEFINE_CONSTANT(NK_CHAR_TYPE_SPACE);
-  DEFINE_CONSTANT(NK_CHAR_TYPE_HEX_DIGIT);
-
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALNUM);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALPHA);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_BLANK);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_CNTRL);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_DIGIT);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_GRAPH);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_LOWER);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_PRINT);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_PUNCT);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_SPACE);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_UPPER);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_XDIGIT);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ASCII);
-  DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_WORD);
-
-  DEFINE_CONSTANT(NK_CLASS_EXPR_CODE);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_RANGE);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_TYPE);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_POSIX_CLASS);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_PROP);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_NAME);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_STRING);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_UNION);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_INTERSECTION);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_DIFFERENCE);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE);
-  DEFINE_CONSTANT(NK_CLASS_EXPR_COMPLEMENT);
-
-  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_NOT_FIXED);
-  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_GIVEN);
-  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_UTF_8);
-  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_ASCII_8BIT);
-  DEFINE_CONSTANT(NK_REF_TARGET_KIND_CAPTURE_NUM);
-  DEFINE_CONSTANT(NK_REF_TARGET_KIND_NAME);
-
-  DEFINE_CONSTANT(NK_CALL_TARGET_KIND_ROOT);
-  DEFINE_CONSTANT(NK_CALL_TARGET_KIND_CAPTURE_NUM);
-  DEFINE_CONSTANT(NK_CALL_TARGET_KIND_NAME);
-
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_LINE);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_LINE);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_STRING);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_STRING_STRICT);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_STRING_LOOSE);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_MATCHING);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_WORD_BOUNDARY);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_NON_WORD_BOUNDARY);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND);
-  DEFINE_CONSTANT(NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND);
-
-  DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_GREEDY);
-  DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_RELUCTANT);
-  DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_POSSESSIVE);
-
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_NO_BACKTRACK);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MEMO_TABLE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_UPGRADE_LEN);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_UPGRADE_TICKS);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_NFA_SIZE);
-  DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE);
 }

@@ -90,16 +90,37 @@ module Kikyo
       end
 
       # `const T* f` and `size_t f_len` after it are the items of an array and their number.
-      def struct_field_type(fields, i)
+      def struct_field_type(record, i)
+        fields = record.fields
         field = fields[i]
         type = field.type
         after = fields[i + 1]
-        if type.pointers == 1 && type.const && after&.name == "#{field.name}_len" && after.type.name == 'size_t' &&
-           !after.type.pointer?
+        array, length = bindings.array_field_lengths[record.name]
+        len = field.name == array ? length : "#{field.name}_len"
+        if type.pointers == 1 && type.const && after&.name == len && after.type.name == 'size_t' &&
+           !after.type.pointer? && !after.type.array?
           elem = value_type(type.target)
           return Types::PointerArray.new(elem, after.name.to_sym) if elem.is_a?(Types::Int) || elem.is_a?(Types::Record)
         end
         field_type(type)
+      end
+
+      # Hide the size fields in both fixed and pointer-backed sequences.
+      def field_lengths(record)
+        lengths = {}
+        record.fields.each_with_index do |field, i|
+          mapped = struct_field_type(record, i)
+          lengths[field.name] = mapped.len_field.to_s if mapped.is_a?(Types::PointerArray)
+        end
+        array, length = bindings.array_field_lengths[record.name]
+        if array && !lengths.key?(array)
+          unless record.fields.any? { it.name == array && it.type.array? } && record.fields.any? { it.name == length }
+            raise Unsupported, "invalid array length #{record.name}.#{array}, #{length}"
+          end
+
+          lengths[array] = length
+        end
+        lengths
       end
 
       def stem(c) = "#{@prefix}_#{c.delete_prefix("#{prefix_of(c)}_").delete_suffix('_t')}"
@@ -127,7 +148,7 @@ module Kikyo
                                      types: [], docs: struct.fields.map { [] }, doc: [], extern: true, data: false)
           # The record is known before its fields, which may be of it.
           @types[c] = record
-          struct.fields.each_index { record.types << struct_field_type(struct.fields, it) }
+          struct.fields.each_index { record.types << struct_field_type(struct, it) }
           return record
         end
         typedef = @headers.typedef(c) or return nil

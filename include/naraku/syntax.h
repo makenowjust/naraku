@@ -21,7 +21,7 @@ extern "C" {
 //
 // ============================================================================
 
-/** @kikyo opaque */
+/** @kikyo free: nk_node_free */
 typedef struct nk_node nk_node_t;
 typedef struct nk_literal_node nk_literal_node_t;
 typedef struct nk_char_class_node nk_char_class_node_t;
@@ -576,6 +576,8 @@ nk_error_t nk_parse(
  * Makes a new tree of the result at each call, which the caller frees with
  * `nk_node_free` before the result. `NK_ERR_INVALID_PARSE_RESULT` after an
  * error in parsing.
+ * @kikyo owned: out_root
+ * @kikyo keep: out_root, result
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parse_result_root(const nk_parse_result_t* result, nk_node_t** out_root);

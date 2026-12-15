@@ -154,6 +154,69 @@ module Kikyo
         end
       end
 
+      # Bind T** outputs to Ruby owners before borrowing any input pointers.
+      # T* outputs are converted by the ordinary value converters.
+      def owned_outputs(fn, tags)
+        owned = tags.fetch('owned')
+        inputs, outputs = fn.params.partition { !it.name.start_with?('out_') }
+        raise CApi::Unsupported, 'owned outputs must be trailing arguments' unless fn.params == inputs + outputs
+
+        signature = CApi::Signature.of(fn.with(params: inputs), @mapping)
+        raise CApi::Unsupported, 'expected an error or void return' unless %i[void error].include?(signature.returned.kind)
+
+        body = []
+        guards = []
+        borrow = []
+        args = signature.inputs.each_with_index.flat_map { |input, i| convert_input(body, borrow, guards, input, i, tags) }
+        names = signature.inputs.map { it.params.first.name }
+        raise CApi::Unsupported, "missing parent handle #{tags['keep'].last}" if tags['keep'] && !names.include?(tags['keep'].last)
+
+        outputs.each do |param|
+          key = param.name
+          type = param.type
+          if owned.include?(key)
+            prefix = @owners.fetch(type.name)
+            body << "VALUE #{key} = #{prefix}_new_owner();"
+            body << %(rb_ivar_set(#{key}, rb_intern("kikyo_parent"), #{tags['keep'].last});) if tags['keep']&.first == key
+            body << "#{type.name}** #{key}_slot = #{prefix}_slot(#{key});"
+            args << "#{key}_slot"
+          else
+            raise CApi::Unsupported, "expected a writable output #{key}" unless !type.const && type.pointers == 1
+
+            body << "#{type.name} #{key} = {0};"
+            args << "&#{key}"
+          end
+        end
+        body.concat(borrow)
+        call = invocation(fn.name, args)
+        lines = CCode::Lines.new
+        lines.indented { lines.statement(signature.error? ? "#{fn.return_type.name} err = " : '', call, ';') }
+        body.concat(lines.lines.map { it.delete_prefix('  ') })
+        guards.each { body << "RB_GC_GUARD(#{it});" }
+        if signature.error?
+          detail = outputs.find { @helpers[:error_details]&.key?(it.type.name) }
+          body << if detail
+                    "#{@helpers[:error_details].fetch(detail.type.name)}(err, &#{detail.name});"
+                  else
+                    "#{@helpers.fetch(:check_error)}(err);"
+                  end
+        end
+        values = outputs.map do |param|
+          key = param.name
+          next "*#{key}_slot ? #{key} : Qnil" if owned.include?(key)
+
+          result(body, param.type.target, key)
+        end
+        if values.one?
+          body << "return #{values.first};"
+        else
+          body << "VALUE values = rb_ary_new_capa(#{values.size});"
+          values.each { body << "rb_ary_push(values, #{it});" }
+          body << 'return rb_obj_freeze(values);'
+        end
+        [names, body]
+      end
+
       def release_wrapper(out, fn, prefix, wrapper)
         param = fn.params.first.name || 'obj'
         type = fn.params.first.type.name

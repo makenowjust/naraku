@@ -63,6 +63,26 @@ class CTest < Minitest::Test
     C.parse_result_free(result)
   end
 
+  def test_nested_c_sequences_and_state_are_frozen_copies
+    pattern = new_pattern('(?<a>x)(?<a>y)', C.encoding_cache_new)
+    names = C.pattern_group_names(pattern)
+    assert_predicate names, :frozen?
+    assert_predicate names.first, :frozen?
+    assert names.first.all?(&:frozen?)
+    entries = C.parse_result_capture_entries(parse('(?<a>x)'))
+    assert_predicate entries, :frozen?
+    assert_predicate entries.first, :frozen?
+    assert_predicate entries.first.fetch(:name), :frozen?
+    assert_predicate entries.first.fetch(:capture_nums), :frozen?
+    state = C::GRAPHEME_STATE_INIT.dup
+    result = C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, state, 'a')
+    assert_predicate result, :frozen?
+    assert_predicate result.last, :frozen?
+    refute_same state, result.last
+    refute_predicate state, :frozen?
+    assert_equal C::GRAPHEME_STATE_INIT, state
+  end
+
   def test_numeric_conversion_can_release_the_cache
     cache = C.encoding_cache_new
     code = Object.new

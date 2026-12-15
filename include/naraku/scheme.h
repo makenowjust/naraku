@@ -674,6 +674,8 @@ typedef struct {
 /**
  * Encodes `code` into `out_bytes` of `cap` bytes. With `out_bytes` NULL, it
  * only returns the length in `written`.
+ * @kikyo nullable: out_bytes
+ * @kikyo capacity: cap, NK_SCHEME_MAX_CHAR_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* out_bytes, size_t cap);

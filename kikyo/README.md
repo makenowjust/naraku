@@ -101,6 +101,34 @@ a Hash with Symbol keys. Results made from Hashes, Arrays and Strings are
 frozen, including nested values. Conversion leaves the caller's inputs alone.
 Handles to mutable state retain their identity and lifetime.
 
+The translator and the extension use the same array field rules. For example,
+
+```c
+typedef struct {
+  const uint8_t* name;
+  size_t name_len;
+  const uint32_t* numbers;
+  size_t numbers_len;
+} demo_entry_t;
+
+const demo_entry_t* demo_entries(size_t* out_len);
+```
+
+`demo_entries` returns an Array of Hashes, each containing a binary String
+under `:name` and an Array of Integers under `:numbers`. Neither length is
+exposed. The same conversion works for nested value structs and arrays of
+structs. For a nonstandard length name, set `array_field_lengths` in the
+project bindings, as for `nk_group_name_t` in
+[`rakelib/kikyo/project.rb`](../rakelib/kikyo/project.rb). Use
+`record_output` to preserve an existing tuple layout, rename a key or
+associate a string with the encoding of the owner.
+
+A trailing `uint8_t* out_bytes, size_t cap` consumes the capacity and adds
+a frozen String to the results. The C function returns a struct whose
+`written` field gives the number of bytes to keep. With
+`@kikyo nullable: out_bytes`, a nil capacity passes NULL and zero to C and
+returns nil in place of the String.
+
 Put additional instructions in the declaration's documentation comment, one per line.
 
 ```c
@@ -115,6 +143,8 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | --- | --- |
 | `@kikyo fixed: out_codes, MAX_CODES` | Allocate a fixed output array. The function returns its element count. |
 | `@kikyo buffer: codes, MAX_CODES` | Convert an input array into bounded temporary storage. |
+| `@kikyo capacity: cap, MAX_BYTES` | Check the Ruby capacity against a C macro before allocating the output buffer. |
+| `@kikyo inout: state` | Copy a Ruby Hash into a mutable value struct and return its updated fields after the ordinary return value. |
 | `@kikyo nonempty: p` | Require a nonempty byte string. |
 | `@kikyo position: pos, p` | Check the position against the byte string. |
 | `@kikyo nullable: cache` | Accept `nil` for this pointer. |
@@ -126,6 +156,8 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo destroy: nk_match_state_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
 | `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
 | `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |
+| `@kikyo owned: out_pattern, out_onepass_program` | Transfer trailing pointer outputs to Ruby owners. A NULL output becomes nil. |
+| `@kikyo keep: out_root, result` | Keep the parent handle reachable from the owned result. The host must still check for explicit release. |
 | `@kikyo borrowed: out_enc, static` | Convert a borrowed pointer to an existing object with static lifetime. |
 | `@kikyo skip: REASON` | Exclude a function from the CRuby extension. It remains available to translated code. |
 
@@ -151,11 +183,14 @@ Explicit destruction makes the object unusable. GC runs the destructor
 if needed, then frees the storage. Use `free` when C allocates and
 releases the struct itself.
 
-Use an adapter for callbacks, dependent lifetimes and protocols spanning several
-arguments. Kikyo generates its function pointer type in `ext/naraku/adapters.h`.
-The adapter prepares the arguments, calls the supplied function and converts
-the result. Only return newly created value trees or handles from an adapter.
-The wrapper freezes the value tree after conversion.
+Kikyo generates constants for the public enums and the accessors of owned
+objects in `ext/naraku/bindings.c`. Their declarations live in
+`ext/naraku/adapters.h`. For calls with interdependent arguments,
+[`rakelib/generators/cruby/protocols.rb`](../rakelib/generators/cruby/protocols.rb)
+supplies the shared conversion rules. For example, the search wrappers set
+up the same match buffer and settings, and call the function with arguments
+in header order. The extension still implements the Ruby callbacks, cache
+validation and the lifetime of the parser's copy of the pattern in C.
 
 [`rakelib/generators/internal_bindings.rb`](../rakelib/generators/internal_bindings.rb)
 selects internal operations used by the compiler and tests. Each generated

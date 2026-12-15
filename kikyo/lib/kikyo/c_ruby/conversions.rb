@@ -3,9 +3,28 @@
 module Kikyo
   class CRuby
     module Conversions
+      # A shared converter for a borrowed span, also usable from custom adapters.
+      def array_converter(out, name, function)
+        body = []
+        value = array_result(body, CApi::Headers.type(name), 'items', 'length', 'array')
+        out.puts "VALUE #{function}(const #{name}* items, size_t length) {"
+        body.each { out.puts "  #{it}" }
+        out.puts "  return #{value};", '}', ''
+      end
+
+      def record_converter(out, name, function)
+        body = []
+        value = record_result(body, CApi::Headers.type("const #{name} *"), 'input')
+        out.puts "VALUE #{function}(const #{name}* input) {"
+        body.each { out.puts "  #{it}" }
+        out.puts "  return #{value};", '}', ''
+      end
+
       private
 
       def output_value(body, output, var, tags)
+        return "rb_obj_freeze(arg#{output.cap}_buf)" if output.kind == :capped
+
         type = output.param.type.target
         if tags['cleanup']&.first == output.param.name
           copy = @copies.fetch(type.name)
@@ -20,56 +39,85 @@ module Kikyo
           return freeze_result("#{convert}(#{var}, written)")
         end
 
-        body << 'VALUE array = rb_ary_new_capa((long)written);'
-        body << 'for (size_t i = 0; i < written; i++) {'
-        inner = []
-        item = result(inner, type, "#{var}[i]")
-        inner.each { body << "  #{it}" }
-        body << "  rb_ary_push(array, #{item});"
-        body << '}'
-        'rb_obj_freeze(array)'
+        array_result(body, type, var, 'written', 'array')
       end
 
-      def result(body, type, value)
+      def array_result(body, type, items, length, var, context: nil, parents: [])
+        raise CApi::Unsupported, "recursive array of #{type.name}" if parents.include?(type.name)
+
+        body << "VALUE #{var} = rb_ary_new_capa((long)#{length});"
+        index = parents.empty? ? 'i' : "j#{parents.size}"
+        body << "for (size_t #{index} = 0; #{index} < #{length}; #{index}++) {"
+        inner = []
+        item = result(inner, type, "#{items}[#{index}]", context:, parents:)
+        inner.each { body << "  #{it}" }
+        body << "  rb_ary_push(#{var}, #{item});"
+        body << '}'
+        "rb_obj_freeze(#{var})"
+      end
+
+      def result(body, type, value, context: nil, parents: [])
         if (convert = @results[c_type(type)])
           expr = "#{convert}(#{value})"
           return type.pointer? ? freeze_result(expr) : expr
         end
+        return "INT2NUM(#{value})" if !type.pointer? && @mapping.headers.enum(type.name)
+
+        record_result(body, type, value, context:, parents:)
+      end
+
+      def record_result(body, type, value, context: nil, parents: [])
         record = @mapping.headers.struct(type.name)
         unless record && !@mapping.headers.opaque?(type.name) && (!type.pointer? || (type.const && type.pointers == 1))
           raise CApi::Unsupported, "no result conversion for #{type}"
         end
 
-        var = "record#{body.size}"
+        var = parents.empty? ? "record#{body.size}" : "nested#{parents.size}_#{body.size}"
         body << "#{c_type(type)} #{var} = #{value};"
-        body << "VALUE #{var}_hash = rb_hash_new();"
-        lengths = @mapping.bindings.array_field_lengths[type.name]
+        opts = @field_options.fetch(type.name, {})
+        body << "VALUE #{var}_hash = rb_hash_new();" unless opts[:tuple]
         access = "#{var}#{type.pointer? ? '->' : '.'}"
-        record.fields.each do |field|
-          next if field.name == lengths&.last
-
+        lengths = @mapping.field_lengths(record)
+        fields = record.fields.reject { lengths.value?(it.name) }
+        values = fields.map do |field|
           item = "#{access}#{field.name}"
-          if field.type.array?
-            len = field.name == lengths&.first ? "#{access}#{lengths.last}" : field.type.length
-            array = "#{var}_#{field.name}"
-            body << "VALUE #{array} = rb_ary_new_capa((long)#{len});"
-            body << "for (size_t j = 0; j < #{len}; j++) {"
-            body << "  rb_ary_push(#{array}, #{scalar(field.type.target, "#{item}[j]")});"
-            body << '}'
-            expr = "rb_obj_freeze(#{array})"
-          else
-            expr = scalar(field.type, item)
+          len = lengths[field.name] ? "#{access}#{lengths[field.name]}" : field.type.length
+          key = opts.fetch(:rename, {}).fetch(field.name, field.name)
+          expr = if len
+                   sequence_field(body, field, item, len, "#{var}_#{field.name}", opts, context, [*parents, type.name])
+                 elsif field.type.pointer?
+                   raise CApi::Unsupported, "no length for #{type.name}.#{field.name}"
+                 elsif (read = @results["const #{field.type.name}*"])
+                   freeze_result("#{read}(&#{item})")
+                 else
+                   result(body, field.type, item, context:, parents: [*parents, type.name])
+                 end
+          local = "#{var}_field#{body.size}"
+          if opts[:tuple] || expr.size > 54
+            body << "VALUE #{local} = #{expr};"
+            expr = local
           end
-          body << %(rb_hash_aset(#{var}_hash, ID2SYM(rb_intern("#{field.name}")), #{expr});)
+          body << %(rb_hash_aset(#{var}_hash, ID2SYM(rb_intern("#{key}")), #{expr});) unless opts[:tuple]
+          expr
         end
+        return "rb_obj_freeze(rb_ary_new_from_args(#{values.size}, #{values.join(', ')}))" if opts[:tuple]
+
         "rb_obj_freeze(#{var}_hash)"
       end
 
-      def scalar(type, value)
-        convert = @results[c_type(type)] || ('INT2NUM' if @mapping.headers.enum(type.name))
-        raise CApi::Unsupported, "no field conversion for #{type}" unless convert && !type.pointer?
+      def sequence_field(body, field, item, len, var, opts, context, parents)
+        type = field.type
+        if type.pointer? && type.name == 'uint8_t'
+          if (helper = opts.fetch(:bytes, {})[field.name])
+            raise CApi::Unsupported, "missing owner for #{field.name}" unless context
 
-        "#{convert}(#{value})"
+            return "rb_obj_freeze(#{helper}(#{context}, #{item}, #{len}))"
+          end
+          return "rb_obj_freeze(rb_str_new((const char*)#{item}, (long)#{len}))"
+        end
+        return freeze_result("#{@arrays[type.name]}(#{item}, #{len})") if @arrays.key?(type.name)
+
+        array_result(body, CApi::Headers.type(type.name), item, len, var, context:, parents:)
       end
     end
   end
