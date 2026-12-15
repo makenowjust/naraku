@@ -40,8 +40,9 @@
 
 #define MIN_STATES 16
 
-// A watched search gives up once it has read after a match in a state that
-// overreads this many times as far as from where it began to the match.
+// With `give_up_on_overread`, a search gives up once it has read after a match
+// in a state that overreads this many times as far as from where it began to
+// the match.
 #define OVERREAD_FACTOR 16
 
 // A DFA stops skipping by the prefilter if the skips are short on average:
@@ -1156,7 +1157,7 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t* end,
   bool* fits,
   bool stateless,
-  bool watch
+  bool give_up_on_overread
 ) {
   const ink_program_body_t* prog = d->prog;
   const uint8_t* str = x->str;
@@ -1222,7 +1223,7 @@ NARAKU_INLINE nk_error_t forward_by(
     }
     // A transition not made yet has the bits of the special ones.
     size_t stop = fast_end < stop_at ? fast_end : stop_at;
-    if (watch && give_up_at < stop) {
+    if (give_up_on_overread && give_up_at < stop) {
       stop = give_up_at;
     }
     while (pos < stop && str[pos] < 0x80) {
@@ -1235,7 +1236,7 @@ NARAKU_INLINE nk_error_t forward_by(
         if (first) {
           return NK_SUCCESS;
         }
-        if (watch) {
+        if (give_up_on_overread) {
           give_up_at = (d->states[t >> d->shift].ctx & CTX_OVERREADS) != 0
                          ? pos + 1 + OVERREAD_FACTOR * (pos - start + 1)
                          : SIZE_MAX;
@@ -1248,7 +1249,7 @@ NARAKU_INLINE nk_error_t forward_by(
       cur = t & ~T_MATCHED;
       pos++;
     }
-    if (watch && pos >= give_up_at) {
+    if (give_up_on_overread && pos >= give_up_at) {
       x->overread = true;
       *fits = false;
       return NK_SUCCESS;
@@ -1272,7 +1273,7 @@ NARAKU_INLINE nk_error_t forward_by(
     }
     if ((t & T_MATCHED) != 0) {
       *end = pos;
-      if (watch) {
+      if (give_up_on_overread) {
         give_up_at = (d->states[t >> d->shift].ctx & CTX_OVERREADS) != 0
                        ? pos + clen + OVERREAD_FACTOR * (pos - start + 1)
                        : SIZE_MAX;
@@ -1347,7 +1348,8 @@ forward_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool f
   return forward_by(d, x, start, root, first, end, fits, true, false);
 }
 
-static nk_error_t forward_watched(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+static nk_error_t
+forward_giving_up_on_overread(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return d->frozen ? forward_by(d, x, start, root, false, end, fits, true, true)
                    : forward_by(d, x, start, root, false, end, fits, false, true);
 }
@@ -1495,7 +1497,7 @@ nk_error_t ink_dfa_search(
   size_t begin_of_matching,
   bool anchored,
   bool exists,
-  bool watch,
+  bool give_up_on_overread,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
@@ -1512,14 +1514,14 @@ nk_error_t ink_dfa_search(
   if (err != NK_SUCCESS || !usable) {
     return err;
   }
-  watch = watch && !exists && fwd->overreads != NULL;
+  give_up_on_overread = give_up_on_overread && !exists && fwd->overreads != NULL;
   bool fits;
   // A match at the first position is the leftmost one, and is found without
   // the backward search. Once none is there, the first positions are no
   // longer tried, so that a search does not read the string twice each time.
   if (!anchored && !exists && !work->no_match_at_first) {
-    if (watch) {
-      err = forward_watched(fwd, &x, start, prog->nfa.start, end, &fits);
+    if (give_up_on_overread) {
+      err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);
     } else {
       err = fwd->frozen ? forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits)
                         : forward(fwd, &x, start, prog->nfa.start, false, end, &fits);
@@ -1538,8 +1540,8 @@ nk_error_t ink_dfa_search(
   if (!anchored && last_start < len) {
     x.last_start = last_start;
   }
-  if (watch) {
-    err = forward_watched(fwd, &x, start, root, end, &fits);
+  if (give_up_on_overread) {
+    err = forward_giving_up_on_overread(fwd, &x, start, root, end, &fits);
   } else {
     err = fwd->frozen ? forward_stateless(fwd, &x, start, root, exists, end, &fits)
                       : forward(fwd, &x, start, root, exists, end, &fits);
