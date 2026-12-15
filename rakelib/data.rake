@@ -6,6 +6,12 @@ require 'open-uri'
 require 'tempfile'
 
 module Downloads
+  GITATTRIBUTES = [
+    { glob: '/data/mappings/**', attr: 'linguist-vendored -text' },
+    { glob: '/data/mappings/README.md', attr: '-linguist-vendored text' },
+    { glob: '/test/builds/onigmo_programs/*.tar.gz', attr: 'linguist-vendored binary' },
+  ].freeze
+
   module UCD
     FILES = %w[
       Blocks.txt

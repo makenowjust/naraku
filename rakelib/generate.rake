@@ -28,7 +28,29 @@ module GeneratedRules
 
   def api_doc_headers = api_doc_inputs.map { it.delete_prefix('include/') }
 
+  API_DOC_DIR = 'docs/api'
+  C_API_DOC_DIR = "#{API_DOC_DIR}/c".freeze
+  RUBY_API_DOC_DIR = "#{API_DOC_DIR}/ruby".freeze
+
   def line_directives? = ENV['LINE_DIRECTIVES'] == '1'
+
+  def generated_line(glob) = { glob:, attr: 'linguist-generated' }
+
+  def generated_dir_line(dir) = generated_line("/#{generated_source(dir, '**')}")
+
+  FUZZING_CORPUS_GITATTRIBUTES = [
+    { glob: '/verify/fuzz/corpus/**', attr: 'linguist-generated binary' },
+  ].freeze
+
+  def gitattributes_line(target, rule)
+    line = rule.fetch(:gitattributes) { generated_line("/#{target}") }
+    glob = line[:glob]
+    unless glob.start_with?('/') && File.fnmatch(glob.delete_prefix('/'), target, File::FNM_DOTMATCH)
+      raise "the glob of the line of .gitattributes of #{target} does not match it: #{glob}"
+    end
+
+    line
+  end
 
   def build
     load_generators
@@ -46,28 +68,35 @@ module GeneratedRules
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
+    encoding_line = generated_dir_line('src/encoding')
+    charset_line = generated_dir_line('src/encoding/charset')
+    compiler_line = generated_dir_line('src/compiler')
+    prism_line = generated_dir_line('src/prism')
+    onigmo_line = generated_dir_line('src/onigmo')
+    c_api_doc_line = generated_line("/#{C_API_DOC_DIR}/**")
+    ruby_api_doc_line = generated_line("/#{RUBY_API_DOC_DIR}/**")
 
     rules = {
       'include/naraku/prop_names.h' => {
         generator: g::UnicodeTables.method(:prop_names_header), args: [UNICODE_VERSION], inputs: unicode
       },
       generated_source('src/encoding', 'name2prop.h') => {
-        generator: g::UnicodeTables.method(:prop_names), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::UnicodeTables.method(:prop_names), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       generated_source('src/encoding', 'char_names_unicode.h') => {
-        generator: g::CharNameTable.method(:generate), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::CharNameTable.method(:generate), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       generated_source('src/encoding', 'char_names_ascii.h') => {
-        generator: g::CharNameTable.method(:generate_ascii), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::CharNameTable.method(:generate_ascii), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       generated_source('src/encoding', 'string_props_unicode.h') => {
-        generator: g::UnicodeTables.method(:string_props), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::UnicodeTables.method(:string_props), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       generated_source('src/encoding', 'grapheme_unicode.h') => {
-        generator: g::UnicodeTables.method(:grapheme), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::UnicodeTables.method(:grapheme), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       generated_source('src/encoding', 'normalization_unicode.h') => {
-        generator: g::NormalizationTables.method(:generate), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::NormalizationTables.method(:generate), args: [UNICODE_VERSION], inputs: unicode, gitattributes: encoding_line
       },
       'test/cases/normalization_test.txt' => {
         generator: g::TestData.method(:normalization_test), args: [UNICODE_VERSION], inputs: unicode
@@ -82,16 +111,16 @@ module GeneratedRules
         generator: g::TestData.method(:grapheme_breaks), args: [UNICODE_VERSION], inputs: unicode
       },
       generated_source('src/encoding/charset', 'char_prop_range_unicode.h') => {
-        generator: g::UnicodeTables.method(:char_prop_ranges), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::UnicodeTables.method(:char_prop_ranges), args: [UNICODE_VERSION], inputs: unicode, gitattributes: charset_line
       },
       generated_source('src/encoding/charset', 'ctype_unicode.h') => {
-        generator: g::UnicodeTables.method(:ctype), args: [UNICODE_VERSION], inputs: unicode
+        generator: g::UnicodeTables.method(:ctype), args: [UNICODE_VERSION], inputs: unicode, gitattributes: charset_line
       },
       generated_source('src/encoding/charset', 'case_map_unicode.h') => {
-        generator: g::CaseMapTables.method(:case_maps), args: [UNICODE_VERSION], inputs: [*unicode, *encodings]
+        generator: g::CaseMapTables.method(:case_maps), args: [UNICODE_VERSION], inputs: [*unicode, *encodings], gitattributes: charset_line
       },
       generated_source('src/encoding', 'case_info_unicode.h') => {
-        generator: g::CaseMapTables.method(:case_info_lookup), args: [UNICODE_VERSION], inputs: [*unicode, *encodings]
+        generator: g::CaseMapTables.method(:case_info_lookup), args: [UNICODE_VERSION], inputs: [*unicode, *encodings], gitattributes: encoding_line
       },
       'include/naraku/unicode_versions.h' => {
         generator: g::UnicodeTables.method(:unicode_versions_header), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
@@ -99,7 +128,7 @@ module GeneratedRules
       },
       generated_source('src/encoding/charset', 'upper_or_title_unicode.h') => {
         generator: g::UnicodeTables.method(:upper_or_title), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
-        inputs: unicode_versions
+        inputs: unicode_versions, gitattributes: charset_line
       },
       'include/naraku/internal/insns.h' => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
@@ -110,7 +139,7 @@ module GeneratedRules
       **(translated - [CompilerTranslation::RUNTIME]).to_h do |path|
         [CompilerTranslation.source(path),
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
-           inputs: [*kikyo, *translated], group: 'compiler' }]
+           inputs: [*kikyo, *translated], group: 'compiler', gitattributes: compiler_line }]
       end,
       CompilerTranslation::UNITY => {
         generator: g::CompilerC.method(:unity), args: [CompilerTranslation::UNITY, CompilerTranslation::PARTS],
@@ -122,17 +151,17 @@ module GeneratedRules
       **%w[minimal others].to_h do |group|
         [
           generated_source('src/prism', "prism_encodings_#{group}.h"),
-          { generator: g::Encodings.method(:prism_encodings), args: [group], inputs: encodings },
+          { generator: g::Encodings.method(:prism_encodings), args: [group], inputs: encodings, gitattributes: prism_line },
         ]
       end,
       **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), compat_rules|
         {
-          charset_source(symbol.delete_prefix('ink_charset_')) => :compat_charset,
-          constant_start_source(symbol) => :prism_constant_start,
-          case_maps_source(symbol.delete_prefix('ink_charset_')) => :compat_case_maps,
-        }.each do |target, generator|
+          charset_source(symbol.delete_prefix('ink_charset_')) => [:compat_charset, charset_line],
+          constant_start_source(symbol) => [:prism_constant_start, prism_line],
+          case_maps_source(symbol.delete_prefix('ink_charset_')) => [:compat_case_maps, charset_line],
+        }.each do |target, (generator, line)|
           compat_rules[target] = { generator: g::Charsets.method(generator), args: [UNICODE_VERSION, name, symbol, scheme],
-                                   inputs: compat, group: "compat #{name}" }
+                                   inputs: compat, group: "compat #{name}", gitattributes: line }
         end
       end,
       **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
@@ -140,15 +169,17 @@ module GeneratedRules
           charset_source(symbol.delete_prefix('ink_charset_')),
           # It checks the case of the codes of the compat charsets of its encodings.
           { generator: g::ConsistentCharset.method(:generate), args: [UNICODE_VERSION, name, symbol, scheme],
-            inputs: [*compat, charsets, *encodings] },
+            inputs: [*compat, charsets, *encodings], gitattributes: charset_line },
         ]
       end,
       **ENCODINGS.keys.to_h do |name|
-        [encoding_source(name), { generator: g::Encodings.method(:encoding), args: [name], inputs: encodings, group: 'encodings' }]
+        [encoding_source(name),
+         { generator: g::Encodings.method(:encoding), args: [name], inputs: encodings, group: 'encodings', gitattributes: encoding_line }]
       end,
       **ENCODINGS.keys.to_h do |name|
         [onigmo_encoding_source(name),
-         { generator: g::Encodings.method(:onigmo_structure), args: [name], inputs: encodings, group: 'encodings' }]
+         { generator: g::Encodings.method(:onigmo_structure), args: [name], inputs: encodings, group: 'encodings',
+           gitattributes: onigmo_line }]
       end,
       'include/naraku/internal/onigmo_encodings.h' => {
         generator: g::Encodings.method(:onigmo_declarations), args: [], inputs: encodings, group: 'encodings'
@@ -157,23 +188,25 @@ module GeneratedRules
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
       **api_doc_headers.to_h do |name|
-        ["docs/api/c/#{name.delete_suffix('.h')}.md",
-         { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc' }]
+        ["#{C_API_DOC_DIR}/#{name.delete_suffix('.h')}.md",
+         { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc', gitattributes: c_api_doc_line }]
       end,
-      'docs/api/c/README.md' => {
-        generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
+      "#{C_API_DOC_DIR}/README.md" => {
+        generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc', gitattributes: c_api_doc_line
       },
       **g::RubyApiDoc.namespace_paths.to_h do |path|
-        ["docs/api/#{g::RubyApiDoc.page_path(path)}",
-         { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc' }]
+        ["#{API_DOC_DIR}/#{g::RubyApiDoc.page_path(path)}",
+         { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc',
+           gitattributes: ruby_api_doc_line }]
       end,
-      'docs/api/ruby/README.md' => {
-        generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc'
+      "#{RUBY_API_DOC_DIR}/README.md" => {
+        generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc',
+        gitattributes: ruby_api_doc_line
       },
     }
     charset_files = rules.keys.grep(%r{/generated/charset_}).sort
     sources = [*FileList['src/**/*.c'], *rules.keys.grep(%r{\Asrc/.*\.c\z})].uniq.sort
-    rules.merge(
+    rules = rules.merge(
       'include/naraku/unfold_limit.h' => {
         generator: g::Charsets.method(:unfold_limit), args: [UNICODE_VERSION, *charset_files],
         inputs: [*unicode, *charset_files]
@@ -183,8 +216,14 @@ module GeneratedRules
       },
       'sources.mk' => {
         generator: g::Encodings.method(:sources), args: [], inputs: [*encodings, *sources]
+      },
+      '.gitattributes' => {
+        generator: g::GitAttributes.method(:generate), inputs: []
       }
     )
+    lines = rules.map { |target, rule| gitattributes_line(target, rule) }
+    rules['.gitattributes'][:args] = [[*lines, *Downloads::GITATTRIBUTES, *FUZZING_CORPUS_GITATTRIBUTES].uniq]
+    rules
   end
 
   def jobs
