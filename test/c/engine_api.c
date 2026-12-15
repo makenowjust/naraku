@@ -1650,6 +1650,147 @@ static void test_search_backward(const void* arg) {
 
 typedef struct {
   const char* source;
+  const char* str;
+  size_t start;
+  size_t last_start;
+  size_t begin;
+  size_t end;
+} span_case_t;
+
+static void check_span(const span_case_t* c, bool backward, bool complete, nk_encoding_cache_t* cache) {
+  nk_program_t* program = compile(c->source, nk_pattern_options_default(), cache);
+  if (program == NULL) {
+    return;
+  }
+  if (complete) {
+    nk_program_complete(program);
+  }
+  const char* name = backward ? "nk_search_backward_in_span" : "nk_search_in_span";
+  const ink_engine_t engines[] = {INK_ENGINE_AUTO, INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
+  const uint8_t* str = (const uint8_t*)c->str;
+  size_t len = strlen(c->str);
+  for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = c->begin == NO_MATCH;
+    nk_match_state_t state = {0};
+    ink_match_state_set_engine(&state, engines[e]);
+    nk_error_t err =
+      backward
+        ? nk_search_backward_in_span(program, NULL, &state, cache, str, len, c->start, c->last_start, &match, &matched)
+        : nk_search_in_span(program, NULL, &state, cache, str, len, c->start, c->last_start, &match, &matched);
+    nk_match_state_destroy(&state);
+    CHECK_EQ(err, NK_SUCCESS, "%s of /%s/", name, c->source);
+    if (c->begin == NO_MATCH) {
+      CHECK(
+        !matched,
+        "%s of /%s/ in \"%s\" from %zu to %zu (engine %zu, complete %d): no match",
+        name,
+        c->source,
+        c->str,
+        c->start,
+        c->last_start,
+        e,
+        complete
+      );
+    } else {
+      CHECK(
+        matched && captures[0] == c->begin && captures[1] == c->end,
+        "%s of /%s/ in \"%s\" from %zu to %zu (engine %zu, complete %d): (%zu, %zu)",
+        name,
+        c->source,
+        c->str,
+        c->start,
+        c->last_start,
+        e,
+        complete,
+        c->begin,
+        c->end
+      );
+    }
+  }
+  nk_program_free(program);
+}
+
+static void test_search_in_span(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const span_case_t cases[] = {
+    {"ab+c", "xabbcxabc", 0, 3, 1, 5},
+    {"ab+c", "xabbcxabc", 2, 6, 6, 9},
+    {"ab+c", "abxabbc", 0, 1, NO_MATCH, NO_MATCH},
+    {"ab+c", "abxabbc", 0, 2, NO_MATCH, NO_MATCH},
+    {"ab+c", "abxabbc", 0, 3, 3, 7},
+    {"aab", "aaab", 0, 0, NO_MATCH, NO_MATCH},
+    {"aab", "aaab", 0, 1, 1, 4},
+    {"c", "abc", 0, 1, NO_MATCH, NO_MATCH},
+    {"(\\w)\\1x", "aabbx", 0, 1, NO_MATCH, NO_MATCH},
+    {"(\\w)\\1x", "aabbx", 0, 2, 2, 5},
+    {"(.)\\1\\1", "abbccc", 0, 2, NO_MATCH, NO_MATCH},
+    {"(.)\\1\\1", "abbbcccc", 0, 1, 1, 4},
+    {"ab+c", "xabbbbc", 0, 1, 1, 7},
+    {"x+y", "xxxxy", 0, 0, 0, 5},
+    {"a(?=b)", "xxab", 0, 2, 2, 3},
+    {"a(?=bc)", "abxabc", 0, 2, NO_MATCH, NO_MATCH},
+    {"a$", "aa", 0, 1, 1, 2},
+    {"a$", "aa", 0, 0, NO_MATCH, NO_MATCH},
+    {"a\\b", "aa a", 0, 1, 1, 2},
+    {"$", "ab", 0, 1, NO_MATCH, NO_MATCH},
+    {"$", "ab", 0, 2, 2, 2},
+    {"(?<=x)a", "xa", 1, 1, 1, 2},
+    {"ab+c", "xabbbbc", 1, 1, 1, 7},
+    {"b", "abc", 1, 1, 1, 2},
+    {"c", "abc", 1, 1, NO_MATCH, NO_MATCH},
+    {"x*", "abc", 3, 3, 3, 3},
+    {"a\\Kb", "xab", 0, 1, 2, 3},
+    {"c", "abc", 0, 9, 2, 3},
+    {"a", "aa", 1, 0, NO_MATCH, NO_MATCH},
+    {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 0, 2, NO_MATCH, NO_MATCH},
+    {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 0, 3, 3, 6},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_span(&cases[i], false, false, cache);
+    check_span(&cases[i], false, true, cache);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+static void test_search_backward_in_span(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const span_case_t cases[] = {
+    {"a", "abca", 4, 3, 3, 4},
+    {"a", "abca", 2, 1, NO_MATCH, NO_MATCH},
+    {"a", "abca", 2, 0, 0, 1},
+    {"a", "abca", 9, 3, 3, 4},
+    {"[ab]+c", "acxxbbc", 7, 4, 5, 7},
+    {"[ab]+c", "acxxbbc", 7, 6, NO_MATCH, NO_MATCH},
+    {"ab", "abxxxxxab", 9, 2, 7, 9},
+    {"ab", "abxxxxxab", 9, 8, NO_MATCH, NO_MATCH},
+    {"ab+c", "xabbbc", 1, 0, 1, 6},
+    {"ab+c", "xabbbc", 1, 1, 1, 6},
+    {"(?<=x)a", "xaa", 2, 1, 1, 2},
+    {"a(?=b)", "abab", 3, 1, 2, 3},
+    {"a$", "aa", 1, 1, 1, 2},
+    {"b", "abc", 1, 1, 1, 2},
+    {"a", "abc", 1, 1, NO_MATCH, NO_MATCH},
+    {"a", "aa", 0, 1, NO_MATCH, NO_MATCH},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_span(&cases[i], true, false, cache);
+    check_span(&cases[i], true, true, cache);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+typedef struct {
+  const char* source;
   bool fast_compile;
   ink_engine_t engine;
   matching_kind_t kind;
@@ -1781,5 +1922,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/matching_encodings", test_matching_encodings, NULL);
   add("engine_api/group_names", test_group_names, NULL);
   add("engine_api/search_backward", test_search_backward, NULL);
+  add("engine_api/search_in_span", test_search_in_span, NULL);
+  add("engine_api/search_backward_in_span", test_search_backward_in_span, NULL);
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
 }

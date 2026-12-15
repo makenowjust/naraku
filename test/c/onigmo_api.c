@@ -73,6 +73,32 @@ static void test_search(const void* arg) {
   onig_region_free(region, 1);
   onig_free(reg);
 
+  reg = new_regex("ab+c", ONIG_OPTION_NONE);
+  if (reg != NULL) {
+    region = onig_region_new();
+    CHECK_EQ(search(reg, "xabbbc", 0, 1, region), 1, "a match past the range");
+    const OnigPosition past[] = {1, 6};
+    CHECK(region_is(region, 1, past), "the region of a match past the range");
+    CHECK_EQ(search(reg, "abxabbc", 0, 2, NULL), ONIG_MISMATCH, "a match only after the range");
+    CHECK_EQ(search(reg, "abxabbc", 0, 3, NULL), 3, "a match at the end of a narrow range");
+    CHECK_EQ(search(reg, "abcxabbc", 8, 4, region), 4, "a backward search to a narrow range");
+    const OnigPosition back[] = {4, 8};
+    CHECK(region_is(region, 1, back), "the region of a backward search to a narrow range");
+    CHECK_EQ(search(reg, "abcxabbc", 8, 5, NULL), ONIG_MISMATCH, "a backward match only before the range");
+    CHECK_EQ(search(reg, "xabbbc", 2, 1, NULL), 1, "a backward match past the start");
+    onig_region_free(region, 1);
+    onig_free(reg);
+  }
+
+  reg = new_regex("a(?=b)", ONIG_OPTION_NONE);
+  if (reg != NULL) {
+    CHECK_EQ(search(reg, "xab", 0, 1, NULL), 1, "a lookahead past the range");
+    CHECK_EQ(search(reg, "xab", 0, 0, NULL), ONIG_MISMATCH, "a lookahead out of the range");
+    CHECK_EQ(search(reg, "abab", 3, 1, NULL), 2, "a backward search with a lookahead");
+    CHECK_EQ(search(reg, "abxa", 3, 1, NULL), ONIG_MISMATCH, "a backward lookahead out of the range");
+    onig_free(reg);
+  }
+
   reg = new_regex("\\Ga", ONIG_OPTION_NONE);
   if (reg != NULL) {
     CHECK_EQ(search(reg, "ba", 1, 2, NULL), 1, "\\G at the start");

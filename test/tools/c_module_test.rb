@@ -35,7 +35,7 @@ class CModuleTest < Minitest::Test
       nk_node_free
     ],
     'not bound yet: the API in Ruby does not use it' => %w[
-      nk_prism_encoding_starts_constant nk_prism_error_message
+      nk_prism_encoding_starts_constant nk_prism_error_message nk_search_in_span nk_search_backward_in_span
     ],
   }.freeze
 

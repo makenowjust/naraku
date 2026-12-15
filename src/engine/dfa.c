@@ -458,6 +458,8 @@ typedef struct {
   ink_dfa_work_t* work;
   size_t states_left;
   size_t begin_of_matching;
+  // `SIZE_MAX` for no bound.
+  size_t last_start;
   ink_prefilter_cursor_t cursor;
   size_t range;
   size_t cleared_at;
@@ -555,6 +557,34 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   return find_again(d, x, read, st.ctx, saved, st.len, row, fits);
 }
 
+static nk_error_t end_tries(ink_dfa_t* d, search_t* x, size_t read, uint32_t* row, bool* fits, bool stateless) {
+  ink_dfa_state_t st = d->states[*row >> d->shift];
+  nk_error_t err = reserve_work(x->work, d->num_nfa_states, fits);
+  if (err != NK_SUCCESS || !*fits) {
+    return err;
+  }
+  uint32_t loop = nfa_of(d)->search_start;
+  uint32_t* list = x->work->scratch->saved;
+  size_t n = 0;
+  for (size_t i = 0; i < st.len; i++) {
+    uint32_t s = d->pool[st.at + i];
+    if (s != loop) {
+      list[n++] = s;
+    }
+  }
+  if (n == st.len) {
+    return NK_SUCCESS;
+  }
+  if (!stateless) {
+    return find_again(d, x, read, st.ctx, list, n, row, fits);
+  }
+  uint32_t index = DEAD;
+  size_t at;
+  *fits = n == 0 || find(d, st.ctx, list, n, hash_of(st.ctx, list, n), &at, &index);
+  *row = index << d->shift;
+  return NK_SUCCESS;
+}
+
 // ============================================================================
 //
 // The transitions
@@ -623,6 +653,7 @@ static inline void begin_reading(
   x->work = work;
   x->states_left = INK_INTERRUPT_POINT_DFA_BYTES;
   x->begin_of_matching = begin_of_matching;
+  x->last_start = SIZE_MAX;
   x->cursor.low = 0;
   x->cursor.last = 0;
   x->cursor.needle_from = 0;
@@ -951,17 +982,29 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t fast_end = x->ascii && len > 0 ? len - 1 : 0;
   size_t pos = start;
   size_t interrupt_at = next_interrupt_point(x, pos);
+  size_t last_start = x->last_start;
+  size_t stop_at = interrupt_at < last_start ? interrupt_at : last_start;
   for (;;) {
-    if (pos >= interrupt_at) {
-      err = stateless ? ink_interrupt_point(x->interrupt_point) : interrupt(d, x, pos - start, &cur, fits);
-      if (err != NK_SUCCESS || !*fits) {
-        return err;
+    if (pos >= stop_at) {
+      if (pos >= interrupt_at) {
+        err = stateless ? ink_interrupt_point(x->interrupt_point) : interrupt(d, x, pos - start, &cur, fits);
+        if (err != NK_SUCCESS || !*fits) {
+          return err;
+        }
+        trans = d->trans;
+        interrupt_at = next_interrupt_point(x, pos);
       }
-      trans = d->trans;
-      interrupt_at = next_interrupt_point(x, pos);
+      if (pos > last_start) {
+        if ((err = end_tries(d, x, pos - start, &cur, fits, stateless)) != NK_SUCCESS || !*fits || cur == DEAD) {
+          return err;
+        }
+        trans = d->trans;
+        last_start = SIZE_MAX;
+      }
+      stop_at = interrupt_at < last_start ? interrupt_at : last_start;
     }
     // A transition not made yet has the bits of the special ones.
-    size_t stop = fast_end < interrupt_at ? fast_end : interrupt_at;
+    size_t stop = fast_end < stop_at ? fast_end : stop_at;
     while (pos < stop && str[pos] < 0x80) {
       uint32_t t = trans[cur + ascii_classes[str[pos]]];
       if ((t & T_SPECIAL) != 0) {
@@ -1204,6 +1247,7 @@ nk_error_t ink_dfa_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool anchored,
   bool exists,
@@ -1241,6 +1285,9 @@ nk_error_t ink_dfa_search(
     work->no_match_at_first = true;
   }
   uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
+  if (!anchored && last_start < len) {
+    x.last_start = last_start;
+  }
   err = fwd->frozen ? forward_stateless(fwd, &x, start, root, exists, end, &fits)
                     : forward(fwd, &x, start, root, exists, end, &fits);
   if (err != NK_SUCCESS || !fits) {
@@ -1336,6 +1383,7 @@ nk_error_t ink_dfa_last_begin(
   ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,
   size_t len,
+  size_t bound,
   size_t limit,
   size_t* found,
   ink_dfa_result_t* result
@@ -1355,7 +1403,7 @@ nk_error_t ink_dfa_last_begin(
     true,
     nfa->search_start,
     len,
-    0,
+    bound,
     limit,
     found,
     result

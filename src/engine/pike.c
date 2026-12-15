@@ -422,6 +422,7 @@ nk_error_t ink_pike_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool anchored,
   nk_match_t* match,
@@ -463,7 +464,7 @@ nk_error_t ink_pike_search(
   // The next try, `SIZE_MAX` for none; one before `pos` is yet to be found.
   size_t want = start;
   if (!anchored) {
-    if (!ink_prefilter_begin(prog, len, interrupt_point, &p.cursor)) {
+    if (!ink_prefilter_begin(prog, len, last_start, interrupt_point, &p.cursor)) {
       return NK_SUCCESS;
     }
     want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
