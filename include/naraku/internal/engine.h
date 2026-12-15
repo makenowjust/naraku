@@ -23,7 +23,6 @@
 #include <stdint.h>
 
 typedef struct ink_program_body ink_program_body_t;
-typedef struct ink_match_state ink_match_state_t;
 
 typedef struct {
   uint32_t words[2];
@@ -826,21 +825,25 @@ const char* ink_nfa_op_name(size_t op);
 
 /**
  * `nk_search` with `\G` at `begin_of_matching`, on the unchanged string of the
- * last search by `state`, which may keep the memo table.
+ * last search by `state` with `prog`, which may keep the memo table.
  */
 nk_error_t ink_search_again(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
-  nk_encoding_cache_t* cache,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin_of_matching,
   nk_match_t* match,
-  bool* matched
+  bool* out_matched
 );
 
 /** `nk_match_at` with `\G` at `begin_of_matching`. */
 nk_error_t ink_match_at(
+  const nk_program_t* prog,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,

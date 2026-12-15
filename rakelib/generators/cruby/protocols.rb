@@ -139,12 +139,19 @@ module Generators
           lines.line("size_t offset = #{conversion};")
           args[key] = 'offset'
         end
+        if params.include?('begin_of_matching')
+          lines.line('size_t begin = NUM2SIZET(begin_of_matching);')
+          args['begin_of_matching'] = 'begin'
+        end
         lines.line('naraku_c_matching_t m;')
+        lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'
         lines.line("naraku_c_matching_begin(&m, program, settings, state, encoding_cache, str, #{params.include?('match')});")
         call(lines, fn, 'err', args)
         lines.line('ALLOCV_END(buf);') if params.include?('previous')
         lines.line('MATCHING_GC_GUARD();')
-        lines.line('return naraku_c_freeze_value(naraku_c_matching_end(&m, err));')
+        result = 'naraku_c_matching_end(&m, err)'
+        result = "naraku_c_freeze_value(#{result})" unless fn.name == 'ink_search_again'
+        lines.line("return #{result};")
       end
 
       def parse(fn, lines)

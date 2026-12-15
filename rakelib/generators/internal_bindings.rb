@@ -35,7 +35,7 @@ module Generators
       },
       'engine' => {
         'pattern_new' => 4, 'program_new' => 3, 'program_t' => 1,
-        'program_upgrade' => 2, 'insn_code' => 1, 'search_again' => 7
+        'program_upgrade' => 2
       },
       'internal' => { 'peek_table' => 2 },
     }.freeze
@@ -55,7 +55,7 @@ module Generators
       @emitter ||= Kikyo::CRuby.new(
         mapping,
         inputs: {
-          %w[size_t op] => 'opcode_of',
+          %w[size_t op] => 'opcode_of', 'ink_opcode_t' => 'opcode_from_symbol',
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_encoding_cache_t *' => 'naraku_c_encoding_cache_get',
           'nk_charset_mode_t' => 'naraku_c_charset_mode', 'nk_case_fold_t' => 'naraku_c_case_fold_get',
           'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
@@ -80,9 +80,9 @@ module Generators
         direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
         exported = compiler(out, methods)
       when 'engine'
-        direct(out, methods, %w[insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
+        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
-                                match_state_absence_reads match_state_engines_used])
+                                match_state_absence_reads match_state_engines_used search_again])
         instruction_names(out, methods)
       when 'internal'
         direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet])
@@ -97,8 +97,11 @@ module Generators
     end
 
     def direct(out, methods, names)
+      protocols = CRuby::Protocols.new(headers)
       names.each do |name|
-        methods[name] = emitter.function(out, "ink_#{name}", wrapper: "c_internal_#{name}")
+        fn = headers.functions.fetch("ink_#{name}")
+        protocol, arguments = protocols.binding_for(fn)
+        methods[name] = emitter.function(out, fn.name, wrapper: "c_internal_#{name}", arguments:, &protocol)
         out.puts
       end
     end

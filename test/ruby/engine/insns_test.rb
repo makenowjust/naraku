@@ -3,6 +3,13 @@
 require_relative '../test_helper'
 
 class EngineInsnsTest < Minitest::Test
+  def test_instruction_codes
+    Naraku::Internal.insn_count.times do |code|
+      assert_equal code, Naraku::Internal.insn_code(Naraku::Internal.insn_name(code).to_sym)
+    end
+    assert_raises(ArgumentError) { Naraku::Internal.insn_code(:unknown_opcode) }
+  end
+
   def test_units_of_the_lowering
     Naraku::Program::INSNS.each do |name, _, units|
       assert_equal units, Naraku::Compiler::Lowering.units(name.to_sym), name

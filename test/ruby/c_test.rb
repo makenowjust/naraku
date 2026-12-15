@@ -1128,6 +1128,20 @@ class CTest < Minitest::Test
                  C.search_backward(program, nil, C::MatchState.allocate, cache, 'aab', 2)
   end
 
+  def test_search_again
+    cache = C.encoding_cache_new
+    program = new_program('\Ga', cache)
+    state = C::MatchState.allocate
+    str = 'aa'
+    assert C.search(program, nil, state, cache, str, 0).last
+    refute Naraku::Internal.search_again(program, nil, state, cache, str, 1, 0).last
+    match, matched = Naraku::Internal.search_again(program, nil, state, cache, str, 1, 1)
+    assert matched
+    assert_equal [1, 2], match[:captures]
+    assert_raises(TypeError) { Naraku::Internal.search_again(program, nil, state, nil, str, 1, 1) }
+    assert_raises(ArgumentError) { Naraku::Internal.search_again(program, nil, state, cache, str, 3, 1) }
+  end
+
   def test_search_exists
     cache = C.encoding_cache_new
     program = new_program('(a)(b)?', cache)

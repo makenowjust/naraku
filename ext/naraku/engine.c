@@ -684,11 +684,11 @@ static size_t opcode_of(VALUE op) {
   return n;
 }
 
-static VALUE c_internal_insn_code(VALUE self, VALUE op) {
+static ink_opcode_t opcode_from_symbol(VALUE op) {
   const char* name = rb_id2name(SYM2ID(op));
   for (size_t code = 0; code < ink_insn_count(); code++) {
     if (strcmp(ink_insn_name(code), name) == 0) {
-      return SIZET2NUM(code);
+      return (ink_opcode_t)code;
     }
   }
   rb_raise(rb_eArgError, "unknown opcode: %s", name);
@@ -792,28 +792,6 @@ size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures) {
     captures[i] = NUM2SIZET(RARRAY_AREF(values, (long)i));
   }
   return NUM2SIZET(NARAKU_C_FIELD(hash, "tried_at"));
-}
-
-static VALUE c_internal_search_again(
-  VALUE self,
-  VALUE program,
-  VALUE settings,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  VALUE start,
-  VALUE begin_of_matching
-) {
-  StringValue(str);
-  size_t pos = naraku_c_position(str, start);
-  size_t begin = NUM2SIZET(begin_of_matching);
-  naraku_c_matching_t m;
-  naraku_c_encoding_cache_get(encoding_cache);
-  naraku_c_matching_begin(&m, program, settings, state, encoding_cache, str, true);
-  nk_error_t err =
-    ink_search_again(m.prog, m.settings, m.state, m.cache, m.str, m.len, pos, begin, &m.match, &m.matched);
-  MATCHING_GC_GUARD();
-  return naraku_c_matching_end(&m, err);
 }
 
 // ============================================================================
