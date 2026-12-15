@@ -21,15 +21,6 @@ nk_program_t** naraku_internal_program_slot(VALUE program) {
   return slot;
 }
 
-void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
-  nk_program_t** slot = naraku_c_program_slot(program);
-  if (*slot != NULL) {
-    nk_program_free(prog);
-    rb_raise(rb_eArgError, "the program is already made");
-  }
-  *slot = prog;
-}
-
 static VALUE call_clock(VALUE arg) {
   naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)arg;
   data->now = NUM2ULL(rb_funcall(data->clock, rb_intern("call"), 0));

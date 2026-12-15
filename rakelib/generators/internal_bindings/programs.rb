@@ -32,6 +32,7 @@ module Generators
 
       def compiler(out, methods)
         compile_options(out)
+        bind(out, methods, 'onepass_program', function: 'ink_onepass_program_of_walk')
         bind(out, methods, 'program_of')
         bind(out, methods, 'program_of_lowering', protocol: :lowered)
         bind(out, methods, 'program_of_tree_lowering', protocol: :lowered)
@@ -43,30 +44,70 @@ module Generators
         fn = @headers.functions.fetch(function)
         arguments = fn.params.filter_map do |param|
           case param.name
-          when 'prog', 'out', 'out_prog' then 'program'
-          when 'compiler', 'source_len', /^out_/ then nil
+          when 'prog', 'out', 'out_prog', 'out_program' then 'program'
+          when 'compiler', 'source_len', 'block', 'block_size', 'bound', /^out_/ then nil
           else param.name
           end
         end
-        if fn.params.first.name == 'compiler'
-          body = "c_internal_#{name}_body"
-          lines = Kikyo::CCode::Lines.new
-          lines.line("static VALUE #{body}(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {")
-          lines.indented do
-            arguments.each_with_index { |arg, i| lines.line("VALUE #{arg} = args[#{i}];") }
-            send(protocol, fn, lines)
-          end
-          lines.line('}')
-          out.puts lines.to_s, ''
-          callback = lambda do |_, wrapper|
-            wrapper.line("const VALUE values[] = {#{arguments.join(', ')}};")
-            wrapper.line("return run_export(#{body}, values);")
-          end
-        else
-          callback = method(protocol)
-        end
+        callback = if name == 'onepass_program' || fn.params.first.name == 'compiler'
+                     scoped_callback(out, name, fn, arguments, protocol)
+                   else
+                     method(protocol)
+                   end
         methods[name] = @emitter.function(out, function, wrapper: "c_internal_#{name}", arguments:, &callback)
         out.puts
+      end
+
+      def scoped_callback(out, name, fn, arguments, protocol)
+        onepass = name == 'onepass_program'
+        body = "c_internal_#{name}_body"
+        params = onepass ? 'VALUE arg' : 'ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args'
+        lines = Kikyo::CCode::Lines.new
+        lines.line("static VALUE #{body}(#{params}) {")
+        lines.indented do
+          if onepass
+            lines.line('onepass_input_t* input = (onepass_input_t*)arg;')
+            lines.line('const VALUE* args = input->args;')
+          end
+          arguments.each_with_index { |arg, i| lines.line("VALUE #{arg} = args[#{i}];") }
+          send(protocol, fn, lines)
+        end
+        lines.line('}')
+        out.puts lines.to_s, ''
+        lambda do |_, wrapper|
+          wrapper.line("const VALUE values[] = {#{arguments.join(', ')}};")
+          if onepass
+            wrapper.line('onepass_input_t input = {.args = values};')
+            wrapper.line("return rb_ensure(#{body}, (VALUE)&input, free_onepass_block, (VALUE)&input);")
+          else
+            wrapper.line("return run_export(#{body}, values);")
+          end
+        end
+      end
+
+      def onepass_program(fn, lines)
+        compile_inputs(lines)
+        %w[counts facts].each do |key|
+          type = "ink_onepass_#{key}_t"
+          members = @headers.structs.fetch(type).fields.map(&:name)
+          lines.line(%(VALUE ruby_#{key} = field(walked, "#{key}");))
+          @emitter.object_input(lines, type, variable: key, source: "ruby_#{key}", field: 'field', members:) do |_, member, value|
+            "byte_set_from_ruby(#{value})" if member.name == 'ink_first_bytes_byte_set_t'
+          end
+        end
+        lines.line('ink_onepass_walked_t walk = {.counts = counts, .facts = facts};')
+        lines.line('VALUE keep = rb_ary_new();')
+        lines.line('ink_onepass_parts_t data = onepass_parts_from_ruby(input, encoding, parts, counts, keep);')
+        lines.line('const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);')
+        lines.line('nk_program_t** slot = naraku_internal_program_slot(program);')
+        call(lines, fn, 'err', 'result' => 'parsed', 'enc' => 'encoding', 'options' => '&storage.options',
+                               'block' => 'input->block', 'block_size' => 'input->bound.size', 'bound' => '&input->bound',
+                               'parts' => '&data', 'walked' => 'walk', 'out_program' => 'slot')
+        lines.line('input->block = NULL;  // The callee takes ownership even on error.')
+        lines.line('RB_GC_GUARD(keep);')
+        lines.line('RB_GC_GUARD(result);')
+        lines.line('naraku_c_check_error(err);')
+        lines.line('return Qnil;')
       end
 
       def compile_options(out)

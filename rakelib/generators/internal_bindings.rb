@@ -31,14 +31,6 @@ module Generators
       'prefilter_of' => %w[prefilter_body calls enc encoding_cache],
     }.freeze
 
-    # Handwritten conversions for the compiler's intermediate representations
-    # and mutable objects. The compiler checks each callback's Ruby arity.
-    CUSTOM = {
-      'compiler' => { 'onepass_program' => 6 },
-      'engine' => {},
-      'internal' => {},
-    }.freeze
-
     def mapping
       @mapping ||= begin
         project = CompilerTranslation::PROJECT
@@ -74,13 +66,12 @@ module Generators
 
     def emit(out, group)
       out.puts "// #{GeneratedFiles.notice(__FILE__)}", ''
-      methods = CUSTOM.fetch(group).dup
-      exported = {}
+      methods = {}
       case group
       when 'compiler'
         direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
         Programs.new(emitter, headers).compiler(out, methods)
-        exported = compiler(out, methods)
+        compiler(out, methods)
       when 'engine'
         direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa program_upgrade
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
@@ -90,6 +81,8 @@ module Generators
       when 'internal'
         direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
                                 encoding_cache_alphabet peek_table])
+      else
+        raise ArgumentError, "unknown binding group #{group}"
       end
       out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
                '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");', ''
@@ -98,7 +91,6 @@ module Generators
         out.puts
       end
       methods.sort.each do |name, arity|
-        headers.functions.fetch("ink_#{name}") unless name == 'program_t' || exported.key?(name)
         out.puts Kikyo::CRuby.registration('mInternal', name, "c_internal_#{name}", arity)
       end
       out.puts '}'
@@ -170,6 +162,7 @@ module Generators
       )
       methods.merge!(exported) { |name| raise "duplicate binding #{name}" }
       COMPILER_CALLS.each do |name, (body, *args)|
+        headers.functions.fetch("ink_#{name}")
         fields = []
         fields << '.encoding_cache = naraku_c_encoding_cache_get(encoding_cache)' if args.include?('encoding_cache')
         fields << ".args = {#{(args - ['encoding_cache']).join(', ')}}"
@@ -177,7 +170,6 @@ module Generators
         init = ['call_t call = {', *fields.map { "  #{it}," }, '};'] if init.size > 118
         wrapper(out, methods, name, args, *init, "return with_compiler(#{body}, &call);")
       end
-      exported
     end
 
     def wrapper(out, methods, name, args, *body)

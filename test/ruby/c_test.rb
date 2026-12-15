@@ -1039,6 +1039,23 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::Internal.program_t(C::Program.allocate) }
   end
 
+  def test_onepass_conversion_failure_leaves_program_uninitialized
+    onepass = Naraku::Compiler::Onepass
+    parts = onepass::Parts.new([{ words: [nil, 0] }], [], [], [], [], [], [], [], [])
+    counts = onepass::Counts.new(1, 0, 0, 0, 0, 0, 0)
+    walked = onepass::Walked.new(counts, onepass::Facts.new(0, false))
+    options = {
+      optimize: true, fast_compile: true, max_linear_memo_keys_per_char: 0, match_limits: nil,
+      match_options: nil, no_backtrack: false, must_be_memoizable: false
+    }
+    program = C::Program.allocate
+    parsed = parse
+    assert_raises(TypeError) { Naraku::Internal.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    parts.insns.clear
+    assert_raises(ArgumentError) { Naraku::Internal.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(ArgumentError) { Naraku::Internal.program_t(program) }
+  end
+
   def test_internal_program_upgrade
     cache = C.encoding_cache_new
     program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))

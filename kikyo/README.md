@@ -277,7 +277,14 @@ validation and the lifetime of the parser's copy of the pattern in C.
 [`rakelib/generators/internal_bindings.rb`](../rakelib/generators/internal_bindings.rb)
 selects internal operations used by the compiler and tests. Each generated
 `*_bindings.h` is included in its corresponding C file so it can use local
-conversion helpers. Specialized internal methods can supply a complete C callback.
+conversion helpers. The generator emits every Ruby entry point registered on
+`Naraku::Internal`. Use `@kikyo cext` for translated Ruby methods that can use
+the standard conversions. For constructors,
+[`Programs`](../rakelib/generators/internal_bindings/programs.rb) uses
+`Kikyo::CRuby#object_input` to read selected fields from Ruby objects or hashes
+using the types declared in the headers. C helpers handle the memory layout of
+the compiler's arrays. The onepass wrapper uses `rb_ensure` to release its block
+if conversion raises before the C function takes ownership.
 
 ## Source layout
 

@@ -88,6 +88,70 @@ static void compile_options_get(VALUE value, compile_options_t* storage) {
   storage->options = options;
 }
 
+static VALUE c_internal_onepass_program_body(VALUE arg) {
+  onepass_input_t* input = (onepass_input_t*)arg;
+  const VALUE* args = input->args;
+  VALUE result = args[0];
+  VALUE enc = args[1];
+  VALUE options = args[2];
+  VALUE parts = args[3];
+  VALUE walked = args[4];
+  VALUE program = args[5];
+  compile_options_t storage;
+  compile_options_get(options, &storage);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  VALUE ruby_counts = field(walked, "counts");
+  ink_onepass_counts_t counts = {
+    .units = NUM2SIZET(field(ruby_counts, "units")),
+    .strs = NUM2SIZET(field(ruby_counts, "strs")),
+    .bytes = NUM2SIZET(field(ruby_counts, "bytes")),
+    .sets = NUM2SIZET(field(ruby_counts, "sets")),
+    .ranges = NUM2SIZET(field(ruby_counts, "ranges")),
+    .peeks = NUM2SIZET(field(ruby_counts, "peeks")),
+    .warnings = NUM2SIZET(field(ruby_counts, "warnings")),
+  };
+  VALUE ruby_facts = field(walked, "facts");
+  ink_onepass_facts_t facts = {
+    .first = byte_set_from_ruby(field(ruby_facts, "first")),
+    .nullable = RTEST(field(ruby_facts, "nullable")),
+  };
+  ink_onepass_walked_t walk = {.counts = counts, .facts = facts};
+  VALUE keep = rb_ary_new();
+  ink_onepass_parts_t data = onepass_parts_from_ruby(input, encoding, parts, counts, keep);
+  const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
+  nk_program_t** slot = naraku_internal_program_slot(program);
+  nk_error_t err = ink_onepass_program_of_walk(
+    parsed,
+    encoding,
+    &storage.options,
+    input->block,
+    input->bound.size,
+    &input->bound,
+    &data,
+    walk,
+    slot
+  );
+  input->block = NULL;  // The callee takes ownership even on error.
+  RB_GC_GUARD(keep);
+  RB_GC_GUARD(result);
+  naraku_c_check_error(err);
+  return Qnil;
+}
+
+static VALUE c_internal_onepass_program(
+  VALUE self,
+  VALUE result,
+  VALUE enc,
+  VALUE options,
+  VALUE parts,
+  VALUE walked,
+  VALUE program
+) {
+  const VALUE values[] = {result, enc, options, parts, walked, program};
+  onepass_input_t input = {.args = values};
+  return rb_ensure(c_internal_onepass_program_body, (VALUE)&input, free_onepass_block, (VALUE)&input);
+}
+
 static VALUE c_internal_program_of_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
   VALUE result = args[0];
   VALUE enc = args[1];

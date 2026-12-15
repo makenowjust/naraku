@@ -64,6 +64,10 @@ class CModuleTest < Minitest::Test
     %w[compiler engine internal].each do |name|
       out = StringIO.new
       Generators::InternalBindings.emit(out, name)
+      callbacks = out.string.scan(/rb_define_module_function\(\s*mInternal,\s*"\w+",\s*(c_internal_\w+)/).flatten
+      definitions = out.string.scan(/^static VALUE\s+(c_internal_\w+)\(/).flatten
+      refute_empty callbacks
+      assert_empty callbacks - definitions
       assert_equal File.read(File.expand_path("../../ext/naraku/#{name}_bindings.h", __dir__)), out.string
     end
   end
