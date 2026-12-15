@@ -35,7 +35,7 @@ module Kikyo
       @header = header
       @constants = Table.new { @mapping.constant("#{prefix.upcase}_#{it}") }
       @aliases = Table.new do |name|
-        if name == :range then Mapping::RANGE
+        if name == :range && @mapping.bindings.range&.name == "#{self.name}::range" then @mapping.bindings.range
         elsif name.end_with?('_t') then @mapping.named_type("#{prefix}_#{name}")
         end
       end

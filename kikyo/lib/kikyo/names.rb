@@ -8,6 +8,12 @@ module Kikyo
       bool true false compiler arena scratch scratch_mark scratch_frame self err returned rescued
     ].freeze
 
+    def self.identifier(name)
+      raise ArgumentError, "invalid C identifier: #{name.inspect}" unless /\A[A-Za-z_]\w*\z/.match?(name)
+
+      name
+    end
+
     def self.local_name(name)
       name = name.to_s
       RESERVED.include?(name) ? "#{name}_" : name

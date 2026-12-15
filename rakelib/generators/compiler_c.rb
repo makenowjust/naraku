@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../../kikyo/lib/kikyo'
+require_relative '../kikyo/project'
 require_relative '../generated_files'
 
 module Generators
@@ -9,15 +9,12 @@ module Generators
     module_function
 
     def header(out, files, path)
-      program, functions, analysis = translate(files)
-      out.puts Kikyo::CHeader.new(program, functions, path:, analysis:)
+      out.puts translate(files).header(path)
     end
 
     # `line_directives` adds `#line` directives back to the Ruby, for a debugger.
     def source(out, files, header, path, line_directives)
-      program, functions, analysis = translate(files)
-      emitter = Kikyo::CEmitter.new(program, functions, header: header.delete_prefix('include/'), line_directives:, analysis:)
-      out.puts emitter.source(path)
+      out.puts translate(files).source(path, header: header.delete_prefix('include/'), line_directives:)
     end
 
     # The translation unit of `parts`, given by their paths from the root.
@@ -31,10 +28,7 @@ module Generators
     # Read once in a process for the files generated together.
     def translate(files)
       @translations ||= {}
-      @translations[files] ||= begin
-        program, functions = Kikyo.translate(files)
-        [program, functions, Kikyo::Escapes.analyze(functions)]
-      end
+      @translations[files] ||= CompilerTranslation::PROJECT.compile(files)
     end
   end
 end

@@ -142,7 +142,7 @@ class AnnotationsTest < Minitest::Test
   def first_line = source("#\n").lines.index("      #\n") + 1
 
   def translate(body)
-    program, functions = Kikyo.translate([PATH], sources: { PATH => source(body) })
+    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body) })
     header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
     [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
   end

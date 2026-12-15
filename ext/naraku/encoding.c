@@ -294,19 +294,6 @@ static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
 // Case folding
 // ----------------------------------------------------------------------------
 
-static VALUE c_case_fold_valid(VALUE self, VALUE case_fold) {
-  return NK_RBOOL(nk_case_fold_valid(naraku_c_case_fold_get(case_fold)));
-}
-
-static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE code) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
-  uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t len = nk_encoding_fold(encoding, mode, fold, NUM2UINT(code), folded);
-  return naraku_c_codes_new(folded, len);
-}
-
 static size_t folded_codes_get(VALUE codes, uint32_t* out_codes) {
   Check_Type(codes, T_ARRAY);
   long len = RARRAY_LEN(codes);
@@ -820,8 +807,6 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_string_prop_strings", c_encoding_string_prop_strings, 4);
   rb_define_module_function(mC, "char_name_lookup", c_char_name_lookup, 1);
   rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
-  rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
-  rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
   rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
   rb_define_module_function(mC, "encoding_unfold_prefixes", c_encoding_unfold_prefixes, 4);
   rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);

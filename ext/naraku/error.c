@@ -20,10 +20,6 @@ static VALUE c_error_code(VALUE self) {
   return rb_attr_get(self, id_code);
 }
 
-static VALUE c_error_category(VALUE self, VALUE err) {
-  return INT2FIX(nk_error_category((nk_error_t)NUM2INT(err)));
-}
-
 static VALUE c_error_message(VALUE self, VALUE err) {
   const uint8_t* message = nk_error_message((nk_error_t)NUM2INT(err));
   return message != NULL ? rb_str_new_cstr((const char*)message) : Qnil;
@@ -42,7 +38,6 @@ void Init_naraku_error(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
 
-  rb_define_module_function(mC, "error_category", c_error_category, 1);
   rb_define_module_function(mC, "error_message", c_error_message, 1);
   rb_define_module_function(mC, "warning_message", c_warning_message, 1);
 

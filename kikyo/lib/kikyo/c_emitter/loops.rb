@@ -46,14 +46,14 @@ module Kikyo
         if params.size == 1
           local = params[0]
           return unless local
-          return @out.line("const #{local.type.c}* #{local.c_name} = &#{item};") if @record_pointers[local]
+          return @out.line("const #{c_type(local.type)}* #{local.c_name} = &#{item};") if @record_pointers[local]
 
-          @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item};")
+          @out.line("#{c_value(local.type)} #{local.c_name} = #{item};")
           return
         end
         fields = elem ? elem.fields : %i[key value]
         params.each_with_index do |local, i|
-          @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item}.#{fields[i]};") if local
+          @out.line("#{c_value(local.type)} #{local.c_name} = #{item}.#{fields[i]};") if local
         end
       end
 
@@ -66,7 +66,7 @@ module Kikyo
         return "#{c}->" if c.match?(/\A[a-z_][a-z0-9_]*\z/) || c.match?(/\Aself->[a-z_][a-z0-9_]*\z/)
 
         name = temp_name(c[/([a-z_][a-z0-9_]*)\z/, 1] || 'array')
-        @out.line("#{Types.c_value(ir.type)} #{name} = #{c};")
+        @out.line("#{c_value(ir.type)} #{name} = #{c};")
         "#{name}->"
       end
 
@@ -75,7 +75,7 @@ module Kikyo
         array = loop_array(ir.array)
         index = fresh_index
         @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
-        @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}items[#{index}]")])) }
+        @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text(ctx), arena_for(ir), set, text("#{array}items[#{index}]")])) }
         @out.line('}')
       end
 

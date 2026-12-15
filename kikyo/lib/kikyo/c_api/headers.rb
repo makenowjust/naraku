@@ -9,10 +9,6 @@ module Kikyo
     class Headers
       class Error < StandardError; end
 
-      CLANG = ENV.fetch('CLANG', 'clang')
-
-      INCLUDE_DIR = File.expand_path('../../../../include', __dir__)
-
       # `name` is nil for a type out of the forms of `TYPE`, as a pointer to a function.
       Type = Data.define(:text, :name, :const, :pointers, :length) do
         def to_s = text
@@ -48,12 +44,10 @@ module Kikyo
 
       Enum = Data.define(:name, :enumerators)
 
-      def self.of(headers, prefixes) = (@cache ||= {})[[headers, prefixes, INCLUDE_DIR, CLANG]] ||= new(headers, prefixes)
-
       attr_reader :functions, :structs, :enums, :typedefs
 
-      def initialize(headers, prefixes, include_dir = INCLUDE_DIR, clang: CLANG)
-        @include_dir = include_dir
+      def initialize(headers, prefixes, include_dirs:, clang:)
+        @include_dirs = include_dirs
         @clang = clang
         @unit = headers.map { "#include <#{it}>\n" }.join
         @name = /\A#{Regexp.union(prefixes.flat_map { [it, it.upcase] })}_\w+\z/
@@ -64,9 +58,12 @@ module Kikyo
         # Names to `[enum, value]`, the enum nil for an enum without a typedef.
         @enumerators = {}
         @enum_lists = {}
+        @macros = {}
+        @macro_values = {}
+        return if headers.empty?
+
         read_tree(JSON.parse(run(%w[-Xclang -ast-dump=json -fsyntax-only], @unit)))
         @macros = run(%w[-E -dM], @unit).lines.filter_map { it[/\A#define (\w+)(?=[ \n])/, 1] }.grep(@name).to_h { [it, true] }
-        @macro_values = {}
       end
 
       def function(name) = @functions[name]
@@ -93,7 +90,7 @@ module Kikyo
       private
 
       def run(args, input)
-        out, err, status = Open3.capture3(@clang, '-x', 'c', '-std=c99', "-I#{@include_dir}", *args, '-', stdin_data: input)
+        out, err, status = Open3.capture3(@clang, '-x', 'c', '-std=c99', *@include_dirs.map { "-I#{it}" }, *args, '-', stdin_data: input)
         raise Error, "clang failed: #{err}" unless status.success?
 
         out

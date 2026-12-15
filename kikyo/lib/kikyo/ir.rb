@@ -257,9 +257,9 @@ module Kikyo
     Return = Data.define(:value, :node)
     RaisePattern = Data.define(:code, :offset, :length, :node)
     RaiseCError = Data.define(:code, :node)
-    # Any other `raise`: a bug of Naraku.
+    # Any other `raise`: an internal error.
     RaiseInternal = Data.define(:node)
-    # A call of the C API in a method that ends with `rescue Naraku::C::Error`.
+    # A call of the C API in a method that ends with `rescue of the C error`.
     # Its error runs `handler`, which ends the method.
     RescueCall = Data.define(:stmt, :call, :exception, :handler, :node)
     # `targets` has nil for a result that is not kept.

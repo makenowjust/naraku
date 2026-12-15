@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+require_relative 'runtime'
+require_relative 'c_api/bindings'
+require_relative 'checker'
+require_relative 'translation'
+
+module Kikyo
+  # All translation settings belong to a project. Two projects can use the same Ruby sources.
+  class Project
+    attr_reader :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang
+
+    def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new,
+                   description: nil, guard: nil, import_headers: true, clang: ENV.fetch('CLANG', 'clang'))
+      @prefix = Names.identifier(prefix)
+      @root = root.to_s.split('::').freeze
+      @include_dirs = include_dirs.map { File.expand_path(it) }.freeze
+      @runtime = runtime
+      @bindings = bindings
+      @description = description
+      @import_headers = import_headers
+      @guard = guard && Names.identifier(guard)
+      @clang = clang
+      @headers = {}
+    end
+
+    def local_name(name) = name.to_s == runtime.parameter ? "#{name}_" : Names.local_name(name)
+
+    def translate(paths, sources: {})
+      program = Program.new(paths, sources:, project: self)
+      [program, Checker.new(program).check_all]
+    end
+
+    def compile(paths, sources: {}) = Translation.new(*translate(paths, sources:))
+
+    # A standalone consumer of C declarations needs no Ruby source or IR.
+    def api(header:, prefix:, namespace:)
+      mod = CApi.new(namespace.split('::'), nil, prefix, header)
+      CApi::Mapping.new(headers([header], [prefix]), [mod], project: self)
+    end
+
+    def headers(headers, prefixes)
+      @headers[[headers, prefixes]] ||= CApi::Headers.new(headers, prefixes, include_dirs:, clang:)
+    end
+  end
+end

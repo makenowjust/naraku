@@ -50,12 +50,12 @@ module Kikyo
       end
 
       def array_at(out, type)
-        elem = Types.c_value(type.elem)
+        elem = c_value(type.elem)
         out.line
         out.doc(['The pointer to the item `index` of `array`, where `index` is at most its length; `NULL` in an empty array.'])
-        out.line("static inline const #{elem}* #{array_fn(type, :at)}(const #{type.c}* array, size_t index) {")
+        out.line("static inline const #{elem}* #{array_fn(type, :at)}(const #{c_type(type)}* array, size_t index) {")
         out.indented do
-          out.line('INK_ASSERT(index <= array->len);')
+          out.line("#{runtime.assertion}(index <= array->len);")
           out.line('return index == 0 ? array->items : array->items + index;')
         end
         out.line('}')
@@ -63,18 +63,18 @@ module Kikyo
 
       # `len` items (1 or more) of `result`, an empty array.
       def alloc_items(out, elem, len)
-        call = cast_call("#{elem}*", 'ink_compiler_alloc_items', %W[compiler arena &result->cap #{len} sizeof(#{elem})])
+        call = cast_call("#{elem}*", runtime.function(:alloc_items), %W[#{ctx} arena &result->cap #{len} sizeof(#{elem})])
         out.statement('result->items = ', call, ';')
       end
 
       def array_from(out, type)
-        elem = Types.c_value(type.elem)
+        elem = c_value(type.elem)
         out.line
         out.doc(['Makes a new array of the `len` items at `items` (copies of them).'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len')]
-        out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :from), params), ' {')
+        params = [text(context_param), text(arena_param), text("const #{elem}* items"), text('size_t len')]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :from), params), ' {')
         out.indented do
-          call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+          call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
           out.line('if (len > 0) {')
           out.indented do
             alloc_items(out, elem, 'len')
@@ -88,13 +88,13 @@ module Kikyo
       end
 
       def array_view(out, type)
-        elem = Types.c_value(type.elem)
+        elem = c_value(type.elem)
         out.line
         out.doc(['Makes an array that shares the `len` items at `items`, which are not written.'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len')]
-        out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :view), params), ' {')
+        params = [text(context_param), text(arena_param), text("const #{elem}* items"), text('size_t len')]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :view), params), ' {')
         out.indented do
-          call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+          call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
           out.line("result->items = (#{elem}*)items;")
           out.line('result->len = len;')
           out.line('result->cap = len;')
@@ -107,15 +107,15 @@ module Kikyo
         codes = type.elem
         out.line
         out.doc(['Makes a new array of the strings of `strings`, each an array of its codes.'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('nk_strings_t strings')]
-        out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :of_strings), params), ' {')
+        params = [text(context_param), text(arena_param), text("#{@program.project.bindings.strings} strings")]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :of_strings), params), ' {')
         out.indented do
-          call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+          call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
           out.line('for (size_t i = 0; i < strings.size; i += 1 + strings.data[i]) {')
           out.indented do
-            from = Call.new(array_fn(codes, :from), ['compiler', 'arena', '&strings.data[i + 1]', 'strings.data[i]'].map { text(it) })
-            out.statement("#{codes.c}* string = ", from, ';')
-            call_line(out, '', array_fn(type, :push), %w[compiler arena result string])
+            from = Call.new(array_fn(codes, :from), [ctx, 'arena', '&strings.data[i + 1]', 'strings.data[i]'].map { text(it) })
+            out.statement("#{c_type(codes)}* string = ", from, ';')
+            call_line(out, '', array_fn(type, :push), %W[#{ctx} arena result string])
           end
           out.line('}')
           out.line('return result;')

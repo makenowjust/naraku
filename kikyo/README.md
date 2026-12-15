@@ -1,8 +1,60 @@
 # Kikyo
 
-Kikyo is a translator from Ruby to C for parts of the compiler of Naraku (`lib/naraku/compiler`).
+Kikyo translates a typed subset of Ruby to C99. Naraku uses it for parts of its compiler.
 
-## Usage
+## Standalone usage
+
+Run this example from the repository root with `bundle exec ruby -Ikikyo/lib`.
+
+```ruby
+require 'kikyo'
+
+ruby = <<~RUBY
+  module Demo
+    #: (u32 x) -> u32
+    def self.identity(x) = x
+  end
+RUBY
+
+project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+translation = project.compile(['demo.rb'], sources: { 'demo.rb' => ruby })
+translation.verify!
+File.write('demo.h', translation.header('demo.h'))
+File.write('demo.c', translation.source('demo.rb', header: 'demo.h'))
+translation.report($stdout)
+```
+
+This emits `uint32_t demo_identity(uint32_t x)`. The root namespace is omitted from C names.
+Omit `sources:` to read the files from disk. `Kikyo.translate` returns the program and typed
+functions with the default prefix `kikyo`. Pass `project:` to use your own configuration.
+
+### Runtime
+
+The example needs no runtime. For methods that allocate or raise, Kikyo embeds the
+standard runtime from [standard.h.in](runtime/standard.h.in) in the generated header.
+With the prefix above, initialize `demo_context_t ctx = {0};`, pass `&ctx` and
+`&ctx.arenas[0]` as required by each prototype, and call `demo_context_free(&ctx)`
+once all results are unused. Wrap calls that can fail in `demo_context_run`.
+An uncaught error outside a run aborts the process. The standard runtime retains
+old buffers until arena release and uses insertion sort for sorting.
+
+To supply an external runtime, pass it to the project along with its include directories.
+
+```ruby
+runtime = Kikyo::Runtime.external(prefix: 'lib', context: 'pool', header: 'runtime.h')
+project = Kikyo::Project.new(prefix: 'demo', runtime: runtime, include_dirs: ['include'])
+```
+
+The runtime supplies `lib_pool_t`, `lib_arena_t` and operations such as `lib_pool_alloc`.
+See the template for signatures, with `@c@` standing for `lib_pool` and `@a@` for `lib_arena`.
+`translation.verify!` uses Clang to check the declarations used by the generated C.
+It does not link or run the program.
+
+## Naraku usage
+
+[`rakelib/kikyo/project.rb`](../rakelib/kikyo/project.rb) defines `CompilerTranslation::PROJECT`.
+It selects the `Naraku::Compiler` root, the `ink` prefix, the `ink_compiler` runtime and
+Naraku's C type and output conventions.
 
 After a change to a translated file (`rakelib/translated_files.rb`), to Kikyo, or to a header in `include/naraku`:
 
@@ -10,6 +62,7 @@ After a change to a translated file (`rakelib/translated_files.rb`), to Kikyo, o
 $ rake generate       # write the C again
 $ rake lint:generated # check that the C is up to date
 $ rake test:kikyo     # run the tests of Kikyo
+$ rake kikyo:report   # write the Ruby and C correspondence to build/kikyo.md
 ```
 
 To debug the C, write it with `#line` directives to the Ruby:
@@ -19,6 +72,18 @@ $ FORCE=1 LINE_DIRECTIVES=1 rake generate
 ```
 
 Set `CLANG` to the path of the `clang` command that Kikyo uses to read the headers (`clang` by default).
+
+The report lists each translated Ruby method with its source line and C prototype.
+A second table shows imported C calls, Ruby results, output parameters and return conventions.
+
+### Generating CRuby bindings
+
+`project.api(header: 'naraku.h', prefix: 'nk', namespace: 'Naraku::C')` reads declarations
+without compiling Ruby files. After `require 'kikyo/c_ruby'`, pass the mapping to
+`Kikyo::CRuby.new` with the input, result and array conversions for the extension.
+[`rakelib/generators/cruby.rb`](../rakelib/generators/cruby.rb) selects the functions
+and integer records for `ext/naraku/bindings.c` and `ext/naraku/limits.c`.
+Keep wrappers with custom ownership, callbacks or GC handling in handwritten C.
 
 ## Source layout
 
@@ -111,7 +176,7 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
 - A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `%a{kikyo:noarena}`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
-## Generated C
+## Generated C for Naraku
 
 A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
 A method that does none of these takes neither, and a method of `%a{kikyo:noarena}` takes only the compiler if it may raise.

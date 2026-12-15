@@ -61,12 +61,11 @@ module Kikyo
       end
     end
 
-    def self.function(type) = "#{Types.c_stem(copied(type))}_copy"
-
     # The function that copies a container that the struct of an instance has into that of its copy.
-    def self.into_function(type) = "#{function(type)}_into"
+    def into_function(type) = "#{copy_function(type)}_into"
 
-    def initialize(functions, embedded)
+    def initialize(project, functions, embedded)
+      @project = project
       @types = self.class.order(functions.map(&:decl).select(&:stage).map(&:return_type))
       @embedded = embedded
     end
@@ -89,19 +88,19 @@ module Kikyo
 
     def head(out, type, doc)
       out.doc(wrap(doc))
-      c = Types.c_value(type)
+      c = c_value(type)
       value = Types.reference?(type) ? "const #{c} value" : "#{c} value"
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value)]
-      out.function_head("static inline #{c}", Call.new(self.class.function(type), params), ' {')
+      params = [text(context_param), text(arena_param), text(value)]
+      out.function_head("static inline #{c}", Call.new(copy_function(type), params), ' {')
     end
 
-    def copy_of(type, from) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from)])
+    def copy_of(type, from) = Call.new(copy_function(type), [text(ctx), text('arena'), text(from)])
 
     def copy_into(out, type, from, to) = out.statement("#{to} = ", copy_of(type, from), ';')
 
     def object_copy(out, type, name)
       out.line('bool fresh;')
-      cast_line(out, "#{type.c}* #{name} = ", "#{type.c}*", 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&fresh'])
+      cast_line(out, "#{c_type(type)}* #{name} = ", "#{c_type(type)}*", runtime.function(:copy), [ctx, 'arena', 'value', "sizeof(#{c_type(type)})", '&fresh'])
       out.line('if (!fresh) {')
       out.indented { out.line("return #{name};") }
       out.line('}')
@@ -109,30 +108,30 @@ module Kikyo
 
     def into_head(out, type, doc)
       out.doc(wrap(doc))
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* copy"), text("const #{type.c}* value")]
-      out.function_head('static inline void', Call.new(self.class.into_function(type), params), ' {')
+      params = [text(context_param), text(arena_param), text("#{c_type(type)}* copy"), text("const #{c_type(type)}* value")]
+      out.function_head('static inline void', Call.new(into_function(type), params), ' {')
     end
 
     def copy_object_into(out, type, what)
       head(out, type, "Copies the #{what} `value` of the result of a stage into `arena`, once.")
       out.indented do
         object_copy(out, type, 'copy')
-        call_line(out, '', self.class.into_function(type), %w[compiler arena copy value])
+        call_line(out, '', into_function(type), %W[#{ctx} arena copy value])
         out.line('return copy;')
       end
       out.line('}')
     end
 
     def array_copy(out, type)
-      elem = Types.c_value(type.elem)
+      elem = c_value(type.elem)
       into_head(out, type, 'Copies the items of the array `value` of the result of a stage into `copy` in `arena`, ' \
                            'with the objects that they point to.')
       out.indented do
-        out.line("*copy = (#{type.c}){NULL, 0, 0};")
+        out.line("*copy = (#{c_type(type)}){NULL, 0, 0};")
         out.line('if (value->len == 0) {')
         out.indented { out.line('return;') }
         out.line('}')
-        cast_line(out, 'copy->items = ', "#{elem}*", 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})"])
+        cast_line(out, 'copy->items = ', "#{elem}*", runtime.function(:dup), [ctx, 'arena', 'value->items', "value->len * sizeof(#{elem})"])
         out.line('copy->len = value->len;')
         out.line('copy->cap = value->len;')
         if self.class.copied(type.elem)
@@ -153,11 +152,11 @@ module Kikyo
       into_head(out, type, "Copies the entries of the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into " \
                            '`copy` in `arena`, with the objects that they point to.')
       out.indented do
-        out.line("*#{name} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
+        out.line("*#{name} = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
         out.line('if (value->len > 0) {')
         out.indented do
-          cast_line(out, "#{name}->entries = ", "#{type.entry_c}*", 'ink_compiler_dup',
-                    ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})"])
+          cast_line(out, "#{name}->entries = ", "#{entry_c(type)}*", runtime.function(:dup),
+                    [ctx, 'arena', 'value->entries', "value->len * sizeof(#{entry_c(type)})"])
           out.line("#{name}->len = value->len;")
           out.line("#{name}->cap = value->len;")
         end
@@ -173,8 +172,8 @@ module Kikyo
         end
         out.line('if (value->slots.len > 0) {')
         out.indented do
-          call_line(out, 'void* slots = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)'])
-          out.line("#{name}->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};")
+          call_line(out, 'void* slots = ', runtime.function(:dup), [ctx, 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)'])
+          out.line("#{name}->slots = (#{runtime.context}_slots_t){(size_t*)slots, value->slots.len};")
         end
         out.line('}')
       end
@@ -190,7 +189,7 @@ module Kikyo
         object_copy(out, type, 'instance')
         type.klass.fields.values.select { self.class.copied(it.type) }.each do |field|
           if @embedded.embedded?(type.klass, field.name)
-            call_line(out, '', self.class.into_function(field.type), %W[compiler arena &instance->#{field.name} &value->#{field.name}])
+            call_line(out, '', into_function(field.type), %W[#{ctx} arena &instance->#{field.name} &value->#{field.name}])
           else
             copy_into(out, field.type, "value->#{field.name}", "instance->#{field.name}")
           end

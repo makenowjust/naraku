@@ -151,7 +151,7 @@ module Kikyo
         raise error(node, "#{record.c} has no field #{field}") unless record.fields.include?(field)
 
         type = record.field_type(field)
-        array_field, len_field = CApi::Mapping::ARRAY_FIELD_LENGTHS[record.c]&.map(&:to_sym)
+        array_field, len_field = @program.project.bindings.array_field_lengths[record.c]&.map(&:to_sym)
         if type.is_a?(Types::FixedArray)
           return IR::CArrayField.new(base, field, field == array_field ? len_field : nil, Types::Array.new(type.elem), node)
         end
@@ -192,10 +192,10 @@ module Kikyo
 
       def c_error_class?(node)
         names = constant_name(node)
-        return false unless names && names.last == 'Error' && names.size > 1
+        return false unless names && names.size > 1
 
         ns = @program.lookup_namespace(names[...-1], @ns)
-        ns.is_a?(CApi) && ns.prefix == 'nk'
+        ns.is_a?(CApi) && "#{ns.name}::#{names.last}" == @program.project.bindings.error&.name.to_s
       end
 
       def rescued_body(node, return_type)
@@ -203,16 +203,16 @@ module Kikyo
         unless node.else_clause.nil? && node.ensure_clause.nil? && clause.subsequent.nil? && clause.exceptions.size == 1 &&
                c_error_class?(clause.exceptions[0]) &&
                (clause.reference.nil? || clause.reference.is_a?(Prism::LocalVariableTargetNode))
-          raise error(clause, 'a rescue of Naraku::C::Error ends a method, of it alone and without else and ensure: ' \
+          raise error(clause, "a rescue of #{@program.project.bindings.error&.name} ends a method, of it alone and without else and ensure: " \
                               'rescue C::Error, or rescue C::Error => e')
         end
 
         body = method_body(node.statements, return_type)
-        exception = clause.reference && declare(clause.reference.name, Types::C_ERROR)
+        exception = clause.reference && declare(clause.reference.name, @program.project.bindings.error)
         handler = rescue_handler(clause, return_type)
         index = body.index { rescued_c_call(it) }
         unless index
-          raise error(clause, "#{@method.name} rescues Naraku::C::Error, but no statement of its body calls a function of " \
+          raise error(clause, "#{@method.name} rescues #{@program.project.bindings.error&.name}, but no statement of its body calls a function of " \
                               'the C API that returns an error code (x = C.f(...), a, b = C.f(...), C.f(...), or its value)')
         end
 
@@ -247,14 +247,14 @@ module Kikyo
             end
           next unless other
 
-          raise Error.at(function.decl.file.path, ir.node, "#{other} may raise Naraku::C::Error, which " \
+          raise Error.at(function.decl.file.path, ir.node, "#{other} may raise #{@program.project.bindings.error&.name}, which " \
                                                            "#{function.decl.name} rescues only of its call of " \
                                                            "#{c_called(rescue_call.call)}")
         end
       end
 
       def range_by_first_and_last(type, node)
-        return unless type == CApi::Mapping::RANGE
+        return unless type == @program.project.bindings.range
 
         raise error(node, 'a range of the C API is a Range of Ruby: its ends are read by first and last')
       end

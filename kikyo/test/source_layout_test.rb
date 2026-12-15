@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../lib/kikyo/ruby_checks'
+require_relative '../lib/kikyo/c_ruby'
 
 class SourceLayoutTest < Minitest::Test
   def test_source_paths_match_namespaces

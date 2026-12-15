@@ -18,7 +18,7 @@ module Kikyo
         end
 
         name = temp_name('items')
-        @out.statement("const #{array.type.elem.c} #{name}[] = ", Initializer.new(array.elements.map { value(it) }), ';')
+        @out.statement("const #{c_type(array.type.elem)} #{name}[] = ", Initializer.new(array.elements.map { value(it) }), ';')
         [name, array.elements.size.to_s]
       end
 

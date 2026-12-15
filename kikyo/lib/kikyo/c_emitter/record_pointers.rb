@@ -49,13 +49,13 @@ module Kikyo
         end
       end
 
-      def read_in_place?(type) = type.is_a?(Types::Record) && type.extern && !@program.changed_records[type.c]
+      def read_in_place?(type) = type.is_a?(Types::Record) && type.extern && !@program.changed_records[c_type(type)]
 
       def pointer_assign(local, expr)
         pointer = expr.is_a?(Deref) ? expr.pointer : "&#{expr.flat}"
         declared = @declared[local]
         @declared[local] = true
-        @out.line("#{"const #{local.type.c}* " unless declared}#{local.c_name} = #{pointer};")
+        @out.line("#{"const #{c_type(local.type)}* " unless declared}#{local.c_name} = #{pointer};")
       end
     end
   end

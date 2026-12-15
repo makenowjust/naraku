@@ -12,10 +12,10 @@ module Kikyo
       private
 
       def array_append(out, type)
-        elem = Types.c_value(type.elem)
+        elem = c_value(type.elem)
         out.line
         out.doc(['Adds the items of `other` at the end of `array` (`array << other` of Strings).'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text("const #{type.c}* other")]
+        params = [text(context_param), text(arena_param), text("#{c_type(type)}* array"), text("const #{c_type(type)}* other")]
         out.function_head('static inline void', Call.new(array_fn(type, :append), params), ' {')
         out.indented do
           out.line('size_t len = other->len;')
@@ -23,12 +23,12 @@ module Kikyo
           out.indented { out.line('return;') }
           out.line('}')
           out.line('if (len > SIZE_MAX - array->len) {')
-          out.indented { out.line('ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);') }
+          out.indented { out.line("#{runtime.context}_throw(#{ctx}, #{runtime.errors.memory});") }
           out.line('}')
           out.line('if (array->cap - array->len < len) {')
           out.indented do
             out.line('void* items = array->items;')
-            call_line(out, '', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + len', "sizeof(#{elem})"])
+            call_line(out, '', runtime.function(:grow), [ctx, 'arena', '&items', '&array->cap', 'array->len + len', "sizeof(#{elem})"])
             out.line("array->items = (#{elem}*)items;")
           end
           out.line('}')

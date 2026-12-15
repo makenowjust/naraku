@@ -2,12 +2,12 @@
 
 module Kikyo
   class Program
-    # `Naraku` and `Naraku::Compiler` only hold the others.
     class Namespace
       attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :children
       attr_accessor :kind, :doc, :file, :node, :skipped
 
-      def initialize(names, parent)
+      def initialize(names, parent, project)
+        @project = project
         @names = names
         @parent = parent
         @aliases = {}
@@ -32,8 +32,8 @@ module Kikyo
       def subclass_of?(other) = equal?(other) || (!superclass.nil? && superclass.subclass_of?(other))
 
       def c_prefix
-        below = names.first(Program::ROOT.size) == Program::ROOT ? names.drop(Program::ROOT.size) : names.drop(1)
-        ['ink', *below.map { Names.snake(it) }].join('_')
+        below = names.first(@project.root.size) == @project.root ? names.drop(@project.root.size) : names
+        [@project.prefix, *below.map { Names.snake(it) }].join('_')
       end
 
       def c_struct = "#{c_prefix}_t"

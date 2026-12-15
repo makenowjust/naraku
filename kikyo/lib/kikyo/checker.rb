@@ -25,6 +25,7 @@ require_relative 'checker/written_structs'
 module Kikyo
   # Checks the bodies of the methods against the subset and the types, and makes their `IR`.
   class Checker
+    include CCode::TypeNames
     include Assignments
     include Branches
     include CApiChecks
@@ -44,6 +45,7 @@ module Kikyo
 
     def initialize(program)
       @program = program
+      @project = program.project
     end
 
     def check_all
@@ -145,7 +147,7 @@ module Kikyo
     # Local variables.
 
     def declare(name, type, scope = @scopes.last)
-      local = IR::Local.new(name, type, Names.local_name(name))
+      local = IR::Local.new(name, type, @project.local_name(name))
       scope[name] = local
       @locals << local
       local

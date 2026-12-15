@@ -17,6 +17,7 @@
 void Init_naraku_encoding(void);
 void Init_naraku_error(void);
 void Init_naraku_limits(void);
+void Init_naraku_bindings(void);
 void Init_naraku_match_options(void);
 void Init_naraku_scheme(void);
 void Init_naraku_syntax(void);

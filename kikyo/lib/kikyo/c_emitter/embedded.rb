@@ -24,15 +24,15 @@ module Kikyo
         type = Types.storage(ir.type)
         case ir
         when IR::NewArray
-          return @out.line("#{place} = (#{type.c}){NULL, 0, 0};") unless ir.capacity
+          return @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0};") unless ir.capacity
 
-          call_statement(Call.new(array_fn(type, :init_capacity), [text('compiler'), arena_for(ir), Address.new(place), value(ir.capacity)]))
-        when IR::NewMap then @out.line("#{place} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
+          call_statement(Call.new(array_fn(type, :init_capacity), [text(ctx), arena_for(ir), Address.new(place), value(ir.capacity)]))
+        when IR::NewMap then @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
         when IR::FilledArray
-          args = [text('compiler'), arena_for(ir), Address.new(place), value(ir.size), value(ir.value)]
+          args = [text(ctx), arena_for(ir), Address.new(place), value(ir.size), value(ir.value)]
           call_statement(Call.new(array_fn(type, :fill), args))
         when IR::ArrayLiteral
-          @out.line("#{place} = (#{type.c}){NULL, 0, 0};")
+          @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0};")
           array_literal_items(Address.new(place), ir)
         when IR::MapArray, IR::BlockArray then block_array_embedded(place, ir)
         else

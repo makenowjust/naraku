@@ -33,13 +33,13 @@ module Kikyo
       # that leaves the method releases.
       def enter_scratch(out)
         if @method.rescued
-          out.line('ink_compiler_frame_t scratch_frame;')
-          out.line('ink_compiler_enter(compiler, &scratch_frame, scratch);')
+          out.line("#{runtime.context}_frame_t scratch_frame;")
+          out.line("#{runtime.context}_enter(#{ctx}, &scratch_frame, scratch);")
         else
-          out.line('ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);')
+          out.line("#{runtime.arena}_mark_t scratch_mark = #{runtime.arena}_mark(scratch);")
         end
         type = @method.return_type
-        out.line("#{Types.c_value(type)} returned = #{Types.c_zero(type)};") unless type == Types::VOID
+        out.line("#{c_value(type)} returned = #{c_zero(type)};") unless type == Types::VOID
       end
 
       # The release of `scratch` at the end of a function that releases it.
@@ -52,9 +52,9 @@ module Kikyo
         end
         out.label('leave') if @gotos.positive?
         if @method.rescued
-          out.line('ink_compiler_leave(compiler, &scratch_frame);')
+          out.line("#{runtime.context}_leave(#{ctx}, &scratch_frame);")
         else
-          out.line('ink_arena_release(scratch, scratch_mark);')
+          out.line("#{runtime.arena}_release(scratch, scratch_mark);")
         end
         out.line('return returned;') unless @method.return_type == Types::VOID
       end
@@ -82,7 +82,7 @@ module Kikyo
           @out.line('}')
           @loop_indices.pop
         end
-        @out.line("#{array_fn(type, :clear)}(compiler, #{object.flat});")
+        @out.line("#{array_fn(type, :clear)}(#{ctx}, #{object.flat});")
       end
     end
   end

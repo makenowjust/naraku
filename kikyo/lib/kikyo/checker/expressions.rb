@@ -194,7 +194,7 @@ module Kikyo
 
           IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
         when Types::Tuple
-          raise error(node, 'a range of the C API is a Range of Ruby: first..last makes one') if expected == CApi::Mapping::RANGE
+          raise error(node, 'a range of the C API is a Range of Ruby: first..last makes one') if expected == @program.project.bindings.range
           raise error(node, "a tuple #{expected} has #{expected.fields.size} values") unless node.elements.size == expected.fields.size
 
           IR::Compose.new(expected, node.elements.zip(expected.types).map { |v, t| value(v, t) }, node)
@@ -203,13 +203,13 @@ module Kikyo
       end
 
       def range_literal(node, expected)
-        unless expected == CApi::Mapping::RANGE
+        unless expected && expected == @program.project.bindings.range
           raise error(node, "a range literal of the subset is a range of the C API, C::range (not #{expected || 'unknown'})")
         end
         raise error(node, 'a range of the C API has its last: first..last (not first...last)') if node.exclude_end?
         raise error(node, 'a range of the C API has both ends: first..last') unless node.left && node.right
 
-        IR::Compose.new(expected, [node.left, node.right].map { value(it, Types::INTS.fetch(:u32)) }, node)
+        IR::Compose.new(expected, [node.left, node.right].map { value(it, expected.types.first) }, node)
       end
     end
   end

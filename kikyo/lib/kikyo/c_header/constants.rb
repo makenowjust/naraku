@@ -8,6 +8,7 @@ module Kikyo
     class Constants
       def initialize(program)
         @program = program
+        @project = program.project
       end
 
       def write(out)
@@ -30,12 +31,12 @@ module Kikyo
             next unless const.is_a?(Program::Constant) && const.type.is_a?(Types::Str)
 
             out.line
-            out.doc(["The String `#{const.name}` of `#{ns.name.delete_prefix("#{Program::ROOT.join('::')}::")}`."])
-            out.line("static inline ink_u8_array_t* #{string_function(const)}(void) {")
+            out.doc(["The String `#{const.name}` of `#{ns.name.delete_prefix("#{@project.root.join('::')}::")}`."])
+            out.line("static inline #{@project.prefix}_u8_array_t* #{string_function(const)}(void) {")
             out.indented do
               out.line("static uint8_t bytes[] = #{c_string(const.value)};")
               size = const.value.bytesize
-              out.line("static ink_u8_array_t string = {.items = bytes, .len = #{size}, .cap = #{size}};")
+              out.line("static #{@project.prefix}_u8_array_t string = {.items = bytes, .len = #{size}, .cap = #{size}};")
               out.line('return &string;')
             end
             out.line('}')

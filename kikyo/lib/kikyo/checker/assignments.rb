@@ -55,7 +55,7 @@ module Kikyo
         case receiver.type
         when Types::Array then IR::ElementTarget.new(mutable(receiver, :[]=, node), value(args[0], Types::USIZE), node)
         when Types::Tuple
-          raise error(node, 'a range of the C API is a Range of Ruby, whose ends are not written') if receiver.type == CApi::Mapping::RANGE
+          raise error(node, 'a range of the C API is a Range of Ruby, whose ends are not written') if receiver.type == @program.project.bindings.range
 
           IR::MemberTarget.new(place(receiver, node), tuple_field(receiver.type, args[0]), node)
         else raise error(node, "an assignment by index to #{receiver.type}")

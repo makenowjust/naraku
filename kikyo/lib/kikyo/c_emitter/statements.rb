@@ -18,16 +18,16 @@ module Kikyo
         when IR::Push then push_item(ir)
         when IR::Append
           string = value(ir.string)
-          call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text('compiler'), arena_for(ir), string, value(ir.value)]))
+          call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text(ctx), arena_for(ir), string, value(ir.value)]))
         when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
         when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes_of.clear_contents(ir))
         when IR::MapPut
           map = value(ir.map)
           key = value(ir.key)
-          call_statement(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, value(ir.value)]))
+          call_statement(Call.new(array_fn(ir.map.type, :put), [text(ctx), arena_for(ir), map, key, value(ir.value)]))
         when IR::SetAdd
           set = value(ir.set)
-          call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, value(ir.item)]))
+          call_statement(Call.new(array_fn(ir.set.type, :add), [text(ctx), arena_for(ir), set, value(ir.item)]))
         when IR::SetMerge then merge_into_set(ir)
         when IR::MapCache then cache_into(nil, ir)
         when IR::Perform then perform(ir.call)
@@ -46,9 +46,9 @@ module Kikyo
         when IR::Next then @out.line('continue;')
         when IR::Return then return_statement(ir)
         when IR::RaisePattern
-          call_statement(Call.new('ink_compiler_error', [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]))
+          call_statement(Call.new(runtime.function(:error), [text(ctx), value(ir.code), value(ir.offset), value(ir.length)]))
         when IR::RaiseCError then throw_statement(value(ir.code))
-        when IR::RaiseInternal then throw_statement(text('NK_ERR_INTERNAL_ERROR'))
+        when IR::RaiseInternal then throw_statement(text(runtime.errors.internal))
         when IR::RaiseException then throw_statement(text(ir.exception.c_code))
         when IR::RescueCall then rescue_call_statement(ir)
         when IR::CResults then c_results_statement(ir)

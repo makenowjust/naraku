@@ -7,7 +7,7 @@ module Kikyo
   module Types
     # `enumerators` is nil but for an enum of the C API that is not of flags.
     Int = Data.define(:name, :c, :min, :max, :stem, :enumerators) do
-      def initialize(name:, c:, min:, max:, stem: "ink_#{name}", enumerators: nil) = super
+      def initialize(name:, c:, min:, max:, stem: nil, enumerators: nil) = super
 
       def to_s = name.to_s
       def signed? = min.negative?
@@ -48,7 +48,6 @@ module Kikyo
 
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
-    C_ERROR = Simple.new(:'Naraku::C::Error', 'nk_error_t')
 
     # `extern`: of an enum of the C API (`%a{kikyo:c_enum: X_t}`), which Kikyo does not write.
     # `nil` of `T?` is `none`, the value after the symbols, or after the enumerators of an enum of the C API.
@@ -97,13 +96,6 @@ module Kikyo
       # A value of `T` is asserted not to be `nil` where it becomes one of `T?`.
       def sentinel? = inner == USIZE
       def pointer? = POINTERS.any? { inner.is_a?(it) } || inner.is_a?(Opaque)
-
-      def c
-        if boxed? then "#{Types.c_stem(inner)}_optional_t"
-        elsif widened? then inner.signed? ? 'int64_t' : 'uint64_t'
-        else Types.c_value(inner)
-        end
-      end
     end
 
     Opaque = Data.define(:name, :c, :stem) do
@@ -125,8 +117,6 @@ module Kikyo
 
     Array = Data.define(:elem) do
       def to_s = "Array[#{elem}]"
-      def c = "#{Types.c_stem(elem)}_array_t"
-      def c_value = "#{c}*"
     end
 
     # The value of `freeze` of a new array, whose struct and items are one
@@ -164,9 +154,6 @@ module Kikyo
 
     Str = Data.define do
       def to_s = 'String'
-      def stem = 'ink_u8_array'
-      def c = 'ink_u8_array_t'
-      def c_value = "#{c}*"
     end
 
     STRING = Str.new
@@ -181,41 +168,15 @@ module Kikyo
 
     Map = Data.define(:key, :value) do
       def to_s = "Hash[#{key}, #{value}]"
-      def c = "#{Types.c_stem(key)}_to_#{Types.c_stem(value).delete_prefix('ink_')}_map_t"
-      def c_value = "#{c}*"
-      def entry_c = c.sub(/_map_t\z/, '_map_entry_t')
     end
 
     Set = Data.define(:elem) do
       def to_s = "Set[#{elem}]"
       def key = elem
-      def c = "#{Types.c_stem(elem)}_set_t"
-      def c_value = "#{c}*"
-      def entry_c = Types.c_value(elem)
     end
 
     Instance = Data.define(:klass) do
       def to_s = klass.name
-      def c = klass.c_struct
-    end
-
-    def self.c_stem(type)
-      case type
-      when Simple then "ink_#{type.name}"
-      when Array then "#{c_stem(type.elem)}_array"
-      when Optional then "#{c_stem(type.inner)}_optional"
-      when Map, Set then type.c.delete_suffix('_t')
-      when Instance then type.klass.c_prefix
-      else type.stem
-      end
-    end
-
-    def self.c_value(type)
-      case type
-      when Array, Map, Set, Str then type.c_value
-      when Instance then "#{type.c}*"
-      else type.c
-      end
     end
 
     POINTERS = [Array, Str, Map, Set, Instance].freeze
@@ -237,31 +198,6 @@ module Kikyo
       when Union then type.variants.any? { arena?(it) }
       when Optional then arena?(type.inner)
       else false
-      end
-    end
-
-    def self.c_zero(type)
-      case type
-      when Int then '0'
-      when Simple then type == BOOL ? 'false' : '0'
-      when Enum then type.constant(type.symbols.first)
-      when Array, Map, Set, Instance, Opaque, Str then 'NULL'
-      when Optional then c_nil(type)
-      else "(#{type.c}){0}"
-      end
-    end
-
-    def self.c_nil(type)
-      inner = type.inner
-      case inner
-      when Int then BOUNDS.fetch(type.c)[1]
-      when Enum then "(#{inner.c})#{inner.none}"
-      when Bits
-        words = ::Array.new(inner.words) { it == inner.width / 64 ? "UINT64_C(1) << #{inner.width % 64}" : '0' }
-        "(#{inner.c}){{#{words.join(', ')}}}"
-      when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
-      when Opaque, *POINTERS then 'NULL'
-      else "(#{type.c}){.present = false}"
       end
     end
 

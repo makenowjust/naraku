@@ -64,7 +64,7 @@ module Kikyo
         case ir
         when IR::MapCache, IR::ArrayLiteral
           if declare || direct
-            @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
+            @out.line("#{c_value(declare)} #{lvalue} = #{c_zero(declare)};") if declare
             return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
           end
         when IR::CCall
@@ -80,18 +80,18 @@ module Kikyo
               return
             end
             if ir.is_a?(IR::SortedCopy)
-              @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
+              @out.line("#{c_value(declare)} #{lvalue} = #{c_zero(declare)};") if declare
               return sorted_copy_into(lvalue, ir)
             end
 
-            @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", fallible_call(ir), ';')
+            @out.statement(declare ? "#{c_value(declare)} #{lvalue} = " : "#{lvalue} = ", fallible_call(ir), ';')
             return
           end
         when IR::NewInstance
           return new_instance_into(lvalue, ir) if declare
         when IR::CaseValue, IR::Choice
           if declare || hoists?(ir)
-            @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
+            @out.line("#{c_value(declare)} #{lvalue} = #{c_zero(declare)};") if declare
             return branch_into(lvalue, ir, direct || !declare.nil?)
           end
         when IR::Quantified
@@ -99,7 +99,7 @@ module Kikyo
           return
         end
         expr = value(ir)
-        @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", expr, ';')
+        @out.statement(declare ? "#{c_value(declare)} #{lvalue} = " : "#{lvalue} = ", expr, ';')
       end
 
       def branch_into(lvalue, ir, direct)

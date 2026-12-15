@@ -25,9 +25,10 @@ module Kikyo
                     false],
       }.freeze
 
-      def initialize(type)
+      def initialize(project, type)
+        @project = project
         @type = type
-        @c = type.c
+        @c = c_type(type)
         @words = type.words
       end
 
@@ -57,7 +58,7 @@ module Kikyo
       def bit(out)
         head(out, @c, :bit, 'The set of the bit `index` (`1 << index`).', [text('size_t index')])
         out.indented do
-          out.line("INK_ASSERT(index < #{@type.width});")
+          out.line("#{runtime.assertion}(index < #{@type.width});")
           out.line("#{@c} bits = {{0}};")
           out.line('bits.words[index / 64] = (uint64_t)1 << (index % 64);')
           out.line('return bits;')
@@ -69,7 +70,7 @@ module Kikyo
         head(out, 'bool', :has_bit, 'Whether `bits` has the bit `index` (`bits.anybits?(1 << index)`).',
              [text("#{@c} bits"), text('size_t index')])
         out.indented do
-          out.line("INK_ASSERT(index < #{@type.width});")
+          out.line("#{runtime.assertion}(index < #{@type.width});")
           out.line('return ((bits.words[index / 64] >> (index % 64)) & 1) != 0;')
         end
         out.line('}')
@@ -88,7 +89,7 @@ module Kikyo
         doc = 'The bits of `bits` moved down by `count` bits (`bits >> count`).'
         head(out, @c, :shift_right, doc, [text("#{@c} bits"), text('size_t count')])
         out.indented do
-          out.line("INK_ASSERT(count <= #{@type.width});")
+          out.line("#{runtime.assertion}(count <= #{@type.width});")
           out.line("#{@c} result = {{0}};")
           out.line('size_t words = count / 64;')
           out.line('size_t shift = count % 64;')

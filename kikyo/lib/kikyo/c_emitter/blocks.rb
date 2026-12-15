@@ -56,15 +56,39 @@ module Kikyo
       end
 
       # The item that is a pointer is const, not what it points to.
-      def item_pointer(elem) = Types.reference?(elem) ? "#{Types.c_value(elem)} const*" : "const #{Types.c_value(elem)}*"
+      def item_pointer(elem) = Types.reference?(elem) ? "#{c_value(elem)} const*" : "const #{c_value(elem)}*"
 
       def sort_function(out, block, name, context_c)
         out.line
-        out.line("#define INK_SORT_NAME #{name}_sort")
-        out.line("#define INK_SORT_ITEM #{Types.c_value(block.elem)}")
-        out.line("#define INK_SORT_CONTEXT #{context_c}")
-        out.line("#define INK_SORT_COMPARE #{name}")
-        out.line('#include <naraku/internal/compiler_sort.h>')
+        unless runtime.sort_header
+          item = c_value(block.elem)
+          out.line("static void #{name}_sort(#{context_param}, #{arena_param}, #{item}* items, size_t len, #{context_c} context) {")
+          out.indented do
+            out.line("(void)#{ctx};")
+            out.line('(void)arena;')
+            out.line('for (size_t i = 1; i < len; i++) {')
+            out.indented do
+              out.line("#{item} value = items[i];")
+              out.line('size_t j = i;')
+              out.line("while (j && #{name}(&items[j - 1], &value, context) > 0) {")
+              out.indented do
+                out.line('items[j] = items[j - 1];')
+                out.line('j--;')
+              end
+              out.line('}')
+              out.line('items[j] = value;')
+            end
+            out.line('}')
+          end
+          out.line('}')
+          return
+        end
+
+        out.line("#define #{runtime.prefix.upcase}_SORT_NAME #{name}_sort")
+        out.line("#define #{runtime.prefix.upcase}_SORT_ITEM #{c_value(block.elem)}")
+        out.line("#define #{runtime.prefix.upcase}_SORT_CONTEXT #{context_c}")
+        out.line("#define #{runtime.prefix.upcase}_SORT_COMPARE #{name}")
+        out.line("#include <#{runtime.sort_header}>")
       end
 
       def bsearch_function(out, block, name, context_c)
@@ -118,11 +142,11 @@ module Kikyo
       # Sorts the items of `array`, an expression that can be read twice, by the block.
       def sort_call(block, arena, array)
         context = block_context(block)
-        Call.new("#{@block_names[block]}_sort", [text('compiler'), arena, text("#{deref(array)}items"), text("#{deref(array)}len"), text(context)])
+        Call.new("#{@block_names[block]}_sort", [text(ctx), arena, text("#{deref(array)}items"), text("#{deref(array)}len"), text(context)])
       end
 
       def context_fields(block)
-        fields = block.captures.map { [Types.c_value(it.type), it.c_name] }
+        fields = block.captures.map { [c_value(it.type), it.c_name] }
         fields.unshift(["#{@method.namespace.c_struct}*", 'self']) if block_uses_self?(block)
         fields
       end
@@ -173,15 +197,15 @@ module Kikyo
 
         if block.params.size == 1
           local = block.params[0]
-          return @out.line("const #{local.type.c}* #{local.c_name} = #{pointer};") if @record_pointers[local]
+          return @out.line("const #{c_type(local.type)}* #{local.c_name} = #{pointer};") if @record_pointers[local]
 
-          @out.line("#{Types.c_value(local.type)} #{local.c_name} = *#{pointer};")
+          @out.line("#{c_value(local.type)} #{local.c_name} = *#{pointer};")
           return
         end
         block.params.each_with_index do |local, i|
           next unless used[i]
 
-          @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{pointer}->#{block.elem.fields[i]};")
+          @out.line("#{c_value(local.type)} #{local.c_name} = #{pointer}->#{block.elem.fields[i]};")
         end
       end
 
@@ -203,7 +227,7 @@ module Kikyo
             on_side(block, names) do
               c = value(key)
               name = temp_name("key_#{side}")
-              @out.statement("#{Types.c_value(key.type)} #{name} = ", c, ';')
+              @out.statement("#{c_value(key.type)} #{name} = ", c, ';')
               name
             end
           end

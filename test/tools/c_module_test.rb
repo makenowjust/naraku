@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'stringio'
+
+require_relative '../../rakelib/generators/cruby'
 
 require_relative '../../rakelib/generators/ruby_api_doc'
 require_relative '../../rakelib/translated_files'
-require_relative '../../kikyo/lib/kikyo'
+require_relative '../../rakelib/kikyo/project'
 
 class CModuleTest < Minitest::Test
   ApiDoc = Generators::ApiDoc
@@ -82,6 +85,14 @@ class CModuleTest < Minitest::Test
 
   def readers = c.class_methods.map(&:name).select { it.end_with?('_t') }
 
+  def test_generated_bindings_match_the_headers
+    %i[bindings limits].each do |name|
+      out = StringIO.new
+      Generators::CRuby.public_send(name, out)
+      assert_equal File.read(File.expand_path("../../ext/naraku/#{name}.c", __dir__)), out.string
+    end
+  end
+
   def test_functions_are_functions_of_the_c_api
     refute_empty functions
     assert_empty(functions.reject { declarations[:function].include?("nk_#{it}") })
@@ -151,7 +162,7 @@ class CModuleTest < Minitest::Test
 
   def self.compiler_calls
     @compiler_calls ||= begin
-      _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { Kikyo.translate(CompilerTranslation::FILES) }
+      _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { CompilerTranslation::PROJECT.translate(CompilerTranslation::FILES) }
       calls = {}
       Kikyo::IR.walk(functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
       calls.values

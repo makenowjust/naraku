@@ -63,8 +63,8 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    kikyo = [*ruby_files('kikyo/lib/**/*.rb'),
-             *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
+    kikyo = [*ruby_files('kikyo/lib/**/*.rb', 'kikyo/runtime/*.in', 'rakelib/kikyo/*.rb'),
+             'include/naraku.h', *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
@@ -77,6 +77,9 @@ module GeneratedRules
     ruby_api_doc_line = generated_line("/#{RUBY_API_DOC_DIR}/**")
 
     rules = {
+      **%i[bindings limits].to_h do |name|
+        ["ext/naraku/#{name}.c", { generator: g::CRuby.method(name), args: [], inputs: kikyo, group: 'cruby' }]
+      end,
       'include/naraku/prop_names.h' => {
         generator: g::UnicodeTables.method(:prop_names_header), args: [UNICODE_VERSION], inputs: unicode
       },

@@ -11,7 +11,8 @@ module Kikyo
     class Tables
       include CCode
 
-      def initialize(types, functions)
+      def initialize(project, types, functions)
+        @project = project
         @types = types
         @functions = functions
       end
@@ -111,10 +112,10 @@ module Kikyo
         found
       end
 
-      def stem(type) = Types.c_stem(type)
+      def stem(type) = c_stem(type)
 
       def hash_of(type, hash, value)
-        return Call.new('ink_compiler_hash_mix', [text(hash), text("(uint64_t)#{value}")]) if Types.scalar?(type)
+        return Call.new(runtime.function(:hash_mix), [text(hash), text("(uint64_t)#{value}")]) if Types.scalar?(type)
 
         Call.new("#{stem(type)}_hash", [text(hash), text(value)])
       end
@@ -126,7 +127,7 @@ module Kikyo
       end
 
       def hash_function(out, type)
-        c = Types.c_value(type)
+        c = c_value(type)
         const_c = type.is_a?(Types::Array) ? "const #{c}" : c
         out.line
         out.doc(['Mixes `value` into `hash`, by its contents.'])
@@ -136,12 +137,12 @@ module Kikyo
           case type
           when Types::Bits
             out.line("for (size_t i = 0; i < #{type.words}; i++) {")
-            out.indented { out.line('hash = ink_compiler_hash_mix(hash, value.words[i]);') }
+            out.indented { out.line("hash = #{runtime.context}_hash_mix(hash, value.words[i]);") }
             out.line('}')
           when Types::Array
-            out.line('hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);')
+            out.line("hash = #{runtime.context}_hash_mix(hash, (uint64_t)value->len);")
             if type.elem == Types::INTS.fetch(:u8)
-              out.line('hash = ink_compiler_hash_bytes(hash, value->items, value->len);')
+              out.line("hash = #{runtime.context}_hash_bytes(hash, value->items, value->len);")
             else
               out.line('for (size_t i = 0; i < value->len; i++) {')
               out.indented { out.statement('hash = ', hash_of(type.elem, 'hash', 'value->items[i]'), ';') }
@@ -156,7 +157,7 @@ module Kikyo
       end
 
       def equal_function(out, type)
-        c = Types.c_value(type)
+        c = c_value(type)
         const_c = type.is_a?(Types::Array) ? "const #{c}" : c
         out.line
         out.doc(['Whether `left` and `right` are equal, by their contents (`left == right`).'])
@@ -189,7 +190,7 @@ module Kikyo
       end
 
       def key_functions(out, type)
-        c = Types.c_value(type)
+        c = c_value(type)
         out.line
         out.doc(['The hash of `key` in a hash table.'])
         out.function_head('static inline uint64_t', Call.new("#{stem(type)}_key_hash", [text("#{c} key")]), ' {')
@@ -200,11 +201,11 @@ module Kikyo
       end
 
       def table_find(out, type)
-        c = Types.c_value(type)
+        c = c_value(type)
         out.line
         out.doc(['The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,',
                  'or `len` if none is of `key`.'])
-        params = [text('const ink_compiler_slots_t* slots'), text('const void* entries'), text('size_t len'), text('size_t entry_size'),
+        params = [text("const #{runtime.context}_slots_t* slots"), text('const void* entries'), text('size_t len'), text('size_t entry_size'),
                   text("#{c} key"), text('uint64_t hash')]
         out.function_head('static inline size_t', Call.new("#{stem(type)}_table_find", params), ' {')
         out.indented do
@@ -214,7 +215,7 @@ module Kikyo
           out.line('// One slot is free, as the table is at most half full.')
           out.line('const unsigned char* data = entries;')
           out.line('size_t mask = slots->len - 1;')
-          out.line('for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {')
+          out.line("for (size_t i = #{runtime.context}_first_slot(hash, mask);; i = (i + 1) & mask) {")
           out.indented do
             out.line('size_t slot = slots->items[i];')
             out.line('if (slot == 0) {')
@@ -232,43 +233,43 @@ module Kikyo
       end
 
       def table_add(out, type)
-        c = Types.c_value(type)
+        c = c_value(type)
         out.line
         out.doc(['Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('ink_compiler_slots_t* slots'), text('const void* entries'),
+        params = [text(context_param), text(arena_param), text("#{runtime.context}_slots_t* slots"), text('const void* entries'),
                   text('size_t len'), text('size_t entry_size'), text('uint64_t hash')]
         out.function_head('static inline void', Call.new("#{stem(type)}_table_add", params), ' {')
         out.indented do
-          out.line('if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {')
+          out.line("if (#{runtime.context}_slots_reserve(#{ctx}, arena, slots, len)) {")
           out.indented do
             out.line('const unsigned char* data = entries;')
             out.line('for (size_t i = 0; i + 1 < len; i++) {')
             out.indented do
               out.line('const unsigned char* entry = data + i * entry_size;')
               out.line("#{c} entry_key = *(#{c} const*)entry;")
-              out.statement('', Call.new('ink_compiler_slots_put', [text('slots'), text("#{stem(type)}_key_hash(entry_key)"), text('i')]), ';')
+              out.statement('', Call.new(runtime.function(:slots_put), [text('slots'), text("#{stem(type)}_key_hash(entry_key)"), text('i')]), ';')
             end
             out.line('}')
           end
           out.line('}')
-          out.line('ink_compiler_slots_put(slots, hash, len - 1);')
+          out.line("#{runtime.context}_slots_put(slots, hash, len - 1);")
         end
         out.line('}')
       end
 
       def find_in(type, table, key, hash)
-        args = ["&#{table}->slots", "#{table}->entries", "#{table}->len", "sizeof(#{type.entry_c})", key, hash]
+        args = ["&#{table}->slots", "#{table}->entries", "#{table}->len", "sizeof(#{entry_c(type)})", key, hash]
         Call.new("#{stem(type.key)}_table_find", args.map { text(it) })
       end
 
       def table_new(out, type)
         out.line
         out.doc(["Makes an empty #{type.is_a?(Types::Map) ? 'Hash (`{}`)' : 'Set (`Set.new`)'}."])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena')]
-        out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new), params), ' {')
+        params = [text(context_param), text(arena_param)]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :new), params), ' {')
         out.indented do
-          cast_line(out, "#{type.c}* table = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
-          out.line("*table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
+          cast_line(out, "#{c_type(type)}* table = ", "#{c_type(type)}*", runtime.function(:alloc), %W[#{ctx} arena sizeof(#{c_type(type)})])
+          out.line("*table = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
           out.line('return table;')
         end
         out.line('}')
@@ -277,11 +278,11 @@ module Kikyo
       def array_clear(out, type)
         out.line
         out.doc(['Empties `array` (`array.clear`) and gives its items back to their arena.'])
-        params = [text('ink_compiler_t* compiler'), text("#{type.c}* array")]
+        params = [text(context_param), text("#{c_type(type)}* array")]
         out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
         out.indented do
-          call_line(out, '', 'ink_compiler_put_back', ['compiler', 'array->items', "array->cap * sizeof(#{Types.c_value(type.elem)})"])
-          out.line("*array = (#{type.c}){NULL, 0, 0};")
+          call_line(out, '', runtime.function(:put_back), [ctx, 'array->items', "array->cap * sizeof(#{c_value(type.elem)})"])
+          out.line("*array = (#{c_type(type)}){NULL, 0, 0};")
         end
         out.line('}')
       end
@@ -290,12 +291,12 @@ module Kikyo
         out.line
         out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`) and gives its entries and its hash",
                  'table back to their arena.'])
-        params = [text('ink_compiler_t* compiler'), text("#{type.c}* table")]
+        params = [text(context_param), text("#{c_type(type)}* table")]
         out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
         out.indented do
-          call_line(out, '', 'ink_compiler_put_back', ['compiler', 'table->entries', "table->cap * sizeof(#{type.entry_c})"])
-          call_line(out, '', 'ink_compiler_put_back', ['compiler', 'table->slots.items', 'table->slots.len * sizeof(size_t)'])
-          out.line("*table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
+          call_line(out, '', runtime.function(:put_back), [ctx, 'table->entries', "table->cap * sizeof(#{entry_c(type)})"])
+          call_line(out, '', runtime.function(:put_back), [ctx, 'table->slots.items', 'table->slots.len * sizeof(size_t)'])
+          out.line("*table = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
         end
         out.line('}')
       end
@@ -303,7 +304,7 @@ module Kikyo
       def table_index(out, type)
         out.line
         out.doc(['The index of the entry of `key` in `table`, or the number of its entries if it has none.'])
-        params = [text("const #{type.c}* table"), text("#{Types.c_value(type.key)} key")]
+        params = [text("const #{c_type(type)}* table"), text("#{c_value(type.key)} key")]
         out.function_head('static inline size_t', Call.new(array_fn(type, :index), params), ' {')
         out.indented { out.statement('return ', find_in(type, 'table', 'key', "#{stem(type.key)}_key_hash(key)"), ';') }
         out.line('}')
@@ -313,7 +314,7 @@ module Kikyo
         out.line
         out.doc(['The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`',
                  'in `hash`.'])
-        params = [text("const #{type.c}* map"), text("#{Types.c_value(type.key)} key"), text('uint64_t* hash')]
+        params = [text("const #{c_type(type)}* map"), text("#{c_value(type.key)} key"), text('uint64_t* hash')]
         out.function_head('static inline size_t', Call.new(array_fn(type, :find), params), ' {')
         out.indented do
           out.line("*hash = #{stem(type.key)}_key_hash(key);")
@@ -323,12 +324,12 @@ module Kikyo
       end
 
       def map_put(out, type, with_hash:)
-        key_c = Types.c_value(type.key)
-        value_c = Types.c_value(type.value)
+        key_c = c_value(type.key)
+        value_c = c_value(type.value)
         if with_hash
           out.line
           out.doc(['Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).'])
-          params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* map"), text("#{key_c} key"),
+          params = [text(context_param), text(arena_param), text("#{c_type(type)}* map"), text("#{key_c} key"),
                     text('uint64_t hash'), text("#{value_c} value")]
           out.function_head('static inline void', Call.new(array_fn(type, :put_with_hash), params), ' {')
           out.indented { put_body(out, type, 'hash') }
@@ -336,12 +337,12 @@ module Kikyo
         end
         out.line
         out.doc(['Sets `value` for `key` in `map` (`map[key] = value`).'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* map"), text("#{key_c} key"),
+        params = [text(context_param), text(arena_param), text("#{c_type(type)}* map"), text("#{key_c} key"),
                   text("#{value_c} value")]
         out.function_head('static inline void', Call.new(array_fn(type, :put), params), ' {')
         out.indented do
           if with_hash
-            args = %W[compiler arena map key #{stem(type.key)}_key_hash(key) value]
+            args = %W[#{ctx} arena map key #{stem(type.key)}_key_hash(key) value]
             out.statement('', Call.new(array_fn(type, :put_with_hash), args.map { text(it) }), ';')
           else
             out.line("uint64_t hash = #{stem(type.key)}_key_hash(key);")
@@ -359,13 +360,13 @@ module Kikyo
           out.line('return;')
         end
         out.line('}')
-        append(out, type, 'map', "(#{type.entry_c}){key, value}", hash)
+        append(out, type, 'map', "(#{entry_c(type)}){key, value}", hash)
       end
 
       def set_add(out, type)
         out.line
         out.doc(['Adds `item` to `set` if it does not have it (`set << item`).'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* set"), text("#{Types.c_value(type.elem)} item")]
+        params = [text(context_param), text(arena_param), text("#{c_type(type)}* set"), text("#{c_value(type.elem)} item")]
         out.function_head('static inline void', Call.new(array_fn(type, :add), params), ' {')
         out.indented do
           out.line("uint64_t hash = #{stem(type.key)}_key_hash(item);")
@@ -382,30 +383,30 @@ module Kikyo
         out.line("if (#{table}->len == #{table}->cap) {")
         out.indented do
           out.line("void* entries = #{table}->entries;")
-          args = ['compiler', 'arena', '&entries', "&#{table}->cap", "#{table}->len + 1", "sizeof(#{type.entry_c})"]
-          out.statement('', Call.new('ink_compiler_grow', args.map { text(it) }), ';')
-          out.line("#{table}->entries = (#{type.entry_c}*)entries;")
+          args = [ctx, 'arena', '&entries', "&#{table}->cap", "#{table}->len + 1", "sizeof(#{entry_c(type)})"]
+          out.statement('', Call.new(runtime.function(:grow), args.map { text(it) }), ';')
+          out.line("#{table}->entries = (#{entry_c(type)}*)entries;")
         end
         out.line('}')
         out.line("#{table}->entries[#{table}->len++] = #{entry};")
-        args = %W[compiler arena &#{table}->slots #{table}->entries #{table}->len sizeof(#{type.entry_c}) #{hash}]
+        args = %W[#{ctx} arena &#{table}->slots #{table}->entries #{table}->len sizeof(#{entry_c(type)}) #{hash}]
         out.statement('', Call.new("#{stem(type.key)}_table_add", args.map { text(it) }), ';')
       end
 
       # The hash table is in the arena of the temporary objects, released before it returns.
       def array_uniq(out, type)
-        elem = Types.c_value(type.elem)
+        elem = c_value(type.elem)
         key = stem(type.elem)
         out.line
         out.doc(['Makes an array of the items of `array` but those equal to one before them (`array.uniq`).'])
-        params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
-        out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :uniq), params), ' {')
+        params = [text(context_param), text(arena_param), text("const #{c_type(type)}* array")]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :uniq), params), ' {')
         out.indented do
-          call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
-          out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);')
-          out.line('ink_compiler_frame_t frame;')
-          out.line('ink_compiler_enter(compiler, &frame, scratch);')
-          out.line('ink_compiler_slots_t slots = {NULL, 0};')
+          call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
+          out.line("#{runtime.arena}_t* scratch = #{runtime.context}_scratch(#{ctx}, arena);")
+          out.line("#{runtime.context}_frame_t frame;")
+          out.line("#{runtime.context}_enter(#{ctx}, &frame, scratch);")
+          out.line("#{runtime.context}_slots_t slots = {NULL, 0};")
           out.line('for (size_t i = 0; i < array->len; i++) {')
           out.indented do
             out.line("uint64_t hash = #{key}_key_hash(array->items[i]);")
@@ -414,12 +415,12 @@ module Kikyo
             out.line('if (found < result->len) {')
             out.indented { out.line('continue;') }
             out.line('}')
-            call_line(out, '', array_fn(type, :push), %w[compiler arena result array->items[i]])
-            args = %W[compiler scratch &slots result->items result->len sizeof(#{elem}) hash]
+            call_line(out, '', array_fn(type, :push), %W[#{ctx} arena result array->items[i]])
+            args = %W[#{ctx} scratch &slots result->items result->len sizeof(#{elem}) hash]
             call_line(out, '', "#{key}_table_add", args)
           end
           out.line('}')
-          out.line('ink_compiler_leave(compiler, &frame);')
+          out.line("#{runtime.context}_leave(#{ctx}, &frame);")
           out.line('return result;')
         end
         out.line('}')
@@ -428,7 +429,7 @@ module Kikyo
       def array_include(out, type)
         out.line
         out.doc(['Whether `array` has `item`, by its contents (`array.include?(item)`).'])
-        params = [text("const #{type.c}* array"), text("#{Types.c_value(type.elem)} item")]
+        params = [text("const #{c_type(type)}* array"), text("#{c_value(type.elem)} item")]
         out.function_head('static inline bool', Call.new(array_fn(type, :include), params), ' {')
         out.indented do
           out.line('for (size_t i = 0; i < array->len; i++) {')
@@ -446,7 +447,7 @@ module Kikyo
       def table_include(out, type)
         out.line
         out.doc(["Whether `table` has `key` (`#{type.is_a?(Types::Map) ? 'map.key?(key)' : 'set.include?(key)'}`)."])
-        params = [text("const #{type.c}* table"), text("#{Types.c_value(type.key)} key")]
+        params = [text("const #{c_type(type)}* table"), text("#{c_value(type.key)} key")]
         out.function_head('static inline bool', Call.new(array_fn(type, :include), params), ' {')
         out.indented { out.line("return #{array_fn(type, :index)}(table, key) < table->len;") }
         out.line('}')

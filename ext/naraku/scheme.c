@@ -101,11 +101,6 @@ static VALUE c_scheme_info(VALUE self, VALUE s) {
   return h;
 }
 
-static VALUE c_scheme_can_be_non_first_byte(VALUE self, VALUE s, VALUE b) {
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  return NK_RBOOL(nk_scheme_can_be_non_first_byte(scheme, naraku_c_byte(b)));
-}
-
 static VALUE c_scheme_next(VALUE self, VALUE s, VALUE bytes) {
   nk_scheme_t scheme = naraku_c_scheme(s);
   StringValue(bytes);
@@ -249,7 +244,6 @@ void Init_naraku_scheme(void) {
 
   rb_define_module_function(mC, "scheme_info_is_single_byte_char", c_scheme_info_is_single_byte_char, 2);
   rb_define_module_function(mC, "scheme_info", c_scheme_info, 1);
-  rb_define_module_function(mC, "scheme_can_be_non_first_byte", c_scheme_can_be_non_first_byte, 2);
   rb_define_module_function(mC, "scheme_next", c_scheme_next, 2);
   rb_define_module_function(mC, "scheme_scan", c_scheme_scan, 2);
   rb_define_module_function(mC, "scheme_count", c_scheme_count, 2);

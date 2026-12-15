@@ -20,7 +20,7 @@ module Kikyo
       end
 
       def int_bits_value(ir)
-        c = ir.is_a?(IR::BitsTest) ? ir.left.type.c : ir.type.c
+        c = ir.is_a?(IR::BitsTest) ? ir.left.type.c : c_type(ir.type)
         case ir
         when IR::BitsLit then text("((#{c})#{ir.value})", PRIMARY)
         when IR::BitsBit then text("(#{c})(1u << #{operand(value(ir.index), SHIFT + 1)})", UNARY)

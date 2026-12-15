@@ -202,7 +202,7 @@ class ViewsTest < Minitest::Test
 
   def emit(body, declarations: '')
     @source = source(body, declarations)
-    program, functions = Kikyo.translate([PATH], sources: { PATH => @source })
+    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => @source })
     Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)
   end
 

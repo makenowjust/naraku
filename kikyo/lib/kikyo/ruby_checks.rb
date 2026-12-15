@@ -10,31 +10,29 @@ module Kikyo
   module RubyChecks
     class CheckError < StandardError; end
 
-    ROOT = File.expand_path('../../..', __dir__)
-
     module_function
 
-    def install(paths)
-      program, functions = Dir.chdir(ROOT) { Kikyo.translate(paths) }
-      install_functions(functions)
+    def install(paths, project: Project.new(prefix: 'kikyo'), root: Dir.pwd)
+      program, functions = Dir.chdir(root) { project.translate(paths) }
+      install_functions(functions, root)
       program
     end
 
-    def install_functions(functions)
+    def install_functions(functions, root)
       functions.group_by { it.decl.file }.each do |file, list|
         rewriter = Rewriter.new(file.source)
         # The body before `rescue` is defined with its method.
         list.each do |function|
           rewriter.add(function)
-          define(function.decl, rewriter, File.join(ROOT, file.path)) unless function.decl.body_of
+          define(function.decl, rewriter, File.expand_path(file.path, root)) unless function.decl.body_of
         end
       end
     end
 
-    def with(paths)
-      _, functions = Dir.chdir(ROOT) { Kikyo.translate(paths) }
+    def with(paths, project: Project.new(prefix: 'kikyo'), root: Dir.pwd)
+      _, functions = Dir.chdir(root) { project.translate(paths) }
       saved = functions.reject { it.decl.body_of }.flat_map { saved_methods(it.decl) }
-      install_functions(functions)
+      install_functions(functions, root)
       yield
     ensure
       saved&.each do |owner, name, method, visibility|

@@ -3,13 +3,14 @@
 require_relative '../../test/ruby/test_helper'
 require_relative '../../test/ruby/pattern_generator'
 require_relative '../../rakelib/translated_files'
+require_relative '../../rakelib/kikyo/project'
 require_relative '../lib/kikyo/ruby_checks'
 
 class TranslatedCompilerTest < Minitest::Test
   def self.run_suite(reporter, options = {})
     return super if filter_runnable_methods(options).empty?
 
-    Kikyo::RubyChecks.with(CompilerTranslation::FILES) { super }
+    Kikyo::RubyChecks.with(CompilerTranslation::FILES, project: CompilerTranslation::PROJECT, root: File.expand_path('../..', __dir__)) { super }
   end
 
   CodeRanges = Naraku::Compiler::CodeRanges

@@ -82,7 +82,7 @@ module Kikyo
         name = base
         count = 1
         name = "#{base}_#{count += 1}" while hidden_name_taken?(name)
-        local = IR::Local.new(name.to_sym, type, Names.local_name(name))
+        local = IR::Local.new(name.to_sym, type, @project.local_name(name))
         @locals << local
         local
       end

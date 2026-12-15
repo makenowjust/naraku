@@ -118,6 +118,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   Init_naraku_encoding();
   Init_naraku_error();
   Init_naraku_limits();
+  Init_naraku_bindings();
   Init_naraku_match_options();
   Init_naraku_scheme();
   Init_naraku_syntax();

@@ -154,9 +154,10 @@ module Kikyo
       def raise_statement(node)
         args = node.arguments&.arguments || []
         error_node = args[0]
-        if error_node.is_a?(Prism::CallNode) && error_node.name == :new && constant_name(error_node.receiver) == %w[PatternError]
+        if error_node.is_a?(Prism::CallNode) && error_node.name == :new && @program.project.bindings.located_error &&
+           constant_name(error_node.receiver) == @program.project.bindings.located_error
           values = error_node.arguments&.arguments || []
-          raise error(node, 'PatternError.new takes the code, the offset and the length') unless values.size == 3
+          raise error(node, "#{error_node.receiver.slice}.new takes the code, the offset and the length") unless values.size == 3
 
           return IR::RaisePattern.new(value(values[0], @program.c_api.error_type), value(values[1], Types::USIZE),
                                       value(values[2], Types::USIZE), node)
@@ -164,7 +165,7 @@ module Kikyo
         if error_node.is_a?(Prism::CallNode) && error_node.name == :from_code && error_node.receiver &&
            c_error_class?(error_node.receiver)
           values = error_node.arguments&.arguments || []
-          raise error(node, 'Naraku::C::Error.from_code takes the code') unless values.size == 1
+          raise error(node, "#{@program.project.bindings.error&.name}.from_code takes the code") unless values.size == 1
 
           return IR::RaiseCError.new(value(values[0], @program.c_api.error_type), node)
         end

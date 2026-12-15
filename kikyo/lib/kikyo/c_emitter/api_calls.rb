@@ -70,7 +70,7 @@ module Kikyo
             nil
           elsif return_target
             lvalue, declare = return_target
-            @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", call_value, ';')
+            @out.statement(declare ? "#{c_value(declare)} #{lvalue} = " : "#{lvalue} = ", call_value, ';')
             lvalue_text(lvalue)
           elsif !after.empty?
             name = temp_name(returned.kind == :count ? 'count' : c_base(function.name))
@@ -85,14 +85,14 @@ module Kikyo
 
       def c_error_check(ir)
         rescued = @rescued if @rescued&.call.equal?(ir)
-        @out.line('if (err != NK_SUCCESS) {')
+        @out.line("if (err != #{runtime.errors.success}) {")
         @out.indented do
           next throw_statement(text('err')) unless rescued
 
           exception = rescued.exception
           if exception && reads?(rescued.handler, exception)
             @declared[exception] = true
-            @out.line("#{Types.c_value(exception.type)} #{exception.c_name} = err;")
+            @out.line("#{c_value(exception.type)} #{exception.c_name} = err;")
           end
           block(rescued.handler, @placement.id_of(rescued.handler))
         end
@@ -165,7 +165,7 @@ module Kikyo
         return text("&#{c.flat}", UNARY) if c.flat.match?(/\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/)
 
         name = temp_name(input.params[0].name || 'value')
-        @out.statement("#{Types.c_value(input.type)} #{name} = ", c, ';')
+        @out.statement("#{c_value(input.type)} #{name} = ", c, ';')
         text("&#{name}", UNARY)
       end
 
@@ -175,7 +175,7 @@ module Kikyo
         when :capped
           cap = inputs[output.cap][0]
           array = operand(lvalue_text(lvalue), PRIMARY)
-          @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :new_capacity), [text('compiler'), @c_call_arena, cap]), ';')
+          @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :new_capacity), [text(ctx), @c_call_arena, cap]), ';')
           after << (lambda do |result|
             written = text("#{operand(result, PRIMARY)}.written")
             @out.line("#{array}->len = #{operand(written, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
@@ -184,20 +184,20 @@ module Kikyo
           text("#{array}->items")
         when :fixed
           items = temp_name(output.param.name.delete_prefix('out_'))
-          @out.line("#{Types.c_value(output.elem)} #{items}[#{output.fixed}];")
+          @out.line("#{c_value(output.elem)} #{items}[#{output.fixed}];")
           after << (lambda do |count|
             assert_line("#{operand(count, RELATIONAL + 1)} <= #{output.fixed}")
-            @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :from), [text('compiler'), @c_call_arena, text(items), count]), ';')
+            @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :from), [text(ctx), @c_call_arena, text(items), count]), ';')
           end)
           text(items)
         when :view
           base = output.param.name.delete_prefix('out_')
           items = temp_name(base)
           len = temp_name("#{base}_len")
-          @out.line("const #{Types.c_value(output.elem)}* #{items} = NULL;")
+          @out.line("const #{c_value(output.elem)}* #{items} = NULL;")
           @out.line("size_t #{len} = 0;")
           after << (lambda do |_|
-            @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text(items), text(len)]), ';')
+            @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :view), [text(ctx), @c_call_arena, text(items), text(len)]), ';')
           end)
           [text("&#{items}", UNARY), text("&#{len}", UNARY)]
         when :list
@@ -205,16 +205,16 @@ module Kikyo
           c = output.param.type.target.name
           @out.line("#{c} #{list} = {0};")
           after << (lambda do |_|
-            items = text("#{list}.#{CApi::Mapping::LISTS.fetch(c)}")
-            view = Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, items, text("#{list}.len")])
+            items = text("#{list}.#{@program.project.bindings.lists.fetch(c)}")
+            view = Call.new(array_fn(output.type, :view), [text(ctx), @c_call_arena, items, text("#{list}.len")])
             @out.statement("#{lvalue} = ", view, ';')
           end)
           text("&#{list}", UNARY)
         when :strings
           strings = temp_name(output.param.name.delete_prefix('out_'))
-          @out.line("nk_strings_t #{strings} = {0};")
+          @out.line("#{@program.project.bindings.strings} #{strings} = {0};")
           after << (lambda do |_|
-            @out.statement("#{lvalue} = ", Call.new(array_fn(Types.storage(output.type), :of_strings), [text('compiler'), @c_call_arena, text(strings)]), ';')
+            @out.statement("#{lvalue} = ", Call.new(array_fn(Types.storage(output.type), :of_strings), [text(ctx), @c_call_arena, text(strings)]), ';')
           end)
           text("&#{strings}", UNARY)
         else text(address_of(lvalue), UNARY)
@@ -223,7 +223,7 @@ module Kikyo
 
       def c_output_target(output, target)
         lvalue, declare = target || [temp_name(output.param.name.delete_prefix('out_')), output.type]
-        @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
+        @out.line("#{c_value(declare)} #{lvalue} = #{c_zero(declare)};") if declare
         lvalue
       end
 

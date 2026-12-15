@@ -13,11 +13,11 @@ module Kikyo
       # An unboxed `T?` takes a value of `T` for `nil`: the value is asserted not to be it.
       def some(ir)
         inner = value(ir.value)
-        return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
+        return Braced.new(c_type(ir.type), [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
 
         if ir.check
           inner = reusable(ir.value, inner)
-          assert_line("#{operand(inner, EQUALITY + 1)} != #{Types.c_nil(ir.type)}")
+          assert_line("#{operand(inner, EQUALITY + 1)} != #{c_nil(ir.type)}")
         end
         inner
       end
@@ -41,10 +41,10 @@ module Kikyo
         type = ir.type
         op = present ? '!=' : '=='
         case type.inner
-        when Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
+        when Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
         when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
         when Types::Bits
-          equal = "#{bits_fn(type.inner, :equal)}(#{operand(value(ir), CONDITIONAL)}, #{Types.c_nil(type)})"
+          equal = "#{bits_fn(type.inner, :equal)}(#{operand(value(ir), CONDITIONAL)}, #{c_nil(type)})"
           present ? text("!#{equal}", UNARY) : text(equal)
         else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
         end

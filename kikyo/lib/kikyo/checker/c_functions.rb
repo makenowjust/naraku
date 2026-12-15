@@ -22,7 +22,7 @@ module Kikyo
           variable = ::Regexp.last_match(1).to_sym
           raise error(node, "#{method} needs its #{variable} from where it goes (#{method.return_type})") unless bindings.key?(variable)
 
-          Types.c_stem(bindings[variable]).delete_prefix('ink_')
+          short_stem(bindings[variable])
         end
         written_call(method, name, params, type, values, node)
       end
@@ -49,7 +49,7 @@ module Kikyo
       end
 
       def written_call(method, name, params, type, values, node)
-        kind = name.delete_prefix("#{Types.c_stem(type)}_") if type.is_a?(Types::Array)
+        kind = name.delete_prefix("#{c_stem(type)}_") if type.is_a?(Types::Array)
         case [kind, params]
         in ['new_capacity', [Types::USIZE]] then IR::NewArray.new(type, values[0], node)
         else raise error(node, "#{name}, the C of #{method}, is not a function that Kikyo writes for #{params.join(', ')} -> #{type}")

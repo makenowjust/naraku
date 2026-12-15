@@ -32,10 +32,10 @@ module Kikyo
         text("#{operand(left, prec)} #{ir.op} #{operand(right, prec + 1)}", prec)
       end
 
-      def assert_line(cond) = @out.statement('', Call.new('INK_ASSERT', [text(cond)]), ';')
+      def assert_line(cond) = @out.statement('', Call.new(runtime.assertion, [text(cond)]), ';')
 
       def bound(type, which)
-        return Types::BOUNDS[type.c][which == :min ? 0 : 1] if Types::BOUNDS.key?(type.c)
+        return Types::BOUNDS[c_type(type)][which == :min ? 0 : 1] if Types::BOUNDS.key?(c_type(type))
 
         (which == :min ? type.min : type.max).to_s
       end
@@ -108,7 +108,7 @@ module Kikyo
         return c unless calls
 
         name = temp_name('value')
-        @out.line("#{Types.c_value(ir.type)} #{name} = #{c.flat};")
+        @out.line("#{c_value(ir.type)} #{name} = #{c.flat};")
         text(name)
       end
 
@@ -154,8 +154,8 @@ module Kikyo
         return [left, right] if signed.max > unsigned.max && !literal
 
         type = unsigned.wide? ? unsigned : Types::I64
-        left = text("(#{type.c})#{operand(left, UNARY)}", UNARY) if lt != type
-        right = text("(#{type.c})#{operand(right, UNARY)}", UNARY) if rt != type
+        left = text("(#{c_type(type)})#{operand(left, UNARY)}", UNARY) if lt != type
+        right = text("(#{c_type(type)})#{operand(right, UNARY)}", UNARY) if rt != type
         [left, right]
       end
 

@@ -52,8 +52,8 @@ module Kikyo
       # the classes, which cannot have it in their instance variables.
       def types(out)
         # C has no empty struct.
-        declared = all_types.reject { it == CApi::Mapping::RANGE || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
-        declared.group_by(&:c).each do |c, same|
+        declared = all_types.reject { it == @program.project.bindings.range || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
+        declared.group_by { c_type(it) }.each do |c, same|
           raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
         end
         with_instances, others = declared.partition { instance_in?(it) }
@@ -68,7 +68,7 @@ module Kikyo
           end
           out.line
           out.doc(ns.doc)
-          struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? it.type.c : it.type, it.doc] })
+          struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? c_type(it.type) : it.type, it.doc] })
         end
         with_instances.each { type(out, it) }
       end
@@ -95,21 +95,21 @@ module Kikyo
           out.doc(type.doc)
           out.line('typedef enum {')
           out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
-          out.line("} #{type.c};")
+          out.line("} #{c_type(type)};")
         when Types::Tuple
           out.doc(type.doc)
-          struct(out, type.c, type.fields.zip(type.types).map { |f, t| [f, t, []] })
+          struct(out, c_type(type), type.fields.zip(type.types).map { |f, t| [f, t, []] })
         when Types::Record
           out.doc(type.doc)
-          struct(out, type.c, type.fields.zip(type.types, type.docs))
+          struct(out, c_type(type), type.fields.zip(type.types, type.docs))
         when Types::Union then union_type(out, type)
-        when Types::Bits then Bits.new(type).write(out)
+        when Types::Bits then Bits.new(@project, type).write(out)
         when Types::Optional
-          out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
-          struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
+          out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
+          struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
         when Types::Array
-          out.doc(["An array of `#{Types.c_value(type.elem)}` in an arena of the compiler."])
-          struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
+          out.doc(["An array of `#{c_value(type.elem)}` in an arena of the #{ctx}."])
+          struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
         when Types::Map, Types::Set then table_types(out, type)
         end
       end
@@ -126,7 +126,7 @@ module Kikyo
             out.line('} as;')
           end
         end
-        out.line("} #{type.c};")
+        out.line("} #{c_type(type)};")
       end
 
       # The type of a field is a type of Kikyo, `:pointer` to an array of `elem`,
@@ -138,9 +138,9 @@ module Kikyo
             out.comment(doc)
             c =
               case type
-              when :pointer then "#{Types.c_value(elem)}*"
+              when :pointer then "#{c_value(elem)}*"
               when String then type
-              else Types.c_value(type)
+              else c_value(type)
               end
             out.line("#{c} #{field};")
           end
@@ -150,15 +150,16 @@ module Kikyo
 
       def table_types(out, type)
         if type.is_a?(Types::Map)
-          out.doc(wrap("An entry of `#{type.c}`."))
-          struct(out, type.entry_c, [[:key, type.key, []], [:value, type.value, []]])
+          out.doc(wrap("An entry of `#{c_type(type)}`."))
+          struct(out, entry_c(type), [[:key, type.key, []], [:value, type.value, []]])
           out.line
-          what = "A Hash of Ruby from `#{Types.c_value(type.key)}` to `#{Types.c_value(type.value)}`"
+          what = "A Hash of Ruby from `#{c_value(type.key)}` to `#{c_value(type.value)}`"
         else
-          what = "A Set of Ruby of `#{Types.c_value(type.elem)}`"
+          what = "A Set of Ruby of `#{c_value(type.elem)}`"
         end
-        out.doc(wrap("#{what}, in an arena of the compiler: its entries in the order of insertion, and their hash table."))
-        struct(out, type.c, [[:entries, "#{type.entry_c}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, 'ink_compiler_slots_t', []]])
+        out.doc(wrap("#{what}, in an arena of the #{ctx}: its entries in the order of insertion, and their hash table."))
+        struct(out, c_type(type),
+               [[:entries, "#{entry_c(type)}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, runtime.function(:slots_t), []]])
       end
     end
   end

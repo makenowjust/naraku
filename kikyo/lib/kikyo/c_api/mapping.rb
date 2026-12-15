@@ -7,30 +7,14 @@ module Kikyo
     class Mapping
       INTS = Types::INTS.values.to_h { [it.c, it] }.freeze
 
-      RANGE = Types::Tuple.new(name: 'Naraku::C::range', c: 'nk_range_t', stem: 'ink_range', fields: %i[first last],
-                               types: [Types::INTS.fetch(:u32)] * 2, doc: [])
-
-      STRINGS = Types::Array.new(Types::Array.new(Types::INTS.fetch(:u32)))
-
-      # The structs of the items in a field and their number in `len`, read in place as a view is.
-      LISTS = { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' }.freeze
-
-      # Fixed outputs without a capacity; the returned `size_t` is the number written, not a result.
-      FIXED_OUTPUTS = {
-        'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
-        'nk_encoding_unfold' => %w[out_codes NK_MAX_UNFOLD_LEN],
-        'nk_encoding_unfold_prefixes' => %w[out_prefixes NK_MAX_UNFOLD_PREFIXES],
-        'ink_peek_table' => %w[out_table INK_PEEK_TABLE_LEN],
-      }.freeze
-
-      ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
-
-      attr_reader :headers
+      attr_reader :bindings, :headers
       # The enum of the translated files of `%a{kikyo:c_enum: c}`, or nil.
       attr_writer :c_enum
 
       # `referenced`: the macros that the translated files use, evaluated at once.
-      def initialize(headers, modules, referenced: [])
+      def initialize(headers, modules, project:, referenced: [])
+        @prefix = project.prefix
+        @bindings = project.bindings
         @headers = headers
         @modules = modules.to_h { [it.prefix, it.name] }
         @referenced = referenced
@@ -61,7 +45,7 @@ module Kikyo
         end
       end
 
-      def error_type = named_type('nk_error_t')
+      def error_type = named_type(bindings.error.c)
 
       def object(c)
         return nil unless @headers.struct(c)
@@ -118,7 +102,7 @@ module Kikyo
         field_type(type)
       end
 
-      def stem(c) = "ink_#{c.delete_prefix("#{prefix_of(c)}_").delete_suffix('_t')}"
+      def stem(c) = "#{@prefix}_#{c.delete_prefix("#{prefix_of(c)}_").delete_suffix('_t')}"
 
       def kikyo_name(c)
         prefix = prefix_of(c)
@@ -130,12 +114,8 @@ module Kikyo
       private
 
       def resolve_named(c)
-        case c
-        when 'nk_range_t' then return RANGE
-        when 'nk_ranges_t' then return Types::Array.new(RANGE)
-        when 'nk_fold_classes_t' then return Types::Array.new(Types::INTS.fetch(:u32))
-        when 'nk_strings_t' then return STRINGS
-        end
+        return bindings.types.fetch(c) if bindings.types.key?(c)
+
         if (enum = @headers.enum(c))
           return @c_enum&.call(c) || enum_type(enum)
         end

@@ -3,11 +3,19 @@
 require_relative 'types'
 
 require_relative 'c_code/lines'
+require_relative 'c_code/type_names'
 
 module Kikyo
-  # The C that `CEmitter` writes, laid out as clang-format does with the style
-  # of Naraku.
+  # Expressions and formatting shared by the C writers.
   module CCode
+    include TypeNames
+
+    def runtime = @project.runtime
+    def ctx = runtime.parameter
+    def context_param = "#{runtime.context}_t* #{ctx}"
+    def arena_param = "#{runtime.arena}_t* arena"
+    def copy_function(type) = "#{c_stem(CCopies.copied(type))}_copy"
+
     COLUMNS = 120
 
     # The precedences of C: the higher binds tighter.
@@ -90,10 +98,10 @@ module Kikyo
       "(#{type.c}){{#{words.join(', ')}}}"
     end
 
-    def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
+    def array_fn(type, name) = "#{c_type(type).delete_suffix('_t')}_#{name}"
     def bits_fn(type, name) = "#{type.stem}_#{name}"
-    def min_max_fn(op, type) = "ink_#{op}_#{type.stem.delete_prefix('ink_')}"
-    def bit_length_fn(type) = "ink_bit_length_#{type.stem.delete_prefix('ink_')}"
+    def min_max_fn(op, type) = "#{@project.prefix}_#{op}_#{short_stem(type)}"
+    def bit_length_fn(type) = "#{@project.prefix}_bit_length_#{short_stem(type)}"
 
     def call_line(out, prefix, name, args, suffix = ';') = out.statement(prefix, Call.new(name, args.map { text(it) }), suffix)
 
@@ -112,14 +120,14 @@ module Kikyo
 
     def signature(method)
       params = []
-      params.push('ink_compiler_t* compiler', 'ink_arena_t* arena') if method.fallible
-      params.push('ink_compiler_t* compiler') if method.throws
+      params.push(context_param, arena_param) if method.fallible
+      params.push(context_param) if method.throws
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.zip(method.pointer_params) do |(name, type), pointer|
-        params << (pointer ? "const #{type.c}* #{Names.local_name(name)}" : "#{Types.c_value(type)} #{Names.local_name(name)}")
+        params << (pointer ? "const #{c_type(type)}* #{@project.local_name(name)}" : "#{c_value(type)} #{@project.local_name(name)}")
       end
       result = method.return_type
-      ret = result == Types::VOID ? 'void' : Types.c_value(result)
+      ret = result == Types::VOID ? 'void' : c_value(result)
       params << 'void' if params.empty?
       [ret, Call.new(method.c_name, params.map { text(it) })]
     end

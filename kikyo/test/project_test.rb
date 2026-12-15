@@ -1,0 +1,166 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require 'stringio'
+require_relative '../lib/kikyo'
+require_relative '../lib/kikyo/c_ruby'
+
+class KikyoProjectTest < Minitest::Test
+  CLANG = ENV.fetch('CLANG', 'clang')
+  SOURCE = <<~RUBY
+    module Demo
+      module Calc
+        #: (u32 ctx) -> Array[u32]
+        def self.pair(ctx) = [ctx, 1]
+
+        #: (u32 x) -> u32
+        def self.first(x) = pair(x)[0]
+
+        #: (u32 x) -> Array[u32]
+        def self.sorted(x) = pair(x).sort_by { it }
+
+        #: (u32 x) -> u32
+        def self.cached(x)
+          table = {} #: Hash[u32, u32]
+          table[x] ||= x
+        end
+
+        #: %a{kikyo:stage} (u32 x) -> Array[Array[u32]]
+        def self.duplicate(x)
+          a = [x] #: Array[u32]
+          [a, a]
+        end
+
+        #: (u32 x) -> Array[Array[u32]]
+        def self.run_stage(x)
+          result = duplicate(x)
+          result
+        end
+
+        class Missing < StandardError
+        end
+
+        #: (u32 x) -> u32
+        def self.check(x)
+          raise Missing if x == 0
+          x
+        end
+
+        #: (u32 x) -> u32
+        def self.checked(x)
+          check(x)
+        rescue Missing
+          42
+        end
+      end
+    end
+  RUBY
+
+  def compile(project, source = SOURCE)
+    project.compile(['demo.rb'], sources: { 'demo.rb' => source })
+  end
+
+  def execute(dir, translation, body)
+    File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
+    File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h'))
+    File.write(File.join(dir, 'main.c'), "#include <demo.h>\nint main(void) {\n#{body}\n}\n")
+    args = [CLANG, '-std=c99', '-Wall', '-Werror', '-I.', 'demo.c', 'main.c', '-o', 'demo']
+    _, err, status = Open3.capture3(*args, chdir: dir)
+    assert status.success?, err
+    _, err, status = Open3.capture3('./demo', chdir: dir)
+    assert status.success?, err
+  end
+
+  def test_standard_runtime
+    translation = compile(Kikyo::Project.new(prefix: 'demo', root: 'Demo'))
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_context_t ctx = {0};
+        demo_arena_t* arena = &ctx.arenas[0];
+        assert(demo_calc_first(&ctx, arena, 9) == 9);
+        assert(ctx.arenas[1].head == NULL);
+        demo_u32_array_t* a = demo_calc_sorted(&ctx, arena, 9);
+        assert(a->len == 2 && a->items[0] == 1 && a->items[1] == 9);
+        assert(demo_calc_cached(&ctx, arena, 10) == 10);
+        assert(demo_calc_checked(&ctx, arena, 0) == 42);
+        assert(demo_calc_checked(&ctx, arena, 7) == 7);
+        demo_u32_array_array_t* result = demo_calc_run_stage(&ctx, arena, 21);
+        assert(result->len == 2 && result->items[0] == result->items[1]);
+        assert(result->items[0]->items[0] == 21);
+        demo_context_free(&ctx);
+      C
+    end
+  end
+
+  def test_project_isolation
+    a = compile(Kikyo::Project.new(prefix: 'one', root: 'Demo'))
+    b = compile(Kikyo::Project.new(prefix: 'two', root: 'Demo::Calc'))
+    assert_includes a.header('one.h'), 'one_u32_array_t* one_calc_pair(one_context_t* ctx, one_arena_t* arena, uint32_t ctx_)'
+    assert_includes b.header('two.h'), 'two_u32_array_t* two_pair(two_context_t* ctx, two_arena_t* arena, uint32_t ctx_)'
+    refute_match(/naraku|ink_|two_/, a.source('demo.rb', header: 'one.h') + a.header('one.h'))
+    assert_raises(ArgumentError) { Kikyo::Project.new(prefix: 'bad-name') }
+  end
+
+  def test_scalar_translation_without_headers_or_runtime
+    project = Kikyo::Project.new(prefix: 'foo', root: 'Demo', clang: 'no-header-reader')
+    translation = compile(project, <<~RUBY)
+      module Demo
+        #: (u32 x) -> u32
+        def self.identity(x) = x
+      end
+    RUBY
+    refute_includes translation.header('demo.h'), 'foo_context'
+    Dir.mktmpdir { |dir| execute(dir, translation, 'return foo_identity(5) == 5 ? 0 : 1;') }
+  end
+
+  def test_external_runtime
+    Dir.mktmpdir do |dir|
+      rt = Kikyo::Runtime.external(prefix: 'lib', context: 'pool', header: 'runtime.h')
+      project = Kikyo::Project.new(prefix: 'foo', root: 'Demo', include_dirs: [dir], runtime: rt)
+      translation = compile(project, <<~RUBY)
+        module Demo
+          #: () -> Array[u32]
+          def self.empty = []
+        end
+      RUBY
+      path = File.join(dir, 'runtime.h')
+      File.write(path, <<~C)
+        #include <stddef.h>
+        typedef struct { int unused; } lib_pool_t;
+        typedef struct { int unused; } lib_arena_t;
+        void lib_pool_grow(lib_pool_t*, lib_arena_t*, void**, size_t*, size_t, size_t);
+      C
+      assert_includes assert_raises(Kikyo::Error) { translation.verify! }.message, 'lib_pool_alloc'
+      File.open(path, 'a') { it.puts 'void* lib_pool_alloc(lib_pool_t*, lib_arena_t*, size_t);' }
+      assert_same translation, translation.verify!
+    end
+  end
+
+  def test_imported_function_and_binding
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'math_api.h'), <<~C)
+        #include <stdint.h>
+        static inline uint32_t math_twice(uint32_t x) { return 2 * x; }
+      C
+      project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir])
+      translation = compile(project, <<~RUBY)
+        module Demo
+          # @rbs %a{kikyo:c_header: math_api.h, c_prefix: math}
+          module Math
+          end
+          #: (u32 x) -> u32
+          def self.double(x) = Math.twice(x)
+        end
+      RUBY
+      execute(dir, translation, 'return demo_double(5) == 10 ? 0 : 1;')
+      report = StringIO.new
+      translation.report(report)
+      assert_includes report.string, 'Demo::Math.twice(x)'
+      assert_includes report.string, 'uint32_t demo_double(uint32_t x)'
+      api = project.api(header: 'math_api.h', prefix: 'math', namespace: 'Demo::Math')
+      out = StringIO.new
+      assert_equal 1, Kikyo::CRuby.new(api).function(out, 'math_twice', wrapper: 'c_twice')
+      assert_includes out.string, 'UINT2NUM(math_twice(arg0))'
+    end
+  end
+end

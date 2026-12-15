@@ -132,8 +132,8 @@ module Kikyo
           IR::IntTest.new(test, coerce_int(receiver, node), node)
         when Types::Str then string_call(receiver, name, args, node)
         when Types::Union then variant_field(receiver, name, args, node)
-        when Types::C_ERROR
-          raise error(node, "a method of Naraku::C::Error out of the subset: #{name}") unless name == :code && args.empty?
+        when @program.project.bindings.error
+          raise error(node, "a method of #{@program.project.bindings.error&.name} out of the subset: #{name}") unless name == :code && args.empty?
 
           IR::ExceptionCode.new(receiver, @program.c_api.error_type, node)
         else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
@@ -338,7 +338,7 @@ module Kikyo
           IR::ArrayMax.new(array, node)
         when :flatten
           no_args.call
-          unless elem.is_a?(Types::Tuple) && elem != CApi::Mapping::RANGE && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
+          unless elem.is_a?(Types::Tuple) && elem != @program.project.bindings.range && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
             raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
           end
 

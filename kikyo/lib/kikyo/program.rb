@@ -21,8 +21,6 @@ module Kikyo
     include Signatures
     include TypeResolution
 
-    ROOT = %w[Naraku Compiler].freeze
-
     State = Struct.new(:module_function, :private)
 
     Constant = Data.define(:name, :namespace, :type, :value, :doc, :node) do
@@ -41,20 +39,21 @@ module Kikyo
       def to_s = "#{namespace.name}.#{name}"
     end
 
-    attr_reader :files, :namespaces, :top
+    attr_reader :project, :c_modules, :files, :namespaces, :top
 
     # `CApi::Mapping`.
     attr_reader :c_api
 
-    # The error code of each is `INK_COMPILER_EXCEPTIONS` and its index.
+    # Exception codes follow declaration order.
     attr_reader :exceptions
 
     # The C of the structs of the C API whose arrays the translated methods
     # change, which are read by copies, not by pointers to their items.
     def changed_records = @changed_records ||= {}
 
-    def initialize(paths, sources: {})
-      @top = Namespace.new([], nil)
+    def initialize(paths, sources:, project:)
+      @project = project
+      @top = Namespace.new([], nil, project)
       @top.kind = :module
       @namespaces = {}
       @exceptions = []
@@ -65,8 +64,8 @@ module Kikyo
       @c_modules = []
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @files.each { read_file(it) }
-      headers = CApi::Headers.of(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
-      @c_api = CApi::Mapping.new(headers, @c_modules, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
+      headers = project.headers(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
+      @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
       @c_modules.each { it.mapping = @c_api }
       @c_api.c_enum = method(:c_enum_of)
       resolve_pending
@@ -92,7 +91,7 @@ module Kikyo
     end
 
     def namespace(names, parent)
-      @namespaces[names.join('::')] ||= Namespace.new(names, parent).tap do |ns|
+      @namespaces[names.join('::')] ||= Namespace.new(names, parent, @project).tap do |ns|
         (parent || @top).children[names.last] = ns
       end
     end
@@ -145,7 +144,7 @@ module Kikyo
 
       ns = namespace([*(parent == @top ? [] : parent.names), name], parent == @top ? nil : parent)
       kind = node.is_a?(Prism::ModuleNode) ? :module : :class
-      kind = :exception if kind == :class && node.superclass && ns.names.size > ROOT.size
+      kind = :exception if kind == :class && node.superclass && ns.names.size > @project.root.size
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
@@ -155,7 +154,7 @@ module Kikyo
       end
       return read_exception(file, ns, node, doc) if kind == :exception
 
-      unless doc.empty? || ns.names.size <= ROOT.size
+      unless doc.empty? || ns.names.size <= @project.root.size
         ns.doc = doc
         ns.file = file
         ns.node = node

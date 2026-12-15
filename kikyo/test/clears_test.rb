@@ -291,7 +291,7 @@ class ClearsTest < Minitest::Test
   end
 
   def emit(body, declarations: '')
-    program, functions = Kikyo.translate([PATH], sources: { PATH => source(body, declarations) })
+    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body, declarations) })
     Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)
   end
 

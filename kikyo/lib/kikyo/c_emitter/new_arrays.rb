@@ -17,8 +17,8 @@ module Kikyo
         return frozen_into(name, ir) if ir.is_a?(IR::Freeze)
 
         block_array_into(ir) do |len|
-          call = Call.new(array_fn(Types.storage(ir.type), :new_sized), [text('compiler'), arena_for(ir), len])
-          @out.statement("#{Types.c_value(ir.type)} #{name} = ", call, ';')
+          call = Call.new(array_fn(Types.storage(ir.type), :new_sized), [text(ctx), arena_for(ir), len])
+          @out.statement("#{c_value(ir.type)} #{name} = ", call, ';')
           "#{name}->"
         end
       end
@@ -26,7 +26,7 @@ module Kikyo
       # The array of `ir` in `place`, the struct of an embedded array.
       def block_array_embedded(place, ir)
         block_array_into(ir) do |len|
-          call_statement(Call.new(array_fn(Types.storage(ir.type), :init_sized), [text('compiler'), arena_for(ir), Address.new(place), len]))
+          call_statement(Call.new(array_fn(Types.storage(ir.type), :init_sized), [text(ctx), arena_for(ir), Address.new(place), len]))
           "#{place}."
         end
       end
@@ -55,8 +55,8 @@ module Kikyo
       def frozen_into(name, ir)
         inner = ir.array
         type = Types.storage(ir.type)
-        declare = "#{Types.c_value(type)} #{name} = "
-        args = [text('compiler'), arena_for(inner)]
+        declare = "#{c_value(type)} #{name} = "
+        args = [text(ctx), arena_for(inner)]
         case inner
         when IR::MapArray, IR::BlockArray
           block_array_into(inner) do |len|

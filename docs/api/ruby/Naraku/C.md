@@ -2,7 +2,7 @@
 
 # Naraku::C
 
-A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/prism.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
+A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/prism.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
 
 ## Modules and classes
 

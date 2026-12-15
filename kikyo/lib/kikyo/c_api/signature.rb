@@ -2,7 +2,7 @@
 
 module Kikyo
   class CApi
-    # An error code but `NK_SUCCESS` raises `Naraku::C::Error` in Ruby; in C the call returns it.
+    # Error returns are translated into exceptions in Ruby.
     # `slots` are the C arguments in order: `[:input, i, part]` or `[:output, j]` (`[:output, j, part]` of a view).
     Signature = Data.define(:name, :inputs, :outputs, :returned, :slots) do
       def results = [*(returned.result? ? [returned.type] : []), *outputs.map(&:type)]
@@ -20,7 +20,7 @@ module Kikyo
       # `kind`: `:value`, `:pointer`, `:bytes`, `:array` or `:cap` (the capacity of an output).
       Input = Data.define(:kind, :type, :object, :params)
 
-      # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
+      # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `mapping.bindings.lists`) or `:strings`.
       Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed) do
         def allocates? = %i[capped fixed view list strings].include?(kind)
       end
@@ -36,7 +36,7 @@ module Kikyo
         inputs = []
         outputs = []
         slots = []
-        fixed_param, fixed_macro = Mapping::FIXED_OUTPUTS[name]
+        fixed_param, fixed_macro = mapping.bindings.fixed_outputs[name]
         i = 0
         while i < params.size
           param = params[i]
@@ -81,6 +81,8 @@ module Kikyo
           end
           i += 1
         end
+        raise Unsupported, "#{name} has no fixed output named #{fixed_param}" if fixed_param && outputs.none? { it.kind == :fixed }
+
         returned = returned_of(function, mapping, fixed_param)
         check_written(returned, name) if outputs.any? { it.kind == :capped }
         new(name:, inputs:, outputs:, returned:, slots:)
@@ -98,12 +100,12 @@ module Kikyo
       end
 
       def self.output_value(target, param, mapping, where)
-        if Mapping::LISTS.key?(target.name) || target.name == 'nk_strings_t'
-          return Output.new(kind: target.name == 'nk_strings_t' ? :strings : :list, param:,
+        if target.name && (mapping.bindings.lists.key?(target.name) || target.name == mapping.bindings.strings)
+          return Output.new(kind: target.name == mapping.bindings.strings ? :strings : :list, param:,
                             type: mapping.named_type(target.name), elem: nil, cap: nil, fixed: nil)
         end
         type = mapping.value_type(target)
-        raise Unsupported, "#{where} is out of the outputs of Naraku::C" if type.is_a?(Types::FixedArray)
+        raise Unsupported, "#{where} is out of the outputs of the C API" if type.is_a?(Types::FixedArray)
 
         Output.new(kind: :value, param:, type:, elem: nil, cap: nil, fixed: nil)
       end
@@ -112,7 +114,7 @@ module Kikyo
         type = params[i].type
         after = params[i + 1]
         return [Input.new(kind: :value, type: mapping.value_type(type), object: nil, params: [params[i]]), 1] unless type.pointer?
-        raise Unsupported, "#{where} is out of the parameters of Naraku::C" unless type.pointers == 1
+        raise Unsupported, "#{where} is out of the parameters of the C API" unless type.pointers == 1
 
         target = type.target
         if type.const && after && after.type.name == 'size_t' && !after.type.pointer?
@@ -122,7 +124,7 @@ module Kikyo
         end
 
         struct = mapping.headers.struct(type.name)
-        raise Unsupported, "#{where} is out of the parameters of Naraku::C" unless struct
+        raise Unsupported, "#{where} is out of the parameters of the C API" unless struct
 
         object = mapping.object(type.name)
         if struct.complete? && type.const
@@ -141,11 +143,14 @@ module Kikyo
 
           return Returned.new(kind: :count, type: Types::USIZE, c: 'size_t')
         end
-        return Returned.new(kind: :error, type: mapping.error_type, c: 'nk_error_t') if type.name == 'nk_error_t' && !type.pointer?
+        if mapping.bindings.error && type.name == mapping.bindings.error.c && !type.pointer?
+          return Returned.new(kind: :error, type: mapping.error_type,
+                              c: type.name)
+        end
         return Returned.new(kind: :value, type: mapping.value_type(type), c: type.text.strip) unless type.pointer?
 
         struct = type.pointers == 1 && mapping.headers.struct(type.name)
-        raise Unsupported, "#{function.name} returns #{type}, out of the returns of Naraku::C" unless struct
+        raise Unsupported, "#{function.name} returns #{type}, out of the returns of the C API" unless struct
 
         if struct.complete? && type.const
           Returned.new(kind: :struct, type: mapping.named_type(type.name), c: type.text.strip)
