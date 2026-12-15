@@ -97,6 +97,9 @@ static void reset(ink_dfa_t* d) {
   if (d->prog != NULL) {
     NARAKU_XFREE_SIZED(d->class_bits, d->num_classes * sizeof(uint32_t));
   }
+  if (d->overreads != NULL) {
+    NARAKU_XFREE_SIZED(d->overreads, d->num_nfa_states * sizeof(bool));
+  }
   size_t limit = d->limit;
   size_t drops = d->drops;
   memset(d, 0, sizeof(*d));
@@ -208,6 +211,196 @@ static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
   return bits;
 }
 
+static uint32_t num_succs(const ink_nfa_state_t* st) {
+  switch (st->op) {
+    case INK_NFA_SPLIT:
+      return 2;
+    case INK_NFA_MATCH:
+    case INK_NFA_FAIL:
+      return 0;
+    default:
+      return 1;
+  }
+}
+
+static uint32_t succ_of(const ink_nfa_state_t* st, uint32_t k) {
+  return k == 0 ? st->next : st->arg;
+}
+
+typedef enum {
+  EDGES_EMPTY,
+  EDGES_NOT_TO_SURE,
+  EDGES_ALL,
+} edges_t;
+
+typedef struct {
+  const ink_nfa_state_t* states;
+  size_t n;
+  // Whether the state goes to MATCH through SPLIT and SAVE alone.
+  const bool* sure;
+  edges_t kind;
+  uint32_t* index;
+  uint32_t* low;
+  uint32_t* stack;
+  uint32_t* calls;
+  uint32_t* edges;
+  uint32_t* comp;
+  bool* on_stack;
+  bool* out;
+} components_t;
+
+static bool reads(const ink_nfa_state_t* st) {
+  return st->op == INK_NFA_CODE || st->op == INK_NFA_SET;
+}
+
+static bool kept(const components_t* g, const ink_nfa_state_t* st, uint32_t v) {
+  switch (g->kind) {
+    case EDGES_EMPTY:
+      return st->op == INK_NFA_SPLIT || st->op == INK_NFA_SAVE;
+    case EDGES_NOT_TO_SURE:
+      return !(reads(st) && g->sure[v]);
+    default:
+      return true;
+  }
+}
+
+// With `EDGES_NOT_TO_SURE`, a component ends in `out` if an edge in it reads a
+// character; else, if a state of it is in `out` or it goes to one in `out`.
+static void components(components_t* g, size_t from_root, size_t to_root) {
+  uint32_t counter = 1;
+  size_t top = 0;
+  for (size_t root = from_root; root < to_root; root++) {
+    if (g->index[root] != 0) {
+      continue;
+    }
+    size_t depth = 0;
+    g->calls[depth] = (uint32_t)root;
+    g->edges[depth] = 0;
+    g->index[root] = g->low[root] = counter++;
+    g->stack[top++] = (uint32_t)root;
+    g->on_stack[root] = true;
+    for (;;) {
+      uint32_t u = g->calls[depth];
+      const ink_nfa_state_t* st = &g->states[u];
+      if (g->edges[depth] < num_succs(st)) {
+        uint32_t v = succ_of(st, g->edges[depth]++);
+        if (!kept(g, st, v)) {
+          continue;
+        }
+        if (g->index[v] == 0) {
+          g->index[v] = g->low[v] = counter++;
+          g->stack[top++] = v;
+          g->on_stack[v] = true;
+          depth++;
+          g->calls[depth] = v;
+          g->edges[depth] = 0;
+        } else if (g->on_stack[v] && g->index[v] < g->low[u]) {
+          g->low[u] = g->index[v];
+        }
+        continue;
+      }
+      if (g->low[u] == g->index[u]) {
+        size_t from = top;
+        do {
+          from--;
+        } while (g->stack[from] != u);
+        for (size_t i = from; i < top; i++) {
+          g->on_stack[g->stack[i]] = false;
+          g->comp[g->stack[i]] = u;
+        }
+        bool flag = false;
+        for (size_t i = from; i < top && !flag; i++) {
+          uint32_t w = g->stack[i];
+          const ink_nfa_state_t* ws = &g->states[w];
+          bool live = g->kind == EDGES_NOT_TO_SURE;
+          flag = !live && g->out[w];
+          for (uint32_t k = 0; k < num_succs(ws) && !flag; k++) {
+            uint32_t x = succ_of(ws, k);
+            if (kept(g, ws, x)) {
+              bool inside = g->comp[x] == u;
+              flag = live ? inside && reads(ws) : !inside && g->out[x];
+            }
+          }
+        }
+        for (size_t i = from; i < top; i++) {
+          g->out[g->stack[i]] = flag;
+        }
+        top = from;
+      }
+      if (depth == 0) {
+        break;
+      }
+      depth--;
+      uint32_t parent = g->calls[depth];
+      if (g->low[u] < g->low[parent]) {
+        g->low[parent] = g->low[u];
+      }
+    }
+  }
+}
+
+static void run_components(components_t* g, edges_t kind, size_t from_root, size_t to_root) {
+  memset(g->index, 0, g->n * sizeof(uint32_t));
+  memset(g->on_stack, 0, g->n * sizeof(bool));
+  g->kind = kind;
+  components(g, from_root, to_root);
+}
+
+// A state reached from the start overreads if it goes to a loop that reads
+// characters without passing a state that goes to MATCH through SPLIT and SAVE
+// alone.
+static nk_error_t find_overreads(ink_dfa_t* d, const ink_nfa_t* nfa) {
+  size_t n = nfa->num_states;
+  size_t held = d->num_nfa_states;
+  if (n == 0 || n > UINT32_MAX || !within_limit(d, held * sizeof(bool))) {
+    return NK_SUCCESS;
+  }
+  uint32_t* words = NARAKU_XMALLOC(6 * n * sizeof(uint32_t));
+  bool* flags = NARAKU_XMALLOC(2 * n * sizeof(bool));
+  bool* out = NARAKU_XMALLOC(held * sizeof(bool));
+  if (words == NULL || flags == NULL || out == NULL) {
+    NARAKU_XFREE_SIZED(words, 6 * n * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(flags, 2 * n * sizeof(bool));
+    NARAKU_XFREE_SIZED(out, held * sizeof(bool));
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  components_t g = {
+    .states = nfa->states,
+    .n = n,
+    .sure = flags + n,
+    .index = words,
+    .low = words + n,
+    .stack = words + 2 * n,
+    .calls = words + 3 * n,
+    .edges = words + 4 * n,
+    .comp = words + 5 * n,
+    .on_stack = flags,
+    .out = flags + n,
+  };
+  for (size_t i = 0; i < n; i++) {
+    g.out[i] = nfa->states[i].op == INK_NFA_MATCH;
+  }
+  run_components(&g, EDGES_EMPTY, 0, n);
+  // The loop before the start of a search goes after any match, which drops it.
+  memset(out, 0, held * sizeof(bool));
+  g.out = out;
+  run_components(&g, EDGES_NOT_TO_SURE, nfa->start, nfa->start + 1);
+  run_components(&g, EDGES_ALL, nfa->start, nfa->start + 1);
+  NARAKU_XFREE_SIZED(words, 6 * n * sizeof(uint32_t));
+  NARAKU_XFREE_SIZED(flags, 2 * n * sizeof(bool));
+  bool any = false;
+  for (size_t i = 0; i < n && !any; i++) {
+    any = out[i];
+  }
+  if (!any) {
+    NARAKU_XFREE_SIZED(out, held * sizeof(bool));
+    return NK_SUCCESS;
+  }
+  d->overreads = out;
+  d->bytes += held * sizeof(bool);
+  return NK_SUCCESS;
+}
+
 static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool reverse, bool* usable) {
   *usable = false;
   if (d->prog == prog) {
@@ -291,6 +484,12 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   for (uint32_t c = 0; c < num_classes; c++) {
     d->class_bits[c] = bits_of_class(d, c);
   }
+  if (!reverse && d->usable) {
+    nk_error_t err = find_overreads(d, nfa);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
   *usable = d->usable;
   return NK_SUCCESS;
 }
@@ -367,7 +566,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
 static void clear(ink_dfa_t* d) {
   d->num_states = 1;
   d->pool_len = 0;
-  d->states[DEAD] = (ink_dfa_state_t){.at = 0, .len = 0, .ctx = 0};
+  d->states[DEAD] = (ink_dfa_state_t){.at = 0, .len = 0, .ctx = 0, .overreads = false};
   for (size_t c = 0; c < d->num_classes; c++) {
     d->trans[c] = DEAD | T_SPECIAL;
   }
@@ -422,8 +621,13 @@ add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t
       at = (at + 1) & mask;
     }
   }
+  bool overreads = false;
+  for (size_t i = 0; d->overreads != NULL && i < n && !overreads; i++) {
+    overreads = d->overreads[list[i]];
+  }
   uint32_t index = (uint32_t)d->num_states++;
-  d->states[index] = (ink_dfa_state_t){.at = (uint32_t)d->pool_len, .len = (uint32_t)n, .ctx = ctx};
+  d->states[index] =
+    (ink_dfa_state_t){.at = (uint32_t)d->pool_len, .len = (uint32_t)n, .ctx = ctx, .overreads = overreads};
   memcpy(d->pool + d->pool_len, list, n * sizeof(uint32_t));
   d->pool_len += n;
   uint32_t* row = d->trans + ((size_t)index << d->shift);
