@@ -107,6 +107,7 @@ static void test_match(const void* arg) {
   CHECK_EQ(onig_match(reg, s, s + 4, s, &region, ONIG_OPTION_NONE), ONIG_MISMATCH, "a match at a mismatch");
   CHECK_EQ(onig_match(reg, s, s + 4, s + 1, NULL, ONIG_OPTION_NOTBOL), ONIG_NO_SUPPORT_CONFIG, "ONIG_OPTION_NOTBOL");
   CHECK(onig_region_memsize(&region) >= sizeof(OnigRegion) + 2 * sizeof(OnigPosition), "the memory size");
+  CHECK_EQ(onig_region_memsize(NULL), 0, "the memory size of no region");
   onig_region_free(&region, 0);
   onig_free(reg);
 }
