@@ -1337,12 +1337,12 @@ static VALUE c_internal_ir_init(VALUE self, VALUE calls) {
   return with_compiler(ir_body, &call);
 }
 
-static ink_nfa_op_t nfa_op_from_ruby(VALUE value) {
-  int op = NUM2INT(value);
-  if (op < 0 || op >= INK_NFA_OP_COUNT) {
-    rb_raise(rb_eArgError, "an unknown kind of a state of an NFA: %d", op);
+static uint32_t nfa_op_from_ruby(VALUE value) {
+  uint32_t op = NUM2UINT(value);
+  if ((op & INK_NFA_OP_MASK) >= INK_NFA_OP_COUNT) {
+    rb_raise(rb_eArgError, "an unknown kind of a state of an NFA: %u", op);
   }
-  return (ink_nfa_op_t)op;
+  return op;
 }
 
 static VALUE nfa_state_to_ruby(const ink_nfa_state_t* state) {

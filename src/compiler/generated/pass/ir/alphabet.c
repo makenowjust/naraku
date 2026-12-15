@@ -69,7 +69,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   for (size_t i = 0; i < states->len; i++) {
     ink_nfa_state_t state = states->items[i];
     uint32_t arg = state.arg;
-    switch (state.op) {
+    switch (state.op & INK_NFA_OP_MASK) {
       case INK_NFA_CODE:
         ink_u32_array_push(compiler, scratch, codes, arg);
         break;

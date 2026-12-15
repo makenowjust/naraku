@@ -252,11 +252,13 @@ typedef enum {
   INK_NFA_OP_COUNT,
 } ink_nfa_op_t;
 
-/** An `ink_nfa_op_t`. */
-typedef uint32_t ink_nfa_op_value_t;
+/** In the forward NFA, the next match from the state may be unboundedly far. */
+#define INK_NFA_UNBOUNDED_BEFORE_MATCH (UINT32_C(1) << 31)
+#define INK_NFA_OP_MASK (INK_NFA_UNBOUNDED_BEFORE_MATCH - 1)
 
 typedef struct {
-  ink_nfa_op_value_t op;
+  /** An `ink_nfa_op_t` in `INK_NFA_OP_MASK`, with `INK_NFA_UNBOUNDED_BEFORE_MATCH`. */
+  uint32_t op;
   uint32_t arg;
   uint32_t next;
 } ink_nfa_state_t;
@@ -462,6 +464,7 @@ struct ink_program_body {
   bool has_levels;
   bool reads_begin;
   bool nfa_saves;
+  bool nfa_unbounded_before_match;
   bool auto_dfa_search;
   bool auto_dfa_match;
   /** Whether the program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */

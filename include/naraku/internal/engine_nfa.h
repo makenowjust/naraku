@@ -117,8 +117,6 @@ typedef struct {
   uint32_t num_classes;
   uint32_t shift;
   size_t num_nfa_states;
-  /** NULL if no state overreads. */
-  bool* overreads;
   ink_dfa_state_t* states;
   size_t num_states;
   size_t cap_states;

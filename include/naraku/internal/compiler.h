@@ -96,6 +96,8 @@
  */
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
+#define INK_AUTOMATON_READING_LOOP ((size_t)1)
+
 /**
  * A set of more bytes is read in the order of the bytes.
  */
@@ -1996,6 +1998,10 @@ typedef enum {
   INK_AUTOMATON_OP_LOOP_END,
 } ink_automaton_op_t;
 
+/**
+ * The argument of SPLIT is `READING_LOOP` at the head of a loop whose
+ * iterations read, and 0 otherwise.
+ */
 typedef struct {
   ink_automaton_op_t op;
   size_t arg;
@@ -3830,6 +3836,10 @@ typedef struct {
   ink_automaton_head_key_to_usize_map_t* head_states;
   ink_automaton_pending_block_array_t* pending_blocks;
   ink_automaton_context_array_t* contexts;
+  ink_bool_array_t* reading_contexts;
+  ink_usize_array_t* loop_heads;
+  ink_usize_array_t* loop_contexts;
+  ink_bool_array_t* loop_entries;
   ink_usize_optional_array_t* repeat_regions;
   ink_automaton_copy_key_to_usize_map_t* copies;
   ink_usize_optional_array_t* plain_copies;
@@ -4971,6 +4981,14 @@ ink_bool_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array
     array->items = (bool*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void
+ink_bool_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array_t* result, size_t cap) {
+  result->items = (bool*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(bool));
 }
 
 /**
@@ -6131,6 +6149,18 @@ static inline void ink_nfa_state_array_push(
     array->items = (ink_nfa_state_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_nfa_state_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_nfa_state_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_nfa_state_t));
+    array->items = (ink_nfa_state_t*)items;
+  }
 }
 
 /**
