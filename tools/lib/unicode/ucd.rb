@@ -93,6 +93,8 @@ module Unicode
         blocks[block] << range
       end
 
+      blocks['No_Block'] = ~blocks.values.reduce(RangeSet.new, :|)
+
       blocks
     end
 

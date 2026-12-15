@@ -292,6 +292,10 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/\p{^Lu}/ =~ "Ba"` => MATCH `[(1, 2)]`
 > * `/\p{Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
 > * `/\p{Script=Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]` (onigmo=ERROR `"invalid character property name {Script=Hiragana}"`)
+> * `/\p{In_Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
+> * `/\p{In_No_Block}/ =~ "a\u{2FE0}"` => MATCH `[(1, 4)]`
+> * `/\p{InNoBlock}/ =~ "\u{2FE0}"` => MATCH `[(0, 3)]`
+> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
 > * `/\p{gc=Lu}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {gc=Lu}"`)
 > * `/\p{Age=6.0}/ =~ "a"` => MATCH `[(0, 1)]`
 > * `/\p{Age=2.1}/ =~ "\u{20AC}"` => MATCH `[(0, 3)]`
