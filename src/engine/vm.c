@@ -324,6 +324,7 @@ typedef enum {
 typedef struct {
   const ink_program_body_t* prog;
   ink_match_state_t* st;
+  ink_program_cache_t* cache;
   const ink_reg_layout_t* layout;
   const nk_encoding_t* enc;
   const uint8_t* str;
@@ -1040,6 +1041,7 @@ VM_COLD static vm_step_t shortest_match_begin(vm_t* m) {
     if (
       ink_absence_nearest(
         m->st,
+        m->cache,
         m->prog,
         ARG(SHORTEST_MATCH_BEGIN, SHORTEST_MATCH),
         m->str,
@@ -1400,6 +1402,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
 VM_LOOP_ATTRIBUTES static nk_error_t run(
   const ink_program_body_t* prog,
   ink_match_state_t* st,
+  ink_program_cache_t* cache,
   const ink_reg_layout_t* layout,
   const uint8_t* str,
   size_t len,
@@ -1415,6 +1418,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   nk_scheme_flag_t scheme_flags = prog->scheme_flags;
   m->prog = prog;
   m->st = st;
+  m->cache = cache;
   m->layout = layout;
   m->enc = prog->enc;
   m->str = str;
@@ -2418,6 +2422,7 @@ static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* 
 static nk_error_t match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -2437,7 +2442,7 @@ static nk_error_t match_at(
   run_result_t result;
   size_t at;
   if (err == NK_SUCCESS) {
-    err = run(prog, state, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
+    err = run(prog, state, cache, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
   }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
@@ -2450,6 +2455,7 @@ static nk_error_t match_at(
 static nk_error_t search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -2479,7 +2485,20 @@ static nk_error_t search(
       err = ink_absences_begin_search(state, prog, len, first, again);
     }
     if (err == NK_SUCCESS) {
-      err = run(prog, state, &prog->layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
+      err = run(
+        prog,
+        state,
+        cache,
+        &prog->layout,
+        str,
+        len,
+        first,
+        begin_of_matching,
+        &cursor,
+        first - start,
+        &at,
+        &result
+      );
     }
   } else {
     err = cursor.err;
@@ -2498,6 +2517,7 @@ static nk_error_t search(
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -2508,7 +2528,7 @@ nk_error_t ink_vm_match_at(
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
+  nk_error_t err = match_at(prog, state, cache, str, len, pos, begin_of_matching, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }
@@ -2516,6 +2536,7 @@ nk_error_t ink_vm_match_at(
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -2526,7 +2547,7 @@ nk_error_t ink_vm_search(
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = search(prog, state, str, len, start, begin_of_matching, again, match, matched);
+  nk_error_t err = search(prog, state, cache, str, len, start, begin_of_matching, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }

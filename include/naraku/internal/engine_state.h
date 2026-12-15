@@ -160,7 +160,6 @@ typedef struct {
 #define INK_IN_FRAME_REGS 4
 
 typedef struct {
-  ink_program_cache_t* cache;
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_pike_buffers_t pike;
@@ -233,15 +232,6 @@ static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_mat
   return err;
 }
 
-nk_error_t ink_match_state_own_cache(ink_match_state_t* state, ink_program_cache_t** out);
-
-static inline nk_error_t ink_match_state_cache(ink_match_state_t* state, ink_program_cache_t** out) {
-  if (!state->dfa_work.own_cache) {
-    return ink_program_cache_of(state->program, out);
-  }
-  return ink_match_state_own_cache(state, out);
-}
-
 /** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
 nk_error_t
 ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
@@ -249,6 +239,7 @@ ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t 
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -262,6 +253,7 @@ nk_error_t ink_vm_match_at(
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
+  ink_program_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,

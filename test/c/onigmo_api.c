@@ -304,6 +304,12 @@ static void test_full_compile(const void* arg) {
     if (reg != NULL) {
       CHECK(!reg->program->body->fast_compile, "/%s/: a full compile", sources[k]);
       CHECK(reg->program->fast_compile_body == NULL, "/%s/: no body of a fast compile", sources[k]);
+      CHECK_EQ(
+        reg->program->stateless_status,
+        INK_STATELESS_STATUS_CACHE_PER_MATCH,
+        "/%s/: a cache per match",
+        sources[k]
+      );
       onig_free(reg);
     }
   }
@@ -348,6 +354,13 @@ static void test_no_program_cache(const void* arg) {
     if (reg == NULL) {
       continue;
     }
+    CHECK_EQ(
+      reg->program->stateless_status,
+      INK_STATELESS_STATUS_CACHE_PER_MATCH,
+      "/%s/: a cache per match",
+      sources[k]
+    );
+    CHECK(nk_program_stateless(reg->program), "/%s/: stateless", sources[k]);
     CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "/%s/: the first search", sources[k]);
     CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "/%s/: the second search", sources[k]);
     CHECK_EQ(onig_match(reg, s, s + len, s + len - 5, NULL, ONIG_OPTION_NONE), 5, "/%s/: a match", sources[k]);
@@ -372,6 +385,7 @@ static const struct {
   {"(?i)foo|bar", 3, 6},
   {"(**no_backtrack)(\\d+)-(\\d+)", 14, 21},
   {"\\d+-(?~ )", 14, 24},
+  {"(o)\\1", 4, 6},
 };
 
 #define NUM_THREAD_CASES (sizeof(THREAD_CASES) / sizeof(THREAD_CASES[0]))
@@ -431,6 +445,7 @@ static void test_threads(const void* arg) {
     if (regs[k] != NULL) {
       CHECK(regs[k]->program->cache == NULL, "/%s/: no cache in the program", THREAD_CASES[k].source);
       CHECK(!regs[k]->program->body->fast_compile, "/%s/: a full compile", THREAD_CASES[k].source);
+      CHECK(nk_program_stateless(regs[k]->program), "/%s/: stateless", THREAD_CASES[k].source);
       onig_free(regs[k]);
     }
   }

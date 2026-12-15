@@ -261,7 +261,8 @@ static void test_matchings_write_nothing(const void* arg) {
       bool made = programs[i]->cache == NULL;
       CHECK(nk_program_complete(programs[i]), "/%s/: completed", CASES[i].pattern);
       CHECK(nk_program_stateless(programs[i]), "/%s/: stateless", CASES[i].pattern);
-      if (made && CHECK(programs[i]->cache != NULL, "/%s/: the cache", CASES[i].pattern)) {
+      bool completed = programs[i]->stateless_status == INK_STATELESS_STATUS_COMPLETED;
+      if (made && completed && CHECK(programs[i]->cache != NULL, "/%s/: the cache", CASES[i].pattern)) {
         CHECK_EQ(
           nk_program_size(programs[i]),
           size + cache_size(programs[i]->cache),
@@ -352,16 +353,105 @@ static void test_absences_by_their_dfas(const void* arg) {
 
 static void test_without_caches(const void* arg) {
   (void)arg;
-  nk_program_t* program = compile("(a*)\\1b");
-  if (program == NULL) {
-    return;
+  static const char* const sources[] = {"(a*)\\1b", "\\X"};
+  static const stateless_case_t cases[] = {
+    {"(a*)\\1b", "xaaaab", 1, 6, false},
+    {"\\X", "xy", 0, 1, false},
+  };
+  for (size_t i = 0; i < 2; i++) {
+    nk_program_t* program = compile(sources[i]);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK_EQ(program->stateless_status, INK_STATELESS_STATUS_NO_CACHE_NEEDED, "/%s/: no cache needed", sources[i]);
+    CHECK(nk_program_stateless(program), "/%s/: stateless", sources[i]);
+    for (size_t e = 0; e < NUM_ENGINES; e++) {
+      CHECK_EQ(
+        run_case(program, &cases[i], ENGINES[e]),
+        0,
+        "/%s/: the matchings by the engine %d",
+        sources[i],
+        ENGINES[e]
+      );
+    }
+    CHECK(nk_program_complete(program), "/%s/: completed", sources[i]);
+    CHECK_EQ(
+      program->stateless_status,
+      INK_STATELESS_STATUS_NO_CACHE_NEEDED,
+      "/%s/: still no cache needed",
+      sources[i]
+    );
+    CHECK(program->cache == NULL, "/%s/: no cache", sources[i]);
+    nk_program_free(program);
   }
-  CHECK(nk_program_complete(program), "completed");
-  for (size_t r = 0; program->cache != NULL && r < INK_DFA_ROLES; r++) {
-    CHECK_EQ(program->cache->dfas[r].num_states, 0, "no state of the DFA %zu", r);
+}
+
+static void test_stateless_status(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    ink_stateless_status_t made;
+    bool completed;
+    ink_stateless_status_t after;
+  } cases[] = {
+    {"ab+c", INK_STATELESS_STATUS_NOT_TRIED, true, INK_STATELESS_STATUS_COMPLETED},
+    {"(**no_backtrack)(a|b)*c", INK_STATELESS_STATUS_NOT_TRIED, true, INK_STATELESS_STATUS_COMPLETED},
+    {"\\A(?~ab)", INK_STATELESS_STATUS_NOT_TRIED, true, INK_STATELESS_STATUS_COMPLETED},
+    {"(a*)\\1b", INK_STATELESS_STATUS_NO_CACHE_NEEDED, true, INK_STATELESS_STATUS_NO_CACHE_NEEDED},
+    {"\\X", INK_STATELESS_STATUS_NO_CACHE_NEEDED, true, INK_STATELESS_STATUS_NO_CACHE_NEEDED},
+    {"(**max_dfa_cache_size=4096)c(?:a|b)*a(?:a|b){12}",
+     INK_STATELESS_STATUS_NOT_TRIED,
+     false,
+     INK_STATELESS_STATUS_TOO_LARGE},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].source);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK_EQ(program->stateless_status, cases[i].made, "/%s/: made", cases[i].source);
+    CHECK_EQ(nk_program_complete(program), cases[i].completed, "/%s/: completed", cases[i].source);
+    CHECK_EQ(program->stateless_status, cases[i].after, "/%s/: after the completion", cases[i].source);
+    CHECK_EQ(nk_program_stateless(program), cases[i].completed, "/%s/: stateless", cases[i].source);
+    snapshot_t snapshot;
+    take_snapshot(program, &snapshot);
+    CHECK_EQ(nk_program_complete(program), cases[i].completed, "/%s/: completed again", cases[i].source);
+    CHECK(same_as_snapshot(program, &snapshot), "/%s/: unchanged by the completion again", cases[i].source);
+    free_snapshot(&snapshot);
+    nk_program_free(program);
   }
-  CHECK(program->cache != NULL && program->cache->classes.rows == NULL, "no table of the Pike VM");
-  nk_program_free(program);
+}
+
+static void test_cache_per_match(const void* arg) {
+  (void)arg;
+  nk_program_t* programs[NUM_CASES];
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    programs[i] = compile(CASES[i].pattern);
+  }
+  CHECK_EQ(run_all(programs), 0, "the matchings with the caches of the programs");
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    if (programs[i] == NULL) {
+      continue;
+    }
+    ink_program_set_cache_per_match(programs[i]);
+    ink_stateless_status_t status = programs[i]->stateless_status;
+    CHECK(
+      status == INK_STATELESS_STATUS_CACHE_PER_MATCH || status == INK_STATELESS_STATUS_NO_CACHE_NEEDED,
+      "/%s/: a cache per match",
+      CASES[i].pattern
+    );
+    CHECK(nk_program_stateless(programs[i]), "/%s/: stateless", CASES[i].pattern);
+    CHECK(programs[i]->cache == NULL, "/%s/: no cache before the matchings", CASES[i].pattern);
+    CHECK(nk_program_complete(programs[i]), "/%s/: completed", CASES[i].pattern);
+    CHECK_EQ(programs[i]->stateless_status, status, "/%s/: unchanged by the completion", CASES[i].pattern);
+  }
+  CHECK_EQ(run_all(programs), 0, "the matchings with the caches of their own");
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    if (programs[i] != NULL) {
+      CHECK(programs[i]->cache == NULL, "/%s/: no cache after the matchings", CASES[i].pattern);
+      nk_program_free(programs[i]);
+    }
+  }
 }
 
 static nk_program_t* compile_fast(const char* source) {
@@ -369,6 +459,30 @@ static nk_program_t* compile_fast(const char* source) {
   options.match_options.upgrade_len = SIZE_MAX;
   options.match_options.upgrade_ticks = SIZE_MAX;
   return compile_with(source, options);
+}
+
+static void test_fast_compile_status(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    ink_stateless_status_t upgraded;
+  } cases[] = {
+    {"(?:a|b)*a(?:a|b){3}", INK_STATELESS_STATUS_NOT_TRIED},
+    {"(a*)\\1b", INK_STATELESS_STATUS_NO_CACHE_NEEDED},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile_fast(cases[i].source);
+    if (program == NULL || !CHECK(ink_program_body(program)->fast_compile, "/%s/: a fast compile", cases[i].source)) {
+      nk_program_free(program);
+      continue;
+    }
+    CHECK_EQ(program->stateless_status, INK_STATELESS_STATUS_NOT_TRIED, "/%s/: the fast compile", cases[i].source);
+    CHECK(!nk_program_stateless(program), "/%s/: not stateless before the upgrade", cases[i].source);
+    nk_program_linear_time(program);
+    CHECK(!ink_program_body(program)->fast_compile, "/%s/: upgraded", cases[i].source);
+    CHECK_EQ(program->stateless_status, cases[i].upgraded, "/%s/: after the upgrade", cases[i].source);
+    nk_program_free(program);
+  }
 }
 
 static void test_fast_compile(const void* arg) {
@@ -432,7 +546,7 @@ static void test_failed_upgrade(const void* arg) {
   program->full_compile_ops = &failing_ops;
   CHECK(!nk_program_complete(program), "not completed");
   CHECK(!nk_program_stateless(program), "not stateless");
-  CHECK_EQ(program->completion, INK_COMPLETION_NOT_TRIED, "tried again");
+  CHECK_EQ(program->stateless_status, INK_STATELESS_STATUS_NOT_TRIED, "tried again");
   CHECK(ink_program_body(program)->fast_compile, "not upgraded");
   CHECK(program->cache == NULL, "no cache");
   program->full_compile_ops = full_compile_ops;
@@ -462,6 +576,9 @@ static void test_initial_states(const void* arg) {
       continue;
     }
     for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+      if (program->cache == NULL) {
+        break;
+      }
       const ink_dfa_t* d = &program->cache->dfas[r];
       if (d->num_states <= 1) {
         continue;
@@ -526,7 +643,7 @@ static void test_over_the_limits(const void* arg) {
     }
     CHECK(!nk_program_complete(program), "/%s/: not completed", cases[i].source);
     CHECK(!nk_program_stateless(program), "/%s/: not stateless", cases[i].source);
-    CHECK_EQ(program->completion, INK_COMPLETION_FAILED, "/%s/: not tried again", cases[i].source);
+    CHECK_EQ(program->stateless_status, INK_STATELESS_STATUS_TOO_LARGE, "/%s/: not tried again", cases[i].source);
     const ink_program_cache_t* cache = program->cache;
     if (CHECK(cache != NULL, "/%s/: the cache", cases[i].source)) {
       for (size_t r = 0; r < INK_DFA_ROLES; r++) {
@@ -602,6 +719,9 @@ void engine_stateless_register(test_add_fn_t add) {
   add("engine_stateless/by_the_dfas", test_by_the_dfas, NULL);
   add("engine_stateless/absences_by_their_dfas", test_absences_by_their_dfas, NULL);
   add("engine_stateless/without_caches", test_without_caches, NULL);
+  add("engine_stateless/stateless_status", test_stateless_status, NULL);
+  add("engine_stateless/fast_compile_status", test_fast_compile_status, NULL);
+  add("engine_stateless/cache_per_match", test_cache_per_match, NULL);
   add("engine_stateless/fast_compile", test_fast_compile, NULL);
   add("engine_stateless/fast_compile_upgraded", test_fast_compile_upgraded, NULL);
   add("engine_stateless/failed_upgrade", test_failed_upgrade, NULL);

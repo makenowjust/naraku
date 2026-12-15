@@ -970,7 +970,7 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
 
 // The program of the onepass compile, or of `nk_program_new`; the programs of
 // the other encodings parse the source again, so as not to keep the parse result.
-// It is a full compile, so that the matchings of several threads write nothing to it.
+// It is a full compile with a cache per match, so that the matchings of several threads write nothing to it.
 static nk_error_t first_program(
   nk_pattern_t* pattern,
   const nk_encoding_t* enc,
@@ -997,6 +997,7 @@ static nk_error_t first_program(
     return err;
   }
   nk_program_release_fast_compile(*program);
+  ink_program_set_cache_per_match(*program);
   return NK_SUCCESS;
 }
 
@@ -1347,7 +1348,6 @@ static OnigPosition run_matching(
   nk_match_settings_t settings = {0};
   settings_of(reg, &limits, &settings);
   nk_match_state_t state = {0};
-  ink_match_state_use_own_cache(&state, reg->program);
   nk_match_t match = {.captures = captures};
   bool matched = false;
   nk_error_t err;

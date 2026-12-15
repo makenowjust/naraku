@@ -176,7 +176,6 @@ typedef struct {
   ink_dfa_scratch_t* scratch;
   size_t limit;
   bool no_match_at_first;
-  bool own_cache;
 } ink_dfa_work_t;
 
 void ink_dfa_work_free(ink_dfa_work_t* work);
