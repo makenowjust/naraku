@@ -458,7 +458,6 @@ typedef struct {
   ink_dfa_work_t* work;
   size_t states_left;
   size_t begin_of_matching;
-  // `SIZE_MAX` for no bound.
   size_t last_start;
   ink_prefilter_cursor_t cursor;
   size_t range;
