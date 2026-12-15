@@ -3,16 +3,12 @@
 require_relative '../generated_files'
 
 module Generators
-  # GitHub folds the files marked `linguist-generated` in the diffs of pull
-  # requests and leaves them out of the languages of the repository.
   module GitAttributes
     NOTICE = GeneratedFiles.notice(__FILE__)
 
     module_function
 
-    # `groups` are the pairs of a comment and its lines, a line being the pair of
-    # a pattern and its attributes. A line overrides the lines before it, so the
-    # lines keep their order, and a line written before is left out.
+    # A line overrides the lines before it, so the lines keep their order.
     def generate(out, groups)
       seen = Set.new
       groups = groups.map { |comment, lines| [comment, lines.select { seen.add?(it) }] }

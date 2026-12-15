@@ -6,11 +6,9 @@ require 'open-uri'
 require 'tempfile'
 
 module Downloads
-  # The comment and the lines of .gitattributes (a pattern and its attributes)
-  # for the downloaded files. A line overrides the lines before it, so the order
-  # matters.
+  # A line overrides the lines before it, so the order matters.
   GITATTRIBUTES = [
-    'Downloaded: kept byte for byte as retrieved (data/mappings/README.md)',
+    'Downloaded: kept byte for byte as retrieved',
     [
       ['/data/mappings/**', 'linguist-vendored -text'],
       ['/data/mappings/README.md', '-linguist-vendored text'],
