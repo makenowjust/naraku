@@ -13,6 +13,8 @@ module Naraku
       #           | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
       #           | :loop_enter | :loop_end
       #
+      #   # The argument of SPLIT is `READING_LOOP` at the head of a loop whose
+      #   # iterations read, and 0 otherwise.
       #   %a{kikyo:fields: op arg next alt}
       #   type state = [op, usize, usize, usize]
       #
@@ -68,6 +70,8 @@ module Naraku
       # the search after them are of `u32`.
       MAX_STATES = 0x7FFF_FFFF #: usize
 
+      READING_LOOP = 1 #: usize
+
       class Unsupported < StandardError; end
 
       class TooLarge < Unsupported; end
@@ -85,6 +89,10 @@ module Naraku
       # @rbs @head_states: Hash[head_key, usize]
       # @rbs @pending_blocks: Array[pending_block]
       # @rbs @contexts: Array[context]
+      # @rbs @reading_contexts: Array[bool]
+      # @rbs @loop_heads: Array[usize]
+      # @rbs @loop_contexts: Array[usize]
+      # @rbs @loop_entries: Array[bool]
       # @rbs @repeat_regions: Array[usize?]
       # @rbs @copies: Hash[copy_key, usize]
       # @rbs @plain_copies: Array[usize?]
@@ -118,12 +126,13 @@ module Naraku
         check_constructions(0)
         states, start = forward(0)
         states, start = unfold_loops(states, start)
+        marks = unbounded_before_match(states)
         reverse_states, reverse_start = reverse_of(states, start)
         search_start = add_search(states, start)
         reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
-        nfa = nfa_states(states)
+        nfa = nfa_states(states, marks)
         alphabet = Alphabet.of(@ir, nfa, @enc, @encoding_cache)
-        [nfa, start, search_start, nfa_states(reverse_states), reverse_start, reverse_search_start, alphabet]
+        [nfa, start, search_start, nfa_states(reverse_states, []), reverse_start, reverse_search_start, alphabet]
       rescue TooLarge
         @too_large = true
         nil
@@ -158,7 +167,7 @@ module Naraku
           absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
-        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states), @enc, @encoding_cache) unless forward_states.empty?
+        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states, []), @enc, @encoding_cache) unless forward_states.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
             absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]
@@ -166,7 +175,7 @@ module Naraku
           forward_states = []
           backward_states = []
         end
-        [absences, nfa_states(forward_states), nfa_states(backward_states), alphabet]
+        [absences, nfa_states(forward_states, []), nfa_states(backward_states, []), alphabet]
       end
 
       private
@@ -321,13 +330,72 @@ module Naraku
         search_start
       end
 
-      # The argument of SPLIT is its other state.
+      # The argument of SPLIT is its other state. `marks` flags the first
+      # states.
       #
-      #: (Array[state] states) -> Array[Internal::nfa_state_t]
-      def nfa_states(states)
+      #: (Array[state] states, Array[bool] marks) -> Array[Internal::nfa_state_t]
+      def nfa_states(states, marks)
         out = Runtime.array_with_capacity(states.size) #: Array[Internal::nfa_state_t]
-        states.each { |op, arg, nxt, alt| out << { op: nfa_op(op), arg: op == :split ? alt : arg, next: nxt } }
+        states.each_with_index do |(op, arg, nxt, alt), i|
+          value = nfa_op(op) #: u32
+          value |= Internal::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]
+          out << { op: value, arg: op == :split ? alt : arg, next: nxt }
+        end
         out
+      end
+
+      # The states from which the next match may be unboundedly far: those
+      # that go, through no state that goes to MATCH by SPLIT and SAVE alone,
+      # to the head of a loop whose iterations read and whose exit is not such
+      # a state. Empty if there are none.
+      #
+      #: (Array[state] states) -> Array[bool]
+      def unbounded_before_match(states)
+        marks = [] #: Array[bool]
+        return marks unless states.any? { it[0] == :split && it[1] == READING_LOOP }
+
+        starts, preds = predecessors(states)
+        sure = Array.new(states.size, false)
+        pending = [] #: Array[usize]
+        states.each_with_index do |(op, _, _, _), i|
+          next unless op == :match
+
+          sure[i] = true
+          pending << i
+        end
+        until pending.empty?
+          y = pending.pop
+          k = starts[y]
+          while k < starts[y + 1]
+            x = preds[k]
+            k += 1
+            op = states[x][0]
+            next if sure[x] || (op != :split && op != :save)
+
+            sure[x] = true
+            pending << x
+          end
+        end
+        marks = Array.new(states.size, false)
+        states.each_with_index do |(op, arg, _, _), i|
+          next unless op == :split && arg == READING_LOOP && !sure[i]
+
+          marks[i] = true
+          pending << i
+        end
+        until pending.empty?
+          y = pending.pop
+          k = starts[y]
+          while k < starts[y + 1]
+            x = preds[k]
+            k += 1
+            next if marks[x] || sure[x]
+
+            marks[x] = true
+            pending << x
+          end
+        end
+        marks
       end
 
       #: (op op) -> Internal::nfa_op_t
@@ -368,10 +436,15 @@ module Naraku
         @head_states = {}
         @pending_blocks = []
         @contexts = [[0, 0, 0, 0, 0, 0, nil, nil]]
+        @reading_contexts = [false]
+        @loop_heads = []
+        @loop_contexts = []
+        @loop_entries = Array.new(@ir.blocks.size, false)
         @repeat_regions = Array.new(@ir.repeats.size, nil)
         @ir.regions.each_with_index do |region, i|
           kind = region.kind
           @repeat_regions[kind.repeat] = i if kind.is_a?(IR::RepeatRegion)
+          @loop_entries[region.entry] = true if kind.is_a?(IR::LoopRegion)
         end
         start = block_state(entry, 0)
         done = 0 #: usize
@@ -380,6 +453,7 @@ module Naraku
           done += 1
           @states[at][2] = emit_block(block, ctx)
         end
+        mark_reading_loops
         rooted = compact(@states, start)
         @skipped_states = 0
         @states.clear
@@ -387,8 +461,24 @@ module Naraku
         @head_states.clear
         @pending_blocks.clear
         @contexts.clear
+        @reading_contexts.clear
+        @loop_heads.clear
+        @loop_contexts.clear
+        @loop_entries.clear
         @repeat_regions.clear
         rooted
+      end
+
+      #: () -> void
+      def mark_reading_loops
+        c = @contexts.size
+        while c > 1
+          c -= 1
+          @reading_contexts[@contexts[c][0]] = true if @reading_contexts[c]
+        end
+        @loop_heads.each_with_index do |head, i|
+          @states[head][1] = READING_LOOP if @reading_contexts[@loop_contexts[i]]
+        end
       end
 
       #: (op op, usize arg, usize nxt, usize alt) -> usize
@@ -453,7 +543,18 @@ module Naraku
       def emit_block(block, ctx)
         ops = @ir.blocks[block].ops
         nxt = emit_term(block, ctx)
+        # The body of a loop that counts nothing does not match the empty
+        # string.
+        @states[nxt][1] = READING_LOOP if @loop_entries[block] && @states[nxt][0] == :split
+        first = @states.size
         ops.size.times { nxt = emit_op(ops[ops.size - 1 - it], nxt) }
+        i = first
+        while i < @states.size && !@reading_contexts[ctx]
+          case @states[i][0]
+          when :code, :set then @reading_contexts[ctx] = true
+          end
+          i += 1
+        end
         nxt
       end
 
@@ -651,10 +752,16 @@ module Naraku
         # Made once for each head, so that the same iterations are the same
         # context.
         @contexts << [ctx, repeat, k, checks_empty ? depth(ctx) + 1 : depth(ctx), exit_state, body, nil, nil]
-        entry = block_state(body, @contexts.size - 1)
+        @reading_contexts << false
+        inner = @contexts.size - 1
+        entry = block_state(body, inner)
         if k >= min
           entry = new_state(:loop_enter, depth(ctx), entry, 0) if checks_empty
           entry = greedy ? new_state(:split, 0, entry, exit_state) : new_state(:split, 0, exit_state, entry)
+          if max.nil?
+            @loop_heads << entry
+            @loop_contexts << inner
+          end
         end
         entry
       end
@@ -695,7 +802,7 @@ module Naraku
           op, arg, nxt, alt = states[s]
           case op
           when :code, :set then @copied[at] = [op, arg, copy(nxt, nil), 0]
-          when :split then @copied[at] = [op, 0, copy(nxt, fresh), copy(alt, fresh)]
+          when :split then @copied[at] = [op, arg, copy(nxt, fresh), copy(alt, fresh)]
           when :loop_enter
             least = fresh && fresh <= arg ? fresh : arg
             @copied[at] = [:goto, 0, copy(nxt, least), 0]

@@ -100,6 +100,7 @@ static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
 };
 
 const char* ink_nfa_op_name(size_t op) {
+  op &= INK_NFA_OP_MASK;
   return op < INK_NFA_OP_COUNT ? nfa_op_names[op] : NULL;
 }
 
@@ -205,7 +206,7 @@ static bool nfa_valid(const ink_program_body_t* prog, const ink_nfa_t* nfa) {
     const ink_nfa_state_t* st = &nfa->states[i];
     bool arg_valid;
     bool has_next = true;
-    switch (st->op) {
+    switch (st->op & INK_NFA_OP_MASK) {
       case INK_NFA_CODE:
         arg_valid = true;
         break;
@@ -885,7 +886,7 @@ bool ink_program_str_read_apart_from_head(
   const ink_nfa_t* nfas[] = {nfa, reverse_nfa};
   for (size_t k = 0; k < 2; k++) {
     for (size_t i = 0; i < nfas[k]->num_states; i++) {
-      if (nfas[k]->states[i].op == INK_NFA_PEEK && nfas[k]->states[i].arg == str) {
+      if ((nfas[k]->states[i].op & INK_NFA_OP_MASK) == INK_NFA_PEEK && nfas[k]->states[i].arg == str) {
         return true;
       }
     }
@@ -1236,8 +1237,11 @@ nk_error_t ink_program_body_finish(
     set_ascii_bitmap(&prog->sets[i]);
   }
   prog->nfa_saves = false;
+  prog->nfa_unbounded_before_match = false;
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
-    prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
+    uint32_t op = prog->nfa.states[i].op;
+    prog->nfa_saves = prog->nfa_saves || (op & INK_NFA_OP_MASK) == INK_NFA_SAVE;
+    prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
   // Not by the DFA: a search tried once or once a line, a search in a scheme
   // not read backward, and a matching that records groups, which the virtual

@@ -43,7 +43,7 @@ module Naraku
         loose = false
         states.each do |state|
           arg = state[:arg]
-          case state[:op]
+          case state[:op] & Internal::NFA_OP_MASK
           when Internal::NFA_CODE then codes << arg
           when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY
             key = ir.builtin_key(arg)

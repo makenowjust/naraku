@@ -68,12 +68,19 @@ static size_t ink_automaton_add_search(
   ink_automaton_state_array_t* states,
   size_t start
 );
-static ink_nfa_state_array_t*
-ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states);
+static ink_nfa_state_array_t* ink_automaton_nfa_states(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_state_array_t* states,
+  ink_bool_array_t* marks
+);
+static ink_bool_array_t*
+ink_automaton_unbounded_before_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states);
 static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op);
 static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term);
 static ink_automaton_rooted_t
 ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t entry);
+static void ink_automaton_mark_reading_loops(ink_automaton_t* self);
 static size_t ink_automaton_new_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -248,6 +255,10 @@ void ink_automaton_init(
  */
 static ink_automaton_nfa_optional_t
 ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_automaton_nfa_optional_t returned = (ink_automaton_nfa_optional_t){.present = false};
   ink_automaton_check_constructions(compiler, arena, self, 0);
   ink_automaton_rooted_t rooted = ink_automaton_forward(compiler, arena, self, 0);
   ink_automaton_state_array_t* states = rooted.states;
@@ -255,6 +266,7 @@ ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
   ink_automaton_rooted_t rooted_2 = ink_automaton_unfold_loops(compiler, arena, self, states, start);
   states = rooted_2.states;
   start = rooted_2.root;
+  ink_bool_array_t* marks = ink_automaton_unbounded_before_match(compiler, scratch, states);
   ink_automaton_rooted_t rooted_3 = ink_automaton_reverse_of(compiler, arena, self, states, start);
   ink_automaton_state_array_t* reverse_states = rooted_3.states;
   size_t reverse_start = rooted_3.root;
@@ -265,15 +277,16 @@ ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
   } else {
     reverse_search_start = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start);
   }
-  ink_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states);
+  ink_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states, marks);
   ink_alphabet_classes_optional_t alphabet =
     ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache);
   INK_ASSERT(start <= UINT32_MAX);
   INK_ASSERT(search_start <= UINT32_MAX);
-  ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states);
+  ink_bool_array_t* array = ink_bool_array_new(compiler, scratch);
+  ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states, array);
   INK_ASSERT(reverse_start <= UINT32_MAX);
   INK_ASSERT(reverse_search_start <= UINT32_MAX);
-  return (ink_automaton_nfa_optional_t){
+  returned = (ink_automaton_nfa_optional_t){
     .present = true,
     .value = (ink_automaton_nfa_t){
       .states = nfa,
@@ -285,6 +298,8 @@ ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
       .alphabet = alphabet,
     },
   };
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 typedef struct {
@@ -383,7 +398,8 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   if (forward_states->len != 0) {
     ink_automaton_state_array_t* joined =
       ink_automaton_state_array_concat(compiler, scratch, forward_states, backward_states);
-    ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined);
+    ink_bool_array_t* array = ink_bool_array_new(compiler, scratch);
+    ink_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined, array);
     alphabet = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache);
   }
   if (!alphabet.present) {
@@ -398,8 +414,10 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
     forward_states = ink_automaton_state_array_new(compiler, scratch);
     backward_states = ink_automaton_state_array_new(compiler, scratch);
   }
-  ink_nfa_state_array_t* nfa_states_2 = ink_automaton_nfa_states(compiler, arena, forward_states);
-  ink_nfa_state_array_t* nfa_states_3 = ink_automaton_nfa_states(compiler, arena, backward_states);
+  ink_bool_array_t* array_2 = ink_bool_array_new(compiler, scratch);
+  ink_nfa_state_array_t* nfa_states_2 = ink_automaton_nfa_states(compiler, arena, forward_states, array_2);
+  ink_bool_array_t* array_3 = ink_bool_array_new(compiler, scratch);
+  ink_nfa_state_array_t* nfa_states_3 = ink_automaton_nfa_states(compiler, arena, backward_states, array_3);
   returned = (ink_automaton_absences_t){
     .absences = absences,
     .forward_states = nfa_states_2,
@@ -853,34 +871,142 @@ static size_t ink_automaton_add_search(
 }
 
 /**
- * The argument of SPLIT is its other state.
+ * The argument of SPLIT is its other state. `marks` flags the first
+ * states.
  */
-static ink_nfa_state_array_t*
-ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states) {
+static ink_nfa_state_array_t* ink_automaton_nfa_states(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_state_array_t* states,
+  ink_bool_array_t* marks
+) {
   ink_nfa_state_array_t* out = ink_nfa_state_array_new_capacity(compiler, arena, states->len);
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_op_t op = states->items[i].op;
     size_t arg = states->items[i].arg;
     size_t nxt = states->items[i].next;
     size_t alt = states->items[i].alt;
-    ink_nfa_op_t nfa_op = ink_automaton_nfa_op(compiler, arena, op);
-    uint32_t value = 0;
+    uint32_t value = ink_automaton_nfa_op(compiler, arena, op);
+    if (i < marks->len && marks->items[i]) {
+      value = value | INK_NFA_UNBOUNDED_BEFORE_MATCH;
+    }
+    uint32_t value_2 = 0;
     if (op == INK_AUTOMATON_OP_SPLIT) {
       INK_ASSERT(alt <= UINT32_MAX);
-      value = (uint32_t)alt;
+      value_2 = (uint32_t)alt;
     } else {
       INK_ASSERT(arg <= UINT32_MAX);
-      value = (uint32_t)arg;
+      value_2 = (uint32_t)arg;
     }
     INK_ASSERT(nxt <= UINT32_MAX);
-    ink_nfa_state_array_push(
-      compiler,
-      arena,
-      out,
-      (ink_nfa_state_t){.op = nfa_op, .arg = value, .next = (uint32_t)nxt}
-    );
+    ink_nfa_state_array_room(compiler, arena, out);
+    out->items[out->len] = (ink_nfa_state_t){.op = value, .arg = value_2, .next = (uint32_t)nxt};
+    out->len++;
   }
   return out;
+}
+
+/**
+ * The states from which the next match may be unboundedly far: those
+ * that go, through no state that goes to MATCH by SPLIT and SAVE alone,
+ * to the head of a loop whose iterations read and whose exit is not such
+ * a state. Empty if there are none.
+ */
+static ink_bool_array_t* ink_automaton_unbounded_before_match(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_state_array_t* states
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_bool_array_t* returned = NULL;
+  size_t y = 0;
+  size_t k = 0;
+  size_t x = 0;
+  ink_bool_array_t* marks = ink_bool_array_new(compiler, arena);
+  bool found = false;
+  for (size_t j = 0; j < states->len; j++) {
+    ink_automaton_state_t item = states->items[j];
+    if (item.op == INK_AUTOMATON_OP_SPLIT && item.arg == INK_AUTOMATON_READING_LOOP) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    returned = marks;
+    goto leave;
+  }
+  ink_automaton_predecessors_t predecessors = ink_automaton_predecessors(compiler, scratch, states);
+  ink_usize_array_t* starts = predecessors.starts;
+  ink_usize_array_t* preds = predecessors.preds;
+  ink_bool_array_t* sure = ink_bool_array_new_filled(compiler, scratch, states->len, false);
+  ink_usize_array_t* pending = ink_usize_array_new(compiler, scratch);
+  for (size_t i = 0; i < states->len; i++) {
+    ink_automaton_op_t op = states->items[i].op;
+    if (op != INK_AUTOMATON_OP_MATCH) {
+      continue;
+    }
+    sure->items[i] = true;
+    ink_usize_array_push(compiler, scratch, pending, i);
+  }
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last = pending->items[pending->len - 1];
+    pending->len--;
+    y = last;
+    k = starts->items[y];
+    for (;;) {
+      INK_ASSERT(y <= SIZE_MAX - 1);
+      if (k >= starts->items[y + 1]) {
+        break;
+      }
+      x = preds->items[k];
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+      ink_automaton_op_t op = states->items[x].op;
+      if (sure->items[x] || (op != INK_AUTOMATON_OP_SPLIT && op != INK_AUTOMATON_OP_SAVE)) {
+        continue;
+      }
+      sure->items[x] = true;
+      ink_usize_array_push(compiler, scratch, pending, x);
+    }
+  }
+  marks = ink_bool_array_new_filled(compiler, arena, states->len, false);
+  for (size_t i = 0; i < states->len; i++) {
+    ink_automaton_op_t op = states->items[i].op;
+    size_t arg = states->items[i].arg;
+    if (!(op == INK_AUTOMATON_OP_SPLIT && arg == INK_AUTOMATON_READING_LOOP && !sure->items[i])) {
+      continue;
+    }
+    marks->items[i] = true;
+    ink_usize_array_push(compiler, scratch, pending, i);
+  }
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last_2 = pending->items[pending->len - 1];
+    pending->len--;
+    y = last_2;
+    k = starts->items[y];
+    for (;;) {
+      INK_ASSERT(y <= SIZE_MAX - 1);
+      if (k >= starts->items[y + 1]) {
+        break;
+      }
+      x = preds->items[k];
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+      if (marks->items[x] || sure->items[x]) {
+        continue;
+      }
+      marks->items[x] = true;
+      ink_usize_array_push(compiler, scratch, pending, x);
+    }
+  }
+  returned = marks;
+leave:
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op) {
@@ -954,6 +1080,12 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
       .body_state = SIZE_MAX,
     }
   );
+  self->reading_contexts = ink_bool_array_new(compiler, arena);
+  ink_bool_array_reserve(compiler, arena, self->reading_contexts, 2);
+  ink_bool_array_push(compiler, arena, self->reading_contexts, false);
+  self->loop_heads = ink_usize_array_new(compiler, arena);
+  self->loop_contexts = ink_usize_array_new(compiler, arena);
+  self->loop_entries = ink_bool_array_new_filled(compiler, arena, self->ir->blocks.len, false);
   self->repeat_regions = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats.len, SIZE_MAX);
   for (size_t i = 0; i < self->ir->regions.len; i++) {
     ink_ir_region_t region = self->ir->regions.items[i];
@@ -961,6 +1093,9 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     if (kind.tag == INK_IR_REGION_KIND_REPEAT_REGION) {
       INK_ASSERT(i != SIZE_MAX);
       self->repeat_regions->items[kind.as.repeat_region.repeat] = i;
+    }
+    if (kind.tag == INK_IR_REGION_KIND_LOOP_REGION) {
+      self->loop_entries->items[region.entry] = true;
     }
   }
   size_t start = ink_automaton_block_state(compiler, arena, self, entry, 0);
@@ -975,6 +1110,7 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     size_t emit_block = ink_automaton_emit_block(compiler, arena, self, block, ctx);
     self->states->items[at].next = emit_block;
   }
+  ink_automaton_mark_reading_loops(self);
   ink_automaton_rooted_t rooted = ink_automaton_compact(compiler, arena, self->states, start);
   self->skipped_states = 0;
   ink_automaton_state_array_clear(compiler, self->states);
@@ -982,8 +1118,29 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   ink_automaton_head_key_to_usize_map_clear(compiler, self->head_states);
   ink_automaton_pending_block_array_clear(compiler, self->pending_blocks);
   ink_automaton_context_array_clear(compiler, self->contexts);
+  ink_bool_array_clear(compiler, self->reading_contexts);
+  ink_usize_array_clear(compiler, self->loop_heads);
+  ink_usize_array_clear(compiler, self->loop_contexts);
+  ink_bool_array_clear(compiler, self->loop_entries);
   ink_usize_optional_array_clear(compiler, self->repeat_regions);
   return rooted;
+}
+
+static void ink_automaton_mark_reading_loops(ink_automaton_t* self) {
+  size_t c = self->contexts->len;
+  while (c > 1) {
+    INK_ASSERT(c >= 1);
+    c -= 1;
+    if (self->reading_contexts->items[c]) {
+      self->reading_contexts->items[self->contexts->items[c].parent] = true;
+    }
+  }
+  for (size_t i = 0; i < self->loop_heads->len; i++) {
+    size_t head = self->loop_heads->items[i];
+    if (self->reading_contexts->items[self->loop_contexts->items[i]]) {
+      self->states->items[head].arg = INK_AUTOMATON_READING_LOOP;
+    }
+  }
 }
 
 static size_t ink_automaton_new_state(
@@ -1105,10 +1262,29 @@ static size_t ink_automaton_emit_block(
 ) {
   ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   size_t nxt = ink_automaton_emit_term(compiler, arena, self, block, ctx);
+  // The body of a loop that counts nothing does not match the empty
+  // string.
+  if (self->loop_entries->items[block] && self->states->items[nxt].op == INK_AUTOMATON_OP_SPLIT) {
+    self->states->items[nxt].arg = INK_AUTOMATON_READING_LOOP;
+  }
+  size_t first = self->states->len;
   for (size_t item = 0, count = ops->len; item < count; item++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= item);
     nxt = ink_automaton_emit_op(compiler, arena, self, ops->items[ops->len - 1 - item], nxt);
+  }
+  size_t i = first;
+  while (i < self->states->len && !self->reading_contexts->items[ctx]) {
+    switch (self->states->items[i].op) {
+      case INK_AUTOMATON_OP_CODE:
+      case INK_AUTOMATON_OP_SET:
+        self->reading_contexts->items[ctx] = true;
+        break;
+      default:
+        break;
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
   }
   return nxt;
 }
@@ -1665,8 +1841,10 @@ static size_t ink_automaton_new_head_state(
       .body_state = SIZE_MAX,
     }
   );
+  ink_bool_array_push(compiler, arena, self->reading_contexts, false);
   INK_ASSERT(self->contexts->len >= 1);
-  size_t entry = ink_automaton_block_state(compiler, arena, self, body, self->contexts->len - 1);
+  size_t inner = self->contexts->len - 1;
+  size_t entry = ink_automaton_block_state(compiler, arena, self, body, inner);
   if (k >= min) {
     if (checks_empty) {
       entry = ink_automaton_new_state(
@@ -1683,6 +1861,10 @@ static size_t ink_automaton_new_head_state(
       entry = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, entry, exit_state);
     } else {
       entry = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, exit_state, entry);
+    }
+    if (max == UINT64_MAX) {
+      ink_usize_array_push(compiler, arena, self->loop_heads, entry);
+      ink_usize_array_push(compiler, arena, self->loop_contexts, inner);
     }
   }
   return entry;
@@ -1780,7 +1962,7 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
       {
         size_t copy_2 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
         size_t copy_3 = ink_automaton_copy(compiler, arena, self, alt, fresh);
-        self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = 0, .next = copy_2, .alt = copy_3};
+        self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy_2, .alt = copy_3};
         break;
       }
       case INK_AUTOMATON_OP_LOOP_ENTER:

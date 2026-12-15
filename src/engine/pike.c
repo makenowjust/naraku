@@ -172,8 +172,9 @@ static const uint64_t* make_row(pike_t* p, uint32_t c) {
   p->work += b->states;
   for (size_t s = 0; s < b->states; s++) {
     const ink_nfa_state_t* st = &p->states[s];
-    bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg
-                                        : st->op == INK_NFA_SET && ink_set_has(&prog->sets[st->arg], code);
+    uint32_t op = st->op & INK_NFA_OP_MASK;
+    bool reads =
+      op == INK_NFA_CODE ? valid && code == st->arg : op == INK_NFA_SET && ink_set_has(&prog->sets[st->arg], code);
     row[s / 64] |= (uint64_t)reads << (s % 64);
   }
   b->slots[c] = (uint32_t)r + 1;
@@ -247,7 +248,7 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
   const uint8_t* str = p->str;
   size_t len = p->len;
   size_t clen;
-  switch ((ink_nfa_op_t)st->op) {
+  switch ((ink_nfa_op_t)(st->op & INK_NFA_OP_MASK)) {
     case INK_NFA_BEGIN_LINE:
       // A newline that ends the string begins no line.
       return pos == 0 || (pos != len && ink_char_before(p->s, p->ascii, str, len, pos) == INK_NEWLINE);
@@ -291,7 +292,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
       marks[s] = stamp;
       p->work++;
       const ink_nfa_state_t* st = &p->states[s];
-      switch ((ink_nfa_op_t)st->op) {
+      switch ((ink_nfa_op_t)(st->op & INK_NFA_OP_MASK)) {
         case INK_NFA_CODE:
         case INK_NFA_SET:
         case INK_NFA_MATCH:
@@ -536,7 +537,7 @@ nk_error_t ink_pike_search(
     for (size_t i = 0; i < count; i++) {
       ink_pike_thread_t t = threads[i];
       const ink_nfa_state_t* st = &p.states[t.state];
-      if (st->op == INK_NFA_MATCH) {
+      if ((st->op & INK_NFA_OP_MASK) == INK_NFA_MATCH) {
         if (cow) {
           memcpy(buf->best, buf->pool + t.cap * num_slots, num_slots * sizeof(size_t));
           p.work += num_slots;
@@ -554,7 +555,8 @@ nk_error_t ink_pike_search(
         if (row != NULL) {
           reads = ((row[t.state / 64] >> (t.state % 64)) & 1) != 0;
         } else {
-          reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
+          reads = (st->op & INK_NFA_OP_MASK) == INK_NFA_CODE ? valid && code == st->arg
+                                                             : ink_set_has(&prog->sets[st->arg], code);
         }
         if (reads) {
           if ((err = add(&p, next, st->next, pos + clen, t.cap, true)) != NK_SUCCESS) {
