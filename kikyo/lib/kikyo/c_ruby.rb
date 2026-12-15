@@ -2,6 +2,7 @@
 
 require_relative 'c_api'
 require_relative 'c_code'
+require_relative 'c_ruby/exports'
 require_relative 'c_ruby/objects'
 require_relative 'c_ruby/functions'
 require_relative 'c_ruby/conversions'
@@ -17,6 +18,13 @@ module Kikyo
       'uint32_t' => %w[NUM2UINT UINT2NUM], 'uint64_t' => %w[NUM2ULL ULL2NUM],
       'int32_t' => %w[NUM2INT INT2NUM], 'int64_t' => %w[NUM2LL LL2NUM], 'size_t' => %w[NUM2SIZET SIZET2NUM]
     }.freeze
+
+    def self.registration(mod, name, function, arity)
+      lines = CCode::Lines.new
+      args = [mod, %("#{name}"), function, arity.to_s].map { CCode::Text.new(it, CCode::PRIMARY) }
+      lines.indented { lines.statement('', CCode::Call.new('rb_define_module_function', args), ';') }
+      lines.to_s
+    end
 
     def initialize(mapping, inputs: {}, results: {}, arrays: {}, buffers: {}, records: {}, views: {}, copies: {},
                    helpers: {}, owners: {})

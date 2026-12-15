@@ -111,13 +111,6 @@ module Generators
       out.puts '#endif  // NARAKU_ADAPTERS_H'
     end
 
-    def registration(mod, name, function, arity)
-      lines = Kikyo::CCode::Lines.new
-      args = [mod, %("#{name}"), function, arity.to_s].map { Kikyo::CCode::Text.new(it, Kikyo::CCode::PRIMARY) }
-      lines.indented { lines.statement('', Kikyo::CCode::Call.new('rb_define_module_function', args), ';') }
-      lines.to_s
-    end
-
     def wrapper_head(name, args)
       lines = Kikyo::CCode::Lines.new
       params = ['self', *args].map { Kikyo::CCode::Text.new("VALUE #{it}", Kikyo::CCode::PRIMARY) }
@@ -172,7 +165,7 @@ module Generators
       emitter.enum_constants(out, 'mC', prefix: 'NK_')
       out.puts
       emitter.objects.each { it.register(out, owners.fetch(it.type), 'mC', allocatable: it.type == 'nk_program_t') }
-      methods.each { |name, arity| out.puts registration('mC', name, "c_#{name}", arity) }
+      methods.each { |name, arity| out.puts Kikyo::CRuby.registration('mC', name, "c_#{name}", arity) }
       out.puts '}'
     end
   end

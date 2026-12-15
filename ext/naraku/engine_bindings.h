@@ -5,27 +5,94 @@ static VALUE c_internal_insn_count(VALUE self) {
 }
 
 static VALUE c_internal_insn_num_operands(VALUE self, VALUE op) {
-  return SIZET2NUM(ink_insn_num_operands(opcode_of(op)));
+  size_t arg0 = opcode_of(op);
+  return SIZET2NUM(ink_insn_num_operands(arg0));
 }
 
 static VALUE c_internal_insn_units(VALUE self, VALUE op) {
-  return SIZET2NUM(ink_insn_units(opcode_of(op)));
+  size_t arg0 = opcode_of(op);
+  return SIZET2NUM(ink_insn_units(arg0));
 }
 
 static VALUE c_internal_insn_operand_slot(VALUE self, VALUE op, VALUE i) {
-  return SIZET2NUM(ink_insn_operand_slot(opcode_of(op), NUM2SIZET(i)));
+  size_t arg0 = opcode_of(op);
+  size_t arg1 = NUM2SIZET(i);
+  return SIZET2NUM(ink_insn_operand_slot(arg0, arg1));
+}
+
+static VALUE c_internal_program_has_nfa(VALUE self, VALUE prog) {
+  const ink_program_body_t* arg0 = program_body_get(prog);
+  VALUE converted = NK_RBOOL(ink_program_has_nfa(arg0));
+  RB_GC_GUARD(prog);
+  return converted;
+}
+
+static VALUE c_internal_program_has_dfa(VALUE self, VALUE prog) {
+  const ink_program_body_t* arg0 = program_body_get(prog);
+  VALUE converted = NK_RBOOL(ink_program_has_dfa(arg0));
+  RB_GC_GUARD(prog);
+  return converted;
+}
+
+static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
+  ink_memo_mode_t arg1 = memo_mode_get(mode);
+  nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  ink_match_state_set_memo_mode(arg0, arg1);
+  VALUE converted = Qnil;
+  RB_GC_GUARD(state);
+  return converted;
+}
+
+static VALUE c_internal_match_state_set_engine(VALUE self, VALUE state, VALUE engine) {
+  ink_engine_t arg1 = engine_get(engine);
+  nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  ink_match_state_set_engine(arg0, arg1);
+  VALUE converted = Qnil;
+  RB_GC_GUARD(state);
+  return converted;
 }
 
 static VALUE c_internal_match_state_memo_visits(VALUE self, VALUE state) {
-  return SIZET2NUM(ink_match_state_memo_visits(naraku_c_match_state_get(state)));
+  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  VALUE converted = SIZET2NUM(ink_match_state_memo_visits(arg0));
+  RB_GC_GUARD(state);
+  return converted;
 }
 
 static VALUE c_internal_match_state_absence_reads(VALUE self, VALUE state) {
-  return SIZET2NUM(ink_match_state_absence_reads(naraku_c_match_state_get(state)));
+  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  VALUE converted = SIZET2NUM(ink_match_state_absence_reads(arg0));
+  RB_GC_GUARD(state);
+  return converted;
 }
 
 static VALUE c_internal_match_state_engines_used(VALUE self, VALUE state) {
-  return UINT2NUM(ink_match_state_engines_used(naraku_c_match_state_get(state)));
+  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  VALUE converted = UINT2NUM(ink_match_state_engines_used(arg0));
+  RB_GC_GUARD(state);
+  return converted;
+}
+
+static VALUE c_internal_insn_name(VALUE self, VALUE op) {
+  size_t opcode = opcode_of(op);
+  const char* name = ink_insn_name(opcode);
+  return name != NULL ? rb_str_new_cstr(name) : Qnil;
+}
+
+static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
+  size_t opcode = opcode_of(op);
+  size_t index = NUM2SIZET(i);
+  if (index >= ink_insn_num_operands(opcode)) {
+    rb_raise(rb_eArgError, "invalid operand");
+  }
+  const char* name = ink_insn_operand_kind(opcode, index);
+  return name != NULL ? rb_str_new_cstr(name) : Qnil;
+}
+
+static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
+  size_t opcode = NUM2SIZET(op);
+  const char* name = ink_nfa_op_name(opcode);
+  return name != NULL ? rb_str_new_cstr(name) : Qnil;
 }
 
 static void register_engine_bindings(void) {

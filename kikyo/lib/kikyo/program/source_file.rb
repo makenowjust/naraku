@@ -9,7 +9,7 @@ module Kikyo
   class Program
     class SourceFile
       DIRECTIVE = /\A\s*@kikyo\b/
-      FLAGS = %w[skip stage noarena].freeze
+      FLAGS = %w[skip stage noarena cext].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -44,7 +44,7 @@ module Kikyo
         return [[], [], {}] if block.nil? || signature?(block)
 
         allowed = case node
-                  when Prism::DefNode then %w[skip stage noarena c]
+                  when Prism::DefNode then %w[skip stage noarena cext c]
                   when Prism::ModuleNode then %w[skip c_header c_prefix]
                   when Prism::ClassNode, Prism::ConstantWriteNode then %w[skip]
                   else []

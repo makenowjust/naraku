@@ -549,16 +549,8 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
 }
 
 // Those of the body of the full compile once the program is upgraded.
-static VALUE c_internal_program_has_nfa(VALUE self, VALUE program) {
-  VALUE has = NK_RBOOL(ink_program_has_nfa(ink_program_body(naraku_c_program_get(program))));
-  RB_GC_GUARD(program);
-  return has;
-}
-
-static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
-  VALUE has = NK_RBOOL(ink_program_has_dfa(ink_program_body(naraku_c_program_get(program))));
-  RB_GC_GUARD(program);
-  return has;
+static const ink_program_body_t* program_body_get(VALUE program) {
+  return ink_program_body(naraku_c_program_get(program));
 }
 
 static const ink_nfa_t no_nfa = {.num_states = 0};
@@ -692,19 +684,6 @@ static size_t opcode_of(VALUE op) {
   return n;
 }
 
-static VALUE c_internal_insn_name(VALUE self, VALUE op) {
-  return rb_str_new_cstr(ink_insn_name(opcode_of(op)));
-}
-
-static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
-  size_t opcode = opcode_of(op);
-  size_t index = NUM2SIZET(i);
-  if (index >= ink_insn_num_operands(opcode)) {
-    rb_raise(rb_eArgError, "invalid operand");
-  }
-  return rb_str_new_cstr(ink_insn_operand_kind(opcode, index));
-}
-
 static VALUE c_internal_insn_code(VALUE self, VALUE op) {
   const char* name = rb_id2name(SYM2ID(op));
   for (size_t code = 0; code < ink_insn_count(); code++) {
@@ -715,33 +694,24 @@ static VALUE c_internal_insn_code(VALUE self, VALUE op) {
   rb_raise(rb_eArgError, "unknown opcode: %s", name);
 }
 
-static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
-  const char* name = ink_nfa_op_name(NUM2SIZET(op));
-  return name != NULL ? rb_str_new_cstr(name) : Qnil;
-}
-
 // ----------------------------------------------------------------------------
 // The match states
 // ----------------------------------------------------------------------------
 
-static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
-  nk_match_state_t* st = naraku_c_match_state_get(state);
+static ink_memo_mode_t memo_mode_get(VALUE mode) {
   int m = NUM2INT(mode);
   if (m != INK_MEMO_AUTO && m != INK_MEMO_ALWAYS && m != INK_MEMO_NEVER) {
     rb_raise(rb_eArgError, "invalid memo mode");
   }
-  ink_match_state_set_memo_mode(st, (ink_memo_mode_t)m);
-  return Qnil;
+  return (ink_memo_mode_t)m;
 }
 
-static VALUE c_internal_match_state_set_engine(VALUE self, VALUE state, VALUE engine) {
-  nk_match_state_t* st = naraku_c_match_state_get(state);
+static ink_engine_t engine_get(VALUE engine) {
   int e = NUM2INT(engine);
   if (e != INK_ENGINE_AUTO && e != INK_ENGINE_BACKTRACK && e != INK_ENGINE_PIKE && e != INK_ENGINE_DFA) {
     rb_raise(rb_eArgError, "invalid engine");
   }
-  ink_match_state_set_engine(st, (ink_engine_t)e);
-  return Qnil;
+  return (ink_engine_t)e;
 }
 
 // ----------------------------------------------------------------------------

@@ -28,6 +28,10 @@ module Kikyo
         c_name = c_function_name(file, node, directives, method_type, kind, stage, noarena)
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
+        if directives.key?('cext') && (private || kind == :instance || c_name)
+          raise Error.at(file.path, node, '@kikyo cext requires a public translated module function or singleton method')
+        end
+
         ns.methods[name] = nil
         line = node.location.start_line
         @pending << lambda do
@@ -39,6 +43,7 @@ module Kikyo
           return_type = Types::VOID if kind == :instance && name == :initialize
           ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
+            decl.cext = directives.key?('cext')
             decl.stage = stage
             decl.noarena = noarena
           end

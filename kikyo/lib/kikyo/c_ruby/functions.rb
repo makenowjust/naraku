@@ -166,7 +166,7 @@ module Kikyo
             body << "#{type.name} #{var} = #{read}(#{name});"
             return ["&#{var}"]
           else
-            convert = @inputs[type.text]
+            convert = @inputs[[type.text, name]] || @inputs[type.text]
             convert ||= "#{@owners[type.name]}_get" if type.pointers == 1 && @owners.key?(type.name)
             raise CApi::Unsupported, "no input conversion for #{type}" unless convert
 

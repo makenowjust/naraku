@@ -11,6 +11,7 @@ require 'kikyo'
 
 ruby = <<~RUBY
   module Demo
+    # @kikyo cext
     #: (u32 x) -> u32
     def self.identity(x) = x
   end
@@ -27,6 +28,45 @@ translation.report($stdout)
 This emits `uint32_t demo_identity(uint32_t x)`. The root namespace is omitted from C names.
 Omit `sources:` to read the files from disk. `Kikyo.translate` returns the program and typed
 functions with the default prefix `kikyo`. Pass `project:` to use your own configuration.
+
+### CRuby bindings for translated Ruby methods
+
+Use `# @kikyo cext` on a public module function or singleton method to expose it
+through a separate extension. The annotation leaves the generated C library
+independent of Ruby. After the example above, write the wrappers and registration
+function to a separate file.
+
+```ruby
+File.open('demo_bindings.h', 'w') do |out|
+  translation.cext_bindings(out, register: 'register_demo')
+end
+```
+
+Compile this extension entry point alongside `demo.c` to expose `DemoNative.identity`.
+
+```c
+#include <ruby.h>
+#include "demo.h"
+#include "demo_bindings.h"
+
+void Init_demo_ext(void) {
+  register_demo(rb_define_module("DemoNative"));
+}
+```
+
+The Ruby name is the C name without the project prefix. For example,
+`ink_code_ranges_include` becomes `code_ranges_include`. The `prefix:` option
+names the static C wrappers. Omit `register:` to register the methods yourself
+using the returned hash of names and arities.
+
+Kikyo infers arguments and results from the translation. It converts integers
+and booleans directly and returns `nil` for `void`. Supply `inputs:` and `results:`
+to map additional C types to conversion functions. An `arena_inputs:` converter
+takes the runtime context, arena and Ruby value. Methods that use these converters
+or need a runtime context require a `runner:` function. The runner invokes the
+generated callback with a context, an arena and the Ruby arguments, then cleans
+up even when an exception occurs. See `run_export` in
+[`ext/naraku/compiler.c`](../ext/naraku/compiler.c) for an example.
 
 ### Runtime
 
@@ -269,6 +309,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo noarena` | Check that the method needs no arena. |
+| `@kikyo cext` | Generate a CRuby wrapper for a translated module function or singleton method. |
 | `@kikyo stage` | Run the method as a compilation stage. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 

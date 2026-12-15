@@ -14,14 +14,13 @@
 
 #define COMPILER_SIZE_LIMIT ((size_t)1 << 30)
 
-typedef ink_range_array_t* (*unary_t)(ink_compiler_t*, ink_arena_t*, ink_range_array_t*);
-typedef ink_range_array_t* (*binary_t)(ink_compiler_t*, ink_arena_t*, ink_range_array_t*, ink_range_array_t*);
+typedef VALUE (*export_fn)(ink_compiler_t*, ink_arena_t*, const VALUE*);
 
 typedef struct {
   ink_compiler_t compiler;
   nk_encoding_cache_t* encoding_cache;
-  unary_t unary;
-  binary_t binary;
+  export_fn invoke;
+  const VALUE* values;
   VALUE args[5];
   VALUE (*body)(VALUE);
   VALUE result;
@@ -135,39 +134,16 @@ static VALUE codes_to_ruby(const ink_u32_array_t* codes) {
   return ary;
 }
 
-// `CodeRanges`.
-
-static VALUE unary_body(VALUE arg) {
+// The exported function and its argument conversions run inside the same
+// compiler lifetime, including cleanup on a Ruby exception.
+static VALUE export_body(VALUE arg) {
   call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  ink_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
-  return ranges_to_ruby(call->unary(compiler, arena, a));
+  return call->invoke(&call->compiler, &call->compiler.arenas[0], call->values);
 }
 
-static VALUE binary_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  ink_arena_t* arena = &compiler->arenas[0];
-  ink_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
-  ink_range_array_t* b = ranges_from_ruby(compiler, arena, call->args[1]);
-  return ranges_to_ruby(call->binary(compiler, arena, a, b));
-}
-
-static VALUE unary(unary_t fn, VALUE a) {
-  call_t call = {.unary = fn, .args = {a}};
-  return with_compiler(unary_body, &call);
-}
-
-static VALUE binary(binary_t fn, VALUE a, VALUE b) {
-  call_t call = {.binary = fn, .args = {a, b}};
-  return with_compiler(binary_body, &call);
-}
-
-static VALUE include_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_range_array_t* a = ranges_from_ruby(&call->compiler, &call->compiler.arenas[0], call->args[0]);
-  return NK_RBOOL(ink_code_ranges_include(a, code_from_ruby(call->args[1])));
+static VALUE run_export(export_fn invoke, const VALUE* values) {
+  call_t call = {.invoke = invoke, .values = values};
+  return with_compiler(export_body, &call);
 }
 
 // `ClassSet`.

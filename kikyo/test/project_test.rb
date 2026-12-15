@@ -61,6 +61,42 @@ class KikyoProjectTest < Minitest::Test
     project.compile(['demo.rb'], sources: { 'demo.rb' => source })
   end
 
+  def test_cext_exports
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+    translation = compile(project, <<~RUBY)
+      module Demo
+        # @kikyo cext
+        #: (u32 x) -> u32
+        def self.identity(x) = x
+
+        #: () -> u32
+        def self.hidden = 42
+      end
+    RUBY
+    out = StringIO.new
+    methods = translation.cext_bindings(out, prefix: 'native', register: 'register_demo')
+    assert_equal({ 'identity' => 1 }, methods)
+    assert_includes out.string, 'rb_define_module_function(mod, "identity", native_identity, 1)'
+    refute_includes out.string, 'hidden'
+    refute_includes translation.source('demo.rb', header: 'demo.h'), 'VALUE'
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
+      File.write(File.join(dir, 'ext.c'), "#include <ruby.h>\n#include \"demo.h\"\n#{out.string}")
+      includes = RbConfig::CONFIG.values_at('rubyhdrdir', 'rubyarchhdrdir').map { "-I#{it}" }
+      _, err, status = Open3.capture3(CLANG, '-std=c99', '-fsyntax-only', *includes, 'ext.c', chdir: dir)
+      assert status.success?, err
+    end
+  end
+
+  def test_cext_exports_require_runtime_and_conversion
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+    translation = compile(project, SOURCE.sub('#: (u32 ctx)', "# @kikyo cext\n    #: (u32 ctx)"))
+    error = assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new) }
+    assert_includes error.message, 'requires a runtime runner'
+    error = assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new, runner: 'run') }
+    assert_includes error.message, 'no result conversion'
+  end
+
   def execute(dir, translation, body)
     File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
     File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h'))

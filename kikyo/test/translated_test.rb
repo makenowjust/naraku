@@ -263,6 +263,12 @@ class TranslatedCompilerTest < Minitest::Test
     sets.product(sets).each { |a, b| check_binary(a, b) }
   end
 
+  def test_code_ranges_conversion_errors
+    assert_raises(ArgumentError) { C.code_ranges_union([1..2], [3...5]) }
+    assert_raises(RangeError) { C.code_ranges_include([1..2], -1) }
+    assert_equal [1..5], C.code_ranges_union([1..2], [3..5])
+  end
+
   def test_random_code_ranges
     random = Random.new(20_261_205)
     500.times do
