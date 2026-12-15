@@ -13,8 +13,9 @@ module Kikyo
             read_signature(file, block)
           elsif block.comments.any? { it.location.slice.match?(/\A#\s*@rbs\s+@/) }
             ns = namespace_at(file, block.start_line)
-            annotations, = file.annotations(block)
-            annotations.each do |annotation|
+            next if ns.skipped
+
+            file.annotations(block).each do |annotation|
               unless annotation.is_a?(RBS::AST::Ruby::Annotations::InstanceVariableAnnotation)
                 raise Error.new(file.path, block.start_line, 'a block of the instance variables has only @rbs @NAME: TYPE')
               end
@@ -28,6 +29,8 @@ module Kikyo
 
       def read_signature(file, block)
         ns = namespace_at(file, block.start_line)
+        return if ns.skipped
+
         lines = block.comments.drop(1).map { it.location.slice.delete_prefix('#') }
         indent = lines.reject { it.strip.empty? }.map { it[/\A */].size }.min || 0
         text = lines.map { it[indent..] || '' }.join("\n")
@@ -43,10 +46,20 @@ module Kikyo
           end
           raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
 
-          unknown = decl.annotations.map(&:string).reject { it.start_with?('kikyo:bits:', 'kikyo:fields:', 'kikyo:c_enum:') }
-          raise Error.new(file.path, line, "an annotation out of the subset of a type: %a{#{unknown.first}}") unless unknown.empty?
+          if (annotation = decl.annotations.first)
+            raise Error.new(file.path, line, "an annotation out of the subset of a type: %a{#{annotation.string}}")
+          end
 
-          ns.aliases[decl.name.name] = [ns, file, decl, line]
+          doc = decl.comment&.string.to_s.lines(chomp: true)
+          allowed = case decl.type
+                    when RBS::Types::Tuple then %w[fields]
+                    when RBS::Types::ClassInstance then %w[bits]
+                    when RBS::Types::Union then %w[c_enum]
+                    else []
+                    end
+          directives = file.directives(doc, line - doc.size, allowed)
+          doc.reject! { it.match?(SourceFile::DIRECTIVE) }
+          ns.aliases[decl.name.name] = TypeAlias.new(ns, file, decl, line, directives, doc)
         end
       end
 
@@ -59,7 +72,7 @@ module Kikyo
 
             inner = @namespaces[[*ns.names, child.constant_path.name.to_s].join('::')]
             found = inner
-            visit.call(child.body, inner)
+            visit.call(child.body, inner) unless inner.skipped
           end
         end
         visit.call(file.prism.value.statements, @top)

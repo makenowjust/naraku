@@ -49,7 +49,7 @@ module Kikyo
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
 
-    # `extern`: of an enum of the C API (`%a{kikyo:c_enum: X_t}`), which Kikyo does not write.
+    # `extern`: of an enum of the C API (`@kikyo c_enum: X_t`), which Kikyo does not write.
     # `nil` of `T?` is `none`, the value after the symbols, or after the enumerators of an enum of the C API.
     Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc, :extern, :none) do
       def initialize(symbols:, extern: false, none: symbols.size, **) = super

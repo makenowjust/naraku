@@ -7,7 +7,7 @@ module Kikyo
       attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
       # `uses_self` and `exceptions` include those of the methods it calls.
       attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :noarena, :c_errors
-      # Whether it takes the compiler but no arena: a method of `%a{kikyo:noarena}` that may raise.
+      # Whether it takes the compiler but no arena: a method of `@kikyo noarena` that may raise.
       attr_accessor :throws
       # Whether it may run in the statements of a method before its `rescue`.
       attr_accessor :rescued

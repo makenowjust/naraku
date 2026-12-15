@@ -190,7 +190,7 @@ module Kikyo
           return IR::InstanceField.new(receiver, field, node)
         end
         method = klass.methods[name]
-        raise error(node, "#{klass.name}##{name} is Ruby only (@rbs skip)") if method.is_a?(Program::Skipped)
+        raise error(node, "#{klass.name}##{name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
         raise error(node, "unknown method #{klass.name}##{name}") unless method&.instance? && !method.private
         raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
 
@@ -216,7 +216,7 @@ module Kikyo
         end
         method = @ns.methods[node.name]
         raise error(node, "unknown method #{node.name}") unless method
-        raise error(node, "#{node.name} is Ruby only (@rbs skip)") if method.is_a?(Program::Skipped)
+        raise error(node, "#{node.name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
         return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
         raise error(node, "#{method} is called without its receiver from #{@method}") if @method.instance? != method.instance?
 
@@ -255,12 +255,12 @@ module Kikyo
         end
 
         target = @program.lookup_namespace(names, @ns) or raise error(node, "unknown module #{names.join('::')}")
-        raise error(node, "#{target.name} is Ruby only (@rbs skip)") if target.skipped
+        raise error(node, "#{target.name} is Ruby only (@kikyo skip)") if target.skipped
         return new_instance(target, args, node) if node.name == :new && target.class?
 
         method = target.methods[node.name]
         raise error(node, "unknown method #{target.name}.#{node.name}") unless method
-        raise error(node, "#{target.name}.#{node.name} is Ruby only (@rbs skip)") if method.is_a?(Program::Skipped)
+        raise error(node, "#{target.name}.#{node.name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
         return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
         raise error(node, "#{method} is an instance method") if method.instance?
 

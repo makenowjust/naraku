@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # The stages of the compiler, translated to C so that the order of the
     # stages and of the passes is written once. In C, each stage of Kikyo
-    # (`%a{kikyo:stage}`) runs in an arena of its own, freed after its result is
+    # (`@kikyo stage`) runs in an arena of its own, freed after its result is
     # copied out.
     module Pipeline # :nodoc:
       Settings = Struct.new(
@@ -59,7 +59,8 @@ module Naraku
         checks.warnings
       end
 
-      #: %a{kikyo:stage} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      # @kikyo stage
+      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
       def build(nodes, exprs, enc, encoding_cache, num_captures, optimize)
         groups = FlatNodes.groups_of(nodes)

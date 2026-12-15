@@ -34,7 +34,10 @@ module Kikyo
         end
         @program.each_namespace do |ns|
           ns.records.each_value { visit.call(it) }
-          ns.aliases.each_value { |decl| visit.call(@program.resolve_type(RBS::Types::Alias.new(name: decl[2].name, args: [], location: nil), ns, decl[1], decl[3])) }
+          ns.aliases.each_value do |decl|
+            type = RBS::Types::Alias.new(name: decl.rbs.name, args: [], location: nil)
+            visit.call(@program.resolve_type(type, ns, decl.file, decl.line))
+          end
           ns.fields.each_value { visit.call(it.type) }
         end
         @functions.map(&:decl).each do |method|

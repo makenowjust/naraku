@@ -7,7 +7,7 @@ require_relative 'c_api/mapping'
 require_relative 'c_api/signature'
 
 module Kikyo
-  # A module of C (`%a{kikyo:c_header: PATH, c_prefix: PREFIX}`), looked up lazily in the headers.
+  # A module of C (`@kikyo c_header: PATH, c_prefix: PREFIX`), looked up lazily in the headers.
   class CApi
     class Unsupported < StandardError; end
 

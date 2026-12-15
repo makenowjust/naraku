@@ -8,16 +8,16 @@ module Naraku
       # @rbs!
       #   type label_kind = :through | :start | :stub | :call
       #
-      #   %a{kikyo:fields: kind index}
+      #   # @kikyo fields: kind index
       #   type label = [label_kind, usize]
       #
-      #   %a{kikyo:fields: insn operand label}
+      #   # @kikyo fields: insn operand label
       #   type fixup = [usize, usize, label]
       #
-      #   %a{kikyo:fields: targets from rest}
+      #   # @kikyo fields: targets from rest
       #   type stub = [Array[usize], usize, Array[FirstBytes::byte_set]]
       #
-      #   %a{kikyo:fields: node code read}
+      #   # @kikyo fields: node code read
       #   type unit_way = [usize, u32, usize]
 
       Build = Data.define(

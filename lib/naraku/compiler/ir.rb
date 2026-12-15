@@ -10,26 +10,26 @@ module Naraku
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
       #
-      #   %a{kikyo:fields: min max checks_empty}
+      #   # @kikyo fields: min max checks_empty
       #   type repetition = [u32, u32?, bool]
       #
-      #   %a{kikyo:fields: positive sets_groups backward}
+      #   # @kikyo fields: positive sets_groups backward
       #   type look = [bool, bool, bool]
       #
-      #   %a{kikyo:fields: charset_mode kind locale}
+      #   # @kikyo fields: charset_mode kind locale
       #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
       #
-      #   %a{kikyo:fields: charset_mode case_fold}
+      #   # @kikyo fields: charset_mode case_fold
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
-      #   %a{kikyo:fields: entry backward}
+      #   # @kikyo fields: entry backward
       #   type shortest_match_contents = [usize, bool]
       #
-      #   %a{kikyo:fields: set key}
+      #   # @kikyo fields: set key
       #   type builtin_set = [usize, u32]
 
-      # @rbs skip
-      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze
+      # @kikyo skip
+      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze #: Array[assertion]
 
       # ----------------------------------------------------------------------
       # Operations
@@ -276,11 +276,11 @@ module Naraku
       #           | BackRefLevelBack | BackRefLevelFold | BackRefLevelFoldBack | Keep | RepeatInit | AtomicBegin
       #           | AtomicEnd | LookBegin | LookEnd | ShortestMatchFrom | BeforeShortestMatch
 
-      # @rbs skip
+      # @kikyo skip
       BACK_REFS = [
         BackRef, BackRefBack, BackRefFold, BackRefFoldBack,
         BackRefLevel, BackRefLevelBack, BackRefLevelFold, BackRefLevelFoldBack
-      ].freeze
+      ].freeze #: Array[Class]
 
       # ----------------------------------------------------------------------
       # Terminators
@@ -633,7 +633,8 @@ module Naraku
         @num_shortest_matches - 1
       end
 
-      # @rbs skip
+      # @kikyo skip
+      #: () -> String
       def dump
         @blocks.each_with_index.map do |block, i|
           ops = block.ops.map { dump_values(it) }
@@ -651,7 +652,8 @@ module Naraku
         term.is_a?(Goto) ? term.block : block
       end
 
-      # @rbs skip
+      # @kikyo skip
+      #: (term term) -> String
       def dump_term(term)
         case term
         when Goto then "goto B#{term.block}"
@@ -666,7 +668,8 @@ module Naraku
         end
       end
 
-      # @rbs skip
+      # @kikyo skip
+      #: (op | term part) -> String
       def dump_values(part) = [part.kind, *part.to_h.values].join(' ')
     end
   end

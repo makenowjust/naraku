@@ -5,9 +5,9 @@ module Kikyo
     module MethodDefinitions
       private
 
-      def read_method(file, ns, node, doc, annotations, skip, state)
+      def read_method(file, ns, node, doc, annotations, directives, state)
         name = node.name
-        if skip
+        if directives.key?('skip')
           ns.methods[name] = Skipped.new(name:, namespace: ns, node:)
           return
         end
@@ -19,16 +19,14 @@ module Kikyo
           elsif ns.class? then :instance
           else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
           end
-        method_type, strings = method_type(file, node, annotations)
-        stage = strings.include?('kikyo:stage')
-        noarena = strings.include?('kikyo:noarena')
+        method_type = method_type(file, node, annotations)
+        stage = directives.key?('stage')
+        noarena = directives.key?('noarena')
         private = state.private
         raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
-        c_name = c_function_name(file, node, strings, method_type, kind, stage, noarena)
-        unless c_name || method_type.type_params.empty?
-          raise Error.at(file.path, node, "#{name} has type variables, which only a method of %a(kikyo:c: NAME) has")
-        end
+        c_name = c_function_name(file, node, directives, method_type, kind, stage, noarena)
+        raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
         ns.methods[name] = nil
         line = node.location.start_line
@@ -47,19 +45,17 @@ module Kikyo
         end
       end
 
-      def c_function_name(file, node, strings, method_type, kind, stage, noarena)
-        found = strings.grep(/\Akikyo:c:/)
-        return nil if found.empty?
+      def c_function_name(file, node, directives, method_type, kind, stage, noarena)
+        name = directives['c'] or return nil
 
-        name = found[0][/\Akikyo:c:\s*([a-z]\w*(?:\{\w+\}\w*)*)\z/, 1]
-        raise Error.at(file.path, node, "the C of #{node.name} is one function: %a(kikyo:c: NAME)") unless found.size == 1 && name
-        raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is a method of self or a module_function") if kind == :instance
-        raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not a stage") if stage
-        raise Error.at(file.path, node, "#{node.name} of %a(kikyo:c: #{name}) is not %a{kikyo:noarena}") if noarena
+        raise Error.at(file.path, node, "the C of #{node.name} is one function: @kikyo c: NAME") unless name.match?(/\A[a-z]\w*(?:\{\w+\}\w*)*\z/)
+        raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is a method of self or a module_function") if kind == :instance
+        raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is not a stage") if stage
+        raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is not @kikyo noarena") if noarena
 
         variables = method_type.type_params.map(&:name)
         unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables
-        raise Error.at(file.path, node, "{#{unknown[0]}} of %a(kikyo:c: #{name}) is not a type variable of #{node.name}") unless unknown.empty?
+        raise Error.at(file.path, node, "{#{unknown[0]}} of @kikyo c: #{name} is not a type variable of #{node.name}") unless unknown.empty?
 
         name
       end
@@ -84,15 +80,15 @@ module Kikyo
           rbs = file.trailing_type(node)
           raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
 
-          return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), []]
+          return RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil)
         end
         raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
-        strings = types[0].annotations.map { it.string.strip }
-        unknown = strings.reject { %w[kikyo:stage kikyo:noarena].include?(it) || it.start_with?('kikyo:c:') }
-        raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
+        if (annotation = types.first.annotations.first)
+          raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{annotation.string}}")
+        end
 
-        [types[0].method_type, strings]
+        types.first.method_type
       end
 
       def params(file, node, method_type)

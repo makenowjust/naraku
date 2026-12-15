@@ -14,12 +14,6 @@ module CompilerTranslation
     },
     lists: { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' },
     strings: 'nk_strings_t',
-    fixed_outputs: {
-      'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
-      'nk_encoding_unfold' => %w[out_codes NK_MAX_UNFOLD_LEN],
-      'nk_encoding_unfold_prefixes' => %w[out_prefixes NK_MAX_UNFOLD_PREFIXES],
-      'ink_peek_table' => %w[out_table INK_PEEK_TABLE_LEN],
-    },
     array_field_lengths: { 'nk_char_name_t' => %w[codes codes_len] },
     error: Kikyo::Types::Simple.new(:'Naraku::C::Error', 'nk_error_t'),
     located_error: %w[PatternError]

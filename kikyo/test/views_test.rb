@@ -90,7 +90,8 @@ class ViewsTest < Minitest::Test
         n
       end
 
-      #: %a{kikyo:stage} (Array[u32] a) -> usize
+      # @kikyo stage
+      #: (Array[u32] a) -> usize
       def add(a)
         a << 0
         a.size

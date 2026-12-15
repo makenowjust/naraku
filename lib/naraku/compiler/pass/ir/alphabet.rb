@@ -7,16 +7,16 @@ module Naraku
     module Alphabet # :nodoc:
       # @rbs!
       #   # `ranges` are pairs of a first code and a class, up to the next first code.
-      #   %a{kikyo:fields: num_classes invalid end final_newline ranges}
+      #   # @kikyo fields: num_classes invalid end final_newline ranges
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #
-      #   %a{kikyo:fields: first klass}
+      #   # @kikyo fields: first klass
       #   type class_range = [u32, u32]
       #
-      #   %a{kikyo:fields: in_sets code}
+      #   # @kikyo fields: in_sets code
       #   type class_key = [Array[bool], usize]
       #
-      #   %a{kikyo:bits: 64}
+      #   # @kikyo bits: 64
       #   type builtin_bits = Integer
 
       # The transitions of a state of the DFA are an array by the classes.

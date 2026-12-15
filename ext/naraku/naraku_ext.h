@@ -12,6 +12,18 @@
 #include <naraku_prism.h>
 #include <naraku/syntax.h>
 
+#include "adapters.h"
+
+VALUE naraku_c_freeze_value(VALUE value);
+nk_match_state_t* naraku_c_match_state_get(VALUE obj);
+const nk_prism_encoding_t* naraku_c_prism_encoding_get(VALUE enc);
+nk_scheme_info_t naraku_c_scheme_info_get(VALUE value);
+nk_case_map_op_t naraku_c_case_map_op(VALUE op);
+size_t naraku_c_folded_codes_get(VALUE codes, uint32_t* out_codes, size_t capacity);
+VALUE naraku_c_ranges_new(VALUE arg);
+VALUE naraku_c_strings_new(VALUE arg);
+VALUE naraku_c_fold_classes_new(VALUE arg);
+
 #define NK_RBOOL(x) ((x) ? Qtrue : Qfalse)
 
 void Init_naraku_encoding(void);
@@ -57,8 +69,6 @@ const nk_encoding_t* naraku_encoding_get(VALUE obj);
 // The constant of `Naraku::C::Encoding` of `enc`.
 VALUE naraku_encoding_value(const nk_encoding_t* enc);
 
-// The cache is not freed.
-nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 // NULL for `nil`.
 nk_encoding_cache_t* naraku_c_encoding_cache_or_null(VALUE obj);
 

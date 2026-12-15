@@ -43,7 +43,7 @@ class ClearsTest < Minitest::Test
   def test_the_arrays_of_tuples
     c = emit(<<~RUBY)
       # @rbs!
-      #   %a{kikyo:fields: code fresh kept}
+      #   # @kikyo fields: code fresh kept
       #   type entry = [u32, Array[u32], Array[u32]]
 
       #: (Array[u32] a) -> usize

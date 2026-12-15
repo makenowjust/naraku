@@ -1460,10 +1460,10 @@ nk_case_map_t nk_encoding_case_map(
   nk_case_map_state_t* state,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 ) {
-  nk_case_map_t result = case_map_any(enc, m, op, locale, state, src, n, dst, cap);
+  nk_case_map_t result = case_map_any(enc, m, op, locale, state, src, n, out_bytes, cap);
   // When not even the first character fits, the caller must know that a
   // larger buffer is needed.
   if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {

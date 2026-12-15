@@ -164,35 +164,10 @@ static VALUE binary(binary_t fn, VALUE a, VALUE b) {
   return with_compiler(binary_body, &call);
 }
 
-static VALUE c_internal_code_ranges_normalize(VALUE self, VALUE ranges) {
-  return unary(ink_code_ranges_normalize, ranges);
-}
-
-static VALUE c_internal_code_ranges_complement(VALUE self, VALUE a) {
-  return unary(ink_code_ranges_complement, a);
-}
-
-static VALUE c_internal_code_ranges_union(VALUE self, VALUE a, VALUE b) {
-  return binary(ink_code_ranges_union, a, b);
-}
-
-static VALUE c_internal_code_ranges_intersection(VALUE self, VALUE a, VALUE b) {
-  return binary(ink_code_ranges_intersection, a, b);
-}
-
-static VALUE c_internal_code_ranges_difference(VALUE self, VALUE a, VALUE b) {
-  return binary(ink_code_ranges_difference, a, b);
-}
-
 static VALUE include_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_range_array_t* a = ranges_from_ruby(&call->compiler, &call->compiler.arenas[0], call->args[0]);
   return NK_RBOOL(ink_code_ranges_include(a, code_from_ruby(call->args[1])));
-}
-
-static VALUE c_internal_code_ranges_include(VALUE self, VALUE a, VALUE code) {
-  call_t call = {.args = {a, code}};
-  return with_compiler(include_body, &call);
 }
 
 // `ClassSet`.
@@ -276,11 +251,6 @@ static VALUE class_set_body(VALUE arg) {
     rb_ary_push(sequences, codes_to_ruby(set.sequences->items[i]));
   }
   return rb_assoc_new(ranges_to_ruby(set.singles), sequences);
-}
-
-static VALUE c_internal_class_set_init(VALUE self, VALUE nodes, VALUE keys, VALUE fold_classes, VALUE ignore_case) {
-  call_t call = {.args = {nodes, keys, fold_classes, ignore_case}};
-  return with_compiler(class_set_body, &call);
 }
 
 // `CaseFolds`.
@@ -382,11 +352,6 @@ static VALUE case_folds_body(VALUE arg) {
     }
   }
   return rb_assoc_new(results, NK_RBOOL(cached));
-}
-
-static VALUE c_internal_case_folds_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE keys, VALUE queries) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, keys, queries}};
-  return with_compiler(case_folds_body, &call);
 }
 
 // `Names`.
@@ -580,11 +545,6 @@ static VALUE nullable_body(VALUE arg) {
   return rb_assoc_new(sizes_to_ruby(flat.groups), nodes);
 }
 
-static VALUE c_internal_nullable_nullable(VALUE self, VALUE result) {
-  call_t call = {.args = {result}};
-  return with_compiler(nullable_body, &call);
-}
-
 static VALUE inlined_calls_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
@@ -607,16 +567,6 @@ static VALUE recursion_body(VALUE arg) {
   ink_recursion_at_same_position_init(compiler, arena, &recursion, flat.nodes, flat.groups, &nullable);
   size_t found = ink_recursion_at_same_position_find(compiler, arena, &recursion);
   return found == SIZE_MAX ? Qnil : SIZET2NUM(found);
-}
-
-static VALUE c_internal_recursion_at_same_position_find(VALUE self, VALUE result) {
-  call_t call = {.args = {result}};
-  return with_compiler(recursion_body, &call);
-}
-
-static VALUE c_internal_inlined_calls_find(VALUE self, VALUE result) {
-  call_t call = {.args = {result}};
-  return with_compiler(inlined_calls_body, &call);
 }
 
 // `TreeRewrites`.
@@ -658,11 +608,6 @@ static VALUE tree_rewrites_body(VALUE arg) {
     rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
   return result;
-}
-
-static VALUE c_internal_tree_rewrites_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result}};
-  return with_compiler(tree_rewrites_body, &call);
 }
 
 // `CharSets`.
@@ -764,11 +709,6 @@ static VALUE class_set_reader_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE i) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result, i}};
-  return with_compiler(class_set_reader_body, &call);
-}
-
 // `Pipeline.check`.
 
 static VALUE check_body(VALUE arg) {
@@ -786,11 +726,6 @@ static VALUE check_body(VALUE arg) {
     rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
   return result;
-}
-
-static VALUE c_internal_pipeline_check(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE warnings) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, result, warnings}};
-  return with_compiler(check_body, &call);
 }
 
 // The charset modes of `args` are Symbols.
@@ -1332,11 +1267,6 @@ static VALUE ir_body(VALUE arg) {
   return rb_assoc_new(results, ir_to_ruby(compiler, arena, &ir));
 }
 
-static VALUE c_internal_ir_init(VALUE self, VALUE calls) {
-  call_t call = {.args = {calls}};
-  return with_compiler(ir_body, &call);
-}
-
 static uint32_t nfa_op_from_ruby(VALUE value) {
   uint32_t op = NUM2UINT(value);
   if ((op & INK_NFA_OP_MASK) >= INK_NFA_OP_COUNT) {
@@ -1423,22 +1353,6 @@ static VALUE alphabet_body(VALUE arg) {
 }
 
 // The sets of `builtin_sets` (`IR#builtin_sets`) are those of `sets`.
-static VALUE c_internal_alphabet_of(
-  VALUE self,
-  VALUE sets,
-  VALUE strs,
-  VALUE states,
-  VALUE builtin_sets,
-  VALUE enc,
-  VALUE encoding_cache
-) {
-  call_t call = {
-    .encoding_cache = naraku_c_encoding_cache_get(encoding_cache),
-    .args = {sets, strs, states, builtin_sets, enc},
-  };
-  return with_compiler(alphabet_body, &call);
-}
-
 static VALUE byte_set_to_ruby(ink_first_bytes_byte_set_t bits) {
   size_t words = sizeof(bits.words) / sizeof(bits.words[0]);
   return rb_integer_unpack(
@@ -1486,11 +1400,6 @@ static VALUE first_bytes_body(VALUE arg) {
   }
   VALUE values[] = {entries, after_ops, peeks, backward};
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
-}
-
-static VALUE c_internal_first_bytes_init(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache, VALUE units) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc, units}};
-  return with_compiler(first_bytes_body, &call);
 }
 
 static VALUE length_to_ruby(ink_lengths_length_t length) {
@@ -1576,11 +1485,6 @@ static VALUE lengths_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE c_internal_lengths_init(VALUE self, VALUE calls, VALUE enc) {
-  call_t call = {.args = {calls, enc}};
-  return with_compiler(lengths_body, &call);
-}
-
 static VALUE automaton_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
@@ -1645,15 +1549,6 @@ static VALUE automaton_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE
-c_internal_automaton_init(VALUE self, VALUE calls, VALUE contents, VALUE enc, VALUE encoding_cache, VALUE max_states) {
-  call_t call = {
-    .encoding_cache = naraku_c_encoding_cache_get(encoding_cache),
-    .args = {calls, contents, enc, max_states}
-  };
-  return with_compiler(automaton_body, &call);
-}
-
 static VALUE memo_deps_to_ruby(const ink_memo_locations_dep_array_t* deps) {
   VALUE ary = rb_ary_new_capa((long)deps->len);
   for (size_t i = 0; i < deps->len; i++) {
@@ -1692,11 +1587,6 @@ static VALUE memo_locations_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE c_internal_memo_locations_init(VALUE self, VALUE calls) {
-  call_t call = {.args = {calls}};
-  return with_compiler(memo_locations_body, &call);
-}
-
 static VALUE memo_keys_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
@@ -1727,11 +1617,6 @@ static VALUE memo_keys_body(VALUE arg) {
     ink_ir_repetition_array_push(compiler, arena, repeats, value);
   }
   return ULL2NUM(ink_memo_locations_keys(deps, optional_size_from_ruby(call->args[1]), repeats));
-}
-
-static VALUE c_internal_memo_locations_keys(VALUE self, VALUE deps, VALUE look, VALUE repeats) {
-  call_t call = {.args = {deps, look, repeats}};
-  return with_compiler(memo_keys_body, &call);
 }
 
 static VALUE prefilter_body(VALUE arg) {
@@ -1769,11 +1654,6 @@ static VALUE prefilter_body(VALUE arg) {
   }
   VALUE result[] = {rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values), strs};
   return rb_ary_new_from_values((long)(sizeof(result) / sizeof(result[0])), result);
-}
-
-static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc}};
-  return with_compiler(prefilter_body, &call);
 }
 
 // The options point to `limits` and `match_options`.
@@ -2375,51 +2255,10 @@ c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE o
   return lowered_program(result, enc, options, false, true, lowering, program);
 }
 
-static VALUE c_internal_names_prop(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("prop")), query);
-}
-
-static VALUE c_internal_names_char_name(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("char_name")), query);
-}
-
-static VALUE c_internal_names_range_end(VALUE self, VALUE enc, VALUE query) {
-  return names(enc, ID2SYM(rb_intern("range_end")), query);
-}
-
-static VALUE c_internal_char_sets_of_node(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("of_node")), args);
-}
-
-static VALUE c_internal_char_sets_strings(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("strings")), args);
-}
-
-static VALUE c_internal_char_sets_check_names(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("check_names")), args);
-}
-
-static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("ignore_case")), args);
-}
-
-static VALUE c_internal_char_sets_range(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("range")), args);
-}
-
-static VALUE c_internal_char_sets_named(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("named")), args);
-}
-
-static VALUE c_internal_char_sets_word(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("word")), args);
-}
-
-static VALUE c_internal_char_sets_prop(VALUE self, VALUE enc, VALUE encoding_cache, VALUE result, VALUE args) {
-  return char_sets(enc, encoding_cache, result, ID2SYM(rb_intern("prop")), args);
-}
+#include "compiler_bindings.h"
 
 void Init_naraku_compiler(void) {
+  register_compiler_bindings();
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
@@ -2435,49 +2274,4 @@ void Init_naraku_compiler(void) {
   DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
   DEFINE_FLAG(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
 #undef DEFINE_FLAG
-  rb_define_module_function(mInternal, "code_ranges_normalize", c_internal_code_ranges_normalize, 1);
-  rb_define_module_function(mInternal, "code_ranges_union", c_internal_code_ranges_union, 2);
-  rb_define_module_function(mInternal, "code_ranges_complement", c_internal_code_ranges_complement, 1);
-  rb_define_module_function(mInternal, "code_ranges_intersection", c_internal_code_ranges_intersection, 2);
-  rb_define_module_function(mInternal, "code_ranges_difference", c_internal_code_ranges_difference, 2);
-  rb_define_module_function(mInternal, "code_ranges_include", c_internal_code_ranges_include, 2);
-  rb_define_module_function(mInternal, "class_set_init", c_internal_class_set_init, 4);
-  rb_define_module_function(mInternal, "case_folds_init", c_internal_case_folds_init, 4);
-  rb_define_module_function(mInternal, "names_prop", c_internal_names_prop, 2);
-  rb_define_module_function(mInternal, "names_char_name", c_internal_names_char_name, 2);
-  rb_define_module_function(mInternal, "names_range_end", c_internal_names_range_end, 2);
-  rb_define_module_function(mInternal, "parse_result_flat_nodes", c_internal_parse_result_flat_nodes, 1);
-  rb_define_module_function(mInternal, "parse_result_flat_class_exprs", c_internal_parse_result_flat_class_exprs, 1);
-  rb_define_module_function(mInternal, "pipeline_build", c_internal_pipeline_build, 4);
-  rb_define_module_function(mInternal, "nullable_nullable", c_internal_nullable_nullable, 1);
-  rb_define_module_function(mInternal, "inlined_calls_find", c_internal_inlined_calls_find, 1);
-  rb_define_module_function(
-    mInternal,
-    "recursion_at_same_position_find",
-    c_internal_recursion_at_same_position_find,
-    1
-  );
-  rb_define_module_function(mInternal, "char_sets_of_node", c_internal_char_sets_of_node, 4);
-  rb_define_module_function(mInternal, "char_sets_strings", c_internal_char_sets_strings, 4);
-  rb_define_module_function(mInternal, "char_sets_check_names", c_internal_char_sets_check_names, 4);
-  rb_define_module_function(mInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 4);
-  rb_define_module_function(mInternal, "char_sets_range", c_internal_char_sets_range, 4);
-  rb_define_module_function(mInternal, "char_sets_named", c_internal_char_sets_named, 4);
-  rb_define_module_function(mInternal, "char_sets_word", c_internal_char_sets_word, 4);
-  rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
-  rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
-  rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
-  rb_define_module_function(mInternal, "pipeline_check", c_internal_pipeline_check, 4);
-  rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
-  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
-  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 4);
-  rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
-  rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);
-  rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
-  rb_define_module_function(mInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
-  rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
-  rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
-  rb_define_module_function(mInternal, "onepass_program", c_internal_onepass_program, 6);
-  rb_define_module_function(mInternal, "program_of_lowering", c_internal_program_of_lowering, 6);
-  rb_define_module_function(mInternal, "program_of_tree_lowering", c_internal_program_of_tree_lowering, 5);
 }

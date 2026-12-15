@@ -2,24 +2,818 @@
 
 #include "naraku_ext.h"
 
+static VALUE naraku_c_encoding_cache_class;
+
+static void naraku_c_encoding_cache_free(void* ptr) {
+  nk_encoding_cache_t** slot = (nk_encoding_cache_t**)ptr;
+  if (*slot != NULL) {
+    nk_encoding_cache_free(*slot);
+  }
+  xfree(slot);
+}
+
+static const rb_data_type_t naraku_c_encoding_cache_type = {
+  .wrap_struct_name = "Naraku::C::EncodingCache",
+  .function = {.dmark = NULL, .dfree = naraku_c_encoding_cache_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE naraku_c_encoding_cache_alloc(VALUE klass) {
+  nk_encoding_cache_t** slot;
+  VALUE obj = TypedData_Make_Struct(klass, nk_encoding_cache_t*, &naraku_c_encoding_cache_type, slot);
+  *slot = NULL;
+  return obj;
+}
+
+VALUE naraku_c_encoding_cache_new_owner(void) {
+  return naraku_c_encoding_cache_alloc(naraku_c_encoding_cache_class);
+}
+
+nk_encoding_cache_t** naraku_c_encoding_cache_slot(VALUE obj) {
+  return (nk_encoding_cache_t**)rb_check_typeddata(obj, &naraku_c_encoding_cache_type);
+}
+
+nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
+  nk_encoding_cache_t* ptr = *naraku_c_encoding_cache_slot(obj);
+  if (ptr == NULL) {
+    rb_raise(rb_eArgError, "uninitialized or freed EncodingCache");
+  }
+  return ptr;
+}
+
+static VALUE naraku_c_pattern_class;
+
+static void naraku_c_pattern_free(void* ptr) {
+  nk_pattern_t** slot = (nk_pattern_t**)ptr;
+  if (*slot != NULL) {
+    nk_pattern_free(*slot);
+  }
+  xfree(slot);
+}
+
+static const rb_data_type_t naraku_c_pattern_type = {
+  .wrap_struct_name = "Naraku::C::Pattern",
+  .function = {.dmark = NULL, .dfree = naraku_c_pattern_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE naraku_c_pattern_alloc(VALUE klass) {
+  nk_pattern_t** slot;
+  VALUE obj = TypedData_Make_Struct(klass, nk_pattern_t*, &naraku_c_pattern_type, slot);
+  *slot = NULL;
+  return obj;
+}
+
+VALUE naraku_c_pattern_new_owner(void) {
+  return naraku_c_pattern_alloc(naraku_c_pattern_class);
+}
+
+nk_pattern_t** naraku_c_pattern_slot(VALUE obj) {
+  return (nk_pattern_t**)rb_check_typeddata(obj, &naraku_c_pattern_type);
+}
+
+nk_pattern_t* naraku_c_pattern_get(VALUE obj) {
+  nk_pattern_t* ptr = *naraku_c_pattern_slot(obj);
+  if (ptr == NULL) {
+    rb_raise(rb_eArgError, "uninitialized or freed Pattern");
+  }
+  return ptr;
+}
+
+static VALUE naraku_c_program_class;
+
+static void naraku_c_program_free(void* ptr) {
+  nk_program_t** slot = (nk_program_t**)ptr;
+  if (*slot != NULL) {
+    nk_program_free(*slot);
+  }
+  xfree(slot);
+}
+
+static size_t naraku_c_program_size(const void* ptr) {
+  nk_program_t* const* slot = (nk_program_t* const*)ptr;
+  return sizeof(*slot) + (*slot != NULL ? nk_program_size(*slot) : 0);
+}
+
+static const rb_data_type_t naraku_c_program_type = {
+  .wrap_struct_name = "Naraku::C::Program",
+  .function = {.dmark = NULL, .dfree = naraku_c_program_free, .dsize = naraku_c_program_size},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE naraku_c_program_alloc(VALUE klass) {
+  nk_program_t** slot;
+  VALUE obj = TypedData_Make_Struct(klass, nk_program_t*, &naraku_c_program_type, slot);
+  *slot = NULL;
+  return obj;
+}
+
+VALUE naraku_c_program_new_owner(void) {
+  return naraku_c_program_alloc(naraku_c_program_class);
+}
+
+nk_program_t** naraku_c_program_slot(VALUE obj) {
+  return (nk_program_t**)rb_check_typeddata(obj, &naraku_c_program_type);
+}
+
+nk_program_t* naraku_c_program_get(VALUE obj) {
+  nk_program_t* ptr = *naraku_c_program_slot(obj);
+  if (ptr == NULL) {
+    rb_raise(rb_eArgError, "uninitialized or freed Program");
+  }
+  return ptr;
+}
+
 static VALUE c_case_fold_valid(VALUE self, VALUE case_fold) {
   nk_case_fold_t arg0 = naraku_c_case_fold_get(case_fold);
   return NK_RBOOL(nk_case_fold_valid(arg0));
 }
 
-static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE code) {
+static VALUE c_char_name_lookup(VALUE self, VALUE name) {
+  StringValue(name);
+  const uint8_t* arg0 = (const uint8_t*)RSTRING_PTR(name);
+  size_t arg0_len = (size_t)RSTRING_LEN(name);
+  nk_char_name_t output0 = {0};
+  naraku_c_check_error(nk_char_name_lookup(arg0, arg0_len, &output0));
+  nk_char_name_t record5 = output0;
+  VALUE record5_hash = rb_hash_new();
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("kind")), INT2NUM(record5.kind));
+  VALUE record5_codes = rb_ary_new_capa((long)record5.codes_len);
+  for (size_t j = 0; j < record5.codes_len; j++) {
+    rb_ary_push(record5_codes, UINT2NUM(record5.codes[j]));
+  }
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("codes")), rb_obj_freeze(record5_codes));
+  VALUE converted = rb_obj_freeze(record5_hash);
+  RB_GC_GUARD(name);
+  return converted;
+}
+
+static VALUE c_encoding_cache_free(VALUE self, VALUE cache) {
+  nk_encoding_cache_t** slot = naraku_c_encoding_cache_slot(cache);
+  nk_encoding_cache_free(naraku_c_encoding_cache_get(cache));
+  *slot = NULL;
+  return Qnil;
+}
+
+static VALUE c_encoding_cache_new(VALUE self) {
+  VALUE owner = naraku_c_encoding_cache_new_owner();
+  nk_encoding_cache_t** slot = naraku_c_encoding_cache_slot(owner);
+  *slot = nk_encoding_cache_new();
+  return *slot ? owner : Qnil;
+}
+
+static VALUE
+c_encoding_case_map(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALUE state, VALUE src, VALUE cap) {
+  VALUE converted = naraku_adapt_encoding_case_map(nk_encoding_case_map, enc, m, op, locale, state, src, cap);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_case_map_bound(VALUE self, VALUE enc, VALUE op, VALUE n) {
+  nk_case_map_op_t arg1 = naraku_c_case_map_op(op);
+  size_t arg2 = NUM2SIZET(n);
   const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = SIZET2NUM(nk_encoding_case_map_bound(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_case_map_code(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALUE code) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_map_op_t arg2 = naraku_c_case_map_op(op);
+  nk_case_map_locale_t arg3 = (nk_case_map_locale_t)NUM2INT(locale);
+  uint32_t arg4 = NUM2UINT(code);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  uint32_t output0[NK_MAX_CASE_MAP_LEN];
+  size_t written = nk_encoding_case_map_code(arg0, arg1, arg2, arg3, arg4, output0);
+  VALUE converted = naraku_c_freeze_value(naraku_c_codes_new(output0, written));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  StringValue(name);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  const uint8_t* arg2 = (const uint8_t*)RSTRING_PTR(name);
+  size_t arg2_len = (size_t)RSTRING_LEN(name);
+  nk_char_name_t output0 = {0};
+  naraku_c_check_error(nk_encoding_char_name_lookup(arg0, arg1, arg2, arg2_len, &output0));
+  nk_char_name_t record7 = output0;
+  VALUE record7_hash = rb_hash_new();
+  rb_hash_aset(record7_hash, ID2SYM(rb_intern("kind")), INT2NUM(record7.kind));
+  VALUE record7_codes = rb_ary_new_capa((long)record7.codes_len);
+  for (size_t j = 0; j < record7.codes_len; j++) {
+    rb_ary_push(record7_codes, UINT2NUM(record7.codes[j]));
+  }
+  rb_hash_aset(record7_hash, ID2SYM(rb_intern("codes")), rb_obj_freeze(record7_codes));
+  VALUE converted = rb_obj_freeze(record7_hash);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(name);
+  return converted;
+}
+
+static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE code) {
   nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
   nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
   uint32_t arg3 = NUM2UINT(code);
-  uint32_t items[NK_MAX_FOLD_LEN];
-  size_t len = nk_encoding_fold(arg0, arg1, arg2, arg3, items);
-  return naraku_c_codes_new(items, len);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  uint32_t output0[NK_MAX_FOLD_LEN];
+  size_t written = nk_encoding_fold(arg0, arg1, arg2, arg3, output0);
+  VALUE converted = naraku_c_freeze_value(naraku_c_codes_new(output0, written));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE release_nk_fold_classes_free(VALUE ptr) {
+  nk_fold_classes_free((nk_fold_classes_t*)ptr);
+  return Qnil;
+}
+
+static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
+  nk_fold_classes_t output0 = {0};
+  naraku_c_check_error(nk_encoding_fold_classes(arg0, arg1, arg2, arg3, &output0));
+  VALUE copy = rb_ensure(naraku_c_fold_classes_new, (VALUE)&output0, release_nk_fold_classes_free, (VALUE)&output0);
+  VALUE converted = naraku_c_freeze_value(copy);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
+static VALUE c_encoding_folded_from_others(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache, VALUE code) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
+  uint32_t arg4 = NUM2UINT(code);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
+  bool output0 = {0};
+  naraku_c_check_error(nk_encoding_folded_from_others(arg0, arg1, arg2, arg3, arg4, &output0));
+  VALUE converted = NK_RBOOL(output0);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
+static VALUE c_encoding_grapheme_count(VALUE self, VALUE enc, VALUE m, VALUE p) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  StringValue(p);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  const uint8_t* arg2 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg2_len = (size_t)RSTRING_LEN(p);
+  VALUE converted = SIZET2NUM(nk_encoding_grapheme_count(arg0, arg1, arg2, arg2_len));
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_encoding_grapheme_is_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+  VALUE converted =
+    naraku_adapt_encoding_grapheme_is_boundary(nk_encoding_grapheme_is_boundary, enc, m, bytes, pos, cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_grapheme_next(VALUE self, VALUE enc, VALUE m, VALUE state, VALUE bytes) {
+  VALUE converted = naraku_adapt_encoding_grapheme_next(nk_encoding_grapheme_next, enc, m, state, bytes);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_grapheme_next_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+  VALUE converted =
+    naraku_adapt_encoding_grapheme_next_boundary(nk_encoding_grapheme_next_boundary, enc, m, bytes, pos, cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_grapheme_prev_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+  VALUE converted =
+    naraku_adapt_encoding_grapheme_prev_boundary(nk_encoding_grapheme_prev_boundary, enc, m, bytes, pos, cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_has(VALUE self, VALUE enc, VALUE m, VALUE code, VALUE char_prop) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  uint32_t arg2 = NUM2UINT(code);
+  nk_char_prop_t arg3 = NUM2UINT(char_prop);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = NK_RBOOL(nk_encoding_has(arg0, arg1, arg2, arg3));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_is_normalized(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_normalization_form_t arg2 = (nk_normalization_form_t)NUM2INT(form);
+  StringValue(src);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  const uint8_t* arg3 = (const uint8_t*)RSTRING_PTR(src);
+  size_t arg3_len = (size_t)RSTRING_LEN(src);
+  bool output0 = {0};
+  naraku_c_check_error(nk_encoding_is_normalized(arg0, arg1, arg2, arg3, arg3_len, &output0));
+  VALUE converted = NK_RBOOL(output0);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(src);
+  return converted;
+}
+
+static VALUE c_encoding_normalize(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src, VALUE cap) {
+  VALUE converted = naraku_adapt_encoding_normalize(nk_encoding_normalize, enc, m, form, src, cap);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_encoding_normalize_bound(VALUE self, VALUE enc, VALUE form, VALUE n) {
+  nk_normalization_form_t arg1 = (nk_normalization_form_t)NUM2INT(form);
+  size_t arg2 = NUM2SIZET(n);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = SIZET2NUM(nk_encoding_normalize_bound(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_normalized_span(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_normalization_form_t arg2 = (nk_normalization_form_t)NUM2INT(form);
+  StringValue(src);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  const uint8_t* arg3 = (const uint8_t*)RSTRING_PTR(src);
+  size_t arg3_len = (size_t)RSTRING_LEN(src);
+  size_t output0 = {0};
+  naraku_c_check_error(nk_encoding_normalized_span(arg0, arg1, arg2, arg3, arg3_len, &output0));
+  VALUE converted = SIZET2NUM(output0);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(src);
+  return converted;
+}
+
+static VALUE c_encoding_prop_kind(VALUE self, VALUE enc, VALUE m, VALUE char_prop) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_char_prop_t arg2 = NUM2UINT(char_prop);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = INT2FIX(nk_encoding_prop_kind(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_prop_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  StringValue(name);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  const uint8_t* arg2 = (const uint8_t*)RSTRING_PTR(name);
+  size_t arg2_len = (size_t)RSTRING_LEN(name);
+  nk_prop_name_t output0 = {0};
+  naraku_c_check_error(nk_encoding_prop_name_lookup(arg0, arg1, arg2, arg2_len, &output0));
+  nk_prop_name_t record7 = output0;
+  VALUE record7_hash = rb_hash_new();
+  rb_hash_aset(record7_hash, ID2SYM(rb_intern("kind")), INT2NUM(record7.kind));
+  rb_hash_aset(record7_hash, ID2SYM(rb_intern("char_prop")), UINT2NUM(record7.char_prop));
+  rb_hash_aset(record7_hash, ID2SYM(rb_intern("string_prop")), UINT2NUM(record7.string_prop));
+  VALUE converted = rb_obj_freeze(record7_hash);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(name);
+  return converted;
+}
+
+static VALUE release_nk_ranges_free(VALUE ptr) {
+  nk_ranges_free((nk_ranges_t*)ptr);
+  return Qnil;
+}
+
+static VALUE c_encoding_prop_ranges(VALUE self, VALUE enc, VALUE m, VALUE char_prop, VALUE cache) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_char_prop_t arg2 = NUM2UINT(char_prop);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
+  nk_ranges_t output0 = {0};
+  naraku_c_check_error(nk_encoding_prop_ranges(arg0, arg1, arg2, arg3, &output0));
+  VALUE copy = rb_ensure(naraku_c_ranges_new, (VALUE)&output0, release_nk_ranges_free, (VALUE)&output0);
+  VALUE converted = naraku_c_freeze_value(copy);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
+static VALUE c_encoding_starts_constant(VALUE self, VALUE enc, VALUE m, VALUE code) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  uint32_t arg2 = NUM2UINT(code);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = NK_RBOOL(nk_encoding_starts_constant(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_string_prop_kind(VALUE self, VALUE enc, VALUE m, VALUE string_prop) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_string_prop_t arg2 = NUM2UINT(string_prop);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  VALUE converted = INT2FIX(nk_encoding_string_prop_kind(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE release_nk_strings_free(VALUE ptr) {
+  nk_strings_free((nk_strings_t*)ptr);
+  return Qnil;
+}
+
+static VALUE c_encoding_string_prop_strings(VALUE self, VALUE enc, VALUE m, VALUE string_prop, VALUE cache) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_string_prop_t arg2 = NUM2UINT(string_prop);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
+  nk_strings_t output0 = {0};
+  naraku_c_check_error(nk_encoding_string_prop_strings(arg0, arg1, arg2, arg3, &output0));
+  VALUE copy = rb_ensure(naraku_c_strings_new, (VALUE)&output0, release_nk_strings_free, (VALUE)&output0);
+  VALUE converted = naraku_c_freeze_value(copy);
+  RB_GC_GUARD(enc);
+  RB_GC_GUARD(cache);
+  return converted;
+}
+
+static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
+  uint32_t arg3[NK_MAX_FOLD_LEN];
+  size_t arg3_len = naraku_c_folded_codes_get(codes, arg3, NK_MAX_FOLD_LEN);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  uint32_t output0[NK_MAX_UNFOLD_LEN];
+  size_t written = nk_encoding_unfold(arg0, arg1, arg2, arg3, arg3_len, output0);
+  VALUE converted = naraku_c_freeze_value(naraku_c_codes_new(output0, written));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
+  nk_charset_mode_t arg1 = naraku_c_charset_mode(m);
+  nk_case_fold_t arg2 = naraku_c_case_fold_get(case_fold);
+  uint32_t arg3[NK_MAX_FOLD_LEN];
+  size_t arg3_len = naraku_c_folded_codes_get(codes, arg3, NK_MAX_FOLD_LEN);
+  const nk_encoding_t* arg0 = naraku_encoding_get(enc);
+  nk_unfold_prefix_t output0[NK_MAX_UNFOLD_PREFIXES];
+  size_t written = nk_encoding_unfold_prefixes(arg0, arg1, arg2, arg3, arg3_len, output0);
+  VALUE array = rb_ary_new_capa((long)written);
+  for (size_t i = 0; i < written; i++) {
+    nk_unfold_prefix_t record0 = output0[i];
+    VALUE record0_hash = rb_hash_new();
+    rb_hash_aset(record0_hash, ID2SYM(rb_intern("folded_len")), SIZET2NUM(record0.folded_len));
+    rb_hash_aset(record0_hash, ID2SYM(rb_intern("code")), UINT2NUM(record0.code));
+    rb_ary_push(array, rb_obj_freeze(record0_hash));
+  }
+  VALUE converted = rb_obj_freeze(array);
+  RB_GC_GUARD(enc);
+  return converted;
 }
 
 static VALUE c_error_category(VALUE self, VALUE err) {
   nk_error_t arg0 = (nk_error_t)NUM2INT(err);
   return INT2FIX(nk_error_category(arg0));
+}
+
+static VALUE c_error_message(VALUE self, VALUE err) {
+  nk_error_t arg0 = (nk_error_t)NUM2INT(err);
+  const uint8_t* message = nk_error_message(arg0);
+  return message ? rb_obj_freeze(rb_str_new_cstr((const char*)message)) : Qnil;
+}
+
+static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
+  VALUE converted = naraku_adapt_grapheme_cache_init(nk_grapheme_cache_init, cache, bits_cap);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_head_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
+  VALUE converted = naraku_adapt_head_cache_init(nk_head_cache_init, cache, bits_cap);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE
+c_match_at(VALUE self, VALUE program, VALUE settings, VALUE state, VALUE encoding_cache, VALUE str, VALUE pos) {
+  VALUE converted = naraku_adapt_search(nk_match_at, program, settings, state, encoding_cache, str, pos);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_match_state_destroy(VALUE self, VALUE state) {
+  VALUE converted = naraku_adapt_match_state_destroy(nk_match_state_destroy, state);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_match_state_upgraded(VALUE self, VALUE state) {
+  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  VALUE converted = NK_RBOOL(nk_match_state_upgraded(arg0));
+  RB_GC_GUARD(state);
+  return converted;
+}
+
+static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) {
+  VALUE converted = naraku_adapt_parse(nk_parse, pattern_bytes, enc, options);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_fragments(
+  VALUE self,
+  VALUE fragments,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  VALUE converted =
+    naraku_adapt_parse_fragments(nk_parse_fragments, fragments, enc, options, fixed_encoding, no_encoding, callbacks);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_light(
+  VALUE self,
+  VALUE pattern_bytes,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  VALUE converted =
+    naraku_adapt_parse_light(nk_parse_light, pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
+  VALUE converted = naraku_adapt_parse_result_capture_entries(nk_parse_result_capture_entries, result);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_result_execution_settings(VALUE self, VALUE result) {
+  const nk_parse_result_t* arg0 = naraku_c_parse_result_get(result);
+  VALUE converted = naraku_c_freeze_value(naraku_c_execution_settings_new(nk_parse_result_execution_settings(arg0)));
+  RB_GC_GUARD(result);
+  return converted;
+}
+
+static VALUE c_parse_result_free(VALUE self, VALUE result) {
+  VALUE converted = naraku_adapt_parse_result_free(nk_parse_result_free, result);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_result_has_named_captures(VALUE self, VALUE result) {
+  const nk_parse_result_t* arg0 = naraku_c_parse_result_get(result);
+  VALUE converted = NK_RBOOL(nk_parse_result_has_named_captures(arg0));
+  RB_GC_GUARD(result);
+  return converted;
+}
+
+static VALUE c_parse_result_limits(VALUE self, VALUE result) {
+  const nk_parse_result_t* arg0 = naraku_c_parse_result_get(result);
+  VALUE converted = naraku_c_freeze_value(naraku_c_pattern_limits_new(nk_parse_result_limits(arg0)));
+  RB_GC_GUARD(result);
+  return converted;
+}
+
+static VALUE c_parse_result_num_capture_groups(VALUE self, VALUE result) {
+  const nk_parse_result_t* arg0 = naraku_c_parse_result_get(result);
+  VALUE converted = UINT2NUM(nk_parse_result_num_capture_groups(arg0));
+  RB_GC_GUARD(result);
+  return converted;
+}
+
+static VALUE c_parse_result_root(VALUE self, VALUE result) {
+  VALUE converted = naraku_adapt_parse_result_root(nk_parse_result_root, result);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_parse_result_warnings(VALUE self, VALUE result) {
+  const nk_parse_result_t* arg0 = naraku_c_parse_result_get(result);
+  size_t length = 0;
+  const nk_parser_warning_t* items = nk_parse_result_warnings(arg0, &length);
+  VALUE converted = naraku_c_freeze_value(naraku_c_parser_warnings_new(items, length));
+  RB_GC_GUARD(result);
+  return converted;
+}
+
+static VALUE c_pattern_encoding(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  VALUE converted = naraku_c_freeze_value(naraku_encoding_value(nk_pattern_encoding(arg0)));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_execution_settings(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  VALUE converted = naraku_c_freeze_value(naraku_c_execution_settings_new(nk_pattern_execution_settings(arg0)));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_fixed_encoding(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  VALUE converted = NK_RBOOL(nk_pattern_fixed_encoding(arg0));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_free(VALUE self, VALUE pattern) {
+  nk_pattern_t** slot = naraku_c_pattern_slot(pattern);
+  nk_pattern_free(naraku_c_pattern_get(pattern));
+  *slot = NULL;
+  return Qnil;
+}
+
+static VALUE c_pattern_group_names(VALUE self, VALUE pattern) {
+  VALUE converted = naraku_adapt_pattern_group_names(nk_pattern_group_names, pattern);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_pattern_group_number(VALUE self, VALUE pattern, VALUE name, VALUE match) {
+  VALUE converted = naraku_adapt_pattern_group_number(nk_pattern_group_number, pattern, name, match);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_pattern_matching_encoding(VALUE self, VALUE pattern, VALUE str_enc, VALUE ascii_only) {
+  bool arg2 = RTEST(ascii_only);
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  const nk_encoding_t* arg1 = naraku_encoding_get(str_enc);
+  const nk_encoding_t* ptr = NULL;
+  naraku_c_check_error(nk_pattern_matching_encoding(arg0, arg1, arg2, &ptr));
+  VALUE converted = naraku_encoding_value(ptr);
+  RB_GC_GUARD(pattern);
+  RB_GC_GUARD(str_enc);
+  return converted;
+}
+
+static VALUE c_pattern_may_have_program_errors(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  VALUE converted = NK_RBOOL(nk_pattern_may_have_program_errors(arg0));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
+  VALUE converted = naraku_adapt_pattern_new(nk_pattern_new, source, enc, options, encoding_cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_pattern_num_captures(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  VALUE converted = SIZET2NUM(nk_pattern_num_captures(arg0));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_release_parse_result(VALUE self, VALUE pattern) {
+  nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  nk_pattern_release_parse_result(arg0);
+  VALUE converted = Qnil;
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_pattern_warnings(VALUE self, VALUE pattern) {
+  const nk_pattern_t* arg0 = naraku_c_pattern_get(pattern);
+  size_t length = 0;
+  const nk_parser_warning_t* items = nk_pattern_warnings(arg0, &length);
+  VALUE converted = naraku_c_freeze_value(naraku_c_parser_warnings_new(items, length));
+  RB_GC_GUARD(pattern);
+  return converted;
+}
+
+static VALUE c_prism_encoding_starts_constant(VALUE self, VALUE enc, VALUE code, VALUE unicode_version) {
+  uint32_t arg1 = NUM2UINT(code);
+  uint32_t arg2 = NUM2UINT(unicode_version);
+  const nk_prism_encoding_t* arg0 = naraku_c_prism_encoding_get(enc);
+  VALUE converted = NK_RBOOL(nk_prism_encoding_starts_constant(arg0, arg1, arg2));
+  RB_GC_GUARD(enc);
+  return converted;
+}
+
+static VALUE c_prism_error_message(VALUE self, VALUE err) {
+  nk_error_t arg0 = (nk_error_t)NUM2INT(err);
+  const uint8_t* message = nk_prism_error_message(arg0);
+  return message ? rb_obj_freeze(rb_str_new_cstr((const char*)message)) : Qnil;
+}
+
+static VALUE c_prism_parse_regexp(
+  VALUE self,
+  VALUE pattern_bytes,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  VALUE converted = naraku_adapt_prism_parse_regexp(
+    nk_prism_parse_regexp,
+    pattern_bytes,
+    enc,
+    options,
+    fixed_encoding,
+    no_encoding,
+    callbacks
+  );
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_prism_parse_regexp_fragments(
+  VALUE self,
+  VALUE fragments,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  VALUE converted = naraku_adapt_prism_parse_regexp_fragments(
+    nk_prism_parse_regexp_fragments,
+    fragments,
+    enc,
+    options,
+    fixed_encoding,
+    no_encoding,
+    callbacks
+  );
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_program_complete(VALUE self, VALUE program) {
+  nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = NK_RBOOL(nk_program_complete(arg0));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_free(VALUE self, VALUE program) {
+  nk_program_t** slot = naraku_c_program_slot(program);
+  nk_program_free(naraku_c_program_get(program));
+  *slot = NULL;
+  return Qnil;
+}
+
+static VALUE c_program_linear_time(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = NK_RBOOL(nk_program_linear_time(arg0));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_match_limits(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = naraku_c_freeze_value(naraku_c_match_limits_new(nk_program_match_limits(arg0)));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_match_options(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = naraku_c_freeze_value(naraku_c_match_options_new(nk_program_match_options(arg0)));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_new(VALUE self, VALUE pattern, VALUE enc, VALUE encoding_cache) {
+  VALUE converted = naraku_adapt_program_new(nk_program_new, pattern, enc, encoding_cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_program_num_captures(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = SIZET2NUM(nk_program_num_captures(arg0));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_release_fast_compile(VALUE self, VALUE program) {
+  nk_program_t* arg0 = naraku_c_program_get(program);
+  nk_program_release_fast_compile(arg0);
+  VALUE converted = Qnil;
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_size(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = SIZET2NUM(nk_program_size(arg0));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_program_stateless(VALUE self, VALUE program) {
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  VALUE converted = NK_RBOOL(nk_program_stateless(arg0));
+  RB_GC_GUARD(program);
+  return converted;
+}
+
+static VALUE c_prop_name_lookup(VALUE self, VALUE name) {
+  StringValue(name);
+  const uint8_t* arg0 = (const uint8_t*)RSTRING_PTR(name);
+  size_t arg0_len = (size_t)RSTRING_LEN(name);
+  nk_prop_name_t output0 = {0};
+  naraku_c_check_error(nk_prop_name_lookup(arg0, arg0_len, &output0));
+  nk_prop_name_t record5 = output0;
+  VALUE record5_hash = rb_hash_new();
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("kind")), INT2NUM(record5.kind));
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("char_prop")), UINT2NUM(record5.char_prop));
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("string_prop")), UINT2NUM(record5.string_prop));
+  VALUE converted = rb_obj_freeze(record5_hash);
+  RB_GC_GUARD(name);
+  return converted;
 }
 
 static VALUE c_scheme_can_be_non_first_byte(VALUE self, VALUE s, VALUE b) {
@@ -28,12 +822,290 @@ static VALUE c_scheme_can_be_non_first_byte(VALUE self, VALUE s, VALUE b) {
   return NK_RBOOL(nk_scheme_can_be_non_first_byte(arg0, arg1));
 }
 
+static VALUE c_scheme_char_head(VALUE self, VALUE s, VALUE p, VALUE pos) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  size_t arg2 = naraku_c_position(p, pos);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  VALUE converted = SIZET2NUM(nk_scheme_char_head(arg0, arg1, arg1_len, arg2));
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_scheme_char_head_cached(VALUE self, VALUE s, VALUE bytes, VALUE pos, VALUE cache) {
+  VALUE converted = naraku_adapt_scheme_char_head_cached(nk_scheme_char_head_cached, s, bytes, pos, cache);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_scheme_count(VALUE self, VALUE s, VALUE p) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  VALUE converted = SIZET2NUM(nk_scheme_count(arg0, arg1, arg1_len));
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_scheme_encode(VALUE self, VALUE s, VALUE code, VALUE cap) {
+  VALUE converted = naraku_adapt_scheme_encode(nk_scheme_encode, s, code, cap);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_scheme_info(VALUE self, VALUE s) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  const nk_scheme_info_t* record1 = nk_scheme_info(arg0);
+  VALUE record1_hash = rb_hash_new();
+  rb_hash_aset(record1_hash, ID2SYM(rb_intern("min_len")), INT2FIX(record1->min_len));
+  rb_hash_aset(record1_hash, ID2SYM(rb_intern("max_len")), INT2FIX(record1->max_len));
+  rb_hash_aset(record1_hash, ID2SYM(rb_intern("single_byte_below")), INT2FIX(record1->single_byte_below));
+  rb_hash_aset(record1_hash, ID2SYM(rb_intern("flags")), UINT2NUM(record1->flags));
+  VALUE record1_single_byte_chars = rb_ary_new_capa((long)4);
+  for (size_t j = 0; j < 4; j++) {
+    rb_ary_push(record1_single_byte_chars, ULL2NUM(record1->single_byte_chars[j]));
+  }
+  rb_hash_aset(record1_hash, ID2SYM(rb_intern("single_byte_chars")), rb_obj_freeze(record1_single_byte_chars));
+  return rb_obj_freeze(record1_hash);
+}
+
+static VALUE c_scheme_info_is_single_byte_char(VALUE self, VALUE info, VALUE b) {
+  nk_scheme_info_t arg0 = naraku_c_scheme_info_get(info);
+  uint8_t arg1 = naraku_c_byte(b);
+  VALUE converted = NK_RBOOL(nk_scheme_info_is_single_byte_char(&arg0, arg1));
+  RB_GC_GUARD(info);
+  return converted;
+}
+
+static VALUE c_scheme_invalid_span(VALUE self, VALUE s, VALUE p) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  naraku_c_check_nonempty(p);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  VALUE converted = SIZET2NUM(nk_scheme_invalid_span(arg0, arg1, arg1_len));
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_scheme_next(VALUE self, VALUE s, VALUE p) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  naraku_c_check_nonempty(p);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  nk_char_t record5 = nk_scheme_next(arg0, arg1, arg1_len);
+  VALUE record5_hash = rb_hash_new();
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("code")), UINT2NUM(record5.code));
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("len")), INT2FIX(record5.len));
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("status")), INT2FIX(record5.status));
+  rb_hash_aset(record5_hash, ID2SYM(rb_intern("missing")), INT2FIX(record5.missing));
+  VALUE converted = rb_obj_freeze(record5_hash);
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_scheme_offset_of(VALUE self, VALUE s, VALUE p, VALUE index) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  size_t arg2 = NUM2SIZET(index);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  VALUE converted = SIZET2NUM(nk_scheme_offset_of(arg0, arg1, arg1_len, arg2));
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE c_scheme_scan(VALUE self, VALUE s, VALUE p) {
+  nk_scheme_t arg0 = naraku_c_scheme(s);
+  StringValue(p);
+  const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(p);
+  size_t arg1_len = (size_t)RSTRING_LEN(p);
+  nk_scan_t record4 = nk_scheme_scan(arg0, arg1, arg1_len);
+  VALUE record4_hash = rb_hash_new();
+  rb_hash_aset(record4_hash, ID2SYM(rb_intern("kind")), INT2NUM(record4.kind));
+  rb_hash_aset(record4_hash, ID2SYM(rb_intern("first_invalid")), SIZET2NUM(record4.first_invalid));
+  VALUE converted = rb_obj_freeze(record4_hash);
+  RB_GC_GUARD(p);
+  return converted;
+}
+
+static VALUE
+c_search(VALUE self, VALUE program, VALUE settings, VALUE state, VALUE encoding_cache, VALUE str, VALUE start) {
+  VALUE converted = naraku_adapt_search(nk_search, program, settings, state, encoding_cache, str, start);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_search_backward(
+  VALUE self,
+  VALUE program,
+  VALUE settings,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  VALUE start
+) {
+  VALUE converted =
+    naraku_adapt_search_backward(nk_search_backward, program, settings, state, encoding_cache, str, start);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_search_backward_in_span(
+  VALUE self,
+  VALUE program,
+  VALUE settings,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  VALUE start,
+  VALUE last_start
+) {
+  VALUE converted = naraku_adapt_search_in_span(
+    nk_search_backward_in_span,
+    program,
+    settings,
+    state,
+    encoding_cache,
+    str,
+    start,
+    last_start
+  );
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE
+c_search_exists(VALUE self, VALUE program, VALUE settings, VALUE state, VALUE encoding_cache, VALUE str, VALUE start) {
+  VALUE converted = naraku_adapt_search_exists(nk_search_exists, program, settings, state, encoding_cache, str, start);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_search_in_span(
+  VALUE self,
+  VALUE program,
+  VALUE settings,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  VALUE start,
+  VALUE last_start
+) {
+  VALUE converted =
+    naraku_adapt_search_in_span(nk_search_in_span, program, settings, state, encoding_cache, str, start, last_start);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE
+c_search_next(VALUE self, VALUE program, VALUE settings, VALUE state, VALUE encoding_cache, VALUE str, VALUE previous) {
+  VALUE converted = naraku_adapt_search_next(nk_search_next, program, settings, state, encoding_cache, str, previous);
+  return naraku_c_freeze_value(converted);
+}
+
+static VALUE c_warning_message(VALUE self, VALUE warning) {
+  nk_warning_t arg0 = (nk_warning_t)NUM2INT(warning);
+  const uint8_t* message = nk_warning_message(arg0);
+  return message ? rb_obj_freeze(rb_str_new_cstr((const char*)message)) : Qnil;
+}
+
 void Init_naraku_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
 
+  naraku_c_encoding_cache_class = rb_define_class_under(mC, "EncodingCache", rb_cObject);
+  rb_undef_alloc_func(naraku_c_encoding_cache_class);
+  naraku_c_pattern_class = rb_define_class_under(mC, "Pattern", rb_cObject);
+  rb_undef_alloc_func(naraku_c_pattern_class);
+  naraku_c_program_class = rb_define_class_under(mC, "Program", rb_cObject);
+  rb_define_alloc_func(naraku_c_program_class, naraku_c_program_alloc);
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
+  rb_define_module_function(mC, "char_name_lookup", c_char_name_lookup, 1);
+  rb_define_module_function(mC, "encoding_cache_free", c_encoding_cache_free, 1);
+  rb_define_module_function(mC, "encoding_cache_new", c_encoding_cache_new, 0);
+  rb_define_module_function(mC, "encoding_case_map", c_encoding_case_map, 7);
+  rb_define_module_function(mC, "encoding_case_map_bound", c_encoding_case_map_bound, 3);
+  rb_define_module_function(mC, "encoding_case_map_code", c_encoding_case_map_code, 5);
+  rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
+  rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);
+  rb_define_module_function(mC, "encoding_folded_from_others", c_encoding_folded_from_others, 5);
+  rb_define_module_function(mC, "encoding_grapheme_count", c_encoding_grapheme_count, 3);
+  rb_define_module_function(mC, "encoding_grapheme_is_boundary", c_encoding_grapheme_is_boundary, 5);
+  rb_define_module_function(mC, "encoding_grapheme_next", c_encoding_grapheme_next, 4);
+  rb_define_module_function(mC, "encoding_grapheme_next_boundary", c_encoding_grapheme_next_boundary, 5);
+  rb_define_module_function(mC, "encoding_grapheme_prev_boundary", c_encoding_grapheme_prev_boundary, 5);
+  rb_define_module_function(mC, "encoding_has", c_encoding_has, 4);
+  rb_define_module_function(mC, "encoding_is_normalized", c_encoding_is_normalized, 4);
+  rb_define_module_function(mC, "encoding_normalize", c_encoding_normalize, 5);
+  rb_define_module_function(mC, "encoding_normalize_bound", c_encoding_normalize_bound, 3);
+  rb_define_module_function(mC, "encoding_normalized_span", c_encoding_normalized_span, 4);
+  rb_define_module_function(mC, "encoding_prop_kind", c_encoding_prop_kind, 3);
+  rb_define_module_function(mC, "encoding_prop_name_lookup", c_encoding_prop_name_lookup, 3);
+  rb_define_module_function(mC, "encoding_prop_ranges", c_encoding_prop_ranges, 4);
+  rb_define_module_function(mC, "encoding_starts_constant", c_encoding_starts_constant, 3);
+  rb_define_module_function(mC, "encoding_string_prop_kind", c_encoding_string_prop_kind, 3);
+  rb_define_module_function(mC, "encoding_string_prop_strings", c_encoding_string_prop_strings, 4);
+  rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
+  rb_define_module_function(mC, "encoding_unfold_prefixes", c_encoding_unfold_prefixes, 4);
   rb_define_module_function(mC, "error_category", c_error_category, 1);
+  rb_define_module_function(mC, "error_message", c_error_message, 1);
+  rb_define_module_function(mC, "grapheme_cache_init", c_grapheme_cache_init, 2);
+  rb_define_module_function(mC, "head_cache_init", c_head_cache_init, 2);
+  rb_define_module_function(mC, "match_at", c_match_at, 6);
+  rb_define_module_function(mC, "match_state_destroy", c_match_state_destroy, 1);
+  rb_define_module_function(mC, "match_state_upgraded", c_match_state_upgraded, 1);
+  rb_define_module_function(mC, "parse", c_parse, 3);
+  rb_define_module_function(mC, "parse_fragments", c_parse_fragments, 6);
+  rb_define_module_function(mC, "parse_light", c_parse_light, 6);
+  rb_define_module_function(mC, "parse_result_capture_entries", c_parse_result_capture_entries, 1);
+  rb_define_module_function(mC, "parse_result_execution_settings", c_parse_result_execution_settings, 1);
+  rb_define_module_function(mC, "parse_result_free", c_parse_result_free, 1);
+  rb_define_module_function(mC, "parse_result_has_named_captures", c_parse_result_has_named_captures, 1);
+  rb_define_module_function(mC, "parse_result_limits", c_parse_result_limits, 1);
+  rb_define_module_function(mC, "parse_result_num_capture_groups", c_parse_result_num_capture_groups, 1);
+  rb_define_module_function(mC, "parse_result_root", c_parse_result_root, 1);
+  rb_define_module_function(mC, "parse_result_warnings", c_parse_result_warnings, 1);
+  rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
+  rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
+  rb_define_module_function(mC, "pattern_fixed_encoding", c_pattern_fixed_encoding, 1);
+  rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
+  rb_define_module_function(mC, "pattern_group_names", c_pattern_group_names, 1);
+  rb_define_module_function(mC, "pattern_group_number", c_pattern_group_number, 3);
+  rb_define_module_function(mC, "pattern_matching_encoding", c_pattern_matching_encoding, 3);
+  rb_define_module_function(mC, "pattern_may_have_program_errors", c_pattern_may_have_program_errors, 1);
+  rb_define_module_function(mC, "pattern_new", c_pattern_new, 4);
+  rb_define_module_function(mC, "pattern_num_captures", c_pattern_num_captures, 1);
+  rb_define_module_function(mC, "pattern_release_parse_result", c_pattern_release_parse_result, 1);
+  rb_define_module_function(mC, "pattern_warnings", c_pattern_warnings, 1);
+  rb_define_module_function(mC, "prism_encoding_starts_constant", c_prism_encoding_starts_constant, 3);
+  rb_define_module_function(mC, "prism_error_message", c_prism_error_message, 1);
+  rb_define_module_function(mC, "prism_parse_regexp", c_prism_parse_regexp, 6);
+  rb_define_module_function(mC, "prism_parse_regexp_fragments", c_prism_parse_regexp_fragments, 6);
+  rb_define_module_function(mC, "program_complete", c_program_complete, 1);
+  rb_define_module_function(mC, "program_free", c_program_free, 1);
+  rb_define_module_function(mC, "program_linear_time", c_program_linear_time, 1);
+  rb_define_module_function(mC, "program_match_limits", c_program_match_limits, 1);
+  rb_define_module_function(mC, "program_match_options", c_program_match_options, 1);
+  rb_define_module_function(mC, "program_new", c_program_new, 3);
+  rb_define_module_function(mC, "program_num_captures", c_program_num_captures, 1);
+  rb_define_module_function(mC, "program_release_fast_compile", c_program_release_fast_compile, 1);
+  rb_define_module_function(mC, "program_size", c_program_size, 1);
+  rb_define_module_function(mC, "program_stateless", c_program_stateless, 1);
+  rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
   rb_define_module_function(mC, "scheme_can_be_non_first_byte", c_scheme_can_be_non_first_byte, 2);
+  rb_define_module_function(mC, "scheme_char_head", c_scheme_char_head, 3);
+  rb_define_module_function(mC, "scheme_char_head_cached", c_scheme_char_head_cached, 4);
+  rb_define_module_function(mC, "scheme_count", c_scheme_count, 2);
+  rb_define_module_function(mC, "scheme_encode", c_scheme_encode, 3);
+  rb_define_module_function(mC, "scheme_info", c_scheme_info, 1);
+  rb_define_module_function(mC, "scheme_info_is_single_byte_char", c_scheme_info_is_single_byte_char, 2);
+  rb_define_module_function(mC, "scheme_invalid_span", c_scheme_invalid_span, 2);
+  rb_define_module_function(mC, "scheme_next", c_scheme_next, 2);
+  rb_define_module_function(mC, "scheme_offset_of", c_scheme_offset_of, 3);
+  rb_define_module_function(mC, "scheme_scan", c_scheme_scan, 2);
+  rb_define_module_function(mC, "search", c_search, 6);
+  rb_define_module_function(mC, "search_backward", c_search_backward, 6);
+  rb_define_module_function(mC, "search_backward_in_span", c_search_backward_in_span, 7);
+  rb_define_module_function(mC, "search_exists", c_search_exists, 6);
+  rb_define_module_function(mC, "search_in_span", c_search_in_span, 7);
+  rb_define_module_function(mC, "search_next", c_search_next, 6);
+  rb_define_module_function(mC, "warning_message", c_warning_message, 1);
 }

@@ -13,7 +13,7 @@ module Generators
   module RubyApiDoc
     NOTICE = GeneratedFiles.notice(__FILE__)
     ROOT = GeneratedFiles::ROOT
-    C_SOURCES = 'ext/naraku/*.c'
+    C_SOURCES = 'ext/naraku/{*.c,*_bindings.h}'
     RUBY_SOURCES = 'lib/**/*.rb'
     HEADERS = 'include/**/*.h'
     C_API = 'Naraku::C'
@@ -853,7 +853,8 @@ module Generators
         [GeneratedFiles.source_path(File.join(__dir__, 'api_doc.rb'))]
     end
 
-    def namespace_paths = model.public_namespaces.map(&:path)
+    # Bindings may be regenerated between building the rules and writing the pages.
+    def namespace_paths = read.public_namespaces.map(&:path)
 
     # ---- The C API
 

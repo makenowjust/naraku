@@ -1088,10 +1088,10 @@ nk_normalize_t nk_encoding_normalize(
   nk_normalization_form_t form,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 ) {
-  nk_normalize_t result = normalize_any(enc, m, form, false, 0, src, n, dst, cap);
+  nk_normalize_t result = normalize_any(enc, m, form, false, 0, src, n, out_bytes, cap);
   // When not even the first piece fits, the caller must know that a larger
   // buffer is needed.
   if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {

@@ -9,7 +9,7 @@ module Kikyo
       module_function
 
       # A `clear` makes a method fallible, as it takes the compiler as an allocation does. A method of
-      # `%a{kikyo:noarena}` that only raises or calls such methods takes the compiler without an arena (`throws`).
+      # `@kikyo noarena` that only raises or calls such methods takes the compiler without an arena (`throws`).
       def mark(functions)
         calls = {}
         rescued = {}.compare_by_identity
@@ -25,7 +25,7 @@ module Kikyo
                  IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
                  IR::Stage, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
               method.fallible = true
-            # A view that a method of `%a{kikyo:noarena}` keeps is an error where it is written.
+            # A view that a method of `@kikyo noarena` keeps is an error where it is written.
             when IR::CArrayField then method.fallible = true unless method.noarena && ir.view?
             when IR::RescueCall then rescued_c_calls[ir.call] = true
             when IR::CCall
@@ -81,7 +81,7 @@ module Kikyo
         end
       end
 
-      # A method that is not of `%a{kikyo:noarena}` takes an arena to call one that throws.
+      # A method that is not of `@kikyo noarena` takes an arena to call one that throws.
       def propagate_arenas(calls)
         loop do
           changed = false

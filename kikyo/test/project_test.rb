@@ -25,7 +25,8 @@ class KikyoProjectTest < Minitest::Test
           table[x] ||= x
         end
 
-        #: %a{kikyo:stage} (u32 x) -> Array[Array[u32]]
+        # @kikyo stage
+        #: (u32 x) -> Array[Array[u32]]
         def self.duplicate(x)
           a = [x] #: Array[u32]
           [a, a]
@@ -136,6 +137,37 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_header_directives
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'demo.h')
+      File.write(path, <<~C)
+        #include <stddef.h>
+        #include <stdint.h>
+        #define DEMO_SIZE 4
+        /** @kikyo opaque */
+        typedef struct { uint32_t private_data; } demo_state_t;
+        typedef struct { uint32_t x; } demo_point_t;
+        /** @kikyo fixed: out_values, DEMO_SIZE */
+        size_t demo_read(uint32_t* out_values);
+        /** @kikyo skip: C only */
+        void demo_reset(demo_state_t* state);
+      C
+      read = lambda do
+        project = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir])
+        project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      end
+      api = read.call
+      assert api.headers.opaque?('demo_state_t')
+      refute api.headers.opaque?('demo_point_t')
+      assert_equal 'DEMO_SIZE', api.function('demo_read').outputs.first.fixed
+      assert_equal ['C only'], api.headers.annotations('demo_reset')['skip']
+      assert_raises(Kikyo::CApi::Unsupported) { Kikyo::CRuby.new(api).function(StringIO.new, 'demo_reset', wrapper: 'reset') }
+      File.write(path, File.read(path).sub('fixed: out_values', 'fixed: out_missing'))
+      error = assert_raises(Kikyo::CApi::Headers::Error) { read.call }
+      assert_includes error.message, 'demo_read'
+    end
+  end
+
   def test_imported_function_and_binding
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'math_api.h'), <<~C)
@@ -145,7 +177,7 @@ class KikyoProjectTest < Minitest::Test
       project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir])
       translation = compile(project, <<~RUBY)
         module Demo
-          # @rbs %a{kikyo:c_header: math_api.h, c_prefix: math}
+          # @kikyo c_header: math_api.h, c_prefix: math
           module Math
           end
           #: (u32 x) -> u32

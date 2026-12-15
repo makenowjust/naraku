@@ -150,7 +150,7 @@ module Kikyo
             raise error(node, e.message)
           end
         raise error(node, "unknown constant #{names.join('::')}") unless const
-        raise error(node, "#{names.join('::')} is Ruby only (@rbs skip)") if const.is_a?(Program::Skipped)
+        raise error(node, "#{names.join('::')} is Ruby only (@kikyo skip)") if const.is_a?(Program::Skipped)
 
         IR::ConstRef.new(const, node)
       end

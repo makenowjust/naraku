@@ -132,7 +132,7 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
 // The parser
 // ----------------------------------------------------------------------------
 
-static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) {
+VALUE naraku_adapt_parse(naraku_adapt_parse_fn* call, VALUE pattern_bytes, VALUE enc, VALUE options) {
   StringValue(pattern_bytes);
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_parser_options_t opts = naraku_c_parser_options_get(options);
@@ -146,7 +146,7 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
   memcpy(data->pattern, RSTRING_PTR(pattern_bytes), data->pattern_len);
 
   nk_parser_error_t error;
-  nk_error_t err = nk_parse(data->pattern, data->pattern_len, encoding, opts, &error, &data->result);
+  nk_error_t err = call(data->pattern, data->pattern_len, encoding, opts, &error, &data->result);
   if (data->result == NULL) {
     naraku_c_check_error(err);
   }
@@ -159,13 +159,13 @@ static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) 
   return rb_assoc_new(h, obj);
 }
 
-static VALUE c_parse_result_root(VALUE self, VALUE result) {
+VALUE naraku_adapt_parse_result_root(naraku_adapt_parse_result_root_fn* call, VALUE result) {
   const nk_parse_result_t* parsed = parse_result_get(result)->result;
   node_data_t* data;
   VALUE obj = TypedData_Make_Struct(c_cNode, node_data_t, &node_type, data);
   data->result = result;
   data->root = NULL;
-  naraku_c_check_error(nk_parse_result_root(parsed, &data->root));
+  naraku_c_check_error(call(parsed, &data->root));
   return obj;
 }
 
@@ -190,38 +190,10 @@ VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
   return h;
 }
 
-static VALUE c_parse_result_warnings(VALUE self, VALUE result) {
-  size_t len = 0;
-  const nk_parser_warning_t* warnings = nk_parse_result_warnings(parse_result_get(result)->result, &len);
-  VALUE ary = naraku_c_parser_warnings_new(warnings, len);
-  RB_GC_GUARD(result);
-  return ary;
-}
-
-static VALUE c_parse_result_execution_settings(VALUE self, VALUE result) {
-  VALUE h = naraku_c_execution_settings_new(nk_parse_result_execution_settings(parse_result_get(result)->result));
-  RB_GC_GUARD(result);
-  return h;
-}
-
-static VALUE c_parse_result_limits(VALUE self, VALUE result) {
-  VALUE h = naraku_c_pattern_limits_new(nk_parse_result_limits(parse_result_get(result)->result));
-  RB_GC_GUARD(result);
-  return h;
-}
-
-static VALUE c_parse_result_num_capture_groups(VALUE self, VALUE result) {
-  return UINT2NUM(nk_parse_result_num_capture_groups(parse_result_get(result)->result));
-}
-
-static VALUE c_parse_result_has_named_captures(VALUE self, VALUE result) {
-  return NK_RBOOL(nk_parse_result_has_named_captures(parse_result_get(result)->result));
-}
-
-static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
+VALUE naraku_adapt_parse_result_capture_entries(naraku_adapt_parse_result_capture_entries_fn* call, VALUE result) {
   parse_result_data_t* data = parse_result_get(result);
   size_t len = 0;
-  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(data->result, &len);
+  const nk_capture_entry_t* entries = call(data->result, &len);
   VALUE ary = rb_ary_new_capa((long)len);
   for (size_t i = 0; i < len; i++) {
     const nk_capture_entry_t* entry = &entries[i];
@@ -241,9 +213,9 @@ static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
   return ary;
 }
 
-static VALUE c_parse_result_free(VALUE self, VALUE result) {
+VALUE naraku_adapt_parse_result_free(naraku_adapt_parse_result_free_fn* call, VALUE result) {
   parse_result_data_t* data = parse_result_get(result);
-  nk_parse_result_free(data->result);
+  call(data->result);
   forget_parse_result(data);
   return Qnil;
 }
@@ -541,7 +513,7 @@ static VALUE c_node_t(VALUE self, VALUE node) {
   const nk_node_t* root = node_get(node, &data);
   VALUE tree = node_to_h(data, root);
   RB_GC_GUARD(node);
-  return tree;
+  return naraku_c_freeze_value(tree);
 }
 
 // ----------------------------------------------------------------------------
@@ -680,8 +652,8 @@ VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_lig
   return h;
 }
 
-static VALUE c_parse_light(
-  VALUE self,
+VALUE naraku_adapt_parse_light(
+  naraku_adapt_parse_light_fn* call,
   VALUE pattern_bytes,
   VALUE enc,
   VALUE options,
@@ -692,7 +664,7 @@ static VALUE c_parse_light(
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   naraku_c_light_parse_t parse;
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
-  nk_parse_light_result_t result = nk_parse_light(
+  nk_parse_light_result_t result = call(
     parse.pattern_bytes,
     parse.pattern_bytes_len,
     encoding,
@@ -792,8 +764,8 @@ VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_p
   return h;
 }
 
-static VALUE c_parse_fragments(
-  VALUE self,
+VALUE naraku_adapt_parse_fragments(
+  naraku_adapt_parse_fragments_fn* call,
   VALUE fragments,
   VALUE enc,
   VALUE options,
@@ -804,7 +776,7 @@ static VALUE c_parse_fragments(
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   naraku_c_fragments_parse_t parse;
   naraku_c_fragments_parse_begin(&parse, fragments, options, callbacks);
-  nk_parse_fragments_result_t result = nk_parse_fragments(
+  nk_parse_fragments_result_t result = call(
     parse.fragments,
     parse.fragments_len,
     encoding,
@@ -832,18 +804,7 @@ void Init_naraku_syntax(void) {
   c_cNode = rb_define_class_under(mC, "Node", rb_cObject);
   rb_undef_alloc_func(c_cNode);
 
-  rb_define_module_function(mC, "parse", c_parse, 3);
-  rb_define_module_function(mC, "parse_result_root", c_parse_result_root, 1);
-  rb_define_module_function(mC, "parse_result_warnings", c_parse_result_warnings, 1);
-  rb_define_module_function(mC, "parse_result_execution_settings", c_parse_result_execution_settings, 1);
-  rb_define_module_function(mC, "parse_result_limits", c_parse_result_limits, 1);
-  rb_define_module_function(mC, "parse_result_num_capture_groups", c_parse_result_num_capture_groups, 1);
-  rb_define_module_function(mC, "parse_result_has_named_captures", c_parse_result_has_named_captures, 1);
-  rb_define_module_function(mC, "parse_result_capture_entries", c_parse_result_capture_entries, 1);
-  rb_define_module_function(mC, "parse_result_free", c_parse_result_free, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
-  rb_define_module_function(mC, "parse_light", c_parse_light, 6);
-  rb_define_module_function(mC, "parse_fragments", c_parse_fragments, 6);
 
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);

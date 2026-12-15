@@ -50,7 +50,10 @@ typedef struct {
   size_t upgrade_ticks;
 } nk_match_options_t;
 
-/** Returns the default options of the matchings. */
+/**
+ * Returns the default options of the matchings.
+ * @kikyo skip: Ruby default arguments
+ */
 static inline nk_match_options_t nk_match_options_default(void) {
   return (nk_match_options_t){
     .memo_table = NK_DEFAULT_MEMO_TABLE_STRATEGY,

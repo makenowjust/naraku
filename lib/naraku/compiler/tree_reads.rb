@@ -4,11 +4,11 @@ module Naraku
   class Compiler
     class TreeReads # :nodoc:
       # @rbs!
-      #   %a{kikyo:fields: node unit}
+      #   # @kikyo fields: node unit
       #   type trie_edge = [usize, String]
       #
       #   # The node where the way ends, and the bytes it reads.
-      #   %a{kikyo:fields: node bytes}
+      #   # @kikyo fields: node bytes
       #   type trie_way = [usize, String]
 
       # @rbs @nodes: Array[Internal::flat_node_t]

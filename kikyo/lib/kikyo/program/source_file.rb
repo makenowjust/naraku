@@ -8,8 +8,8 @@ require_relative '../error'
 module Kikyo
   class Program
     class SourceFile
-      # RBS reads `@rbs %a{...}` as a method type, so Kikyo reads that of a module itself.
-      MODULE_ANNOTATIONS = /\A@rbs((?:\s+%a\{[^}]*\})+)\s*\z/
+      DIRECTIVE = /\A\s*@kikyo\b/
+      FLAGS = %w[skip stage noarena].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -41,35 +41,61 @@ module Kikyo
 
       def leading_annotations(node)
         block = leading_block(node)
-        return [[], []] if block.nil? || signature?(block)
+        return [[], [], {}] if block.nil? || signature?(block)
 
-        annotations(block, of_module: node.is_a?(Prism::ModuleNode))
+        allowed = case node
+                  when Prism::DefNode then %w[skip stage noarena c]
+                  when Prism::ModuleNode then %w[skip c_header c_prefix]
+                  when Prism::ClassNode, Prism::ConstantWriteNode then %w[skip]
+                  else []
+                  end
+        lines = block.comments.map { it.location.slice.delete_prefix('#') }
+        directives = directives(lines, block.start_line, allowed)
+        [annotations(block), doc_lines(block), directives]
+      end
+
+      def directives(lines, start, allowed)
+        values = {}
+        lines.each_with_index do |line, i|
+          next unless line.match?(DIRECTIVE)
+
+          text = line.sub(DIRECTIVE, '').strip
+          raise Error.new(path, start + i, 'missing @kikyo directive') if text.empty?
+
+          text.split(',', -1).each do |pair|
+            key, value = pair.split(':', 2).map(&:strip)
+            unless allowed.include?(key) && (FLAGS.include?(key) ? value.nil? : !value.to_s.empty?)
+              raise Error.new(path, start + i, "invalid @kikyo directive: #{pair.strip}")
+            end
+            raise Error.new(path, start + i, "duplicate @kikyo #{key}") if values.key?(key)
+            raise Error.new(path, start + i, '@kikyo skip must appear alone') if values.any? && (key == 'skip' || values.key?('skip'))
+
+            values[key] = value || true
+          end
+        end
+        values
       end
 
       def signature?(block) = block.comments.first.location.slice.match?(/\A#\s*@rbs!\s*\z/)
 
-      def annotations(block, of_module: false)
+      def annotations(block)
         found = []
         block.each_paragraph([]) do |paragraph|
           case paragraph
           when RBS::AST::Ruby::CommentBlock::AnnotationSyntaxError
-            if of_module && (match = MODULE_ANNOTATIONS.match(paragraph.location.local_source))
-              found << ModuleAnnotations.new(match[1].scan(/%a\{([^}]*)\}/).flatten.map(&:strip))
-              next
-            end
             raise Error.new(path, paragraph.location.start_line, "a syntax error of the annotation: #{paragraph.error.message}")
-          when RBS::Location then nil
+          when RBS::Location, RBS::AST::Ruby::Annotations::SkipAnnotation then nil
           else found << paragraph
           end
         end
-        [found, doc_lines(block)]
+        found
       end
 
       def doc_lines(block)
         lines = []
         block.comments.each do |comment|
           slice = comment.location.slice
-          break if slice.start_with?('#:') || slice.match?(/\A#\s*@rbs/)
+          break if slice.start_with?('#:') || slice.match?(/\A#\s*@(?:rbs|kikyo)\b/)
 
           lines << slice.sub(/\A#\s?/, '')
         end

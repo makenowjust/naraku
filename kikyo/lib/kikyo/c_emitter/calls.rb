@@ -46,7 +46,7 @@ module Kikyo
 
       def call_statement(call) = @out.statement('', call, ';')
 
-      # The compiler, for a method of `%a{kikyo:noarena}` that may raise.
+      # The compiler, for a method of `@kikyo noarena` that may raise.
       def thrown_to(method) = method.throws ? [text(ctx)] : []
 
       # The view of the items of a field is a struct of the function unless it
@@ -56,7 +56,7 @@ module Kikyo
         if @escapes_of.kept?(ir)
           if @method.noarena
             name = (@method.body_of || @method).name
-            raise Error.at(@file.path, ir.node, "#{name} is %a{kikyo:noarena}, but keeps the view `#{ir.node.slice}` in an arena")
+            raise Error.at(@file.path, ir.node, "#{name} is @kikyo noarena, but keeps the view `#{ir.node.slice}` in an arena")
           end
 
           return Call.new(array_fn(type, :view), [text(ctx), arena_for(ir), text(items), text(length)])

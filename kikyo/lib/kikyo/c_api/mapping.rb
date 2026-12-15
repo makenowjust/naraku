@@ -8,7 +8,7 @@ module Kikyo
       INTS = Types::INTS.values.to_h { [it.c, it] }.freeze
 
       attr_reader :bindings, :headers
-      # The enum of the translated files of `%a{kikyo:c_enum: c}`, or nil.
+      # The enum of the translated files of `@kikyo c_enum: c`, or nil.
       attr_writer :c_enum
 
       # `referenced`: the macros that the translated files use, evaluated at once.

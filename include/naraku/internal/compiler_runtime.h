@@ -271,6 +271,9 @@ static inline uint32_t ink_insn_code(ink_opcode_t op) {
   return (uint32_t)op;
 }
 
+/**
+ * @kikyo fixed: out_table, INK_PEEK_TABLE_LEN
+ */
 size_t
 ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table);
 

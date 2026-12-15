@@ -32,7 +32,7 @@ module Kikyo
             ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: const_value, doc:, node:)
           end
         else
-          raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @rbs skip)")
+          raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @kikyo skip)")
         end
       end
 

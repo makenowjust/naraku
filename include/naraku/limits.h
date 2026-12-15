@@ -46,7 +46,10 @@ typedef struct {
   size_t max_pike_cache_size;
 } nk_pattern_limits_t;
 
-/** Returns the default limits of reading a pattern. */
+/**
+ * Returns the default limits of reading a pattern.
+ * @kikyo skip: Ruby default arguments
+ */
 static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
   return (nk_pattern_limits_t){
     .max_interval_bound = NK_DEFAULT_MAX_INTERVAL_BOUND,
@@ -72,7 +75,10 @@ typedef struct {
   uint64_t match_timeout_ns;
 } nk_match_limits_t;
 
-/** Returns the default limits of a matching. */
+/**
+ * Returns the default limits of a matching.
+ * @kikyo skip: Ruby default arguments
+ */
 static inline nk_match_limits_t nk_match_limits_default(void) {
   return (nk_match_limits_t){
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,

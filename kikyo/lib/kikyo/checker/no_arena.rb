@@ -2,7 +2,7 @@
 
 module Kikyo
   class Checker
-    # A method of `%a{kikyo:noarena}` takes no arena in C: nothing in it allocates,
+    # A method of `@kikyo noarena` takes no arena in C: nothing in it allocates,
     # clears or calls a method or a function that does. It takes the compiler if
     # it may raise.
     module NoArena
@@ -17,9 +17,9 @@ module Kikyo
           IR.walk(function.body) do |ir|
             what = takes_arena(ir) or next
 
-            raise Error.at(method.file.path, ir.node, "#{name} is %a{kikyo:noarena}, but `#{source(ir)}` #{what}")
+            raise Error.at(method.file.path, ir.node, "#{name} is @kikyo noarena, but `#{source(ir)}` #{what}")
           end
-          raise Error.at(method.file.path, method.node, "#{name} is %a{kikyo:noarena}, but takes an arena")
+          raise Error.at(method.file.path, method.node, "#{name} is @kikyo noarena, but takes an arena")
         end
       end
 

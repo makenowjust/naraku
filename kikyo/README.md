@@ -78,12 +78,65 @@ A second table shows imported C calls, Ruby results, output parameters and retur
 
 ### Generating CRuby bindings
 
-`project.api(header: 'naraku.h', prefix: 'nk', namespace: 'Naraku::C')` reads declarations
-without compiling Ruby files. After `require 'kikyo/c_ruby'`, pass the mapping to
-`Kikyo::CRuby.new` with the input, result and array conversions for the extension.
-[`rakelib/generators/cruby.rb`](../rakelib/generators/cruby.rb) selects the functions
-and integer records for `ext/naraku/bindings.c` and `ext/naraku/limits.c`.
-Keep wrappers with custom ownership, callbacks or GC handling in handwritten C.
+The last table of `build/kikyo.md` lists every public function with its Ruby name,
+arity and conversion strategy. It also lists excluded functions and the reasons
+for excluding them. Run `bundle exec rake kikyo:report` after changing a header.
+
+```ruby
+require 'kikyo/c_ruby'
+
+api = project.api(header: %w[naraku.h naraku_prism.h], prefix: 'nk', namespace: 'Naraku::C')
+```
+
+Clang reads the declarations and their documentation comments together.
+[`rakelib/generators/cruby.rb`](../rakelib/generators/cruby.rb) generates the
+`Naraku::C` wrappers and registrations in `ext/naraku/bindings.c`. Every public
+function in these headers is included unless explicitly skipped. Generation
+fails if a conversion is missing. The Onigmo compatibility API is separate.
+
+Use ordinary C declarations for the common cases. A pointer to constant bytes
+and its length consume one Ruby String. A parameter named `out_*` supplies
+a result. Multiple results become an Array. A complete value struct becomes
+a Hash with Symbol keys. Results made from Hashes, Arrays and Strings are
+frozen, including nested values. Conversion leaves the caller's inputs alone.
+Handles to mutable state retain their identity and lifetime.
+
+Put additional instructions in the declaration's documentation comment, one per line.
+
+```c
+/**
+ * Writes up to DEMO_MAX_CODES codes and returns the number written.
+ * @kikyo fixed: out_codes, DEMO_MAX_CODES
+ */
+size_t demo_fold(uint32_t code, uint32_t* out_codes);
+```
+
+| Directive | Meaning |
+| --- | --- |
+| `@kikyo fixed: out_codes, MAX_CODES` | Allocate a fixed output array. The function returns its element count. |
+| `@kikyo buffer: codes, MAX_CODES` | Convert an input array into bounded temporary storage. |
+| `@kikyo nonempty: p` | Require a nonempty byte string. |
+| `@kikyo position: pos, p` | Check the position against the byte string. |
+| `@kikyo nullable: cache` | Accept `nil` for this pointer. |
+| `@kikyo return: cstring, nullable` | Copy a NUL-terminated string or return `nil` for NULL. |
+| `@kikyo cleanup: out_ranges, nk_ranges_free` | Use `rb_ensure` to release an output even if conversion raises. |
+| `@kikyo opaque` | Treat a complete struct as a handle. Incomplete structs are already opaque. |
+| `@kikyo free: nk_program_free` | Generate a single-owner TypedData class with explicit release and GC cleanup. |
+| `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
+| `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |
+| `@kikyo borrowed: out_enc, static` | Convert a borrowed pointer to an existing object with static lifetime. |
+| `@kikyo skip: REASON` | Exclude a function from the CRuby extension. It remains available to translated code. |
+
+Use an adapter for callbacks, dependent lifetimes and protocols spanning several
+arguments. Kikyo generates its function pointer type in `ext/naraku/adapters.h`.
+The adapter prepares the arguments, calls the supplied function and converts
+the result. Only return newly created value trees or handles from an adapter.
+The wrapper freezes the value tree after conversion.
+
+[`rakelib/generators/internal_bindings.rb`](../rakelib/generators/internal_bindings.rb)
+selects internal operations used by the compiler and tests. Each generated
+`*_bindings.h` is included in its corresponding C file so it can use local
+conversion helpers. Specialized internal methods can supply a complete C callback.
 
 ## Source layout
 
@@ -101,6 +154,7 @@ emits their C code. The two modules are `Kikyo::Checker::Assignments` and
 | --- | --- |
 | `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
 | `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
+| `c_ruby.rb` | Generate CRuby functions, value conversions and object lifetime management. |
 | `checker.rb` | Check method bodies, build typed IR and check the call graph. |
 | `escapes.rb` | Determine allocation lifetimes and which fields can be embedded in a struct. |
 | `c_header.rb` | Write shared C types, constants, helper functions and prototypes. |
@@ -128,24 +182,60 @@ The types are written as RBS inline annotations.
 | Struct, Data | `#: T` after each member of `Struct.new` or `Data.define` (`:kind, #: kind`) |
 | Instance variable | `# @rbs @nodes: Array[Node]`, or `attr_reader :x #: T` |
 | Type alias | `type NAME = TYPE` in a `# @rbs!` block |
-| Not translated | `# @rbs skip` before a method, constant or class |
-| C of a method | `#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` |
-| Method of no arena | `#: %a{kikyo:noarena} (u32 code, Array[C::range] ranges) -> bool`: the method takes no arena in C, and Kikyo reports what in its body would take one |
-| Module of C | `# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}` before an empty `module C`: Kikyo reads the header, and `C.f`, `C::X`, `C::x_t` and `C::Encoding` are `nk_f`, `NK_X`, `nk_x_t` and `nk_encoding_t` of it |
 
-A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
+### Translation directives
 
-The available types are:
+Use RBS for Ruby types and `# @kikyo` for instructions to the C translator.
+Place each directive before the declaration and its method signature.
+`@rbs skip` affects RBS only. Use `@kikyo skip` to keep a declaration Ruby-only.
+Its types can be outside the translated subset. Referencing it from translated code is an error.
+
+```ruby
+# @kikyo skip
+ALL = [0..MAX_CODE].freeze #: Array[Range[Integer]]
+
+# @kikyo skip
+#: () -> String
+def dump
+  # ...
+end
+
+# @kikyo c: ink_{T}_array_new_capacity
+#: [T] (usize capacity) -> Array[T]
+def array_with_capacity(capacity) = []
+```
+
+| Directive | Effect |
+| --- | --- |
+| `@kikyo skip` | Omit a method, constant, class or module from translation. |
+| `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
+| `@kikyo noarena` | Check that the method needs no arena. |
+| `@kikyo stage` | Run the method as a compilation stage. |
+| `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
+
+Inside an `@rbs!` block, put the directive in an RBS comment immediately above
+the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
+
+```ruby
+# @rbs!
+#   # @kikyo fields: first last
+#   type span = [u32, u32]
+#
+#   # @kikyo bits: 130
+#   type flags = Integer
+```
+
+### Types
 
 - `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
-- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `%a{kikyo:c_enum: X_t}` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
-- a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
+- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `@kikyo c_enum: X_t` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
+- a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `@kikyo fields: prop mode`;
 - a union of Data classes, `type term = Goto | Split`;
-- a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
-- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `%a{kikyo:c_enum: X_t}`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
+- a set of `N` bits, `type byte_set = Integer` with `@kikyo bits: N`;
+- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
-In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
+In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
 
 ### Restrictions
 
@@ -171,15 +261,15 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
 - `a.clear` is allowed only on a collection that nothing else may still hold.
-- A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
+- A method annotated `@kikyo stage` is a stage of the compilation.
   It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
-- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
-- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `%a{kikyo:noarena}`, in a local that is set only to a new Struct and is read only by its fields or returned.
+- A method annotated `@kikyo noarena` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `@kikyo noarena`.
+- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `@kikyo noarena`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
 ## Generated C for Naraku
 
 A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
-A method that does none of these takes neither, and a method of `%a{kikyo:noarena}` takes only the compiler if it may raise.
+A method that does none of these takes neither, and a method of `@kikyo noarena` takes only the compiler if it may raise.
 An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
 A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
 

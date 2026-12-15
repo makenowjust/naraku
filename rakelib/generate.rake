@@ -64,7 +64,7 @@ module GeneratedRules
     ]
     encodings = ['tools/lib/encodings.rb']
     kikyo = [*ruby_files('kikyo/lib/**/*.rb', 'kikyo/runtime/*.in', 'rakelib/kikyo/*.rb'),
-             'include/naraku.h', *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
+             'include/naraku.h', 'include/naraku_prism.h', *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
@@ -77,6 +77,13 @@ module GeneratedRules
     ruby_api_doc_line = generated_line("/#{RUBY_API_DOC_DIR}/**")
 
     rules = {
+      **%w[compiler engine internal].to_h do |name|
+        ["ext/naraku/#{name}_bindings.h", {
+          generator: g::InternalBindings.method(:emit), args: [name],
+          inputs: [*kikyo, 'include/naraku/internal/compiler.h', 'rakelib/generators/cruby.rb'], group: 'cruby'
+        }]
+      end,
+      'ext/naraku/adapters.h' => { generator: g::CRuby.method(:adapters), args: [], inputs: kikyo, group: 'cruby' },
       **%i[bindings limits].to_h do |name|
         ["ext/naraku/#{name}.c", { generator: g::CRuby.method(name), args: [], inputs: kikyo, group: 'cruby' }]
       end,

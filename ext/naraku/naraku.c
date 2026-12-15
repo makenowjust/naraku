@@ -90,6 +90,29 @@ VALUE naraku_c_codes_new(const uint32_t* codes, size_t len) {
   return ary;
 }
 
+static int freeze_field(VALUE key, VALUE value, VALUE unused) {
+  naraku_c_freeze_value(value);
+  return ST_CONTINUE;
+}
+
+// Only visit value trees created by the converters. Handles stay live and
+// mutable. Freeze containers before visiting children to handle shared values.
+VALUE naraku_c_freeze_value(VALUE value) {
+  if (RB_OBJ_FROZEN(value)) return value;
+  if (RB_TYPE_P(value, T_HASH)) {
+    rb_obj_freeze(value);
+    rb_hash_foreach(value, freeze_field, Qnil);
+  } else if (RB_TYPE_P(value, T_ARRAY)) {
+    rb_obj_freeze(value);
+    for (long i = 0; i < RARRAY_LEN(value); i++) {
+      naraku_c_freeze_value(RARRAY_AREF(value, i));
+    }
+  } else if (RB_TYPE_P(value, T_STRING)) {
+    rb_obj_freeze(value);
+  }
+  return value;
+}
+
 RUBY_FUNC_EXPORTED void Init_naraku(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   // `Naraku::C.NAME` calls `nk_NAME` of the public headers, and
@@ -109,7 +132,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   //   without a length points to, is a Hash of all its fields.
   // - Bytes are a String; another pointer and a length, an Array. `nk_ranges_t` is an Array of inclusive Ranges, and
   //   `nk_strings_t` an Array of Arrays.
-  // - What a `_cached` function gives from the cache is deeply frozen.
+  // - Returned Hashes, Arrays and Strings are frozen, including nested values. State objects remain mutable.
   // - A pointer to `nk_NAME_t` that lives over the calls is an object of the class `NAME` in CamelCase, `nil` for
   //   NULL; `NAME_t(object)` reads its fields.
   // - There are no Symbols, keywords or default values.

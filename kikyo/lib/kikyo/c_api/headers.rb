@@ -3,10 +3,14 @@
 require 'json'
 require 'open3'
 
+require_relative 'annotations'
+
 module Kikyo
   class CApi
     # The declarations of the C API, read from the headers by clang.
     class Headers
+      include Annotations
+
       class Error < StandardError; end
 
       # `name` is nil for a type out of the forms of `TYPE`, as a pointer to a function.
@@ -51,6 +55,7 @@ module Kikyo
         @clang = clang
         @unit = headers.map { "#include <#{it}>\n" }.join
         @name = /\A#{Regexp.union(prefixes.flat_map { [it, it.upcase] })}_\w+\z/
+        @annotations = {}
         @functions = {}
         @structs = {}
         @enums = {}
@@ -64,6 +69,7 @@ module Kikyo
 
         read_tree(JSON.parse(run(%w[-Xclang -ast-dump=json -fsyntax-only], @unit)))
         @macros = run(%w[-E -dM], @unit).lines.filter_map { it[/\A#define (\w+)(?=[ \n])/, 1] }.grep(@name).to_h { [it, true] }
+        validate_annotations
       end
 
       def function(name) = @functions[name]
@@ -139,6 +145,7 @@ module Kikyo
         name = decl['name']
         return unless name.match?(@name)
 
+        read_annotations(decl)
         return_type = Headers.type(decl.dig('type', 'qualType').to_s[/\A[^(]*/])
         params = decl.fetch('inner', []).select { it['kind'] == 'ParmVarDecl' }.map do |param|
           Param.new(name: param['name'], type: Headers.type(param.dig('type', 'qualType')))
@@ -149,6 +156,7 @@ module Kikyo
 
       def read_typedef(decl, by_id, complete)
         name = decl['name']
+        read_annotations(decl)
         tag = tag_type(decl)
         case tag && tag['kind']
         when 'EnumType'

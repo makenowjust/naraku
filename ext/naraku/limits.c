@@ -27,7 +27,7 @@ VALUE naraku_c_pattern_limits_new(const nk_pattern_limits_t* value) {
   rb_hash_aset(hash, ID2SYM(rb_intern("max_nfa_size")), SIZET2NUM(value->max_nfa_size));
   rb_hash_aset(hash, ID2SYM(rb_intern("max_dfa_cache_size")), SIZET2NUM(value->max_dfa_cache_size));
   rb_hash_aset(hash, ID2SYM(rb_intern("max_pike_cache_size")), SIZET2NUM(value->max_pike_cache_size));
-  return hash;
+  return rb_obj_freeze(hash);
 }
 
 nk_match_limits_t naraku_c_match_limits_get(VALUE value) {
@@ -45,7 +45,7 @@ VALUE naraku_c_match_limits_new(const nk_match_limits_t* value) {
   rb_hash_aset(hash, ID2SYM(rb_intern("max_match_stack_size")), SIZET2NUM(value->max_match_stack_size));
   rb_hash_aset(hash, ID2SYM(rb_intern("max_memo_table_size")), SIZET2NUM(value->max_memo_table_size));
   rb_hash_aset(hash, ID2SYM(rb_intern("match_timeout_ns")), ULL2NUM(value->match_timeout_ns));
-  return hash;
+  return rb_obj_freeze(hash);
 }
 
 void Init_naraku_limits(void) {

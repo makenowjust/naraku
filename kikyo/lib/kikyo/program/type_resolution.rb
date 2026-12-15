@@ -54,15 +54,13 @@ module Kikyo
         in [_, 0]
           names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
           klass = lookup_namespace(names, ns)
-          raise Error.new(file.path, line, "#{type} is Ruby only (@rbs skip)") if klass.is_a?(Namespace) && klass.skipped
+          raise Error.new(file.path, line, "#{type} is Ruby only (@kikyo skip)") if klass.is_a?(Namespace) && klass.skipped
 
           lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class?) or
             raise Error.new(file.path, line, "unknown type: #{type}")
         else raise Error.new(file.path, line, "unknown type: #{type}")
         end
       end
-
-      def annotation(decl, key) = decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
 
       def resolve_alias(type_name, ns, file, line)
         return Types::INTS.fetch(type_name.name) if type_name.namespace.empty? && Types::INTS.key?(type_name.name)
@@ -73,17 +71,16 @@ module Kikyo
           raise Error.new(file.path, line, e.message)
         end
         raise Error.new(file.path, line, "unknown type: #{type_name}") unless decl
-        return decl unless decl.is_a?(::Array)
+        return decl unless decl.is_a?(TypeAlias)
 
         @alias_types[decl] ||= alias_type(decl)
       end
 
       def alias_type(decl)
-        ns, file, rbs, line = decl
+        ns, file, rbs, line, directives, doc = decl.deconstruct
         type = rbs.type
         name = "#{ns.name}::#{rbs.name.name}"
         c_base = "#{ns.c_prefix}_#{rbs.name.name}"
-        doc = rbs.comment&.string.to_s.lines(chomp: true)
         case type
         when RBS::Types::Union
           return union_type(type, ns, file, line, name, c_base, doc) if type.types.all?(RBS::Types::ClassInstance)
@@ -95,19 +92,19 @@ module Kikyo
 
             member.literal
           end
-          c_enum = annotation(rbs, 'kikyo:c_enum')
+          c_enum = directives['c_enum']
           return c_enum_type(c_enum, file, line, name, c_base, symbols, doc) if c_enum
 
           Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
         when RBS::Types::ClassInstance
-          width = annotation(rbs, 'kikyo:bits') or return resolve_type(type, ns, file, line)
+          width = directives['bits'] or return resolve_type(type, ns, file, line)
           raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
-          raise Error.new(file.path, line, "the bits of #{name} are a positive number: %a{kikyo:bits: N}") unless width.match?(/\A[1-9]\d*\z/)
+          raise Error.new(file.path, line, "the bits of #{name} are a positive number: @kikyo bits: N") unless width.match?(/\A[1-9]\d*\z/)
 
           Types::Bits.new(name:, c: "#{c_base}_t", stem: c_base, width: Integer(width), doc:)
         when RBS::Types::Tuple
-          fields = annotation(rbs, 'kikyo:fields')&.split
-          raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{kikyo:fields: NAME...} (#{name})") unless fields&.size == type.types.size
+          fields = directives['fields']&.split
+          raise Error.new(file.path, line, "a tuple needs the names of its fields: @kikyo fields: NAME... (#{name})") unless fields&.size == type.types.size
 
           types = type.types.map { resolve_type(it, ns, file, line) }
           Types::Tuple.new(name:, c: "#{c_base}_t", stem: c_base, fields: fields.map(&:to_sym), types:, doc:)

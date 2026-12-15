@@ -14,19 +14,19 @@ module Naraku
     # matching may return to a caller, or with too many keys, is not memoized.
     class MemoLocations # :nodoc:
       # @rbs!
-      #   %a{kikyo:fields: kind index radix}
+      #   # @kikyo fields: kind index radix
       #   type dep = [u32, usize, u64]
       #
       #   # `captures` is whether its record has the groups set.
-      #   %a{kikyo:fields: deps look captures}
+      #   # @kikyo fields: deps look captures
       #   type location = [Array[dep], usize?, bool]
       #
-      #   %a{kikyo:fields: index kept keys}
+      #   # @kikyo fields: index kept keys
       #   type count_left = [usize, u64, u64]
       #
       #   type sureness = :unknown | :sure | :unsure
       #
-      #   %a{kikyo:bits: 64}
+      #   # @kikyo bits: 64
       #   type group_word = Integer
 
       COUNT = 0 #: u32

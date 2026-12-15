@@ -65,10 +65,6 @@ static VALUE c_internal_encoding_cache_alphabet(VALUE self, VALUE enc, VALUE cac
   return Qnil;
 }
 
-static VALUE c_internal_unicode_is_upper_or_titlecase(VALUE self, VALUE code, VALUE unicode_version) {
-  return NK_RBOOL(ink_unicode_is_upper_or_titlecase(NUM2UINT(code), NUM2UINT(unicode_version)));
-}
-
 #define PEEK_TABLE_WORDS ((INK_PEEK_TABLE_LEN + 63) / 64)
 
 static void bits_words(VALUE bits, uint64_t* words) {
@@ -92,18 +88,8 @@ static VALUE c_internal_peek_table(VALUE self, VALUE first, VALUE rest) {
   return rb_str_new((const char*)table, (long)len);
 }
 
-void Init_naraku_internal(void) {
-  VALUE mNaraku = rb_define_module("Naraku");
-  /*
-   * Not a part of the API: it may change.
-   *
-   * :nodoc:
-   */
-  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+#include "internal_bindings.h"
 
-  rb_define_module_function(mInternal, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
-  rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
-  rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
-  rb_define_module_function(mInternal, "unicode_is_upper_or_titlecase", c_internal_unicode_is_upper_or_titlecase, 2);
-  rb_define_module_function(mInternal, "peek_table", c_internal_peek_table, 2);
+void Init_naraku_internal(void) {
+  register_internal_bindings();
 }

@@ -5,7 +5,7 @@ module CompilerTranslation
   DIR = 'lib/naraku/compiler'
 
   # Kikyo reads it with the others but writes no C of it, as it only names the C of its methods and modules
-  # (`%a(kikyo:c: NAME)`, `%a{kikyo:c_header: PATH, c_prefix: PREFIX}`).
+  # (`@kikyo c: NAME`, `@kikyo c_header: PATH, c_prefix: PREFIX`).
   RUNTIME = 'lib/naraku/compiler/runtime.rb'
 
   # Each file comes after those whose classes it has in its instance variables.

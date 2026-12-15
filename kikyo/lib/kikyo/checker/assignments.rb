@@ -63,7 +63,7 @@ module Kikyo
       end
 
       # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local,
-      # but in a local of a Struct of its own in a method of `%a{kikyo:noarena}` (`written_structs`).
+      # but in a local of a Struct of its own in a method of `@kikyo noarena` (`written_structs`).
       def place(base, node)
         case base
         when IR::Element, IR::FieldRef then base

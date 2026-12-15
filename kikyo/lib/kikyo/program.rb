@@ -27,11 +27,11 @@ module Kikyo
       def c = "#{namespace.c_prefix.upcase}_#{name}"
     end
 
+    TypeAlias = Data.define(:namespace, :file, :rbs, :line, :directives, :doc)
+
     Field = Data.define(:name, :type, :doc, :line, :reader, :writer)
 
-    ModuleAnnotations = Data.define(:strings)
-
-    # A declaration of `@rbs skip`: Ruby only.
+    # A declaration of `@kikyo skip`: Ruby only.
     Skipped = Data.define(:name, :namespace, :node)
 
     CFunctionMethod = Data.define(:name, :namespace, :c_name, :params, :return_type, :unresolved, :node) do
@@ -123,23 +123,22 @@ module Kikyo
     end
 
     def read_statement(file, ns, node, state)
-      annotations, doc = file.leading_annotations(node)
-      skip = annotations.any?(RBS::AST::Ruby::Annotations::SkipAnnotation)
+      annotations, doc, directives = file.leading_annotations(node)
+      skip = directives.key?('skip')
       case node
-      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, annotations, skip)
+      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, directives)
       when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip)
-      when Prism::DefNode then read_method(file, ns, node, doc, annotations, skip, state)
+      when Prism::DefNode then read_method(file, ns, node, doc, annotations, directives, state)
       when Prism::CallNode then read_call(file, ns, node, doc, state)
       else raise Error.at(file.path, node, "a statement out of the subset in a module or a class: #{node.type}")
       end
     end
 
-    def read_namespace(file, parent, node, doc, annotations, skip)
+    def read_namespace(file, parent, node, doc, directives)
       raise Error.at(file.path, node, 'the name of a module or a class is a constant (not a path)') unless node.constant_path.is_a?(Prism::ConstantReadNode)
 
       name = node.constant_path.name.to_s
-      strings = annotations.grep(ModuleAnnotations).flat_map(&:strings)
-      return read_c_module(file, parent, node, strings) unless strings.empty?
+      return read_c_module(file, parent, node, directives) if directives.key?('c_header') || directives.key?('c_prefix')
       raise Error.at(file.path, node, "#{parent.children[name].name} is a module of C") if parent.children[name].is_a?(CApi)
 
       ns = namespace([*(parent == @top ? [] : parent.names), name], parent == @top ? nil : parent)
@@ -148,7 +147,7 @@ module Kikyo
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
-      if skip
+      if directives.key?('skip')
         ns.skipped = true
         return
       end
@@ -163,22 +162,10 @@ module Kikyo
       statements(node.body).each { read_statement(file, ns, it, state) }
     end
 
-    def read_c_module(file, parent, node, strings)
+    def read_c_module(file, parent, node, values)
       names = [*parent.names, node.constant_path.name.to_s]
       name = names.join('::')
-      values = {}
-      strings.each do |string|
-        pairs = string.start_with?('kikyo:') ? string.delete_prefix('kikyo:').split(',').map { it.split(':', 2).map(&:strip) } : [[]]
-        pairs.each do |key, value|
-          unless %w[c_header c_prefix].include?(key) && !value.to_s.empty?
-            raise Error.at(file.path, node, "an annotation out of the subset of a module: %a{#{string}}")
-          end
-          raise Error.at(file.path, node, "the module #{name} of C has one #{key}") if values.key?(key)
-
-          values[key] = value
-        end
-      end
-      form = '%a{kikyo:c_header: PATH, c_prefix: PREFIX}'
+      form = '@kikyo c_header: PATH, c_prefix: PREFIX'
       header = values['c_header'] or raise Error.at(file.path, node, "the module #{name} of C needs its header: #{form}")
       prefix = values['c_prefix'] or raise Error.at(file.path, node, "the module #{name} of C needs the prefix of its names: #{form}")
       raise Error.at(file.path, node, "the module #{name} of C has no body") if node.body

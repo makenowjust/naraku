@@ -15,27 +15,27 @@ module Naraku
       #
       #   # The argument of SPLIT is `READING_LOOP` at the head of a loop whose
       #   # iterations read, and 0 otherwise.
-      #   %a{kikyo:fields: op arg next alt}
+      #   # @kikyo fields: op arg next alt
       #   type state = [op, usize, usize, usize]
       #
-      #   %a{kikyo:fields: folded_len code}
+      #   # @kikyo fields: folded_len code
       #   type fold_way = [usize, u32]
       #
-      #   %a{kikyo:fields: states root}
+      #   # @kikyo fields: states root
       #   type rooted = [Array[state], usize]
       #
-      #   %a{kikyo:fields: states start search_start reverse_states reverse_start reverse_search_start alphabet}
+      #   # @kikyo fields: states start search_start reverse_states reverse_start reverse_search_start alphabet
       #   type nfa = [Array[Internal::nfa_state_t], u32, u32, Array[Internal::nfa_state_t], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
-      #   %a{kikyo:fields: flags search reverse}
+      #   # @kikyo fields: flags search reverse
       #   type absence = [Internal::absence_flag_t, u32, u32]
       #
-      #   %a{kikyo:fields: absences forward_states backward_states alphabet}
+      #   # @kikyo fields: absences forward_states backward_states alphabet
       #   type absences = [Array[absence], Array[Internal::nfa_state_t], Array[Internal::nfa_state_t], Alphabet::classes?]
       #
-      #   %a{kikyo:fields: search reversed}
+      #   # @kikyo fields: search reversed
       #   type absence_automata = [rooted, rooted]
       #
       #   # The iterations of the counted repetitions around a block, 0 for
@@ -43,25 +43,25 @@ module Naraku
       #   # iterations in it. `next_head` is the head after them, unless the
       #   # count stays at the lower bound, and `body_state` the state of
       #   # `body` in them.
-      #   %a{kikyo:fields: parent repeat count depth exit_state body next_head body_state}
+      #   # @kikyo fields: parent repeat count depth exit_state body next_head body_state
       #   type context = [usize, usize, usize, usize, usize, usize, usize?, usize?]
       #
-      #   %a{kikyo:fields: block ctx}
+      #   # @kikyo fields: block ctx
       #   type block_key = [usize, usize]
       #
-      #   %a{kikyo:fields: repeat ctx count}
+      #   # @kikyo fields: repeat ctx count
       #   type head_key = [usize, usize, usize]
       #
-      #   %a{kikyo:fields: at block ctx}
+      #   # @kikyo fields: at block ctx
       #   type pending_block = [usize, usize, usize]
       #
-      #   %a{kikyo:fields: state fresh}
+      #   # @kikyo fields: state fresh
       #   type copy_key = [usize, usize?]
       #
-      #   %a{kikyo:fields: state fresh at}
+      #   # @kikyo fields: state fresh at
       #   type pending_copy = [usize, usize?, usize]
       #
-      #   %a{kikyo:fields: starts preds}
+      #   # @kikyo fields: starts preds
       #   type predecessors = [Array[usize], Array[usize]]
 
       NEWLINE = 0x0A #: u32

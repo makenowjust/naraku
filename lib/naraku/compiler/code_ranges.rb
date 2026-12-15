@@ -10,10 +10,10 @@ module Naraku
       # are not sorted again with the others.
       SORTED_SET = 8 #: usize
 
-      # @rbs skip
-      ALL = [0..MAX_CODE].freeze
-      # @rbs skip
-      EMPTY = [].freeze
+      # @kikyo skip
+      ALL = [0..MAX_CODE].freeze #: Array[Range[Integer]]
+      # @kikyo skip
+      EMPTY = [].freeze #: Array[Range[Integer]]
 
       module_function
 

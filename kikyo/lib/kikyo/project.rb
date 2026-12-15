@@ -36,7 +36,7 @@ module Kikyo
     # A standalone consumer of C declarations needs no Ruby source or IR.
     def api(header:, prefix:, namespace:)
       mod = CApi.new(namespace.split('::'), nil, prefix, header)
-      CApi::Mapping.new(headers([header], [prefix]), [mod], project: self)
+      CApi::Mapping.new(headers(Array(header), [prefix]), [mod], project: self)
     end
 
     def headers(headers, prefixes)

@@ -2,7 +2,7 @@
 
 # Naraku::C
 
-A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/prism.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
+A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
 
 ## Modules and classes
 
@@ -472,7 +472,7 @@ encoding_folded_from_others(enc, m, case_fold, cache, code)
 ### `.encoding_grapheme_count`
 
 ```ruby
-encoding_grapheme_count(enc, m, bytes)
+encoding_grapheme_count(enc, m, p)
 ```
 
 [`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count)
@@ -885,6 +885,22 @@ pattern_warnings(pattern)
 
 [`nk_pattern_warnings`](../../c/naraku/engine.md#nk_pattern_warnings)
 
+### `.prism_encoding_starts_constant`
+
+```ruby
+prism_encoding_starts_constant(enc, code, unicode_version)
+```
+
+[`nk_prism_encoding_starts_constant`](../../c/naraku_prism.md#nk_prism_encoding_starts_constant)
+
+### `.prism_error_message`
+
+```ruby
+prism_error_message(err)
+```
+
+[`nk_prism_error_message`](../../c/naraku_prism.md#nk_prism_error_message)
+
 ### `.prism_parse_regexp`
 
 ```ruby
@@ -1000,7 +1016,7 @@ scheme_can_be_non_first_byte(s, b)
 ### `.scheme_char_head`
 
 ```ruby
-scheme_char_head(s, bytes, pos)
+scheme_char_head(s, p, pos)
 ```
 
 [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head)
@@ -1016,7 +1032,7 @@ scheme_char_head_cached(s, bytes, pos, cache)
 ### `.scheme_count`
 
 ```ruby
-scheme_count(s, bytes)
+scheme_count(s, p)
 ```
 
 [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)
@@ -1048,7 +1064,7 @@ scheme_info_is_single_byte_char(info, b)
 ### `.scheme_invalid_span`
 
 ```ruby
-scheme_invalid_span(s, bytes)
+scheme_invalid_span(s, p)
 ```
 
 [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span)
@@ -1056,7 +1072,7 @@ scheme_invalid_span(s, bytes)
 ### `.scheme_next`
 
 ```ruby
-scheme_next(s, bytes)
+scheme_next(s, p)
 ```
 
 [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)
@@ -1064,7 +1080,7 @@ scheme_next(s, bytes)
 ### `.scheme_offset_of`
 
 ```ruby
-scheme_offset_of(s, bytes, index)
+scheme_offset_of(s, p, index)
 ```
 
 [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)
@@ -1072,7 +1088,7 @@ scheme_offset_of(s, bytes, index)
 ### `.scheme_scan`
 
 ```ruby
-scheme_scan(s, bytes)
+scheme_scan(s, p)
 ```
 
 [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)
@@ -1093,6 +1109,14 @@ search_backward(state, encoding_cache, str, start)
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
 
+### `.search_backward_in_span`
+
+```ruby
+search_backward_in_span(program, settings, state, encoding_cache, str, start, last_start)
+```
+
+[`nk_search_backward_in_span`](../../c/naraku/engine.md#nk_search_backward_in_span)
+
 ### `.search_exists`
 
 ```ruby
@@ -1100,6 +1124,14 @@ search_exists(state, encoding_cache, str, start)
 ```
 
 [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
+
+### `.search_in_span`
+
+```ruby
+search_in_span(program, settings, state, encoding_cache, str, start, last_start)
+```
+
+[`nk_search_in_span`](../../c/naraku/engine.md#nk_search_in_span)
 
 ### `.search_next`
 

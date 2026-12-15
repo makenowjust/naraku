@@ -6,7 +6,7 @@ module Naraku
     # in the words of the engine, with the memo locations of the program.
     class Lowering # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   %a{kikyo:c_enum: ink_opcode_t}
+      #   # @kikyo c_enum: ink_opcode_t
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
       #               | :any | :any_but_newline | :grapheme_cluster | :str_fold | :str_back | :set_back | :any_back
       #               | :any_but_newline_back | :grapheme_cluster_back | :str_fold_back | :begin_line | :end_line
@@ -22,28 +22,28 @@ module Naraku
       #
       #   type label_kind = :block | :stub
       #
-      #   %a{kikyo:fields: kind index}
+      #   # @kikyo fields: kind index
       #   type label = [label_kind, usize]
       #
-      #   %a{kikyo:fields: insn operand label}
+      #   # @kikyo fields: insn operand label
       #   type fixup = [usize, usize, label]
       #
-      #   %a{kikyo:fields: block targets from rest}
+      #   # @kikyo fields: block targets from rest
       #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
       #
-      #   %a{kikyo:fields: op operand body exit}
+      #   # @kikyo fields: op operand body exit
       #   type char_loop = [opcode, usize, usize, usize]
       #
-      #   %a{kikyo:fields: insn block}
+      #   # @kikyo fields: insn block
       #   type memoized = [usize, usize]
       #
-      #   %a{kikyo:fields: dep_begin num_deps look_end captures}
+      #   # @kikyo fields: dep_begin num_deps look_end captures
       #   type memo_location = [usize, usize, usize?, bool]
       #
-      #   %a{kikyo:fields: first rest}
+      #   # @kikyo fields: first rest
       #   type peek_ways = [FirstBytes::byte_set, FirstBytes::byte_set]
       #
-      #   %a{kikyo:fields: locations deps linear}
+      #   # @kikyo fields: locations deps linear
       #   type memoization = [Array[memo_location], Array[MemoLocations::dep], bool]
 
       MAX_MEMO_KEYS = (1 << 32) - 1 #: u64
@@ -239,7 +239,8 @@ module Naraku
       # Writes the instruction at the unit `unit` of `insns`, which has its
       # units.
       #
-      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
+      # @kikyo noarena
+      #: (Array[Internal::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
       def self.put_insn(insns, unit, op, a, b, c)
         code = Internal.insn_code(op)
         insns[unit] = { words: [code, 0] }
@@ -253,7 +254,8 @@ module Naraku
       # The operand `i` of the instruction at `unit` is `value`; a value above
       # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
       #
-      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, usize i, u32 value) -> void
+      # @kikyo noarena
+      #: (Array[Internal::insn_t] insns, usize unit, usize i, u32 value) -> void
       def self.put_operand(insns, unit, i, value)
         first = insns[unit][:words][0]
         second = insns[unit][:words][1]
@@ -267,7 +269,8 @@ module Naraku
         end
       end
 
-      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit, usize i) -> u32
+      # @kikyo noarena
+      #: (Array[Internal::insn_t] insns, usize unit, usize i) -> u32
       def self.operand(insns, unit, i)
         first = insns[unit][:words][0]
         slot = Internal.insn_operand_slot(first & 0xFF, i)
@@ -277,7 +280,8 @@ module Naraku
         insns[unit + 1][:words][0]
       end
 
-      #: %a{kikyo:noarena} (Array[Internal::insn_t] insns, usize unit) -> u32
+      # @kikyo noarena
+      #: (Array[Internal::insn_t] insns, usize unit) -> u32
       def self.code_at(insns, unit) = insns[unit][:words][0] & 0xFF
 
       private

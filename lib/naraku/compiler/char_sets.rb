@@ -6,24 +6,24 @@ module Naraku
     # ranges in the encoding the pattern is compiled for.
     class CharSets # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   %a{kikyo:fields: prop mode}
+      #   # @kikyo fields: prop mode
       #   type prop_key = [u32, C::charset_mode_t]
       #
       #   # The sequences are the shorter first.
-      #   %a{kikyo:fields: singles sequences}
+      #   # @kikyo fields: singles sequences
       #   type char_set = [Array[C::range], Array[Array[u32]]]
       #
       #   # `expr` is the set without the outermost complement.
-      #   %a{kikyo:fields: complement expr positive}
+      #   # @kikyo fields: complement expr positive
       #   type outermost = [bool, usize, bool]
       #
       #   # The ranges of the built-in class `key` (`CharSets.builtin_key`),
       #   # or their complement.
-      #   %a{kikyo:fields: key ranges}
+      #   # @kikyo fields: key ranges
       #   type builtin = [u32, Array[C::range]]
       #
       #   # `key` is of `CharSets.builtin_key`.
-      #   %a{kikyo:fields: key positive}
+      #   # @kikyo fields: key positive
       #   type builtin_key = [u32, bool]
 
       # @rbs @nodes: Array[Internal::flat_node_t]

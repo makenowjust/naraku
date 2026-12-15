@@ -44,6 +44,62 @@ class CTest < Minitest::Test
     encoding_grapheme_next_boundary: ['a', 0, nil], encoding_grapheme_prev_boundary: ['a', 1, nil]
   }.freeze
 
+  def test_returned_values_are_frozen_without_freezing_arguments
+    input = +'a'
+    fold = CASE_FOLD.dup
+    assert_predicate C.encoding_fold(UTF_8, C::CHARSET_COMPAT, fold, 65), :frozen?
+    refute_predicate fold, :frozen?
+    info = C.scheme_info(C::SCHEME_UTF_8)
+    assert_predicate info, :frozen?
+    assert_predicate info.fetch(:single_byte_chars), :frozen?
+    output = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, input, 8)
+    assert_predicate output, :frozen?
+    assert output.all?(&:frozen?)
+    refute_predicate input, :frozen?
+    error, result = C.parse(input, UTF_8, OPTIONS)
+    assert_predicate error, :frozen?
+    refute_predicate result, :frozen?
+    assert_predicate C.parse_result_limits(result), :frozen?
+    C.parse_result_free(result)
+  end
+
+  def test_numeric_conversion_can_release_the_cache
+    cache = C.encoding_cache_new
+    code = Object.new
+    code.define_singleton_method(:to_int) do
+      C.encoding_cache_free(cache)
+      65
+    end
+    assert_raises(ArgumentError) { C.encoding_folded_from_others(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, code) }
+  end
+
+  def test_prism_helpers
+    enc = C::PrismEncoding::UTF_8
+    assert C.prism_encoding_starts_constant(enc, 65, 0)
+    refute C.prism_encoding_starts_constant(enc, 97, 0)
+    assert_nil C.prism_error_message(C::SUCCESS)
+    assert_raises(TypeError) { C.prism_encoding_starts_constant(UTF_8, 65, 0) }
+  end
+
+  def test_search_in_span
+    program = new_program('a', nil)
+    text = +'xax'
+    %i[search_in_span search_backward_in_span].each do |method|
+      start = method == :search_in_span ? 0 : 3
+      state = C::MatchState.allocate
+      result = C.public_send(method, program, nil, state, nil, text, start, 1)
+      assert result.last
+      assert_equal [1, 2], result.first[:captures]
+      assert_predicate result, :frozen?
+      assert_predicate result.first, :frozen?
+      assert_predicate result.first[:captures], :frozen?
+      refute_predicate state, :frozen?
+      refute C.public_send(method, program, nil, state, nil, text, start, start).last
+      assert_raises(ArgumentError) { C.public_send(method, program, nil, state, nil, text, start, 4) }
+    end
+    refute_predicate text, :frozen?
+  end
+
   def parse(pattern = 'a', encoding: UTF_8, options: OPTIONS)
     error, result = C.parse(pattern, encoding, options)
     assert_equal({ error: C::SUCCESS, offset: 0, length: 0 }, error)

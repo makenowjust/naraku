@@ -20,5 +20,6 @@ create_makefile('naraku/naraku')
 # The objects depend on the headers of the core, which mkmf does not track.
 File.open('Makefile', 'a') do |makefile|
   makefile.puts
-  makefile.puts "$(OBJS): #{Dir[File.join(root, 'include', '**', '*.h')].join(' ')}"
+  headers = Dir[File.join(root, 'include', '**', '*.h'), File.join(__dir__, '*.h')]
+  makefile.puts "$(OBJS): #{headers.join(' ')}"
 end

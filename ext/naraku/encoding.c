@@ -29,39 +29,6 @@ const nk_encoding_t* naraku_encoding_get(VALUE obj) {
   return (const nk_encoding_t*)rb_check_typeddata(obj, &encoding_type);
 }
 
-// ----------------------------------------------------------------------------
-// `Naraku::C::EncodingCache`: an `nk_encoding_cache_t`
-// ----------------------------------------------------------------------------
-
-typedef struct {
-  // `NULL` after `encoding_cache_free`.
-  nk_encoding_cache_t* cache;
-} encoding_cache_t;
-
-static void encoding_cache_free(void* ptr) {
-  encoding_cache_t* data = (encoding_cache_t*)ptr;
-  if (data->cache != NULL) {
-    nk_encoding_cache_free(data->cache);
-  }
-  xfree(data);
-}
-
-static const rb_data_type_t encoding_cache_type = {
-  .wrap_struct_name = "Naraku::C::EncodingCache",
-  .function = {.dmark = NULL, .dfree = encoding_cache_free, .dsize = NULL},
-  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
-};
-
-static VALUE c_cEncodingCache;
-
-nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
-  encoding_cache_t* data = (encoding_cache_t*)rb_check_typeddata(obj, &encoding_cache_type);
-  if (data->cache == NULL) {
-    rb_raise(rb_eArgError, "the cache is freed");
-  }
-  return data->cache;
-}
-
 nk_encoding_cache_t* naraku_c_encoding_cache_or_null(VALUE obj) {
   return NIL_P(obj) ? NULL : naraku_c_encoding_cache_get(obj);
 }
@@ -124,72 +91,14 @@ static grapheme_cache_t* grapheme_cache_get(VALUE obj) {
 static VALUE c_encoding_t(VALUE self, VALUE enc) {
   VALUE h = rb_hash_new();
   SET(h, "scheme", INT2FIX(naraku_encoding_get(enc)->scheme));
-  return h;
+  return naraku_c_freeze_value(h);
 }
 
 // ----------------------------------------------------------------------------
 // Character properties
 // ----------------------------------------------------------------------------
 
-static VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
-  VALUE h = rb_hash_new();
-  SET(h, "kind", INT2FIX(prop->kind));
-  SET(h, "char_prop", UINT2NUM(prop->char_prop));
-  SET(h, "string_prop", UINT2NUM(prop->string_prop));
-  return h;
-}
-
-static VALUE c_prop_name_lookup(VALUE self, VALUE name) {
-  StringValue(name);
-  nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
-  naraku_c_check_error(nk_prop_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop));
-  return naraku_c_prop_name_new(&prop);
-}
-
-static VALUE c_encoding_prop_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(name);
-  nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
-  naraku_c_check_error(
-    nk_encoding_prop_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop)
-  );
-  return naraku_c_prop_name_new(&prop);
-}
-
-static VALUE c_encoding_prop_kind(VALUE self, VALUE enc, VALUE m, VALUE char_prop) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  return INT2FIX(nk_encoding_prop_kind(encoding, mode, NUM2UINT(char_prop)));
-}
-
-static VALUE c_encoding_has(VALUE self, VALUE enc, VALUE m, VALUE code, VALUE char_prop) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  return NK_RBOOL(nk_encoding_has(encoding, mode, NUM2UINT(code), NUM2UINT(char_prop)));
-}
-
-static VALUE c_encoding_starts_constant(VALUE self, VALUE enc, VALUE m, VALUE code) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  return NK_RBOOL(nk_encoding_starts_constant(encoding, mode, NUM2UINT(code)));
-}
-
-static VALUE c_encoding_cache_new(VALUE self) {
-  encoding_cache_t* data;
-  VALUE obj = TypedData_Make_Struct(c_cEncodingCache, encoding_cache_t, &encoding_cache_type, data);
-  data->cache = nk_encoding_cache_new();
-  return data->cache != NULL ? obj : Qnil;
-}
-
-static VALUE c_encoding_cache_free(VALUE self, VALUE cache) {
-  encoding_cache_t* data = (encoding_cache_t*)rb_check_typeddata(cache, &encoding_cache_type);
-  nk_encoding_cache_free(naraku_c_encoding_cache_get(cache));
-  data->cache = NULL;
-  return Qnil;
-}
-
-static VALUE ranges_new(VALUE arg) {
+VALUE naraku_c_ranges_new(VALUE arg) {
   const nk_ranges_t* ranges = (const nk_ranges_t*)arg;
   VALUE ary = rb_ary_new_capa((long)ranges->len);
   for (size_t i = 0; i < ranges->len; i++) {
@@ -199,22 +108,6 @@ static VALUE ranges_new(VALUE arg) {
     );
   }
   return rb_obj_freeze(ary);
-}
-
-static VALUE ranges_free(VALUE arg) {
-  nk_ranges_free((nk_ranges_t*)arg);
-  return Qnil;
-}
-
-static VALUE c_encoding_prop_ranges(VALUE self, VALUE enc, VALUE m, VALUE char_prop, VALUE cache) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_char_prop_t prop = NUM2UINT(char_prop);
-  nk_ranges_t ranges;
-  naraku_c_check_error(nk_encoding_prop_ranges(encoding, mode, prop, naraku_c_encoding_cache_or_null(cache), &ranges));
-  VALUE ary = rb_ensure(ranges_new, (VALUE)&ranges, ranges_free, (VALUE)&ranges);
-  RB_GC_GUARD(cache);
-  return ary;
 }
 
 // ----------------------------------------------------------------------------
@@ -229,13 +122,7 @@ static VALUE strings_new(const nk_strings_t* strings) {
   return ary;
 }
 
-static VALUE c_encoding_string_prop_kind(VALUE self, VALUE enc, VALUE m, VALUE string_prop) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  return INT2FIX(nk_encoding_string_prop_kind(encoding, mode, NUM2UINT(string_prop)));
-}
-
-static VALUE frozen_strings_new(VALUE arg) {
+VALUE naraku_c_strings_new(VALUE arg) {
   VALUE ary = strings_new((const nk_strings_t*)arg);
   for (long i = 0; i < RARRAY_LEN(ary); i++) {
     rb_obj_freeze(RARRAY_AREF(ary, i));
@@ -243,61 +130,14 @@ static VALUE frozen_strings_new(VALUE arg) {
   return rb_obj_freeze(ary);
 }
 
-static VALUE strings_free(VALUE arg) {
-  nk_strings_free((nk_strings_t*)arg);
-  return Qnil;
-}
-
-static VALUE c_encoding_string_prop_strings(VALUE self, VALUE enc, VALUE m, VALUE string_prop, VALUE cache) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_string_prop_t prop = NUM2UINT(string_prop);
-  nk_strings_t strings;
-  naraku_c_check_error(
-    nk_encoding_string_prop_strings(encoding, mode, prop, naraku_c_encoding_cache_or_null(cache), &strings)
-  );
-  VALUE ary = rb_ensure(frozen_strings_new, (VALUE)&strings, strings_free, (VALUE)&strings);
-  RB_GC_GUARD(cache);
-  return ary;
-}
-
-// ----------------------------------------------------------------------------
-// Names of characters
-// ----------------------------------------------------------------------------
-
-static VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
-  VALUE h = rb_hash_new();
-  SET(h, "kind", INT2FIX(char_name->kind));
-  SET(h, "codes", naraku_c_codes_new(char_name->codes, char_name->codes_len));
-  return h;
-}
-
-static VALUE c_char_name_lookup(VALUE self, VALUE name) {
-  StringValue(name);
-  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
-  naraku_c_check_error(nk_char_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name));
-  return naraku_c_char_name_new(&char_name);
-}
-
-static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(name);
-  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
-  naraku_c_check_error(
-    nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name)
-  );
-  return naraku_c_char_name_new(&char_name);
-}
-
 // ----------------------------------------------------------------------------
 // Case folding
 // ----------------------------------------------------------------------------
 
-static size_t folded_codes_get(VALUE codes, uint32_t* out_codes) {
+size_t naraku_c_folded_codes_get(VALUE codes, uint32_t* out_codes, size_t capacity) {
   Check_Type(codes, T_ARRAY);
   long len = RARRAY_LEN(codes);
-  if (len < 1 || len > NK_MAX_FOLD_LEN) {
+  if (len < 1 || (size_t)len > capacity) {
     rb_raise(rb_eArgError, "invalid length of codes");
   }
   for (long i = 0; i < len; i++) {
@@ -306,69 +146,9 @@ static size_t folded_codes_get(VALUE codes, uint32_t* out_codes) {
   return (size_t)len;
 }
 
-static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
-  uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t len = folded_codes_get(codes, folded);
-  uint32_t unfolded[NK_MAX_UNFOLD_LEN];
-  size_t written = nk_encoding_unfold(encoding, mode, fold, folded, len, unfolded);
-  return naraku_c_codes_new(unfolded, written);
-}
-
-static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
-  uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t len = folded_codes_get(codes, folded);
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
-  size_t written = nk_encoding_unfold_prefixes(encoding, mode, fold, folded, len, prefixes);
-  VALUE ary = rb_ary_new_capa((long)written);
-  for (size_t i = 0; i < written; i++) {
-    VALUE h = rb_hash_new();
-    SET(h, "folded_len", SIZET2NUM(prefixes[i].folded_len));
-    SET(h, "code", UINT2NUM(prefixes[i].code));
-    rb_ary_push(ary, rb_obj_freeze(h));
-  }
-  return rb_obj_freeze(ary);
-}
-
-static VALUE fold_classes_new(VALUE arg) {
+VALUE naraku_c_fold_classes_new(VALUE arg) {
   const nk_fold_classes_t* classes = (const nk_fold_classes_t*)arg;
   return rb_obj_freeze(naraku_c_codes_new(classes->elements, classes->len));
-}
-
-static VALUE fold_classes_free(VALUE arg) {
-  nk_fold_classes_free((nk_fold_classes_t*)arg);
-  return Qnil;
-}
-
-static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
-  nk_fold_classes_t classes;
-  naraku_c_check_error(
-    nk_encoding_fold_classes(encoding, mode, fold, naraku_c_encoding_cache_or_null(cache), &classes)
-  );
-  VALUE ary = rb_ensure(fold_classes_new, (VALUE)&classes, fold_classes_free, (VALUE)&classes);
-  RB_GC_GUARD(cache);
-  return ary;
-}
-
-static VALUE c_encoding_folded_from_others(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache, VALUE code) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
-  uint32_t c = NUM2UINT(code);
-  bool folded = false;
-  naraku_c_check_error(
-    nk_encoding_folded_from_others(encoding, mode, fold, naraku_c_encoding_cache_or_null(cache), c, &folded)
-  );
-  RB_GC_GUARD(cache);
-  return NK_RBOOL(folded);
 }
 
 // ----------------------------------------------------------------------------
@@ -386,7 +166,7 @@ static VALUE case_map_state_init(void) {
   return rb_obj_freeze(case_map_state_new(state));
 }
 
-static nk_case_map_op_t get_case_map_op(VALUE op) {
+nk_case_map_op_t naraku_c_case_map_op(VALUE op) {
   int value = NUM2INT(op);
   if (value < NK_CASE_MAP_UPCASE || value > NK_CASE_MAP_FOLD) {
     rb_raise(rb_eArgError, "invalid operation of case mapping");
@@ -394,11 +174,19 @@ static nk_case_map_op_t get_case_map_op(VALUE op) {
   return (nk_case_map_op_t)value;
 }
 
-static VALUE
-c_encoding_case_map(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALUE state, VALUE src, VALUE cap) {
+VALUE naraku_adapt_encoding_case_map(
+  naraku_adapt_encoding_case_map_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE op,
+  VALUE locale,
+  VALUE state,
+  VALUE src,
+  VALUE cap
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_map_op_t operation = get_case_map_op(op);
+  nk_case_map_op_t operation = naraku_c_case_map_op(op);
   nk_case_map_locale_t map_locale = (nk_case_map_locale_t)NUM2INT(locale);
   nk_case_map_state_t st = NK_CASE_MAP_STATE_INIT;
   if (!NIL_P(state)) {
@@ -407,7 +195,7 @@ c_encoding_case_map(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALU
   StringValue(src);
   size_t capacity;
   VALUE dst = naraku_c_buffer_new(cap, &capacity);
-  nk_case_map_t r = nk_encoding_case_map(
+  nk_case_map_t r = call(
     encoding,
     mode,
     operation,
@@ -429,42 +217,26 @@ c_encoding_case_map(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALU
   return rb_ary_new_from_args(3, h, NIL_P(state) ? Qnil : case_map_state_new(st), dst);
 }
 
-static VALUE c_encoding_case_map_bound(VALUE self, VALUE enc, VALUE op, VALUE n) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_case_map_op_t operation = get_case_map_op(op);
-  return SIZET2NUM(nk_encoding_case_map_bound(encoding, operation, NUM2SIZET(n)));
-}
-
-static VALUE c_encoding_case_map_code(VALUE self, VALUE enc, VALUE m, VALUE op, VALUE locale, VALUE code) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_map_op_t operation = get_case_map_op(op);
-  nk_case_map_locale_t map_locale = (nk_case_map_locale_t)NUM2INT(locale);
-  uint32_t codes[NK_MAX_CASE_MAP_LEN];
-  size_t len = nk_encoding_case_map_code(encoding, mode, operation, map_locale, NUM2UINT(code), codes);
-  return naraku_c_codes_new(codes, len);
-}
-
 // ----------------------------------------------------------------------------
 // Unicode normalization
 // ----------------------------------------------------------------------------
 
-static VALUE c_encoding_normalize(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src, VALUE cap) {
+VALUE naraku_adapt_encoding_normalize(
+  naraku_adapt_encoding_normalize_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE form,
+  VALUE src,
+  VALUE cap
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
   StringValue(src);
   size_t capacity;
   VALUE dst = naraku_c_buffer_new(cap, &capacity);
-  nk_normalize_t r = nk_encoding_normalize(
-    encoding,
-    mode,
-    f,
-    NARAKU_BYTES_PTR(src),
-    NARAKU_BYTES_LEN(src),
-    (uint8_t*)RSTRING_PTR(dst),
-    capacity
-  );
+  nk_normalize_t r =
+    call(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), (uint8_t*)RSTRING_PTR(dst), capacity);
   rb_str_set_len(dst, (long)r.written);
 
   VALUE h = rb_hash_new();
@@ -474,36 +246,6 @@ static VALUE c_encoding_normalize(VALUE self, VALUE enc, VALUE m, VALUE form, VA
   SET(h, "no_room", NK_RBOOL(r.no_room));
   SET(h, "modified", NK_RBOOL(r.modified));
   return rb_ary_new_from_args(2, h, dst);
-}
-
-static VALUE c_encoding_normalize_bound(VALUE self, VALUE enc, VALUE form, VALUE n) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
-  return SIZET2NUM(nk_encoding_normalize_bound(encoding, f, NUM2SIZET(n)));
-}
-
-static VALUE c_encoding_is_normalized(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
-  StringValue(src);
-  bool normalized = false;
-  naraku_c_check_error(
-    nk_encoding_is_normalized(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &normalized)
-  );
-  return NK_RBOOL(normalized);
-}
-
-static VALUE c_encoding_normalized_span(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
-  StringValue(src);
-  size_t span = 0;
-  naraku_c_check_error(
-    nk_encoding_normalized_span(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &span)
-  );
-  return SIZET2NUM(span);
 }
 
 // ----------------------------------------------------------------------------
@@ -521,7 +263,13 @@ static VALUE grapheme_state_init(void) {
   return rb_obj_freeze(grapheme_state_new(state));
 }
 
-static VALUE c_encoding_grapheme_next(VALUE self, VALUE enc, VALUE m, VALUE state, VALUE bytes) {
+VALUE naraku_adapt_encoding_grapheme_next(
+  naraku_adapt_encoding_grapheme_next_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE state,
+  VALUE bytes
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_grapheme_state_t st = NK_GRAPHEME_STATE_INIT;
@@ -529,21 +277,8 @@ static VALUE c_encoding_grapheme_next(VALUE self, VALUE enc, VALUE m, VALUE stat
     st.value = NUM2UINT(NARAKU_C_FIELD(naraku_c_struct(state, 1), "value"));
   }
   StringValue(bytes);
-  size_t len = nk_encoding_grapheme_next(
-    encoding,
-    mode,
-    NIL_P(state) ? NULL : &st,
-    NARAKU_BYTES_PTR(bytes),
-    NARAKU_BYTES_LEN(bytes)
-  );
+  size_t len = call(encoding, mode, NIL_P(state) ? NULL : &st, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes));
   return rb_ary_new_from_args(2, SIZET2NUM(len), NIL_P(state) ? Qnil : grapheme_state_new(st));
-}
-
-static VALUE c_encoding_grapheme_count(VALUE self, VALUE enc, VALUE m, VALUE bytes) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  StringValue(bytes);
-  return SIZET2NUM(nk_encoding_grapheme_count(encoding, mode, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes)));
 }
 
 static VALUE c_grapheme_cache_t(VALUE self, VALUE cache) {
@@ -553,10 +288,10 @@ static VALUE c_grapheme_cache_t(VALUE self, VALUE cache) {
   SET(h, "origin", SIZET2NUM(data->cache.origin));
   SET(h, "scanned_to", SIZET2NUM(data->cache.scanned_to));
   SET(h, "state", grapheme_state_new(data->cache.state));
-  return h;
+  return naraku_c_freeze_value(h);
 }
 
-static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
+VALUE naraku_adapt_grapheme_cache_init(naraku_adapt_grapheme_cache_init_fn* call, VALUE cache, VALUE bits_cap) {
   grapheme_cache_t* data = grapheme_cache_get(cache);
   long words = NUM2LONG(bits_cap);
   if (words < 0) {
@@ -564,7 +299,7 @@ static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
   }
   uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, (size_t)words) : NULL;
   xfree(data->cache.bits);
-  nk_grapheme_cache_init(&data->cache, bits, (size_t)words);
+  call(&data->cache, bits, (size_t)words);
   data->initialized = true;
   data->encoding = NULL;
   data->mode = GRAPHEME_CACHE_NO_MODE;
@@ -602,41 +337,59 @@ grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t 
   return &data->cache;
 }
 
-static VALUE c_encoding_grapheme_is_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+VALUE naraku_adapt_encoding_grapheme_is_boundary(
+  naraku_adapt_encoding_grapheme_is_boundary_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE bytes,
+  VALUE pos,
+  VALUE cache
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = naraku_c_position(bytes, pos);
   VALUE text;
   nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  bool boundary =
-    nk_encoding_grapheme_is_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  bool boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
   RB_GC_GUARD(text);
   return NK_RBOOL(boundary);
 }
 
-static VALUE c_encoding_grapheme_next_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+VALUE naraku_adapt_encoding_grapheme_next_boundary(
+  naraku_adapt_encoding_grapheme_next_boundary_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE bytes,
+  VALUE pos,
+  VALUE cache
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = NUM2SIZET(pos);
   VALUE text;
   nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  size_t boundary =
-    nk_encoding_grapheme_next_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  size_t boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
   RB_GC_GUARD(text);
   return SIZET2NUM(boundary);
 }
 
-static VALUE c_encoding_grapheme_prev_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
+VALUE naraku_adapt_encoding_grapheme_prev_boundary(
+  naraku_adapt_encoding_grapheme_prev_boundary_fn* call,
+  VALUE enc,
+  VALUE m,
+  VALUE bytes,
+  VALUE pos,
+  VALUE cache
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = naraku_c_position(bytes, pos);
   VALUE text;
   nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
-  size_t boundary =
-    nk_encoding_grapheme_prev_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  size_t boundary = call(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
   RB_GC_GUARD(text);
   return SIZET2NUM(boundary);
 }
@@ -788,43 +541,11 @@ void Init_naraku_encoding(void) {
   define_encoding("MAC_UKRAINE", &nk_encoding_mac_ukraine);
   define_encoding("GB1988", &nk_encoding_gb1988);
 
-  c_cEncodingCache = rb_define_class_under(mC, "EncodingCache", rb_cObject);
-  rb_undef_alloc_func(c_cEncodingCache);
-
   VALUE cGraphemeCache = rb_define_class_under(mC, "GraphemeCache", rb_cObject);
   rb_define_alloc_func(cGraphemeCache, grapheme_cache_alloc);
 
   rb_define_module_function(mC, "encoding_t", c_encoding_t, 1);
-  rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
-  rb_define_module_function(mC, "encoding_prop_name_lookup", c_encoding_prop_name_lookup, 3);
-  rb_define_module_function(mC, "encoding_prop_kind", c_encoding_prop_kind, 3);
-  rb_define_module_function(mC, "encoding_has", c_encoding_has, 4);
-  rb_define_module_function(mC, "encoding_starts_constant", c_encoding_starts_constant, 3);
-  rb_define_module_function(mC, "encoding_cache_new", c_encoding_cache_new, 0);
-  rb_define_module_function(mC, "encoding_cache_free", c_encoding_cache_free, 1);
-  rb_define_module_function(mC, "encoding_prop_ranges", c_encoding_prop_ranges, 4);
-  rb_define_module_function(mC, "encoding_string_prop_kind", c_encoding_string_prop_kind, 3);
-  rb_define_module_function(mC, "encoding_string_prop_strings", c_encoding_string_prop_strings, 4);
-  rb_define_module_function(mC, "char_name_lookup", c_char_name_lookup, 1);
-  rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
-  rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
-  rb_define_module_function(mC, "encoding_unfold_prefixes", c_encoding_unfold_prefixes, 4);
-  rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);
-  rb_define_module_function(mC, "encoding_folded_from_others", c_encoding_folded_from_others, 5);
-  rb_define_module_function(mC, "encoding_case_map", c_encoding_case_map, 7);
-  rb_define_module_function(mC, "encoding_case_map_bound", c_encoding_case_map_bound, 3);
-  rb_define_module_function(mC, "encoding_case_map_code", c_encoding_case_map_code, 5);
-  rb_define_module_function(mC, "encoding_normalize", c_encoding_normalize, 5);
-  rb_define_module_function(mC, "encoding_normalize_bound", c_encoding_normalize_bound, 3);
-  rb_define_module_function(mC, "encoding_is_normalized", c_encoding_is_normalized, 4);
-  rb_define_module_function(mC, "encoding_normalized_span", c_encoding_normalized_span, 4);
-  rb_define_module_function(mC, "encoding_grapheme_next", c_encoding_grapheme_next, 4);
-  rb_define_module_function(mC, "encoding_grapheme_count", c_encoding_grapheme_count, 3);
   rb_define_module_function(mC, "grapheme_cache_t", c_grapheme_cache_t, 1);
-  rb_define_module_function(mC, "grapheme_cache_init", c_grapheme_cache_init, 2);
-  rb_define_module_function(mC, "encoding_grapheme_is_boundary", c_encoding_grapheme_is_boundary, 5);
-  rb_define_module_function(mC, "encoding_grapheme_next_boundary", c_encoding_grapheme_next_boundary, 5);
-  rb_define_module_function(mC, "encoding_grapheme_prev_boundary", c_encoding_grapheme_prev_boundary, 5);
 
   DEFINE_CONSTANT(NK_CHARSET_COMPAT);
   DEFINE_CONSTANT(NK_CHARSET_CONSISTENT);

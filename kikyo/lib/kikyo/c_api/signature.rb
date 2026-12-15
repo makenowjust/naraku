@@ -36,7 +36,7 @@ module Kikyo
         inputs = []
         outputs = []
         slots = []
-        fixed_param, fixed_macro = mapping.bindings.fixed_outputs[name]
+        fixed_param, fixed_macro = mapping.headers.annotations(name)['fixed'] || mapping.bindings.fixed_outputs[name]
         i = 0
         while i < params.size
           param = params[i]

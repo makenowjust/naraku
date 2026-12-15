@@ -233,7 +233,7 @@ module Naraku
 
       class Reader
         # @rbs!
-        #   %a{kikyo:fields: expr_end node}
+        #   # @kikyo fields: expr_end node
         #   type operation = [usize, usize]
 
         # @rbs @exprs: Array[Internal::flat_class_expr_t]
