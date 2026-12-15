@@ -299,15 +299,19 @@ static inline size_t cache_limit(const nk_grapheme_cache_t* cache) {
 
 // The storage is cleared as the scan reaches it.
 static void cache_record(nk_grapheme_cache_t* cache, size_t b) {
-  size_t i = b - cache->origin;
-  if (i >= cache_limit(cache)) {
+  size_t limit = cache_limit(cache);
+  size_t from = cache->scanned_to - cache->origin;
+  if (from >= limit) {
     return;
   }
-  size_t word = (cache->scanned_to - cache->origin) / 64;
-  for (size_t w = word + 1; w <= i / 64; w++) {
+  size_t i = b - cache->origin;
+  size_t end_word = i < limit ? i / 64 + 1 : cache->bits_cap;
+  for (size_t w = from / 64 + 1; w < end_word; w++) {
     cache->bits[w] = 0;
   }
-  cache->bits[i / 64] |= (uint64_t)1 << (i % 64);
+  if (i < limit) {
+    cache->bits[i / 64] |= (uint64_t)1 << (i % 64);
+  }
 }
 
 // The cache goes back only once, at the first question.
