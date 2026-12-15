@@ -532,6 +532,7 @@ int main(int argc, char** argv) {
   engine_memo_register(add_case);
   engine_insns_register(add_case);
   engine_dfa_first_register(add_case);
+  engine_dfa_series_register(add_case);
   engine_program_cache_register(add_case);
   engine_stateless_register(add_case);
   engine_program_size_register(add_case);

@@ -416,7 +416,8 @@ static bool by_dfa(const ink_program_body_t* prog, const ink_match_state_t* stat
   }
 }
 
-// `*done` is false if the DFA gave up.
+// `*done` is false if the DFA gave up. With `again`, it gives up where it would
+// read too far after a match, for the virtual machine to keep its memo table.
 NARAKU_INLINE nk_error_t dfa_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -427,6 +428,7 @@ NARAKU_INLINE nk_error_t dfa_search(
   size_t last_start,
   size_t begin_of_matching,
   bool anchored,
+  bool again,
   nk_match_t* match,
   bool* matched,
   bool* done
@@ -465,6 +467,7 @@ NARAKU_INLINE nk_error_t dfa_search(
     begin_of_matching,
     anchored,
     match == NULL,
+    again && state->engine == INK_ENGINE_AUTO && by_vm(prog, state),
     &begin,
     &end,
     &result
@@ -510,7 +513,8 @@ static nk_error_t match_from(
   }
   if (by_dfa(prog, state, true)) {
     bool done;
-    nk_error_t err = dfa_search(prog, state, cache, str, len, pos, pos, begin_of_matching, true, match, matched, &done);
+    nk_error_t err =
+      dfa_search(prog, state, cache, str, len, pos, pos, begin_of_matching, true, false, match, matched, &done);
     if (done) {
       return err;
     }
@@ -715,8 +719,21 @@ static nk_error_t search(
   }
   if (by_dfa(prog, state, false)) {
     bool done;
-    nk_error_t err =
-      dfa_search(prog, state, cache, str, len, start, last_start, begin_of_matching, false, match, matched, &done);
+    nk_error_t err = dfa_search(
+      prog,
+      state,
+      cache,
+      str,
+      len,
+      start,
+      last_start,
+      begin_of_matching,
+      false,
+      again,
+      match,
+      matched,
+      &done
+    );
     if (done) {
       return err;
     }

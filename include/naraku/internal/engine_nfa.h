@@ -211,7 +211,8 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
 
 /**
  * `*begin` is the beginning of the first try that matched, before `\K`; with
- * `exists`, only `*result` tells of the match.
+ * `exists`, only `*result` tells of the match. With `watch`, it gives up if
+ * it reads on too far after a match.
  */
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
@@ -226,6 +227,7 @@ nk_error_t ink_dfa_search(
   size_t begin_of_matching,
   bool anchored,
   bool exists,
+  bool watch,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
