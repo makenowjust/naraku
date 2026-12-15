@@ -106,10 +106,8 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
 > * `/\\<LF>/ =~ "\\\n"` => MATCH `[(0, 2)]`
 > * `/a\<CR>b/ =~ "a\rb"` => MATCH `[(0, 3)]`
-> * `/表<LF>/ =~ "表\n"` (enc=Windows-31J) => MATCH `[(0, 3)]`
 >
 > `Regexp.new` に渡したパターンでは、Onigmoは `\` と改行を改行の文字と読みます ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
-> Windows-31Jの `表` は0x95 0x5Cで、2バイト目は `\` ではありません。
 
 ### 未知のエスケープ
 
@@ -219,11 +217,8 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/\xE3\x81\x82\n/ =~ "あ\n"` => MATCH `[(0, 4)]`
 > * `/\xE3\x81\n/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/(a)\xE3\1/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
 > `\xE3\C-\x81\M-\C-B` は `Regexp.new` ではエラーでした ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
-> `\x95\\` は、Onigmoでは `\\` をバイト0x5Cとして読み、Windows-31Jの `表` でした ([`escaped_backslash_as_byte`](./onigmo_quirks/escaped_backslash_as_byte.md))。
 
 ### Unicodeのエスケープ
 
