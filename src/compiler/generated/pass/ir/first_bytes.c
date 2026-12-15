@@ -12,8 +12,26 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_first_bytes_t* self,
-  ink_ir_op_t op,
+  size_t block,
+  size_t index,
   ink_first_bytes_byte_set_t value
+);
+static ink_first_bytes_byte_set_t ink_first_bytes_str_bits(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t block,
+  size_t index,
+  ink_u8_array_t* str
+);
+static ink_first_bytes_byte_set_t ink_first_bytes_units_after(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t block,
+  size_t index,
+  uint32_t code,
+  size_t read
 );
 static ink_first_bytes_byte_set_t
 ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_byte_set_t value);
@@ -39,6 +57,7 @@ void ink_first_bytes_init(
   self->sets = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->fold_strs = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->peeks = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  self->short_strs = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   ink_first_byte_sets_t* first_byte_sets =
     (ink_first_byte_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_byte_sets_t));
   *first_byte_sets = (ink_first_byte_sets_t){0};
@@ -80,7 +99,7 @@ ink_first_bytes_after_ops(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
     INK_ASSERT(ops->len - 1 >= k);
     size_t i = ops->len - 1 - k;
     values->items[i] = value;
-    value = ink_first_bytes_before_op(compiler, arena, self, ops->items[i], value);
+    value = ink_first_bytes_before_op(compiler, arena, self, block, i, value);
   }
   return values;
 }
@@ -156,7 +175,7 @@ ink_first_bytes_transfer(ink_compiler_t* compiler, ink_arena_t* arena, ink_first
   for (size_t k = 0, count = ops->len; k < count; k++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= k);
-    value = ink_first_bytes_before_op(compiler, arena, self, ops->items[ops->len - 1 - k], value);
+    value = ink_first_bytes_before_op(compiler, arena, self, block, ops->len - 1 - k, value);
   }
   return value;
 }
@@ -213,19 +232,21 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_first_bytes_t* self,
-  ink_ir_op_t op,
+  size_t block,
+  size_t index,
   ink_first_bytes_byte_set_t value
 ) {
+  ink_ir_op_t op = self->ir->blocks.items[block].ops->items[index];
   switch (op.tag) {
     case INK_IR_OP_STR:
-      return ink_first_byte_sets_str(self->bits, self->ir->strs.items[op.as.str.str]);
+      return ink_first_bytes_str_bits(compiler, arena, self, block, index, self->ir->strs.items[op.as.str.str]);
     case INK_IR_OP_CHAR_SET:
     {
       ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
       uint64_t hash;
-      size_t index = ink_usize_to_first_bytes_byte_set_map_find(&self->sets, op.as.char_set.set, &hash);
-      if (index < self->sets.len) {
-        cached = self->sets.entries[index].value;
+      size_t index_2 = ink_usize_to_first_bytes_byte_set_map_find(&self->sets, op.as.char_set.set, &hash);
+      if (index_2 < self->sets.len) {
+        cached = self->sets.entries[index_2].value;
       } else {
         cached = ink_first_byte_sets_set(self->bits, self->ir->sets.items[op.as.char_set.set]);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
@@ -245,9 +266,9 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       ink_first_bytes_folded_str_t key =
         (ink_first_bytes_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
       uint64_t hash_2;
-      size_t index_2 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
-      if (index_2 < self->fold_strs.len) {
-        cached_2 = self->fold_strs.entries[index_2].value;
+      size_t index_3 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
+      if (index_3 < self->fold_strs.len) {
+        cached_2 = self->fold_strs.entries[index_3].value;
       } else {
         cached_2 =
           ink_first_bytes_fold_first_bytes(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
@@ -309,6 +330,141 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     default:
       return value;
   }
+}
+
+static ink_first_bytes_byte_set_t ink_first_bytes_str_bits(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t block,
+  size_t index,
+  ink_u8_array_t* str
+) {
+  if (str->len >= ink_first_byte_sets_unit_size(self->bits)) {
+    return ink_first_byte_sets_str(compiler, arena, self->bits, str);
+  }
+  ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
+  ink_first_bytes_op_place_t key = (ink_first_bytes_op_place_t){.block = block, .op = index};
+  uint64_t hash;
+  size_t index_2 = ink_first_bytes_op_place_to_first_bytes_byte_set_map_find(&self->short_strs, key, &hash);
+  if (index_2 < self->short_strs.len) {
+    cached = self->short_strs.entries[index_2].value;
+  } else {
+    INK_ASSERT(index <= SIZE_MAX - 1);
+    cached = ink_first_bytes_units_after(
+      compiler,
+      arena,
+      self,
+      block,
+      index + 1,
+      ink_first_byte_sets_read_unit(self->bits, 0, 0, str),
+      str->len
+    );
+    ink_first_bytes_op_place_to_first_bytes_byte_set_map_put_with_hash(
+      compiler,
+      arena,
+      &self->short_strs,
+      key,
+      hash,
+      cached
+    );
+  }
+  return cached;
+}
+
+static ink_first_bytes_byte_set_t ink_first_bytes_units_after(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t block,
+  size_t index,
+  uint32_t code,
+  size_t read
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_first_bytes_byte_set_t returned = (ink_first_bytes_byte_set_t){0};
+  ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
+  ink_first_bytes_unit_place_array_t* stack = ink_first_bytes_unit_place_array_new(compiler, scratch);
+  ink_first_bytes_unit_place_array_room(compiler, scratch, stack);
+  stack->items[stack->len] = (ink_first_bytes_unit_place_t){.block = block, .op = index, .code = code, .read = read};
+  stack->len++;
+  ink_first_bytes_unit_place_set_t* seen = ink_first_bytes_unit_place_set_new(compiler, scratch);
+  while (stack->len != 0) {
+    INK_ASSERT(stack->len > 0);
+    ink_first_bytes_unit_place_t last = stack->items[stack->len - 1];
+    stack->len--;
+    ink_first_bytes_unit_place_t place = last;
+    size_t before = seen->len;
+    ink_first_bytes_unit_place_set_add(compiler, scratch, seen, place);
+    if (seen->len == before) {
+      continue;
+    }
+    ink_first_bytes_unit_place_t unit_place = place;
+    size_t at = unit_place.block;
+    size_t i = unit_place.op;
+    uint32_t unit = unit_place.code;
+    size_t count = unit_place.read;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[at].ops;
+    if (i < ops->len) {
+      ink_ir_op_t op = ops->items[i];
+      switch (op.tag) {
+        case INK_IR_OP_STR:
+        {
+          ink_u8_array_t* str = self->ir->strs.items[op.as.str.str];
+          uint32_t longer = ink_first_byte_sets_read_unit(self->bits, unit, count, str);
+          INK_ASSERT(count <= SIZE_MAX - str->len);
+          if (count + str->len >= ink_first_byte_sets_unit_size(self->bits)) {
+            bits = ink_first_bytes_byte_set_or(bits, ink_first_byte_sets_unit_bits(longer));
+          } else {
+            INK_ASSERT(i <= SIZE_MAX - 1);
+            INK_ASSERT(count <= SIZE_MAX - str->len);
+            ink_first_bytes_unit_place_array_push(
+              compiler,
+              scratch,
+              stack,
+              (ink_first_bytes_unit_place_t){.block = at, .op = i + 1, .code = longer, .read = count + str->len}
+            );
+          }
+          break;
+        }
+        default:
+          returned = INK_FIRST_BYTES_ALL_BYTES;
+          goto leave;
+      }
+    } else {
+      ink_ir_term_t term = self->ir->blocks.items[at].term;
+      switch (term.tag) {
+        case INK_IR_TERM_GOTO:
+          ink_first_bytes_unit_place_array_push(
+            compiler,
+            scratch,
+            stack,
+            (ink_first_bytes_unit_place_t){.block = term.as.goto_.block, .op = 0, .code = unit, .read = count}
+          );
+          break;
+        case INK_IR_TERM_SPLIT:
+        {
+          ink_usize_array_t* blocks = term.as.split.blocks;
+          for (size_t j = 0; j < blocks->len; j++) {
+            size_t item = blocks->items[j];
+            ink_first_bytes_unit_place_array_room(compiler, scratch, stack);
+            stack->items[stack->len] =
+              (ink_first_bytes_unit_place_t){.block = item, .op = 0, .code = unit, .read = count};
+            stack->len++;
+          }
+          break;
+        }
+        default:
+          returned = INK_FIRST_BYTES_ALL_BYTES;
+          goto leave;
+      }
+    }
+  }
+  returned = bits;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static ink_first_bytes_byte_set_t

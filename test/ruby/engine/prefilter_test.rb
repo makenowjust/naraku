@@ -259,6 +259,21 @@ module EnginePrefilterTest
     end
   end
 
+  # The emoji below U+FF are the keycaps of `#`, `*` and the digits, `©` and `®`.
+  def test_heads_by_units_of_strings_of_classes
+    heads = [0x23, 0x2A, *0x30..0x39, 0xA9, 0xAE, 0xFF]
+    UNITS.each do |enc, format|
+      next if enc.name.start_with?('WTF')
+
+      pattern = '(*string_escapes)(*class_sets)\\p{RGI_Emoji}'.unpack('C*').pack(format).b
+      [{}, { fast_compile: true }].each do |options|
+        args = lower_tree(pattern, Naraku.parse(pattern, enc), enc, **options)
+        assert_includes describe_args(args), 'head_by_units', "#{enc.name} #{options}"
+        assert_equal heads, head_units(args), "#{enc.name} #{options}"
+      end
+    end
+  end
+
   def test_searches_by_units_from_0x80
     heads = { '[\\x{C0}-\\x{D6}]+' => [*0xC0..0xD6], '\\x{FE}|\\x{FF}|\\x{100}' => [0xFE, 0xFF], '[\\x{0}\\x{A0}]' => [0x00, 0xA0, 0xFF] }
     UNITS.each do |enc, format|
@@ -384,8 +399,10 @@ module EnginePrefilterTest
     starts << (units.size * size)
   end
 
-  def describe(pattern, enc, optimize: true)
-    kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:)[-2]
+  def describe(pattern, enc, optimize: true) = describe_args(lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:))
+
+  def describe_args(args)
+    kind, _, _, _, min, max, flags, _, min_len, max_to_end = args[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Internal.const_get("PREFILTER_#{it.upcase}")) })

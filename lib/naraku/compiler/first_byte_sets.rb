@@ -18,7 +18,22 @@ module Naraku
       end
 
       #: (String str) -> FirstBytes::byte_set
-      def str(str) = @units ? unit_bits(str) : 1 << str.getbyte(0)
+      def str(str)
+        return 1 << str.getbyte(0) unless @units
+        raise ArgumentError, "shorter than a unit: #{str.bytesize} bytes" if str.bytesize < unit_size
+
+        unit_bits(read_unit(0, 0, str))
+      end
+
+      #: () -> usize
+      def unit_size
+        return 1 unless @units
+
+        case C.encoding_t(@enc)[:scheme]
+        when C::SCHEME_UTF_32LE, C::SCHEME_UTF_32BE then 4
+        else 2
+        end
+      end
 
       #: () -> FirstBytes::byte_set
       def any_but_newline
@@ -47,6 +62,22 @@ module Naraku
         invalid = ranges.any? { it.first.zero? }
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
+
+      # `code` has the first `read` bytes of a unit, fewer than a unit.
+      #
+      #: (u32 code, usize read, String str) -> u32
+      def read_unit(code, read, str)
+        big = big_endian?
+        value = code
+        [unit_size - read, str.bytesize].min.times do |k|
+          byte = str.getbyte(k) #: u32
+          value = big ? (value * 256) + byte : value | (byte << (8 * (read + k)))
+        end
+        value
+      end
+
+      #: (u32 code) -> FirstBytes::byte_set
+      def unit_bits(code) = 1 << [code, 0xFF].min
 
       #: (String table) -> FirstBytes::byte_set
       def self.table_bits(table)
@@ -120,22 +151,12 @@ module Naraku
         ranges.any? { it.first.zero? } ? bits | (1 << 0xFF) : bits
       end
 
-      #: (String str) -> FirstBytes::byte_set
-      def unit_bits(str)
-        size = 2 #: usize
-        big = false
+      #: () -> bool
+      def big_endian?
         case C.encoding_t(@enc)[:scheme]
-        when C::SCHEME_UTF_16BE, C::SCHEME_WTF_16BE then big = true
-        when C::SCHEME_UTF_32LE then size = 4
-        when C::SCHEME_UTF_32BE
-          size = 4
-          big = true
+        when C::SCHEME_UTF_16BE, C::SCHEME_WTF_16BE, C::SCHEME_UTF_32BE then true
+        else false
         end
-        return FirstBytes::ALL_BYTES if str.bytesize < size
-
-        code = 0 #: u32
-        size.times { |i| code = (code * 256) + str.getbyte(big ? i : size - 1 - i) }
-        1 << [code, 0xFF].min
       end
 
       #: (u32 first, u32 last) -> FirstBytes::byte_set

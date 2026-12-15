@@ -7,7 +7,8 @@ module Naraku
     # group or a lookaround, reaching its end is a success. The sets of the
     # blocks read backward are not those of their positions. By the units, in
     # a scheme of 16 or 32-bit units, a set has the bit of the code of each
-    # unit below 0xFF, and the bit 0xFF for any other unit.
+    # unit below 0xFF, and the bit 0xFF for any other unit; the set of a block
+    # that does not begin at the boundary of a unit means nothing.
     class FirstBytes # :nodoc:
       # @rbs!
       #   %a{kikyo:bits: 257}
@@ -15,6 +16,12 @@ module Naraku
       #
       #   %a{kikyo:fields: fold_str fold}
       #   type folded_str = [usize, usize]
+      #
+      #   %a{kikyo:fields: block op}
+      #   type op_place = [usize, usize]
+      #
+      #   %a{kikyo:fields: block op code read}
+      #   type unit_place = [usize, usize, u32, usize]
 
       ALL_BYTES = (1 << 256) - 1 #: byte_set
       END_OF_STRING = 1 << 256 #: byte_set
@@ -26,6 +33,7 @@ module Naraku
       # @rbs @sets: Hash[usize, byte_set]
       # @rbs @fold_strs: Hash[folded_str, byte_set]
       # @rbs @peeks: Hash[usize, byte_set]
+      # @rbs @short_strs: Hash[op_place, byte_set]
       # @rbs @bits: FirstByteSets
       # @rbs @entries: Array[byte_set]
       # @rbs @after_looks: Array[byte_set]
@@ -39,6 +47,7 @@ module Naraku
         @sets = {}
         @fold_strs = {}
         @peeks = {}
+        @short_strs = {}
         @bits = FirstByteSets.new(enc, CaseFolds.new(enc, encoding_cache), units)
         @entries = Array.new(ir.blocks.size, 0)
         @after_looks = Array.new(ir.num_looks, 0)
@@ -57,7 +66,7 @@ module Naraku
         ops.size.times do |k|
           i = ops.size - 1 - k
           values[i] = value
-          value = before_op(ops[i], value)
+          value = before_op(block, i, value)
         end
         values
       end
@@ -113,7 +122,7 @@ module Naraku
       def transfer(block)
         ops = @ir.blocks[block].ops
         value = after_term(@ir.blocks[block].term)
-        ops.size.times { |k| value = before_op(ops[ops.size - 1 - k], value) }
+        ops.size.times { |k| value = before_op(block, ops.size - 1 - k, value) }
         value
       end
 
@@ -139,10 +148,11 @@ module Naraku
         value
       end
 
-      #: (IR::op op, byte_set value) -> byte_set
-      def before_op(op, value)
+      #: (usize block, usize index, byte_set value) -> byte_set
+      def before_op(block, index, value)
+        op = @ir.blocks[block].ops[index]
         case op
-        when IR::Str then @bits.str(@ir.strs[op.str])
+        when IR::Str then str_bits(block, index, @ir.strs[op.str])
         when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.sets[op.set])
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
@@ -156,6 +166,52 @@ module Naraku
         when IR::LookBegin then @ir.looks[op.look][2] ? @after_looks[op.look] : value & @after_looks[op.look]
         else value
         end
+      end
+
+      #: (usize block, usize index, String str) -> byte_set
+      def str_bits(block, index, str)
+        return @bits.str(str) if str.bytesize >= @bits.unit_size
+
+        @short_strs[[block, index]] ||= units_after(block, index + 1, @bits.read_unit(0, 0, str), str.bytesize)
+      end
+
+      #: (usize block, usize index, u32 code, usize read) -> byte_set
+      def units_after(block, index, code, read)
+        bits = 0 #: byte_set
+        stack = [] #: Array[unit_place]
+        stack << [block, index, code, read]
+        seen = Set.new #: Set[unit_place]
+        until stack.empty?
+          place = stack.pop
+          before = seen.size
+          seen << place
+          next if seen.size == before
+
+          at, i, unit, count = place
+          ops = @ir.blocks[at].ops
+          if i < ops.size
+            op = ops[i]
+            case op
+            when IR::Str
+              str = @ir.strs[op.str]
+              longer = @bits.read_unit(unit, count, str)
+              if count + str.bytesize >= @bits.unit_size
+                bits |= @bits.unit_bits(longer)
+              else
+                stack << [at, i + 1, longer, count + str.bytesize]
+              end
+            else return ALL_BYTES
+            end
+          else
+            term = @ir.blocks[at].term
+            case term
+            when IR::Goto then stack << [term.block, 0, unit, count]
+            when IR::Split then term.blocks.each { stack << [it, 0, unit, count] }
+            else return ALL_BYTES
+            end
+          end
+        end
+        bits
       end
 
       #: (usize look, byte_set value) -> byte_set

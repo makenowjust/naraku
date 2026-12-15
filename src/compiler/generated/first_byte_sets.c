@@ -9,7 +9,7 @@ static uint32_t ink_first_byte_sets_lead_byte(uint32_t code);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_lead_run(uint32_t low, uint32_t high);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_ascii_first_bytes(ink_range_array_t* ranges);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_set(ink_range_array_t* ranges);
-static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_sets_t* self, ink_u8_array_t* str);
+static bool ink_first_byte_sets_big_endian(ink_first_byte_sets_t* self);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_byte_range(uint32_t first, uint32_t last);
 
 void ink_first_byte_sets_init(
@@ -23,14 +23,33 @@ void ink_first_byte_sets_init(
   self->units = units;
 }
 
-ink_first_bytes_byte_set_t ink_first_byte_sets_str(ink_first_byte_sets_t* self, ink_u8_array_t* str) {
-  ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){0};
-  if (self->units) {
-    value = ink_first_byte_sets_unit_bits(self, str);
-  } else {
-    value = ink_first_bytes_byte_set_bit(str->items[0]);
+ink_first_bytes_byte_set_t ink_first_byte_sets_str(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_byte_sets_t* self,
+  ink_u8_array_t* str
+) {
+  (void)arena;
+  if (!self->units) {
+    return ink_first_bytes_byte_set_bit(str->items[0]);
   }
-  return value;
+  if (str->len < ink_first_byte_sets_unit_size(self)) {
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
+  }
+  return ink_first_byte_sets_unit_bits(ink_first_byte_sets_read_unit(self, 0, 0, str));
+}
+
+size_t ink_first_byte_sets_unit_size(ink_first_byte_sets_t* self) {
+  if (!self->units) {
+    return 1;
+  }
+  switch (self->enc->scheme) {
+    case NK_SCHEME_UTF_32LE:
+    case NK_SCHEME_UTF_32BE:
+      return 4;
+    default:
+      return 2;
+  }
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_any_but_newline(ink_first_byte_sets_t* self) {
@@ -101,6 +120,33 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, 
     }
   }
   return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_byte_sets_byte_range(0x80, 0xFF)) : bytes;
+}
+
+uint32_t ink_first_byte_sets_read_unit(ink_first_byte_sets_t* self, uint32_t code, size_t read, ink_u8_array_t* str) {
+  bool big = ink_first_byte_sets_big_endian(self);
+  uint32_t value = code;
+  size_t value_2 = ink_first_byte_sets_unit_size(self);
+  INK_ASSERT(value_2 >= read);
+  for (size_t k = 0, count = ink_min_usize(value_2 - read, str->len); k < count; k++) {
+    uint32_t byte = str->items[k];
+    uint32_t value_3 = 0;
+    if (big) {
+      INK_ASSERT((int64_t)value * 256 + byte <= UINT32_MAX);
+      value_3 = (uint32_t)((int64_t)value * 256 + byte);
+    } else {
+      INK_ASSERT(read <= SIZE_MAX - k);
+      INK_ASSERT(read + k <= SIZE_MAX / 8);
+      INK_ASSERT(8 * (read + k) < 32);
+      INK_ASSERT(byte <= UINT32_MAX >> (8 * (read + k)));
+      value_3 = value | (byte << (8 * (read + k)));
+    }
+    value = value_3;
+  }
+  return value;
+}
+
+ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(uint32_t code) {
+  return ink_first_bytes_byte_set_bit(ink_min_u32(code, 0xFF));
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_table_bits(ink_u8_array_t* table) {
@@ -230,41 +276,15 @@ static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_set(ink_range_array_t
   return value;
 }
 
-static ink_first_bytes_byte_set_t ink_first_byte_sets_unit_bits(ink_first_byte_sets_t* self, ink_u8_array_t* str) {
-  size_t size = 2;
-  bool big = false;
+static bool ink_first_byte_sets_big_endian(ink_first_byte_sets_t* self) {
   switch (self->enc->scheme) {
     case NK_SCHEME_UTF_16BE:
     case NK_SCHEME_WTF_16BE:
-      big = true;
-      break;
-    case NK_SCHEME_UTF_32LE:
-      size = 4;
-      break;
     case NK_SCHEME_UTF_32BE:
-      size = 4;
-      big = true;
-      break;
+      return true;
     default:
-      break;
+      return false;
   }
-  if (str->len < size) {
-    return INK_FIRST_BYTES_ALL_BYTES;
-  }
-  uint32_t code = 0;
-  for (size_t i = 0; i < size; i++) {
-    size_t value = 0;
-    if (big) {
-      value = i;
-    } else {
-      INK_ASSERT(size >= 1);
-      INK_ASSERT(size - 1 >= i);
-      value = size - 1 - i;
-    }
-    INK_ASSERT((int64_t)code * 256 + str->items[value] <= UINT32_MAX);
-    code = (uint32_t)((int64_t)code * 256 + str->items[value]);
-  }
-  return ink_first_bytes_byte_set_bit(ink_min_u32(code, 0xFF));
 }
 
 static ink_first_bytes_byte_set_t ink_first_byte_sets_byte_range(uint32_t first, uint32_t last) {

@@ -16,6 +16,9 @@ module Naraku
       #
       #   %a{kikyo:fields: targets from rest}
       #   type stub = [Array[usize], usize, Array[FirstBytes::byte_set]]
+      #
+      #   %a{kikyo:fields: node code read}
+      #   type unit_way = [usize, u32, usize]
 
       Build = Data.define(
         :node #: usize
@@ -671,9 +674,32 @@ module Naraku
         when ReadSet then facts_of_set(task.ranges)
         when ReadFolded then with_ops(facts_of_set(task.ranges), 1)
         when ReadTrie
-          Facts.new(@facts_bits.str(task.bytes), 0, false, trie_term(task.trie), 2)
+          Facts.new(trie_first(task.trie, task.bytes), 0, false, trie_term(task.trie), 2)
         else empty_facts
         end
+      end
+
+      #: (usize trie, String bytes) -> FirstBytes::byte_set
+      def trie_first(trie, bytes)
+        size = @facts_bits.unit_size
+        return @facts_bits.str(bytes) if bytes.bytesize >= size
+
+        first = 0 #: FirstBytes::byte_set
+        stack = [] #: Array[unit_way]
+        stack << [trie, @facts_bits.read_unit(0, 0, bytes), bytes.bytesize]
+        until stack.empty?
+          way = stack.pop
+          node, code, read = way
+          @reads.trie_ways(node, true).each do |child, tail|
+            longer = @facts_bits.read_unit(code, read, tail)
+            if read + tail.bytesize >= size
+              first |= @facts_bits.unit_bits(longer)
+            else
+              stack << [child, longer, read + tail.bytesize]
+            end
+          end
+        end
+        first
       end
 
       #: (usize trie) -> u8
