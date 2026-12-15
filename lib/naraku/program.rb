@@ -7,8 +7,8 @@ module Naraku
     private_constant :MONOTONIC_CLOCK
 
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
-      kinds = Array.new(Internal.insn_num_operands(op)) { CompilerInternal.insn_operand_kind(op, it).to_sym }
-      [CompilerInternal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
+      kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
+      [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
     end.freeze
 
     PREFILTER_FIELDS = %i[kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach].freeze
@@ -45,7 +45,7 @@ module Naraku
         @program = C::Program.allocate
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
-        CompilerInternal.program_new(enc.c_encoding, desc, @program)
+        Internal.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
       @encoding_cache = encoding_cache
@@ -183,7 +183,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(CompilerInternal.search_again(@program, settings, @state || new_state, @encoding_cache, string, start, begin_of_matching))
+      run(Internal.search_again(@program, settings, @state || new_state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -285,19 +285,19 @@ module Naraku
     def stateless? = C.program_stateless(@program)
 
     # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
-    def fast_compile? = CompilerInternal.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
+    def fast_compile? = Internal.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
 
     # The arguments of `new` after the encoding, of the body that the matchings
     # begin by, without the settings.
-    def args = Program.args_of(CompilerInternal.program_t(@program)) # :nodoc:
+    def args = Program.args_of(Internal.program_t(@program)) # :nodoc:
 
     # Whether a matching has upgraded the fast compile.
-    def upgraded? = CompilerInternal.program_t(@program)[:upgraded] # :nodoc:
+    def upgraded? = Internal.program_t(@program)[:upgraded] # :nodoc:
 
     # Upgrades the fast compile to its full compile, by which the matchings go
     # on from then.
     def upgrade # :nodoc:
-      CompilerInternal.program_upgrade(@program, @encoding_cache)
+      Internal.program_upgrade(@program, @encoding_cache)
       self
     end
 
@@ -324,7 +324,7 @@ module Naraku
 
     def full_compile_t
       upgrade
-      CompilerInternal.program_t(@program)
+      Internal.program_t(@program)
     end
 
     def settings

@@ -279,13 +279,13 @@ selects internal operations used by the compiler and tests. Each generated
 `*_bindings.h` is included in its corresponding C file so it can use local
 conversion helpers. The generator registers the methods on two private modules.
 
-- `Naraku::Internal` provides calls that translated Ruby can make through
-  `naraku/internal/compiler_runtime.h`, such as `Internal.peek_table`. Its
-  `@kikyo c_header` declaration lives in [runtime.rb](../lib/naraku/compiler/runtime.rb).
-- `Naraku::CompilerInternal` lets Ruby call compiled passes, including all
-  `@kikyo cext` exports such as `CompilerInternal.code_ranges_normalize`.
-  It also holds Ruby-only adapters such as `search_again`, whose arguments
-  differ from the signature Kikyo infers. It has no `@kikyo c_header` declaration.
+- `Naraku::Internal` wraps internal C operations. Translated Ruby can call
+  the subset available through `naraku/internal/compiler_runtime.h` with
+  signatures supported by Kikyo, such as `Internal.peek_table`. Ruby-only
+  adapters such as `Internal.search_again` can use a different signature.
+- `Naraku::CompilerInternal` exposes compiled passes for comparison with Ruby.
+  It contains the `@kikyo cext` exports and the batch adapters in `COMPILER_CALLS`.
+  It has no `@kikyo c_header` declaration.
 
 For constructors,
 [`Programs`](../rakelib/generators/internal_bindings/programs.rb) uses

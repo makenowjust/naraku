@@ -48,7 +48,7 @@ module Naraku
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
         return Program.new(@enc, @encoding_cache) do
-          C::Program.allocate.tap { CompilerInternal.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
+          C::Program.allocate.tap { Internal.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
@@ -86,11 +86,11 @@ module Naraku
         C::Program.allocate.tap do |program|
           if Pipeline.tree_lowering?(nodes, settings)
             lowering = Pipeline.lower_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings)
-            CompilerInternal.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
+            Internal.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
           else
             ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
             lowering = Pipeline.lower(ir, enc, @encoding_cache, settings)
-            CompilerInternal.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
+            Internal.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
           end
         end
       end
@@ -123,7 +123,7 @@ module Naraku
 
       options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
       Program.new(@enc, @encoding_cache) do
-        C::Program.allocate.tap { CompilerInternal.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
+        C::Program.allocate.tap { Internal.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
       end
     end
 

@@ -107,8 +107,8 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   // `Naraku::C.NAME` calls `nk_NAME` of the public headers, and
   // `Naraku::C::NAME` is the macro or the enumerator `NK_NAME`;
-  // `Naraku::Internal` is the same for `ink_NAME` and `INK_NAME` available to translated Ruby.
-  // `Naraku::CompilerInternal` exposes the compiled passes and Ruby-only adapters.
+  // `Naraku::Internal` is the same for `ink_NAME` and `INK_NAME`.
+  // `Naraku::CompilerInternal` exposes compiled passes for comparison with Ruby.
   //
   // - The arguments are the parameters in their order but the outputs (`out_*`); a `size_t cap` after an output is
   //   its capacity.

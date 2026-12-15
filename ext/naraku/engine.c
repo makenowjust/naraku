@@ -463,7 +463,7 @@ static const ink_program_body_t* program_body_get(VALUE program) {
 static const ink_nfa_t no_nfa = {.num_states = 0};
 static const ink_alphabet_t no_alphabet = {.num_classes = 0};
 
-// The parts of the body as a desc of `CompilerInternal.program_new`, with its keys.
+// The parts of the body as a desc of `Internal.program_new`, with its keys.
 static VALUE body_fields(const ink_program_body_t* prog) {
   VALUE insns = rb_ary_new();
   for (size_t pc = 0; pc < prog->num_insns; pc += ink_insn_units(ink_insn_op(&prog->insns[pc]))) {

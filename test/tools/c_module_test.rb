@@ -158,24 +158,13 @@ class CModuleTest < Minitest::Test
     Dir.chdir(File.expand_path('../..', __dir__)) { Generators::CompilerC.translate(CompilerTranslation::FILES) }
   end
 
-  def test_internal_methods_are_available_to_translated_ruby
-    api = CModuleTest.translation.program.c_api
-    internal.definitions.each_value do |entry|
-      next unless entry.kind == :class_method
-
-      signature = api.function("ink_#{entry.name}")
-      refute_nil signature, entry.name
-      assert_equal signature.inputs.size, entry.arity, entry.name
-    end
-  end
-
   def test_compiler_bindings_are_only_exposed_to_ruby_callers
     translation = CModuleTest.translation
     refute_includes translation.program.c_modules.map(&:name), compiler_internal.name
     exports = translation.cext_exports.map { it.c_name.delete_prefix('ink_') }
     refute_empty exports
     names = compiler_internal.definitions.values.select { it.kind == :class_method }.map(&:name)
-    assert_empty (exports + Generators::InternalBindings::COMPILER_CALLS.keys) - names
+    assert_equal (exports + Generators::InternalBindings::COMPILER_CALLS.keys).sort, names.sort
   end
 
   def self.compiler_calls

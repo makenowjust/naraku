@@ -6,8 +6,8 @@ require_relative 'compiler_c'
 require_relative '../translated_files'
 
 module Generators
-  # Internal mirrors calls available to translated Ruby through compiler_runtime.h.
-  # CompilerInternal is for Ruby callers of the compiled code and custom adapters.
+  # Internal exposes internal C operations. CompilerInternal is reserved for
+  # comparing compiled passes with their Ruby implementations.
   module InternalBindings
     module_function
 
@@ -66,39 +66,41 @@ module Generators
 
     def emit(out, group)
       out.puts "// #{GeneratedFiles.notice(__FILE__)}", ''
-      runtime = {}
-      compiler_only = {}
+      methods = {}
+      exports = {}
       case group
       when 'compiler'
-        direct(out, runtime, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
-        Programs.new(emitter, headers).compiler(out, compiler_only)
-        compiler(out, compiler_only)
+        direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
+        Programs.new(emitter, headers).compiler(out, methods)
+        compiler(out, exports)
       when 'engine'
-        direct(out, runtime, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
+        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
-                                match_state_absence_reads match_state_engines_used])
-        direct(out, compiler_only, %w[program_upgrade search_again])
-        instruction_names(out, compiler_only)
-        Programs.new(emitter, headers).engine(out, compiler_only)
+                                match_state_absence_reads match_state_engines_used program_upgrade search_again])
+        instruction_names(out, methods)
+        Programs.new(emitter, headers).engine(out, methods)
       when 'internal'
-        direct(out, compiler_only, %w[unicode_is_upper_or_titlecase])
-        direct(out, runtime, %w[encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet peek_table])
+        direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
+                                encoding_cache_alphabet peek_table])
       else
         raise ArgumentError, "unknown binding group #{group}"
       end
-      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
-               '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");',
-               '  /* :nodoc: */', '  VALUE mCompilerInternal = rb_define_module_under(mNaraku, "CompilerInternal");', ''
-      if (enums = ENUMS[group])
-        emitter.enum_constants(out, 'mInternal', prefix: 'INK_', only: enums)
+      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");'
+      register(out, 'Internal', methods, ENUMS[group])
+      register(out, 'CompilerInternal', exports) unless exports.empty?
+      out.puts '}'
+    end
+
+    def register(out, name, methods, enums = nil)
+      mod = "m#{name}"
+      out.puts '  /* :nodoc: */', %(  VALUE #{mod} = rb_define_module_under(mNaraku, "#{name}");), ''
+      if enums
+        emitter.enum_constants(out, mod, prefix: 'INK_', only: enums)
         out.puts
       end
-      { 'mInternal' => runtime, 'mCompilerInternal' => compiler_only }.each do |mod, methods|
-        methods.sort.each do |name, arity|
-          out.puts Kikyo::CRuby.registration(mod, name, "c_internal_#{name}", arity)
-        end
+      methods.sort.each do |method, arity|
+        out.puts Kikyo::CRuby.registration(mod, method, "c_internal_#{method}", arity)
       end
-      out.puts '}'
     end
 
     def direct(out, methods, names)
@@ -112,12 +114,11 @@ module Generators
     end
 
     def instruction_names(out, methods)
-      %w[insn_name insn_operand_kind nfa_op_name].each do |name|
+      %w[insn_name insn_operand_kind].each do |name|
         fn = headers.functions.fetch("ink_#{name}")
         arguments = fn.params.map(&:name)
         methods[name] = emitter.function(out, fn.name, wrapper: "c_internal_#{name}", arguments:) do |_, lines|
-          opcode = name == 'nfa_op_name' ? 'NUM2SIZET(op)' : 'opcode_of(op)'
-          lines.line("size_t opcode = #{opcode};")
+          lines.line('size_t opcode = opcode_of(op);')
           args = ['opcode']
           if arguments.include?('i')
             lines.line('size_t index = NUM2SIZET(i);')
