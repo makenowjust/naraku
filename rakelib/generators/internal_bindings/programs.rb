@@ -5,6 +5,13 @@ module Generators
     # The program constructors share an output owner supplied by Ruby.
     # Keep conversions that depend on the representation of the IR in C.
     class Programs < CRuby::Protocols
+      LOWERING_FIELDS = %w[ir repeat_exits num_units num_places prefilter].freeze
+      LOWERING_READERS = {
+        'ink_usize_array_t' => 'usizes_from_ruby', 'ink_lowering_memoization_t' => 'memo_from_ruby',
+        'ink_automaton_nfa_optional_t' => 'nfa_from_ruby', 'ink_automaton_absences_optional_t' => 'absences_from_ruby',
+        'ink_insn_array_t' => '*insns_into_room', 'ink_tree_lowering_parts_t' => 'tree_parts_from_ruby'
+      }.freeze
+
       def initialize(emitter, headers)
         super(headers)
         @emitter = emitter
@@ -23,19 +30,112 @@ module Generators
         bind(out, methods, 'program_t', function: 'ink_program_body')
       end
 
+      def compiler(out, methods)
+        compile_options(out)
+        bind(out, methods, 'program_of')
+        bind(out, methods, 'program_of_lowering', protocol: :lowered)
+        bind(out, methods, 'program_of_tree_lowering', protocol: :lowered)
+      end
+
       private
 
-      def bind(out, methods, name, function: "ink_#{name}")
+      def bind(out, methods, name, function: "ink_#{name}", protocol: name)
         fn = @headers.functions.fetch(function)
         arguments = fn.params.filter_map do |param|
           case param.name
-          when 'prog', 'out' then 'program'
-          when 'source_len', /^out_/ then nil
+          when 'prog', 'out', 'out_prog' then 'program'
+          when 'compiler', 'source_len', /^out_/ then nil
           else param.name
           end
         end
-        methods[name] = @emitter.function(out, function, wrapper: "c_internal_#{name}", arguments:, &method(name))
+        if fn.params.first.name == 'compiler'
+          body = "c_internal_#{name}_body"
+          lines = Kikyo::CCode::Lines.new
+          lines.line("static VALUE #{body}(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {")
+          lines.indented do
+            arguments.each_with_index { |arg, i| lines.line("VALUE #{arg} = args[#{i}];") }
+            send(protocol, fn, lines)
+          end
+          lines.line('}')
+          out.puts lines.to_s, ''
+          callback = lambda do |_, wrapper|
+            wrapper.line("const VALUE values[] = {#{arguments.join(', ')}};")
+            wrapper.line("return run_export(#{body}, values);")
+          end
+        else
+          callback = method(protocol)
+        end
+        methods[name] = @emitter.function(out, function, wrapper: "c_internal_#{name}", arguments:, &callback)
         out.puts
+      end
+
+      def compile_options(out)
+        lines = Kikyo::CCode::Lines.new
+        type = 'ink_compile_options_t'
+        fields = @headers.structs.fetch(type).fields.map(&:name) - ['program_tail_size']
+        optional = %w[match_limits match_options]
+        lines.line('static void compile_options_get(VALUE value, compile_options_t* storage) {')
+        lines.indented do
+          lines.line("VALUE hash = naraku_c_struct(value, #{fields.size});")
+          @emitter.object_input(lines, type, variable: 'options', source: 'hash', field: 'NARAKU_C_FIELD', members: fields - optional)
+          optional.each do |key|
+            lines.line(%(VALUE #{key} = NARAKU_C_FIELD(hash, "#{key}");))
+            lines.line("if (!NIL_P(#{key})) {")
+            lines.indented do
+              lines.line("storage->#{key} = naraku_c_#{key}_get(#{key});")
+              lines.line("options.#{key} = &storage->#{key};")
+            end
+            lines.line('}')
+          end
+          lines.line('storage->options = options;')
+        end
+        lines.line('}')
+        out.puts lines.to_s, ''
+      end
+
+      def compile_inputs(lines)
+        lines.line('compile_options_t storage;')
+        lines.line('compile_options_get(options, &storage);')
+        lines.line('const nk_encoding_t* encoding = naraku_encoding_get(enc);')
+      end
+
+      def program_of(fn, lines)
+        compile_inputs(lines)
+        lines.line('const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);')
+        lines.line('nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);')
+        lines.line('nk_program_t** slot = naraku_internal_program_slot(program);')
+        call(lines, fn, 'err', 'compiler' => 'compiler', 'result' => 'parsed', 'enc' => 'encoding',
+                               'encoding_cache' => 'cache', 'options' => '&storage.options', 'out_prog' => 'slot')
+        lines.line('RB_GC_GUARD(result);')
+        lines.line('RB_GC_GUARD(encoding_cache);')
+        lines.line('check(compiler, err);')
+        lines.line('return Qnil;')
+      end
+
+      def lowered(fn, lines)
+        type = fn.params.find { it.name == 'lowering' }.type.name
+        members = LOWERING_FIELDS + (type == 'ink_tree_lowering_t' ? %w[parts] : %w[memo memo_backward nfa absences insns])
+        compile_inputs(lines)
+        lines.line('VALUE keep = rb_ary_new();')
+        lines.line('ink_ir_t ir = {0};')
+        lines.line('ir_from_ruby(field(lowering, "ir"), keep, &ir);')
+        @emitter.object_input(lines, type, variable: 'data', source: 'lowering', field: 'field', members:) do |key, member, value|
+          if key == 'ir'
+            '&ir'
+          elsif key == 'prefilter'
+            "prefilter_fields_from_ruby(#{value})"
+          elsif (reader = LOWERING_READERS[member.name])
+            "#{reader}(#{value}, keep)"
+          end
+        end
+        lines.line('const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);')
+        lines.line('nk_program_t** slot = naraku_internal_program_slot(program);')
+        call(lines, fn, 'err', 'result' => 'parsed', 'enc' => 'encoding', 'options' => '&storage.options',
+                               'no_backtrack' => 'RTEST(no_backtrack)', 'lowering' => '&data', 'out' => 'slot')
+        lines.line('RB_GC_GUARD(result);')
+        lines.line('RB_GC_GUARD(keep);')
+        lines.line('naraku_c_check_error(err);')
+        lines.line('return Qnil;')
       end
 
       def pattern_new(fn, lines)

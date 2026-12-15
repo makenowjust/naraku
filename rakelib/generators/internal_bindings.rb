@@ -34,9 +34,7 @@ module Generators
     # Handwritten conversions for the compiler's intermediate representations
     # and mutable objects. The compiler checks each callback's Ruby arity.
     CUSTOM = {
-      'compiler' => {
-        'program_of' => 5, 'onepass_program' => 6, 'program_of_lowering' => 6, 'program_of_tree_lowering' => 5
-      },
+      'compiler' => { 'onepass_program' => 6 },
       'engine' => {},
       'internal' => {},
     }.freeze
@@ -56,6 +54,7 @@ module Generators
       @emitter ||= Kikyo::CRuby.new(
         mapping,
         inputs: {
+          'bool' => 'RTEST', '_Bool' => 'RTEST',
           %w[size_t op] => 'opcode_of', 'ink_opcode_t' => 'opcode_from_symbol',
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_encoding_cache_t *' => 'naraku_c_encoding_cache_get',
           'nk_charset_mode_t' => 'naraku_c_charset_mode', 'nk_case_fold_t' => 'naraku_c_case_fold_get',
@@ -80,6 +79,7 @@ module Generators
       case group
       when 'compiler'
         direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
+        Programs.new(emitter, headers).compiler(out, methods)
         exported = compiler(out, methods)
       when 'engine'
         direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa program_upgrade

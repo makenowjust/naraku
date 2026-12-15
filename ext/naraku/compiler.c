@@ -396,11 +396,6 @@ static flat_t flat_of(ink_compiler_t* compiler, ink_arena_t* arena, VALUE result
   return flat;
 }
 
-typedef struct {
-  call_t call;
-  const nk_parse_result_t* result;
-} parsed_call_t;
-
 static VALUE with_parse_result(VALUE result, VALUE (*fn)(const nk_parse_result_t*, VALUE), VALUE arg) {
   VALUE value = fn(naraku_c_parse_result_get(result), arg);
   RB_GC_GUARD(result);
@@ -1477,69 +1472,21 @@ static VALUE prefilter_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(result) / sizeof(result[0])), result);
 }
 
-// The options point to `limits` and `match_options`.
+// The generated options reader keeps the optional records beside their pointers.
 typedef struct {
-  parsed_call_t parsed;
   ink_compile_options_t options;
-  nk_match_limits_t limits;
+  nk_match_limits_t match_limits;
   nk_match_options_t match_options;
-  VALUE program;
-} compile_call_t;
+} compile_options_t;
 
-static void compile_options_get(VALUE value, compile_call_t* call) {
-  VALUE hash = naraku_c_struct(value, 7);
-  call->options = (ink_compile_options_t){
-    .optimize = RTEST(NARAKU_C_FIELD(hash, "optimize")),
-    .fast_compile = RTEST(NARAKU_C_FIELD(hash, "fast_compile")),
-    .max_linear_memo_keys_per_char = NUM2ULL(NARAKU_C_FIELD(hash, "max_linear_memo_keys_per_char")),
-    .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
-    .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),
-  };
-  VALUE limits = NARAKU_C_FIELD(hash, "match_limits");
-  if (!NIL_P(limits)) {
-    call->limits = naraku_c_match_limits_get(limits);
-    call->options.match_limits = &call->limits;
-  }
-  VALUE options = NARAKU_C_FIELD(hash, "match_options");
-  if (!NIL_P(options)) {
-    call->match_options = naraku_c_match_options_get(options);
-    call->options.match_options = &call->match_options;
-  }
-}
-
-static VALUE program_of_body(VALUE arg) {
-  compile_call_t* call = (compile_call_t*)arg;
-  ink_compiler_t* compiler = &call->parsed.call.compiler;
-  const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
-  nk_program_t* prog;
-  check(
-    compiler,
-    ink_program_of(compiler, call->parsed.result, enc, call->parsed.call.encoding_cache, &call->options, &prog)
-  );
-  naraku_internal_program_set(call->program, prog);
-  return Qnil;
-}
-
-static VALUE program_of_parsed(const nk_parse_result_t* result, VALUE arg) {
-  compile_call_t* call = (compile_call_t*)arg;
-  call->parsed.result = result;
-  return with_compiler(program_of_body, &call->parsed.call);
-}
-
-static VALUE
-c_internal_program_of(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE options, VALUE program) {
-  compile_call_t call = {
-    .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}},
-    .program = program
-  };
-  compile_options_get(options, &call);
-  return with_parse_result(result, program_of_parsed, (VALUE)&call);
-}
+static void compile_options_get(VALUE value, compile_options_t* storage);
 
 typedef struct {
-  compile_call_t compile;
+  compile_options_t compile;
+  VALUE enc;
   VALUE parts;
   VALUE walked;
+  VALUE program;
 } onepass_call_t;
 
 static VALUE field(VALUE value, const char* name) {
@@ -1589,7 +1536,7 @@ static void u32s_from_ruby(VALUE ary, uint32_t* out) {
 
 static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) {
   onepass_call_t* call = (onepass_call_t*)arg;
-  const nk_encoding_t* enc = naraku_encoding_get(call->compile.parsed.call.args[0]);
+  const nk_encoding_t* enc = naraku_encoding_get(call->enc);
   VALUE insns_ary = field(call->parts, "insns");
   VALUE strs_ary = field(call->parts, "strs");
   VALUE bytes_ary = field(call->parts, "bytes");
@@ -1665,7 +1612,7 @@ static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) 
   ALLOCV_END(set_ends_store);
   ALLOCV_END(peeks_store);
   naraku_c_check_error(err);
-  naraku_internal_program_set(call->compile.program, prog);
+  naraku_internal_program_set(call->program, prog);
   return Qnil;
 }
 
@@ -1679,7 +1626,8 @@ static VALUE c_internal_onepass_program(
   VALUE program
 ) {
   onepass_call_t call = {
-    .compile = {.parsed = {.call = {.args = {enc}}}, .program = program},
+    .enc = enc,
+    .program = program,
     .parts = parts,
     .walked = walked,
   };
@@ -1991,89 +1939,6 @@ static ink_tree_lowering_parts_t tree_parts_from_ruby(VALUE parts, VALUE keep) {
     .set_ends = set_ends,
     .set_shared = set_shared,
   };
-}
-
-typedef struct {
-  compile_call_t compile;
-  VALUE lowering;
-  bool tree;
-  bool no_backtrack;
-} lowered_call_t;
-
-static VALUE lowered_program_parsed(const nk_parse_result_t* result, VALUE arg) {
-  lowered_call_t* call = (lowered_call_t*)arg;
-  const nk_encoding_t* enc = naraku_encoding_get(call->compile.parsed.call.args[0]);
-  VALUE keep = rb_ary_new();
-  VALUE lowering = call->lowering;
-  ink_ir_t ir = {0};
-  ir_from_ruby(field(lowering, "ir"), keep, &ir);
-  ink_usize_array_t repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep);
-  size_t num_units = NUM2SIZET(field(lowering, "num_units"));
-  size_t num_places = NUM2SIZET(field(lowering, "num_places"));
-  ink_prefilter_fields_t prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter"));
-  nk_program_t* prog;
-  const ink_compile_options_t* options = &call->compile.options;
-  nk_error_t err;
-  if (call->tree) {
-    ink_tree_lowering_t tree = {
-      .ir = &ir,
-      .num_units = num_units,
-      .repeat_exits = repeat_exits,
-      .num_places = num_places,
-      .prefilter = prefilter,
-      .parts = tree_parts_from_ruby(field(lowering, "parts"), keep),
-    };
-    err = ink_program_of_tree_lowering(result, enc, options, &tree, &prog);
-  } else {
-    ink_lowering_t ir_lowering = {
-      .ir = &ir,
-      .repeat_exits = repeat_exits,
-      .num_units = num_units,
-      .num_places = num_places,
-      .memo = memo_from_ruby(field(lowering, "memo"), keep),
-      .memo_backward = RTEST(field(lowering, "memo_backward")),
-      .prefilter = prefilter,
-      .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
-      .absences = absences_from_ruby(field(lowering, "absences"), keep),
-      .insns = *insns_into_room(field(lowering, "insns"), keep),
-    };
-    err = ink_program_of_lowering(result, enc, options, call->no_backtrack, &ir_lowering, &prog);
-  }
-  RB_GC_GUARD(keep);
-  naraku_c_check_error(err);
-  naraku_internal_program_set(call->compile.program, prog);
-  return Qnil;
-}
-
-static VALUE
-lowered_program(VALUE result, VALUE enc, VALUE options, bool no_backtrack, bool tree, VALUE lowering, VALUE program) {
-  lowered_call_t call = {
-    .compile = {.parsed = {.call = {.args = {enc}}}, .program = program},
-    .lowering = lowering,
-    .tree = tree,
-    .no_backtrack = no_backtrack,
-  };
-  compile_options_get(options, &call.compile);
-  return with_parse_result(result, lowered_program_parsed, (VALUE)&call);
-}
-
-// `lowering` is a `Lowering` that has written its parts.
-static VALUE c_internal_program_of_lowering(
-  VALUE self,
-  VALUE result,
-  VALUE enc,
-  VALUE options,
-  VALUE no_backtrack,
-  VALUE lowering,
-  VALUE program
-) {
-  return lowered_program(result, enc, options, RTEST(no_backtrack), false, lowering, program);
-}
-
-// `lowering` is a `TreeLowering` that has written its parts.
-static VALUE
-c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE options, VALUE lowering, VALUE program) {
-  return lowered_program(result, enc, options, false, true, lowering, program);
 }
 
 #include "compiler_bindings.h"

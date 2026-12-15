@@ -369,6 +369,13 @@ class KikyoProjectTest < Minitest::Test
       assert api.headers.opaque?('demo_state_t')
       assert_empty Kikyo::CRuby.new(api).objects
       refute api.headers.opaque?('demo_point_t')
+      emitter = Kikyo::CRuby.new(api)
+      lines = Kikyo::CCode::Lines.new
+      emitter.object_input(lines, 'demo_point_t', variable: 'pt', source: 'obj', field: 'get', members: ['x'])
+      assert_includes lines.to_s, '.x = NUM2UINT(get(obj, "x")),'
+      assert_raises(KeyError) do
+        emitter.object_input(lines, 'demo_point_t', variable: 'pt', source: 'obj', field: 'get', members: ['z'])
+      end
       assert_equal 'DEMO_SIZE', api.function('demo_read').outputs.first.fixed
       assert_equal ['C only'], api.headers.annotations('demo_reset')['skip']
       assert_raises(Kikyo::CApi::Unsupported) { Kikyo::CRuby.new(api).function(StringIO.new, 'demo_reset', wrapper: 'reset') }

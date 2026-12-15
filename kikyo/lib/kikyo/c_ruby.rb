@@ -72,17 +72,39 @@ module Kikyo
       out.write(lines.to_s)
     end
 
-    def record_input(out, name, prefix:, check:, field:)
-      fields = @mapping.headers.structs.fetch(name).fields
-      out.puts "#{name} #{prefix}_get(VALUE value) {", "  VALUE hash = #{check}(value, #{fields.size});", "  #{name} result = {"
-      fields.each do |member|
-        type = member.type
-        read = @inputs[type.text] || ("(#{type.name})NUM2INT" if !type.pointer? && @mapping.headers.enum(type.name))
-        raise CApi::Unsupported, "no input conversion for #{name}.#{member.name}" unless read
+    # Read a projection of a Ruby object. The host supplies conversions for
+    # fields that need temporary storage. Omitted C fields are zero-initialized.
+    def object_input(lines, name, variable:, source:, field:, members:)
+      fields = @mapping.headers.structs.fetch(name).fields.to_h { [it.name, it.type] }
+      lines.line("#{name} #{variable} = {")
+      lines.indented do
+        members.each do |key|
+          type = fields.fetch(key)
+          value = %(#{field}(#{source}, "#{key}"))
+          expression = block_given? ? yield(key, type, value) : nil
+          unless expression
+            reader = @inputs[type.text] || ("(#{type.name})NUM2INT" if !type.pointer? && @mapping.headers.enum(type.name))
+            raise CApi::Unsupported, "no input conversion for #{name}.#{key}" unless reader
 
-        out.puts %(    .#{member.name} = #{read}(#{field}(hash, "#{member.name}")),)
+            expression = "#{reader}(#{value})"
+          end
+          lines.line(".#{key} = #{expression},")
+        end
       end
-      out.puts '  };', '  return result;', '}', ''
+      lines.line('};')
+    end
+
+    def record_input(out, name, prefix:, check:, field:)
+      members = @mapping.headers.structs.fetch(name).fields.map(&:name)
+      lines = CCode::Lines.new
+      lines.line("#{name} #{prefix}_get(VALUE value) {")
+      lines.indented do
+        lines.line("VALUE hash = #{check}(value, #{members.size});")
+        object_input(lines, name, variable: 'result', source: 'hash', field:, members:)
+        lines.line('return result;')
+      end
+      lines.line('}')
+      out.puts lines.to_s, ''
     end
 
     # The host validates the Hash and reads required fields. No pointer ownership is inferred.

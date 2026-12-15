@@ -66,6 +66,114 @@ static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) 
   return converted;
 }
 
+static void compile_options_get(VALUE value, compile_options_t* storage) {
+  VALUE hash = naraku_c_struct(value, 7);
+  ink_compile_options_t options = {
+    .optimize = RTEST(NARAKU_C_FIELD(hash, "optimize")),
+    .fast_compile = RTEST(NARAKU_C_FIELD(hash, "fast_compile")),
+    .max_linear_memo_keys_per_char = NUM2ULL(NARAKU_C_FIELD(hash, "max_linear_memo_keys_per_char")),
+    .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
+    .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),
+  };
+  VALUE match_limits = NARAKU_C_FIELD(hash, "match_limits");
+  if (!NIL_P(match_limits)) {
+    storage->match_limits = naraku_c_match_limits_get(match_limits);
+    options.match_limits = &storage->match_limits;
+  }
+  VALUE match_options = NARAKU_C_FIELD(hash, "match_options");
+  if (!NIL_P(match_options)) {
+    storage->match_options = naraku_c_match_options_get(match_options);
+    options.match_options = &storage->match_options;
+  }
+  storage->options = options;
+}
+
+static VALUE c_internal_program_of_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
+  VALUE result = args[0];
+  VALUE enc = args[1];
+  VALUE encoding_cache = args[2];
+  VALUE options = args[3];
+  VALUE program = args[4];
+  compile_options_t storage;
+  compile_options_get(options, &storage);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  nk_program_t** slot = naraku_internal_program_slot(program);
+  nk_error_t err = ink_program_of(compiler, parsed, encoding, cache, &storage.options, slot);
+  RB_GC_GUARD(result);
+  RB_GC_GUARD(encoding_cache);
+  check(compiler, err);
+  return Qnil;
+}
+
+static VALUE
+c_internal_program_of(VALUE self, VALUE result, VALUE enc, VALUE encoding_cache, VALUE options, VALUE program) {
+  const VALUE values[] = {result, enc, encoding_cache, options, program};
+  return run_export(c_internal_program_of_body, values);
+}
+
+static VALUE c_internal_program_of_lowering(
+  VALUE self,
+  VALUE result,
+  VALUE enc,
+  VALUE options,
+  VALUE no_backtrack,
+  VALUE lowering,
+  VALUE program
+) {
+  compile_options_t storage;
+  compile_options_get(options, &storage);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  VALUE keep = rb_ary_new();
+  ink_ir_t ir = {0};
+  ir_from_ruby(field(lowering, "ir"), keep, &ir);
+  ink_lowering_t data = {
+    .ir = &ir,
+    .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
+    .num_units = NUM2SIZET(field(lowering, "num_units")),
+    .num_places = NUM2SIZET(field(lowering, "num_places")),
+    .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
+    .memo = memo_from_ruby(field(lowering, "memo"), keep),
+    .memo_backward = RTEST(field(lowering, "memo_backward")),
+    .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
+    .absences = absences_from_ruby(field(lowering, "absences"), keep),
+    .insns = *insns_into_room(field(lowering, "insns"), keep),
+  };
+  const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
+  nk_program_t** slot = naraku_internal_program_slot(program);
+  nk_error_t err = ink_program_of_lowering(parsed, encoding, &storage.options, RTEST(no_backtrack), &data, slot);
+  RB_GC_GUARD(result);
+  RB_GC_GUARD(keep);
+  naraku_c_check_error(err);
+  return Qnil;
+}
+
+static VALUE
+c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE options, VALUE lowering, VALUE program) {
+  compile_options_t storage;
+  compile_options_get(options, &storage);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  VALUE keep = rb_ary_new();
+  ink_ir_t ir = {0};
+  ir_from_ruby(field(lowering, "ir"), keep, &ir);
+  ink_tree_lowering_t data = {
+    .ir = &ir,
+    .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
+    .num_units = NUM2SIZET(field(lowering, "num_units")),
+    .num_places = NUM2SIZET(field(lowering, "num_places")),
+    .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
+    .parts = tree_parts_from_ruby(field(lowering, "parts"), keep),
+  };
+  const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
+  nk_program_t** slot = naraku_internal_program_slot(program);
+  nk_error_t err = ink_program_of_tree_lowering(parsed, encoding, &storage.options, &data, slot);
+  RB_GC_GUARD(result);
+  RB_GC_GUARD(keep);
+  naraku_c_check_error(err);
+  return Qnil;
+}
+
 static VALUE c_internal_code_ranges_normalize_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
   ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
   ink_range_array_t* output = ink_code_ranges_normalize(compiler, arena, input0);
