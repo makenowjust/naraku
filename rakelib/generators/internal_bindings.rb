@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'cruby'
+require_relative 'internal_bindings/programs'
 require_relative 'compiler_c'
 require_relative '../translated_files'
 
@@ -36,9 +37,7 @@ module Generators
       'compiler' => {
         'program_of' => 5, 'onepass_program' => 6, 'program_of_lowering' => 6, 'program_of_tree_lowering' => 5
       },
-      'engine' => {
-        'pattern_new' => 4, 'program_new' => 3, 'program_t' => 1
-      },
+      'engine' => {},
       'internal' => {},
     }.freeze
 
@@ -87,6 +86,7 @@ module Generators
                                 match_state_set_memo_mode match_state_set_engine match_state_memo_visits
                                 match_state_absence_reads match_state_engines_used search_again])
         instruction_names(out, methods)
+        Programs.new(emitter, headers).engine(out, methods)
       when 'internal'
         direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
                                 encoding_cache_alphabet peek_table])

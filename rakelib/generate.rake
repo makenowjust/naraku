@@ -81,6 +81,7 @@ module GeneratedRules
         ["ext/naraku/#{name}_bindings.h", {
           generator: g::InternalBindings.method(:emit), args: [name],
           inputs: [*kikyo, 'include/naraku/internal/compiler.h', 'rakelib/generators/cruby.rb',
+                   *ruby_files('rakelib/generators/internal_bindings/*.rb'),
                    *(name == 'compiler' ? [*translated, 'rakelib/generators/compiler_c.rb', 'rakelib/translated_files.rb'] : [])], group: 'cruby'
         }]
       end,

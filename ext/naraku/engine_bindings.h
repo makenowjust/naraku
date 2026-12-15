@@ -134,6 +134,89 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
   return name != NULL ? rb_str_new_cstr(name) : Qnil;
 }
 
+ink_prefilter_t prefilter_get(VALUE value) {
+  VALUE hash = naraku_c_struct(value, 11);
+  ink_prefilter_t result = {
+    .kind = (ink_prefilter_kind_t)u32_of(NARAKU_C_FIELD(hash, "kind")),
+    .str = u32_of(NARAKU_C_FIELD(hash, "str")),
+    .offset = u32_of(NARAKU_C_FIELD(hash, "offset")),
+    .offset2 = u32_of(NARAKU_C_FIELD(hash, "offset2")),
+    .min_distance = u32_of(NARAKU_C_FIELD(hash, "min_distance")),
+    .max_distance = u32_of(NARAKU_C_FIELD(hash, "max_distance")),
+    .flags = (ink_prefilter_flag_t)u32_of(NARAKU_C_FIELD(hash, "flags")),
+    .head = u32_of(NARAKU_C_FIELD(hash, "head")),
+    .min_len = u32_of(NARAKU_C_FIELD(hash, "min_len")),
+    .max_to_end = u32_of(NARAKU_C_FIELD(hash, "max_to_end")),
+    .max_reach = u32_of(NARAKU_C_FIELD(hash, "max_reach")),
+  };
+  return result;
+}
+
+VALUE prefilter_new(const ink_prefilter_t* value) {
+  VALUE hash = rb_hash_new();
+  rb_hash_aset(hash, ID2SYM(rb_intern("kind")), INT2NUM(value->kind));
+  rb_hash_aset(hash, ID2SYM(rb_intern("str")), UINT2NUM(value->str));
+  rb_hash_aset(hash, ID2SYM(rb_intern("offset")), UINT2NUM(value->offset));
+  rb_hash_aset(hash, ID2SYM(rb_intern("offset2")), UINT2NUM(value->offset2));
+  rb_hash_aset(hash, ID2SYM(rb_intern("min_distance")), UINT2NUM(value->min_distance));
+  rb_hash_aset(hash, ID2SYM(rb_intern("max_distance")), UINT2NUM(value->max_distance));
+  rb_hash_aset(hash, ID2SYM(rb_intern("flags")), INT2NUM(value->flags));
+  rb_hash_aset(hash, ID2SYM(rb_intern("head")), UINT2NUM(value->head));
+  rb_hash_aset(hash, ID2SYM(rb_intern("min_len")), UINT2NUM(value->min_len));
+  rb_hash_aset(hash, ID2SYM(rb_intern("max_to_end")), UINT2NUM(value->max_to_end));
+  rb_hash_aset(hash, ID2SYM(rb_intern("max_reach")), UINT2NUM(value->max_reach));
+  return hash;
+}
+
+static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
+  StringValue(source);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_pattern_options_t opts = naraku_c_pattern_options_get(options);
+  VALUE pattern = naraku_c_pattern_new_owner();
+  VALUE program = naraku_c_program_new_owner();
+  nk_parser_error_t error = {0};
+  nk_parse_result_t* parsed = NULL;
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  nk_error_t err = ink_pattern_new(
+    NARAKU_BYTES_PTR(source),
+    NARAKU_BYTES_LEN(source),
+    encoding,
+    opts,
+    cache,
+    &error,
+    naraku_c_pattern_slot(pattern),
+    naraku_c_program_slot(program),
+    &parsed
+  );
+  VALUE result = pattern_result(err, &error, parsed, pattern, program);
+  RB_GC_GUARD(source);
+  RB_GC_GUARD(encoding_cache);
+  return result;
+}
+
+static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE program) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  naraku_internal_program_slot(program);
+  VALUE keep = rb_ary_new();
+  nk_pattern_limits_t pattern_limits;
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  ink_program_desc_t d = program_desc_get(desc, keep, &pattern_limits, &limits, &options);
+  nk_error_t err = ink_program_new(encoding, &d, naraku_internal_program_slot(program));
+  RB_GC_GUARD(keep);
+  naraku_c_check_error(err);
+  return Qnil;
+}
+
+static VALUE c_internal_program_t(VALUE self, VALUE program) {
+  const nk_program_t* prog = naraku_c_program_get(program);
+  const ink_program_body_t* body = ink_program_body(prog);
+  VALUE h = body_fields(body);
+  SET(h, "upgraded", NK_RBOOL(prog->full_compile_ops != NULL && !body->fast_compile));
+  RB_GC_GUARD(program);
+  return h;
+}
+
 static void register_engine_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */

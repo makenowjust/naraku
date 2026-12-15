@@ -86,7 +86,7 @@ module Kikyo
     end
 
     # The host validates the Hash and reads required fields. No pointer ownership is inferred.
-    def record(out, name, prefix:, check:, field:)
+    def record(out, name, prefix:, check:, field:, frozen: true)
       record = @mapping.named_type(name)
       raise CApi::Unsupported, "#{name}: expected a complete struct" unless record.is_a?(Types::Record)
 
@@ -98,7 +98,7 @@ module Kikyo
       end
       out.puts "VALUE #{prefix}_new(const #{name}* value) {", '  VALUE hash = rb_hash_new();'
       fields.each { |key, put| out.puts %(  rb_hash_aset(hash, ID2SYM(rb_intern("#{key}")), #{put}(value->#{key}));) }
-      out.puts '  return rb_obj_freeze(hash);', '}'
+      out.puts frozen ? '  return rb_obj_freeze(hash);' : '  return hash;', '}'
       fields
     end
   end

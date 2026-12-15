@@ -13,6 +13,14 @@
 
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
+nk_program_t** naraku_internal_program_slot(VALUE program) {
+  nk_program_t** slot = naraku_c_program_slot(program);
+  if (*slot != NULL) {
+    rb_raise(rb_eArgError, "the program is already made");
+  }
+  return slot;
+}
+
 void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
   nk_program_t** slot = naraku_c_program_slot(program);
   if (*slot != NULL) {
@@ -149,67 +157,25 @@ static VALUE free_pattern_parse_result(VALUE arg) {
   return Qnil;
 }
 
-typedef struct {
-  const uint8_t* bytes;
-  size_t len;
-  const nk_encoding_t* enc;
-  nk_pattern_options_t options;
-  nk_encoding_cache_t* cache;
-  VALUE obj;
-  nk_pattern_t** pattern;
-  VALUE program;
-  nk_parser_error_t error;
-} pattern_args_t;
-
-// The objects are made before the pattern, so that no error leaks it.
-static void
-pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encoding_cache_t* encoding_cache) {
-  a->enc = naraku_encoding_get(enc);
-  a->options = naraku_c_pattern_options_get(options);
-  a->cache = encoding_cache;
-  a->obj = naraku_c_pattern_new_owner();
-  a->pattern = naraku_c_pattern_slot(a->obj);
-  a->program = naraku_c_program_new_owner();
-  a->bytes = NARAKU_BYTES_PTR(source);
-  a->len = NARAKU_BYTES_LEN(source);
-}
-
-static nk_program_t** pattern_onepass_program(pattern_args_t* a) {
-  return naraku_c_program_slot(a->program);
-}
-
-// `[error, pattern, program]`, with `nil` for the program if the onepass compile does not take the pattern.
-static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
-  VALUE result = made_or_error(err, &a->error, a->obj);
-  rb_ary_push(result, *pattern_onepass_program(a) != NULL ? a->program : Qnil);
-  return result;
-}
-
-static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
-  StringValue(source);
-  pattern_args_t a;
-  pattern_args(&a, source, enc, options, naraku_c_encoding_cache_get(encoding_cache));
-  nk_parse_result_t* parsed = NULL;
-  nk_error_t err = ink_pattern_new(
-    a.bytes,
-    a.len,
-    a.enc,
-    a.options,
-    a.cache,
-    &a.error,
-    a.pattern,
-    pattern_onepass_program(&a),
-    &parsed
-  );
-  RB_GC_GUARD(source);
-  if (a.error.error != NK_SUCCESS) {
-    pattern_error_data_t failure = {.result = parsed, .error = a.error};
+// A parse error carries details from the temporary parse result. It must
+// be freed even if building the Ruby error raises.
+static VALUE pattern_result(
+  nk_error_t err,
+  const nk_parser_error_t* error,
+  nk_parse_result_t* parsed,
+  VALUE pattern,
+  VALUE program
+) {
+  if (error->error != NK_SUCCESS) {
+    pattern_error_data_t failure = {.result = parsed, .error = *error};
     VALUE result = rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parse_result, (VALUE)parsed);
     rb_ary_push(result, Qnil);
     return result;
   }
   nk_parse_result_free(parsed);
-  return pattern_result(&a, err);
+  VALUE result = made_or_error(err, error, pattern);
+  rb_ary_push(result, *naraku_c_program_slot(program) != NULL ? program : Qnil);
+  return result;
 }
 
 size_t naraku_c_pattern_capture_slots(const nk_pattern_t* pattern) {
@@ -320,35 +286,8 @@ static VALUE alphabet_new(const ink_alphabet_t* alphabet) {
   return h;
 }
 
-#define PREFILTER_FIELDS(X) \
-  X(str)                    \
-  X(offset)                 \
-  X(offset2)                \
-  X(min_distance)           \
-  X(max_distance)           \
-  X(flags)                  \
-  X(head)                   \
-  X(min_len)                \
-  X(max_to_end)             \
-  X(max_reach)
-
-static ink_prefilter_t prefilter_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 11);
-  ink_prefilter_t prefilter = {.kind = (ink_prefilter_kind_t)u32_of(NARAKU_C_FIELD(hash, "kind"))};
-#define GET_FIELD(name) prefilter.name = u32_of(NARAKU_C_FIELD(hash, #name));
-  PREFILTER_FIELDS(GET_FIELD)
-#undef GET_FIELD
-  return prefilter;
-}
-
-static VALUE prefilter_new(const ink_prefilter_t* prefilter) {
-  VALUE h = rb_hash_new();
-  SET(h, "kind", UINT2NUM(prefilter->kind));
-#define PUT_FIELD(name) SET(h, #name, UINT2NUM(prefilter->name));
-  PREFILTER_FIELDS(PUT_FIELD)
-#undef PUT_FIELD
-  return h;
-}
+static ink_prefilter_t prefilter_get(VALUE value);
+static VALUE prefilter_new(const ink_prefilter_t* value);
 
 // `keep` keeps the Strings of the description alive.
 static ink_program_desc_t program_desc_get(
@@ -525,29 +464,6 @@ static ink_program_desc_t program_desc_get(
 // The programs
 // ----------------------------------------------------------------------------
 
-/*
- * `desc` is a Hash of the fields of an `ink_program_desc_t`, its arrays of structs in rows
- * (`nil` for `INK_REPEAT_INFINITE`, `INK_NO_MEMO` or `NULL`).
- */
-static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE program) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_program_t** slot = naraku_c_program_slot(program);
-  if (*slot != NULL) {
-    rb_raise(rb_eArgError, "the program is already made");
-  }
-  VALUE keep = rb_ary_new();
-  nk_pattern_limits_t pattern_limits;
-  nk_match_limits_t limits;
-  nk_match_options_t options;
-  ink_program_desc_t d = program_desc_get(desc, keep, &pattern_limits, &limits, &options);
-  nk_program_t* prog = NULL;
-  nk_error_t err = ink_program_new(encoding, &d, &prog);
-  RB_GC_GUARD(keep);
-  naraku_c_check_error(err);
-  *slot = prog;
-  return Qnil;
-}
-
 // Those of the body of the full compile once the program is upgraded.
 static const ink_program_body_t* program_body_get(VALUE program) {
   return ink_program_body(naraku_c_program_get(program));
@@ -649,16 +565,6 @@ static VALUE body_fields(const ink_program_body_t* prog) {
   SET(h, "memo_all_keys", SIZET2NUM(prog->memo_all_keys));
   SET(h, "memo_countdown_keys", SIZET2NUM(prog->memo_countdown_keys));
   SET(h, "fast_compile", NK_RBOOL(prog->fast_compile));
-  return h;
-}
-
-// Those of the body that the matchings use now.
-static VALUE c_internal_program_t(VALUE self, VALUE program) {
-  const nk_program_t* prog = naraku_c_program_get(program);
-  const ink_program_body_t* body = ink_program_body(prog);
-  VALUE h = body_fields(body);
-  SET(h, "upgraded", NK_RBOOL(prog->full_compile_ops != NULL && !body->fast_compile));
-  RB_GC_GUARD(program);
   return h;
 }
 

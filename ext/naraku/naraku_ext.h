@@ -208,6 +208,9 @@ VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_p
 
 // ---- `Naraku::Internal`: what its files share.
 
+// Return the writable slot of an allocated but uninitialized Program.
+nk_program_t** naraku_internal_program_slot(VALUE program);
+
 // `program`, an allocated `Naraku::C::Program`, takes `prog`, and frees it if
 // this raises.
 void naraku_internal_program_set(VALUE program, nk_program_t* prog);
