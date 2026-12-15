@@ -140,7 +140,8 @@ static inline size_t ink_needle_after(
   if (cur->needle_from == SIZE_MAX || from < cur->needle_from || from > cur->needle_at) {
     cur->needle_from = from;
     cur->needle_at = ink_needle_find(prog, cur, str, len, from);
-    cur->needle_limit = cur->needle_at == SIZE_MAX ? 0 : cur->needle_at - prog->prefilter.min_distance;
+    size_t limit = cur->needle_at == SIZE_MAX ? 0 : cur->needle_at - prog->prefilter.min_distance;
+    cur->needle_limit = limit < cur->last ? limit : cur->last;
   }
   return cur->needle_at;
 }
@@ -529,6 +530,7 @@ static inline size_t ink_prefilter_next_try(
 static inline bool ink_prefilter_begin(
   const ink_program_body_t* prog,
   size_t len,
+  size_t last_start,
   ink_interrupt_point_t* interrupt_point,
   ink_prefilter_cursor_t* cur
 ) {
@@ -539,11 +541,11 @@ static inline bool ink_prefilter_begin(
   if (len < pf->min_len) {
     return false;
   }
-  cur->last = len - pf->min_len;
+  cur->last = len - pf->min_len < last_start ? len - pf->min_len : last_start;
   cur->low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
   cur->needle_from = SIZE_MAX;
   cur->needle_at = SIZE_MAX;
-  cur->needle_limit = SIZE_MAX;
+  cur->needle_limit = cur->last;
   return true;
 }
 

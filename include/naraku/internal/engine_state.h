@@ -257,6 +257,7 @@ nk_error_t ink_vm_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool again,
   nk_match_t* match,

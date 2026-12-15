@@ -95,6 +95,7 @@ nk_error_t ink_pike_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool anchored,
   nk_match_t* match,
@@ -218,6 +219,7 @@ nk_error_t ink_dfa_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool anchored,
   bool exists,
@@ -250,6 +252,7 @@ nk_error_t ink_dfa_last_begin(
   ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,
   size_t len,
+  size_t bound,
   size_t limit,
   size_t* found,
   ink_dfa_result_t* result

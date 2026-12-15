@@ -2459,6 +2459,7 @@ static nk_error_t search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool again,
   nk_match_t* match,
@@ -2473,7 +2474,7 @@ static nk_error_t search(
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {
+  if (ink_prefilter_begin(prog, len, last_start, &state->interrupt_point, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
               ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
               : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
@@ -2540,6 +2541,7 @@ nk_error_t ink_vm_search(
   const uint8_t* str,
   size_t len,
   size_t start,
+  size_t last_start,
   size_t begin_of_matching,
   bool again,
   nk_match_t* match,
@@ -2547,7 +2549,7 @@ nk_error_t ink_vm_search(
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = search(prog, state, cache, str, len, start, begin_of_matching, again, match, matched);
+  nk_error_t err = search(prog, state, cache, str, len, start, last_start, begin_of_matching, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }

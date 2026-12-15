@@ -394,6 +394,26 @@ result is undefined from another position), for the first match with `\G` at
 what it needs into `encoding_cache`, or if that is NULL, into a cache of its
 own that it frees.
 
+## `nk_search_in_span`
+
+```c
+nk_error_t nk_search_in_span(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* out_matched
+);
+```
+
+Searches as `nk_search` does, but tries only the positions from `start` to
+`last_start`; the matches read the string beyond them as they need.
+
 ## `nk_search_exists`
 
 ```c
@@ -454,6 +474,27 @@ Searches backward from `start` for the first match, as `String#rindex` does,
 trying the boundaries of the characters from the last one not after `start`,
 with `\G` at `start`. It builds what it needs into `encoding_cache`, which may
 be NULL, as `nk_search` does.
+
+## `nk_search_backward_in_span`
+
+```c
+nk_error_t nk_search_backward_in_span(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* out_matched
+);
+```
+
+Searches backward as `nk_search_backward` does, but tries only the positions
+from `start` down to `last_start`; the matches read the string beyond them as
+they need.
 
 ## `nk_match_at`
 
