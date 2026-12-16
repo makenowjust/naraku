@@ -23,22 +23,12 @@ module Optcarrot
       def [](bank) = @banks[bank.id]
     end
 
-    # @kikyo fields: address tiles shift
-    class Attribute
-      # @rbs @address: u32
-      # @rbs @tiles: Array[tile]
-      # @rbs @shift: u32
-    end
-
     class AttributeTable
       # @rbs @indices: Array[u16]
-      # @rbs @entries: Array[Attribute]
+      # @rbs @entries: Array[attribute]
 
-      #: (u32 index) -> attribute_row
-      def [](index)
-        entry = @entries[@indices[index]]
-        [entry[0], entry[1], entry[2]]
-      end
+      #: (u32 index) -> attribute
+      def [](index) = @entries[@indices[index]]
     end
   end
 end

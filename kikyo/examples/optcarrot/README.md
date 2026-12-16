@@ -113,23 +113,25 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.65 |
-| CRuby extension | 2923.98 |
-| Standalone | 2856.24 |
+| Upstream Ruby | 48.69 |
+| CRuby extension | 2877.24 |
+| Standalone | 2868.07 |
 
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
 sources to Kikyo with `only_signatures`. Pixels and audio samples use
-`BoundedArray[i32]`. The sparse sprite map uses `BoundedArray[Sprite?]`
+`BoundedArray[i32]`. The sparse sprite map uses `BoundedArray[sprite?]`
 so cleared slots read as `nil`. Each machine supplies its own storage and
-checks the arrays for overflow after each frame. Handwritten support covers
-[mutable sprite records](lib/support/ports.rb), [bank and cache adapters](lib/support/background.rb) and
-[driver bindings](lib/support/drivers.rb). The sprite map and its preallocated
-buffer share mutable triples, so writes through a local must update the same
-record. The background adapters preserve nametable aliases and resolve compact
-indices into shared cache entries. The driver bindings connect the upstream
-tick methods to the host and its FPS history.
+checks the arrays for overflow after each frame. The [external signatures](sig/optcarrot.rbs)
+mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
+written through a local is visible through the sprite map. Background
+updates and lookups share the same attribute rows.
+
+Handwritten support covers [bank and cache adapters](lib/support/background.rb)
+and [driver bindings](lib/support/drivers.rb). The adapters preserve nametable
+aliases and resolve compact indices into shared cache entries. The driver
+bindings connect the upstream tick methods to the host and its FPS history.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step controls device order, frame

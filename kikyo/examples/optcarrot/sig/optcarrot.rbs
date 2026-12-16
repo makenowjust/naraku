@@ -345,15 +345,19 @@ module Optcarrot
     @bg_pixels: Array[u8]
     %a{kikyo:static}
     SP_PIXEL_POSITIONS: Array[Array[u8]]
-    @sp_map: BoundedArray[Sprite?]
-    @sp_map_buffer: Array[Sprite]
+    %a{kikyo:reference}
+    %a{kikyo:fields behind zero color}
+    type sprite = [bool, bool, u8]
+    @sp_map: BoundedArray[sprite?]
+    @sp_map_buffer: Array[sprite]
     @hclk: u32
+    %a{kikyo:reference}
     %a{kikyo:fields address tiles shift}
-    type attribute_row = [u32, Array[tile], u32]
+    type attribute = [u32, Array[tile], u32]
     %a{kikyo:fields index fixed}
     type name_update = [u16, u16]
     %a{kikyo:fields names attributes}
-    type updates = [Array[name_update]?, Array[Attribute]?]
+    type updates = [Array[name_update]?, Array[attribute]?]
     @nmt_ref: Array[Bank]
     @lut_update: UpdateTable
     @name_lut: Array[u16]

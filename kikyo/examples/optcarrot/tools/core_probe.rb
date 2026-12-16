@@ -106,10 +106,10 @@ class CoreProbe
         }
         fwrite(ppu->name_lut->items, sizeof(uint16_t), 65536, stdout);
         for (int i = 0; i < 32768; ++i) {
-          oc_ppu_attribute_row_t row = oc_ppu_attribute_table_at(ppu->attr_lut, i);
+          oc_ppu_attribute_t *row = oc_ppu_attribute_table_at(ppu->attr_lut, i);
           uint16_t palette = 0;
-          while (palette < 4 && row.tiles != OC_PPU_TILE_LUT->items[palette]) ++palette;
-          uint16_t tuple[] = {row.address, palette, row.shift};
+          while (palette < 4 && row->tiles != OC_PPU_TILE_LUT->items[palette]) ++palette;
+          uint16_t tuple[] = {row->address, palette, row->shift};
           fwrite(tuple, sizeof tuple, 1, stdout);
         }
       }
