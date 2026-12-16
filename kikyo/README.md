@@ -896,6 +896,15 @@ endpoints and `i64` otherwise.
 0x2000.step(0x3fff, 8) { |address| register(address) }
 ```
 
+A parameter typed `Enumerator::ArithmeticSequence` accepts a finite integer
+`step` expression with literal bounds. The C value carries `first`, `step`
+and `len`. Its `each` block receives an `i64`. A C caller must supply a
+nonzero stride and ensure the index, product and sum fit `int64_t`.
+A ternary testing `local.is_a?(Integer)` can select its branch at
+compile time when the local has a known integer, array or sequence type.
+An optional local can supply a default via `local || fallback` when the
+expected result type is its non-optional type.
+
 For an array of optional references such as `Array[Array[u32]?]`,
 `rows[i] ||= []` evaluates the initializer only for a missing or nil
 element. It fills any gap with nil and returns the stored reference.

@@ -66,6 +66,10 @@ module Kikyo
       end
 
       def resolve_class(type, ns, file, line, variables, directives: {})
+        if type.name.to_s == 'Enumerator::ArithmeticSequence' && type.args.empty?
+          stem = "#{project.prefix}_arithmetic_sequence"
+          return Types::Sequence.new(stem, "#{stem}_t")
+        end
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]
         in ['Array', 1]

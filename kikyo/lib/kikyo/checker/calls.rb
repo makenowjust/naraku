@@ -28,6 +28,7 @@ module Kikyo
         check_call_shape(node)
         name = node.name
         args = node.arguments&.arguments || []
+        return sequence_literal(node, expected) if name == :step && expected.is_a?(Types::Sequence)
         return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
         if name == :map && (sequence = integer_sequence(node))
           return block_array(args, node, expected, sequence)

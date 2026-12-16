@@ -132,6 +132,12 @@ module Kikyo
         Range.new(first.value, last.value, exclusive).step(step)
       end
 
+      def sequence_literal(node, type)
+        sequence = integer_sequence(node) or raise error(node, 'expected a finite integer step')
+        values = [sequence.begin, sequence.step, sequence.size]
+        IR::Compose.new(type, values.zip(type.types).map { |v, t| int_literal(v, t, node) }, node)
+      end
+
       def sequence_param(params, sequence, node)
         raise error(node, 'integer iteration yields one integer') if params.size > 1 || params.first.is_a?(::Array)
 
@@ -142,7 +148,9 @@ module Kikyo
       def each_loop(node, block)
         array = expression(node.receiver)
         return each_entry(node, block, array) if array.type.is_a?(Types::Map) && node.name != :each_with_index
-        raise error(node, "#{node.name} of #{array.type}") unless array.type.is_a?(Types::Array) && node.name != :each_key
+
+        iterable = array.type.is_a?(Types::Array) || array.type.is_a?(Types::Sequence)
+        raise error(node, "#{node.name} of #{array.type}") unless iterable && node.name != :each_key
 
         in_block(block) do |params|
           index_param = node.name == :each_with_index ? params.pop : nil

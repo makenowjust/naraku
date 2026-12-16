@@ -304,6 +304,24 @@ class BuiltinsTest < Minitest::Test
     C
   end
 
+  def test_sequence_argument
+    translation = compile(<<~RUBY)
+      #: (Enumerator::ArithmeticSequence addresses, u32? fallback) -> i64
+      def self.total(addresses, fallback)
+        n = 0 #: i64
+        (addresses.is_a?(Integer) ? [addresses] : addresses).each do |addr|
+          n += addr
+        end
+        add = fallback || 3 #: u32
+        n + add
+      end
+
+      #: () -> i64
+      def self.sample = total(2.step(10, 3), nil)
+    RUBY
+    run_c(translation, 'assert(demo_sample() == 18);')
+  end
+
   def test_integer_sequences
     translation = compile(<<~RUBY)
       #: () -> u32

@@ -20,7 +20,7 @@ module Kikyo
 
           case type
           when Types::ArrayTarget then next visit.call(type.array)
-          when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
+          when Types::Sequence, Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array, Types::Bounded, Types::Set then visit.call(type.elem)
           when Types::Lookup then [type.key, type.elem].compact.each { visit.call(it) }
           when Types::Map then [type.key, type.value].each { visit.call(it) }
@@ -140,6 +140,8 @@ module Kikyo
           out.line('typedef enum {')
           out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
           out.line("} #{c_type(type)};")
+        when Types::Sequence
+          struct(out, c_type(type), type.fields.zip(type.types).map { |name, t| [name, t, []] })
         when Types::Tuple
           out.doc(type.doc)
           struct(out, c_type(type), type.fields.zip(type.types).map { |f, t| [f, t, []] })

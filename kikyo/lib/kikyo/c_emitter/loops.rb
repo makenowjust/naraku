@@ -42,7 +42,24 @@ module Kikyo
         @out.line('}')
       end
 
+      def sequence_loop(ir)
+        sequence = save_value('sequence', ir.array.type, value(ir.array))
+        index = ir.index&.c_name || fresh_index
+        @loop_indices.push(index)
+        @out.line("for (size_t #{index} = 0; #{index} < #{sequence}.len; #{index}++) {")
+        @out.indented do
+          if (local = ir.params.first)
+            @out.line("int64_t #{local.c_name} = #{sequence}.first + (int64_t)#{index} * #{sequence}.step;")
+          end
+          block(ir.body, @placement.id_of(ir.body))
+        end
+        @out.line('}')
+        @loop_indices.pop
+      end
+
       def each_loop(ir)
+        return sequence_loop(ir) if ir.array.type.is_a?(Types::Sequence)
+
         array = loop_array(ir.array)
         index = ir.index&.c_name || fresh_index
         @loop_indices.push(index)
@@ -87,6 +104,8 @@ module Kikyo
 
       def merge_into_set(ir)
         set = value(ir.set)
+        return sequence_loop(ir) if ir.array.type.is_a?(Types::Sequence)
+
         array = loop_array(ir.array)
         index = fresh_index
         @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")

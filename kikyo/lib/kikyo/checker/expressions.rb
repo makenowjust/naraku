@@ -100,6 +100,12 @@ module Kikyo
         when Prism::OrNode
           return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
 
+          if expected && expected != Types::BOOL && node.left.is_a?(Prism::LocalVariableReadNode)
+            ref = expression(node.left)
+            if ref.type.is_a?(Types::Optional) && ref.type.inner == expected
+              return IR::Choice.new(IR::Present.new(ref, node), IR::Unwrap.new(ref, node), value(node.right, expected), expected, node)
+            end
+          end
           left = condition(node.left)
           IR::Logic.new(:or, left, narrowed(false_facts_of(left)) { condition(node.right) }, node)
         when Prism::AndNode
@@ -206,8 +212,26 @@ module Kikyo
         IR::ConstRef.new(const, node)
       end
 
+      # An is_a? guard on a statically known local can discard a branch
+      # whose result has a different representation.
+      def static_integer_branch(node)
+        test = node.predicate
+        return unless test.is_a?(Prism::CallNode) && test.name == :is_a? && !test.block &&
+                      test.receiver.is_a?(Prism::LocalVariableReadNode) && test.arguments&.arguments&.one? &&
+                      constant_name(test.arguments.arguments.first) == %w[Integer]
+
+        case expression(test.receiver).type
+        when Types::Int then node.statements
+        when Types::Sequence, Types::Array then node.subsequent.statements
+        end
+      end
+
       def choice(node, expected)
         raise error(node, 'an if of a value has else (and no elsif)') unless node.subsequent.is_a?(Prism::ElseNode)
+
+        if (selected = static_integer_branch(node))
+          return single_value(selected, expected, node)
+        end
 
         cond = condition(node.predicate)
         then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }

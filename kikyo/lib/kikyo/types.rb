@@ -131,6 +131,13 @@ module Kikyo
 
     # Keep the original Ruby type for method resolution. Equality includes
     # the storage layout so incompatible C pointers cannot cross a call.
+    Sequence = Data.define(:stem, :c) do
+      def to_s = 'Enumerator::ArithmeticSequence'
+      def fields = %i[first step len]
+      def types = [I64, I64, USIZE]
+      def elem = I64
+    end
+
     Lookup = Data.define(:ruby_type, :index_type) do
       def identity? = ruby_type.is_a?(Map)
       def key = identity? ? ruby_type.key : nil
