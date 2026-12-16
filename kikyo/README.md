@@ -80,6 +80,12 @@ To apply this selection only to upstream files, pass their paths as
 Use the same paths as in the argument to `compile`. Helper files follow the
 default rules, so an untyped helper method raises an error.
 
+Use `# @kikyo fields: flag value` on a class (or `%a{kikyo:fields flag value}`
+in RBS) to map literal indices to fields of an instance. For example,
+`cell[1] = 42` writes `@value` in the same object held by its other references.
+Each name must identify a distinct declared field and the class must have
+no `[]` or `[]=` methods. Use a tuple alias for values copied on assignment.
+
 Use `%a{kikyo:extern}` on an RBS constant when the host supplies an instance
 or an array at link time. For example, `ROWS: Array[Row]` in `Table` with
 prefix `t` declares `extern t_row_array_t* const T_TABLE_ROWS;`. The host

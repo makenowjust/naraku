@@ -290,6 +290,52 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_indexed_instance_preserves_aliases
+    source = <<~RUBY
+      # @kikyo fields: flag value
+      class Cell
+        # @rbs @value: u8
+        # @rbs @flag: bool
+      end
+
+      class Grid
+        # @rbs @items: Array[Cell?]
+
+        #: (u32 i, Cell cell) -> void
+        def []=(i, cell)
+          @items[i] = cell
+        end
+      end
+
+      module Client
+        #: (Grid grid, Array[Cell] pool) -> u8
+        def self.fill(grid, pool)
+          grid[0] = cell = pool[0]
+          cell[0] = true
+          cell[1] = 42
+          pool[0][1]
+        end
+      end
+    RUBY
+    project = Kikyo::Project.new(prefix: 'demo')
+    translation = compile(project, source)
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_cell_t cell = {0}, *slot = NULL, *ptr = &cell;
+        demo_cell_array_t pool = {&ptr, 1, 1};
+        demo_cell_optional_array_t slots = {&slot, 1, 1};
+        demo_grid_t grid = {.items = &slots};
+        assert(demo_client_fill(&grid, &pool) == 42);
+        assert(slot == &cell && slot->flag && slot->value == 42);
+        return 0;
+      C
+    end
+    assert_raises(Kikyo::Error) { compile(project, source.sub('flag value', 'value value')) }
+    assert_raises(Kikyo::Error) { compile(project, source.sub('flag value', 'missing value')) }
+    assert_raises(Kikyo::Error) { compile(project, source.sub('cell[1]', 'cell[2]')) }
+    assert_raises(Kikyo::Error) { compile(project, source.sub('pool[0][1]', 'pool[0][2]')) }
+  end
+
   def test_short_circuit_optional_assignment
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Reader

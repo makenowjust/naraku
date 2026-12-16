@@ -268,7 +268,23 @@ static oc_ppu_tile_array_array_t tiles = {tables, 4, 4};
 
 oc_ppu_tile_array_array_t* const OC_PPU_TILE_LUT = &tiles;
 
+static oc_u8_array_t* positions[2];
+oc_u8_array_array_t* const OC_PPU_SP_PIXEL_POSITIONS = &(oc_u8_array_array_t){positions, 2, 2};
+
 static void load_tiles(void) {
+  static uint8_t bytes_by_flip[2][8];
+  static oc_u8_array_t orders[2];
+  VALUE order = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("SP_PIXEL_POSITIONS"));
+  for (int i = 0; i < 2; ++i) {
+    VALUE row = rb_hash_aref(order, INT2FIX(i));
+    for (int j = 0; j < 8; ++j) {
+      uint32_t pos = checked_byte(rb_ary_entry(row, j));
+      if (pos >= 8) rb_raise(rb_eRangeError, "invalid sprite pixel position");
+      bytes_by_flip[i][j] = (uint8_t)pos;
+    }
+    orders[i] = (oc_u8_array_t){bytes_by_flip[i], 8, 8};
+    positions[i] = &orders[i];
+  }
   _Static_assert(sizeof(oc_ppu_tile_t) == 8, "unexpected tile padding");
   static oc_ppu_tile_t rows[4][65536];
   VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
@@ -328,29 +344,32 @@ VALUE ppu_run(VALUE self) {
   }
   if (!ppu.bg_pattern_lut || host_bg_pattern(device) > 65535) rb_raise(rb_eRangeError, "invalid tile state");
   uint32_t buffer[128] = {0};
-  oc_ppu_sprite_optional_t map[264] = {0};
+  oc_ppu_sprite_t slots[264], *refs[264], *map[264] = {0};
   VALUE sprites = unbox(host_sp_map(device)), oam_buffer = unbox(host_sp_buffer(device));
   uint32_t limit = host_sp_limit(device), used = host_sp_buffered(device);
   if ((limit != 32 && limit != 128) || used > limit || used % 4 != 0 || host_sp_base(device) > 0x1000)
     rb_raise(rb_eRangeError, "invalid sprite state");
   read_bytes(buffer, oam_buffer, limit);
   for (int i = 0; i < 264; i++) {
+    refs[i] = &slots[i];
     VALUE sprite = rb_ary_entry(sprites, i);
     if (RTEST(sprite)) {
-      map[i].present = true;
-      map[i].value.behind = RTEST(rb_ary_entry(sprite, 0));
-      map[i].value.zero = RTEST(rb_ary_entry(sprite, 1));
-      map[i].value.color = (uint8_t)checked_byte(rb_ary_entry(sprite, 2));
+      map[i] = refs[i];
+      map[i]->behind = RTEST(rb_ary_entry(sprite, 0));
+      map[i]->zero = RTEST(rb_ary_entry(sprite, 1));
+      map[i]->color = (uint8_t)checked_byte(rb_ary_entry(sprite, 2));
     }
   }
   ppu.sp_buffer = &(oc_u32_array_t){buffer, limit, limit};
-  ppu.sp_map = &(oc_ppu_sprite_optional_array_t){map, 264, 264};
+  ppu.sp_map = &(oc_ppu_sprite_map_t){.slots = &(oc_ppu_sprite_optional_array_t){map, 264, 264}};
+  ppu.sp_map_buffer = &(oc_ppu_sprite_array_t){refs, 264, 264};
   host_value_t cpu_handle = host_cpu(device);
   oc_cpu_t cpu = load_cpu(unbox(cpu_handle));
   cpu.clk_target = host_clk_target(cpu_handle);
   cpu.clk_nmi = host_clk_nmi(cpu_handle);
   ppu.cpu = &cpu;
   oc_ppu_restore(&ppu);
+  if (ppu.sp_latch > 255) rb_raise(rb_eRangeError, "invalid sprite latch");
   oc_device_t monitor = {host_a12_monitor(device)};
   if (RTEST(unbox(monitor.handle))) {
     ppu.a12_monitor = &monitor;
@@ -367,15 +386,15 @@ VALUE ppu_run(VALUE self) {
   host_set_clk_target(cpu_handle, cpu.clk_target);
   host_set_clk_nmi(cpu_handle, cpu.clk_nmi);
   for (uint32_t i = 0; i < limit; i++) rb_ary_store(oam_buffer, i, UINT2NUM(buffer[i]));
-  if (ppu.map_dirty) {
+  if (ppu.sp_map->dirty) {
     VALUE pool = rb_ivar_get(self, rb_intern("@sp_map_buffer"));
     rb_ary_clear(sprites);
     for (int i = 0; i < 264; i++) {
-      if (!map[i].present) continue;
+      if (!map[i]) continue;
       VALUE sprite = rb_ary_entry(pool, i);
-      rb_ary_store(sprite, 0, boolean(map[i].value.behind));
-      rb_ary_store(sprite, 1, boolean(map[i].value.zero));
-      rb_ary_store(sprite, 2, UINT2NUM(map[i].value.color));
+      rb_ary_store(sprite, 0, boolean(map[i]->behind));
+      rb_ary_store(sprite, 1, boolean(map[i]->zero));
+      rb_ary_store(sprite, 2, UINT2NUM(map[i]->color));
       rb_ary_store(sprites, i, sprite);
     }
   }

@@ -79,7 +79,7 @@ module Kikyo
           raise error(node, 'an index of the subset is one value') unless args.size == 2
 
           map = expression(node.receiver)
-          return [IR::Perform.new(instance_call(map, :[]=, args, node), node)] if map.type.is_a?(Types::Instance)
+          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance)
           return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
 
           target = index_target(node.receiver, args[0...1], node)

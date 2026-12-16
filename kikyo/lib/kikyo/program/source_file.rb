@@ -46,7 +46,8 @@ module Kikyo
         allowed = case node
                   when Prism::DefNode then %w[skip arena_boundary no_arena cext c]
                   when Prism::ModuleNode then %w[skip c_header c_prefix]
-                  when Prism::ClassNode, Prism::ConstantWriteNode then %w[skip]
+                  when Prism::ClassNode then %w[skip fields]
+                  when Prism::ConstantWriteNode then %w[skip]
                   else []
                   end
         lines = block.comments.map { it.location.slice.delete_prefix('#') }

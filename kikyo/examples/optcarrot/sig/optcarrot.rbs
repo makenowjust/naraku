@@ -314,7 +314,6 @@ module Optcarrot
     @pattern_end: u32
     @regs_oam: u32
     @vclk: u32
-    @map_dirty: bool
     @any_show: bool
     @scanline: i64
     @sp_height: u32
@@ -351,9 +350,10 @@ module Optcarrot
     %a{kikyo:extern}
     TILE_LUT: Array[Array[tile]]
     @bg_pixels: Array[u8]
-    %a{kikyo:fields behind zero color}
-    type sprite = [bool, bool, u8]
-    @sp_map: Array[sprite?]
+    %a{kikyo:extern}
+    SP_PIXEL_POSITIONS: Array[Array[u8]]
+    @sp_map: SpriteMap
+    @sp_map_buffer: Array[Sprite]
     @hclk: u32
     @nmt_ref: Array[Array[u32]]
     @palette_ram: IntegerTable
@@ -385,9 +385,6 @@ module Optcarrot
 
     %a{kikyo:local addr u32}
     def open_sprite: (u32 buffer_idx) -> u32
-    %a{kikyo:replace}
-    %a{kikyo:local dx u32}
-    %a{kikyo:local shift u32}
     %a{kikyo:local x u32}
     def load_sprite: (u32 pat0, u32 pat1, u32 buffer_idx) -> void
     %a{kikyo:local buffer_idx u32}

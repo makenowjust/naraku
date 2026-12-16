@@ -43,12 +43,16 @@ module Kikyo
 
         writes = []
         array, index, assigned = [write.target.array, write.target.index, write.value].zip(%w[items index assigned]).map do |expr, name|
-          local = declare_hidden(expr.type, name)
-          writes << IR::Assign.new(IR::LocalTarget.new(local, node), expr, node)
-          IR::LocalRef.new(local, node)
+          capture_assignment(writes, expr, name, node)
         end
         writes << IR::Assign.new(IR::ElementTarget.new(array, index, node), assigned, node)
         [writes, assigned]
+      end
+
+      def capture_assignment(writes, expr, name, node)
+        local = declare_hidden(expr.type, name)
+        writes << IR::Assign.new(IR::LocalTarget.new(local, node), expr, node)
+        IR::LocalRef.new(local, node)
       end
 
       def assigned_value(write)
@@ -137,6 +141,37 @@ module Kikyo
         end
 
         type.fields[index_node.value]
+      end
+
+      def indexed_field(klass, args, node)
+        index = args.first
+        fields = klass.indexed_fields
+        unless args.one? && index.is_a?(Prism::IntegerNode) && index.value.between?(0, fields.size - 1)
+          raise error(node, "an index of #{klass.name} is a literal from 0 to #{fields.size - 1}")
+        end
+
+        klass.fields.fetch(fields[index.value])
+      end
+
+      def instance_index_write(receiver, args, node)
+        klass = receiver.type.klass
+        if klass.indexed_fields
+          field = indexed_field(klass, args.take(1), node)
+          target = IR::InstanceFieldTarget.new(receiver, field, node)
+          return [IR::Assign.new(target, value(args.last, field.type), node)]
+        end
+        return [IR::Perform.new(instance_call(receiver, :[]=, args, node), node)] unless args.last.is_a?(Prism::LocalVariableWriteNode)
+
+        # Preserve receiver and index before the nested local assignment.
+        writes = []
+        base = capture_assignment(writes, receiver, 'receiver', node)
+        call = instance_call(base, :[]=, args, node) do |type, arg|
+          next capture_assignment(writes, value(arg, type), 'index', node) if arg.equal?(args.first)
+
+          writes << local_write(arg)
+          coerce(assigned_value(writes.last), type, arg)
+        end
+        writes << IR::Perform.new(call, node)
       end
 
       def instance_field_write(instance, node)

@@ -163,6 +163,8 @@ module Kikyo
 
       def instance_call(receiver, name, args, node)
         klass = receiver.type.klass
+        return IR::InstanceField.new(receiver, indexed_field(klass, args, node), node) if name == :[] && klass.indexed_fields
+
         field = klass.fields[name]
         if field&.reader
           raise error(node, "#{klass.name}##{name} takes no arguments") unless args.empty?
@@ -177,7 +179,7 @@ module Kikyo
         raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
 
         values = args.zip(method.params).map do |arg, (_, type)|
-          next yield(type) if block_given?
+          next yield(type, arg) if block_given?
 
           name == :[] && args.one? ? index_value(arg, type) : value(arg, type)
         end

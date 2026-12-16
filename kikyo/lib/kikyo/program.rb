@@ -82,6 +82,14 @@ module Kikyo
       @c_api.c_enum = method(:c_enum_of)
       resolve_pending
       inherit_members
+      each_namespace do |ns|
+        next unless ns.indexed_fields
+
+        fields = ns.indexed_fields
+        unless fields.uniq == fields && fields.all? { ns.fields.key?(it) } && !ns.methods.keys.intersect?(%i[[] []=])
+          raise Error.at(ns.file.path, ns.node, "indexed fields of #{ns.name} must be distinct declared fields without [] or []= methods")
+        end
+      end
     end
 
     def each_namespace(&) = @namespaces.each_value(&)
@@ -171,6 +179,13 @@ module Kikyo
 
       unless doc.empty? || ns.names.size <= @project.root.size
         ns.doc = doc
+        ns.file = file
+        ns.node = node
+      end
+      if directives['fields']
+        raise Error.at(file.path, node, "duplicate fields directive for #{ns.name}") if ns.indexed_fields
+
+        ns.indexed_fields = directives['fields'].split.map(&:to_sym)
         ns.file = file
         ns.node = node
       end
