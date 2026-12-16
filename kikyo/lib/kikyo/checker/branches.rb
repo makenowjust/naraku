@@ -27,9 +27,13 @@ module Kikyo
         [IR::If.new(left, arm, [], node)]
       end
 
+      def disabled_branch?(predicate)
+        predicate.is_a?(Prism::FalseNode) || nil_field?(predicate)
+      end
+
       def if_statement(node)
         cond = condition(node.predicate)
-        then_body = nil_field?(node.predicate) ? [] : guarded_body(cond, node.statements)
+        then_body = disabled_branch?(node.predicate) ? [] : guarded_body(cond, node.statements)
         else_body =
           narrowed(false_facts_of(cond)) do
             case node.subsequent
@@ -49,7 +53,7 @@ module Kikyo
           next statement(node) unless stable
 
           stable = false
-          if node.is_a?(Prism::IfNode) && !node.subsequent && !nil_field?(node.predicate)
+          if node.is_a?(Prism::IfNode) && !node.subsequent && !disabled_branch?(node.predicate)
             test = condition(node.predicate)
             arm = narrowed(facts_of(test)) do
               pure_guard?(test) ? guarded_receiver(field, node.statements) : body(node.statements)

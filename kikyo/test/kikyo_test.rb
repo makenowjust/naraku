@@ -1599,6 +1599,21 @@ class KikyoTest < Minitest::Test
     assert_match(/Counter#count= is not a writer of an attribute/, error.message)
   end
 
+  def test_disabled_debug_branch_in_generated_code
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if false
+          @logger.debug("debug only")
+        else
+          codes << 42
+        end
+      end
+    RUBY
+    refute_includes c, 'logger'
+    assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
+  end
+
   def test_an_elsif_whose_condition_needs_statements
     _, c = translate(<<~RUBY)
       #: (Array[u32] codes, u32 code) -> void
