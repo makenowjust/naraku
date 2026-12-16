@@ -109,6 +109,26 @@ class BuiltinsTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile("#: (IdentityHash[u32, u32] h) -> u32\ndef self.get(h) = h[0]") }
   end
 
+  def test_indexed_array_fallback
+    translation = compile(<<~RUBY)
+      #: (IndexedArray[u32, u8] rows, usize i) -> u32
+      def self.read(rows, i) = rows[i]
+    RUBY
+    type = translation.functions.first.decl.params.first.last
+    graph = Kikyo::CCode::ObjectGraph.new(translation.program)
+    rows = graph.store(Kikyo::CCode::ObjectGraph::Indexed.new([2, 3, 2], 42), type)
+    run_c(translation, <<~C)
+      #{graph.definitions.join("\n")}
+      struct storage { #{graph.fields.join("\n")} } a;
+      struct storage *state = &a;
+      #{graph.setup.join("\n")}
+      assert(demo_read(#{rows}, 0) == 2 && demo_read(#{rows}, 1) == 3);
+      assert(demo_read(#{rows}, 3) == 42 && demo_read(#{rows}, SIZE_MAX) == 42);
+    C
+    assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
+    assert_raises(Kikyo::Error) { compile("#: (IndexedArray[u32, i32] a) -> u32\ndef self.read(a) = a[0]") }
+  end
+
   def test_bounded_arrays
     translation = compile(<<~RUBY)
       #: (BoundedArray[i32] dst) -> usize

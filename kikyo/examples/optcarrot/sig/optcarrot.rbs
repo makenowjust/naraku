@@ -127,8 +127,8 @@ module Optcarrot
     @ppu_sync: bool
     @ram: Array[u32]
     @prg: Array[u8]
-    @fetch: ReadMap
-    @store: WriteMap
+    @fetch: IndexedArray[read_handler, u8]
+    @store: IndexedArray[write_handler, u8]
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32

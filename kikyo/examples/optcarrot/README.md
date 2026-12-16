@@ -94,8 +94,9 @@ headless step for Ruby method calls. Use `FRAMES=10` for a shorter run.
 It compares selected CPU, APU and PPU registers and rendering buffers after
 each frame. Separate tests exercise all 256 opcodes from two initial states,
 sprite DMA, mirroring, DMC playback, controller reads and audio channel mixing.
-The bus test compares the generated dispatchers against the upstream handlers
-for all 65,536 addresses. The background test writes a full page through
+The bus test reads method tags and pulse channel identities from the generated
+C tables and compares the selected operations with upstream for all 65,536
+addresses and the first out-of-range address. The background test writes a full page through
 PPUDATA for every logical page under horizontal and vertical mirroring.
 It compares every cache entry with a fresh upstream `setup_lut` result.
 
@@ -113,9 +114,9 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 47.91 |
-| CRuby extension | 2860.78 |
-| Standalone | 2849.90 |
+| Upstream Ruby | 48.94 |
+| CRuby extension | 2930.64 |
+| Standalone | 2835.54 |
 
 ## Translation boundary
 
@@ -152,10 +153,12 @@ upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
 to slots. Each machine binds its own devices to those slots. The build
 registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
-signatures. The generated `support.rb` contains the two slot lookups
-and the PRG read. This allows the original `CPU#fetch`, `store` and `peek16` to use expressions
-such as `@fetch[addr][addr]` unchanged. Both pulse channels share method
-bodies and retain separate state.
+signatures. The two `IndexedArray` views use byte indices with the upstream
+no-op handlers as out-of-range fallbacks. Both pulse channels share method
+bodies and retain separate state. The generated `support.rb` contains only
+`CPU#cartridge_fetch`. This adapts the upstream array's direct indexing
+to the machine's 32 KiB PRG storage. The original `CPU#fetch`, `store` and
+`peek16` keep expressions such as `@fetch[addr][addr]` unchanged.
 
 Kikyo evaluates the CPU clock constants and triangle waveform directly.
 The six `%a{kikyo:static}` declarations in [the RBS](sig/optcarrot.rbs)

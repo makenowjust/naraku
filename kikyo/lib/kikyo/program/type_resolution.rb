@@ -65,11 +65,15 @@ module Kikyo
       def resolve_class(type, ns, file, line, variables)
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]
-        in ['IndexedArray', 1] then Types::Lookup.new(nil, args.first)
+        in ['IndexedArray', 1 | 2]
+          index = args[1] || Types::INTS.fetch(:u16)
+          raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices') unless Types::INTS.values_at(:u8, :u16).include?(index)
+
+          Types::Lookup.new(nil, args.first, index)
         in ['IdentityHash', 2]
           raise Error.new(file.path, line, "identity keys must be references: #{args.first}") unless Types.reference?(args.first)
 
-          Types::Lookup.new(*args)
+          Types::Lookup.new(*args, nil)
         in ['BoundedArray', 1] then Types::BoundedArray.new(args[0])
         in ['Array', 1] then Types::Array.new(args[0])
         in ['String', 0] then Types::STRING

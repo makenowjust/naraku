@@ -688,7 +688,10 @@ that converts the call to typed IR. Methods sharing an operation, such as
 Two read-only views support precomputed tables. `IdentityHash[K, V]` compares
 reference keys by pointer equality and scans a small set of keys linearly.
 `IndexedArray[T]` maps logical positions through 16-bit indices to at most
-65,536 distinct entries. Both expose `[]`. Missing keys and out-of-bounds
+65,536 distinct entries. `IndexedArray[T, u8]` uses one byte per position
+for at most 256 distinct entries. Supply `ObjectGraph::Indexed.new(rows, fallback)`
+to `store` to select a fallback for out-of-range indices.
+Both views expose `[]`. Without a fallback, missing keys and out-of-bounds
 indices return nil for optional values. Required values must be present,
 and a violation aborts the native process. These views accept initialized
 storage from the host and do not support inserting or deleting entries.
@@ -700,7 +703,9 @@ Emit `definitions` at file scope, `fields` inside the struct, and `setup`
 when initializing each instance. `bind` supplies an existing address for
 a shared object. Arrays, reference tuples and lookup views preserve identity.
 Identity hashes must already use Ruby's `compare_by_identity`. The serializer
-reads static tables from the corresponding loaded Ruby constants.
+reads static tables from the corresponding loaded Ruby constants. For arrays
+of bound methods, register each instance receiver with `bind` before `store`.
+The method tag selects the implementation and each entry keeps its own receiver.
 
 Use [`BoundedArray[T]`](runtime_sig/bounded_array.rbs) for storage supplied by the C caller.
 Initialize `items` and `cap` with a writable buffer and its element capacity, set

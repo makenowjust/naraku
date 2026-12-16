@@ -3,7 +3,7 @@ class IdentityHash[Key, Elem]
   def []: (Key) -> Elem
 end
 
-class IndexedArray[Elem]
+class IndexedArray[Elem, Index = u16]
   %a{lower lookup}
   def []: (usize) -> Elem
 end

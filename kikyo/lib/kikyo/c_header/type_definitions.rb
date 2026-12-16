@@ -154,7 +154,7 @@ module Kikyo
           fields = if type.identity?
                      [[:keys, "#{c_value(type.key)}*", []]]
                    else
-                     [[:indices, 'const uint16_t*', []], [:count, Types::USIZE, []]]
+                     [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []]]
                    end
           struct(out, c_type(type), fields + [[:items, :pointer, []], [:len, Types::USIZE, []]], type.elem)
         when Types::BoundedArray
@@ -174,6 +174,7 @@ module Kikyo
           out.line('  for (size_t i = 0; i < a->len; ++i) if (a->keys[i] == k) return a->items[i];')
         else
           out.line('  if (k < a->len && a->indices[k] < a->count) return a->items[a->indices[k]];')
+          out.line('  if (a->fallback) return *a->fallback;')
         end
         out.line(type.elem.is_a?(Types::Optional) ? "  return #{c_nil(type.elem)};" : '  abort();')
         out.line('}')

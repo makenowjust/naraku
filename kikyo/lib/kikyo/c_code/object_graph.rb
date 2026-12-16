@@ -9,6 +9,8 @@ module Kikyo
     class ObjectGraph
       include TypeNames
 
+      Indexed = Data.define(:values, :fallback)
+
       attr_reader :fields, :definitions, :setup
 
       def initialize(program)
@@ -36,6 +38,7 @@ module Kikyo
 
           type = type.inner
         end
+        return bound_method(value, type) if type.is_a?(Types::Union) && type.methods?
         return scalar(value, type) unless Types.reference?(type)
 
         if (existing = @references[value])
@@ -100,18 +103,33 @@ module Kikyo
         end
       end
 
+      def bound_method(value, type)
+        key = Types::MethodTarget.key(value)
+        variant = type.variants.find { it.key == key } or raise ArgumentError, "unknown method target #{key}"
+        receiver = variant.singleton ? 'NULL' : store(value.receiver, Types::Instance.new(variant.klass))
+        tag = type.tag.constant(type.symbol_of(variant))
+        "(#{type.c}){#{tag}, {.#{type.member_of(variant)} = #{receiver}}}"
+      end
+
       def lookup(value, type)
         if type.identity?
           raise ArgumentError, 'expected a compare_by_identity hash' unless value.is_a?(Hash) && value.compare_by_identity?
 
           return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}"
         end
+        fallback = 'NULL'
+        if value.is_a?(Indexed)
+          fallback = items([value.fallback], type.elem)
+          value = value.values
+        end
         raise ArgumentError, 'expected an array for indexed storage' unless value.is_a?(Array)
 
         ids, indices = self.class.index(value)
+        raise ArgumentError, "too many entries for #{type.index_type}" if ids.size > type.index_type.max + 1
+
         name = "indices_#{definitions.size}"
-        definitions << "static const uint16_t #{name}[] = {#{indices.empty? ? '0' : indices.join(',')}};"
-        "#{name}, #{ids.size}, #{items(ids.keys, type.elem)}, #{indices.size}"
+        definitions << "static const #{c_value(type.index_type)} #{name}[] = {#{indices.empty? ? '0' : indices.join(',')}};"
+        "#{name}, #{ids.size}, #{fallback}, #{items(ids.keys, type.elem)}, #{indices.size}"
       end
 
       def items(values, type)

@@ -210,18 +210,19 @@ class OptcarrotTest < Minitest::Test
       targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
     end
     targets[cpu].define_singleton_method(:cartridge_fetch) { |addr| observed = [prg, [addr]] }
+    tags = CoreProbe.open(ROM, &:bus_tags)
     native = Optcarrot::CPU.allocate
     %i[fetch store].each do |field|
       map = RegisterMap.new(nes, field)
-      scope = Module.new
-      scope.module_eval(map.source)
-      klass = scope.const_get(map.name)
-      handlers = map.handlers.map do |handler|
-        handler.receiver.is_a?(Module) ? handler : targets[handler.receiver].method(handler.name)
+      variants = {}
+      handlers = map.handlers.to_h do |handler|
+        receiver = handler.receiver
+        key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
+        tag = variants[key] ||= variants.size + 1
+        tag |= 0x10000 if receiver.equal?(nes.apu.instance_variable_get('@pulse_1'))
+        [tag, receiver.is_a?(Module) ? handler : targets[receiver].method(handler.name)]
       end
-      table = klass.allocate
-      table.instance_variable_set(:@indices, map.indices)
-      table.instance_variable_set(:@handlers, handlers)
+      table = tags.fetch(field).map { |tag| handlers.fetch(tag) }
       native.instance_variable_set("@#{field}", table)
     end
 

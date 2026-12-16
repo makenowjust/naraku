@@ -11,7 +11,7 @@ module Kikyo
         arguments =
           case type
           when Types::Array, Types::BoundedArray, Types::Set then [type.elem]
-          when Types::Lookup then [type.key, type.elem].compact
+          when Types::Lookup then type.identity? ? [type.key, type.elem] : [type.elem, type.index_type]
           when Types::Map then [type.key, type.value]
           else []
           end

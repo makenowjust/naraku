@@ -129,9 +129,9 @@ module Kikyo
 
     def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
 
-    Lookup = Data.define(:key, :elem) do
+    Lookup = Data.define(:key, :elem, :index_type) do
       def identity? = !key.nil?
-      def to_s = identity? ? "IdentityHash[#{key}, #{elem}]" : "IndexedArray[#{elem}]"
+      def to_s = identity? ? "IdentityHash[#{key}, #{elem}]" : "IndexedArray[#{elem}, #{index_type}]"
     end
 
     BoundedArray = Data.define(:elem) do

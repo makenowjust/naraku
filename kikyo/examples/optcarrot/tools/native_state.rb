@@ -13,16 +13,14 @@ class NativeState
     @fields = []
     @setup = []
     @resets = []
-    @definitions = []
   end
 
   def generate(nes)
     @pads = nes.instance_variable_get(:@pads)
     @background = Background.new(nes.ppu)
-    @definitions << @background.declarations
     device(nes, 'machine')
     @fields << 'background_t background;'
-    [*@definitions, *@graph.definitions, initializer].join("\n")
+    [@background.declarations, *@graph.definitions, initializer].join("\n")
   end
 
   private
@@ -56,7 +54,7 @@ class NativeState
     return @references[object] if @references.key?(object)
 
     ns = @namespaces.fetch(object.class.name)
-    @references[object] = "&state->#{name}"
+    @references[object] = @graph.bind(object, Kikyo::Types::Instance.new(ns), "&state->#{name}")
     @fields << "#{ns.c_struct} #{name};"
     if object.is_a?(Optcarrot::PPU)
       banks = object.instance_variable_get(:@nmt_mem)
@@ -92,27 +90,12 @@ class NativeState
     "&state->#{name}"
   end
 
-  def bus_map(map, name)
-    ns = @namespaces.fetch("Optcarrot::CPU::#{map.name}")
-    type = ns.fields.fetch(:handlers).type.elem
-    count = map.handlers.size
-    @fields << "#{type.c} #{name}_handlers[#{count}];"
-    variants = type.variants.to_h { [it.key, it] }
-    map.handlers.each_with_index do |handler, i|
-      variant = variants.fetch(Kikyo::Types::MethodTarget.key(handler))
-      bound = variant.singleton ? 'NULL' : device(handler.receiver, "#{name}_device_#{i}")
-      tag = type.tag.constant(type.symbol_of(variant))
-      @setup << "state->#{name}_handlers[#{i}] = (#{type.c}){#{tag}, {.#{type.member_of(variant)} = #{bound}}};"
-    end
-    handlers = member("#{type.stem}_array_t", "state->#{name}_handlers, #{count}, #{count}")
-    @definitions << "static uint8_t #{name}_indices[] = {#{map.indices.join(',')}};"
-    indices = member('oc_u8_array_t', "#{name}_indices, 65536, 65536")
-    member(ns.c_struct, ".indices = #{indices}, .handlers = #{handlers}")
-  end
-
   def field_value(key, value, name, type)
     case key
-    when 'fetch', 'store' then bus_map(@maps.fetch(key.to_sym), name)
+    when 'fetch', 'store'
+      map = @maps.fetch(key.to_sym)
+      map.handlers.each_with_index { |handler, i| device(handler.receiver, "#{name}_device_#{i}") unless handler.receiver.is_a?(Module) }
+      @graph.store(Kikyo::CCode::ObjectGraph::Indexed.new(map.slots, map.fallback), type)
     when 'fps_history' then member('oc_history_t')
     when 'prg'
       @fields << 'uint8_t prg[32768];'
@@ -120,7 +103,7 @@ class NativeState
     when 'pads'
       return device(@pads, name) unless value.is_a?(Array)
 
-      value.each_with_index { |pad, i| @graph.bind(pad, type.elem, device(pad, "#{name}_#{i}")) }
+      value.each_with_index { |pad, i| device(pad, "#{name}_#{i}") }
       @graph.store(value, type)
     when 'sp_map' then bounded_array('ppu_sprite_optional', 'oc_ppu_sprite_t*', value.size)
     when 'nmt_ref' then @banks

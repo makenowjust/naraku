@@ -11,7 +11,10 @@ module Kikyo
         when Types::Simple then "#{@project.prefix}_#{type.name}"
         when Types::Int then type.stem || "#{@project.prefix}_#{type.name}"
         when Types::Lookup
-          type.identity? ? "#{c_stem(type.key)}_to_#{short_stem(type.elem)}_identity_hash" : "#{c_stem(type.elem)}_indexed_array"
+          return "#{c_stem(type.key)}_to_#{short_stem(type.elem)}_identity_hash" if type.identity?
+
+          width = type.index_type == Types::INTS.fetch(:u8) ? '_u8' : ''
+          "#{c_stem(type.elem)}#{width}_indexed_array"
         when Types::BoundedArray then "#{c_stem(type.elem)}_bounded_array"
         when Types::Array then "#{c_stem(type.elem)}_array"
         when Types::Str then c_stem(Types.storage(type))

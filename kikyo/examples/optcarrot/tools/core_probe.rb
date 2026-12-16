@@ -68,9 +68,27 @@ class CoreProbe
     [@io.read(65_536 * 2), @io.read(32_768 * 3 * 2)]
   end
 
+  def bus_tags
+    @io.write('T')
+    %i[fetch store].to_h { [it, @io.read(65_537 * 4).unpack('L*')] }
+  end
+
   def samples
     @io.write('M')
     @io.read(512 * 4).unpack('l*')
+  end
+
+  def self.pulse_cases
+    4.times.map do |n|
+      <<~C
+        case OC_CPU_WRITE_HANDLER_OPTCARROT_APU_PULSE_POKE_#{n}: {
+          oc_apu_pulse_t *p = h.as.optcarrot_apu_pulse_poke_#{n};
+          if (p == nes->apu->pulse_1) tags[i] |= 0x10000;
+          else if (p != nes->apu->pulse_0) return 1;
+          break;
+        }
+      C
+    end.join
   end
 
   def self.program
@@ -133,7 +151,21 @@ class CoreProbe
           }
           if (op != 'F') nes = oc_load(state, image, size);
           oc_cpu_t *cpu = nes->cpu;
-          if (op == 'F' || op == 'R') {
+          if (op == 'T') {
+            uint32_t tags[65537];
+            for (int i = 0; i <= 65536; ++i) tags[i] = oc_cpu_read_handler_u8_indexed_array_get(cpu->fetch, i).tag;
+            fwrite(tags, sizeof tags, 1, stdout);
+            for (int i = 0; i <= 65536; ++i) {
+              oc_cpu_write_handler_t h = oc_cpu_write_handler_u8_indexed_array_get(cpu->store, i);
+              tags[i] = h.tag;
+              // Both pulse receivers use the same method tags.
+              switch (h.tag) {
+                #{pulse_cases}
+                default: break;
+              }
+            }
+            fwrite(tags, sizeof tags, 1, stdout);
+          } else if (op == 'F' || op == 'R') {
             if (op == 'F') oc_nes_step(nes);
             int64_t frame[] = {
               #{CPU.map { "cpu->#{it}" }.join(', ')},
