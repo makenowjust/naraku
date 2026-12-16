@@ -69,8 +69,8 @@ upstream.
 
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
-They produce identical `optcarrot.c` and `optcarrot.h`. The common loader's
-declarations live in [cartridge.h](src/cartridge.h). The extension build
+They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
+[nes.h](src/nes.h) and [rom.h](src/rom.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
 CPU, PPU, APU and Pads. The generated module implements `initialize`,
@@ -295,8 +295,8 @@ CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
-[The shared NROM loader](src/cartridge.c) prepares a configuration,
-driver ports, palette and cartridge. The [C bindings](src/drivers.c)
+[NES initialization](src/nes.c) prepares the configuration, driver ports
+and palette. [The NROM loader](src/rom.c) reads the cartridge. The [C bindings](src/drivers.c)
 return the prepared configuration from `Config.new`, its video, audio and input drivers
 from `Driver.load` and its cartridge from `ROM.load`. This bypasses command-line
 parsing, dynamic driver selection and the Ruby ROM loader. Both targets use

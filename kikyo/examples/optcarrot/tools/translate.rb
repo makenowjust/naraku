@@ -35,12 +35,14 @@ module OptcarrotExample
     File.open(File.join(dir, 'optcarrot.h'), 'w') do |out|
       out.puts translation.header('optcarrot.h')
       out.puts File.read(File.join(ROOT, 'src/drivers.h'))
-      out.puts File.read(File.join(ROOT, 'src/cartridge.h'))
+      out.puts File.read(File.join(ROOT, 'src/rom.h'))
+      out.puts File.read(File.join(ROOT, 'src/nes.h'))
     end
     File.open(File.join(dir, 'optcarrot.c'), 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'optcarrot.h') }
       out.puts File.read(File.join(ROOT, 'src/drivers.c'))
-      out.puts File.read(File.join(ROOT, 'src/cartridge.c'))
+      out.puts File.read(File.join(ROOT, 'src/rom.c'))
+      out.puts File.read(File.join(ROOT, 'src/nes.c'))
     end
   end
 end

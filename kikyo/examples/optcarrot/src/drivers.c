@@ -1,11 +1,6 @@
 // The host supplies a configured cartridge and drivers before NES#initialize.
 oc_config_t* oc_config_new(oc_config_t* conf) { return conf; }
 oc_drivers_t oc_driver_load(oc_config_t* conf) { return conf->drivers; }
-oc_rom_t* oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
-  (void)ppu;
-  conf->rom->cpu = cpu;
-  return conf->rom;
-}
 
 uint32_t oc_config_frames(oc_config_t* conf) { return conf->frames; }
 bool oc_config_print_fps_history(oc_config_t* conf) { return conf->print_fps_history; }

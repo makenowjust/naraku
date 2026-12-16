@@ -1,6 +1,5 @@
 // Appended to the generated optcarrot.h for the standalone and CRuby hosts.
 size_t oc_state_size(void);
-bool oc_supported(const uint8_t*, size_t);
 
 // Zero-initialize storage before its first load. Dispose it before freeing.
 void oc_dispose(void*);
