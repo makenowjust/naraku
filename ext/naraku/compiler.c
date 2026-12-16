@@ -1924,7 +1924,6 @@ static VALUE onepass_program_parsed(const nk_parse_result_t* result, VALUE arg) 
     peek_items[i] = (ink_onepass_peek_t){
       .way_bytes = byte_set_from_ruby(field(peek, "way_bytes")),
       .exit_bytes = byte_set_from_ruby(field(peek, "exit_bytes")),
-      .waits = RTEST(field(peek, "waits")),
       .str = NUM2SIZET(field(peek, "str")),
     };
   }

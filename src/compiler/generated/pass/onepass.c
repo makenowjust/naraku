@@ -120,6 +120,7 @@ ink_onepass_bounds_t ink_onepass_bounds(ink_flat_node_array_t* nodes, ink_flat_c
       c = exprs->items[c].subtree_end;
     }
   }
+  INK_ASSERT(peeks <= SIZE_MAX / 2);
   return (ink_onepass_bounds_t){
     .kinds = kinds,
     .units = units,
@@ -131,14 +132,24 @@ ink_onepass_bounds_t ink_onepass_bounds(ink_flat_node_array_t* nodes, ink_flat_c
     .warnings = warnings,
     .frames = frames,
     .class_frames = class_frames,
+    .groups = 2 * peeks,
   };
 }
 
 ink_onepass_walked_optional_t
 ink_onepass_walk(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs, const ink_onepass_parts_t* parts) {
   ink_onepass_frame_array_t* frames = parts->frames;
-  ink_onepass_counts_t counts =
-    (ink_onepass_counts_t){.units = 0, .strs = 0, .bytes = 0, .sets = 0, .ranges = 0, .peeks = 0, .warnings = 0};
+  ink_onepass_counts_t counts = (ink_onepass_counts_t){
+    .units = 0,
+    .strs = 0,
+    .bytes = 0,
+    .sets = 0,
+    .ranges = 0,
+    .peeks = 0,
+    .warnings = 0,
+    .groups = 0,
+    .waiting = 0,
+  };
   size_t depth = 0;
   size_t i = 0;
   while (true) {
@@ -160,11 +171,11 @@ ink_onepass_walk(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* expr
       counts = closed.value.counts;
       if (depth == 0) {
         ink_onepass_facts_t facts = closed.value.facts;
-        return (ink_onepass_walked_optional_t){.present = true, .value = ink_onepass_finish(parts, &counts, &facts)};
+        return (ink_onepass_walked_optional_t){.present = true, .value = ink_onepass_finish(parts, counts, &facts)};
       }
       INK_ASSERT(depth >= 1);
       ink_onepass_facts_t facts_2 = closed.value.facts;
-      counts = ink_onepass_child_done(nodes, parts, &counts, depth - 1, i, &facts_2);
+      counts = ink_onepass_child_done(nodes, parts, counts, depth - 1, i, &facts_2);
     }
     if (depth > 0) {
       INK_ASSERT(depth >= 1);
@@ -216,23 +227,36 @@ ink_onepass_walk(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* expr
     i = node->subtree_end;
     if (depth == 0) {
       ink_onepass_facts_t facts_3 = leaf.value.facts;
-      return (ink_onepass_walked_optional_t){.present = true, .value = ink_onepass_finish(parts, &counts, &facts_3)};
+      return (ink_onepass_walked_optional_t){.present = true, .value = ink_onepass_finish(parts, counts, &facts_3)};
     }
     INK_ASSERT(depth >= 1);
     ink_onepass_facts_t facts_4 = leaf.value.facts;
-    counts = ink_onepass_child_done(nodes, parts, &counts, depth - 1, i, &facts_4);
+    counts = ink_onepass_child_done(nodes, parts, counts, depth - 1, i, &facts_4);
   }
   return (ink_onepass_walked_optional_t){.present = false};
 }
 
-ink_onepass_walked_t ink_onepass_finish(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
-  const ink_onepass_facts_t* facts
-) {
+ink_onepass_walked_t
+ink_onepass_finish(const ink_onepass_parts_t* parts, ink_onepass_counts_t counts, const ink_onepass_facts_t* facts) {
   ink_onepass_facts_t facts_2 = (ink_onepass_facts_t){.first = INK_FIRST_BYTES_ANYTHING, .nullable = true};
-  ink_onepass_follow(parts, 0, counts->peeks, &facts_2);
-  return (ink_onepass_walked_t){.counts = ink_onepass_emit(parts, counts, INK_OP_MATCH, 0, 0, 0), .facts = *facts};
+  counts = ink_onepass_follow(parts, &counts, 0, counts.peeks, &facts_2);
+  ink_onepass_group_array_t* groups = parts->groups;
+  size_t g = counts.groups;
+  while (g > 0) {
+    INK_ASSERT(g >= 1);
+    g -= 1;
+    size_t up = groups->items[g].up;
+    if (up != g) {
+      groups->items[g].bits = ink_first_bytes_byte_set_or(groups->items[g].bits, groups->items[up].bits);
+    }
+  }
+  size_t k = 0;
+  while (k < counts.peeks) {
+    parts->peeks->items[k].exit_bytes = groups->items[parts->peeks->items[k].group].bits;
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    k += 1;
+  }
+  return (ink_onepass_walked_t){.counts = ink_onepass_emit(parts, &counts, INK_OP_MATCH, 0, 0, 0), .facts = *facts};
 }
 
 ink_onepass_counts_t ink_onepass_emit(
@@ -254,6 +278,8 @@ ink_onepass_counts_t ink_onepass_emit(
     .ranges = counts->ranges,
     .peeks = counts->peeks,
     .warnings = counts->warnings,
+    .groups = counts->groups,
+    .waiting = counts->waiting,
   };
 }
 
@@ -400,7 +426,7 @@ ink_onepass_counts_t ink_onepass_before_child(
 ink_onepass_counts_t ink_onepass_child_done(
   ink_flat_node_array_t* nodes,
   const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  ink_onepass_counts_t counts,
   size_t d,
   size_t i,
   const ink_onepass_facts_t* facts
@@ -419,10 +445,10 @@ ink_onepass_counts_t ink_onepass_child_done(
       }
       parts->frames->items[d].c = 1;
       if (i == node->subtree_end) {
-        return *counts;
+        return counts;
       }
-      size_t jump = counts->units;
-      ink_onepass_counts_t after = ink_onepass_emit(parts, counts, INK_OP_JUMP, parts->frames->items[d].b, 0, 0);
+      size_t jump = counts.units;
+      ink_onepass_counts_t after = ink_onepass_emit(parts, &counts, INK_OP_JUMP, parts->frames->items[d].b, 0, 0);
       INK_ASSERT(jump <= UINT32_MAX);
       parts->frames->items[d].b = (uint32_t)jump;
       ink_onepass_fix_here(parts, &after, parts->frames->items[d].a);
@@ -431,16 +457,17 @@ ink_onepass_counts_t ink_onepass_child_done(
     case NK_NODE_TYPE_QUANTIFIER:
       parts->frames->items[d].first_bytes = facts->first;
       parts->frames->items[d].nullable = facts->nullable;
-      return *counts;
+      return counts;
     default:
-      ink_onepass_follow(parts, parts->frames->items[d].peeks, parts->frames->items[d].child_peeks, facts);
+      counts =
+        ink_onepass_follow(parts, &counts, parts->frames->items[d].peeks, parts->frames->items[d].child_peeks, facts);
       if (!parts->frames->items[d].nullable) {
-        return *counts;
+        return counts;
       }
       parts->frames->items[d].first_bytes =
         ink_first_bytes_byte_set_or(parts->frames->items[d].first_bytes, facts->first);
       parts->frames->items[d].nullable = facts->nullable;
-      return *counts;
+      return counts;
   }
 }
 
@@ -486,7 +513,7 @@ ink_onepass_walked_optional_t ink_onepass_close(
       };
     }
     case NK_NODE_TYPE_QUANTIFIER:
-      return ink_onepass_close_quantifier(parts, counts, d, node, &facts);
+      return ink_onepass_close_quantifier(parts, *counts, d, node, &facts);
     default:
       return (ink_onepass_walked_optional_t){
         .present = true,
@@ -497,7 +524,7 @@ ink_onepass_walked_optional_t ink_onepass_close(
 
 ink_onepass_walked_optional_t ink_onepass_close_quantifier(
   const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  ink_onepass_counts_t counts,
   size_t d,
   const ink_flat_node_t* node,
   const ink_onepass_facts_t* body
@@ -510,37 +537,37 @@ ink_onepass_walked_optional_t ink_onepass_close_quantifier(
   if (bounded && min == 1) {
     return (ink_onepass_walked_optional_t){
       .present = true,
-      .value = (ink_onepass_walked_t){.counts = *counts, .facts = *body},
+      .value = (ink_onepass_walked_t){.counts = counts, .facts = *body},
     };
   }
   if (bounded && greedy) {
     parts->peeks->items[parts->frames->items[d].b].way_bytes = body->nullable ? INK_FIRST_BYTES_ANYTHING : body->first;
-    ink_onepass_fix_here(parts, counts, parts->frames->items[d].a);
+    ink_onepass_fix_here(parts, &counts, parts->frames->items[d].a);
     return (ink_onepass_walked_optional_t){
       .present = true,
-      .value = (ink_onepass_walked_t){.counts = *counts, .facts = optional},
+      .value = (ink_onepass_walked_t){.counts = counts, .facts = optional},
     };
   }
   if (bounded) {
-    ink_onepass_fix_here(parts, counts, parts->frames->items[d].a);
+    ink_onepass_fix_here(parts, &counts, parts->frames->items[d].a);
     return (ink_onepass_walked_optional_t){
       .present = true,
-      .value = (ink_onepass_walked_t){.counts = *counts, .facts = optional},
+      .value = (ink_onepass_walked_t){.counts = counts, .facts = optional},
     };
   }
   if (body->nullable) {
     return (ink_onepass_walked_optional_t){.present = false};
   }
-  ink_onepass_follow(parts, parts->frames->items[d].peeks, counts->peeks, &optional);
+  counts = ink_onepass_follow(parts, &counts, parts->frames->items[d].peeks, counts.peeks, &optional);
   if (min == 0) {
-    after = ink_onepass_emit(parts, counts, INK_OP_JUMP, parts->frames->items[d].b, 0, 0);
+    after = ink_onepass_emit(parts, &counts, INK_OP_JUMP, parts->frames->items[d].b, 0, 0);
     ink_onepass_fix_here(parts, &after, parts->frames->items[d].a);
     return (ink_onepass_walked_optional_t){
       .present = true,
       .value = (ink_onepass_walked_t){.counts = after, .facts = optional},
     };
   }
-  after = ink_onepass_emit(parts, counts, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+  after = ink_onepass_emit(parts, &counts, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
   if (!greedy) {
     return (ink_onepass_walked_optional_t){
       .present = true,
@@ -604,6 +631,8 @@ ink_onepass_walked_optional_t ink_onepass_leaf_of(
         .ranges = counts.ranges,
         .peeks = counts.peeks,
         .warnings = counts.warnings,
+        .groups = counts.groups,
+        .waiting = counts.waiting,
       };
       INK_ASSERT(counts.strs <= UINT32_MAX);
       return (ink_onepass_walked_optional_t){
@@ -890,6 +919,8 @@ ink_onepass_walked_optional_t ink_onepass_char_set(
           .ranges = counts->ranges,
           .peeks = counts->peeks,
           .warnings = warnings,
+          .groups = counts->groups,
+          .waiting = counts->waiting,
         };
         return (ink_onepass_walked_optional_t){
           .present = true,
@@ -1080,16 +1111,116 @@ ink_first_bytes_byte_set_t ink_onepass_code_range(uint32_t first, uint32_t last)
   );
 }
 
-void ink_onepass_follow(const ink_onepass_parts_t* parts, size_t first, size_t last, const ink_onepass_facts_t* facts) {
-  size_t k = first;
-  while (k < last) {
-    if (parts->peeks->items[k].waits) {
-      parts->peeks->items[k].exit_bytes = ink_first_bytes_byte_set_or(parts->peeks->items[k].exit_bytes, facts->first);
-      parts->peeks->items[k].waits = facts->nullable;
+ink_onepass_counts_t ink_onepass_follow(
+  const ink_onepass_parts_t* parts,
+  const ink_onepass_counts_t* counts,
+  size_t first,
+  size_t last,
+  const ink_onepass_facts_t* facts
+) {
+  ink_onepass_waiting_array_t* waiting = parts->waiting;
+  size_t hi = counts->waiting;
+  for (;;) {
+    bool both = hi > 0;
+    if (both) {
+      INK_ASSERT(hi >= 1);
+      both = waiting->items[hi - 1].peek >= last;
     }
+    if (!both) {
+      break;
+    }
+    INK_ASSERT(hi >= 1);
+    hi -= 1;
+  }
+  ink_onepass_counts_t joined = ink_onepass_join(parts, counts, hi);
+  bool above = joined.waiting > hi;
+  size_t above_peek = 0;
+  if (above) {
+    above_peek = waiting->items[hi].peek;
+  } else {
+    above_peek = 0;
+  }
+  size_t above_group = 0;
+  if (above) {
+    above_group = waiting->items[hi].group;
+  } else {
+    above_group = 0;
+  }
+  size_t lo = hi;
+  for (;;) {
+    bool both_2 = lo > 0;
+    if (both_2) {
+      INK_ASSERT(lo >= 1);
+      both_2 = waiting->items[lo - 1].peek >= first;
+    }
+    if (!both_2) {
+      break;
+    }
+    INK_ASSERT(lo >= 1);
+    lo -= 1;
+  }
+  ink_onepass_counts_t counts_2 = ink_onepass_with_waiting(&joined, hi);
+  joined = ink_onepass_join(parts, &counts_2, lo);
+  size_t top = lo;
+  if (hi > lo) {
+    size_t g = waiting->items[lo].group;
+    parts->groups->items[g].bits = ink_first_bytes_byte_set_or(parts->groups->items[g].bits, facts->first);
+    if (facts->nullable) {
+      INK_ASSERT(lo <= SIZE_MAX - 1);
+      top = lo + 1;
+    }
+  }
+  if (above) {
+    waiting->items[top].peek = above_peek;
+    waiting->items[top].group = above_group;
+    INK_ASSERT(top <= SIZE_MAX - 1);
+    top += 1;
+  }
+  return ink_onepass_with_waiting(&joined, top);
+}
+
+ink_onepass_counts_t ink_onepass_join(const ink_onepass_parts_t* parts, const ink_onepass_counts_t* counts, size_t lo) {
+  INK_ASSERT(lo <= SIZE_MAX - 2);
+  if (lo + 2 > counts->waiting) {
+    return *counts;
+  }
+  size_t g = counts->groups;
+  parts->groups->items[g].up = g;
+  parts->groups->items[g].bits = (ink_first_bytes_byte_set_t){{0}};
+  size_t k = lo;
+  while (k < counts->waiting) {
+    parts->groups->items[parts->waiting->items[k].group].up = g;
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
   }
+  parts->waiting->items[lo].group = g;
+  INK_ASSERT(g <= SIZE_MAX - 1);
+  INK_ASSERT(lo <= SIZE_MAX - 1);
+  return (ink_onepass_counts_t){
+    .units = counts->units,
+    .strs = counts->strs,
+    .bytes = counts->bytes,
+    .sets = counts->sets,
+    .ranges = counts->ranges,
+    .peeks = counts->peeks,
+    .warnings = counts->warnings,
+    .groups = g + 1,
+    .waiting = lo + 1,
+  };
+}
+
+ink_onepass_counts_t ink_onepass_with_waiting(const ink_onepass_counts_t* counts, size_t waiting) {
+  return (ink_onepass_counts_t){
+    .units = counts->units,
+    .strs = counts->strs,
+    .bytes = counts->bytes,
+    .sets = counts->sets,
+    .ranges = counts->ranges,
+    .peeks = counts->peeks,
+    .warnings = counts->warnings,
+    .groups = counts->groups,
+    .waiting = waiting,
+  };
 }
 
 ink_onepass_counts_t ink_onepass_add_peek(
@@ -1098,15 +1229,20 @@ ink_onepass_counts_t ink_onepass_add_peek(
   ink_first_bytes_byte_set_t way
 ) {
   parts->peeks->items[counts->peeks].way_bytes = way;
-  parts->peeks->items[counts->peeks].exit_bytes = (ink_first_bytes_byte_set_t){{0}};
-  parts->peeks->items[counts->peeks].waits = true;
+  parts->peeks->items[counts->peeks].group = counts->groups;
   parts->peeks->items[counts->peeks].str = counts->strs;
+  parts->groups->items[counts->groups].up = counts->groups;
+  parts->groups->items[counts->groups].bits = (ink_first_bytes_byte_set_t){{0}};
+  parts->waiting->items[counts->waiting].peek = counts->peeks;
+  parts->waiting->items[counts->waiting].group = counts->groups;
   INK_ASSERT(counts->bytes <= UINT32_MAX);
   parts->strs->items[counts->strs] =
     (ink_str_t){.offset = (uint32_t)counts->bytes, .len = (uint32_t)INK_TREE_REWRITES_INK_PEEK_SIZE};
   INK_ASSERT(counts->strs <= SIZE_MAX - 1);
   INK_ASSERT(counts->bytes <= SIZE_MAX - INK_TREE_REWRITES_INK_PEEK_SIZE);
   INK_ASSERT(counts->peeks <= SIZE_MAX - 1);
+  INK_ASSERT(counts->groups <= SIZE_MAX - 1);
+  INK_ASSERT(counts->waiting <= SIZE_MAX - 1);
   return (ink_onepass_counts_t){
     .units = counts->units,
     .strs = counts->strs + 1,
@@ -1115,6 +1251,8 @@ ink_onepass_counts_t ink_onepass_add_peek(
     .ranges = counts->ranges,
     .peeks = counts->peeks + 1,
     .warnings = counts->warnings,
+    .groups = counts->groups + 1,
+    .waiting = counts->waiting + 1,
   };
 }
 
@@ -1185,6 +1323,8 @@ ink_onepass_counts_t ink_onepass_put_set(
     .ranges = last,
     .peeks = counts->peeks,
     .warnings = counts->warnings,
+    .groups = counts->groups,
+    .waiting = counts->waiting,
   };
 }
 
