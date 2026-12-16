@@ -12,7 +12,7 @@ class CTest < Minitest::Test
     extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
     posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
     strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-    character_names: false, possessive_intervals: false, case_fold: CASE_FOLD,
+    character_names: false, possessive_intervals: false, strict_class_ranges: false, case_fold: CASE_FOLD,
     limits: {
       max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
       max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: C::DEFAULT_MAX_PARSE_STACK_SIZE,

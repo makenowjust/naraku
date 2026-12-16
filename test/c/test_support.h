@@ -324,7 +324,7 @@ void test_free_normalization_tables(void);
 //
 // ============================================================================
 
-#define TEST_PARSER_OPTION_BITS 15
+#define TEST_PARSER_OPTION_BITS 16
 
 /** From the low `TEST_PARSER_OPTION_BITS` bits, with small limits. */
 nk_parser_options_t test_parser_options(uint32_t bits);

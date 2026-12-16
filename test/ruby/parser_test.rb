@@ -2685,8 +2685,47 @@ class ParserTest < Minitest::Test
   end
 
   def test_char_class_nested_is_not_a_range_end
-    assert_parse_error('[[a]-z]', 'invalid character class range', offset: 1, length: 3)
-    assert_parse_error('[a-[z]]', 'invalid character class range', offset: 3, length: 3)
+    msg = 'invalid character class range'
+    assert_parse_error('[a-[z]]', msg, offset: 3, length: 3)
+    assert_parse_error('[x[a]-z]', msg, offset: 2, length: 3)
+    assert_parse_error('[-[a]-z]', msg, offset: 2, length: 3)
+    assert_parse_error('[\\w[a]-z]', msg, offset: 3, length: 3)
+    assert_parse_error('[[:digit:][a]-z]', msg, offset: 10, length: 3)
+    assert_parse_error('[[x]-[a]-z]', msg, offset: 5, length: 3)
+    assert_parse_error('[x[y][a]-z]', msg, offset: 5, length: 3)
+  end
+
+  def test_char_class_hyphen_after_nested_class
+    assert_equal [:union, 'a', '-', 'z'], class_sexp(parse('[[a]-z]'))
+    assert_equal [:union, 'x', 'a', '-', 'z'], class_sexp(parse('[[x][a]-z]'))
+    assert_equal [:union, [:range, 'x', 'y'], 'a', '-', 'z'], class_sexp(parse('[x-y[a]-z]'))
+    assert_equal [:union, 'a', '-', [:range, 'c', 'e']], class_sexp(parse('[[a]-c-e]'))
+    assert_equal [:complement, [:union, 'a', '-', 'z']], class_sexp(parse('[^[a]-z]'))
+    assert_equal [:intersection, [:range, 'a', 'z'], [:union, 'b', '-', 'c']], class_sexp(parse('[a-z&&[b]-c]'))
+    assert_equal [:union, 'a', '-', 'z'], class_sexp(parse('[[a]-z]', class_sets: true))
+    assert_equal [:difference, [:union, 'a', 'b'], 'b'], class_sexp(parse('[[ab]--[b]]', class_sets: true))
+  end
+
+  def test_char_class_hyphen_after_nested_class_warnings
+    assert_equal [], collect_parse_warnings('[[a]-z]')
+    assert_equal [], collect_parse_warnings('[[x][a]-z]')
+    %w([x-y[a]-z] [b&&[a]-z]).each do |pattern|
+      warnings = collect_parse_warnings(pattern).map { [message_of(it), it.offset, it.length] }
+      assert_equal [['literal `-` in character class', 7, 1]], warnings, pattern
+    end
+  end
+
+  def test_char_class_hyphen_after_nested_class_under_strict_class_ranges
+    msg = 'invalid character class range'
+    assert_parse_error('[[a]-z]', msg, offset: 1, length: 3, strict_class_ranges: true)
+    assert_parse_error('[x-y[a]-z]', msg, offset: 4, length: 3, strict_class_ranges: true)
+    assert_parse_error('[b&&[a]-z]', msg, offset: 4, length: 3, strict_class_ranges: true)
+    assert_parse_error('(*strict_class_ranges)[[a]-z]', msg, offset: 23, length: 3)
+    assert_parse_error('(?:(*strict_class_ranges)[[a]-z])', msg, offset: 26, length: 3)
+    assert_equal [:union, 'a', '-'], class_sexp(parse('[[a]-]', strict_class_ranges: true))
+    assert_equal [:union, 'a', '-', 'z'],
+                 class_sexp(parse('(*strict_class_ranges=off)[[a]-z]', strict_class_ranges: true))
+    assert_equal [['invalid character class range', '[a]']], light_errors('[[a]-z]', strict_class_ranges: true)
   end
 
   def test_char_class_intersection

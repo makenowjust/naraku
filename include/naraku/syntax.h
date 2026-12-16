@@ -504,6 +504,7 @@ typedef struct {
   bool strict_assertion_quantifiers;
   bool character_names;
   bool possessive_intervals;
+  bool strict_class_ranges;
   nk_case_fold_t case_fold;
 
   nk_pattern_limits_t limits;
@@ -527,6 +528,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .strict_assertion_quantifiers = false,
     .character_names = false,
     .possessive_intervals = false,
+    .strict_class_ranges = false,
     .case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_pattern_limits_default(),
     .stack_base = 0,

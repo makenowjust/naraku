@@ -72,6 +72,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 | `(*strict_assertion_quantifiers)` | アンカーと先読み・後読みに付けた量指定子をエラーにする ([繰り返し](./quantifiers.md#繰り返せないもの)) |
 | `(*character_names)` | `\N{名前}` を文字の名前で文字を表すものとして読む ([文字](./characters.md#文字の名前)) |
 | `(*possessive_intervals)` | 区間 (`{n,m}` の形) のあとの `+` を所有的の印として読む ([繰り返し](./quantifiers.md#量指定子)) |
+| `(*strict_class_ranges)` | 文字クラスの入れ子のクラスのすぐあとの `-` を範囲の形として読み、エラーにする ([文字クラス](./classes.md#範囲と入れ子のクラス)) |
 | `(*case_fold=値)` | `i` のcase foldingの種類を選ぶ。`full` (完全。デフォルト) か `simple` (単純) ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 | `(*case_fold_locale=値)` | `i` のcase foldingのロケールを選ぶ。`none` (デフォルト)、`tr`、`az`、`lt`、`ascii` のどれか ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 

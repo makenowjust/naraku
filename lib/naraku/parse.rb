@@ -90,7 +90,7 @@ module Naraku
       extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
       posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
       strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false, character_names: false,
-      possessive_intervals: false, case_fold: CaseFold::DEFAULT, limits: PatternLimits::DEFAULT
+      possessive_intervals: false, strict_class_ranges: false, case_fold: CaseFold::DEFAULT, limits: PatternLimits::DEFAULT
     }.freeze
 
     def self.names_of(prefix)
@@ -245,7 +245,7 @@ module Naraku
   #         case_fold: Naraku::CaseFold::DEFAULT,
   #         class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
   #         grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-  #         character_names: false, possessive_intervals: false,
+  #         character_names: false, possessive_intervals: false, strict_class_ranges: false,
   #         limits: Naraku::PatternLimits::DEFAULT) -> parse_result
   #
   # Parses the pattern `pattern` in the encoding `enc`, and resolves the names

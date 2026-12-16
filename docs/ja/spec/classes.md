@@ -75,6 +75,59 @@ itemには次のものを書けます。
 >
 > `[a-[b]]` は、Onigmoではエラーにならず別の集合になっていました ([`range_with_nested_class`](./onigmo_bugs/range_with_nested_class.md))。
 
+### 範囲と入れ子のクラス
+
+入れ子のクラスのすぐあとの `-` は、その入れ子のクラスの前に1文字がなければ、範囲の形にならず、文字の `-` です。
+入れ子のクラスを続けて書いたときは、その並びの前で決めます。
+前に1文字がないのは、並びが文字クラスの先頭 (`[^` の直後と、`&&` などの集合演算子の直後を含む) にあるときと、並びの前が範囲のときです。
+`[[ab]-c]` は `a`、`b`、`-`、`c` の和集合で、`[x-y[ab]-c]` は `x-y`、`a`、`b`、`-`、`c` の和集合です。
+文字の `-` のあとは、ほかのitemのあとと同じく読みます (`[[ab]-c-e]` の `c-e` は範囲)。
+
+並びの前がそのほかのitem (文字、文字列、文字タイプ、POSIXブラケット、プロパティ) のときは、`-` は範囲の形で、始まりが入れ子のクラスなので、エラー `INVALID_CHAR_CLASS_RANGE` です (`[x[ab]-c]`、`[\w[ab]-c]`)。
+入れ子のクラスが `-` の右にある形 (`[a-[bc]]`) も、同じくエラーです。
+
+`(*strict_class_ranges)` のもとでは、入れ子のクラスのすぐあとの `-` も範囲の形で、エラー `INVALID_CHAR_CLASS_RANGE` です ([オプション](./options.md#スイッチ))。
+`[[ab]-]` のように、`-` が範囲の形にならない位置 (末尾など) にあるときは、スイッチのもとでも文字の `-` です。
+
+`(*class_sets)` のもとでも同じ規則です。
+`-` が2つ続く `--` は差集合の演算子なので、この規則の `-` になりません (`[[ab]--[b]]` は `a`)。
+
+> **テストケース**: `class_range_after_nested_class`
+>
+> * `/[[ab]-c]/ =~ "-"` => MATCH `[(0, 1)]`
+> * `/[[ab]-c]/ =~ "xb"` => MATCH `[(1, 2)]`
+> * `/[[x][ab]-c]/ =~ "-"` => MATCH `[(0, 1)]`
+> * `/[x-y[ab]-c]/ =~ "-"` => MATCH `[(0, 1)]`
+> * `/[[ab]-c-e]/ =~ "d"` => MATCH `[(0, 1)]`
+> * `/[[[:alnum:]]-_.]/ =~ "-"` => MATCH `[(0, 1)]`
+> * `/[^[ab]-c]/ =~ "-"` => NO MATCH
+> * `/[a-z&&[b]-c]/ =~ "c"` => MATCH `[(0, 1)]`
+> * `/[a-z&&[b]-c]/ =~ "a"` => NO MATCH
+> * `/(*class_sets)[[ab]-c]/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[[ab]--[b]]/ =~ "b"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> `[[ab]-c-e]` の `c-e` は範囲です。
+> `[a-z&&[b]-c]` の `[b]` は、`&&` の右の側の先頭にあります。
+> Onigmoも、ここに挙げた `-` を文字として読んでいました ([`range_with_nested_class`](./onigmo_bugs/range_with_nested_class.md))。
+
+> **テストケース**: `class_range_after_nested_class_errors`
+>
+> * `/[a[xyz]-c]/ =~ "b"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
+> * `/[x[ab]-c]/ =~ "x"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[-[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
+> * `/[\w[ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[[:digit:][ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[\w-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[[:alnum:]-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*strict_class_ranges)[[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*strict_class_ranges)[[[:alnum:]]-_.]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*strict_class_ranges)[[ab]-]/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(*strict_class_ranges)a)[[ab]-c]/ =~ "a-"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> Onigmoは、入れ子のクラスの前が1文字のとき、入れ子のクラスを飛ばして、その文字と `-` の右の文字で範囲を作っていました (`[a[xyz]-c]` は `a-c` と `x`、`y`、`z`、`[-[ab]-c]` は `-` から `c` までと `a`、`b`)。
+> 最後のパターンの文字クラスは、スイッチのあるグループの外にあります。
+> `(*strict_class_ranges)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
+
 ### 重なったitemの警告
 
 文字クラスのitemが、同じ和集合の中でそれより前に書いたitemと同じ文字を含むと、Narakuは警告を返します。
