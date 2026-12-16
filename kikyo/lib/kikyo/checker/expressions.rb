@@ -19,6 +19,8 @@ module Kikyo
         ir = expression(node, Types::BOOL)
         return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
 
+        return IR::BoolLit.new(true, node) if ir.type.is_a?(Types::Instance) && (ir.is_a?(IR::FieldRef) || ir.is_a?(IR::LocalRef))
+
         coerce(ir, Types::BOOL, node)
       end
 

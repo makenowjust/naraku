@@ -90,6 +90,9 @@ or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
 
 Define the superclass before its subclasses in the translated Ruby files.
 Kikyo specializes inherited instance methods for each receiver class.
+A subclass can declare a field of type `T?` as `T` when it always supplies
+a value. Kikyo checks inherited bodies against the narrower field type,
+including assignments. Guards on non-null instance fields are always true.
 A call on an exact receiver goes directly to a C function. Inside an override,
 `super` forwards the current parameters, `super()` passes none and
 `super(args)` passes explicit arguments. Lookup starts above the lexical

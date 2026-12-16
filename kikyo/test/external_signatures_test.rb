@@ -164,6 +164,7 @@ class ExternalSignaturesTest < Minitest::Test
         def active?: () -> bool
       end
       class A < Voice
+        @counter: Counter
         @on: bool
         def active?: () -> bool
       end
@@ -180,6 +181,9 @@ class ExternalSignaturesTest < Minitest::Test
     assert_includes c, 'case T_RACK_VOICE_B:'
     refute_includes c, 'case T_RACK_VOICE_VOICE:'
     assert_includes c, 'self->counter != NULL && self->counter->count == 0'
+    assert_includes c, 'true && self->counter->count == 0'
+    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub("@counter: Counter\n", "@counter: u32\n"), only: true).verify! }
+    assert_includes error.message, 'incompatible inherited field'
   end
 
   def test_incompatible_dispatch_targets

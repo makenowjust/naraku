@@ -29,6 +29,9 @@ module Kikyo
           done[ns] = true
           ns.superclass.fields.each do |name, field|
             other = ns.fields[name]
+            # Inherited bodies are checked again against the concrete layout.
+            next if other && field.type.is_a?(Types::Optional) && other.type == field.type.inner
+
             raise Error.new(ns.file.path, other.line, "incompatible inherited field #{ns.name}#@#{name}") if other && other.type != field.type
 
             ns.fields[name] ||= field
