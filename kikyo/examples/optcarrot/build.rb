@@ -42,8 +42,17 @@ Dir.chdir(build) do
   end
   FileUtils.cp(Dir[File.join(__dir__, 'ext/*')], '.')
   sources = %w[host.c extension.c] + paths.map { "#{File.basename(it, '.rb')}.c" }
-  flags = profile ? '$defs << "-DOC_PROFILE"' : ''
-  system(RbConfig.ruby, '-rmkmf', '-e', "#{flags}; $srcs = #{sources.inspect}; create_makefile('optcarrot_native')", exception: true)
+  config = <<~RUBY
+    # Let the optimizer inline across generated translation units when supported.
+    if try_link('int main(void){return 0;}', '-flto')
+      $CFLAGS << ' -flto'
+      $LDFLAGS << ' -flto'
+    end
+    $defs << '-DOC_PROFILE' if #{!profile.nil?}
+    $srcs = #{sources.inspect}
+    create_makefile('optcarrot_native')
+  RUBY
+  system(RbConfig.ruby, '-rmkmf', '-e', config, exception: true)
   system('make', exception: true)
   if profile
     require File.join(build, 'optcarrot_native')

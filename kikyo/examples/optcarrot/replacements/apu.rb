@@ -33,18 +33,17 @@ module Optcarrot
     end
 
     def do_clock
-      clk = @cpu.clk
-      if @playing || @frame_irq_clock <= clk
-        @cpu.save_registers
-        clock = Host.apu_clock(@device)
-        @cpu.load_registers
-        return clock
-      end
-
-      # An idle DMC still advances its divider and output shifter.
-      while @dmc_clock <= clk
-        @out_shifter = (@out_shifter + 7) & 7
-        @dmc_clock += @period
+      advance_dma(@cpu.current_clock)
+      target = @cpu.current_clock
+      if @frame_irq_clock <= target
+        @cpu.do_irq(CPU::IRQ_FRAME, @frame_irq_clock)
+        repeat = Host.frame_irq_repeat(@device)
+        while @frame_irq_clock <= target
+          @frame_irq_clock += repeat % 3 == 2 ? 29_828 * CPU::CLK_1 : CPU::CLK_1
+          repeat += 1
+        end
+        Host.set_frame_irq_repeat(@device, repeat)
+        Host.set_frame_irq_clock(@device, @frame_irq_clock)
       end
       [@dmc_clock, @frame_irq_clock].min
     end
@@ -95,7 +94,7 @@ module Optcarrot
       apu = @device
       flush_sound
       cpu = Host.cpu(apu)
-      Host.update(apu, Host.current_clock(cpu))
+      advance_audio(Host.clk(cpu))
       frame = Host.next_frame(cpu)
       Host.set_dmc_clock(apu, Host.dmc_clock(apu) - frame)
       irq = Host.frame_irq_clock(apu)

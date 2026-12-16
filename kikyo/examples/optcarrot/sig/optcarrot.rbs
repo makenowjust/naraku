@@ -45,6 +45,12 @@ module Optcarrot
     @clk_irq: u32
     @irq_flags: u32
     @jammed: bool
+    IRQ_FRAME: u32
+    IRQ_DMC: u32
+    IRQ_EXT: u32
+    def do_irq: (u32 line, u32 clk) -> void
+    def clear_irq: (u32 line) -> u32
+    def dmc_dma: (u32 addr) -> u32
     IRQ_VECTOR: u32
     NMI_VECTOR: u32
     @_pc: u32
@@ -385,6 +391,10 @@ module Optcarrot
     @out_shifter: u32
     @playing: bool
     @period: u32
+    def transfer: (Host::value_t dmc) -> void
+    def shift_sample: (Host::value_t dmc) -> void
+    def advance_dma: (u32 target) -> void
+    def advance_audio: (u32 elapsed) -> void
     def restore_clock: () -> void
     def save_clock: () -> void
     %a{kikyo:replace}

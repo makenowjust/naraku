@@ -2,6 +2,61 @@
 
 module Optcarrot
   class APU
+    def advance_audio(elapsed)
+      target = elapsed * Host.fixed_clock(@device)
+      proceed(target)
+      Host.clock_frame_counter(@device) if Host.frame_counter(@device) < target
+    end
+
+    def advance_dma(target)
+      while @dmc_clock <= target
+        shift_sample(Host.dmc(@device)) if @playing
+        @out_shifter = (@out_shifter + 7) & 7
+        @dmc_clock += @period
+      end
+    end
+
+    def shift_sample(dmc)
+      if Host.out_active(dmc)
+        buffer = Host.out_buffer(dmc)
+        level = Host.out_dac(dmc) + ((buffer & 1) << 2)
+        Host.set_out_buffer(dmc, buffer >> 1)
+        if level > 1 && level < 130
+          Host.set_out_dac(dmc, level - 2)
+          advance_audio(@dmc_clock)
+          sample = Host.out_dac(dmc) * CHANNEL_OUTPUT_MUL
+          Host.set_cur_sample(dmc, sample)
+        end
+      end
+      return unless @out_shifter.zero?
+
+      @playing = Host.dma_buffered(dmc)
+      Host.set_out_active(dmc, @playing)
+      return unless @playing
+
+      Host.set_dma_buffered(dmc, false)
+      Host.set_out_buffer(dmc, Host.dma_buffer(dmc))
+      transfer(dmc) unless Host.dma_length_counter(dmc).zero?
+    end
+
+    def transfer(dmc)
+      address = Host.dma_address(dmc)
+      Host.set_dma_buffer(dmc, @cpu.dmc_dma(address))
+      Host.set_dma_address(dmc, 0x8000 | ((address + 1) & 0x7fff))
+      Host.set_dma_buffered(dmc, true)
+      @playing = true
+      count = Host.dma_length_counter(dmc) - 1
+      Host.set_dma_length_counter(dmc, count)
+      return unless count.zero?
+
+      if Host.loop(dmc)
+        Host.set_dma_address(dmc, Host.regs_address(dmc))
+        Host.set_dma_length_counter(dmc, Host.regs_length_counter(dmc))
+      elsif Host.irq_enable(dmc)
+        @cpu.do_irq(CPU::IRQ_DMC, @cpu.current_clock)
+      end
+    end
+
     def restore_clock
       dmc = Host.dmc(@device)
       @dmc_clock = Host.dmc_clock(@device)
