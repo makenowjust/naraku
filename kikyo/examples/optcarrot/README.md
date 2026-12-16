@@ -204,15 +204,26 @@ the envelope clock.
 
 ### Remaining translation work
 
-Keep dynamic integration at the Ruby boundary. For example, driver selection,
-mapper callbacks and the upstream CPU and PPU code builders depend on runtime
-objects. The following work can reduce the remaining handwritten algorithms.
+The current build replaces 21 methods by hand and generates two more
+(`CPU#run` and `PPU#run`) with the upstream code builders. Count handwritten
+algorithms in helpers, generators and C adapters as well. For example,
+`begin_frame` implements the work of `PPU#setup_frame` even though the latter
+has no replacement directive.
 
-- Represent the PPU's mutable name, attribute and sprite tables. Retain bounds checks when translating
-  sprite evaluation and pixel writes.
-- Share typed device state across the frame loop and the register handlers
-  so that frame setup, clock updates and buffer handling can use upstream
-  methods without repeated host field access.
+| Area | Work to recover from upstream | Likely remaining boundary |
+| --- | --- | --- |
+| APU (4 overrides) | Bind Ruby-owned constant tables with stable identity for `Pulse#poke_0`, `Noise#poke_2` and `poke_4017`. Check `clock_envelope` only for receivers that call it. | Reading tables and sharing sample buffers with Ruby. |
+| NES (3 overrides) and frame helpers | Share typed CPU and PPU state so the upstream frame setup, vsync and step methods can run in sequence. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
+| PPU (10 overrides) and ports | Start with `peek_2007` and `update_output_color`. Share palette and bank storage across port access and rendering. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
+
+The PPU also uses a packed sprite map, direct name and attribute lookups,
+and a bounded pixel buffer. These are native representation choices.
+Evaluate changing them separately from the Ruby integration. Preserve
+bounds checks, compare every frame and measure throughput and table memory
+before adopting a new representation. A lower line count alone does not
+justify duplicating an algorithm in a generator or adding a device-specific
+compiler rule.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 CRuby owns the NES object graph. Generated C borrows values during a call
