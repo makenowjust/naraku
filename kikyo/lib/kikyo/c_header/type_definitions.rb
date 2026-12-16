@@ -61,9 +61,9 @@ module Kikyo
         with_instances, others = declared.partition { instance_in?(it) }
         others.each { type(out, it) }
         classes = ordered_classes
-        refs, with_instances = with_instances.partition { it.is_a?(Types::Union) && it.variants.all?(Types::Instance) }
-        arrays, with_instances = with_instances.partition { it.is_a?(Types::Array) && it.elem.is_a?(Types::Instance) }
-        forward = forward_declarations(classes) | arrays.map { it.elem.klass }
+        refs, with_instances = with_instances.partition { it.is_a?(Types::Union) && it.instances? }
+        arrays, with_instances = with_instances.partition { it.is_a?(Types::Array) && (it.elem.is_a?(Types::Instance) || refs.include?(it.elem)) }
+        forward = forward_declarations(classes) | arrays.map(&:elem).grep(Types::Instance).map(&:klass)
         forward |= refs.flat_map { it.variants.map(&:klass) }
         forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
         refs.each { type(out, it) }

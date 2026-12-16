@@ -130,7 +130,7 @@ module Kikyo
           raise error(node, "a method of an integer out of the subset: #{name}")
         when Types::Str then string_call(name, node)
         when Types::Union
-          return dispatch_call(receiver, name, args, node) if receiver.type.variants.first.is_a?(Types::Instance)
+          return dispatch_call(receiver, name, args, node) if receiver.type.instances?
 
           variant_field(receiver, name, args, node)
         when @program.project.bindings.error

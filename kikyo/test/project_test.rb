@@ -225,9 +225,9 @@ class KikyoProjectTest < Minitest::Test
     RUBY
     c = translation.source('demo.rb', header: 'demo.h')
     assert_includes c, 'return demo_child_add(x, 4);'
-    assert_includes c, 'return demo_base_dispatch_add(x, 4);'
+    assert_includes c, 'return demo_base_ref_dispatch_add(x, 4);'
     assert_includes c, 'demo_child_add(x.as.child, 2)'
-    assert_equal 1, c.scan('uint32_t demo_base_dispatch_add(').size
+    assert_equal 1, c.scan('uint32_t demo_base_ref_dispatch_add(').size
     assert_equal 2, c.scan('switch (receiver.tag)').size
     Dir.mktmpdir do |dir|
       execute(dir, translation, <<~C)

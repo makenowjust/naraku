@@ -128,11 +128,11 @@ module Kikyo
       end
 
       def union_type(type, ns, file, line, name, c_base, doc)
-        variants = type.types.map do |member|
-          record = resolve_type(member, ns, file, line)
-          raise Error.new(file.path, line, "a union of the subset is of the classes of Data, not #{member}") unless record.is_a?(Types::Record) && record.data
-
-          record
+        variants = type.types.map { resolve_type(it, ns, file, line) }
+        if variants.all? { it.is_a?(Types::Instance) || (it.is_a?(Types::Union) && it.instances?) }
+          variants = variants.flat_map { it.is_a?(Types::Union) ? it.variants : [it] }.uniq
+        elsif (other = variants.find { !it.is_a?(Types::Record) || !it.data })
+          raise Error.new(file.path, line, "a union needs only Data classes or only translated classes, not #{other}")
         end
         tagged_union(variants, file, line, name, c_base, doc)
       end

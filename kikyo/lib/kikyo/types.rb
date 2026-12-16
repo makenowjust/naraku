@@ -73,6 +73,7 @@ module Kikyo
     # The first symbol of `tag`, `:none`, is that of `nil`.
     Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
       def to_s = name.to_s
+      def instances? = variants.first.is_a?(Instance)
       def symbol_of(record) = Names.snake(record.short_name).to_sym
       def member_of(record) = Names.local_name(symbol_of(record))
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }

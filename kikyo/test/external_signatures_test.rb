@@ -135,6 +135,53 @@ class ExternalSignaturesTest < Minitest::Test
     refute_includes c, 'switch ('
   end
 
+  def test_explicit_channel_union_and_optional_reader
+    rb = <<~RUBY
+      class Counter
+        attr_reader :count
+      end
+      class Voice
+        def active?
+          return false if @counter && @counter.count == 0
+          true
+        end
+      end
+      class A < Voice
+        def active? = super && @on
+      end
+      class B < Voice
+      end
+      class Rack
+        def active?(i) = @voices[i].active?
+      end
+    RUBY
+    sig = <<~RBS
+      class Counter
+        attr_reader count: u32
+      end
+      class Voice
+        @counter: Counter?
+        def active?: () -> bool
+      end
+      class A < Voice
+        @on: bool
+        def active?: () -> bool
+      end
+      class B < Voice
+      end
+      class Rack
+        type voice = A | B
+        @voices: Array[voice]
+        def active?: (usize i) -> bool
+      end
+    RBS
+    c = compile(rb, sig, only: true).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 'case T_RACK_VOICE_A:'
+    assert_includes c, 'case T_RACK_VOICE_B:'
+    refute_includes c, 'case T_RACK_VOICE_VOICE:'
+    assert_includes c, 'self->counter != NULL && self->counter->count == 0'
+  end
+
   def test_incompatible_dispatch_targets
     rb = <<~RUBY
       class Base

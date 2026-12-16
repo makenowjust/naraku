@@ -418,7 +418,7 @@ module Optcarrot
       @reset: bool
       @volume_base: u32
       @volume: u32
-      @output: u32
+      attr_accessor output: u32
       @constant: bool
       @looping: bool
       @count: u32
@@ -429,7 +429,7 @@ module Optcarrot
 
     class LengthCounter
       @device: Host::value_t
-      @count: u32
+      attr_accessor count: u32
       @enabled: bool
       LUT: Array[u32]
       def clock: () -> bool
@@ -463,13 +463,22 @@ module Optcarrot
     %a{kikyo:cext}
     def vsync: () -> void
 
-    %a{kikyo:flatten}
-    class Pulse
+    type channel = Pulse | Triangle | Noise
+
+    class Oscillator
       @device: Host::value_t
       @rate: u64
       @freq: u64
       @timer: u64
       @active: bool
+      @length_counter: LengthCounter?
+      @envelope: Envelope?
+      def active?: () -> bool
+    end
+
+    class Pulse < Oscillator
+      attr_accessor valid_freq: bool
+      def active?: () -> bool
       @amp: u64
       @step: u32
       @form: Host::value_t
@@ -482,13 +491,11 @@ module Optcarrot
       def sample: () -> u32
     end
 
-    %a{kikyo:flatten}
-    class Triangle
-      @device: Host::value_t
-      @rate: u64
-      @freq: u64
-      @timer: u64
-      @active: bool
+    class Triangle < Oscillator
+      MIN_FREQ: u32
+      attr_accessor wave_length: u32
+      attr_accessor linear_counter: u32
+      def active?: () -> bool
       @amp: u64
       @step: u32
       %a{kikyo:replace}
@@ -498,13 +505,7 @@ module Optcarrot
       def sample: () -> u32
     end
 
-    %a{kikyo:flatten}
-    class Noise
-      @device: Host::value_t
-      @rate: u64
-      @freq: u64
-      @timer: u64
-      @active: bool
+    class Noise < Oscillator
       @amplitude: u64
       @bits: u32
       @tap: u32

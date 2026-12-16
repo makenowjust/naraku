@@ -75,11 +75,6 @@ To apply this selection only to upstream files, pass their paths as
 Use the same paths as in the argument to `compile`. Helper files follow the
 default rules, so an untyped helper method raises an error.
 
-Use `%a{kikyo:flatten}` on an RBS class to give a Ruby subclass a standalone
-C struct. Declare every field the translated methods use, including fields
-initialized by the superclass. Method lookup is local to this class. Inherited
-methods and `super` need explicit replacements.
-
 For a constant assigned with `Struct.new` or `Data.define`, declare a class
 of the same name in RBS and list its members with `attr_reader`. Member names
 select the types and the Ruby definition determines their order in C.
@@ -90,6 +85,37 @@ errors. Standard RBS describes the interface. Use annotations for compiler
 settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`,
 `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}`
 or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
+
+### Inheritance and dispatch
+
+Define the superclass before its subclasses in the translated Ruby files.
+Kikyo specializes inherited instance methods for each receiver class.
+A call on an exact receiver goes directly to a C function. Inside an override,
+`super` forwards the current parameters, `super()` passes none and
+`super(args)` passes explicit arguments. Lookup starts above the lexical
+owner. The receiver keeps its concrete class, so a call from the parent
+method can still reach an override.
+
+An RBS superclass type includes the class itself and its translated
+subclasses. A named union can restrict the candidates further.
+
+```rbs
+type channel = Pulse | Triangle | Noise
+def oscillator: (u32 kind) -> channel
+```
+
+A value with multiple possible receiver classes carries a tag and a pointer.
+For each method called through that type, Kikyo emits a shared C function
+that switches on the tag. Every candidate must expose a public translated
+method with matching parameter and return types. Narrowing a local to one
+concrete class with `case` or `is_a?` allows a direct call in that branch.
+Dispatch functions participate in the same call graph and arena analysis
+as ordinary methods. This assumes a fixed set of classes during execution.
+Adding subclasses or redefining methods at runtime requires a Ruby boundary.
+
+Use `%a{kikyo:flatten}` when the parent is outside the translation. Declare
+all required fields on the subclass. This opts out of inherited lookup
+and `super` for that class.
 
 ### CRuby bindings for translated Ruby methods
 

@@ -33,14 +33,35 @@ module Optcarrot
 
     #: (Host::value_t channel, u32 kind) -> void
     def refresh(channel, kind)
-      active = Host.count(Host.length_counter(channel)) != 0
-      if kind == 2
-        active = active && Host.linear_counter(channel) != 0 && Host.wave_length(channel) >= 3
-      else
-        active = false if Host.volume(Host.envelope(channel)).zero?
-        active = false if kind < 2 && !Host.valid_freq(channel)
+      @length_counter.count = Host.count(Host.length_counter(channel))
+      @envelope.output = Host.volume(Host.envelope(channel)) unless kind == 2
+      oscillator = @mixer.oscillator(kind, channel)
+      oscillator.refresh(channel, @length_counter, kind == 2 ? nil : @envelope)
+    end
+
+    class Mixer
+      #: (u32 kind, Host::value_t device) -> channel
+      def oscillator(kind, device)
+        if kind < 2
+          pulse = kind.zero? ? @pulse_0 : @pulse_1
+          pulse.valid_freq = Host.valid_freq(device)
+          return pulse
+        end
+        return @noise if kind == 3
+
+        @triangle.wave_length = Host.wave_length(device)
+        @triangle.linear_counter = Host.linear_counter(device)
+        @triangle
       end
-      Host.set_active(channel, active)
+    end
+
+    class Oscillator
+      #: (Host::value_t device, LengthCounter length, Envelope? envelope) -> void
+      def refresh(device, length, envelope)
+        @length_counter = length
+        @envelope = envelope
+        Host.set_active(device, active?)
+      end
     end
 
     #: (Host::value_t channel) -> void

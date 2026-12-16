@@ -22,6 +22,20 @@ module Kikyo
         coerce(ir, Types::BOOL, node)
       end
 
+      # In @field && @field.reader == value the very next read is safe.
+      # Do not carry this fact past a call, which could replace the field.
+      def guarded_condition(left, node)
+        previous = @guarded_read
+        if left.is_a?(IR::Present) && left.value.is_a?(IR::FieldRef)
+          first = node
+          first = first.receiver while first.is_a?(Prism::CallNode) && first.receiver
+          @guarded_read = first if first.is_a?(Prism::InstanceVariableReadNode) && first.name == left.value.node.name
+        end
+        condition(node)
+      ensure
+        @guarded_read = previous
+      end
+
       def coerce(ir, type, node)
         from = ir.type
         if type.is_a?(Types::Int)
@@ -70,7 +84,9 @@ module Kikyo
           raise error(node, "nil is of T? (not #{expected || 'unknown'})") unless expected.is_a?(Types::Optional)
 
           IR::NilLit.new(expected, node)
-        when Prism::InstanceVariableReadNode then IR::FieldRef.new(field_of(node.name, node), node)
+        when Prism::InstanceVariableReadNode
+          ref = IR::FieldRef.new(field_of(node.name, node), node)
+          node.equal?(@guarded_read) ? IR::Unwrap.new(ref, node) : ref
         when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node)
         when Prism::OrNode
           return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
@@ -79,7 +95,8 @@ module Kikyo
           IR::Logic.new(:or, left, narrowed(false_facts_of(left)) { condition(node.right) }, node)
         when Prism::AndNode
           left = condition(node.left)
-          IR::Logic.new(:and, left, narrowed(facts_of(left)) { condition(node.right) }, node)
+          right = narrowed(facts_of(left)) { guarded_condition(left, node.right) }
+          IR::Logic.new(:and, left, right, node)
         when Prism::ParenthesesNode
           stmts = statements_of(node.body)
           raise error(node, 'parentheses of the subset have an expression') unless stmts.size == 1

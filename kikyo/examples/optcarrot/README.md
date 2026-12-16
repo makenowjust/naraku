@@ -175,6 +175,14 @@ sampling and clock updates. [lib/support/oscillators.rb](lib/support/oscillators
 and [lib/support/audio_ports.rb](lib/support/audio_ports.rb) dispatch channel
 operations and update channel state. [lib/overlay/apu.rb](lib/overlay/apu.rb)
 adapts the sample loop, buffer flush and vertical synchronization.
+
+The RBS alias `channel` restricts the mixer selection to `Pulse`, `Triangle`
+and `Noise`. The generated `oc_apu_channel_dispatch_refresh` switches on
+the selected channel. The inherited `refresh` method then calls the
+concrete `active?` directly. Pulse and triangle call the original
+`Oscillator#active?` via `super`. Noise inherits that implementation.
+The per-sample calls in `Mixer#sample` have concrete receiver types.
+
 [lib/overlay/channels.rb](lib/overlay/channels.rb) still implements pulse,
 triangle and noise sampling with nonnegative timers.
 
@@ -185,8 +193,8 @@ mapper callbacks and the upstream CPU and PPU code builders depend on runtime
 objects. The following work can reduce the remaining handwritten algorithms.
 
 - Compile oscillator sampling with signed timers, indexed assignments in
-  expressions and waveform lookups. Share inherited oscillator methods
-  and resolve `super` for known receiver classes.
+  expressions and waveform lookups. Use the same oscillator hierarchy for
+  register writes and sweep updates.
 - Represent the PPU's nested tile and sprite tables and support in-place
   rotation of the background window. Retain bounds checks when translating
   sprite evaluation and pixel writes.
