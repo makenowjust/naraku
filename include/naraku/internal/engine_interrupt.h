@@ -14,14 +14,15 @@ typedef struct {
   uint64_t timeout_ns;
   /** 0 until the first read of the clock. */
   uint64_t deadline;
-  size_t reached;
+  uint32_t ticks;
+  uint32_t reached;
 } ink_interrupt_state_t;
 
 #define INK_INTERRUPT_POINT_TICKS ((size_t)1 << 14)
 
 #define INK_INTERRUPT_POINT_DFA_BYTES ((size_t)1 << 18)
 
-#define INK_INTERRUPT_POINT_PIKE_WORK ((size_t)1 << 16)
+#define INK_INTERRUPT_POINT_PIKE_TICKS ((size_t)1 << 16)
 
 #define INK_INTERRUPT_POINT_SCAN_BYTES ((size_t)1 << 22)
 

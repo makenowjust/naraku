@@ -1020,6 +1020,7 @@ NARAKU_INLINE nk_error_t search_by_program(
   ink_match_state_t* state = ink_match_state_of(match_state);
   const nk_program_t* prog = state->program;
   state->interrupt.deadline = 0;
+  state->interrupt.ticks = 0;
   state->interrupt.reached = 0;
   *matched = false;
   const ink_program_body_t* body = ink_program_body(prog);

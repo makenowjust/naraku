@@ -3,6 +3,7 @@
 #include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_interrupt.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -264,6 +265,126 @@ typedef enum {
   NO_STOP,
 } stop_t;
 
+static void test_backward(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("[ab]+[0-9]");
+  if (prog == NULL) {
+    return;
+  }
+  uint8_t str[32768];
+  for (size_t i = 0; i < sizeof(str); i++) {
+    str[i] = i % 128 == 127 ? 'x' : 'a';
+  }
+  size_t len = sizeof(str);
+  size_t captures[2];
+  nk_match_t match = {.captures = captures};
+  nk_match_limits_t limits = limits_with_timeout(1);
+  static const ink_engine_t engines[] = {INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE};
+  for (size_t i = 0; i < sizeof(engines) / sizeof(engines[0]); i++) {
+    interrupt_t interrupt = {0};
+    nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
+    nk_match_state_t state;
+    nk_match_state_init(&state, prog, &settings);
+    ink_match_state_set_engine(&state, engines[i]);
+    bool matched = true;
+    nk_error_t err = nk_search_backward(&state, NULL, str, len, len, &match, &matched);
+    CHECK_EQ(err, NK_ERR_MATCH_INTERRUPTED, "engine %d: interrupt", (int)engines[i]);
+    CHECK(!matched, "no match on interrupt");
+    nk_match_state_destroy(&state);
+    fake_clock_t clock = {.step = 2};
+    settings = (nk_match_settings_t){.match_limits = &limits, .clock = fake_clock, .clock_data = &clock};
+    nk_match_state_init(&state, prog, &settings);
+    ink_match_state_set_engine(&state, engines[i]);
+    err = nk_search_backward_in_span(&state, NULL, str, len, len, 1, &match, &matched);
+    CHECK_EQ(err, NK_ERR_MATCH_TIMEOUT, "engine %d: timeout", (int)engines[i]);
+    CHECK(!matched, "no match on timeout");
+    nk_match_state_destroy(&state);
+  }
+  nk_program_free(prog);
+}
+
+static void test_search_next_retry(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("a\\K|(?=b{9000})");
+  if (prog == NULL) {
+    return;
+  }
+  uint8_t str[9002];
+  memset(str, 'b', sizeof(str));
+  str[0] = 'a';
+  size_t captures[2];
+  nk_match_t match = {.captures = captures};
+  nk_match_options_t options = nk_match_options_default();
+  options.upgrade_ticks = SIZE_MAX;
+  interrupt_t interrupt = {0};
+  nk_match_settings_t settings = {
+    .match_options = &options,
+    .interrupt_check = interrupt_after,
+    .interrupt_data = &interrupt
+  };
+  nk_match_state_t state;
+  nk_match_state_init(&state, prog, &settings);
+  ink_match_state_set_engine(&state, INK_ENGINE_BACKTRACK);
+  bool matched;
+  for (size_t start = 1; start <= 2; start++) {
+    nk_error_t err = nk_search(&state, NULL, str, sizeof(str), start, &match, &matched);
+    CHECK_EQ(err, NK_SUCCESS, "independent search at %zu", start);
+    CHECK(matched && captures[0] == start && captures[1] == start, "empty match at %zu", start);
+  }
+  CHECK_EQ(interrupt.calls, 0, "no interrupt point in either search alone");
+  nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "first match");
+  CHECK(matched && captures[0] == 1 && captures[1] == 1 && match.tried_at == 0, "empty match after a");
+  err = nk_search_next(&state, NULL, str, sizeof(str), &match, &match, &matched);
+  CHECK_EQ(err, NK_ERR_MATCH_INTERRUPTED, "interrupt across the duplicate and the next match");
+  CHECK(!matched, "no match after interruption");
+  nk_match_state_destroy(&state);
+  nk_program_free(prog);
+}
+
+static void test_backward_upgrade_ticks(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("abc");
+  if (prog == NULL) {
+    return;
+  }
+  size_t attempts = 3 * INK_INTERRUPT_POINT_TICKS + 7;
+  size_t len = attempts + 2;
+  uint8_t* str = test_xmalloc(len);
+  memset(str, 'a', len);
+  size_t captures[2];
+  nk_match_t match = {.captures = captures};
+  nk_match_options_t options = nk_match_options_default();
+  options.upgrade_len = len;
+  options.upgrade_ticks = SIZE_MAX;
+  interrupt_t interrupt = {.after = SIZE_MAX};
+  nk_match_settings_t settings = {
+    .match_options = &options,
+    .interrupt_check = interrupt_after,
+    .interrupt_data = &interrupt
+  };
+  nk_match_state_t state;
+  nk_match_state_init(&state, prog, &settings);
+  bool matched;
+  nk_error_t err = nk_search_backward(&state, NULL, str, len, 0, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "one attempt");
+  size_t ticks = ink_program_accumulated_ticks(prog);
+  CHECK(ticks > 0, "the fast compile took ticks");
+  err = nk_search_backward(&state, NULL, str, len, attempts - 1, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "all attempts");
+  CHECK_EQ(interrupt.calls, attempts * ticks / INK_INTERRUPT_POINT_TICKS, "interrupt points");
+  CHECK_EQ(ink_program_accumulated_ticks(prog), (attempts + 1) * ticks, "each attempt counted once");
+
+  interrupt = (interrupt_t){.after = 1};
+  size_t before = ink_program_accumulated_ticks(prog);
+  err = nk_search_backward(&state, NULL, str, len, attempts - 1, &match, &matched);
+  CHECK_EQ(err, NK_ERR_MATCH_INTERRUPTED, "stop at the second interrupt point");
+  CHECK_EQ(ink_program_accumulated_ticks(prog) - before, 2 * INK_INTERRUPT_POINT_TICKS, "ticks until interruption");
+  free(str);
+  nk_match_state_destroy(&state);
+  nk_program_free(prog);
+}
+
 // After the match of `a`, the Pike VM and the DFA go on for one of `[a-z]*\d`,
 // which comes first, through the long string.
 static void test_no_match_at_a_stop(const void* arg) {
@@ -448,6 +569,9 @@ void engine_interrupt_points_register(test_add_fn_t add) {
   add("engine_interrupt_points/quick_matching", test_quick_matching, NULL);
   add("engine_interrupt_points/limits_of_the_settings", test_limits_of_the_settings, NULL);
   add("engine_interrupt_points/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
+  add("engine_interrupt_points/search_next_retry", test_search_next_retry, NULL);
+  add("engine_interrupt_points/backward", test_backward, NULL);
+  add("engine_interrupt_points/backward_upgrade_ticks", test_backward_upgrade_ticks, NULL);
   add("engine_interrupt_points/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
   add(
     "engine_interrupt_points/interrupt_points_while_the_prefilter_passes_over",

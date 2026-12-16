@@ -1109,7 +1109,7 @@ NARAKU_INLINE nk_error_t forward_by(
       if (cur == DEAD) {
         return NK_SUCCESS;
       }
-      size_t reached = x->state->interrupt.reached;
+      uint32_t reached = x->state->interrupt.reached;
       size_t next = skip(prog, x, pos);
       if (next == SIZE_MAX) {
         return x->cursor.err;
