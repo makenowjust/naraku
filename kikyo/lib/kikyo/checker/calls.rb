@@ -119,13 +119,20 @@ module Kikyo
         end
         return int_bits_test(name, receiver, args, node) if INT_BITS_TESTS.include?(name) && int_like?(receiver)
 
-        if Operators::COMPARE_OPS.include?(name)
-          raise error(node, "#{name} takes one value") unless args.size == 1
-
-          return compare(name, receiver, expression(args[0], operand_type(receiver)), node)
-        end
+        return comparison_call(name, receiver, args, node) if Operators::COMPARE_OPS.include?(name)
 
         receiver_call(receiver, name, args, node)
+      end
+
+      def comparison_call(name, receiver, args, node)
+        raise error(node, "#{name} takes one value") unless args.size == 1
+
+        if %i[== !=].include?(name) && receiver.is_a?(IR::FieldRef) && receiver.type.is_a?(Types::Enum) &&
+           args.first.is_a?(Prism::SymbolNode) && !receiver.type.symbols.include?(args.first.unescaped.to_sym)
+          return IR::BoolLit.new(name == :!=, node)
+        end
+
+        compare(name, receiver, expression(args[0], operand_type(receiver)), node)
       end
 
       def int_like?(ir) = ir.type.is_a?(Types::Int) || ir.type.is_a?(Types::Literal)

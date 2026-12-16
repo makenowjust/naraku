@@ -10,6 +10,48 @@ class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
                 indexed: 'rows', compare_by_identity: 'table' }.freeze
 
+  def test_optional_boolean
+    translation = compile(<<~RUBY)
+      #: () -> bool?
+      def self.absent = nil
+
+      #: (bool? x) -> i64
+      def self.classify(x)
+        return 2 if x.nil?
+        x ? 1 : 0
+      end
+    RUBY
+    run_c translation, <<~C
+      assert(demo_classify(demo_absent()) == 2);
+      assert(demo_classify(false) == 0);
+      assert(demo_classify(true) == 1);
+    C
+  end
+
+  def test_signed_modulo_and_regrouping
+    translation = compile(<<~RUBY)
+      #: (i64 x, u32 n) -> i64
+      def self.modulo(x, n) = x % n
+
+      #: (Array[Array[u8]] rows) -> Array[Array[u8]]
+      def self.regroup(rows) = rows.flatten.each_slice(3).to_a
+    RUBY
+    run_c translation, <<~C
+      assert(demo_modulo(INT64_MIN, 3) == 1);
+      assert(demo_modulo(-6, 3) == 0);
+      demo_context_t ctx = {0};
+      uint8_t bytes[] = {1, 2, 3, 4};
+      demo_u8_array_t a = {bytes, 2, 2}, b = {bytes + 2, 2, 2};
+      demo_u8_array_t *items[] = {&a, &b};
+      demo_u8_array_array_t rows = {items, 2, 2};
+      demo_u8_array_array_t *result = demo_regroup(&ctx, &ctx.arenas[0], &rows);
+      assert(result->len == 2);
+      assert(result->items[0]->len == 3 && result->items[0]->items[2] == 3);
+      assert(result->items[1]->len == 1 && result->items[1]->items[0] == 4);
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_every_signature_lowers_to_valid_c
     source = +<<~RUBY
       # @rbs!

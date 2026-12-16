@@ -77,7 +77,7 @@ module Kikyo
           set = value(ir.set)
           place(ir, set)
           store(set, :items, part(value(ir.array), :items))
-        when IR::Drop then write(ir, value(ir.array))
+        when IR::Drop, IR::SwapSlices then write(ir, value(ir.array))
         when IR::Clear
           nodes = value(ir.target)
           write(ir, nodes)

@@ -14,6 +14,20 @@ module Kikyo
         line_directive(@out, ir.node) if ir.node
         case ir
         when IR::Assign then assign(ir)
+        when IR::SwapSlices
+          array = save_value('array', ir.array.type, value(ir.array))
+          @out.line("if (#{array}->len < #{[ir.first, ir.second].max + ir.length}) abort();")
+          i = fresh_index
+          @out.line("for (size_t #{i} = 0; #{i} < #{ir.length}; #{i}++) {")
+          @out.indented do
+            a = "#{array}->items[#{ir.first} + #{i}]"
+            b = "#{array}->items[#{ir.second} + #{i}]"
+            tmp = temp_name('item')
+            @out.line("#{c_value(ir.array.type.elem)} #{tmp} = #{a};")
+            @out.line("#{a} = #{b};")
+            @out.line("#{b} = #{tmp};")
+          end
+          @out.line('}')
         when IR::SliceStore then slice_store(ir)
         when IR::TupleStore then tuple_store(ir)
         when IR::MultiAssign then multi_assign(ir)

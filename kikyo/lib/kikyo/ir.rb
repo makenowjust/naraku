@@ -62,6 +62,7 @@ module Kikyo
     # `overflow` is whether the result may be out of `type`.
     Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
     # A divisor asserted not to be 0.
+    Modulo = Data.define(:left, :right, :type, :range, :node)
     FloorDiv = Data.define(:left, :right, :type, :range, :node)
     Divisor = Data.define(:value, :type, :range, :node)
     Compare = Data.define(:op, :left, :right, :node) do
@@ -267,6 +268,7 @@ module Kikyo
     Assign = Data.define(:target, :value, :node)
     # The values are taken before the targets are written.
     SliceStore = Data.define(:array, :index, :length, :source, :node)
+    SwapSlices = Data.define(:array, :first, :second, :length, :node)
     TupleStore = Data.define(:array, :index, :tuple, :node)
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)

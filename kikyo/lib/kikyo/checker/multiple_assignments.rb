@@ -13,6 +13,9 @@ module Kikyo
           raise error(node, 'a multiple assignment of the subset assigns as many values as its targets')
         end
 
+        swap = slice_swap(node, values.elements)
+        return swap if swap
+
         targets = node.lefts.map do |left|
           case left
           when Prism::InstanceVariableTargetNode then IR::FieldTarget.new(field_of(left.name, left), left)
@@ -41,7 +44,35 @@ module Kikyo
         IR::MultiAssign.new(targets, checked, node)
       end
 
-      # A literal length and a matching tuple keep the array size fixed.
+      # Prism compares node structure while ignoring source locations.
+      def same_syntax?(left, right) = left === right # rubocop:disable Style/CaseEquality
+
+      def slice_read?(value, target)
+        value.is_a?(Prism::CallNode) && value.name == :[] && !value.block && !value.safe_navigation? &&
+          same_syntax?(target.receiver, value.receiver) && same_syntax?(target.arguments, value.arguments)
+      end
+
+      # A disjoint swap of equal slices needs no temporary array.
+      def slice_swap(node, values)
+        return unless node.lefts.size == 2 && node.lefts.all?(Prism::IndexTargetNode)
+
+        first, second = node.lefts
+        return unless first.receiver.is_a?(Prism::InstanceVariableReadNode)
+        return unless same_syntax?(first.receiver, second.receiver)
+        return unless values.zip([second, first]).all? { |value, target| slice_read?(value, target) }
+
+        args = node.lefts.map { it.arguments&.arguments }
+        return unless args.all? { it&.size == 2 && it.all?(Prism::IntegerNode) }
+
+        (a, len), (b, other) = args.map { it.map(&:value) }
+        return unless len == other && (a - b).abs >= len && [a, b, len].all? { it.between?(0, 0xffff_ffff) }
+
+        array = mutable(expression(first.receiver), :[]=, node)
+        return unless array.type.is_a?(Types::Array)
+
+        IR::SwapSlices.new(array, a, b, len, node)
+      end
+
       # An out-of-range subscript would supply nil where a source array is required.
       def required_array(ir)
         ir.is_a?(IR::Element) && ir.which == :index ? ir.with(which: :required) : ir

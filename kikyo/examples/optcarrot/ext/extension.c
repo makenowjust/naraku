@@ -77,7 +77,8 @@ static VALUE snapshot_samples(VALUE self, oc_i32_array_t *buffer) {
 static VALUE rom_view(VALUE self, oc_rom_ref_t ref) {
   VALUE view = get(self, "@rom");
   if (!NIL_P(view)) return view;
-  const char *name = ref.tag == OC_ROM_REF_MMC1 ? "Optcarrot::Native::MMC1" :
+  const char *name = ref.tag == OC_ROM_REF_MMC3 ? "Optcarrot::Native::MMC3" :
+                     ref.tag == OC_ROM_REF_MMC1 ? "Optcarrot::Native::MMC1" :
                      ref.tag == OC_ROM_REF_UX_ROM ? "Optcarrot::Native::UxROM" :
                      ref.tag == OC_ROM_REF_CNROM ? "Optcarrot::Native::CNROM" : "Optcarrot::Native::ROM";
   view = rb_obj_alloc(rb_path2class(name));
@@ -218,6 +219,7 @@ void Init_optcarrot_native(void) {
   rb_define_method(klass, "save_fps_history?", save_fps_history, 0);
   rb_define_method(nes_ppu_class, "dispose", noop, 0);
   VALUE rom = rb_define_class_under(mod, "ROM", rb_cObject);
+  rb_define_class_under(mod, "MMC3", rom);
   rb_define_class_under(mod, "MMC1", rom);
   rb_define_class_under(mod, "UxROM", rom);
   rb_define_class_under(mod, "CNROM", rom);

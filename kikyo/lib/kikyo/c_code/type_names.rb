@@ -31,7 +31,8 @@ module Kikyo
       def c_type(type)
         case type
         when Types::Optional
-          if type.boxed? then "#{c_stem(type)}_t"
+          if type.inner == Types::BOOL then 'uint8_t'
+          elsif type.boxed? then "#{c_stem(type)}_t"
           elsif type.widened? then type.inner.signed? ? 'int64_t' : 'uint64_t'
           else c_value(type.inner)
           end
@@ -57,6 +58,7 @@ module Kikyo
       def c_nil(type)
         inner = type.inner
         case inner
+        when Types::BOOL then '2'
         when Types::Int then Types::BOUNDS.fetch(c_type(type))[1]
         when Types::Enum then "(#{c_type(inner)})#{inner.none}"
         when Types::Bits

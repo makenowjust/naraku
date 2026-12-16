@@ -18,6 +18,10 @@ module Kikyo
           end
           calls.sort_by { it.location.start_offset }.flat_map do |call|
             argument = call.arguments.arguments.fetch(spec.argument)
+            if argument.is_a?(Prism::LocalVariableReadNode)
+              writes = node.body.body.grep(Prism::LocalVariableWriteNode).select { it.name == argument.name }
+              argument = writes.first.value if writes.one? && writes.first.location.start_offset < call.location.start_offset
+            end
             choices = if argument.is_a?(Prism::IfNode) && argument.subsequent.is_a?(Prism::ElseNode)
                         [argument.statements.body.last, argument.subsequent.statements.body.last]
                       else

@@ -33,7 +33,6 @@ module Kikyo
         end
         if %i[/ %].include?(op)
           raise error(node, "#{op} requires a positive divisor") if rr.begin.negative? || rr.end <= 0
-          raise error(node, '% requires a non-negative dividend') if op == :% && lr.begin.negative?
 
           # A divisor that may be 0 is asserted not to be.
           if rr.begin.zero?
@@ -41,6 +40,10 @@ module Kikyo
             rr = range_of(right)
           end
           if lr.begin.negative?
+            if op == :%
+              type = rr.end <= Types::I64.max ? Types::I64 : Types::INTS.fetch(:u64)
+              return IR::Modulo.new(left, right, type, 0..(rr.end - 1), node)
+            end
             raise error(node, 'signed division requires i64 operands') unless Types::I64.include?(lr) && Types::I64.include?(rr)
 
             high = lr.end / (lr.end.negative? ? rr.end : rr.begin)
@@ -119,6 +122,7 @@ module Kikyo
         right = comparison_literal(right, left, node)
         lt = left.type
         rt = right.type
+        return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && lt.is_a?(Types::Optional) && lt.widened? && rt == lt.inner
         return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && lt.is_a?(Types::Optional) && lt.inner == rt && rt.is_a?(Types::Enum)
         return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && rt.is_a?(Types::Optional) && rt.inner == lt && lt.is_a?(Types::Enum)
 

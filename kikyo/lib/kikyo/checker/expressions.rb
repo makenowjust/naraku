@@ -28,6 +28,7 @@ module Kikyo
 
         ir = expression(node, Types::BOOL)
         return IR::BoolLit.new(true, node) if ir.is_a?(IR::FieldRef) && ir.type.is_a?(Types::Int)
+        return IR::Compare.new(:==, ir, IR::BoolLit.new(true, node), node) if ir.type.is_a?(Types::Optional) && ir.type.inner == Types::BOOL
         return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
 
         return IR::BoolLit.new(true, node) if ir.type.is_a?(Types::Instance) && (ir.is_a?(IR::FieldRef) || ir.is_a?(IR::LocalRef))

@@ -49,7 +49,7 @@ module Kikyo
         c = operand(expr, PRIMARY)
         op = present ? '!=' : '=='
         case type.inner
-        when Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(expr, EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
+        when Types::BOOL, Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(expr, EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
         when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
         when Types::Bits
           equal = "#{bits_fn(type.inner, :equal)}(#{operand(expr, CONDITIONAL)}, #{c_nil(type)})"

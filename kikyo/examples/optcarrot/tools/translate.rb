@@ -14,7 +14,7 @@ module OptcarrotExample
 
   def self.compile
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
-    upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
+    upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1 mapper/mmc3].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees handlers that could call back into the APU.
     runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'src/allocator.h.in'))
@@ -23,7 +23,8 @@ module OptcarrotExample
     project.bind_arena('Optcarrot::PPU#setup_lut', 'oc_lut_arena')
     from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
              'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset,
-             'Optcarrot::UxROM' => :reset, 'Optcarrot::CNROM' => :reset, 'Optcarrot::MMC1' => :reset }
+             'Optcarrot::UxROM' => :reset, 'Optcarrot::CNROM' => :reset, 'Optcarrot::MMC1' => :reset,
+             'Optcarrot::MMC3' => :reset }
     project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1)
     project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
                                                            extra: [Optcarrot::CPU.method(:poke_nop)])

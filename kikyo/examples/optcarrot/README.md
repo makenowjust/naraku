@@ -56,7 +56,7 @@ reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
 share native state. There is no Ruby VM, extension, Host API or mapper callback.
 
 Use trusted NTSC iNES images. Both builds translate the upstream
-`ROM`, `MMC1`, `UxROM` and `CNROM` classes. Their reset methods install the
+`ROM`, `MMC1`, `UxROM`, `CNROM` and `MMC3` classes. Their reset methods install the
 appropriate CPU handlers. Bank selection runs entirely in generated C.
 
 | Mapper | PRG banks (16 KiB) | CHR banks (8 KiB) |
@@ -65,6 +65,10 @@ appropriate CPU handlers. Bank selection runs entirely in generated C.
 | MMC1 (1) | 2–32 | 0–16 |
 | UxROM (2) | 1–8 | 0–1 |
 | CNROM (3) | 1–2 | 0–4 |
+| MMC3 (4) | 2–32 | 0–32 |
+
+Synthetic ROM tests exercise bank switching and compare MMC3 interrupts
+triggered by PPU A12 transitions with upstream Ruby.
 
 Zero CHR banks selects CHR RAM. A write selecting a missing bank fails
 the step. The standalone runner accepts uncompressed images and has no
@@ -84,7 +88,7 @@ They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 [nes.h](src/nes.h) and [rom.h](src/rom.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
-CPU, PPU, APU and Pads. The generated module implements `initialize`,
+CPU, PPU, APU and Pads. The generated bindings implement `initialize`,
 `reset`, `step`, TypedData ownership and views of CPU, PPU, APU and Pads. The wrapper installs
 `Native::NES` as `Optcarrot::NES`. This class owns the TypedData directly
 and inherits `run`, `inspect` and `dispose` from the original NES class.
@@ -108,10 +112,10 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
   build/optcarrot-upstream/bin/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
 ```
 
-The original CLI calls `Optcarrot::NES.new.run`. The Ruby wrapper selects
+The original CLI calls `Optcarrot::NES.new.run`. The C adapter selects
 a driver and cartridge, and upstream `run` handles frame limits and disposal.
 Each native NES owns one CRuby TypedData object containing the mutable
-NES state. Ruby reset builds a replacement state first, then releases
+NES state. The extension builds a replacement state on reset, then releases
 the old state when initialization succeeds.
 The input driver receives a stable `Native::Pads` view. Its `keydown` and `keyup`
 methods invoke the translated upstream methods on the native pads.
@@ -184,9 +188,9 @@ with system load.
 
 | Mode | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.45 |
-| CRuby extension | 2569.96 |
-| Standalone | 2683.36 |
+| Upstream Ruby | 48.78 |
+| CRuby extension | 2570.69 |
+| Standalone | 2631.58 |
 
 ## Translation boundary
 
@@ -277,11 +281,11 @@ generated static data and process overhead.
 
 | Measurement | Standard allocator | Optcarrot allocator |
 | --- | ---: | ---: |
-| Fixed state (bytes) | 16,856 | 16,888 |
-| After load (total bytes) | 2,835,544 | 2,597,368 |
-| Frame 1 (total bytes) | 3,448,952 | 2,892,280 |
-| Frame 3,601 (total bytes) | 3,448,952 | 2,892,280 |
-| Live arena blocks on frame 1 | 17,189 | 95 |
+| Fixed state (bytes) | 16,728 | 16,768 |
+| After load (total bytes) | 2,835,576 | 2,613,632 |
+| Frame 1 (total bytes) | 3,448,984 | 2,908,544 |
+| Frame 3,601 (total bytes) | 3,448,984 | 2,908,544 |
+| Live arena blocks on frame 1 | 17,190 | 96 |
 
 The NES test checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per

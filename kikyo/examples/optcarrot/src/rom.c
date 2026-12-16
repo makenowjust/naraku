@@ -10,6 +10,7 @@ bool oc_supported(const uint8_t* h, size_t size) {
     case 0: return (h[4] == 1 || h[4] == 2) && h[5] <= 1;
     case 1: return h[4] >= 2 && h[4] <= 32 && h[5] <= 16;
     case 2: return h[4] >= 1 && h[4] <= 8 && h[5] <= 1;
+    case 4: return h[4] >= 2 && h[4] <= 32 && h[5] <= 32;
     case 3: return (h[4] == 1 || h[4] == 2) && h[5] <= 4;
     default: return false;
   }
@@ -40,6 +41,7 @@ oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
     LOAD(1, MMC1, mmc1)
     LOAD(2, UX_ROM, ux_rom)
     LOAD(3, CNROM, cnrom)
+    LOAD(4, MMC3, mmc3)
 #undef LOAD
     default: abort();
   }
@@ -49,6 +51,7 @@ oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
 
 // Battery-backed cartridges are rejected before initialization.
 void oc_rom_load_battery(oc_rom_t *rom) { assert(!rom->battery); }
+void oc_mmc3_load_battery(oc_mmc3_t *rom) { assert(!rom->battery); }
 void oc_mmc1_load_battery(oc_mmc1_t *rom) { assert(!rom->battery); }
 void oc_ux_rom_load_battery(oc_ux_rom_t *rom) { assert(!rom->battery); }
 void oc_cnrom_load_battery(oc_cnrom_t *rom) { assert(!rom->battery); }

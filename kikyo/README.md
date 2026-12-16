@@ -1041,7 +1041,7 @@ the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `@kikyo fields: prop mode`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `type byte_set = Integer` with `@kikyo bits: N`;
-- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
+- `T?`, except for the sets of the C API, `u64` and `i64`; `bool?` uses 0 for false, 1 for true and 2 for nil; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
@@ -1157,7 +1157,7 @@ body runs once before the first test. A `next` still evaluates the condition.
 - `/` and `%` require a positive divisor. Division also accepts signed
   dividends when both operands fit in `i64`, or when the divisor is a
   literal power of two up to 2^63. It rounds down as in Ruby.
-  The dividend of `%` must be non-negative.
+  With a signed dividend, `%` returns the non-negative remainder as in Ruby.
   Kikyo rejects signed multiplication that may overflow.
 - Unsigned `<<` shifts less than the operand width and no bit out of it.
   Signed `<<` requires a shift count in 0..62 and a result provably within `i64`.

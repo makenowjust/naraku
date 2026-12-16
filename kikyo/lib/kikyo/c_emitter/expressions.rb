@@ -93,6 +93,11 @@ module Kikyo
         when IR::Member then member(ir)
         when IR::InstanceField then field_value(deref(value(ir.instance)), ir.instance.type.klass, ir.field.name)
         when IR::Arith then arith(ir)
+        when IR::Modulo
+          x = save_value('dividend', Types::I64, value(ir.left))
+          d = save_value('divisor', Types::INTS.fetch(:u64), value(ir.right))
+          # -(x + 1) is representable even for INT64_MIN.
+          text("(#{c_type(ir.type)})(#{x} < 0 ? #{d} - 1 - (uint64_t)(-(#{x} + 1)) % #{d} : (uint64_t)#{x} % #{d})", UNARY)
         when IR::FloorDiv then floor_div(ir)
         when IR::Compare then compare(ir)
         when IR::Logic then logic(ir)

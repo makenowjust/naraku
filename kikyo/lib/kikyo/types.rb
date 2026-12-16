@@ -244,6 +244,7 @@ module Kikyo
     POINTERS = [Lookup, Array, ArrayTarget, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
+      return true if type == BOOL
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
       return !type.int && !(type.width % 64).zero? if type.is_a?(Bits)

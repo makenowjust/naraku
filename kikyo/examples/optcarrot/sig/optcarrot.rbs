@@ -114,6 +114,38 @@ module Optcarrot
     def vsync: () -> void
   end
 
+  class MMC3 < ROM
+    type revision = :A | :B | :C
+    @persistant: bool
+    @prg_bank_swap: bool
+    @chr_bank_swap: bool
+    @chr_bank_mapping: Array[u32?]
+    @clock: u32
+    @hold: u32
+    @reg_select: u32
+    @count: u32
+    @latch: u32
+    @reload: bool
+    @enabled: bool
+    def init: (revision rev) -> void
+    %a{kikyo:local poke_a000 CPU::write_handler?}
+    def reset: () -> void
+    def peek_6000: (u32 addr) -> u32
+    def poke_6000: (u32 addr, u32 data) -> void
+    def update_prg: (u32 addr, i64 bank) -> void
+    def update_chr: (u32 addr, u32 bank) -> void
+    def poke_8000: (u32 _addr, u32 data) -> void
+    def poke_8001: (u32 _addr, u32 data) -> void
+    def poke_a000: (u32 _addr, u32 data) -> void
+    def poke_a001: (u32 _addr, u32 data) -> void
+    def poke_c000: (u32 _addr, u32 data) -> void
+    def poke_c001: (u32 _addr, u32 _data) -> void
+    def poke_e000: (u32 _addr, u32 _data) -> void
+    def poke_e001: (u32 _addr, u32 _data) -> void
+    def vsync: () -> void
+    def a12_signaled: (u32 cycle) -> void
+  end
+
   class MMC1 < ROM
     type prg_mode = :conseq | :fix_first | :fix_last
     type chr_mode = :conseq | :noconseq
@@ -224,7 +256,7 @@ module Optcarrot
     @opcode: u32?
     @addr: u32
     @data: i32
-    @ppu_sync: bool
+    attr_accessor ppu_sync: bool
     %a{kikyo:cext}
     attr_reader ram: Array[u32]
     %a{kikyo:indexed u8}
@@ -394,7 +426,8 @@ module Optcarrot
     type reset_key = :mapping
     def reset: (Hash[reset_key, bool] opt) -> void
     @chr_mem_writable: bool
-    @a12_monitor: nil
+    @a12_monitor: MMC3?
+    def monitor_a12_rising_edge: (MMC3 monitor) -> void
     @palette_ram: Array[u32]
     @palette: Array[i32]
     @output_color: Array[i32]
@@ -486,7 +519,7 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
-    @a12_state: nil
+    @a12_state: bool?
     @bg_show: bool
     @bg_show_edge: bool
     @sp_show: bool
