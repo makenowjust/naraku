@@ -30,6 +30,10 @@ module Kikyo
       def c = "#{namespace.c_prefix.upcase}_#{name}"
     end
 
+    ExternalConstant = Data.define(:name, :namespace, :type) do
+      def c = "#{namespace.c_prefix.upcase}_#{name}"
+    end
+
     TypeAlias = Data.define(:namespace, :file, :rbs, :line, :directives, :doc)
 
     Field = Data.define(:name, :type, :doc, :line, :reader, :writer)

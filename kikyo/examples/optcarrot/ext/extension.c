@@ -185,6 +185,8 @@ static oc_ppu_tile_array_t palettes[4];
 static oc_ppu_tile_array_t* tables[4];
 static oc_ppu_tile_array_array_t tiles = {tables, 4, 4};
 
+oc_ppu_tile_array_array_t* const OC_PPU_TILE_LUT = &tiles;
+
 static void load_tiles(void) {
   _Static_assert(sizeof(oc_ppu_tile_t) == 8, "unexpected tile padding");
   static oc_ppu_tile_t rows[4][65536];
@@ -231,7 +233,6 @@ VALUE ppu_run(VALUE self) {
   ppu.sp_ram = &(oc_u32_array_t){oam, 256, 256};
   ppu.nmt = &(oc_u32_array_t){names, 4096, 4096};
   VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
-  ppu.tiles = &tiles;
   VALUE current = unbox(host_bg_pattern_lut(device));
   for (int i = 0; i < 4; i++) {
     if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = tables[i];
@@ -332,7 +333,40 @@ static VALUE mixer_sample(VALUE self) {
   return INT2NUM(sample);
 }
 
+// Keep the Ruby tables themselves, including their identity across register writes.
+static oc_apu_audio_table_t clocks[2], forms[4], noise[2];
+static oc_apu_audio_table_t* clock_rows[2];
+static oc_apu_audio_table_t* form_rows[4];
+oc_apu_audio_table_array_t* const OC_APU_OSCILLATOR_CLOCKS = &(oc_apu_audio_table_array_t){clock_rows, 2, 2};
+oc_apu_audio_table_array_t* const OC_APU_PULSE_WAVE_FORM = &(oc_apu_audio_table_array_t){form_rows, 4, 4};
+oc_apu_audio_table_t* const OC_APU_NOISE_NEXT_BITS_1 = &noise[0];
+oc_apu_audio_table_t* const OC_APU_NOISE_NEXT_BITS_6 = &noise[1];
+
+static void load_audio_table(oc_apu_audio_table_t* table, VALUE array) {
+  Check_Type(array, T_ARRAY);
+  rb_gc_register_mark_object(array);
+  table->handle = box(array);
+}
+
+static void load_audio_rows(oc_apu_audio_table_array_t* rows, oc_apu_audio_table_t* storage, VALUE array) {
+  for (size_t i = 0; i < rows->len; i++) {
+    load_audio_table(&storage[i], rb_ary_entry(array, i));
+    rows->items[i] = &storage[i];
+  }
+}
+
+static void load_audio_tables(void) {
+  VALUE apu = rb_path2class("Optcarrot::APU");
+  VALUE pulse = rb_const_get(apu, rb_intern("Pulse"));
+  VALUE channel = rb_const_get(apu, rb_intern("Noise"));
+  load_audio_rows(OC_APU_OSCILLATOR_CLOCKS, clocks, rb_const_get(apu, rb_intern("OSCILLATOR_CLOCKS")));
+  load_audio_rows(OC_APU_PULSE_WAVE_FORM, forms, rb_const_get(pulse, rb_intern("WAVE_FORM")));
+  load_audio_table(OC_APU_NOISE_NEXT_BITS_1, rb_const_get(channel, rb_intern("NEXT_BITS_1")));
+  load_audio_table(OC_APU_NOISE_NEXT_BITS_6, rb_const_get(channel, rb_intern("NEXT_BITS_6")));
+}
+
 void Init_optcarrot_native(void) {
+  load_audio_tables();
   load_tiles();
   VALUE optcarrot = rb_path2class("Optcarrot");
 #ifdef OC_PROFILE

@@ -52,6 +52,8 @@ module Kikyo
       def signature(file, ns, node)
         key = key_for(ns, node)
         entry = @entries[key]
+        return if entry&.directives&.key?('extern')
+
         entry = @entries[[*ns.names, node.name].join('::')] if !entry && node.is_a?(Prism::ConstantWriteNode)
         return if @project.only_signatures?(file.path) && !entry && !@namespaces[key] && !visibility?(node)
 
@@ -176,7 +178,10 @@ module Kikyo
         when RBS::AST::Declarations::Constant
           parts = qualify(owner, decl.name).split('::')
           name = parts.pop.to_sym
-          register([parts.join('::'), :constant, name], entry_for(file, decl, %w[skip]))
+          owner = parts.join('::')
+          entry = entry_for(file, decl, %w[skip extern])
+          register([owner, :constant, name], entry)
+          @members[owner] << entry if entry.directives.key?('extern')
         when RBS::AST::Declarations::TypeAlias, RBS::AST::Members::InstanceVariable,
              RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor
           allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : []

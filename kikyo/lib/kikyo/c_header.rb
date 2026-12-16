@@ -57,6 +57,7 @@ module Kikyo
       exception_codes(out)
       types(out)
       array_functions(out)
+      constants.write_externals(out)
       constants.write_strings(out)
       Tables.new(@project, all_types, @functions).write(out)
       CCopies.new(@project, @functions, @embedded).write(out)

@@ -119,6 +119,34 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/division by zero/, error.message)
   end
 
+  def test_external_table_constants
+    rb = <<~RUBY
+      class Table
+        ROWS = dynamic_rows
+        LEFT, RIGHT = dynamic_pair
+        def pick(i) = i == 0 ? LEFT : ROWS[i]
+      end
+    RUBY
+    sig = <<~RBS
+      class Table
+        @value: u32
+        %a{kikyo:extern}
+        ROWS: Array[Table]
+        %a{kikyo:extern}
+        LEFT: Table
+        def pick: (u32) -> Table
+      end
+    RBS
+    translation = compile(rb, sig, only: true).verify!
+    header = translation.header('t.h')
+    assert_includes header, 'extern t_table_array_t* const T_TABLE_ROWS;'
+    assert_includes header, 'extern t_table_t* const T_TABLE_LEFT;'
+    assert_includes translation.source('input.rb', header: 't.h'), 'T_TABLE_ROWS->items'
+    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub('LEFT: Table', 'LEFT: u32'), only: true) }
+    assert_includes error.message, 'an external constant needs an instance or array type'
+    assert_raises(Kikyo::Error) { compile(rb.sub('ROWS[i]', 'ROWS.clear'), sig, only: true) }
+  end
+
   def test_subclass_only_signatures
     rb = <<~RUBY
       class Base

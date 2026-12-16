@@ -76,7 +76,9 @@ module Kikyo
       def read_members(ns)
         @signature_store.members(ns.name).each do |entry|
           decl = entry.decl
-          if decl.is_a?(RBS::AST::Declarations::TypeAlias)
+          if decl.is_a?(RBS::AST::Declarations::Constant)
+            external_constant(ns, entry)
+          elsif decl.is_a?(RBS::AST::Declarations::TypeAlias)
             register_alias(ns, entry.file, decl, entry.line, entry.directives, [])
           else
             name = decl.name.to_s.delete_prefix('@').to_sym

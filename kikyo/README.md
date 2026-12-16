@@ -80,6 +80,14 @@ To apply this selection only to upstream files, pass their paths as
 Use the same paths as in the argument to `compile`. Helper files follow the
 default rules, so an untyped helper method raises an error.
 
+Use `%a{kikyo:extern}` on an RBS constant when the host supplies an instance
+or an array at link time. For example, `ROWS: Array[Row]` in `Table` with
+prefix `t` declares `extern t_row_array_t* const T_TABLE_ROWS;`. The host
+defines the pointer and keeps its storage and contents valid for all calls.
+Read an external array by index. Kikyo does not evaluate the Ruby initializer.
+This also works with constants created by multiple assignment in files
+selected with `only_signatures`.
+
 For a constant assigned with `Struct.new` or `Data.define`, declare a class
 of the same name in RBS and list its members with `attr_reader`. Member names
 select the types and the Ruby definition determines their order in C.

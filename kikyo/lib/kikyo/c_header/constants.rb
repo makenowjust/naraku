@@ -6,6 +6,18 @@ module Kikyo
   class CHeader
     # Writes the constants of the header.
     class Constants
+      include CCode::TypeNames
+
+      def write_externals(out)
+        @program.each_namespace do |ns|
+          ns.constants.each_value do |const|
+            next unless const.is_a?(Program::ExternalConstant)
+
+            out.line("extern #{c_value(const.type)} const #{const.c};")
+          end
+        end
+      end
+
       def initialize(program)
         @program = program
         @project = program.project

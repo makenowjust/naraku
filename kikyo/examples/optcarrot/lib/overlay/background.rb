@@ -37,7 +37,7 @@ module Optcarrot
 
     def make_sure_invariants
       @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
-      @bg_pattern_lut_fetched = @tiles[palette_bits]
+      @bg_pattern_lut_fetched = TILE_LUT[palette_bits]
     end
 
     def fetch_name
@@ -52,7 +52,7 @@ module Optcarrot
       return unless @any_show
 
       @io_addr = 0x23c0 | (@scroll_addr_5_14 & 0xc00) | ((@scroll_addr_5_14 >> 4) & 0x38) | (@scroll_addr_0_4 >> 2)
-      @bg_pattern_lut_fetched = @tiles[palette_bits]
+      @bg_pattern_lut_fetched = TILE_LUT[palette_bits]
       update_address_line
     end
 

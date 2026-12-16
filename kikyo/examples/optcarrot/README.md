@@ -199,13 +199,17 @@ tables and sample buffers through typed methods. This lets Kikyo translate
 the original frame clock, sample loop, buffer flush and all channel samplers.
 The noise sampler reads the original shift register tables. The triangle
 and pulse samplers advance their waveform indices inside lookups.
-[lib/overlay/apu.rb](lib/overlay/apu.rb) adapts table selection.
+The extension binds the original pulse, noise and clock tables once at
+load time using `%a{kikyo:extern}`. It pins the Ruby rows for the lifetime
+of the extension. Replacing those rows or reassigning the constants after
+loading the extension is unsupported. The original register handlers
+select the rows and save their Ruby identities back to each channel.
 Pulse and noise declare `clock_envelope` in their own signatures so the
 inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 20 methods by hand and generates two more
+The current build replaces 17 methods by hand and generates two more
 (`CPU#run` and `PPU#run`) with the upstream code builders. Count handwritten
 algorithms in helpers, generators and C adapters as well. For example,
 `begin_frame` implements the work of `PPU#setup_frame` even though the latter
@@ -213,7 +217,7 @@ has no replacement directive.
 
 | Area | Work to recover from upstream | Likely remaining boundary |
 | --- | --- | --- |
-| APU (3 overrides) | Bind Ruby-owned constant tables with stable identity for `Pulse#poke_0`, `Noise#poke_2` and `poke_4017`. | Reading tables and sharing sample buffers with Ruby. |
+| APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Share typed CPU and PPU state so the upstream frame setup, vsync and step methods can run in sequence. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
 | PPU (10 overrides) and ports | Start with `peek_2007` and `update_output_color`. Share palette and bank storage across port access and rendering. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |

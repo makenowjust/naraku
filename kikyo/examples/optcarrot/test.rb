@@ -91,6 +91,9 @@ class OptcarrotTest < Minitest::Test
     cpu.instance_variable_set(:@clk, 0)
     cpu.next_frame_clock = ((ports.size * 6) + 4) * Optcarrot::CPU::CLK_1
     trace ? trace.enable { cpu.run } : cpu.run
+    assert_same Optcarrot::APU::OSCILLATOR_CLOCKS[1], nes.apu.instance_variable_get(:@oscillator_clocks)
+    assert_same Optcarrot::APU::Pulse::WAVE_FORM[0], nes.apu.instance_variable_get('@pulse_0').instance_variable_get(:@form)
+    assert_same Optcarrot::APU::Noise::NEXT_BITS_6, nes.apu.instance_variable_get(:@noise).instance_variable_get(:@shifter)
     [cpu.instance_variable_get(:@_a), audio_state(nes.apu)]
   ensure
     nes&.dispose
@@ -195,6 +198,7 @@ class OptcarrotTest < Minitest::Test
     samples = channel_samples
     reference = capture
     require_relative 'lib/optcarrot_kikyo'
+    GC.compact if GC.respond_to?(:compact)
     %i[initialize reset step run].each do |name|
       assert_nil Optcarrot::NES.instance_method(name).source_location, "NES##{name} must be native"
     end

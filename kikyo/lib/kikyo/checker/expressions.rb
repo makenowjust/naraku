@@ -181,7 +181,7 @@ module Kikyo
         raise error(node, "unknown constant #{names.join('::')}") unless const
         raise error(node, "#{names.join('::')} is Ruby only (@kikyo skip)") if const.is_a?(Program::Skipped)
 
-        raise error(node, 'a constant array can only be indexed') if !indexed && const.type.is_a?(Types::FrozenArray)
+        raise error(node, 'a constant array can only be indexed') if !indexed && const.type.is_a?(Types::Array)
 
         IR::ConstRef.new(const, node)
       end

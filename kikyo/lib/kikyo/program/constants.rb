@@ -5,6 +5,19 @@ module Kikyo
     module Constants
       private
 
+      def external_constant(ns, entry)
+        name = entry.decl.name.name.to_s
+        @pending << lambda do
+          type = resolve_type(entry.decl.type, ns, entry.file, entry.line)
+          unless type.is_a?(Types::Instance) || type.is_a?(Types::Array)
+            raise Error.new(entry.file.path, entry.line, 'an external constant needs an instance or array type')
+          end
+          raise Error.new(entry.file.path, entry.line, "duplicate constant #{name}") if ns.constants.key?(name)
+
+          ns.constants[name] = ExternalConstant.new(name:, namespace: ns, type:)
+        end
+      end
+
       def read_constant(file, ns, node, signature)
         doc = signature.doc
         name = node.name.to_s
