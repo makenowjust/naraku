@@ -78,6 +78,7 @@ module Kikyo
         return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
         return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
         return [clear_statement(node)] if node.name == :clear && node.receiver
+        return tuple_unique_checks(node) if node.name == :uniq! && node.block
         return [loop_statement(node)] if node.block
 
         if node.name == :[]= && node.receiver

@@ -51,7 +51,7 @@ module Kikyo
       out.line("#include <#{runtime.header}>") if runtime.header
       (@program.c_modules.map(&:header).uniq - [runtime.header]).each { out.line("#include <#{it}>") } if @project.import_headers
       out.line
-      out.line('#include <stdlib.h>') if all_types.any?(Types::Lookup) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
+      out.line('#include <stdlib.h>') if needs_abort?
       out.line('#include <stdbool.h>')
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
@@ -76,6 +76,15 @@ module Kikyo
     end
 
     private
+
+    def needs_abort?
+      return true if all_types.any?(Types::Lookup) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
+
+      @functions.each do |function|
+        IR.walk(function.body) { return true if it.is_a?(IR::Lookup) || it.is_a?(IR::ArrayCache) }
+      end
+      false
+    end
 
     def needs_runtime?
       @functions.any? { it.decl.fallible || it.decl.throws } ||

@@ -140,7 +140,14 @@ module Kikyo
     MapHas = Builtin.define(:map, :key)
     # `map[key] ||= value`.
     ArrayCache = Data.define(:array, :index, :value, :node) do
-      def type = array.type.elem.inner
+      def field? = array.type.is_a?(Types::Instance)
+
+      def type
+        return index.type.inner if field?
+
+        elem = array.type.elem
+        elem.is_a?(Types::Optional) ? elem.inner : elem
+      end
     end
     MapCache = Data.define(:map, :key, :value, :node) do
       def type = map.type.is_a?(Types::Lookup) ? map.type.elem : map.type.value

@@ -105,8 +105,9 @@ Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
 disables cycle rejection for the entire project and adds no runtime guard.
-Recursive programs must be free of arena operations and borrowed C
-arrays because escape analysis cannot follow cyclic object graphs.
+Each connected component of the call graph that contains recursion must
+be free of arena operations and borrowed C arrays. Independent entry
+points such as an initializer can still allocate.
 
 With `only_signatures: true`, Kikyo visits the namespaces
 selected by RBS and translates only listed methods and constants. Unlisted
@@ -899,6 +900,16 @@ For an array of optional references such as `Array[Array[u32]?]`,
 `rows[i] ||= []` evaluates the initializer only for a missing or nil
 element. It fills any gap with nil and returns the stored reference.
 This can be nested, as in `((groups[key] ||= [])[i] ||= []) << value`.
+Non-optional reference arrays can append at exactly the current length.
+Skipping positions in such arrays aborts. A reference tuple literal
+allocates a new instance. Optional reference fields of a reference tuple
+support `||=` with a literal index.
+
+For a fixed reference tuple local, `row.uniq! { |item| item.object_id }`
+as a statement checks that the tuple keeps its declared shape. Fields
+must be 32-bit or smaller integers with at most one array. Repeated
+integers raise an internal error because shortening the tuple would
+invalidate its type.
 
 An instance field can hold an array of translated instances. A statement
 such as `clock.limit = time` calls an explicitly defined public writer when
@@ -915,7 +926,7 @@ body runs once before the first test. A `next` still evaluates the condition.
 
 ### Restrictions
 
-- No method calls itself, directly or through other methods.
+- Recursion requires explicit project opt-in as described above.
 - Parameters are positional and required, and methods take no block.
   The RBS signature gives the full parameter list. Ruby definitions may
   supply trailing defaults. For each shorter call used by translated code,
@@ -932,7 +943,9 @@ body runs once before the first test. A `next` still evaluates the condition.
 - The key of `sort_by` and `sort_by!` is an integer or an array literal of integers.
 - The result must not depend on the order in which `sort_by` and `sort_by!` put the items of equal keys.
 - `bsearch_index` is written `a.bsearch_index { ... } || v`.
-- A Hash is read only with `h[k] ||= v`, so its values cannot be `bool`, as `false` would be taken as missing.
+- `h[k]` returns nil for a missing key if the value type is optional.
+  A missing required key aborts. Use `h[k] ||= v` for a non-boolean
+  value to initialize a missing key.
 - A field of a union is read only where its class is known: in a `when` of a `case` on its classes, or where `is_a?` is true.
 - `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
 - `x[i]` reads one bit of an integer or a set declared with `@kikyo bits: N`. The result is a `u32` equal to 0 or 1. Negative indices give 0. Indices beyond the width give the sign bit for signed integers and 0 otherwise.

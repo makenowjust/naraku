@@ -13,7 +13,16 @@ module Kikyo
       # mutate the receiver, including moving the backing storage.
       def array_cache_into(lvalue, ir)
         array = save_value('array', ir.array.type, value(ir.array))
+        if ir.field?
+          slot = "#{array}->#{ir.index.name}"
+          @out.line("if (!#{slot}) {")
+          @out.indented { into(slot, ir.value) }
+          @out.line('}')
+          @out.line("#{lvalue} = #{slot};") if lvalue
+          return
+        end
         index = save_value('index', Types::USIZE, value(ir.index))
+        @out.line("if (#{index} > #{array}->len) abort();") unless ir.array.type.elem.is_a?(Types::Optional)
         slot = "#{array}->items[#{index}]"
         @out.line("if (#{index} >= #{array}->len || !#{slot}) {")
         @out.indented do
@@ -97,6 +106,10 @@ module Kikyo
         alloc = cast_call(c_value(type), runtime.function(:alloc), [text(ctx), arena_for(ir), text("sizeof(#{c_type(type)})")])
         @out.statement("#{c_value(type)} #{lvalue} = ", alloc, ';')
         @out.line("*#{lvalue} = (#{c_type(type)}){0};")
+        if type.klass.kind == :reference_tuple
+          type.klass.indexed_fields.zip(ir.args) { |field, item| into("#{lvalue}->#{field}", item) }
+          return
+        end
         return unless ir.init
 
         args = [*(ir.init.fallible ? [text(ctx), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *call_args(ir.init, ir.args)]

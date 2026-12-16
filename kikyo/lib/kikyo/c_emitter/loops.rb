@@ -99,7 +99,8 @@ module Kikyo
 
         first = ir.sequence.begin
         step = ir.sequence.step
-        @out.line("#{c_value(ir.index.type)} #{ir.index.c_name} = #{first} + (int64_t)#{index} * #{step};")
+        type = c_value(ir.index.type)
+        @out.line("#{type} #{ir.index.c_name} = (#{type})(#{first} + (int64_t)#{index} * #{step});")
       end
 
       def times_loop(ir)

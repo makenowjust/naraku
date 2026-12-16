@@ -66,8 +66,28 @@ module Kikyo
 
       def element_value(ir)
         value(ir.index)
-        key = ir.is_a?(IR::Lookup) && ir.array.type.identity? ? :values : :items
+        key = ir.is_a?(IR::Lookup) && (ir.array.type.is_a?(Types::Map) || ir.array.type.identity?) ? :values : :items
         part(value(ir.array), key)
+      end
+
+      def new_instance(ir)
+        nodes = allocate(ir)
+        if ir.init
+          call(ir, ir.init, nodes, ir.args)
+        elsif ir.type.klass.kind == :reference_tuple
+          ir.type.klass.indexed_fields.zip(ir.args) { |key, arg| store(nodes, Escapes.field_key(ir.type.klass, key), value(arg)) }
+        end
+        nodes
+      end
+
+      def cached_element(ir)
+        nodes = value(ir.array)
+        key = ir.field? ? Escapes.field_key(ir.array.type.klass, ir.index.name) : :items
+        value(ir.index) unless ir.field?
+        place(ir, nodes)
+        store(nodes, key, value(ir.value))
+        write(ir, nodes)
+        part(nodes, key)
       end
 
       def expression(ir)
@@ -148,17 +168,8 @@ module Kikyo
           nodes = allocate(ir)
           ir.elements.each { store(nodes, :items, value(it)) }
           nodes
-        when IR::NewInstance
-          nodes = allocate(ir)
-          call(ir, ir.init, nodes, ir.args) if ir.init
-          nodes
-        when IR::ArrayCache
-          nodes = value(ir.array)
-          value(ir.index)
-          place(ir, nodes)
-          store(nodes, :items, value(ir.value))
-          write(ir, nodes)
-          part(nodes, :items)
+        when IR::NewInstance then new_instance(ir)
+        when IR::ArrayCache then cached_element(ir)
         when IR::MapCache then part(put(ir, ir.map, ir.key, ir.value), :values)
         when IR::Rotate
           nodes = value(ir.array)

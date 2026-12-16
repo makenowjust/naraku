@@ -33,22 +33,25 @@ module Kikyo
     def self.analyze(functions)
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
-      recursive = false
+      recursive = []
+      links = {}.compare_by_identity
       visit = lambda do |function|
         if analyses.key?(function.decl)
-          if !recursive && analyses[function.decl].nil?
-            check_recursive_program(functions)
-            recursive = true
-          end
+          recursive << function.decl if analyses[function.decl].nil?
           next
         end
 
         analyses[function.decl] = nil
 
-        callees(function).each { visit.call(by_decl.fetch(it)) }
+        callees(function).each do |callee|
+          (links[function.decl] ||= []) << callee
+          (links[callee] ||= []) << function.decl
+          visit.call(by_decl.fetch(callee))
+        end
         analyses[function.decl] = new(function, analyses)
       end
       functions.each { visit.call(it) }
+      check_recursive_program(recursive, links, by_decl) unless recursive.empty?
       Clears.new(functions, analyses).check
       embedded = EmbeddedFields.new(functions, analyses)
       analyses.each_value { embedded.escape_owners(it) }
@@ -57,9 +60,17 @@ module Kikyo
 
     # Ignoring an unfinished callee is sound only if there are no arena
     # lifetimes or borrowed C arrays to track, including in callers.
-    def self.check_recursive_program(functions)
-      functions.each do |function|
-        decl = function.decl
+    # Independent entry points in a disconnected component still get
+    # the ordinary complete escape analysis.
+    def self.check_recursive_program(queue, links, by_decl)
+      seen = {}.compare_by_identity
+      until queue.empty?
+        decl = queue.pop
+        next if seen[decl]
+
+        seen[decl] = true
+        queue.concat(links.fetch(decl))
+        function = by_decl.fetch(decl)
         unsupported = decl.fallible || decl.arena_boundary
         IR.walk(function.body) do |ir|
           unsupported ||= ir.is_a?(IR::CArrayField) && ir.view?

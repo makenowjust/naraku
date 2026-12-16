@@ -197,6 +197,45 @@ class BuiltinsTest < Minitest::Test
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
 
+  def test_reference_tuple_cache_and_shape
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo', signatures: ['demo.rbs'])
+    sig = <<~RBS
+      module Demo
+        %a{kikyo:reference}
+        %a{kikyo:fields first last}
+        type pair = [u32, u32]
+        %a{kikyo:local pairs Hash[u32, pair]}
+        def self.build: (u32 x) -> pair
+      end
+    RBS
+    source = <<~RUBY
+      module Demo
+        def self.build(x)
+          pairs = {}
+          pairs[0] ||= [x, 2]
+          pairs.each_value { |row| row.uniq! { |item| item.object_id } }
+          pairs[0]
+        end
+      end
+    RUBY
+    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
+    run_c(translation, <<~C)
+      static demo_context_t ctx;
+      demo_pair_t *pair = demo_build(&ctx, &ctx.arenas[0], 9);
+      assert(pair->first == 9 && pair->last == 2);
+      jmp_buf target;
+      ctx.rescue = &target;
+      if (!setjmp(target)) {
+        demo_build(&ctx, &ctx.arenas[0], 2);
+        assert(0);
+      }
+      demo_context_free(&ctx);
+    C
+    assert_raises(Kikyo::Error) do
+      project.compile(['demo.rb'], sources: { 'demo.rb' => source.sub('item.object_id', 'item + 1'), 'demo.rbs' => sig })
+    end
+  end
+
   def test_identity_hash_cache
     translation = compile(<<~RUBY)
       # @rbs!

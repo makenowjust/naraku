@@ -29,6 +29,36 @@ module Kikyo
         @loops -= 1
       end
 
+      # A reference tuple has a fixed length. Its identity-based uniq!
+      # can only succeed when it leaves the shape unchanged.
+      def tuple_unique_checks(node)
+        block = node.block
+        unless node.receiver.is_a?(Prism::LocalVariableReadNode) && block.is_a?(Prism::BlockNode) && !node.arguments && !node.safe_navigation?
+          raise error(node, 'uniq! requires a reference tuple local and an object_id block')
+        end
+
+        params = block_params(block)
+        body = statements_of(block.body)
+        call = body.first
+        unless params.one? && body.one? && call.is_a?(Prism::CallNode) && call.name == :object_id && !call.arguments &&
+               !call.block && call.receiver.is_a?(Prism::LocalVariableReadNode) && call.receiver.name == params.first && call.receiver.depth.zero?
+          raise error(node, 'expected uniq! { |item| item.object_id }')
+        end
+
+        tuple = expression(node.receiver)
+        raise error(node, 'uniq! needs a fixed reference tuple') unless tuple.type.is_a?(Types::Instance) && tuple.type.klass.kind == :reference_tuple
+
+        fields = tuple.type.klass.fields.values
+        ints, refs = fields.partition { it.type.is_a?(Types::Int) && !it.type.wide? }
+        raise error(node, 'identity checks require 32-bit integers and at most one array') unless refs.size <= 1 && refs.all? { it.type.is_a?(Types::Array) }
+
+        ints.combination(2).map do |a, b|
+          left = IR::InstanceField.new(tuple, a, node)
+          right = IR::InstanceField.new(tuple, b, node)
+          IR::If.new(compare(:==, left, right, node), [IR::RaiseInternal.new(node)], [], node)
+        end
+      end
+
       def loop_statement(node)
         block = node.block
         raise error(node, 'a block of the subset is a literal block') unless block.is_a?(Prism::BlockNode)

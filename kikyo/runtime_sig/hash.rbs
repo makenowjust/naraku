@@ -14,6 +14,7 @@ class Hash[Key, Value]
   %a{lower has_key}
   def key?: (Key) -> bool
 
+  %a{lower lookup}
   %a{lower compare_by_identity lookup}
   def []: (Key) -> Value
 end

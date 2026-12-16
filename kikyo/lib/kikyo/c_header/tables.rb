@@ -35,9 +35,11 @@ module Kikyo
         keys.each { key_functions(out, it) }
         used = used_functions
         cached = cached_maps
+        reads = map_reads
         tables.each do |type|
           table_new(out, type)
           table_index(out, type)
+          map_get(out, type) if reads.include?(type)
           if type.is_a?(Types::Map)
             map_find(out, type) if cached.include?(type)
             map_put(out, type, with_hash: cached.include?(type))
@@ -93,6 +95,14 @@ module Kikyo
           end
         end
         types.each { visit.call(it) }
+        found
+      end
+
+      def map_reads
+        found = []
+        @functions.each do |function|
+          IR.walk(function.body) { found << it.array.type if it.is_a?(IR::Lookup) && it.array.type.is_a?(Types::Map) }
+        end
         found
       end
 
@@ -307,6 +317,14 @@ module Kikyo
         params = [text("const #{c_type(type)}* table"), text("#{c_value(type.key)} key")]
         out.function_head('static inline size_t', Call.new(array_fn(type, :index), params), ' {')
         out.indented { out.statement('return ', find_in(type, 'table', 'key', "#{stem(type.key)}_key_hash(key)"), ';') }
+        out.line('}')
+      end
+
+      def map_get(out, type)
+        out.line("static inline #{c_value(type.value)} #{array_fn(type, :get)}(#{c_value(type)} map, #{c_value(type.key)} key) {")
+        out.line("  size_t index = #{array_fn(type, :index)}(map, key);")
+        out.line('  if (index < map->len) return map->entries[index].value;')
+        out.line(type.value.is_a?(Types::Optional) ? "  return #{c_nil(type.value)};" : '  abort();')
         out.line('}')
       end
 

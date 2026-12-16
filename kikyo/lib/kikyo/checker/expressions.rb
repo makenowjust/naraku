@@ -148,9 +148,16 @@ module Kikyo
         if map.type.is_a?(Types::Array)
           mutable(map, :[]=, node)
           elem = map.type.elem
-          raise error(node, 'array ||= needs optional reference elements') unless elem.is_a?(Types::Optional) && elem.pointer?
+          inner = elem.is_a?(Types::Optional) ? elem.inner : elem
+          raise error(node, 'array ||= needs reference elements') unless Types.reference?(inner)
 
-          return IR::ArrayCache.new(map, value(args.first, Types::USIZE), value(node.value, elem.inner), node)
+          return IR::ArrayCache.new(map, value(args.first, Types::USIZE), value(node.value, inner), node)
+        end
+        if map.type.is_a?(Types::Instance) && map.type.klass.kind == :reference_tuple
+          field = indexed_field(map.type.klass, args, node)
+          raise error(node, 'tuple ||= needs an optional reference field') unless field.type.is_a?(Types::Optional) && field.type.pointer?
+
+          return IR::ArrayCache.new(map, field, value(node.value, field.type.inner), node)
         end
         if map.type.is_a?(Types::Lookup) && map.type.identity?
           elem = map.type.elem
@@ -242,6 +249,14 @@ module Kikyo
           raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)
 
           IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
+        when Types::Instance
+          klass = expected.klass
+          unless klass.kind == :reference_tuple && node.elements.size == klass.indexed_fields.size
+            raise error(node, "invalid reference tuple literal for #{expected}")
+          end
+
+          args = node.elements.zip(klass.indexed_fields).map { |item, key| value(item, klass.fields.fetch(key).type) }
+          IR::NewInstance.new(expected, nil, args, node)
         when Types::Tuple
           raise error(node, 'a range of the C API is a Range of Ruby: first..last makes one') if expected == @program.project.bindings.range
           raise error(node, "a tuple #{expected} has #{expected.fields.size} values") unless node.elements.size == expected.fields.size
