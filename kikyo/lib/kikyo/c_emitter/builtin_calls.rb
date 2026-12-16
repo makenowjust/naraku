@@ -72,6 +72,8 @@ module Kikyo
       end
 
       def element(ir)
+        return text("#{ir.array.const.c}(#{value(ir.index).flat})") if ir.array.is_a?(IR::ConstRef) && ir.array.type.is_a?(Types::FrozenArray)
+
         array = deref(value(ir.array))
         text("#{array}items[#{element_index(ir, array).flat}]")
       end

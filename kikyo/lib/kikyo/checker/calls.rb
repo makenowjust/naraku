@@ -33,7 +33,12 @@ module Kikyo
         end
 
         # An array literal on the left of `+` takes the type of the sum.
-        receiver = expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? Types.thawed(expected) : nil)
+        receiver =
+          if name == :[] && args.one? && constant_name(node.receiver)
+            constant(node.receiver, indexed: true)
+          else
+            expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? Types.thawed(expected) : nil)
+          end
         return negate(receiver, node) if name == :-@
         return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 

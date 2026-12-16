@@ -18,6 +18,10 @@ module Kikyo
 
             out.line
             out.doc(const.doc)
+            if const.type.is_a?(Types::Array)
+              write_table(out, const)
+              next
+            end
             value = const.type.is_a?(Types::Str) ? "(#{string_function(const)}())" : value(const)
             out.line("#define #{const.c} #{value}")
           end
@@ -46,15 +50,37 @@ module Kikyo
 
       private
 
+      def write_table(out, const)
+        elem = const.type.elem
+        out.line("static inline #{elem.c} #{const.c}(size_t index) {")
+        out.indented do
+          out.line("static const #{elem.c} items[] = {")
+          out.indented do
+            const.value.each_slice(8) do |row|
+              out.line("#{row.map { |n| integer(elem, n.to_s) }.join(', ')},")
+            end
+          end
+          out.line('};')
+          out.line('return items[index];')
+        end
+        out.line('}')
+      end
+
       def string_function(const) = "#{const.c.downcase}_string"
 
       def value(const)
         return "(#{CCode.bits_literal(const.type, const.value)})" if const.type.is_a?(Types::Bits)
 
         text = const.node.value.is_a?(Prism::IntegerNode) ? const.node.value.slice.delete('_') : const.value.to_s
+        integer(const.type, text)
+      end
+
+      def integer(type, text)
+        return 'INT64_MIN' if type.c == 'int64_t' && text == '-9223372036854775808'
+
         macro = { 'uint8_t' => 'UINT8_C', 'uint16_t' => 'UINT16_C', 'uint32_t' => 'UINT32_C', 'uint64_t' => 'UINT64_C',
-                  'int32_t' => 'INT32_C', 'int64_t' => 'INT64_C' }[const.type.c]
-        macro ? "#{macro}(#{text})" : "((#{const.type.c})#{text})"
+                  'int32_t' => 'INT32_C', 'int64_t' => 'INT64_C' }[type.c]
+        macro ? "#{macro}(#{text})" : "((#{type.c})#{text})"
       end
 
       def c_string(bytes)

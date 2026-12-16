@@ -504,6 +504,15 @@ the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
 
+### Integer lookup tables
+
+A constant declared as `Array[u32]` (or another integer element type)
+can be read with `TABLE[index]`. Use a nonempty array literal, optionally
+followed by a single integer expression in a `map` block, as in
+`TICKS = [1, 3, 5].map { |n| n * SCALE }`. Kikyo evaluates the expression
+at build time and checks every element against the declared type. The C
+table is read-only. Each index must be within the table.
+
 ### Assignments and loops
 
 In a parallel assignment such as `x, y = point.x, point.y`, Kikyo can infer

@@ -1,5 +1,6 @@
 module Optcarrot
   FOREVER_CLOCK: u32
+  RP2A03_CC: u32
   class NES
     @cpu: Device
     @apu: Device
@@ -406,7 +407,8 @@ module Optcarrot
     %a{kikyo:replace}
     def clock_frame_counter: () -> void
     def clock_dmc: (u32 target) -> void
-    %a{kikyo:replace}
+    FRAME_CLOCKS: Array[u32]
+    @frame_irq_repeat: u32
     def clock_frame_irq: (u32 target) -> void
     def clock_dma: (u32 clk) -> void
     def do_clock: () -> u32
@@ -499,6 +501,8 @@ module Optcarrot
       def enable: (bool enabled) -> void
       def update: () -> void
       def status: () -> bool
+      LUT: Array[u32]
+      def poke_0: (u32, u32) -> void
       def poke_2: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
       @device: Host::value_t

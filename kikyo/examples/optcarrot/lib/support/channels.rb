@@ -5,27 +5,22 @@ module Optcarrot
     #: () -> void
     def restore_clock
       @dmc_clock = Host.dmc_clock(@device)
+      @frame_irq_repeat = Host.frame_irq_repeat(@device)
       @frame_irq_clock = Host.frame_irq_clock(@device)
       @dmc.restore_dma(Host.dmc(@device))
     end
 
     #: () -> void
     def save_clock
+      Host.set_frame_irq_repeat(@device, @frame_irq_repeat)
+      Host.set_frame_irq_clock(@device, @frame_irq_clock)
       @dmc.save_dma
       Host.set_dmc_clock(@device, @dmc_clock)
     end
 
     class DMC
       #: (u32 data) -> void
-      def configure(data)
-        @loop = data[6] != 0
-        @irq_enable = data[7] != 0
-        @freq = Host.byte(Host.dmc_periods, data & 15)
-        @cpu.clear_irq(CPU::IRQ_DMC) unless @irq_enable
-      end
-
-      #: (u32 data) -> void
-      def set_dac(data)
+      def write_dac(data)
         @out_dac = data & 127
         update
       end

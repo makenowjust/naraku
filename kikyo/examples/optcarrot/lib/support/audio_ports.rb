@@ -18,10 +18,10 @@ module Optcarrot
       kind = addr >> 2
       if kind == 4
         case port
-        when 0 then @dmc.configure(data)
+        when 0 then @dmc.poke_0(addr, data)
         when 1
           update(@cpu.update)
-          @dmc.set_dac(data)
+          @dmc.write_dac(data)
         when 2 then @dmc.poke_2(addr, data)
         when 3 then @dmc.poke_3(addr, data)
         end
@@ -141,8 +141,7 @@ module Optcarrot
       Host.set_frame_counter(@device, elapsed_first * Host.fixed_clock(@device))
       Host.set_frame_divider(@device, 0)
       @frame_irq_clock = (data & 0xc0).zero? ? elapsed + (29_830 * CPU::CLK_1) : FOREVER_CLOCK
-      Host.set_frame_irq_clock(@device, @frame_irq_clock)
-      Host.set_frame_irq_repeat(@device, 0)
+      @frame_irq_repeat = 0
       @cpu.clear_irq(CPU::IRQ_FRAME) if (data & 64) != 0
       tick_channels(true) if (data & 128) != 0
     end

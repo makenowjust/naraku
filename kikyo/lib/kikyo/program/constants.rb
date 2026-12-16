@@ -23,6 +23,9 @@ module Kikyo
               const_value = constant_bits(file, ns, value)
               fits = type.is_a?(Types::Int) ? type.include?(const_value..const_value) : const_value.between?(0, type.max)
               raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
+            when Types::Array
+              type = Types::FrozenArray.new(type.elem)
+              const_value = integer_table(file, ns, value, type.elem)
             when Types::Str
               raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(Prism::StringNode)
 
@@ -37,14 +40,42 @@ module Kikyo
         end
       end
 
-      def constant_bits(file, ns, node)
+      def integer_table(file, ns, node, elem)
+        raise Error.at(file.path, node, 'a constant array needs integer elements') unless elem.is_a?(Types::Int)
+
+        array = node
+        if node.is_a?(Prism::CallNode) && node.name == :map && !node.arguments && node.block.is_a?(Prism::BlockNode)
+          array = node.receiver
+          params = node.block.parameters
+          body = node.block.body
+          unless params.is_a?(Prism::BlockParametersNode) && params.parameters&.compact_child_nodes&.one? &&
+                 params.parameters.requireds.first.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode) && body.body.one?
+            raise Error.at(file.path, node, 'a constant map needs one parameter and one expression')
+          end
+
+          param = params.parameters.requireds.first.name
+        end
+        raise Error.at(file.path, node, 'a constant array needs a nonempty array literal') unless array.is_a?(Prism::ArrayNode) && !array.elements.empty?
+
+        array.elements.map do |item|
+          n = constant_bits(file, ns, item)
+          n = constant_bits(file, ns, body.body.first, { param => n }) if param
+          raise Error.at(file.path, item, "constant array element #{n} is out of #{elem}") unless elem.include?(n..n)
+
+          n
+        end.freeze
+      end
+
+      def constant_bits(file, ns, node, locals = {})
         case node
         when Prism::IntegerNode then node.value
+        when Prism::LocalVariableReadNode
+          locals.fetch(node.name) { raise Error.at(file.path, node, "unknown local in constant: #{node.name}") }
         when Prism::ParenthesesNode
           body = node.body
           raise Error.at(file.path, node, 'parentheses of a constant have an expression') unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
 
-          constant_bits(file, ns, body.body[0])
+          constant_bits(file, ns, body.body[0], locals)
         when Prism::ConstantReadNode
           const = lookup([node.name], ns, :constants)
           unless const.is_a?(Constant) && const.value.is_a?(Integer)
@@ -58,8 +89,8 @@ module Kikyo
             raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
           end
 
-          left = constant_bits(file, ns, node.receiver)
-          right = constant_bits(file, ns, args[0])
+          left = constant_bits(file, ns, node.receiver, locals)
+          right = constant_bits(file, ns, args[0], locals)
           raise Error.at(file.path, node, 'division by zero in a constant') if node.name == :/ && right.zero?
 
           left.public_send(node.name, right)

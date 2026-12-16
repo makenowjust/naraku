@@ -1332,6 +1332,19 @@ class KikyoTest < Minitest::Test
     assert_equal 1, header.scan('static inline bool ink_sample_bits_equal(').size
   end
 
+  def test_integer_table_constants
+    header, c = translate(<<~RUBY)
+      SCALE = 12 #: u32
+      TICKS = [1, 3, 5].map { |n| n * SCALE } #: Array[u32]
+
+      #: (usize index) -> u32
+      def ticks(index) = TICKS[index]
+    RUBY
+    assert_includes header, 'static const uint32_t items[]'
+    assert_includes header, 'UINT32_C(12), UINT32_C(36), UINT32_C(60)'
+    assert_includes c, 'return INK_SAMPLE_TICKS(index);'
+  end
+
   def test_computed_constants_and_strings
     header, c = translate(<<~'RUBY')
       FRACTION_BITS = 30 #: usize
@@ -2467,6 +2480,8 @@ class KikyoTest < Minitest::Test
 
   def test_errors_at_the_lines_of_the_ruby
     {
+      "T = [256] #: Array[u8]\n" => [1, 'constant array element 256 is out of u8'],
+      "T = [1] #: Array[u8]\n#: () -> Array[u8]\ndef f = T\n" => [3, 'a constant array can only be indexed'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.map { it + 1 }\nend\n" => [3, 'a call with a block out of the subset: map'],
       "def f(a) = a\n" => [1, 'the method f needs its type'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  x = 0\nend\n" => [3, 'the type of x is not known'],
