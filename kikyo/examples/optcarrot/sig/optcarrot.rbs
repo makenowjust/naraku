@@ -15,6 +15,8 @@ module Optcarrot
   %a{kikyo:extern}
   class Config
     def self.new: (Config conf) -> Config
+    %a{pure}
+    def stackprof_mode: () -> false
     def frames: () -> u32
     def fatal: (String message) -> void
     %a{pure}
@@ -55,36 +57,29 @@ module Optcarrot
   %a{kikyo:cext}
   class NES
     %a{kikyo:cext}
+    def run: () -> void
+    %a{kikyo:extern}
+    def dispose: () -> void
+    %a{kikyo:cext}
     def initialize: (Config conf) -> void
-    %a{kikyo:cext}
-    attr_reader frame_target: u32?
-    %a{kikyo:cext}
+    @frame_target: u32?
     def reset: () -> void
-    %a{kikyo:cext}
-    attr_reader cpu: CPU
-    %a{kikyo:cext}
-    attr_reader ppu: PPU
-    %a{kikyo:cext}
-    attr_reader apu: APU
-    %a{kikyo:cext}
-    attr_reader rom: ROM
-    %a{kikyo:cext}
-    attr_reader pads: Pads
-    %a{kikyo:cext}
-    attr_reader frame: u64
+    @cpu: CPU
+    @ppu: PPU
+    @apu: APU
+    @rom: ROM
+    @pads: Pads
+    @frame: u64
     @input: Input
     @video: Video
     @audio: Audio
     @conf: Config
     @fps: Float
-    %a{kikyo:cext}
-    attr_reader fps_history: Array[Float]
+    @fps_history: Array[Float]
     def save_fps_history?: () -> bool
-    %a{kikyo:cext}
     def step: () -> void
   end
 
-  %a{kikyo:cext}
   class ROM
     %a{kikyo:extern}
     def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM
@@ -183,7 +178,6 @@ module Optcarrot
     def poke_8000: (u32 _addr, u32 data) -> void
   end
 
-  %a{kikyo:cext}
   class Pads
     @conf: Config
     def initialize: (Config conf, CPU cpu, APU apu) -> void
@@ -191,9 +185,7 @@ module Optcarrot
     def reset: () -> void
     @cpu: CPU
     @pads: Array[Pad]
-    %a{kikyo:cext}
     def keydown: (u32 pad, u32 btn) -> u32
-    %a{kikyo:cext}
     def keyup: (u32 pad, u32 btn) -> u32
     def peek_401x: (u32 addr) -> u32
     def poke_4016: (u32, u32 data) -> void
@@ -210,7 +202,6 @@ module Optcarrot
     def poll_state: () -> u32
   end
 
-  %a{kikyo:cext}
   class CPU
     @conf: Config
     def initialize: (Config conf) -> void
@@ -218,7 +209,6 @@ module Optcarrot
     attr_accessor ppu: PPU
     RESET_VECTOR: u32
     def boot: () -> void
-    %a{kikyo:cext}
     attr_reader clk_total: u64
     def odd_clock?: () -> bool
     def steal_clocks: (u32 clk) -> void
@@ -242,7 +232,6 @@ module Optcarrot
     def dmc_dma: (u32 addr) -> u32
     IRQ_VECTOR: u32
     NMI_VECTOR: u32
-    %a{kikyo:cext}
     attr_reader _pc: u32
     @_sp: u32
     @_p_i: u32
@@ -257,7 +246,6 @@ module Optcarrot
     @addr: u32
     @data: i32
     attr_accessor ppu_sync: bool
-    %a{kikyo:cext}
     attr_reader ram: Array[u32]
     %a{kikyo:indexed u8}
     type read_map = Array[read_handler]
@@ -402,17 +390,14 @@ module Optcarrot
     def peek_jam_1: (u32 _addr) -> u32
     def peek_jam_2: (u32 _addr) -> u32
 
-    %a{kikyo:cext}
     def current_clock: () -> u32
 
-    %a{kikyo:cext}
     def next_frame_clock: () -> u32
     def next_frame_clock=: (u32 clk) -> void
 
     def run: () -> void
   end
 
-  %a{kikyo:cext}
   class PPU
     type mirroring = :horizontal | :vertical | :four_screen | :first | :second
     %a{kikyo:static}
@@ -431,7 +416,6 @@ module Optcarrot
     @palette_ram: Array[u32]
     @palette: Array[i32]
     @output_color: Array[i32]
-    %a{kikyo:cext}
     attr_reader output_pixels: Array[i32]
     @cpu: CPU
     RP2C02_CC: u32
@@ -618,7 +602,6 @@ module Optcarrot
     def run: () -> void
   end
 
-  %a{kikyo:cext}
   class APU
     @conf: Config
     def initialize: (Config conf, CPU cpu, u32 rate, u32 bits) -> void
@@ -630,7 +613,6 @@ module Optcarrot
     def reset_mapping: () -> void
     def reset: (bool mapping) -> void
     @buffer: Array[i32]
-    %a{kikyo:cext}
     attr_reader output: Array[i32]
     @oscillator_clocks: Array[u32]
     %a{kikyo:static}

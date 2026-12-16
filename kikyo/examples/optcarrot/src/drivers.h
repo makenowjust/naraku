@@ -5,6 +5,7 @@ typedef struct driver_port driver_port_t;
 struct driver_port {
   void (*input)(driver_port_t *, uint64_t);
   double (*video)(driver_port_t *, oc_i32_array_t *);
+  void (*dispose)(driver_port_t *);
   void (*audio)(driver_port_t *, oc_i32_array_t *);
 };
 

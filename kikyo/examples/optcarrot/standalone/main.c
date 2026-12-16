@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
   oc_i32_array_t* video = &nes->ppu->output_pixels;
   double start = 0;
   for (int i = 0; i < frames; i++) {
-    if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) {
+    if (!oc_execute(nes, oc_nes_step) || !oc_frame_valid(nes)) {
       fprintf(stderr, "Unexpected output at frame %d\n", i + 1);
       release_state(state);
       return 1;

@@ -10,6 +10,6 @@ oc_nes_t *oc_load(void*, const uint8_t*, size_t);
 bool oc_frame_valid(const oc_nes_t*);
 
 oc_context_t *oc_context(oc_nes_t*);
-typedef void (*oc_step_fn)(oc_context_t*, oc_arena_t*, oc_nes_t*);
-bool oc_step(oc_nes_t*, oc_step_fn);
+typedef void (*oc_nes_fn)(oc_context_t*, oc_arena_t*, oc_nes_t*);
+bool oc_execute(oc_nes_t*, oc_nes_fn);
 bool oc_history_enabled(oc_nes_t*);

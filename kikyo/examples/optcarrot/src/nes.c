@@ -55,7 +55,7 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   };
   nes->cpu->fetch->fallback = &s->open_bus;
   nes->cpu->store->fallback = &nes->cpu->poke_nop;
-  boot->reset(ctx, arena, nes);
+  if (boot->reset) boot->reset(ctx, arena, nes);
 }
 
 oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, const oc_config_t *options,
@@ -86,15 +86,15 @@ oc_context_t *oc_context(oc_nes_t *nes) { return &((oc_state_t *)nes)->context; 
 
 typedef struct {
   oc_nes_t *nes;
-  oc_step_fn step;
-} oc_frame_t;
+  oc_nes_fn method;
+} oc_call_t;
 
-static void oc_run_frame(oc_context_t *ctx, void *data) {
-  oc_frame_t *frame = data;
-  frame->step(ctx, &ctx->arenas[0], frame->nes);
+static void oc_call_nes(oc_context_t *ctx, void *data) {
+  oc_call_t *call = data;
+  call->method(ctx, &ctx->arenas[0], call->nes);
 }
 
-bool oc_step(oc_nes_t *nes, oc_step_fn step) {
-  oc_frame_t frame = {nes, step};
-  return oc_context_run(oc_context(nes), oc_run_frame, &frame) == 0;
+bool oc_execute(oc_nes_t *nes, oc_nes_fn method) {
+  oc_call_t call = {nes, method};
+  return oc_context_run(oc_context(nes), oc_call_nes, &call) == 0;
 }

@@ -96,6 +96,11 @@ class NativeNES
     [@io.getbyte == 1, @io.read(8192)]
   end
 
+  def frame_ram(controller = 255)
+    @io.write('P', controller.chr)
+    @io.read(2048)
+  end
+
   def memory
     @io.write('D')
     @io.read(2048 + 32_768 + 8192)

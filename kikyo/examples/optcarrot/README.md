@@ -87,18 +87,10 @@ This target needs CRuby development headers and make. Both builds run
 They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 [nes.h](src/nes.h) and [rom.h](src/rom.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
-generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
-CPU, PPU, APU and Pads. The generated bindings implement `initialize`,
-`reset`, `step`, TypedData ownership and views of CPU, PPU, APU and Pads. The wrapper installs
-`Native::NES` as `Optcarrot::NES`. This class owns the TypedData directly
-and inherits `run`, `inspect` and `dispose` from the original NES class.
-The C adapter selects the drivers and reads the cartridge.
-
-[The C adapter](ext/extension.c) connects these bindings to the iNES
-loader and attaches driver ports during a frame. It checks button
-indices, converts snapshots and updates the Ruby frame counter.
-The generated views retain the owner and resolve their references again
-after a reset. A failed reload leaves the previous state intact.
+generates `bindings.h` from the `%a{kikyo:cext}` declarations on NES,
+`initialize` and `run`. The wrapper installs `Native::NES` as
+`Optcarrot::NES`. It inherits directly from Object, owns its TypedData
+and preserves `NES::FPS` for drivers. CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
@@ -112,30 +104,19 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
   build/optcarrot-upstream/bin/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
 ```
 
-The original CLI calls `Optcarrot::NES.new.run`. The C adapter selects
-a driver and cartridge, and upstream `run` handles frame limits and disposal.
-Each native NES owns one CRuby TypedData object containing the mutable
-NES state. The extension builds a replacement state on reset, then releases
-the old state when initialization succeeds.
-The input driver receives a stable `Native::Pads` view. Its `keydown` and `keyup`
-methods invoke the translated upstream methods on the native pads.
-The CPU observes the new buttons on the next frame. A reset clears
-the buttons while keeping existing views valid.
-Custom drivers receive Ruby video and audio arrays during their ticks. The
-default headless step updates the timing window in C without calling Ruby
-methods or constructing output arrays.
+The original CLI calls `Optcarrot::NES.new.run`. Each instance supports
+one run. [The C adapter](ext/extension.c) prepares the configuration,
+cartridge and drivers. Kikyo translates the original `NES#run`, including
+reset, the frame loop and the method-level `ensure`. The signature fixes
+`stackprof_mode` to false, so StackProf is disabled.
 
-The extension passes frame limits and FPS history options to the
-translated initializer once at load time. Native state owns the frame
-counter. The extension reflects it into Ruby after each successful step
-for the upstream run loop. Reset preserves the counter and the Ruby FPS
-history used by `dispose`. Frame counts outside the unsigned 32-bit range
-use upstream Ruby.
-
-On the native path, `nes.cpu`, `nes.ppu` and `nes.apu` are read-only views.
-`cpu.ram`, `ppu.output_pixels` and `apu.output` return frozen snapshots on
-demand. The CPU also exposes `pc`, `current_clock`, `next_frame_clock` and
-`total_clock`. Modifying Ruby instance variables cannot change C registers.
+The `dispose` extern prints the requested FPS statistics and checksum and
+closes the Ruby drivers. The translated ensure calls it on success and on
+Kikyo errors. A Ruby driver exception unwinds past the C runtime, so
+`rb_ensure` handles that case and detaches the ports on every exit.
+Custom input drivers receive an object with `keydown` and `keyup`.
+Custom video and audio drivers receive frozen arrays. Default headless
+frames update timing in C without calling Ruby methods or building output arrays.
 
 The extension uses the same trusted iNES format as the standalone runner.
 Unsupported cartridges and settings raise `NotImplementedError`.
@@ -155,9 +136,9 @@ all six suites. Each file can also run directly, for example
   controller reads and the fetch and store mappings.
 - [PPU](test/ppu_test.rb) checks sprite DMA, mirroring and background lookups.
 - [APU](test/apu_test.rb) checks oscillator clocks, DMC DMA and mixer samples.
-- [Extension](test/extension_test.rb) checks frame outputs, clocks, RAM,
-  PC, GC compaction, reset, custom drivers, unsupported options and disposal.
-  A TracePoint checks each headless step for Ruby method calls.
+- [Extension](test/extension_test.rb) checks the public API, CLI output,
+  custom drivers, unsupported options and disposal on native and Ruby errors.
+  A TracePoint checks for Ruby method calls during headless frames.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
   180-frame trace, the benchmark and rejection of invalid cartridges.
 
@@ -188,9 +169,9 @@ with system load.
 
 | Mode | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.78 |
-| CRuby extension | 2570.69 |
-| Standalone | 2631.58 |
+| Upstream Ruby | 48.62 |
+| CRuby extension | 2561.91 |
+| Standalone | 2561.18 |
 
 ## Translation boundary
 
@@ -218,13 +199,13 @@ numbering and FPS history. [The driver interface](src/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
 Standalone builds leave their ports disconnected and time frames in
 `main.c`. The extension attaches C callbacks for the duration of one
-step. Each callback has access to its NES, so it can read the pads
+run. Each callback has access to its NES, so it can read the pads
 and buffers without copying them across the interface. When enabled, FPS history grows
 in the NES arena as an ordinary `Array[Float]`. The extension
 mirrors each append in the Ruby array before the audio callback.
 It keeps the exact Ruby reading, including the initial integer zero
 and custom driver results. It detaches the ports even if a driver raises. Verbose
-logging stays in the extension after the frame counter advances.
+logging stays in the extension at the end of the audio callback.
 The constant log level disables the Ruby string formatting branch.
 
 [The translation script](tools/translate.rb) uses `Project#infer_methods` to find possible bus
@@ -273,7 +254,7 @@ the whole chunk. This relies on Optcarrot keeping no pointers into an
 array across growth. Taking a mark or rewinding disables growth in place
 for earlier buffers. Scratch storage and NES storage stay separate.
 
-`oc_step` passes the NES context and persistent arena to the generated
+`oc_execute` passes the NES context and persistent arena to the generated
 step function. The following figures are for Lan_Master on arm64 macOS
 with FPS history disabled. The total includes `oc_state_size()` and the
 sum of `malloc_size` for live arena blocks. It excludes Ruby objects,
@@ -323,7 +304,8 @@ extracts banks with `slice!`, maps the first and last PRG banks and calls
 memory than the previous 32 KiB buffer with an address offset.
 
 After `NES#initialize`, the C caller sets the out-of-range CPU bus handlers
-and invokes the translated `NES#reset` to build the bus and boot the CPU.
+and the standalone loader invokes the translated `NES#reset` to build the bus
+and boot the CPU. In the extension, `NES#run` invokes reset itself.
 Battery-backed cartridges are excluded before loading, so the C binding
 for `ROM#load_battery` does nothing and the basename is empty.
 

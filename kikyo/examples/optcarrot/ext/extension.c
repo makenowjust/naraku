@@ -6,40 +6,21 @@ static VALUE get(VALUE self, const char* name) {
   return rb_ivar_get(self, rb_intern(name));
 }
 
-static void load_cartridge(oc_nes_t *storage, VALUE args, oc_nes_t *old, oc_init_fn init, oc_reset_fn reset) {
-  if (old && old->input->port) rb_raise(rb_eRuntimeError, "Cannot reset during a frame");
+static void load_cartridge(oc_nes_t *storage, VALUE args, oc_init_fn init) {
   Check_Type(args, T_ARRAY);
   rb_check_arity(RARRAY_LENINT(args), 1, 2);
   VALUE image = rb_ary_entry(args, 0), conf = rb_ary_entry(args, 1);
   Check_Type(image, T_STRING);
   oc_config_t options = {0};
-  if (old) options = *old->conf;
-  else if (!NIL_P(conf)) {
+  if (!NIL_P(conf)) {
     options.frames = NUM2UINT(get(conf, "@frames"));
     options.print_fps_history = RTEST(get(conf, "@print_fps_history"));
     options.print_p95fps = RTEST(get(conf, "@print_p95fps"));
   }
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eArgError, "Invalid ROM image");
-  if (!oc_load_configured(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image), &options, init, reset))
+  if (!oc_load_configured(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image), &options, init, NULL))
     rb_raise(rb_eRuntimeError, "Could not initialize NES");
-  if (old) storage->frame = old->frame;
-}
-
-static VALUE optional_frame(uint64_t limit) {
-  return limit == UINT64_MAX ? Qnil : ULL2NUM(limit);
-}
-
-static oc_nes_t *nes_ptr(VALUE nes);
-
-static VALUE history_array(VALUE nes, oc_float_array_t *history) {
-  if (!oc_history_enabled(nes_ptr(nes))) return Qnil;
-  VALUE array = get(nes, "@fps_history");
-  if (NIL_P(array)) {
-    array = rb_ary_new_capa(history->len);
-    rb_ivar_set(nes, rb_intern("@fps_history"), array);
-  }
-  return array;
 }
 
 static uint32_t controller_index(VALUE controller) {
@@ -54,13 +35,8 @@ static uint32_t button_index(VALUE button) {
   return (uint32_t)bit;
 }
 
-static VALUE snapshot_ram(VALUE self, oc_u32_array_t *memory) {
-  VALUE result = rb_ary_new_capa(memory->len);
-  for (size_t i = 0; i < memory->len; ++i) rb_ary_push(result, UINT2NUM(memory->items[i]));
-  return rb_obj_freeze(result);
-}
-
 static VALUE output(oc_i32_array_t* buffer, VALUE palette) {
+  if (!NIL_P(palette)) Check_Type(palette, T_ARRAY);
   VALUE result = rb_ary_new_capa(buffer->len);
   for (size_t i = 0; i < buffer->len; ++i) {
     int32_t n = buffer->items[i];
@@ -69,37 +45,8 @@ static VALUE output(oc_i32_array_t* buffer, VALUE palette) {
   return rb_obj_freeze(result);
 }
 
-static VALUE snapshot_pixels(VALUE self, oc_i32_array_t *buffer);
-static VALUE snapshot_samples(VALUE self, oc_i32_array_t *buffer) {
-  return output(buffer, Qnil);
-}
-
-static VALUE rom_view(VALUE self, oc_rom_ref_t ref) {
-  VALUE view = get(self, "@rom");
-  if (!NIL_P(view)) return view;
-  const char *name = ref.tag == OC_ROM_REF_MMC3 ? "Optcarrot::Native::MMC3" :
-                     ref.tag == OC_ROM_REF_MMC1 ? "Optcarrot::Native::MMC1" :
-                     ref.tag == OC_ROM_REF_UX_ROM ? "Optcarrot::Native::UxROM" :
-                     ref.tag == OC_ROM_REF_CNROM ? "Optcarrot::Native::CNROM" : "Optcarrot::Native::ROM";
-  view = rb_obj_alloc(rb_path2class(name));
-  rb_ivar_set(view, rb_intern("@owner"), self);
-  return rb_obj_freeze(view);
-}
-
-static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_step_fn run);
+static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_nes_fn run);
 #include "bindings.h"
-
-static VALUE snapshot_pixels(VALUE self, oc_i32_array_t *buffer) {
-  VALUE video = get(get(self, "@owner"), "@video");
-  VALUE palette = rb_funcall(video, rb_intern("palette"), 0);
-  Check_Type(palette, T_ARRAY);
-  // The palette callback may have reset the nes.
-  return output(&nes_ppu_ptr(self)->output_pixels, palette);
-}
-
-static VALUE save_fps_history(VALUE self) {
-  return oc_history_enabled(nes_ptr(self)) ? Qtrue : Qfalse;
-}
 
 // Match Video#tick without materializing the output array on headless runs.
 static VALUE video_time(VALUE video) {
@@ -114,74 +61,132 @@ static VALUE video_time(VALUE video) {
   return n < 2 ? INT2FIX(0) : DBL2NUM((n - 1) / (timestamp - NUM2DBL(rb_ary_entry(times, 0))));
 }
 
-// One synchronous step appends at most one FPS sample.
+// Only custom input drivers need a Ruby receiver for button events.
+static VALUE keydown(VALUE self, VALUE index, VALUE button) {
+  oc_nes_t *nes = nes_ptr(get(self, "@nes"));
+  return UINT2NUM(oc_pads_keydown(nes->pads, controller_index(index), button_index(button)));
+}
+
+static VALUE keyup(VALUE self, VALUE index, VALUE button) {
+  oc_nes_t *nes = nes_ptr(get(self, "@nes"));
+  return UINT2NUM(oc_pads_keyup(nes->pads, controller_index(index), button_index(button)));
+}
+
 typedef struct {
   driver_port_t base;
   VALUE owner;
-  size_t history_len;
-  oc_step_fn run;
+  bool disposed;
+  oc_nes_fn run;
   oc_nes_t *nes;
-} frame_t;
+} run_t;
+
+static VALUE input_buttons(VALUE self) {
+  VALUE pads = get(self, "@pads");
+  if (NIL_P(pads)) {
+    pads = rb_obj_alloc(rb_cObject);
+    rb_ivar_set(pads, rb_intern("@nes"), self);
+    rb_define_singleton_method(pads, "keydown", keydown, 2);
+    rb_define_singleton_method(pads, "keyup", keyup, 2);
+    rb_ivar_set(self, rb_intern("@pads"), pads);
+  }
+  return pads;
+}
 
 static void input_tick(driver_port_t *port, uint64_t number) {
-  frame_t *frame = (frame_t *)port;
-  if (!oc_frame_valid(frame->nes)) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
-  VALUE self = frame->owner, input = get(self, "@input");
+  run_t *run = (run_t *)port;
+  if (!oc_frame_valid(run->nes)) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
+  rb_thread_check_ints();
+  VALUE self = run->owner, input = get(self, "@input");
   if (CLASS_OF(input) != rb_path2class("Optcarrot::Input"))
-    rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(number), get(self, "@pads"));
+    rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(number), input_buttons(self));
 }
 
 static double video_tick(driver_port_t *port, oc_i32_array_t *pixels) {
-  frame_t *frame = (frame_t *)port;
-  VALUE self = frame->owner, video = get(self, "@video");
+  run_t *run = (run_t *)port;
+  VALUE self = run->owner, video = get(self, "@video");
   VALUE fps = CLASS_OF(video) == rb_path2class("Optcarrot::Video")
                 ? video_time(video)
-                : rb_funcall(video, rb_intern("tick"), 1, snapshot_pixels(get(self, "@ppu"), pixels));
+                : rb_funcall(video, rb_intern("tick"), 1, output(pixels, rb_funcall(video, rb_intern("palette"), 0)));
   rb_ivar_set(self, rb_intern("@fps"), fps);
   return RB_FLOAT_TYPE_P(fps) ? RFLOAT_VALUE(fps) : FIXNUM_P(fps) ? (double)FIX2LONG(fps) : 0.0;
 }
 
 static void audio_tick(driver_port_t *port, oc_i32_array_t *audio_samples) {
-  frame_t *frame = (frame_t *)port;
-  if (frame->nes->fps_history.len > frame->history_len) {
-    VALUE history = get(frame->owner, "@fps_history");
+  run_t *run = (run_t *)port;
+  if (oc_history_enabled(run->nes)) {
+    VALUE history = get(run->owner, "@fps_history");
     Check_Type(history, T_ARRAY);
-    // Keep the exact Ruby return value, including the initial integer zero.
-    rb_ary_push(history, get(frame->owner, "@fps"));
+    rb_ary_push(history, get(run->owner, "@fps"));
   }
-  VALUE audio = get(frame->owner, "@audio");
+  VALUE audio = get(run->owner, "@audio");
   if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio"))
     rb_funcall(audio, rb_intern("tick"), 1, output(audio_samples, Qnil));
+  if (RTEST(get(run->owner, "@verbose")))
+    rb_funcall(get(run->owner, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %llu", (unsigned long long)run->nes->frame + 1));
 }
 
-static VALUE run_frame(VALUE data) {
-  frame_t *frame = (frame_t *)data;
-  oc_nes_t *nes = frame->nes;
-  nes->input->port = nes->video->port = nes->audio->port = &frame->base;
-  if (!oc_step(nes, frame->run)) {
+static void print_line(VALUE line) {
+  rb_funcall(rb_stdout, rb_intern("puts"), 1, line);
+}
+
+static void dispose_drivers(driver_port_t *port) {
+  run_t *run = (run_t *)port;
+  run->disposed = true;
+  VALUE self = run->owner, conf = get(self, "@conf"), video = get(self, "@video");
+  VALUE fps = get(self, "@fps"), history = get(self, "@fps_history");
+  if (RTEST(fps)) {
+    rb_funcall(conf, rb_intern("info"), 1, rb_sprintf("fps: %.2f (in the last 10 frames)", NUM2DBL(fps)));
+    if (RTEST(get(conf, "@print_fps_history")) || RTEST(get(conf, "@print_p95fps"))) Check_Type(history, T_ARRAY);
+    if (RTEST(get(conf, "@print_fps_history"))) {
+      print_line(rb_str_new_cstr("frame,fps-history"));
+      for (long i = 0; i < RARRAY_LEN(history); ++i)
+        print_line(rb_sprintf("%ld,%" PRIsVALUE, i, rb_ary_entry(history, i)));
+    }
+    if (RTEST(get(conf, "@print_p95fps"))) {
+      VALUE sorted = rb_ary_sort(history);
+      print_line(rb_sprintf("p95 fps: %" PRIsVALUE, rb_ary_entry(sorted, RARRAY_LEN(sorted) / 20)));
+    }
+    if (RTEST(get(conf, "@print_fps"))) print_line(rb_sprintf("fps: %" PRIsVALUE, fps));
+  }
+  if (RTEST(get(conf, "@print_video_checksum")) && rb_obj_class(video) == rb_path2class("Optcarrot::Video")) {
+    oc_i32_array_t *pixels = &run->nes->ppu->output_pixels;
+    unsigned sum = 0;
+    for (size_t i = 0; i < pixels->len; ++i) sum += (uint8_t)pixels->items[i];
+    print_line(rb_sprintf("checksum: %u", sum & 0xffff));
+  }
+  rb_funcall(video, rb_intern("dispose"), 0);
+  rb_funcall(get(self, "@audio"), rb_intern("dispose"), 0);
+  rb_funcall(get(self, "@input"), rb_intern("dispose"), 0);
+}
+
+static VALUE run_nes(VALUE data) {
+  run_t *run = (run_t *)data;
+  oc_nes_t *nes = run->nes;
+  nes->input->port = nes->video->port = nes->audio->port = &run->base;
+  if (!oc_execute(nes, run->run)) {
     if (oc_context(nes)->error == 1) rb_memerror();
-    rb_raise(rb_eRuntimeError, "Native NES step failed (check ROM bank selection)");
+    rb_raise(rb_eRuntimeError, "Native NES run failed (check ROM bank selection)");
   }
   return Qnil;
 }
 
-static VALUE detach_frame(VALUE data) {
-  oc_nes_t *nes = ((frame_t *)data)->nes;
+static VALUE detach_drivers(VALUE data) {
+  run_t *run = (run_t *)data;
+  oc_nes_t *nes = run->nes;
   nes->input->port = nes->video->port = nes->audio->port = NULL;
-  // A Ruby exception can unwind oc_context_run before it clears its jump target.
-  oc_context(nes)->rescue = NULL;
+  // Ruby exceptions bypass the C context and the translated ensure.
+  oc_context_t *ctx = oc_context(nes);
+  ctx->rescue = NULL;
+  ctx->frame = ctx->boundary = NULL;
+  if (!run->disposed) dispose_drivers(&run->base);
   return Qnil;
 }
 
-static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_step_fn run) {
-  if (nes->input->port) rb_raise(rb_eRuntimeError, "Cannot re-enter a frame");
-  frame_t frame = {{input_tick, video_tick, audio_tick}, self, nes->fps_history.len, run, nes};
-  rb_ensure(run_frame, (VALUE)&frame, detach_frame, (VALUE)&frame);
-  VALUE next = ULL2NUM(nes->frame);
-  rb_ivar_set(self, rb_intern("@frame"), next);
-  if (RTEST(get(self, "@verbose")))
-    rb_funcall(get(self, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
-  return Qnil;
+static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_nes_fn run) {
+  if (nes->input->port || RTEST(get(self, "@started"))) rb_raise(rb_eRuntimeError, "NES already started");
+  rb_ivar_set(self, rb_intern("@started"), Qtrue);
+  run_t state = {{.input = input_tick, .video = video_tick, .audio = audio_tick, .dispose = dispose_drivers}, self, false, run, nes};
+  return rb_ensure(run_nes, (VALUE)&state, detach_drivers, (VALUE)&state);
 }
 
 static VALUE prepare_rom(int argc, VALUE *argv, VALUE self) {
@@ -206,22 +211,15 @@ static VALUE prepare_rom(int argc, VALUE *argv, VALUE self) {
   rb_ivar_set(self, rb_intern("@audio"), rb_ary_entry(drivers, 1));
   rb_ivar_set(self, rb_intern("@input"), rb_ary_entry(drivers, 2));
   rb_ivar_set(self, rb_intern("@verbose"), NUM2INT(get(conf, "@loglevel")) >= 2 ? Qtrue : Qfalse);
+  if (RTEST(get(conf, "@print_fps_history")) || RTEST(get(conf, "@print_p95fps")))
+    rb_ivar_set(self, rb_intern("@fps_history"), rb_ary_new());
   return rb_ary_new_from_args(2, rb_obj_freeze(image), conf);
 }
 
-static VALUE noop(VALUE self) { return Qnil; }
-
 void Init_optcarrot_native(void) {
   VALUE mod = rb_define_module_under(rb_path2class("Optcarrot"), "Native");
-  VALUE klass = rb_define_class_under(mod, "NES", rb_path2class("Optcarrot::NES"));
+  VALUE klass = rb_define_class_under(mod, "NES", rb_cObject);
+  rb_define_const(klass, "FPS", rb_const_get(rb_path2class("Optcarrot::NES"), rb_intern("FPS")));
   register_nes(mod);
   rb_define_private_method(klass, "prepare_rom", prepare_rom, -1);
-  rb_define_method(klass, "save_fps_history?", save_fps_history, 0);
-  rb_define_method(nes_ppu_class, "dispose", noop, 0);
-  VALUE rom = rb_define_class_under(mod, "ROM", rb_cObject);
-  rb_define_class_under(mod, "MMC3", rom);
-  rb_define_class_under(mod, "MMC1", rom);
-  rb_define_class_under(mod, "UxROM", rom);
-  rb_define_class_under(mod, "CNROM", rom);
-  rb_define_method(rom, "save_battery", noop, 0);
 }

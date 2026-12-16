@@ -89,6 +89,17 @@ int main(int argc, char **argv) {
       fflush(stdout);
       continue;
     }
+    if (op == 'P') {
+      int controller = getchar();
+      if (!oc_execute(nes, oc_nes_step)) return 1;
+      if (controller < 2) {
+        oc_pads_keyup(nes->pads, 0, 0);
+        oc_pads_keydown(nes->pads, controller, 0);
+      }
+      for (int i = 0; i < 2048; ++i) putchar(nes->cpu->ram->items[i]);
+      fflush(stdout);
+      continue;
+    }
     if (op != 'F') nes = oc_load(state, image, size);
     if (!nes) return 1;
     oc_cpu_t *cpu = nes->cpu;
@@ -97,10 +108,10 @@ int main(int argc, char **argv) {
         nes->pads->cpu != cpu || nes->pads->apu != nes->apu || (nes->rom.tag == OC_ROM_REF_ROM && nes->rom.as.rom->cpu != cpu)) return 2;
     if (op == 'A') {
       if (check_allocator()) return 1;
-      if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
+      if (!oc_execute(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
       oc_arena_mark_t mark = oc_arena_mark(&ctx->arenas[0]);
       for (int i = 0; i < 3600; ++i) {
-        if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
+        if (!oc_execute(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
         if (oc_arena_mark(&ctx->arenas[0]) != mark) return 1;
       }
       putchar('A');
@@ -149,7 +160,7 @@ int main(int argc, char **argv) {
       }
       fwrite(tags, sizeof tags, 1, stdout);
     } else if (op == 'F' || op == 'R') {
-      if (op == 'F' && !oc_step(nes, oc_nes_step)) return 1;
+      if (op == 'F' && !oc_execute(nes, oc_nes_step)) return 1;
       int64_t frame[] = {
         <%= cpu.join(', ') %>,
         <%= apu.join(', ') %>,
