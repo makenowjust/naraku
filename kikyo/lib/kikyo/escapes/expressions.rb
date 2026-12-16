@@ -36,6 +36,19 @@ module Kikyo
         nodes
       end
 
+      def bounded_call(ir)
+        nodes = value(ir.array)
+        args = ir.args.map { value(it) }
+        return part(nodes, :items) if ir.operation == :get
+
+        write(ir, nodes)
+        case ir.operation
+        when :set, :push then store(nodes, :items, args.last)
+        when :concat then store(nodes, :items, part(args.first, :items))
+        end
+        ir.operation == :set ? args.last : nodes
+      end
+
       def constant_nodes(ir)
         node = made(ir, dirty: false)
         node.constant = true
@@ -53,6 +66,7 @@ module Kikyo
 
       def expression(ir)
         case ir
+        when IR::BoundedCall then bounded_call(ir)
         when IR::SelfRef then [@self]
         when IR::LocalRef then @env.fetch(ir.local, [])
         when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))

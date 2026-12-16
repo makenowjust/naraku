@@ -16,6 +16,7 @@ module Kikyo
 
       def perform(call)
         return c_call_statement(call) if call.is_a?(IR::CCall)
+        return @out.statement('', value(call), ';') if call.is_a?(IR::BoundedCall)
 
         @out.statement('', call.callee.fallible ? fallible_call(call) : value(call), ';')
       end

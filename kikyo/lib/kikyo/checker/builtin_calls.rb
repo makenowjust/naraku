@@ -27,7 +27,10 @@ module Kikyo
         type = resolve.call(fn.return_type)
         op = signature.operation
         check_builtin_receiver(op, receiver, node)
-        values = params.zip(args).map { |param, arg| value(arg, resolve.call(param.type)) }
+        values = params.zip(args).map do |param, arg|
+          expected = resolve.call(param.type)
+          block_given? ? yield(expected, arg) : value(arg, expected)
+        end
         ir = lower_builtin(op, receiver, values, type, node)
         raise "inconsistent result of #{op}: #{ir.type} vs #{type}" unless ir.type == type
 
@@ -55,6 +58,8 @@ module Kikyo
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op
+        when :bounded_push, :bounded_clear, :bounded_concat, :bounded_get, :bounded_set
+          IR::BoundedCall.new(op.to_s.delete_prefix('bounded_').to_sym, receiver, args, type, node)
         when :first, :last then IR::Element.new(receiver, nil, op, node)
         when :concat then IR::Concat.new(receiver, args.fetch(0), node)
         when :uniq then IR::Uniq.new(receiver, node)

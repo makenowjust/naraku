@@ -20,7 +20,7 @@ module Kikyo
 
           case type
           when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
-          when Types::Array, Types::Set then visit.call(type.elem)
+          when Types::Array, Types::BoundedArray, Types::Set then visit.call(type.elem)
           when Types::Map then [type.key, type.value].each { visit.call(it) }
           when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
           when Types::Optional
@@ -119,7 +119,7 @@ module Kikyo
         case type
         when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
-        when Types::Array, Types::Set then referenced_classes(type.elem)
+        when Types::Array, Types::BoundedArray, Types::Set then referenced_classes(type.elem)
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
         when Types::Union then type.variants.flat_map { referenced_classes(it) }
         when Types::Optional then referenced_classes(type.inner)
@@ -148,6 +148,8 @@ module Kikyo
         when Types::Optional
           out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
+        when Types::BoundedArray
+          struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)
         when Types::Array
           out.doc(["An array of `#{c_value(type.elem)}` in an arena of the #{ctx}."])
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)

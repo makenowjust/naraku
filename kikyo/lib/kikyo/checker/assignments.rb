@@ -154,24 +154,30 @@ module Kikyo
       end
 
       def instance_index_write(receiver, args, node)
-        klass = receiver.type.klass
-        if klass.indexed_fields
+        if receiver.type.is_a?(Types::Instance) && receiver.type.klass.indexed_fields
+          klass = receiver.type.klass
           field = indexed_field(klass, args.take(1), node)
           target = IR::InstanceFieldTarget.new(receiver, field, node)
           return [IR::Assign.new(target, value(args.last, field.type), node)]
         end
-        return [IR::Perform.new(instance_call(receiver, :[]=, args, node), node)] unless args.last.is_a?(Prism::LocalVariableWriteNode)
+        return [IR::Perform.new(index_setter(receiver, args, node), node)] unless args.last.is_a?(Prism::LocalVariableWriteNode)
 
         # Preserve receiver and index before the nested local assignment.
         writes = []
         base = capture_assignment(writes, receiver, 'receiver', node)
-        call = instance_call(base, :[]=, args, node) do |type, arg|
+        call = index_setter(base, args, node) do |type, arg|
           next capture_assignment(writes, value(arg, type), 'index', node) if arg.equal?(args.first)
 
           writes << local_write(arg)
           coerce(assigned_value(writes.last), type, arg)
         end
         writes << IR::Perform.new(call, node)
+      end
+
+      def index_setter(receiver, args, node, &)
+        return instance_call(receiver, :[]=, args, node, &) if receiver.type.is_a?(Types::Instance)
+
+        builtin_call(Builtins.lookup(receiver.type, :[]=), receiver, args, node, &)
       end
 
       def instance_field_write(instance, node)

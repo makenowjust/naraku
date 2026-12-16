@@ -7,7 +7,7 @@ require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
-  RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64' }.freeze
+  RECEIVERS = { BoundedArray: 'BoundedArray[u32]', Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64' }.freeze
 
   def test_every_signature_lowers_to_valid_c
     source = +''
@@ -60,15 +60,70 @@ class BuiltinsTest < Minitest::Test
         assert(demo_unsigned(UINT64_MAX, #{index}) == #{((1 << 64) - 1)[index]});
       C
     end
+    run_c(translation, <<~C)
+      demo_flags_t flags = {{1, 1, 2}};
+      #{checks.join}
+      assert(demo_mask(4) == 763);
+      assert(demo_previous(0) == 255);
+    C
+  end
+
+  def test_bounded_arrays
+    translation = compile(<<~RUBY)
+      #: (BoundedArray[i32] dst) -> usize
+      def self.fill(dst)
+        dst.clear
+        dst << 1 << (dst.size + 1)
+        dst.concat(dst)
+        dst.size
+      end
+
+      #: (BoundedArray[i32] dst, usize i) -> i32
+      def self.write(dst, i)
+        dst[i] = 9
+        dst[i]
+      end
+
+      #: (BoundedArray[u8?] slots) -> bool
+      def self.sparse(slots)
+        slots[0] = 1
+        slots.clear
+        slots[2] = 3
+        slots[0].nil? && slots[1].nil? && !slots[2].nil? && slots[3].nil?
+      end
+    RUBY
+    run_c(translation, <<~C)
+      int32_t items[4];
+      demo_i32_bounded_array_t a = {.items = items, .cap = 4};
+      assert(demo_fill(&a) == 4 && !a.invalid && items[2] == 1 && items[3] == 2);
+      a.len = 0;
+      a.cap = 3;
+      assert(demo_fill(&a) == 2 && a.invalid);
+      a.cap = 4;
+      assert(demo_fill(&a) == 2 && a.invalid);
+      demo_i32_bounded_array_t required = {.items = items, .cap = 4};
+      assert(demo_write(&required, 0) == 9 && required.len == 1 && !required.invalid);
+      assert(demo_write(&required, 3) == 0 && required.len == 1 && required.invalid);
+      demo_i32_bounded_array_t empty = {0};
+      assert(demo_fill(&empty) == 0 && empty.invalid);
+      demo_u8_optional_bounded_array_t slots = {.cap = 3};
+      slots.items = calloc(3, sizeof(*slots.items));
+      assert(demo_sparse(&slots) && !slots.invalid && slots.len == 3);
+      slots.len = 0;
+      slots.cap = 2;
+      assert(!demo_sparse(&slots) && slots.invalid && slots.len == 0);
+      free(slots.items);
+    C
+  end
+
+  def run_c(translation, checks)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
       File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h') + <<~C)
         #include <assert.h>
+        #include <stdlib.h>
         int main(void) {
-          demo_flags_t flags = {{1, 1, 2}};
-          #{checks.join}
-          assert(demo_mask(4) == 763);
-          assert(demo_previous(0) == 255);
+          #{checks}
           return 0;
         }
       C

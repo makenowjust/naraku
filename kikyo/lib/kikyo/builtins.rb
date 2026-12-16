@@ -10,7 +10,7 @@ module Kikyo
       def bindings(type)
         arguments =
           case type
-          when Types::Array, Types::Set then [type.elem]
+          when Types::Array, Types::BoundedArray, Types::Set then [type.elem]
           when Types::Map then [type.key, type.value]
           else []
           end
@@ -22,6 +22,7 @@ module Kikyo
 
     def self.owner(type)
       case type
+      when Types::BoundedArray then :BoundedArray
       when Types::Array then :Array
       when Types::Map then :Hash
       when Types::Set then :Set

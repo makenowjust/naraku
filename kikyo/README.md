@@ -611,7 +611,7 @@ Kikyo translates a typed subset of Ruby, and reports anything outside it as an e
 
 ### Built-in methods
 
-The [RBS files](runtime_sig/) describe ordinary calls on Array, Hash, Set, String and Integer.
+The [RBS files](runtime_sig/) describe ordinary calls on Array, BoundedArray, Hash, Set, String and Integer.
 Run `bundle exec rake kikyo:report` and see **Built-in receiver calls** in
 `build/kikyo.md` for the signatures and lowering operations read by this checkout.
 
@@ -635,6 +635,16 @@ that converts the call to typed IR. Methods sharing an operation, such as
   existing allocation and arena handling in [CEmitter::Calls](lib/kikyo/c_emitter/calls.rb).
 * [BuiltinsTest](test/builtins_test.rb) compiles a sample call for every signature
   and checks the generated C with Clang.
+
+Use [`BoundedArray[T]`](runtime_sig/bounded_array.rbs) for storage supplied by the C caller.
+Initialize `items` and `cap` with a writable buffer and its element capacity, set
+`len` to the number of initialized entries and `invalid` to false. Push and concat
+never reallocate. An overflowing write leaves the contents intact and sets
+`invalid`, which stays set across `clear`. Check this flag before consuming output.
+Indices are nonnegative. For `BoundedArray[T?]`, missing entries read as `nil`
+and writing past the end fills gaps with `nil`. With a required element type,
+writes can only replace or append, and an out-of-range read sets `invalid`
+and returns a zero-initialized value.
 
 These signatures describe the Kikyo subset. Indexing, block forms, statement-only
 operations and results that depend on integer ranges still have dedicated checks

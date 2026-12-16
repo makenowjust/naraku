@@ -1,0 +1,28 @@
+class BoundedArray[Elem]
+  %a{lower length}
+  def size: () -> usize
+
+  %a{lower length}
+  def length: () -> usize
+
+  %a{lower empty}
+  def empty?: () -> bool
+
+  %a{lower bounded_push}
+  def <<: (Elem) -> BoundedArray[Elem]
+
+  %a{lower bounded_push}
+  def push: (Elem) -> BoundedArray[Elem]
+
+  %a{lower bounded_concat}
+  def concat: (BoundedArray[Elem]) -> BoundedArray[Elem]
+
+  %a{lower bounded_clear}
+  def clear: () -> BoundedArray[Elem]
+
+  %a{lower bounded_get}
+  def []: (usize) -> Elem
+
+  %a{lower bounded_set}
+  def []=: (usize, Elem) -> Elem
+end

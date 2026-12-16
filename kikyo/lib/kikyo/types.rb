@@ -129,6 +129,10 @@ module Kikyo
 
     def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
 
+    BoundedArray = Data.define(:elem) do
+      def to_s = "BoundedArray[#{elem}]"
+    end
+
     Variable = Data.define(:name) do
       def to_s = name.to_s
     end
@@ -136,7 +140,7 @@ module Kikyo
     def self.variables(type)
       case type
       when Variable then [type.name]
-      when Array, Set then variables(type.elem)
+      when Array, BoundedArray, Set then variables(type.elem)
       when Optional then variables(type.inner)
       when Map then variables(type.key) | variables(type.value)
       else []
@@ -146,6 +150,7 @@ module Kikyo
     def self.substitute(type, bindings)
       case type
       when Variable then bindings.fetch(type.name)
+      when BoundedArray then BoundedArray.new(substitute(type.elem, bindings))
       when Array then Array.new(substitute(type.elem, bindings))
       when Set then Set.new(substitute(type.elem, bindings))
       when Optional then Optional.new(substitute(type.inner, bindings))
@@ -200,7 +205,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Array, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [Array, BoundedArray, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)

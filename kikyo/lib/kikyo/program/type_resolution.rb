@@ -65,6 +65,7 @@ module Kikyo
       def resolve_class(type, ns, file, line, variables)
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]
+        in ['BoundedArray', 1] then Types::BoundedArray.new(args[0])
         in ['Array', 1] then Types::Array.new(args[0])
         in ['String', 0] then Types::STRING
         in ['Hash', 2] then Types::Map.new(*args).tap { @hashed << [it, file, line] }

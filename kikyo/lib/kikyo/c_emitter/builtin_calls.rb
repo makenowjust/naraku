@@ -9,8 +9,21 @@ module Kikyo
 
       private
 
+      def bounded_call(ir)
+        # In (a << x) << a.size the inner push must precede the size read.
+        receiver = case ir.array
+                   when IR::LocalRef, IR::FieldRef then value(ir.array)
+                   else hoist(ir.array)
+                   end
+        args = ir.args.map.with_index do |arg, i|
+          i.zero? && ir.operation == :set && !arg.is_a?(IR::IntLit) ? hoist(arg) : value(arg)
+        end
+        Call.new(array_fn(ir.array.type, ir.operation), [receiver, *args])
+      end
+
       def builtin_value(ir)
         case ir
+        when IR::BoundedCall then bounded_call(ir)
         when IR::ArraySize then length_of(ir.array)
         when IR::ByteSize then length_of(ir.string)
         when IR::ArrayEmpty then empty_test(ir.array, '==')
