@@ -31,6 +31,7 @@ module Kikyo
         when Prism::InstanceVariableOperatorWriteNode
           field = field_of(node.name, node)
           [IR::Assign.new(IR::FieldTarget.new(field, node), operator_value(IR::FieldRef.new(field, node), node), node)]
+        when Prism::CallOperatorWriteNode then attribute_operator_write(node)
         when Prism::IndexOperatorWriteNode
           target = index_target(node.receiver, node.arguments&.arguments || [], node)
           [IR::Assign.new(target, operator_value(element_of_target(target, node), node), node)]

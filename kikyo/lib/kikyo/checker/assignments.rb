@@ -78,6 +78,24 @@ module Kikyo
         end
       end
 
+      def attribute_operator_write(node)
+        raise error(node, '&. is out of the subset') if node.safe_navigation?
+
+        base = expression(node.receiver)
+        klass = base.type.klass if base.type.is_a?(Types::Instance)
+        field = klass&.fields&.[](node.read_name)
+        unless field&.reader && field.writer && !klass.methods.key?(node.write_name)
+          raise error(node, 'operator assignment needs a readable and writable field')
+        end
+
+        # Evaluate the receiver once and read the previous value before the RHS.
+        writes = []
+        receiver = capture_assignment(writes, base, 'receiver', node)
+        previous = capture_assignment(writes, IR::InstanceField.new(receiver, field, node), 'previous', node)
+        target = IR::InstanceFieldTarget.new(receiver, field, node)
+        writes << IR::Assign.new(target, operator_value(previous, node), node)
+      end
+
       def attribute_write_value(node)
         write = call_statement(node).first
         raise error(node, 'a chained attribute assignment needs a field writer') unless write.is_a?(IR::Assign) && write.target.is_a?(IR::InstanceFieldTarget)

@@ -479,6 +479,33 @@ class ExternalSignaturesTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile(rb, sig.lines.drop(1).join) }
   end
 
+  def test_attribute_operator_assignment_reads_the_receiver_once
+    rb = <<~RUBY
+      class Item
+        def merge
+          target.flags |= mask
+        end
+        def target = @other
+        def mask = 2
+      end
+    RUBY
+    sig = <<~RBS
+      class Item
+        attr_accessor flags: u32
+        @other: Item
+        def target: () -> Item
+        def mask: () -> u32
+        def merge: () -> void
+      end
+    RBS
+    source = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    assert_equal 1, source.scan('t_item_target(self)').size
+    assert_operator source.index('previous = receiver->flags;'), :<, source.index('t_item_mask(')
+    assert_includes source, 'receiver->flags = previous |'
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('attr_accessor', 'attr_reader')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('target.flags', 'target&.flags'), sig) }
+  end
+
   def test_chained_local_and_instance_writes
     rb = 'class A; def f; @x = y = @z += 1; @x + y; end; end'
     sig = "class A\n@x: u32\n@z: u32\ndef f: () -> u32\nend"

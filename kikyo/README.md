@@ -546,6 +546,9 @@ be simple reads or literals. Store calls in locals first. In a chained
 assignment such as `@device = owner.device = Device.new(...)`, the
 inner writer must be a direct field writer. Kikyo evaluates the receiver
 and constructor once and shares the result between both assignments.
+Operator assignments to a direct `attr_accessor`, such as
+`items[i].flags |= mask`, evaluate the receiver once and read the
+field before evaluating the right-hand side.
 
 Use fixed positional arguments and one signature per method. Scalar types
 are `bool`, `i32`, `u32`, `i64`, `u64` and `usize`. Only return types may
