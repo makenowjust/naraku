@@ -23,6 +23,7 @@ module Kikyo
       def write(out, methods, register:)
         arities = {}
         methods.each do |decl|
+          fail_at(decl, 'use cext_class_bindings for constructors') if decl.initializer?
           name = decl.c_name.delete_prefix("#{@project.prefix}_")
           fail_at(decl, "duplicate binding #{name}") if arities.key?(name)
 
@@ -108,7 +109,7 @@ module Kikyo
             if (reader = @arena_inputs[key])
               expression = "#{reader}(#{ctx}, arena, #{value})"
             else
-              reader = @inputs[key] or fail_at(decl, "no input conversion for #{param} (#{key})")
+              reader = @inputs[[decl.c_name, param]] || @inputs[key] or fail_at(decl, "no input conversion for #{param} (#{key})")
               expression = "#{reader}(#{value})"
             end
             lines.line("#{c_value(type)} input#{i} = #{expression};")
@@ -122,7 +123,11 @@ module Kikyo
         args << text('arena') if decl.fallible
         if receiver
           inputs = values.shift(receiver.fetch(:arity))
-          inputs.unshift(ctx, 'arena') unless receiver[:by_value]
+          if receiver[:self]
+            inputs.unshift('self')
+          elsif !receiver[:by_value]
+            inputs.unshift(ctx, 'arena')
+          end
           inputs.map! { text(it) }
           read = Call.new(receiver.fetch(:reader), inputs)
           args << text(receiver[:by_value] ? '&instance' : 'instance') if decl.uses_self

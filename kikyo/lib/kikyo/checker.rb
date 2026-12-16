@@ -225,6 +225,11 @@ module Kikyo
       when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
         writes = variable_writes(node)
         writes << IR::Return.new(coerce(assigned_value(writes.last), type, node), node)
+      when Prism::CallOperatorWriteNode
+        writes = attribute_operator_write(node)
+        target = writes.last.target
+        stored = IR::InstanceField.new(target.instance, target.field, node)
+        writes << IR::Return.new(coerce(stored, type, node), node)
       when Prism::IfNode
         return [IR::Return.new(value(node, type), node)] if ternary?(node)
 

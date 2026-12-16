@@ -424,6 +424,65 @@ function in declaration order. A result converter registered in `arena_results:`
 receives the context and arena before the return value. Both conversions run
 inside the runner so temporary storage remains valid until conversion finishes.
 
+### Native instances and child views
+
+Mark a class, its constructor and each exported member with `cext` in
+the external RBS. For example, a counter that stores its value in
+`@count` and implements `add` can expose both members.
+
+```rbs
+module Demo
+  %a{kikyo:cext}
+  class Counter
+    %a{kikyo:cext}
+    def initialize: (u32 value) -> void
+    %a{kikyo:cext}
+    attr_reader count: u32
+    %a{kikyo:cext}
+    def add: (u32 n) -> u32
+  end
+end
+```
+
+```ruby
+translation.cext_class_bindings(out, owner: 'Demo::Counter', register: 'bind_counter')
+```
+
+Include the emitted fragment after the Ruby and project headers. Call
+`bind_counter(mod)` with a module and prepend that module to the Ruby
+class. The generated private initializer attaches a TypedData handle
+at `@state`. Each instance owns its storage. Constructors using the
+standard runtime retain their arena until the handle is collected.
+Ordinary exported methods currently require a fixed argument list and
+must run without an additional runtime context.
+
+An exported reader whose type is itself a `cext` class produces a frozen
+view under the binding module. The view retains its owner and resolves
+the native pointer on every access. The generator supports one direct
+view per child type. It also publishes initial field values to Ruby
+instance variables for upstream code that reads them directly. Generated
+scalar readers read current native values. A host that needs subsequent
+changes reflected in Ruby instance variables can synchronize them in
+an `around:` callback.
+
+[Optcarrot](examples/optcarrot/tools/core.rb) shows how to integrate an
+existing native loader. The `storage:` options specify a handle name,
+size and disposal functions, a loader and a zero-argument reload method.
+The optional Ruby `prepare:` hook returns loader arguments or `nil` to
+delegate to the upstream implementation. The loader receives fresh
+storage, a frozen argument array, the previous instance (or NULL), and
+the translated constructor and reload functions. It must raise on
+failure. The generated binding replaces the old storage only after
+the loader succeeds. Native storage must contain no Ruby references.
+
+Use `inputs:` keyed by C type or by `[c_function, parameter_symbol]` for
+argument conversion. The latter takes precedence. Field-specific
+`readers:` take the Ruby receiver and the field value. Both `readers:`
+and `rename:` use `[ruby_class_name, field_symbol]` keys. An `around:`
+entry maps a C function name to a host adapter for a zero-argument
+void method. It receives the Ruby receiver, native instance and method
+pointer and returns a Ruby value.
+
 ### Runtime
 
 The example needs no runtime. For methods that allocate or raise, Kikyo embeds the
@@ -922,7 +981,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo no_arena` | Check that the method needs no arena. |
-| `@kikyo cext` | Generate a CRuby wrapper for a public translated method other than `initialize`. |
+| `@kikyo cext` | Export a method, class or reader to CRuby. Constructors require class bindings. |
 | `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 

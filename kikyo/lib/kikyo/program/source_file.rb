@@ -46,7 +46,7 @@ module Kikyo
         allowed = case node
                   when Prism::DefNode then %w[skip arena_boundary no_arena cext c]
                   when Prism::ModuleNode then %w[skip c_header c_prefix]
-                  when Prism::ClassNode then %w[skip fields]
+                  when Prism::ClassNode then %w[skip fields cext]
                   when Prism::ConstantWriteNode then %w[skip static]
                   else []
                   end

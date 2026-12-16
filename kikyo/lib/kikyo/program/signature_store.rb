@@ -193,7 +193,7 @@ module Kikyo
           name = qualify(owner, decl.name)
           parts = name.split('::')
           parts.size.times { @namespaces[parts.take(it + 1).join('::')] = true }
-          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern empty_array]
+          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern empty_array cext]
           entry = entry_for(file, decl, allowed)
           if entry.directives.key?('empty_array') && !entry.directives.key?('extern')
             raise Error.new(file.path, entry.line, 'empty_array needs an external class')
@@ -224,7 +224,7 @@ module Kikyo
           @members[owner] << entry if entry.directives.key?('extern')
         when RBS::AST::Declarations::TypeAlias, RBS::AST::Members::InstanceVariable,
              RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor
-          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : []
+          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : %w[cext]
           entry = entry_for(file, decl, allowed)
           @members[owner] << entry
           @unused[entry] = true
