@@ -207,7 +207,6 @@ module Kikyo
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
-      ns.cext = true if directives.key?('cext')
       if directives.key?('skip')
         ns.skipped = true
         return

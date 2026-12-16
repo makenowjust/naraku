@@ -7,14 +7,16 @@ require_relative '../lib/optcarrot_kikyo'
 
 class ExtensionTest < OptcarrotTest
   def test_native_run
-    assert_same Optcarrot::Native::NES, Optcarrot::NES
     assert_same Object, Optcarrot::NES.superclass
     assert_equal [:run], Optcarrot::NES.public_instance_methods(false)
     assert_equal UPSTREAM::FPS, Optcarrot::NES::FPS
-    assert_equal [:NES], Optcarrot::Native.constants(false)
-    %i[initialize run].each { assert_nil Optcarrot::NES.instance_method(it).source_location }
+    assert_empty Optcarrot::Native.constants(false)
+    assert_equal %i[nes_new nes_run], Optcarrot::Native.singleton_methods(false).sort
+    assert_raises(TypeError) { Optcarrot::Native.nes_run(Object.new) }
     nes = Optcarrot::NES.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
+    GC.compact if GC.respond_to?(:compact)
     output, = capture_io { nes.run }
+    assert_raises(RuntimeError) { nes.run }
     assert_match(/^frame,fps-history\n0,0\n1,[\d.]+\n2,[\d.]+$/, output)
   end
 
@@ -22,7 +24,7 @@ class ExtensionTest < OptcarrotTest
     nes = Optcarrot::NES.new(['--headless', '--frames', FRAMES.to_s, ROM])
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
-    trace.enable { nes.run }
+    trace.enable { Optcarrot::Native.nes_run(nes.instance_variable_get(:@nes)) }
     assert_empty(calls.reject { |_, name| %i[dispose info].include?(name) })
   end
 

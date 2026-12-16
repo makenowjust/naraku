@@ -8,7 +8,7 @@ module Kikyo
       include CCode
 
       def initialize(project, prefix:, inputs: {}, results: {}, arena_inputs: {}, arena_results: {}, receivers: {},
-                     arguments: {}, runner: nil)
+                     arguments: {}, runner: nil, adapters: {})
         @project = project
         @prefix = Names.identifier(prefix)
         @inputs = INTEGERS.transform_values(&:first).merge('bool' => 'RTEST').merge(inputs)
@@ -16,6 +16,7 @@ module Kikyo
         @arena_inputs = arena_inputs
         @arena_results = arena_results
         @arguments = arguments
+        @adapters = adapters.transform_keys(&:to_s)
         @receivers = receivers
         @runner = Names.identifier(runner) if runner
       end
@@ -23,26 +24,25 @@ module Kikyo
       def write(out, methods, register:)
         arities = {}
         methods.each do |decl|
-          fail_at(decl, 'use cext_class_bindings for constructors') if decl.initializer?
-          name = decl.c_name.delete_prefix("#{@project.prefix}_")
+          function = decl.initializer? ? "#{decl.namespace.c_prefix}_new" : decl.c_name
+          name = function.delete_prefix("#{@project.prefix}_")
           fail_at(decl, "duplicate binding #{name}") if arities.key?(name)
 
-          receiver = decl.instance? ? @receivers[decl.namespace.c_struct] : nil
-          fail_at(decl, "no receiver conversion for #{decl.namespace.c_struct}") if decl.instance? && !receiver
-          fail_at(decl, 'receiver writer requires by_value') if receiver && receiver[:writer] && !receiver[:by_value]
-
-          layout = @arguments[decl.c_name]
-          if layout
-            names = layout.flat_map { it.is_a?(Hash) ? it.fetch(:into) : it }
-            fail_at(decl, 'arguments must cover each parameter once') unless names.tally == decl.params.map(&:first).tally
-          end
-          arity = receiver&.fetch(:unpack, nil) ? 1 : (layout || decl.params).size
-          arity += receiver.fetch(:arity) if receiver
+          adapter = @adapters[name]
+          receiver = adapter ? nil : receiver_for(decl, name)
+          arity = if adapter
+                    decl.params.size + (decl.instance? && !decl.initializer? ? 1 : 0)
+                  else
+                    binding_arity(decl, receiver)
+                  end
           fail_at(decl, 'CRuby supports at most 15 fixed arguments') if arity > 15
 
-          emit(out, decl, "#{@prefix}_#{name}", receiver, arity)
+          emit(out, decl, "#{@prefix}_#{name}", receiver, arity, adapter)
           arities[name] = arity
         end
+        unknown = @adapters.keys - arities.keys
+        raise ArgumentError, "unknown cext adapters: #{unknown.join(', ')}" unless unknown.empty?
+
         if register
           out.puts "static void #{Names.identifier(register)}(VALUE mod) {"
           arities.each { |name, arity| out.puts CRuby.registration('mod', name, "#{@prefix}_#{name}", arity) }
@@ -61,9 +61,27 @@ module Kikyo
         type.is_a?(Types::Optional) ? "#{c_value(type)}?" : c_value(type)
       end
 
-      def emit(out, decl, wrapper, receiver, arity)
-        scoped = (receiver && !receiver[:by_value]) || decl.fallible || decl.throws || @arguments[decl.c_name]&.any?(Hash) ||
-                 @arena_results.key?(conversion_key(decl.return_type)) || decl.params.any? { |_, type| @arena_inputs.key?(conversion_key(type)) }
+      def receiver_for(decl, name)
+        fail_at(decl, "constructor requires an adapter for #{name}") if decl.initializer?
+        receiver = decl.instance? ? @receivers[decl.namespace.c_struct] : nil
+        fail_at(decl, "no receiver conversion for #{decl.namespace.c_struct}") if decl.instance? && !receiver
+        fail_at(decl, 'receiver writer requires by_value') if receiver && receiver[:writer] && !receiver[:by_value]
+        receiver
+      end
+
+      def binding_arity(decl, receiver)
+        layout = @arguments[decl.c_name]
+        if layout
+          names = layout.flat_map { it.is_a?(Hash) ? it.fetch(:into) : it }
+          fail_at(decl, 'arguments must cover each parameter once') unless names.tally == decl.params.map(&:first).tally
+        end
+        arity = receiver&.fetch(:unpack, nil) ? 1 : (layout || decl.params).size
+        arity += receiver.fetch(:arity) if receiver
+        arity
+      end
+
+      def emit(out, decl, wrapper, receiver, arity, adapter)
+        scoped = !adapter && needs_runner?(decl, receiver)
         fail_at(decl, "#{decl} requires a runtime runner") if scoped && !@runner
 
         lines = Lines.new
@@ -78,7 +96,10 @@ module Kikyo
         params = ['VALUE self', *names.map { "VALUE #{it}" }].map { text(it) }
         lines.function_head('static VALUE', Call.new(wrapper, params), ' {')
         lines.indented do
-          if scoped
+          if adapter
+            args = [decl.c_name, *names].map { text(it) }
+            lines.statement('return ', Call.new(Names.identifier(adapter), args), ';')
+          elsif scoped
             lines.line("const VALUE values[] = {#{names.join(', ')}};") unless names.empty?
             lines.line("return #{@runner}(#{wrapper}_body, #{names.empty? ? 'NULL' : 'values'});")
           else
@@ -87,6 +108,11 @@ module Kikyo
         end
         lines.line('}')
         out.puts lines.to_s, ''
+      end
+
+      def needs_runner?(decl, receiver)
+        (receiver && !receiver[:by_value]) || decl.fallible || decl.throws || @arguments[decl.c_name]&.any?(Hash) ||
+          @arena_results.key?(conversion_key(decl.return_type)) || decl.params.any? { @arena_inputs.key?(conversion_key(it.last)) }
       end
 
       # A Ruby argument may supply several C parameters, in any order.
@@ -123,11 +149,7 @@ module Kikyo
         args << text('arena') if decl.fallible
         if receiver
           inputs = values.shift(receiver.fetch(:arity))
-          if receiver[:self]
-            inputs.unshift('self')
-          elsif !receiver[:by_value]
-            inputs.unshift(ctx, 'arena')
-          end
+          inputs.unshift(ctx, 'arena') unless receiver[:by_value]
           inputs.map! { text(it) }
           read = Call.new(receiver.fetch(:reader), inputs)
           args << text(receiver[:by_value] ? '&instance' : 'instance') if decl.uses_self

@@ -4,7 +4,7 @@ module Kikyo
   class Program
     class Namespace
       attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :nil_fields, :children
-      attr_accessor :external, :cext, :kind, :doc, :file, :node, :skipped, :indexed_fields
+      attr_accessor :external, :kind, :doc, :file, :node, :skipped, :indexed_fields
 
       def initialize(names, parent, project)
         @project = project
@@ -22,8 +22,6 @@ module Kikyo
 
       # Nil for a root class or a direct subclass of `StandardError`.
       attr_accessor :superclass
-
-      def cext_fields = @cext_fields ||= []
 
       def name = names.join('::')
       def class? = %i[class reference_tuple].include?(kind)

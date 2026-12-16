@@ -85,23 +85,18 @@ upstream.
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
 They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
-[nes.h](src/nes.h) and [rom.h](src/rom.h). The extension build
-uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
-generates `bindings.h` from the `%a{kikyo:cext}` declarations on NES,
-`initialize` and `run`. The wrapper installs `Native::NES` as
-`Optcarrot::NES`. It inherits directly from Object, owns its TypedData
-and preserves `NES::FPS` for drivers. CPU, PPU, APU, ROM and Pads stay in C.
+[nes.h](src/nes.h) and [rom.h](src/rom.h). [build.rb](build.rb) generates
+`bindings.h` from the two `%a{kikyo:cext}` annotations on `NES#initialize`
+and `NES#run`. The generated `register_nes` function installs two module
+functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot_kikyo.rb)
+defines `Optcarrot::NES` and preserves the original `FPS` constant.
 
-The generated `register_nes` function installs the allocator, private
-`initialize` and public `run` on `Native::NES`. The allocator reserves
-`oc_state_size()` bytes during initialization and the garbage collector
-releases that storage through `oc_dispose`. The extension supplies two
-adapters for the generated methods.
-
-- `initialize` calls `prepare_rom` to read options and ROM bytes, then
-  passes them to `load_nes` together with the translated `oc_nes_init`.
-- `run` passes `oc_nes_run` to `with_drivers`, which connects the Ruby
-  drivers for the duration of the call and detaches them on exit.
+- `Native.nes_new(self)` passes the translated initializer and the Ruby
+  owner to `load_nes`. It reads the configured ROM via the owner's
+  `rom_image` method and returns a TypedData handle. The handle retains
+  the owner and releases the native arenas through `oc_dispose` on GC.
+- `Native.nes_run(@nes)` passes the translated run method and that handle
+  to `with_drivers`. CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
@@ -116,13 +111,14 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
 ```
 
 The original CLI calls `Optcarrot::NES.new.run`. Each instance supports
-one run. [The C adapter](ext/extension.c) prepares the configuration,
+one run. The Ruby wrapper prepares the configuration,
 ROM and drivers. Kikyo translates the original `NES#run`, including
 reset, the frame loop and the method-level `ensure`. The signature fixes
 `stackprof_mode` to false, so StackProf is disabled.
 
-The `dispose` extern prints the requested FPS statistics and checksum and
-closes the Ruby drivers. The translated ensure calls it on success and on
+The [C adapter](ext/extension.c) implements the `dispose` extern by
+passing the checksum to the wrapper, which prints the requested statistics
+and closes the drivers. The translated ensure calls it on success and on
 Kikyo errors. A Ruby driver exception unwinds past the C runtime, so
 `rb_ensure` handles that case and detaches the ports on every exit.
 Custom input drivers receive an object with `keydown` and `keyup`.
@@ -180,9 +176,9 @@ with system load.
 
 | Mode | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.62 |
-| CRuby extension | 2561.91 |
-| Standalone | 2561.18 |
+| Upstream Ruby | 48.78 |
+| CRuby extension | 2610.21 |
+| Standalone | 2583.24 |
 
 ## Translation boundary
 

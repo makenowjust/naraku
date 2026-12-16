@@ -61,123 +61,35 @@ class KikyoProjectTest < Minitest::Test
     project.compile(['demo.rb'], sources: { 'demo.rb' => source })
   end
 
-  def test_cext_class_bindings
-    source = <<~RUBY
+  def test_cext_constructor_and_instance_adapters
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+    translation = compile(project, <<~RUBY)
       module Demo
         class Counter
-          def initialize(value)
-            @count = value
-          end
-          def add(n)
-            @count += n
-            @count
-          end
-        end
-      end
-    RUBY
-    sig = <<~RBS
-      module Demo
-        %a{kikyo:cext}
-        class Counter
-          %a{kikyo:cext}
-          attr_reader count: u32
-          %a{kikyo:cext}
-          def initialize: (u32 value) -> void
-          %a{kikyo:cext}
-          def add: (u32 n) -> u32
-        end
-      end
-    RBS
-    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo', signatures: ['demo.rbs'])
-    build = ->(rbs) { project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => rbs }) }
-    translation = build.call(sig).verify!
-    out = StringIO.new
-    translation.cext_class_bindings(out, owner: 'Demo::Counter', register: 'bind_counter')
-    assert_includes out.string, 'demo_counter_init(native_ptr(storage), input0);'
-    assert_includes out.string, 'rb_define_method(mod, "add", native_demo_counter_add, 1);'
-    assert_includes out.string, 'rb_define_private_method(mod, "initialize", native_initialize, -1);'
-    assert_includes out.string, 'rb_ivar_set(self, rb_intern("@state"), storage);'
-    assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new) }
-    assert_raises(Kikyo::Error) { build.call(sig.sub('%a{kikyo:cext}', '')) }
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
-      File.write(File.join(dir, 'ext.c'), "#include <ruby.h>\n#include \"demo.h\"\n#{out.string}")
-      includes = RbConfig::CONFIG.values_at('rubyhdrdir', 'rubyarchhdrdir').map { "-I#{it}" }
-      _, err, status = Open3.capture3(CLANG, '-std=c99', '-fsyntax-only', *includes, 'ext.c', chdir: dir)
-      assert status.success?, err
-    end
-  end
+          # @rbs @value: u32
 
-  def test_cext_child_view_keeps_the_arena_alive
-    source = <<~RUBY
-      module Demo
-        class Child
-          def initialize(n)
-            @number = n
+          # @kikyo cext
+          #: (u32 value) -> void
+          def initialize(value)
+            @value = value
           end
-          def increase
-            @number += 1
-            @number
-          end
-        end
-        class Parent
-          def initialize(n)
-            @child = Child.new(n)
-          end
+
+          # @kikyo cext
+          #: (u32 n) -> bool
+          def matches?(n) = @value == n
         end
       end
     RUBY
-    sig = <<~RBS
-      module Demo
-        %a{kikyo:cext}
-        class Child
-          %a{kikyo:cext}
-          attr_reader number: u32
-          def initialize: (u32 n) -> void
-          %a{kikyo:cext}
-          def increase: () -> u32
-        end
-        %a{kikyo:cext}
-        class Parent
-          %a{kikyo:cext}
-          attr_reader child: Child
-          %a{kikyo:cext}
-          def initialize: (u32 n) -> void
-        end
-      end
-    RBS
-    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo', signatures: ['demo.rbs'])
-    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig }).verify!
     out = StringIO.new
-    translation.cext_class_bindings(out, owner: 'Demo::Parent', register: 'bind_parent')
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
-      File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h'))
-      File.write(File.join(dir, 'ext.c'), <<~C)
-        #include <ruby.h>
-        #include "demo.h"
-        #{out.string}
-        void Init_native_demo(void) { bind_parent(rb_define_module("NativeDemo")); }
-      C
-      File.write(File.join(dir, 'check.rb'), <<~RUBY)
-        require_relative 'native_demo'
-        class Parent
-          prepend NativeDemo
-        end
-        parent = Parent.new(41)
-        child = parent.child
-        raise unless child.equal?(parent.child) && child.frozen?
-        parent = nil
-        GC.start
-        GC.compact if GC.respond_to?(:compact)
-        raise unless child.increase == 42 && child.number == 42
-        raise unless Parent.new(5).child.number == 5
-      RUBY
-      [[RbConfig.ruby, '-rmkmf', '-e', "create_makefile('native_demo')"], ['make'], [RbConfig.ruby, 'check.rb']].each do |args|
-        log, status = Open3.capture2e(*args, chdir: dir)
-        assert status.success?, log
-      end
-    end
+    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out) }
+    assert_includes error.message, 'constructor requires an adapter for counter_new'
+    adapters = { counter_new: 'create_counter', counter_matches: 'matches' }
+    exports = translation.cext_bindings(out, adapters:, register: 'register_demo')
+    assert_equal({ 'counter_new' => 1, 'counter_matches' => 2 }, exports)
+    assert_includes out.string, 'return create_counter(demo_counter_init, value0);'
+    assert_includes out.string, 'return matches(demo_counter_matches, value0, value1);'
+    assert_includes out.string, 'rb_define_module_function(mod, "counter_new", c_counter_new, 1);'
+    assert_raises(ArgumentError) { translation.cext_bindings(out, adapters: adapters.merge(typo: 'unknown')) }
   end
 
   def test_cext_exports

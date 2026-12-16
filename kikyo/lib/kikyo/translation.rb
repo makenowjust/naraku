@@ -38,11 +38,6 @@ module Kikyo
       CRuby::Exports.new(@project, prefix:, **).write(out, cext_exports, register:)
     end
 
-    def cext_class_bindings(out, owner:, register:, prefix: 'native', **)
-      ns = program.namespaces.fetch(owner)
-      CRuby::ClassBindings.new(@project, prefix:, embedded: @analysis.embedded, **).write_class(out, ns, cext_exports, register:)
-    end
-
     # Check precisely the operations used by this translation, including inline functions and macros.
     def verify!
       Dir.mktmpdir('kikyo') do |dir|

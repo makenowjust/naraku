@@ -118,12 +118,6 @@ module Kikyo
             register_alias(ns, entry.file, decl, entry.line, entry.directives, [])
           else
             name = decl.name.to_s.delete_prefix('@').to_sym
-            if entry.directives.key?('cext')
-              raise Error.new(entry.file.path, entry.line, 'a cext field needs a cext class') unless ns.cext
-              raise Error.new(entry.file.path, entry.line, 'a cext field needs storage') if decl.type.is_a?(RBS::Types::Bases::Nil)
-
-              ns.cext_fields << name
-            end
             add_field(entry.file, ns, name, decl.type, [], entry.line,
                       reader: !decl.is_a?(RBS::AST::Members::InstanceVariable), writer: decl.is_a?(RBS::AST::Members::AttrAccessor))
           end

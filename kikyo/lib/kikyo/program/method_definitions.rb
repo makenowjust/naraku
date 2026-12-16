@@ -30,9 +30,7 @@ module Kikyo
         c_name = c_function_name(file, node, directives, method_type, kind)
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
-        if directives.key?('cext') && (private || (kind == :instance && name == :initialize && !ns.cext) || c_name)
-          raise Error.at(file.path, node, '@kikyo cext requires a public translated method and a cext class for initialize')
-        end
+        raise Error.at(file.path, node, '@kikyo cext requires a public translated method') if directives.key?('cext') && (private || c_name)
 
         @method_sources[[ns.name, name]] = node unless project.method_sets.empty?
         ns.methods[name] = nil

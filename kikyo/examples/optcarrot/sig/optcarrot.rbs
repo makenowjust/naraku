@@ -54,7 +54,6 @@ module Optcarrot
     def tick: (Array[i32] samples) -> void
   end
 
-  %a{kikyo:cext}
   class NES
     %a{kikyo:cext}
     def run: () -> void
