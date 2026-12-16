@@ -136,6 +136,10 @@ module Optcarrot
     type write_map = Array[write_handler]
     @fetch: read_map
     @store: write_map
+    @peeks: Hash[read_handler, read_handler]
+    @pokes: Hash[write_handler?, write_handler?]
+    @poke_nop: write_handler
+    def add_mappings: (Enumerator::ArithmeticSequence addr, read_handler peek, write_handler? poke) -> void
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32
@@ -266,6 +270,7 @@ module Optcarrot
     def self.poke_nop: (u32, u32) -> void
     def peek_nop: (u32 addr) -> u32
 
+    def peek_jam_1: (u32 _addr) -> u32
     def peek_jam_2: (u32 _addr) -> u32
 
     def current_clock: () -> u32

@@ -13,16 +13,19 @@ class NativeState
     @resets = []
   end
 
-  def generate(nes)
+  def generate(nes, calls)
     @pads = nes.instance_variable_get(:@pads)
     device(nes, 'machine')
     @fields << 'oc_context_t context;'
-    [*@graph.definitions, initializer].join("\n")
+    [*@graph.definitions, initializer(calls)].join("\n")
   end
 
   private
 
-  def initializer
+  def initializer(calls)
+    registrations = calls.map do |addr, read, write|
+      "{{#{addr.first}, #{addr.step}, #{addr.size}}, #{read}, #{write || -1}}"
+    end
     maps = %i[horizontal vertical].map { |mode| "{#{Optcarrot::PPU::NMT_TABLE.fetch(mode).join(', ')}}" }
     <<~C
       typedef struct {
@@ -36,8 +39,21 @@ class NativeState
         if (storage) oc_context_free(&((oc_state_t *)storage)->context);
       }
 
-      static void setup_lut(oc_context_t *ctx, void *ppu) {
-        oc_ppu_setup_lut(ctx, &ctx->arenas[0], ppu);
+      static void setup_devices(oc_context_t *ctx, void *data) {
+        oc_nes_t *nes = data;
+        oc_cpu_t *cpu = nes->cpu;
+        static const struct {
+          oc_arithmetic_sequence_t addresses;
+          uint8_t read;
+          int16_t write;
+        } calls[] = {
+          #{registrations.join(",\n    ")}
+        };
+        for (size_t i = 0; i < sizeof(calls) / sizeof(*calls); ++i) {
+          oc_cpu_add_mappings(ctx, &ctx->arenas[0], cpu, calls[i].addresses, cpu->fetch->items[calls[i].read],
+            calls[i].write < 0 ? (oc_cpu_write_handler_t){0} : cpu->store->items[calls[i].write]);
+        }
+        oc_ppu_setup_lut(ctx, &ctx->arenas[0], nes->ppu);
       }
 
       static oc_nes_t *oc_reset(void *storage, bool vertical) {
@@ -50,7 +66,7 @@ class NativeState
         oc_u32_array_t **banks = state->machine.ppu->nmt_ref->items;
         oc_u32_array_t *memory[] = {banks[0], banks[1]};
         for (int i = 0; i < 4; i++) banks[i] = memory[map[vertical][i]];
-        if (oc_context_run(&state->context, setup_lut, state->machine.ppu)) return NULL;
+        if (oc_context_run(&state->context, setup_devices, &state->machine)) return NULL;
         return &state->machine;
       }
     C
@@ -109,7 +125,9 @@ class NativeState
 
         device(handler.receiver, "#{name}_device_#{i}")
       end
-      @graph.store(Kikyo::CCode::ObjectGraph::Indexed.new(map.slots, map.fallback), type)
+      @graph.store(Kikyo::CCode::ObjectGraph::WritableIndexed.new(65_536, map.handlers, map.fallback), type)
+    when 'peeks', 'pokes' then member(@graph.c_type(type))
+    when 'poke_nop' then @graph.store(value, type)
     when 'fps_history' then member('oc_history_t')
     when 'pads'
       return device(@pads, name) unless value.is_a?(Array)

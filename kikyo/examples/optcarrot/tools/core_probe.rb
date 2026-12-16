@@ -73,6 +73,11 @@ class CoreProbe
     @io.read(2048 + 32_768 + 8192)
   end
 
+  def bus_cache_sizes
+    @io.write('H')
+    @io.read(8).unpack('L*')
+  end
+
   def bus_tags
     @io.write('T')
     %i[fetch store].to_h { [it, @io.read(65_537 * 4).unpack('L*')] }
@@ -161,6 +166,9 @@ class CoreProbe
             for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(cpu, i));
             for (int i = 0; i < 2048; ++i) oc_cpu_store(cpu, i, (i * 31) & 255);
             for (int i = 0; i < 8192; ++i) putchar(oc_cpu_fetch(cpu, i));
+          } else if (op == 'H') {
+            uint32_t counts[] = { cpu->peeks->len, cpu->pokes->len };
+            fwrite(counts, sizeof counts, 1, stdout);
           } else if (op == 'T') {
             uint32_t tags[65537];
             for (int i = 0; i <= 65536; ++i) tags[i] = oc_cpu_read_handler_u8_indexed_array_get(cpu->fetch, i).tag;

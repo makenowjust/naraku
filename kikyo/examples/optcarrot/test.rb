@@ -198,13 +198,13 @@ class OptcarrotTest < Minitest::Test
   # Compare targets, including channel identity, without touching device state.
   def test_bus_mapping
     nes = UPSTREAM.new(['--headless', ROM])
-    nes.reset
+    maps, = RegisterMap.capture(nes)
     cpu = nes.cpu
     reads = cpu.instance_variable_get(:@fetch)
     writes = cpu.instance_variable_get(:@store)
     targets = Hash.new { |h, device| h[device] = Object.new }.compare_by_identity
     observed = nil
-    (reads + writes).grep(Method).uniq.each do |handler|
+    maps.values.flat_map(&:handlers).grep(Method).uniq.each do |handler|
       next if handler.receiver.equal?(cpu.ram) || handler.name == :poke_nop
 
       targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
@@ -213,10 +213,13 @@ class OptcarrotTest < Minitest::Test
     2048.times { |i| cpu.store(i, (i * 31) & 255) }
     memory.concat(Array.new(8192) { cpu.fetch(it) })
     assert_equal memory.pack('C*'), CoreProbe.open(ROM, &:memory)
-    tags = CoreProbe.open(ROM, &:bus_tags)
+    tags = CoreProbe.open(ROM) do |probe|
+      assert_equal %i[@peeks @pokes].map { cpu.instance_variable_get(it).size }, probe.bus_cache_sizes
+      probe.bus_tags
+    end
     native = Optcarrot::CPU.allocate
     %i[fetch store].each do |field|
-      map = RegisterMap.new(nes, field)
+      map = maps.fetch(field)
       variants = {}
       handlers = map.handlers.to_h do |handler|
         receiver = handler.receiver

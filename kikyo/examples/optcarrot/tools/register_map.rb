@@ -1,30 +1,48 @@
 # frozen_string_literal: true
 
-# Bind each distinct handler installed by upstream NES#reset once. A byte
-# selects the bound receiver for each address, including mirrored registers.
+# Record registrations in reset order, including entries overwritten by ROM.
+# The compiled CPU builds its own address tables from these calls.
 class RegisterMap
-  attr_reader :handlers, :slots, :name, :fallback
+  attr_reader :handlers, :name, :fallback
 
-  def initialize(nes, field)
+  def self.capture(nes)
     cpu = nes.cpu
-    read = field == :fetch
-    @name = read ? 'read_handler' : 'write_handler'
-    entries = cpu.instance_variable_get("@#{field}")
-    bindings = {}.compare_by_identity
-    if read
-      prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
-      bindings[prg] = Kikyo::Project::ArrayReader.new(prg, element: :u8, offset: 0x8000)
-      bindings[cpu.ram] = Kikyo::Project::ArrayReader.new(cpu.ram, element: :u32)
-      @fallback = cpu.method(:peek_nop)
-    else
-      direct = entries.fetch(0)
-      raise 'unexpected RAM setter' unless direct == cpu.ram.method(:[]=)
+    reads = new('read_handler', cpu.method(:peek_nop))
+    writes = new('write_handler', Optcarrot::CPU.method(:poke_nop))
+    prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
+    arrays = {}.compare_by_identity
+    arrays[prg] = Kikyo::Project::ArrayReader.new(prg, element: :u8, offset: 0x8000)
+    arrays[cpu.ram] = Kikyo::Project::ArrayReader.new(cpu.ram, element: :u32)
+    setter = cpu.ram.method(:[]=)
+    writer = Kikyo::Project::ArrayWriter.new(setter, element: :u32)
+    calls = []
+    trace = TracePoint.new(:call) do |event|
+      next unless event.method_id == :add_mappings && event.self.equal?(cpu)
 
-      bindings[direct] = Kikyo::Project::ArrayWriter.new(direct, element: :u32)
-      @fallback = Optcarrot::CPU.method(:poke_nop)
+      args = event.binding
+      addr, peek, poke = %i[addr peek poke].map { args.local_variable_get(it) }
+      addr = addr.step(addr) if addr.is_a?(Integer)
+      addr = addr.step(1) if addr.is_a?(Range)
+      unless addr.is_a?(Enumerator::ArithmeticSequence) && addr.step.positive? &&
+             addr.size.positive? && addr.first >= 0 && addr.last < 65_536
+        raise "unsupported bus addresses #{addr.inspect}"
+      end
+
+      poke = writer if poke == setter
+      calls << [addr, reads.index(arrays.fetch(peek, peek)), poke && writes.index(poke)]
     end
-    @slots = entries.map { bindings.fetch(it, it) }
-    @handlers = slots.uniq(&:object_id)
-    raise "invalid #{@name}" unless slots.size == 65_536 && handlers.size <= 256
+    trace.enable { nes.reset }
+    writes.index(writes.fallback)
+    [{ fetch: reads, store: writes }, calls]
+  end
+
+  def initialize(name, fallback)
+    @name = name
+    @fallback = fallback
+    @handlers = []
+  end
+
+  def index(handler)
+    handlers.index(handler) || (handlers.push(handler).size - 1)
   end
 end

@@ -150,12 +150,14 @@ the ports and clears the handle even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
-[RegisterMap](tools/register_map.rb) reads the handlers installed by the
-upstream NROM reset. Kikyo shares repeated pages of 256 indices.
-The CPU uses seven distinct read pages, four write pages and two 256-byte
-page directories (3,328 bytes total for both maps). Each machine binds
-its own devices to those slots. The build
-registers two sets of bound methods with `Project#bind_methods`. Kikyo
+[RegisterMap](tools/register_map.rb) traces the 37 calls to
+`CPU#add_mappings` during upstream NROM reset at build time. It converts
+single addresses and ranges to the same finite arithmetic sequences as
+the PPU's stepped register mirrors. At load time the translated
+`CPU#add_mappings` installs handlers in order, including the temporary
+reset vector handlers later overwritten by the cartridge. Each machine
+owns two 65,536-byte index buffers and the CPU's handler caches.
+The build registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
 signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
 no-op handlers as out-of-range fallbacks. Both pulse channels share method
@@ -187,12 +189,10 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-On arm64 macOS the fixed state dropped from 878,872 to 359,600 bytes.
-Reset now keeps additional arena allocations for the PPU tables,
-including intermediate buffers from growing arrays. Summing
-`malloc_size` for the 16,540 retained blocks gave 1,978,576 bytes in
-either mirroring mode. This increases total per-machine memory.
-The generated `core.c` shrank from 6,037,383 to 6,023,921 bytes.
+On arm64 macOS the writable bus tables and handler caches increased
+fixed state from 359,600 to 490,832 bytes. Summing `malloc_size` for
+the 16,558 retained arena blocks gave 1,987,856 bytes in either mirroring
+mode, including intermediate buffers from growing the PPU arrays.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes devices that can re-enter the APU, so this project
@@ -213,8 +213,9 @@ The build also generates the initial state and includes a shared loader.
   After wiring devices, the loader calls the translated `Pad#initialize`
   and APU channel and mixer resets. Channel resets call the translated
   envelope and length counter resets. The build still obtains CPU and
-  PPU registers, audio timing settings and bus mappings from the reset
-  machine. The translated PPU builds its own caches at runtime.
+  PPU registers and audio timing settings from the reset machine.
+  The loader replays the recorded registration arguments and runs
+  the translated PPU cache setup.
   Read-only tables are shared. RAM, caches, registers and output buffers are private
   to each machine.
 - [The cartridge loader](lib/cartridge.c) validates the image, loads the

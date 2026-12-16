@@ -24,8 +24,7 @@ module Core
       rom.close
       Optcarrot::NES.new(['--headless', rom.path])
     end
-    nes.reset
-    maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
+    maps, calls = RegisterMap.capture(nes)
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
@@ -45,7 +44,7 @@ module Core
     end
     File.open('core.c', 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program, maps).generate(nes)
+      out.puts NativeState.new(translation.program, maps).generate(nes, calls)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   ensure
