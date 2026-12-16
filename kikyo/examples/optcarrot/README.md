@@ -29,7 +29,7 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb all
 | [lib](lib) | Cartridge loader, driver interface and Ruby entry point |
 | [ext](ext) | CRuby binding settings, build configuration and driver adapter |
 | [standalone](standalone) | C entry point for the headless runner |
-| [test](test) | Differential tests and the device test runner |
+| [test](test) | Differential tests against upstream Ruby |
 
 ## Standalone C benchmark
 
@@ -47,9 +47,8 @@ and run the following command in the destination directory.
 cc -std=c11 -O3 -DNDEBUG -I. optcarrot.c main.c -o optcarrot
 ```
 
-The executable uses one machine per process. Kikyo translates the device constructors
-and reset methods from upstream Ruby. Building creates no emulator
-devices and needs no temporary cartridge. No benchmark ROM data
+The executable uses one machine per process. Kikyo translates the NES, CPU, PPU, APU and Pads constructors
+and reset methods from upstream Ruby. The build does not instantiate an NES or use a temporary cartridge. No benchmark ROM data
 or frame results are embedded.
 At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
 reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
@@ -74,14 +73,14 @@ declarations live in [cartridge.h](lib/cartridge.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
 CPU, PPU, APU and Pads. The generated module implements `initialize`,
-`reset`, `step`, TypedData ownership and the device views. The Ruby
+`reset`, `step`, TypedData ownership and views of CPU, PPU, APU and Pads. The Ruby
 `native_options` hook selects the cartridge and drivers. Returning
 `nil` delegates initialization and execution to the upstream class.
 
 [The C adapter](ext/extension.c) connects these bindings to the NROM
 loader and attaches driver ports during a frame. It checks button
 indices, converts snapshots and updates the Ruby frame counter.
-The generated views retain the owner and look up each device again
+The generated views retain the owner and resolve their references again
 after a reset. A failed reload leaves the previous state intact.
 
 ```sh
@@ -104,7 +103,7 @@ the old state when initialization succeeds.
 The input driver receives a stable `Native::Pads` view. Its `keydown` and `keyup`
 methods invoke the translated upstream methods on the native pads.
 The CPU observes the new buttons on the next frame. A reset clears
-the buttons while keeping previously obtained device views valid.
+the buttons while keeping existing views valid.
 Custom drivers receive Ruby video and audio arrays during their ticks. The
 default headless step updates the timing window in C without calling Ruby
 methods or constructing output arrays.
@@ -129,26 +128,30 @@ format restrictions apply. The former Host profiling build has been retired.
 
 ## Tests and benchmarks
 
-`test.rb` defaults to the device and extension suites. Use `test.rb standalone`
-for the standalone executable or `test.rb all` for all three suites.
-The [test helper](test/test_helper.rb) saves the upstream NES class before
-the extension is loaded. Each suite can also run directly.
+`test.rb` runs the NES, CPU, PPU, APU and extension tests by default.
+Use `test.rb standalone` for the standalone executable or `test.rb all` for
+all six suites. Each file can also run directly, for example
+`bundle exec ruby kikyo/examples/optcarrot/test/cpu_test.rb`.
 
-- [Device tests](test/devices_test.rb) compare device registers immediately after
-  reset and at every frame against the Ruby emulator.
+- [NES](test/nes_test.rb) compares CPU, APU and PPU registers and rendering
+  buffers after reset and each step, and checks arena usage after warmup.
+- [CPU](test/cpu_test.rb) covers all 256 opcodes from two initial states,
+  controller reads and the fetch and store mappings.
+- [PPU](test/ppu_test.rb) checks sprite DMA, mirroring and background lookups.
+- [APU](test/apu_test.rb) checks oscillator clocks, DMC DMA and mixer samples.
 - [Extension](test/extension_test.rb) checks frame outputs, clocks, RAM,
   PC, GC compaction, reset, custom drivers, mapper fallback and disposal.
   A TracePoint checks each headless step for Ruby method calls.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
   180-frame trace, the benchmark and rejection of invalid cartridges.
 
-Set `FRAMES=10` for a shorter device and extension comparison.
-[DeviceRunner](test/device_runner.rb) renders [the C device runner](test/device_runner.c.in)
-and links it once per test process to the extension's `optcarrot.o`. Only tests
-use this temporary executable to inspect and modify internal registers.
-It compares selected CPU, APU and PPU registers and rendering buffers after
-each frame. Separate tests exercise all 256 opcodes from two initial states,
-sprite DMA, mirroring, DMC playback, controller reads and audio channel mixing.
+Set `FRAMES=10` for a shorter NES and extension comparison.
+The [test helper](test/test_helper.rb) saves the upstream NES class before
+the extension loads. [NativeNES](test/support/native_nes.rb) renders
+[a C program](test/support/native_nes.c.in) and links it once per test
+process to the extension's `optcarrot.o`. This temporary executable lets
+tests inspect and modify registers without exposing them in the Ruby API.
+
 The bus test reads method tags and pulse channel identities from the generated
 C tables and compares the selected operations with upstream for all 65,536
 addresses and the first out-of-range address. The background test writes a full page through
@@ -269,13 +272,13 @@ generated static data and process overhead.
 | Frame 3,601 (total bytes) | 2,901,720 | 2,310,568 |
 | Live arena blocks on frame 1 | 17,172 | 88 |
 
-The device test runner checks that the arena mark stays unchanged for 3,600
+The NES test checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per
 frame in both C and Ruby. With horizontal mirroring the initial lookup
 tables remain allocated until the next load or disposal.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
-dispatch includes devices that can re-enter the APU, so this project
+dispatch includes handlers that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on NROM.
 
@@ -284,16 +287,16 @@ as trusted build-time methods. Kikyo follows the selected `eval` branch
 of each initializer with a fixed configuration. The CPU builder disables
 debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
 Prism parses each generated `def self.run` as an instance specialization.
-No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
+No overlay or `kikyo:replace` annotation is needed.
 
 Kikyo translates the upstream `NES#initialize` method. It creates the
 CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
-source order. The CPU and NES share the same APU and PPU. The device test
-runner checks these references after loading.
+source order. The CPU and NES share the same APU and PPU. `NativeNES`
+checks these references after loading.
 
 [The shared NROM loader](lib/cartridge.c) prepares a configuration,
 driver ports, palette and cartridge. The [C bindings](lib/drivers.c)
-return the prepared configuration from `Config.new`, its device tuple
+return the prepared configuration from `Config.new`, its video, audio and input drivers
 from `Driver.load` and its cartridge from `ROM.load`. This bypasses command-line
 parsing, dynamic driver selection and the Ruby ROM loader. Both targets use
 44,100 Hz, 16-bit audio. The standalone caller controls the frame count.
@@ -305,5 +308,5 @@ sets up mirroring and open-bus fallbacks, then invokes
 the translated `NES#reset` to build the bus and boot the CPU.
 The NROM specialization excludes battery-backed images.
 
-The generators depend on the pinned upstream syntax, mappings and device
-layout. Rebuild and run both differential tests after changing the checkout.
+The generators depend on the pinned upstream syntax, mappings and instance
+variables. Rebuild and run both differential tests after changing the checkout.

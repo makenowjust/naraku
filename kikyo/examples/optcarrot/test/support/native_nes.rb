@@ -6,8 +6,8 @@ require 'fileutils'
 require 'tmpdir'
 
 # Test-only access to internal registers. Replay the short CPU programs
-# directly against optcarrot.o without exposing mutable device state to Ruby.
-class DeviceRunner
+# directly against optcarrot.o without exposing mutable registers to Ruby.
+class NativeNES
   BUILD = OptcarrotExample::EXTENSION
   CPU = %w[_pc _a _x _y _p_nz _p_c _p_v _sp _p_i _p_d opcode addr data clk_target clk_nmi clk_irq clk jammed irq_flags].freeze
   APU = %w[frame_counter rate_counter dmc_clock frame_irq_clock frame_divider frame_irq_repeat
@@ -21,11 +21,11 @@ class DeviceRunner
 
   def self.executable
     @executable ||= begin
-      dir = Dir.mktmpdir('optcarrot-device-runner')
+      dir = Dir.mktmpdir('optcarrot-native-nes')
       Minitest.after_run { FileUtils.remove_entry_secure(dir) }
-      source = File.join(dir, 'device_runner.c')
-      exe = File.join(dir, 'device_runner')
-      template = ERB.new(File.read(File.join(__dir__, 'device_runner.c.in')), trim_mode: '-')
+      source = File.join(dir, 'native_nes.c')
+      exe = File.join(dir, 'native_nes')
+      template = ERB.new(File.read(File.join(__dir__, 'native_nes.c.in')), trim_mode: '-')
       File.write(source, template.result_with_hash(cpu: CPU.map { "cpu->#{it}" },
                                                    apu: APU.map { "nes->apu->#{it.gsub('.', '->')}" },
                                                    ppu: PPU.map { "nes->ppu->#{it}" }))
@@ -36,7 +36,7 @@ class DeviceRunner
 
   def self.open(rom)
     result = IO.popen([executable, rom], 'r+b') { |io| yield new(io) }
-    raise "Device runner failed: #{$CHILD_STATUS}" unless $CHILD_STATUS.success?
+    raise "NativeNES failed: #{$CHILD_STATUS}" unless $CHILD_STATUS.success?
 
     result
   end
@@ -55,7 +55,7 @@ class DeviceRunner
     end
   end
 
-  def run(nes, dma: false)
+  def run_cpu(nes, dma: false)
     cpu = nes.cpu
     pads = nes.instance_variable_get(:@pads).instance_variable_get(:@pads)
     state = fields(cpu, CPU) + [cpu.next_frame_clock, dma ? 1 : 0, nes.ppu.instance_variable_get(:@regs_oam), *pads.map(&:buttons)]
@@ -70,7 +70,7 @@ class DeviceRunner
     yield samples, @io.read(@io.read(4).unpack1('L') * 4).unpack('l*')
   end
 
-  def frame(nes, reset: false)
+  def compare_registers(nes, reset: false)
     @io.write(reset ? 'R' : 'F')
     expected = fields(nes.cpu, CPU) + fields(nes.apu, APU) + fields(nes.ppu, PPU)
     expected << (nes.ppu.instance_variable_get(:@sp_phase) || -1)

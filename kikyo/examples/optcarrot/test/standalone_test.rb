@@ -12,10 +12,10 @@ class StandaloneTest < OptcarrotTest
     source = File.read(File.join(File.dirname(RUNNER), 'optcarrot.c'))
     setup = source.split('static void oc_setup(', 2).fetch(1)
     assert_includes setup, 'boot->init(ctx, arena, nes, &s->config);'
-    %w[cpu apu ppu pads].each do |device|
-      refute_includes setup, "oc_#{device}_init("
-      assert_includes source, "void oc_#{device}_init("
-      assert_includes source, "void oc_#{device}_reset("
+    %w[cpu apu ppu pads].each do |klass|
+      refute_includes setup, "oc_#{klass}_init("
+      assert_includes source, "void oc_#{klass}_init("
+      assert_includes source, "void oc_#{klass}_reset("
     end
     assert_includes source, 'boot->reset(ctx, arena, nes);'
     assert_includes setup, 'oc_nes_init, oc_nes_reset);'
