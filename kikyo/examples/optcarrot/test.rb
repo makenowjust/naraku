@@ -26,6 +26,7 @@ class OptcarrotTest < Minitest::Test
 
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
+    refute_nil Optcarrot::NES.instance_method(:step).source_location
     reference = capture
     require_relative 'lib/optcarrot_kikyo'
     %i[initialize reset step run].each do |name|
@@ -34,6 +35,10 @@ class OptcarrotTest < Minitest::Test
     [Optcarrot::CPU, Optcarrot::PPU].each do |klass|
       assert_nil klass.instance_method(:run).source_location, "#{klass}#run must be native"
     end
+    %i[proceed flush_sound vsync].each do |name|
+      assert_nil Optcarrot::APU.instance_method(name).source_location, "APU##{name} must be native"
+    end
+    assert_nil Optcarrot::APU::Mixer.instance_method(:sample).source_location
     capture.each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
 
     output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', File.join(__dir__, 'lib/optcarrot_kikyo'),
@@ -41,6 +46,7 @@ class OptcarrotTest < Minitest::Test
     assert_predicate status, :success?
     assert_match(/^fps: \d+/, output)
     assert_match(/^checksum: \d+$/, output)
+    assert_includes output.lines, "checksum: 59662\n" if FRAMES == 180
 
     nes = Optcarrot::NES.new(video: :none, audio: :none, input: :none, romfile: ROM, frames: 1)
     disposed = false

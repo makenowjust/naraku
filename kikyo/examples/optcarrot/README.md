@@ -24,6 +24,13 @@ the last ten frames and a checksum of the last video frame. For a short test use
 `FRAMES=10` with the test command. The test compares video, audio, CPU clock and
 RAM after every frame with an upstream run before loading the extension.
 
+To alternate fresh processes and compare the median FPS of three runs per mode,
+run the following command. The script checks the final checksums across runs.
+
+```sh
+bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
+```
+
 ## Translation boundary
 
 [lib/nes.rb](lib/nes.rb) is a typed adaptation of the NES constructor, reset,
@@ -40,8 +47,15 @@ implements pixel composition. Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
 native loops, and the generated loops omit debug tracing.
 
+[lib/apu.rb](lib/apu.rb) translates the sample loop, buffer flush, vertical
+synchronization and mixer, including its DC filter. The build reads the mixer
+coefficients from upstream. The generated code calls the Ruby oscillators once
+per sample in their original order.
+
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 The CRuby collector owns the objects in the NES instance variables. The
-generated C only borrows values during a call. Instruction handlers, mapper callbacks, parts of the PPU, audio, file I/O,
-drivers and reporting still use the upstream checkout. Generated files stay in
+generated C only borrows values during a call. Instruction handlers, mapper callbacks,
+parts of the PPU, oscillators, file I/O, drivers and reporting still use the
+upstream checkout. This example targets the headless Lan Master benchmark.
+Generated files stay in
 `build/kikyo-optcarrot`. Rebuild the extension after editing the example.

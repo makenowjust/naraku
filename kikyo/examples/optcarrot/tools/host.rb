@@ -3,9 +3,9 @@
 # Generate a small C API for the Ruby objects shared with unconverted devices.
 # Kikyo reads the same prototypes that the extension implements.
 class Host
-  TYPES = { value: 'host_value_t', void: 'void', bool: 'bool', u32: 'uint32_t', i64: 'int64_t', u64: 'uint64_t' }.freeze
-  BOX = { value: 'box', bool: 'RTEST', u32: 'NUM2UINT', i64: 'NUM2LL', u64: 'NUM2ULL' }.freeze
-  UNBOX = { value: 'unbox', bool: 'boolean', u32: 'UINT2NUM', i64: 'LL2NUM', u64: 'ULL2NUM' }.freeze
+  TYPES = { value: 'host_value_t', void: 'void', bool: 'bool', u32: 'uint32_t', i32: 'int32_t', i64: 'int64_t', u64: 'uint64_t' }.freeze
+  BOX = { value: 'box', bool: 'RTEST', u32: 'NUM2UINT', i32: 'NUM2INT', i64: 'NUM2LL', u64: 'NUM2ULL' }.freeze
+  UNBOX = { value: 'unbox', bool: 'boolean', u32: 'UINT2NUM', i32: 'INT2NUM', i64: 'LL2NUM', u64: 'ULL2NUM' }.freeze
 
   def initialize
     @functions = {}
@@ -60,6 +60,26 @@ class Host
     define(:number, [:u64], :value, 'ULL2NUM(x0)')
     define(:finished, [:value], :bool, 'rb_equal(unbox(host_frame_target(x0)), ULL2NUM(host_frame(x0)))')
     define(:log_frame, [:value], :void, 'rb_funcall(unbox(host_conf(x0)), rb_intern("info"), 1, rb_sprintf("frame %llu", (unsigned long long)host_frame(x0)))')
+  end
+
+  def apu
+    %i[buffer mixer].each { field(it) }
+    %i[rate_counter frame_counter dmc_clock frame_irq_clock].each { field(it, :i64) }
+    %i[settings_rate rate_clock fixed_clock].each { field(it, :u32) }
+    call(:clock_frame_counter)
+    call(:current_clock, [], :u32)
+    call(:next_frame, [], :u32, method: :next_frame_clock)
+    call(:update, [:u32])
+    field(:pulse_a, ivar: 'pulse_0')
+    field(:pulse_b, ivar: 'pulse_1')
+    %i[triangle noise dmc].each { field(it) }
+    %i[acc prev].each { field(it, :i64) }
+    field(:feedback, :i32, ivar: :next)
+    call(:channel_sample, [], :u32, method: :sample)
+    define(:append_sample, %i[value i32], :void, 'rb_ary_push(unbox(x0), INT2NUM(x1))')
+    define(:length, [:value], :u32, 'LONG2NUM(RARRAY_LEN(unbox(x0)))')
+    define(:array_clear, [:value], :void, 'rb_ary_clear(unbox(x0))')
+    define(:concat, %i[value value], :void, 'rb_ary_concat(unbox(x0), unbox(x1))')
   end
 
   def write
