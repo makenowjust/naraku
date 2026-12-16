@@ -48,6 +48,27 @@ using `benchmark.rb 5` at `258a132a1` gave the following results.
 All ten runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
 
+A separate wall-clock measurement of **all** 180 headless steps gave a median
+of 1449.10 fps over five runs on the same host. This includes the initial
+frames and excludes construction, reset and disposal. The instrumented build
+counted 5332 PPU runs during the first 60 frames and 60 in each subsequent
+60-frame interval. Each synchronization currently reloads PPU state and
+name tables. To reproduce the full-window measurement, run the following
+from the repository root.
+
+```sh
+bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib/optcarrot_kikyo -e '
+5.times do
+  nes = Optcarrot::NES.new(["--headless", "build/optcarrot-upstream/examples/Lan_Master.nes"])
+  nes.reset
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  180.times { nes.step }
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
+  puts "#{(180 / elapsed).round(2)} fps overall, checksum #{nes.ppu.output_pixels.pack("C*").sum}"
+  nes.dispose
+end'
+```
+
 ## Measuring the host boundary
 
 The target is 1,800 fps on the upstream headless benchmark with matching frame
