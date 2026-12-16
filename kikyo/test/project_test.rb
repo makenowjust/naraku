@@ -93,10 +93,10 @@ class KikyoProjectTest < Minitest::Test
     translation = build.call(sig).verify!
     out = StringIO.new
     translation.cext_class_bindings(out, owner: 'Demo::Counter', register: 'bind_counter')
-    assert_includes out.string, 'demo_counter_init(native_ptr(machine), input0);'
+    assert_includes out.string, 'demo_counter_init(native_ptr(storage), input0);'
     assert_includes out.string, 'rb_define_method(mod, "add", native_demo_counter_add, 1);'
     assert_includes out.string, 'rb_define_private_method(mod, "initialize", native_initialize, -1);'
-    assert_includes out.string, 'rb_ivar_set(self, rb_intern("@state"), machine);'
+    assert_includes out.string, 'rb_ivar_set(self, rb_intern("@state"), storage);'
     assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new) }
     assert_raises(Kikyo::Error) { build.call(sig.sub('%a{kikyo:cext}', '')) }
     Dir.mktmpdir do |dir|

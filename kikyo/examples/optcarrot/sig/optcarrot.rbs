@@ -66,7 +66,8 @@ module Optcarrot
     attr_reader ppu: PPU
     %a{kikyo:cext}
     attr_reader apu: APU
-    @rom: ROM
+    %a{kikyo:cext}
+    attr_reader rom: ROM
     %a{kikyo:cext}
     attr_reader pads: Pads
     %a{kikyo:cext}
@@ -83,6 +84,7 @@ module Optcarrot
     def step: () -> void
   end
 
+  %a{kikyo:cext}
   class ROM
     %a{kikyo:extern}
     def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM

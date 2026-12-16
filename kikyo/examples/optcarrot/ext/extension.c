@@ -2,11 +2,6 @@
 #include "optcarrot.h"
 #include <time.h>
 
-static VALUE supported(VALUE klass, VALUE image) {
-  Check_Type(image, T_STRING);
-  return oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)) ? Qtrue : Qfalse;
-}
-
 static VALUE get(VALUE self, const char* name) {
   return rb_ivar_get(self, rb_intern(name));
 }
@@ -27,7 +22,7 @@ static void load_cartridge(oc_nes_t *storage, VALUE args, oc_nes_t *old, oc_init
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eArgError, "Invalid NROM image");
   if (!oc_load_configured(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image), &options, init, reset))
-    rb_raise(rb_eRuntimeError, "Could not initialize NROM machine");
+    rb_raise(rb_eRuntimeError, "Could not initialize NES");
   if (old) storage->frame = old->frame;
 }
 
@@ -35,14 +30,14 @@ static VALUE optional_frame(uint64_t limit) {
   return limit == UINT64_MAX ? Qnil : ULL2NUM(limit);
 }
 
-static oc_nes_t *machine_ptr(VALUE machine);
+static oc_nes_t *nes_ptr(VALUE nes);
 
-static VALUE history_array(VALUE machine, oc_float_array_t *history) {
-  if (!oc_history_enabled(machine_ptr(machine))) return Qnil;
-  VALUE array = get(machine, "@fps_history");
+static VALUE history_array(VALUE nes, oc_float_array_t *history) {
+  if (!oc_history_enabled(nes_ptr(nes))) return Qnil;
+  VALUE array = get(nes, "@fps_history");
   if (NIL_P(array)) {
     array = rb_ary_new_capa(history->len);
-    rb_ivar_set(machine, rb_intern("@fps_history"), array);
+    rb_ivar_set(nes, rb_intern("@fps_history"), array);
   }
   return array;
 }
@@ -86,12 +81,12 @@ static VALUE snapshot_pixels(VALUE self, oc_i32_array_t *buffer) {
   VALUE video = get(get(self, "@owner"), "@video");
   VALUE palette = rb_funcall(video, rb_intern("palette"), 0);
   Check_Type(palette, T_ARRAY);
-  // The palette callback may have reset the machine.
-  return output(&machine_ppu_ptr(self)->output_pixels, palette);
+  // The palette callback may have reset the nes.
+  return output(&nes_ppu_ptr(self)->output_pixels, palette);
 }
 
 static VALUE save_fps_history(VALUE self) {
-  return oc_history_enabled(machine_ptr(self)) ? Qtrue : Qfalse;
+  return oc_history_enabled(nes_ptr(self)) ? Qtrue : Qfalse;
 }
 
 // Match Video#tick without materializing the output array on headless runs.
@@ -165,20 +160,48 @@ static VALUE detach_frame(VALUE data) {
 
 static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_step_fn run) {
   if (nes->input->port) rb_raise(rb_eRuntimeError, "Cannot re-enter a frame");
-  VALUE machine = get(self, "@machine");
   frame_t frame = {{input_tick, video_tick, audio_tick}, self, nes->fps_history.len, run, nes};
   rb_ensure(run_frame, (VALUE)&frame, detach_frame, (VALUE)&frame);
   VALUE next = ULL2NUM(nes->frame);
-  RB_GC_GUARD(machine);
   rb_ivar_set(self, rb_intern("@frame"), next);
   if (RTEST(get(self, "@verbose")))
     rb_funcall(get(self, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
   return Qnil;
 }
 
+static VALUE prepare_rom(int argc, VALUE *argv, VALUE self) {
+  rb_check_arity(argc, 0, 1);
+  VALUE options = argc ? argv[0] : rb_const_get(rb_cObject, rb_intern("ARGV"));
+  VALUE conf = rb_class_new_instance(1, &options, rb_path2class("Optcarrot::Config"));
+  VALUE frames = get(conf, "@frames");
+  if (!RB_INTEGER_TYPE_P(frames) || !RTEST(rb_funcall(frames, rb_intern("between?"), 2, INT2FIX(0), UINT2NUM(UINT32_MAX))) ||
+      RTEST(get(conf, "@sprite_limit")) || RTEST(get(conf, "@load_cpu")) || RTEST(get(conf, "@load_ppu")) ||
+      NUM2INT(get(conf, "@audio_sample_rate")) != 44100 || NUM2INT(get(conf, "@audio_bit_depth")) != 16)
+    rb_raise(rb_eNotImpError, "Unsupported native NES configuration");
+  VALUE path = get(conf, "@romfile");
+  VALUE ext = rb_funcall(rb_cFile, rb_intern("extname"), 1, path);
+  VALUE image = rb_str_cmp(ext, rb_str_new_cstr(".zip")) == 0
+    ? rb_funcall(rb_path2class("Optcarrot::ROM"), rb_intern("zip_extract"), 1, path)
+    : rb_funcall(rb_cFile, rb_intern("binread"), 1, path);
+  if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
+    rb_raise(rb_eNotImpError, "Unsupported NES cartridge");
+  VALUE drivers = rb_funcall(rb_path2class("Optcarrot::Driver"), rb_intern("load"), 1, conf);
+  rb_ivar_set(self, rb_intern("@conf"), conf);
+  rb_ivar_set(self, rb_intern("@video"), rb_ary_entry(drivers, 0));
+  rb_ivar_set(self, rb_intern("@audio"), rb_ary_entry(drivers, 1));
+  rb_ivar_set(self, rb_intern("@input"), rb_ary_entry(drivers, 2));
+  rb_ivar_set(self, rb_intern("@verbose"), NUM2INT(get(conf, "@loglevel")) >= 2 ? Qtrue : Qfalse);
+  return rb_ary_new_from_args(2, rb_obj_freeze(image), conf);
+}
+
+static VALUE noop(VALUE self) { return Qnil; }
+
 void Init_optcarrot_native(void) {
   VALUE mod = rb_define_module_under(rb_path2class("Optcarrot"), "Native");
-  register_machine(mod);
-  rb_define_singleton_method(machine_class, "supported?", supported, 1);
-  rb_define_method(machine_class, "save_fps_history?", save_fps_history, 0);
+  VALUE klass = rb_define_class_under(mod, "NES", rb_path2class("Optcarrot::NES"));
+  register_nes(mod);
+  rb_define_private_method(klass, "prepare_rom", prepare_rom, -1);
+  rb_define_method(klass, "save_fps_history?", save_fps_history, 0);
+  rb_define_method(nes_ppu_class, "dispose", noop, 0);
+  rb_define_method(nes_rom_class, "save_battery", noop, 0);
 }

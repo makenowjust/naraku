@@ -1,7 +1,7 @@
 // The host owns the cartridge image and driver ports.
-// The translated constructors allocate CPU, APU, PPU and Pads state in the machine arena.
+// The translated constructors allocate CPU, APU, PPU and Pads state in the nes arena.
 typedef struct {
-  oc_nes_t machine;
+  oc_nes_t nes;
   oc_context_t context;
   oc_config_t config;
   oc_input_t input;
@@ -13,7 +13,7 @@ typedef struct {
   int32_t colors[4097];
 } oc_state_t;
 
-_Static_assert(offsetof(oc_state_t, machine) == 0, "TypedData points to the embedded NES");
+_Static_assert(offsetof(oc_state_t, nes) == 0, "TypedData points to the embedded NES");
 size_t oc_state_size(void) { return sizeof(oc_state_t); }
 
 void oc_dispose(void *storage) {
@@ -30,7 +30,7 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   oc_boot_t *boot = data;
   oc_state_t *s = boot->state;
   oc_arena_t *arena = &ctx->arenas[0];
-  oc_nes_t *nes = &s->machine;
+  oc_nes_t *nes = &s->nes;
   for (int i = 0; i <= 4096; i++) s->colors[i] = i;
   s->palette = (oc_i32_array_t){s->colors, 4097, 4097};
   s->video.palette = &s->palette;
@@ -60,7 +60,7 @@ oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, con
   s->config.image = image;
   oc_boot_t boot = {s, init, reset};
   if (oc_context_run(&s->context, oc_setup, &boot)) return NULL;
-  return &s->machine;
+  return &s->nes;
 }
 
 oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {

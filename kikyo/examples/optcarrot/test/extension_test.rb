@@ -61,17 +61,17 @@ class ExtensionTest < OptcarrotTest
     assert_nil nes.ppu.method(:output_pixels).source_location
     assert_nil nes.apu.method(:output).source_location
     assert_nil nes.pads.method(:keydown).source_location
-    machine = nes.instance_variable_get(:@machine)
-    assert_equal 3, machine.frame_target
-    assert_equal machine.frame_target, nes.instance_variable_get(:@frame_target)
-    assert_predicate machine, :save_fps_history?
+    assert_instance_of Optcarrot::Native::NES, nes
+    assert_equal 3, nes.frame_target
+    assert_equal nes.frame_target, nes.instance_variable_get(:@frame_target)
+    assert_predicate nes, :save_fps_history?
     history = nes.instance_variable_get(:@fps_history)
     pads = nil
     nes.input.define_singleton_method(:tick) { |_frame, controllers| pads = controllers }
     nes.step
-    assert_equal 1, machine.frame
+    assert_equal 1, nes.frame
     assert_equal 1, history.size
-    assert_same history, machine.fps_history
+    assert_same history, nes.fps_history
     assert_equal 2, pads.keydown(0, 1)
     assert_equal 130, pads.keydown(0, 7)
     assert_equal 128, pads.keyup(0, 1)
@@ -83,8 +83,8 @@ class ExtensionTest < OptcarrotTest
 
     views = [nes.cpu, nes.ppu, nes.apu, pads]
     nes.reset
-    assert_equal 1, machine.frame
-    assert_equal 3, machine.frame_target
+    assert_equal 1, nes.frame
+    assert_equal 3, nes.frame_target
     assert_same history, nes.instance_variable_get(:@fps_history)
     assert_equal 0, pads.keyup(0, 0)
     assert_equal 0, pads.keyup(1, 0)
@@ -93,7 +93,7 @@ class ExtensionTest < OptcarrotTest
     assert_equal 2, history.size
     assert_equal 2, nes.instance_variable_get(:@frame)
     capture_io { nes.run }
-    assert_equal 3, machine.frame
+    assert_equal 3, nes.frame
     assert_equal 3, history.size
   end
 
@@ -137,31 +137,8 @@ class ExtensionTest < OptcarrotTest
     b&.dispose
   end
 
-  def test_sprite_limit_fallback
-    fallback = Optcarrot::NES.new(['--headless', '--sprite-limit', ROM])
-    assert_instance_of Optcarrot::CPU, fallback.cpu
-    fallback.reset
-    fallback.step
-    fallback.dispose
-  end
-
-  def test_mapper_fallback
-    upstream = UPSTREAM.new(['--headless', ROM])
-    upstream.reset
-    upstream.step
-    Tempfile.create(['mapper', '.nes']) do |file|
-      image = File.binread(ROM)
-      image.setbyte(6, 0x21) # Mapper 2, vertical mirroring.
-      File.binwrite(file.path, image)
-      mapped = Optcarrot::NES.new(['--headless', file.path])
-      assert_instance_of Optcarrot::UxROM, mapped.instance_variable_get(:@rom)
-      mapped.reset
-      mapped.step
-      assert_equal snapshot(upstream), snapshot(mapped)
-      mapped.dispose
-    end
-  ensure
-    upstream&.dispose
+  def test_unsupported_options
+    assert_raises(NotImplementedError) { Optcarrot::NES.new(['--headless', '--sprite-limit', ROM]) }
   end
 
   def test_custom_drivers_and_audio_failure

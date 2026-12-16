@@ -17,6 +17,8 @@ module Kikyo
         raise ArgumentError, 'a handle needs a Ruby class name' unless /\A[A-Z]/.match?(@handle)
 
         @ivar = "@#{Names.snake(@handle)}"
+        @direct = storage[:direct]
+        @ivar = '@owner' if @direct
         @storage = storage
         @prepare = prepare
         @around = around
@@ -32,6 +34,7 @@ module Kikyo
         raise ArgumentError, 'expected a cext class with a cext initializer' unless owner.cext && @init
 
         @root = owner.c_struct
+        fail_at(@init, 'direct storage requires a loader') if @direct && !@storage[:load]
         @scoped = !@storage[:load] && (@init.fallible || @init.throws)
         if @scoped && (!runtime.managed_context || !@storage.except(:handle).empty?)
           fail_at(@init,
@@ -46,10 +49,10 @@ module Kikyo
           if field.type.is_a?(Types::Instance) && field.type.klass.cext
             emit_view(field.type.klass, field)
           else
-            emit_field(owner, field, 'machine')
+            emit_field(owner, field, 'klass')
           end
         end
-        emit_methods(owner, 'mod')
+        emit_methods(owner, @direct ? 'klass' : 'mod')
         emit_initializer
         out.puts "static void #{Names.identifier(register)}(VALUE mod) {", *@registrations, '}'
       end
@@ -64,27 +67,31 @@ module Kikyo
         @out.puts "static VALUE #{klass};"
         @registrations << %(  #{klass} = rb_define_class_under(mod, "#{ns.names.last}", rb_cObject);)
         @registrations << "  rb_global_variable(&#{klass});"
-        @registrations << %(  rb_define_attr(#{klass}, "#{@ivar.delete_prefix('@')}", 1, 0);)
+        @registrations << %(  rb_define_attr(#{klass}, "#{@ivar.delete_prefix('@')}", 1, 0);) unless @direct
         @publish << <<~C.gsub(/^/, '  ')
           {
             VALUE view = rb_obj_alloc(#{klass});
-            rb_ivar_set(view, rb_intern("#{@ivar}"), machine);
+            #{%(rb_ivar_set(view, rb_intern("#{@ivar}"), storage);) unless @direct}
             rb_ivar_set(view, rb_intern("@owner"), self);
             rb_ivar_set(self, rb_intern("@#{field.name}"), rb_obj_freeze(view));
           }
         C
-        emit_owner_reader(field.name, field.name)
+        if @direct
+          @registrations << %(  rb_define_attr(klass, "#{field.name}", 1, 0);)
+        else
+          emit_owner_reader(field.name, field.name)
+        end
         emit_methods(ns, klass)
         ns.cext_fields.each { emit_field(ns, ns.fields.fetch(it), klass) }
       end
 
       def emit_owner_reader(field, name, getter = nil)
         fn = "#{@prefix}_read_#{field}"
-        value = getter ? "#{getter}(machine)" : %(rb_ivar_get(self, rb_intern("@#{field}")))
+        value = getter ? "#{getter}(storage)" : %(rb_ivar_get(self, rb_intern("@#{field}")))
         @out.puts <<~C
           static VALUE #{fn}(VALUE self) {
-            VALUE machine = rb_ivar_get(self, rb_intern("#{@ivar}"));
-            if (NIL_P(machine)) return rb_call_super(0, NULL);
+            VALUE storage = rb_ivar_get(self, rb_intern("#{@ivar}"));
+            if (NIL_P(storage)) return rb_call_super(0, NULL);
             return #{value};
           }
         C
@@ -112,17 +119,18 @@ module Kikyo
         register_method(klass, name, fn, 0)
         return unless root
 
-        emit_owner_reader(field.name, name, fn)
-        @publish << %(  rb_ivar_set(self, rb_intern("@#{field.name}"), #{fn}(machine));)
+        emit_owner_reader(field.name, name, fn) unless @direct
+        @publish << %(  rb_ivar_set(self, rb_intern("@#{field.name}"), #{fn}(#{@direct ? 'self' : 'storage'}));)
       end
 
       def emit_methods(ns, klass)
         root = ns == @owner
         path = root ? '' : "->#{@views.fetch(ns)}"
+        receiver = root && @direct ? 'self' : %(rb_ivar_get(self, rb_intern("#{@ivar}")))
         reader = "#{@prefix}_#{root ? 'owner' : @views.fetch(ns)}_ptr"
         @out.puts <<~C
           static #{ns.c_struct} *#{reader}(VALUE self) {
-            #{ns.c_struct} *ptr = #{@prefix}_ptr(rb_ivar_get(self, rb_intern("#{@ivar}")))#{path};
+            #{ns.c_struct} *ptr = #{@prefix}_ptr(#{receiver})#{path};
             if (!ptr) rb_raise(rb_eRuntimeError, "missing native receiver");
             return ptr;
           }
@@ -140,7 +148,7 @@ module Kikyo
           values = Array.new(decl.params.size) { "value#{it}" }
           args = ['VALUE self', *values.map { "VALUE #{it}" }]
           @out.puts "static VALUE #{fn}(#{args.join(', ')}) {"
-          if root
+          if root && !@direct
             argv = values.empty? ? 'NULL' : "(VALUE[]){#{values.join(', ')}}"
             @out.puts %(  if (NIL_P(rb_ivar_get(self, rb_intern("#{@ivar}")))) return rb_call_super(#{values.size}, #{argv});)
           end

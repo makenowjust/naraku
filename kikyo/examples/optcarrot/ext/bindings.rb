@@ -9,9 +9,9 @@ module OptcarrotExample
     end
     File.open(File.join(EXTENSION, 'bindings.h'), 'w') do |out|
       translation.cext_class_bindings(
-        out, owner: 'Optcarrot::NES', prefix: 'machine', register: 'register_machine',
-             storage: { handle: 'Machine', size: 'oc_state_size', dispose: 'oc_dispose', load: 'load_cartridge', reload: :reset },
-             prepare: 'native_options', around: { 'oc_nes_step' => 'with_drivers' }, inputs:,
+        out, owner: 'Optcarrot::NES', prefix: 'nes', register: 'register_nes',
+             storage: { direct: true, size: 'oc_state_size', dispose: 'oc_dispose', load: 'load_cartridge', reload: :reset },
+             prepare: 'prepare_rom', around: { 'oc_nes_step' => 'with_drivers' }, inputs:,
              results: { 'uint64_t?' => 'optional_frame' },
              readers: { ['Optcarrot::NES', :fps_history] => 'history_array',
                         ['Optcarrot::CPU', :ram] => 'snapshot_ram', ['Optcarrot::APU', :output] => 'snapshot_samples',

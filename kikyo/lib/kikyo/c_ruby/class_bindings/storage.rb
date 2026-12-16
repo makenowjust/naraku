@@ -27,8 +27,8 @@ module Kikyo
               .function = {.dfree = #{@prefix}_free, .dsize = #{@prefix}_size},
               .flags = RUBY_TYPED_FREE_IMMEDIATELY,
             };
-            static #{@root} *#{@prefix}_ptr(VALUE machine) {
-              #{@root} *ptr = rb_check_typeddata(machine, &#{@prefix}_type);
+            static #{@root} *#{@prefix}_ptr(VALUE storage) {
+              #{@root} *ptr = rb_check_typeddata(storage, &#{@prefix}_type);
               if (!ptr) rb_raise(rb_eRuntimeError, "uninitialized native object");
               return ptr;
             }
@@ -38,9 +38,19 @@ module Kikyo
               return obj;
             }
           C
-          @registrations << %(  VALUE machine = #{@prefix}_class = rb_define_class_under(mod, "#{@handle}", rb_cObject);)
+          if @direct
+            @registrations << %(  VALUE klass = #{@prefix}_class = rb_const_get_at(mod, rb_intern("#{@owner.names.last}"));)
+            @registrations << %(  rb_define_alloc_func(klass, #{@prefix}_allocate);)
+            @out.puts <<~C
+              static VALUE #{@prefix}_allocate(VALUE klass) {
+                return TypedData_Wrap_Struct(klass, &#{@prefix}_type, NULL);
+              }
+            C
+          else
+            @registrations << %(  VALUE klass = #{@prefix}_class = rb_define_class_under(mod, "#{@handle}", rb_cObject);)
+            @registrations << '  rb_undef_alloc_func(klass);'
+          end
           @registrations << "  rb_global_variable(&#{@prefix}_class);"
-          @registrations << '  rb_undef_alloc_func(machine);'
           emit_loader if @storage[:load]
         end
 
@@ -50,53 +60,87 @@ module Kikyo
           loader = Names.identifier(@storage.fetch(:load))
           @reload = @methods.fetch(@owner).find { it.name == @storage[:reload] }
           fail_at(@init, 'reload needs an exported zero-argument instance method') unless @reload&.instance? && @reload.params.empty?
+          return emit_direct_loader(loader) if @direct
+
           @out.puts <<~C
             static VALUE #{@prefix}_build(VALUE args) {
-              VALUE machine = #{@prefix}_new();
+              VALUE storage = #{@prefix}_new();
               rb_obj_freeze(args);
-              rb_ivar_set(machine, rb_intern("@arguments"), args);
-              #{loader}(#{@prefix}_ptr(machine), args, NULL, #{@init.c_name}, #{@reload.c_name});
-              RB_GC_GUARD(machine);
-              return machine;
+              rb_ivar_set(storage, rb_intern("@arguments"), args);
+              #{loader}(#{@prefix}_ptr(storage), args, NULL, #{@init.c_name}, #{@reload.c_name});
+              RB_GC_GUARD(storage);
+              return storage;
             }
             static VALUE #{@prefix}_load(int argc, VALUE *argv, VALUE klass) {
               return #{@prefix}_build(rb_ary_new_from_values(argc, argv));
             }
             static VALUE #{@prefix}_reload(VALUE self) {
-              VALUE machine = rb_ivar_get(self, rb_intern("#{@ivar}"));
-              if (NIL_P(machine)) return rb_call_super(0, NULL);
+              VALUE storage = rb_ivar_get(self, rb_intern("#{@ivar}"));
+              if (NIL_P(storage)) return rb_call_super(0, NULL);
               VALUE fresh = #{@prefix}_new();
-              VALUE args = rb_ivar_get(machine, rb_intern("@arguments"));
+              VALUE args = rb_ivar_get(storage, rb_intern("@arguments"));
               Check_Type(args, T_ARRAY);
-              #{@root} *old = #{@prefix}_ptr(machine);
+              #{@root} *old = #{@prefix}_ptr(storage);
               #{loader}(#{@prefix}_ptr(fresh), args, old, #{@init.c_name}, #{@reload.c_name});
-              RTYPEDDATA_DATA(machine) = RTYPEDDATA_DATA(fresh);
+              RTYPEDDATA_DATA(storage) = RTYPEDDATA_DATA(fresh);
               RTYPEDDATA_DATA(fresh) = NULL;
               #{@prefix}_free(old);
               RB_GC_GUARD(fresh);
               return Qnil;
             }
           C
-          @registrations << %(  rb_define_singleton_method(machine, "load", #{@prefix}_load, -1);)
+          @registrations << %(  rb_define_singleton_method(klass, "load", #{@prefix}_load, -1);)
           register_method('mod', @reload.name, "#{@prefix}_reload", 0)
+        end
+
+        def emit_direct_loader(loader)
+          @out.puts <<~C
+            static VALUE #{@prefix}_reload(VALUE self) {
+              rb_check_frozen(self);
+              VALUE args = rb_ivar_get(self, rb_intern("@arguments"));
+              Check_Type(args, T_ARRAY);
+              VALUE fresh = #{@prefix}_new();
+              #{@root} *old = RTYPEDDATA_DATA(self);
+              #{loader}(#{@prefix}_ptr(fresh), args, old, #{@init.c_name}, #{@reload.c_name});
+              RTYPEDDATA_DATA(self) = RTYPEDDATA_DATA(fresh);
+              RTYPEDDATA_DATA(fresh) = NULL;
+              #{@prefix}_free(old);
+              RB_GC_GUARD(fresh);
+              return Qnil;
+            }
+          C
+          register_method('klass', @reload.name, "#{@prefix}_reload", 0)
         end
 
         def emit_initializer
           @out.puts "static VALUE #{@prefix}_initialize(int argc, VALUE *argv, VALUE self) {"
+          if @direct
+            args = @prepare ? %(rb_funcallv(self, rb_intern("#{Names.identifier(@prepare)}"), argc, argv)) : 'rb_ary_new_from_values(argc, argv)'
+            @out.puts <<~C
+              if (RTYPEDDATA_DATA(self)) rb_raise(rb_eRuntimeError, "already initialized");
+              VALUE args = #{args};
+              Check_Type(args, T_ARRAY);
+              rb_ivar_set(self, rb_intern("@arguments"), rb_obj_freeze(rb_ary_dup(args)));
+              #{@prefix}_reload(self);
+            C
+            @out.puts(*@publish, '  return Qnil;', '}')
+            @registrations << %(  rb_define_private_method(klass, "initialize", #{@prefix}_initialize, -1);)
+            return
+          end
           if @prepare
             @out.puts %(  VALUE prepared = rb_funcallv(self, rb_intern("#{Names.identifier(@prepare)}"), argc, argv);)
             @out.puts '  if (NIL_P(prepared)) return rb_call_super(argc, argv);', '  Check_Type(prepared, T_ARRAY);'
           end
           if @storage[:load]
             if @prepare
-              @out.puts "  VALUE machine = #{@prefix}_build(rb_ary_dup(prepared));"
+              @out.puts "  VALUE storage = #{@prefix}_build(rb_ary_dup(prepared));"
             else
-              @out.puts "  VALUE machine = #{@prefix}_load(argc, argv, #{@prefix}_class);"
+              @out.puts "  VALUE storage = #{@prefix}_load(argc, argv, #{@prefix}_class);"
             end
           else
             emit_plain_constructor
           end
-          @out.puts %(  rb_ivar_set(self, rb_intern("#{@ivar}"), machine);), *@publish, '  return Qnil;', '}'
+          @out.puts %(  rb_ivar_set(self, rb_intern("#{@ivar}"), storage);), *@publish, '  return Qnil;', '}'
           @registrations << %(  rb_define_private_method(mod, "initialize", #{@prefix}_initialize, -1);)
         end
 
@@ -135,17 +179,17 @@ module Kikyo
         def emit_plain_constructor
           fail_at(@init, 'prepare requires a storage loader') if @prepare
           count = @init.params.size
-          @out.puts "  rb_check_arity(argc, #{count}, #{count});", "  VALUE machine = #{@prefix}_new();"
+          @out.puts "  rb_check_arity(argc, #{count}, #{count});", "  VALUE storage = #{@prefix}_new();"
           lines = CCode::Lines.new
           lines.indented do
             read_inputs(lines, @init, Array.new(count) { "argv[#{it}]" })
             if @scoped
-              inputs = ['RTYPEDDATA_DATA(machine)', *Array.new(count) { "input#{it}" }]
+              inputs = ['RTYPEDDATA_DATA(storage)', *Array.new(count) { "input#{it}" }]
               lines.line("#{@prefix}_args_t args = {#{inputs.join(', ')}};")
               lines.line("int error = #{runtime.function(:run)}(&args.data->context, #{@prefix}_construct, &args);")
               lines.line(%(if (error) rb_raise(rb_eRuntimeError, "native constructor failed (%d)", error);))
             else
-              call_line(lines, '', @init.c_name, constructor_args("#{@prefix}_ptr(machine)", ''))
+              call_line(lines, '', @init.c_name, constructor_args("#{@prefix}_ptr(storage)", ''))
             end
           end
           @out.puts lines.to_s

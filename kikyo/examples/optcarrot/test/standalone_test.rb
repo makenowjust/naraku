@@ -24,7 +24,6 @@ class StandaloneTest < OptcarrotTest
     assert_includes source, 'boot->reset(ctx, arena, nes);'
     assert_includes setup, 'oc_nes_init, oc_nes_reset);'
     refute_includes source, 'calls[i].addresses'
-    refute_includes source, 'state->machine_cpu'
   end
 
   def test_frames

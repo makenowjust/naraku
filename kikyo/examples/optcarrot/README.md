@@ -48,7 +48,7 @@ and run the following command in the destination directory.
 cc -std=c11 -O3 -DNDEBUG -I. optcarrot.c main.c -o optcarrot
 ```
 
-The executable uses one machine per process. Kikyo translates the NES, CPU, PPU, APU and Pads constructors
+The executable uses one NES per process. Kikyo translates the NES, CPU, PPU, APU and Pads constructors
 and reset methods from upstream Ruby. The build does not instantiate an NES or use a temporary cartridge. No benchmark ROM data
 or frame results are embedded.
 At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
@@ -74,9 +74,10 @@ They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
 CPU, PPU, APU and Pads. The generated module implements `initialize`,
-`reset`, `step`, TypedData ownership and views of CPU, PPU, APU and Pads. The Ruby
-`native_options` hook selects the cartridge and drivers. Returning
-`nil` delegates initialization and execution to the upstream class.
+`reset`, `step`, TypedData ownership and views of CPU, PPU, APU and Pads. The wrapper installs
+`Native::NES` as `Optcarrot::NES`. This class owns the TypedData directly
+and inherits `run`, `inspect` and `dispose` from the original NES class.
+The C adapter selects the drivers and reads the cartridge.
 
 [The C adapter](ext/extension.c) connects these bindings to the NROM
 loader and attaches driver ports during a frame. It checks button
@@ -99,7 +100,7 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
 The original CLI calls `Optcarrot::NES.new.run`. The Ruby wrapper selects
 a driver and cartridge, and upstream `run` handles frame limits and disposal.
 Each native NES owns one CRuby TypedData object containing the mutable
-machine state. Ruby reset builds a replacement state first, then releases
+NES state. Ruby reset builds a replacement state first, then releases
 the old state when initialization succeeds.
 The input driver receives a stable `Native::Pads` view. Its `keydown` and `keyup`
 methods invoke the translated upstream methods on the native pads.
@@ -122,10 +123,8 @@ demand. The CPU also exposes `pc`, `current_clock`, `next_frame_clock` and
 `total_clock`. Modifying Ruby instance variables cannot change C registers.
 
 The extension uses the same trusted NROM format as the standalone runner.
-For other mappers, ZIP archives, battery-backed cartridges, explicit CPU
-or PPU source files, sprite limits or audio settings other than 44.1 kHz
-and 16 bits, the entire machine runs under upstream Ruby. Its normal
-format restrictions apply. The former Host profiling build has been retired.
+Unsupported cartridges and settings raise `NotImplementedError`.
+ZIP archives use the upstream extractor before native initialization.
 
 ## Tests and benchmarks
 
@@ -142,7 +141,7 @@ all six suites. Each file can also run directly, for example
 - [PPU](test/ppu_test.rb) checks sprite DMA, mirroring and background lookups.
 - [APU](test/apu_test.rb) checks oscillator clocks, DMC DMA and mixer samples.
 - [Extension](test/extension_test.rb) checks frame outputs, clocks, RAM,
-  PC, GC compaction, reset, custom drivers, mapper fallback and disposal.
+  PC, GC compaction, reset, custom drivers, unsupported options and disposal.
   A TracePoint checks each headless step for Ruby method calls.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
   180-frame trace, the benchmark and rejection of invalid cartridges.
@@ -202,11 +201,11 @@ Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step preserves the upstream call order, frame
 numbering and FPS history. [The driver interface](src/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
-Standalone machines leave their ports disconnected and time frames in
+Standalone builds leave their ports disconnected and time frames in
 `main.c`. The extension attaches C callbacks for the duration of one
-step. Each callback has access to its machine, so it can read the pads
+step. Each callback has access to its NES, so it can read the pads
 and buffers without copying them across the interface. When enabled, FPS history grows
-in the machine arena as an ordinary `Array[Float]`. The extension
+in the NES arena as an ordinary `Array[Float]`. The extension
 mirrors each append in the Ruby array before the audio callback.
 It keeps the exact Ruby reading, including the initial integer zero
 and custom driver results. It detaches the ports even if a driver raises. Verbose
@@ -220,7 +219,7 @@ list of registrations to replay. At load time the compiled CPU, APU,
 PPU, ROM and Pads reset methods install handlers in upstream order.
 Single addresses, ranges and stepped mirrors use the same sequence layout.
 
-Each machine owns two 65,536-byte index buffers and the CPU's handler
+Each NES owns two 65,536-byte index buffers and the CPU's handler
 caches. The arrays annotated with `%a{kikyo:indexed u8}` intern method
 tags and receiver pointers at runtime. Both pulse channels share method
 bodies and retain separate state. RAM and PRG reads use direct array
@@ -249,7 +248,7 @@ shift are always distinct, so the final `uniq!` keeps the tuple shape.
 The C caller zero-initializes `oc_state_size()` bytes before the first
 `oc_load`. Subsequent loads release the previous arena. Call `oc_dispose`
 before freeing storage, including after a failed load. The C extension
-also releases this arena when the machine is collected.
+also releases this arena when the NES is collected.
 
 [The allocator](src/allocator.h.in) replaces only the arena implementation
 in Kikyo's standard runtime. The generated header embeds it in both builds.
@@ -257,9 +256,9 @@ Small allocations share 16 KiB chunks. Larger allocations get their own
 chunks. The last buffer can expand in place, or with `realloc` if it owns
 the whole chunk. This relies on Optcarrot keeping no pointers into an
 array across growth. Taking a mark or rewinding disables growth in place
-for earlier buffers. Scratch storage and machine storage stay separate.
+for earlier buffers. Scratch storage and NES storage stay separate.
 
-`oc_step` passes the machine context and persistent arena to the generated
+`oc_step` passes the NES context and persistent arena to the generated
 step function. The following figures are for Lan_Master on arm64 macOS
 with FPS history disabled. The total includes `oc_state_size()` and the
 sum of `malloc_size` for live arena blocks. It excludes Ruby objects,
@@ -291,7 +290,7 @@ Prism parses each generated `def self.run` as an instance specialization.
 No overlay or `kikyo:replace` annotation is needed.
 
 Kikyo translates the upstream `NES#initialize` method. It creates the
-CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
+CPU, APU, PPU and Pads in the NES arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
