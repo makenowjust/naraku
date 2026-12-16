@@ -232,6 +232,9 @@ module Optcarrot
     RP2C02_VSYNC: u32
     RP2C02_HVSYNCBOOT: u32
     RP2C02_HVSYNC_0: u32
+    RP2C02_HVSYNC_1: u32
+    HCLOCK_VBLANK_0: u32
+    SCANLINE_HDUMMY: i64
     HCLOCK_BOOT: u32
     RP2C02_HVINT: u32
     SCANLINE_VBLANK: u32
@@ -341,7 +344,6 @@ module Optcarrot
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
 
-    def make_sure_invariants: () -> void
     def batch_render_eight_pixels: () -> void
     def update_enabled_flags: () -> void
     def update_enabled_flags_edge: () -> void
@@ -382,6 +384,7 @@ module Optcarrot
     %a{kikyo:local pixel u32}
     def render_pixel: () -> void
 
+    %a{kikyo:local line u32}
     %a{kikyo:replace}
     def run: () -> void
   end

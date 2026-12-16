@@ -132,9 +132,19 @@ bodies and retain separate state.
 [Background](tools/background.rb) derives typed name and attribute tables
 from the upstream cache builder. Their `[]` methods read live mirrored banks,
 so `PPU#fetch_name` and `open_attr` use their original bodies.
+Upstream caches 65,536 name entries and 32,768 attribute references.
+It uses a reverse index keyed by bank identity and offset to update cached
+results after VRAM writes. Direct calculation avoids maintaining this index
+and keeps mirrors consistent. The static `TILE_LUT` is still shared.
+The choice simplifies state management. The benchmark does not compare
+cached and uncached implementations.
 
 Five methods use `%a{kikyo:replace}`. The build generates their bodies in
 `devices.rb` through [DeviceLoops](tools/device_loops.rb) and Background.
+For both `run` methods, the upstream `OptimizedCodeBuilder` supplies the
+entire body. DeviceLoops changes the declaration from `def self.run` to
+`def run` for Kikyo. The CPU builder disables debug logging with `if false`.
+The PPU builder uses `clock_specialization` and `fastpath`.
 
 | Method | Reason for replacement |
 | --- | --- |

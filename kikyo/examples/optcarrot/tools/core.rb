@@ -15,7 +15,7 @@ module Core
     nes = Optcarrot::NES.new(['--headless', 'blank.nes'])
     nes.reset
     maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
-    loops = DeviceLoops.new(signatures, maps)
+    loops = DeviceLoops.new(maps)
     File.write('devices.rb', loops.generate)
     File.write('support.rb', loops.frame_support)
     upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
