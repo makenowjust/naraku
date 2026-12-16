@@ -180,8 +180,11 @@ before obtaining the receiver, since Ruby coercions can release a native handle.
 
 For a temporary receiver, set `by_value: true`. Its reader takes only the specified
 Ruby arguments and returns the struct by value. The wrapper passes a pointer to
-this local copy. Changes to its fields are discarded on return. This conversion
-alone does not require a runner.
+this local copy. To persist changes, specify a `writer:` function that takes
+a pointer to the struct. The wrapper calls it after a successful method call
+and before converting the result, provided the method uses the receiver.
+Without a writer, changes to the copy are discarded. This conversion alone
+does not require a runner.
 
 Use `arguments:` when one Ruby value supplies several parameters. List arguments
 in the order the extension receives them. Each translated parameter must occur

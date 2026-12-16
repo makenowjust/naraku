@@ -28,6 +28,8 @@ module Kikyo
 
           receiver = decl.instance? ? @receivers[decl.namespace.c_struct] : nil
           fail_at(decl, "no receiver conversion for #{decl.namespace.c_struct}") if decl.instance? && !receiver
+          fail_at(decl, 'receiver writer requires by_value') if receiver && receiver[:writer] && !receiver[:by_value]
+
           layout = @arguments[decl.c_name]
           if layout
             names = layout.flat_map { it.is_a?(Hash) ? it.fetch(:into) : it }
@@ -141,12 +143,13 @@ module Kikyo
           lines.statement(prefix, read, ';')
         end
         call = Call.new(decl.c_name, args)
-        if decl.return_type == Types::VOID
-          lines.statement('', call, ';')
+        void = decl.return_type == Types::VOID
+        c = c_value(decl.return_type) unless void
+        lines.statement(void ? '' : "#{c} output = ", call, ';')
+        lines.statement('', Call.new(receiver[:writer], [text('&instance')]), ';') if decl.uses_self && receiver && receiver[:writer]
+        if void
           lines.line('return Qnil;')
         else
-          c = c_value(decl.return_type)
-          lines.statement("#{c} output = ", call, ';')
           key = conversion_key(decl.return_type)
           if (writer = @arena_results[key])
             lines.line("return #{writer}(#{ctx}, arena, output);")

@@ -137,9 +137,13 @@ class KikyoProjectTest < Minitest::Test
     assert_equal({ 'counter_matches' => 2 }, translation.cext_bindings(out, receivers:, runner: 'run'))
     assert_includes out.string, 'demo_counter_matches(instance, input0)'
     stack = StringIO.new
-    translation.cext_bindings(stack, receivers: { 'demo_counter_t' => { reader: 'load_counter', arity: 1, by_value: true } })
+    translation.cext_bindings(stack, receivers: { 'demo_counter_t' => { reader: 'load_counter', writer: 'save_counter', arity: 1, by_value: true } })
     assert_includes stack.string, 'demo_counter_t instance = load_counter(value0);'
-    assert_includes stack.string, 'demo_counter_matches(&instance, input0)'
+    assert_operator stack.string.index('demo_counter_matches(&instance, input0)'), :<, stack.string.index('save_counter(&instance);')
+    assert_operator stack.string.index('save_counter(&instance);'), :<, stack.string.index('return output')
+    receivers['demo_counter_t'][:writer] = 'save_counter'
+    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, receivers:, runner: 'run') }
+    assert_includes error.message, 'receiver writer requires by_value'
     assert_operator out.string.index('NUM2UINT(args[1])'), :<, out.string.index('counter_get(')
   end
 
