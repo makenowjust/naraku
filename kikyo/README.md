@@ -2,8 +2,6 @@
 
 Kikyo translates a typed subset of Ruby to C99. Naraku uses it for parts of its compiler.
 
-For a runnable example, see [compiling parts of Optcarrot](examples/optcarrot/README.md).
-
 ## Standalone usage
 
 Run this example from the repository root with `bundle exec ruby -Ikikyo/lib`.
