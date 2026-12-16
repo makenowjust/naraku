@@ -126,7 +126,7 @@ module Kikyo
         if type.identity?
           raise ArgumentError, 'expected a compare_by_identity hash' unless value.is_a?(Hash) && value.compare_by_identity?
 
-          return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}"
+          return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}, #{value.size}"
         end
         fallback = 'NULL'
         if value.is_a?(Indexed)

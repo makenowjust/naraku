@@ -197,6 +197,40 @@ class BuiltinsTest < Minitest::Test
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
 
+  def test_identity_hash_cache
+    translation = compile(<<~RUBY)
+      # @rbs!
+      #   # @kikyo compare_by_identity
+      #   type entries = Hash[Array[u32], Array[u32]]
+
+      #: (Array[Array[u32]] banks) -> entries
+      def self.build(banks)
+        table = {}.compare_by_identity #: entries
+        banks.each do |bank|
+          (table[bank] ||= []) << bank[0]
+        end
+        table
+      end
+
+      #: (entries table, Array[u32] bank) -> Array[u32]
+      def self.lookup(table, bank) = table[bank]
+    RUBY
+    run_c(translation, <<~C)
+      demo_context_t ctx = {0};
+      uint32_t data[] = {42};
+      demo_u32_array_t a = {data, 1, 1}, b = a, c = a;
+      demo_u32_array_t *items[] = {&a, &b, &a, &c};
+      demo_u32_array_array_t banks = {items, 4, 4};
+      demo_u32_array_to_u32_array_identity_hash_t *table = demo_build(&ctx, &ctx.arenas[0], &banks);
+      assert(table->len == 3);
+      assert(demo_lookup(table, &a)->len == 2);
+      assert(demo_lookup(table, &b)->len == 1);
+      assert(demo_lookup(table, &c)->items[0] == 42);
+      assert(demo_lookup(table, &a) != demo_lookup(table, &b));
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_nested_index_cache
     translation = compile(<<~RUBY)
       #: () -> Array[Array[u32]?]

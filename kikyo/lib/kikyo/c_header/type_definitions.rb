@@ -158,7 +158,11 @@ module Kikyo
                      [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []]]
                    end
           fields.push([:items, :pointer, []], [:len, Types::USIZE, []])
-          fields << [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']] unless type.identity?
+          fields << if type.identity?
+                      [:cap, Types::USIZE, []]
+                    else
+                      [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]
+                    end
           struct(out, c_type(type), fields, type.elem)
         when Types::Bounded
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)

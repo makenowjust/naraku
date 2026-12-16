@@ -152,6 +152,12 @@ module Kikyo
 
           return IR::ArrayCache.new(map, value(args.first, Types::USIZE), value(node.value, elem.inner), node)
         end
+        if map.type.is_a?(Types::Lookup) && map.type.identity?
+          elem = map.type.elem
+          raise error(node, 'identity hash ||= requires non-null, non-boolean values') if elem == Types::BOOL || elem.is_a?(Types::Optional)
+
+          return IR::MapCache.new(map, value(args.first, map.type.key), value(node.value, elem), node)
+        end
         raise error(node, "||= of an index is of a Hash, not #{map.type}") unless map.type.is_a?(Types::Map)
         raise error(node, "||= of a Hash of #{map.type.value} (false is a value)") if map.type.value == Types::BOOL
 

@@ -64,15 +64,19 @@ module Kikyo
         [node]
       end
 
+      def element_value(ir)
+        value(ir.index)
+        key = ir.is_a?(IR::Lookup) && ir.array.type.identity? ? :values : :items
+        part(value(ir.array), key)
+      end
+
       def expression(ir)
         case ir
         when IR::BoundedCall then bounded_call(ir)
         when IR::SelfRef then [@self]
         when IR::LocalRef then @env.fetch(ir.local, [])
         when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))
-        when IR::Element, IR::Lookup
-          value(ir.index)
-          part(value(ir.array), :items)
+        when IR::Element, IR::Lookup then element_value(ir)
         when IR::InstanceField then part(value(ir.instance), Escapes.field_key(ir.instance.type.klass, ir.field.name))
         when IR::Member then part(value(ir.base), ir.field)
         when IR::Pop

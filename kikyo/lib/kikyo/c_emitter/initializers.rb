@@ -29,7 +29,25 @@ module Kikyo
         @out.line("#{lvalue} = #{slot};") if lvalue
       end
 
+      def identity_cache_into(lvalue, ir)
+        type = ir.map.type
+        map = save_value('map', type, value(ir.map))
+        key = save_value('key', type.key, value(ir.key))
+        index = temp_name('index')
+        @out.line("size_t #{index} = #{array_fn(type, :index)}(#{map}, #{key});")
+        @out.line("if (#{index} == #{map}->len) {")
+        @out.indented do
+          item = value(ir.value)
+          call = Call.new(array_fn(type, :put), [text(ctx), arena_for(ir), text(map), text(key), item])
+          @out.statement(lvalue ? "#{index} = " : '', call, ';')
+        end
+        @out.line('}')
+        @out.line("#{lvalue} = #{map}->items[#{index}];") if lvalue
+      end
+
       def cache_into(lvalue, ir)
+        return identity_cache_into(lvalue, ir) if ir.map.type.is_a?(Types::Lookup)
+
         map = stable(value(ir.map), ir.map.type, 'map')
         key = stable(value(ir.key), ir.key.type, 'key')
         index = temp_name('index')

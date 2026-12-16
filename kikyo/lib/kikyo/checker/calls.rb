@@ -16,10 +16,19 @@ module Kikyo
         raise error(node, '&. is out of the subset') if node.safe_navigation?
       end
 
+      def identity_literal(node, expected)
+        unless expected.is_a?(Types::Lookup) && expected.identity? && node.receiver.elements.empty? && !node.arguments
+          raise error(node, '{}.compare_by_identity needs an identity hash type')
+        end
+
+        IR::NewMap.new(expected, node)
+      end
+
       def call(node, expected)
         check_call_shape(node)
         name = node.name
         args = node.arguments&.arguments || []
+        return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
         if name == :map && (sequence = integer_sequence(node))
           return block_array(args, node, expected, sequence)
         end

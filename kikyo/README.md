@@ -741,7 +741,7 @@ and calls, including different index widths. Freezing an ordinary array keeps
 its existing representation and restricts mutation. The `reference` annotation
 on a tuple controls whether assignment copies its fields or shares a pointer.
 
-Two read-only views support precomputed tables.
+Two storage layouts support precomputed tables.
 
 * `compare_by_identity` compares reference keys by pointer equality and scans a
   small set of keys linearly. It describes an existing identity hash.
@@ -757,7 +757,12 @@ Two read-only views support precomputed tables.
 Both views expose `[]`, `length`, `size` and `empty?`. Without a fallback,
 missing keys and out-of-bounds indices return nil for optional values.
 Required values must be present, and a violation aborts the native process.
-These views do not support inserting or deleting entries.
+Indexed arrays are read-only. An identity hash with non-optional,
+non-boolean values also supports `table[key] ||= value`. Construct it
+with `{}.compare_by_identity` in a position with an annotated identity
+hash type. Insertions grow the key and value arrays in the arena. A C
+caller supplying existing entries must initialize `cap` to the capacity
+of both arrays (at least `len`).
 
 [`CCode::ObjectGraph`](lib/kikyo/c_code/object_graph.rb) serializes reset data.
 Pass the compiled program to its constructor. `store(value, type)` returns
