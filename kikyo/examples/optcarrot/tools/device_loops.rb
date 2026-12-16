@@ -13,9 +13,9 @@ class DeviceLoops
 
   REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
-                 bg_pattern bg_pattern_lut bg_pattern_lut_fetched sp_active bg_enabled sp_enabled].freeze
-  INPUTS = %w[any_show scanline sp_buffer sp_ram sp_height sp_limit scroll_latch chr_mem
-              bg_pattern_base_15 sp_map name_lut attr_lut a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
+                 bg_pattern sp_active bg_enabled sp_enabled].freeze
+  INPUTS = %w[any_show scanline sp_buffer sp_height sp_limit scroll_latch
+              bg_pattern_base sp_map a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
   PPU_CALLS = %w[evaluate_sprites_even evaluate_sprites_odd open_name open_pattern fetch_name open_attr fetch_attr
                  fetch_bg_pattern_0 fetch_bg_pattern_1 scroll_clock_x scroll_clock_y scroll_reset_x preload_tiles load_tiles
                  batch_render_eight_pixels update_enabled_flags update_enabled_flags_edge].freeze
@@ -32,10 +32,9 @@ class DeviceLoops
     @host.define(:store_byte, %i[value u32 u32], :void, 'rb_ary_store(unbox(x0), x1, UINT2NUM(x2))')
     @host.call(:sync, [:u32])
     @host.call(:next_frame_clock, [:u32], method: :next_frame_clock=)
-    @host.call(:make_sure_invariants)
     @host.define(:byte, %i[value u32], :u32, 'rb_ary_entry(unbox(x0), x1)')
-    %w[sp_buffer name_lut attr_lut bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
-    %w[bg_pattern bg_pattern_base_15 scroll_xfine].each { @host.field(it, :u32) }
+    %w[sp_buffer nmt_ref bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
+    %w[bg_pattern scroll_xfine].each { @host.field(it, :u32) }
     @host.call(:update_address_line)
     @host.field(:sp_height, :u32)
     @host.field(:sp_limit, :u32)
@@ -56,11 +55,11 @@ class DeviceLoops
         class PPU
           def run
             device = @device
-            Host.make_sure_invariants(device)
             line = 0
             hclk = Host.hclk(device)
             hclk_target = Host.hclk_target(device)
       #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
+            make_sure_invariants
             @sp_phase = Host.present(Host.phase(device)) ? Host.sp_phase(device) : 1
             monitor = @a12_monitor
       #{indent(translate(Optcarrot::PPU), 6)}
@@ -158,6 +157,7 @@ class DeviceLoops
   # these registers. Publish updates for Ruby callbacks that observe the clock.
   def read(name)
     return "@#{name}" if @klass == Optcarrot::CPU && name != 'ppu'
+    return "@#{name}" if %w[chr_mem sp_ram].include?(name)
     return "@#{name}" if REGISTERS.include?(name) || INPUTS.include?(name)
     return name if %w[hclk hclk_target any_show opcode].include?(name)
 
@@ -196,7 +196,7 @@ class DeviceLoops
     if node.receiver
       receiver = emit(node.receiver)
       case name
-      when :[] then return "Host.byte(#{receiver}, #{args.fetch(0)})"
+      when :[] then return "#{receiver}[#{args.fetch(0)}]"
       when :sync then return "save_registers\nHost.sync(#{receiver}, #{args.fetch(0)})\nload_registers"
       when :next_frame_clock= then return "Host.next_frame_clock(#{receiver}, #{args.fetch(0)})"
       when :! then return "!#{receiver}"

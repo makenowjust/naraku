@@ -86,7 +86,9 @@ the shared buffers and phase dispatch. Kikyo translates phases 5 through 9
 directly from upstream. The scroll counters, display flags and address
 calculations use the original PPU methods. [replacements/background.rb](replacements/background.rb)
 implements pattern fetches and pixel composition. The PPU uses native arrays
-for the 16-pixel background window and palette indices. The extension appends
+for pattern memory, name tables, sprite RAM, the 16-pixel background window
+and palette indices. Each run reads the current four mapped name tables.
+The original two pattern fetch methods run directly on native arrays. The extension appends
 the output in batches at each synchronization point.
 
 Use the default benchmark options. Upstream

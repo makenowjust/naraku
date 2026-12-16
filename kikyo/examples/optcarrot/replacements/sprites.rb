@@ -5,7 +5,7 @@
 module Optcarrot
   class PPU
     def evaluate_sprites_even
-      @sp_latch = Host.byte(@sp_ram, @sp_addr) if @any_show
+      @sp_latch = @sp_ram[@sp_addr & 0xff] if @any_show
     end
 
     def evaluate_sprites_odd

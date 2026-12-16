@@ -10,36 +10,31 @@ module Optcarrot
       Host.update_address_line(@device)
     end
 
+    def make_sure_invariants
+      @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
+      @bg_pattern_lut_fetched = palette_bits
+    end
+
     def fetch_name
       return unless @any_show
 
-      @io_pattern = Host.byte(@name_lut, @scroll_addr_0_4 + @scroll_addr_5_14 + @bg_pattern_base_15)
+      tile = @nmt[(@scroll_addr_0_4 + @scroll_addr_5_14) & 0xfff]
+      row = (@scroll_addr_5_14 >> 12) & 7
+      @io_pattern = (tile << 4) | row | @bg_pattern_base
     end
 
     def open_attr
       return unless @any_show
 
-      entry = Host.at(@attr_lut, @scroll_addr_0_4 + @scroll_addr_5_14)
-      @io_addr = Host.byte(entry, 0)
-      @bg_pattern_lut_fetched = Host.at(entry, 1)
+      @io_addr = 0x23c0 | (@scroll_addr_5_14 & 0xc00) | ((@scroll_addr_5_14 >> 4) & 0x38) | (@scroll_addr_0_4 >> 2)
+      @bg_pattern_lut_fetched = palette_bits
       update_address_line
     end
-
-    # rubocop:disable Naming/VariableNumber
-    def fetch_bg_pattern_0
-      @bg_pattern = Host.byte(@chr_mem, @io_addr & 0x1fff) if @any_show
-    end
-
-    def fetch_bg_pattern_1
-      @bg_pattern |= Host.byte(@chr_mem, @io_addr & 0x1fff) * 0x100 if @any_show
-    end
-    # rubocop:enable Naming/VariableNumber
 
     def preload_tiles
       return unless @any_show
 
-      # Pattern 255 is all colour one. Its top bits identify the palette.
-      palette = Host.byte(Host.at(@bg_pattern_lut, 255), 0) & 12
+      palette = @bg_pattern_lut << 2
       i = 0
       while i < 8
         shift = 7 - i

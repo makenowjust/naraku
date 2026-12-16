@@ -12,6 +12,13 @@ module Optcarrot
     def load_battery = Host.load_battery(@handle)
   end
 
+  class PPU
+    def palette_bits
+      shift = (@scroll_addr_0_4 & 2) | ((@scroll_addr_5_14 >> 4) & 4)
+      (@nmt[@io_addr & 0xfff] >> shift) & 3
+    end
+  end
+
   def self.half_clock(offset) = offset / 2
 
   # A signed right shift rounds towards negative infinity.

@@ -118,7 +118,7 @@ module Optcarrot
 
   class PPU
     @device: Host::value_t
-    @sp_ram: Host::value_t
+    @sp_ram: Array[u32]
     @sp_buffer: Host::value_t
     @any_show: bool
     @scanline: i64
@@ -148,19 +148,21 @@ module Optcarrot
     @io_addr: u32
     @io_pattern: u32
     @bg_pattern: u32
-    @bg_pattern_base_15: u32
-    @chr_mem: Host::value_t
+    @bg_pattern_base: u32
+    @chr_mem: Array[u32]
     @bg_pixels: Array[u32]
     @sp_map: Host::value_t
     @hclk: u32
     @count: u32
     @invalid: bool
     @codes: Array[u8]
-    @name_lut: Host::value_t
-    @attr_lut: Host::value_t
-    @bg_pattern_lut: Host::value_t
-    @bg_pattern_lut_fetched: Host::value_t
+    @nmt: Array[u32]
+    @bg_pattern_lut: u32
+    @bg_pattern_lut_fetched: u32
 
+    def palette_bits: () -> u32
+    %a{kikyo:replace}
+    def make_sure_invariants: () -> void
     def batch_render_eight_pixels: () -> void
     def update_enabled_flags: () -> void
     def update_enabled_flags_edge: () -> void
@@ -177,9 +179,7 @@ module Optcarrot
     def fetch_name: () -> void
     %a{kikyo:replace}
     def open_attr: () -> void
-    %a{kikyo:replace}
     def fetch_bg_pattern_0: () -> void
-    %a{kikyo:replace}
     def fetch_bg_pattern_1: () -> void
     %a{kikyo:replace}
     %a{kikyo:local i u32}

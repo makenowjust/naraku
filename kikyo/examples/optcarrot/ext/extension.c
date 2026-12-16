@@ -75,6 +75,16 @@ static VALUE cpu_run(VALUE self) {
   return c_cpu_run(self, self);
 }
 
+static void read_bytes(uint32_t* to, VALUE array, long count) {
+  Check_Type(array, T_ARRAY);
+  if (RARRAY_LEN(array) < count) rb_raise(rb_eRangeError, "short byte array");
+  for (long i = 0; i < count; i++) {
+    VALUE value = RARRAY_AREF(array, i);
+    if (!FIXNUM_P(value) || (unsigned long)FIX2LONG(value) > 255) rb_raise(rb_eRangeError, "invalid byte");
+    to[i] = (uint32_t)FIX2LONG(value);
+  }
+}
+
 static VALUE ppu_run(VALUE self) {
   // A PPU run ends at a CPU-visible event or the next vertical blank.
   // The palette is stable for this interval. Keep only indices in the loop.
@@ -89,7 +99,22 @@ static VALUE ppu_run(VALUE self) {
   enum { capacity = 256 * 240 };
   oc_u8_array_t codes = {ALLOCV_N(uint8_t, storage, capacity), capacity, capacity};
   oc_ppu_t ppu = {.device = device, .bg_pixels = &background, .codes = &codes, .scroll_xfine = offset};
+  uint32_t chr[8192], names[4096], oam[256];
+  read_bytes(chr, unbox(host_chr_mem(device)), 8192);
+  read_bytes(oam, unbox(host_sp_ram(device)), 256);
+  VALUE banks = unbox(host_nmt_ref(device));
+  for (int i = 0; i < 4; i++) read_bytes(names + i * 1024, rb_ary_entry(banks, i), 1024);
+  ppu.chr_mem = &(oc_u32_array_t){chr, 8192, 8192};
+  ppu.sp_ram = &(oc_u32_array_t){oam, 256, 256};
+  ppu.nmt = &(oc_u32_array_t){names, 4096, 4096};
+  VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
+  VALUE current = unbox(host_bg_pattern_lut(device));
+  for (int i = 0; i < 4; i++) {
+    if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = i;
+  }
   oc_ppu_run(&ppu);
+  host_set_bg_pattern_lut(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut)));
+  host_set_bg_pattern_lut_fetched(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut_fetched)));
   if (ppu.invalid) rb_raise(rb_eRangeError, "invalid PPU output");
   for (int i = 0; i < 16; i++) rb_ary_store(window, i, UINT2NUM(pixels[i]));
   if (ppu.count) {
