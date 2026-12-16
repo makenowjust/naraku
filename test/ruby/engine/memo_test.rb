@@ -230,7 +230,8 @@ module EngineMemoTest
 
   def test_linear_time_by_the_bits_of_the_groups_compared
     { 6 => [449, true], 7 => [1025, false] }.each do |n, (keys, expected)|
-      program = new_regexp("\\A(?:#{'(a?)' * n})*b".b, ENC).program
+      source = "\\A(?:#{'(a?)' * n})*b".b
+      program = compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 512)
       assert_equal keys, program.memo_all_keys, "#{n} groups"
       assert_equal expected, program.linear_time?, "#{n} groups"
     end
@@ -251,7 +252,7 @@ module EngineMemoTest
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
       '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => true, '(?<x>a|b\g<x>c)' => false,
       '(?<n>a)|(?<n>b)(?(<n>)c|d)' => true, '(a)?(?(1)\1|c)' => false,
-      '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => false, '(?:a|a){0,1000}' => true,
+      '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => true, '(?:a|a){0,1000}' => true,
       '(?:a|ab){2,1000}c' => true,
       '(a*)*b' => true, '(?:(a)|b?)*c' => true, '(?:(?!(a))b?)*c' => true, '(?=(a))*' => false,
       '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => false
@@ -398,18 +399,25 @@ module EngineMemoTest
     assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), visits.inspect
   end
 
-  # At most 512 keys of a position by default.
   def test_linear_time_by_the_keys_of_a_position
     { 512 => true, 513 => false }.each do |n, expected|
-      source = "\\A#{'(?:ab|cd)' * n}e"
+      source = "\\A#{'(?:ab|cd)' * n}e".b
       VARIANTS.each_value do |optimize|
-        program = new_regexp(source.b, ENC, optimize:).program
+        program = compile_tree(source, Naraku.parse(source, ENC), ENC, optimize:, max_linear_memo_keys_per_char: 512)
         assert_equal n, program.memo_all_keys, "#{n} joins (optimize: #{optimize})"
         assert_equal expected, program.linear_time?, "#{n} joins (optimize: #{optimize})"
       end
     end
-    source = '(?:a{0,45}){0,45}'.b
-    assert compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
+  end
+
+  def test_no_limit_of_the_keys_by_default
+    ["\\A#{'(?:x*?)?' * 400}\\z", "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
+      VARIANTS.each_value do |optimize|
+        assert_predicate new_regexp(source.b, ENC, optimize:), :linear_time?, "#{source} (optimize: #{optimize})"
+      end
+    end
+    source = "\\A#{'(?:x*?)?' * 400}\\z".b
+    refute compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 512).linear_time?
   end
 
   def test_memo_locations_in_subroutines

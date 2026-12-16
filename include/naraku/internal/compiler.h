@@ -194,9 +194,9 @@
 #define INK_LOWERING_MAX_MEMO_KEYS UINT64_C(4294967295)
 
 /**
- * 64 bytes of the memo table for each byte of the string.
+ * No limit, for compatibility: `linear_time?` of Onigmo depends only on the structure of the pattern.
  */
-#define INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR UINT64_C(512)
+#define INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR UINT64_C(4294967295)
 
 #define INK_LOWERING_NEWLINE UINT32_C(0x0A)
 
