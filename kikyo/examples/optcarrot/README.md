@@ -186,11 +186,14 @@ noise supplies only the envelope. Kikyo checks the inherited register
 methods for each concrete receiver. For example, `Triangle#poke_3` calls
 the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
-[lib/overlay/apu.rb](lib/overlay/apu.rb) adapts pulse and noise table
-lookups, the envelope guard, frame sequencing and Ruby sample buffers.
-The original triangle sampler uses a signed timer and advances its waveform
-index inside the lookup. [lib/overlay/channels.rb](lib/overlay/channels.rb)
-still implements pulse and noise sampling with nonnegative timers.
+[lib/support/audio.rb](lib/support/audio.rb) exposes Ruby-owned integer
+tables and sample buffers through typed methods. This lets Kikyo translate
+the original frame clock, sample loop, buffer flush and noise sampler.
+The noise sampler reads the original shift register tables. The triangle
+sampler advances its waveform index inside the lookup.
+[lib/overlay/apu.rb](lib/overlay/apu.rb) adapts table selection and guards
+the envelope clock. [lib/overlay/channels.rb](lib/overlay/channels.rb)
+still implements pulse sampling with a nonnegative timer.
 
 ### Remaining translation work
 

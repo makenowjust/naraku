@@ -12,14 +12,20 @@ static oc_nes_t load_nes(VALUE self) {
 #define MIXER_STATE                                                                                              \
   (oc_apu_mixer_t) {                                                                                             \
     .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE, .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER}, \
-    .noise = &(oc_apu_noise_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},                  \
+    .noise = &(                                                                                                  \
+      oc_apu_noise_t                                                                                             \
+    ){.shifter = &(oc_apu_audio_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},    \
     .dmc = &(oc_apu_dmc_t){0}                                                                                    \
   }
 
-static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu) {
+static oc_apu_t
+apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_apu_audio_table_t* clocks, oc_apu_samples_t* samples) {
   return (oc_apu_t){
     .device = box(self),
     .cpu = cpu,
+    .oscillator_clocks = clocks,
+    .buffer = samples,
+    .output = samples + 1,
     .mixer = mixer,
     .pulse_0 = mixer->pulse_0,
     .pulse_1 = mixer->pulse_1,
@@ -28,7 +34,7 @@ static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu) {
     .dmc = mixer->dmc
   };
 }
-#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu)
+#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_apu_audio_table_t){0}, (oc_apu_samples_t[2]){0})
 
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);

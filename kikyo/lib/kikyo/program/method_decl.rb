@@ -65,6 +65,7 @@ module Kikyo
         base =
           if initializer? then 'init'
           elsif name == :[] then 'at'
+          elsif name == :<< then 'append'
           elsif name.end_with?('=') then "set_#{Names.snake(name.to_s.delete_suffix('='))}"
           else Names.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
           end

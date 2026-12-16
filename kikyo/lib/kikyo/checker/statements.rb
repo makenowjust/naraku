@@ -150,6 +150,8 @@ module Kikyo
         raise error(node, '&. is out of the subset') if node.safe_navigation?
 
         target = expression(node.receiver)
+        return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)
+
         raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }
         unless target.is_a?(IR::LocalRef) || target.is_a?(IR::FieldRef)
           raise error(node, 'clear of an expression (the subset clears a local or an instance variable)')

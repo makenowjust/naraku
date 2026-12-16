@@ -167,6 +167,41 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_instance_buffer_methods
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      class Buffer
+        # @rbs @sum: u32
+
+        #: () -> void
+        def clear
+          @sum = 0
+        end
+
+        #: (u32 item) -> void
+        def <<(item)
+          @sum += item
+        end
+      end
+
+      module Client
+        #: (Buffer buffer) -> void
+        def self.fill(buffer)
+          buffer.clear
+          buffer << 7
+          buffer << 8
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_buffer_t buffer = {.sum = 42};
+        demo_client_fill(&buffer);
+        assert(buffer.sum == 15);
+        return 0;
+      C
+    end
+  end
+
   def test_constant_table_index_assigns_once_and_preserves_order
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Wave

@@ -40,32 +40,5 @@ module Optcarrot
         @amp
       end
     end
-
-    class Noise
-      def sample
-        if @timer >= @rate
-          @timer -= @rate
-          return @active && @bits.even? ? @envelope.output * 2 : 0
-        end
-
-        sum = @bits.even? ? @timer : 0
-        left = @rate - @timer
-        loop do
-          feedback = (@bits ^ (@bits >> @tap)) & 1
-          @bits = (@bits >> 1) | (feedback << 14)
-          if @bits.even?
-            span = [left, @freq].min
-            sum += span
-          end
-          break if left <= @freq
-
-          left -= @freq
-        end
-        @timer = @freq - left
-        return 0 unless @active
-
-        ((sum * @envelope.output) + (@rate / 2)) / @rate * 2
-      end
-    end
   end
 end

@@ -410,7 +410,13 @@ module Optcarrot
     @cpu: CPU
     @dmc_clock: u32
     @frame_irq_clock: u32
-    @fixed_clock: u32
+    @fixed_clock: u16
+    @settings_rate: u32
+    @rate_clock: u32
+    @frame_divider: u32
+    @oscillator_clocks: AudioTable
+    @output: Samples
+    @buffer: Samples
     @frame_counter: i64
     @rate_counter: i64
     @pulse_0: Pulse
@@ -452,7 +458,6 @@ module Optcarrot
     def poke_4015: (u32, u32) -> void
     def peek_4015: (u32 _addr) -> u32
     def update: (u32 target) -> void
-    %a{kikyo:replace}
     def clock_frame_counter: () -> void
     def clock_dmc: (u32 target) -> void
     FRAME_CLOCKS: Array[u32]
@@ -463,11 +468,9 @@ module Optcarrot
     CHANNEL_OUTPUT_MUL: u32
     CHANNEL_OUTPUT_DECAY: u32
 
-    %a{kikyo:replace}
     %a{kikyo:cext}
     def proceed: (i64 target) -> void
 
-    %a{kikyo:replace}
     %a{kikyo:cext}
     def flush_sound: () -> void
 
@@ -549,20 +552,17 @@ module Optcarrot
     end
 
     class Noise < Oscillator
-      @rate: u64
-      @freq: u64
-      @timer: u64
+      @rate: u32
+      @freq: u32
+      @timer: i32
       LUT: Array[u32]
       %a{kikyo:replace}
       def poke_2: (u32, u32) -> void
       @envelope: Envelope
-      @shifter: Host::value_t
+      @shifter: AudioTable
       def clock_length_counter: () -> void
       @bits: u32
-      @tap: u32
-      %a{kikyo:replace}
-      %a{kikyo:local left u64}
-      %a{kikyo:local span u64}
+      %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
       def sample: () -> u32
     end
