@@ -3,14 +3,6 @@
 # CPU compatibility methods derived from Optcarrot (see ../../LICENSE.md).
 module Optcarrot
   class CPU
-    # DMC addresses are always in the cartridge window, never device I/O.
-    def dmc_dma(addr)
-      @clk += CLK_3
-      data = @nrom ? @prg[addr & 0x7fff] : Host.fetch(@device, addr)
-      @clk += CLK_1
-      data
-    end
-
     def fetch(addr)
       return @ram[addr & 0x7ff] if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
@@ -56,12 +48,6 @@ module Optcarrot
         Host.store(@device, addr, value)
         load_registers
       end
-    end
-
-    def peek16(addr)
-      low = fetch(addr)
-      high = fetch(addr + 1)
-      low | (high << 8)
     end
   end
 end

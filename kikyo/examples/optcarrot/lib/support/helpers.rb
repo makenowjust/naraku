@@ -76,6 +76,13 @@ module Optcarrot
     end
   end
 
+  class CPU
+    #: (u32 addr) -> u32
+    def cartridge_fetch(addr)
+      @nrom ? @prg[addr & 0x7fff] : Host.fetch(@device, addr)
+    end
+  end
+
   class NES
     #: (Host::value_t cpu, Host::value_t ppu) -> void
     def end_frame(cpu, ppu)

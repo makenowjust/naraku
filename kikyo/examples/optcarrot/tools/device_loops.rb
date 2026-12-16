@@ -76,6 +76,8 @@ class DeviceLoops
             save_registers
             @apu.save_clock if @nrom
           end
+
+      #{indent(bus_methods, 4)}
         end
 
       end
@@ -134,6 +136,23 @@ class DeviceLoops
     fields = REGISTERS.map { |name| "Host.set_#{name}(device, @#{name})" }
     fields << "phase = @sp_phase\nif phase\n  Host.set_sp_phase(device, phase)\nelse\n  Host.clear_phase(device)\nend"
     fields.join("\n")
+  end
+
+  # Preserve the upstream read order and DMA timing. Only specialize bus calls.
+  def bus_methods
+    @klass = Optcarrot::CPU
+    path = @klass.instance_method(:peek16).source_location.first
+    tree = Prism.parse_file(path).value
+    %i[peek16 dmc_dma].map do |name|
+      file, line = @klass.instance_method(name).source_location
+      method = tree.breadth_first_search { |n| n.is_a?(Prism::DefNode) && n.name == name && n.location.start_line == line }
+      raise "unexpected CPU method #{name}" unless file == path && method
+
+      @bus_method = name
+      "def #{name}(#{method.parameters.slice})\n#{indent(emit(method.body))}\nend"
+    ensure
+      @bus_method = nil
+    end.join("\n")
   end
 
   def translate(klass)
@@ -229,6 +248,17 @@ class DeviceLoops
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
+
+    return "cartridge_fetch(#{args.fetch(0)})" if @bus_method == :dmc_dma && !node.receiver && name == :fetch
+
+    if @bus_method == :peek16 && name == :[] && node.receiver.is_a?(Prism::CallNode)
+      lookup = node.receiver
+      unless lookup.name == :[] && lookup.receiver.slice == '@fetch' && lookup.arguments.slice == node.arguments.slice
+        raise "unexpected bus lookup #{node.slice}"
+      end
+
+      return "fetch(#{args.fetch(0)})"
+    end
 
     if node.receiver
       receiver = emit(node.receiver)
