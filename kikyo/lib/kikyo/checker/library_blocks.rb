@@ -47,17 +47,17 @@ module Kikyo
         end
       end
 
-      def block_array(args, node, expected)
-        raise error(node, 'Array.new with a block takes the size') unless args.size == 1
+      def block_array(args, node, expected, sequence = nil)
+        raise error(node, 'Array.new with a block takes the size') unless sequence || args.size == 1
 
-        size = value(args[0], Types::USIZE)
+        size = sequence ? int_literal(sequence.size, Types::USIZE, node) : value(args[0], Types::USIZE)
         type = expected.is_a?(Types::Array) ? Types.thawed(expected) : nil
         item_block(node) do |params|
           raise error(node, 'the block of Array.new takes the index') unless params.size <= 1 && !params[0].is_a?(::Array)
 
-          index = declare_param(params[0], Types::USIZE)
+          index = sequence ? sequence_param(params, sequence, node) : declare_param(params[0], Types::USIZE)
           body, item, type = block_item(node, type)
-          IR::BlockArray.new(size, index, body, item, type, node)
+          IR::BlockArray.new(size, index, body, item, type, node, sequence)
         end
       end
 

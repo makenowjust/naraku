@@ -162,7 +162,7 @@ module Kikyo
     # `array.map { ... }`: `body` runs for each item of `array`, and `value` is the item of the result.
     MapArray = Data.define(:array, :params, :body, :value, :type, :node)
     # `Array.new(size) { |index| ... }`.
-    BlockArray = Data.define(:size, :index, :body, :value, :type, :node)
+    BlockArray = Data.define(:size, :index, :body, :value, :type, :node, :sequence)
     # `array.freeze` of a new array.
     Freeze = Data.define(:array, :type, :node)
 
@@ -256,7 +256,7 @@ module Kikyo
     Loop = Data.define(:body, :node)
     # `params` are one local, or one per field of a tuple, nil for `_`.
     Each = Data.define(:array, :params, :index, :body, :node)
-    Times = Data.define(:count, :index, :body, :node)
+    Times = Data.define(:count, :index, :body, :node, :sequence)
     Break = Data.define(:node)
     Next = Data.define(:node)
     Return = Data.define(:value, :node)

@@ -33,6 +33,14 @@ module Kikyo
         block = node.block
         raise error(node, 'a block of the subset is a literal block') unless block.is_a?(Prism::BlockNode)
 
+        if %i[each step].include?(node.name) && (sequence = integer_sequence(node))
+          count = int_literal(sequence.size, Types::USIZE, node)
+          return in_block(block) do |params|
+            index = sequence_param(params, sequence, node)
+            IR::Times.new(count, index, body(block.body), node, sequence)
+          end
+        end
+
         case node.name
         when :loop
           raise error(node, 'loop takes no arguments') if node.receiver || node.arguments
@@ -45,10 +53,60 @@ module Kikyo
             raise error(node, 'times gives one index') if params.size > 1
 
             index = params[0]&.then { declare_param(it, Types::USIZE) }
-            IR::Times.new(count, index, body(block.body), node)
+            IR::Times.new(count, index, body(block.body), node, nil)
           end
         else raise error(node, "a call with a block out of the subset: #{node.name} (the blocks are of each, each_with_index, times and loop)")
         end
+      end
+
+      # Keep the progression as metadata. Its length controls iteration,
+      # independently of writes to the block parameter.
+      def integer_sequence(node)
+        source = node.name == :step ? node : node.receiver
+        return if !source || node.safe_navigation?
+
+        while source.is_a?(Prism::ParenthesesNode)
+          parts = statements_of(source.body)
+          return unless parts.one?
+
+          source = parts.first
+        end
+        case source
+        when Prism::RangeNode
+          first = source.left
+          last = source.right
+          stride = nil
+        when Prism::CallNode
+          return unless source.name == :step && source.receiver && !source.safe_navigation?
+          return if source != node && source.block
+
+          args = source.arguments&.arguments || []
+          raise error(source, 'step takes an end and an optional stride') unless (1..2).cover?(args.size)
+
+          first = source.receiver
+          last, stride = args
+        else return
+        end
+        raise error(node, "#{node.name} takes no arguments") if source != node && node.arguments
+        unless first.is_a?(Prism::IntegerNode) && last.is_a?(Prism::IntegerNode) && (!stride || stride.is_a?(Prism::IntegerNode))
+          raise error(source, 'integer iteration needs literal endpoints and stride')
+        end
+
+        step = stride&.value || 1
+        raise error(source, 'step cannot be zero') if step.zero?
+        unless [first.value, last.value, step].all? { it.between?(-(1 << 31), (1 << 32) - 1) }
+          raise error(source, 'integer iteration needs 32-bit bounds and stride')
+        end
+
+        exclusive = source.is_a?(Prism::RangeNode) && source.exclude_end?
+        Range.new(first.value, last.value, exclusive).step(step)
+      end
+
+      def sequence_param(params, sequence, node)
+        raise error(node, 'integer iteration yields one integer') if params.size > 1 || params.first.is_a?(::Array)
+
+        type = [sequence.begin, sequence.end].min.negative? ? :i64 : :u32
+        declare_param(params.first, Types::INTS.fetch(type))
       end
 
       def each_loop(node, block)

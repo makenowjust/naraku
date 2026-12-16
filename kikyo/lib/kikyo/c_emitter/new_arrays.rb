@@ -40,10 +40,11 @@ module Kikyo
         else
           array = yield value(ir.size)
         end
-        index = (ir.is_a?(IR::BlockArray) && ir.index&.c_name) || fresh_index
+        index = (ir.is_a?(IR::BlockArray) && !ir.sequence && ir.index&.c_name) || fresh_index
         @loop_indices.push(index)
         @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
         @out.indented do
+          sequence_parameter(ir, index) unless source
           element_lines(ir.array.type.elem, ir.params, "#{source}items[#{index}]") if source
           block(ir.body, @placement.id_of(ir.body))
           into("#{array}items[#{index}]", ir.value, direct: false)

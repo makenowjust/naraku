@@ -94,8 +94,16 @@ module Kikyo
         @out.line('}')
       end
 
+      def sequence_parameter(ir, index)
+        return unless ir.sequence && ir.index
+
+        first = ir.sequence.begin
+        step = ir.sequence.step
+        @out.line("#{c_value(ir.index.type)} #{ir.index.c_name} = #{first} + (int64_t)#{index} * #{step};")
+      end
+
       def times_loop(ir)
-        index = ir.index&.c_name || fresh_index
+        index = ir.sequence ? fresh_index : (ir.index&.c_name || fresh_index)
         @loop_indices.push(index)
         count = value(ir.count).flat
         if count.match?(/\A(?:[a-z_][a-z0-9_]*|\d+)\z/)
@@ -104,7 +112,10 @@ module Kikyo
           limit = temp_name('count')
           @out.line("for (size_t #{index} = 0, #{limit} = #{count}; #{index} < #{limit}; #{index}++) {")
         end
-        @out.indented { block(ir.body, @placement.id_of(ir.body)) }
+        @out.indented do
+          sequence_parameter(ir, index)
+          block(ir.body, @placement.id_of(ir.body))
+        end
         @out.line('}')
         @loop_indices.pop
       end

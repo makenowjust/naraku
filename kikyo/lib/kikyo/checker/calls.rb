@@ -9,14 +9,20 @@ module Kikyo
 
       private
 
-      def call(node, expected)
+      def check_call_shape(node)
         if node.block && !QUANTIFIERS.key?(node.name) && !BLOCK_FUNCTIONS.include?(node.name) && node.name != :map && !array_new?(node)
           raise error(node, "a block of #{node.name} out of the subset (blocks are of the statements of loops)")
         end
         raise error(node, '&. is out of the subset') if node.safe_navigation?
+      end
 
+      def call(node, expected)
+        check_call_shape(node)
         name = node.name
         args = node.arguments&.arguments || []
+        if name == :map && (sequence = integer_sequence(node))
+          return block_array(args, node, expected, sequence)
+        end
         return bound_method(node, args, expected) if name == :method && expected.is_a?(Types::Union) && expected.methods?
         return self_call(node, args, expected) if node.receiver.nil?
         return unary_not(node) if name == :!

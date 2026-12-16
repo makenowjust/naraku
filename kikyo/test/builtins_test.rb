@@ -197,6 +197,29 @@ class BuiltinsTest < Minitest::Test
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
 
+  def test_integer_sequences
+    translation = compile(<<~RUBY)
+      #: () -> u32
+      def self.total
+        n = 0 #: u32
+        (0...4).each do |a|
+          next if a == 2
+          n += a
+        end
+        0x2000.step(0x3fff, 8) { |addr| n += 1 }
+        9.step(1, -2).each do |b|
+          break if b == 3
+          n += b
+        end
+        (2..1).each { n += 1 }
+        (0xffffffff..0xffffffff).each { n += 1 }
+        n
+      end
+    RUBY
+    run_c(translation, 'assert(demo_total() == 4 + 1024 + 21 + 1);')
+    assert_raises(Kikyo::Error) { compile("#: () -> void\ndef self.bad = 1.step(4, 0) { }") }
+  end
+
   def test_bounded_arrays
     translation = compile(<<~RUBY)
       # @rbs!

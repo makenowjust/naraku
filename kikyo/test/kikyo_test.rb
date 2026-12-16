@@ -26,6 +26,19 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (uint32_t)((int64_t)x - 1);'
   end
 
+  def test_sequence_map
+    _, c = translate(<<~RUBY)
+      #: () -> Array[u32]
+      def names = (0..0xffff).map { |i| i >> 12 & 7 }
+
+      #: () -> Array[u32]
+      def addresses = 0x2001.step(0x3fff, 8).map { |i| i }
+    RUBY
+    assert_includes c, '65536'
+    assert_includes c, '1024'
+    assert_includes c, '8193 + (int64_t)'
+  end
+
   def test_loops
     _, c = translate(<<~RUBY)
       #: (Array[code_range] ranges) -> u32

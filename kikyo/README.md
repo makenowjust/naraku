@@ -877,6 +877,19 @@ produce a diagnostic at the source location.
 
 ### Assignments and loops
 
+Integer ranges with literal endpoints support `each` and `map`, including
+exclusive ranges. Integer `step` accepts a literal end and an optional
+nonzero literal stride. Use a block directly or call `each` or `map` on
+the resulting sequence. Kikyo computes the iteration count at compile
+time and emits a counted loop. Bounds and strides must fit signed or
+unsigned 32-bit integers. The block receives `u32` for nonnegative
+endpoints and `i64` otherwise.
+
+```ruby
+(0..0xffff).map { |i| i >> 12 & 7 }
+0x2000.step(0x3fff, 8) { |address| register(address) }
+```
+
 An instance field can hold an array of translated instances. A statement
 such as `clock.limit = time` calls an explicitly defined public writer when
 one is present. In `result = array[index] = value`, the receiver, index and
