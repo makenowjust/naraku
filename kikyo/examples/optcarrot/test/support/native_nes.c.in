@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
   if (argc != 2) return 1;
   FILE *file = fopen(argv[1], "rb");
   if (!file) return 1;
-  uint8_t image[16 + 8 * 16384 + 4 * 8192];
+  static uint8_t image[OC_MAX_IMAGE_SIZE];
   size_t size = fread(image, 1, sizeof image, file);
   fclose(file);
   void *state = calloc(1, oc_state_size());
@@ -105,7 +105,15 @@ int main(int argc, char **argv) {
       }
       putchar('A');
     } else if (op == 'W') {
-      oc_cpu_store(ctx, &ctx->arenas[0], cpu, 0x8000, getchar());
+      int count = getchar();
+      oc_arena_mark_t before = oc_arena_mark(&ctx->arenas[0]);
+      for (int i = 0; i < count; ++i) {
+        uint32_t addr = getchar();
+        addr |= (uint32_t)getchar() << 8;
+        oc_cpu_store(ctx, &ctx->arenas[0], cpu, addr, getchar());
+      }
+      if (before != oc_arena_mark(&ctx->arenas[0])) return 1;
+      for (int i = 0; i < 4; ++i) putchar(nes->ppu->nmt_ref.items[i] == nes->ppu->nmt_mem.items[1]);
       for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
       fwrite(nes->ppu->chr_mem->items, 1, nes->ppu->chr_mem->len, stdout);
     } else if (op == 'S') {

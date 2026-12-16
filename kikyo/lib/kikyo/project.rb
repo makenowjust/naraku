@@ -11,11 +11,12 @@ module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
     attr_reader :hosts, :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :overlays,
-                :only_signatures, :allow_recursion, :expansions, :method_sets
+                :only_signatures, :allow_recursion, :expansions, :method_sets, :arenas
 
     def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
                    hosts: [], signatures: [], overlays: [], only_signatures: false, allow_recursion: false,
                    description: nil, guard: nil, import_headers: true, clang: ENV.fetch('CLANG', 'clang'))
+      @arenas = {}
       @hosts = hosts
       @signatures = signatures
       @overlays = overlays
@@ -81,6 +82,11 @@ module Kikyo
       raise ArgumentError, 'expected nonnegative array offsets' unless offsets.values.all? { it.is_a?(Integer) && it >= 0 }
 
       method_sets[name] = MethodSources.new(from, call, argument, offsets, extra)
+    end
+
+    # The host owns the lifetime of storage returned by the selector.
+    def bind_arena(method, selector)
+      @arenas[method] = Names.identifier(selector)
     end
 
     def expand_eval(owner, from:, arguments: {}, constants: {}, calls: [])

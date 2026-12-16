@@ -17,6 +17,8 @@ module Kikyo
         elem = type.elem
         items = if elem.is_a?(Types::Array)
                   values.map.with_index { |row, i| table_array(out, elem, row, "#{name}_#{i}", seen) }
+                elsif elem.is_a?(Types::Enum)
+                  values.map { elem.constant(it) }
                 else
                   values
                 end

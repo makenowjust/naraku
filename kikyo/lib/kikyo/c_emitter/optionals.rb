@@ -25,6 +25,11 @@ module Kikyo
       def unwrap(ir)
         inner = value(ir.value)
         optional = ir.value.type
+        if ir.is_a?(IR::CheckedUnwrap)
+          @out.line("if (#{presence_test(inner, optional, false).flat}) {")
+          @out.indented { throw_statement(text(runtime.errors.internal)) }
+          @out.line('}')
+        end
         if optional.boxed? then text("#{operand(inner, PRIMARY)}.value")
         elsif optional.widened? then text("(#{optional.inner.c})#{operand(inner, UNARY)}", UNARY)
         else inner

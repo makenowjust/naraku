@@ -64,6 +64,23 @@ module Kikyo
       functions = []
       @pending_methods.each { functions.concat(check(it)) }
       functions.concat(@dispatchers.values)
+      @project.arenas.each do |name, selector|
+        function = functions.find { it.decl.to_s == name }
+        raise ArgumentError, "unknown method #{name}" unless function
+
+        method = function.decl
+        unless method.instance? && method.params.empty? && method.return_type == Types::VOID && !method.no_arena && !method.arena_boundary
+          raise ArgumentError, "a bound arena requires a zero-argument void instance method: #{name}"
+        end
+
+        IR.walk(function.body) do |ir|
+          if ir.is_a?(IR::Call) || ir.is_a?(IR::CCall) || (ir.is_a?(IR::NewInstance) && ir.init) || ir.is_a?(IR::CArrayField)
+            raise ArgumentError, "a bound arena requires a leaf method: #{name}"
+          end
+        end
+        method.arena_selector = selector
+        method.fallible = true
+      end
       CallGraph.mark(functions, allow_recursion: @project.allow_recursion)
       no_arena_methods(functions)
       functions.each do |function|

@@ -51,6 +51,8 @@ module Kikyo
 
       def coerce(ir, type, node)
         from = ir.type
+        return IR::CheckedUnwrap.new(ir, node) if ir.is_a?(IR::FieldRef) && type.is_a?(Types::Enum) && from.is_a?(Types::Optional) && type == from.inner
+
         if type.is_a?(Types::Int)
           return int_literal(ir.value, type, node) if from.is_a?(Types::Literal)
           raise error(node, "#{from} for #{type}") unless from.is_a?(Types::Int)

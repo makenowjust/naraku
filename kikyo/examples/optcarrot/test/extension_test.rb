@@ -138,7 +138,7 @@ class ExtensionTest < OptcarrotTest
   end
 
   def test_bank_switching
-    [[2, 8, 0, Optcarrot::Native::UxROM], [3, 2, 4, Optcarrot::Native::CNROM]].each do |id, prg, chr, klass|
+    [[1, 8, 4, Optcarrot::Native::MMC1], [2, 8, 0, Optcarrot::Native::UxROM], [3, 2, 4, Optcarrot::Native::CNROM]].each do |id, prg, chr, klass|
       Tempfile.create(['mapper', '.nes']) do |file|
         header = "NES\x1a".b + [prg, chr, id << 4].pack('CCC')
         data = Random.new(id).bytes((prg * 16_384) + (chr * 8192))
@@ -149,9 +149,18 @@ class ExtensionTest < OptcarrotTest
         assert_instance_of klass, nes.rom
         NativeNES.open(file.path) do |native|
           [0, 1, 2, 3, 4, 5, 6, 7, 255].each do |bank|
-            upstream.cpu.store(0x8000, bank)
+            writes = if id == 1
+                       [[0x8000, 0x1c | (bank & 3)], [0xa000, bank & 7], [0xc000, 6], [0xe000, bank & 7]].flat_map do |addr, value|
+                         Array.new(5) { |bit| [addr, value[bit]] }
+                       end
+                     else
+                       [[0x8000, bank]]
+                     end
+            writes.each { |addr, value| upstream.cpu.store(addr, value) }
             expected = (0x8000..0xffff).map { upstream.cpu.fetch(it) }.pack('C*')
-            assert_equal [expected, upstream.ppu.instance_variable_get(:@chr_mem).pack('C*')], native.select_bank(bank)
+            ppu = upstream.ppu
+            refs = ppu.instance_variable_get(:@nmt_ref).map { it.equal?(ppu.instance_variable_get(:@nmt_mem)[1]) ? 1 : 0 }
+            assert_equal [refs, expected, ppu.instance_variable_get(:@chr_mem).pack('C*')], native.bank_mapping(writes)
           end
         end
       ensure

@@ -23,7 +23,7 @@ module Kikyo
                       else
                         [argument]
                       end
-            choices.reject { it.is_a?(Prism::NilNode) }.map { binding_target(ns, it, spec.offsets) }
+            choices.grep_v(Prism::NilNode).map { binding_target(ns, it, spec.offsets) }
           end
         end
         targets.concat(spec.extra.map { Types::MethodTarget.key(it) }).uniq

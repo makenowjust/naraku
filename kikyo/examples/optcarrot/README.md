@@ -56,12 +56,13 @@ reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
 share native state. There is no Ruby VM, extension, Host API or mapper callback.
 
 Use trusted NTSC iNES images. Both builds translate the upstream
-`ROM`, `UxROM` and `CNROM` classes. Their reset methods install the
+`ROM`, `MMC1`, `UxROM` and `CNROM` classes. Their reset methods install the
 appropriate CPU handlers. Bank selection runs entirely in generated C.
 
 | Mapper | PRG banks (16 KiB) | CHR banks (8 KiB) |
 | --- | --- | --- |
 | NROM (0) | 1–2 | 0–1 |
+| MMC1 (1) | 2–32 | 0–16 |
 | UxROM (2) | 1–8 | 0–1 |
 | CNROM (3) | 1–2 | 0–4 |
 
@@ -284,8 +285,7 @@ generated static data and process overhead.
 
 The NES test checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per
-frame in both C and Ruby. With horizontal mirroring the initial lookup
-tables remain allocated until the next load or disposal.
+frame in both C and Ruby. Changing mirroring replaces the PPU lookup tables in their own arena.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes handlers that can re-enter the APU, so this project

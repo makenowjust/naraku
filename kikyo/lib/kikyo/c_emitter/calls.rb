@@ -45,7 +45,10 @@ module Kikyo
         when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text(ctx), arena_for(ir), value(ir.array)])
         when IR::Concat then Call.new(array_fn(ir.type, :concat), [text(ctx), arena_for(ir), value(ir.left), value(ir.right)])
         when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text(ctx), arena_for(ir), value(ir.array)])
-        when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text(ctx), arena_for(ir), value(ir.array)])
+        when IR::Flatten
+          args = [text(ctx), arena_for(ir), value(ir.array)]
+          args << text(ir.width.to_s) if ir.width
+          Call.new(array_fn(ir.array.type, :flatten), args)
         when IR::Slice
           Call.new(array_fn(ir.type, ir.operation), [text(ctx), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
         when IR::CArrayField

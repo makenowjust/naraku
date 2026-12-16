@@ -126,6 +126,10 @@ module Kikyo
 
           type.types.each_with_index { |elem, i| validate_table(file, node, value[i], elem) }
           value.freeze
+        when Types::Enum
+          return if type.symbols.include?(value)
+
+          raise Error.at(file.path, node, "constant table element #{value} is out of #{type}")
         when Types::Int
           return if value.is_a?(Integer) && type.range.cover?(value)
 

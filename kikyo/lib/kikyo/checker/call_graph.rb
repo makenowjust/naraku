@@ -39,7 +39,7 @@ module Kikyo
               end
               method.c_errors = true if ir.function.error? && !rescued_c_calls.key?(ir)
             when IR::Element then raises(method) if ir.which == :required
-            when IR::RaisePattern, IR::RaiseInternal then raises(method)
+            when IR::CheckedUnwrap, IR::RaisePattern, IR::RaiseInternal then raises(method)
             when IR::RaiseException
               raises(method)
               method.exceptions |= [ir.exception]
@@ -59,7 +59,7 @@ module Kikyo
         end
         no_recursion(calls) unless allow_recursion
         propagate_arenas(calls)
-        propagate(calls, :requires_escape_analysis) { true } if allow_recursion
+        propagate(calls, :requires_escape_analysis) { !it.callee.arena_selector } if allow_recursion
         propagate(calls, :c_errors) { true }
         propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
         propagate_exceptions(calls, rescued)

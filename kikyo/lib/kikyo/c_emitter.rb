@@ -137,6 +137,7 @@ module Kikyo
         out.line("#{runtime.errors.type} err;") if body.any? { it.match?(/\berr (?:=|!=) /) }
         # A function that may fail only by raising may not use them.
         out.line("(void)#{ctx};") if (method.fallible || method.throws) && body.none? { it.match?(/\b#{ctx}\b/) }
+        out.line("arena = #{method.arena_selector}(#{ctx});") if method.arena_selector
         scratch = body.any? { it.match?(/\bscratch\b/) }
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
         out.line("#{runtime.arena}_t* scratch = #{runtime.context}_scratch(#{ctx}, arena);") if scratch

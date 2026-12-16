@@ -56,7 +56,7 @@ class StandaloneTest < OptcarrotTest
   def test_rejects_unsupported_or_truncated_rom
     Tempfile.create('cart') do |file|
       image = File.binread(ROM)
-      [image[0, 15], image[0...-1], image.dup.tap { it.setbyte(6, 0x10) }].each do |bytes|
+      [image[0, 15], image[0...-1], image.dup.tap { it.setbyte(6, 0x50) }].each do |bytes|
         File.binwrite(file.path, bytes)
         _, status = Open3.capture2e(RUNNER, '--benchmark', file.path)
         assert_equal 1, status.exitstatus

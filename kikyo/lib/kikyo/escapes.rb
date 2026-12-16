@@ -76,6 +76,8 @@ module Kikyo
         queue.concat(links.fetch(decl, []))
       end
       seen.each_key do |decl|
+        next if decl.arena_selector
+
         function = by_decl.fetch(decl)
         # Void callers may enter recursion on self or a persistent field
         # with scalar arguments. Calls outside this graph have full summaries.
@@ -84,8 +86,10 @@ module Kikyo
           sequence = false if ir.is_a?(IR::NewInstance) && seen[ir.init]
           next unless ir.is_a?(IR::Call) && seen[ir.callee]
 
-          sequence &&= (ir.receiver.nil? || ir.receiver.is_a?(IR::FieldRef)) &&
-                       ir.args.none? { Types.arena?(it.type) } && !Types.arena?(ir.type)
+          receiver = ir.receiver
+          receiver = receiver.value if receiver.is_a?(IR::Variant)
+          sequence &&= (receiver.nil? || receiver.is_a?(IR::FieldRef) || (receiver.is_a?(IR::LocalRef) && function.params.include?(receiver.local))) &&
+                       ir.args.none? { Types.arena?(it.type) && !it.is_a?(IR::FieldRef) } && !Types.arena?(ir.type)
         end
         analyses.fetch(decl).use_persistent_arena! if decl.fallible
         unsupported = (decl.requires_escape_analysis && !sequence) || decl.arena_boundary

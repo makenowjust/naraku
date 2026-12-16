@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   void* state = calloc(1, oc_state_size());
-  uint8_t image[16 + 8 * 16384 + 4 * 8192];
+  static uint8_t image[OC_MAX_IMAGE_SIZE];
   size_t length = fread(image, 1, sizeof image, file);
   oc_nes_t* nes = state ? oc_load(state, image, length) : NULL;
   fclose(file);

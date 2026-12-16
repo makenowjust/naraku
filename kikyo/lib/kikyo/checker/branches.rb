@@ -131,7 +131,7 @@ module Kikyo
         return class_arms(node, subject) { yield it } if union_of(subject.type)
 
         arm_type = subject.type
-        arm_type = arm_type.inner if arm_type.is_a?(Types::Optional) && arm_type.widened?
+        arm_type = arm_type.inner if arm_type.is_a?(Types::Optional) && (arm_type.widened? || arm_type.inner.is_a?(Types::Enum))
         unless arm_type.is_a?(Types::Enum) || arm_type.is_a?(Types::Int)
           raise error(node, "a case of the subset is of an enum, an integer or a union: #{subject.type}")
         end

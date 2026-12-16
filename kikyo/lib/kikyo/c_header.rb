@@ -129,6 +129,7 @@ module Kikyo
     end
 
     def prototypes(out)
+      @project.arenas.values.uniq.each { out.line("#{runtime.arena}_t* #{it}(#{runtime.context}_t*);") }
       (@program.external_methods + @functions.map(&:decl)).reject(&:private).each do |method|
         out.line
         out.doc(method.doc)

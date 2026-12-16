@@ -3,6 +3,7 @@
 typedef struct {
   oc_nes_t nes;
   oc_context_t context;
+  oc_arena_t lut;
   oc_config_t config;
   oc_input_t input;
   oc_video_t video;
@@ -16,7 +17,17 @@ _Static_assert(offsetof(oc_state_t, nes) == 0, "TypedData points to the embedded
 size_t oc_state_size(void) { return sizeof(oc_state_t); }
 
 void oc_dispose(void *storage) {
-  if (storage) oc_context_free(&((oc_state_t *)storage)->context);
+  if (!storage) return;
+  oc_state_t *s = storage;
+  oc_arena_release(&s->lut, 0);
+  oc_context_free(&s->context);
+}
+
+// setup_lut replaces all three tables. No other PPU fields retain their rows.
+oc_arena_t *oc_lut_arena(oc_context_t *ctx) {
+  oc_state_t *s = (oc_state_t *)((char *)ctx - offsetof(oc_state_t, context));
+  oc_arena_release(&s->lut, 0);
+  return &s->lut;
 }
 
 typedef struct {

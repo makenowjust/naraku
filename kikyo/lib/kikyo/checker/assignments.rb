@@ -52,7 +52,11 @@ module Kikyo
           if tail.is_a?(Prism::NilNode)
             return [] if nil_initializer?(node)
 
-            node = node.copy(value: tail) if node.value != tail && nil_initializer?(node.value)
+            if node.value != tail
+              return statement(node.value) + statement(node.copy(value: tail)) unless nil_initializer?(node.value)
+
+              node = node.copy(value: tail)
+            end
           end
         end
 
@@ -177,7 +181,7 @@ module Kikyo
       def index_target(receiver_node, args, node)
         raise error(node, 'an index of the subset is one value') unless args.size == 1
 
-        receiver = expression(receiver_node)
+        receiver = checked_array(expression(receiver_node), node)
         case receiver.type
         when Types::Array then IR::ElementTarget.new(mutable(receiver, :[]=, node), value(args[0], Types::USIZE), node)
         when Types::Tuple

@@ -119,6 +119,9 @@ module Kikyo
         right = comparison_literal(right, left, node)
         lt = left.type
         rt = right.type
+        return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && lt.is_a?(Types::Optional) && lt.inner == rt && rt.is_a?(Types::Enum)
+        return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && rt.is_a?(Types::Optional) && rt.inner == lt && lt.is_a?(Types::Enum)
+
         if lt.is_a?(Types::Int) || rt.is_a?(Types::Int)
           raise error(node, "#{op} of #{lt} and #{rt}") unless [lt, rt].all?(Types::Int)
 

@@ -25,6 +25,18 @@ module Kikyo
       end
 
       def collection_call(node, name, args, expected)
+        if name == :to_a && args.empty? && node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :each_slice
+          each = node.receiver
+          flat = each.receiver
+          width = each.arguments&.arguments
+          if !each.block && width&.one? && width.first.is_a?(Prism::IntegerNode) && width.first.value.positive? &&
+             flat.is_a?(Prism::CallNode) && flat.name == :flatten && flat.receiver && !flat.arguments && !flat.block
+            array = expression(flat.receiver)
+            if array.type.is_a?(Types::Array) && array.type.elem.is_a?(Types::Array) && array.type.elem.elem.is_a?(Types::Int)
+              return IR::Flatten.new(array, Types.thawed(array.type), node, width.first.value)
+            end
+          end
+        end
         if name == :* && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one? && args.one?
           item = node.receiver.elements.first
           if expected.is_a?(Types::Lookup) && expected.handler_table? && item.is_a?(Prism::NilNode)
@@ -83,6 +95,7 @@ module Kikyo
           return IR::Element.new(receiver, value(args.first, receiver.const.key), :index, node)
         end
 
+        receiver = checked_array(receiver, node) if name == :[]
         host = host_call(receiver, node)
         return host if host
         return negate(receiver, node) if name == :-@
@@ -243,7 +256,12 @@ module Kikyo
       end
 
       # The type that a symbol operand, or an array literal, takes from the other operand.
-      def operand_type(other) = other.type.is_a?(Types::Enum) || other.type.is_a?(Types::Array) ? other.type : nil
+      def operand_type(other)
+        type = other.type
+        return type.inner if type.is_a?(Types::Optional) && type.inner.is_a?(Types::Enum)
+
+        type if type.is_a?(Types::Enum) || type.is_a?(Types::Array)
+      end
 
       def coerce_int(ir, node)
         ir.type.is_a?(Types::Literal) ? int_literal(ir.value, Types::I64, node) : ir
@@ -355,6 +373,14 @@ module Kikyo
         coerce(written, type, index)
       end
 
+      def checked_array(receiver, node)
+        if receiver.is_a?(IR::FieldRef) && receiver.type.is_a?(Types::Optional) && receiver.type.inner.is_a?(Types::Array)
+          return IR::CheckedUnwrap.new(receiver, node)
+        end
+
+        receiver
+      end
+
       def array_call(array, name, args, node)
         elem = array.type.elem
         case name
@@ -398,7 +424,7 @@ module Kikyo
             raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
           end
 
-          IR::Flatten.new(array, Types::Array.new(elem.types[0]), node)
+          IR::Flatten.new(array, Types::Array.new(elem.types[0]), node, nil)
         when :bsearch_index
           raise error(node, 'bsearch_index gives nil if no element is found (nil is out of the subset): ' \
                             'write array.bsearch_index { ... } || default')

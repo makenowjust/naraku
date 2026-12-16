@@ -154,7 +154,35 @@ module Kikyo
         out.line('}')
       end
 
+      def regroup_arrays(out, type)
+        params = [text(context_param), text(arena_param), text("const #{c_type(type)}* array"), text('size_t width')]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :flatten), params), ' {')
+        out.indented do
+          call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
+          out.line("#{c_type(type.elem)}* row = NULL;")
+          out.line('for (size_t i = 0; i < array->len; i++) {')
+          out.indented do
+            out.line('for (size_t j = 0; j < array->items[i]->len; j++) {')
+            out.indented do
+              out.line('if (!row || row->len == width) {')
+              out.indented do
+                call_line(out, 'row = ', array_fn(type.elem, :new), %W[#{ctx} arena])
+                call_line(out, '', array_fn(type, :push), %W[#{ctx} arena result row])
+              end
+              out.line('}')
+              call_line(out, '', array_fn(type.elem, :push), [ctx, 'arena', 'row', 'array->items[i]->items[j]'])
+            end
+            out.line('}')
+          end
+          out.line('}')
+          out.line('return result;')
+        end
+        out.line('}')
+      end
+
       def array_flatten(out, type)
+        return regroup_arrays(out, type) if type.elem.is_a?(Types::Array)
+
         flat = Types::Array.new(type.elem.types[0])
         out.line
         out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])

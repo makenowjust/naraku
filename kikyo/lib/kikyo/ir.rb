@@ -187,7 +187,7 @@ module Kikyo
       def range = type.range
     end
     Pop = Builtin.define(:array)
-    Flatten = Data.define(:array, :type, :node)
+    Flatten = Data.define(:array, :type, :node, :width)
     # `array.map { ... }`: `body` runs for each item of `array`, and `value` is the item of the result.
     MapArray = Data.define(:array, :params, :body, :value, :type, :node)
     # `Array.new(size) { |index| ... }`.
@@ -206,6 +206,7 @@ module Kikyo
       def type = value.type.inner
       def range = type.min..(type.max - 1)
     end
+    class CheckedUnwrap < Unwrap; end
     Narrowed = Data.define(:value, :records, :node) do
       def type = value.type
     end

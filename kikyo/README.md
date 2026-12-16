@@ -121,6 +121,14 @@ no arena references. Arena boundaries and borrowed C arrays remain
 unsupported on these paths. Independent entry points can allocate even
 if they share a leaf with a cycle.
 
+A host may bind a separate arena to a parameterless void instance
+method that makes no calls, for example
+`project.bind_arena('Optcarrot::PPU#setup_lut', 'oc_lut_arena')`.
+The selector receives the runtime context and returns an arena pointer.
+The host must keep that arena alive until all references to the allocated
+objects have expired. The Optcarrot PPU replaces all three lookup tables
+together and keeps no other references to their rows.
+
 With `only_signatures: true`, Kikyo visits the namespaces
 selected by RBS and translates only listed methods and constants. Unlisted
 Ruby code stays on the host. A call from translated code still needs a typed

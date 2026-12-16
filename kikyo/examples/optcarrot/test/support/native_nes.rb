@@ -86,9 +86,9 @@ class NativeNES
     [@io.read(65_536 * 2), @io.read(32_768 * 3 * 2)]
   end
 
-  def select_bank(value)
-    @io.write('W', value.chr)
-    [@io.read(32_768), @io.read(8192)]
+  def bank_mapping(writes)
+    @io.write('W', writes.size.chr, writes.map { it.pack('vC') }.join)
+    [@io.read(4).bytes, @io.read(32_768), @io.read(8192)]
   end
 
   def chr_memory
