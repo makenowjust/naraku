@@ -70,6 +70,55 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
+    @a12_monitor: bool
+    @bg_show: bool
+    @bg_show_edge: bool
+    @sp_show: bool
+    @sp_show_edge: bool
+    @sp_active: bool
+    @sp_enabled: bool
+    @sp_visible: bool
+    @bg_enabled: bool
+    @scroll_latch: u32
+    @scroll_xfine: u32
+    @scroll_addr_0_4: u32
+    @scroll_addr_5_14: u32
+    @name_io_addr: u32
+    @io_addr: u32
+    @io_pattern: u32
+    @bg_pattern: u32
+    @bg_pattern_base_15: u32
+    @chr_mem: Host::value_t
+    @bg_pixels: Host::value_t
+    @name_lut: Host::value_t
+    @attr_lut: Host::value_t
+    @bg_pattern_lut: Host::value_t
+    @bg_pattern_lut_fetched: Host::value_t
+
+    def batch_render_eight_pixels: () -> void
+    def update_enabled_flags: () -> void
+    def update_enabled_flags_edge: () -> void
+    def open_name: () -> void
+    def open_pattern: (u32 exp) -> void
+    def fetch_attr: () -> void
+    def scroll_clock_x: () -> void
+    def scroll_clock_y: () -> void
+    def scroll_reset_x: () -> void
+
+    %a{kikyo:replace}
+    def update_address_line: () -> void
+    %a{kikyo:replace}
+    def fetch_name: () -> void
+    %a{kikyo:replace}
+    def open_attr: () -> void
+    %a{kikyo:replace}
+    def fetch_bg_pattern_0: () -> void
+    %a{kikyo:replace}
+    def fetch_bg_pattern_1: () -> void
+    %a{kikyo:replace}
+    def preload_tiles: () -> void
+    %a{kikyo:replace}
+    def load_tiles: () -> void
 
     %a{kikyo:replace}
     def evaluate_sprites_even: () -> void
@@ -88,7 +137,6 @@ module Optcarrot
     def evaluate_sprites_odd_phase_7: () -> void
     def evaluate_sprites_odd_phase_8: () -> void
     def evaluate_sprites_odd_phase_9: () -> void
-
 
     %a{kikyo:replace}
     %a{kikyo:cext}
