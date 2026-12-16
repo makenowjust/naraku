@@ -3,13 +3,6 @@
 # Adapted from Optcarrot::APU and its Mixer (see ../../LICENSE.md).
 module Optcarrot
   class APU
-    class Oscillator
-      def clock_envelope
-        @envelope.clock if @envelope # rubocop:disable Style/SafeNavigation -- Kikyo does not support safe navigation.
-        @active = active?
-      end
-    end
-
     class Pulse
       def poke_0(_addr, data)
         super

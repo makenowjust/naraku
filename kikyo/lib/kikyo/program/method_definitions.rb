@@ -5,7 +5,7 @@ module Kikyo
     module MethodDefinitions
       private
 
-      def read_method(ns, signature, state)
+      def read_method(ns, signature, state, owner: ns)
         file = signature.file
         node = signature.node
         directives = signature.directives
@@ -44,7 +44,7 @@ module Kikyo
           params = typed.map { |param, type| [param, resolve_type(type, ns, type_file, line)] }
           return_type = resolve_type(method_type.type.return_type, ns, type_file, line)
           return_type = Types::VOID if kind == :instance && name == :initialize
-          ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
+          ns.methods[name] = MethodDecl.new(name:, namespace: ns, owner:, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
             decl.source_path = signature.source_path
             decl.cext = directives.key?('cext')

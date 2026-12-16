@@ -27,6 +27,12 @@ module Kikyo
         end
       end
 
+      def unmatched_instances
+        @entries.filter_map do |key, entry|
+          [key.first, key.last] if key.is_a?(Array) && key[1] == :instance && @unused.key?(entry)
+        end
+      end
+
       def check!
         if (entry = @unused.each_key.first)
           raise Error.new(entry.file.path, entry.line, "no Ruby definition for #{entry.decl.name}")
@@ -61,13 +67,17 @@ module Kikyo
             file, node = replacement
           end
         end
+        bind_locals(entry, node, ns) if entry && !entry.locals.empty?
         type = declaration_type(file, node, annotations, entry) unless flags.key?('skip')
         Signature.new(source_path, file, node, doc, flags, type, entry&.file || file, entry&.line || node.location.start_line)
       end
 
-      def local_type(file, node)
+      def local_type(file, node, ns)
         inline = file.trailing_type(node)
-        external = @locals[node]
+        if (types = @locals[node])
+          ns = ns.superclass while ns && !types.key?(ns)
+          external = types[ns]
+        end
         duplicate_type(file, node) if inline && external
         external || (inline && [inline, file, node.location.start_line])
       end
@@ -84,7 +94,6 @@ module Kikyo
           return inline_method_type(file, node, annotations) unless entry
 
           duplicate_type(file, node) unless annotations.empty? && !file.trailing_type(node)
-          bind_locals(entry, node) unless entry.locals.empty?
           entry.decl.overloads.first.method_type
         when Prism::ConstantWriteNode
           if entry && !entry.decl.is_a?(RBS::AST::Declarations::Constant)
@@ -219,7 +228,7 @@ module Kikyo
         Entry.new(file, decl, flags, locals)
       end
 
-      def bind_locals(entry, node)
+      def bind_locals(entry, node, ns)
         names = node.locals.dup
         writes = {}
         visit = lambda do |child|
@@ -234,7 +243,7 @@ module Kikyo
           raise Error.new(entry.file.path, entry.line, "unknown local #{name}") unless writes[name]
           raise Error.new(entry.file.path, entry.line, "ambiguous local #{name}") if names.count(name) > 1
 
-          @locals[writes[name]] = type
+          (@locals[writes[name]] ||= {})[ns] = type
         end
       end
 

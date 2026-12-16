@@ -67,7 +67,10 @@ module Kikyo
       @c_modules = []
       @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
+      @untyped_methods = {}
       @files.each { read_file(it) }
+      read_inherited_signatures
+      @untyped_methods = nil
       @signature_store.check!
       headers = project.headers(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
       @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
@@ -129,7 +132,11 @@ module Kikyo
     end
 
     def read_statement(file, ns, node, state)
-      signature = @signature_store.signature(file, ns, node) or return
+      signature = @signature_store.signature(file, ns, node)
+      unless signature
+        @untyped_methods[[ns, node.name]] = [file, node, state.dup] if ns.class? && node.is_a?(Prism::DefNode) && !node.receiver
+        return
+      end
       case node
       when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, signature.doc, signature.directives)
       when Prism::ConstantWriteNode then read_constant(file, ns, node, signature)

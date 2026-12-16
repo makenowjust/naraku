@@ -20,6 +20,24 @@ module Kikyo
         :class
       end
 
+      # A selected subclass may be the first receiver with a signature for
+      # a Ruby method. Keep constant lookup and super at its defining class.
+      def read_inherited_signatures
+        @signature_store.unmatched_instances.each do |class_name, name|
+          ns = @namespaces[class_name]
+          owner = ns&.superclass
+          while owner && !owner.methods.key?(name)
+            if (body = @untyped_methods[[owner, name]])
+              file, node, state = body
+              signature = @signature_store.signature(file, ns, node)
+              read_method(ns, signature, state, owner:)
+              break
+            end
+            owner = owner.superclass
+          end
+        end
+      end
+
       def inherit_members
         done = {}
         visit = lambda do |ns|

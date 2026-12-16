@@ -486,8 +486,6 @@ module Optcarrot
       @length_counter: LengthCounter
       def enable: (bool enabled) -> void
       def status: () -> bool
-      %a{kikyo:replace}
-      def clock_envelope: () -> void
       @apu: APU
       @envelope: nil
       @wave_length: nil
@@ -498,6 +496,7 @@ module Optcarrot
     end
 
     class Pulse < Oscillator
+      def clock_envelope: () -> void
       %a{kikyo:replace}
       def poke_0: (u32, u32) -> void
       def poke_1: (u32, u32) -> void
@@ -546,6 +545,7 @@ module Optcarrot
     end
 
     class Noise < Oscillator
+      def clock_envelope: () -> void
       LUT: Array[u32]
       %a{kikyo:replace}
       def poke_2: (u32, u32) -> void

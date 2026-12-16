@@ -119,6 +119,50 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/division by zero/, error.message)
   end
 
+  def test_subclass_only_signatures
+    rb = <<~RUBY
+      class Base
+        N = 1
+        def read
+          x = @value
+          x + N
+        end
+      end
+      class Small < Base
+        N = 2
+      end
+      class Large < Base
+      end
+      class Other < Base
+      end
+    RUBY
+    sig = <<~RBS
+      class Base
+        N: u32
+      end
+      class Small < Base
+        N: u32
+        @value: u32
+        %a{kikyo:local x u32}
+        def read: () -> u32
+      end
+      class Large < Base
+        @value: u64
+        %a{kikyo:local x u64}
+        def read: () -> u64
+      end
+      class Other < Base
+      end
+    RBS
+    c = compile(rb, sig, only: true).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 't_small_read'
+    assert_includes c, 't_large_read'
+    assert_includes c, 'T_BASE_N'
+    refute_includes c, 'T_SMALL_N'
+    refute_includes c, 't_base_read'
+    refute_includes c, 't_other_read'
+  end
+
   def test_inherited_method_and_nested_super
     rb = <<~RUBY
       class Root
