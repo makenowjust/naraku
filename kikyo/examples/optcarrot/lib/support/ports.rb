@@ -3,49 +3,10 @@
 # NROM register access, adapted from Optcarrot::PPU (see ../../LICENSE.md).
 module Optcarrot
   class PPU
-    #: (u32 addr) -> u32
-    def read_port(addr)
-      return peek_3000(addr) if addr == 0x3000
-
-      port = addr & 7
-      return peek_2002(addr) if port == 2
-
-      return peek_2004(addr) if port == 4
-
-      return peek_2007(addr) if port == 7
-
-      peek_2xxx(addr)
-    end
-
-    #: (u32 port, u32 data) -> void
-    def write_port(port, data)
-      case port
-      when 0 then poke_2000(port, data)
-      when 1 then poke_2001(port, data)
-      when 2 then poke_2xxx(port, data)
-      when 3 then poke_2003(port, data)
-      when 4
-        poke_2004(port, data)
-        @oam_dirty = true
-      when 5 then poke_2005(port, data)
-      when 6 then poke_2006(port, data)
-      when 7
-        update(RP2C02_CC * 4)
-        write_vram(data)
-      end
-    end
-
-    #: (u32 page) -> void
-    def transfer_sprites(page)
-      @oam_dirty = true
-      poke_4014(0x4014, page)
-    end
-
     #: () -> void
     def publish_oam
       buffer = Host.sp_ram(@device)
       256.times { |i| Host.store_byte(buffer, i, @sp_ram[i]) }
-      @oam_dirty = false
     end
 
     #: (u32 index, u32 data) -> void
@@ -53,30 +14,6 @@ module Optcarrot
       color = (data & @coloring) | @emphasis
       @palette_ram[index] = data
       @output_color[index] = @palette[color]
-    end
-
-    #: () -> u32
-    def vram_address
-      address = @scroll_addr_0_4 | @scroll_addr_5_14
-      update_vram_addr
-      address
-    end
-
-    #: (u32 data) -> void
-    def write_vram(data)
-      @io_latch = data
-      addr = vram_address & 0x3fff
-      if addr >= 0x3f00
-        set_color(addr & 31, data)
-        set_color((addr & 31) ^ 16, data) if (addr & 3).zero?
-      elsif addr >= 0x2000
-        bank = (addr >> 10) & 3
-        @nmt_ref[bank][addr & 1023] = data
-        Host.store_byte(Host.at(Host.nmt_ref(@device), bank), addr & 1023, data)
-      elsif Host.chr_mem_writable(@device)
-        @chr_mem[addr] = data
-        Host.store_byte(Host.chr_mem(@device), addr, data)
-      end
     end
   end
 end

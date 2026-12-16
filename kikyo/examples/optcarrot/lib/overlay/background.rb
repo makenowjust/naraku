@@ -16,6 +16,25 @@ module Optcarrot
       restore_ports
     end
 
+    # The native renderer reads the banks directly and needs no lookup cache invalidation.
+    def poke_2007(_addr, data)
+      update(RP2C02_CC * 4)
+      addr = (@scroll_addr_0_4 | @scroll_addr_5_14) & 0x3fff
+      update_vram_addr
+      @io_latch = data
+      if addr >= 0x3f00
+        set_color(addr & 31, data)
+        set_color((addr & 31) ^ 16, data) if addr.nobits?(3)
+      elsif addr >= 0x2000
+        bank = (addr >> 10) & 3
+        @nmt_ref[bank][addr & 1023] = data
+        Host.store_byte(Host.at(Host.nmt_ref(@device), bank), addr & 1023, data)
+      elsif Host.chr_mem_writable(@device)
+        @chr_mem[addr] = data
+        Host.store_byte(Host.chr_mem(@device), addr, data)
+      end
+    end
+
     def update_scroll_address_line
       @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
     end

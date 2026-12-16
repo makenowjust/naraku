@@ -115,7 +115,9 @@ original driver.
 PPU code builders at build time. Prism reads their opcode and clock loops and
 the adapter emits `CPU#run` and `PPU#render`. The `PPU#run` adapter synchronizes
 registers before invoking the native renderer from either the CPU or frame end. Kikyo emits
-C switches for all 256 opcodes and the PPU clock handlers.
+C switches for all 256 opcodes and the PPU clock handlers. The upstream
+PPU builder's `fastpath` groups eight clocks when all eight fit before the
+next synchronization target. It retains the single-clock path otherwise.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
 synchronizes registers at the boundaries of the CPU loop and when a register
@@ -144,8 +146,10 @@ the same cartridge. Writable character RAM and bank-switching mappers use
 the current mapping at each PPU run. The CPU loop shares a snapshot of
 PPU registers and sprite RAM with the original register handlers and
 `CPU#sprite_dma`. It synchronizes the snapshot when the PPU advances.
-[lib/support/ports.rb](lib/support/ports.rb) dispatches port accesses and
-adapts sprite transfers, palette and video memory writes. The original
+[tools/register_map.rb](tools/register_map.rb) records the reads and writes
+installed by `PPU#reset` at build time. It generates dispatch for the mirrored
+window, the exceptional read at `$3000` and sprite DMA at `$4014`.
+[lib/support/ports.rb](lib/support/ports.rb) publishes sprite and palette data. The original
 `setup_frame`, `sync` and `vsync` handle timing, including the first frame and
 blank pixel padding. `peek_2007` reads the same mapped banks as the renderer.
 Snapshots retain aliases between mirrored banks. `update_output_color`
@@ -184,8 +188,8 @@ from upstream constants at build time. The CPU and mixer share one DMC
 during a run so a sample observes the most recent DAC value.
 
 [tools/apu_support.rb](tools/apu_support.rb) generates register transfers.
-It runs the original `APU#reset_mapping` against a recording CPU at build
-time. Each mapped address becomes a direct call to its channel method in
+The same register map generator runs the original `APU#reset_mapping`
+against a recording CPU at build time. Each mapped address becomes a direct call to its channel method in
 a C switch. Unmapped addresses such as `$4009` and `$400d` do nothing.
 The build also imports the triangle waveform from the upstream constant.
 
@@ -216,17 +220,17 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 15 methods by hand, including the adapter for
+The current build replaces 16 methods by hand, including the adapter for
 `PPU#run`. It also generates `CPU#run` with the upstream code builder.
 Count handwritten algorithms in helpers, generators and C adapters as well.
-For example, `write_vram` implements part of `poke_2007` without a
-replacement directive.
+For example, `poke_2007` is now explicitly marked as a replacement
+instead of handling its writes inside the port dispatcher.
 
 | Area | Work to recover from upstream | Likely remaining boundary |
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (8 overrides) and ports | Recover port dispatch and `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| PPU (9 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a packed sprite map, direct name and attribute lookups,

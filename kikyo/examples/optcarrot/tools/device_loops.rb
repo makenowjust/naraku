@@ -85,6 +85,7 @@ class DeviceLoops
     <<~RUBY
       module Optcarrot
         class PPU
+      #{indent(RegisterMap.new.video, 4)}
           #: () -> void
           def render
             line = 0 #: u32
@@ -134,7 +135,8 @@ class DeviceLoops
 
   def translate(klass)
     @klass = klass
-    source = klass::OptimizedCodeBuilder.new(0, []).build
+    options = klass == Optcarrot::PPU ? [:fastpath] : []
+    source = klass::OptimizedCodeBuilder.new(0, options).build
     parsed = Prism.parse(source)
     raise parsed.errors.first.message unless parsed.success?
 

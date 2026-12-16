@@ -110,8 +110,8 @@ Style/TrailingCommaInHashLiteral:
 # Preserve upstream register names and the integer operations Kikyo can lower.
 Naming/VariableNumber:
   Exclude:
-    - kikyo/examples/optcarrot/lib/overlay/apu.rb
-    - kikyo/examples/optcarrot/lib/support/ports.rb
+    - kikyo/examples/optcarrot/lib/overlay/background.rb
+    - kikyo/examples/optcarrot/tools/register_map.rb
     - kikyo/examples/optcarrot/tools/host.rb
 Style/BitwisePredicate:
   Exclude:

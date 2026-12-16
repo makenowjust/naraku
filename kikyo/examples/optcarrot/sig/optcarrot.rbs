@@ -265,6 +265,7 @@ module Optcarrot
     def poke_2000: (u32, u32) -> void
     def poke_2001: (u32, u32) -> void
     @oam_dirty: bool
+    def peek_4014: (u32) -> u32
     def poke_4014: (u32, u32) -> void
     def poke_2004: (u32, u32) -> void
     def peek_2004: (u32) -> u32
@@ -273,6 +274,8 @@ module Optcarrot
     %a{kikyo:local xfine u32}
     def poke_2005: (u32, u32) -> void
     def poke_2006: (u32, u32) -> void
+    %a{kikyo:replace}
+    def poke_2007: (u32, u32) -> void
     def peek_3000: (u32) -> u32
     def peek_2xxx: (u32) -> u32
     def poke_2xxx: (u32, u32) -> void

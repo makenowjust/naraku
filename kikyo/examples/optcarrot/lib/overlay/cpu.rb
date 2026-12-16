@@ -15,7 +15,7 @@ module Optcarrot
       return @ram[addr & 0x7ff] if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
 
-      return @screen.read_port(addr) if @nrom && addr < 0x4000
+      return @screen.read_port(addr) if @nrom && (addr < 0x4000 || addr == 0x4014)
 
       return @pads.peek_401x(addr) if @nrom && (addr & 0xfffffffe) == 0x4016
       return @apu.peek_4015(addr) if @nrom && addr == 0x4015
@@ -33,10 +33,8 @@ module Optcarrot
     def store(addr, value)
       if addr < 0x2000
         @ram[addr & 0x7ff] = value
-      elsif @nrom && addr < 0x4000
-        @screen.write_port(addr & 7, value)
-      elsif @nrom && addr == 0x4014
-        @screen.transfer_sprites(value)
+      elsif @nrom && (addr < 0x4000 || addr == 0x4014)
+        @screen.write_port(addr, value)
       elsif @nrom && addr <= 0x4015
         @apu.write_audio(addr, value)
       elsif @nrom && addr == 0x4017
