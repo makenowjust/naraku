@@ -100,8 +100,6 @@ void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
 // `Naraku::C::MatchState`: an `nk_match_state_t`
 // ----------------------------------------------------------------------------
 
-// `state` is the jump tag from `rb_protect` when the clock or the interrupt
-// check leaves non-locally, which stops the matching.
 typedef struct {
   nk_match_settings_t settings;
   nk_match_limits_t limits;
