@@ -401,6 +401,33 @@ module Optcarrot
     @cpu: CPU
     @dmc_clock: u32
     @frame_irq_clock: u32
+    @envelope: Envelope
+    @length_counter: LengthCounter
+
+    class Envelope
+      @device: Host::value_t
+      @reset: bool
+      @volume_base: u32
+      @volume: u32
+      @output: u32
+      @constant: bool
+      @looping: bool
+      @count: u32
+      def write: (u32 data) -> void
+      def clock: () -> void
+      def update_output: () -> void
+    end
+
+    class LengthCounter
+      @device: Host::value_t
+      @count: u32
+      @enabled: bool
+      LUT: Array[u32]
+      def clock: () -> bool
+      def enable: (bool enabled) -> bool
+      def write: (u32 data, bool frame_counter_delta) -> void
+    end
+
     @dmc: DMC
     %a{kikyo:replace}
     def update: (u32 target) -> void
@@ -437,7 +464,7 @@ module Optcarrot
       @amp: u64
       @step: u32
       @form: Host::value_t
-      @volume: u64
+      @amplitude: u64
       %a{kikyo:replace}
       %a{kikyo:local left u64}
       %a{kikyo:local span u64}
@@ -469,7 +496,7 @@ module Optcarrot
       @freq: u64
       @timer: u64
       @active: bool
-      @volume: u64
+      @amplitude: u64
       @bits: u32
       @tap: u32
       %a{kikyo:replace}

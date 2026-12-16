@@ -12,9 +12,10 @@ static oc_nes_t load_nes(VALUE self) {
     .device = (handle), .pulse_0 = &(oc_apu_pulse_t){0}, .pulse_1 = &(oc_apu_pulse_t){0},         \
     .triangle = &(oc_apu_triangle_t){0}, .noise = &(oc_apu_noise_t){0}, .dmc = &(oc_apu_dmc_t){0} \
   }
-#define load_apu(self)                                                \
-  (oc_apu_t) {                                                        \
-    .device = box(self), .mixer = &MIXER_STATE(host_mixer(box(self))) \
+#define load_apu(self)                                                                                         \
+  (oc_apu_t) {                                                                                                 \
+    .envelope = &(oc_apu_envelope_t){0}, .length_counter = &(oc_apu_length_counter_t){0}, .device = box(self), \
+    .mixer = &MIXER_STATE(host_mixer(box(self)))                                                               \
   }
 
 static oc_cpu_t load_cpu(VALUE self) {

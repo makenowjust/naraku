@@ -5,17 +5,21 @@
 module APUSupport
   CLOCK = %i[active rate freq].freeze
   CHANNELS = {
-    Pulse: [CLOCK + %i[form volume], %i[timer step amp]],
+    Pulse: [CLOCK + %i[form amplitude], %i[timer step amp]],
     Triangle: [CLOCK, %i[timer step amp]],
-    Noise: [CLOCK + %i[volume tap], %i[timer bits]],
+    Noise: [CLOCK + %i[amplitude tap], %i[timer bits]],
     DMC: [[:cur_sample], [:lin_sample]],
+    Envelope: [[], %i[constant looping count reset volume_base volume output]],
+    LengthCounter: [[], %i[enabled count]],
   }.freeze
 
-  def self.accessor(field) = field == :step ? :position : field
+  ACCESSORS = { step: :position, reset: :restart, volume: :level, output: :volume }.freeze
+
+  def self.accessor(field) = ACCESSORS.fetch(field, field)
 
   def self.read(field)
     case field
-    when :volume then 'Host.volume(Host.envelope(device))'
+    when :amplitude then 'Host.volume(Host.envelope(device))'
     when :tap then 'Host.byte(Host.shifter(device), 2) == 1 ? 6 : 1'
     else "Host.#{accessor(field)}(device)"
     end

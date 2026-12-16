@@ -91,7 +91,7 @@ class Host
     field(:out_active, :bool)
     field(:dma_buffered, :bool)
     field(:clk_total, :u64)
-    { forms: 'Pulse::WAVE_FORM', lengths: 'LengthCounter::LUT', noise_periods: 'Noise::LUT',
+    { forms: 'Pulse::WAVE_FORM', noise_periods: 'Noise::LUT',
       short_noise: 'Noise::NEXT_BITS_6', long_noise: 'Noise::NEXT_BITS_1', sequences: 'OSCILLATOR_CLOCKS' }.each do |name, path|
       parts = path.split('::')
       key = parts.pop

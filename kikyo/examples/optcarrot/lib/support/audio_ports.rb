@@ -39,11 +39,9 @@ module Optcarrot
           Host.set_linear_counter_load(channel, data & 127)
           Host.set_linear_counter_start(channel, (data & 128).zero?)
         else
-          env = Host.envelope(channel)
-          Host.set_volume_base(env, data & 15)
-          Host.set_constant(env, (data & 16) != 0)
-          Host.set_looping(env, (data & 32) != 0)
-          apply_volume(env)
+          @envelope.restore(Host.envelope(channel))
+          @envelope.write(data)
+          @envelope.save
           refresh(channel, kind)
           Host.set_form(channel, Host.at(Host.forms, (data >> 6) & 3)) if kind < 2
         end
@@ -54,10 +52,9 @@ module Optcarrot
         return unless port == 3
 
         Host.set_restart(Host.envelope(channel), true) unless kind == 2
-        length = Host.length_counter(channel)
-        if delta || Host.count(length).zero?
-          Host.set_count(length, Host.enabled(length) ? Host.byte(Host.lengths, data >> 3) : 0)
-        end
+        @length_counter.restore(Host.length_counter(channel))
+        @length_counter.write(data >> 3, delta)
+        @length_counter.save
         refresh(channel, kind)
         Host.set_position(channel, 0) if kind < 2
         Host.set_reload(channel, true) if kind == 2
@@ -103,10 +100,9 @@ module Optcarrot
       kind = 0 #: u32
       while kind < 4
         channel = channel_at(kind)
-        length = Host.length_counter(channel)
-        enabled = (data & (1 << kind)) != 0
-        Host.set_enabled(length, enabled)
-        Host.set_count(length, 0) unless enabled
+        @length_counter.restore(Host.length_counter(channel))
+        @length_counter.enable((data & (1 << kind)) != 0)
+        @length_counter.save
         refresh(channel, kind)
         kind += 1
       end

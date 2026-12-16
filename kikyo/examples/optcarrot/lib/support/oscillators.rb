@@ -45,33 +45,16 @@ module Optcarrot
 
     #: (Host::value_t channel) -> void
     def clock_length(channel)
-      length = Host.length_counter(channel)
-      n = Host.count(length)
-      return if n.zero?
-
-      Host.set_count(length, n - 1)
-      Host.set_active(channel, false) if n == 1
-    end
-
-    #: (Host::value_t env) -> void
-    def apply_volume(env)
-      level = Host.constant(env) ? Host.volume_base(env) : Host.level(env)
-      Host.set_volume(env, level * CHANNEL_OUTPUT_MUL)
+      @length_counter.restore(Host.length_counter(channel))
+      Host.set_active(channel, false) if @length_counter.clock
+      @length_counter.save
     end
 
     #: (Host::value_t env) -> void
     def clock_volume(env)
-      if Host.restart(env)
-        Host.set_restart(env, false)
-        Host.set_level(env, 15)
-      elsif Host.count(env) != 0
-        Host.set_count(env, Host.count(env) - 1)
-        return
-      elsif Host.level(env) != 0 || Host.looping(env)
-        Host.set_level(env, (Host.level(env) + 15) & 15)
-      end
-      Host.set_count(env, Host.volume_base(env))
-      apply_volume(env)
+      @envelope.restore(env)
+      @envelope.clock
+      @envelope.save
     end
 
     #: (Host::value_t pulse) -> void
