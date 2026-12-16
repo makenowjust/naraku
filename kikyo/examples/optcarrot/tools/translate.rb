@@ -17,9 +17,9 @@ module OptcarrotExample
     upstream = %w[nes cpu ppu apu pad rom].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees handlers that could call back into the APU.
-    runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'lib/allocator.h.in'))
+    runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'src/allocator.h.in'))
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, only_signatures: upstream,
-                                 include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
+                                 include_dirs: [File.join(ROOT, 'src')], signatures:, allow_recursion: true)
     from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
              'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset }
     project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1,
@@ -34,13 +34,13 @@ module OptcarrotExample
   def self.write_translation(translation, dir)
     File.open(File.join(dir, 'optcarrot.h'), 'w') do |out|
       out.puts translation.header('optcarrot.h')
-      out.puts File.read(File.join(ROOT, 'lib/drivers.h'))
-      out.puts File.read(File.join(ROOT, 'lib/cartridge.h'))
+      out.puts File.read(File.join(ROOT, 'src/drivers.h'))
+      out.puts File.read(File.join(ROOT, 'src/cartridge.h'))
     end
     File.open(File.join(dir, 'optcarrot.c'), 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'optcarrot.h') }
-      out.puts File.read(File.join(ROOT, 'lib/drivers.c'))
-      out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
+      out.puts File.read(File.join(ROOT, 'src/drivers.c'))
+      out.puts File.read(File.join(ROOT, 'src/cartridge.c'))
     end
   end
 end

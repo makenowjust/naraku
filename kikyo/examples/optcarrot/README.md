@@ -26,7 +26,8 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb all
 | --- | --- |
 | [tools](tools) | Shared build paths and translation of upstream Ruby to C |
 | [sig](sig) | External RBS for the emulator and host bindings |
-| [lib](lib) | Cartridge loader, driver interface and Ruby entry point |
+| [lib](lib) | Ruby entry point |
+| [src](src) | Shared C implementation of the cartridge loader, driver interface and allocator |
 | [ext](ext) | CRuby binding settings, build configuration and driver adapter |
 | [standalone](standalone) | C entry point for the headless runner |
 | [test](test) | Differential tests against upstream Ruby |
@@ -69,7 +70,7 @@ upstream.
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
 They produce identical `optcarrot.c` and `optcarrot.h`. The common loader's
-declarations live in [cartridge.h](lib/cartridge.h). The extension build
+declarations live in [cartridge.h](src/cartridge.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
 CPU, PPU, APU and Pads. The generated module implements `initialize`,
@@ -192,7 +193,7 @@ updates and lookups share the same attribute rows.
 
 The RBS signatures mark the driver classes and `ROM.load` with
 `%a{kikyo:extern}`. Kikyo emits the C prototypes. The host defines
-[the layouts](lib/drivers.h) and [the functions](lib/drivers.c).
+[the layouts](src/drivers.h) and [the functions](src/drivers.c).
 Each method receives all its arguments. The fixed configuration getters
 use literal return types and `%a{pure}`, so the generated C code can omit
 the calls and the unreachable Ruby branches. No handwritten Ruby support
@@ -200,7 +201,7 @@ classes or source overlays are needed.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step preserves the upstream call order, frame
-numbering and FPS history. [The driver interface](lib/drivers.h) is
+numbering and FPS history. [The driver interface](src/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
 Standalone machines leave their ports disconnected and time frames in
 `main.c`. The extension attaches C callbacks for the duration of one
@@ -250,7 +251,7 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-[The allocator](lib/allocator.h.in) replaces only the arena implementation
+[The allocator](src/allocator.h.in) replaces only the arena implementation
 in Kikyo's standard runtime. The generated header embeds it in both builds.
 Small allocations share 16 KiB chunks. Larger allocations get their own
 chunks. The last buffer can expand in place, or with `realloc` if it owns
@@ -294,8 +295,8 @@ CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
-[The shared NROM loader](lib/cartridge.c) prepares a configuration,
-driver ports, palette and cartridge. The [C bindings](lib/drivers.c)
+[The shared NROM loader](src/cartridge.c) prepares a configuration,
+driver ports, palette and cartridge. The [C bindings](src/drivers.c)
 return the prepared configuration from `Config.new`, its video, audio and input drivers
 from `Driver.load` and its cartridge from `ROM.load`. This bypasses command-line
 parsing, dynamic driver selection and the Ruby ROM loader. Both targets use

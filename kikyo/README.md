@@ -508,7 +508,7 @@ empty arena and its initial mark. Provide `@a@_mark`, `@a@_release`,
 storage aligned for `@a@_alignment_t` or NULL on failure. Growth must
 preserve the previous bytes and leave the old buffer valid on failure.
 Kikyo checks size arithmetic and turns allocation failures into runtime errors.
-[Optcarrot](examples/optcarrot/lib/allocator.h.in) uses this interface to
+[Optcarrot](examples/optcarrot/src/allocator.h.in) uses this interface to
 share chunks among small objects.
 
 A standalone `Array#clear` on a private field or local can offer its
