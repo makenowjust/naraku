@@ -85,12 +85,13 @@ class OptcarrotTest < Minitest::Test
     ports = [[0x15, 15], [0, 31], [1, 0x89], [2, 80], [3, 8], [4, 30], [5, 0x89], [6, 80], [7, 8],
              [8, 7], [10, 64], [11, 8], [12, 12], [14, 0x84], [15, 8]] + ([[0x17, 0x80]] * 3)
     code = ports.flat_map { |port, data| [0xa9, data, 0x8d, port, 0x40] }
+    code.push(0xad, 0x15, 0x40) # LDA $4015
     cpu.ram[0, code.size] = code
     cpu.instance_variable_set(:@_pc, 0)
     cpu.instance_variable_set(:@clk, 0)
-    cpu.next_frame_clock = ports.size * 6 * Optcarrot::CPU::CLK_1
+    cpu.next_frame_clock = ((ports.size * 6) + 4) * Optcarrot::CPU::CLK_1
     trace ? trace.enable { cpu.run } : cpu.run
-    audio_state(nes.apu)
+    [cpu.instance_variable_get(:@_a), audio_state(nes.apu)]
   ensure
     nes&.dispose
   end
@@ -130,7 +131,8 @@ class OptcarrotTest < Minitest::Test
                 @active @valid_freq @freq @wave_length @sweep_shift @sweep_increase @sweep_count @sweep_rate @sweep_reload
                 @linear_counter @linear_counter_start @linear_counter_load @status
                 @out_shifter @timer @step @amp @bits @lin_sample @acc @prev @next]
-    channels.map do |name|
+    counters = %i[@frame_counter @rate_counter @dmc_clock @frame_irq_clock @frame_divider @frame_irq_repeat]
+    [counters.map { apu.instance_variable_get(it) }] + channels.map do |name|
       channel = apu.instance_variable_get(name)
       state = fields.map { channel.instance_variable_get(it) }
       %i[@length_counter @envelope].each do |field|
@@ -189,6 +191,7 @@ class OptcarrotTest < Minitest::Test
     assert_equal 0x75, dma.last[0x20]
     opcodes = instructions
     clocks = oscillator_clocks
+    assert_equal 15, clocks.first
     samples = channel_samples
     reference = capture
     require_relative 'lib/optcarrot_kikyo'

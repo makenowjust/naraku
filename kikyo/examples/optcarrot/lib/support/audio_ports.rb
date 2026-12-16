@@ -31,7 +31,7 @@ module Optcarrot
 
       channel = channel_at(kind)
       elapsed = @cpu.update
-      delta = Host.frame_counter(@device) != elapsed * Host.fixed_clock(@device)
+      delta = @frame_counter != elapsed * @fixed_clock
       latency = port == 3 || (port.zero? && kind != 2)
       update(latency ? elapsed + 1 : elapsed)
       channel.write_port(port, data, delta)
@@ -120,21 +120,6 @@ module Optcarrot
       @dmc.enable(data[4] != 0)
     end
 
-    #: () -> u32
-    def status
-      elapsed = @cpu.update
-      clock_frame_irq(elapsed) if @frame_irq_clock <= elapsed
-      update(elapsed) if Host.frame_counter(@device) < elapsed * Host.fixed_clock(@device)
-      flags = @cpu.clear_irq(CPU::IRQ_FRAME)
-      kind = 0 #: u32
-      while kind < 4
-        flags |= 1 << kind if channel_at(kind).status
-        kind += 1
-      end
-      flags |= 16 if @dmc.status
-      flags
-    end
-
     #: (u32 data, bool odd) -> void
     def write_sequence(data, odd)
       elapsed = @cpu.update
@@ -145,7 +130,7 @@ module Optcarrot
       clocks = Host.at(Host.sequences, (data >> 7) & 1)
       Host.set_oscillator_clocks(@device, clocks)
       elapsed_first = elapsed + Host.byte(clocks, 0) #: u32
-      Host.set_frame_counter(@device, elapsed_first * Host.fixed_clock(@device))
+      @frame_counter = elapsed_first * @fixed_clock
       Host.set_frame_divider(@device, 0)
       @frame_irq_clock = (data & 0xc0).zero? ? elapsed + (29_830 * CPU::CLK_1) : FOREVER_CLOCK
       @frame_irq_repeat = 0

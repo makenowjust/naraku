@@ -40,6 +40,7 @@ Dir.chdir(build) do
     receivers = %w[nes cpu apu].to_h do |name|
       ["oc_#{name}_t", { reader: "load_#{name}", arity: 1, by_value: true }]
     end
+    receivers.fetch('oc_apu_t')[:writer] = 'oc_apu_save_clock'
     translation.cext_bindings(out, receivers:)
   end
   FileUtils.cp(Dir[File.join(__dir__, 'ext/*')], '.')

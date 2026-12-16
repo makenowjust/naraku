@@ -9,19 +9,17 @@ static oc_nes_t load_nes(VALUE self) {
 // C99 compound literals live until the enclosing wrapper returns.
 #define COUNTER &(oc_apu_length_counter_t){0}
 #define PULSE_STATE &(oc_apu_pulse_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
-#define MIXER_STATE(handle)                                                                     \
-  (oc_apu_mixer_t) {                                                                            \
-    .device = (handle), .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE,                         \
-    .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER},                                \
-    .noise = &(oc_apu_noise_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}, \
-    .dmc = &(oc_apu_dmc_t){0}                                                                   \
+#define MIXER_STATE                                                                                              \
+  (oc_apu_mixer_t) {                                                                                             \
+    .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE, .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER}, \
+    .noise = &(oc_apu_noise_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},                  \
+    .dmc = &(oc_apu_dmc_t){0}                                                                                    \
   }
 
-static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, bool attached) {
-  if (!attached) oc_apu_mixer_restore(mixer);
+static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu) {
   return (oc_apu_t){
     .device = box(self),
-    .attached = attached,
+    .cpu = cpu,
     .mixer = mixer,
     .pulse_0 = mixer->pulse_0,
     .pulse_1 = mixer->pulse_1,
@@ -30,13 +28,19 @@ static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, bool attached) {
     .dmc = mixer->dmc
   };
 }
-#define APU_STATE(self, attached) apu_state((self), &MIXER_STATE(host_mixer(box(self))), attached)
-#define load_apu(self) APU_STATE(self, false)
+#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu)
 
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
   return (oc_cpu_t){.device = device, .clk = host_clk(device), .clk_frame = host_clk_frame(device)};
 }
+
+static oc_apu_t restore_apu(oc_apu_t apu) {
+  *apu.cpu = load_cpu(unbox(host_cpu(apu.device)));
+  oc_apu_restore_clock(&apu);
+  return apu;
+}
+#define load_apu(self) restore_apu(APU_STATE(self, &(oc_cpu_t){0}))
 
 #include "bindings.h"
 
@@ -121,10 +125,8 @@ static VALUE next_frame_clock(VALUE self) {
 
 VALUE cpu_run(VALUE self) {
   oc_cpu_t cpu = load_cpu(self);
-  oc_apu_t apu = APU_STATE(unbox(host_apu(cpu.device)), true);
-  apu.cpu = &cpu;
+  oc_apu_t apu = APU_STATE(unbox(host_apu(cpu.device)), &cpu);
   apu.dmc->cpu = &cpu;
-  apu.dmc->attached = true;
   cpu.apu = &apu;
   cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};
   VALUE pads = rb_ivar_get(self, rb_intern("kikyo_pads"));
@@ -284,8 +286,9 @@ VALUE apu_vsync(VALUE self) {
 }
 
 static VALUE mixer_sample(VALUE self) {
-  oc_apu_mixer_t mixer = MIXER_STATE(box(self));
-  oc_apu_mixer_restore(&mixer);
+  oc_apu_mixer_t mixer = MIXER_STATE;
+  host_value_t device = box(self);
+  oc_apu_mixer_restore(&mixer, &device);
   int32_t sample = oc_apu_mixer_sample(&mixer);
   oc_apu_mixer_save(&mixer);
   return INT2NUM(sample);

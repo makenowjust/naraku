@@ -18,7 +18,7 @@ module Optcarrot
       return @screen.read_port(addr) if @nrom && addr < 0x4000
 
       return @pads.peek_401x(addr) if @nrom && (addr & 0xfffffffe) == 0x4016
-      return @apu.status if @nrom && addr == 0x4015
+      return @apu.peek_4015(addr) if @nrom && addr == 0x4015
       return peek_nop(addr) if @nrom
 
       mapped = Host.at(@fetch_map, addr)

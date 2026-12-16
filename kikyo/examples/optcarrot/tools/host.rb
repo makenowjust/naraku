@@ -104,7 +104,6 @@ class Host
     field(:sweep_increase, :i32)
     define(:reload, [:value], :bool, 'boolean(rb_ivar_get(unbox(x0), rb_intern("@status")) == ID2SYM(rb_intern("reload")))')
     define(:set_reload, %i[value bool], :void, 'rb_ivar_set(unbox(x0), rb_intern("@status"), ID2SYM(x1 ? rb_intern("reload") : rb_intern("counting")))')
-    define(:add_frame_ticks, %i[value u32], :void, 'host_set_frame_counter(x0, host_frame_counter(x0) + (int64_t)x1)')
     field(:pulse_a, ivar: 'pulse_0')
     field(:pulse_b, ivar: 'pulse_1')
     %i[triangle noise dmc].each { field(it) }

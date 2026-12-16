@@ -174,11 +174,15 @@ Each channel shares its native state with the mixer during CPU execution.
 Upstream `clock_oscillators` drives the two pulse sweeps, triangle linear
 counter, envelopes and length counters. Each pulse and the noise channel
 require an envelope, while the triangle inherits the optional field.
+The original `update`, `vsync` and `peek_4015` also run in C. All translated
+callers pass the clock explicitly to `update`. The C extension receiver
+writer saves the APU state once per Ruby call, including when `vsync`
+calls `flush_sound` and `proceed` internally.
 [lib/overlay/apu.rb](lib/overlay/apu.rb) guards the envelope clock and
-adapts the sample loop, buffer flush and vertical synchronization.
+adapts frame sequencing, the sample loop and buffer flush.
 
 [lib/support/audio_ports.rb](lib/support/audio_ports.rb) selects a channel
-for register writes, enable and status. The RBS alias `channel` restricts
+for register writes and enable. Status reads call the channels directly. The RBS alias `channel` restricts
 dispatch to `Pulse`, `Triangle` and `Noise`. The inherited `enable` calls
 the concrete `active?` directly. Pulse and triangle call the original
 `Oscillator#active?` via `super`. Noise inherits that implementation.
