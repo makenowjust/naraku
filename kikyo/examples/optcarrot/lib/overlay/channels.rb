@@ -19,10 +19,10 @@ module Optcarrot
               left -= @freq
             end
             @timer = @freq - left
-            @amp = ((sum * @amplitude) + (@rate / 2)) / @rate
+            @amp = ((sum * @envelope.output) + (@rate / 2)) / @rate
           else
             @timer -= @rate
-            @amp = @amplitude >> Host.byte(@form, @step)
+            @amp = @envelope.output >> Host.byte(@form, @step)
           end
         else
           if @timer < @rate
@@ -75,7 +75,7 @@ module Optcarrot
       def sample
         if @timer >= @rate
           @timer -= @rate
-          return @active && @bits.even? ? @amplitude * 2 : 0
+          return @active && @bits.even? ? @envelope.output * 2 : 0
         end
 
         sum = @bits.even? ? @timer : 0
@@ -94,7 +94,7 @@ module Optcarrot
         @timer = @freq - left
         return 0 unless @active
 
-        ((sum * @amplitude) + (@rate / 2)) / @rate * 2
+        ((sum * @envelope.output) + (@rate / 2)) / @rate * 2
       end
     end
   end

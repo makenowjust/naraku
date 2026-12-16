@@ -3,13 +3,13 @@
 # Memory-mapped APU registers, adapted from Optcarrot (see ../../LICENSE.md).
 module Optcarrot
   class APU
-    #: (u32 kind) -> Host::value_t
+    #: (u32 kind) -> channel
     def channel_at(kind)
-      return Host.pulse_a(@device) if kind.zero?
-      return Host.pulse_b(@device) if kind == 1
-      return Host.triangle(@device) if kind == 2
+      return @pulse_0 if kind.zero?
+      return @pulse_1 if kind == 1
+      return @triangle if kind == 2
 
-      Host.noise(@device)
+      @noise
     end
 
     #: (u32 addr, u32 data) -> void
@@ -34,63 +34,78 @@ module Optcarrot
       delta = Host.frame_counter(@device) != elapsed * Host.fixed_clock(@device)
       latency = port == 3 || (port.zero? && kind != 2)
       update(latency ? elapsed + 1 : elapsed)
-      if port.zero?
-        if kind == 2
-          Host.set_linear_counter_load(channel, data & 127)
-          Host.set_linear_counter_start(channel, (data & 128).zero?)
-        else
-          @envelope.restore(Host.envelope(channel))
-          @envelope.write(data)
-          @envelope.save
-          refresh(channel, kind)
-          Host.set_form(channel, Host.at(Host.forms, (data >> 6) & 3)) if kind < 2
-        end
-      elsif port == 1
-        write_sweep(channel, data)
-      else
-        write_frequency(channel, kind, port, data)
-        return unless port == 3
+      channel.write_port(port, data, delta)
+    end
 
-        Host.set_restart(Host.envelope(channel), true) unless kind == 2
-        @length_counter.restore(Host.length_counter(channel))
+    class Oscillator
+      #: (u32 data, bool delta) -> void
+      def write_length(data, delta)
         @length_counter.write(data >> 3, delta)
-        @length_counter.save
-        refresh(channel, kind)
-        Host.set_position(channel, 0) if kind < 2
-        Host.set_reload(channel, true) if kind == 2
+        @active = active?
       end
     end
 
-    #: (Host::value_t channel, u32 data) -> void
-    def write_sweep(channel, data)
-      Host.set_sweep_increase(channel, (data & 8).zero? ? -1 : 0)
-      Host.set_sweep_shift(channel, data & 7)
-      Host.set_sweep_rate(channel, 0)
-      if (data & 128) != 0 && (data & 7) != 0
-        Host.set_sweep_rate(channel, ((data >> 4) & 7) + 1)
-        Host.set_sweep_reload(channel, true)
-      end
-      pitch(channel)
-    end
-
-    #: (Host::value_t channel, u32 kind, u32 port, u32 data) -> void
-    def write_frequency(channel, kind, port, data)
-      if kind == 3
-        if port == 2
-          Host.set_freq(channel, Host.byte(Host.noise_periods, data & 15) * Host.fixed(channel))
-          Host.set_shifter(channel, (data & 128).zero? ? Host.long_noise : Host.short_noise)
+    class Pulse
+      #: (u32 port, u32 data, bool delta) -> void
+      def write_port(port, data, delta)
+        case port
+        when 0
+          @envelope.write(data)
+          @active = active?
+          @form = Host.at(Host.forms, (data >> 6) & 3)
+        when 1
+          @sweep_increase = data[3].zero? ? -1 : 0
+          @sweep_shift = data & 7
+          @sweep_rate = 0
+          if data[7] == 1 && @sweep_shift.positive?
+            @sweep_rate = ((data >> 4) & 7) + 1
+            @sweep_reload = true
+          end
+          update_freq
+        else
+          @wave_length = port == 2 ? (@wave_length & 0x700) | data : (@wave_length & 255) | ((data & 7) << 8)
+          update_freq
+          if port == 3
+            @envelope.reset_clock
+            write_length(data, delta)
+            @step = 0
+          end
         end
-        return
       end
-      wave = Host.wave_length(channel)
-      wave = port == 2 ? (wave & 0x700) | data : (wave & 255) | ((data & 7) << 8)
-      Host.set_wave_length(channel, wave)
-      if kind == 2
-        period = wave + 1 #: u32
-        Host.set_freq(channel, period * Host.fixed(channel))
-        refresh(channel, kind)
-      else
-        pitch(channel)
+    end
+
+    class Triangle
+      #: (u32 port, u32 data, bool delta) -> void
+      def write_port(port, data, delta)
+        if port.zero?
+          @linear_counter_load = data & 127
+          @linear_counter_start = data[7].zero?
+        else
+          @wave_length = port == 2 ? (@wave_length & 0x700) | data : (@wave_length & 255) | ((data & 7) << 8)
+          update_freq
+          if port == 3
+            write_length(data, delta)
+            @status = :reload
+          end
+        end
+      end
+    end
+
+    class Noise
+      #: (u32 port, u32 data, bool delta) -> void
+      def write_port(port, data, delta)
+        case port
+        when 0
+          @envelope.write(data)
+          @active = active?
+        when 2
+          @freq = Host.byte(Host.noise_periods, data & 15) * @fixed
+          @shifter = data[7].zero? ? Host.long_noise : Host.short_noise
+          @tap = data[7].zero? ? 1 : 6
+        when 3
+          @envelope.reset_clock
+          write_length(data, delta)
+        end
       end
     end
 
@@ -99,11 +114,7 @@ module Optcarrot
       update(@cpu.update)
       kind = 0 #: u32
       while kind < 4
-        channel = channel_at(kind)
-        @length_counter.restore(Host.length_counter(channel))
-        @length_counter.enable((data & (1 << kind)) != 0)
-        @length_counter.save
-        refresh(channel, kind)
+        channel_at(kind).enable((data & (1 << kind)) != 0)
         kind += 1
       end
       @dmc.enable(data[4] != 0)
@@ -117,7 +128,7 @@ module Optcarrot
       flags = @cpu.clear_irq(CPU::IRQ_FRAME)
       kind = 0 #: u32
       while kind < 4
-        flags |= 1 << kind if Host.count(Host.length_counter(channel_at(kind))) != 0
+        flags |= 1 << kind if channel_at(kind).status
         kind += 1
       end
       flags |= 16 if @dmc.status
@@ -139,7 +150,7 @@ module Optcarrot
       @frame_irq_clock = (data & 0xc0).zero? ? elapsed + (29_830 * CPU::CLK_1) : FOREVER_CLOCK
       @frame_irq_repeat = 0
       @cpu.clear_irq(CPU::IRQ_FRAME) if (data & 64) != 0
-      tick_channels(true) if (data & 128) != 0
+      clock_oscillators(true) if (data & 128) != 0
     end
   end
 end

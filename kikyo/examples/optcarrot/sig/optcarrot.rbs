@@ -410,17 +410,22 @@ module Optcarrot
     @cpu: CPU
     @dmc_clock: u32
     @frame_irq_clock: u32
-    @envelope: Envelope
-    @length_counter: LengthCounter
+    @attached: bool
+    @pulse_0: Pulse
+    @pulse_1: Pulse
+    @triangle: Triangle
+    @noise: Noise
+    def clock_oscillators: (bool two_clocks) -> void
 
     class Envelope
       @device: Host::value_t
       @reset: bool
       @volume_base: u32
       @volume: u32
-      attr_accessor output: u32
+      attr_reader output: u32
       @constant: bool
-      @looping: bool
+      attr_reader looping: bool
+      def reset_clock: () -> void
       @count: u32
       def write: (u32 data) -> void
       def clock: () -> void
@@ -429,7 +434,7 @@ module Optcarrot
 
     class LengthCounter
       @device: Host::value_t
-      attr_accessor count: u32
+      attr_reader count: u32
       @enabled: bool
       LUT: Array[u32]
       def clock: () -> bool
@@ -471,18 +476,33 @@ module Optcarrot
       @freq: u64
       @timer: u64
       @active: bool
-      @length_counter: LengthCounter?
+      @fixed: u32
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      %a{kikyo:replace}
+      def clock_envelope: () -> void
       @envelope: Envelope?
       def active?: () -> bool
     end
 
     class Pulse < Oscillator
-      attr_accessor valid_freq: bool
+      @envelope: Envelope
+      MIN_FREQ: u32
+      MAX_FREQ: u32
+      @wave_length: u16
+      @valid_freq: bool
+      @sweep_shift: u32
+      @sweep_increase: i32
+      @sweep_count: u32
+      @sweep_rate: u32
+      @sweep_reload: bool
+      def clock_sweep: (i32 complement) -> void
+      def update_freq: () -> void
       def active?: () -> bool
       @amp: u64
       @step: u32
       @form: Host::value_t
-      @amplitude: u64
       %a{kikyo:replace}
       %a{kikyo:local left u64}
       %a{kikyo:local span u64}
@@ -493,8 +513,15 @@ module Optcarrot
 
     class Triangle < Oscillator
       MIN_FREQ: u32
-      attr_accessor wave_length: u32
-      attr_accessor linear_counter: u32
+      type state = :counting | :reload
+      @status: state
+      @wave_length: u16
+      @linear_counter: u32
+      @linear_counter_start: bool
+      @linear_counter_load: u32
+      def clock_linear_counter: () -> void
+      def clock_length_counter: () -> void
+      def update_freq: () -> void
       def active?: () -> bool
       @amp: u64
       @step: u32
@@ -506,7 +533,9 @@ module Optcarrot
     end
 
     class Noise < Oscillator
-      @amplitude: u64
+      @envelope: Envelope
+      @shifter: Host::value_t
+      def clock_length_counter: () -> void
       @bits: u32
       @tap: u32
       %a{kikyo:replace}

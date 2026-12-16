@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# Generate the channel state transfers around each batch of samples. Only
-# registers advanced by sample need to be written back to the Ruby device.
+# Transfer both register and sampling state at the CPU and Ruby boundaries.
 module APUSupport
-  CLOCK = %i[active rate freq].freeze
+  CLOCK = %i[rate fixed].freeze
+  STATE = %i[active freq timer].freeze
   CHANNELS = {
-    Pulse: [CLOCK + %i[form amplitude], %i[timer step amp]],
-    Triangle: [CLOCK, %i[timer step amp]],
-    Noise: [CLOCK + %i[amplitude tap], %i[timer bits]],
+    Pulse: [CLOCK, STATE + %i[form step amp valid_freq wave_length sweep_increase sweep_count sweep_shift sweep_rate sweep_reload]],
+    Triangle: [CLOCK, STATE + %i[step amp linear_counter linear_counter_start linear_counter_load wave_length status]],
+    Noise: [CLOCK + [:tap], STATE + %i[bits shifter]],
     DMC: [[:cur_sample], [:lin_sample]],
     Envelope: [[], %i[constant looping count reset volume_base volume output]],
     LengthCounter: [[], %i[enabled count]],
@@ -19,7 +19,7 @@ module APUSupport
 
   def self.read(field)
     case field
-    when :amplitude then 'Host.volume(Host.envelope(device))'
+    when :status then 'Host.reload(device) ? :reload : :counting'
     when :tap then 'Host.byte(Host.shifter(device), 2) == 1 ? 6 : 1'
     else "Host.#{accessor(field)}(device)"
     end
@@ -34,7 +34,18 @@ module APUSupport
     classes = transfers.map do |name, suffix, inputs, registers|
       restore = (inputs + registers).map { "@#{it} = #{read(it)}" }
       restore[0] += ' unless @attached' if name == :DMC && suffix.empty?
-      save = registers.map { "Host.set_#{accessor(it)}(@device, @#{it})" }
+      save = registers.map do |field|
+        next 'Host.set_reload(@device, @status == :reload)' if field == :status
+
+        "Host.set_#{accessor(field)}(@device, @#{field})"
+      end
+      if inputs.include?(:fixed)
+        children = name == :Triangle ? [:length_counter] : %i[length_counter envelope]
+        children.each do |field|
+          restore << "@#{field}.restore(Host.#{field}(device))"
+          save << "@#{field}.save"
+        end
+      end
       <<~RUBY
         class #{name}
           #: (Host::value_t device) -> void

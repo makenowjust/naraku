@@ -8,6 +8,7 @@ module Optcarrot
       @frame_irq_repeat = Host.frame_irq_repeat(@device)
       @frame_irq_clock = Host.frame_irq_clock(@device)
       @dmc.restore_dma(Host.dmc(@device))
+      @mixer.restore
     end
 
     #: () -> void
@@ -15,6 +16,7 @@ module Optcarrot
       Host.set_frame_irq_repeat(@device, @frame_irq_repeat)
       Host.set_frame_irq_clock(@device, @frame_irq_clock)
       @dmc.save_dma
+      @mixer.save
       Host.set_dmc_clock(@device, @dmc_clock)
     end
 

@@ -76,6 +76,25 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
+  def oscillator_clocks(trace = nil)
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    cpu = nes.cpu
+    # Both pulse channels sweep down with distinct complements. Force half
+    # frames through $4017 to advance the length and linear counters too.
+    ports = [[0x15, 15], [0, 31], [1, 0x89], [2, 80], [3, 8], [4, 30], [5, 0x89], [6, 80], [7, 8],
+             [8, 7], [10, 64], [11, 8], [12, 12], [14, 0x84], [15, 8]] + ([[0x17, 0x80]] * 3)
+    code = ports.flat_map { |port, data| [0xa9, data, 0x8d, port, 0x40] }
+    cpu.ram[0, code.size] = code
+    cpu.instance_variable_set(:@_pc, 0)
+    cpu.instance_variable_set(:@clk, 0)
+    cpu.next_frame_clock = ports.size * 6 * Optcarrot::CPU::CLK_1
+    trace ? trace.enable { cpu.run } : cpu.run
+    audio_state(nes.apu)
+  ensure
+    nes&.dispose
+  end
+
   def dmc_dma(control, trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
@@ -108,10 +127,17 @@ class OptcarrotTest < Minitest::Test
   def audio_state(apu)
     channels = %w[@pulse_0 @pulse_1 @triangle @noise @dmc @mixer]
     fields = %w[@out_dac @out_buffer @out_active @dma_address @dma_buffered @dma_length_counter @cur_sample
+                @active @valid_freq @freq @wave_length @sweep_shift @sweep_increase @sweep_count @sweep_rate @sweep_reload
+                @linear_counter @linear_counter_start @linear_counter_load @status
                 @out_shifter @timer @step @amp @bits @lin_sample @acc @prev @next]
     channels.map do |name|
       channel = apu.instance_variable_get(name)
-      fields.map { channel.instance_variable_get(it) }
+      state = fields.map { channel.instance_variable_get(it) }
+      %i[@length_counter @envelope].each do |field|
+        child = channel.instance_variable_get(field)
+        state << child.instance_variables.sort.map { child.instance_variable_get(it) } if child
+      end
+      state
     end
   end
 
@@ -162,6 +188,7 @@ class OptcarrotTest < Minitest::Test
     wrapped_dma = sprite_dma(7)
     assert_equal 0x75, dma.last[0x20]
     opcodes = instructions
+    clocks = oscillator_clocks
     samples = channel_samples
     reference = capture
     require_relative 'lib/optcarrot_kikyo'
@@ -188,6 +215,7 @@ class OptcarrotTest < Minitest::Test
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
     assert_equal buttons, controller_reads(trace)
+    assert_equal clocks, oscillator_clocks(trace)
     transfers.each { |control, state| assert_equal state, dmc_dma(control, trace) }
     assert_equal dma, sprite_dma(0, trace)
     assert_equal wrapped_dma, sprite_dma(7, trace)

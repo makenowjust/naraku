@@ -170,16 +170,17 @@ from upstream constants at build time. The CPU and mixer share one DMC
 during a run so a sample observes the most recent DAC value.
 
 [tools/apu_support.rb](tools/apu_support.rb) generates register transfers.
-[lib/support/channels.rb](lib/support/channels.rb) coordinates them across
-sampling and clock updates. [lib/support/oscillators.rb](lib/support/oscillators.rb)
-and [lib/support/audio_ports.rb](lib/support/audio_ports.rb) dispatch channel
-operations and update channel state. [lib/overlay/apu.rb](lib/overlay/apu.rb)
+Each channel shares its native state with the mixer during CPU execution.
+Upstream `clock_oscillators` drives the two pulse sweeps, triangle linear
+counter, envelopes and length counters. Each pulse and the noise channel
+require an envelope, while the triangle inherits the optional field.
+[lib/overlay/apu.rb](lib/overlay/apu.rb) guards the envelope clock and
 adapts the sample loop, buffer flush and vertical synchronization.
 
-The RBS alias `channel` restricts the mixer selection to `Pulse`, `Triangle`
-and `Noise`. The generated `oc_apu_channel_dispatch_refresh` switches on
-the selected channel. The inherited `refresh` method then calls the
-concrete `active?` directly. Pulse and triangle call the original
+[lib/support/audio_ports.rb](lib/support/audio_ports.rb) selects a channel
+for register writes, enable and status. The RBS alias `channel` restricts
+dispatch to `Pulse`, `Triangle` and `Noise`. The inherited `enable` calls
+the concrete `active?` directly. Pulse and triangle call the original
 `Oscillator#active?` via `super`. Noise inherits that implementation.
 The per-sample calls in `Mixer#sample` have concrete receiver types.
 
