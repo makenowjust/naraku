@@ -6,12 +6,21 @@ require_relative 'types'
 module Kikyo
   # The signatures of ordinary receiver calls. Special forms are checked separately.
   module Builtins
-    Signature = Data.define(:variables, :method_type, :operation) do
+    Signature = Data.define(:variables, :method_type, :operations) do
+      # An explicit Array[Elem] in a mutator signature uses the receiver's
+      # layout. A bare Elem may itself be a collection with a different layout.
+      def specialize(type, bindings, receiver)
+        resolved = Types.substitute(type, bindings)
+        return receiver if receiver.is_a?(Types::Bounded) && type.is_a?(Types::Array) && resolved == receiver.ruby_type
+
+        resolved
+      end
+
       def bindings(type)
+        type = Types.ruby_type(type)
         arguments =
           case type
-          when Types::Array, Types::BoundedArray, Types::Set then [type.elem]
-          when Types::Lookup then type.identity? ? [type.key, type.elem] : [type.elem, type.index_type]
+          when Types::Array, Types::Set then [type.elem]
           when Types::Map then [type.key, type.value]
           else []
           end
@@ -22,9 +31,7 @@ module Kikyo
     end
 
     def self.owner(type)
-      case type
-      when Types::Lookup then type.identity? ? :IdentityHash : :IndexedArray
-      when Types::BoundedArray then :BoundedArray
+      case Types.ruby_type(type)
       when Types::Array then :Array
       when Types::Map then :Hash
       when Types::Set then :Set
@@ -45,10 +52,19 @@ module Kikyo
         raise "expected required positional arguments at #{member.location}"
       end
 
-      annotation = member.annotations.first&.string
-      raise "expected %a{lower operation} at #{member.location}" unless member.annotations.one? && /\Alower [a-z_]+\z/.match?(annotation)
+      operations = {}
+      member.annotations.each do |annotation|
+        match = /\Alower (?:(bounded|indexed|compare_by_identity) )?([a-z_]+)\z/.match(annotation.string)
+        raise "expected %a{lower [layout] operation} at #{member.location}" unless match
 
-      Signature.new(variables, method, annotation.delete_prefix('lower ').to_sym)
+        layout = (match[1] || 'default').to_sym
+        raise "duplicate lowering for #{layout} at #{member.location}" if operations.key?(layout)
+
+        operations[layout] = match[2].to_sym
+      end
+      raise "missing lowering at #{member.location}" if operations.empty?
+
+      Signature.new(variables, method, operations.freeze)
     end
 
     def self.load_signatures
@@ -75,14 +91,18 @@ module Kikyo
     def self.lookup(type, name)
       return METHODS.dig(:Integer, name) if type.is_a?(Types::Bits) && name == :[]
 
-      METHODS.dig(owner(type), name)
+      signature = METHODS.dig(owner(type), name)
+      signature if signature&.operations&.key?(Types.layout(type))
     end
 
     def self.report(out)
       out.puts '# Built-in receiver calls', '', '| Ruby | RBS | Lowering |', '| --- | --- | --- |'
       METHODS.each do |owner, methods|
         methods.each do |name, sig|
-          out.puts "| `#{owner}##{name}` | `#{sig.method_type}` | `#{sig.operation}` |"
+          sig.operations.each do |layout, operation|
+            label = layout == :default ? owner : "#{owner} (#{layout})"
+            out.puts "| `#{label}##{name}` | `#{sig.method_type}` | `#{operation}` |"
+          end
         end
       end
       out.puts

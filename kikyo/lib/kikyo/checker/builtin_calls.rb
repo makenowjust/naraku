@@ -22,10 +22,10 @@ module Kikyo
         bindings = signature.bindings(receiver.type)
         resolve = lambda do |rbs|
           type = @program.resolve_type(rbs, @ns, @file, node.location.start_line, variables: signature.variables)
-          Types.substitute(type, bindings)
+          signature.specialize(type, bindings, receiver.type)
         end
         type = resolve.call(fn.return_type)
-        op = signature.operation
+        op = signature.operations.fetch(Types.layout(receiver.type))
         check_builtin_receiver(op, receiver, node)
         values = params.zip(args).map do |param, arg|
           expected = resolve.call(param.type)
@@ -55,11 +55,10 @@ module Kikyo
       end
 
       def lower_builtin(op, receiver, args, type, node)
+        return IR::BoundedCall.new(op, receiver, args, type, node) if receiver.type.is_a?(Types::Bounded) && %i[push clear concat get set].include?(op)
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op
-        when :bounded_push, :bounded_clear, :bounded_concat, :bounded_get, :bounded_set
-          IR::BoundedCall.new(op.to_s.delete_prefix('bounded_').to_sym, receiver, args, type, node)
         when :first, :last then IR::Element.new(receiver, nil, op, node)
         when :concat then IR::Concat.new(receiver, args.fetch(0), node)
         when :uniq then IR::Uniq.new(receiver, node)

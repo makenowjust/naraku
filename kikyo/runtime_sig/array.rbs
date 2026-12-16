@@ -1,11 +1,17 @@
 class Array[Elem]
   %a{lower length}
+  %a{lower bounded length}
+  %a{lower indexed length}
   def size: () -> usize
 
   %a{lower length}
+  %a{lower bounded length}
+  %a{lower indexed length}
   def length: () -> usize
 
   %a{lower empty}
+  %a{lower bounded empty}
+  %a{lower indexed empty}
   def empty?: () -> bool
 
   %a{lower first}
@@ -39,8 +45,23 @@ class Array[Elem]
   def pop: () -> Elem
 
   %a{lower push}
+  %a{lower bounded push}
   def push: (Elem) -> Array[Elem]
 
   %a{lower push}
+  %a{lower bounded push}
   def <<: (Elem) -> Array[Elem]
+
+  %a{lower bounded concat}
+  def concat: (Array[Elem]) -> Array[Elem]
+
+  %a{lower bounded clear}
+  def clear: () -> Array[Elem]
+
+  %a{lower bounded get}
+  %a{lower indexed lookup}
+  def []: (usize) -> Elem
+
+  %a{lower bounded set}
+  def []=: (usize, Elem) -> Elem
 end

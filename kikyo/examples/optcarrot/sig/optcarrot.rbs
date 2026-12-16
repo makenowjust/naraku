@@ -1,4 +1,7 @@
 module Optcarrot
+  %a{kikyo:bounded}
+  type output_buffer = Array[i32]
+
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
   %a{kikyo:extern}
@@ -28,7 +31,7 @@ module Optcarrot
   class Video
     @port: Drivers::Port?
     %a{kikyo:forward Drivers.video @port}
-    def tick: (BoundedArray[i32] pixels) -> Drivers::Fps?
+    def tick: (output_buffer pixels) -> Drivers::Fps?
   end
 
   %a{kikyo:extern}
@@ -41,7 +44,7 @@ module Optcarrot
   class Audio
     @port: Drivers::Port?
     %a{kikyo:forward Drivers.audio @port}
-    def tick: (BoundedArray[i32] samples) -> void
+    def tick: (output_buffer samples) -> void
   end
 
   class NES
@@ -127,8 +130,12 @@ module Optcarrot
     @ppu_sync: bool
     @ram: Array[u32]
     @prg: Array[u8]
-    @fetch: IndexedArray[read_handler, u8]
-    @store: IndexedArray[write_handler, u8]
+    %a{kikyo:indexed u8}
+    type read_map = Array[read_handler]
+    %a{kikyo:indexed u8}
+    type write_map = Array[write_handler]
+    @fetch: read_map
+    @store: write_map
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32
@@ -275,7 +282,7 @@ module Optcarrot
     @palette_ram: Array[u32]
     @palette: Array[i32]
     @output_color: Array[i32]
-    attr_reader output_pixels: BoundedArray[i32]
+    attr_reader output_pixels: output_buffer
     @cpu: CPU
     RP2C02_CC: u32
     RP2C02_HACTIVE: u32
@@ -391,7 +398,9 @@ module Optcarrot
     %a{kikyo:reference}
     %a{kikyo:fields behind zero color}
     type sprite = [bool, bool, u8]
-    @sp_map: BoundedArray[sprite?]
+    %a{kikyo:bounded}
+    type sprite_map = Array[sprite?]
+    @sp_map: sprite_map
     @sp_map_buffer: Array[sprite]
     @hclk: u32
     %a{kikyo:reference}
@@ -402,9 +411,13 @@ module Optcarrot
     %a{kikyo:fields names attributes}
     type updates = [Array[name_update]?, Array[attribute]?]
     @nmt_ref: Array[Array[u32]]
-    @lut_update: IdentityHash[Array[u32], Array[updates]]
+    %a{kikyo:compare_by_identity}
+    type update_table = Hash[Array[u32], Array[updates]]
+    @lut_update: update_table
     @name_lut: Array[u16]
-    @attr_lut: IndexedArray[attribute]
+    %a{kikyo:indexed u16}
+    type attribute_table = Array[attribute]
+    @attr_lut: attribute_table
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
@@ -454,8 +467,8 @@ module Optcarrot
   end
 
   class APU
-    @buffer: BoundedArray[i32]
-    attr_reader output: BoundedArray[i32]
+    @buffer: output_buffer
+    attr_reader output: output_buffer
     @oscillator_clocks: Array[u32]
     %a{kikyo:static}
     OSCILLATOR_CLOCKS: Array[Array[u32]]

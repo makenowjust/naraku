@@ -7,28 +7,45 @@ require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
-  RECEIVERS = { IdentityHash: 'IdentityHash[Array[u32], u32]', IndexedArray: 'IndexedArray[u32]',
-                BoundedArray: 'BoundedArray[u32]', Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64' }.freeze
+  RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
+                bounded: 'buffer', indexed: 'rows', compare_by_identity: 'table' }.freeze
 
   def test_every_signature_lowers_to_valid_c
-    source = +''
+    source = +<<~RUBY
+      # @rbs!
+      #   # @kikyo bounded
+      #   type buffer = Array[u32]
+      #   # @kikyo indexed: u16
+      #   type rows = Array[u32]
+      #   # @kikyo compare_by_identity
+      #   type table = Hash[Array[u32], String]
+
+    RUBY
+    count = 0
     Kikyo::Builtins::METHODS.each do |owner, methods|
-      methods.each_with_index do |(name, sig), index|
-        fn = sig.method_type.type
-        params = ["#{RECEIVERS.fetch(owner)} receiver"]
-        args = fn.required_positionals.each_with_index.map do |param, i|
-          params << "#{owner == :IdentityHash ? 'Array[u32]' : param.type} arg#{i}"
-          "arg#{i}"
+      methods.each do |name, sig|
+        sig.operations.each_key do |layout|
+          fn = sig.method_type.type
+          params = ["#{RECEIVERS.fetch(layout == :default ? owner : layout)} receiver"]
+          args = fn.required_positionals.each_with_index.map do |param, i|
+            params << "#{param.type} arg#{i}"
+            "arg#{i}"
+          end
+          signature = "(#{params.join(', ')}) -> #{fn.return_type}"
+          signature.gsub!('Array[Elem]', 'buffer') if layout == :bounded
+          signature.gsub!(/\bKey\b/, layout == :compare_by_identity ? 'Array[u32]' : 'u32')
+          signature.gsub!(/\bValue\b/, 'String')
+          signature.gsub!(/\bElem\b/, 'u32')
+          source << <<~RUBY
+            #: #{signature}
+            def self.#{owner.downcase}_#{count}(receiver#{args.map { ", #{it}" }.join}) = receiver.#{name}(#{args.join(', ')})
+          RUBY
+          count += 1
         end
-        signature = "(#{params.join(', ')}) -> #{fn.return_type}".gsub(/\b(?:Elem|Key)\b/, 'u32')
-        source << <<~RUBY
-          #: #{signature}
-          def self.#{owner.downcase}_#{index}(receiver#{args.map { ", #{it}" }.join}) = receiver.#{name}(#{args.join(', ')})
-        RUBY
       end
     end
     translation = compile(source)
-    assert_equal Kikyo::Builtins::METHODS.values.sum(&:size), translation.functions.size
+    assert_equal count, translation.functions.size
     translation.verify!
   end
 
@@ -71,10 +88,16 @@ class BuiltinsTest < Minitest::Test
 
   def test_shared_graph
     translation = compile(<<~RUBY)
-      #: (IdentityHash[Array[u32], u32?] table, Array[u32] key) -> u32?
+      # @rbs!
+      #   # @kikyo compare_by_identity
+      #   type entries = Hash[Array[u32], u32?]
+      #   # @kikyo indexed: u16
+      #   type shared_rows = Array[Array[u32]]
+
+      #: (entries table, Array[u32] key) -> u32?
       def self.lookup(table, key) = table[key]
 
-      #: (IndexedArray[Array[u32]] rows, usize i) -> Array[u32]
+      #: (shared_rows rows, usize i) -> Array[u32]
       def self.row(rows, i) = rows[i]
     RUBY
     translation.verify!
@@ -106,12 +129,15 @@ class BuiltinsTest < Minitest::Test
     C
     assert_raises(ArgumentError) { graph.store({}, lookup) }
     assert_raises(ArgumentError) { graph.store([[1 << 32]], indexed) }
-    assert_raises(Kikyo::Error) { compile("#: (IdentityHash[u32, u32] h) -> u32\ndef self.get(h) = h[0]") }
   end
 
   def test_indexed_array_fallback
     translation = compile(<<~RUBY)
-      #: (IndexedArray[u32, u8] rows, usize i) -> u32
+      # @rbs!
+      #   # @kikyo indexed: u8
+      #   type byte_rows = Array[u32]
+
+      #: (byte_rows rows, usize i) -> u32
       def self.read(rows, i) = rows[i]
     RUBY
     type = translation.functions.first.decl.params.first.last
@@ -126,12 +152,17 @@ class BuiltinsTest < Minitest::Test
       assert(demo_read(#{rows}, 3) == 42 && demo_read(#{rows}, SIZE_MAX) == 42);
     C
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
-    assert_raises(Kikyo::Error) { compile("#: (IndexedArray[u32, i32] a) -> u32\ndef self.read(a) = a[0]") }
   end
 
   def test_bounded_arrays
     translation = compile(<<~RUBY)
-      #: (BoundedArray[i32] dst) -> usize
+      # @rbs!
+      #   # @kikyo bounded
+      #   type buffer = Array[i32]
+      #   # @kikyo bounded
+      #   type sparse_buffer = Array[u8?]
+
+      #: (buffer dst) -> usize
       def self.fill(dst)
         dst.clear
         dst << 1 << (dst.size + 1)
@@ -139,13 +170,13 @@ class BuiltinsTest < Minitest::Test
         dst.size
       end
 
-      #: (BoundedArray[i32] dst, usize i) -> i32
+      #: (buffer dst, usize i) -> i32
       def self.write(dst, i)
         dst[i] = 9
         dst[i]
       end
 
-      #: (BoundedArray[u8?] slots) -> bool
+      #: (sparse_buffer slots) -> bool
       def self.sparse(slots)
         slots[0] = 1
         slots.clear

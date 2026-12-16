@@ -660,7 +660,7 @@ Kikyo translates a typed subset of Ruby, and reports anything outside it as an e
 
 ### Built-in methods
 
-The [RBS files](runtime_sig/) describe ordinary calls on Array, BoundedArray, Hash, Set, String and Integer.
+The [RBS files](runtime_sig/) describe ordinary calls on Array, Hash, Set, String and Integer.
 Run `bundle exec rake kikyo:report` and see **Built-in receiver calls** in
 `build/kikyo.md` for the signatures and lowering operations read by this checkout.
 
@@ -685,16 +685,61 @@ that converts the call to typed IR. Methods sharing an operation, such as
 * [BuiltinsTest](test/builtins_test.rb) compiles a sample call for every signature
   and checks the generated C with Clang.
 
-Two read-only views support precomputed tables. `IdentityHash[K, V]` compares
-reference keys by pointer equality and scans a small set of keys linearly.
-`IndexedArray[T]` maps logical positions through 16-bit indices to at most
-65,536 distinct entries. `IndexedArray[T, u8]` uses one byte per position
-for at most 256 distinct entries. Supply `ObjectGraph::Indexed.new(rows, fallback)`
-to `store` to select a fallback for out-of-range indices.
-Both views expose `[]`. Without a fallback, missing keys and out-of-bounds
-indices return nil for optional values. Required values must be present,
-and a violation aborts the native process. These views accept initialized
-storage from the host and do not support inserting or deleting entries.
+These signatures describe the Kikyo subset. Indexing, block forms, statement-only
+operations and results that depend on integer ranges still have dedicated checks
+in [checker/](lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
+built-in RBS files. Translated Ruby sources use the directives below.
+
+### Collection layouts
+
+Use Ruby's `Array` and `Hash` in RBS. Give a type alias a layout annotation
+when the C caller supplies specialized storage. RBS accepts annotations on
+type aliases and rejects them on instance variable declarations. Use the same
+alias for fields, parameters, local types and return types that share a layout.
+
+```rbs
+class Screen
+  %a{kikyo:bounded}
+  type pixels = Array[i32]
+  %a{kikyo:indexed u8}
+  type palette = Array[u32]
+  %a{kikyo:compare_by_identity}
+  type offsets = Hash[Array[u8], u32?]
+
+  @colors: palette
+  @starts: offsets
+  attr_reader output: pixels
+  def draw: (pixels target) -> void
+end
+```
+
+Inside a Ruby `# @rbs!` block, use `# @kikyo bounded`, `# @kikyo indexed: u8`
+or `# @kikyo compare_by_identity` above the alias. To migrate older signatures,
+replace `BoundedArray`, `IndexedArray` and `IdentityHash` with annotated aliases
+like the ones above. These names no longer have special meaning to Kikyo.
+
+Kikyo resolves methods on the Ruby collection type, then selects the lowering
+for its layout from [array.rbs](runtime_sig/array.rbs) or [hash.rbs](runtime_sig/hash.rbs).
+For example, `Array#push` has one signature with `%a{lower push}` for ordinary
+arrays and `%a{lower bounded push}` for fixed-capacity storage. Each layout
+must opt into an operation. Kikyo rejects incompatible layouts at assignments
+and calls, including different index widths. Freezing an ordinary array keeps
+its existing representation and restricts mutation. The `reference` annotation
+on a tuple controls whether assignment copies its fields or shares a pointer.
+
+Two read-only views support precomputed tables.
+
+* `compare_by_identity` compares reference keys by pointer equality and scans a
+  small set of keys linearly. It describes an existing identity hash.
+* `indexed u16` maps logical positions through 16-bit indices to at most
+  65,536 distinct entries. `indexed u8` uses one byte per position for at most
+  256 distinct entries. Supply `ObjectGraph::Indexed.new(rows, fallback)` to
+  `store` to select a fallback for out-of-range indices.
+
+Both views expose `[]`, `length`, `size` and `empty?`. Without a fallback,
+missing keys and out-of-bounds indices return nil for optional values.
+Required values must be present, and a violation aborts the native process.
+These views do not support inserting or deleting entries.
 
 [`CCode::ObjectGraph`](lib/kikyo/c_code/object_graph.rb) serializes reset data.
 Pass the compiled program to its constructor. `store(value, type)` returns
@@ -707,20 +752,15 @@ reads static tables from the corresponding loaded Ruby constants. For arrays
 of bound methods, register each instance receiver with `bind` before `store`.
 The method tag selects the implementation and each entry keeps its own receiver.
 
-Use [`BoundedArray[T]`](runtime_sig/bounded_array.rbs) for storage supplied by the C caller.
+Use `bounded` for writable storage supplied by the C caller.
 Initialize `items` and `cap` with a writable buffer and its element capacity, set
 `len` to the number of initialized entries and `invalid` to false. Push and concat
 never reallocate. An overflowing write leaves the contents intact and sets
 `invalid`, which stays set across `clear`. Check this flag before consuming output.
-Indices are nonnegative. For `BoundedArray[T?]`, missing entries read as `nil`
+Indices are nonnegative. For a bounded `Array[T?]`, missing entries read as `nil`
 and writing past the end fills gaps with `nil`. With a required element type,
 writes can only replace or append, and an out-of-range read sets `invalid`
 and returns a zero-initialized value.
-
-These signatures describe the Kikyo subset. Indexing, block forms, statement-only
-operations and results that depend on integer ranges still have dedicated checks
-in [checker/](lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
-built-in RBS files. Translated Ruby sources use the directives below.
 
 ### Annotations
 

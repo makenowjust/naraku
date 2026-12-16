@@ -129,14 +129,30 @@ module Kikyo
 
     def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
 
-    Lookup = Data.define(:key, :elem, :index_type) do
-      def identity? = !key.nil?
-      def to_s = identity? ? "IdentityHash[#{key}, #{elem}]" : "IndexedArray[#{elem}, #{index_type}]"
+    # Keep the original Ruby type for method resolution. Equality includes
+    # the storage layout so incompatible C pointers cannot cross a call.
+    Lookup = Data.define(:ruby_type, :index_type) do
+      def identity? = ruby_type.is_a?(Map)
+      def key = identity? ? ruby_type.key : nil
+      def elem = identity? ? ruby_type.value : ruby_type.elem
+      def layout = identity? ? :compare_by_identity : :indexed
+      def to_s = "#{ruby_type} (#{identity? ? layout : "indexed #{index_type}"})"
     end
 
-    BoundedArray = Data.define(:elem) do
-      def to_s = "BoundedArray[#{elem}]"
+    Bounded = Data.define(:ruby_type) do
+      def elem = ruby_type.elem
+      def layout = :bounded
+      def to_s = "#{ruby_type} (bounded)"
     end
+
+    def self.ruby_type(type)
+      case type
+      when Lookup, Bounded then type.ruby_type
+      else thawed(type)
+      end
+    end
+
+    def self.layout(type) = type.is_a?(Lookup) || type.is_a?(Bounded) ? type.layout : :default
 
     Variable = Data.define(:name) do
       def to_s = name.to_s
@@ -145,7 +161,8 @@ module Kikyo
     def self.variables(type)
       case type
       when Variable then [type.name]
-      when Array, BoundedArray, Set then variables(type.elem)
+      when Bounded, Lookup then variables(type.ruby_type)
+      when Array, Set then variables(type.elem)
       when Optional then variables(type.inner)
       when Map then variables(type.key) | variables(type.value)
       else []
@@ -155,7 +172,7 @@ module Kikyo
     def self.substitute(type, bindings)
       case type
       when Variable then bindings.fetch(type.name)
-      when BoundedArray then BoundedArray.new(substitute(type.elem, bindings))
+      when Bounded, Lookup then type.with(ruby_type: substitute(type.ruby_type, bindings))
       when Array then Array.new(substitute(type.elem, bindings))
       when Set then Set.new(substitute(type.elem, bindings))
       when Optional then Optional.new(substitute(type.inner, bindings))
@@ -210,7 +227,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Lookup, Array, BoundedArray, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [Lookup, Array, Bounded, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)

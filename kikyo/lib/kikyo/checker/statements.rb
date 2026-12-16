@@ -21,7 +21,7 @@ module Kikyo
           test = IR::Not.new(test, node) if node.is_a?(Prism::InstanceVariableOrWriteNode)
           rhs = expression(node.value, field.type)
           branch = []
-          if rhs.is_a?(IR::BoundedCall) && rhs.type.is_a?(Types::BoundedArray)
+          if rhs.is_a?(IR::BoundedCall) && rhs.type.is_a?(Types::Bounded)
             # Mutators return the receiver, which is truthy even when empty.
             branch << IR::Perform.new(rhs, node)
             rhs = IR::BoolLit.new(true, node)
@@ -89,7 +89,7 @@ module Kikyo
           host = host_call(map, node)
           return [IR::Perform.new(host, node)] if host
 
-          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || map.type.is_a?(Types::BoundedArray)
+          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || map.type.is_a?(Types::Bounded)
           return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
 
           target = index_target(node.receiver, args[0...1], node)
@@ -170,7 +170,7 @@ module Kikyo
         host = host_call(target, node)
         return IR::Perform.new(host, node) if host
 
-        return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node) if target.type.is_a?(Types::BoundedArray)
+        return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node) if target.type.is_a?(Types::Bounded)
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)
 
         raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }

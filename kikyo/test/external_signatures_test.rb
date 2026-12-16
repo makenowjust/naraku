@@ -519,6 +519,75 @@ class ExternalSignaturesTest < Minitest::Test
     end
   end
 
+  def test_collection_layouts_preserve_ruby_types
+    rb = <<~RUBY
+      class Stream
+        def append(buffer)
+          @samples.concat(buffer)
+        end
+
+        def lookup(key) = @index[key]
+      end
+    RUBY
+    sig = <<~RBS
+      class Stream
+        %a{kikyo:bounded}
+        type samples = Array[u32]
+        %a{kikyo:compare_by_identity}
+        type index = Hash[Stream, samples]
+        @samples: samples
+        @index: index
+        def append: (samples buffer) -> samples
+        def lookup: (Stream key) -> samples
+      end
+    RBS
+    fields = compile(rb, sig).verify!.program.namespaces.fetch('Stream').fields
+    samples = fields.fetch(:samples).type
+    index = fields.fetch(:index).type
+    assert_equal :Array, Kikyo::Builtins.owner(samples)
+    assert_equal :Hash, Kikyo::Builtins.owner(index)
+    assert_equal samples, Kikyo::Types.ruby_type(index).value
+    assert_equal Kikyo::Types::Array.new(Kikyo::Types::INTS.fetch(:u32)), Kikyo::Types.ruby_type(samples)
+    assert_same Kikyo::Builtins.lookup(Kikyo::Types.ruby_type(samples), :push), Kikyo::Builtins.lookup(samples, :push)
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('samples buffer', 'Array[u32] buffer')) }
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('-> samples', '-> Array[u32]')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('@samples.concat(buffer)', '@samples.freeze'), sig) }
+  end
+
+  def test_incompatible_collection_layouts
+    sig = <<~RBS
+      class X
+        %a{kikyo:indexed u8}
+        type rows = Array[u32]
+        %a{kikyo:indexed u16}
+        type other = Array[u32]
+        def convert: (rows a) -> other
+      end
+    RBS
+    rb = 'class X; def convert(a) = a; end'
+    error = assert_raises(Kikyo::Error) { compile(rb, sig) }
+    assert_includes error.message, 'Array[u32] (indexed u8) for Array[u32] (indexed u16)'
+    compile(rb, sig.sub('u16', 'u8')).verify!
+    assert_raises(Kikyo::Error) { compile(rb.sub('= a', '= a.push(1)'), sig.sub('u16', 'u8')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('= a', '= a.clear'), sig.sub('u16', 'u8')) }
+  end
+
+  def test_invalid_collection_layouts
+    [
+      ['bounded', 'Hash[u32, u32]'],
+      ['indexed u32', 'Array[u32]'],
+      ['indexed u8', 'String'],
+      [['bounded', 'indexed u8'], 'Array[u32]'],
+      ['compare_by_identity', 'Hash[u32, String]'],
+      ['compare_by_identity', 'Array[u32]'],
+    ].each do |directive, type|
+      annotations = Array(directive).map { "%a{kikyo:#{it}}" }.join("\n")
+      sig = "class X\n#{annotations}\ntype rows = #{type}\n@rows: rows\nend"
+      error = assert_raises(Kikyo::Error) { compile('class X; end', sig) }
+      assert_equal 'input.rbs', error.path
+    end
+  end
+
   def test_reference_tuple
     rb = <<~RUBY
       module M

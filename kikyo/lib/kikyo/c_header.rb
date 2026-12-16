@@ -61,7 +61,7 @@ module Kikyo
       types(out)
       array_functions(out)
       all_types.grep(Types::Lookup).each { lookup_function(out, it) }
-      all_types.grep(Types::BoundedArray).each { bounded_array_functions(out, it) }
+      all_types.grep(Types::Bounded).each { bounded_array_functions(out, it) }
       constants.write_externals(out)
       constants.write_strings(out)
       Tables.new(@project, all_types, @functions).write(out)

@@ -15,7 +15,7 @@ module Kikyo
 
           width = type.index_type == Types::INTS.fetch(:u8) ? '_u8' : ''
           "#{c_stem(type.elem)}#{width}_indexed_array"
-        when Types::BoundedArray then "#{c_stem(type.elem)}_bounded_array"
+        when Types::Bounded then "#{c_stem(type.elem)}_bounded_array"
         when Types::Array then "#{c_stem(type.elem)}_array"
         when Types::Str then c_stem(Types.storage(type))
         when Types::Optional then "#{c_stem(type.inner)}_optional"
@@ -48,7 +48,7 @@ module Kikyo
         when Types::Int then '0'
         when Types::Simple then type == Types::BOOL ? 'false' : '0'
         when Types::Enum then type.constant(type.symbols.first)
-        when Types::Lookup, Types::Array, Types::BoundedArray, Types::Map, Types::Set, Types::Instance, Types::Opaque, Types::Str then 'NULL'
+        when Types::Lookup, Types::Array, Types::Bounded, Types::Map, Types::Set, Types::Instance, Types::Opaque, Types::Str then 'NULL'
         when Types::Optional then c_nil(type)
         else "(#{c_type(type)}){0}"
         end

@@ -6,7 +6,12 @@ module Kikyo
       def self.alias_directives(decl)
         case decl.type
         when RBS::Types::Tuple then %w[fields reference]
-        when RBS::Types::ClassInstance then %w[bits]
+        when RBS::Types::ClassInstance
+          case decl.type.name.to_s
+          when 'Array' then %w[bounded indexed]
+          when 'Hash' then %w[compare_by_identity]
+          else %w[bits]
+          end
         when RBS::Types::Union then %w[c_enum]
         else []
         end
@@ -69,6 +74,11 @@ module Kikyo
       def register_alias(ns, file, decl, line, directives, doc)
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
         raise Error.new(file.path, line, "duplicate alias #{decl.name}") if ns.aliases.key?(decl.name.name)
+
+        raise Error.new(file.path, line, 'bounded and indexed are mutually exclusive') if directives.key?('bounded') && directives.key?('indexed')
+        if directives.key?('indexed') && !%w[u8 u16].include?(directives['indexed'])
+          raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices')
+        end
 
         ns.aliases[decl.name.name] = if directives.key?('reference')
                                        reference_tuple(ns, file, decl, line, directives, doc)

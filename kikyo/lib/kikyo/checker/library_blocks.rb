@@ -15,6 +15,8 @@ module Kikyo
 
       def freeze(node, expected)
         array = expression(node.receiver, Types.thawed(expected))
+        raise error(node, 'cannot freeze caller-owned bounded storage') if array.type.is_a?(Types::Bounded)
+
         # C does not change a shared value of another type either.
         return array unless array.type.is_a?(Types::Array)
         unless NEW_ARRAYS.any? { array.is_a?(it) }

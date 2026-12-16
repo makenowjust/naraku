@@ -114,15 +114,16 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.94 |
-| CRuby extension | 2930.64 |
-| Standalone | 2835.54 |
+| Upstream Ruby | 48.03 |
+| CRuby extension | 2952.76 |
+| Standalone | 2817.78 |
 
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
-sources to Kikyo with `only_signatures`. Pixels and audio samples use
-`BoundedArray[i32]`. The sparse sprite map uses `BoundedArray[sprite?]`
+sources to Kikyo with `only_signatures`. The `output_buffer` alias is an
+`Array[i32]` with `%a{kikyo:bounded}` for both pixels and audio samples.
+The sparse sprite map uses the same layout with `Array[sprite?]`
 so cleared slots read as `nil`. Each machine supplies its own storage and
 checks the arrays for overflow after each frame. The [external signatures](sig/optcarrot.rbs)
 mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
@@ -153,7 +154,7 @@ upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
 to slots. Each machine binds its own devices to those slots. The build
 registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
-signatures. The two `IndexedArray` views use byte indices with the upstream
+signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
 no-op handlers as out-of-range fallbacks. Both pulse channels share method
 bodies and retain separate state. The generated `support.rb` contains only
 `CPU#cartridge_fetch`. This adapts the upstream array's direct indexing
@@ -169,10 +170,11 @@ to shared rows. No runtime tile unpacking is needed.
 [Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
 both NROM mirroring modes at build time. It serializes the reset values
 and reverse indexes into C tables. Kikyo's `ObjectGraph` serializes
-shared arrays and reference tuples. The `IdentityHash` keys are the physical
-bank arrays themselves, so aliased pages share updates even after writes. Each machine owns 65,536
-mutable name entries and 1,024 attribute rows. An `IndexedArray` maps
-32,768 lookups to those rows. Each write updates a given row only once
+shared arrays and reference tuples. The `update_table` hash uses
+`%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
+aliased pages share updates even after writes. Each machine owns 65,536
+mutable name entries and 1,024 attribute rows. An array annotated with
+`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows. Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
 

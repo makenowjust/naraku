@@ -62,22 +62,27 @@ module Kikyo
         end
       end
 
-      def resolve_class(type, ns, file, line, variables)
+      def resolve_class(type, ns, file, line, variables, directives: {})
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]
-        in ['IndexedArray', 1 | 2]
-          index = args[1] || Types::INTS.fetch(:u16)
-          raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices') unless Types::INTS.values_at(:u8, :u16).include?(index)
+        in ['Array', 1]
+          array = Types::Array.new(args.first)
+          return Types::Bounded.new(array) if directives.key?('bounded')
 
-          Types::Lookup.new(nil, args.first, index)
-        in ['IdentityHash', 2]
-          raise Error.new(file.path, line, "identity keys must be references: #{args.first}") unless Types.reference?(args.first)
+          index = directives['indexed']
+          return Types::Lookup.new(array, Types::INTS.fetch(index.to_sym)) if index
 
-          Types::Lookup.new(*args, nil)
-        in ['BoundedArray', 1] then Types::BoundedArray.new(args[0])
-        in ['Array', 1] then Types::Array.new(args[0])
+          array
         in ['String', 0] then Types::STRING
-        in ['Hash', 2] then Types::Map.new(*args).tap { @hashed << [it, file, line] }
+        in ['Hash', 2]
+          map = Types::Map.new(*args)
+          if directives.key?('compare_by_identity')
+            raise Error.new(file.path, line, "identity keys must be references: #{map.key}") unless Types.reference?(map.key)
+
+            return Types::Lookup.new(map, nil)
+          end
+          @hashed << [map, file, line]
+          map
         in ['Set', 1] then Types::Set.new(args[0]).tap { @hashed << [it, file, line] }
         in [_, 0]
           names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
@@ -140,7 +145,7 @@ module Kikyo
 
           Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
         when RBS::Types::ClassInstance
-          width = directives['bits'] or return resolve_type(type, ns, file, line)
+          width = directives['bits'] or return resolve_class(type, ns, file, line, [], directives:)
           raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
           raise Error.new(file.path, line, "the bits of #{name} are a positive number: @kikyo bits: N") unless width.match?(/\A[1-9]\d*\z/)
 
