@@ -9,7 +9,7 @@ module Kikyo
   class Program
     class SourceFile
       DIRECTIVE = /\A\s*@kikyo\b/
-      FLAGS = %w[skip arena_boundary no_arena cext replace].freeze
+      FLAGS = %w[skip arena_boundary no_arena cext replace flatten].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 

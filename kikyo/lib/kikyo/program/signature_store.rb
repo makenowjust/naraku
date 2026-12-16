@@ -153,7 +153,7 @@ module Kikyo
           name = qualify(owner, decl.name)
           parts = name.split('::')
           parts.size.times { @namespaces[parts.take(it + 1).join('::')] = true }
-          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix] : %w[skip]
+          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix] : %w[skip flatten]
           entry = entry_for(file, decl, allowed)
           register(name, entry) unless @entries[name] && entry.directives.empty?
           decl.members.each { index(file, name, it) } unless entry.directives.key?('skip')

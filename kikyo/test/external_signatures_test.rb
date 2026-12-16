@@ -72,6 +72,15 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/division by zero/, error.message)
   end
 
+  def test_flatten_subclass
+    rb = 'class Child < Parent; def read = @value; end'
+    sig = "%a{kikyo:flatten}\nclass Child\n@value: u32\ndef read: () -> u32\nend"
+    translation = compile(rb, sig)
+    assert_includes translation.source('input.rb', header: 't.h'), 'return self->value;'
+    assert_raises(Kikyo::Error) { compile(rb.sub('@value', 'super'), sig) }
+    assert_raises(Kikyo::Error) { compile(rb, sig.lines.drop(1).join) }
+  end
+
   def test_record_fields
     rb = 'module M; Pair = Data.define(:first, :last); end'
     sig = "module M\nclass Pair\nattr_reader last: u32\nattr_reader first: u8\nend\nend"

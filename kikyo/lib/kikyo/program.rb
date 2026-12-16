@@ -145,7 +145,7 @@ module Kikyo
 
       ns = namespace([*(parent == @top ? [] : parent.names), name], parent == @top ? nil : parent)
       kind = node.is_a?(Prism::ModuleNode) ? :module : :class
-      kind = :exception if kind == :class && node.superclass && ns.names.size > @project.root.size
+      kind = :exception if kind == :class && node.superclass && ns.names.size > @project.root.size && !directives.key?('flatten')
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
@@ -181,7 +181,7 @@ module Kikyo
 
     def read_exception(file, ns, node, doc)
       names = node.superclass.slice.split('::')
-      superclass = lookup_namespace(names, ns.parent) unless names == %w[StandardError]
+      superclass = lookup_namespace(names, ns.parent || @top) unless names == %w[StandardError]
       unless names == %w[StandardError] || superclass&.exception?
         raise Error.at(file.path, node, 'a translated class has no superclass, but an exception class, of StandardError ' \
                                         'or of an exception class before it')

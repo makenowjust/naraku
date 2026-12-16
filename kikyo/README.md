@@ -70,6 +70,11 @@ selected by RBS and translates only listed methods and constants. Unlisted
 Ruby code stays on the host. A call from translated code still needs a typed
 implementation or binding.
 
+Use `%a{kikyo:flatten}` on an RBS class to give a Ruby subclass a standalone
+C struct. Declare every field the translated methods use, including fields
+initialized by the superclass. Method lookup is local to this class. Inherited
+methods and `super` need explicit replacements.
+
 For a constant assigned with `Struct.new` or `Data.define`, declare a class
 of the same name in RBS and list its members with `attr_reader`. Member names
 select the types and the Ruby definition determines their order in C.
