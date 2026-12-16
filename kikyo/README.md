@@ -283,6 +283,66 @@ Set `CLANG` to the path of the `clang` command that Kikyo uses to read the heade
 The report lists each translated Ruby method with its source line and C prototype.
 A second table shows imported C calls, Ruby results, output parameters and return conventions.
 
+### Calling Ruby from translated code
+
+`Kikyo::CRuby::Host` reads one RBS module and generates a header and C
+implementation. The header is a normal Kikyo C import. Compile the C
+implementation into the extension with the CRuby headers.
+
+```rbs
+module Bridge
+  attr_accessor count(@total): u32
+
+  %a{kikyo:array get}
+  def self.at: (value_t, u32) -> value_t
+
+  %a{kikyo:call}
+  def reset: () -> void
+
+  %a{kikyo:call String.new}
+  def self.string: () -> value_t
+end
+```
+
+```ruby
+require 'kikyo'
+
+bridge = Kikyo::CRuby::Host.new('bridge.rbs', prefix: 'bridge')
+bridge.write('build') # bridge.h and bridge.c
+```
+
+Pass `build` in the project's `include_dirs`. Keep the host RBS separate
+from the project's translated Ruby signatures. Declare the import in the
+translated source.
+
+```ruby
+# @kikyo c_header: bridge.h, c_prefix: bridge
+module Bridge
+end
+```
+
+An instance member takes a `Bridge::value_t` receiver as its first C
+argument. A singleton member takes exactly its declared arguments.
+`Bridge.count(obj)` reads `@total` directly and `Bridge.set_count(obj, n)`
+writes it. `Bridge.reset(obj)` dispatches a Ruby method. A host call can
+raise a Ruby exception and requires the GVL. A `value_t` borrows a Ruby
+VALUE and provides no GC root. Keep the owning Ruby objects reachable
+for the full duration of use.
+
+| Declaration | Generated operation |
+| --- | --- |
+| `attr_reader`, `attr_writer`, `attr_accessor` | Direct ivar access. Use the RBS ivar name in parentheses to override the default. |
+| `%a{kikyo:call}` | Dispatch with `rb_funcall`. Supply a method name to rename an instance call or a qualified target such as `String.new` for a singleton call. |
+| `%a{kikyo:array OP}` | CRuby array operations `check`, `new`, `get`, `set`, `push`, `clear`, `concat` and `length`. Indices and lengths use `u32`. |
+| `%a{kikyo:convert}` | Convert one scalar to or from `value_t`. The zero-argument form returns Ruby `nil`. |
+| `%a{kikyo:custom}` | Use a trusted C expression supplied in `expressions:` by method name. Arguments are `x0`, `x1`, etc. Return the declared C type. Supply additional prototypes with `write(..., include_header: 'helpers.h')`. |
+
+Use fixed positional arguments and one signature per method. Scalar types
+are `bool`, `i32`, `u32`, `i64`, `u64` and `usize`. Only return types may
+be `void`. Direct operations avoid explicit Ruby method dispatch, though
+CRuby coercions and custom expressions may themselves invoke Ruby code.
+See [Optcarrot's host declarations](examples/optcarrot/sig/host.rbs).
+
 ### Generating CRuby bindings
 
 The last table of `build/kikyo.md` lists every public function with its Ruby name,
