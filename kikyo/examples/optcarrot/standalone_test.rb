@@ -10,23 +10,15 @@ class StandaloneTest < Minitest::Test
   RUNNER = File.expand_path('../../../build/kikyo-optcarrot-standalone/optcarrot', __dir__)
   ROM = File.expand_path('../../../build/optcarrot-upstream/examples/Lan_Master.nes', __dir__)
 
-  def test_symbolic_reset
-    require_relative '../../lib/kikyo'
-    require_relative 'tools/initialization'
-    paths = %w[nes cpu ppu apu pad rom].map { File.expand_path("../lib/optcarrot/#{it}.rb", File.dirname(ROM)) }
-    guard = TracePoint.new(:c_call, :call) do |event|
-      next unless %i[new allocate].include?(event.method_id) && event.self.is_a?(Class)
-      next unless event.self.name&.start_with?('Optcarrot::')
-
-      flunk "unexpected device allocation: #{event.self}"
+  def test_compiled_initialization
+    source = File.read(File.join(File.dirname(RUNNER), 'core.c'))
+    %w[cpu apu ppu pads].each do |device|
+      assert_includes source, "void oc_#{device}_init("
+      assert_includes source, "void oc_#{device}_reset("
     end
-    nes, calls = guard.enable { Initialization.new(paths).run }
-    cpu = nes.fields.fetch(:cpu)
-    assert_same cpu, nes.fields.fetch(:ppu).fields.fetch(:cpu)
-    assert_same nes.fields.fetch(:apu), cpu.fields.fetch(:apu)
-    assert_same cpu.fields.fetch(:ram), calls.first[1]
-    assert_equal 37, calls.size
-    refute nes.fields.fetch(:ppu).fields.key?(:name_lut)
+    assert_includes source, 'oc_nes_reset(ctx, arena, nes);'
+    refute_includes source, 'calls[i].addresses'
+    refute_includes source, 'state->machine_cpu'
   end
 
   def test_frames

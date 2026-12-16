@@ -12,6 +12,16 @@ module Optcarrot
 
   %a{kikyo:extern}
   class Config
+    %a{kikyo:forward Drivers.invalid_audio}
+    def fatal: (String message) -> void
+    %a{kikyo:fixed false}
+    def load_cpu: () -> bool
+    %a{kikyo:fixed false}
+    def opt_cpu: () -> bool
+    %a{kikyo:fixed false}
+    def load_ppu: () -> bool
+    %a{kikyo:fixed false}
+    def opt_ppu: () -> bool
     %a{kikyo:fixed false}
     def sprite_limit: () -> bool
     attr_reader print_fps_history: bool
@@ -50,6 +60,7 @@ module Optcarrot
   end
 
   class NES
+    def reset: () -> void
     @cpu: CPU
     @ppu: PPU
     @apu: APU
@@ -67,6 +78,8 @@ module Optcarrot
   end
 
   class ROM
+    @battery: nil
+    def load_battery: () -> void
     @cpu: CPU
     def reset: () -> void
     @prg_ref: Array[u8]
@@ -74,6 +87,8 @@ module Optcarrot
   end
 
   class Pads
+    @conf: Config
+    def initialize: (Config conf, CPU cpu, APU apu) -> void
     @apu: APU
     def reset: () -> void
     @cpu: CPU
@@ -94,6 +109,8 @@ module Optcarrot
   end
 
   class CPU
+    @conf: Config
+    def initialize: (Config conf) -> void
     def reset: () -> void
     @ppu: PPU
     RESET_VECTOR: u32
@@ -132,7 +149,7 @@ module Optcarrot
     @_p_nz: u32
     @_p_c: u32
     @_p_v: u32
-    @opcode: u32
+    @opcode: u32?
     @addr: u32
     @data: i32
     @ppu_sync: bool
@@ -289,6 +306,8 @@ module Optcarrot
   end
 
   class PPU
+    @nmt_mem: Array[Array[u32]]
+    def initialize: (Config conf, CPU cpu, Array[i32] palette) -> void
     @run: bool
     @conf: Config
     type reset_key = :mapping
@@ -487,6 +506,8 @@ module Optcarrot
   end
 
   class APU
+    @conf: Config
+    def initialize: (Config conf, CPU cpu, u32 rate, u32 bits) -> void
     @cycles_ratecounter: u32
     CLK_M2_MUL: u32
     CLK_NTSC: u32
@@ -565,6 +586,7 @@ module Optcarrot
     def vsync: () -> void
 
     class Oscillator
+      def initialize: (APU apu) -> void
       def update_settings: (u32 r, u32 f) -> void
       def reset: () -> void
       @amp: u64
@@ -573,9 +595,7 @@ module Optcarrot
       @timer: i32
       @active: bool
       @fixed: u32
-      @length_counter: LengthCounter
-      def enable: (bool enabled) -> void
-      def status: () -> bool
+      @length_counter: nil
       @apu: APU
       @envelope: nil
       @wave_length: nil
@@ -586,6 +606,10 @@ module Optcarrot
     end
 
     class Pulse < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
       def reset: () -> void
       @form: Array[u32]
       %a{kikyo:static}
@@ -615,6 +639,10 @@ module Optcarrot
     end
 
     class Triangle < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
       def reset: () -> void
       WAVE_FORM: Array[u32]
       def poke_0: (u32, u32) -> void
@@ -637,6 +665,10 @@ module Optcarrot
     end
 
     class Noise < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
       def reset: () -> void
       @shifter: Array[u32]
       %a{kikyo:static}
@@ -655,6 +687,7 @@ module Optcarrot
     end
 
     class DMC
+      def initialize: (CPU cpu, APU apu) -> void
       def reset: () -> void
       @apu: APU
       def poke_1: (u32, u32) -> void
@@ -688,6 +721,7 @@ module Optcarrot
     end
 
     class Mixer
+      def initialize: (Pulse pulse_0, Pulse pulse_1, Triangle triangle, Noise noise, DMC dmc) -> void
       def reset: () -> void
       @pulse_0: Pulse
       @pulse_1: Pulse

@@ -26,9 +26,9 @@ and run the following command in the destination directory.
 cc -std=c11 -O3 -DNDEBUG -I. core.c main.c -o optcarrot
 ```
 
-The executable uses one machine per process. The generator evaluates
-the upstream initialization source over symbolic fields. It creates no
-emulator devices and needs no temporary cartridge. No benchmark ROM data
+The executable uses one machine per process. Kikyo translates the device constructors
+and reset methods from upstream Ruby. Building creates no emulator
+devices and needs no temporary cartridge. No benchmark ROM data
 or frame results are embedded.
 At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
 reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
@@ -151,24 +151,21 @@ the ports and clears the handle even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
-[Initialization](tools/initialization.rb) supplies headless driver settings
-and NROM storage for Kikyo's symbolic evaluation of `NES#initialize` and
-`NES#reset`. It defers CPU boot and PPU lookup construction until load.
-The evaluator identifies the possible handlers for the two indexed
-arrays. At load time the compiled CPU, APU, PPU, ROM and Pads reset
-methods call `CPU#add_mappings` directly, in upstream order. Single
-addresses, ranges and stepped mirrors use the same sequence layout.
-Each machine
-owns two 65,536-byte index buffers and the CPU's handler caches.
-The build registers two sets of bound methods with `Project#bind_methods`. Kikyo
-generates dispatchers for `[]` directly from the targets and their
-signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
-no-op handlers as out-of-range fallbacks. Both pulse channels share method
-bodies and retain separate state. RAM and PRG reads use
-`Project::ArrayReader` alongside device methods. Direct RAM writes bind
-`Array#[]=` through `Project::ArrayWriter`. Mirrored RAM writes retain
-the upstream `CPU#poke_ram` handler. The ROM's 32 KiB PRG
-window starts at address `0x8000`. No support Ruby file is generated.
+[Core](tools/core.rb) uses `Project#infer_methods` to find possible bus
+handlers in the typed reset methods. The build examines the source of
+the calls to `CPU#add_mappings`. It emits neither a reset snapshot nor a
+list of registrations to replay. At load time the compiled CPU, APU,
+PPU, ROM and Pads reset methods install handlers in upstream order.
+Single addresses, ranges and stepped mirrors use the same sequence layout.
+
+Each machine owns two 65,536-byte index buffers and the CPU's handler
+caches. The arrays annotated with `%a{kikyo:indexed u8}` intern method
+tags and receiver pointers at runtime. Both pulse channels share method
+bodies and retain separate state. RAM and PRG reads use direct array
+access. Direct RAM writes bind `Array#[]=`. Mirrored RAM writes retain
+the upstream `CPU#poke_ram` handler. The ROM's 32 KiB PRG window starts
+at address `0x8000`. The loader supplies the no-op handlers for reads
+and writes outside the bus.
 The original `CPU#fetch`, `store` and
 `peek16` keep expressions such as `@fetch[addr][addr]` unchanged.
 
@@ -178,9 +175,9 @@ also emit the tile and sprite tables, oscillator clocks, pulse waveforms
 and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
-Kikyo compiles upstream `PPU#setup_lut` directly. The build skips the
-Ruby lookup tables. On cartridge load the native initializer selects
-the nametable banks and calls the translated method. Its identity hash
+The translated `PPU#initialize` calls `PPU#setup_lut` for vertical
+mirroring. When the NROM header selects horizontal mirroring the loader
+changes the bank references and calls `setup_lut` again. Its identity hash
 distinguishes physical banks even when they have the same contents.
 The 32,768 attribute slots share 1,024 mutable reference tuples. Each
 tuple contains an address, a tile array and a shift. The address and
@@ -191,10 +188,11 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-On arm64 macOS the writable bus tables and handler caches increased
-fixed state from 359,600 to 490,832 bytes. Summing `malloc_size` for
-the 16,558 retained arena blocks gave 1,987,856 bytes in either mirroring
-mode, including intermediate buffers from growing the PPU arrays.
+On arm64 macOS the fixed state occupies 334,720 bytes. Summing
+`malloc_size` over the retained arena blocks after loading a cartridge
+gave 2,205,152 bytes for vertical mirroring and 4,183,728 bytes for
+horizontal mirroring. In the latter case the first set of lookup tables
+remains allocated until the next load or disposal.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes devices that can re-enter the APU, so this project
@@ -208,20 +206,14 @@ debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
 Prism parses each generated `def self.run` as an instance specialization.
 No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
 
-The build also generates the initial state and includes a shared loader.
-
-- [NativeState](tools/native_state.rb) uses Kikyo's typed fields and the
-  symbolic reset graph to generate storage and pointer initialization.
-  After wiring devices, the loader calls the translated `Pad#initialize`
-  and APU channel and mixer resets. Channel resets call the translated
-  envelope and length counter resets. The build still obtains CPU and
-  PPU registers and audio timing settings from symbolic evaluation.
-  The loader calls the translated device resets and PPU cache setup.
-  Read-only tables are shared. RAM, caches, registers and output buffers are private
-  to each machine.
-- [The cartridge loader](lib/cartridge.c) validates the image, loads the
-  PRG and CHR banks and calls the translated CPU boot routine. It is
-  included in the generated C file for both targets.
+[The shared NROM loader](lib/cartridge.c) owns the machine storage,
+validates the cartridge, links the top-level devices and supplies the
+driver ports, palette, output buffers and PRG/CHR memory. It calls the
+compiled CPU, APU, PPU and Pads constructors and then `NES#reset`.
+Those methods create the audio channels, compute clock settings, build
+the bus and boot the CPU from the loaded cartridge. The host handles
+the configuration and I/O normally handled by `NES#initialize` and
+`ROM.load`. The NROM specialization excludes battery-backed images.
 
 The generators depend on the pinned upstream syntax, mappings and device
 layout. Rebuild and run both differential tests after changing the checkout.

@@ -183,7 +183,7 @@ static VALUE step(VALUE self) {
   Check_Type(controllers, T_ARRAY);
   for (int i = 0; i < 2; ++i) {
     VALUE pad = rb_ary_entry(controllers, i);
-    nes->pads->pads->items[i]->buttons = NUM2UINT(get(pad, "@buttons"));
+    nes->pads->pads.items[i]->buttons = NUM2UINT(get(pad, "@buttons"));
   }
   nes->frame = NUM2ULL(get(self, "@frame"));
   VALUE conf = get(self, "@conf");

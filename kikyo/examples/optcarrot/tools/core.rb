@@ -1,10 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'native_state'
 require_relative '../../../lib/kikyo'
-require_relative 'register_map'
 require_relative '../../../../build/optcarrot-upstream/lib/optcarrot'
-require_relative 'initialization'
 
 module Core
   ROOT = File.expand_path('..', __dir__)
@@ -19,15 +16,16 @@ module Core
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
-    nes, registrations = Initialization.new(upstream).run
-    cpu = nes.fields.fetch(:cpu)
-    fallback = Kikyo::Evaluator::Initialization::Binding.new(cpu, :peek_nop)
-    maps = RegisterMap.build(registrations, cpu.fields.fetch(:ram), nes.fields.fetch(:rom).fields.fetch(:prg_ref), fallback)
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
                                  include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
-    maps.each_value { |map| project.bind_methods("Optcarrot::CPU::#{map.name}", map.handlers) }
+    from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
+             'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset }
+    project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1,
+                                                          offsets: { ['Optcarrot::ROM', :@prg_ref] => 0x8000 })
+    project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
+                                                           extra: [Optcarrot::CPU.method(:poke_nop)])
     expand_core(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
     expand_core(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
     translation = project.compile(upstream)
@@ -41,7 +39,6 @@ module Core
     end
     File.open('core.c', 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program, maps).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   end

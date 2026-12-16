@@ -33,6 +33,9 @@ class CoreProbe
   def fields(object, names)
     names.map do |name|
       value = name.split('.').reduce(object) { |obj, key| obj.instance_variable_get("@#{key}") }
+      # Optional u32 uses UINT64_MAX, read as -1 in the signed trace.
+      next -1 if name == 'opcode' && value.nil?
+
       value == true ? 1 : value || 0
     end
   end
@@ -167,7 +170,7 @@ class CoreProbe
             for (int i = 0; i < 2048; ++i) oc_cpu_store(cpu, i, (i * 31) & 255);
             for (int i = 0; i < 8192; ++i) putchar(oc_cpu_fetch(cpu, i));
           } else if (op == 'H') {
-            uint32_t counts[] = { cpu->peeks->len, cpu->pokes->len };
+            uint32_t counts[] = { cpu->peeks.len, cpu->pokes.len };
             fwrite(counts, sizeof counts, 1, stdout);
           } else if (op == 'T') {
             uint32_t tags[65537];
@@ -202,7 +205,7 @@ class CoreProbe
             int64_t *args = in + #{CPU.size};
             if (args[1]) oc_ppu_setup_frame(nes->ppu);
             nes->ppu->regs_oam = args[2];
-            for (int i = 0; i < 2; i++) cpu->pads->pads->items[i]->buttons = args[3+i];
+            for (int i = 0; i < 2; i++) cpu->pads->pads.items[i]->buttons = args[3+i];
             #{CPU.each_with_index.map { |name, i| "cpu->#{name} = in[#{i}];" }.join("\n")}
             cpu->clk_frame = args[0];
             for (int i = 0; i < 2048; i++) cpu->ram->items[i] = getchar();
@@ -210,8 +213,8 @@ class CoreProbe
             int64_t out[] = {
               #{CPU.map { "cpu->#{it}" }.join(', ')},
               #{APU.map { "nes->apu->#{it.gsub('.', '->')}" }.join(', ')},
-              cpu->pads->pads->items[0]->stream, cpu->pads->pads->items[1]->stream,
-              nes->ppu->nmt_ref->items[0]->items[0]
+              cpu->pads->pads.items[0]->stream, cpu->pads->pads.items[1]->stream,
+              nes->ppu->nmt_ref.items[0]->items[0]
             };
             fwrite(out, sizeof out, 1, stdout);
             for (int i = 0; i < 2048; i++) putchar(cpu->ram->items[i]);

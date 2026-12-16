@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdlib.h>
+
+static inline _Noreturn void driver_invalid_audio(void) { abort(); }
 
 // The host owns the current FPS reading and the attached devices.
 typedef struct driver_fps driver_fps_t;
