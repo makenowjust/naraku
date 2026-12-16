@@ -7,7 +7,8 @@ require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
-  RECEIVERS = { BoundedArray: 'BoundedArray[u32]', Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64' }.freeze
+  RECEIVERS = { IdentityHash: 'IdentityHash[Array[u32], u32]', IndexedArray: 'IndexedArray[u32]',
+                BoundedArray: 'BoundedArray[u32]', Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64' }.freeze
 
   def test_every_signature_lowers_to_valid_c
     source = +''
@@ -16,7 +17,7 @@ class BuiltinsTest < Minitest::Test
         fn = sig.method_type.type
         params = ["#{RECEIVERS.fetch(owner)} receiver"]
         args = fn.required_positionals.each_with_index.map do |param, i|
-          params << "#{param.type} arg#{i}"
+          params << "#{owner == :IdentityHash ? 'Array[u32]' : param.type} arg#{i}"
           "arg#{i}"
         end
         signature = "(#{params.join(', ')}) -> #{fn.return_type}".gsub(/\b(?:Elem|Key)\b/, 'u32')
@@ -66,6 +67,46 @@ class BuiltinsTest < Minitest::Test
       assert(demo_mask(4) == 763);
       assert(demo_previous(0) == 255);
     C
+  end
+
+  def test_shared_graph
+    translation = compile(<<~RUBY)
+      #: (IdentityHash[Array[u32], u32?] table, Array[u32] key) -> u32?
+      def self.lookup(table, key) = table[key]
+
+      #: (IndexedArray[Array[u32]] rows, usize i) -> Array[u32]
+      def self.row(rows, i) = rows[i]
+    RUBY
+    translation.verify!
+    graph = Kikyo::CCode::ObjectGraph.new(translation.program)
+    first = [1]
+    second = [1]
+    lookup = translation.functions.find { it.decl.name == :lookup }.decl.params.first.last
+    indexed = translation.functions.find { it.decl.name == :row }.decl.params.first.last
+    rows = graph.store([first, second, first], indexed)
+    hash = {}.compare_by_identity
+    hash[first] = 12
+    hash[second] = 34
+    table = graph.store(hash, lookup)
+    run_c(translation, <<~C)
+      #{graph.definitions.join("\n")}
+      struct storage { #{graph.fields.join("\n")} } a, b;
+      struct storage *state = &a;
+      #{graph.setup.join("\n")}
+      demo_u32_array_t *one = demo_row(#{rows}, 0);
+      demo_u32_array_t *two = demo_row(#{rows}, 1);
+      assert(one != two && one == demo_row(#{rows}, 2));
+      one->items[0] = 9;
+      assert(demo_lookup(#{table}, one) == 12 && demo_lookup(#{table}, two) == 34);
+      assert(two->items[0] == 1);
+      state = &b;
+      #{graph.setup.join("\n")}
+      assert(demo_row(#{rows}, 0)->items[0] == 1);
+      assert(demo_lookup(#{table}, one) == UINT64_MAX);
+    C
+    assert_raises(ArgumentError) { graph.store({}, lookup) }
+    assert_raises(ArgumentError) { graph.store([[1 << 32]], indexed) }
+    assert_raises(Kikyo::Error) { compile("#: (IdentityHash[u32, u32] h) -> u32\ndef self.get(h) = h[0]") }
   end
 
   def test_bounded_arrays

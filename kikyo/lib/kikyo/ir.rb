@@ -46,6 +46,7 @@ module Kikyo
 
       def type = array.type.elem
     end
+    Lookup = Builtin.define(:array, :index)
     BoundedCall = Builtin.define(:operation, :array, :args)
     ArraySize = Builtin.define(:array)
     ArrayEmpty = Builtin.define(:array)

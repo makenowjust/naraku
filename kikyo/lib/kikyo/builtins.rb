@@ -11,6 +11,7 @@ module Kikyo
         arguments =
           case type
           when Types::Array, Types::BoundedArray, Types::Set then [type.elem]
+          when Types::Lookup then [type.key, type.elem].compact
           when Types::Map then [type.key, type.value]
           else []
           end
@@ -22,6 +23,7 @@ module Kikyo
 
     def self.owner(type)
       case type
+      when Types::Lookup then type.identity? ? :IdentityHash : :IndexedArray
       when Types::BoundedArray then :BoundedArray
       when Types::Array then :Array
       when Types::Map then :Hash

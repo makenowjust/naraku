@@ -10,6 +10,8 @@ module Kikyo
         case type
         when Types::Simple then "#{@project.prefix}_#{type.name}"
         when Types::Int then type.stem || "#{@project.prefix}_#{type.name}"
+        when Types::Lookup
+          type.identity? ? "#{c_stem(type.key)}_to_#{short_stem(type.elem)}_identity_hash" : "#{c_stem(type.elem)}_indexed_array"
         when Types::BoundedArray then "#{c_stem(type.elem)}_bounded_array"
         when Types::Array then "#{c_stem(type.elem)}_array"
         when Types::Str then c_stem(Types.storage(type))
@@ -43,7 +45,7 @@ module Kikyo
         when Types::Int then '0'
         when Types::Simple then type == Types::BOOL ? 'false' : '0'
         when Types::Enum then type.constant(type.symbols.first)
-        when Types::Array, Types::BoundedArray, Types::Map, Types::Set, Types::Instance, Types::Opaque, Types::Str then 'NULL'
+        when Types::Lookup, Types::Array, Types::BoundedArray, Types::Map, Types::Set, Types::Instance, Types::Opaque, Types::Str then 'NULL'
         when Types::Optional then c_nil(type)
         else "(#{c_type(type)}){0}"
         end

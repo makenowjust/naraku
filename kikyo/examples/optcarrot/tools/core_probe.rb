@@ -106,7 +106,7 @@ class CoreProbe
         }
         fwrite(ppu->name_lut->items, sizeof(uint16_t), 65536, stdout);
         for (int i = 0; i < 32768; ++i) {
-          oc_ppu_attribute_t *row = oc_ppu_attribute_table_at(ppu->attr_lut, i);
+          oc_ppu_attribute_t *row = oc_ppu_attribute_indexed_array_get(ppu->attr_lut, i);
           uint16_t palette = 0;
           while (palette < 4 && row->tiles != OC_PPU_TILE_LUT->items[palette]) ++palette;
           uint16_t tuple[] = {row->address, palette, row->shift};
@@ -161,7 +161,7 @@ class CoreProbe
               #{CPU.map { "cpu->#{it}" }.join(', ')},
               #{APU.map { "nes->apu->#{it.gsub('.', '->')}" }.join(', ')},
               cpu->pads->pads->items[0]->stream, cpu->pads->pads->items[1]->stream,
-              nes->ppu->nmt_ref->items[0]->bytes->items[0]
+              nes->ppu->nmt_ref->items[0]->items[0]
             };
             fwrite(out, sizeof out, 1, stdout);
             for (int i = 0; i < 2048; i++) putchar(cpu->ram->items[i]);

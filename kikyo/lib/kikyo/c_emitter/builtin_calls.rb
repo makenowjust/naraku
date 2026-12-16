@@ -23,6 +23,7 @@ module Kikyo
 
       def builtin_value(ir)
         case ir
+        when IR::Lookup then Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)])
         when IR::BoundedCall then bounded_call(ir)
         when IR::ArraySize then length_of(ir.array)
         when IR::ByteSize then length_of(ir.string)

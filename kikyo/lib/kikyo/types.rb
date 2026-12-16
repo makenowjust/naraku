@@ -129,6 +129,11 @@ module Kikyo
 
     def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
 
+    Lookup = Data.define(:key, :elem) do
+      def identity? = !key.nil?
+      def to_s = identity? ? "IdentityHash[#{key}, #{elem}]" : "IndexedArray[#{elem}]"
+    end
+
     BoundedArray = Data.define(:elem) do
       def to_s = "BoundedArray[#{elem}]"
     end
@@ -205,7 +210,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Array, BoundedArray, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [Lookup, Array, BoundedArray, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)

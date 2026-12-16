@@ -70,7 +70,7 @@ module Kikyo
         when IR::SelfRef then [@self]
         when IR::LocalRef then @env.fetch(ir.local, [])
         when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))
-        when IR::Element
+        when IR::Element, IR::Lookup
           value(ir.index)
           part(value(ir.array), :items)
         when IR::InstanceField then part(value(ir.instance), Escapes.field_key(ir.instance.type.klass, ir.field.name))

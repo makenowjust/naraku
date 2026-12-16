@@ -651,6 +651,23 @@ that converts the call to typed IR. Methods sharing an operation, such as
 * [BuiltinsTest](test/builtins_test.rb) compiles a sample call for every signature
   and checks the generated C with Clang.
 
+Two read-only views support precomputed tables. `IdentityHash[K, V]` compares
+reference keys by pointer equality and scans a small set of keys linearly.
+`IndexedArray[T]` maps logical positions through 16-bit indices to at most
+65,536 distinct entries. Both expose `[]`. Missing keys and out-of-bounds
+indices return nil for optional values. Required values must be present,
+and a violation aborts the native process. These views accept initialized
+storage from the host and do not support inserting or deleting entries.
+
+[`CCode::ObjectGraph`](lib/kikyo/c_code/object_graph.rb) serializes reset data.
+Pass the compiled program to its constructor. `store(value, type)` returns
+a C expression referencing storage in a struct pointed to by `state`.
+Emit `definitions` at file scope, `fields` inside the struct, and `setup`
+when initializing each instance. `bind` supplies an existing address for
+a shared object. Arrays, reference tuples and lookup views preserve identity.
+Identity hashes must already use Ruby's `compare_by_identity`. The serializer
+reads static tables from the corresponding loaded Ruby constants.
+
 Use [`BoundedArray[T]`](runtime_sig/bounded_array.rbs) for storage supplied by the C caller.
 Initialize `items` and `cap` with a writable buffer and its element capacity, set
 `len` to the number of initialized entries and `invalid` to false. Push and concat

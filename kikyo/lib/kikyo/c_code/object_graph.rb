@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+require_relative '../c_code'
+
+module Kikyo
+  module CCode
+    # Emit storage and reset statements for a caller-owned C struct named *state.
+    # Register addresses before descending into children to preserve cycles.
+    class ObjectGraph
+      include TypeNames
+
+      attr_reader :fields, :definitions, :setup
+
+      def initialize(program)
+        @project = program.project
+        @references = {}.compare_by_identity
+        @fields = []
+        @definitions = []
+        @setup = []
+        program.tables.each do |table|
+          value = Object.const_get(table.namespace.name).const_get(table.name)
+          bind_table(value, table.type, table.c)
+        end
+      end
+
+      def bind(value, type, address)
+        raise ArgumentError, 'object already bound' if @references.key?(value)
+
+        @references[value] = [type, address]
+        address
+      end
+
+      def store(value, type)
+        if type.is_a?(Types::Optional) && (type.pointer? || type.inner.is_a?(Types::Int))
+          return c_nil(type) if value.nil?
+
+          type = type.inner
+        end
+        return scalar(value, type) unless Types.reference?(type)
+
+        if (existing = @references[value])
+          raise ArgumentError, "shared object has types #{existing.first} and #{type}" unless existing.first == type
+
+          return existing.last
+        end
+        name = "object_#{fields.size}"
+        fields << "#{c_type(type)} #{name};"
+        address = bind(value, type, "&state->#{name}")
+        init = initializer(value, type)
+        setup << "state->#{name} = (#{c_type(type)}){#{init}};"
+        address
+      end
+
+      def self.index(values)
+        ids = {}.compare_by_identity
+        indices = values.map { ids[it] ||= ids.size }
+        raise ArgumentError, 'too many distinct entries for a 16-bit index' if ids.size > 65_536
+
+        [ids, indices]
+      end
+
+      private
+
+      def bind_table(value, type, address)
+        return unless type.is_a?(Types::Array) && value.is_a?(Array)
+        return if @references.key?(value)
+
+        bind(value, type, address)
+        return unless type.elem.is_a?(Types::Array)
+
+        value.each_with_index { |row, i| bind_table(row, type.elem, "#{address}->items[#{i}]") }
+      end
+
+      def scalar(value, type)
+        return value.to_s if type == Types::BOOL && [true, false].include?(value)
+
+        if type.is_a?(Types::Int) && value.is_a?(Integer) && type.range.cover?(value)
+          return 'INT64_MIN' if value == -(1 << 63)
+
+          return value >= (1 << 63) ? "#{value}ULL" : value.to_s
+        end
+        raise ArgumentError, "invalid initializer for #{type}: #{value.inspect}"
+      end
+
+      def initializer(value, type)
+        case type
+        when Types::Array
+          raise ArgumentError, "expected an array for #{type}" unless value.is_a?(Array)
+
+          "#{items(value, type.elem)}, #{value.size}, #{value.size}"
+        when Types::Lookup then lookup(value, type)
+        when Types::Instance
+          fields = type.klass.fields.values
+          unless type.klass.kind == :reference_tuple && value.is_a?(Array) && value.size == fields.size
+            raise ArgumentError, "expected a reference tuple for #{type}"
+          end
+
+          fields.zip(value).map { |field, item| store(item, field.type) }.join(', ')
+        else raise ArgumentError, "unsupported graph type #{type}"
+        end
+      end
+
+      def lookup(value, type)
+        if type.identity?
+          raise ArgumentError, 'expected a compare_by_identity hash' unless value.is_a?(Hash) && value.compare_by_identity?
+
+          return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}"
+        end
+        raise ArgumentError, 'expected an array for indexed storage' unless value.is_a?(Array)
+
+        ids, indices = self.class.index(value)
+        name = "indices_#{definitions.size}"
+        definitions << "static const uint16_t #{name}[] = {#{indices.empty? ? '0' : indices.join(',')}};"
+        "#{name}, #{ids.size}, #{items(ids.keys, type.elem)}, #{indices.size}"
+      end
+
+      def items(values, type)
+        return 'NULL' if values.empty?
+
+        name = "elements_#{fields.size}"
+        fields << "#{c_value(type)} #{name}[#{values.size}];"
+        if type.is_a?(Types::Int) || type == Types::BOOL
+          literals = values.map { scalar(it, type) }
+          definitions << "static const #{c_value(type)} initial_#{name}[] = {#{literals.join(',')}};"
+          setup << "memcpy(state->#{name}, initial_#{name}, sizeof(state->#{name}));"
+        else
+          values.each_with_index { |v, i| setup << "state->#{name}[#{i}] = #{store(v, type)};" }
+        end
+        "state->#{name}"
+      end
+    end
+  end
+end

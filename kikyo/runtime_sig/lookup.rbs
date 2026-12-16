@@ -1,0 +1,9 @@
+class IdentityHash[Key, Elem]
+  %a{lower lookup}
+  def []: (Key) -> Elem
+end
+
+class IndexedArray[Elem]
+  %a{lower lookup}
+  def []: (usize) -> Elem
+end

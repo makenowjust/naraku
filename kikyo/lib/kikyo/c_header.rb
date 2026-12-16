@@ -49,6 +49,7 @@ module Kikyo
       out.line("#include <#{runtime.header}>") if runtime.header
       (@program.c_modules.map(&:header).uniq - [runtime.header]).each { out.line("#include <#{it}>") } if @project.import_headers
       out.line
+      out.line('#include <stdlib.h>') if all_types.any?(Types::Lookup)
       out.line('#include <stdbool.h>')
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
@@ -59,6 +60,7 @@ module Kikyo
       exception_codes(out)
       types(out)
       array_functions(out)
+      all_types.grep(Types::Lookup).each { lookup_function(out, it) }
       all_types.grep(Types::BoundedArray).each { bounded_array_functions(out, it) }
       constants.write_externals(out)
       constants.write_strings(out)

@@ -113,9 +113,9 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.69 |
-| CRuby extension | 2877.24 |
-| Standalone | 2868.07 |
+| Upstream Ruby | 48.77 |
+| CRuby extension | 2893.89 |
+| Standalone | 2904.16 |
 
 ## Translation boundary
 
@@ -128,10 +128,8 @@ mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
 written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
 
-Handwritten support covers [bank and cache adapters](lib/support/background.rb)
-and [driver bindings](lib/support/drivers.rb). The adapters preserve nametable
-aliases and resolve compact indices into shared cache entries. The driver
-bindings connect the upstream tick methods to the host and its FPS history.
+The [driver bindings](lib/support/drivers.rb) connect the upstream tick
+methods to the host and its FPS history.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step controls device order, frame
@@ -164,9 +162,10 @@ to shared rows. No runtime tile unpacking is needed.
 
 [Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
 both NROM mirroring modes at build time. It serializes the reset values
-and reverse indexes into C tables. Physical bank IDs preserve identity
-when two logical pages alias the same bank. Each machine owns 65,536
-mutable name entries and 1,024 attribute rows. A shared index maps
+and reverse indexes into C tables. Kikyo's `ObjectGraph` serializes
+shared arrays and reference tuples. The `IdentityHash` keys are the physical
+bank arrays themselves, so aliased pages share updates even after writes. Each machine owns 65,536
+mutable name entries and 1,024 attribute rows. An `IndexedArray` maps
 32,768 lookups to those rows. Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.

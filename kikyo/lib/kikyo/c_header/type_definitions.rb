@@ -21,6 +21,7 @@ module Kikyo
           case type
           when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array, Types::BoundedArray, Types::Set then visit.call(type.elem)
+          when Types::Lookup then [type.key, type.elem].compact.each { visit.call(it) }
           when Types::Map then [type.key, type.value].each { visit.call(it) }
           when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
           when Types::Optional
@@ -120,6 +121,7 @@ module Kikyo
         when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
         when Types::Array, Types::BoundedArray, Types::Set then referenced_classes(type.elem)
+        when Types::Lookup then [type.key, type.elem].compact.flat_map { referenced_classes(it) }
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
         when Types::Union then type.variants.flat_map { referenced_classes(it) }
         when Types::Optional then referenced_classes(type.inner)
@@ -148,6 +150,13 @@ module Kikyo
         when Types::Optional
           out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
+        when Types::Lookup
+          fields = if type.identity?
+                     [[:keys, "#{c_value(type.key)}*", []]]
+                   else
+                     [[:indices, 'const uint16_t*', []], [:count, Types::USIZE, []]]
+                   end
+          struct(out, c_type(type), fields + [[:items, :pointer, []], [:len, Types::USIZE, []]], type.elem)
         when Types::BoundedArray
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)
         when Types::Array
@@ -155,6 +164,19 @@ module Kikyo
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
         when Types::Map, Types::Set then table_types(out, type)
         end
+      end
+
+      def lookup_function(out, type)
+        out.line
+        key = type.identity? ? c_value(type.key) : 'size_t'
+        out.line("static inline #{c_value(type.elem)} #{array_fn(type, :get)}(#{c_value(type)} a, #{key} k) {")
+        if type.identity?
+          out.line('  for (size_t i = 0; i < a->len; ++i) if (a->keys[i] == k) return a->items[i];')
+        else
+          out.line('  if (k < a->len && a->indices[k] < a->count) return a->items[a->indices[k]];')
+        end
+        out.line(type.elem.is_a?(Types::Optional) ? "  return #{c_nil(type.elem)};" : '  abort();')
+        out.line('}')
       end
 
       def union_type(out, type)

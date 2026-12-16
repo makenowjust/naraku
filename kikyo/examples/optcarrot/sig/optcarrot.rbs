@@ -358,10 +358,10 @@ module Optcarrot
     type name_update = [u16, u16]
     %a{kikyo:fields names attributes}
     type updates = [Array[name_update]?, Array[attribute]?]
-    @nmt_ref: Array[Bank]
-    @lut_update: UpdateTable
+    @nmt_ref: Array[Array[u32]]
+    @lut_update: IdentityHash[Array[u32], Array[updates]]
     @name_lut: Array[u16]
-    @attr_lut: AttributeTable
+    @attr_lut: IndexedArray[attribute]
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
