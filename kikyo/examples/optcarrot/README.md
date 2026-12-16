@@ -71,7 +71,10 @@ PPU code builders at build time. Prism reads their opcode and clock loops and
 the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
 C switches for all 256 opcodes and the PPU clock handlers. The clock state
 machine replaces the need to suspend a Fiber. [lib/helpers.rb](lib/helpers.rb)
-implements pixel composition. Use the default benchmark options. Upstream
+implements pixel composition. Sprite evaluation uses native registers during
+the PPU clock loop. [replacements/sprites.rb](replacements/sprites.rb) adapts
+the shared buffers and phase dispatch. Kikyo translates phases 5 through 9
+directly from upstream. Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
 native loops, and the generated loops omit debug tracing.
 

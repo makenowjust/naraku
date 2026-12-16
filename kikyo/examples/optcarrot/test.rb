@@ -12,7 +12,9 @@ class OptcarrotTest < Minitest::Test
 
   def snapshot(nes)
     nes.step
-    [Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('S<*')),
+    registers = %i[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line]
+    [registers.map { nes.ppu.instance_variable_get(it) }, nes.ppu.instance_variable_get(:@sp_buffer).dup,
+     Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('S<*')),
      Digest::SHA256.hexdigest(nes.apu.output.pack('s<*')), nes.cpu.current_clock, nes.cpu.ram.pack('C*')]
   end
 

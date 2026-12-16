@@ -57,6 +57,38 @@ module Optcarrot
 
   class PPU
     @device: Host::value_t
+    @sp_ram: Host::value_t
+    @sp_buffer: Host::value_t
+    @any_show: bool
+    @scanline: i64
+    @sp_height: u32
+    @sp_limit: u32
+    @sp_latch: u32
+    @sp_addr: u32
+    @sp_phase: u32
+    @sp_index: u32
+    @sp_buffered: u32
+    @sp_zero_in_line: bool
+    @sp_overflow: bool
+
+    %a{kikyo:replace}
+    def evaluate_sprites_even: () -> void
+    %a{kikyo:replace}
+    def evaluate_sprites_odd: () -> void
+    %a{kikyo:replace}
+    def evaluate_sprites_odd_phase_1: () -> void
+    %a{kikyo:replace}
+    def evaluate_sprites_odd_phase_2: () -> void
+    %a{kikyo:replace}
+    def evaluate_sprites_odd_phase_3: () -> void
+    %a{kikyo:replace}
+    def evaluate_sprites_odd_phase_4: () -> void
+    def evaluate_sprites_odd_phase_5: () -> void
+    def evaluate_sprites_odd_phase_6: () -> void
+    def evaluate_sprites_odd_phase_7: () -> void
+    def evaluate_sprites_odd_phase_8: () -> void
+    def evaluate_sprites_odd_phase_9: () -> void
+
 
     %a{kikyo:replace}
     %a{kikyo:cext}
