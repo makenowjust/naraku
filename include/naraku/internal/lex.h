@@ -62,6 +62,7 @@ typedef enum {
   SWITCH_STRICT_ASSERTION_QUANTIFIERS,
   SWITCH_CHARACTER_NAMES,
   SWITCH_POSSESSIVE_INTERVALS,
+  SWITCH_STRICT_CLASS_RANGES,
   SWITCH_CASE_FOLD,
   SWITCH_CASE_FOLD_LOCALE,
   SWITCH_SETTING,
@@ -160,7 +161,26 @@ typedef enum lex_cc_state {
   CC_STATE_WAIT_RANGE_BEGIN,
   CC_STATE_HAS_RANGE_BEGIN,
   CC_STATE_WAIT_RANGE_END,
+  CC_STATE_AFTER_LEADING_NESTED_CLASSES,
 } lex_cc_state_t;
+
+// As in Onigmo, `-` after nested classes is a character, unless a character is before them.
+static inline lex_cc_state_t char_class_state_after_item(
+  const ink_parser_t* parser,
+  token_type_t item_type,
+  bool* hyphen_after_class_is_char,
+  bool* is_leading
+) {
+  if (item_type != TK_CHAR_CLASS_OPEN) {
+    *hyphen_after_class_is_char = false;
+    *is_leading = false;
+    return CC_STATE_HAS_RANGE_BEGIN;
+  }
+  if (!*hyphen_after_class_is_char || parser->strict_class_ranges) {
+    return CC_STATE_HAS_RANGE_BEGIN;
+  }
+  return *is_leading ? CC_STATE_AFTER_LEADING_NESTED_CLASSES : CC_STATE_WAIT_RANGE_BEGIN;
+}
 
 static inline nk_charset_mode_t current_charset_mode(const ink_parser_t* parser) {
   return parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;

@@ -120,6 +120,7 @@ static const char* const FRAGMENTS[] = {
   "(*strict_assertion_quantifiers)",
   "(*character_names)",
   "(*possessive_intervals)",
+  "(*strict_class_ranges)",
   "(*max_interval_bound=1)",
   "(*max_parse_depth=1)",
   "(*timeout=0.5)",
@@ -200,6 +201,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.character_names = (bits & 4096) != 0;
   options.possessive_intervals = (bits & 8192) != 0;
   options.string_escapes = (bits & 16384) != 0;
+  options.strict_class_ranges = (bits & 32768) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
   options.case_fold.kind = (bits & 64) != 0 ? NK_CASE_FOLD_FULL : NK_CASE_FOLD_SIMPLE;

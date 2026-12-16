@@ -105,7 +105,7 @@ static const nk_node_t* node_get(VALUE obj, parse_result_data_t** out_result) {
 // ----------------------------------------------------------------------------
 
 nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 16);
+  VALUE hash = naraku_c_struct(value, 17);
   nk_parser_options_t options = {
     .extended_mode = RTEST(NARAKU_C_FIELD(hash, "extended_mode")),
     .ignore_case = RTEST(NARAKU_C_FIELD(hash, "ignore_case")),
@@ -120,6 +120,7 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
     .strict_assertion_quantifiers = RTEST(NARAKU_C_FIELD(hash, "strict_assertion_quantifiers")),
     .character_names = RTEST(NARAKU_C_FIELD(hash, "character_names")),
     .possessive_intervals = RTEST(NARAKU_C_FIELD(hash, "possessive_intervals")),
+    .strict_class_ranges = RTEST(NARAKU_C_FIELD(hash, "strict_class_ranges")),
     .case_fold = naraku_c_case_fold_get(NARAKU_C_FIELD(hash, "case_fold")),
     .limits = naraku_c_pattern_limits_get(NARAKU_C_FIELD(hash, "limits")),
     .stack_base = (uintptr_t)NUM2ULL(NARAKU_C_FIELD(hash, "stack_base")),

@@ -194,6 +194,7 @@ typedef struct ink_parser {
   bool strict_assertion_quantifiers;
   bool character_names;
   bool possessive_intervals;
+  bool strict_class_ranges;
   nk_case_fold_t case_fold;
 
   // Those of the options, lowered by the head of the pattern.

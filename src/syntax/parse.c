@@ -75,7 +75,8 @@ static inline void leave_parse_depth(ink_parser_t* parser) {
 #define NO_INDEX SIZE_MAX
 
 static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size_t* out_index);
-static nk_error_t parse_char_class_operand(ink_parser_t* parser, token_t* tok, size_t* out_index);
+static nk_error_t
+parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_operand, size_t* out_index);
 static nk_error_t
 parse_char_class_body(ink_parser_t* parser, const uint8_t* char_class_open_span_bytes, size_t* out_index);
 
@@ -471,13 +472,17 @@ static void make_range_end(ink_parser_t* parser, size_t index) {
 }
 
 // `*out_index` is `NO_INDEX` if there is no item.
-static nk_error_t parse_char_class_operand(ink_parser_t* parser, token_t* tok, size_t* out_index) {
+static nk_error_t
+parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_operand, size_t* out_index) {
   *out_index = NO_INDEX;
   const uint8_t* span_bytes = tok->span_bytes;
 
   size_t start = parser->class_exprs_len;
   size_t items_count = 0;
   size_t items_first = NO_INDEX;
+
+  bool hyphen_after_class_is_char = true;
+  bool is_leading = is_first_operand;
 
   while (!ends_char_class_operand(tok)) {
     token_t begin_tok = *tok;
@@ -487,7 +492,11 @@ static nk_error_t parse_char_class_operand(ink_parser_t* parser, token_t* tok, s
       return err;
     }
 
-    err = ink_lex_in_char_class(parser, tok, CC_STATE_HAS_RANGE_BEGIN);
+    err = ink_lex_in_char_class(
+      parser,
+      tok,
+      char_class_state_after_item(parser, begin_tok.type, &hyphen_after_class_is_char, &is_leading)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -545,6 +554,7 @@ static nk_error_t parse_char_class_operand(ink_parser_t* parser, token_t* tok, s
         return err;
       }
       item = range;
+      hyphen_after_class_is_char = true;
 
       err = ink_lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_BEGIN);
       if (err != NK_SUCCESS) {
@@ -607,7 +617,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
 
   size_t start = parser->class_exprs_len;
   size_t operand = NO_INDEX;
-  err = parse_char_class_operand(parser, &tok, &operand);
+  err = parse_char_class_operand(parser, &tok, true, &operand);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -638,7 +648,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
       return err;
     }
 
-    err = parse_char_class_operand(parser, &tok, &operand);
+    err = parse_char_class_operand(parser, &tok, false, &operand);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -846,6 +856,7 @@ typedef struct {
   bool strict_assertion_quantifiers;
   bool character_names;
   bool possessive_intervals;
+  bool strict_class_ranges;
 } parser_state_t;
 
 static inline void parser_state_save(ink_parser_t* parser, parser_state_t* out_state) {
@@ -860,6 +871,7 @@ static inline void parser_state_save(ink_parser_t* parser, parser_state_t* out_s
   out_state->strict_assertion_quantifiers = parser->strict_assertion_quantifiers;
   out_state->character_names = parser->character_names;
   out_state->possessive_intervals = parser->possessive_intervals;
+  out_state->strict_class_ranges = parser->strict_class_ranges;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
   out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
   out_state->case_fold = parser->case_fold;
@@ -885,6 +897,7 @@ static inline void parser_state_restore(ink_parser_t* parser, const parser_state
   parser->strict_assertion_quantifiers = state->strict_assertion_quantifiers;
   parser->character_names = state->character_names;
   parser->possessive_intervals = state->possessive_intervals;
+  parser->strict_class_ranges = state->strict_class_ranges;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
   parser->case_fold = state->case_fold;
@@ -928,6 +941,9 @@ static nk_error_t parse_switches(ink_parser_t* parser, token_t* tok, bool at_pat
         break;
       case SWITCH_POSSESSIVE_INTERVALS:
         parser->possessive_intervals = is_on;
+        break;
+      case SWITCH_STRICT_CLASS_RANGES:
+        parser->strict_class_ranges = is_on;
         break;
       case SWITCH_CASE_FOLD:
         parser->case_fold.kind = tok->data.switch_.case_fold_kind;

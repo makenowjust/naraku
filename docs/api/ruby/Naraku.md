@@ -51,7 +51,7 @@ parse(pattern, enc,
       case_fold: Naraku::CaseFold::DEFAULT,
       class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
       grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-      character_names: false, possessive_intervals: false,
+      character_names: false, possessive_intervals: false, strict_class_ranges: false,
       limits: Naraku::PatternLimits::DEFAULT) -> parse_result
 ```
 

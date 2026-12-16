@@ -2583,6 +2583,8 @@ static nk_error_t lex_switch(ink_parser_t* parser, const uint8_t* switch_begin, 
     kind = SWITCH_CHARACTER_NAMES;
   } else if (ascii_word_equals(name, name_len, name_fits, "possessive_intervals")) {
     kind = SWITCH_POSSESSIVE_INTERVALS;
+  } else if (ascii_word_equals(name, name_len, name_fits, "strict_class_ranges")) {
+    kind = SWITCH_STRICT_CLASS_RANGES;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
     kind = SWITCH_CASE_FOLD;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
@@ -3989,7 +3991,7 @@ static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_toke
         return NK_SUCCESS;
       }
 
-      if (!is_first && !is_last) {
+      if (!is_first && !is_last && state != CC_STATE_AFTER_LEADING_NESTED_CLASSES) {
         report_warning(parser, NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS, out_token->span_bytes, parser->pattern_bytes);
       }
 
