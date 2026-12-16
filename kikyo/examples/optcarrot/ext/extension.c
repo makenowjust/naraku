@@ -136,8 +136,8 @@ VALUE cpu_run(VALUE self) {
   apu.pulse_0->apu = apu.pulse_1->apu = apu.triangle->apu = apu.noise->apu = apu.dmc->apu = &apu;
   apu.dmc->cpu = &cpu;
   cpu.apu = &apu;
-  uint32_t pixels[16];
-  oc_u32_array_t background = {pixels, 16, 16};
+  uint8_t pixels[16];
+  oc_u8_array_t background = {pixels, 16, 16};
   cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu, .bg_pixels = &background};
   VALUE pads = rb_ivar_get(self, rb_intern("kikyo_pads"));
   oc_pad_t* items[] = {&(oc_pad_t){0}, &(oc_pad_t){0}};
@@ -179,6 +179,28 @@ VALUE cpu_run(VALUE self) {
   return Qnil;
 }
 
+// A tile is a tuple of eight byte indices. Keep the upstream table in
+// contiguous native storage so the renderer can copy one row at a time.
+static oc_ppu_tile_array_t palettes[4];
+static oc_ppu_tile_array_t* tables[4];
+static oc_ppu_tile_array_array_t tiles = {tables, 4, 4};
+
+static void load_tiles(void) {
+  _Static_assert(sizeof(oc_ppu_tile_t) == 8, "unexpected tile padding");
+  static oc_ppu_tile_t rows[4][65536];
+  VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
+  for (int i = 0; i < 4; i++) {
+    VALUE patterns = rb_ary_entry(lut, i);
+    for (int j = 0; j < 65536; j++) {
+      VALUE row = rb_ary_entry(patterns, j);
+      uint8_t* bytes = (uint8_t*)&rows[i][j];
+      for (int k = 0; k < 8; k++) bytes[k] = checked_byte(rb_ary_entry(row, k));
+    }
+    palettes[i] = (oc_ppu_tile_array_t){rows[i], 65536, 65536};
+    tables[i] = &palettes[i];
+  }
+}
+
 VALUE ppu_run(VALUE self) {
   // A PPU run ends at a CPU-visible event or the next vertical blank.
   // The palette is stable for this interval. Keep only indices in the loop.
@@ -186,9 +208,9 @@ VALUE ppu_run(VALUE self) {
   VALUE window = unbox(host_bg_pixels(device));
   uint32_t offset = host_scroll_xfine(device);
   if (offset > 8) rb_raise(rb_eRangeError, "invalid fine scroll");
-  uint32_t pixels[16];
-  for (int i = 0; i < 16; i++) pixels[i] = NUM2UINT(rb_ary_entry(window, i));
-  oc_u32_array_t background = {pixels, 16, 16};
+  uint8_t pixels[16];
+  for (int i = 0; i < 16; i++) pixels[i] = checked_byte(rb_ary_entry(window, i));
+  oc_u8_array_t background = {pixels, 16, 16};
   VALUE storage = 0;
   enum { capacity = 256 * 240 };
   oc_u8_array_t codes = {ALLOCV_N(uint8_t, storage, capacity), capacity, capacity};
@@ -209,10 +231,12 @@ VALUE ppu_run(VALUE self) {
   ppu.sp_ram = &(oc_u32_array_t){oam, 256, 256};
   ppu.nmt = &(oc_u32_array_t){names, 4096, 4096};
   VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
+  ppu.tiles = &tiles;
   VALUE current = unbox(host_bg_pattern_lut(device));
   for (int i = 0; i < 4; i++) {
-    if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = i;
+    if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = tables[i];
   }
+  if (!ppu.bg_pattern_lut || host_bg_pattern(device) > 65535) rb_raise(rb_eRangeError, "invalid tile state");
   uint32_t buffer[128] = {0}, map[264] = {0};
   VALUE sprites = unbox(host_sp_map(device)), oam_buffer = unbox(host_sp_buffer(device));
   uint32_t limit = host_sp_limit(device), used = host_sp_buffered(device);
@@ -257,8 +281,8 @@ VALUE ppu_run(VALUE self) {
     }
   }
   RB_GC_GUARD(holder);
-  host_set_bg_pattern_lut(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut)));
-  host_set_bg_pattern_lut_fetched(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut_fetched)));
+  host_set_bg_pattern_lut(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut - palettes)));
+  host_set_bg_pattern_lut_fetched(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut_fetched - palettes)));
   if (ppu.invalid) rb_raise(rb_eRangeError, "invalid PPU output");
   for (int i = 0; i < 16; i++) rb_ary_store(window, i, UINT2NUM(pixels[i]));
   if (ppu.count) {
@@ -309,6 +333,7 @@ static VALUE mixer_sample(VALUE self) {
 }
 
 void Init_optcarrot_native(void) {
+  load_tiles();
   VALUE optcarrot = rb_path2class("Optcarrot");
 #ifdef OC_PROFILE
   extern void oc_profile_init(VALUE);

@@ -167,6 +167,34 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_fixed_length_slice_from_tuple
+    source = <<~RUBY
+      module Rows
+        # @rbs!
+        #   # @kikyo fields: first second
+        #   type pair = [u8, u8]
+
+        #: (Array[u8] xs, usize offset, pair row) -> void
+        def self.write(xs, offset, row)
+          xs[offset, 2] = row
+        end
+      end
+    RUBY
+    project = Kikyo::Project.new(prefix: 'demo')
+    translation = compile(project, source)
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        uint8_t data[] = {1, 2, 3, 4};
+        demo_u8_array_t xs = {data, 4, 4};
+        demo_rows_write(&xs, 1, (demo_rows_pair_t){7, 8});
+        assert(xs.len == 4 && data[0] == 1 && data[1] == 7 && data[2] == 8 && data[3] == 4);
+        return 0;
+      C
+    end
+    error = assert_raises(Kikyo::Error) { compile(project, source.sub('offset, 2', 'offset, 3')) }
+    assert_includes error.message, 'matching tuple'
+  end
+
   def test_rotate_in_place
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       module Window

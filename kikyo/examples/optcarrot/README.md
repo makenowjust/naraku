@@ -160,7 +160,11 @@ calculations use the original PPU methods. [lib/overlay/background.rb](lib/overl
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
 and palette indices. Each run reads the current four mapped name tables.
-The original two pattern fetch methods run directly on native arrays. The extension writes immediate palette values directly into the output array.
+The extension copies the upstream `TILE_LUT` once at load time into 2 MiB
+of native storage. Each row is an eight-byte tuple. Kikyo translates
+`preload_tiles` and `load_tiles` as fixed-size slice writes, including the
+in-place rotation by eight pixels. The original two pattern fetch methods
+run directly on native arrays. The extension writes immediate palette values directly into the output array.
 Other palette objects use the ordinary Ruby array API for GC write barriers.
 
 Use the default benchmark options. Upstream
@@ -204,7 +208,7 @@ Keep dynamic integration at the Ruby boundary. For example, driver selection,
 mapper callbacks and the upstream CPU and PPU code builders depend on runtime
 objects. The following work can reduce the remaining handwritten algorithms.
 
-- Represent the PPU's nested tile and sprite tables. Retain bounds checks when translating
+- Represent the PPU's mutable name, attribute and sprite tables. Retain bounds checks when translating
   sprite evaluation and pixel writes.
 - Share typed device state across the frame loop and the register handlers
   so that frame setup, clock updates and buffer handling can use upstream

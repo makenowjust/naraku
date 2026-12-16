@@ -14,6 +14,7 @@ module Kikyo
         line_directive(@out, ir.node) if ir.node
         case ir
         when IR::Assign then assign(ir)
+        when IR::TupleStore then tuple_store(ir)
         when IR::MultiAssign then multi_assign(ir)
         when IR::Push then push_item(ir)
         when IR::Append

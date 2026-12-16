@@ -37,7 +37,7 @@ module Optcarrot
 
     def make_sure_invariants
       @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
-      @bg_pattern_lut_fetched = palette_bits
+      @bg_pattern_lut_fetched = @tiles[palette_bits]
     end
 
     def fetch_name
@@ -52,29 +52,8 @@ module Optcarrot
       return unless @any_show
 
       @io_addr = 0x23c0 | (@scroll_addr_5_14 & 0xc00) | ((@scroll_addr_5_14 >> 4) & 0x38) | (@scroll_addr_0_4 >> 2)
-      @bg_pattern_lut_fetched = palette_bits
+      @bg_pattern_lut_fetched = @tiles[palette_bits]
       update_address_line
-    end
-
-    def preload_tiles
-      return unless @any_show
-
-      palette = @bg_pattern_lut << 2
-      i = 0
-      while i < 8
-        shift = 7 - i
-        bits = @bg_pattern >> shift
-        color = (bits & 1) | ((bits >> 7) & 2)
-        @bg_pixels[@scroll_xfine + i] = color.zero? ? 0 : (palette | color)
-        i += 1
-      end
-    end
-
-    def load_tiles
-      return unless @any_show
-
-      @bg_pixels.rotate!(8)
-      preload_tiles
     end
 
     def render_pixel

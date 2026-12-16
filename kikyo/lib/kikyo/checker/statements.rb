@@ -75,6 +75,7 @@ module Kikyo
 
         if node.name == :[]= && node.receiver
           args = node.arguments.arguments
+          return [tuple_store(node, *args)] if args.size == 3
           raise error(node, 'an index of the subset is one value') unless args.size == 2
 
           map = expression(node.receiver)

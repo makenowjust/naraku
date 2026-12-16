@@ -40,6 +40,20 @@ module Kikyo
         IR::MultiAssign.new(targets, checked, node)
       end
 
+      # A literal length and a matching tuple keep the array size fixed.
+      def tuple_store(node, offset, length, rhs)
+        array = mutable(expression(node.receiver), :[]=, node)
+        index = value(offset, Types::USIZE)
+        tuple = expression(rhs)
+        unless array.type.is_a?(Types::Array) && array.type.elem.is_a?(Types::Int) &&
+               length.is_a?(Prism::IntegerNode) && tuple.type.is_a?(Types::Tuple) &&
+               length.value == tuple.type.types.size && tuple.type.types.all? { it == array.type.elem }
+          raise error(node, 'slice assignment requires an integer array, a literal length and a matching tuple')
+        end
+
+        IR::TupleStore.new(array, index, tuple, node)
+      end
+
       def tuple_write(node)
         first_fields = node.rest.is_a?(Prism::ImplicitRestNode)
         raise error(node, 'a multiple assignment of the subset has no splat') if (node.rest && !first_fields) || !node.rights.empty?

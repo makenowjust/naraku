@@ -335,15 +335,18 @@ module Optcarrot
     @bg_pattern: u32
     @bg_pattern_base: u32
     @chr_mem: Array[u32]
-    @bg_pixels: Array[u32]
+    %a{kikyo:fields a b c d e f g h}
+    type tile = [u8, u8, u8, u8, u8, u8, u8, u8]
+    @tiles: Array[Array[tile]]
+    @bg_pixels: Array[u8]
     @sp_map: Array[u32]
     @hclk: u32
     @count: u32
     @invalid: bool
     @codes: Array[u8]
     @nmt: Array[u32]
-    @bg_pattern_lut: u32
-    @bg_pattern_lut_fetched: u32
+    @bg_pattern_lut: Array[tile]
+    @bg_pattern_lut_fetched: Array[tile]
 
     %a{kikyo:replace}
     def make_sure_invariants: () -> void
@@ -365,11 +368,7 @@ module Optcarrot
     def open_attr: () -> void
     def fetch_bg_pattern_0: () -> void
     def fetch_bg_pattern_1: () -> void
-    %a{kikyo:replace}
-    %a{kikyo:local i u32}
-    %a{kikyo:local shift u32}
     def preload_tiles: () -> void
-    %a{kikyo:replace}
     def load_tiles: () -> void
 
     %a{kikyo:local addr u32}

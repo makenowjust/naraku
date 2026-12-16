@@ -579,6 +579,10 @@ body runs once before the first test. A `next` still evaluates the condition.
 - Of the methods that build an array from a block, only `map` and `Array.new(n) { ... }` are available; build another array with `each` and `<<`.
   Their block may have statements before the item, but no `break` or `next` of its own.
 - `freeze` of an array is of an expression that makes a new one (`dup`, `map`, `Array.new`, a literal, ...), and nothing changes the frozen array.
+- `array.rotate!(count)` rotates in place by a signed count and returns the array.
+- `array[start, N] = tuple` overwrites an existing slice of an integer array.
+  The literal length must match the tuple arity, the element types must match,
+  and the slice must fit in the destination.
 - The block of `sort_by`, `sort_by!` or `bsearch_index` is a single expression that cannot fail and assigns nothing.
 - The key of `sort_by` and `sort_by!` is an integer or an array literal of integers.
 - The result must not depend on the order in which `sort_by` and `sort_by!` put the items of equal keys.

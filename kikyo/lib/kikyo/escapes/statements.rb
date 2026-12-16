@@ -45,6 +45,11 @@ module Kikyo
       def statement(ir)
         case ir
         when IR::Assign then assign(ir.target, value(ir.value))
+        when IR::TupleStore
+          nodes = value(ir.array)
+          value(ir.index)
+          value(ir.tuple)
+          write(ir, nodes)
         when IR::MultiAssign
           receivers = ir.targets.map { target_receiver(it) }
           values = ir.values.map { value(it) }

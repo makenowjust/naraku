@@ -11,6 +11,15 @@ module Kikyo
 
       private
 
+      def tuple_store(ir)
+        array = save_value('array', ir.array.type, value(ir.array))
+        start = save_value('start', Types::USIZE, value(ir.index))
+        tuple = save_value('tuple', ir.tuple.type, value(ir.tuple))
+        fields = ir.tuple.type.fields
+        assert_line("#{start} <= #{array}->len && #{fields.size} <= #{array}->len - #{start}")
+        fields.each_with_index { |field, i| @out.line("#{array}->items[#{start} + #{i}] = #{tuple}.#{field};") }
+      end
+
       def multi_assign(ir)
         targets = ir.targets.map { multi_assign_place(it) }
         temps = ir.targets.zip(ir.values).map { |target, rhs| save_value('value', target.type, value(rhs)) }

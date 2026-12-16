@@ -233,6 +233,7 @@ module Kikyo
 
     Assign = Data.define(:target, :value, :node)
     # The values are taken before the targets are written.
+    TupleStore = Data.define(:array, :index, :tuple, :node)
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
     # `string << other`: the bytes of `other` at the end of `string`.
