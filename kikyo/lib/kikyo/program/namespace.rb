@@ -24,7 +24,7 @@ module Kikyo
       attr_accessor :superclass
 
       def name = names.join('::')
-      def class? = kind == :class
+      def class? = %i[class reference_tuple].include?(kind)
 
       def exception? = kind == :exception
 

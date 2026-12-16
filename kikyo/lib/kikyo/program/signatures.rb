@@ -5,7 +5,7 @@ module Kikyo
     module Signatures
       def self.alias_directives(decl)
         case decl.type
-        when RBS::Types::Tuple then %w[fields]
+        when RBS::Types::Tuple then %w[fields reference]
         when RBS::Types::ClassInstance then %w[bits]
         when RBS::Types::Union then %w[c_enum]
         else []
@@ -70,7 +70,34 @@ module Kikyo
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
         raise Error.new(file.path, line, "duplicate alias #{decl.name}") if ns.aliases.key?(decl.name.name)
 
-        ns.aliases[decl.name.name] = TypeAlias.new(ns, file, decl, line, directives, doc)
+        ns.aliases[decl.name.name] = if directives.key?('reference')
+                                       reference_tuple(ns, file, decl, line, directives, doc)
+                                     else
+                                       TypeAlias.new(ns, file, decl, line, directives, doc)
+                                     end
+      end
+
+      # Register the layout before resolving its fields so forward references
+      # and recursive optional links use the same machinery as instance fields.
+      def reference_tuple(ns, file, decl, line, directives, doc)
+        fields = directives.fetch('fields', '').split.map(&:to_sym)
+        if fields.empty? || fields.size != decl.type.types.size || fields.uniq != fields
+          raise Error.new(file.path, line, "a reference tuple needs one distinct field name per element (#{decl.name})")
+        end
+
+        raise Error.new(file.path, line, "invalid reference tuple field name (#{decl.name})") unless fields.all? { /\A[A-Za-z_]\w*\z/.match?(it) }
+
+        layout = namespace([*ns.names, decl.name.name.to_s], ns)
+        layout.kind = :reference_tuple
+        layout.indexed_fields = fields
+        layout.doc = doc
+        layout.file = file
+        fields.zip(decl.type.types) do |name, type|
+          raise Error.new(file.path, line, 'use an optional type for a nullable tuple field') if type.is_a?(RBS::Types::Bases::Nil)
+
+          add_field(file, layout, name, type, [], line)
+        end
+        Types::Instance.new(layout)
       end
 
       def read_members(ns)

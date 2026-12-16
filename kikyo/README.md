@@ -93,7 +93,22 @@ Use `# @kikyo fields: flag value` on a class (or `%a{kikyo:fields flag value}`
 in RBS) to map literal indices to fields of an instance. For example,
 `cell[1] = 42` writes `@value` in the same object held by its other references.
 Each name must identify a distinct declared field and the class must have
-no `[]` or `[]=` methods. Use a tuple alias for values copied on assignment.
+no `[]` or `[]=` methods. Tuple aliases normally copy values on assignment.
+
+For a shared mutable tuple, add `%a{kikyo:reference}` to the alias.
+
+```rbs
+%a{kikyo:reference}
+%a{kikyo:fields x y}
+type point = [i32, i32]
+```
+
+Kikyo passes a pointer to a caller-supplied struct for each `point`. For
+`p = points[0]`, writing `p[1] = 42` also updates `points[0][1]`. An
+optional `point?` uses a null pointer for `nil`. Use literal indices for
+individual fields. Multiple assignment such as `x, y = p` reads the fields
+once before writing any target. The alias defines the layout without a
+Ruby class or constructor. Keep the storage alive while any references exist.
 
 Use `%a{kikyo:static}` on an RBS array constant or `# @kikyo static`
 above a Ruby assignment to emit shared storage in the defining C source.

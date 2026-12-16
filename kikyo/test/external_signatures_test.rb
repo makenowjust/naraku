@@ -476,6 +476,52 @@ class ExternalSignaturesTest < Minitest::Test
     translation.verify!
   end
 
+  def test_reference_tuple
+    rb = <<~RUBY
+      module M
+        def self.update(rows)
+          row = rows[0]
+          row[1] = 42
+          first, last = rows[0]
+          first + last
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      module M
+        %a{kikyo:reference}
+        %a{kikyo:fields first last}
+        type pair = [u32, u32]
+        def self.update: (Array[pair] rows) -> u32
+      end
+    RBS
+    translation = compile(rb, sig, only: true).verify!
+    c = translation.source('input.rb', header: 't.h')
+    assert_includes c, 'row->last = 42'
+    assert_includes c, '->first'
+    assert_includes c, '->last'
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('%a{kikyo:reference}', '')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('row[1]', 'row[2]'), sig) }
+  end
+
+  def test_reference_tuple_fields
+    sig = <<~RBS
+      module M
+        %a{kikyo:reference}
+        %a{kikyo:fields value link}
+        type cell = [u32, cell?]
+      end
+    RBS
+    rb = 'module M; end'
+    compile(rb, sig).verify!
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('value link', 'value a-b')) }
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('cell?', 'nil')) }
+    ['value value', 'value', 'value link extra'].each do |fields|
+      error = assert_raises(Kikyo::Error) { compile(rb, sig.sub('value link', fields)) }
+      assert_includes error.message, 'distinct field name'
+    end
+  end
+
   def test_record_fields
     rb = 'module M; Pair = Data.define(:first, :last); end'
     sig = "module M\nclass Pair\nattr_reader last: u32\nattr_reader first: u8\nend\nend"

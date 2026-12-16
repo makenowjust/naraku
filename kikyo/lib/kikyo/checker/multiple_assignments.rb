@@ -73,15 +73,24 @@ module Kikyo
         value = expression(node.value)
         type = value.type
         range_by_first_and_last(type, node)
-        unless type.is_a?(Types::Tuple) && (first_fields ? type.fields.size > node.lefts.size : type.fields.size == node.lefts.size)
+        reference = type.is_a?(Types::Instance) && type.klass.kind == :reference_tuple
+        fields = type.fields if type.is_a?(Types::Tuple)
+        fields = type.klass.indexed_fields if reference
+        unless fields && (first_fields ? fields.size > node.lefts.size : fields.size == node.lefts.size)
           raise error(node, 'a multiple assignment of the subset assigns an array literal of as many values as its ' \
                             "targets, or a tuple of as many fields (not #{type})")
         end
 
         tuple = declare_hidden(type)
         stmts << IR::Assign.new(IR::LocalTarget.new(tuple, node), value, node)
-        node.lefts.zip(type.fields) do |left, field|
-          member = IR::Member.new(IR::LocalRef.new(tuple, left), field, left)
+        members = node.lefts.zip(fields).map do |left, field|
+          base = IR::LocalRef.new(tuple, left)
+          next IR::Member.new(base, field, left) unless reference
+
+          # A setter on the left may change a later field of the same object.
+          capture_assignment(stmts, IR::InstanceField.new(base, type.klass.fields.fetch(field), left), 'item', left)
+        end
+        node.lefts.zip(members) do |left, member|
           case left
           when Prism::LocalVariableTargetNode
             next if left.name.start_with?('_')
