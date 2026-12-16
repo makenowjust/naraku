@@ -31,18 +31,18 @@ class Background < Upstream
     end.join
   end
 
-  def overlays
+  def overlays(standalone: false)
     reads = %i[fetch_name open_attr].map do |name|
       method = original(name)
       lookup = method.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :[] }
       method.slice.sub(lookup.slice, "#{lookup.receiver.slice.delete_prefix('@')}(#{lookup.arguments.slice})")
     end
-    [*reads, write].join("\n")
+    [*reads, write(standalone)].join("\n")
   end
 
   private
 
-  def write
+  def write(standalone)
     method = original(:poke_2007) # rubocop:disable Naming/VariableNumber
     bank = method.breadth_first_search { it.is_a?(Prism::LocalVariableWriteNode) && it.name == :nmt_bank }
     body = method.slice
@@ -56,6 +56,8 @@ class Background < Upstream
 
       body.sub!(update.slice, '')
     end
+
+    return body if standalone
 
     # Keep native writes visible to the Ruby cartridge and mirrored ports.
     substitutions = {

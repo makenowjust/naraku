@@ -49,4 +49,12 @@ module Optcarrot
       @nrom ? @prg[addr & 0x7fff] : @device.fetch(addr)
     end
   end
+
+  class PPU
+    #: () -> void
+    def publish_oam
+      buffer = @device.sp_ram
+      256.times { |i| buffer[i] = @sp_ram[i] }
+    end
+  end
 end

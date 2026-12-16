@@ -237,6 +237,8 @@ class DeviceLoops
     assign(name, emit(node.value))
   end
 
+  def sync_call(receiver, clock) = "save_registers\n#{receiver}.sync(#{clock})\nload_registers"
+
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
@@ -256,7 +258,7 @@ class DeviceLoops
       receiver = emit(node.receiver)
       case name
       when :[] then return "#{receiver}[#{args.fetch(0)}]"
-      when :sync then return "save_registers\n#{receiver}.sync(#{args.fetch(0)})\nload_registers"
+      when :sync then return sync_call(receiver, args.fetch(0))
       when :next_frame_clock= then return "#{receiver}.next_frame_clock = #{args.fetch(0)}"
       when :! then return "!#{receiver}"
       else return "(#{receiver} #{name} #{args.fetch(0)})"

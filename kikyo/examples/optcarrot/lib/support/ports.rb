@@ -29,11 +29,5 @@ module Optcarrot
         @dirty = true
       end
     end
-
-    #: () -> void
-    def publish_oam
-      buffer = @device.sp_ram
-      256.times { |i| buffer[i] = @sp_ram[i] }
-    end
   end
 end

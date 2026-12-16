@@ -1,28 +1,6 @@
 module Optcarrot
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
-  class NES
-    @cpu: Host::value_t
-    @apu: Host::value_t
-    @ppu: Host::value_t
-    @rom: Host::value_t
-    @pads: Host::value_t
-    @device: Host::value_t
-
-    %a{kikyo:replace}
-    def initialize: (Host::value_t options) -> void
-
-    def reset: () -> void
-
-    %a{kikyo:replace}
-    %a{kikyo:cext}
-    def step: () -> void
-
-    %a{kikyo:replace}
-    %a{kikyo:cext}
-    def run: () -> void
-  end
-
   class Pads
     @cpu: CPU
     @pads: Array[Pad]
@@ -40,14 +18,12 @@ module Optcarrot
   end
 
   class CPU
-    @screen: PPU
     @pads: Pads
     @clk_total: u64
     def odd_clock?: () -> bool
     def steal_clocks: (u32 clk) -> void
     def sprite_dma: (u32 addr, Array[u32] sp_ram) -> void
     def update: () -> u32
-    @device: Host::value_t
     attr_reader clk: u32
     @apu: APU
     def do_clock: () -> void
@@ -55,7 +31,6 @@ module Optcarrot
     @clk_target: u32
     @clk_nmi: u32
     @clk_irq: i64
-    @ppu: Host::value_t
     def vsync: () -> void
     @irq_flags: u32
     @jammed: bool
@@ -83,9 +58,7 @@ module Optcarrot
     @data: i32
     @ppu_sync: bool
     @ram: Array[u32]
-    @fetch_map: Host::value_t
     @prg: Array[u8]
-    @nrom: bool
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32
@@ -95,8 +68,6 @@ module Optcarrot
     CLK_7: u32
     CLK_8: u32
 
-    def load_registers: () -> void
-    def save_registers: () -> void
     %a{kikyo:replace}
     def fetch: (u32 addr) -> u32
     def zpg: (bool read, bool write) -> void
@@ -236,7 +207,6 @@ module Optcarrot
   end
 
   class PPU
-    @device: Host::value_t
     @cpu: CPU
     RP2C02_CC: u32
     RP2C02_HACTIVE: u32
@@ -266,7 +236,6 @@ module Optcarrot
     def io_latch_mask: (u32 data) -> u32
     def poke_2000: (u32, u32) -> void
     def poke_2001: (u32, u32) -> void
-    @oam_dirty: bool
     def peek_4014: (u32) -> u32
     def poke_4014: (u32, u32) -> void
     def poke_2004: (u32, u32) -> void
@@ -293,17 +262,12 @@ module Optcarrot
     type frame_timing = [u32, u32, u32]
     DUMMY_FRAME: frame_timing
     BOOT_FRAME: frame_timing
-    @frame_end: bool
-    @output_pixels: Pixels
-    @palette: Pixels
     def vsync: () -> void
     def setup_frame: () -> void
     HCLOCK_DUMMY: u32
     HCLOCK_VBLANK_1: u32
     HCLOCK_VBLANK_2: u32
 
-    def restore: () -> void
-    def save: () -> void
     def boot: () -> void
     def vblank_0: () -> void
     def vblank_1: () -> void
@@ -327,7 +291,6 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
-    @a12_monitor: Host::value_t?
     @a12_state: bool
     @bg_show: bool
     @bg_show_edge: bool
@@ -360,8 +323,6 @@ module Optcarrot
     %a{kikyo:fields address tiles shift}
     type attribute = [u32, Array[tile], u32]
     @nmt_ref: Array[Array[u32]]
-    @palette_ram: Host::value_t
-    @output_color: Pixels
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
@@ -414,7 +375,6 @@ module Optcarrot
   end
 
   class APU
-    @device: Host::value_t
     @mixer: Mixer
     @cpu: CPU
     @dmc_clock: u32
@@ -423,9 +383,6 @@ module Optcarrot
     @settings_rate: u32
     @rate_clock: u32
     @frame_divider: u32
-    @oscillator_clocks: Host::value_t
-    @output: Host::value_t
-    @buffer: Host::value_t
     @frame_counter: i64
     @rate_counter: i64
     @pulse_0: Pulse
@@ -435,7 +392,6 @@ module Optcarrot
     def clock_oscillators: (bool two_clocks) -> void
 
     class Envelope
-      @device: Host::value_t
       @reset: bool
       @volume_base: u32
       @volume: u32
@@ -450,7 +406,6 @@ module Optcarrot
     end
 
     class LengthCounter
-      @device: Host::value_t
       attr_reader count: u32
       @enabled: bool
       LUT: Array[u32]
@@ -462,8 +417,6 @@ module Optcarrot
     @dmc: DMC
     def update_latency: () -> void
     def update_delta: () -> bool
-    %a{kikyo:extern}
-    OSCILLATOR_CLOCKS: Array[Host::value_t]
     def poke_4017: (u32, u32) -> void
     def poke_4015: (u32, u32) -> void
     def peek_40xx: (u32) -> u32
@@ -492,7 +445,6 @@ module Optcarrot
       @rate: u32
       @freq: u32
       @timer: i32
-      @device: Host::value_t
       @active: bool
       @fixed: u32
       @length_counter: LengthCounter
@@ -509,8 +461,6 @@ module Optcarrot
 
     class Pulse < Oscillator
       def clock_envelope: () -> void
-      %a{kikyo:extern}
-      WAVE_FORM: Array[Host::value_t]
       def poke_0: (u32, u32) -> void
       def poke_1: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
@@ -529,7 +479,6 @@ module Optcarrot
       def active?: () -> bool
       @amp: u64
       @step: u32
-      @form: Host::value_t
       %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
       %a{kikyo:local count u32}
@@ -560,13 +509,8 @@ module Optcarrot
     class Noise < Oscillator
       def clock_envelope: () -> void
       LUT: Array[u32]
-      %a{kikyo:extern}
-      NEXT_BITS_1: Host::value_t
-      %a{kikyo:extern}
-      NEXT_BITS_6: Host::value_t
       def poke_2: (u32, u32) -> void
       @envelope: Envelope
-      @shifter: Host::value_t
       def clock_length_counter: () -> void
       @bits: u32
       %a{kikyo:local v u32}
@@ -601,7 +545,6 @@ module Optcarrot
       def poke_0: (u32, u32) -> void
       def poke_2: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
-      @device: Host::value_t
       @cur_sample: i64
       @lin_sample: i64
       def sample: () -> u32
@@ -616,7 +559,6 @@ module Optcarrot
       @acc: i64
       @prev: i64
       @next: i32
-      @device: Host::value_t
       VOL: u64
       P_F: u64
       P_0: u64

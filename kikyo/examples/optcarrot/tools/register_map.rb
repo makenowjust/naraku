@@ -3,7 +3,9 @@
 # Build one upstream NROM bus. All three dispatchers use the final handlers,
 # including overrides installed by later devices during NES#reset.
 class RegisterMap
-  def initialize
+  def initialize(standalone: false)
+    @standalone = standalone
+    @video = standalone ? '@ppu' : '@screen'
     conf = Optcarrot::Config.new({})
     @cpu = Optcarrot::CPU.new(conf)
     @apu = Optcarrot::APU.new(conf, @cpu, 44_100, 16)
@@ -32,9 +34,9 @@ class RegisterMap
     <<~RUBY
       def fetch(addr)
         return peek_ram(addr) if addr < #{@ram_end}
-        return mapper_read(addr) unless @nrom
+        #{'return mapper_read(addr) unless @nrom' unless @standalone}
         return cartridge_fetch(addr) if addr >= #{@prg_start} && addr < #{@reads.size}
-        return @screen.read_port(addr) if addr < #{@video_end}
+        return #{@video}.read_port(addr) if addr < #{@video_end}
 
         case addr
         #{arms(@read_ports, 'addr', 'read_port')}
@@ -45,10 +47,9 @@ class RegisterMap
       def store(addr, value)
         if addr < #{@ram_end}
           poke_ram(addr, value)
-        elsif !@nrom
-          mapper_write(addr, value)
+        #{"elsif !@nrom\n    mapper_write(addr, value)" unless @standalone}
         elsif addr < #{@video_end}
-          @screen.write_port(addr, value)
+          #{@video}.write_port(addr, value)
         else
           case addr
           #{arms(@write_ports, 'addr, value', 'write_port')}
@@ -116,7 +117,7 @@ class RegisterMap
   def arms(ports, args, video_method)
     grouped = ports.keys.group_by do |addr|
       handler = ports.fetch(addr)
-      if handler.receiver.equal?(@ppu) then "@screen.#{video_method}"
+      if handler.receiver.equal?(@ppu) then "#{@video}.#{video_method}"
       elsif handler.receiver.equal?(@pads) then "@pads.#{handler.name}"
       elsif ports.equal?(@write_ports) then '@apu.write_audio'
       elsif handler.receiver.equal?(@apu) then "@apu.#{handler.name}"
@@ -151,6 +152,8 @@ class RegisterMap
 
   # A DMA may synchronize the PPU between individual OAM writes.
   def video_write(name)
+    return "#{name}(addr, data)" if @standalone
+
     dirty = %i[poke_2004 poke_4014].include?(name) ? "@oam_dirty = true\n    " : ''
     "#{dirty}#{name}(addr, data)"
   end

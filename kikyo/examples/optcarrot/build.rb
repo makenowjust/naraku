@@ -17,7 +17,7 @@ if ARGV.delete('--profile')
 end
 FileUtils.mkdir_p(build)
 Dir.chdir(build) do
-  signatures = [File.join(__dir__, 'sig/optcarrot.rbs')]
+  signatures = %w[optcarrot extension].map { File.join(__dir__, "sig/#{it}.rbs") }
   host = Kikyo::CRuby::Host.new(File.join(__dir__, 'sig/host.rbs'), prefix: 'host', expressions: HOST_EXPRESSIONS)
   host.write(build, include_header: 'values.h', &profile&.method(:write))
   bus = RegisterMap.new

@@ -2,12 +2,56 @@
 
 The example targets [Optcarrot at c215378](https://github.com/mame/optcarrot/tree/c215378a27b2dce8d8e5d98a3ed75e0354c5a840).
 The adapted code uses [Optcarrot's MIT license](LICENSE.md).
-Use CRuby with development headers, Clang, make and the Naraku bundle.
+Use the Naraku bundle and a C11 compiler on a POSIX system.
 Run these commands from the Naraku root, starting with a separate checkout for the emulator and ROM.
 
 ```sh
 git clone https://github.com/mame/optcarrot.git build/optcarrot-upstream
 git -C build/optcarrot-upstream checkout --detach c215378a27b2dce8d8e5d98a3ed75e0354c5a840
+```
+
+## Standalone C benchmark
+
+```sh
+bundle exec ruby kikyo/examples/optcarrot/standalone.rb
+build/kikyo-optcarrot-standalone/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
+bundle exec ruby kikyo/examples/optcarrot/standalone_test.rb
+```
+
+Ruby runs Kikyo at generation time. To rebuild the executable independently,
+copy just `core.c`, `core.h` and `main.c` from `build/kikyo-optcarrot-standalone`
+and run the following command in the destination directory.
+
+```sh
+cc -std=c11 -O3 -DNDEBUG -I. core.c main.c -o optcarrot
+```
+
+The executable uses one machine per process. The generator runs upstream
+`NES#reset` on a blank cartridge and emits the initial device graph and lookup
+tables into `core.c`. No benchmark ROM data or frame results are embedded.
+At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
+reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
+share native state. There is no Ruby VM, extension, Host API or mapper callback.
+
+Use trusted NTSC iNES NROM images with 16 or 32 KiB PRG and 8 KiB CHR ROM
+or CHR RAM. The headless runner has no controller input, battery, trainer,
+four-screen mirroring or dynamic mapper support. It is intended for the
+benchmark and does not sandbox arbitrary ROMs.
+
+The test reads the native binary `--trace` stream and compares every pixel,
+audio sample, CPU RAM byte, clock and program counter against upstream Ruby
+on the same host. The benchmark uses the last nine frame intervals, matching
+upstream. Five local runs on Apple silicon gave a median of 3060.18 fps
+and a final checksum of 59662 in every run.
+
+## Optional CRuby extension
+
+This separate target needs CRuby development headers and make.
+It keeps upstream Ruby drivers and supports dynamic mapper callbacks.
+The targets share `sig/optcarrot.rbs` and select either `sig/standalone.rbs`
+or `sig/extension.rbs` for the device and buffer types.
+
+```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
 bundle exec ruby -Ibuild/optcarrot-upstream/lib kikyo/examples/optcarrot/test.rb
 ```

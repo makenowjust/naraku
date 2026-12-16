@@ -1,0 +1,44 @@
+module Optcarrot
+  class NES
+    @cpu: CPU
+    @ppu: PPU
+    @apu: APU
+    %a{kikyo:replace}
+    def step: () -> void
+  end
+
+  class CPU
+    @ppu: PPU
+    RESET_VECTOR: u32
+    def boot: () -> void
+  end
+
+  class PPU
+    @chr_mem_writable: bool
+    @a12_monitor: nil
+    @palette_ram: Array[u32]
+    @palette: Array[i32]
+    @output_color: Array[i32]
+    @output_pixels: Buffer
+  end
+
+  class APU
+    @buffer: Buffer
+    @output: Buffer
+    @oscillator_clocks: Array[u32]
+    %a{kikyo:extern}
+    OSCILLATOR_CLOCKS: Array[Array[u32]]
+    class Pulse < Oscillator
+      @form: Array[u32]
+      %a{kikyo:extern}
+      WAVE_FORM: Array[Array[u32]]
+    end
+    class Noise < Oscillator
+      @shifter: Array[u32]
+      %a{kikyo:extern}
+      NEXT_BITS_1: Array[u32]
+      %a{kikyo:extern}
+      NEXT_BITS_6: Array[u32]
+    end
+  end
+end

@@ -1,0 +1,80 @@
+module Optcarrot
+  class NES
+    @cpu: Host::value_t
+    @apu: Host::value_t
+    @ppu: Host::value_t
+    @rom: Host::value_t
+    @pads: Host::value_t
+    @device: Host::value_t
+
+    %a{kikyo:replace}
+    def initialize: (Host::value_t options) -> void
+
+    def reset: () -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def step: () -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def run: () -> void
+  end
+
+  class CPU
+    @screen: PPU
+    @device: Host::value_t
+    @ppu: Host::value_t
+    @fetch_map: Host::value_t
+    @nrom: bool
+    def load_registers: () -> void
+    def save_registers: () -> void
+  end
+  class PPU
+    @device: Host::value_t
+    @oam_dirty: bool
+    @frame_end: bool
+    @output_pixels: Pixels
+    @palette: Pixels
+    def restore: () -> void
+    def save: () -> void
+    @a12_monitor: Host::value_t?
+    @palette_ram: Host::value_t
+    @output_color: Pixels
+  end
+  class APU
+    @device: Host::value_t
+    @oscillator_clocks: Host::value_t
+    @output: Host::value_t
+    @buffer: Host::value_t
+    class Envelope
+      @device: Host::value_t
+    end
+    class LengthCounter
+      @device: Host::value_t
+    end
+    %a{kikyo:extern}
+    OSCILLATOR_CLOCKS: Array[Host::value_t]
+    class Oscillator
+      @device: Host::value_t
+    end
+    class Pulse < Oscillator
+      %a{kikyo:extern}
+      WAVE_FORM: Array[Host::value_t]
+      @form: Host::value_t
+    end
+    class Noise < Oscillator
+      %a{kikyo:extern}
+      NEXT_BITS_1: Host::value_t
+      %a{kikyo:extern}
+      NEXT_BITS_6: Host::value_t
+      @shifter: Host::value_t
+    end
+    class DMC
+      @device: Host::value_t
+    end
+    class Mixer
+      @device: Host::value_t
+    end
+  end
+end
