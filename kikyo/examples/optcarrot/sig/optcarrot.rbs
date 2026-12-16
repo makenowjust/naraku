@@ -171,6 +171,9 @@ module Optcarrot
     def flags_pack: () -> u32
     %a{kikyo:replace}
     def flags_unpack: (u32 f) -> void
+    def do_nmi: (u32 clk) -> void
+    def next_interrupt_clock: (u32 clk) -> u32
+    def set_frame_clock: (u32 clk) -> void
     def do_isr: (u32 vector) -> void
     def fetch_irq_isr_vector: () -> u32
     %a{kikyo:local data u32}
@@ -236,6 +239,23 @@ module Optcarrot
 
   class PPU
     @device: Host::value_t
+    @cpu: CPU
+    @hclk_target: u32
+    @vblank: bool
+    @vblanking: bool
+    @odd_frame: bool
+    @need_nmi: bool
+    HCLOCK_DUMMY: u32
+    HCLOCK_VBLANK_1: u32
+    HCLOCK_VBLANK_2: u32
+
+    def restore: () -> void
+    def save: () -> void
+    def boot: () -> void
+    def vblank_0: () -> void
+    def vblank_1: () -> void
+    def vblank_2: () -> void
+
     @sp_ram: Array[u32]
     @sp_buffer: Array[u32]
     @sp_zero_hit: bool

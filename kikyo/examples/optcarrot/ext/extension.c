@@ -145,7 +145,17 @@ static VALUE ppu_run(VALUE self) {
   }
   ppu.sp_buffer = &(oc_u32_array_t){buffer, limit, limit};
   ppu.sp_map = &(oc_u32_array_t){map, 264, 264};
+  host_value_t cpu_handle = host_cpu(device);
+  oc_cpu_t cpu = load_cpu(unbox(cpu_handle));
+  cpu.clk_target = host_clk_target(cpu_handle);
+  cpu.clk_nmi = host_clk_nmi(cpu_handle);
+  ppu.cpu = &cpu;
+  oc_ppu_restore(&ppu);
   oc_ppu_run(&ppu);
+  oc_ppu_save(&ppu);
+  host_set_clk_frame(cpu_handle, cpu.clk_frame);
+  host_set_clk_target(cpu_handle, cpu.clk_target);
+  host_set_clk_nmi(cpu_handle, cpu.clk_nmi);
   for (uint32_t i = 0; i < limit; i++) rb_ary_store(oam_buffer, i, UINT2NUM(buffer[i]));
   if (ppu.map_dirty) {
     VALUE pool = rb_ivar_get(self, rb_intern("@sp_map_buffer"));

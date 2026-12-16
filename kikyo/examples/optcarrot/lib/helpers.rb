@@ -13,6 +13,11 @@ module Optcarrot
   end
 
   class CPU
+    def set_frame_clock(clk)
+      @clk_frame = clk
+      @clk_target = clk if clk < @clk_target
+    end
+
     def add_with_carry(data)
       tmp = @_a + data + @_p_c
       @_p_v = ((@_a ^ data) ^ 0xff) & (@_a ^ tmp) & 0x80

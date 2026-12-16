@@ -6,6 +6,7 @@ module Optcarrot
     def update_address_line
       return unless @a12_monitor
 
+      Host.set_hclk(@device, @hclk)
       Host.set_vclk(@device, @vclk)
       Host.set_io_addr(@device, @io_addr)
       Host.update_address_line(@device)
