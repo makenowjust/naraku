@@ -103,8 +103,8 @@ module Naraku
       # each range of the sets, and where the ranges of each set end; and
       # whether each set is of all the codes, which has no ranges.
       Parts = Data.define(
-        :insns, #: Array[Internal::insn_t]
-        :strs, #: Array[Internal::str_t]
+        :insns, #: Array[Runtime::insn_t]
+        :strs, #: Array[Runtime::str_t]
         :bytes, #: String
         :ranges, #: Array[u32]
         :set_ends, #: Array[usize]
@@ -173,8 +173,8 @@ module Naraku
       # In words, 2 of each range.
       attr_reader :num_ranges #: usize
 
-      # @rbs @nodes: Array[Internal::flat_node_t]
-      # @rbs @exprs: Array[Internal::flat_class_expr_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
+      # @rbs @exprs: Array[Runtime::flat_class_expr_t]
       # @rbs @groups: Array[usize]
       # @rbs @enc: C::Encoding
       # @rbs @folds: CaseFolds
@@ -230,7 +230,7 @@ module Naraku
       # @rbs @subroutine_entries: Array[usize]
       # @rbs @subroutine_calls: Array[usize]
 
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
       #   C::EncodingCache encoding_cache) -> void
       def initialize(nodes, exprs, groups, enc, encoding_cache)
         @nodes = nodes
@@ -303,7 +303,7 @@ module Naraku
 
       # Whether the pattern is lowered without the IR.
       #
-      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups) -> bool
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups) -> bool
       def self.lowers?(nodes, groups)
         behind_end = 0 #: usize
         behind = [] #: Array[u32]
@@ -382,21 +382,21 @@ module Naraku
       #
       #: (FirstBytes::byte_set first, FirstBytes::byte_set first_unit) -> Prefilter::fields
       def prefilter_of(first, first_unit)
-        no_bound = Internal::PREFILTER_NO_BOUND
+        no_bound = Runtime::PREFILTER_NO_BOUND
         bytes = first & FirstBytes::ALL_BYTES
         if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
           literal = [] #: Array[u8]
           literal << (bytes.bit_length - 1)
-          return [Internal::PREFILTER_LITERAL, str(literal.pack('C*')), 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
+          return [Runtime::PREFILTER_LITERAL, str(literal.pack('C*')), 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
         end
         table = Prefilter.head_bits(first)
-        return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD, str(table), 0, no_bound, no_bound] if table
+        return [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, Runtime::PREFILTER_HEAD, str(table), 0, no_bound, no_bound] if table
         return Prefilter.none unless @units
 
         table = Prefilter.head_bits(first_unit)
         return Prefilter.none if table.nil?
 
-        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD_BY_UNITS, str(table), 0, no_bound, no_bound]
+        [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, Runtime::PREFILTER_HEAD_BY_UNITS, str(table), 0, no_bound, no_bound]
       end
 
       private
@@ -526,7 +526,7 @@ module Naraku
           facts_of_set(@ranges[i])
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then class_facts(i)
         when C::NODE_TYPE_DOT
-          return read_facts(FirstBytes::ALL_BYTES) if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
+          return read_facts(FirstBytes::ALL_BYTES) if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
 
           read_facts(@facts_bits.any_but_newline)
         when C::NODE_TYPE_GRAPHEME_CLUSTER then read_facts(FirstBytes::ALL_BYTES)
@@ -596,7 +596,7 @@ module Naraku
 
       #: (usize i, String buf) -> Facts
       def literal_facts(i, buf)
-        return read_facts(@facts_bits.str(buf)) unless @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+        return read_facts(@facts_bits.str(buf)) unless @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
 
         folded_literal_facts(i, buf)
       end
@@ -633,12 +633,12 @@ module Naraku
       end
 
       #: (usize i) -> bool
-      def class_sets?(i) = @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS)
+      def class_sets?(i) = @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS)
 
       #: (usize i) -> Facts
       def class_facts(i)
         unless class_sets?(i)
-          if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          if @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
             ranges, sequences = @char_sets.ignore_case(i)
             @ranges[i] = ranges
             @sequences[i] = sequences
@@ -825,7 +825,7 @@ module Naraku
         nonempty = [] #: Array[Array[u32]]
         sequences.each { nonempty << it unless it.empty? }
         others = [] #: Array[task]
-        if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+        if @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
           nonempty.each do |folded|
             @reads.folded_firsts(i, folded, forward).each_with_index do |chars, k|
               rest = @reads.folded_rest(folded, k + 1, forward)
@@ -874,7 +874,7 @@ module Naraku
             end
           when C::NODE_TYPE_LITERAL, C::NODE_TYPE_CHAR_NAME
             bytes = node[:type] == C::NODE_TYPE_LITERAL ? node[:buf] : @strings[i]
-            if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+            if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
               part = @literal_parts[i][0]
               return nil if @reads.folded_from_others?(part.first, i)
 
@@ -888,7 +888,7 @@ module Naraku
           when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
             return @sequences[i].empty? ? set(@ranges[i]) : nil
           when C::NODE_TYPE_DOT
-            return set([0..CodeRanges::MAX_CODE]) if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
+            return set([0..CodeRanges::MAX_CODE]) if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
 
             return set([0..(Lowering::NEWLINE - 1), (Lowering::NEWLINE + 1)..CodeRanges::MAX_CODE])
           else return nil
@@ -1253,7 +1253,7 @@ module Naraku
       def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
-        @peek_tables[[a, b]] ||= str(Internal.peek_table(a, b))
+        @peek_tables[[a, b]] ||= str(Runtime.peek_table(a, b))
       end
 
       #: (usize? table) -> usize
@@ -1392,7 +1392,7 @@ module Naraku
           read_set(@ranges[i], forward)
           nxt
         when C::NODE_TYPE_DOT
-          if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
+          if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
             emit_op(forward ? :any : :any_back, 0, 0, 0)
           else
             emit_op(forward ? :any_but_newline : :any_but_newline_back, 0, 0, 0)
@@ -1438,7 +1438,7 @@ module Naraku
 
       #: (usize i, String buf, bool forward) -> void
       def build_literal(i, buf, forward)
-        if @nodes[i][:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+        if @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
           build_folded_literal(i, forward)
         else
           read_str(buf, forward)
@@ -1480,15 +1480,15 @@ module Naraku
       def build_back_ref(i, forward)
         node = @nodes[i]
         groups = @ir.group_list(TreeReads.descending(node[:capture_nums]))
-        if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_DEPTH)
+        if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_DEPTH)
           level = level_of(i)
-          if node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
             fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
             emit_op(forward ? :back_ref_level_fold : :back_ref_level_fold_back, groups, fold, level)
           else
             emit_op(forward ? :back_ref_level : :back_ref_level_back, groups, level, 0)
           end
-        elsif node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+        elsif node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
           fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
           emit_op(forward ? :back_ref_fold : :back_ref_fold_back, groups, fold, 0)
         else
@@ -1515,7 +1515,7 @@ module Naraku
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then emit_op(:end_string_loose, 0, 0, 0)
         when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then emit_op(:begin_matching, 0, 0, 0)
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
-          word = set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
+          word = set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
           emit_op(node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? :word_boundary : :not_word_boundary, word, 0, 0)
         when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then emit_op(:grapheme_boundary, node[:charset_mode], 0, 0)
         when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then emit_op(:not_grapheme_boundary, node[:charset_mode], 0, 0)

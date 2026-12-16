@@ -31,7 +31,7 @@ module Naraku
 
       # In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
       #
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
         # Kikyo calls a stage only as a statement, which frees its arenas but the result.
@@ -45,7 +45,7 @@ module Naraku
       # after it.
       #
       # @kikyo cext
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
       def check(nodes, exprs, enc, encoding_cache, warnings)
         groups = FlatNodes.groups_of(nodes)
@@ -62,7 +62,7 @@ module Naraku
 
       # @kikyo stage
       # @kikyo cext
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
       def build(nodes, exprs, enc, encoding_cache, num_captures, optimize)
         groups = FlatNodes.groups_of(nodes)
@@ -94,7 +94,7 @@ module Naraku
         lowering.lower_program(enc)
         lowering.memoize(memo_backward)
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
-        automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
+        automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Runtime::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
@@ -107,7 +107,7 @@ module Naraku
 
       # Whether `lower_tree` lowers the pattern, not `lower`.
       #
-      #: (Array[Internal::flat_node_t] nodes, Settings settings) -> bool
+      #: (Array[Runtime::flat_node_t] nodes, Settings settings) -> bool
       def tree_lowering?(nodes, settings)
         settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
           TreeLowering.lowers?(nodes, FlatNodes.groups_of(nodes))
@@ -115,7 +115,7 @@ module Naraku
 
       # `lower` of a fast compile without the IR.
       #
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> TreeLowering
       def lower_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
         lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache)

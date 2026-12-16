@@ -347,7 +347,7 @@ module EngineExecutionSettingsTest
     assert_predicate new_regexp("(**must_be_memoizable)#{EXPONENTIAL}".b, ENC, must_be_memoizable: true), :linear_time?
   end
 
-  STATE_SIZE = Naraku::Internal::NFA_STATE_SIZE
+  STATE_SIZE = Naraku::Compiler::Runtime::NFA_STATE_SIZE
 
   # `a{100}` takes more than 100 states and fewer than 1000;
   # `(?:a{1000}){100}` takes more than the default.

@@ -6,14 +6,14 @@ require_relative 'compiler_c'
 require_relative '../translated_files'
 
 module Generators
-  # Internal exposes internal C operations. CompilerInternal is reserved for
-  # comparing compiled passes with their Ruby implementations.
+  # Runtime is called by translated Ruby. Compiler and Engine are the
+  # entry points used by the rest of the library and the comparison tests.
   module InternalBindings
     module_function
 
-    ENUMS = {
+    RUNTIME_ENUMS = {
       'compiler' => %w[ink_flat_node_flag_t ink_flat_class_expr_flag_t],
-      'engine' => %w[ink_nfa_op_t ink_memo_mode_t ink_engine_t ink_prefilter_kind_t ink_prefilter_flag_t ink_absence_flag_t],
+      'engine' => %w[ink_nfa_op_t ink_prefilter_kind_t ink_prefilter_flag_t ink_absence_flag_t],
     }.freeze
 
     COMPILER_CALLS = {
@@ -35,7 +35,7 @@ module Generators
       @mapping ||= begin
         project = CompilerTranslation::PROJECT
         names = Dir.glob('naraku/internal/**/*.h', base: project.include_dirs.first)
-        modules = %w[ink nk].zip(%w[Internal C]).map { |prefix, mod| Kikyo::CApi.new(['Naraku', mod], nil, prefix, names) }
+        modules = [Kikyo::CApi.new(%w[Naraku Compiler Runtime], nil, 'ink', names), Kikyo::CApi.new(%w[Naraku C], nil, 'nk', names)]
         Kikyo::CApi::Mapping.new(project.headers(names, %w[ink nk]), modules, project:)
       end
     end
@@ -66,38 +66,48 @@ module Generators
 
     def emit(out, group)
       out.puts "// #{GeneratedFiles.notice(__FILE__)}", ''
-      methods = {}
-      exports = {}
+      runtime = {}
+      compiler_methods = {}
+      engine = {}
+      shared = {}
       case group
       when 'compiler'
-        direct(out, methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
-        Programs.new(emitter, headers).compiler(out, methods)
-        compiler(out, exports)
+        direct(out, compiler_methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
+        Programs.new(emitter, headers).compiler(out, compiler_methods)
+        compiler(out, compiler_methods)
       when 'engine'
-        direct(out, methods, %w[insn_code insn_count insn_num_operands insn_units insn_operand_slot program_has_nfa program_has_dfa
-                                match_state_set_memo_mode match_state_set_engine match_state_memo_visits
-                                match_state_absence_reads match_state_engines_used program_upgrade search_again])
-        instruction_names(out, methods)
-        Programs.new(emitter, headers).engine(out, methods)
+        direct(out, runtime, %w[insn_code insn_num_operands insn_units insn_operand_slot])
+        direct(out, engine, %w[insn_count program_has_nfa program_has_dfa match_state_set_memo_mode match_state_set_engine
+                               match_state_memo_visits match_state_absence_reads match_state_engines_used program_upgrade search_again])
+        instruction_names(out, engine)
+        Programs.new(emitter, headers).engine(out, engine, compiler_methods)
       when 'internal'
-        direct(out, methods, %w[unicode_is_upper_or_titlecase encoding_fold_members_cached encoding_cached_alphabet
-                                encoding_cache_alphabet peek_table])
+        direct(out, shared, %w[unicode_is_upper_or_titlecase])
+        direct(out, runtime, %w[encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet peek_table])
       else
         raise ArgumentError, "unknown binding group #{group}"
       end
-      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");'
-      register(out, 'Internal', methods, ENUMS[group])
-      register(out, 'CompilerInternal', exports) unless exports.empty?
+      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
+               '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");'
+      register(out, 'mInternal', shared)
+      out.puts '  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);'
+      register_under(out, 'cCompiler', 'Runtime', runtime, RUNTIME_ENUMS[group])
+      register_under(out, 'mInternal', 'Compiler', compiler_methods) unless compiler_methods.empty?
+      register_under(out, 'mInternal', 'Engine', engine, %w[ink_memo_mode_t ink_engine_t]) unless engine.empty?
       out.puts '}'
     end
 
-    def register(out, name, methods, enums = nil)
+    def register_under(out, parent, name, methods, enums = nil)
       mod = "m#{name}"
-      out.puts '  /* :nodoc: */', %(  VALUE #{mod} = rb_define_module_under(mNaraku, "#{name}");), ''
+      out.puts '', '  /* :nodoc: */', %(  VALUE #{mod} = rb_define_module_under(#{parent}, "#{name}");), ''
       if enums
         emitter.enum_constants(out, mod, prefix: 'INK_', only: enums)
-        out.puts
+        out.puts unless methods.empty?
       end
+      register(out, mod, methods)
+    end
+
+    def register(out, mod, methods)
       methods.sort.each do |method, arity|
         out.puts Kikyo::CRuby.registration(mod, method, "c_internal_#{method}", arity)
       end

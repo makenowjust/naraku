@@ -83,10 +83,14 @@ static void register_internal_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
-
-  rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
-  rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
-  rb_define_module_function(mInternal, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
-  rb_define_module_function(mInternal, "peek_table", c_internal_peek_table, 2);
   rb_define_module_function(mInternal, "unicode_is_upper_or_titlecase", c_internal_unicode_is_upper_or_titlecase, 2);
+  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
+
+  /* :nodoc: */
+  VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
+
+  rb_define_module_function(mRuntime, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
+  rb_define_module_function(mRuntime, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
+  rb_define_module_function(mRuntime, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
+  rb_define_module_function(mRuntime, "peek_table", c_internal_peek_table, 2);
 }

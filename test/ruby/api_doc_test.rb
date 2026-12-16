@@ -91,7 +91,9 @@ class ApiDocTest < Minitest::Test
     assert_empty(documented(Naraku::Encoding).class_methods.map(&:name) & %w[new])
     assert_includes Naraku.constants, :Internal
     refute_includes MODULES, Naraku::Internal
-    refute_includes MODULES, Naraku::CompilerInternal
+    refute_includes MODULES, Naraku::Internal::Compiler
+    refute_includes MODULES, Naraku::Internal::Engine
+    refute_includes MODULES, Naraku::Compiler::Runtime
     refute_includes Naraku.constants, :Parsing
     assert MODEL.namespaces.fetch('Naraku::Parsing').hidden
   end

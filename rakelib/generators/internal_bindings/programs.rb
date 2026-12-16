@@ -17,7 +17,7 @@ module Generators
         @emitter = emitter
       end
 
-      def engine(out, methods)
+      def engine(out, methods, compiler_methods)
         # Program descriptions use the stricter unsigned conversion for every field.
         records = Kikyo::CRuby.new(InternalBindings.mapping, inputs: {
           'uint32_t' => 'u32_of', 'ink_prefilter_kind_t' => '(ink_prefilter_kind_t)u32_of',
@@ -25,7 +25,7 @@ module Generators
         })
         records.record(out, 'ink_prefilter_t', prefix: 'prefilter', check: 'naraku_c_struct', field: 'NARAKU_C_FIELD', frozen: false)
         out.puts
-        bind(out, methods, 'pattern_new')
+        bind(out, compiler_methods, 'pattern_new')
         bind(out, methods, 'program_new')
         bind(out, methods, 'program_t', function: 'ink_program_body')
       end

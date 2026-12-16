@@ -549,7 +549,7 @@ typedef enum {
 } ink_class_set_kind_t;
 
 /**
- * In pre-order as `Internal::flat_node_t`.
+ * In pre-order as `Runtime::flat_node_t`.
  */
 typedef struct {
   ink_class_set_kind_t kind;

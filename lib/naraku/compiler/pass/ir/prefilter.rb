@@ -9,7 +9,7 @@ module Naraku
     module Prefilter # :nodoc:
       # @rbs!
       #   # @kikyo fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach
-      #   type fields = [u32, u32, u32, u32, u32, u32, Internal::prefilter_flag_t, u32, u32, u32, u32]
+      #   type fields = [u32, u32, u32, u32, u32, u32, Runtime::prefilter_flag_t, u32, u32, u32, u32]
       #
       #   # Without the bit of the end.
       #   type byte_set = FirstBytes::byte_set
@@ -33,7 +33,7 @@ module Naraku
 
       #: () -> fields
       def self.none
-        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND, Internal::PREFILTER_NO_BOUND]
+        [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Runtime::PREFILTER_NO_BOUND, Runtime::PREFILTER_NO_BOUND]
       end
 
       #: (IR::op op) -> bool
@@ -680,19 +680,19 @@ module Naraku
           min_len = bound(@lengths.min)
           to_end = max_to_end
           reach = bound(@lengths.reach)
-          return [Internal::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
-          return [Internal::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_matching)
+          return [Runtime::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
+          return [Runtime::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_matching)
 
-          flags = 0 #: Internal::prefilter_flag_t
-          flags |= Internal::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
+          flags = 0 #: Runtime::prefilter_flag_t
+          flags |= Runtime::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
           case dot_star
-          when :once then flags |= Internal::PREFILTER_ONCE
-          when :next_line then flags |= Internal::PREFILTER_NEXT_LINE
+          when :once then flags |= Runtime::PREFILTER_ONCE
+          when :next_line then flags |= Runtime::PREFILTER_NEXT_LINE
           end
           needle = best_needle
           literals = literals_of(needle)
           if literals
-            return [Internal::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
+            return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
                     reach]
           end
 
@@ -701,15 +701,15 @@ module Naraku
             table = head_table
             needle = single_byte if needle.nil?
             if table && !at_position?(needle)
-              flags |= Internal::PREFILTER_HEAD
-              flags |= Internal::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
+              flags |= Runtime::PREFILTER_HEAD
+              flags |= Runtime::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
               head = @ir.str(table)
             end
             units = @first_units
             if table.nil? && units && !at_position?(needle)
               table = bits_table(units[0])
               if table
-                flags |= Internal::PREFILTER_HEAD_BY_UNITS
+                flags |= Runtime::PREFILTER_HEAD_BY_UNITS
                 head = @ir.str(table)
               end
             end
@@ -721,12 +721,12 @@ module Naraku
         private
 
         #: (usize? value) -> u32
-        def bound(value) = value && value < Internal::PREFILTER_NO_BOUND ? value : Internal::PREFILTER_NO_BOUND
+        def bound(value) = value && value < Runtime::PREFILTER_NO_BOUND ? value : Runtime::PREFILTER_NO_BOUND
 
         #: () -> u32
         def max_to_end
           max = @lengths.max
-          return Internal::PREFILTER_NO_BOUND if @lengths.end_anchor == :none || max.nil?
+          return Runtime::PREFILTER_NO_BOUND if @lengths.end_anchor == :none || max.nil?
 
           newline = 0 #: usize
           if @lengths.end_anchor == :end_string_loose
@@ -1052,7 +1052,7 @@ module Naraku
 
         #: (Needle? needle) -> needle_fields
         def needle_fields(needle)
-          return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0] if needle.nil?
+          return [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0] if needle.nil?
 
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
@@ -1068,7 +1068,7 @@ module Naraku
 
             second = i if second == first || ranks[i] < ranks[second]
           end
-          [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), first, second, min_distance, max_distance]
+          [Runtime::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), first, second, min_distance, max_distance]
         end
 
         #: (Array[byte_set] sets, u32 min_distance, u32 max_distance) -> needle_fields
@@ -1079,7 +1079,7 @@ module Naraku
           sets.size.times do |i|
             first = i if single?(sets[i]) && (first == none || byte_rank(sets[i]) < byte_rank(sets[first]))
           end
-          return [Internal::PREFILTER_SETS, str, none, none, min_distance, max_distance] if first == none || byte_rank(sets[first]) > MAX_ANCHOR_RANK
+          return [Runtime::PREFILTER_SETS, str, none, none, min_distance, max_distance] if first == none || byte_rank(sets[first]) > MAX_ANCHOR_RANK
 
           second = first
           sets.size.times do |i|
@@ -1087,7 +1087,7 @@ module Naraku
 
             second = i if second == first || byte_rank(sets[i]) < byte_rank(sets[second])
           end
-          [Internal::PREFILTER_SETS, str, first, second, min_distance, max_distance]
+          [Runtime::PREFILTER_SETS, str, first, second, min_distance, max_distance]
         end
 
         #: (byte_set set) -> u8

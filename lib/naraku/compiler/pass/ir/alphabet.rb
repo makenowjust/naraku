@@ -33,7 +33,7 @@ module Naraku
       # encoding cache, by their keys, and parted by the other sets and the
       # codes.
       #
-      #: (IR ir, Array[Internal::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
+      #: (IR ir, Array[Runtime::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
       def of(ir, states, enc, encoding_cache)
         sets = [] #: Array[Array[C::range]]
         builtin_sets = [] #: Array[Array[C::range]]
@@ -43,9 +43,9 @@ module Naraku
         loose = false
         states.each do |state|
           arg = state[:arg]
-          case state[:op] & Internal::NFA_OP_MASK
-          when Internal::NFA_CODE then codes << arg
-          when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY
+          case state[:op] & Runtime::NFA_OP_MASK
+          when Runtime::NFA_CODE then codes << arg
+          when Runtime::NFA_SET, Runtime::NFA_WORD_BOUNDARY, Runtime::NFA_NOT_WORD_BOUNDARY
             key = ir.builtin_key(arg)
             if key.nil?
               sets << ir.sets[arg]
@@ -53,9 +53,9 @@ module Naraku
               keys << key
               builtin_sets << ir.sets[arg]
             end
-          when Internal::NFA_PEEK then sets << peek_set(ir.strs[arg])
-          when Internal::NFA_BEGIN_LINE, Internal::NFA_END_LINE then lines = true
-          when Internal::NFA_END_STRING_LOOSE then lines = loose = true
+          when Runtime::NFA_PEEK then sets << peek_set(ir.strs[arg])
+          when Runtime::NFA_BEGIN_LINE, Runtime::NFA_END_LINE then lines = true
+          when Runtime::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
         sets << [NEWLINE..NEWLINE] if lines
@@ -333,11 +333,11 @@ module Naraku
       #: (Array[Array[C::range]] sets, Array[u32] keys, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[u32]
       def builtin_classes(sets, keys, enc, encoding_cache)
         keys = keys.sort
-        cached = Internal.encoding_cached_alphabet(enc, encoding_cache, keys)
+        cached = Runtime.encoding_cached_alphabet(enc, encoding_cache, keys)
         return cached unless cached.empty?
 
         base = swept(sets)
-        Internal.encoding_cache_alphabet(enc, encoding_cache, keys, base)
+        Runtime.encoding_cache_alphabet(enc, encoding_cache, keys, base)
         base
       end
 

@@ -7,9 +7,9 @@ class ApiInRubyTest < Minitest::Test
 
   NARAKU = ObjectSpace.each_object(Module).select { it.name == 'Naraku' || it.name&.start_with?('Naraku::') }.sort_by(&:name).freeze
 
-  IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|CompilerInternal|Internal)(::|\z)/) }.map(&:freeze)
+  IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Compiler::Runtime|Internal)(::|\z)/) }.map(&:freeze)
 
-  REOPENED = [Naraku::C::Error].freeze
+  REOPENED = [Naraku::C::Error, Naraku::Compiler::Runtime].freeze
 
   def in_lib?(location) = location&.first.to_s.start_with?("#{LIB}/")
 
@@ -39,7 +39,7 @@ class ApiInRubyTest < Minitest::Test
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
                     Naraku::C::MatchState Naraku::C::Node Naraku::C::ParseResult Naraku::C::Pattern Naraku::C::PrismEncoding
-                    Naraku::C::Program Naraku::CompilerInternal Naraku::Internal], IN_C.map(&:name)
+                    Naraku::C::Program Naraku::Compiler::Runtime Naraku::Internal Naraku::Internal::Compiler Naraku::Internal::Engine], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     %w[Naraku::Encoding Naraku::Scheme Naraku::Scheme::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
@@ -50,7 +50,6 @@ class ApiInRubyTest < Minitest::Test
 
   def test_no_module_or_class_of_the_api_is_defined_in_c
     (API - [Naraku]).each { assert in_lib?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
-    # The extension defines `Naraku` first, for `Naraku::C`.
     IN_C.each { assert in_extension?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
   end
 
@@ -87,7 +86,7 @@ class ApiInRubyTest < Minitest::Test
     in_c = API.flat_map do |mod|
       mod.constants(false).reject { in_lib?(mod.const_source_location(it, false)) }.map { "#{mod.name}::#{it}" }
     end
-    assert_equal %w[Naraku::C Naraku::CompilerInternal Naraku::Internal], in_c.sort
+    assert_equal %w[Naraku::C Naraku::Compiler::Runtime Naraku::Internal], in_c.sort
     IN_C.each do |mod|
       mod.constants(false).each do |name|
         location = mod.const_source_location(name, false)

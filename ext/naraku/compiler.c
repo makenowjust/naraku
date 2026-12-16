@@ -8,7 +8,7 @@
 
 // ============================================================================
 //
-// `Naraku::CompilerInternal` runs the compiled passes on Ruby values.
+// `Naraku::Internal::Compiler` runs the compiled passes on Ruby values.
 //
 // ============================================================================
 

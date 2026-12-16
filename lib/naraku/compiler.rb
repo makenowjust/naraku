@@ -48,7 +48,7 @@ module Naraku
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
         return Program.new(@enc, @encoding_cache) do
-          C::Program.allocate.tap { Internal.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
+          C::Program.allocate.tap { Internal::Compiler.program_of(@result.c_result, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
@@ -86,11 +86,11 @@ module Naraku
         C::Program.allocate.tap do |program|
           if Pipeline.tree_lowering?(nodes, settings)
             lowering = Pipeline.lower_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings)
-            Internal.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
+            Internal::Compiler.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
           else
             ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
             lowering = Pipeline.lower(ir, enc, @encoding_cache, settings)
-            Internal.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
+            Internal::Compiler.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
           end
         end
       end
@@ -105,8 +105,8 @@ module Naraku
     # The program of the onepass compile, made by the C of the program from
     # the arrays that the walk writes; nil if it does not take the pattern.
     def onepass_program
-      nodes = Internal.parse_result_flat_nodes(@result.c_result)
-      exprs = Internal.parse_result_flat_class_exprs(@result.c_result)
+      nodes = Internal::Compiler.parse_result_flat_nodes(@result.c_result)
+      exprs = Internal::Compiler.parse_result_flat_class_exprs(@result.c_result)
       bounds = Onepass.bounds(nodes, exprs)
       return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= Pipeline::MAX_PARTS }
 
@@ -123,13 +123,13 @@ module Naraku
 
       options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
       Program.new(@enc, @encoding_cache) do
-        C::Program.allocate.tap { Internal.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
+        C::Program.allocate.tap { Internal::Compiler.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
       end
     end
 
     def checked_flat_nodes
-      nodes = Internal.parse_result_flat_nodes(@result.c_result)
-      exprs = Internal.parse_result_flat_class_exprs(@result.c_result)
+      nodes = Internal::Compiler.parse_result_flat_nodes(@result.c_result)
+      exprs = Internal::Compiler.parse_result_flat_class_exprs(@result.c_result)
       Pipeline.check(nodes, exprs, @enc.c_encoding, @encoding_cache, false)
       [nodes, exprs]
     end
@@ -177,30 +177,3 @@ module Naraku
     end
   end
 end
-
-require_relative 'compiler/runtime'
-require_relative 'compiler/code_ranges'
-require_relative 'compiler/names'
-require_relative 'compiler/case_folds'
-require_relative 'compiler/ir'
-require_relative 'compiler/pass/ir/memo_locations'
-require_relative 'compiler/flat_nodes'
-require_relative 'compiler/tree_reads'
-require_relative 'compiler/pass/tree/nullable'
-require_relative 'compiler/pass/tree/recursion_at_same_position'
-require_relative 'compiler/pass/tree/inlined_calls'
-require_relative 'compiler/char_sets'
-require_relative 'compiler/class_set'
-require_relative 'compiler/pass/tree/pattern_checks'
-require_relative 'compiler/first_byte_sets'
-require_relative 'compiler/pass/ir/first_bytes'
-require_relative 'compiler/pass/tree/tree_rewrites'
-require_relative 'compiler/pass/ir/lengths'
-require_relative 'compiler/pass/ir/prefilter'
-require_relative 'compiler/pass/build'
-require_relative 'compiler/pass/ir/alphabet'
-require_relative 'compiler/pass/ir/automaton'
-require_relative 'compiler/pass/lower'
-require_relative 'compiler/pass/lower_tree'
-require_relative 'compiler/pass/onepass'
-require_relative 'compiler/pipeline'

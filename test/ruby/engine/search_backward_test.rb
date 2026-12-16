@@ -50,9 +50,9 @@ module EngineSearchBackwardTest
   end
 
   def test_needles
-    assert_equal Naraku::Internal::PREFILTER_LITERAL, prefilter_kind('xyz')
-    assert_equal Naraku::Internal::PREFILTER_LITERALS, prefilter_kind('foo|bar|baz')
-    assert_equal Naraku::Internal::PREFILTER_SETS, prefilter_kind('[ab][cd][ef]')
+    assert_equal Naraku::Compiler::Runtime::PREFILTER_LITERAL, prefilter_kind('xyz')
+    assert_equal Naraku::Compiler::Runtime::PREFILTER_LITERALS, prefilter_kind('foo|bar|baz')
+    assert_equal Naraku::Compiler::Runtime::PREFILTER_SETS, prefilter_kind('[ab][cd][ef]')
     far = "#{'-' * 3000}xyz#{'-' * 5000}xyz#{'-' * 4000}"
     assert_backward [3000, 3003], 'xyz', far, 8002
     assert_backward [8003, 8006], 'xyz', far, far.bytesize

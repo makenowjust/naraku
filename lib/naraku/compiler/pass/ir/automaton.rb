@@ -25,15 +25,15 @@ module Naraku
       #   type rooted = [Array[state], usize]
       #
       #   # @kikyo fields: states start search_start reverse_states reverse_start reverse_search_start alphabet
-      #   type nfa = [Array[Internal::nfa_state_t], u32, u32, Array[Internal::nfa_state_t], u32, u32, Alphabet::classes?]
+      #   type nfa = [Array[Runtime::nfa_state_t], u32, u32, Array[Runtime::nfa_state_t], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
       #   # @kikyo fields: flags search reverse
-      #   type absence = [Internal::absence_flag_t, u32, u32]
+      #   type absence = [Runtime::absence_flag_t, u32, u32]
       #
       #   # @kikyo fields: absences forward_states backward_states alphabet
-      #   type absences = [Array[absence], Array[Internal::nfa_state_t], Array[Internal::nfa_state_t], Alphabet::classes?]
+      #   type absences = [Array[absence], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
       #
       #   # @kikyo fields: search reversed
       #   type absence_automata = [rooted, rooted]
@@ -154,7 +154,7 @@ module Naraku
         absences = [] #: Array[absence]
         successors = @ir.blocks.map { @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
-          flags = (backward ? Internal::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Internal::ABSENCE_REUSABLE : 0) #: Internal::absence_flag_t
+          flags = (backward ? Runtime::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Runtime::ABSENCE_REUSABLE : 0) #: Runtime::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
             absences << [flags, 0, 0]
@@ -164,13 +164,13 @@ module Naraku
           search, reversed = automata
           search_start = append(backward ? backward_states : forward_states, search)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
+          absences << [flags | Runtime::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states, []), @enc, @encoding_cache) unless forward_states.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
-            absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]
+            absences[i] = [flags & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE), 0, 0]
           end
           forward_states = []
           backward_states = []
@@ -333,12 +333,12 @@ module Naraku
       # The argument of SPLIT is its other state. `marks` flags the first
       # states.
       #
-      #: (Array[state] states, Array[bool] marks) -> Array[Internal::nfa_state_t]
+      #: (Array[state] states, Array[bool] marks) -> Array[Runtime::nfa_state_t]
       def nfa_states(states, marks)
-        out = Runtime.array_with_capacity(states.size) #: Array[Internal::nfa_state_t]
+        out = Runtime.array_with_capacity(states.size) #: Array[Runtime::nfa_state_t]
         states.each_with_index do |(op, arg, nxt, alt), i|
           value = nfa_op(op) #: u32
-          value |= Internal::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]
+          value |= Runtime::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]
           out << { op: value, arg: op == :split ? alt : arg, next: nxt }
         end
         out
@@ -398,24 +398,24 @@ module Naraku
         marks
       end
 
-      #: (op op) -> Internal::nfa_op_t
+      #: (op op) -> Runtime::nfa_op_t
       def nfa_op(op)
         case op
-        when :code then Internal::NFA_CODE
-        when :set then Internal::NFA_SET
-        when :split then Internal::NFA_SPLIT
-        when :begin_line then Internal::NFA_BEGIN_LINE
-        when :end_line then Internal::NFA_END_LINE
-        when :begin_string then Internal::NFA_BEGIN_STRING
-        when :end_string then Internal::NFA_END_STRING
-        when :end_string_loose then Internal::NFA_END_STRING_LOOSE
-        when :begin_matching then Internal::NFA_BEGIN_MATCHING
-        when :word_boundary then Internal::NFA_WORD_BOUNDARY
-        when :not_word_boundary then Internal::NFA_NOT_WORD_BOUNDARY
-        when :peek then Internal::NFA_PEEK
-        when :save then Internal::NFA_SAVE
-        when :match then Internal::NFA_MATCH
-        when :fail then Internal::NFA_FAIL
+        when :code then Runtime::NFA_CODE
+        when :set then Runtime::NFA_SET
+        when :split then Runtime::NFA_SPLIT
+        when :begin_line then Runtime::NFA_BEGIN_LINE
+        when :end_line then Runtime::NFA_END_LINE
+        when :begin_string then Runtime::NFA_BEGIN_STRING
+        when :end_string then Runtime::NFA_END_STRING
+        when :end_string_loose then Runtime::NFA_END_STRING_LOOSE
+        when :begin_matching then Runtime::NFA_BEGIN_MATCHING
+        when :word_boundary then Runtime::NFA_WORD_BOUNDARY
+        when :not_word_boundary then Runtime::NFA_NOT_WORD_BOUNDARY
+        when :peek then Runtime::NFA_PEEK
+        when :save then Runtime::NFA_SAVE
+        when :match then Runtime::NFA_MATCH
+        when :fail then Runtime::NFA_FAIL
         else raise 'a state that the NFA does not have'
         end
       end

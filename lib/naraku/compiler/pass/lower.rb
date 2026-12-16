@@ -65,7 +65,7 @@ module Naraku
       # The memo locations laid out, memoized or not.
       attr_reader :num_places #: usize
 
-      attr_reader :insns #: Array[Internal::insn_t]
+      attr_reader :insns #: Array[Runtime::insn_t]
 
       attr_reader :memo #: memoization
 
@@ -215,7 +215,7 @@ module Naraku
       def self.peek_table_in(ir, tables, a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
-        tables[[a, b]] ||= ir.str(Internal.peek_table(a, b))
+        tables[[a, b]] ||= ir.str(Runtime.peek_table(a, b))
       end
 
       #: (IR ir, usize? table) -> usize
@@ -240,12 +240,12 @@ module Naraku
       # units.
       #
       # @kikyo noarena
-      #: (Array[Internal::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
+      #: (Array[Runtime::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
       def self.put_insn(insns, unit, op, a, b, c)
-        code = Internal.insn_code(op)
+        code = Runtime.insn_code(op)
         insns[unit] = { words: [code, 0] }
         insns[unit + 1] = { words: [0, 0] } if units(op) == 2
-        n = Internal.insn_num_operands(code)
+        n = Runtime.insn_num_operands(code)
         put_operand(insns, unit, 0, a) if n.positive?
         put_operand(insns, unit, 1, b) if n > 1
         put_operand(insns, unit, 2, c) if n > 2
@@ -255,11 +255,11 @@ module Naraku
       # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
       #
       # @kikyo noarena
-      #: (Array[Internal::insn_t] insns, usize unit, usize i, u32 value) -> void
+      #: (Array[Runtime::insn_t] insns, usize unit, usize i, u32 value) -> void
       def self.put_operand(insns, unit, i, value)
         first = insns[unit][:words][0]
         second = insns[unit][:words][1]
-        slot = Internal.insn_operand_slot(first & 0xFF, i)
+        slot = Runtime.insn_operand_slot(first & 0xFF, i)
         if slot.zero?
           insns[unit] = { words: [(first & 0xFF) | ((value & NO_MEMO) << 8), second] }
         elsif slot == 1
@@ -270,10 +270,10 @@ module Naraku
       end
 
       # @kikyo noarena
-      #: (Array[Internal::insn_t] insns, usize unit, usize i) -> u32
+      #: (Array[Runtime::insn_t] insns, usize unit, usize i) -> u32
       def self.operand(insns, unit, i)
         first = insns[unit][:words][0]
-        slot = Internal.insn_operand_slot(first & 0xFF, i)
+        slot = Runtime.insn_operand_slot(first & 0xFF, i)
         return first >> 8 if slot.zero?
         return insns[unit][:words][1] if slot == 1
 
@@ -281,7 +281,7 @@ module Naraku
       end
 
       # @kikyo noarena
-      #: (Array[Internal::insn_t] insns, usize unit) -> u32
+      #: (Array[Runtime::insn_t] insns, usize unit) -> u32
       def self.code_at(insns, unit) = insns[unit][:words][0] & 0xFF
 
       private
@@ -769,8 +769,8 @@ module Naraku
       #
       #: (u32 code) -> usize
       def memo_operand(code)
-        return 0 if code == Internal.insn_code(:memo)
-        return 1 if code == Internal.insn_code(:repeat_greedy) || code == Internal.insn_code(:repeat_lazy)
+        return 0 if code == Runtime.insn_code(:memo)
+        return 1 if code == Runtime.insn_code(:repeat_greedy) || code == Runtime.insn_code(:repeat_lazy)
 
         2
       end

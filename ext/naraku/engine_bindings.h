@@ -5,10 +5,6 @@ static VALUE c_internal_insn_code(VALUE self, VALUE op) {
   return UINT2NUM(ink_insn_code(arg0));
 }
 
-static VALUE c_internal_insn_count(VALUE self) {
-  return SIZET2NUM(ink_insn_count());
-}
-
 static VALUE c_internal_insn_num_operands(VALUE self, VALUE op) {
   size_t arg0 = opcode_of(op);
   return SIZET2NUM(ink_insn_num_operands(arg0));
@@ -23,6 +19,10 @@ static VALUE c_internal_insn_operand_slot(VALUE self, VALUE op, VALUE i) {
   size_t arg0 = opcode_of(op);
   size_t arg1 = NUM2SIZET(i);
   return SIZET2NUM(ink_insn_operand_slot(arg0, arg1));
+}
+
+static VALUE c_internal_insn_count(VALUE self) {
+  return SIZET2NUM(ink_insn_count());
 }
 
 static VALUE c_internal_program_has_nfa(VALUE self, VALUE prog) {
@@ -215,63 +215,76 @@ static void register_engine_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
 
-  rb_define_const(mInternal, "NFA_CODE", ULL2NUM(INK_NFA_CODE));
-  rb_define_const(mInternal, "NFA_SET", ULL2NUM(INK_NFA_SET));
-  rb_define_const(mInternal, "NFA_SPLIT", ULL2NUM(INK_NFA_SPLIT));
-  rb_define_const(mInternal, "NFA_BEGIN_LINE", ULL2NUM(INK_NFA_BEGIN_LINE));
-  rb_define_const(mInternal, "NFA_END_LINE", ULL2NUM(INK_NFA_END_LINE));
-  rb_define_const(mInternal, "NFA_BEGIN_STRING", ULL2NUM(INK_NFA_BEGIN_STRING));
-  rb_define_const(mInternal, "NFA_END_STRING", ULL2NUM(INK_NFA_END_STRING));
-  rb_define_const(mInternal, "NFA_END_STRING_LOOSE", ULL2NUM(INK_NFA_END_STRING_LOOSE));
-  rb_define_const(mInternal, "NFA_BEGIN_MATCHING", ULL2NUM(INK_NFA_BEGIN_MATCHING));
-  rb_define_const(mInternal, "NFA_WORD_BOUNDARY", ULL2NUM(INK_NFA_WORD_BOUNDARY));
-  rb_define_const(mInternal, "NFA_NOT_WORD_BOUNDARY", ULL2NUM(INK_NFA_NOT_WORD_BOUNDARY));
-  rb_define_const(mInternal, "NFA_PEEK", ULL2NUM(INK_NFA_PEEK));
-  rb_define_const(mInternal, "NFA_SAVE", ULL2NUM(INK_NFA_SAVE));
-  rb_define_const(mInternal, "NFA_MATCH", ULL2NUM(INK_NFA_MATCH));
-  rb_define_const(mInternal, "NFA_FAIL", ULL2NUM(INK_NFA_FAIL));
-  rb_define_const(mInternal, "NFA_OP_COUNT", ULL2NUM(INK_NFA_OP_COUNT));
-  rb_define_const(mInternal, "MEMO_AUTO", ULL2NUM(INK_MEMO_AUTO));
-  rb_define_const(mInternal, "MEMO_ALWAYS", ULL2NUM(INK_MEMO_ALWAYS));
-  rb_define_const(mInternal, "MEMO_NEVER", ULL2NUM(INK_MEMO_NEVER));
-  rb_define_const(mInternal, "ENGINE_AUTO", ULL2NUM(INK_ENGINE_AUTO));
-  rb_define_const(mInternal, "ENGINE_BACKTRACK", ULL2NUM(INK_ENGINE_BACKTRACK));
-  rb_define_const(mInternal, "ENGINE_PIKE", ULL2NUM(INK_ENGINE_PIKE));
-  rb_define_const(mInternal, "ENGINE_DFA", ULL2NUM(INK_ENGINE_DFA));
-  rb_define_const(mInternal, "PREFILTER_NONE", ULL2NUM(INK_PREFILTER_NONE));
-  rb_define_const(mInternal, "PREFILTER_BEGIN_STRING", ULL2NUM(INK_PREFILTER_BEGIN_STRING));
-  rb_define_const(mInternal, "PREFILTER_BEGIN_MATCHING", ULL2NUM(INK_PREFILTER_BEGIN_MATCHING));
-  rb_define_const(mInternal, "PREFILTER_LITERAL", ULL2NUM(INK_PREFILTER_LITERAL));
-  rb_define_const(mInternal, "PREFILTER_SETS", ULL2NUM(INK_PREFILTER_SETS));
-  rb_define_const(mInternal, "PREFILTER_LITERALS", ULL2NUM(INK_PREFILTER_LITERALS));
-  rb_define_const(mInternal, "PREFILTER_HEAD", ULL2NUM(INK_PREFILTER_HEAD));
-  rb_define_const(mInternal, "PREFILTER_LINE_HEAD", ULL2NUM(INK_PREFILTER_LINE_HEAD));
-  rb_define_const(mInternal, "PREFILTER_NEXT_LINE", ULL2NUM(INK_PREFILTER_NEXT_LINE));
-  rb_define_const(mInternal, "PREFILTER_ONCE", ULL2NUM(INK_PREFILTER_ONCE));
-  rb_define_const(mInternal, "PREFILTER_LOOP_BEFORE_NEEDLE", ULL2NUM(INK_PREFILTER_LOOP_BEFORE_NEEDLE));
-  rb_define_const(mInternal, "PREFILTER_HEAD_BY_UNITS", ULL2NUM(INK_PREFILTER_HEAD_BY_UNITS));
-  rb_define_const(mInternal, "ABSENCE_BACKWARD", ULL2NUM(INK_ABSENCE_BACKWARD));
-  rb_define_const(mInternal, "ABSENCE_DFA", ULL2NUM(INK_ABSENCE_DFA));
-  rb_define_const(mInternal, "ABSENCE_REUSABLE", ULL2NUM(INK_ABSENCE_REUSABLE));
+  /* :nodoc: */
+  VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
-  rb_define_module_function(mInternal, "insn_code", c_internal_insn_code, 1);
-  rb_define_module_function(mInternal, "insn_count", c_internal_insn_count, 0);
-  rb_define_module_function(mInternal, "insn_name", c_internal_insn_name, 1);
-  rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
-  rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
-  rb_define_module_function(mInternal, "insn_operand_slot", c_internal_insn_operand_slot, 2);
-  rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
-  rb_define_module_function(mInternal, "match_state_absence_reads", c_internal_match_state_absence_reads, 1);
-  rb_define_module_function(mInternal, "match_state_engines_used", c_internal_match_state_engines_used, 1);
-  rb_define_module_function(mInternal, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);
-  rb_define_module_function(mInternal, "match_state_set_engine", c_internal_match_state_set_engine, 2);
-  rb_define_module_function(mInternal, "match_state_set_memo_mode", c_internal_match_state_set_memo_mode, 2);
-  rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 4);
-  rb_define_module_function(mInternal, "program_has_dfa", c_internal_program_has_dfa, 1);
-  rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
-  rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
-  rb_define_module_function(mInternal, "program_t", c_internal_program_t, 1);
-  rb_define_module_function(mInternal, "program_upgrade", c_internal_program_upgrade, 2);
-  rb_define_module_function(mInternal, "search_again", c_internal_search_again, 7);
+  rb_define_const(mRuntime, "NFA_CODE", ULL2NUM(INK_NFA_CODE));
+  rb_define_const(mRuntime, "NFA_SET", ULL2NUM(INK_NFA_SET));
+  rb_define_const(mRuntime, "NFA_SPLIT", ULL2NUM(INK_NFA_SPLIT));
+  rb_define_const(mRuntime, "NFA_BEGIN_LINE", ULL2NUM(INK_NFA_BEGIN_LINE));
+  rb_define_const(mRuntime, "NFA_END_LINE", ULL2NUM(INK_NFA_END_LINE));
+  rb_define_const(mRuntime, "NFA_BEGIN_STRING", ULL2NUM(INK_NFA_BEGIN_STRING));
+  rb_define_const(mRuntime, "NFA_END_STRING", ULL2NUM(INK_NFA_END_STRING));
+  rb_define_const(mRuntime, "NFA_END_STRING_LOOSE", ULL2NUM(INK_NFA_END_STRING_LOOSE));
+  rb_define_const(mRuntime, "NFA_BEGIN_MATCHING", ULL2NUM(INK_NFA_BEGIN_MATCHING));
+  rb_define_const(mRuntime, "NFA_WORD_BOUNDARY", ULL2NUM(INK_NFA_WORD_BOUNDARY));
+  rb_define_const(mRuntime, "NFA_NOT_WORD_BOUNDARY", ULL2NUM(INK_NFA_NOT_WORD_BOUNDARY));
+  rb_define_const(mRuntime, "NFA_PEEK", ULL2NUM(INK_NFA_PEEK));
+  rb_define_const(mRuntime, "NFA_SAVE", ULL2NUM(INK_NFA_SAVE));
+  rb_define_const(mRuntime, "NFA_MATCH", ULL2NUM(INK_NFA_MATCH));
+  rb_define_const(mRuntime, "NFA_FAIL", ULL2NUM(INK_NFA_FAIL));
+  rb_define_const(mRuntime, "NFA_OP_COUNT", ULL2NUM(INK_NFA_OP_COUNT));
+  rb_define_const(mRuntime, "PREFILTER_NONE", ULL2NUM(INK_PREFILTER_NONE));
+  rb_define_const(mRuntime, "PREFILTER_BEGIN_STRING", ULL2NUM(INK_PREFILTER_BEGIN_STRING));
+  rb_define_const(mRuntime, "PREFILTER_BEGIN_MATCHING", ULL2NUM(INK_PREFILTER_BEGIN_MATCHING));
+  rb_define_const(mRuntime, "PREFILTER_LITERAL", ULL2NUM(INK_PREFILTER_LITERAL));
+  rb_define_const(mRuntime, "PREFILTER_SETS", ULL2NUM(INK_PREFILTER_SETS));
+  rb_define_const(mRuntime, "PREFILTER_LITERALS", ULL2NUM(INK_PREFILTER_LITERALS));
+  rb_define_const(mRuntime, "PREFILTER_HEAD", ULL2NUM(INK_PREFILTER_HEAD));
+  rb_define_const(mRuntime, "PREFILTER_LINE_HEAD", ULL2NUM(INK_PREFILTER_LINE_HEAD));
+  rb_define_const(mRuntime, "PREFILTER_NEXT_LINE", ULL2NUM(INK_PREFILTER_NEXT_LINE));
+  rb_define_const(mRuntime, "PREFILTER_ONCE", ULL2NUM(INK_PREFILTER_ONCE));
+  rb_define_const(mRuntime, "PREFILTER_LOOP_BEFORE_NEEDLE", ULL2NUM(INK_PREFILTER_LOOP_BEFORE_NEEDLE));
+  rb_define_const(mRuntime, "PREFILTER_HEAD_BY_UNITS", ULL2NUM(INK_PREFILTER_HEAD_BY_UNITS));
+  rb_define_const(mRuntime, "ABSENCE_BACKWARD", ULL2NUM(INK_ABSENCE_BACKWARD));
+  rb_define_const(mRuntime, "ABSENCE_DFA", ULL2NUM(INK_ABSENCE_DFA));
+  rb_define_const(mRuntime, "ABSENCE_REUSABLE", ULL2NUM(INK_ABSENCE_REUSABLE));
+
+  rb_define_module_function(mRuntime, "insn_code", c_internal_insn_code, 1);
+  rb_define_module_function(mRuntime, "insn_num_operands", c_internal_insn_num_operands, 1);
+  rb_define_module_function(mRuntime, "insn_operand_slot", c_internal_insn_operand_slot, 2);
+  rb_define_module_function(mRuntime, "insn_units", c_internal_insn_units, 1);
+
+  /* :nodoc: */
+  VALUE mCompiler = rb_define_module_under(mInternal, "Compiler");
+
+  rb_define_module_function(mCompiler, "pattern_new", c_internal_pattern_new, 4);
+
+  /* :nodoc: */
+  VALUE mEngine = rb_define_module_under(mInternal, "Engine");
+
+  rb_define_const(mEngine, "MEMO_AUTO", ULL2NUM(INK_MEMO_AUTO));
+  rb_define_const(mEngine, "MEMO_ALWAYS", ULL2NUM(INK_MEMO_ALWAYS));
+  rb_define_const(mEngine, "MEMO_NEVER", ULL2NUM(INK_MEMO_NEVER));
+  rb_define_const(mEngine, "ENGINE_AUTO", ULL2NUM(INK_ENGINE_AUTO));
+  rb_define_const(mEngine, "ENGINE_BACKTRACK", ULL2NUM(INK_ENGINE_BACKTRACK));
+  rb_define_const(mEngine, "ENGINE_PIKE", ULL2NUM(INK_ENGINE_PIKE));
+  rb_define_const(mEngine, "ENGINE_DFA", ULL2NUM(INK_ENGINE_DFA));
+
+  rb_define_module_function(mEngine, "insn_count", c_internal_insn_count, 0);
+  rb_define_module_function(mEngine, "insn_name", c_internal_insn_name, 1);
+  rb_define_module_function(mEngine, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mEngine, "match_state_absence_reads", c_internal_match_state_absence_reads, 1);
+  rb_define_module_function(mEngine, "match_state_engines_used", c_internal_match_state_engines_used, 1);
+  rb_define_module_function(mEngine, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);
+  rb_define_module_function(mEngine, "match_state_set_engine", c_internal_match_state_set_engine, 2);
+  rb_define_module_function(mEngine, "match_state_set_memo_mode", c_internal_match_state_set_memo_mode, 2);
+  rb_define_module_function(mEngine, "program_has_dfa", c_internal_program_has_dfa, 1);
+  rb_define_module_function(mEngine, "program_has_nfa", c_internal_program_has_nfa, 1);
+  rb_define_module_function(mEngine, "program_new", c_internal_program_new, 3);
+  rb_define_module_function(mEngine, "program_t", c_internal_program_t, 1);
+  rb_define_module_function(mEngine, "program_upgrade", c_internal_program_upgrade, 2);
+  rb_define_module_function(mEngine, "search_again", c_internal_search_again, 7);
 }

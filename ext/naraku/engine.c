@@ -6,7 +6,7 @@
 
 // ============================================================================
 //
-// `Naraku::C`: the engine (`naraku/engine.h`); `Naraku::Internal`: the
+// `Naraku::C`: the engine (`naraku/engine.h`); `Naraku::Internal::Engine`: the
 // matching (`naraku/internal/engine/engine.h`).
 //
 // ============================================================================
@@ -463,7 +463,7 @@ static const ink_program_body_t* program_body_get(VALUE program) {
 static const ink_nfa_t no_nfa = {.num_states = 0};
 static const ink_alphabet_t no_alphabet = {.num_classes = 0};
 
-// The parts of the body as a desc of `Internal.program_new`, with its keys.
+// The parts of the body as a desc of `Internal::Engine.program_new`, with its keys.
 static VALUE body_fields(const ink_program_body_t* prog) {
   VALUE insns = rb_ary_new();
   for (size_t pc = 0; pc < prog->num_insns; pc += ink_insn_units(ink_insn_op(&prog->insns[pc]))) {
@@ -687,7 +687,7 @@ size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures) {
 //
 // ============================================================================
 
-#define DEFINE_CONSTANT(name) rb_define_const(mInternal, &(#name)[sizeof("INK_") - 1], UINT2NUM(name))
+#define DEFINE_CONSTANT(name) rb_define_const(mRuntime, &(#name)[sizeof("INK_") - 1], UINT2NUM(name))
 
 #include "engine_bindings.h"
 
@@ -695,8 +695,9 @@ void Init_naraku_engine(void) {
   register_engine_bindings();
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
+  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
   /* :nodoc: */
-  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 

@@ -11,8 +11,8 @@ module Naraku
       #   # @kikyo fields: node bytes
       #   type trie_way = [usize, String]
 
-      # @rbs @nodes: Array[Internal::flat_node_t]
-      # @rbs @exprs: Array[Internal::flat_class_expr_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
+      # @rbs @exprs: Array[Runtime::flat_class_expr_t]
       # @rbs @enc: C::Encoding
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
@@ -21,7 +21,7 @@ module Naraku
       # @rbs @trie_terminals: Array[bool]
       # @rbs @trie_indices: Hash[trie_edge, usize]
 
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, C::Encoding enc, Names names,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc, Names names,
       #   CaseFolds folds) -> void
       def initialize(nodes, exprs, enc, names, folds)
         @nodes = nodes
@@ -97,7 +97,7 @@ module Naraku
         node = @nodes[i]
         expr = @exprs[node[:expr]]
         _, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode],
-                                    node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
+                                    node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_STRING_ESCAPES))
         encode_all(codes)
       end
 

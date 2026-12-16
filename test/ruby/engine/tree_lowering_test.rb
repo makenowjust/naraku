@@ -82,7 +82,7 @@ module EngineTreeLoweringTest
   def check(bytes, enc, options)
     result = Naraku.parse(bytes, enc, **options)
     message = [bytes, enc.name, options].inspect
-    nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
+    nodes = Naraku::Internal::Compiler.parse_result_flat_nodes(result.c_result)
     fast, full = [true, false].map do |fast_compile|
       Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, fast_compile:,
                                                                           match_options: NO_UPGRADE)

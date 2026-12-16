@@ -64,7 +64,7 @@ class CModuleTest < Minitest::Test
     %w[compiler engine internal].each do |name|
       out = StringIO.new
       Generators::InternalBindings.emit(out, name)
-      callbacks = out.string.scan(/rb_define_module_function\(\s*m(?:Compiler)?Internal,\s*"\w+",\s*(c_internal_\w+)/).flatten
+      callbacks = out.string.scan(/rb_define_module_function\(\s*m(?:Compiler|Engine|Runtime|Internal),\s*"\w+",\s*(c_internal_\w+)/).flatten
       definitions = out.string.scan(/^static VALUE\s+(c_internal_\w+)\(/).flatten
       refute_empty callbacks
       assert_empty callbacks - definitions
@@ -134,10 +134,14 @@ class CModuleTest < Minitest::Test
 
   def internal = MODEL.namespaces.fetch('Naraku::Internal')
 
-  def compiler_internal = MODEL.namespaces.fetch('Naraku::CompilerInternal')
+  def compiler_internal = MODEL.namespaces.fetch('Naraku::Internal::Compiler')
+  def engine_internal = MODEL.namespaces.fetch('Naraku::Internal::Engine')
+  def runtime = MODEL.namespaces.fetch('Naraku::Compiler::Runtime')
+
+  def c_methods(mod) = mod.definitions.values.select { it.kind == :class_method && it.origin == :c }.map(&:name)
 
   def internal_names
-    [internal, compiler_internal].flat_map { |mod| mod.definitions.values.select { it.kind == :class_method }.map(&:name) }
+    [internal, compiler_internal, engine_internal, runtime].flat_map { c_methods(it) }
   end
 
   def internal_functions = internal_names.reject { it.end_with?('_t') }
@@ -147,6 +151,8 @@ class CModuleTest < Minitest::Test
   def test_internal_functions_are_functions_of_the_internal_headers
     assert internal.hidden
     assert compiler_internal.hidden
+    assert engine_internal.hidden
+    assert runtime.hidden
     assert_equal internal_names.uniq, internal_names
     refute_empty internal_functions
     functions = CModuleTest.declarations('internal')[:function]
@@ -160,11 +166,11 @@ class CModuleTest < Minitest::Test
 
   def test_compiler_bindings_are_only_exposed_to_ruby_callers
     translation = CModuleTest.translation
-    refute_includes translation.program.c_modules.map(&:name), compiler_internal.name
+    refute_includes translation.program.c_modules.map(&:name), compiler_internal.path
     exports = translation.cext_exports.map { it.c_name.delete_prefix('ink_') }
     refute_empty exports
-    names = compiler_internal.definitions.values.select { it.kind == :class_method }.map(&:name)
-    assert_equal (exports + Generators::InternalBindings::COMPILER_CALLS.keys).sort, names.sort
+    assert_empty (exports + Generators::InternalBindings::COMPILER_CALLS.keys) - c_methods(compiler_internal)
+    assert_includes translation.program.c_modules.map(&:name), runtime.path
   end
 
   def self.compiler_calls
@@ -181,9 +187,10 @@ class CModuleTest < Minitest::Test
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls
     refute_empty calls
+    assert_equal calls.map(&:name).grep(/^ink_/).sort, c_methods(runtime).map { "ink_#{it}" }.sort
     calls.each do |signature|
       name = signature.name
-      namespace, prefix = name.start_with?('ink_') ? [internal, 'ink_'] : [c, 'nk_']
+      namespace, prefix = name.start_with?('ink_') ? [runtime, 'ink_'] : [c, 'nk_']
       entry = namespace.definitions.values.find { it.kind == :class_method && it.name == name.delete_prefix(prefix) }
       refute_nil entry, "the function of #{name} in Ruby"
       assert_equal signature.inputs.size, entry.arity, "the arguments of #{name}"

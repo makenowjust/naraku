@@ -6,9 +6,9 @@ module Naraku
     MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond) }
     private_constant :MONOTONIC_CLOCK
 
-    INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
-      kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
-      [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
+    INSNS = Array.new(Internal::Engine.insn_count) do |op| # :nodoc:
+      kinds = Array.new(Compiler::Runtime.insn_num_operands(op)) { Internal::Engine.insn_operand_kind(op, it).to_sym }
+      [Internal::Engine.insn_name(op).to_sym, kinds.freeze, Compiler::Runtime.insn_units(op)].freeze
     end.freeze
 
     PREFILTER_FIELDS = %i[kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach].freeze
@@ -25,10 +25,10 @@ module Naraku
       upgrade_ticks: C::DEFAULT_UPGRADE_TICKS
     }.freeze
 
-    MEMO_MODES = { auto: Internal::MEMO_AUTO, always: Internal::MEMO_ALWAYS, never: Internal::MEMO_NEVER }.freeze
+    MEMO_MODES = { auto: Internal::Engine::MEMO_AUTO, always: Internal::Engine::MEMO_ALWAYS, never: Internal::Engine::MEMO_NEVER }.freeze
     ENGINES = {
-      auto: Internal::ENGINE_AUTO, backtrack: Internal::ENGINE_BACKTRACK, pike: Internal::ENGINE_PIKE,
-      dfa: Internal::ENGINE_DFA
+      auto: Internal::Engine::ENGINE_AUTO, backtrack: Internal::Engine::ENGINE_BACKTRACK, pike: Internal::Engine::ENGINE_PIKE,
+      dfa: Internal::Engine::ENGINE_DFA
     }.freeze
     private_constant :MEMO_MODES, :ENGINES
 
@@ -45,7 +45,7 @@ module Naraku
         @program = C::Program.allocate
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
-        Internal.program_new(enc.c_encoding, desc, @program)
+        Internal::Engine.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
       @encoding_cache = encoding_cache
@@ -183,7 +183,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(@program, settings, @state || new_state, @encoding_cache, string, start, begin_of_matching))
+      run(Internal::Engine.search_again(@program, settings, @state || new_state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -196,14 +196,14 @@ module Naraku
 
     def memo_mode=(mode) # :nodoc:
       @memo_mode = MEMO_MODES.fetch(mode) { raise ArgumentError, "unknown memo mode: #{mode.inspect}" }
-      Internal.match_state_set_memo_mode(@state, @memo_mode) if @state
+      Internal::Engine.match_state_set_memo_mode(@state, @memo_mode) if @state
     end
 
     # An engine that the program has no NFA or DFA for falls back to the
     # virtual machine.
     def engine=(engine) # :nodoc:
       @engine = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
-      Internal.match_state_set_engine(@state, @engine) if @state
+      Internal::Engine.match_state_set_engine(@state, @engine) if @state
     end
 
     # `nil` for those of the program.
@@ -228,7 +228,7 @@ module Naraku
     end
 
     def engines_used # :nodoc:
-      used = @state ? Internal.match_state_engines_used(@state) : 0
+      used = @state ? Internal::Engine.match_state_engines_used(@state) : 0
       %i[backtrack pike dfa].select { used.anybits?(1 << ENGINES.fetch(it)) }
     end
 
@@ -257,13 +257,13 @@ module Naraku
     # Whether the program has an NFA.
     def nfa?
       upgrade
-      Internal.program_has_nfa(@program)
+      Internal::Engine.program_has_nfa(@program)
     end
 
     # Whether the program has a DFA of its NFA.
     def dfa?
       upgrade
-      Internal.program_has_dfa(@program)
+      Internal::Engine.program_has_dfa(@program)
     end
 
     # The number of the capture groups.
@@ -285,19 +285,19 @@ module Naraku
     def stateless? = C.program_stateless(@program)
 
     # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
-    def fast_compile? = Internal.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
+    def fast_compile? = Internal::Engine.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
 
     # The arguments of `new` after the encoding, of the body that the matchings
     # begin by, without the settings.
-    def args = Program.args_of(Internal.program_t(@program)) # :nodoc:
+    def args = Program.args_of(Internal::Engine.program_t(@program)) # :nodoc:
 
     # Whether a matching has upgraded the fast compile.
-    def upgraded? = Internal.program_t(@program)[:upgraded] # :nodoc:
+    def upgraded? = Internal::Engine.program_t(@program)[:upgraded] # :nodoc:
 
     # Upgrades the fast compile to its full compile, by which the matchings go
     # on from then.
     def upgrade # :nodoc:
-      Internal.program_upgrade(@program, @encoding_cache)
+      Internal::Engine.program_upgrade(@program, @encoding_cache)
       self
     end
 
@@ -314,17 +314,17 @@ module Naraku
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
-    def memo_visits = @state ? Internal.match_state_memo_visits(@state) : 0 # :nodoc:
+    def memo_visits = @state ? Internal::Engine.match_state_memo_visits(@state) : 0 # :nodoc:
 
     # The bytes that the DFAs of the absence operators read by the last search
     # and the searches again after it.
-    def absence_reads = @state ? Internal.match_state_absence_reads(@state) : 0 # :nodoc:
+    def absence_reads = @state ? Internal::Engine.match_state_absence_reads(@state) : 0 # :nodoc:
 
     private
 
     def full_compile_t
       upgrade
-      Internal.program_t(@program)
+      Internal::Engine.program_t(@program)
     end
 
     def settings
@@ -334,8 +334,8 @@ module Naraku
     def new_state
       C.match_state_destroy(@state) if @state
       @state = C::MatchState.allocate
-      Internal.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
-      Internal.match_state_set_engine(@state, @engine) if @engine
+      Internal::Engine.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
+      Internal::Engine.match_state_set_engine(@state, @engine) if @engine
       @state
     end
 

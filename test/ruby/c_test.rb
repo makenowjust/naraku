@@ -977,7 +977,7 @@ class CTest < Minitest::Test
       assert_equal NO_ERROR, error
       parsed_error, parsed = C.program_new(pattern, enc, cache)
       assert_equal NO_ERROR, parsed_error
-      assert_equal Naraku::Internal.program_t(program), Naraku::Internal.program_t(parsed)
+      assert_equal Naraku::Internal::Engine.program_t(program), Naraku::Internal::Engine.program_t(parsed)
     end
     C.pattern_free(pattern)
     assert_raises(ArgumentError) { C.pattern_release_parse_result(pattern) }
@@ -1032,11 +1032,11 @@ class CTest < Minitest::Test
   def test_internal_program_owner
     cache = C.encoding_cache_new
     program = new_program('abc', cache)
-    before = Naraku::Internal.program_t(program)
-    assert_raises(ArgumentError) { Naraku::Internal.program_new(UTF_8, {}, program) }
-    assert_equal before, Naraku::Internal.program_t(program)
-    assert_raises(TypeError) { Naraku::Internal.program_new(UTF_8, {}, nil) }
-    assert_raises(ArgumentError) { Naraku::Internal.program_t(C::Program.allocate) }
+    before = Naraku::Internal::Engine.program_t(program)
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_new(UTF_8, {}, program) }
+    assert_equal before, Naraku::Internal::Engine.program_t(program)
+    assert_raises(TypeError) { Naraku::Internal::Engine.program_new(UTF_8, {}, nil) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(C::Program.allocate) }
   end
 
   def test_onepass_conversion_failure_leaves_program_uninitialized
@@ -1050,20 +1050,20 @@ class CTest < Minitest::Test
     }
     program = C::Program.allocate
     parsed = parse
-    assert_raises(TypeError) { Naraku::Internal.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(TypeError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
     parts.insns.clear
-    assert_raises(ArgumentError) { Naraku::Internal.onepass_program(parsed, UTF_8, options, parts, walked, program) }
-    assert_raises(ArgumentError) { Naraku::Internal.program_t(program) }
+    assert_raises(ArgumentError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(program) }
   end
 
   def test_internal_program_upgrade
     cache = C.encoding_cache_new
     program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
-    assert Naraku::Internal.program_t(program).fetch(:fast_compile)
-    2.times { assert_nil Naraku::Internal.program_upgrade(program, cache) }
-    assert Naraku::Internal.program_t(program).fetch(:upgraded)
+    assert Naraku::Internal::Engine.program_t(program).fetch(:fast_compile)
+    2.times { assert_nil Naraku::Internal::Engine.program_upgrade(program, cache) }
+    assert Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
     C.program_free(program)
-    assert_raises(ArgumentError) { Naraku::Internal.program_upgrade(program, cache) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_upgrade(program, cache) }
   end
 
   def test_match_state_upgraded_and_program_release_fast_compile
@@ -1171,12 +1171,12 @@ class CTest < Minitest::Test
     state = C::MatchState.allocate
     str = 'aa'
     assert C.search(program, nil, state, cache, str, 0).last
-    refute Naraku::Internal.search_again(program, nil, state, cache, str, 1, 0).last
-    match, matched = Naraku::Internal.search_again(program, nil, state, cache, str, 1, 1)
+    refute Naraku::Internal::Engine.search_again(program, nil, state, cache, str, 1, 0).last
+    match, matched = Naraku::Internal::Engine.search_again(program, nil, state, cache, str, 1, 1)
     assert matched
     assert_equal [1, 2], match[:captures]
-    assert_raises(TypeError) { Naraku::Internal.search_again(program, nil, state, nil, str, 1, 1) }
-    assert_raises(ArgumentError) { Naraku::Internal.search_again(program, nil, state, cache, str, 3, 1) }
+    assert_raises(TypeError) { Naraku::Internal::Engine.search_again(program, nil, state, nil, str, 1, 1) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.search_again(program, nil, state, cache, str, 3, 1) }
   end
 
   def test_search_exists

@@ -277,15 +277,19 @@ validation and the lifetime of the parser's copy of the pattern in C.
 [`rakelib/generators/internal_bindings.rb`](../rakelib/generators/internal_bindings.rb)
 selects internal operations used by the compiler and tests. Each generated
 `*_bindings.h` is included in its corresponding C file so it can use local
-conversion helpers. The generator registers the methods on two private modules.
+conversion helpers. The generator groups methods by their callers.
 
-- `Naraku::Internal` wraps internal C operations. Translated Ruby can call
-  the subset available through `naraku/internal/compiler/runtime.h` with
-  signatures supported by Kikyo, such as `Internal.peek_table`. Ruby-only
-  adapters such as `Internal.search_again` can use a different signature.
-- `Naraku::CompilerInternal` exposes compiled passes for comparison with Ruby.
-  It contains the `@kikyo cext` exports and the batch adapters in `COMPILER_CALLS`.
-  It has no `@kikyo c_header` declaration.
+- `Naraku::Compiler::Runtime` provides the functions, types and constants used
+  by translated Ruby. [runtime.rb](../lib/naraku/compiler/runtime.rb) imports
+  `naraku/internal/compiler/runtime.h` and maps `Runtime.array_with_capacity`
+  explicitly with `@kikyo c`.
+- `Naraku::Internal::Compiler` runs the compiler and its passes from Ruby.
+  It includes the `@kikyo cext` exports and the batch adapters in `COMPILER_CALLS`.
+- `Naraku::Internal::Engine` handles matching and program inspection.
+  Shared helpers such as `unicode_is_upper_or_titlecase` live on `Naraku::Internal`.
+
+The private compiler and engine headers live in `include/naraku/internal/compiler/`
+and `include/naraku/internal/engine/`. Kikyo writes `compiler/generated.h`.
 
 For constructors,
 [`Programs`](../rakelib/generators/internal_bindings/programs.rb) uses

@@ -321,7 +321,7 @@ module EnginePrefilterTest
     { 'abc' => 3, 'a.c' => 6, '\d{4}-\d\d-\d\d' => 10, '(?i)ss' => 4, 'ab|cde' => 3, '(?<=ab)c' => 1 }.each do |pattern, reach|
       assert_equal reach, reach_of(pattern), "the reach of /#{pattern}/"
     end
-    assert_equal Naraku::Internal::PREFILTER_NO_BOUND, reach_of('a\w*')
+    assert_equal Naraku::Compiler::Runtime::PREFILTER_NO_BOUND, reach_of('a\w*')
   end
 
   def test_rarest_bytes_of_the_long_cases
@@ -330,14 +330,14 @@ module EnginePrefilterTest
 
   def test_rarest_sets
     { '\d{4}-\d\d-\d\d' => [4, 7], '\d{2}-\d' => [2, 2], 'a[bc]d' => [3, 3], '(?i)needle' => [6, 6] }.each do |pattern, offsets|
-      assert_equal [Naraku::Internal::PREFILTER_SETS, *offsets], sets_offsets(pattern), "/#{pattern}/"
+      assert_equal [Naraku::Compiler::Runtime::PREFILTER_SETS, *offsets], sets_offsets(pattern), "/#{pattern}/"
     end
   end
 
   def test_needle_of_a_long_literal
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
-    assert_equal [Naraku::Internal::PREFILTER_LITERAL, literal[0, max]], needle(literal)
+    assert_equal [Naraku::Compiler::Runtime::PREFILTER_LITERAL, literal[0, max]], needle(literal)
     regexps = [true, false].map { new_regexp(literal.b, UTF_8, optimize: it) }
     beginning = literal[0, max + 10]
     ["#{'-' * 1000}#{literal}", "#{beginning}-#{beginning}#{literal}x", "#{beginning * 3}#{literal[0..-2]}",
@@ -348,7 +348,7 @@ module EnginePrefilterTest
   end
 
   def test_literals_without_repeats_and_longer_ones
-    expected = [Naraku::Internal::PREFILTER_LITERALS, "\x02ab\x03pqr\x02xy"]
+    expected = [Naraku::Compiler::Runtime::PREFILTER_LITERALS, "\x02ab\x03pqr\x02xy"]
     assert_equal expected, needle('xyz|abc|pqr|ab|xy|ab|abd|xy')
     assert_equal expected, needle('ab|pqr|xyz|xy|abc')
   end
@@ -357,7 +357,7 @@ module EnginePrefilterTest
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     n = 2 * max
     pattern = '(?!ab)a' * n
-    assert_equal [Naraku::Internal::PREFILTER_LITERAL, 'a' * max], needle(pattern)
+    assert_equal [Naraku::Compiler::Runtime::PREFILTER_LITERAL, 'a' * max], needle(pattern)
     regexp = new_regexp(pattern.b, UTF_8)
     assert_equal [[1, n + 1]], regexp.search("b#{'a' * (n + 1)}".b, UTF_8).to_a
     assert_nil regexp.search("#{'a' * n}b".b, UTF_8)
@@ -405,9 +405,9 @@ module EnginePrefilterTest
     kind, _, _, _, min, max, flags, _, min_len, max_to_end = args[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
-    words.concat(FLAGS.select { flags.anybits?(Naraku::Internal.const_get("PREFILTER_#{it.upcase}")) })
+    words.concat(FLAGS.select { flags.anybits?(Naraku::Compiler::Runtime.const_get("PREFILTER_#{it.upcase}")) })
     words << "min=#{min_len}" if min_len.positive?
-    words << "end=#{max_to_end}" unless max_to_end == Naraku::Internal::PREFILTER_NO_BOUND
+    words << "end=#{max_to_end}" unless max_to_end == Naraku::Compiler::Runtime::PREFILTER_NO_BOUND
     words.join(' ')
   end
 
@@ -417,15 +417,15 @@ module EnginePrefilterTest
   end
 
   def constant_name(value)
-    name = Naraku::Internal.constants.find do |c|
-      c.start_with?('PREFILTER_') && c != :PREFILTER_NO_BOUND && Naraku::Internal.const_get(c) == value && yield(c)
+    name = Naraku::Compiler::Runtime.constants.find do |c|
+      c.start_with?('PREFILTER_') && c != :PREFILTER_NO_BOUND && Naraku::Compiler::Runtime.const_get(c) == value && yield(c)
     end
     name.to_s.delete_prefix('PREFILTER_').downcase
   end
 
   def distances(min, max)
     return min.to_s if min == max
-    return "#{min}.." if max == Naraku::Internal::PREFILTER_NO_BOUND
+    return "#{min}.." if max == Naraku::Compiler::Runtime::PREFILTER_NO_BOUND
 
     "#{min}..#{max}"
   end

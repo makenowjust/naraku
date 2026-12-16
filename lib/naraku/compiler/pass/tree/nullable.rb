@@ -5,13 +5,13 @@ module Naraku
     # Whether a node may match the empty string, taking every way the
     # matching may go.
     class Nullable # :nodoc:
-      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
       # @rbs @nullable_groups: Array[bool]
       # @rbs @nullable_nodes: Array[bool]
       # @rbs @reads_groups: bool
 
-      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups) -> void
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups) -> void
       def initialize(nodes, groups)
         @nodes = nodes
         @groups = groups
@@ -54,7 +54,7 @@ module Naraku
           nullable[i] =
             case node[:type]
             when C::NODE_TYPE_LITERAL then node[:buf].empty?
-            when C::NODE_TYPE_CHAR_CLASS then node[:flags].anybits?(Internal::FLAT_NODE_FLAG_HAS_EMPTY_STRING)
+            when C::NODE_TYPE_CHAR_CLASS then node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_EMPTY_STRING)
             when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ABSENCE then true
             when C::NODE_TYPE_BACK_REF then node[:capture_nums].any? { @nullable_groups[it] }
             when C::NODE_TYPE_CALL then @nullable_groups[node[:capture_num]]
