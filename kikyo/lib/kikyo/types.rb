@@ -226,6 +226,8 @@ module Kikyo
     MethodTarget = Data.define(:klass, :operation, :singleton) do
       def self.key(method)
         receiver = method.receiver
+        return [receiver.klass.name, method.name, false] if receiver.is_a?(Evaluator::Initialization::Instance)
+
         singleton = receiver.is_a?(Module)
         [singleton ? receiver.name : receiver.class.name, method.name, singleton]
       end

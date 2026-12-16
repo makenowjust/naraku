@@ -10,6 +10,45 @@ class EvaluatorTest < Minitest::Test
     project.compile(['input.rb'], sources:)
   end
 
+  class Parent
+    def initialize(n)
+      @data = [0] * n
+    end
+  end
+
+  class Child < Parent
+    def self.new(*) = raise('must not construct a real object')
+
+    def initialize(n)
+      super
+      @same = @data
+      @data.fill(7)
+      @reader = method(:read)
+      register(@reader)
+    end
+
+    def read(i) = @data[i]
+    def register(_reader) = raise('must not run application code')
+    def invalid = ROWS.clear
+    ROWS = [1].freeze
+  end
+
+  def test_symbolic_construction
+    evaluator = Kikyo::Evaluator::Initialization.new([__FILE__])
+    registrations = []
+    evaluator.on(Child.instance_method(:register)) { |_, reader| registrations << reader }
+    first = evaluator.construct(Child, 2)
+    second = evaluator.construct(Child, 2)
+    assert_same first.fields[:same], first.fields[:data]
+    refute_same first.fields[:data], second.fields[:data]
+    assert_equal 7, evaluator.invoke(first, :read, 1)
+    assert_equal [first, second], registrations.map(&:receiver)
+    assert_equal [Child.name, :read, false], Kikyo::Types::MethodTarget.key(registrations.first)
+    assert_raises(Kikyo::Error) { evaluator.invoke(first, :invalid) }
+    assert_equal [1], Child::ROWS
+    assert_raises(ArgumentError) { Kikyo::Evaluator::Initialization.new([]).construct(Child, 2) }
+  end
+
   def test_multiple_constants
     translation = compile(<<~RUBY, "CLK: u32\nA: u32\nC: u32\nFORM: Array[u8]")
       CLK = 12
