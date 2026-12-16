@@ -15,6 +15,7 @@ require_relative 'c_emitter/builtin_calls'
 require_relative 'c_emitter/calls'
 require_relative 'c_emitter/embedded'
 require_relative 'c_emitter/expressions'
+require_relative 'c_emitter/initializers'
 require_relative 'c_emitter/int_bits'
 require_relative 'c_emitter/loops'
 require_relative 'c_emitter/multiple_assignments'
@@ -24,6 +25,7 @@ require_relative 'c_emitter/placement'
 require_relative 'c_emitter/quantifiers'
 require_relative 'c_emitter/record_pointers'
 require_relative 'c_emitter/statements'
+require_relative 'c_emitter/temporaries'
 
 module Kikyo
   # Writes the C source of the functions of a translated file.
@@ -39,6 +41,7 @@ module Kikyo
     include Calls
     include Embedded
     include Expressions
+    include Initializers
     include IntBits
     include Loops
     include MultipleAssignments
@@ -47,6 +50,7 @@ module Kikyo
     include Quantifiers
     include RecordPointers
     include Statements
+    include Temporaries
 
     NEW_ARRAYS = [IR::MapArray, IR::BlockArray, IR::Freeze].freeze
 

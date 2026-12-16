@@ -8,8 +8,9 @@ module Kikyo
       include CCode
 
       # Nodes that fallible_call can emit directly into a return or assignment.
-      DIRECT_CALLS = [IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::NewMap, IR::Uniq,
-                      IR::Flatten, IR::Slice, IR::CArrayField].freeze
+      DIRECT_ALLOCATIONS = [IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::NewMap, IR::Uniq,
+                            IR::Flatten, IR::Slice, IR::CArrayField].freeze
+      DIRECT_CALLS = [IR::Call, *DIRECT_ALLOCATIONS].freeze
 
       private
 

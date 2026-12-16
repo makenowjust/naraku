@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+require_relative '../c_code'
+
+module Kikyo
+  class CEmitter
+    module Initializers
+      include CCode
+
+      private
+
+      def cache_into(lvalue, ir)
+        map = stable(value(ir.map), ir.map.type, 'map')
+        key = stable(value(ir.key), ir.key.type, 'key')
+        index = temp_name('index')
+        hash = temp_name('hash')
+        @out.line("uint64_t #{hash};")
+        @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :find), [map, key, text("&#{hash}")]), ';')
+        len = "#{deref(map)}len"
+        if lvalue
+          @out.line("if (#{index} < #{len}) {")
+          @out.indented { @out.line("#{lvalue} = #{deref(map)}entries[#{index}].value;") }
+          @out.line('} else {')
+        else
+          @out.line("if (#{index} == #{len}) {")
+        end
+        @out.indented do
+          if lvalue
+            into(lvalue, ir.value)
+            result = text(lvalue)
+          else
+            result = value(ir.value)
+          end
+          call_statement(Call.new(array_fn(ir.map.type, :put_with_hash), [text(ctx), arena_for(ir), map, key, text(hash), result]))
+        end
+        @out.line('}')
+      end
+
+      def array_literal_into(lvalue, ir)
+        @out.statement("#{lvalue} = ", Call.new(array_fn(ir.type, :new), [text(ctx), arena_for(ir)]), ';')
+        array_literal_items(text(lvalue), ir)
+      end
+
+      # The items of an array literal, in `array`, an empty array, at once.
+      def array_literal_items(array, ir)
+        return if ir.elements.empty?
+
+        # Room for 2 at least, as `context_grow` would make.
+        cap = [ir.elements.size, 2].max
+        call_statement(Call.new(array_fn(ir.type, :reserve), [text(ctx), arena_for(ir), array, text(cap.to_s)]))
+        ir.elements.each do |item|
+          item_c = value(item)
+          call_statement(Call.new(array_fn(ir.type, :push), [text(ctx), arena_for(ir), array, item_c]))
+        end
+      end
+
+      def new_instance_into(lvalue, ir)
+        type = ir.type
+        alloc = cast_call(c_value(type), runtime.function(:alloc), [text(ctx), arena_for(ir), text("sizeof(#{c_type(type)})")])
+        @out.statement("#{c_value(type)} #{lvalue} = ", alloc, ';')
+        @out.line("*#{lvalue} = (#{c_type(type)}){0};")
+        return unless ir.init
+
+        args = [*(ir.init.fallible ? [text(ctx), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *call_args(ir.init, ir.args)]
+        call_statement(Call.new(ir.init.c_name, args))
+      end
+
+      def sorted_copy_into(lvalue, ir)
+        type = ir.type
+        @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text(ctx), arena_for(ir), value(ir.array)]), ';')
+        call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
+      end
+    end
+  end
+end

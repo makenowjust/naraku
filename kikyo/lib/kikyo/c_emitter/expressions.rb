@@ -17,8 +17,6 @@ module Kikyo
 
       BITWISE = { :| => CCode::BIT_OR, :& => CCode::BIT_AND, :^ => CCode::BIT_XOR, :>> => CCode::SHIFT, :<< => CCode::SHIFT }.freeze
 
-      PLACE = /\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/
-
       private
 
       def convert(ir)
@@ -97,9 +95,8 @@ module Kikyo
           args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
           args.concat(call_args(ir.callee, ir.args))
           Call.new(ir.callee.c_name, args)
-        when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-             IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField,
-             IR::MapArray, IR::BlockArray, IR::Freeze
+        when *Calls::DIRECT_ALLOCATIONS, *NEW_ARRAYS, IR::CaseValue, IR::Quantified, IR::SortedCopy, IR::ArrayLiteral,
+             IR::MapCache, IR::NewInstance
           hoist(ir)
         when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
         when IR::With then with(ir)
@@ -130,69 +127,6 @@ module Kikyo
           [field, values.key?(field) ? value(values[field]) : text("#{base}#{field}")]
         end
         Braced.new(c_type(ir.type), fields)
-      end
-
-      def stable(expr, type, base)
-        place =
-          case expr
-          when Address then expr.place
-          when Deref then expr.pointer
-          else expr.flat
-          end
-        return expr if place.match?(PLACE)
-
-        text(save_value(base, type, expr))
-      end
-
-      def save_value(base, type, expr)
-        name = temp_name(base)
-        @out.statement("#{c_value(type)} #{name} = ", expr, ';')
-        name
-      end
-
-      def cache_into(lvalue, ir)
-        map = stable(value(ir.map), ir.map.type, 'map')
-        key = stable(value(ir.key), ir.key.type, 'key')
-        index = temp_name('index')
-        hash = temp_name('hash')
-        @out.line("uint64_t #{hash};")
-        @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :find), [map, key, text("&#{hash}")]), ';')
-        len = "#{deref(map)}len"
-        if lvalue
-          @out.line("if (#{index} < #{len}) {")
-          @out.indented { @out.line("#{lvalue} = #{deref(map)}entries[#{index}].value;") }
-          @out.line('} else {')
-        else
-          @out.line("if (#{index} == #{len}) {")
-        end
-        @out.indented do
-          if lvalue
-            into(lvalue, ir.value)
-            result = text(lvalue)
-          else
-            result = value(ir.value)
-          end
-          call_statement(Call.new(array_fn(ir.map.type, :put_with_hash), [text(ctx), arena_for(ir), map, key, text(hash), result]))
-        end
-        @out.line('}')
-      end
-
-      def array_literal_into(lvalue, ir)
-        @out.statement("#{lvalue} = ", Call.new(array_fn(ir.type, :new), [text(ctx), arena_for(ir)]), ';')
-        array_literal_items(text(lvalue), ir)
-      end
-
-      # The items of an array literal, in `array`, an empty array, at once.
-      def array_literal_items(array, ir)
-        return if ir.elements.empty?
-
-        # Room for 2 at least, as `context_grow` would make.
-        cap = [ir.elements.size, 2].max
-        call_statement(Call.new(array_fn(ir.type, :reserve), [text(ctx), arena_for(ir), array, text(cap.to_s)]))
-        ir.elements.each do |item|
-          item_c = value(item)
-          call_statement(Call.new(array_fn(ir.type, :push), [text(ctx), arena_for(ir), array, item_c]))
-        end
       end
 
       def int_text(ir)
@@ -272,71 +206,6 @@ module Kikyo
         when IR::FixedArrayLiteral then Initializer.new(ir.elements.map { value(it) })
         else text("#{member(IR::Member.new(ir.base, ir.field, ir.node)).flat}[#{value(ir.index).flat}]")
         end
-      end
-
-      def hoist(ir)
-        name = temp_name(temp_base(ir))
-        type = ir.type
-        case ir
-        when IR::Quantified then quantified_into(name, ir, declare: true)
-        when IR::CaseValue, IR::Choice
-          @out.line("#{c_value(type)} #{name} = #{c_zero(type)};")
-          branch_into(name, ir, true)
-        when IR::SortedCopy
-          @out.line("#{c_value(type)} #{name} = #{c_zero(type)};")
-          sorted_copy_into(name, ir)
-        when IR::CCall then c_call_into(ir, [[name, type]])
-        when IR::MapCache
-          @out.line("#{c_value(type)} #{name} = #{c_zero(type)};")
-          cache_into(name, ir)
-        when IR::NewInstance then new_instance_into(name, ir)
-        when IR::MapArray, IR::BlockArray, IR::Freeze then new_array_into(name, ir)
-        when IR::ArrayLiteral
-          @out.line("#{c_value(type)} #{name} = #{c_zero(type)};")
-          array_literal_into(name, ir)
-        else
-          @out.statement("#{c_value(type)} #{name} = ", fallible_call(ir), ';')
-        end
-        text(name)
-      end
-
-      def temp_base(ir)
-        case ir
-        when IR::Call then Names.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
-        when IR::NewArray, IR::ArrayLiteral, IR::BlockArray then 'array'
-        when IR::MapArray then 'mapped'
-        when IR::Freeze then temp_base(ir.array)
-        when IR::NewInstance then Names.snake(ir.type.klass.names.last)
-        when IR::Slice then 'part'
-        when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
-        when IR::MapCache then 'cached'
-        when IR::DupArray then 'copy'
-        when IR::SortedCopy then 'sorted'
-        when IR::Uniq then 'unique'
-        when IR::Flatten then 'flat'
-        when IR::Concat then 'joined'
-        when IR::Quantified then { any: 'found', all: 'all', none: 'none' }.fetch(ir.kind)
-        when IR::CCall then c_base(ir.function.name)
-        when IR::CArrayField then ir.field.to_s
-        else 'value'
-        end
-      end
-
-      def new_instance_into(lvalue, ir)
-        type = ir.type
-        alloc = cast_call(c_value(type), runtime.function(:alloc), [text(ctx), arena_for(ir), text("sizeof(#{c_type(type)})")])
-        @out.statement("#{c_value(type)} #{lvalue} = ", alloc, ';')
-        @out.line("*#{lvalue} = (#{c_type(type)}){0};")
-        return unless ir.init
-
-        args = [*(ir.init.fallible ? [text(ctx), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *call_args(ir.init, ir.args)]
-        call_statement(Call.new(ir.init.c_name, args))
-      end
-
-      def sorted_copy_into(lvalue, ir)
-        type = ir.type
-        @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text(ctx), arena_for(ir), value(ir.array)]), ';')
-        call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
       end
     end
   end
