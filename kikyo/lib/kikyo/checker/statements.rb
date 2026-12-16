@@ -13,6 +13,14 @@ module Kikyo
           rhs = operator_value(IR::LocalRef.new(local, node), node)
           assigned(local, node)
           [IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)]
+        when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+          field = field_of(node.name, node)
+          raise error(node, "logical assignment requires a boolean field: #{node.name}") unless field.type == Types::BOOL
+
+          test = IR::FieldRef.new(field, node)
+          test = IR::Not.new(test, node) if node.is_a?(Prism::InstanceVariableOrWriteNode)
+          write = IR::Assign.new(IR::FieldTarget.new(field, node), value(node.value, field.type), node)
+          [IR::If.new(test, [write], [], node)]
         when Prism::InstanceVariableOperatorWriteNode
           field = field_of(node.name, node)
           [IR::Assign.new(IR::FieldTarget.new(field, node), operator_value(IR::FieldRef.new(field, node), node), node)]

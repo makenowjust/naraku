@@ -90,6 +90,15 @@ class ExternalSignaturesTest < Minitest::Test
     assert_includes source, 'self->x = y;'
   end
 
+  def test_short_circuit_assignment_to_boolean_fields
+    rb = 'class A; def f; @a ||= @b; @b &&= @a; end; end'
+    sig = "class A\n@a: bool\n@b: bool\ndef f: () -> void\nend"
+    source = compile(rb, sig).source('input.rb', header: 't.h')
+    assert_includes source, 'if (!self->a)'
+    assert_includes source, 'if (self->b)'
+    assert_raises(Kikyo::Error) { compile(rb, sig.gsub('bool', 'u32')) }
+  end
+
   def test_forward_and_cyclic_class_references
     rb = 'class A; end; class B; end'
     sig = "class A\n@b: B\nend\nclass B\n@a: A\nend"
