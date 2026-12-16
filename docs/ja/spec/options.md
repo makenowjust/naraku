@@ -289,5 +289,8 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/a[ b]/x =~ "a "` => MATCH `[(0, 2)]`
 > * `/(?x:a b)c/ =~ "abc"` => MATCH `[(0, 3)]`
 > * `/(?x)a b(?-x) c/ =~ "ab c"` => MATCH `[(0, 4)]`
+> * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP`
+>
+> 7つ目は、Onigmoではグループを閉じたあとも `#b` がコメントとして消えていました ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md))。
