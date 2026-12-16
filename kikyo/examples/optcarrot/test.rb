@@ -286,6 +286,66 @@ class OptcarrotTest < Minitest::Test
     end
   end
 
+  def test_driver_input_reaches_the_cpu_on_the_next_frame
+    require_relative 'lib/optcarrot_kikyo'
+    Tempfile.create(['controllers', '.nes']) do |file|
+      # Keep strobe high and sample both A buttons into RAM at $10 and $11.
+      program = [0xa9, 1, 0x8d, 0x16, 0x40, 0xad, 0x16, 0x40, 0x85, 0x10, 0xad, 0x17, 0x40, 0x85, 0x11, 0x4c, 5, 0x80]
+      prg = program.pack('C*').ljust(16_384, "\0")
+      prg[0x3ffc, 2] = [0x8000].pack('v')
+      File.binwrite(file.path, "NES\x1a\x01".ljust(16, "\0") + prg)
+      nes = Optcarrot::NES.new(['--headless', file.path])
+      nes.input.define_singleton_method(:tick) do |frame, pads|
+        pads.keyup(0, Optcarrot::Pad::A)
+        pads.keydown(frame % 2, Optcarrot::Pad::A)
+      end
+      [[64, 64], [65, 64], [64, 65]].each do |expected|
+        nes.step
+        assert_equal expected, nes.cpu.ram[16, 2]
+      end
+    ensure
+      nes&.dispose
+    end
+  end
+
+  def test_native_run_state
+    require_relative 'lib/optcarrot_kikyo'
+    nes = Optcarrot::NES.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
+    machine = nes.instance_variable_get(:@machine)
+    assert_equal 3, machine.frame_target
+    assert_equal machine.frame_target, nes.instance_variable_get(:@frame_target)
+    assert_predicate machine, :save_fps_history?
+    history = nes.instance_variable_get(:@fps_history)
+    pads = nil
+    nes.input.define_singleton_method(:tick) { |_frame, controllers| pads = controllers }
+    nes.step
+    assert_equal 1, machine.frame
+    assert_equal 1, history.size
+    assert_equal 2, pads.keydown(0, 1)
+    assert_equal 130, pads.keydown(0, 7)
+    assert_equal 128, pads.keyup(0, 1)
+    assert_equal 1, pads.keydown(1, 0)
+    assert_raises(IndexError) { pads.keydown(-1, 0) }
+    assert_raises(IndexError) { pads.keyup(2, 0) }
+    assert_raises(RangeError) { pads.keydown(0, 8) }
+    assert_raises(RangeError) { pads.keyup(0, -1) }
+
+    views = [nes.cpu, nes.ppu, nes.apu, pads]
+    nes.reset
+    assert_equal 1, machine.frame
+    assert_equal 3, machine.frame_target
+    assert_same history, nes.instance_variable_get(:@fps_history)
+    assert_equal 0, pads.keyup(0, 0)
+    assert_equal 0, pads.keyup(1, 0)
+    nes.step
+    views.zip([nes.cpu, nes.ppu, nes.apu, pads]) { |before, after| assert_same before, after }
+    assert_equal 2, history.size
+    assert_equal 2, nes.instance_variable_get(:@frame)
+    capture_io { nes.run }
+    assert_equal 3, machine.frame
+    assert_equal 3, history.size
+  end
+
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
     upstream = UPSTREAM.new(['--headless', ROM])
@@ -304,6 +364,8 @@ class OptcarrotTest < Minitest::Test
     assert_nil Optcarrot::NES.instance_method(:step).source_location
     a, b = Array.new(2) { Optcarrot::NES.new(['--headless', ROM]) }
     assert_instance_of Optcarrot::Native::CPU, a.cpu
+    assert_nil a.instance_variable_get(:@frame_target)
+    assert_nil a.instance_variable_get(:@fps_history)
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
     reference.each_with_index do |frame, i|

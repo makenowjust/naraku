@@ -67,10 +67,20 @@ a driver and cartridge, and upstream `run` handles frame limits and disposal.
 Each native NES owns one CRuby TypedData object containing the mutable
 machine state. Ruby reset builds a replacement state first, then releases
 the old state when initialization succeeds.
-The C extension copies the two controller button masks before each step.
+The input driver receives a stable `Native::Pads` view. Its `keydown` and `keyup`
+methods invoke the translated upstream methods on the native pads.
+The CPU observes the new buttons on the next frame. A reset clears
+the buttons while keeping previously obtained device views valid.
 Custom drivers receive Ruby video and audio arrays during their ticks. The
 default headless step updates the timing window in C without calling Ruby
 methods or constructing output arrays.
+
+The extension passes frame limits and FPS history options to the
+translated initializer once at load time. Native state owns the frame
+counter. The extension reflects it into Ruby after each successful step
+for the upstream run loop. Reset preserves the counter and the Ruby FPS
+history used by `dispose`. Frame counts outside the unsigned 32-bit range
+use upstream Ruby.
 
 On the native path, `nes.cpu`, `nes.ppu` and `nes.apu` are read-only views.
 `cpu.ram`, `ppu.output_pixels` and `apu.output` return frozen snapshots on
@@ -215,10 +225,9 @@ probe checks these references after loading.
 driver ports, palette and cartridge. The [external RBS](sig/optcarrot.rbs)
 binds `Config.new` to the prepared configuration and `Driver.load` and
 `ROM.load` to its driver tuple and cartridge. This bypasses command-line
-parsing, dynamic driver selection and the Ruby ROM loader. The native
-configuration uses 44,100 Hz, 16-bit audio and no frame limit. The caller
-controls the frame count. The extension keeps the Ruby-facing drivers
-and FPS history.
+parsing, dynamic driver selection and the Ruby ROM loader. Both targets use
+44,100 Hz, 16-bit audio. The standalone caller controls the frame count.
+The extension keeps the Ruby-facing drivers and FPS history.
 
 After `oc_nes_init`, the loader attaches the cartridge to the CPU and PPU,
 sets up mirroring, open-bus fallbacks and output buffers, then invokes

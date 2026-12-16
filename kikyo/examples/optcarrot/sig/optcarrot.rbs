@@ -116,6 +116,8 @@ module Optcarrot
     def reset: () -> void
     @cpu: CPU
     @pads: Array[Pad]
+    def keydown: (u32 pad, u32 btn) -> void
+    def keyup: (u32 pad, u32 btn) -> void
     def peek_401x: (u32 addr) -> u32
     def poke_4016: (u32, u32 data) -> void
   end
@@ -125,7 +127,7 @@ module Optcarrot
     def reset: () -> void
     def peek: () -> u32
     def poke: (u32 data) -> void
-    @buttons: u32
+    attr_accessor buttons: u32
     @stream: i64
     @strobe: bool
     def poll_state: () -> u32

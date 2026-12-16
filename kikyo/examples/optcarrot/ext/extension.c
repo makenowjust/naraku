@@ -24,21 +24,33 @@ static VALUE supported(VALUE klass, VALUE image) {
   return oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)) ? Qtrue : Qfalse;
 }
 
-static void* load_storage(VALUE image) {
+static VALUE get(VALUE self, const char* name) {
+  return rb_ivar_get(self, rb_intern(name));
+}
+
+static void* load_storage(VALUE image, const oc_config_t *options) {
   Check_Type(image, T_STRING);
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eArgError, "Invalid NROM image");
   void* storage = ruby_xcalloc(1, oc_state_size());
-  if (!oc_load(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image))) {
+  if (!oc_load_configured(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image), options)) {
     machine_free(storage);
     rb_raise(rb_eRuntimeError, "Could not initialize NROM machine");
   }
   return storage;
 }
 
-static VALUE machine_load(VALUE klass, VALUE image) {
+static VALUE machine_load(int argc, VALUE *argv, VALUE klass) {
+  VALUE image, conf;
+  rb_scan_args(argc, argv, "11", &image, &conf);
+  oc_config_t options = {0};
+  if (!NIL_P(conf)) {
+    options.frames = NUM2UINT(get(conf, "@frames"));
+    options.print_fps_history = RTEST(get(conf, "@print_fps_history"));
+    options.print_p95fps = RTEST(get(conf, "@print_p95fps"));
+  }
   VALUE machine = TypedData_Wrap_Struct(klass, &machine_type, NULL);
-  void* storage = load_storage(image);
+  void* storage = load_storage(image, &options);
   RTYPEDDATA_DATA(machine) = storage;
   return machine;
 }
@@ -51,11 +63,45 @@ static oc_nes_t* machine_ptr(VALUE machine) {
 
 static VALUE machine_reset(VALUE self, VALUE image) {
   Check_Type(image, T_STRING);
-  if (machine_ptr(self)->input->port) rb_raise(rb_eRuntimeError, "Cannot reset during a frame");
-  void* storage = load_storage(image);
-  machine_free(machine_ptr(self));
+  oc_nes_t *old = machine_ptr(self);
+  if (old->input->port) rb_raise(rb_eRuntimeError, "Cannot reset during a frame");
+  oc_nes_t *storage = load_storage(image, old->conf);
+  // NES#reset resets devices but keeps the run's frame number.
+  storage->frame = old->frame;
+  machine_free(old);
   RTYPEDDATA_DATA(self) = storage;
   return Qnil;
+}
+
+static VALUE frame_number(VALUE self) {
+  return ULL2NUM(machine_ptr(self)->frame);
+}
+
+static VALUE frame_target(VALUE self) {
+  uint64_t limit = machine_ptr(self)->frame_target;
+  return limit == UINT64_MAX ? Qnil : ULL2NUM(limit);
+}
+
+static VALUE save_fps_history(VALUE self) {
+  return machine_ptr(self)->fps_history ? Qtrue : Qfalse;
+}
+
+static VALUE key_event(VALUE self, VALUE controller, VALUE button, bool down) {
+  int index = NUM2INT(controller), bit = NUM2INT(button);
+  oc_pads_t *pads = machine_ptr(self)->pads;
+  if (index < 0 || (size_t)index >= pads->pads.len) rb_raise(rb_eIndexError, "Invalid controller index");
+  if (bit < 0 || bit >= 8) rb_raise(rb_eRangeError, "Invalid NES button");
+  if (down) oc_pads_keydown(pads, index, bit);
+  else oc_pads_keyup(pads, index, bit);
+  return UINT2NUM(pads->pads.items[index]->buttons);
+}
+
+static VALUE keydown(VALUE self, VALUE controller, VALUE button) {
+  return key_event(self, controller, button, true);
+}
+
+static VALUE keyup(VALUE self, VALUE controller, VALUE button) {
+  return key_event(self, controller, button, false);
 }
 
 static VALUE ram(VALUE self) {
@@ -94,10 +140,6 @@ static VALUE pixels(VALUE self, VALUE palette) {
 
 static VALUE samples(VALUE self) {
   return output(machine_ptr(self)->apu->output, Qnil);
-}
-
-static VALUE get(VALUE self, const char* name) {
-  return rb_ivar_get(self, rb_intern(name));
 }
 
 // Match Video#tick without materializing the output array on headless runs.
@@ -179,22 +221,12 @@ static VALUE step(VALUE self) {
   if (NIL_P(machine)) return rb_call_super(0, NULL);
   oc_nes_t* nes = machine_ptr(machine);
   if (nes->input->port) rb_raise(rb_eRuntimeError, "Cannot re-enter a frame");
-  VALUE controllers = get(get(self, "@pads"), "@pads");
-  Check_Type(controllers, T_ARRAY);
-  for (int i = 0; i < 2; ++i) {
-    VALUE pad = rb_ary_entry(controllers, i);
-    nes->pads->pads.items[i]->buttons = NUM2UINT(get(pad, "@buttons"));
-  }
-  nes->frame = NUM2ULL(get(self, "@frame"));
-  VALUE conf = get(self, "@conf");
-  nes->conf->print_fps_history = RTEST(get(conf, "@print_fps_history"));
-  nes->conf->print_p95fps = RTEST(get(conf, "@print_p95fps"));
   frame_t frame = {{input_tick, video_tick, audio_tick}, {{record_fps}, self}, machine, nes};
   rb_ensure(run_frame, (VALUE)&frame, detach_frame, (VALUE)&frame);
   VALUE next = ULL2NUM(nes->frame);
   rb_ivar_set(self, rb_intern("@frame"), next);
   if (RTEST(get(self, "@verbose")))
-    rb_funcall(conf, rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
+    rb_funcall(get(self, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
   return Qnil;
 }
 
@@ -203,7 +235,12 @@ void Init_optcarrot_native(void) {
   VALUE machine = rb_define_class_under(mod, "Machine", rb_cObject);
   rb_undef_alloc_func(machine);
   rb_define_singleton_method(machine, "supported?", supported, 1);
-  rb_define_singleton_method(machine, "load", machine_load, 1);
+  rb_define_singleton_method(machine, "load", machine_load, -1);
+  rb_define_method(machine, "frame", frame_number, 0);
+  rb_define_method(machine, "frame_target", frame_target, 0);
+  rb_define_method(machine, "save_fps_history?", save_fps_history, 0);
+  rb_define_method(machine, "keydown", keydown, 2);
+  rb_define_method(machine, "keyup", keyup, 2);
   rb_define_method(machine, "reset", machine_reset, 1);
   rb_define_method(machine, "ram", ram, 0);
   rb_define_method(machine, "current_clock", current_clock, 0);

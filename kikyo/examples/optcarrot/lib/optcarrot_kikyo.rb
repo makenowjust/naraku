@@ -5,7 +5,7 @@ require_relative '../../../../build/kikyo-optcarrot/optcarrot_native'
 
 module Optcarrot
   module Native
-    # These are read-only views. The machine owns all mutable device state.
+    # All views refer to the same machine, even across reset.
     CPU = Data.define(:machine) do
       def ram = machine.ram
       def current_clock = machine.current_clock
@@ -22,6 +22,11 @@ module Optcarrot
 
     APU = Data.define(:machine) do
       def output = machine.samples
+    end
+
+    Pads = Data.define(:machine) do
+      def keydown(pad, button) = machine.keydown(pad, button)
+      def keyup(pad, button) = machine.keyup(pad, button)
     end
 
     Cartridge = Data.define(:image) do
@@ -41,27 +46,28 @@ module Optcarrot
       @conf = conf
       @video, @audio, @input = Driver.load(conf)
       @rom = Cartridge.new(image.freeze)
-      @frame = 0
-      @frame_target = conf.frames unless conf.frames.zero?
-      @fps_history = [] if save_fps_history?
+      @machine = Machine.load(@rom.image, conf)
+      # Upstream run and dispose read these instance variables directly.
+      @frame = @machine.frame
+      @frame_target = @machine.frame_target
+      @fps_history = [] if @machine.save_fps_history?
       @verbose = conf.loglevel >= 2
-      @machine = Machine.load(@rom.image)
       @cpu = CPU.new(@machine)
       @ppu = PPU.new(@machine, @video)
       @apu = APU.new(@machine)
-      @pads = Pads.new(@conf, nil, nil)
+      @pads = Pads.new(@machine)
     end
 
     def reset
       return super unless @machine
 
-      @pads = Pads.new(@conf, nil, nil)
       @machine.reset(@rom.image)
     end
 
     private
 
     def native_image(conf)
+      return unless conf.frames.is_a?(Integer) && conf.frames.between?(0, 0xffff_ffff)
       return if conf.sprite_limit || conf.load_cpu || conf.load_ppu || conf.audio_sample_rate != 44_100 ||
                 conf.audio_bit_depth != 16 || File.extname(conf.romfile) == '.zip'
 

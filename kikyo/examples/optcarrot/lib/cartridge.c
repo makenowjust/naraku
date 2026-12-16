@@ -64,11 +64,13 @@ bool oc_supported(const uint8_t* h, size_t size) {
          !h[9] && size >= 16u + h[4] * 16384u + h[5] * 8192u;
 }
 
-oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
+oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, const oc_config_t *options) {
   if (!oc_supported(image, size)) return NULL;
   oc_state_t *s = state;
+  oc_config_t config = options ? *options : (oc_config_t){0};
   oc_dispose(s);
   memset(s, 0, sizeof(*s));
+  s->config = config;
   s->vertical = image[6] & 1;
   s->prg = (oc_u8_array_t){s->program, 32768, 32768};
   s->chr = (oc_u32_array_t){s->characters, 8192, 8192};
@@ -82,6 +84,10 @@ oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
   }
   if (oc_context_run(&s->context, oc_setup, s)) return NULL;
   return &s->machine;
+}
+
+oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
+  return oc_load_configured(state, image, size, NULL);
 }
 
 bool oc_frame_valid(const oc_nes_t* nes) {

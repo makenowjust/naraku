@@ -35,6 +35,7 @@ module Core
       out.puts 'size_t oc_state_size(void);', 'bool oc_supported(const uint8_t*, size_t);'
       out.puts '// Zero-initialize storage before its first load. Dispose it before freeing.'
       out.puts 'void oc_dispose(void*);'
+      out.puts 'oc_nes_t *oc_load_configured(void*, const uint8_t*, size_t, const oc_config_t*);'
       out.puts 'oc_nes_t *oc_load(void*, const uint8_t*, size_t);', 'bool oc_frame_valid(const oc_nes_t*);'
     end
     File.open('core.c', 'w') do |out|
