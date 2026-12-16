@@ -5,11 +5,26 @@ module Kikyo
     module Assignments
       private
 
-      def local_writes(node)
-        return [local_write(node)] unless node.value.is_a?(Prism::LocalVariableWriteNode)
-
-        inner = local_writes(node.value)
-        [*inner, local_write(node, IR::LocalRef.new(inner.last.target.local, node.value))]
+      # Evaluate a chained assignment once, from the innermost write out.
+      def variable_writes(node)
+        inner = []
+        case node.value
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
+             Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
+          inner = statement(node.value)
+          target = inner.last.target
+          assigned = case target
+                     when IR::LocalTarget then IR::LocalRef.new(target.local, node.value)
+                     when IR::FieldTarget then IR::FieldRef.new(target.field, node.value)
+                     end
+        end
+        if node.is_a?(Prism::LocalVariableWriteNode)
+          inner << local_write(node, assigned)
+        else
+          field = field_of(node.name, node)
+          rhs = assigned ? coerce(assigned, field.type, node.value) : value(node.value, field.type)
+          inner << IR::Assign.new(IR::FieldTarget.new(field, node), rhs, node)
+        end
       end
 
       def local_write(node, assigned = nil)

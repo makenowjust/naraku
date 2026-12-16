@@ -7,15 +7,12 @@ module Kikyo
 
       def statement(node)
         case node
-        when Prism::LocalVariableWriteNode then local_writes(node)
+        when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then variable_writes(node)
         when Prism::LocalVariableOperatorWriteNode
           local = lookup_local(node.name, node.depth, node)
           rhs = operator_value(IR::LocalRef.new(local, node), node)
           assigned(local, node)
           [IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)]
-        when Prism::InstanceVariableWriteNode
-          field = field_of(node.name, node)
-          [IR::Assign.new(IR::FieldTarget.new(field, node), value(node.value, field.type), node)]
         when Prism::InstanceVariableOperatorWriteNode
           field = field_of(node.name, node)
           [IR::Assign.new(IR::FieldTarget.new(field, node), operator_value(IR::FieldRef.new(field, node), node), node)]

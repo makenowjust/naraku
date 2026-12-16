@@ -81,6 +81,15 @@ class ExternalSignaturesTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile(rb, sig.lines.drop(1).join) }
   end
 
+  def test_chained_local_and_instance_writes
+    rb = 'class A; def f; @x = y = @z += 1; @x + y; end; end'
+    sig = "class A\n@x: u32\n@z: u32\ndef f: () -> u32\nend"
+    source = compile(rb, sig).source('input.rb', header: 't.h')
+    assert_equal 1, source.scan('self->z += 1;').size
+    assert_includes source, 'uint32_t y = self->z;'
+    assert_includes source, 'self->x = y;'
+  end
+
   def test_forward_and_cyclic_class_references
     rb = 'class A; end; class B; end'
     sig = "class A\n@b: B\nend\nclass B\n@a: A\nend"
