@@ -124,10 +124,11 @@ static inline void @c@_grow(@c@_t* ctx, @a@_t* arena, void** items, size_t* cap,
 }
 
 // Old storage is reclaimed at the next arena release.
-static inline void @c@_put_back(@c@_t* ctx, void* items, size_t size) {
+static inline bool @c@_put_back(@c@_t* ctx, void* items, size_t size) {
   (void)ctx;
   (void)items;
   (void)size;
+  return false;
 }
 
 typedef struct { size_t* items; size_t len; } @c@_slots_t;

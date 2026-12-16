@@ -340,12 +340,17 @@ module Kikyo
 
       def array_clear(out, type)
         out.line
-        out.doc(['Empties `array` (`array.clear`) and gives its items back to their arena.'])
+        out.doc(['Empties `array` and retains capacity if the arena declines the storage.'])
         params = [text(context_param), text("#{c_type(type)}* array")]
         out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
         out.indented do
-          call_line(out, '', runtime.function(:put_back), [ctx, 'array->items', "array->cap * sizeof(#{c_value(type.elem)})"])
-          out.line("*array = (#{c_type(type)}){NULL, 0, 0};")
+          out.line("if (#{runtime.function(:put_back)}(#{ctx}, array->items, array->cap * sizeof(#{c_value(type.elem)}))) {")
+          out.indented do
+            out.line('array->items = NULL;')
+            out.line('array->cap = 0;')
+          end
+          out.line('}')
+          out.line('array->len = 0;')
         end
         out.line('}')
       end

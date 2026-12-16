@@ -202,32 +202,30 @@ class ClearsTest < Minitest::Test
     assert_includes error.message, '@items is cleared, but Naraku::Compiler::Counter#items may give it out'
   end
 
-  def test_an_instance_variable_read_of_an_instance_is_an_error
-    error = assert_raises(Kikyo::Error) do
-      emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size', reader: true))
-        #: (u32 n) -> usize
-        def f(n)
-          counter = Counter.new
-          counter.add(n)
-          counter.items.size + counter.drain
-        end
-      RUBY
-    end
-    assert_includes error.message, '@items is cleared, but Naraku::Compiler::Sample.f reads it of an instance'
+  def test_reader_keeps_array_storage
+    c = emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size', reader: true))
+      #: (u32 n) -> usize
+      def f(n)
+        counter = Counter.new
+        counter.add(n)
+        counter.items.size + counter.drain
+      end
+    RUBY
+    assert_match(/self->items(?:->|\.)len = 0;/, c)
+    refute_includes c, 'ink_u32_array_array_clear('
   end
 
-  def test_an_instance_variable_written_of_an_instance_is_an_error
-    error = assert_raises(Kikyo::Error) do
-      emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size', writer: true))
-        #: (u32 n) -> usize
-        def f(n)
-          counter = Counter.new
-          counter.items = [[n]]
-          counter.drain
-        end
-      RUBY
-    end
-    assert_includes error.message, '@items is cleared, but Naraku::Compiler::Sample.f writes it of an instance'
+  def test_writer_keeps_array_storage
+    c = emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size', writer: true))
+      #: (u32 n) -> usize
+      def f(n)
+        counter = Counter.new
+        counter.items = [[n]]
+        counter.drain
+      end
+    RUBY
+    assert_match(/self->items(?:->|\.)len = 0;/, c)
+    refute_includes c, 'ink_u32_array_array_clear('
   end
 
   def test_an_instance_variable_of_a_parameter_is_an_error

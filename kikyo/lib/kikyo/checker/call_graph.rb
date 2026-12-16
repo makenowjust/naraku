@@ -23,8 +23,11 @@ module Kikyo
             case ir
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
                  IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::Uniq, IR::Flatten, IR::Slice,
-                 IR::ArenaBoundary, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
+                 IR::ArenaBoundary, IR::MapArray, IR::BlockArray, IR::Freeze
               method.requires_escape_analysis = method.fallible = true
+            when IR::Clear
+              method.fallible = true
+              method.requires_escape_analysis = true unless ir.target.type.is_a?(Types::Array) && !Types.arena?(ir.target.type.elem)
             when IR::Push, IR::PushValue then method.fallible = true
             when IR::ArrayMutation then method.fallible = true if ir.grows?
             # A view that a method of `@kikyo no_arena` keeps is an error where it is written.

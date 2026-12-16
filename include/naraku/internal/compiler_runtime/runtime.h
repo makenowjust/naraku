@@ -169,9 +169,10 @@ void ink_compiler_grow(
   size_t item_size
 );
 
-/** An object in none of the arenas of `compiler` (outside the arena boundary) is left as it is. */
-static inline void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
+/** Relinquish the buffer even when it is outside the active arenas. */
+static inline bool ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
   ink_arena_put_back_either(&compiler->arenas[0], &compiler->arenas[1], ptr, size);
+  return true;
 }
 
 /** Exactly `len` items (1 or more). */

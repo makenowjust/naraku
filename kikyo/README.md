@@ -496,8 +496,7 @@ Kikyo embeds it in the generated header along with the context, exception
 handling, collection helpers and arena boundary operations.
 
 ```ruby
-runtime = Kikyo::Runtime.standard(prefix: 'demo', allocator: 'allocator.h.in',
-                                  array_clear: :retain)
+runtime = Kikyo::Runtime.standard(prefix: 'demo', allocator: 'allocator.h.in')
 project = Kikyo::Project.new(prefix: 'demo', runtime:)
 ```
 
@@ -512,12 +511,12 @@ Kikyo checks size arithmetic and turns allocation failures into runtime errors.
 [Optcarrot](examples/optcarrot/lib/allocator.h.in) uses this interface to
 share chunks among small objects.
 
-The `array_clear:` option controls standalone `Array#clear` statements.
-`:retain` resets the length and keeps capacity. `:release` checks ownership
-and returns storage through the runtime's collection helpers. The defaults
-are `:retain` for `Runtime.standard` and `:release` for `Runtime.external`.
-Both accept an explicit policy. A call used as an expression returns the
-array with its capacity retained.
+A standalone `Array#clear` on a private field or local can offer its
+backing storage to the runtime. The runtime's `put_back(ctx, items, size)`
+returns a boolean indicating whether the caller must discard the buffer.
+Naraku returns true. The standard runtime returns false, so the array can
+reuse its capacity. Both paths reset the length. Array parameters, fields
+with accessors and calls used as expressions always retain their storage.
 
 To supply an external runtime, pass it to the project along with its include directories.
 
@@ -1143,8 +1142,9 @@ body runs once before the first test. A `next` still evaluates the condition.
 - `raise` raises only `PatternError.new(code, offset, length)`, `C::Error.from_code(code)` or an exception class of the translated files (`class Unsupported < StandardError; end`).
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
-- When `clear` returns collection storage to the runtime, nothing else may
-  still hold that collection. Standard runtime arrays retain their storage.
+- When `clear` offers storage to the runtime, Kikyo checks that no other
+  object can still hold the collection. It also checks ownership before
+  releasing nested items of a local collection.
 - A call to a method marked `@kikyo arena_boundary` runs in separate arenas.
   Kikyo copies the result across the boundary, preserving shared references.
   After the call, the caller may use the copied result but cannot read objects
@@ -1156,7 +1156,7 @@ body runs once before the first test. A `next` still evaluates the condition.
 
 ## Generated C for Naraku
 
-A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
+A method that may fail, allocate or return collection storage takes the compiler and an arena, and returns its value.
 A method that does none of these takes neither, and a method of `@kikyo no_arena` takes only the compiler if it may raise.
 An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
 A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.

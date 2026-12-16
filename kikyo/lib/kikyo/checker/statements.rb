@@ -190,7 +190,12 @@ module Kikyo
         host = host_call(target, node)
         return IR::Perform.new(host, node) if host
 
-        if target.type.is_a?(Types::Array) && @program.project.runtime.array_clear == :retain
+        # Parameters and public fields may share their storage with the caller.
+        private_storage = case target
+                          when IR::LocalRef then !@params.include?(target.local)
+                          when IR::FieldRef then !target.field.reader && !target.field.writer
+                          end
+        if target.type.is_a?(Types::Array) && !private_storage
           return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node)
         end
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)

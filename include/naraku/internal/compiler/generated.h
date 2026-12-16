@@ -13412,59 +13412,80 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_builder_task_array_clear(ink_compiler_t* compiler, ink_builder_task_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_builder_task_t));
-  *array = (ink_builder_task_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_builder_task_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_u32_array_clear(ink_compiler_t* compiler, ink_u32_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint32_t));
-  *array = (ink_u32_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint32_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
-  *array = (ink_usize_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_bool_array_clear(ink_compiler_t* compiler, ink_bool_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(bool));
-  *array = (ink_bool_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(bool))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t));
-  *array = (ink_lengths_length_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_u8_array_clear(ink_compiler_t* compiler, ink_u8_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint8_t));
-  *array = (ink_u8_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint8_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_automaton_state_array_clear(ink_compiler_t* compiler, ink_automaton_state_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_state_t));
-  *array = (ink_automaton_state_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_state_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
@@ -13490,28 +13511,37 @@ ink_automaton_head_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automato
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_automaton_pending_block_array_clear(ink_compiler_t* compiler, ink_automaton_pending_block_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_block_t));
-  *array = (ink_automaton_pending_block_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_block_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_automaton_context_array_clear(ink_compiler_t* compiler, ink_automaton_context_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_context_t));
-  *array = (ink_automaton_context_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_context_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_usize_optional_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
-  *array = (ink_usize_optional_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
@@ -13526,91 +13556,121 @@ ink_automaton_copy_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automato
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_automaton_pending_copy_array_clear(ink_compiler_t* compiler, ink_automaton_pending_copy_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_copy_t));
-  *array = (ink_automaton_pending_copy_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_copy_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_u8_array_array_clear(ink_compiler_t* compiler, ink_u8_array_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u8_array_t*));
-  *array = (ink_u8_array_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u8_array_t*))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_u32_array_array_clear(ink_compiler_t* compiler, ink_u32_array_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u32_array_t*));
-  *array = (ink_u32_array_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u32_array_t*))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_memo_locations_group_word_array_clear(ink_compiler_t* compiler, ink_memo_locations_group_word_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_t));
-  *array = (ink_memo_locations_group_word_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_memo_locations_group_word_array_array_clear(
   ink_compiler_t* compiler,
   ink_memo_locations_group_word_array_array_t* array
 ) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_array_t*));
-  *array = (ink_memo_locations_group_word_array_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_array_t*))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_lowering_fixup_array_clear(ink_compiler_t* compiler, ink_lowering_fixup_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_fixup_t));
-  *array = (ink_lowering_fixup_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_fixup_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_lowering_label_optional_array_clear(ink_compiler_t* compiler, ink_lowering_label_optional_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t));
-  *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_lowering_stub_array_clear(ink_compiler_t* compiler, ink_lowering_stub_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_stub_t));
-  *array = (ink_lowering_stub_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_stub_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_first_bytes_byte_set_array_clear(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_first_bytes_byte_set_t));
-  *array = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_first_bytes_byte_set_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void
 ink_lowering_char_loop_optional_array_clear(ink_compiler_t* compiler, ink_lowering_char_loop_optional_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_char_loop_optional_t));
-  *array = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_char_loop_optional_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
@@ -13625,30 +13685,39 @@ ink_lowering_peek_ways_to_usize_map_clear(ink_compiler_t* compiler, ink_lowering
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_lowering_memoized_array_clear(ink_compiler_t* compiler, ink_lowering_memoized_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_memoized_t));
-  *array = (ink_lowering_memoized_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_memoized_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_memo_locations_location_optional_array_clear(
   ink_compiler_t* compiler,
   ink_memo_locations_location_optional_array_t* array
 ) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_location_optional_t));
-  *array = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_location_optional_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
+ * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_memo_locations_dep_array_clear(ink_compiler_t* compiler, ink_memo_locations_dep_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_dep_t));
-  *array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_dep_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**

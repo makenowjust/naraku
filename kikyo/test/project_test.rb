@@ -746,7 +746,7 @@ class KikyoProjectTest < Minitest::Test
     Dir.mktmpdir { |dir| execute(dir, translation, 'return foo_identity(5) == 5 ? 0 : 1;') }
   end
 
-  def test_array_clear_policy_is_independent_of_runtime
+  def test_clear_uses_the_same_code_for_both_runtimes
     source = <<~RUBY
       module Demo
         #: () -> usize
@@ -757,19 +757,24 @@ class KikyoProjectTest < Minitest::Test
         end
       end
     RUBY
-    %i[retain release].each do |policy|
-      embedded = Kikyo::Runtime.standard(prefix: 'demo', array_clear: policy)
-      external = Kikyo::Runtime.external(prefix: 'demo', header: 'host.h', array_clear: policy)
-      bodies = [embedded, external].map do |runtime|
-        project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', runtime:)
-        build = compile(project, source)
-        build.verify! if runtime.equal?(embedded)
-        build.source('demo.rb', header: 'demo.h')
-      end
-      assert_equal bodies.first, bodies.last
-      assert_includes bodies.first, policy == :retain ? 'values->len = 0;' : 'demo_u32_array_clear(ctx, values);'
+    embedded = Kikyo::Runtime.standard(prefix: 'demo')
+    external = Kikyo::Runtime.external(prefix: 'demo', header: 'host.h')
+    builds = [embedded, external].map do |runtime|
+      compile(Kikyo::Project.new(prefix: 'demo', root: 'Demo', runtime:), source)
     end
-    assert_raises(ArgumentError) { Kikyo::Runtime.standard(prefix: 'demo', array_clear: :unknown) }
+    assert_equal(*builds.map { it.source('demo.rb', header: 'demo.h') })
+    Dir.mktmpdir do |dir|
+      execute(dir, builds.first, <<~C)
+        demo_context_t ctx = {0};
+        demo_u32_array_t values = {0};
+        demo_u32_array_push(&ctx, &ctx.arenas[0], &values, 42);
+        uint32_t *items = values.items;
+        demo_u32_array_clear(&ctx, &values);
+        if (values.len || !values.cap || items != values.items) return 1;
+        demo_context_free(&ctx);
+        return 0;
+      C
+    end
   end
 
   def test_custom_allocator_with_embedded_context

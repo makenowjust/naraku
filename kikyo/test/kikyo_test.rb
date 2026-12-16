@@ -2277,6 +2277,18 @@ class KikyoTest < Minitest::Test
     end
   end
 
+  def test_clear_of_an_array_parameter_needs_no_arena
+    _, c = translate(<<~RUBY)
+      # @kikyo no_arena
+      #: (Array[u32] codes) -> void
+      def reset(codes)
+        codes.clear
+      end
+    RUBY
+    assert_includes c, 'codes->len = 0;'
+    refute_includes c, 'ink_u32_array_clear('
+  end
+
   def test_no_arena_methods_without_the_compiler_and_an_arena
     _, c = translate(<<~RUBY)
       # @kikyo no_arena
@@ -2456,7 +2468,6 @@ class KikyoTest < Minitest::Test
       "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is @kikyo no_arena, but `Set.new` makes a Set in an arena'],
       "def f(codes, x) = Counter.new.count\n" =>
         [2, 'f is @kikyo no_arena, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
-      "def f(codes, x)\n  codes.clear\n  x\nend\n" => [3, 'f is @kikyo no_arena, but `codes.clear` puts the items of a collection back into its arena'],
       "def f(codes, x) = g(codes, x)\n#: (Array[u32] codes, u32 x) -> u32\ndef g(codes, x)\n  codes << x\n  x\nend\n" =>
         [2, 'f is @kikyo no_arena, but `g(codes, x)` calls g, which takes an arena'],
       "def f(codes, x)\n  codes << x\n  raise Unsupported if x.zero?\n\n  x\nrescue Unsupported\n  0\nend\n" =>
