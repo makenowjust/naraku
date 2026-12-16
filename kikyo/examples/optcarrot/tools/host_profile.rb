@@ -15,7 +15,9 @@ class HostProfile
         return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
       }
     C
-    functions.each_value.with_index do |(signature, body), i|
+    functions.each_value.with_index do |function, i|
+      signature = function.signature
+      body = function.body
       result = signature.split.first
       assignment = result == 'void' ? '' : "#{result} value = "
       fast = result == 'void' ? "#{body}; return;" : "#{body};"
@@ -31,8 +33,8 @@ class HostProfile
       C
     end
     out.puts 'static VALUE host_stats(VALUE self) {', 'VALUE stats = rb_hash_new();'
-    functions.each_with_index do |(name, (_, body)), i|
-      kind = body.include?('rb_funcall') ? 'dispatch' : 'access'
+    functions.each_with_index do |(name, function), i|
+      kind = function.operation == :call ? 'dispatch' : function.operation.to_s
       out.puts <<~C
         if (calls[#{i}]) rb_hash_aset(stats, rb_str_new_cstr("#{name}"),
           rb_ary_new_from_args(4, rb_str_new_cstr("#{kind}"), ULL2NUM(calls[#{i}]),

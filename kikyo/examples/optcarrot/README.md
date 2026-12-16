@@ -40,14 +40,13 @@ bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
 On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
-using `benchmark.rb 5` with device sequencing and background lookups
-derived from upstream gave the following results. Where supported, the extension
+using `benchmark.rb 5` with the RBS-generated host API gave the following results. Where supported, the extension
 exports only its Ruby initializer and leaves generated symbols local.
 
 | Mode | FPS in execution order within mode | Median FPS |
 | --- | --- | ---: |
-| Upstream | 47.45, 48.16, 46.48, 46.73, 47.86 | 47.45 |
-| Kikyo | 1872.27, 1864.90, 1861.43, 1924.31, 1777.95 | 1864.90 |
+| Upstream | 48.33, 47.90, 47.60, 48.27, 48.10 | 48.10 |
+| Kikyo | 1888.38, 1827.78, 1740.14, 1854.52, 1906.78 | 1854.52 |
 
 All ten runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
@@ -82,8 +81,10 @@ benchmark above for speed measurements.
 Run `bundle exec ruby kikyo/examples/optcarrot/build.rb --profile` to build a
 separate instrumented extension in `build/kikyo-optcarrot-profile`. After 120
 warmup frames it counts host calls over 60 frames and estimates inclusive time
-from samples. Dispatch counts calls to Ruby methods through the host API. Access
-includes instance variables, array operations and other host conversions. A
+from samples. The profile groups operations by the declarations in [sig/host.rbs](sig/host.rbs).
+The dispatch group counts explicit Ruby method calls. The field, array,
+convert and custom groups measure the other operations. Custom expressions
+may call Ruby themselves. A
 callback can invoke other callbacks, so their times overlap. Instrumentation
 and clock reads affect short calls.
 
@@ -275,7 +276,11 @@ before adopting a new representation. A lower line count alone does not
 justify duplicating an algorithm in a generator or adding a device-specific
 compiler rule.
 
-The [host API](tools/host.rb) exposes Ruby objects through a value struct.
+Kikyo generates `host.h` and `host.c` from [sig/host.rbs](sig/host.rbs).
+The host module declares direct ivar access separately from Ruby method
+dispatch and array operations. [tools/host.rb](tools/host.rb) supplies only
+the custom C expressions, including device entry points and conversions
+for palette indices. The host API exposes Ruby objects through a value struct.
 CRuby owns the NES object graph. Generated C borrows values during a call
 and uses the C API for state and buffers. [ext/extension.c](ext/extension.c)
 handles driver delivery. For the default headless drivers it reproduces the

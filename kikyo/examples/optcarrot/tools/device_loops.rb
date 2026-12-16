@@ -6,12 +6,6 @@ require_relative 'background'
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
 # for Kikyo, replacing accesses to the shared device graph with typed C calls.
 class DeviceLoops
-  FLAGS = %w[any_show odd_frame sp_active sp_visible sp_zero_in_line sp_overflow sp_zero_hit vblank vblanking ppu_sync].freeze
-  OBJECTS = %w[cpu ppu chr_mem sp_ram].freeze
-  NUMBERS = %w[_a _pc data clk clk_target clk_frame opcode hclk hclk_target vclk io_addr io_pattern regs_oam
-               sp_addr sp_latch sp_buffered sp_index sp_phase pattern_end bg_pattern_base scroll_addr_0_4 scroll_addr_5_14
-               scroll_latch name_io_addr].freeze
-
   REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow sp_visible sp_zero_hit
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
                  bg_pattern sp_active bg_enabled sp_enabled scanline vclk regs_oam hclk hclk_target vblank vblanking].freeze
@@ -24,9 +18,8 @@ class DeviceLoops
              bg_show bg_show_edge sp_show sp_show_edge any_show coloring emphasis bg_enabled sp_enabled sp_active
              regs_oam vblank vblanking sp_zero_hit sp_overflow hclk_target].freeze
 
-  def initialize(host, signatures)
+  def initialize(signatures)
     @background = Background.new
-    @host = host
     @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
     signatures.each do |path|
       RBS::Parser.parse_signature(File.read(path)).last.each do |root|
@@ -45,23 +38,6 @@ class DeviceLoops
   end
 
   def generate
-    %i[bg_pixels sp_map output_color].each { @host.field(it) }
-    %w[bg_enabled sp_enabled bg_show bg_show_edge sp_show sp_show_edge].each { @host.field(it, :bool) }
-    @host.field(:a12_monitor)
-    @host.field(:a12_state, :bool)
-    @host.define(:present, [:value], :bool, 'unbox(x0)')
-    @host.define(:store_byte, %i[value u32 u32], :void, 'rb_ary_store(unbox(x0), x1, UINT2NUM(x2))')
-    @host.call(:sync, [:u32])
-    @host.field(:need_nmi, :bool)
-    @host.define(:byte, %i[value u32], :u32, 'rb_ary_entry(unbox(x0), x1)')
-    %w[sp_buffer nmt_ref bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
-    %w[bg_pattern scroll_xfine].each { @host.field(it, :u32) }
-    @host.call(:a12_signaled, [:u32])
-    @host.field(:sp_base, :u32)
-    @host.field(:sp_height, :u32)
-    @host.field(:sp_limit, :u32)
-    @host.define(:phase, [:value], :value, 'rb_ivar_get(unbox(x0), rb_intern("@sp_phase"))')
-    @host.define(:clear_phase, [:value], :void, 'rb_ivar_set(unbox(x0), rb_intern("@sp_phase"), Qnil)')
     <<~RUBY
       module Optcarrot
         class CPU
@@ -202,21 +178,7 @@ class DeviceLoops
 
   def indent(code, spaces = 2) = code.lines.map { (' ' * spaces) + it }.join
 
-  def field(node)
-    name = node.name.to_s.delete_prefix('@')
-    return name if @klass == Optcarrot::CPU && CPUSupport::REGISTERS.include?(name)
-
-    type =
-      case name
-      when *FLAGS then :bool
-      when *OBJECTS then :value
-      when *NUMBERS then :u32
-      when 'scanline' then :i64
-      else raise "unknown field #{name}"
-      end
-    @host.field(name, type)
-    name
-  end
+  def field(node) = node.name.to_s.delete_prefix('@')
 
   def emit(node)
     case node
