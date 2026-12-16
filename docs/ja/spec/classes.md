@@ -485,8 +485,6 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
 > * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
 > * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 > * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 >

@@ -216,6 +216,9 @@ charsetはスイッチ `(*unicode_consistent)` でパターンやグループご
 >
 > * `/あ/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/./ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/表<LF>/ =~ "表\n"` (enc=Windows-31J) => MATCH `[(0, 3)]`
+>
+> Windows-31Jの `表` は0x95 0x5Cで、2バイト目は `\` ではありません。
 
 ### バイトのエスケープ
 
@@ -236,11 +239,13 @@ UTF-16LEの `\n` はU+000Aの1文字 (0x0A 0x00) です。
 > * `/\x00\xD8\x00\xDC/ =~ "\u{10000}"` (enc=UTF-16LE) => MATCH `[(0, 4)]`
 > * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\x90\x30\x81\x30/ =~ "\u{10000}"` (enc=GB18030) => MATCH `[(0, 4)]`
+> * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
 > `\x42\x30` はUTF-16LEの `あ` (U+3042) のバイト列です。
 > `\x420` は、`\x42` のあとの `0` が1バイトではなく文字 (U+0030) なので、`\x42` だけでは文字になりません。
 > 6つ目はU+10000のサロゲートペアで、7つ目は上位サロゲートだけなので文字になりません。
 > 8つ目はGB18030の4バイトの文字 (U+10000) です。
+> 9つ目は、Onigmoでは `\\` をバイト0x5Cとして読み、Windows-31Jの `表` でした ([`escaped_backslash_as_byte`](./onigmo_quirks/escaped_backslash_as_byte.md))。
 
 > **テストケース**: `enc_control_escapes`
 >
@@ -311,6 +316,8 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 > * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 > * `/(*unicode_consistent)\p{Lu}/ =~ "aA"` (enc=Windows-31J) => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 >
 > スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
