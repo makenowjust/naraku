@@ -94,7 +94,9 @@ It compares selected CPU, APU and PPU registers and rendering buffers after
 each frame. Separate tests exercise all 256 opcodes from two initial states,
 sprite DMA, mirroring, DMC playback, controller reads and audio channel mixing.
 The bus test compares the generated dispatchers against the upstream handlers
-for all 65,536 addresses.
+for all 65,536 addresses. The background test writes a full page through
+PPUDATA for every logical page under horizontal and vertical mirroring.
+It compares every cache entry with a fresh upstream `setup_lut` result.
 
 Run the following after building both targets. The script rotates the order
 of fresh processes and checks that all final checksums agree. It skips
@@ -110,16 +112,17 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.93 |
-| CRuby extension | 2760.74 |
-| Standalone | 2757.35 |
+| Upstream Ruby | 47.55 |
+| CRuby extension | 2628.50 |
+| Standalone | 2599.65 |
 
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU and pad
 sources to Kikyo with `only_signatures`. The handwritten support types
-are [a bounded buffer](lib/support/buffer.rb) for pixels and samples and
-[sprite records and a sparse sprite map](lib/support/ports.rb).
+are [a bounded buffer](lib/support/buffer.rb) for pixels and samples,
+[sprite records and a sparse sprite map](lib/support/ports.rb), and
+[bank and cache adapters](lib/support/background.rb).
 
 [RegisterMap](tools/register_map.rb) reads the handlers installed by the
 upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
@@ -129,18 +132,25 @@ allows the original `CPU#fetch`, `store` and `peek16` to use expressions
 such as `@fetch[addr][addr]` unchanged. Both pulse channels share method
 bodies and retain separate state.
 
-[Background](tools/background.rb) derives typed name and attribute tables
-from the upstream cache builder. Their `[]` methods read live mirrored banks,
-so `PPU#fetch_name` and `open_attr` use their original bodies.
-Upstream caches 65,536 name entries and 32,768 attribute references.
-It uses a reverse index keyed by bank identity and offset to update cached
-results after VRAM writes. Direct calculation avoids maintaining this index
-and keeps mirrors consistent. The static `TILE_LUT` is still shared.
-The choice simplifies state management. The benchmark does not compare
-cached and uncached implementations.
+[Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
+both NROM mirroring modes at build time. It serializes the reset values
+and reverse indexes into C tables. Physical bank IDs preserve identity
+when two logical pages alias the same bank. Each machine owns 65,536
+mutable name entries and 1,024 attribute rows. A shared index maps
+32,768 lookups to those rows. Each write updates a given row only once
+because repeated references receive the same value. Kikyo compiles
+`PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
 
-Five methods use `%a{kikyo:replace}`. The build generates their bodies in
-`devices.rb` through [DeviceLoops](tools/device_loops.rb) and Background.
+In a separate comparison with the previous live-bank lookup implementation
+(`fd1bebf4e`), the standalone median rose from 2,751 to 2,783 FPS across
+16 runs per version with alternating order. The difference is small
+relative to run-to-run variation. The median peak RSS measured with
+`/usr/bin/time -l` grew from 6,880 to 7,600 KiB. Per-machine storage
+reported by `oc_state_size()` grew from 490,992 to 748,224 bytes.
+The cache lets the build drop the source rewrite for PPUDATA writes.
+
+Four methods use `%a{kikyo:replace}`. The build generates their bodies in
+`devices.rb` through [DeviceLoops](tools/device_loops.rb).
 For both `run` methods, the upstream `OptimizedCodeBuilder` supplies the
 entire body. DeviceLoops changes the declaration from `def self.run` to
 `def run` for Kikyo. The CPU builder disables debug logging with `if false`.
@@ -152,13 +162,12 @@ The PPU builder uses `clock_specialization` and `fastpath`.
 | `CPU#run` | Use the upstream opcode builder to specialize instruction dispatch. |
 | `CPU#dmc_dma` | Read PRG directly. DMC addresses are in the cartridge window. General bus dispatch would create a cycle in Kikyo's static call graph through device reads and DMA. |
 | `PPU#run` | Use the upstream clock builder to generate the renderer without a Ruby Fiber. |
-| `PPU#poke_2007` | Omit the cache invalidation loops because the tables read live banks. |
 
 The build also generates the initial state and includes a shared loader.
 
 - [NativeState](tools/native_state.rb) uses Kikyo's typed fields and the
   upstream reset graph to generate storage and pointer initialization.
-  Lookup tables are shared. RAM, registers and output buffers are private
+  Read-only tables are shared. RAM, caches, registers and output buffers are private
   to each machine.
 - [The cartridge loader](lib/cartridge.c) validates the image, loads the
   PRG and CHR banks and calls the translated CPU boot routine. It is

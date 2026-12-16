@@ -63,6 +63,11 @@ class CoreProbe
     end
   end
 
+  def background(mode, page, bytes)
+    @io.write('B', [mode == :vertical ? 1 : 0, page].pack('CC'), bytes.pack('C*'))
+    [@io.read(65_536 * 2), @io.read(32_768 * 3 * 2)]
+  end
+
   def samples
     @io.write('M')
     @io.read(512 * 4).unpack('l*')
@@ -92,6 +97,22 @@ class CoreProbe
           }
         }
       }
+      static void background(oc_ppu_t *ppu, int page) {
+        for (int i = 0; i < 1024; ++i) {
+          unsigned addr = 0x2000 + page * 1024 + i;
+          ppu->scroll_addr_0_4 = addr & 31;
+          ppu->scroll_addr_5_14 = addr & ~31u;
+          oc_ppu_poke_2007(ppu, 0x2007, getchar());
+        }
+        fwrite(ppu->name_lut->items, sizeof(uint16_t), 65536, stdout);
+        for (int i = 0; i < 32768; ++i) {
+          oc_ppu_attribute_row_t row = oc_ppu_attribute_table_at(ppu->attr_lut, i);
+          uint16_t palette = 0;
+          while (palette < 4 && row.tiles != OC_PPU_TILE_LUT->items[palette]) ++palette;
+          uint16_t tuple[] = {row.address, palette, row.shift};
+          fwrite(tuple, sizeof tuple, 1, stdout);
+        }
+      }
       int main(int argc, char **argv) {
         FILE *file = fopen(argv[1], "rb");
         uint8_t image[40976];
@@ -102,6 +123,15 @@ class CoreProbe
         oc_nes_t *nes = oc_load(state, image, size);
         int op;
         while ((op = getchar()) != EOF) {
+          if (op == 'B') {
+            uint8_t flags = image[6];
+            image[6] = (flags & ~1) | getchar();
+            nes = oc_load(state, image, size);
+            image[6] = flags;
+            background(nes->ppu, getchar());
+            fflush(stdout);
+            continue;
+          }
           if (op != 'F') nes = oc_load(state, image, size);
           oc_cpu_t *cpu = nes->cpu;
           if (op == 'F') {
@@ -132,7 +162,7 @@ class CoreProbe
               #{CPU.map { "cpu->#{it}" }.join(', ')},
               #{APU.map { "nes->apu->#{it.gsub('.', '->')}" }.join(', ')},
               cpu->pads->pads->items[0]->stream, cpu->pads->pads->items[1]->stream,
-              nes->ppu->nmt_ref->items[0]->items[0]
+              nes->ppu->nmt_ref->items[0]->bytes->items[0]
             };
             fwrite(out, sizeof out, 1, stdout);
             for (int i = 0; i < 2048; i++) putchar(cpu->ram->items[i]);

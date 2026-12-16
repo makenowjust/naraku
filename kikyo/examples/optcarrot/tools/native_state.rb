@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'background'
+
 # Capture a reset machine with an empty cartridge. Only the fields selected
 # by Kikyo are serialized. Shared devices keep their identity across cycles.
 class NativeState
@@ -18,7 +20,9 @@ class NativeState
     @pads = nes.instance_variable_get(:@pads)
     tables
     @instance = true
+    @definitions << Background.new(nes.ppu).declarations
     device(nes, 'machine')
+    @fields << 'background_t background;'
     [*@definitions, initializer].join("\n")
   end
 
@@ -39,9 +43,10 @@ class NativeState
         memset(state, 0, sizeof(*state));
         #{@setup.join("\n  ")}
         static const unsigned map[2][4] = {#{maps.join(', ')}};
-        oc_u32_array_t **banks = state->machine.ppu->nmt_ref->items;
-        oc_u32_array_t *memory[] = {banks[0], banks[1]};
+        oc_ppu_bank_t **banks = state->machine.ppu->nmt_ref->items;
+        oc_ppu_bank_t *memory[] = {banks[0], banks[1]};
         for (int i = 0; i < 4; i++) banks[i] = memory[map[vertical][i]];
+        init_background(state->machine.ppu, &state->background, vertical);
         return &state->machine;
       }
     C
@@ -55,7 +60,8 @@ class NativeState
     @fields << "#{ns.c_struct} #{name};"
     if object.is_a?(Optcarrot::PPU)
       banks = object.instance_variable_get(:@nmt_mem)
-      @banks = array('u32_array', [*banks.map { array('u32', it) }, 'NULL', 'NULL'])
+      physical = banks.map.with_index { |bank, id| member('oc_ppu_bank_t', ".bytes = #{array('u32', bank)}, .id = #{id}") }
+      @banks = array('ppu_bank', [*physical, 'NULL', 'NULL'])
     end
     fields = ns.fields.each_value.filter_map do |field|
       key = field.name.to_s
@@ -104,8 +110,7 @@ class NativeState
     when 'sp_map' then member('oc_ppu_sprite_map_t', ".slots = #{array('ppu_sprite_optional', value.size)}")
     when 'sp_map_buffer' then array('ppu_sprite', Array.new(value.size) { member('oc_ppu_sprite_t') })
     when 'nmt_ref' then @banks
-    when 'name_lut' then member('oc_ppu_name_table_t', ".nmt_ref = #{@banks}")
-    when 'attr_lut' then member('oc_ppu_attribute_table_t', ".nmt_ref = #{@banks}")
+    when 'name_lut', 'attr_lut', 'lut_update' then nil # Wired by init_background.
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 

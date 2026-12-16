@@ -6,7 +6,6 @@ require 'open3'
 require 'tempfile'
 require 'optcarrot'
 require_relative 'tools/core_probe'
-require_relative 'tools/background'
 require_relative 'tools/register_map'
 
 class OptcarrotTest < Minitest::Test
@@ -257,20 +256,27 @@ class OptcarrotTest < Minitest::Test
   end
 
   def test_background_lookups
-    renderer = Class.new(Optcarrot::PPU)
-    renderer.const_set(:TILE_LUT, Optcarrot::PPU::TILE_LUT)
-    renderer.class_eval(Background.new.lookups)
-    ppu = renderer.allocate
     random = Random.new(123)
-    banks = Array.new(2) { Array.new(1024) { random.rand(256) } }
-    ppu.instance_variable_set(:@nmt_ref, banks * 2)
-    ppu.send(:setup_lut)
-    { name_lut: renderer::NameTable, attr_lut: renderer::AttributeTable }.each do |name, klass|
-      cache = ppu.instance_variable_get("@#{name}")
-      table = klass.allocate
-      table.instance_variable_set(:@nmt_ref, ppu.instance_variable_get(:@nmt_ref))
-      mismatch = cache.each_index.find { |i| table[i] != cache[i] }
-      assert_nil mismatch, "first mismatch in #{name} at #{mismatch}"
+    tiles = {}.compare_by_identity
+    Optcarrot::PPU::TILE_LUT.each_with_index { |row, i| tiles[row] = i }
+    CoreProbe.open(ROM) do |probe|
+      %i[horizontal vertical].each do |mode|
+        4.times do |page|
+          banks = Array.new(2) { Array.new(1024, 0xff) }
+          refs = banks.values_at(*Optcarrot::PPU::NMT_TABLE.fetch(mode))
+          bytes = Array.new(1024) { random.rand(256) }
+          refs[page].replace(bytes)
+          renderer = Optcarrot::PPU.allocate
+          renderer.instance_variable_set(:@nmt_ref, refs)
+          renderer.send(:setup_lut)
+          names, attrs = probe.background(mode, page, bytes)
+          expected = renderer.instance_variable_get(:@attr_lut).flat_map do |address, row, shift|
+            [address, tiles.fetch(row), shift]
+          end
+          assert names == renderer.instance_variable_get(:@name_lut).pack('S*'), "names for #{mode} page #{page}"
+          assert attrs == expected.pack('S*'), "attributes for #{mode} page #{page}"
+        end
+      end
     end
   end
 

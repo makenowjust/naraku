@@ -260,7 +260,6 @@ module Optcarrot
     %a{kikyo:local xfine u32}
     def poke_2005: (u32, u32) -> void
     def poke_2006: (u32, u32) -> void
-    %a{kikyo:replace}
     def poke_2007: (u32, u32) -> void
     def peek_3000: (u32) -> u32
     def peek_2xxx: (u32) -> u32
@@ -336,9 +335,14 @@ module Optcarrot
     @sp_map_buffer: Array[Sprite]
     @hclk: u32
     %a{kikyo:fields address tiles shift}
-    type attribute = [u32, Array[tile], u32]
-    @nmt_ref: Array[Array[u32]]
-    @name_lut: NameTable
+    type attribute_row = [u32, Array[tile], u32]
+    %a{kikyo:fields index fixed}
+    type name_update = [u16, u16]
+    %a{kikyo:fields names attributes}
+    type updates = [Array[name_update]?, Array[Attribute]?]
+    @nmt_ref: Array[Bank]
+    @lut_update: UpdateTable
+    @name_lut: Array[u16]
     @attr_lut: AttributeTable
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]

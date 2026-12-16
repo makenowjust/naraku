@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'upstream'
-require_relative 'background'
 
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
 # for Kikyo and specialize the bus for NROM.
 class DeviceLoops
   def initialize(maps)
     @maps = maps
-    @background = Background.new
   end
 
   def generate
@@ -26,7 +24,6 @@ class DeviceLoops
       #{indent(dmc_dma, 4)}
         end
         class PPU
-      #{indent(@background.write, 4)}
       #{indent(run(Optcarrot::PPU, %i[clock_specialization fastpath]), 4)}
         end
       end
@@ -42,9 +39,6 @@ class DeviceLoops
           #: (u32 addr) -> u32
           def cartridge_fetch(addr) = @prg[addr & 0x7fff]
       #{indent(@maps.values.map(&:source).join, 4)}
-        end
-        class PPU
-      #{indent(@background.lookups, 4)}
         end
         class APU
           class Triangle
