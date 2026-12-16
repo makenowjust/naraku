@@ -1,9 +1,9 @@
 #include "test_support.h"
 
 #include <naraku/engine.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/state.h>
 
 #include <pthread.h>
 #include <stdio.h>

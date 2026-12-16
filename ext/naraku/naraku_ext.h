@@ -5,7 +5,7 @@
 
 #include <naraku/encoding.h>
 #include <naraku/engine.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/engine/engine.h>
 #include <naraku/internal/syntax.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>

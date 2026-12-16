@@ -2,8 +2,8 @@
 
 #include <naraku/engine.h>
 #include <naraku/error.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 
 #include <string.h>
 

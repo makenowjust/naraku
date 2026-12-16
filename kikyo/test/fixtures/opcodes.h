@@ -3,7 +3,7 @@
 #ifndef KIKYO_TEST_FIXTURES_OPCODES_H
 #define KIKYO_TEST_FIXTURES_OPCODES_H
 
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/insns.h>
 
 #include <stddef.h>
 

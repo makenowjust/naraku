@@ -1,20 +1,20 @@
 /**
- * @file naraku/internal/engine.h
+ * @file naraku/internal/engine/engine.h
  *
  * For any program that the verifier of `ink_program_new` accepts, the virtual
  * machine reads and writes only in its own memory and in the string. A string
  * invalid in the encoding gives an undefined result but is not read out of.
  */
 
-#ifndef NARAKU_INTERNAL_ENGINE_H
-#define NARAKU_INTERNAL_ENGINE_H
+#ifndef NARAKU_INTERNAL_ENGINE_ENGINE_H
+#define NARAKU_INTERNAL_ENGINE_ENGINE_H
 
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/engine.h>
 #include <naraku/error.h>
-#include <naraku/internal/engine_bytes.h>
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/bytes.h>
+#include <naraku/internal/engine/insns.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 
@@ -856,4 +856,4 @@ nk_error_t ink_match_at(
   bool* matched
 );
 
-#endif  // NARAKU_INTERNAL_ENGINE_H
+#endif  // NARAKU_INTERNAL_ENGINE_ENGINE_H

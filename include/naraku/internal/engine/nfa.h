@@ -2,9 +2,9 @@
 #define NARAKU_INTERNAL_ENGINE_NFA_H
 
 #include <naraku/error.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_interrupt.h>
-#include <naraku/internal/engine_prefilter.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/interrupt_point.h>
+#include <naraku/internal/engine/prefilter.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -90,7 +90,7 @@ nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
   ink_program_cache_t* cache,
-  ink_interrupt_state_t* interrupt,
+  ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -175,6 +175,7 @@ typedef struct {
 typedef struct {
   /** NULL until a DFA first needs it. */
   ink_dfa_scratch_t* scratch;
+  size_t limit;
   bool no_match_at_first;
 } ink_dfa_work_t;
 
@@ -213,7 +214,8 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
-  ink_match_state_t* state,
+  ink_dfa_work_t* work,
+  ink_interrupt_point_t* interrupt_point,
   const ink_prefilter_cursor_t* cursor,
   const uint8_t* str,
   size_t len,
@@ -232,7 +234,8 @@ nk_error_t ink_dfa_search(
 nk_error_t ink_dfa_first(
   const ink_program_body_t* prog,
   ink_dfa_t* dfa,
-  ink_match_state_t* state,
+  ink_dfa_work_t* work,
+  ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,
   size_t len,
   bool reverse,
@@ -247,7 +250,8 @@ nk_error_t ink_dfa_first(
 nk_error_t ink_dfa_last_begin(
   const ink_program_body_t* prog,
   ink_dfa_t* reverse,
-  ink_match_state_t* state,
+  ink_dfa_work_t* work,
+  ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,
   size_t len,
   size_t bound,

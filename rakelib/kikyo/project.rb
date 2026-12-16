@@ -20,14 +20,14 @@ module CompilerTranslation
   )
   COMPILER_RUNTIME = Kikyo::Runtime.external(
     prefix: 'ink', context: 'compiler', parameter: 'compiler',
-    header: 'naraku/internal/compiler_runtime.h', assertions_header: 'naraku/internal/assertions.h',
-    sort_header: 'naraku/internal/compiler_sort.h',
+    header: 'naraku/internal/compiler/runtime.h', assertions_header: 'naraku/internal/assertions.h',
+    sort_header: 'naraku/internal/compiler/sort.h',
     errors: Kikyo::Runtime::Errors.new(type: 'nk_error_t', success: 'NK_SUCCESS', memory: 'NK_ERR_MEMORY_ALLOCATION_FAILED',
                                        internal: 'NK_ERR_INTERNAL_ERROR', exception_limit: 200)
   )
   PROJECT = Kikyo::Project.new(
     root: 'Naraku::Compiler', prefix: 'ink', include_dirs: [File.expand_path('../../include', __dir__)],
-    runtime: COMPILER_RUNTIME, bindings: BINDINGS, guard: 'NARAKU_INTERNAL_COMPILER_H', import_headers: false,
+    runtime: COMPILER_RUNTIME, bindings: BINDINGS, guard: 'NARAKU_INTERNAL_COMPILER_GENERATED_H', import_headers: false,
     description: 'The parts of the compiler translated to C from the Ruby of lib/naraku/compiler.'
   )
 end

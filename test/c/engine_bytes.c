@@ -4,7 +4,7 @@
 
 #include "test_support.h"
 
-#include <naraku/internal/engine_bytes.h>
+#include <naraku/internal/engine/bytes.h>
 
 #include <stdlib.h>
 #include <string.h>

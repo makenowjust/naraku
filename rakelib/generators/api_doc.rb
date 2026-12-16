@@ -24,7 +24,7 @@ module Generators
     def header_names(headers)
       raise ArgumentError, "unknown headers: #{headers}" unless %w[public internal].include?(headers)
 
-      patterns = headers == 'internal' ? ['*.h', 'naraku/*.h', 'naraku/internal/*.h'] : ['*.h', 'naraku/*.h']
+      patterns = headers == 'internal' ? ['*.h', 'naraku/*.h', 'naraku/internal/**/*.h'] : ['*.h', 'naraku/*.h']
       patterns.flat_map { Dir[File.join(INCLUDE_DIR, it)] }.map { it.delete_prefix("#{INCLUDE_DIR}/") }
     end
 

@@ -1,6 +1,6 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/compiler_runtime.h>
+#include <naraku/internal/compiler/runtime.h>
 #include <naraku/internal/error_messages.h>
 
 #include <stdint.h>

@@ -1,13 +1,13 @@
 /**
- * @file naraku/internal/compile.h
+ * @file naraku/internal/compiler/compile.h
  */
 
-#ifndef NARAKU_INTERNAL_COMPILE_H
-#define NARAKU_INTERNAL_COMPILE_H
+#ifndef NARAKU_INTERNAL_COMPILER_COMPILE_H
+#define NARAKU_INTERNAL_COMPILER_COMPILE_H
 
 #include <naraku/error.h>
-#include <naraku/internal/compiler.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/compiler/generated.h>
+#include <naraku/internal/engine/engine.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 #include <naraku/syntax.h>
@@ -142,4 +142,4 @@ nk_error_t ink_pattern_copy(
   nk_program_t** out_onepass_program
 );
 
-#endif  // NARAKU_INTERNAL_COMPILE_H
+#endif  // NARAKU_INTERNAL_COMPILER_COMPILE_H

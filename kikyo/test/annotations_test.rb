@@ -183,8 +183,8 @@ class AnnotationsTest < Minitest::Test
 
   def translate(body)
     program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body) })
-    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
-    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end
 
   def source(body)

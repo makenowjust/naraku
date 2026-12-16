@@ -1,7 +1,7 @@
 #include "test_support.h"
 
 #include <naraku/error.h>
-#include <naraku/internal/compiler.h>
+#include <naraku/internal/compiler/generated.h>
 
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
@@ -255,7 +255,7 @@ static int compare_keys(const keyed_t* left, const keyed_t* right, size_t* calls
 #define INK_SORT_ITEM keyed_t
 #define INK_SORT_CONTEXT size_t*
 #define INK_SORT_COMPARE compare_keys
-#include <naraku/internal/compiler_sort.h>
+#include <naraku/internal/compiler/sort.h>
 
 enum { MAX_SORTED = 1000 };
 

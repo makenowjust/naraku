@@ -223,7 +223,7 @@ class EscapesTest < Minitest::Test
 
   def emit(body)
     program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body, '') })
-    Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)
+    Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)
   end
 
   def analyze(body, declarations: '')

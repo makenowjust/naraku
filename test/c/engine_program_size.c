@@ -1,7 +1,7 @@
 #include "test_support.h"
 
 #include <naraku/error.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/engine/engine.h>
 
 #include <string.h>
 

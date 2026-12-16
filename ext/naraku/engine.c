@@ -1,13 +1,13 @@
 #include "naraku_ext.h"
 
 #include <naraku/engine.h>
-#include <naraku/internal/compile.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/compiler/compile.h>
+#include <naraku/internal/engine/engine.h>
 
 // ============================================================================
 //
 // `Naraku::C`: the engine (`naraku/engine.h`); `Naraku::Internal`: the
-// matching (`naraku/internal/engine.h`).
+// matching (`naraku/internal/engine/engine.h`).
 //
 // ============================================================================
 

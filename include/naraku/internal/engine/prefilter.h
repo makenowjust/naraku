@@ -1,10 +1,10 @@
 #ifndef NARAKU_INTERNAL_ENGINE_PREFILTER_H
 #define NARAKU_INTERNAL_ENGINE_PREFILTER_H
 
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_bytes.h>
-#include <naraku/internal/engine_interrupt.h>
-#include <naraku/internal/engine_read.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/bytes.h>
+#include <naraku/internal/engine/interrupt_point.h>
+#include <naraku/internal/engine/read.h>
 #include <naraku/scheme.h>
 
 #include <stdbool.h>
@@ -20,7 +20,7 @@ typedef struct {
   size_t needle_from;
   size_t needle_at;
   size_t needle_limit;
-  ink_interrupt_state_t* interrupt;
+  ink_interrupt_point_t* interrupt_point;
   size_t scan_left;
   nk_error_t err;
 } ink_prefilter_cursor_t;
@@ -35,7 +35,7 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
     return true;
   }
   cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
-  cur->err = ink_interrupt_point(cur->interrupt);
+  cur->err = ink_interrupt_point(cur->interrupt_point);
   return cur->err == NK_SUCCESS;
 }
 
@@ -531,11 +531,11 @@ static inline bool ink_prefilter_begin(
   const ink_program_body_t* prog,
   size_t len,
   size_t last_start,
-  ink_interrupt_state_t* interrupt,
+  ink_interrupt_point_t* interrupt_point,
   ink_prefilter_cursor_t* cur
 ) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  cur->interrupt = interrupt;
+  cur->interrupt_point = interrupt_point;
   cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
   cur->err = NK_SUCCESS;
   if (len < pf->min_len) {

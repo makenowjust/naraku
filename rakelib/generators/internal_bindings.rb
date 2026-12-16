@@ -34,7 +34,7 @@ module Generators
     def mapping
       @mapping ||= begin
         project = CompilerTranslation::PROJECT
-        names = Dir.glob('naraku/internal/*.h', base: project.include_dirs.first)
+        names = Dir.glob('naraku/internal/**/*.h', base: project.include_dirs.first)
         modules = %w[ink nk].zip(%w[Internal C]).map { |prefix, mod| Kikyo::CApi.new(['Naraku', mod], nil, prefix, names) }
         Kikyo::CApi::Mapping.new(project.headers(names, %w[ink nk]), modules, project:)
       end

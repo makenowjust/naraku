@@ -38,7 +38,7 @@ module CompilerTranslation
     lib/naraku/compiler/pipeline.rb
   ].freeze
 
-  HEADER = 'include/naraku/internal/compiler.h'
+  HEADER = 'include/naraku/internal/compiler/generated.h'
 
   # The one source of the compiler in C that the build compiles: it includes
   # PARTS, which are not compiled alone.

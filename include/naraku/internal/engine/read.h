@@ -1,7 +1,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_READ_H
 #define NARAKU_INTERNAL_ENGINE_READ_H
 
-#include <naraku/internal/engine.h>
+#include <naraku/internal/engine/engine.h>
 #include <naraku/scheme.h>
 
 #include <stdbool.h>

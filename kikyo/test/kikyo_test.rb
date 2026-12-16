@@ -138,7 +138,7 @@ class KikyoTest < Minitest::Test
       #define INK_SORT_ITEM ink_code_range_t
       #define INK_SORT_CONTEXT const void*
       #define INK_SORT_COMPARE ink_sample_first_after_block
-      #include <naraku/internal/compiler_sort.h>
+      #include <naraku/internal/compiler/sort.h>
     C
     assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
     assert_includes c, <<~C
@@ -2637,7 +2637,7 @@ class KikyoTest < Minitest::Test
   def translate(body, declarations: '')
     source = module_source(body, declarations:)
     program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
-    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
-    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end
 end

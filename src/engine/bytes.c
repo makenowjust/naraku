@@ -2,8 +2,8 @@
 // is the baseline of the target. A search reads no byte past the range that the
 // caller gives. The scalar versions are always compiled for the tests.
 
-#include <naraku/internal/engine_bytes.h>
-#include <naraku/internal/engine_prefilter.h>
+#include <naraku/internal/engine/bytes.h>
+#include <naraku/internal/engine/prefilter.h>
 
 #include <string.h>
 

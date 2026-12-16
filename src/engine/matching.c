@@ -2,13 +2,13 @@
 // the Pike VM, or by the DFA.
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_memo.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_prefilter.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/memo.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/prefilter.h>
+#include <naraku/internal/engine/state.h>
 
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/insns.h>
 
 #include <stddef.h>
 #include <string.h>

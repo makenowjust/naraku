@@ -280,7 +280,7 @@ selects internal operations used by the compiler and tests. Each generated
 conversion helpers. The generator registers the methods on two private modules.
 
 - `Naraku::Internal` wraps internal C operations. Translated Ruby can call
-  the subset available through `naraku/internal/compiler_runtime.h` with
+  the subset available through `naraku/internal/compiler/runtime.h` with
   signatures supported by Kikyo, such as `Internal.peek_table`. Ruby-only
   adapters such as `Internal.search_again` can use a different signature.
 - `Naraku::CompilerInternal` exposes compiled passes for comparison with Ruby.

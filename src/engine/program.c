@@ -1,12 +1,12 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_prefilter.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/prefilter.h>
 #include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
 
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/insns.h>
 
 #include <string.h>
 

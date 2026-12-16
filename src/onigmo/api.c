@@ -4,8 +4,8 @@
 #include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/compile.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/compiler/compile.h>
+#include <naraku/internal/engine/engine.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/scheme.h>
 

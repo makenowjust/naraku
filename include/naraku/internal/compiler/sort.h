@@ -16,7 +16,7 @@
 
 #ifdef INK_SORT_NAME
 
-#include <naraku/internal/compiler_runtime.h>
+#include <naraku/internal/compiler/runtime.h>
 
 #include <stdbool.h>
 #include <stddef.h>

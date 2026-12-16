@@ -2,8 +2,8 @@
 #define NARAKU_INTERNAL_ENGINE_MEMO_H
 
 #include <naraku/error.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 
 #include <stdbool.h>
 #include <stddef.h>

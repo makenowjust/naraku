@@ -1,8 +1,8 @@
 #include "naraku_ext.h"
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/compile.h>
-#include <naraku/internal/compiler.h>
+#include <naraku/internal/compiler/compile.h>
+#include <naraku/internal/compiler/generated.h>
 
 #include <stdint.h>
 

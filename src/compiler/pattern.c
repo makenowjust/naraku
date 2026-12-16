@@ -1,8 +1,8 @@
 #include <naraku/engine.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/char_name.h>
-#include <naraku/internal/compile.h>
-#include <naraku/internal/compiler.h>
+#include <naraku/internal/compiler/compile.h>
+#include <naraku/internal/compiler/generated.h>
 #include <naraku/internal/syntax.h>
 
 #include <stdlib.h>
