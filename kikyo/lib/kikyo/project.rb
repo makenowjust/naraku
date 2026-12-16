@@ -28,6 +28,10 @@ module Kikyo
       @headers = {}
     end
 
+    def only_signatures?(path)
+      only_signatures.is_a?(Array) ? only_signatures.include?(path) : only_signatures
+    end
+
     def local_name(name) = name.to_s == runtime.parameter ? "#{name}_" : Names.local_name(name)
 
     def translate(paths, sources: {})

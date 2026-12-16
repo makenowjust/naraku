@@ -101,7 +101,7 @@ module Kikyo
 
     def read_file(file)
       statements(file.prism.value.statements).each { read_statement(file, @top, it, State.new) }
-      read_blocks(file) unless project.only_signatures
+      read_blocks(file) unless project.only_signatures?(file.path)
     end
 
     def resolve_pending

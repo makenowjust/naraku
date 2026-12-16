@@ -11,7 +11,7 @@ module Kikyo
       end
 
       def initialize(project, sources)
-        @select = project.only_signatures
+        @project = project
         @entries = {}
         @members = Hash.new { |h, k| h[k] = [] }
         @namespaces = {}
@@ -47,7 +47,7 @@ module Kikyo
         key = key_for(ns, node)
         entry = @entries[key]
         entry = @entries[[*ns.names, node.name].join('::')] if !entry && node.is_a?(Prism::ConstantWriteNode)
-        return if @select && !entry && !@namespaces[key] && !visibility?(node)
+        return if @project.only_signatures?(file.path) && !entry && !@namespaces[key] && !visibility?(node)
 
         source_path = file.path
         annotations, doc, flags = file.leading_annotations(node)

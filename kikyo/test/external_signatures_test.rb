@@ -40,6 +40,34 @@ class ExternalSignaturesTest < Minitest::Test
     assert_includes translation.source('input.rb', header: 't.h'), 'uint32_t x = 0;'
   end
 
+  def test_only_signatures_for_selected_paths
+    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: ['upstream.rb'])
+    sources = {
+      'input.rbs' => "class X\ndef read: () -> u32\nend",
+      'upstream.rb' => 'class X; def read = helper; def ignored = send(:dynamic); end',
+      'support.rb' => <<~RUBY,
+        class X
+          # @rbs @value: u32
+
+          #: () -> u32
+          def helper
+            n = 1 #: u32
+            @value + n
+          end
+        end
+      RUBY
+    }
+    paths = %w[upstream.rb support.rb]
+    translation = project.compile(paths, sources:)
+    translation.verify!
+    assert_includes translation.source('upstream.rb', header: 't.h'), 't_x_helper(self)'
+    assert_includes translation.source('support.rb', header: 't.h'), 'uint32_t n = 1;'
+
+    sources['support.rb'] = 'class X; def helper = 1; end'
+    error = assert_raises(Kikyo::Error) { project.compile(paths, sources:) }
+    assert_match(/support.rb:1: the method helper needs its type/, error.message)
+  end
+
   def test_replace
     rb = 'module M; class X; def self.read(*args) = send(*args); def other; end; end; end'
     sig = "class M::X\n%a{kikyo:replace}\ndef self.read: () -> u8\nend"

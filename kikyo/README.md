@@ -70,6 +70,11 @@ selected by RBS and translates only listed methods and constants. Unlisted
 Ruby code stays on the host. A call from translated code still needs a typed
 implementation or binding.
 
+To apply this selection only to upstream files, pass their paths as
+`only_signatures: upstream_paths` and compile `upstream_paths + helper_paths`.
+Use the same paths as in the argument to `compile`. Helper files follow the
+default rules, so an untyped helper method raises an error.
+
 Use `%a{kikyo:flatten}` on an RBS class to give a Ruby subclass a standalone
 C struct. Declare every field the translated methods use, including fields
 initialized by the superclass. Method lookup is local to this class. Inherited
