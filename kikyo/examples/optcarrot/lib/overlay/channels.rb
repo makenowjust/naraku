@@ -41,36 +41,6 @@ module Optcarrot
       end
     end
 
-    class Triangle
-      def sample
-        if @active
-          if @timer < @rate
-            sum = @timer * WAVE_FORM[@step]
-            left = @rate - @timer
-            loop do
-              @step = (@step + 1) & 31
-              span = [left, @freq].min
-              sum += span * WAVE_FORM[@step]
-              break if left <= @freq
-
-              left -= @freq
-            end
-            @timer = @freq - left
-            @amp = ((sum * CHANNEL_OUTPUT_MUL) + (@rate / 2)) / @rate * 3
-          else
-            @timer -= @rate
-            @amp = WAVE_FORM[@step] * CHANNEL_OUTPUT_MUL * 3
-          end
-        else
-          return 0 if @amp < CHANNEL_OUTPUT_DECAY
-
-          @amp -= CHANNEL_OUTPUT_DECAY
-          @step = 0
-        end
-        @amp
-      end
-    end
-
     class Noise
       def sample
         if @timer >= @rate

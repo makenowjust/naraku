@@ -544,7 +544,9 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 ### Integer lookup tables
 
 A constant declared as `Array[u32]` (or another integer element type)
-can be read with `TABLE[index]`. Use a nonempty array literal, optionally
+can be read with `TABLE[index]`. The index may update an integer field,
+as in `TABLE[@step = (@step + 1) & 7]`. Kikyo evaluates the update once.
+Use a nonempty array literal, optionally
 followed by a single integer expression in a `map` block, as in
 `TICKS = [1, 3, 5].map { |n| n * SCALE }`. Kikyo evaluates the expression
 at build time and checks every element against the declared type. The C

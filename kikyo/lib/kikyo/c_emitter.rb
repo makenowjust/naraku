@@ -98,6 +98,8 @@ module Kikyo
       @out = out
       @function = function
       @method = function.decl
+      @has_index_writes = false
+      IR.walk(function.body) { @has_index_writes = true if it.is_a?(IR::AssignedIndex) }
       @file = function.decl.file
       @names = function.locals.map(&:c_name) + %W[#{ctx} arena scratch scratch_mark scratch_frame self err returned rescued]
       @escapes_of = @escapes.fetch(@method)

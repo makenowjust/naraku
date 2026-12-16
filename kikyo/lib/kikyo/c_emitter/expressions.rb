@@ -51,7 +51,7 @@ module Kikyo
 
       # The operands that are operations are in parentheses, as clang wants them.
       def bitwise(ir)
-        left = value(ir.left)
+        left = before_index_write(ir.left, ir.right)
         right = value(ir.right)
         if %i[^ |].include?(ir.op) && [ir.left, ir.right].any? { range_of(it).begin.negative? }
           return text("(int64_t)#{operand(left, UNARY)} #{ir.op} (int64_t)#{operand(right, UNARY)}", BITWISE.fetch(ir.op))
@@ -84,6 +84,10 @@ module Kikyo
         when IR::ConstRef then text(ir.const.c)
         when IR::LocalRef then local_value(ir.local)
         when IR::FieldRef then field_value('self->', @method.namespace, ir.field.name)
+        when IR::AssignedIndex
+          index = save_value('index', ir.type, value(ir.value))
+          @out.line("#{lvalue(ir.target)} = #{index};")
+          text(index)
         when IR::Builtin then builtin_value(ir)
         when IR::Member then member(ir)
         when IR::InstanceField then field_value(deref(value(ir.instance)), ir.instance.type.klass, ir.field.name)

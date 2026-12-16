@@ -167,6 +167,32 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_constant_table_index_assigns_once_and_preserves_order
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      class Wave
+        # @rbs @step: u32
+        VALUES = [2, 4, 8, 16] #: Array[u32]
+
+        #: (u32 a, u32 b) -> u32
+        def pair(a, b) = a * 10 + b
+
+        #: () -> u32
+        def sample
+          n = @step + VALUES[@step = (@step + 1) & 3] #: u32
+          n + pair(@step, VALUES[@step = (@step + 1) & 3])
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_wave_t wave = {0};
+        assert(demo_wave_sample(&wave) == 22 && wave.step == 2);
+        assert(demo_wave_sample(&wave) == 50 && wave.step == 0);
+        return 0;
+      C
+    end
+  end
+
   def test_default_arguments_run_on_concrete_receiver
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Counter

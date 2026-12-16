@@ -188,8 +188,9 @@ the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
 [lib/overlay/apu.rb](lib/overlay/apu.rb) adapts pulse and noise table
 lookups, the envelope guard, frame sequencing and Ruby sample buffers.
-[lib/overlay/channels.rb](lib/overlay/channels.rb) still implements pulse,
-triangle and noise sampling with nonnegative timers.
+The original triangle sampler uses a signed timer and advances its waveform
+index inside the lookup. [lib/overlay/channels.rb](lib/overlay/channels.rb)
+still implements pulse and noise sampling with nonnegative timers.
 
 ### Remaining translation work
 

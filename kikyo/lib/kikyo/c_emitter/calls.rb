@@ -79,8 +79,9 @@ module Kikyo
       # A Struct that the callee takes as a pointer is passed as that of the
       # parameter or the local, or of a copy.
       def call_args(callee, args)
-        args.zip(callee.pointer_params).map do |arg, pointer|
-          next value(arg) unless pointer
+        args.each_with_index.map do |arg, i|
+          next before_index_write(arg, args.drop(i + 1)) if @has_index_writes && !callee.pointer_params[i]
+          next value(arg) unless callee.pointer_params[i]
 
           expr = value(arg)
           next text(expr.pointer) if expr.is_a?(Deref)

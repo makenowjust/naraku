@@ -34,6 +34,11 @@ module Kikyo
       end
     end
 
+    # An integer field assignment used as the index of a constant table.
+    AssignedIndex = Data.define(:target, :value, :node) do
+      def type = target.type
+    end
+
     # An element that must be there.
     Element = Data.define(:array, :index, :which, :node) do
       include Builtin

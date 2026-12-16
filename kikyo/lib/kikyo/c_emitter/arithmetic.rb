@@ -10,7 +10,7 @@ module Kikyo
       private
 
       def arith(ir)
-        left = value(ir.left)
+        left = before_index_write(ir.left, ir.right)
         # C leaves arithmetic operands unordered. Finish calls on the left
         # before the right operand can advance the same receiver.
         left = reusable(ir.left, left) if ir.overflow || calls_method?(ir.right)
@@ -102,6 +102,17 @@ module Kikyo
         end
       end
 
+      # The index write is emitted as a statement. Capture earlier reads
+      # before it can change their value, including in f(@i, TABLE[@i = n]).
+      def before_index_write(ir, later)
+        expr = value(ir)
+        return expr unless @has_index_writes && ir.type.is_a?(Types::Int)
+        return expr if ir.is_a?(IR::LocalRef) || ir.is_a?(IR::IntLit)
+
+        IR.walk(later) { return text(save_value('before', ir.type, expr)) if it.is_a?(IR::AssignedIndex) }
+        expr
+      end
+
       def calls_method?(ir)
         IR.walk(ir) { return true if it.is_a?(IR::Call) }
         false
@@ -134,7 +145,7 @@ module Kikyo
       # usual conversions of C would turn a signed value unsigned.
       def compare(ir)
         prec = %i[== !=].include?(ir.op) ? EQUALITY : RELATIONAL
-        left = value(ir.left)
+        left = before_index_write(ir.left, ir.right)
         right = value(ir.right)
         if ir.left.type.is_a?(Types::Array) || (ir.left.type.is_a?(Types::Bits) && !ir.left.type.int)
           fn = ir.left.type.is_a?(Types::Bits) ? bits_fn(ir.left.type, :equal) : array_fn(ir.left.type, :equal)

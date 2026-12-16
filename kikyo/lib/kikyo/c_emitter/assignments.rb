@@ -119,8 +119,8 @@ module Kikyo
       def hoists?(ir)
         found = false
         IR.walk(ir) do |node|
-          found = true if fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) || node.is_a?(IR::BsearchIndex) ||
-                          (node.is_a?(IR::CCall) && node.function.statements?)
+          found = true if node.is_a?(IR::AssignedIndex) || fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) ||
+                          node.is_a?(IR::BsearchIndex) || (node.is_a?(IR::CCall) && node.function.statements?)
         end
         found
       end

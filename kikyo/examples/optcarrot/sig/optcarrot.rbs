@@ -476,9 +476,6 @@ module Optcarrot
 
     class Oscillator
       @device: Host::value_t
-      @rate: u64
-      @freq: u64
-      @timer: u64
       @active: bool
       @fixed: u32
       @length_counter: LengthCounter
@@ -496,6 +493,9 @@ module Optcarrot
     end
 
     class Pulse < Oscillator
+      @rate: u64
+      @freq: u64
+      @timer: u64
       %a{kikyo:replace}
       def poke_0: (u32, u32) -> void
       def poke_1: (u32, u32) -> void
@@ -525,6 +525,9 @@ module Optcarrot
     end
 
     class Triangle < Oscillator
+      @rate: u32
+      @freq: u32
+      @timer: i32
       def poke_0: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
       MIN_FREQ: u32
@@ -540,14 +543,15 @@ module Optcarrot
       def active?: () -> bool
       @amp: u64
       @step: u32
-      %a{kikyo:replace}
-      %a{kikyo:local left u64}
-      %a{kikyo:local span u64}
+      %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
       def sample: () -> u32
     end
 
     class Noise < Oscillator
+      @rate: u64
+      @freq: u64
+      @timer: u64
       LUT: Array[u32]
       %a{kikyo:replace}
       def poke_2: (u32, u32) -> void
