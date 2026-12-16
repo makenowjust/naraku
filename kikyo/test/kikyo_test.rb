@@ -1046,6 +1046,23 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_multiple_assignment_infers_new_locals_after_checking_all_values
+    _, c = translate(<<~RUBY)
+      #: (u32 n, bool flag) -> u32
+      def choose(n, flag)
+        old, enabled, n = n, flag, 0
+        enabled ? old : n
+      end
+    RUBY
+    assert_includes c, 'uint32_t old = 0;'
+    assert_includes c, 'bool enabled = false;'
+    assert_includes c, 'return enabled ? old : n;'
+    error = assert_raises(Kikyo::Error) do
+      translate("#: (u32 n) -> u32\ndef read(n)\n  x, y = n, x\n  y\nend")
+    end
+    assert_match(/read before it is written/, error.message)
+  end
+
   def test_a_multiple_assignment_saves_its_array_and_index_before_the_values
     _, c = translate(<<~RUBY)
       #: (Array[u32] a, usize i) -> void

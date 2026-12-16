@@ -16,11 +16,26 @@ module Kikyo
         targets = node.lefts.map do |left|
           case left
           when Prism::IndexTargetNode then index_target(left.receiver, left.arguments&.arguments || [], left)
-          when Prism::LocalVariableTargetNode then IR::LocalTarget.new(lookup_local(left.name, left.depth, left), left)
+          when Prism::LocalVariableTargetNode
+            local = @scopes.fetch(-1 - left.depth)[left.name]
+            IR::LocalTarget.new(local, left) if local
           else raise error(left, "a target of a multiple assignment out of the subset: #{left.type}")
           end
         end
-        checked = values.elements.zip(targets).map { |v, t| value(v, t.type) }
+        # Infer new locals only after reading all right-hand sides in the old scope.
+        checked = values.elements.zip(targets).map { |v, t| t ? value(v, t.type) : expression(v) }
+        targets.each_index do |i|
+          next if targets[i]
+
+          left = node.lefts[i]
+          scope = @scopes.fetch(-1 - left.depth)
+          type = checked[i].type
+          raise error(left, "cannot infer the type of #{left.name} in multiple assignment") if type.is_a?(Types::Literal) || type == Types::VOID
+
+          local = scope[left.name] || declare(left.name, type, scope)
+          targets[i] = IR::LocalTarget.new(local, left)
+          checked[i] = coerce(checked[i], local.type, values.elements[i])
+        end
         targets.each { assigned(it.local, node) if it.is_a?(IR::LocalTarget) }
         IR::MultiAssign.new(targets, checked, node)
       end
