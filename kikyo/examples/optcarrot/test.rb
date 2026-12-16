@@ -5,9 +5,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'tempfile'
 require 'optcarrot'
-require_relative '../../lib/kikyo'
 require_relative 'tools/core_probe'
-require_relative 'tools/register_map'
 
 class OptcarrotTest < Minitest::Test
   UPSTREAM = Optcarrot::NES.dup
@@ -198,13 +196,17 @@ class OptcarrotTest < Minitest::Test
   # Compare targets, including channel identity, without touching device state.
   def test_bus_mapping
     nes = UPSTREAM.new(['--headless', ROM])
-    maps, = RegisterMap.capture(nes)
     cpu = nes.cpu
+    nes.reset
+    # Upstream's caches retain first registration order, even for the
+    # temporary handlers replaced by the cartridge.
+    maps = { fetch: cpu.instance_variable_get(:@peeks).keys,
+             store: cpu.instance_variable_get(:@pokes).keys.compact + [Optcarrot::CPU.method(:poke_nop)] }
     reads = cpu.instance_variable_get(:@fetch)
     writes = cpu.instance_variable_get(:@store)
     targets = Hash.new { |h, device| h[device] = Object.new }.compare_by_identity
     observed = nil
-    maps.values.flat_map(&:handlers).grep(Method).uniq.each do |handler|
+    maps.values.flatten(1).grep(Method).uniq.each do |handler|
       next if handler.receiver.equal?(cpu.ram) || handler.name == :poke_nop
 
       targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
@@ -219,15 +221,13 @@ class OptcarrotTest < Minitest::Test
     end
     native = Optcarrot::CPU.allocate
     %i[fetch store].each do |field|
-      map = maps.fetch(field)
       variants = {}
-      handlers = map.handlers.to_h do |handler|
-        receiver = handler.receiver
-        if handler.is_a?(Kikyo::Project::ArrayBinding)
-          tag = variants[handler.target] ||= variants.size + 1
-          target = handler.target.writer ? receiver.method(:[]=) : receiver
-          next [tag, ->(*args) { observed = [target, args] }]
+      handlers = maps.fetch(field).to_h do |handler|
+        if handler.is_a?(Array) || handler.receiver.equal?(cpu.ram)
+          tag = variants[handler.is_a?(Array) ? handler.size : :writer] ||= variants.size + 1
+          next [tag, ->(*args) { observed = [handler, args] }]
         end
+        receiver = handler.receiver
         key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
         tag = variants[key] ||= variants.size + 1
         tag |= 0x10000 if receiver.equal?(nes.apu.instance_variable_get('@pulse_1'))

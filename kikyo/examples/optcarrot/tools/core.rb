@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require 'tempfile'
 require_relative 'native_state'
 require_relative '../../../lib/kikyo'
 require_relative 'register_map'
 require_relative '../../../../build/optcarrot-upstream/lib/optcarrot'
+require_relative 'initialization'
 
 module Core
   ROOT = File.expand_path('..', __dir__)
@@ -18,14 +18,11 @@ module Core
 
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
-    nes = Tempfile.create(['blank', '.nes']) do |rom|
-      rom.binmode
-      rom.write("NES\x1a\x01\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
-      rom.close
-      Optcarrot::NES.new(['--headless', rom.path])
-    end
-    maps, calls = RegisterMap.capture(nes)
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
+    nes, registrations = Initialization.new(upstream).run
+    cpu = nes.fields.fetch(:cpu)
+    fallback = Kikyo::Evaluator::Initialization::Binding.new(cpu, :peek_nop)
+    maps, calls = RegisterMap.build(registrations, cpu.fields.fetch(:ram), nes.fields.fetch(:rom).fields.fetch(:prg_ref), fallback)
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
@@ -47,7 +44,5 @@ module Core
       out.puts NativeState.new(translation.program, maps).generate(nes, calls)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
-  ensure
-    nes&.dispose
   end
 end

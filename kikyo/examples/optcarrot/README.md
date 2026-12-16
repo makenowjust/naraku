@@ -26,9 +26,10 @@ and run the following command in the destination directory.
 cc -std=c11 -O3 -DNDEBUG -I. core.c main.c -o optcarrot
 ```
 
-The executable uses one machine per process. The generator runs upstream
-`NES#reset` on a blank cartridge and emits the initial device graph and lookup
-tables into `core.c`. No benchmark ROM data or frame results are embedded.
+The executable uses one machine per process. The generator evaluates
+the upstream initialization source over symbolic fields. It creates no
+emulator devices and needs no temporary cartridge. No benchmark ROM data
+or frame results are embedded.
 At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
 reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
 share native state. There is no Ruby VM, extension, Host API or mapper callback.
@@ -150,8 +151,11 @@ the ports and clears the handle even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
-[RegisterMap](tools/register_map.rb) traces the 37 calls to
-`CPU#add_mappings` during upstream NROM reset at build time. It converts
+[Initialization](tools/initialization.rb) supplies headless driver settings
+and NROM storage for Kikyo's symbolic evaluation of `NES#initialize` and
+`NES#reset`. It defers CPU boot and PPU lookup construction until load.
+The evaluator follows the reset methods and collects the 37 calls to
+`CPU#add_mappings` with their symbolic receivers. [RegisterMap](tools/register_map.rb) converts
 single addresses and ranges to the same finite arithmetic sequences as
 the PPU's stepped register mirrors. At load time the translated
 `CPU#add_mappings` installs handlers in order, including the temporary
@@ -175,9 +179,8 @@ also emit the tile and sprite tables, oscillator clocks, pulse waveforms
 and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
-Kikyo compiles upstream `PPU#setup_lut` directly. The generator still
-constructs a blank NES, which initializes its own Ruby PPU. It discards
-those lookup tables. On cartridge load the native initializer selects
+Kikyo compiles upstream `PPU#setup_lut` directly. The build skips the
+Ruby lookup tables. On cartridge load the native initializer selects
 the nametable banks and calls the translated method. Its identity hash
 distinguishes physical banks even when they have the same contents.
 The 32,768 attribute slots share 1,024 mutable reference tuples. Each
@@ -209,11 +212,11 @@ No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
 The build also generates the initial state and includes a shared loader.
 
 - [NativeState](tools/native_state.rb) uses Kikyo's typed fields and the
-  upstream reset graph to generate storage and pointer initialization.
+  symbolic reset graph to generate storage and pointer initialization.
   After wiring devices, the loader calls the translated `Pad#initialize`
   and APU channel and mixer resets. Channel resets call the translated
   envelope and length counter resets. The build still obtains CPU and
-  PPU registers and audio timing settings from the reset machine.
+  PPU registers and audio timing settings from symbolic evaluation.
   The loader replays the recorded registration arguments and runs
   the translated PPU cache setup.
   Read-only tables are shared. RAM, caches, registers and output buffers are private

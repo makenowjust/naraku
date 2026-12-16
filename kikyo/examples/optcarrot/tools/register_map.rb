@@ -5,22 +5,15 @@
 class RegisterMap
   attr_reader :handlers, :name, :fallback
 
-  def self.capture(nes)
-    cpu = nes.cpu
-    reads = new('read_handler', cpu.method(:peek_nop))
+  def self.build(registrations, ram, prg, fallback)
+    reads = new('read_handler', fallback)
     writes = new('write_handler', Optcarrot::CPU.method(:poke_nop))
-    prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
     arrays = {}.compare_by_identity
     arrays[prg] = Kikyo::Project::ArrayReader.new(prg, element: :u8, offset: 0x8000)
-    arrays[cpu.ram] = Kikyo::Project::ArrayReader.new(cpu.ram, element: :u32)
-    setter = cpu.ram.method(:[]=)
+    arrays[ram] = Kikyo::Project::ArrayReader.new(ram, element: :u32)
+    setter = ram.method(:[]=)
     writer = Kikyo::Project::ArrayWriter.new(setter, element: :u32)
-    calls = []
-    trace = TracePoint.new(:call) do |event|
-      next unless event.method_id == :add_mappings && event.self.equal?(cpu)
-
-      args = event.binding
-      addr, peek, poke = %i[addr peek poke].map { args.local_variable_get(it) }
+    calls = registrations.map do |addr, peek, poke|
       addr = addr.step(addr) if addr.is_a?(Integer)
       addr = addr.step(1) if addr.is_a?(Range)
       unless addr.is_a?(Enumerator::ArithmeticSequence) && addr.step.positive? &&
@@ -28,10 +21,9 @@ class RegisterMap
         raise "unsupported bus addresses #{addr.inspect}"
       end
 
-      poke = writer if poke == setter
-      calls << [addr, reads.index(arrays.fetch(peek, peek)), poke && writes.index(poke)]
+      poke = writer if poke && poke.receiver.equal?(ram) && poke.name == :[]=
+      [addr, reads.index(arrays.fetch(peek, peek)), poke && writes.index(poke)]
     end
-    trace.enable { nes.reset }
     writes.index(writes.fallback)
     [{ fetch: reads, store: writes }, calls]
   end

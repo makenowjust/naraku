@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Capture a reset machine with an empty cartridge. Only the fields selected
+# Emit storage for the symbolic device graph. Only the fields selected
 # by Kikyo are serialized. Shared devices keep their identity across cycles.
 class NativeState
   def initialize(program, maps)
@@ -14,7 +14,7 @@ class NativeState
   end
 
   def generate(nes, calls)
-    @pads = nes.instance_variable_get(:@pads)
+    @pads = nes.fields.fetch(:pads)
     device(nes, 'machine')
     @fields << 'oc_context_t context;'
     [*@graph.definitions, initializer(calls)].join("\n")
@@ -75,24 +75,25 @@ class NativeState
   def device(object, name)
     return @references[object] if @references.key?(object)
 
-    ns = @namespaces.fetch(object.class.name)
+    ns = @namespaces.fetch(object.klass.name)
     @references[object] = @graph.bind(object, Kikyo::Types::Instance.new(ns), "&state->#{name}")
     @fields << "#{ns.c_struct} #{name};"
-    if object.is_a?(Optcarrot::NES)
-      prg = object.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
+    if object.klass == Optcarrot::NES
+      prg = object.fields.fetch(:rom).fields.fetch(:prg_ref)
       @fields << 'uint8_t prg[32768];'
       @graph.bind(prg, @namespaces.fetch('Optcarrot::ROM').fields.fetch(:prg_ref).type, member('oc_u8_array_t', 'state->prg, 32768, 32768'))
     end
-    if object.is_a?(Optcarrot::PPU)
-      banks = object.instance_variable_get(:@nmt_mem)
+    if object.klass == Optcarrot::PPU
+      banks = object.fields.fetch(:nmt_mem)
       @banks = @graph.store([*banks, *banks], ns.fields.fetch(:nmt_ref).type)
     end
     # Channel resets also reset their own envelopes and length counters.
-    return @references.fetch(object) if object.is_a?(Optcarrot::APU::Envelope) || object.is_a?(Optcarrot::APU::LengthCounter)
+    return @references.fetch(object) if [Optcarrot::APU::Envelope, Optcarrot::APU::LengthCounter].include?(object.klass)
 
-    reset = case object
-            when Optcarrot::Pad then ns.methods.fetch(:initialize)
-            when Optcarrot::APU::Oscillator, Optcarrot::APU::DMC, Optcarrot::APU::Mixer then ns.methods.fetch(:reset)
+    reset = if object.klass == Optcarrot::Pad
+              ns.methods.fetch(:initialize)
+            elsif object.klass <= Optcarrot::APU::Oscillator || [Optcarrot::APU::DMC, Optcarrot::APU::Mixer].include?(object.klass)
+              ns.methods.fetch(:reset)
             end
     fields = ns.fields.each_value.filter_map do |field|
       # The translated channel resets keep the configured frequency
@@ -100,7 +101,7 @@ class NativeState
       next if reset && !field.type.is_a?(Kikyo::Types::Instance) && !%i[rate fixed].include?(field.name)
 
       key = field.name.to_s
-      value = object.instance_variable_get("@#{key}")
+      value = object.fields[field.name]
       initializer = field_value(key, value, "#{name}_#{key}", field.type)
       ".#{key} = #{initializer}" if initializer
     end
