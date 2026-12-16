@@ -154,6 +154,38 @@ class ExternalSignaturesTest < Minitest::Test
     refute_includes c, 'switch ('
   end
 
+  def test_guarded_integer_tests_end_at_a_call
+    rb = <<~RUBY
+      class State
+        def reset
+          @phase = nil
+        end
+
+        def tick
+          if @phase
+            if @phase == 9
+              reset
+            else
+              case @phase
+              when 2 then reset
+              end
+            end
+          end
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class State
+        @phase: u32?
+        def reset: () -> void
+        def tick: () -> void
+      end
+    RBS
+    assert_includes compile(rb, sig).verify!.source('input.rb', header: 't.h'), 'case 2:'
+    error = assert_raises(Kikyo::Error) { compile(rb.sub('case @phase', "reset\n          case @phase"), sig) }
+    assert_includes error.message, 'case of the subset'
+  end
+
   def test_guard_on_a_field_present_only_in_a_subclass
     rb = <<~RUBY
       class Voice

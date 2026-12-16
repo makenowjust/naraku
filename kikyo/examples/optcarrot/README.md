@@ -146,12 +146,13 @@ tables directly, without maintaining the Ruby renderer's tile caches.
 
 The clock state
 machine replaces the need to suspend a Fiber.
-Sprite evaluation uses native registers during
-the PPU clock loop. [lib/overlay/sprites.rb](lib/overlay/sprites.rb) adapts
-the phase dispatch and packs priority, sprite-zero and colour into each
-sprite map entry. Kikyo translates all nine phases, `open_sprite` and
+Sprite evaluation uses native registers during the PPU clock loop.
+The extension validates the sprite buffer at entry. Kikyo translates
+the original phase dispatch, all nine phases, `open_sprite` and
 `load_extended_sprites` directly from upstream. The nullable `@sp_phase`
-preserves the original end-of-evaluation state. The scroll counters, display flags and address
+preserves the original end-of-evaluation state.
+[lib/overlay/sprites.rb](lib/overlay/sprites.rb) masks the OAM index and
+packs priority, sprite-zero and colour into each sprite map entry. The scroll counters, display flags and address
 calculations use the original PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
@@ -200,9 +201,6 @@ Keep dynamic integration at the Ruby boundary. For example, driver selection,
 mapper callbacks and the upstream CPU and PPU code builders depend on runtime
 objects. The following work can reduce the remaining handwritten algorithms.
 
-- Compile oscillator sampling with signed timers, indexed assignments in
-  expressions and waveform lookups. Use the same oscillator hierarchy for
-  register writes and sweep updates.
 - Represent the PPU's nested tile and sprite tables and support in-place
   rotation of the background window. Retain bounds checks when translating
   sprite evaluation and pixel writes.

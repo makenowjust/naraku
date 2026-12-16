@@ -34,31 +34,5 @@ module Optcarrot
     def evaluate_sprites_even
       @sp_latch = @sp_ram[@sp_addr & 0xff] if @any_show
     end
-
-    def evaluate_sprites_odd
-      return unless @any_show
-
-      phase = @sp_phase
-      if (phase.nil? || phase < 5) && @sp_buffered >= @sp_limit
-        @invalid = true
-        return
-      end
-
-      unless phase
-        evaluate_sprites_odd_phase_1
-        return
-      end
-
-      case phase
-      when 2 then evaluate_sprites_odd_phase_2
-      when 3 then evaluate_sprites_odd_phase_3
-      when 4 then evaluate_sprites_odd_phase_4
-      when 5 then evaluate_sprites_odd_phase_5
-      when 6 then evaluate_sprites_odd_phase_6
-      when 7 then evaluate_sprites_odd_phase_7
-      when 8 then evaluate_sprites_odd_phase_8
-      when 9 then evaluate_sprites_odd_phase_9
-      end
-    end
   end
 end

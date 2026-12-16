@@ -232,6 +232,10 @@ VALUE ppu_run(VALUE self) {
   cpu.clk_nmi = host_clk_nmi(cpu_handle);
   ppu.cpu = &cpu;
   oc_ppu_restore(&ppu);
+  // Phases 1 (nil) through 4 fill one four-byte slot. Phase 4 switches
+  // to overflow scanning as soon as the last slot has been filled.
+  if (used == limit && (ppu.hclk <= 64 || ppu.sp_phase == UINT64_MAX || ppu.sp_phase <= 4))
+    rb_raise(rb_eRangeError, "no free sprite slot");
   oc_ppu_run(&ppu);
   oc_ppu_save(&ppu);
   host_set_clk_frame(cpu_handle, cpu.clk_frame);

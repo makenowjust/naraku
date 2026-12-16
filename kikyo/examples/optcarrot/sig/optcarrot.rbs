@@ -383,7 +383,6 @@ module Optcarrot
 
     %a{kikyo:replace}
     def evaluate_sprites_even: () -> void
-    %a{kikyo:replace}
     def evaluate_sprites_odd: () -> void
     def evaluate_sprites_odd_phase_1: () -> void
     def evaluate_sprites_odd_phase_2: () -> void

@@ -7,7 +7,7 @@ module Kikyo
 
       def if_statement(node)
         cond = condition(node.predicate)
-        then_body = nil_field?(node.predicate) ? [] : narrowed(facts_of(cond)) { body(node.statements) }
+        then_body = nil_field?(node.predicate) ? [] : guarded_body(cond, node.statements)
         else_body =
           narrowed(false_facts_of(cond)) do
             case node.subsequent
@@ -17,6 +17,33 @@ module Kikyo
             end
           end
         IR::If.new(cond, then_body, else_body, node)
+      end
+
+      # Only the initial tests of a guarded field are stable. Following an
+      # integer comparison into its else branch cannot call Ruby or write self.
+      def guarded_body(cond, statements)
+        previous = @guarded_tests
+        if cond.is_a?(IR::Present) && cond.value.is_a?(IR::FieldRef) && cond.value.type.inner.is_a?(Types::Int)
+          @guarded_tests = (previous || []).dup
+          branch = statements&.body&.first
+          while branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::CaseNode)
+            test = branch.predicate
+            if branch.is_a?(Prism::CaseNode)
+              @guarded_tests << test if test.is_a?(Prism::InstanceVariableReadNode) && test.name == cond.value.node.name
+              break
+            end
+            break unless test.is_a?(Prism::CallNode) && Operators::COMPARE_OPS.include?(test.name) && !test.block &&
+                         test.arguments&.arguments&.one? && test.arguments.arguments.first.is_a?(Prism::IntegerNode)
+            break unless test.receiver.is_a?(Prism::InstanceVariableReadNode) && test.receiver.name == cond.value.node.name
+
+            @guarded_tests << test.receiver
+            branch = branch.subsequent
+            branch = branch.statements&.body&.first if branch.is_a?(Prism::ElseNode)
+          end
+        end
+        narrowed(facts_of(cond)) { body(statements) }
+      ensure
+        @guarded_tests = previous
       end
 
       def ternary?(node) = node.is_a?(Prism::IfNode) && node.if_keyword_loc.nil?

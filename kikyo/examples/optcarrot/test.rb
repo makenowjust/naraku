@@ -225,6 +225,17 @@ class OptcarrotTest < Minitest::Test
     capture(trace).each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
     assert_empty calls.uniq, 'Ruby methods called during native frames'
 
+    invalid = Optcarrot::NES.new(['--headless', ROM])
+    begin
+      invalid.reset
+      ppu = invalid.ppu
+      ppu.instance_variable_set(:@sp_buffered, ppu.instance_variable_get(:@sp_limit))
+      ppu.instance_variable_set(:@sp_phase, nil)
+      assert_raises(RangeError) { ppu.run }
+    ensure
+      invalid.dispose
+    end
+
     output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', File.join(__dir__, 'lib/optcarrot_kikyo'),
                                     'bin/optcarrot', '--benchmark', '--frames', FRAMES.to_s, ROM, chdir: ROOT)
     assert_predicate status, :success?

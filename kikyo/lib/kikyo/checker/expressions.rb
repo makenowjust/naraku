@@ -95,7 +95,7 @@ module Kikyo
           IR::NilLit.new(expected, node)
         when Prism::InstanceVariableReadNode
           ref = IR::FieldRef.new(field_of(node.name, node), node)
-          node.equal?(@guarded_read) ? IR::Unwrap.new(ref, node) : ref
+          node.equal?(@guarded_read) || @guarded_tests&.include?(node) ? IR::Unwrap.new(ref, node) : ref
         when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node)
         when Prism::OrNode
           return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
