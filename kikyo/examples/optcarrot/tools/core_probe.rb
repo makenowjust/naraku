@@ -52,8 +52,8 @@ class CoreProbe
     yield samples, @io.read(@io.read(4).unpack1('L') * 4).unpack('l*')
   end
 
-  def frame(nes)
-    @io.write('F')
+  def frame(nes, reset: false)
+    @io.write(reset ? 'R' : 'F')
     expected = fields(nes.cpu, CPU) + fields(nes.apu, APU) + fields(nes.ppu, PPU)
     expected << (nes.ppu.instance_variable_get(:@sp_phase) || -1)
     yield expected, @io.read(expected.size * 8).unpack('q*')
@@ -133,8 +133,8 @@ class CoreProbe
           }
           if (op != 'F') nes = oc_load(state, image, size);
           oc_cpu_t *cpu = nes->cpu;
-          if (op == 'F') {
-            oc_nes_step(nes);
+          if (op == 'F' || op == 'R') {
+            if (op == 'F') oc_nes_step(nes);
             int64_t frame[] = {
               #{CPU.map { "cpu->#{it}" }.join(', ')},
               #{APU.map { "nes->apu->#{it.gsub('.', '->')}" }.join(', ')},

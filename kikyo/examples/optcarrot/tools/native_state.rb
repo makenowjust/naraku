@@ -15,6 +15,7 @@ class NativeState
     end
     @fields = []
     @setup = []
+    @resets = []
     @definitions = []
   end
 
@@ -42,6 +43,7 @@ class NativeState
         oc_state_t *state = storage;
         memset(state, 0, sizeof(*state));
         #{@setup.join("\n  ")}
+        #{@resets.join("\n  ")}
         static const unsigned map[2][4] = {#{maps.join(', ')}};
         oc_ppu_bank_t **banks = state->machine.ppu->nmt_ref->items;
         oc_ppu_bank_t *memory[] = {banks[0], banks[1]};
@@ -63,13 +65,25 @@ class NativeState
       physical = banks.map.with_index { |bank, id| member('oc_ppu_bank_t', ".bytes = #{array('u32', bank)}, .id = #{id}") }
       @banks = array('ppu_bank', [*physical, 'NULL', 'NULL'])
     end
+    # Channel resets also reset their own envelopes and length counters.
+    return @references.fetch(object) if object.is_a?(Optcarrot::APU::Envelope) || object.is_a?(Optcarrot::APU::LengthCounter)
+
+    reset = case object
+            when Optcarrot::Pad then ns.methods.fetch(:initialize)
+            when Optcarrot::APU::Oscillator, Optcarrot::APU::DMC, Optcarrot::APU::Mixer then ns.methods.fetch(:reset)
+            end
     fields = ns.fields.each_value.filter_map do |field|
+      # The translated channel resets keep the configured frequency
+      # scale and device pointers, then initialize their own registers.
+      next if reset && !field.type.is_a?(Kikyo::Types::Instance) && !%i[rate fixed].include?(field.name)
+
       key = field.name.to_s
       value = object.instance_variable_get("@#{key}")
       initializer = field_value(key, value, "#{name}_#{key}")
       ".#{key} = #{initializer}" if initializer
     end
-    @setup << "state->#{name} = (#{ns.c_struct}){#{fields.join(', ')}};"
+    @setup << "state->#{name} = (#{ns.c_struct}){#{fields.join(', ')}};" unless fields.empty?
+    @resets << "#{reset.c_name}(&state->#{name});" if reset
     @references.fetch(object)
   end
 
@@ -118,7 +132,6 @@ class NativeState
       member('oc_buffer_t', ".items = #{array('i32', capacity)}")
     when 'palette', 'output_color' then array('i32', value)
     when 'bg_pixels' then array('u8', value)
-    when 'status' then "OC_APU_TRIANGLE_STATE_#{value.upcase}"
     else
       case value
       when Integer, true, false, nil then value&.to_s

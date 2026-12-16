@@ -30,6 +30,8 @@ module Optcarrot
   end
 
   class Pad
+    def initialize: () -> void
+    def reset: () -> void
     def peek: () -> u32
     def poke: (u32 data) -> void
     @buttons: u32
@@ -427,6 +429,7 @@ module Optcarrot
     def clock_oscillators: (bool two_clocks) -> void
 
     class Envelope
+      def reset: () -> void
       @reset: bool
       @volume_base: u32
       @volume: u32
@@ -441,6 +444,7 @@ module Optcarrot
     end
 
     class LengthCounter
+      def reset: () -> void
       attr_reader count: u32
       @enabled: bool
       LUT: Array[u32]
@@ -474,6 +478,8 @@ module Optcarrot
     def vsync: () -> void
 
     class Oscillator
+      def reset: () -> void
+      @amp: u64
       @rate: u32
       @freq: u32
       @timer: i32
@@ -492,6 +498,7 @@ module Optcarrot
     end
 
     class Pulse < Oscillator
+      def reset: () -> void
       @form: Array[u32]
       %a{kikyo:static}
       WAVE_FORM: Array[Array[u32]]
@@ -512,7 +519,6 @@ module Optcarrot
       def clock_sweep: (i32 complement) -> void
       def update_freq: () -> void
       def active?: () -> bool
-      @amp: u64
       @step: u32
       %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
@@ -521,6 +527,7 @@ module Optcarrot
     end
 
     class Triangle < Oscillator
+      def reset: () -> void
       WAVE_FORM: Array[u32]
       def poke_0: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
@@ -535,7 +542,6 @@ module Optcarrot
       def clock_length_counter: () -> void
       def update_freq: () -> void
       def active?: () -> bool
-      @amp: u64
       @step: u32
       %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
@@ -543,6 +549,7 @@ module Optcarrot
     end
 
     class Noise < Oscillator
+      def reset: () -> void
       @shifter: Array[u32]
       %a{kikyo:static}
       NEXT_BITS_1: Array[u32]
@@ -560,6 +567,7 @@ module Optcarrot
     end
 
     class DMC
+      def reset: () -> void
       @apu: APU
       def poke_1: (u32, u32) -> void
       @cpu: CPU
@@ -592,6 +600,7 @@ module Optcarrot
     end
 
     class Mixer
+      def reset: () -> void
       @pulse_0: Pulse
       @pulse_1: Pulse
       @triangle: Triangle

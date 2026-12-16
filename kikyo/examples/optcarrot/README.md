@@ -83,7 +83,8 @@ format restrictions apply. The former Host profiling build has been retired.
 
 ## Tests and benchmarks
 
-The extension test compares frame outputs, RAM, clocks and PC with Ruby.
+The extension test compares the device registers immediately after reset
+and checks frame outputs, RAM, clocks and PC against Ruby.
 It checks two independent machines across GC compaction, reset, custom
 drivers, mapper fallback and disposal. A TracePoint checks each default
 headless step for Ruby method calls. Use `FRAMES=10` for a shorter run.
@@ -112,9 +113,9 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.40 |
-| CRuby extension | 2731.41 |
-| Standalone | 2738.06 |
+| Upstream Ruby | 48.79 |
+| CRuby extension | 2825.75 |
+| Standalone | 2837.33 |
 
 ## Translation boundary
 
@@ -186,6 +187,11 @@ The build also generates the initial state and includes a shared loader.
 
 - [NativeState](tools/native_state.rb) uses Kikyo's typed fields and the
   upstream reset graph to generate storage and pointer initialization.
+  After wiring devices, the loader calls the translated `Pad#initialize`
+  and APU channel and mixer resets. Channel resets call the translated
+  envelope and length counter resets. The build still obtains CPU and
+  PPU registers, audio timing settings and bus mappings from the reset
+  machine. It also captures the PPU cache layout at build time.
   Read-only tables are shared. RAM, caches, registers and output buffers are private
   to each machine.
 - [The cartridge loader](lib/cartridge.c) validates the image, loads the

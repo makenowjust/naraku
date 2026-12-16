@@ -284,6 +284,7 @@ class OptcarrotTest < Minitest::Test
     upstream.reset
     reference = []
     CoreProbe.open(ROM) do |probe|
+      probe.frame(upstream, reset: true) { |expected, actual| assert_equal expected, actual, 'device state after reset' }
       FRAMES.times do |i|
         upstream.step
         probe.frame(upstream) { |expected, actual| assert_equal expected, actual, "device state at frame #{i}" }
