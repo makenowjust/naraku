@@ -320,8 +320,10 @@ module EngineExecutionSettingsTest
   end
 
   def test_no_backtrack_linear_time
-    refute_predicate new_regexp('(?:a{0,45}){0,45}'.b, ENC), :linear_time?
-    assert_predicate new_regexp('(**no_backtrack)(?:a{0,45}){0,45}'.b, ENC), :linear_time?
+    ['(?:a{0,45}){0,45}', '(**no_backtrack)(?:a{0,45}){0,45}'].each do |source|
+      program = compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, max_linear_memo_keys_per_char: 512)
+      assert_equal source.start_with?('(**no_backtrack)'), program.linear_time?, source
+    end
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC), :linear_time?
   end
 
@@ -409,19 +411,24 @@ module EngineExecutionSettingsTest
   end
 
   def test_must_be_memoizable
-    ['(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)', "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
+    ['(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)'].each do |source|
       refute_predicate new_regexp(source.b, ENC), :linear_time?, source
       pattern = "(**must_be_memoizable)#{source}"
       error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC).program(ENC) }
       assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
-    [EXPONENTIAL, 'a', "\\A#{'(?:ab|cd)' * 512}e"].each do |source|
+    [EXPONENTIAL, 'a', "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
       %w[auto keep_all evict none].each do |strategy|
         regexp = new_regexp("(**must_be_memoizable)(**memo_table=#{strategy})#{source}".b, ENC)
         assert_predicate regexp, :linear_time?, source
       end
     end
+    source = "(**must_be_memoizable)\\A#{'(?:ab|cd)' * 513}e".b
+    error = assert_raises(Naraku::ParseError) do
+      compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 512)
+    end
+    assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code
   end
 
   def test_error_codes

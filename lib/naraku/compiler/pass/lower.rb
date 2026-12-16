@@ -48,8 +48,8 @@ module Naraku
 
       MAX_MEMO_KEYS = (1 << 32) - 1 #: u64
 
-      # 64 bytes of the memo table for each byte of the string.
-      DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 512 #: u64
+      # No limit, for compatibility: `linear_time?` of Onigmo depends only on the structure of the pattern.
+      DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = MAX_MEMO_KEYS #: u64
 
       NEWLINE = 0x0A #: u32
 
