@@ -113,7 +113,12 @@ VALUE cpu_run(VALUE self) {
   cpu.pads = box(rb_ivar_get(self, rb_intern("kikyo_pads")));
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
   cartridge_t* cart = cartridge(holder);
+  uint32_t oam[256];
+  oc_u32_array_t sprites = {oam, 256, 256};
   if (cart) {
+    if (host_regs_oam(cpu.screen->device) > 255) rb_raise(rb_eRangeError, "invalid OAM address");
+    read_bytes(oam, unbox(host_sp_ram(cpu.screen->device)), 256);
+    cpu.screen->sp_ram = &sprites;
     cpu.nrom = true;
     cpu.prg = &cart->program;
   }

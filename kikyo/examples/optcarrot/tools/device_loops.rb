@@ -17,6 +17,12 @@ class DeviceLoops
   INPUTS = %w[odd_frame need_nmi any_show sp_height sp_limit scroll_latch sp_base pattern_end
               bg_pattern_base a12_monitor sp_show sp_show_edge bg_show bg_show_edge].freeze
 
+  # CPU-side register state is shared with the renderer at synchronization points.
+  PORTS = %w[io_latch io_buffer scroll_toggle scroll_latch scroll_xfine scroll_addr_0_4 scroll_addr_5_14 name_io_addr
+             vram_addr_inc need_nmi sp_base bg_pattern_base bg_pattern_base_15 sp_height pattern_end
+             bg_show bg_show_edge sp_show sp_show_edge any_show coloring emphasis bg_enabled sp_enabled sp_active
+             regs_oam vblank vblanking sp_zero_hit sp_overflow hclk_target].freeze
+
   def initialize(host, signatures)
     @host = host
     @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
@@ -61,7 +67,10 @@ class DeviceLoops
             @fetch_map = Host.fetch_map(device)
             @ppu_sync = Host.ppu_sync(device)
             load_registers
+            @clk_total = Host.clk_total(device)
+            @screen.restore_ports if @nrom
       #{indent(translate(Optcarrot::CPU), 6)}
+            @screen.save_ports if @nrom
             save_registers
           end
         end
@@ -81,6 +90,19 @@ class DeviceLoops
     <<~RUBY
       module Optcarrot
         class PPU
+          #: () -> void
+          def restore_ports
+            device = @device
+      #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
+          end
+
+          #: () -> void
+          def save_ports
+            device = @device
+            publish_oam if @oam_dirty
+      #{indent(PORTS.map { |name| "Host.set_#{name}(device, @#{name})" }.join("\n"), 6)}
+          end
+
           def restore
             device = @device
       #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}

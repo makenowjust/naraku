@@ -58,7 +58,8 @@ class OptcarrotTest < Minitest::Test
 
   def snapshot(nes, trace)
     trace ? trace.enable { nes.step } : nes.step
-    registers = %w[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
+    registers = %w[@io_latch @io_buffer @scroll_latch @scroll_toggle @scroll_xfine @regs_oam @need_nmi @vblank @vblanking
+                   @sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
                    @bg_enabled @sp_enabled @sp_active @scroll_addr_0_4 @scroll_addr_5_14 @name_io_addr @io_addr @io_pattern @bg_pattern]
     [audio_state(nes.apu), cpu_state(nes.cpu), registers.map { nes.ppu.instance_variable_get(it) },
      nes.ppu.instance_variable_get(:@sp_buffer).dup, nes.ppu.instance_variable_get(:@sp_map).map(&:dup),

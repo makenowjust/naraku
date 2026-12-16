@@ -33,6 +33,10 @@ module Optcarrot
     @screen: PPU
     @pad: Pad
     @pads: Host::value_t
+    @clk_total: u64
+    def odd_clock?: () -> bool
+    def steal_clocks: (u32 clk) -> void
+    def sprite_dma: (u32 addr, Array[u32] sp_ram) -> void
     def update: () -> u32
     @device: Host::value_t
     attr_reader clk: u32
@@ -239,6 +243,30 @@ module Optcarrot
     RP2C02_HVINT: u32
     SCANLINE_VBLANK: u32
     @vram_addr_inc: u32
+    @io_latch: u32
+    @io_buffer: u32
+    @bg_pattern_base_15: u32
+    @scroll_toggle: bool
+    @coloring: u32
+    @emphasis: u32
+    def update: (u32 data_setup) -> void
+    %a{kikyo:replace}
+    def sync: (u32 elapsed) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local i u32}
+    def update_output_color: () -> void
+    def io_latch_mask: (u32 data) -> u32
+    def poke_2000: (u32, u32) -> void
+    def poke_2001: (u32, u32) -> void
+    @oam_dirty: bool
+    def poke_4014: (u32, u32) -> void
+    def peek_2004: (u32) -> u32
+    def peek_2002: (u32) -> u32
+    def poke_2003: (u32, u32) -> void
+    def poke_2006: (u32, u32) -> void
+    def peek_3000: (u32) -> u32
+    def peek_2xxx: (u32) -> u32
+    def poke_2xxx: (u32, u32) -> void
     def active?: () -> bool
     def update_vram_addr: () -> void
     %a{kikyo:replace}

@@ -3,6 +3,25 @@
 # Adapted from Optcarrot::PPU (see ../../LICENSE.md).
 module Optcarrot
   class PPU
+    def sync(elapsed)
+      return unless @hclk_target < elapsed
+
+      @hclk_target = (elapsed / RP2C02_CC) - @vclk
+      save_ports
+      @cpu.save_registers
+      Host.draw(@device)
+      @cpu.load_registers
+      restore_ports
+    end
+
+    def update_output_color
+      i = 0
+      while i < 32
+        set_color(i, Host.byte(Host.palette_ram(@device), i))
+        i += 1
+      end
+    end
+
     def update_scroll_address_line
       @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
     end

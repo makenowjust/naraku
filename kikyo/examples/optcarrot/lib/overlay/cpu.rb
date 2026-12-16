@@ -42,11 +42,11 @@ module Optcarrot
       elsif @nrom && addr < 0x4014
         @apu.write_audio(addr - 0x4000, value)
       elsif @nrom && addr == 0x4014
-        copy_sprites(value)
+        @screen.transfer_sprites(value)
       elsif @nrom && addr == 0x4015
         @apu.enable_channels(value)
       elsif @nrom && addr == 0x4017
-        @apu.write_sequence(value, (Host.clk_total(@device) + @clk) % CLK_2 != 0)
+        @apu.write_sequence(value, odd_clock?)
       elsif @nrom && addr == 0x4016
         @pad.write(Host.at(@pads, 0), value)
         @pad.write(Host.at(@pads, 1), value)
