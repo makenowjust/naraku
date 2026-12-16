@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Optcarrot sprite evaluation (see ../LICENSE.md). The native phase number
+# Optcarrot sprite evaluation (see ../../LICENSE.md). The native phase number
 # represents phase one explicitly. The map packs palette and priority into a single integer.
 module Optcarrot
   class PPU

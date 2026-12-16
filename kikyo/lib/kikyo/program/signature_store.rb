@@ -16,14 +16,14 @@ module Kikyo
         @members = Hash.new { |h, k| h[k] = [] }
         @namespaces = {}
         @unused = {}.compare_by_identity
-        @replacements = {}
+        @replacement_methods = {}
         @locals = {}
         project.signatures.each do |path|
           parse(FileRef.new(path), sources.fetch(path) { File.read(path) })
         end
-        project.replacements.each do |path|
+        project.overlays.each do |path|
           file = SourceFile.new(path, sources.fetch(path) { File.read(path) })
-          index_bodies(file, [], file.prism.value.statements)
+          index_overlay(file, [], file.prism.value.statements)
         end
       end
 
@@ -31,9 +31,9 @@ module Kikyo
         if (entry = @unused.each_key.first)
           raise Error.new(entry.file.path, entry.line, "no Ruby definition for #{entry.decl.name}")
         end
-        return if @replacements.empty?
+        return if @replacement_methods.empty?
 
-        file, node = @replacements.values.first
+        file, node = @replacement_methods.values.first
         raise Error.at(file.path, node, "unused replacement for #{node.name}")
       end
 
@@ -57,7 +57,7 @@ module Kikyo
           raise Error.at(file.path, node, '@kikyo skip must appear alone') if flags.key?('skip') && flags.size > 1
 
           if flags.key?('replace')
-            replacement = @replacements.delete(key) or raise Error.at(file.path, node, "missing replacement for #{node.name}")
+            replacement = @replacement_methods.delete(key) or raise Error.at(file.path, node, "missing replacement for #{node.name}")
             file, node = replacement
           end
         end
@@ -238,16 +238,16 @@ module Kikyo
         end
       end
 
-      def index_bodies(file, names, statements)
+      def index_overlay(file, names, statements)
         statements&.body&.each do |node|
           case node
           when Prism::ModuleNode, Prism::ClassNode
-            index_bodies(file, [*names, node.constant_path.slice], node.body)
+            index_overlay(file, [*names, node.constant_path.slice], node.body)
           when Prism::DefNode
             key = [names.join('::'), node.receiver ? :singleton : :instance, node.name]
-            raise Error.at(file.path, node, "duplicate replacement for #{node.name}") if @replacements.key?(key)
+            raise Error.at(file.path, node, "duplicate replacement for #{node.name}") if @replacement_methods.key?(key)
 
-            @replacements[key] = [file, node]
+            @replacement_methods[key] = [file, node]
           else raise Error.at(file.path, node, 'expected a replacement method, class or module')
           end
         end

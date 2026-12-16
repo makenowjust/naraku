@@ -37,7 +37,7 @@ Use a separate RBS file to compile Ruby files without editing them.
 
 ```ruby
 project = Kikyo::Project.new(prefix: 'demo', signatures: Dir['sig/**/*.rbs'],
-                             replacements: Dir['replacements/**/*.rb'], only_signatures: true)
+                             overlays: Dir['lib/overlay/**/*.rb'], only_signatures: true)
 translation = project.compile(['lib/counter.rb'])
 ```
 
@@ -58,11 +58,11 @@ class Counter
 end
 ```
 
-The replacement file can contain `class Counter; def reset; @count = 0; end; end`.
+An overlay file can contain `class Counter; def reset; @count = 0; end; end`.
 Kikyo matches the original and replacement by namespace, method kind and name.
-The signature describes the replacement parameters. The replacement is parsed
-without executing it. Emit C using the original path. Diagnostics for the body
-refer to the replacement file. Missing and unused replacements are errors.
+The signature describes the replacement parameters. Kikyo parses overlays
+without executing them. Emit C using the original path. Diagnostics for the body
+refer to the overlay file. Missing and unused replacements are errors.
 
 By default, inline annotations and external declarations can coexist. Supply
 each type once. With `only_signatures: true`, Kikyo visits the namespaces

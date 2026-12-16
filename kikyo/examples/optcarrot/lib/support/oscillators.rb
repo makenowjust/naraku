@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# APU frame sequencer, adapted from Optcarrot (see ../LICENSE.md).
+# APU frame sequencer, adapted from Optcarrot (see ../../LICENSE.md).
 # Channel numbers follow the register blocks $4000, $4004, $4008 and $400c.
 module Optcarrot
   class APU

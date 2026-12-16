@@ -87,10 +87,10 @@ and clock reads affect short calls.
 
 [build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb`, `apu.rb` and `pad.rb`
 directly to Kikyo. Only [the loader](lib/optcarrot_kikyo.rb) is required at
-runtime from this example. [support/](support/) adds methods used by generated
-C, while [replacements/](replacements/) overrides specific upstream bodies.
+runtime from this example. [lib/support/](lib/support/) adds methods used by generated
+C, while [lib/overlay/](lib/overlay/) overrides specific upstream bodies.
 Both directories are build inputs. Write method and local types inline in
-`support/`. Keep shared fields, upstream signatures and replacement directives
+`lib/support/`. Keep shared fields, upstream signatures and replacement directives
 in [sig/optcarrot.rbs](sig/optcarrot.rbs). The build applies `only_signatures`
 to the upstream paths so the checkout stays unchanged. It loads upstream Ruby to run its code
 builders. Kikyo parses the helpers and replacement bodies without loading
@@ -103,7 +103,7 @@ The C extension prepares temporary device structs for the calls. The
 `Device` helper forwards reset, boot and battery loading to Ruby.
 
 Methods marked `%a{kikyo:replace}` use separate Ruby bodies.
-[replacements/nes.rb](replacements/nes.rb) supplies the constructor, frame
+[lib/overlay/nes.rb](lib/overlay/nes.rb) supplies the constructor, frame
 step and run loop. The extension attaches the methods through a prepended
 module, uses `rb_ensure` for disposal and delegates StackProf runs to the
 original driver.
@@ -120,7 +120,7 @@ Kikyo compiles interrupt scheduling, branch instructions, register transfers,
 logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
-[replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, RAM
+[lib/overlay/cpu.rb](lib/overlay/cpu.rb) covers memory dispatch, RAM
 mirroring, ordered two-byte reads and the remaining special instructions.
 The CPU uses a native 2 KiB working RAM and copies sprite data directly from
 it or through the emulated bus according to the DMA timing. Controller reads
@@ -129,17 +129,17 @@ use the upstream `Pad#poll_state` and a compiled serial shift register.
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use
-the current mapping at each PPU run. [support/ports.rb](support/ports.rb) implements
+the current mapping at each PPU run. [lib/support/ports.rb](lib/support/ports.rb) implements
 NROM video registers, scroll and palette updates. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
 The clock state
 machine replaces the need to suspend a Fiber.
 Sprite evaluation uses native registers during
-the PPU clock loop. [replacements/sprites.rb](replacements/sprites.rb) adapts
+the PPU clock loop. [lib/overlay/sprites.rb](lib/overlay/sprites.rb) adapts
 the phase dispatch and packs priority, sprite-zero and colour into each
 sprite map entry. Kikyo translates phases 1–3 and 5–9 directly from upstream. The scroll counters, display flags and address
-calculations use the original PPU methods. [replacements/background.rb](replacements/background.rb)
+calculations use the original PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
 and palette indices. Each run reads the current four mapped name tables.
@@ -150,13 +150,13 @@ Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
 native loops, and the generated loops omit debug tracing.
 
-[replacements/apu.rb](replacements/apu.rb) translates the sample loop, buffer flush, vertical
+[lib/overlay/apu.rb](lib/overlay/apu.rb) translates the sample loop, buffer flush, vertical
 synchronization and mixer, including its DC filter. Kikyo translates the original DMC sample
-method and [the pulse, triangle and noise implementations](replacements/channels.rb).
+method and [the pulse, triangle and noise implementations](lib/overlay/channels.rb).
 The mixer reads the oscillator state before a batch of samples and synchronizes
-it at frame counter events. [support/channels.rb](support/channels.rb) handles this
-transfer and DMC DMA. [support/oscillators.rb](support/oscillators.rb) handles the
-frame sequencer. [support/audio_ports.rb](support/audio_ports.rb) implements channel
+it at frame counter events. [lib/support/channels.rb](lib/support/channels.rb) handles this
+transfer and DMC DMA. [lib/support/oscillators.rb](lib/support/oscillators.rb) handles the
+frame sequencer. [lib/support/audio_ports.rb](lib/support/audio_ports.rb) implements channel
 control, frequency changes and frame interrupts.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.

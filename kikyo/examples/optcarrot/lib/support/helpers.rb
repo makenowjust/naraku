@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Helpers for the translated devices (see ../LICENSE.md).
+# Helpers for the translated devices (see ../../LICENSE.md).
 module Optcarrot
   # @kikyo c_header: host.h, c_prefix: host
   module Host

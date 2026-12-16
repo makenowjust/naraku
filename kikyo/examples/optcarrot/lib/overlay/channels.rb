@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Optcarrot oscillator sampling (see ../LICENSE.md). Keep timers nonnegative
+# Optcarrot oscillator sampling (see ../../LICENSE.md). Keep timers nonnegative
 # by consuming the interval remaining in a sample after each transition.
 module Optcarrot
   class APU

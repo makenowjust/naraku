@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Optcarrot::PPU (see ../LICENSE.md).
+# Adapted from Optcarrot::PPU (see ../../LICENSE.md).
 module Optcarrot
   class PPU
     def update_scroll_address_line

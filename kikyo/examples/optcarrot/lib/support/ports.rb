@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# NROM register access, adapted from Optcarrot::PPU (see ../LICENSE.md).
+# NROM register access, adapted from Optcarrot::PPU (see ../../LICENSE.md).
 module Optcarrot
   class PPU
     #: (u32 setup) -> void

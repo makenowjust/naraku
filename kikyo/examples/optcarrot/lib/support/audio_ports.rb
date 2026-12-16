@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Memory-mapped APU registers, adapted from Optcarrot (see ../LICENSE.md).
+# Memory-mapped APU registers, adapted from Optcarrot (see ../../LICENSE.md).
 module Optcarrot
   class APU
     #: (u32 target) -> void

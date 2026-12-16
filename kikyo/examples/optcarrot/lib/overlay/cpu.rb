@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# CPU compatibility methods derived from Optcarrot (see ../LICENSE.md).
+# CPU compatibility methods derived from Optcarrot (see ../../LICENSE.md).
 module Optcarrot
   class CPU
     # DMC addresses are always in the cartridge window, never device I/O.

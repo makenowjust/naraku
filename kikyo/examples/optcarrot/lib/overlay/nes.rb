@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Optcarrot::NES (see ../LICENSE.md). Host values live in Ruby ivars.
+# Adapted from Optcarrot::NES (see ../../LICENSE.md). Host values live in Ruby ivars.
 module Optcarrot
   class NES
     def initialize(options)

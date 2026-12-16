@@ -5,9 +5,9 @@ require_relative '../lib/kikyo'
 
 class ExternalSignaturesTest < Minitest::Test
   def compile(rb, sig, replacement: nil, only: false)
-    sources = { 'input.rb' => rb, 'input.rbs' => sig, 'compat.rb' => replacement }
+    sources = { 'input.rb' => rb, 'input.rbs' => sig, 'overlay.rb' => replacement }
     project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: only,
-                                 replacements: replacement ? ['compat.rb'] : [])
+                                 overlays: replacement ? ['overlay.rb'] : [])
     project.compile(['input.rb'], sources:)
   end
 
@@ -75,7 +75,7 @@ class ExternalSignaturesTest < Minitest::Test
     translation = compile(rb, sig, replacement:, only: true)
     source = translation.source('input.rb', header: 't.h', line_directives: true)
     assert_includes source, 'return 7;'
-    assert_includes source, 'compat.rb'
+    assert_includes source, 'overlay.rb'
     assert_match(/missing replacement/, assert_raises(Kikyo::Error) { compile(rb, sig, only: true) }.message)
     assert_match(/unused replacement/, assert_raises(Kikyo::Error) { compile(rb, '', replacement:, only: true) }.message)
   end

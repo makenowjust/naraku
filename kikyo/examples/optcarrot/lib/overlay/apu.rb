@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Optcarrot::APU and its Mixer (see ../LICENSE.md).
+# Adapted from Optcarrot::APU and its Mixer (see ../../LICENSE.md).
 module Optcarrot
   class APU
     class Mixer
