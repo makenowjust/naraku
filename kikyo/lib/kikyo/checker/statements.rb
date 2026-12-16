@@ -190,9 +190,7 @@ module Kikyo
         host = host_call(target, node)
         return IR::Perform.new(host, node) if host
 
-        # The standard runtime retains old allocations until arena release.
-        # Keep capacity here instead of discarding the only reusable buffer.
-        if @program.project.runtime.standard? && target.type.is_a?(Types::Array)
+        if target.type.is_a?(Types::Array) && @program.project.runtime.array_clear == :retain
           return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node)
         end
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)

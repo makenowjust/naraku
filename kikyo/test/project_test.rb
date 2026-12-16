@@ -746,6 +746,76 @@ class KikyoProjectTest < Minitest::Test
     Dir.mktmpdir { |dir| execute(dir, translation, 'return foo_identity(5) == 5 ? 0 : 1;') }
   end
 
+  def test_array_clear_policy_is_independent_of_runtime
+    source = <<~RUBY
+      module Demo
+        #: () -> usize
+        def self.reset
+          values = [1] #: Array[u32]
+          values.clear
+          values.size
+        end
+      end
+    RUBY
+    %i[retain release].each do |policy|
+      embedded = Kikyo::Runtime.standard(prefix: 'demo', array_clear: policy)
+      external = Kikyo::Runtime.external(prefix: 'demo', header: 'host.h', array_clear: policy)
+      bodies = [embedded, external].map do |runtime|
+        project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', runtime:)
+        build = compile(project, source)
+        build.verify! if runtime.equal?(embedded)
+        build.source('demo.rb', header: 'demo.h')
+      end
+      assert_equal bodies.first, bodies.last
+      assert_includes bodies.first, policy == :retain ? 'values->len = 0;' : 'demo_u32_array_clear(ctx, values);'
+    end
+    assert_raises(ArgumentError) { Kikyo::Runtime.standard(prefix: 'demo', array_clear: :unknown) }
+  end
+
+  def test_custom_allocator_with_embedded_context
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'allocator.h.in')
+      File.write(path, <<~C)
+        typedef size_t @a@_mark_t;
+        typedef struct { size_t used; @a@_alignment_t slots[4]; } @a@_t;
+        static inline size_t @a@_mark(@a@_t *a) { return a->used; }
+        static inline void @a@_release(@a@_t *a, size_t mark) { a->used = mark; }
+        static inline void *@a@_alloc(@a@_t *a, size_t n) {
+          return n <= sizeof(a->slots[0]) && a->used < 4 ? &a->slots[a->used++] : NULL;
+        }
+        static inline void *@a@_grow(@a@_t *a, void *items, size_t old, size_t n) {
+          void *p = @a@_alloc(a, n);
+          if (p && old) memcpy(p, items, old);
+          return p;
+        }
+      C
+      runtime = Kikyo::Runtime.standard(prefix: 'pool', allocator: path)
+      project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', runtime:)
+      build = compile(project, <<~RUBY)
+        module Demo
+          #: (Array[u32] values) -> void
+          def self.add(values)
+            values << 7
+          end
+        end
+      RUBY
+      execute(dir, build, <<~C)
+        pool_context_t ctx = {0};
+        pool_arena_t *a = &ctx.arenas[0];
+        demo_u32_array_t values = {0};
+        demo_add(&ctx, a, &values);
+        if (a->used != 1 || values.items[0] != 7) return 1;
+        pool_context_frame_t frame;
+        pool_context_enter(&ctx, &frame, a);
+        pool_context_alloc(&ctx, a, 1);
+        pool_context_leave(&ctx, &frame);
+        if (a->used != 1) return 2;
+        pool_context_free(&ctx);
+        return a->used != 0;
+      C
+    end
+  end
+
   def test_external_runtime
     Dir.mktmpdir do |dir|
       rt = Kikyo::Runtime.external(prefix: 'lib', context: 'pool', header: 'runtime.h')

@@ -19,7 +19,7 @@ module CompilerTranslation
     located_error: %w[PatternError]
   )
   COMPILER_RUNTIME = Kikyo::Runtime.external(
-    prefix: 'ink', context: 'compiler', parameter: 'compiler',
+    prefix: 'ink', context: 'compiler', parameter: 'compiler', array_clear: :release,
     header: 'naraku/internal/compiler_runtime/runtime.h', assertions_header: 'naraku/internal/assertions.h',
     sort_header: 'naraku/internal/compiler_runtime/sort.h',
     errors: Kikyo::Runtime::Errors.new(type: 'nk_error_t', success: 'NK_SUCCESS', memory: 'NK_ERR_MEMORY_ALLOCATION_FAILED',

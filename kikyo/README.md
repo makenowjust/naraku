@@ -491,6 +491,34 @@ once all results are unused. Wrap calls that can fail in `demo_context_run`.
 An uncaught error outside a run aborts the process. The standard runtime retains
 old buffers until arena release and uses insertion sort for sorting.
 
+To replace just the allocator, pass a C template to the standard runtime.
+Kikyo embeds it in the generated header along with the context, exception
+handling, collection helpers and arena boundary operations.
+
+```ruby
+runtime = Kikyo::Runtime.standard(prefix: 'demo', allocator: 'allocator.h.in',
+                                  array_clear: :retain)
+project = Kikyo::Project.new(prefix: 'demo', runtime:)
+```
+
+Use [the default allocator](runtime/allocator.h.in) as the interface.
+The template expands `@a@` to the arena prefix (here `demo_arena`).
+Define `@a@_t` and `@a@_mark_t` so that zero initialization means an
+empty arena and its initial mark. Provide `@a@_mark`, `@a@_release`,
+`@a@_alloc` and `@a@_grow`. Sizes are in bytes. The allocator returns
+storage aligned for `@a@_alignment_t` or NULL on failure. Growth must
+preserve the previous bytes and leave the old buffer valid on failure.
+Kikyo checks size arithmetic and turns allocation failures into runtime errors.
+[Optcarrot](examples/optcarrot/lib/allocator.h.in) uses this interface to
+share chunks among small objects.
+
+The `array_clear:` option controls standalone `Array#clear` statements.
+`:retain` resets the length and keeps capacity. `:release` checks ownership
+and returns storage through the runtime's collection helpers. The defaults
+are `:retain` for `Runtime.standard` and `:release` for `Runtime.external`.
+Both accept an explicit policy. A call used as an expression returns the
+array with its capacity retained.
+
 To supply an external runtime, pass it to the project along with its include directories.
 
 ```ruby
@@ -502,6 +530,9 @@ The runtime supplies `lib_pool_t`, `lib_arena_t` and operations such as `lib_poo
 When translated code crosses an arena boundary, the caller invokes
 `lib_pool_begin_arena_boundary` before the call, `lib_pool_prepare_arena_boundary_copy`
 before copying the result and `lib_pool_end_arena_boundary` after the copy.
+External runtimes that implement the generated C extension constructor's
+zero-initialized context, run and disposal interface can opt into
+`managed_context: true`. Otherwise provide a loader for fallible constructors.
 See the template for signatures, with `@c@` standing for `lib_pool` and `@a@` for `lib_arena`.
 `translation.verify!` uses Clang to check the declarations used by the generated C.
 It does not link or run the program.

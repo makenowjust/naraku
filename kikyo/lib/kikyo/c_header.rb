@@ -54,7 +54,7 @@ module Kikyo
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
-      runtime.write(out) if runtime.standard? && needs_runtime?
+      runtime.write(out) if needs_runtime?
       constants = Constants.new(@program)
       constants.write(out)
       exception_codes(out)

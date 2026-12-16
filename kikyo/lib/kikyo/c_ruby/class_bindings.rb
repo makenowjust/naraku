@@ -33,7 +33,7 @@ module Kikyo
 
         @root = owner.c_struct
         @scoped = !@storage[:load] && (@init.fallible || @init.throws)
-        if @scoped && (!runtime.standard? || !@storage.except(:handle).empty?)
+        if @scoped && (!runtime.managed_context || !@storage.except(:handle).empty?)
           fail_at(@init,
                   'a custom runtime or storage needs a loader for fallible constructors')
         end

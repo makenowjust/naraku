@@ -6,15 +6,9 @@
 
 #define @EXCEPTIONS@ 150
 
-// Each allocation belongs to one arena until the arena is released to a mark.
-typedef union @a@_block {
-  union @a@_block* prev;
-  long double alignment;
-  uint64_t integer;
-} @a@_block_t;
+typedef union { long double alignment; uint64_t integer; void* pointer; } @a@_alignment_t;
 
-typedef @a@_block_t* @a@_mark_t;
-typedef struct { @a@_mark_t head; } @a@_t;
+@allocator@
 
 typedef struct @c@_frame {
   @a@_t* arena;
@@ -38,20 +32,10 @@ typedef struct {
   int error;
 } @c@_t;
 
-static inline @a@_mark_t @a@_mark(@a@_t* arena) { return arena->head; }
-
-static inline void @a@_release(@a@_t* arena, @a@_mark_t mark) {
-  while (arena->head != mark) {
-    @a@_block_t* block = arena->head;
-    arena->head = block->prev;
-    free(block);
-  }
-}
-
 static inline void @c@_free(@c@_t* ctx) {
   for (size_t i = 0; i < 2; i++) {
-    @a@_release(&ctx->arenas[i], NULL);
-    @a@_release(&ctx->saved[i], NULL);
+    @a@_release(&ctx->arenas[i], (@a@_mark_t){0});
+    @a@_release(&ctx->saved[i], (@a@_mark_t){0});
   }
   *ctx = (@c@_t){0};
 }
@@ -61,7 +45,7 @@ static inline @a@_t* @c@_scratch(@c@_t* ctx, const @a@_t* arena) {
 }
 
 static inline void @c@_enter(@c@_t* ctx, @c@_frame_t* frame, @a@_t* arena) {
-  *frame = (@c@_frame_t){arena, arena->head, ctx->frame};
+  *frame = (@c@_frame_t){arena, @a@_mark(arena), ctx->frame};
   ctx->frame = frame;
 }
 
@@ -98,12 +82,9 @@ static inline void @c@_throw(@c@_t* ctx, int code) {
 }
 
 static inline void* @c@_alloc(@c@_t* ctx, @a@_t* arena, size_t size) {
-  if (size > SIZE_MAX - sizeof(@a@_block_t)) @c@_throw(ctx, 1);
-  @a@_block_t* block = malloc(sizeof(*block) + size);
-  if (!block) @c@_throw(ctx, 1);
-  block->prev = arena->head;
-  arena->head = block;
-  return block + 1;
+  void* result = @a@_alloc(arena, size);
+  if (!result) @c@_throw(ctx, 1);
+  return result;
 }
 
 static inline void* @c@_alloc_items(@c@_t* ctx, @a@_t* arena, size_t* cap, size_t len, size_t size) {
@@ -116,7 +97,7 @@ static inline void* @c@_alloc_items(@c@_t* ctx, @a@_t* arena, size_t* cap, size_
 static inline void* @c@_alloc_with_items(
   @c@_t* ctx, @a@_t* arena, size_t size, size_t len, size_t item_size, void** items
 ) {
-  size_t align = sizeof(@a@_block_t);
+  size_t align = sizeof(@a@_alignment_t);
   if (size > SIZE_MAX - align) @c@_throw(ctx, 1);
   size_t offset = (size + align - 1) / align * align;
   if (len > (SIZE_MAX - offset) / item_size) @c@_throw(ctx, 1);
@@ -135,9 +116,10 @@ static inline void @c@_grow(@c@_t* ctx, @a@_t* arena, void** items, size_t* cap,
     if (n > SIZE_MAX / 2) @c@_throw(ctx, 1);
     n *= 2;
   }
-  size_t old = *cap;
-  void* result = @c@_alloc_items(ctx, arena, cap, n, size);
-  if (old) memcpy(result, *items, old * size);
+  if (n > SIZE_MAX / size) @c@_throw(ctx, 1);
+  void* result = @a@_grow(arena, *items, *cap * size, n * size);
+  if (!result) @c@_throw(ctx, 1);
+  *cap = n;
   *items = result;
 }
 
@@ -184,7 +166,7 @@ static inline bool @c@_slots_reserve(@c@_t* ctx, @a@_t* arena, @c@_slots_t* slot
 static inline void @c@_begin_arena_boundary(@c@_t* ctx) {
   for (size_t i = 0; i < 2; i++) {
     ctx->saved[i] = ctx->arenas[i];
-    ctx->arenas[i].head = NULL;
+    ctx->arenas[i] = (@a@_t){0};
   }
 }
 
@@ -198,7 +180,7 @@ static inline void @c@_prepare_arena_boundary_copy(@c@_t* ctx) {
 
 static inline void @c@_end_arena_boundary(@c@_t* ctx) {
   ctx->copies = NULL;
-  for (size_t i = 0; i < 2; i++) @a@_release(&ctx->saved[i], NULL);
+  for (size_t i = 0; i < 2; i++) @a@_release(&ctx->saved[i], (@a@_mark_t){0});
 }
 
 static inline void* @c@_dup(@c@_t* ctx, @a@_t* arena, const void* source, size_t size) {
