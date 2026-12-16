@@ -1,12 +1,12 @@
 /**
- * @file naraku/internal/compiler/runtime.h
+ * @file naraku/internal/compiler_runtime/runtime.h
  *
  * The runtime of the parts of the compiler translated to C from the Ruby of
  * lib/naraku/compiler.
  */
 
-#ifndef NARAKU_INTERNAL_COMPILER_RUNTIME_H
-#define NARAKU_INTERNAL_COMPILER_RUNTIME_H
+#ifndef NARAKU_INTERNAL_COMPILER_RUNTIME_RUNTIME_H
+#define NARAKU_INTERNAL_COMPILER_RUNTIME_RUNTIME_H
 
 #include <naraku/encoding.h>
 #include <naraku/error.h>
@@ -279,4 +279,4 @@ static inline uint32_t ink_insn_code(ink_opcode_t op) {
 size_t
 ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table);
 
-#endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H
+#endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_RUNTIME_H

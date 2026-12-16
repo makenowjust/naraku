@@ -15,6 +15,7 @@ require_relative 'naraku/parse'
 require_relative 'naraku/program'
 
 require_relative 'naraku/compiler/runtime'
+require_relative 'naraku/compiler/intrinsics'
 require_relative 'naraku/compiler/code_ranges'
 require_relative 'naraku/compiler/names'
 require_relative 'naraku/compiler/case_folds'

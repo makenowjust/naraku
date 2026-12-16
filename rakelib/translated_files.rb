@@ -4,13 +4,11 @@
 module CompilerTranslation
   DIR = 'lib/naraku/compiler'
 
-  # Kikyo reads it with the others but writes no C of it, as it only names the C of its methods and modules
-  # (`@kikyo c: NAME`, `@kikyo c_header: PATH, c_prefix: PREFIX`).
-  RUNTIME = 'lib/naraku/compiler/runtime.rb'
+  # These files declare C modules and intrinsic functions without emitting C sources.
+  DECLARATIONS = %w[lib/naraku/compiler/runtime.rb lib/naraku/compiler/intrinsics.rb].freeze
 
   # Each file comes after those whose classes it has in its instance variables.
-  FILES = %W[
-    #{RUNTIME}
+  SOURCES = %w[
     lib/naraku/compiler/code_ranges.rb
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
@@ -38,6 +36,8 @@ module CompilerTranslation
     lib/naraku/compiler/pipeline.rb
   ].freeze
 
+  FILES = (DECLARATIONS + SOURCES).freeze
+
   HEADER = 'include/naraku/internal/compiler/generated.h'
 
   # The one source of the compiler in C that the build compiles: it includes
@@ -46,5 +46,5 @@ module CompilerTranslation
 
   def self.source(path) = "src/compiler/generated/#{path.delete_prefix("#{DIR}/").delete_suffix('.rb')}.c"
 
-  PARTS = [*(FILES - [RUNTIME]).map { source(it) }, 'src/compiler/runtime.c'].sort.freeze
+  PARTS = [*SOURCES.map { source(it) }, 'src/compiler/runtime.c'].sort.freeze
 end

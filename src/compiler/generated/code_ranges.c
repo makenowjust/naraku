@@ -20,7 +20,7 @@ ink_code_ranges_normalize_block(const nk_range_t* left, const nk_range_t* right,
 #define INK_SORT_ITEM nk_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_normalize_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* ranges) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -178,7 +178,7 @@ ink_code_ranges_disjoint_union_block(const nk_range_t* left, const nk_range_t* r
 #define INK_SORT_ITEM nk_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_disjoint_union_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_range_array_t*
 ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets) {
@@ -235,7 +235,7 @@ static inline int ink_code_ranges_disjoint_block(const nk_range_t* left, const n
 #define INK_SORT_ITEM nk_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_disjoint_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);

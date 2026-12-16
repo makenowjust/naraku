@@ -5,7 +5,7 @@
 #define NARAKU_INTERNAL_COMPILER_GENERATED_H
 
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/compiler/runtime.h>
+#include <naraku/internal/compiler_runtime/runtime.h>
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -8,7 +8,7 @@ module TestSources
     module C
     end
 
-    # @kikyo c_header: naraku/internal/compiler/runtime.h, c_prefix: ink
+    # @kikyo c_header: naraku/internal/compiler_runtime/runtime.h, c_prefix: ink
     module Internal
     end
   RUBY

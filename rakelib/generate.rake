@@ -148,7 +148,7 @@ module GeneratedRules
       CompilerTranslation::HEADER => {
         generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'
       },
-      **(translated - [CompilerTranslation::RUNTIME]).to_h do |path|
+      **CompilerTranslation::SOURCES.to_h do |path|
         [CompilerTranslation.source(path),
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
            inputs: [*kikyo, *translated], group: 'compiler', gitattributes: compiler_line }]

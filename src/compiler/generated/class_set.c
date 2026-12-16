@@ -185,7 +185,7 @@ static inline int ink_class_set_evaluate_block(
 #define INK_SORT_ITEM size_t
 #define INK_SORT_CONTEXT const ink_class_set_evaluate_block_context_t*
 #define INK_SORT_COMPARE ink_class_set_evaluate_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 /**
  * Under `i`, a sequence whose case folding is that of a character of the
@@ -286,7 +286,7 @@ static inline int ink_class_set_mark_members_block(const size_t* left, const siz
 #define INK_SORT_ITEM size_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_class_set_mark_members_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 /**
  * Gives the nodes marked as having the sequence of the key `k`: the items

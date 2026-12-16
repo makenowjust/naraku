@@ -24,9 +24,7 @@ module Kikyo
         return quantified(items(node.receiver), name, node) if QUANTIFIERS.key?(name) && node.receiver.is_a?(Prism::ArrayNode)
         return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
         return bits_count(node) if name == :count && binary_digits?(node.receiver)
-
-        api = c_api_of(node.receiver)
-        return c_api_call(api, node, expected:) if api
+        return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
         return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
         if name == :freeze

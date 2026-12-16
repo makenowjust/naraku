@@ -9,7 +9,7 @@ class ApiInRubyTest < Minitest::Test
 
   IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Compiler::Runtime|Internal)(::|\z)/) }.map(&:freeze)
 
-  REOPENED = [Naraku::C::Error, Naraku::Compiler::Runtime].freeze
+  REOPENED = [Naraku::C::Error].freeze
 
   def in_lib?(location) = location&.first.to_s.start_with?("#{LIB}/")
 

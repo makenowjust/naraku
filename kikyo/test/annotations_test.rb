@@ -7,8 +7,8 @@ require_relative 'c_modules'
 class AnnotationsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
-  RUNTIME = <<~RUBY
-    module Runtime
+  INTRINSICS = <<~RUBY
+    module Intrinsics
       # @kikyo c: ink_{T}_array_new_capacity
       #: [T] (usize capacity) -> Array[T]
       def self.array_with_capacity(capacity) = []
@@ -76,32 +76,16 @@ class AnnotationsTest < Minitest::Test
     assert_includes c, "  return ink_charset_unicode_case_context_classes(code);\n"
   end
 
-  def test_explicit_and_inferred_calls_in_a_header_module
-    _, c = translate(<<~RUBY)
-      # @kikyo c_header: naraku/internal/compiler/runtime.h, c_prefix: ink
-      module Helpers
-        # @kikyo c: ink_{T}_array_new_capacity
-        #: [T] (usize capacity) -> Array[T]
-        def self.reserve(capacity) = []
-      end
-
-      #: () -> Array[u32]
-      def codes = Helpers.reserve(Helpers.insn_count)
-    RUBY
-    assert_includes c, 'ink_u32_array_new_capacity('
-    assert_includes c, 'ink_insn_count()'
-  end
-
   def test_type_variables_replaced_in_the_names_of_the_functions_that_kikyo_writes
     header, c = translate(<<~RUBY)
       #: (usize n) -> Array[u32]
-      def codes(n) = Runtime.array_with_capacity(n)
+      def codes(n) = Intrinsics.array_with_capacity(n)
 
       #: (usize n) -> Array[Array[u32]]
-      def lists(n) = Runtime.array_with_capacity(n)
+      def lists(n) = Intrinsics.array_with_capacity(n)
 
       #: (usize n) -> Array[code_range]
-      def ranges(n) = Runtime.array_with_capacity(n)
+      def ranges(n) = Intrinsics.array_with_capacity(n)
     RUBY
     assert_includes c, "  return ink_u32_array_new_capacity(compiler, arena, n);\n"
     assert_includes c, "  return ink_u32_array_array_new_capacity(compiler, arena, n);\n"
@@ -140,8 +124,8 @@ class AnnotationsTest < Minitest::Test
 
   def test_errors_of_the_annotations_and_of_calls
     {
-      "#: (u32 n) -> String\ndef f(n) = Runtime.dump(n)\n" => [2, 'Naraku::Compiler::Runtime.dump is Ruby only (@kikyo skip)'],
-      "#: () -> u32\ndef f = Runtime::MAX\n" => [2, 'Runtime::MAX is Ruby only (@kikyo skip)'],
+      "#: (u32 n) -> String\ndef f(n) = Intrinsics.dump(n)\n" => [2, 'Naraku::Compiler::Intrinsics.dump is Ruby only (@kikyo skip)'],
+      "#: () -> u32\ndef f = Intrinsics::MAX\n" => [2, 'Intrinsics::MAX is Ruby only (@kikyo skip)'],
       "#: () -> void\ndef f\n  Dumper.new\nend\n" => [3, 'Naraku::Compiler::Dumper is Ruby only (@kikyo skip)'],
       "#: (Dumper d) -> void\ndef f(d) = nil\n" => [2, 'Dumper is Ruby only (@kikyo skip)'],
       "#: (u32 n) -> String\ndef f(n) = Holder.new(n).dump\n" => [2, 'Naraku::Compiler::Holder#dump is Ruby only (@kikyo skip)'],
@@ -150,15 +134,15 @@ class AnnotationsTest < Minitest::Test
       "# @kikyo\ndef g = 0\n" => [1, 'missing @kikyo directive'],
       "# @kikyo stage\nVALUE = 1 #: u32\n" => [1, 'invalid @kikyo directive: stage'],
       "# @kikyo skip\ndef g = 0\n\n#: () -> u32\ndef f = g\n" => [5, 'g is Ruby only (@kikyo skip)'],
-      "#: () -> void\ndef f\n  Runtime.tree_of(nil)\nend\n" =>
-        [3, 'Naraku::Compiler::Runtime.tree_of is ink_tree_of in C, which the translated methods do not call: its type is out of the ' \
+      "#: () -> void\ndef f\n  Intrinsics.tree_of(nil)\nend\n" =>
+        [3, 'Naraku::Compiler::Intrinsics.tree_of is ink_tree_of in C, which the translated methods do not call: its type is out of the ' \
             'subset (unknown type: Naraku::Node)'],
-      "#: (usize n) -> usize\ndef f(n) = Runtime.array_with_capacity(n).size\n" =>
-        [2, 'Naraku::Compiler::Runtime.array_with_capacity needs its T from where it goes (Array[T])'],
-      "#: (usize n) -> Array[u32]\ndef f(n) = Runtime.filled(n)\n" =>
-        [2, 'ink_u32_array_new_filled, the C of Naraku::Compiler::Runtime.filled, is not a function that Kikyo writes for usize -> Array[u32]'],
-      "#: (u32 n) -> u32\ndef f(n) = Runtime.nothing(n)\n" =>
-        [2, 'ink_nothing, the C of Naraku::Compiler::Runtime.nothing, is not a function of the headers'],
+      "#: (usize n) -> usize\ndef f(n) = Intrinsics.array_with_capacity(n).size\n" =>
+        [2, 'Naraku::Compiler::Intrinsics.array_with_capacity needs its T from where it goes (Array[T])'],
+      "#: (usize n) -> Array[u32]\ndef f(n) = Intrinsics.filled(n)\n" =>
+        [2, 'ink_u32_array_new_filled, the C of Naraku::Compiler::Intrinsics.filled, is not a function that Kikyo writes for usize -> Array[u32]'],
+      "#: (u32 n) -> u32\ndef f(n) = Intrinsics.nothing(n)\n" =>
+        [2, 'ink_nothing, the C of Naraku::Compiler::Intrinsics.nothing, is not a function of the headers'],
       "# @kikyo c: nk_encoding_fold\n#: (C::Encoding enc, u32 code) -> Array[u32]\ndef g(enc, code) = []\n\n" \
       "#: (C::Encoding enc) -> Array[u32]\ndef f(enc) = g(enc, 0)\n" =>
         [6, 'the type of Naraku::Compiler::Sample.g is not that of nk_encoding_fold, (Naraku::C::Encoding, Naraku::C::charset_mode_t, ' \
@@ -183,7 +167,7 @@ class AnnotationsTest < Minitest::Test
       "# @kikyo c_header: naraku.h, c_prefix: nk, c_prefix: ink\nmodule Api\nend\n" =>
         [1, 'duplicate @kikyo c_prefix'],
       "# @kikyo c_header: naraku.h, c_prefix: nk\nmodule Api\n  X = 1 #: u32\nend\n" =>
-        [3, 'the module Naraku::Compiler::Sample::Api of C accepts only @kikyo c methods'],
+        [2, 'the module Naraku::Compiler::Sample::Api of C has no body'],
       "# @kikyo c_header: naraku.h, c_prefix: nk\nmodule Api\nend\n\nmodule Api\nend\n" =>
         [5, 'Naraku::Compiler::Sample::Api is a module of C'],
     }.each do |body, (line, message)|
@@ -212,7 +196,7 @@ class AnnotationsTest < Minitest::Test
           #   # @kikyo fields: first last
           #   type code_range = [u32, u32]
 
-      #{indent.call(RUNTIME, 4)}
+      #{indent.call(INTRINSICS, 4)}
           module Sample
             module_function
 

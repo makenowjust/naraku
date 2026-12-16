@@ -276,15 +276,15 @@ module Naraku
         @prefilter = Prefilter.none
         @children = []
         # Patterns make about one and a half frames for each node, and the frame of the match.
-        @frames = Runtime.array_with_capacity(n + (n / 2) + 1)
-        @points = Runtime.array_with_capacity(n)
+        @frames = Intrinsics.array_with_capacity(n + (n / 2) + 1)
+        @points = Intrinsics.array_with_capacity(n)
         @loops = []
         @pending = []
         @current = 0
         @ops_in_block = 0
         @memo_insn = nil
         @strs = []
-        @fixups = Runtime.array_with_capacity(n)
+        @fixups = Intrinsics.array_with_capacity(n)
         @stubs = []
         @stub_starts = []
         @repeat_exit_points = []

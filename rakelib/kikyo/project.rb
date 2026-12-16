@@ -20,8 +20,8 @@ module CompilerTranslation
   )
   COMPILER_RUNTIME = Kikyo::Runtime.external(
     prefix: 'ink', context: 'compiler', parameter: 'compiler',
-    header: 'naraku/internal/compiler/runtime.h', assertions_header: 'naraku/internal/assertions.h',
-    sort_header: 'naraku/internal/compiler/sort.h',
+    header: 'naraku/internal/compiler_runtime/runtime.h', assertions_header: 'naraku/internal/assertions.h',
+    sort_header: 'naraku/internal/compiler_runtime/sort.h',
     errors: Kikyo::Runtime::Errors.new(type: 'nk_error_t', success: 'NK_SUCCESS', memory: 'NK_ERR_MEMORY_ALLOCATION_FAILED',
                                        internal: 'NK_ERR_INTERNAL_ERROR', exception_limit: 200)
   )

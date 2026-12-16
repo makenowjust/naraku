@@ -6,11 +6,8 @@ module Naraku
   end
 
   class Compiler
-    # @kikyo c_header: naraku/internal/compiler/runtime.h, c_prefix: ink
+    # @kikyo c_header: naraku/internal/compiler_runtime/runtime.h, c_prefix: ink
     module Runtime # :nodoc:
-      # @kikyo c: ink_{T}_array_new_capacity
-      #: [T] (usize _capacity) -> Array[T]
-      def self.array_with_capacity(_capacity) = []
     end
   end
 end

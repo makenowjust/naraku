@@ -454,7 +454,7 @@ static inline int ink_char_sets_duplicates_block(const size_t* left, const size_
 #define INK_SORT_ITEM size_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_char_sets_duplicates_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_usize_array_t*
 ink_char_sets_duplicates(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i) {
@@ -1170,7 +1170,7 @@ static inline int ink_char_sets_by_length_block(
 #define INK_SORT_ITEM size_t
 #define INK_SORT_CONTEXT const ink_char_sets_by_length_block_context_t*
 #define INK_SORT_COMPARE ink_char_sets_by_length_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 static ink_u32_array_array_t*
 ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_array_t* sequences) {

@@ -138,7 +138,7 @@ class KikyoTest < Minitest::Test
       #define INK_SORT_ITEM ink_code_range_t
       #define INK_SORT_CONTEXT const void*
       #define INK_SORT_COMPARE ink_sample_first_after_block
-      #include <naraku/internal/compiler/sort.h>
+      #include <naraku/internal/compiler_runtime/sort.h>
     C
     assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
     assert_includes c, <<~C

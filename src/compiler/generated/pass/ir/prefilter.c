@@ -922,7 +922,7 @@ ink_prefilter_literals_find_block(ink_u8_array_t* const* left, ink_u8_array_t* c
 #define INK_SORT_ITEM ink_u8_array_t*
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_prefilter_literals_find_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_u8_array_array_t*
 ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self) {

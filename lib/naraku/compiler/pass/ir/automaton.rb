@@ -335,7 +335,7 @@ module Naraku
       #
       #: (Array[state] states, Array[bool] marks) -> Array[Runtime::nfa_state_t]
       def nfa_states(states, marks)
-        out = Runtime.array_with_capacity(states.size) #: Array[Runtime::nfa_state_t]
+        out = Intrinsics.array_with_capacity(states.size) #: Array[Runtime::nfa_state_t]
         states.each_with_index do |(op, arg, nxt, alt), i|
           value = nfa_op(op) #: u32
           value |= Runtime::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]

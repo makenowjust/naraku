@@ -12,16 +12,12 @@ module Kikyo
         ns.is_a?(CApi) ? ns : nil
       end
 
-      def c_api_call(api, node, expected: nil, multiple: false)
+      def c_api_call(api, node, multiple: false)
         args = node.arguments&.arguments || []
         name = node.name.to_s
         called = "#{node.receiver.slice}.#{name}"
         raise error(node, "#{called} takes no block") if node.block
         raise error(node, "the arguments of #{called} are positional (no keywords, splats or blocks)") if args.any? { c_argument_form?(it) }
-
-        if (method = api.methods[node.name])
-          return c_function_call(method, args, node, expected)
-        end
 
         record = api.object_struct(name) if name.end_with?('_t')
         return c_struct_of(record, called, args, node) if record

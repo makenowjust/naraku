@@ -19,7 +19,7 @@ static inline int ink_alphabet_of_block(const uint32_t* left, const uint32_t* ri
 #define INK_SORT_ITEM uint32_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_alphabet_of_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `of`.
@@ -227,7 +227,7 @@ static inline int ink_alphabet_intervals_of_block(const uint32_t* left, const ui
 #define INK_SORT_ITEM uint32_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_alphabet_intervals_of_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_u32_array_t* ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
@@ -695,7 +695,7 @@ static inline int ink_alphabet_builtin_classes_block(const uint32_t* left, const
 #define INK_SORT_ITEM uint32_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_alphabet_builtin_classes_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_u32_array_t* ink_alphabet_builtin_classes(
   ink_compiler_t* compiler,

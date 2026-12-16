@@ -281,15 +281,18 @@ conversion helpers. The generator groups methods by their callers.
 
 - `Naraku::Compiler::Runtime` provides the functions, types and constants used
   by translated Ruby. [runtime.rb](../lib/naraku/compiler/runtime.rb) imports
-  `naraku/internal/compiler/runtime.h` and maps `Runtime.array_with_capacity`
-  explicitly with `@kikyo c`.
+  `naraku/internal/compiler_runtime/runtime.h`.
+- [`Naraku::Compiler::Intrinsics`](../lib/naraku/compiler/intrinsics.rb) uses
+  `@kikyo c` to map `Intrinsics.array_with_capacity` to the array constructor
+  for the element type inferred at each call.
 - `Naraku::Internal::Compiler` runs the compiler and its passes from Ruby.
   It includes the `@kikyo cext` exports and the batch adapters in `COMPILER_CALLS`.
 - `Naraku::Internal::Engine` handles matching and program inspection.
   `Naraku::Internal` itself is only a namespace.
 
-The private compiler and engine headers live in `include/naraku/internal/compiler/`
-and `include/naraku/internal/engine/`. Kikyo writes `compiler/generated.h`.
+Under `include/naraku/internal/`, `compiler_runtime/` contains the runtime and
+sort headers, `compiler/` contains the compiler interface and Kikyo's
+`generated.h`, and `engine/` contains the matching engine headers.
 
 For constructors,
 [`Programs`](../rakelib/generators/internal_bindings/programs.rb) uses
@@ -372,7 +375,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo noarena` | Check that the method needs no arena. |
 | `@kikyo cext` | Generate a CRuby wrapper for a public translated method other than `initialize`. |
 | `@kikyo stage` | Run the method as a compilation stage. |
-| `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into a module. It may also define singleton methods with `@kikyo c` for explicit mappings. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
+| `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
 Inside an `@rbs!` block, put the directive in an RBS comment immediately above
 the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.

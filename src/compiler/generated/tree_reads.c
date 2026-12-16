@@ -397,7 +397,7 @@ static inline int ink_tree_reads_descending_block(const uint32_t* left, const ui
 #define INK_SORT_ITEM uint32_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_tree_reads_descending_block
-#include <naraku/internal/compiler/sort.h>
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_u32_array_t* ink_tree_reads_descending(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* nums) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
