@@ -418,7 +418,7 @@ nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
   ink_program_cache_t* cache,
-  ink_interrupt_point_t* interrupt_point,
+  ink_interrupt_state_t* interrupt,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -459,13 +459,13 @@ nk_error_t ink_pike_search(
     .work = 0,
     .stamp = {0, 0},
     .count = {0, 0},
-    .cursor = {.interrupt_point = interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
+    .cursor = {.interrupt = interrupt, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .range = 0,
   };
   // The next try, `SIZE_MAX` for none; one before `pos` is yet to be found.
   size_t want = start;
   if (!anchored) {
-    if (!ink_prefilter_begin(prog, len, last_start, interrupt_point, &p.cursor)) {
+    if (!ink_prefilter_begin(prog, len, last_start, interrupt, &p.cursor)) {
       return NK_SUCCESS;
     }
     want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
@@ -492,7 +492,7 @@ nk_error_t ink_pike_search(
   size_t pos = want;
   for (;;) {
     if (p.work >= INK_INTERRUPT_POINT_PIKE_WORK) {
-      if ((err = ink_interrupt_point(interrupt_point)) != NK_SUCCESS) {
+      if ((err = ink_interrupt_point(interrupt)) != NK_SUCCESS) {
         return err;
       }
       p.work = 0;

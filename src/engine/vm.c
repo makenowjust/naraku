@@ -433,7 +433,7 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
 }
 
 VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
-  if ((m->err = ink_interrupt_point(&m->st->interrupt_point)) != NK_SUCCESS) {
+  if ((m->err = ink_interrupt_point(&m->st->interrupt)) != NK_SUCCESS) {
     return VM_ERROR;
   }
   m->ticks_left = INK_INTERRUPT_POINT_TICKS;
@@ -1367,7 +1367,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
   size_t pos = m->pos;
   if (m->heads_from != from || pos - 1 - from >= m->heads.bits_cap * 64) {
     size_t words = (pos - 1 - from) / 64 + 1;
-    ink_match_extra_t* extra;
+    ink_match_state_extra_t* extra;
     if ((m->err = ink_match_state_extra(m->st, &extra)) != NK_SUCCESS) {
       return VM_ERROR;
     }
@@ -2378,7 +2378,7 @@ static bool uses_absences(const ink_program_body_t* prog) {
 }
 
 static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state) {
-  switch (state->memo_table) {
+  switch (state->match_options->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
       state->memo.keeps = true;
       state->memo.off = false;
@@ -2474,7 +2474,7 @@ static nk_error_t search(
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, last_start, &state->interrupt_point, &cursor)) {
+  if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
               ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
               : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);

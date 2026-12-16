@@ -84,10 +84,11 @@ static nk_error_t run(const nk_program_t* prog, const nk_match_settings_t* setti
   nk_match_t match = {.captures = captures, .tried_at = 0};
   *matched = false;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  nk_match_state_t state = {0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, prog, settings);
   nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                   : match_at    ? nk_match_at(prog, settings, &state, cache, STRING, 3, 0, &match, matched)
-                                 : nk_search(prog, settings, &state, cache, STRING, 3, 0, &match, matched);
+                   : match_at    ? nk_match_at(&state, cache, STRING, 3, 0, &match, matched)
+                                 : nk_search(&state, cache, STRING, 3, 0, &match, matched);
   nk_match_state_destroy(&state);
   nk_encoding_cache_free(cache);
   return err;
@@ -307,10 +308,11 @@ static void test_no_match_at_a_stop(const void* arg) {
         size_t captures[2] = {UNWRITTEN, UNWRITTEN};
         nk_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
         bool matched = true;
-        nk_match_state_t state = {0};
+        nk_match_state_t state;
+        nk_match_state_init(&state, prog, &settings);
         ink_match_state_set_engine(&state, engines[e]);
-        nk_error_t err = match_at != 0 ? nk_match_at(prog, &settings, &state, cache, str, len, 0, &match, &matched)
-                                       : nk_search(prog, &settings, &state, cache, str, len, 0, &match, &matched);
+        nk_error_t err = match_at != 0 ? nk_match_at(&state, cache, str, len, 0, &match, &matched)
+                                       : nk_search(&state, cache, str, len, 0, &match, &matched);
         uint32_t engines_used = ink_match_state_engines_used(&state);
         nk_match_state_destroy(&state);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
@@ -392,16 +394,17 @@ static void test_interrupt_points_while_the_prefilter_passes_over(const void* ar
       str[at + ((size_t)1 << 16) - 2] = 'x';
       str[at + ((size_t)1 << 16) - 1] = 'y';
     }
-    nk_match_state_t state = {0};
-    ink_match_state_set_engine(&state, INK_ENGINE_BACKTRACK);
     interrupt_t interrupt = {.after = SIZE_MAX, .calls = 0};
     nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
+    nk_match_state_t state;
+    nk_match_state_init(&state, prog, &settings);
+    ink_match_state_set_engine(&state, INK_ENGINE_BACKTRACK);
     nk_encoding_cache_t* cache = nk_encoding_cache_new();
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = true;
     if (CHECK(cache != NULL, "the encoding cache")) {
-      CHECK_EQ(nk_search(prog, &settings, &state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK_EQ(nk_search(&state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
       CHECK(!matched, "no match");
       CHECK_EQ(interrupt.calls, 64, "the calls of the interrupt check, one for each 2^14 bytes");
     }

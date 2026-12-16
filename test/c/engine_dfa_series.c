@@ -105,12 +105,13 @@ static series_t run_series(const nk_program_t* program, ink_engine_t engine, con
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   series_t s = {0};
-  nk_match_state_t state = {0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, NULL);
   ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(program, NULL, &state, NULL, str, len, 0, &match, &matched);
+  nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
   while (err == NK_SUCCESS && matched && s.len <= n * (len + 1)) {
     push(&s, captures, n);
-    err = nk_search_next(program, NULL, &state, NULL, str, len, &match, &match, &matched);
+    err = nk_search_next(&state, NULL, str, len, &match, &match, &matched);
   }
   nk_match_state_destroy(&state);
   s.err = err;

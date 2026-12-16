@@ -81,9 +81,10 @@ static void check_case(const nk_program_t* program, ink_engine_t engine, const s
   size_t captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_match_state_t state = {0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, NULL);
   ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(program, NULL, &state, NULL, str, len, 0, &match, &matched);
+  nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
   nk_match_state_destroy(&state);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ %s by the engine %d", c->pattern, how, (int)engine);
   if (
@@ -92,16 +93,18 @@ static void check_case(const nk_program_t* program, ink_engine_t engine, const s
     CHECK_EQ(captures[0], c->begin, "/%s/ %s by the engine %d: the beginning", c->pattern, how, (int)engine);
     CHECK_EQ(captures[1], c->end, "/%s/ %s by the engine %d: the end", c->pattern, how, (int)engine);
   }
-  nk_match_state_t exists = {0};
+  nk_match_state_t exists;
+  nk_match_state_init(&exists, program, NULL);
   ink_match_state_set_engine(&exists, engine);
-  err = nk_search_exists(program, NULL, &exists, NULL, str, len, 0, &matched);
+  err = nk_search_exists(&exists, NULL, str, len, 0, &matched);
   nk_match_state_destroy(&exists);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ %s by the engine %d: the existence", c->pattern, how, (int)engine);
   CHECK_EQ(matched, c->begin != NONE, "/%s/ %s by the engine %d: exists", c->pattern, how, (int)engine);
   if (c->begin != NONE) {
-    nk_match_state_t at = {0};
+    nk_match_state_t at;
+    nk_match_state_init(&at, program, NULL);
     ink_match_state_set_engine(&at, engine);
-    err = nk_match_at(program, NULL, &at, NULL, str, len, c->begin, &match, &matched);
+    err = nk_match_at(&at, NULL, str, len, c->begin, &match, &matched);
     nk_match_state_destroy(&at);
     CHECK(
       err == NK_SUCCESS && matched && captures[1] == c->end,
@@ -110,9 +113,10 @@ static void check_case(const nk_program_t* program, ink_engine_t engine, const s
       how,
       (int)engine
     );
-    nk_match_state_t back = {0};
+    nk_match_state_t back;
+    nk_match_state_init(&back, program, NULL);
     ink_match_state_set_engine(&back, engine);
-    err = nk_search_backward(program, NULL, &back, NULL, str, len, len, &match, &matched);
+    err = nk_search_backward(&back, NULL, str, len, len, &match, &matched);
     nk_match_state_destroy(&back);
     CHECK(err == NK_SUCCESS && matched, "/%s/ %s by the engine %d: backward", c->pattern, how, (int)engine);
   }
@@ -206,9 +210,10 @@ static size_t search_end(
   size_t captures[4] = {NONE, NONE, NONE, NONE};
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_match_state_t state = {0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, settings);
   ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(program, settings, &state, NULL, str, len, 0, &match, &matched);
+  nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
   if (used != NULL) {
     *used |= ink_match_state_engines_used(&state);
   }
@@ -272,8 +277,9 @@ static void test_dfa_drops_only_its_states(const void* arg) {
     size_t captures[4] = {NONE, NONE, NONE, NONE};
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
-    nk_error_t err = nk_search(program, NULL, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
+    nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     nk_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched == (expected != NONE), "the match of the round %d", round);
@@ -308,10 +314,11 @@ static void check_rows(const nk_program_t* program, const char* how) {
       size_t captures[4] = {NONE, NONE, NONE, NONE};
       nk_match_t match = {.captures = captures, .tried_at = 0};
       bool matched = false;
-      nk_match_state_t state = {0};
+      nk_match_state_t state;
+      nk_match_state_init(&state, program, NULL);
       ink_match_state_set_engine(&state, INK_ENGINE_PIKE);
       const uint8_t* str = (const uint8_t*)cases[i].str;
-      nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+      nk_error_t err = nk_search(&state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
       nk_match_state_destroy(&state);
       bool expected = cases[i].captures[0] != NONE;
       CHECK(err == NK_SUCCESS && matched == expected, "%s: the match of %s", how, cases[i].str);
@@ -460,9 +467,10 @@ static void test_stops_skipping(const void* arg) {
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-    nk_error_t err = nk_search(program, NULL, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     nk_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched && captures[0] == 300 && captures[1] == 304, "the match of the round %d", round);
@@ -506,9 +514,10 @@ static void test_made_when_a_matching_needs_it(const void* arg) {
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, cases[i].engine);
-    nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+    nk_error_t err = nk_search(&state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
     nk_match_state_destroy(&state);
     CHECK(
       err == NK_SUCCESS && matched && captures[0] == cases[i].begin && captures[1] == cases[i].end,
@@ -611,9 +620,10 @@ static bool run_nested(void* user_data) {
     size_t captures[4] = {NONE, NONE, NONE, NONE};
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, n->program, n->settings);
     ink_match_state_set_engine(&state, i % 2 == 0 ? n->engine : INK_ENGINE_AUTO);
-    nk_error_t err = nk_search(n->program, n->settings, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
     n->upgraded = n->upgraded || nk_match_state_upgraded(&state);
     nk_match_state_destroy(&state);
     size_t expected = end_after_last_a(str, sizeof(str), 6);
@@ -683,9 +693,10 @@ static void test_nested_while_skipping(const void* arg) {
       size_t captures[2];
       nk_match_t match = {.captures = captures, .tried_at = 0};
       bool matched = false;
-      nk_match_state_t state = {0};
+      nk_match_state_t state;
+      nk_match_state_init(&state, program, &settings);
       ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-      nk_error_t err = nk_search(program, &settings, &state, NULL, str, len, 0, &match, &matched);
+      nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
       uint32_t used = ink_match_state_engines_used(&state);
       nk_match_state_destroy(&state);
       CHECK(err == NK_SUCCESS && matched, "%s: the outer match", sources[s]);
@@ -771,8 +782,9 @@ static void test_nested_upgrade(const void* arg) {
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
-    nk_error_t err = nk_search(program, &settings, &state, NULL, str, len, 0, &match, &matched);
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, &settings);
+    nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     bool upgraded = nk_match_state_upgraded(&state);
     nk_match_state_destroy(&state);

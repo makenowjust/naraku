@@ -4,14 +4,12 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
-#include <naraku/internal/engine_interrupt_point.h>
+#include <naraku/internal/engine_interrupt.h>
 #include <naraku/internal/engine_nfa.h>
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-typedef struct ink_match_state ink_match_state_t;
 
 typedef struct {
   uint32_t pc;
@@ -174,12 +172,13 @@ typedef struct {
   size_t back_marks_cap;
   uint64_t* back_bits;
   size_t back_bits_cap;
-} ink_match_extra_t;
+} ink_match_state_extra_t;
 
 struct ink_match_state {
   const nk_program_t* program;
+  const nk_match_options_t* match_options;
   /** NULL until a matching first needs it. */
-  ink_match_extra_t* extra;
+  ink_match_state_extra_t* extra;
   /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
   ink_choice_t* choices;
   size_t choices_cap;
@@ -188,17 +187,13 @@ struct ink_match_state {
   size_t* regs;
   size_t regs_cap;
   size_t stack_limit;
-  ink_interrupt_point_t interrupt_point;
+  ink_interrupt_state_t interrupt;
   ink_memo_state_t memo;
   size_t visits_left;
   size_t visits;
   ink_dfa_work_t dfa_work;
   ink_engine_t engine;
-  nk_memo_table_strategy_t memo_table;
   uint32_t engines_used;
-  /** Whether the matching has upgraded and starts again, before the deadline of the fast compile. */
-  bool keeps_deadline;
-  /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
   bool upgraded;
   uint8_t in_frame;
@@ -226,7 +221,7 @@ void ink_match_state_end_stacks(ink_match_state_t* state);
 
 nk_error_t ink_match_state_make_extra(ink_match_state_t* state);
 
-static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_match_extra_t** out) {
+static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_match_state_extra_t** out) {
   nk_error_t err = state->extra != NULL ? NK_SUCCESS : ink_match_state_make_extra(state);
   *out = state->extra;
   return err;

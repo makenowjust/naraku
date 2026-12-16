@@ -611,8 +611,6 @@ static const char* const matching_kind_names[] = {"nk_search", "nk_match_at", "n
 
 static nk_error_t match_by(
   matching_kind_t kind,
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
@@ -623,11 +621,11 @@ static nk_error_t match_by(
 ) {
   switch (kind) {
     case BY_SEARCH:
-      return nk_search(program, settings, state, cache, str, len, pos, match, matched);
+      return nk_search(state, cache, str, len, pos, match, matched);
     case BY_MATCH_AT:
-      return nk_match_at(program, settings, state, cache, str, len, pos, match, matched);
+      return nk_match_at(state, cache, str, len, pos, match, matched);
     default:
-      return nk_search_backward(program, settings, state, cache, str, len, pos, match, matched);
+      return nk_search_backward(state, cache, str, len, pos, match, matched);
   }
 }
 
@@ -642,8 +640,9 @@ static nk_error_t match_once(
   nk_match_t* match,
   bool* matched
 ) {
-  nk_match_state_t state = {0};
-  nk_error_t err = match_by(kind, program, settings, &state, cache, str, len, pos, match, matched);
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, settings);
+  nk_error_t err = match_by(kind, &state, cache, str, len, pos, match, matched);
   nk_match_state_destroy(&state);
   return err;
 }
@@ -666,15 +665,16 @@ static void test_successive_matches(const void* arg) {
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_match_state_t state = {0};
-    nk_error_t err = nk_search(program, NULL, &state, cache, str, len, 0, &match, &matched);
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
+    nk_error_t err = nk_search(&state, cache, str, len, 0, &match, &matched);
     size_t found = 0;
     while (err == NK_SUCCESS && matched && found < MAX_MATCHES) {
       if (found < c->num_matches) {
         CHECK(memcmp(captures, c->ranges[found], n * sizeof(size_t)) == 0, "/%s/: the match %zu", c->source, found);
       }
       found++;
-      err = nk_search_next(program, NULL, &state, cache, str, len, &match, &match, &matched);
+      err = nk_search_next(&state, cache, str, len, &match, &match, &matched);
     }
     nk_match_state_destroy(&state);
     CHECK_EQ(err, NK_SUCCESS, "/%s/", c->source);
@@ -724,9 +724,10 @@ static void test_stacks_past_the_state(const void* arg) {
     size_t captures[84];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, INK_ENGINE_BACKTRACK);
-    CHECK_EQ(nk_match_at(program, NULL, &state, cache, str, 80, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK_EQ(nk_match_at(&state, cache, str, 80, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
     CHECK(matched && captures[0] == 0 && captures[1] == 80, "the match of the whole string");
     CHECK(matched && captures[2] == 0 && captures[3] == 1 && captures[82] == 78 && captures[83] == 79, "the groups");
     const ink_match_state_t* st = ink_match_state_of(&state);
@@ -816,12 +817,9 @@ static void test_state_after_upgrade(const void* arg) {
     nk_match_t first_match = {.captures = captures, .tried_at = 0};
     bool matched;
     const uint8_t short_str[] = "abc";
-    nk_match_state_t first = {0};
-    CHECK_EQ(
-      nk_search(program, NULL, &first, cache, short_str, 3, 0, &first_match, &matched),
-      NK_SUCCESS,
-      "the first search"
-    );
+    nk_match_state_t first;
+    nk_match_state_init(&first, program, NULL);
+    CHECK_EQ(nk_search(&first, cache, short_str, 3, 0, &first_match, &matched), NK_SUCCESS, "the first search");
     CHECK(matched && captures[0] == 0 && captures[1] == 3, "the match of the first search");
     const uint8_t long_str[] = "ababababababababababababababababd";
     size_t len = sizeof(long_str) - 1;
@@ -834,7 +832,7 @@ static void test_state_after_upgrade(const void* arg) {
     CHECK(program->fast_compile_body == fast, "the body of the fast compile kept");
     ink_match_state_set_engine(&first, INK_ENGINE_BACKTRACK);
     CHECK_EQ(
-      nk_search_next(program, NULL, &first, cache, short_str, 3, &first_match, &match, &matched),
+      nk_search_next(&first, cache, short_str, 3, &first_match, &match, &matched),
       NK_SUCCESS,
       "the next search by the full compile"
     );
@@ -846,11 +844,7 @@ static void test_state_after_upgrade(const void* arg) {
       "the absences of the first state"
     );
     ink_match_state_set_engine(&first, INK_ENGINE_DFA);
-    CHECK_EQ(
-      nk_search_next(program, NULL, &first, cache, short_str, 3, &first_match, &match, &matched),
-      NK_SUCCESS,
-      "by the DFA"
-    );
+    CHECK_EQ(nk_search_next(&first, cache, short_str, 3, &first_match, &match, &matched), NK_SUCCESS, "by the DFA");
     for (size_t r = 0; program->cache != NULL && r < INK_DFA_ROLES; r++) {
       const ink_program_body_t* by = program->cache->dfas[r].prog;
       CHECK(by == NULL || by == full || by == full->absences_data, "the DFA %zu of the program cache", r);
@@ -893,7 +887,8 @@ static void test_upgrade_len(const void* arg) {
   nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
   if (program != NULL) {
     CHECK(!search_upgrades(program, NULL, cache, "xxabc"), "no upgrade at the length 5");
-    CHECK(search_upgrades(program, NULL, cache, "xxxabc"), "an upgrade at the length 6");
+    nk_match_settings_t settings = {0};
+    CHECK(search_upgrades(program, &settings, cache, "xxxabc"), "the program's limit with no override");
   }
   nk_program_free(program);
   program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
@@ -982,19 +977,13 @@ static void test_upgrade_ticks(const void* arg) {
 
 static const char* const blowing_up = "ababababababababababababababababd";
 
-// The end of the match of `str` by `program` from `pos`, `NK_UNSET` if none.
-static size_t match_end(
-  nk_program_t* program,
-  nk_match_state_t* state,
-  nk_encoding_cache_t* cache,
-  matching_kind_t kind,
-  const char* str,
-  size_t pos
-) {
+// The end of the match of `str` by `state` from `pos`, `NK_UNSET` if none.
+static size_t
+match_end(nk_match_state_t* state, nk_encoding_cache_t* cache, matching_kind_t kind, const char* str, size_t pos) {
   size_t captures[4];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = match_by(kind, program, NULL, state, cache, (const uint8_t*)str, strlen(str), pos, &match, &matched);
+  nk_error_t err = match_by(kind, state, cache, (const uint8_t*)str, strlen(str), pos, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "%s on %s", matching_kind_names[kind], str);
   return err == NK_SUCCESS && matched ? captures[1] : NK_UNSET;
 }
@@ -1013,32 +1002,35 @@ static void test_match_state_upgraded(const void* arg) {
     bool backward = kind == BY_SEARCH_BACKWARD;
     nk_program_t* program = compile("abc", at_start, cache);
     if (program != NULL) {
-      nk_match_state_t state = {0};
+      nk_match_state_t state;
+      nk_match_state_init(&state, program, NULL);
       CHECK(!nk_match_state_upgraded(&state), "no matching yet");
-      CHECK_EQ(match_end(program, &state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
+      CHECK_EQ(match_end(&state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
       CHECK(!nk_match_state_upgraded(&state), "%s by the fast compile", name);
       nk_match_state_destroy(&state);
-      state = (nk_match_state_t){0};
-      CHECK_EQ(match_end(program, &state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s on xabc", name);
+      nk_match_state_init(&state, program, NULL);
+      CHECK_EQ(match_end(&state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s on xabc", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded at the start", name);
       nk_match_state_destroy(&state);
-      state = (nk_match_state_t){0};
-      CHECK_EQ(match_end(program, &state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s again", name);
+      nk_match_state_init(&state, program, NULL);
+      CHECK_EQ(match_end(&state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s again", name);
       CHECK(!nk_match_state_upgraded(&state), "%s after the upgrade", name);
       nk_match_state_destroy(&state);
     }
     nk_program_free(program);
     program = compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache);
     if (program != NULL) {
-      nk_match_state_t state = {0};
-      CHECK_EQ(match_end(program, &state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
+      nk_match_state_t state;
+      nk_match_state_init(&state, program, NULL);
+      CHECK_EQ(match_end(&state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
       CHECK(!nk_match_state_upgraded(&state), "%s by the fast compile", name);
       nk_match_state_destroy(&state);
-      state = (nk_match_state_t){0};
-      CHECK_EQ(match_end(program, &state, cache, kind, blowing_up, backward ? len : 0), len, "%s blowing up", name);
+      nk_match_state_init(&state, program, NULL);
+      CHECK_EQ(match_end(&state, cache, kind, blowing_up, backward ? len : 0), len, "%s blowing up", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded on the way", name);
-      nk_match_state_t other = {0};
-      CHECK_EQ(match_end(program, &other, cache, kind, blowing_up, backward ? len : 0), len, "%s by the other", name);
+      nk_match_state_t other;
+      nk_match_state_init(&other, program, NULL);
+      CHECK_EQ(match_end(&other, cache, kind, blowing_up, backward ? len : 0), len, "%s by the other", name);
       CHECK(!nk_match_state_upgraded(&other), "%s by the other state after the upgrade", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded after the other matching", name);
       nk_match_state_destroy(&state);
@@ -1052,10 +1044,11 @@ static void test_match_state_upgraded(const void* arg) {
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
-    CHECK_EQ(nk_search(program, NULL, &state, cache, str, 7, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
+    CHECK_EQ(nk_search(&state, cache, str, 7, 0, &match, &matched), NK_SUCCESS, "nk_search");
     CHECK(matched && captures[1] == 4 && nk_match_state_upgraded(&state), "upgraded by the first search");
-    CHECK_EQ(nk_search_next(program, NULL, &state, cache, str, 7, &match, &match, &matched), NK_SUCCESS, "next");
+    CHECK_EQ(nk_search_next(&state, cache, str, 7, &match, &match, &matched), NK_SUCCESS, "next");
     CHECK(matched && captures[1] == 7 && nk_match_state_upgraded(&state), "upgraded by the series");
     nk_match_state_destroy(&state);
   }
@@ -1075,13 +1068,9 @@ static bool check_whole_match(
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   size_t len = strlen(str);
-  nk_match_state_t state = {0};
-  CHECK_EQ(
-    nk_search(program, NULL, &state, cache, (const uint8_t*)str, len, 0, &match, &matched),
-    NK_SUCCESS,
-    "%s",
-    what
-  );
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, NULL);
+  CHECK_EQ(nk_search(&state, cache, (const uint8_t*)str, len, 0, &match, &matched), NK_SUCCESS, "%s", what);
   CHECK(
     matched && captures[0] == 0 && captures[1] == len && captures[2] == group_start && captures[3] == group_end,
     "the match of %s",
@@ -1183,14 +1172,10 @@ static void test_search_exists(const void* arg) {
     nk_match_t match = {.captures = captures, .tried_at = 0};
     for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
       bool matched = !c->matches;
-      nk_match_state_t state = {0};
+      nk_match_state_t state;
+      nk_match_state_init(&state, program, NULL);
       ink_match_state_set_engine(&state, engines[e]);
-      CHECK_EQ(
-        nk_search(program, NULL, &state, cache, str, len, c->start, &match, &matched),
-        NK_SUCCESS,
-        "/%s/",
-        c->source
-      );
+      CHECK_EQ(nk_search(&state, cache, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
       nk_match_state_destroy(&state);
       CHECK_EQ(
         matched,
@@ -1202,14 +1187,9 @@ static void test_search_exists(const void* arg) {
         e
       );
       matched = !c->matches;
-      state = (nk_match_state_t){0};
+      nk_match_state_init(&state, program, NULL);
       ink_match_state_set_engine(&state, engines[e]);
-      CHECK_EQ(
-        nk_search_exists(program, NULL, &state, cache, str, len, c->start, &matched),
-        NK_SUCCESS,
-        "/%s/",
-        c->source
-      );
+      CHECK_EQ(nk_search_exists(&state, cache, str, len, c->start, &matched), NK_SUCCESS, "/%s/", c->source);
       nk_match_state_destroy(&state);
       CHECK_EQ(
         matched,
@@ -1673,12 +1653,12 @@ static void check_span(const span_case_t* c, bool backward, bool complete, nk_en
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = c->begin == NO_MATCH;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, engines[e]);
-    nk_error_t err =
-      backward
-        ? nk_search_backward_in_span(program, NULL, &state, cache, str, len, c->start, c->last_start, &match, &matched)
-        : nk_search_in_span(program, NULL, &state, cache, str, len, c->start, c->last_start, &match, &matched);
+    nk_error_t err = backward
+                       ? nk_search_backward_in_span(&state, cache, str, len, c->start, c->last_start, &match, &matched)
+                       : nk_search_in_span(&state, cache, str, len, c->start, c->last_start, &match, &matched);
     nk_match_state_destroy(&state);
     CHECK_EQ(err, NK_SUCCESS, "%s of /%s/", name, c->source);
     if (c->begin == NO_MATCH) {
@@ -1845,18 +1825,19 @@ static void test_extra_when_needed(const void* arg) {
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state = {0};
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, c->engine);
     nk_error_t err;
     switch (c->kind) {
       case BY_SEARCH:
-        err = nk_search(program, NULL, &state, cache, str, len, c->pos, &match, &matched);
+        err = nk_search(&state, cache, str, len, c->pos, &match, &matched);
         break;
       case BY_MATCH_AT:
-        err = nk_match_at(program, NULL, &state, cache, str, len, c->pos, &match, &matched);
+        err = nk_match_at(&state, cache, str, len, c->pos, &match, &matched);
         break;
       default:
-        err = nk_search_backward(program, NULL, &state, cache, str, len, c->pos, &match, &matched);
+        err = nk_search_backward(&state, cache, str, len, c->pos, &match, &matched);
         break;
     }
     CHECK_EQ(err, NK_SUCCESS, "%s of /%s/", matching_kind_names[c->kind], c->source);
@@ -1876,9 +1857,9 @@ static void test_extra_when_needed(const void* arg) {
     nk_match_state_destroy(&state);
     if (c->kind == BY_SEARCH) {
       matched = c->begin == NO_MATCH;
-      state = (nk_match_state_t){0};
+      nk_match_state_init(&state, program, NULL);
       ink_match_state_set_engine(&state, c->engine);
-      err = nk_search_exists(program, NULL, &state, cache, str, len, c->pos, &matched);
+      err = nk_search_exists(&state, cache, str, len, c->pos, &matched);
       CHECK_EQ(err, NK_SUCCESS, "nk_search_exists of /%s/", c->source);
       CHECK_EQ(matched, c->begin != NO_MATCH, "nk_search_exists of /%s/: a match", c->source);
       CHECK(

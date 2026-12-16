@@ -86,7 +86,7 @@ nk_error_t ink_memo_start(ink_match_state_t* state, const ink_program_body_t* pr
   if (prog->memo_keys > SIZE_MAX / sizeof(uint64_t) || need > SIZE_MAX / sizeof(uint64_t*)) {
     return state->memo.keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
   }
-  ink_match_extra_t* extra;
+  ink_match_state_extra_t* extra;
   nk_error_t err = ink_match_state_extra(state, &extra);
   if (err != NK_SUCCESS) {
     return err;
@@ -758,7 +758,7 @@ ink_memo_result_t ink_memo_visit(
 // ============================================================================
 
 // Frees the tables, not the DFAs.
-static void absences_clear(ink_match_extra_t* extra) {
+static void absences_clear(ink_match_state_extra_t* extra) {
   ink_absences_t* a = &extra->absences;
   for (size_t k = 0; k < a->cap; k++) {
     if (a->tables[k].ends != NULL) {
@@ -787,7 +787,7 @@ nk_error_t ink_absences_begin_search(
   size_t start,
   bool again
 ) {
-  ink_match_extra_t* extra;
+  ink_match_state_extra_t* extra;
   nk_error_t err = ink_match_state_extra(state, &extra);
   if (err != NK_SUCCESS) {
     return err;
@@ -897,8 +897,7 @@ static nk_error_t absence_ahead(
   nk_error_t err = ink_dfa_first(
     automata,
     &cache->dfas[INK_DFA_ABSENCE_FORWARD],
-    &state->dfa_work,
-    &state->interrupt_point,
+    state,
     x->str,
     x->len,
     false,
@@ -923,8 +922,7 @@ static nk_error_t absence_ahead(
   err = ink_dfa_first(
     automata,
     &cache->dfas[INK_DFA_ABSENCE_REVERSE],
-    &state->dfa_work,
-    &state->interrupt_point,
+    state,
     x->str,
     x->len,
     true,
@@ -964,8 +962,7 @@ static nk_error_t absence_behind(
     err = ink_dfa_first(
       automata,
       &cache->dfas[INK_DFA_ABSENCE_REVERSE],
-      &state->dfa_work,
-      &state->interrupt_point,
+      state,
       x->str,
       x->len,
       true,
@@ -988,8 +985,7 @@ static nk_error_t absence_behind(
       err = ink_dfa_first(
         automata,
         &cache->dfas[INK_DFA_ABSENCE_FORWARD],
-        &state->dfa_work,
-        &state->interrupt_point,
+        state,
         x->str,
         x->len,
         false,
