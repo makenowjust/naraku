@@ -11,6 +11,7 @@ module Kikyo
       include TypeNames
 
       Indexed = Data.define(:values, :fallback)
+      WritableIndexed = Data.define(:size, :handlers, :fallback)
 
       attr_reader :fields, :definitions, :setup
 
@@ -128,6 +129,17 @@ module Kikyo
 
           return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}, #{value.size}"
         end
+        if value.is_a?(WritableIndexed)
+          unless type.handler_table? && value.size.is_a?(Integer) && value.size.positive? &&
+                 value.handlers.size.between?(1, type.index_type.max + 1)
+            raise ArgumentError, 'invalid writable handler table'
+          end
+
+          name = "indices_#{fields.size}"
+          fields << "#{c_value(type.index_type)} #{name}[#{value.size}];"
+          return "state->#{name}, #{value.handlers.size}, #{items([value.fallback], type.elem)}, " \
+                 "#{items(value.handlers, type.elem)}, #{value.size}, NULL, state->#{name}"
+        end
         fallback = 'NULL'
         if value.is_a?(Indexed)
           fallback = items([value.fallback], type.elem)
@@ -141,7 +153,8 @@ module Kikyo
         name = "indices_#{definitions.size}"
         data, pages = index_pages(indices, name, type.index_type)
         definitions << "static const #{c_value(type.index_type)} #{name}[] = {#{data.empty? ? '0' : data.join(',')}};"
-        "#{name}, #{ids.size}, #{fallback}, #{items(ids.keys, type.elem)}, #{indices.size}, #{pages}"
+        init = "#{name}, #{ids.size}, #{fallback}, #{items(ids.keys, type.elem)}, #{indices.size}, #{pages}"
+        type.handler_table? ? "#{init}, NULL" : init
       end
 
       # Deduplicate complete pages by index sequence, after assigning unique

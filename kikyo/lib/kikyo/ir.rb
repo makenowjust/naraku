@@ -254,6 +254,7 @@ module Kikyo
     Drop = Data.define(:array, :node)
     # Puts the items back into the arena, with the objects that only they have.
     Clear = Data.define(:target, :node)
+    IndexedWrite = Data.define(:array, :index, :value, :node)
     MapPut = Data.define(:map, :key, :value, :node)
     SetAdd = Data.define(:set, :item, :node)
     SetMerge = Data.define(:set, :array, :node)

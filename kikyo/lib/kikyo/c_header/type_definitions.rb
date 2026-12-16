@@ -165,6 +165,7 @@ module Kikyo
                     else
                       [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]
                     end
+          fields << [:writable, "#{c_value(type.index_type)}*", ['Writable alias of indices for a flat table, or NULL.']] if type.handler_table?
           struct(out, c_type(type), fields, type.elem)
         when Types::Bounded
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)

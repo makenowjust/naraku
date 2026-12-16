@@ -23,6 +23,8 @@ module Kikyo
         when IR::Rotate then call_statement(rotate_call(ir))
         when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
         when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes_of.clear_contents(ir))
+        when IR::IndexedWrite
+          call_statement(Call.new(array_fn(ir.array.type, :set), [value(ir.array), value(ir.index), value(ir.value)]))
         when IR::MapPut
           map = value(ir.map)
           key = value(ir.key)

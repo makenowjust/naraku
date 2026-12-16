@@ -236,6 +236,69 @@ class BuiltinsTest < Minitest::Test
     end
   end
 
+  class Device
+    def read = @value
+  end
+
+  def test_writable_handler_table
+    project = Kikyo::Project.new(root: 'BuiltinsTest', prefix: 'demo', signatures: ['demo.rbs'])
+    project.bind_methods('BuiltinsTest::Device::handler', [Device.new.method(:read)])
+    sig = <<~RBS
+      module BuiltinsTest
+        class Device
+          %a{kikyo:indexed u8}
+          type slots = Array[handler]
+          @value: u32
+          @cache: Hash[handler?, handler?]
+          @slots: slots
+          def read: () -> u32
+          def reader: () -> handler
+          def intern: (handler?, handler?) -> handler?
+          def install: (usize, handler?) -> void
+        end
+      end
+    RBS
+    source = <<~RUBY
+      module BuiltinsTest
+        class Device
+          def read = @value
+          def reader = method(:read)
+          def intern(h, other)
+            h = @cache[h] ||= other
+            h
+          end
+          def install(i, h)
+            h = @cache[h] ||= h
+            @slots[i] = h || method(:read)
+          end
+        end
+      end
+    RUBY
+    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig }).verify!
+    run_c(translation, <<~C)
+      demo_context_t ctx = {0};
+      demo_device_handler_optional_to_device_handler_optional_map_t cache = {0};
+      demo_device_t a = {.cache = &cache}, b = {0};
+      demo_device_handler_t handlers[] = {demo_device_reader(&a), demo_device_reader(&b)};
+      uint8_t indices[2] = {0};
+      demo_device_handler_u8_indexed_array_t slots = {
+        .indices = indices, .writable = indices, .len = 2, .items = handlers, .count = 2
+      };
+      a.slots = &slots;
+      demo_device_install(&ctx, &ctx.arenas[0], &a, 0, handlers[0]);
+      demo_device_install(&ctx, &ctx.arenas[0], &a, 1, handlers[1]);
+      demo_device_install(&ctx, &ctx.arenas[0], &a, 1, demo_device_reader(&b));
+      assert(indices[0] == 0 && indices[1] == 1 && cache.len == 2);
+      demo_device_install(&ctx, &ctx.arenas[0], &a, 1, (demo_device_handler_t){0});
+      assert(indices[1] == 0 && cache.len == 3);
+      demo_device_handler_t none = {0};
+      demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[1]);
+      demo_device_handler_t cached = demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[0]);
+      assert(demo_device_handler_equal(cached, handlers[1]) && cache.len == 3);
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_identity_hash_cache
     translation = compile(<<~RUBY)
       # @rbs!

@@ -64,21 +64,29 @@ module Kikyo
         @out.line("uint64_t #{hash};")
         @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :find), [map, key, text("&#{hash}")]), ';')
         len = "#{deref(map)}len"
+        slot = "#{deref(map)}entries[#{index}].value"
+        condition = lvalue ? "#{index} < #{len}" : "#{index} == #{len}"
+        if ir.type.is_a?(Types::Optional)
+          condition += lvalue ? ' && ' : ' || '
+          condition += presence_test(text(slot), ir.type, lvalue).flat
+        end
+        @out.line("if (#{condition}) {")
         if lvalue
-          @out.line("if (#{index} < #{len}) {")
-          @out.indented { @out.line("#{lvalue} = #{deref(map)}entries[#{index}].value;") }
+          @out.indented { @out.line("#{lvalue} = #{slot};") }
           @out.line('} else {')
-        else
-          @out.line("if (#{index} == #{len}) {")
         end
         @out.indented do
-          if lvalue
+          if lvalue && key.flat != lvalue
             into(lvalue, ir.value)
             result = text(lvalue)
+          elsif lvalue
+            # Preserve the old key until the entry has been inserted.
+            result = text(save_value('item', ir.type, value(ir.value)))
           else
             result = value(ir.value)
           end
           call_statement(Call.new(array_fn(ir.map.type, :put_with_hash), [text(ctx), arena_for(ir), map, key, text(hash), result]))
+          @out.line("#{lvalue} = #{result.flat};") if lvalue && key.flat == lvalue
         end
         @out.line('}')
       end

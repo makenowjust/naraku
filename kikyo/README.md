@@ -752,13 +752,27 @@ Two storage layouts support precomputed tables.
   `store` to select a fallback for out-of-range indices.
   For complete groups of 256 indices, the serializer shares identical
   pages if the page numbers and unique indices together save space.
-  C callers supplying a flat index array must set the trailing `pages`
+  C callers supplying a flat index array must set the `pages`
   pointer to `NULL`.
 
 Both views expose `[]`, `length`, `size` and `empty?`. Without a fallback,
 missing keys and out-of-bounds indices return nil for optional values.
 Required values must be present, and a violation aborts the native process.
-Indexed arrays are read-only. An identity hash with non-optional,
+
+Indexed arrays are read-only by default. For an indexed array of bound
+methods, pass `ObjectGraph::WritableIndexed.new(size, handlers, fallback)`
+to `store` and zero-initialize the state. Each slot initially selects
+the first handler. An assignment changes just the index. It must select a
+registered handler at an in-range position in a writable table, or the
+process aborts. C callers must set `writable` to the flat `indices` buffer
+for writable tables and to `NULL` for read-only tables.
+
+Bound methods can also be Hash keys. Equality uses the method tag and
+receiver identity. Array adapters in method sets use the identity of the
+bound storage, even when two arrays have equal contents. Optional method
+keys reserve the empty tag for nil.
+
+An identity hash with non-optional,
 non-boolean values also supports `table[key] ||= value`. Construct it
 with `{}.compare_by_identity` in a position with an annotated identity
 hash type. Insertions grow the key and value arrays in the arena. A C

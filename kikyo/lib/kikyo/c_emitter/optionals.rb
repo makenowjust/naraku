@@ -37,14 +37,17 @@ module Kikyo
       end
 
       def present(ir, present)
-        c = operand(value(ir), PRIMARY)
-        type = ir.type
+        presence_test(value(ir), ir.type, present)
+      end
+
+      def presence_test(expr, type, present)
+        c = operand(expr, PRIMARY)
         op = present ? '!=' : '=='
         case type.inner
-        when Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
+        when Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(expr, EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
         when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
         when Types::Bits
-          equal = "#{bits_fn(type.inner, :equal)}(#{operand(value(ir), CONDITIONAL)}, #{c_nil(type)})"
+          equal = "#{bits_fn(type.inner, :equal)}(#{operand(expr, CONDITIONAL)}, #{c_nil(type)})"
           present ? text("!#{equal}", UNARY) : text(equal)
         else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
         end

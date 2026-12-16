@@ -140,6 +140,7 @@ module Kikyo
 
     Lookup = Data.define(:ruby_type, :index_type) do
       def identity? = ruby_type.is_a?(Map)
+      def handler_table? = !identity? && elem.is_a?(Union) && elem.methods?
       def key = identity? ? ruby_type.key : nil
       def elem = identity? ? ruby_type.value : ruby_type.elem
       def layout = identity? ? :compare_by_identity : :indexed
@@ -267,7 +268,8 @@ module Kikyo
       when Simple then type == BOOL
       when Tuple, Record then type.types.all? { hashable?(it) }
       when Array then hashable?(type.elem)
-      when Optional then type.inner.is_a?(Int)
+      when Union then type.methods?
+      when Optional then type.inner.is_a?(Int) || (type.inner.is_a?(Union) && type.inner.methods?)
       else false
       end
     end

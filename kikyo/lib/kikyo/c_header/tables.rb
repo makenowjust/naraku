@@ -23,7 +23,8 @@ module Kikyo
         included = included_arrays
         keys = [*tables.map(&:key), *uniqs.map(&:elem)].map { Types.storage(it) }.uniq
         hashed = closure(keys)
-        compared = closure([*compared_arrays, *included.map(&:elem)])
+        writable = writable_tables
+        compared = closure([*compared_arrays, *included.map(&:elem), *writable.map(&:elem)])
         @types.each do |type|
           next if Types.scalar?(type)
 
@@ -32,6 +33,7 @@ module Kikyo
 
           equal_function(out, type) if hashed.include?(type) || compared.include?(type)
         end
+        writable.each { indexed_write(out, it) }
         keys.each { key_functions(out, it) }
         used = used_functions
         cached = cached_maps
@@ -90,12 +92,38 @@ module Kikyo
 
           found << type
           case type
+          when Types::Optional then visit.call(type.inner) if type.inner.is_a?(Types::Union)
           when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array then visit.call(type.elem)
           end
         end
         types.each { visit.call(it) }
         found
+      end
+
+      def writable_tables
+        found = []
+        @functions.each do |function|
+          IR.walk(function.body) { found << it.array.type if it.is_a?(IR::IndexedWrite) }
+        end
+        found.uniq
+      end
+
+      # Only the index changes. The host supplies a closed set of bound
+      # receivers, including handlers that are overwritten later in reset.
+      def indexed_write(out, type)
+        elem = type.elem
+        out.line("static inline void #{array_fn(type, :set)}(#{c_value(type)} a, size_t index, #{c_value(elem)} item) {")
+        out.line('  if (!a->writable || a->writable != a->indices || a->pages || index >= a->len) abort();')
+        out.line('  for (size_t i = 0; i < a->count; ++i) {')
+        out.line("    if (#{stem(elem)}_equal(a->items[i], item)) {")
+        out.line("      if (i > #{type.index_type.max}) abort();")
+        out.line("      a->writable[index] = (#{c_value(type.index_type)})i;")
+        out.line('      return;')
+        out.line('    }')
+        out.line('  }')
+        out.line('  abort();')
+        out.line('}')
       end
 
       def map_reads
@@ -127,12 +155,14 @@ module Kikyo
       def hash_of(type, hash, value)
         return Call.new(runtime.function(:hash_mix), [text(hash), text("(uint64_t)#{value}")]) if Types.scalar?(type)
 
+        type = type.inner if type.is_a?(Types::Optional) && type.inner.is_a?(Types::Union)
         Call.new("#{stem(type)}_hash", [text(hash), text(value)])
       end
 
       def equal_of(type, left, right)
         return text("#{left} == #{right}", EQUALITY) if Types.scalar?(type)
 
+        type = type.inner if type.is_a?(Types::Optional) && type.inner.is_a?(Types::Union)
         Call.new("#{stem(type)}_equal", [text(left), text(right)])
       end
 
@@ -145,6 +175,16 @@ module Kikyo
         out.function_head('static inline uint64_t', Call.new("#{stem(type)}_hash", params), ' {')
         out.indented do
           case type
+          when Types::Union
+            out.line("hash = #{runtime.context}_hash_mix(hash, value.tag);")
+            out.line('switch (value.tag) {')
+            type.variants.each do |variant|
+              tag = type.tag.constant(type.symbol_of(variant))
+              member = type.member_of(variant)
+              out.line("case #{tag}: return #{runtime.context}_hash_mix(hash, (uintptr_t)value.as.#{member});")
+            end
+            out.line('default: break;')
+            out.line('}')
           when Types::Bits
             out.line("for (size_t i = 0; i < #{type.words}; i++) {")
             out.indented { out.line("hash = #{runtime.context}_hash_mix(hash, value.words[i]);") }
@@ -175,6 +215,16 @@ module Kikyo
         out.function_head('static inline bool', Call.new("#{stem(type)}_equal", params), ' {')
         out.indented do
           case type
+          when Types::Union
+            out.line('if (left.tag != right.tag) return false;')
+            out.line('switch (left.tag) {')
+            type.variants.each do |variant|
+              tag = type.tag.constant(type.symbol_of(variant))
+              member = type.member_of(variant)
+              out.line("case #{tag}: return left.as.#{member} == right.as.#{member};")
+            end
+            out.line("default: return left.tag == #{type.tag.constant(:none)};")
+            out.line('}')
           when Types::Array
             out.line('if (left->len != right->len) {')
             out.indented { out.line('return false;') }
