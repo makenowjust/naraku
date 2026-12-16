@@ -1,0 +1,216 @@
+# frozen_string_literal: true
+
+require 'digest/sha2'
+require 'open3'
+require 'tempfile'
+require_relative 'test_helper'
+require_relative '../lib/optcarrot_kikyo'
+
+class ExtensionTest < OptcarrotTest
+  def snapshot(nes)
+    cpu = nes.cpu
+    clocks = if cpu.is_a?(Optcarrot::CPU)
+               [cpu.instance_variable_get(:@clk_total), cpu.instance_variable_get(:@_pc)]
+             else
+               [cpu.total_clock, cpu.pc]
+             end
+    [*clocks, cpu.current_clock, cpu.next_frame_clock, cpu.ram.pack('C*'),
+     Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('L*')),
+     Digest::SHA256.hexdigest(nes.apu.output.pack('l*'))]
+  end
+
+  def test_driver_input_reaches_the_cpu_on_the_next_frame
+    Tempfile.create(['controllers', '.nes']) do |file|
+      # Keep strobe high and sample both A buttons into RAM at $10 and $11.
+      program = [0xa9, 1, 0x8d, 0x16, 0x40, 0xad, 0x16, 0x40, 0x85, 0x10, 0xad, 0x17, 0x40, 0x85, 0x11, 0x4c, 5, 0x80]
+      prg = program.pack('C*').ljust(16_384, "\0")
+      prg[0x3ffc, 2] = [0x8000].pack('v')
+      File.binwrite(file.path, "NES\x1a\x01".ljust(16, "\0") + prg)
+      nes = Optcarrot::NES.new(['--headless', file.path])
+      nes.input.define_singleton_method(:tick) do |frame, pads|
+        pads.keyup(0, Optcarrot::Pad::A)
+        pads.keydown(frame % 2, Optcarrot::Pad::A)
+      end
+      [[64, 64], [65, 64], [64, 65]].each do |expected|
+        nes.step
+        assert_equal expected, nes.cpu.ram[16, 2]
+      end
+    ensure
+      nes&.dispose
+    end
+  end
+
+  def test_reset_during_driver_callback_keeps_live_views
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    cpu = nes.cpu
+    nes.input.define_singleton_method(:tick) { |*, **| nes.reset }
+    assert_equal 'Cannot reset during a frame', assert_raises(RuntimeError) { nes.step }.message
+    assert_same cpu, nes.cpu
+    nes.reset
+    assert_same cpu, nes.cpu
+    nes = nil
+    GC.start
+    GC.compact if GC.respond_to?(:compact)
+    assert_equal 2048, cpu.ram.size
+  end
+
+  def test_native_run_state
+    nes = Optcarrot::NES.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
+    %i[initialize reset step].each { assert_nil Optcarrot::NES.instance_method(it).source_location }
+    assert_nil nes.cpu.method(:current_clock).source_location
+    assert_nil nes.ppu.method(:output_pixels).source_location
+    assert_nil nes.apu.method(:output).source_location
+    assert_nil nes.pads.method(:keydown).source_location
+    machine = nes.instance_variable_get(:@machine)
+    assert_equal 3, machine.frame_target
+    assert_equal machine.frame_target, nes.instance_variable_get(:@frame_target)
+    assert_predicate machine, :save_fps_history?
+    history = nes.instance_variable_get(:@fps_history)
+    pads = nil
+    nes.input.define_singleton_method(:tick) { |_frame, controllers| pads = controllers }
+    nes.step
+    assert_equal 1, machine.frame
+    assert_equal 1, history.size
+    assert_same history, machine.fps_history
+    assert_equal 2, pads.keydown(0, 1)
+    assert_equal 130, pads.keydown(0, 7)
+    assert_equal 128, pads.keyup(0, 1)
+    assert_equal 1, pads.keydown(1, 0)
+    assert_raises(IndexError) { pads.keydown(-1, 0) }
+    assert_raises(IndexError) { pads.keyup(2, 0) }
+    assert_raises(RangeError) { pads.keydown(0, 8) }
+    assert_raises(RangeError) { pads.keyup(0, -1) }
+
+    views = [nes.cpu, nes.ppu, nes.apu, pads]
+    nes.reset
+    assert_equal 1, machine.frame
+    assert_equal 3, machine.frame_target
+    assert_same history, nes.instance_variable_get(:@fps_history)
+    assert_equal 0, pads.keyup(0, 0)
+    assert_equal 0, pads.keyup(1, 0)
+    nes.step
+    views.zip([nes.cpu, nes.ppu, nes.apu, pads]) { |before, after| assert_same before, after }
+    assert_equal 2, history.size
+    assert_equal 2, nes.instance_variable_get(:@frame)
+    capture_io { nes.run }
+    assert_equal 3, machine.frame
+    assert_equal 3, history.size
+  end
+
+  def test_headless_frames
+    assert_predicate FRAMES, :positive?
+    upstream = UPSTREAM.new(['--headless', ROM])
+    upstream.reset
+    assert_nil Optcarrot::NES.instance_method(:step).source_location
+    a, b = Array.new(2) { Optcarrot::NES.new(['--headless', ROM]) }
+    assert_instance_of Optcarrot::Native::CPU, a.cpu
+    assert_nil a.instance_variable_get(:@frame_target)
+    assert_nil a.instance_variable_get(:@fps_history)
+    calls = []
+    trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
+    first = nil
+    FRAMES.times do |i|
+      upstream.step
+      frame = snapshot(upstream)
+      first ||= frame
+      trace.enable { a.step }
+      assert_equal frame, snapshot(a), "frame #{i}"
+      next unless i.zero?
+
+      b.step
+      assert_equal frame, snapshot(b)
+      GC.compact if GC.respond_to?(:compact)
+    end
+    assert_empty calls.uniq, 'Ruby methods called during native frames'
+    assert_equal first, snapshot(b)
+    cpu = a.cpu
+    a.reset
+    assert_same cpu, a.cpu
+    a.step
+    assert_equal first, snapshot(a)
+    assert_predicate cpu.ram, :frozen?
+    assert_predicate a.ppu.output_pixels, :frozen?
+    assert_predicate a.apu.output, :frozen?
+  ensure
+    upstream&.dispose
+    a&.dispose
+    b&.dispose
+  end
+
+  def test_sprite_limit_fallback
+    fallback = Optcarrot::NES.new(['--headless', '--sprite-limit', ROM])
+    assert_instance_of Optcarrot::CPU, fallback.cpu
+    fallback.reset
+    fallback.step
+    fallback.dispose
+  end
+
+  def test_mapper_fallback
+    upstream = UPSTREAM.new(['--headless', ROM])
+    upstream.reset
+    upstream.step
+    Tempfile.create(['mapper', '.nes']) do |file|
+      image = File.binread(ROM)
+      image.setbyte(6, 0x21) # Mapper 2, vertical mirroring.
+      File.binwrite(file.path, image)
+      mapped = Optcarrot::NES.new(['--headless', file.path])
+      assert_instance_of Optcarrot::UxROM, mapped.instance_variable_get(:@rom)
+      mapped.reset
+      mapped.step
+      assert_equal snapshot(upstream), snapshot(mapped)
+      mapped.dispose
+    end
+  ensure
+    upstream&.dispose
+  end
+
+  def test_custom_drivers_and_audio_failure
+    events = []
+    drivers = Optcarrot::NES.new(['--headless', '--print-p95fps', ROM])
+    drivers.input.define_singleton_method(:tick) do |frame, pads|
+      events << frame
+      pads.keydown(0, 1)
+    end
+    drivers.video.define_singleton_method(:tick) do |pixels|
+      events << pixels.size
+      60
+    end
+    drivers.audio.define_singleton_method(:tick) { |samples| events << samples.size }
+    drivers.step
+    assert_equal [0, 61_440, 735], events
+    assert_equal 60, drivers.fps
+    assert_equal [60], drivers.instance_variable_get(:@fps_history)
+    fail_once = true
+    drivers.audio.define_singleton_method(:tick) do |_samples|
+      next unless fail_once
+
+      fail_once = false
+      raise 'audio failed'
+    end
+    assert_equal 'audio failed', assert_raises(RuntimeError) { drivers.step }.message
+    assert_equal 1, drivers.instance_variable_get(:@frame)
+    drivers.reset
+    drivers.step
+    assert_equal [1, 61_440, 1, 61_440], events.last(4)
+    assert_equal 2, drivers.instance_variable_get(:@frame)
+    capture_io { drivers.dispose }
+  end
+
+  def test_cli_benchmark
+    output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', OptcarrotExample::WRAPPER,
+                                    'bin/optcarrot', '--benchmark', '--frames', FRAMES.to_s, ROM, chdir: OptcarrotExample::UPSTREAM)
+    assert_predicate status, :success?
+    assert_match(/^fps: \d+/, output)
+    assert_match(/^checksum: \d+$/, output)
+    assert_includes output.lines, "checksum: 59662\n" if FRAMES == 180
+  end
+
+  def test_run_disposes_after_failure
+    nes = Optcarrot::NES.new(video: :none, audio: :none, input: :none, romfile: ROM, frames: 1)
+    disposed = false
+    nes.define_singleton_method(:step) { raise 'step failed' }
+    nes.define_singleton_method(:dispose) { disposed = true }
+    assert_equal 'step failed', assert_raises(RuntimeError) { nes.run }.message
+    assert disposed
+  end
+end

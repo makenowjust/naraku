@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
 require 'English'
-require 'minitest/autorun'
 require 'open3'
 require 'tempfile'
-require_relative '../../../build/optcarrot-upstream/lib/optcarrot'
+require_relative 'test_helper'
 
-class StandaloneTest < Minitest::Test
-  RUNNER = File.expand_path('../../../build/kikyo-optcarrot-standalone/optcarrot', __dir__)
-  ROM = File.expand_path('../../../build/optcarrot-upstream/examples/Lan_Master.nes', __dir__)
+class StandaloneTest < OptcarrotTest
+  RUNNER = OptcarrotExample::RUNNER
 
   def test_compiled_initialization
     source = File.read(File.join(File.dirname(RUNNER), 'core.c'))
@@ -26,7 +24,7 @@ class StandaloneTest < Minitest::Test
   end
 
   def test_frames
-    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes = UPSTREAM.new(['--headless', ROM])
     nes.reset
     IO.popen([RUNNER, '--trace', ROM], 'rb') do |io|
       180.times do |i|

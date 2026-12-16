@@ -15,12 +15,28 @@ The default target is `extension`. The `standalone` target only needs a
 C compiler after generation. Build outputs stay under the repository's
 `build/` directory.
 
+To build and check both targets from the repository root, run
+
+```sh
+bundle exec ruby kikyo/examples/optcarrot/build.rb all
+bundle exec ruby kikyo/examples/optcarrot/test.rb all
+```
+
+| Directory | Contents |
+| --- | --- |
+| [tools](tools) | Shared build paths and translation of upstream Ruby to C |
+| [sig](sig) | External RBS for the emulator and host bindings |
+| [lib](lib) | Cartridge loader, driver interface and Ruby entry point |
+| [ext](ext) | CRuby binding settings, build configuration and driver adapter |
+| [standalone](standalone) | C entry point for the headless runner |
+| [test](test) | Differential tests and the test-only probe |
+
 ## Standalone C benchmark
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb standalone
 build/kikyo-optcarrot-standalone/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
-bundle exec ruby kikyo/examples/optcarrot/standalone_test.rb
+bundle exec ruby kikyo/examples/optcarrot/test.rb standalone
 ```
 
 Ruby runs Kikyo at generation time. To rebuild the executable independently,
@@ -70,7 +86,7 @@ after a reset. A failed reload leaves the previous state intact.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
-bundle exec ruby -Ibuild/optcarrot-upstream/lib kikyo/examples/optcarrot/test.rb
+bundle exec ruby kikyo/examples/optcarrot/test.rb
 ```
 
 Run the original benchmark entry point with the native methods loaded.
@@ -113,14 +129,23 @@ format restrictions apply. The former Host profiling build has been retired.
 
 ## Tests and benchmarks
 
-The extension test compares the device registers immediately after reset
-and checks frame outputs, RAM, clocks and PC against Ruby.
-It checks two independent machines across GC compaction, reset, custom
-drivers, mapper fallback and disposal. A TracePoint checks each default
-headless step for Ruby method calls. Use `FRAMES=10` for a shorter run.
+`test.rb` defaults to the core and extension suites. Use `test.rb standalone`
+for the standalone executable or `test.rb all` for all three suites.
+The [test helper](test/test_helper.rb) saves the upstream NES class before
+the extension is loaded. Each suite can also run directly.
 
-[CoreProbe](tools/core_probe.rb) links a test program to the extension's
-`core.o` to check internal state without exposing register setters in Ruby.
+- [Core](test/core_test.rb) compares device registers immediately after
+  reset and at every frame against the Ruby emulator.
+- [Extension](test/extension_test.rb) checks frame outputs, clocks, RAM,
+  PC, GC compaction, reset, custom drivers, mapper fallback and disposal.
+  A TracePoint checks each headless step for Ruby method calls.
+- [Standalone](test/standalone_test.rb) checks initialization, the full
+  180-frame trace, the benchmark and rejection of invalid cartridges.
+
+Set `FRAMES=10` for a shorter core and extension comparison.
+[CoreProbe](test/core_probe.rb) renders [the C probe](test/core_probe.c.in)
+and links it once per test process to the extension's `core.o`. Only tests
+use this temporary executable to inspect and modify internal registers.
 It compares selected CPU, APU and PPU registers and rendering buffers after
 each frame. Separate tests exercise all 256 opcodes from two initial states,
 sprite DMA, mirroring, DMC playback, controller reads and audio channel mixing.

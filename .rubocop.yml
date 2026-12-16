@@ -18,7 +18,7 @@ AllCops:
     - '.ruby-lsp/**/*'
     - 'tools/**/*.{md,rbs}'
     - 'kagura/**/*.md'
-    - 'kikyo/**/*.{md,rbs,c,h,h.in}'
+    - 'kikyo/**/*.{md,rbs,c,c.in,h,h.in}'
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/builds/*/**/*'
