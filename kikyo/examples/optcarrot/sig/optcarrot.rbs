@@ -51,6 +51,8 @@ module Optcarrot
     @ppu_sync: bool
     @ram: Host::value_t
     @fetch_map: Host::value_t
+    @prg: Array[u8]
+    @nrom: bool
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32
@@ -112,7 +114,6 @@ module Optcarrot
     def next_frame_clock: () -> u32
 
     %a{kikyo:replace}
-    %a{kikyo:cext}
     def run: () -> void
   end
 

@@ -76,7 +76,11 @@ synchronizes registers around calls to the Ruby CPU. The branch instructions,
 register stores, rotates and immediate addressing use the original Ruby bodies.
 [replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, zero-page
 access, relative offsets and comparisons. Mapped arrays can be read directly.
-Method-based memory mappings still go through Ruby.
+[ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
+read-only character memory into native arrays at reset. Both devices retain
+the same cartridge. Writable character RAM and bank-switching mappers use
+the current mapping at each PPU run. Method-based memory mappings still go
+through Ruby.
 
 The clock state
 machine replaces the need to suspend a Fiber.

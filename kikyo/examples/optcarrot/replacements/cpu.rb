@@ -4,6 +4,8 @@
 module Optcarrot
   class CPU
     def fetch(addr)
+      return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
+
       mapped = Host.at(@fetch_map, addr)
       return Host.byte(mapped, addr) if Host.array_value(mapped)
 
