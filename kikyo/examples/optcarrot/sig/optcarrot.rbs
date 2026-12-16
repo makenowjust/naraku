@@ -2,11 +2,11 @@ module Optcarrot
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
   class NES
-    @cpu: Device
-    @apu: Device
-    @ppu: Device
-    @rom: Device
-    @pads: Device
+    @cpu: Host::value_t
+    @apu: Host::value_t
+    @ppu: Host::value_t
+    @rom: Host::value_t
+    @pads: Host::value_t
     @device: Host::value_t
 
     %a{kikyo:replace}
@@ -55,7 +55,7 @@ module Optcarrot
     @clk_target: u32
     @clk_nmi: u32
     @clk_irq: i64
-    @ppu: Device
+    @ppu: Host::value_t
     def vsync: () -> void
     @irq_flags: u32
     @jammed: bool
@@ -327,7 +327,7 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
-    @a12_monitor: Device?
+    @a12_monitor: Host::value_t?
     @a12_state: bool
     @bg_show: bool
     @bg_show_edge: bool
@@ -424,8 +424,8 @@ module Optcarrot
     @rate_clock: u32
     @frame_divider: u32
     @oscillator_clocks: IntegerTable
-    @output: Samples
-    @buffer: Samples
+    @output: Host::value_t
+    @buffer: Host::value_t
     @frame_counter: i64
     @rate_counter: i64
     @pulse_0: Pulse

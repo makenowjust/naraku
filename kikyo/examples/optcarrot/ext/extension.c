@@ -19,14 +19,11 @@ static oc_nes_t load_nes(VALUE self) {
     .dmc = &(oc_apu_dmc_t){0}                                                                                    \
   }
 
-static oc_apu_t
-apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_integer_table_t* clocks, oc_apu_samples_t* samples) {
+static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_integer_table_t* clocks) {
   return (oc_apu_t){
     .device = box(self),
     .cpu = cpu,
     .oscillator_clocks = clocks,
-    .buffer = samples,
-    .output = samples + 1,
     .mixer = mixer,
     .pulse_0 = mixer->pulse_0,
     .pulse_1 = mixer->pulse_1,
@@ -35,7 +32,7 @@ apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_integer_table_t* 
     .dmc = mixer->dmc
   };
 }
-#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_integer_table_t){0}, (oc_apu_samples_t[2]){0})
+#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_integer_table_t){0})
 
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
@@ -61,16 +58,14 @@ static VALUE nes_initialize(int argc, VALUE* argv, VALUE self) {
 
 static VALUE nes_reset(VALUE self) {
   oc_nes_t nes = load_nes(self);
-  oc_device_t cpu = {host_cpu(nes.device)}, apu = {host_apu(nes.device)}, ppu = {host_ppu(nes.device)};
-  oc_device_t rom = {host_rom(nes.device)}, pads = {host_pads(nes.device)};
-  nes.cpu = &cpu;
-  nes.apu = &apu;
-  nes.ppu = &ppu;
-  nes.rom = &rom;
-  nes.pads = &pads;
+  nes.cpu = host_cpu(nes.device);
+  nes.apu = host_apu(nes.device);
+  nes.ppu = host_ppu(nes.device);
+  nes.rom = host_rom(nes.device);
+  nes.pads = host_pads(nes.device);
   oc_nes_reset(&nes);
-  rb_ivar_set(unbox(cpu.handle), rb_intern("kikyo_pads"), unbox(host_pads(pads.handle)));
-  install_cartridge(unbox(cpu.handle), unbox(ppu.handle), unbox(rom.handle));
+  rb_ivar_set(unbox(nes.cpu), rb_intern("kikyo_pads"), unbox(host_pads(nes.pads)));
+  install_cartridge(unbox(nes.cpu), unbox(nes.ppu), unbox(nes.rom));
   return Qnil;
 }
 // The default headless audio and input ticks are empty. Keep the upstream
@@ -144,8 +139,7 @@ void finish_ppu(host_value_t device) {
 
 void finish_cpu(host_value_t device) {
   oc_cpu_t cpu = load_cpu(unbox(device));
-  oc_device_t ppu = {host_ppu(device)};
-  cpu.ppu = &ppu;
+  cpu.ppu = host_ppu(device);
   cpu.ppu_sync = host_ppu_sync(device);
   cpu.clk_total = host_clk_total(device);
   cpu.clk_nmi = host_clk_nmi(device);
@@ -213,13 +207,12 @@ VALUE cpu_run(VALUE self) {
   oc_u32_array_t sprites = {oam, 256, 256};
   name_tables_t names;
   oc_integer_table_t palette_ram;
-  oc_device_t monitor;
   oc_pixels_t palette = {0}, output_color = {0};
   if (cart) {
     host_value_t device = cpu.screen->device;
     bind_name_tables(cpu.screen, &names);
-    monitor.handle = host_a12_monitor(device);
-    if (RTEST(unbox(monitor.handle))) cpu.screen->a12_monitor = &monitor;
+    cpu.screen->a12_monitor.value = host_a12_monitor(device);
+    cpu.screen->a12_monitor.present = RTEST(unbox(cpu.screen->a12_monitor.value));
     palette_ram.handle = host_palette_ram(device);
     palette.handle = host_colors(device);
     output_color.handle = host_output_color(device);
@@ -388,9 +381,9 @@ VALUE ppu_run(VALUE self) {
   oc_ppu_restore(&ppu);
   validate_oam_cursor(&ppu);
   if (ppu.sp_latch > 255) rb_raise(rb_eRangeError, "invalid sprite latch");
-  oc_device_t monitor = {host_a12_monitor(device)};
-  if (RTEST(unbox(monitor.handle))) {
-    ppu.a12_monitor = &monitor;
+  ppu.a12_monitor.value = host_a12_monitor(device);
+  ppu.a12_monitor.present = RTEST(unbox(ppu.a12_monitor.value));
+  if (ppu.a12_monitor.present) {
     ppu.a12_state = host_a12_state(device);
   }
   // Phases 1 (nil) through 4 fill one four-byte slot. Phase 4 switches
@@ -399,7 +392,7 @@ VALUE ppu_run(VALUE self) {
     rb_raise(rb_eRangeError, "no free sprite slot");
   oc_ppu_render(&ppu);
   oc_ppu_save(&ppu);
-  if (ppu.a12_monitor) host_set_a12_state(device, ppu.a12_state);
+  if (ppu.a12_monitor.present) host_set_a12_state(device, ppu.a12_state);
   host_set_clk_frame(cpu_handle, cpu.clk_frame);
   host_set_clk_target(cpu_handle, cpu.clk_target);
   host_set_clk_nmi(cpu_handle, cpu.clk_nmi);

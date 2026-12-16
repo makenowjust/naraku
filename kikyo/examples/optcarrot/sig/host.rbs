@@ -214,44 +214,44 @@ module Host
   def a12_signaled: (u32) -> void
 
   %a{kikyo:array push}
-  def self.push: (value_t, value_t) -> void
+  def push: (value_t) -> void
   %a{kikyo:array get}
-  def self.at: (value_t, u32) -> value_t
+  def at: (u32) -> value_t
   %a{kikyo:array new}
   def self.array: () -> value_t
   %a{kikyo:array push}
-  def self.append_sample: (value_t, i32) -> void
+  def append_sample: (i32) -> void
   %a{kikyo:array length}
-  def self.length: (value_t) -> u32
+  def length: () -> u32
   %a{kikyo:array clear}
-  def self.array_clear: (value_t) -> void
+  def array_clear: () -> void
   %a{kikyo:array concat}
-  def self.concat: (value_t, value_t) -> void
+  def concat: (value_t) -> void
   %a{kikyo:array set}
-  def self.put: (value_t, u32, value_t) -> void
+  def put: (u32, value_t) -> void
   %a{kikyo:array set}
-  def self.store_byte: (value_t, u32, u32) -> void
+  def store_byte: (u32, u32) -> void
   %a{kikyo:array get}
-  def self.byte: (value_t, u32) -> u32
+  def byte: (u32) -> u32
 
   %a{kikyo:custom}
-  def self.nrom: (value_t) -> bool
+  def nrom: () -> bool
   %a{kikyo:custom}
-  def self.native_steps: (value_t) -> bool
+  def native_steps: () -> bool
   %a{kikyo:custom}
-  def self.finish_cpu: (value_t) -> void
+  def finish_cpu: () -> void
   %a{kikyo:custom}
-  def self.setup_frame: (value_t, value_t) -> void
+  def setup_frame: (value_t) -> void
   %a{kikyo:custom}
-  def self.run: (value_t) -> void
+  def run: () -> void
   %a{kikyo:custom}
-  def self.finish_audio: (value_t) -> void
+  def finish_audio: () -> void
   %a{kikyo:custom}
-  def self.finish_ppu: (value_t) -> void
+  def finish_ppu: () -> void
   %a{kikyo:custom}
-  def self.history: (value_t) -> bool
+  def history: () -> bool
   %a{kikyo:custom}
-  def self.deliver: (value_t) -> value_t
+  def deliver: () -> value_t
   %a{kikyo:convert}
   def self.nothing: () -> value_t
   %a{kikyo:convert}
@@ -259,21 +259,27 @@ module Host
   %a{kikyo:custom}
   def self.index: (u32) -> value_t
   %a{kikyo:custom}
-  def self.index_value: (value_t) -> u32
+  def index_value: () -> u32
   %a{kikyo:custom}
-  def self.finished: (value_t) -> bool
+  def finished: () -> bool
   %a{kikyo:custom}
-  def self.log_frame: (value_t) -> void
+  def log_frame: () -> void
   %a{kikyo:custom}
-  def self.reload: (value_t) -> bool
+  def reload: () -> bool
   %a{kikyo:custom}
-  def self.set_reload: (value_t, bool) -> void
+  def set_reload: (bool) -> void
   %a{kikyo:custom}
-  def self.draw: (value_t) -> void
+  def draw: () -> void
   %a{kikyo:array check}
-  def self.array_value: (value_t) -> bool
+  def array_value: () -> bool
   %a{kikyo:convert}
-  def self.present: (value_t) -> bool
+  def present: () -> bool
   %a{kikyo:custom}
-  def self.clear_phase: (value_t) -> void
+  def clear_phase: () -> void
+
+  alias [] byte
+  alias []= store_byte
+  alias << append_sample
+  alias clear array_clear
+  alias size length
 end

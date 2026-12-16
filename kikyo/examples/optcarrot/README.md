@@ -105,8 +105,7 @@ Kikyo translates the original bodies of `NES#reset`, `PPU#setup_frame`,
 `CPU#vsync`, `CPU#current_clock`,
 `CPU#next_frame_clock`, `CPU#peek_nop` and `CPU#peek_jam_2`. It also evaluates
 the integer expressions for the mixer coefficients from the original APU.
-The C extension prepares temporary device structs for the calls. The
-`Device` helper forwards reset, boot and battery loading to Ruby.
+The C extension prepares temporary device structs for the calls. Device handles call reset, boot and battery loading through RBS host bindings.
 
 Methods marked `%a{kikyo:replace}` use separate Ruby bodies.
 [lib/overlay/nes.rb](lib/overlay/nes.rb) supplies the constructor, frame
@@ -234,8 +233,7 @@ methods for each concrete receiver. For example, `Triangle#poke_3` calls
 the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
 [lib/support/helpers.rb](lib/support/helpers.rb) exposes Ruby-owned integer
-tables shared by audio and video. [lib/support/audio.rb](lib/support/audio.rb)
-provides typed methods for the sample buffers. This lets Kikyo translate
+tables shared by audio and video. Sample buffers use the host array bindings for `size`, `<<`, `clear` and `concat`. This lets Kikyo translate
 the original frame clock, sample loop, buffer flush and all channel samplers.
 The noise sampler reads the original shift register tables. The triangle
 and pulse samplers advance their waveform indices inside lookups.
@@ -249,7 +247,7 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining adapters
 
-The two compatibility directories contain 256 lines, down from 638.
+The two compatibility directories contain 215 lines, down from 638.
 This count excludes the build tools and C extension, which grew to handle
 source extraction, mapped devices and typed storage. The important change
 is where the emulation logic comes from. For example, sprite loading,

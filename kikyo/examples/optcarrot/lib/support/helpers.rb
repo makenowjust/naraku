@@ -6,26 +6,6 @@ module Optcarrot
   module Host
   end
 
-  # NES#reset uses the same interface for several Ruby-owned devices.
-  class Device
-    # @rbs @handle: Host::value_t
-
-    #: () -> void
-    def reset = Host.reset(@handle)
-
-    #: (u32 clk) -> void
-    def sync(clk) = Host.sync(@handle, clk)
-
-    #: (u32 clk) -> void
-    def a12_signaled(clk) = Host.a12_signaled(@handle, clk)
-
-    #: () -> void
-    def boot = Host.boot(@handle)
-
-    #: () -> void
-    def load_battery = Host.load_battery(@handle)
-  end
-
   # Ruby arrays borrowed at the device boundary.
   class IntegerTable
     attr_accessor :handle #: Host::value_t

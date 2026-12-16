@@ -14,13 +14,13 @@ class CPUSupport
       #{RegisterMap.new.io.lines.map { "    #{it}" }.join}
           def load_registers
             @apu.restore_clock unless @nrom
-            #{REGISTERS.map { |name| "@#{name} = Host.#{name}(@device)" }.join("\n      ")}
+            #{REGISTERS.map { |name| "@#{name} = @device.#{name}" }.join("\n      ")}
           end
 
           def save_registers
             @apu.save_clock unless @nrom
-            #{REGISTERS.map { |name| "Host.set_#{name}(@device, @#{name})" }.join("\n      ")}
-            Host.set_opcode(@device, @opcode)
+            #{REGISTERS.map { |name| "@device.#{name} = @#{name}" }.join("\n      ")}
+            @device.opcode = @opcode
           end
         end
       end

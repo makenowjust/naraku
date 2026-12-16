@@ -27,7 +27,7 @@ Dir.chdir(build) do
   File.write('frame_support.rb', loops.frame_support)
   upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
   project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: upstream,
-                               signatures:,
+                               signatures:, hosts: [host],
                                overlays: ['devices.rb', *Dir[File.join(__dir__, 'lib/overlay/*.rb')]])
   paths = [*Dir[File.join(__dir__, 'lib/support/*.rb')], 'apu_support.rb', 'cpu_support.rb', 'frame_support.rb', *upstream]
   translation = project.compile(paths)
