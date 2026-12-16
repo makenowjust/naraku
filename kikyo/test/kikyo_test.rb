@@ -1245,6 +1245,27 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'self->items->items[index]->code'
   end
 
+  def test_nested_arrays_of_tuples_with_instance_references
+    header, = translate(<<~RUBY)
+      class Table
+        # @rbs!
+        #   # @kikyo fields: offset entries
+        #   type row = [u32, Array[Item]?]
+
+        # @rbs @banks: Array[Array[row]]
+
+        #: (usize bank, usize i) -> row
+        def read(bank, i) = @banks[bank][i]
+      end
+
+      class Item
+        attr_reader :code #: u32
+      end
+    RUBY
+    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes header, 'ink_sample_table_row_array_array_t* banks;'
+  end
+
   def test_instances_of_the_translated_classes
     header, c = translate(<<~RUBY)
       class Counter

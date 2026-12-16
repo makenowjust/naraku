@@ -59,32 +59,25 @@ module Kikyo
         declared.group_by { c_type(it) }.each do |c, same|
           raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
         end
-        with_instances, others = declared.partition { instance_in?(it) }
-        others.each { type(out, it) }
         classes = ordered_classes
-        refs, with_instances = with_instances.partition { it.is_a?(Types::Union) && it.instances? }
-        element = ->(array) { array.elem.is_a?(Types::Optional) ? array.elem.inner : array.elem }
-        arrays, with_instances = with_instances.partition do |type|
-          type.is_a?(Types::Array) && (element.call(type).is_a?(Types::Instance) || refs.include?(type.elem))
+        forward = forward_declarations(classes)
+        # Composite types store instance pointers even when nested. Declare
+        # those classes first and keep all_types' dependency order.
+        with_instances, others = declared.partition do |type|
+          instances = referenced_classes(type)
+          forward |= instances
+          !instances.empty?
         end
-        forward = forward_declarations(classes) | arrays.map(&element).grep(Types::Instance).map(&:klass)
-        forward |= refs.flat_map { it.variants.map(&:klass) }
+        others.each { type(out, it) }
         forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
-        refs.each { type(out, it) }
-        arrays.each { type(out, it) }
+        with_instances.each { type(out, it) }
         (forward - classes).each { |ns| struct(out, ns.c_struct, [[:unused, Types::INTS.fetch(:u8), []]], tagged: true) }
         classes.each do |ns|
-          ns.fields.each_value do |field|
-            next unless with_instances.include?(Types.storage(field.type))
-
-            raise Error.new(@path, 1, "@#{field.name} of #{ns.name} is a #{field.type}, which has an instance in it")
-          end
           out.line
           out.doc(ns.doc)
           fields = ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? c_type(it.type) : it.type, it.doc] }
           struct(out, ns.c_struct, fields, tagged: forward.include?(ns))
         end
-        with_instances.each { type(out, it) }
       end
 
       # Embedded values need a complete definition. Pointers may refer to
@@ -120,16 +113,15 @@ module Kikyo
         forward.uniq
       end
 
-      def instance_in?(type)
-        type = Types.storage(type)
+      def referenced_classes(type)
         case type
-        when Types::Instance then true
-        when Types::Tuple, Types::Record then type.types.any? { instance_in?(it) }
-        when Types::Array, Types::Set then instance_in?(type.elem)
-        when Types::Map then instance_in?(type.key) || instance_in?(type.value)
-        when Types::Union then type.variants.any? { instance_in?(it) }
-        when Types::Optional then instance_in?(type.inner)
-        else false
+        when Types::Instance then [type.klass]
+        when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
+        when Types::Array, Types::Set then referenced_classes(type.elem)
+        when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
+        when Types::Union then type.variants.flat_map { referenced_classes(it) }
+        when Types::Optional then referenced_classes(type.inner)
+        else []
         end
       end
 
