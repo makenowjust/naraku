@@ -564,6 +564,8 @@ body runs once before the first test. A `next` still evaluates the condition.
 
 - No method calls itself, directly or through other methods.
 - Parameters are positional and required, and methods take no block.
+  Ruby definitions may have trailing defaults when the RBS signature and
+  every translated caller supply all arguments. Defaults are never evaluated.
 - Of the methods that build an array from a block, only `map` and `Array.new(n) { ... }` are available; build another array with `each` and `<<`.
   Their block may have statements before the item, but no `break` or `next` of its own.
 - `freeze` of an array is of an expression that makes a new one (`dup`, `map`, `Array.new`, a literal, ...), and nothing changes the frozen array.

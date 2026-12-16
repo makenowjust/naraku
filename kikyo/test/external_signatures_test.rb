@@ -11,6 +11,25 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:)
   end
 
+  def test_defaults_with_explicit_arguments
+    rb = <<~RUBY
+      class Counter
+        def add(n = dynamic_default) = n + 1
+        def next_value = add(2)
+      end
+    RUBY
+    sig = <<~RBS
+      class Counter
+        def add: (u32 n) -> u32
+        def next_value: () -> u32
+      end
+    RBS
+    c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    refute_includes c, 'dynamic_default'
+    error = assert_raises(Kikyo::Error) { compile(rb.sub('add(2)', 'add'), sig) }
+    assert_includes error.message, 'takes 1 arguments'
+  end
+
   def test_external
     rb = <<~RUBY
       class X

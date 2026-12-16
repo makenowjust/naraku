@@ -84,11 +84,12 @@ module Kikyo
 
       def params(file, node, method_type)
         params = node.parameters
-        others = params && [*params.optionals, params.rest, *params.posts, *params.keywords, params.keyword_rest, params.block]
+        others = params && [params.rest, *params.posts, *params.keywords, params.keyword_rest, params.block]
         raise Error.at(file.path, node, "the parameters of #{node.name} are positional and required") if others&.any?
         raise Error.at(file.path, node, "a method of the subset takes no block: #{node.name}") if method_type.block
 
-        names = params ? params.requireds.map(&:name) : []
+        # All translated calls supply every argument, so Ruby defaults never run.
+        names = params ? (params.requireds + params.optionals).map(&:name) : []
         function = method_type.type
         unless function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&
                function.required_keywords.empty? && function.optional_keywords.empty? && function.rest_keywords.nil?
