@@ -32,15 +32,23 @@ module Optcarrot
       end
     end
 
-    def clock_dma(clk)
-      advance_dma(clk)
+    def clock_dmc(target)
+      while @dmc_clock <= target
+        shift_sample(Host.dmc(@device)) if @playing
+        @out_shifter = (@out_shifter + 7) & 7
+        @dmc_clock += @period
+      end
     end
 
-    def do_clock
-      advance_dma(@cpu.current_clock)
-      target = @cpu.current_clock
-      frame_irq(target)
-      [@dmc_clock, @frame_irq_clock].min
+    def clock_frame_irq(target)
+      @cpu.do_irq(CPU::IRQ_FRAME, @frame_irq_clock)
+      repeat = Host.frame_irq_repeat(@device)
+      while @frame_irq_clock <= target
+        @frame_irq_clock += repeat % 3 == 2 ? 29_828 * CPU::CLK_1 : CPU::CLK_1
+        repeat += 1
+      end
+      Host.set_frame_irq_repeat(@device, repeat)
+      Host.set_frame_irq_clock(@device, @frame_irq_clock)
     end
 
     def clock_frame_counter

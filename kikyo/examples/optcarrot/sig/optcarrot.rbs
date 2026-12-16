@@ -409,8 +409,10 @@ module Optcarrot
     %a{kikyo:replace}
     def clock_frame_counter: () -> void
     %a{kikyo:replace}
-    def clock_dma: (u32 clk) -> void
+    def clock_dmc: (u32 target) -> void
     %a{kikyo:replace}
+    def clock_frame_irq: (u32 target) -> void
+    def clock_dma: (u32 clk) -> void
     def do_clock: () -> u32
     CHANNEL_OUTPUT_MUL: u32
     CHANNEL_OUTPUT_DECAY: u32

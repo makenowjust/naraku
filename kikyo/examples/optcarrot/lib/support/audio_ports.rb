@@ -3,20 +3,6 @@
 # Memory-mapped APU registers, adapted from Optcarrot (see ../../LICENSE.md).
 module Optcarrot
   class APU
-    #: (u32 target) -> void
-    def frame_irq(target)
-      return unless @frame_irq_clock <= target
-
-      @cpu.do_irq(CPU::IRQ_FRAME, @frame_irq_clock)
-      repeat = Host.frame_irq_repeat(@device)
-      while @frame_irq_clock <= target
-        @frame_irq_clock += repeat % 3 == 2 ? 29_828 * CPU::CLK_1 : CPU::CLK_1
-        repeat += 1
-      end
-      Host.set_frame_irq_repeat(@device, repeat)
-      Host.set_frame_irq_clock(@device, @frame_irq_clock)
-    end
-
     #: (u32 kind) -> Host::value_t
     def channel_at(kind)
       return Host.pulse_a(@device) if kind.zero?
@@ -152,7 +138,7 @@ module Optcarrot
     #: () -> u32
     def status
       elapsed = @cpu.update
-      frame_irq(elapsed)
+      clock_frame_irq(elapsed) if @frame_irq_clock <= elapsed
       advance_audio(elapsed) if Host.frame_counter(@device) < elapsed * Host.fixed_clock(@device)
       flags = @cpu.clear_irq(CPU::IRQ_FRAME)
       kind = 0 #: u32
@@ -169,7 +155,7 @@ module Optcarrot
       elapsed = @cpu.update
       elapsed += CPU::CLK_1 if odd
       advance_audio(elapsed)
-      frame_irq(elapsed)
+      clock_frame_irq(elapsed) if @frame_irq_clock <= elapsed
       elapsed += CPU::CLK_1
       clocks = Host.at(Host.sequences, (data >> 7) & 1)
       Host.set_oscillator_clocks(@device, clocks)

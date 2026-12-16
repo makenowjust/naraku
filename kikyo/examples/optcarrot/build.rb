@@ -4,6 +4,7 @@ require 'fileutils'
 require_relative '../../lib/kikyo'
 require_relative 'tools/host'
 require_relative 'tools/cpu_support'
+require_relative 'tools/apu_support'
 require_relative 'tools/device_loops'
 require_relative '../../../build/optcarrot-upstream/lib/optcarrot'
 
@@ -20,6 +21,7 @@ Dir.chdir(build) do
   host.nes
   host.apu
   host.ppu
+  File.write('apu_support.rb', APUSupport.generate)
   File.write('cpu_support.rb', CPUSupport.generate(host))
   loops = DeviceLoops.new(host, signatures)
   File.write('devices.rb', loops.generate)
@@ -29,7 +31,7 @@ Dir.chdir(build) do
   project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: upstream,
                                signatures:,
                                overlays: ['devices.rb', *Dir[File.join(__dir__, 'lib/overlay/*.rb')]])
-  paths = [*Dir[File.join(__dir__, 'lib/support/*.rb')], 'cpu_support.rb', 'ppu_support.rb', *upstream]
+  paths = [*Dir[File.join(__dir__, 'lib/support/*.rb')], 'apu_support.rb', 'cpu_support.rb', 'ppu_support.rb', *upstream]
   translation = project.compile(paths)
   translation.verify!
   File.write('core.h', translation.header('core.h'))
