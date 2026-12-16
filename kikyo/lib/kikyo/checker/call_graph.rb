@@ -43,7 +43,7 @@ module Kikyo
             when IR::NewInstance
               method.fallible = true
               calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
-            when IR::FieldRef, IR::FieldTarget then method.uses_self = true
+            when IR::SelfRef, IR::FieldRef, IR::FieldTarget then method.uses_self = true
             when IR::RescueClasses
               raises(method)
               rescued[ir.call] = ir.clauses.flat_map(&:exceptions)

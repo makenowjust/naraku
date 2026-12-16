@@ -17,6 +17,7 @@ module Kikyo
 
         name = node.name
         args = node.arguments&.arguments || []
+        return bound_method(node, args, expected) if name == :method && expected.is_a?(Types::Union) && expected.methods?
         return self_call(node, args, expected) if node.receiver.nil?
         return unary_not(node) if name == :!
         return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
@@ -133,6 +134,12 @@ module Kikyo
         when Types::Str then string_call(name, node)
         when Types::Union
           return dispatch_call(receiver, name, args, node) if receiver.type.instances?
+
+          if receiver.type.methods?
+            raise error(node, 'a bound method supports call or []') unless %i[call []].include?(name)
+
+            return dispatch_call(receiver, :call, args, node)
+          end
 
           variant_field(receiver, name, args, node)
         when @program.project.bindings.error

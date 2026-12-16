@@ -36,8 +36,24 @@ module Kikyo
         nodes
       end
 
+      def constant_nodes(ir)
+        node = made(ir, dirty: false)
+        node.constant = true
+        if ir.const.is_a?(Program::StaticTable)
+          type = ir.type
+          entry = node
+          while type.is_a?(Types::Array)
+            entry.view = ir.const.symbol
+            type = type.elem
+            entry = part([entry], :items).first if type.is_a?(Types::Array)
+          end
+        end
+        [node]
+      end
+
       def expression(ir)
         case ir
+        when IR::SelfRef then [@self]
         when IR::LocalRef then @env.fetch(ir.local, [])
         when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))
         when IR::Element
@@ -142,19 +158,7 @@ module Kikyo
           nodes[0].view = ir.function if ir.function.outputs.any? { %i[view list].include?(it.kind) }
           ir.results.each { allocate_all(ir, nodes, it) }
           ir.results.any? { tracked?(it) } ? nodes : []
-        when IR::ConstRef
-          node = made(ir, dirty: false)
-          node.constant = true
-          if ir.const.is_a?(Program::StaticTable)
-            type = ir.type
-            entry = node
-            while type.is_a?(Types::Array)
-              entry.view = ir.const.symbol
-              type = type.elem
-              entry = part([entry], :items).first if type.is_a?(Types::Array)
-            end
-          end
-          [node]
+        when IR::ConstRef then constant_nodes(ir)
         when IR::NilLit then []
         when IR::With
           nodes = value(ir.base)

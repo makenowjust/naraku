@@ -211,6 +211,7 @@ module Optcarrot
     def peek_ram: (u32 addr) -> u32
     def poke_ram: (u32 addr, u32 data) -> void
 
+    def self.poke_nop: (u32, u32) -> void
     def peek_nop: (u32 addr) -> u32
 
     def peek_jam_2: (u32 _addr) -> u32

@@ -3,11 +3,7 @@
 # Bind each distinct handler installed by upstream NES#reset once. A byte
 # selects the bound receiver for each address, including mirrored registers.
 class RegisterMap
-  Handler = Data.define(:device, :operation) do
-    def variant
-      device.class.name.delete_prefix('Optcarrot::').delete(':') + operation.to_s.split('_').map(&:capitalize).join
-    end
-  end
+  Handler = Data.define(:receiver, :name)
 
   attr_reader :handlers, :indices, :name
 
@@ -30,12 +26,7 @@ class RegisterMap
             end
       ids[key] ||= ids.size
     end
-    @handlers = ids.keys.map do |key|
-      if key == :cartridge_fetch then Handler.new(cpu, key)
-      elsif key == unused then Handler.new(cpu, :poke_nop)
-      else Handler.new(key.receiver, key.name)
-      end
-    end
+    @handlers = ids.keys.map { |key| key == :cartridge_fetch ? Handler.new(cpu, key) : key }
     @default = ids.fetch(@read ? cpu.method(:peek_nop) : unused)
     raise "invalid #{@name}" unless indices.size == 65_536 && handlers.size <= 256
   end
@@ -53,14 +44,8 @@ class RegisterMap
   end
 
   def source
-    # Pulse channels have separate receivers but share the same method bodies.
-    variants = handlers.uniq(&:variant)
-    adapters = variants.map { adapter(it) }.join
     <<~RUBY
       class #{name}
-        # @rbs!
-        #   type handler = #{variants.map(&:variant).join(' | ')}
-
         # @rbs @indices: Array[u8]
         # @rbs @handlers: Array[handler]
 
@@ -68,25 +53,6 @@ class RegisterMap
         def [](addr)
           index = addr < @indices.size ? @indices[addr] : #{@default}
           @handlers[index]
-        end
-
-      #{adapters.gsub(/^(?=.)/, '  ')}
-      end
-    RUBY
-  end
-
-  private
-
-  def adapter(handler)
-    args = @read ? 'addr' : 'addr, data'
-    body = handler.operation == :poke_nop ? 'return' : "@device.#{handler.operation}(#{args})"
-    <<~RUBY
-      class #{handler.variant}
-        # @rbs @device: #{handler.device.class.name}
-
-        #: #{@read ? '(u32 addr) -> u32' : '(u32 addr, u32 data) -> void'}
-        def [](#{args})
-          #{body}
         end
       end
     RUBY

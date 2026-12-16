@@ -217,9 +217,7 @@ class OptcarrotTest < Minitest::Test
       scope.module_eval(map.source)
       klass = scope.const_get(map.name)
       handlers = map.handlers.map do |handler|
-        bound = klass.const_get(handler.variant).allocate
-        bound.instance_variable_set(:@device, targets[handler.device])
-        bound
+        handler.receiver.is_a?(Module) ? handler : targets[handler.receiver].method(handler.name)
       end
       table = klass.allocate
       table.instance_variable_set(:@indices, map.indices)

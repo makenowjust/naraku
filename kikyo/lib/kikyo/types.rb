@@ -74,6 +74,7 @@ module Kikyo
     Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
       def to_s = name.to_s
       def instances? = variants.first.is_a?(Instance)
+      def methods? = variants.first.is_a?(MethodTarget)
       def symbol_of(record) = Names.snake(record.short_name).to_sym
       def member_of(record) = Names.local_name(symbol_of(record))
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
@@ -182,7 +183,24 @@ module Kikyo
       def short_name = klass.names.last
     end
 
-    POINTERS = [Array, Str, Map, Set, Instance].freeze
+    MethodTarget = Data.define(:klass, :operation, :singleton) do
+      def self.key(method)
+        receiver = method.receiver
+        singleton = receiver.is_a?(Module)
+        [singleton ? receiver.name : receiver.class.name, method.name, singleton]
+      end
+
+      def key = [klass.name, operation, singleton]
+
+      def short_name
+        suffix = { :[] => 'at', :[]= => 'set_at', :<< => 'append' }.fetch(operation) do
+          operation.to_s.sub(/\?$/, '_p').sub(/!$/, '_bang').sub(/=$/, '_set')
+        end
+        "#{klass.names.join('_')}_#{suffix}"
+      end
+    end
+
+    POINTERS = [Array, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
@@ -192,7 +210,7 @@ module Kikyo
       [Union, Tuple, Record, Enum, Opaque, *POINTERS].any? { type.is_a?(it) }
     end
 
-    def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
+    def self.reference?(type) = POINTERS.any? { type.is_a?(it) }
 
     def self.arena?(type)
       case type

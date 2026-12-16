@@ -10,7 +10,7 @@ module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
     attr_reader :hosts, :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :overlays,
-                :only_signatures, :allow_recursion, :expansions
+                :only_signatures, :allow_recursion, :expansions, :method_sets
 
     def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
                    hosts: [], signatures: [], overlays: [], only_signatures: false, allow_recursion: false,
@@ -31,6 +31,16 @@ module Kikyo
       @clang = clang
       @headers = {}
       @expansions = {}
+      @method_sets = {}
+    end
+
+    # Bind a closed set of methods to an RBS alias. The generated value
+    # stores a target tag and a pointer to the actual receiver.
+    def bind_methods(name, methods)
+      raise ArgumentError, "duplicate method set #{name}" if method_sets.key?(name)
+      raise ArgumentError, "empty method set #{name}" if methods.empty?
+
+      method_sets[name] = methods.map { Types::MethodTarget.key(it) }.uniq
     end
 
     def expand_eval(owner, from:, arguments: {}, constants: {}, calls: [])

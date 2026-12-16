@@ -7,6 +7,28 @@ module Kikyo
     module Dispatch
       private
 
+      def bound_method(node, args, union)
+        raise error(node, 'method needs one literal symbol') unless args.one? && args.first.is_a?(Prism::SymbolNode)
+
+        receiver = if !node.receiver || node.receiver.is_a?(Prism::SelfNode)
+                     raise error(node, 'method needs an instance') unless @method.instance?
+
+                     IR::SelfRef.new(Types::Instance.new(@ns), node)
+                   else
+                     expression(node.receiver)
+                   end
+        raise error(node, 'method needs a concrete instance') unless receiver.type.is_a?(Types::Instance)
+
+        klass = receiver.type.klass
+        raise error(node, 'method is overridden') if klass.methods.key?(:method)
+
+        operation = args.first.unescaped.to_sym
+        variant = Types::MethodTarget.new(klass, operation, false)
+        raise error(node, "#{klass.name}##{operation} is not in #{union}") unless union.variants.include?(variant)
+
+        IR::ToUnion.new(receiver, union, variant, node)
+      end
+
       def dispatch_call(receiver, name, args, node)
         return instance_call(IR::Variant.new(receiver, receiver.records.first, node), name, args, node) if receiver.is_a?(IR::Narrowed) && receiver.records.one?
 
@@ -22,8 +44,12 @@ module Kikyo
 
       def dispatcher(union, name, count, node)
         methods = union.variants.map do |variant|
-          method = variant.klass.methods[name]
-          raise error(node, "no public translated method #{variant}##{name}") unless method.is_a?(Program::MethodDecl) && method.instance? && !method.private
+          operation = union.methods? ? variant.operation : name
+          method = variant.klass.methods[operation]
+          instance = !union.methods? || !variant.singleton
+          unless method.is_a?(Program::MethodDecl) && method.instance? == instance && !method.private
+            raise error(node, "no public translated method #{variant.klass.name}##{operation}")
+          end
 
           with_defaults(method, count)
         end
@@ -36,17 +62,17 @@ module Kikyo
         decl = Program::MethodDecl.new(name: :"dispatch_#{name}", namespace: first.namespace, kind: :module, params:,
                                        return_type: first.return_type, node: first.node, file: first.file, doc: [], private: false)
         decl.source_path = first.source_path
-        decl.generated_name = "#{union.stem}_dispatch_#{first.c_suffix}"
+        decl.generated_name = "#{union.stem}_dispatch_#{union.methods? ? 'call' : first.c_suffix}"
         decl.generated_name = "#{decl.c_name}_arity_#{count}" if methods.any? { @default_targets.key?(it) }
         locals = params.map { |key, type| IR::Local.new(key, type, key.to_s) }
         receiver, *args = locals.map { IR::LocalRef.new(it, first.node) }
         arms = union.variants.zip(methods).map do |variant, target|
-          instance = IR::Variant.new(receiver, variant, first.node)
+          instance = target.instance? ? IR::Variant.new(receiver, variant, first.node) : nil
           call = IR::Call.new(target, instance, args, first.node)
           statement = first.return_type == Types::VOID ? IR::Perform.new(call, first.node) : IR::Return.new(call, first.node)
           [[tag_of(union, variant, first.node)], [statement]]
         end
-        body = [IR::Case.new(IR::Tag.new(receiver, first.node), arms, [], first.node)]
+        body = arms.one? ? arms.first.last : [IR::Case.new(IR::Tag.new(receiver, first.node), arms, [], first.node)]
         IR::Function.new(decl:, params: locals, body:, locals:)
       end
     end

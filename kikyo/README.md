@@ -133,6 +133,22 @@ settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`,
 `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}`
 or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
 
+### Bound methods
+
+Use `project.bind_methods('Machine::handler', methods)` to register the
+possible targets of a method reference before compilation. The array
+contains Ruby Method objects. The project uses each receiver's concrete
+class and the method name. All targets must have compatible translated
+public signatures. The alias becomes available as `handler` in that
+namespace. An expression such as `device.method(:read)` or `method(:read)`
+in a position expecting that alias binds the receiver. Both `f.call(x)`
+and `f[x]` invoke it.
+
+At runtime a tag selects the method and a pointer identifies the receiver.
+Two instances of one class share the same code. A single target needs no
+switch. A host constructing these values can also bind singleton methods
+on translated classes. Arbitrary runtime method lookup is unsupported.
+
 ### Expanding generated methods
 
 When all instances use the same generated methods, select a configuration

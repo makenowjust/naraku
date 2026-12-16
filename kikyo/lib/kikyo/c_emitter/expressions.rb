@@ -82,6 +82,7 @@ module Kikyo
         when IR::BoolLit then text(ir.value.to_s)
         when IR::EnumLit then text(ir.type.constant(ir.symbol))
         when IR::ConstRef then text(ir.const.c)
+        when IR::SelfRef then text('self')
         when IR::LocalRef then local_value(ir.local)
         when IR::FieldRef then field_value('self->', @method.namespace, ir.field.name)
         when IR::AssignedIndex

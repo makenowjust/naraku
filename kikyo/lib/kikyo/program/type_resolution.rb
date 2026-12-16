@@ -44,6 +44,24 @@ module Kikyo
 
       private
 
+      def bind_methods
+        project.method_sets.each do |name, targets|
+          *owner, key = name.split('::')
+          ns = @namespaces.fetch(owner.join('::')) { raise ArgumentError, "unknown owner for #{name}" }
+          raise ArgumentError, "duplicate type #{name}" if ns.aliases.key?(key.to_sym)
+
+          variants = targets.map do |klass, operation, singleton|
+            receiver = @namespaces.fetch(klass) { raise ArgumentError, "unknown receiver #{klass} for #{name}" }
+            Types::MethodTarget.new(receiver, operation, singleton)
+          end
+          tags = variants.map { Names.identifier(Names.snake(it.short_name)) }
+          raise ArgumentError, "ambiguous target tags for #{name}" unless tags.uniq.size == tags.size
+
+          stem = "#{ns.c_prefix}_#{Names.identifier(key)}"
+          ns.aliases[key.to_sym] = tagged_union(variants, ns.file, ns.node&.location&.start_line, name, stem, [])
+        end
+      end
+
       def resolve_class(type, ns, file, line, variables)
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]

@@ -27,6 +27,7 @@ module Core
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
                                  include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
+    maps.each_value { |map| project.bind_methods("Optcarrot::CPU::#{map.name}::handler", map.handlers) }
     expand_core(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
     expand_core(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
     paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]

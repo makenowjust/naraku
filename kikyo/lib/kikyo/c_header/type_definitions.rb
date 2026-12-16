@@ -36,6 +36,8 @@ module Kikyo
           ns.constants.each_value { visit.call(it.type) if it.is_a?(Program::ExternalConstant) || it.is_a?(Program::StaticTable) }
           ns.records.each_value { visit.call(it) }
           ns.aliases.each_value do |decl|
+            next visit.call(decl) unless decl.is_a?(Program::TypeAlias)
+
             type = RBS::Types::Alias.new(name: decl.rbs.name, args: [], location: nil)
             visit.call(@program.resolve_type(type, ns, decl.file, decl.line))
           end
@@ -115,7 +117,7 @@ module Kikyo
 
       def referenced_classes(type)
         case type
-        when Types::Instance then [type.klass]
+        when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
         when Types::Array, Types::Set then referenced_classes(type.elem)
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)

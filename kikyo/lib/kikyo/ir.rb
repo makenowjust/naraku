@@ -21,6 +21,7 @@ module Kikyo
       def type = const.type
       def range = const.value..const.value
     end
+    SelfRef = Data.define(:type, :node)
     LocalRef = Data.define(:local, :node) do
       def type = local.type
     end
@@ -296,7 +297,7 @@ module Kikyo
 
     # The nodes of a struct that a push builds in the slot of its array, as a
     # call could push to the array after the room is made.
-    IN_PLACE = [IntLit, BoolLit, EnumLit, ConstRef, LocalRef, FieldRef, Element, ArraySize, ArrayEmpty, InstanceField,
+    IN_PLACE = [IntLit, BoolLit, EnumLit, ConstRef, SelfRef, LocalRef, FieldRef, Element, ArraySize, ArrayEmpty, InstanceField,
                 Member, Arith, Compare, Logic, Not, Convert, Choice, Compose, ToUnion, NilLit, Some, Unwrap,
                 Narrowed].freeze
 

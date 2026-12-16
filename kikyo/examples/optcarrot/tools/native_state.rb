@@ -85,11 +85,10 @@ class NativeState
     type = ns.fields.fetch(:handlers).type.elem
     count = map.handlers.size
     @fields << "#{type.c} #{name}_handlers[#{count}];"
-    variants = type.variants.to_h { [it.short_name, it] }
+    variants = type.variants.to_h { [it.key, it] }
     map.handlers.each_with_index do |handler, i|
-      variant = variants.fetch(handler.variant)
-      ref = device(handler.device, "#{name}_device_#{i}")
-      bound = member(variant.klass.c_struct, ".device = #{ref}")
+      variant = variants.fetch(Kikyo::Types::MethodTarget.key(handler))
+      bound = variant.singleton ? 'NULL' : device(handler.receiver, "#{name}_device_#{i}")
       tag = type.tag.constant(type.symbol_of(variant))
       @setup << "state->#{name}_handlers[#{i}] = (#{type.c}){#{tag}, {.#{type.member_of(variant)} = #{bound}}};"
     end

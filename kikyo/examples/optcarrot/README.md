@@ -139,9 +139,11 @@ The core's constant log level disables the Ruby string formatting branch.
 
 [RegisterMap](tools/register_map.rb) reads the handlers installed by the
 upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
-to slots. Each machine binds its own devices to those slots. The RBS
-union of handler types lets Kikyo generate a dispatcher for `[]`. This
-allows the original `CPU#fetch`, `store` and `peek16` to use expressions
+to slots. Each machine binds its own devices to those slots. The build
+registers two sets of bound methods with `Project#bind_methods`. Kikyo
+generates dispatchers for `[]` directly from the targets and their
+signatures. The generated `support.rb` contains the two slot lookups
+and the PRG read. This allows the original `CPU#fetch`, `store` and `peek16` to use expressions
 such as `@fetch[addr][addr]` unchanged. Both pulse channels share method
 bodies and retain separate state.
 

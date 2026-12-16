@@ -103,6 +103,7 @@ module Kikyo
 
         @host_methods[type] = [api, host.receivers]
       end
+      bind_methods
       resolve_pending
       inherit_members
       each_namespace do |ns|

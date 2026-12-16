@@ -15,7 +15,7 @@ module Kikyo
         when Types::Optional then "#{c_stem(type.inner)}_optional"
         when Types::Map then "#{c_stem(type.key)}_to_#{short_stem(type.value)}_map"
         when Types::Set then "#{c_stem(type.elem)}_set"
-        when Types::Instance then type.klass.c_prefix
+        when Types::Instance, Types::MethodTarget then type.klass.c_prefix
         else type.stem
         end
       end
