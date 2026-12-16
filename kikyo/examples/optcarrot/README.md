@@ -79,8 +79,10 @@ resolve to translated methods. The original CPU clock scheduler calls a
 native APU divider while the DMC is idle. Active DMA and frame IRQ events
 synchronize with the Ruby APU. The branch instructions,
 register transfers, logical operations, rotates and immediate addressing use the original Ruby bodies.
-[replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, zero-page
-access, indirect addressing, stack operations, arithmetic and comparisons. Mapped arrays can be read directly.
+[replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, RAM
+mirroring, indirect addressing, stack operations, arithmetic and comparisons.
+The CPU uses a native 2 KiB working RAM during execution and publishes the
+selected page before sprite DMA. Mapped arrays can be read directly.
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use

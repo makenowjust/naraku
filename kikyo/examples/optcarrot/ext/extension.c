@@ -83,7 +83,15 @@ static VALUE cpu_run(VALUE self) {
     cpu.nrom = true;
     cpu.prg = &cart->program;
   }
+  uint32_t bytes[2048];
+  VALUE ram = unbox(host_ram(cpu.device));
+  read_bytes(bytes, ram, 2048);
+  cpu.ram = &(oc_u32_array_t){bytes, 2048, 2048};
   oc_cpu_run(&cpu);
+  for (int i = 0; i < 2048; i++) {
+    VALUE value = UINT2NUM(bytes[i]);
+    if (value != rb_ary_entry(ram, i)) rb_ary_store(ram, i, value);
+  }
   RB_GC_GUARD(holder);
   return Qnil;
 }

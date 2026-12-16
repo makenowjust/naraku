@@ -59,7 +59,6 @@ class DeviceLoops
           def run
             device = @device
             @fetch_map = Host.fetch_map(device)
-            @ram = Host.ram(device)
             @ppu_sync = Host.ppu_sync(device)
             load_registers
       #{indent(translate(Optcarrot::CPU), 6)}

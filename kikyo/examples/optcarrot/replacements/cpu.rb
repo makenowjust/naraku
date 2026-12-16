@@ -4,6 +4,7 @@
 module Optcarrot
   class CPU
     def fetch(addr)
+      return @ram[addr & 0x7ff] if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
 
       mapped = Host.at(@fetch_map, addr)
@@ -17,9 +18,19 @@ module Optcarrot
 
     def store(addr, value)
       if addr < 0x2000
-        Host.store_byte(@ram, addr & 0x7ff, value)
+        @ram[addr & 0x7ff] = value
       else
         save_registers
+        # The PPU can read a complete RAM page during a sprite DMA.
+        if addr == 0x4014 && value < 0x20
+          page = (value & 7) << 8
+          index = 0
+          ram = Host.ram(@device)
+          while index < 256
+            Host.store_byte(ram, page + index, @ram[page + index])
+            index += 1
+          end
+        end
         Host.store(@device, addr, value)
         load_registers
       end
@@ -32,13 +43,8 @@ module Optcarrot
     end
 
     def push8(data)
-      Host.store_byte(@ram, 0x100 + @_sp, data)
+      @ram[0x100 + (@_sp & 0xff)] = data
       @_sp = (@_sp + 255) & 0xff
-    end
-
-    def pull8
-      @_sp = (@_sp + 1) & 0xff
-      Host.byte(@ram, 0x100 + @_sp)
     end
 
     def pull16
@@ -64,8 +70,8 @@ module Optcarrot
       addr = fetch(@_pc) + @_x
       @_pc += 1
       @clk += CLK_5
-      low = Host.byte(@ram, addr & 0xff)
-      high = Host.byte(@ram, (addr + 1) & 0xff)
+      low = @ram[addr & 0xff]
+      high = @ram[(addr + 1) & 0xff]
       @addr = low | (high << 8)
       read_write(read, write)
     end
@@ -73,9 +79,9 @@ module Optcarrot
     def ind_y(read, write)
       addr = fetch(@_pc)
       @_pc += 1
-      indexed = Host.byte(@ram, addr) + @_y
+      indexed = @ram[addr & 0xff] + @_y
       @clk += CLK_4
-      high = Host.byte(@ram, (addr + 1) & 0xff)
+      high = @ram[(addr + 1) & 0xff]
       @addr = (high << 8) + indexed
       if write
         @clk += CLK_1
@@ -171,30 +177,6 @@ module Optcarrot
     def _dey
       @clk += CLK_2
       @data = @_p_nz = @_y = (@_y + 255) & 0xff
-    end
-
-    def zpg(read, write)
-      @addr = fetch(@_pc)
-      @_pc += 1
-      @clk += CLK_3
-      return unless read
-
-      @data = Host.byte(@ram, @addr)
-      @clk += CLK_2 if write
-    end
-
-    def zpg_reg(indexed, read, write)
-      @addr = (indexed + fetch(@_pc)) & 0xff
-      @_pc += 1
-      @clk += CLK_4
-      return unless read
-
-      @data = Host.byte(@ram, @addr)
-      @clk += CLK_2 if write
-    end
-
-    def store_zpg
-      Host.store_byte(@ram, @addr, @data)
     end
 
     def branch(cond)
