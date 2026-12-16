@@ -41,7 +41,7 @@ module Kikyo
       Dir.mktmpdir('kikyo') do |dir|
         name = 'kikyo_check.h'
         File.write(File.join(dir, name), header(name))
-        paths = functions.map { it.decl.file.path }.uniq
+        paths = functions.map { it.decl.source_path }.uniq
         paths = [nil] if paths.empty?
         paths.each do |path|
           unit = path ? source(path, header: name) : "#include <#{name}>"

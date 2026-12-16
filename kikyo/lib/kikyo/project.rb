@@ -8,10 +8,14 @@ require_relative 'translation'
 module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
-    attr_reader :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang
+    attr_reader :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :replacements, :only_signatures
 
-    def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new,
+    def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
+                   signatures: [], replacements: [], only_signatures: false,
                    description: nil, guard: nil, import_headers: true, clang: ENV.fetch('CLANG', 'clang'))
+      @signatures = signatures
+      @replacements = replacements
+      @only_signatures = only_signatures
       @prefix = Names.identifier(prefix)
       @root = root.to_s.split('::').freeze
       @include_dirs = include_dirs.map { File.expand_path(it) }.freeze

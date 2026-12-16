@@ -13,7 +13,7 @@ module Kikyo
       end
 
       def local_write(node, assigned = nil)
-        annotated = @file.trailing_type(node)
+        annotated = @program.signature_store.local_type(@file, node)
         existing = (@scopes[-1 - node.depth] || {})[node.name]
         if existing
           raise error(node, "the type of #{node.name} is given where it is first written") if annotated

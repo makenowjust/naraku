@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../lib/kikyo'
+
+class ExternalSignaturesTest < Minitest::Test
+  def compile(rb, sig, replacement: nil, only: false)
+    sources = { 'input.rb' => rb, 'input.rbs' => sig, 'compat.rb' => replacement }
+    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: only,
+                                 replacements: replacement ? ['compat.rb'] : [])
+    project.compile(['input.rb'], sources:)
+  end
+
+  def test_external
+    rb = <<~RUBY
+      class X
+        N = 1
+        def sum(n)
+          x = 0
+          x = n
+          @total + x + N
+        end
+        def dynamic(*args) = send(*args)
+      end
+    RUBY
+    sig = <<~RBS
+      class X
+        type word = u32
+        @total: word
+        N: word
+        %a{kikyo:cext}
+        %a{kikyo:local x word}
+        def sum: (word n) -> word
+        %a{kikyo:skip}
+        def dynamic: (*untyped) -> untyped
+      end
+    RBS
+    translation = compile(rb, sig)
+    assert_equal [:sum], translation.cext_exports.map(&:name)
+    assert_includes translation.source('input.rb', header: 't.h'), 'uint32_t x = 0;'
+  end
+
+  def test_replace
+    rb = 'module M; class X; def self.read(*args) = send(*args); def other; end; end; end'
+    sig = "class M::X\n%a{kikyo:replace}\ndef self.read: () -> u8\nend"
+    replacement = 'class M::X; def self.read = 7; end'
+    translation = compile(rb, sig, replacement:, only: true)
+    source = translation.source('input.rb', header: 't.h', line_directives: true)
+    assert_includes source, 'return 7;'
+    assert_includes source, 'compat.rb'
+    assert_match(/missing replacement/, assert_raises(Kikyo::Error) { compile(rb, sig, only: true) }.message)
+    assert_match(/unused replacement/, assert_raises(Kikyo::Error) { compile(rb, '', replacement:, only: true) }.message)
+  end
+
+  def test_invalid_local
+    rb = 'class X; def f; x = 1; x; end; end'
+    { 'y u32' => /unknown local/, 'x u32}%a{kikyo:local x u8' => /duplicate local/,
+      'x u32 junk' => /input.rbs/ }.each do |local, message|
+      sig = "class X\n%a{kikyo:local #{local}}\ndef f: () -> u32\nend"
+      assert_match message, assert_raises(Kikyo::Error) { compile(rb, sig) }.message
+    end
+    sig = "class X\n%a{kikyo:local x u32}\ndef f: () -> u32\nend"
+    assert_match(/duplicate type/, assert_raises(Kikyo::Error) { compile(rb.sub('1;', "1 #: u32\n"), sig) }.message)
+    assert_match(/ambiguous/, assert_raises(Kikyo::Error) { compile(rb.sub('1;', '1; a.each { |x| x };'), sig) }.message)
+  end
+
+  def test_missing_definition
+    error = assert_raises(Kikyo::Error) { compile('class X; end', "class X\ndef f: () -> u8\nend") }
+    assert_match(/input.rbs:2: no Ruby definition/, error.message)
+  end
+end

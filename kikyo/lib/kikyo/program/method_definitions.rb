@@ -5,7 +5,7 @@ module Kikyo
     module MethodDefinitions
       private
 
-      def read_method(file, ns, node, doc, annotations, directives, state)
+      def read_method(file, ns, node, doc, annotations, directives, state, entry, source_path)
         name = node.name
         if directives.key?('skip')
           ns.methods[name] = Skipped.new(name:, namespace: ns, node:)
@@ -19,7 +19,7 @@ module Kikyo
           elsif ns.class? then :instance
           else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
           end
-        method_type = method_type(file, node, annotations)
+        method_type = entry ? entry.decl.overloads.first.method_type : method_type(file, node, annotations)
         private = state.private
         raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
@@ -31,16 +31,18 @@ module Kikyo
         end
 
         ns.methods[name] = nil
-        line = node.location.start_line
+        line = entry&.line || node.location.start_line
+        type_file = entry&.file || file
         @pending << lambda do
           typed = params(file, node, method_type)
           next ns.methods[name] = c_function(file, ns, node, c_name, method_type, typed) if c_name
 
-          params = typed.map { |param, type| [param, resolve_type(type, ns, file, line)] }
-          return_type = resolve_type(method_type.type.return_type, ns, file, line)
+          params = typed.map { |param, type| [param, resolve_type(type, ns, type_file, line)] }
+          return_type = resolve_type(method_type.type.return_type, ns, type_file, line)
           return_type = Types::VOID if kind == :instance && name == :initialize
           ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
+            decl.source_path = source_path
             decl.cext = directives.key?('cext')
             decl.arena_boundary = directives.key?('arena_boundary')
             decl.no_arena = directives.key?('no_arena')

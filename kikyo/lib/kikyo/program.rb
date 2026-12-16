@@ -10,6 +10,7 @@ require_relative 'program/method_decl'
 require_relative 'program/method_definitions'
 require_relative 'program/namespace'
 require_relative 'program/signatures'
+require_relative 'program/signature_store'
 require_relative 'program/source_file'
 require_relative 'program/type_resolution'
 
@@ -39,7 +40,7 @@ module Kikyo
       def to_s = "#{namespace.name}.#{name}"
     end
 
-    attr_reader :project, :c_modules, :files, :namespaces, :top
+    attr_reader :signature_store, :project, :c_modules, :files, :namespaces, :top
 
     # `CApi::Mapping`.
     attr_reader :c_api
@@ -62,8 +63,10 @@ module Kikyo
       @pending = []
       @hashed = []
       @c_modules = []
+      @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @files.each { read_file(it) }
+      @signature_store.check!
       headers = project.headers(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
       @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
       @c_modules.each { it.mapping = @c_api }
@@ -98,7 +101,7 @@ module Kikyo
 
     def read_file(file)
       statements(file.prism.value.statements).each { read_statement(file, @top, it, State.new) }
-      read_blocks(file)
+      read_blocks(file) unless project.only_signatures
     end
 
     def resolve_pending
@@ -123,12 +126,14 @@ module Kikyo
     end
 
     def read_statement(file, ns, node, state)
-      annotations, doc, directives = file.leading_annotations(node)
+      source_path = file.path
+      signature = @signature_store.signature(file, ns, node) or return
+      file, node, annotations, doc, directives, entry = signature
       skip = directives.key?('skip')
       case node
       when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, directives)
-      when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip)
-      when Prism::DefNode then read_method(file, ns, node, doc, annotations, directives, state)
+      when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip, entry)
+      when Prism::DefNode then read_method(file, ns, node, doc, annotations, directives, state, entry, source_path)
       when Prism::CallNode then read_call(file, ns, node, doc, state)
       else raise Error.at(file.path, node, "a statement out of the subset in a module or a class: #{node.type}")
       end
@@ -158,6 +163,7 @@ module Kikyo
         ns.file = file
         ns.node = node
       end
+      read_members(ns)
       state = State.new
       statements(node.body).each { read_statement(file, ns, it, state) }
     end
@@ -205,6 +211,12 @@ module Kikyo
         rbs = file.trailing_type(node)
         node.arguments.arguments.each do |arg|
           raise Error.at(file.path, arg, 'an attribute is named by a symbol') unless arg.is_a?(Prism::SymbolNode)
+
+          field = ns.fields[arg.unescaped.to_sym]
+          if field && !rbs
+            ns.fields[field.name] = field.with(reader: true, writer: field.writer || node.name == :attr_accessor)
+            next
+          end
           raise Error.at(file.path, node, "the attribute #{arg.unescaped} needs its type: #: TYPE") unless rbs
 
           add_field(file, ns, arg.unescaped.to_sym, rbs, doc, node.location.start_line,

@@ -31,6 +31,52 @@ This emits `uint32_t demo_identity(uint32_t x)`. The root namespace is omitted f
 Omit `sources:` to read the files from disk. `Kikyo.translate` returns the program and typed
 functions with the default prefix `kikyo`. Pass `project:` to use your own configuration.
 
+### External signatures
+
+Use a separate RBS file to compile Ruby files without editing them.
+
+```ruby
+project = Kikyo::Project.new(prefix: 'demo', signatures: Dir['sig/**/*.rbs'],
+                             replacements: Dir['replacements/**/*.rb'], only_signatures: true)
+translation = project.compile(['lib/counter.rb'])
+```
+
+For a Ruby class with a method `def add(n)` that assigns to `next_count`, the
+following declarations supply its field, constant, method and local types.
+
+```rbs
+class Counter
+  type count = u32
+  @count: count
+  LIMIT: count
+
+  %a{kikyo:local next_count count}
+  def add: (count n) -> count
+
+  %a{kikyo:replace}
+  def reset: () -> void
+end
+```
+
+The replacement file can contain `class Counter; def reset; @count = 0; end; end`.
+Kikyo matches the original and replacement by namespace, method kind and name.
+The signature describes the replacement parameters. The replacement is parsed
+without executing it. Emit C using the original path. Diagnostics for the body
+refer to the replacement file. Missing and unused replacements are errors.
+
+By default, inline annotations and external declarations can coexist. Supply
+each type once. With `only_signatures: true`, Kikyo visits the namespaces
+selected by RBS and translates only listed methods and constants. Unlisted
+Ruby code stays on the host. A call from translated code still needs a typed
+implementation or binding.
+
+Use one `%a{kikyo:local NAME TYPE}` per local on its method. The type applies at
+the first assignment. Unknown names, duplicate entries and shadowed names are
+errors. Standard RBS describes the interface. Use annotations for compiler
+settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`,
+`%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}`
+or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
+
 ### CRuby bindings for translated Ruby methods
 
 Use `# @kikyo cext` on a public translated method to expose it

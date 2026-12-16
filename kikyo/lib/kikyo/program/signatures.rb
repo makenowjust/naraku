@@ -3,6 +3,15 @@
 module Kikyo
   class Program
     module Signatures
+      def self.alias_directives(decl)
+        case decl.type
+        when RBS::Types::Tuple then %w[fields]
+        when RBS::Types::ClassInstance then %w[bits]
+        when RBS::Types::Union then %w[c_enum]
+        else []
+        end
+      end
+
       private
 
       def read_blocks(file)
@@ -44,22 +53,36 @@ module Kikyo
           unless decl.is_a?(RBS::AST::Declarations::TypeAlias)
             raise Error.new(file.path, line, 'an @rbs! block of the subset declares types (type NAME = TYPE)')
           end
-          raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
 
           if (annotation = decl.annotations.first)
             raise Error.new(file.path, line, "an annotation out of the subset of a type: %a{#{annotation.string}}")
           end
 
           doc = decl.comment&.string.to_s.lines(chomp: true)
-          allowed = case decl.type
-                    when RBS::Types::Tuple then %w[fields]
-                    when RBS::Types::ClassInstance then %w[bits]
-                    when RBS::Types::Union then %w[c_enum]
-                    else []
-                    end
+          allowed = Signatures.alias_directives(decl)
           directives = file.directives(doc, line - doc.size, allowed)
           doc.reject! { it.match?(SourceFile::DIRECTIVE) }
-          ns.aliases[decl.name.name] = TypeAlias.new(ns, file, decl, line, directives, doc)
+          register_alias(ns, file, decl, line, directives, doc)
+        end
+      end
+
+      def register_alias(ns, file, decl, line, directives, doc)
+        raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
+        raise Error.new(file.path, line, "duplicate alias #{decl.name}") if ns.aliases.key?(decl.name.name)
+
+        ns.aliases[decl.name.name] = TypeAlias.new(ns, file, decl, line, directives, doc)
+      end
+
+      def read_members(ns)
+        @signature_store.members(ns.name).each do |entry|
+          decl = entry.decl
+          if decl.is_a?(RBS::AST::Declarations::TypeAlias)
+            register_alias(ns, entry.file, decl, entry.line, entry.directives, [])
+          else
+            name = decl.name.to_s.delete_prefix('@').to_sym
+            add_field(entry.file, ns, name, decl.type, [], entry.line,
+                      reader: !decl.is_a?(RBS::AST::Members::InstanceVariable), writer: decl.is_a?(RBS::AST::Members::AttrAccessor))
+          end
         end
       end
 

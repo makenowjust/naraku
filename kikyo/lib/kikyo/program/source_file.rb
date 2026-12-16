@@ -9,7 +9,7 @@ module Kikyo
   class Program
     class SourceFile
       DIRECTIVE = /\A\s*@kikyo\b/
-      FLAGS = %w[skip arena_boundary no_arena cext].freeze
+      FLAGS = %w[skip arena_boundary no_arena cext replace].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -64,16 +64,20 @@ module Kikyo
 
           text.split(',', -1).each do |pair|
             key, value = pair.split(':', 2).map(&:strip)
-            unless allowed.include?(key) && (FLAGS.include?(key) ? value.nil? : !value.to_s.empty?)
-              raise Error.new(path, start + i, "invalid @kikyo directive: #{pair.strip}")
-            end
-            raise Error.new(path, start + i, "duplicate @kikyo #{key}") if values.key?(key)
-            raise Error.new(path, start + i, '@kikyo skip must appear alone') if values.any? && (key == 'skip' || values.key?('skip'))
-
-            values[key] = value || true
+            SourceFile.add_directive(values, key, value, allowed, path, start + i)
           end
         end
         values
+      end
+
+      def self.add_directive(values, key, value, allowed, path, line)
+        unless allowed.include?(key) && (FLAGS.include?(key) ? value.nil? : !value.to_s.empty?)
+          raise Error.new(path, line, "invalid @kikyo directive: #{[key, value].compact.join(': ')}")
+        end
+        raise Error.new(path, line, "duplicate @kikyo #{key}") if values.key?(key)
+        raise Error.new(path, line, '@kikyo skip must appear alone') if values.any? && (key == 'skip' || values.key?('skip'))
+
+        values[key] = value || true
       end
 
       def signature?(block) = block.comments.first.location.slice.match?(/\A#\s*@rbs!\s*\z/)

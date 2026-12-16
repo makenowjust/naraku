@@ -5,7 +5,7 @@ module Kikyo
     module Constants
       private
 
-      def read_constant(file, ns, node, doc, skip)
+      def read_constant(file, ns, node, doc, skip, entry)
         name = node.name.to_s
         return ns.constants[name] = Skipped.new(name:, namespace: ns, node:) if skip
 
@@ -14,9 +14,9 @@ module Kikyo
           ns.records[name] = read_record(file, ns, name, value, doc, data: false)
         elsif data_define?(file, value)
           ns.records[name] = read_record(file, ns, name, value, doc, data: true)
-        elsif (rbs = file.trailing_type(node))
+        elsif (rbs = entry&.decl&.type || file.trailing_type(node))
           @pending << lambda do
-            type = resolve_type(rbs, ns, file, node.location.start_line)
+            type = resolve_type(rbs, ns, entry&.file || file, entry&.line || node.location.start_line)
             case type
             when Types::Int, Types::Bits
               const_value = constant_bits(file, ns, value)
