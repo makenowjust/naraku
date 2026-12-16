@@ -1,6 +1,28 @@
 #include "core.h"
 #include <stdio.h>
 
+static int check_allocator(void) {
+  oc_context_t ctx = {0};
+  oc_arena_t *a = &ctx.arenas[0];
+  oc_i32_array_t values = {0};
+  oc_i32_array_push(&ctx, a, &values, 11);
+  int32_t *items = values.items;
+  oc_i32_array_push(&ctx, a, &values, 22);
+  oc_i32_array_push(&ctx, a, &values, 33);
+  if (items != values.items) return 1;
+
+  // Growing a copy after a mark must leave the original storage intact.
+  oc_arena_mark_t mark = oc_arena_mark(a);
+  oc_i32_array_t copy = values;
+  for (int i = 3; i < 65536; ++i) oc_i32_array_push(&ctx, a, &copy, i);
+  if (items == copy.items || copy.items[0] != 11 || copy.items[65535] != 65535) return 1;
+  copy.items[0] = 0;
+  oc_arena_release(a, mark);
+  if (oc_arena_mark(a) != mark || values.items[0] != 11) return 1;
+  oc_context_free(&ctx);
+  return oc_arena_mark(a) != 0;
+}
+
 static void sample(oc_apu_t *apu) {
   apu->dmc->cur_sample = 0x7000;
   for (int active = 1; active >= 0; --active) {
@@ -74,6 +96,7 @@ int main(int argc, char **argv) {
         nes->apu->cpu != cpu || nes->ppu->cpu != cpu ||
         nes->pads->cpu != cpu || nes->pads->apu != nes->apu || nes->rom->cpu != cpu) return 2;
     if (op == 'A') {
+      if (check_allocator()) return 1;
       if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
       oc_arena_mark_t mark = oc_arena_mark(&ctx->arenas[0]);
       for (int i = 0; i < 3600; ++i) {

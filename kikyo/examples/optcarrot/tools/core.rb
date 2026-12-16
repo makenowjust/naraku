@@ -17,7 +17,8 @@ module OptcarrotExample
     upstream = %w[nes cpu ppu apu pad rom].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
-    project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
+    runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'lib/allocator.h.in'))
+    project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, only_signatures: upstream,
                                  include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
     from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
              'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset }

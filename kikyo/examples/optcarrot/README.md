@@ -163,15 +163,17 @@ the standalone executable if it has not been built.
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 5
 ```
 
-Five local runs per mode on arm64 macOS with Ruby 4.0.10 gave the following
-medians. All 15 runs produced checksum `59662`. FPS covers the last nine
-frame intervals and can vary with system load.
+Five runs per mode on arm64 macOS with Ruby 4.0.10 gave the following
+medians before and after replacing the allocator. All runs produced
+checksum `59662`. FPS covers the last nine frame intervals and varies
+with system load. The small timing differences may reflect run-to-run
+variation.
 
-| Mode | Median FPS |
-| --- | ---: |
-| Upstream Ruby | 48.02 |
-| CRuby extension | 2544.53 |
-| Standalone | 2628.50 |
+| Mode | Standard allocator (fps) | Optcarrot allocator (fps) |
+| --- | ---: | ---: |
+| Upstream Ruby (control) | 48.63 | 47.84 |
+| CRuby extension | 2561.91 | 2616.28 |
+| Standalone | 2572.90 | 2619.32 |
 
 ## Translation boundary
 
@@ -245,21 +247,32 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-On arm64 macOS the fixed state occupies 82,312 bytes. Summing
-`malloc_size` over the retained arena blocks after loading a cartridge
-gave 2,206,000 bytes for vertical mirroring and 4,184,576 bytes for
-horizontal mirroring. In the latter case the first set of lookup tables
-remains allocated until the next load or disposal.
+[The allocator](lib/allocator.h.in) replaces only the arena implementation
+in Kikyo's standard runtime. The generated header embeds it in both builds.
+Small allocations share 16 KiB chunks. Larger allocations get their own
+chunks. The last buffer can expand in place, or with `realloc` if it owns
+the whole chunk. This relies on Optcarrot keeping no pointers into an
+array across growth. Taking a mark or rewinding disables growth in place
+for earlier buffers. Scratch storage and machine storage stay separate.
 
-`oc_step` runs the generated step function with the machine context
-and its persistent arena. The frame buffers grow on demand. A regression
-test runs Lan_Master with FPS history disabled and checks that the arena
-mark stays unchanged for 3,600 frames after the first frame. In the
-same environment the retained arena blocks totaled 2,819,408 bytes on
-both frame 1 and frame 3,601. Growth retains older buffers until disposal.
-With the fixed state included, the measured total rose from 2,540,016
-bytes with caller-provided buffers to 2,901,720 bytes with growable arrays.
-Enabling FPS history retains one reading per frame in both C and Ruby.
+`oc_step` passes the machine context and persistent arena to the generated
+step function. The following figures are for Lan_Master on arm64 macOS
+with FPS history disabled. The total includes `oc_state_size()` and the
+sum of `malloc_size` for live arena blocks. It excludes Ruby objects,
+generated static data and process overhead.
+
+| Measurement | Standard allocator | Optcarrot allocator |
+| --- | ---: | ---: |
+| Fixed state (bytes) | 82,312 | 82,344 |
+| After load (total bytes) | 2,288,312 | 2,015,656 |
+| Frame 1 (total bytes) | 2,901,720 | 2,310,568 |
+| Frame 3,601 (total bytes) | 2,901,720 | 2,310,568 |
+| Live arena blocks on frame 1 | 17,172 | 88 |
+
+The core probe checks that the arena mark stays unchanged for 3,600
+frames after the first frame. Enabling FPS history retains one reading per
+frame in both C and Ruby. With horizontal mirroring the initial lookup
+tables remain allocated until the next load or disposal.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes devices that can re-enter the APU, so this project
