@@ -3783,8 +3783,11 @@ typedef struct {
   ink_first_byte_sets_t* bits;
   ink_first_bytes_byte_set_array_t entries;
   ink_first_bytes_byte_set_array_t after_looks;
-  bool changed;
   bool units;
+  ink_usize_array_t* reader_starts;
+  ink_usize_array_t* readers;
+  ink_usize_array_t* pending;
+  ink_bool_array_t* queued;
 } ink_first_bytes_t;
 
 /**
@@ -3916,6 +3919,8 @@ typedef struct {
   ink_usize_array_t look_regions;
   ink_usize_optional_array_t range_heads;
   ink_usize_array_array_t successors;
+  ink_usize_array_t* pred_starts;
+  ink_usize_array_t* preds;
 } ink_memo_locations_t;
 
 /**

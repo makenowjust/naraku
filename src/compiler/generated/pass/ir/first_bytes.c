@@ -4,6 +4,9 @@
 #include <naraku/internal/compiler.h>
 
 static void ink_first_bytes_solve(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self);
+static void ink_first_bytes_find_readers(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self);
+static void
+ink_first_bytes_enqueue_readers(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t k);
 static ink_first_bytes_byte_set_t
 ink_first_bytes_transfer(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t block);
 static ink_first_bytes_byte_set_t ink_first_bytes_after_term(ink_first_bytes_t* self, ink_ir_term_t term);
@@ -33,8 +36,13 @@ static ink_first_bytes_byte_set_t ink_first_bytes_units_after(
   uint32_t code,
   size_t read
 );
-static ink_first_bytes_byte_set_t
-ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_byte_set_t value);
+static ink_first_bytes_byte_set_t ink_first_bytes_end_look(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t look,
+  ink_first_bytes_byte_set_t value
+);
 static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -80,7 +88,10 @@ void ink_first_bytes_init(
     ir->num_looks,
     (ink_first_bytes_byte_set_t){{0}}
   );
-  self->changed = false;
+  self->reader_starts = ink_usize_array_new(compiler, arena);
+  self->readers = ink_usize_array_new(compiler, arena);
+  self->pending = ink_usize_array_new(compiler, arena);
+  self->queued = ink_bool_array_new(compiler, arena);
   ink_first_bytes_solve(compiler, arena, self);
 }
 
@@ -148,23 +159,125 @@ bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
 }
 
 static void ink_first_bytes_solve(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self) {
-  for (;;) {
-    self->changed = false;
-    size_t n = self->ir->blocks.len;
-    for (size_t k = 0; k < n; k++) {
-      INK_ASSERT(n >= 1);
-      INK_ASSERT(n - 1 >= k);
-      size_t i = n - 1 - k;
-      ink_first_bytes_byte_set_t value = ink_first_bytes_transfer(compiler, arena, self, i);
-      if (ink_first_bytes_byte_set_equal(value, self->entries.items[i])) {
-        continue;
+  ink_first_bytes_find_readers(compiler, arena, self);
+  size_t n = self->ir->blocks.len;
+  ink_usize_array_t* array = ink_usize_array_new_sized(compiler, arena, n);
+  for (size_t item = 0; item < array->len; item++) {
+    array->items[item] = item;
+  }
+  self->pending = array;
+  self->queued = ink_bool_array_new_filled(compiler, arena, n, true);
+  while (self->pending->len != 0) {
+    INK_ASSERT(self->pending->len > 0);
+    size_t last = self->pending->items[self->pending->len - 1];
+    self->pending->len--;
+    size_t i = last;
+    self->queued->items[i] = false;
+    ink_first_bytes_byte_set_t value = ink_first_bytes_transfer(compiler, arena, self, i);
+    if (ink_first_bytes_byte_set_equal(value, self->entries.items[i])) {
+      continue;
+    }
+    self->entries.items[i] = value;
+    ink_first_bytes_enqueue_readers(compiler, arena, self, i);
+  }
+  ink_usize_array_clear(compiler, self->reader_starts);
+  ink_usize_array_clear(compiler, self->readers);
+  ink_bool_array_clear(compiler, self->queued);
+}
+
+/**
+ * The blocks whose transfers read the entry of the block `k`, or, for `k`
+ * past the blocks, the set after the lookaround `k - blocks`, are those
+ * of the ranges of the starts.
+ */
+static void ink_first_bytes_find_readers(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t n = self->ir->blocks.len;
+  INK_ASSERT(n <= SIZE_MAX - self->ir->num_looks);
+  INK_ASSERT(n + self->ir->num_looks <= SIZE_MAX - 1);
+  ink_usize_array_t* starts = ink_usize_array_new_filled(compiler, arena, n + self->ir->num_looks + 1, 0);
+  for (size_t j = 0; j < self->ir->blocks.len; j++) {
+    ink_ir_block_t b = self->ir->blocks.items[j];
+    ink_usize_array_t* successors = ink_ir_successors(compiler, scratch, b.term);
+    for (size_t k = 0; k < successors->len; k++) {
+      size_t item = successors->items[k];
+      INK_ASSERT(item <= SIZE_MAX - 1);
+      INK_ASSERT(item <= SIZE_MAX - 1);
+      INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - 1);
+      starts->items[item + 1] = starts->items[item + 1] + 1;
+    }
+    ink_ir_op_array_t* ops = b.ops;
+    for (size_t k = 0; k < ops->len; k++) {
+      ink_ir_op_t op = ops->items[k];
+      switch (op.tag) {
+        case INK_IR_OP_LOOK_BEGIN:
+          INK_ASSERT(n <= SIZE_MAX - op.as.look_begin.look);
+          INK_ASSERT(n + op.as.look_begin.look <= SIZE_MAX - 1);
+          INK_ASSERT(n <= SIZE_MAX - op.as.look_begin.look);
+          INK_ASSERT(n + op.as.look_begin.look <= SIZE_MAX - 1);
+          INK_ASSERT(starts->items[n + op.as.look_begin.look + 1] <= SIZE_MAX - 1);
+          starts->items[n + op.as.look_begin.look + 1] = starts->items[n + op.as.look_begin.look + 1] + 1;
+          break;
+        default:
+          break;
       }
-      self->entries.items[i] = value;
-      self->changed = true;
     }
-    if (!self->changed) {
-      break;
+  }
+  INK_ASSERT(starts->len >= 1);
+  for (size_t item = 0, count = starts->len - 1; item < count; item++) {
+    INK_ASSERT(item <= SIZE_MAX - 1);
+    INK_ASSERT(item <= SIZE_MAX - 1);
+    INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - starts->items[item]);
+    starts->items[item + 1] = starts->items[item + 1] + starts->items[item];
+  }
+  ink_usize_array_t* readers = ink_usize_array_new_filled(compiler, arena, starts->items[starts->len - 1], 0);
+  INK_ASSERT(starts->len >= 1);
+  ink_usize_array_t* filled = ink_usize_array_slice(compiler, scratch, starts, 0, starts->len - 1);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
+    ink_usize_array_t* successors_2 = ink_ir_successors(compiler, scratch, b.term);
+    for (size_t j = 0; j < successors_2->len; j++) {
+      size_t s = successors_2->items[j];
+      readers->items[filled->items[s]] = i;
+      INK_ASSERT(filled->items[s] <= SIZE_MAX - 1);
+      filled->items[s] = filled->items[s] + 1;
     }
+    ink_ir_op_array_t* ops_2 = b.ops;
+    for (size_t j = 0; j < ops_2->len; j++) {
+      ink_ir_op_t op = ops_2->items[j];
+      switch (op.tag) {
+        case INK_IR_OP_LOOK_BEGIN:
+          INK_ASSERT(n <= SIZE_MAX - op.as.look_begin.look);
+          readers->items[filled->items[n + op.as.look_begin.look]] = i;
+          INK_ASSERT(n <= SIZE_MAX - op.as.look_begin.look);
+          INK_ASSERT(n <= SIZE_MAX - op.as.look_begin.look);
+          INK_ASSERT(filled->items[n + op.as.look_begin.look] <= SIZE_MAX - 1);
+          filled->items[n + op.as.look_begin.look] = filled->items[n + op.as.look_begin.look] + 1;
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  self->reader_starts = starts;
+  self->readers = readers;
+  ink_arena_release(scratch, scratch_mark);
+}
+
+static void
+ink_first_bytes_enqueue_readers(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t k) {
+  size_t first = self->reader_starts->items[k];
+  INK_ASSERT(k <= SIZE_MAX - 1);
+  INK_ASSERT(self->reader_starts->items[k + 1] >= first);
+  for (size_t e = 0, count = self->reader_starts->items[k + 1] - first; e < count; e++) {
+    INK_ASSERT(first <= SIZE_MAX - e);
+    size_t reader = self->readers->items[first + e];
+    if (self->queued->items[reader]) {
+      continue;
+    }
+    self->queued->items[reader] = true;
+    ink_usize_array_push(compiler, arena, self->pending, reader);
   }
 }
 
@@ -305,7 +418,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_ATOMIC_END:
       return INK_FIRST_BYTES_ANYTHING;
     case INK_IR_OP_LOOK_END:
-      return ink_first_bytes_end_look(self, op.as.look_end.look, value);
+      return ink_first_bytes_end_look(compiler, arena, self, op.as.look_end.look, value);
     case INK_IR_OP_PEEK:
     {
       ink_first_bytes_byte_set_t value_2 = (ink_first_bytes_byte_set_t){0};
@@ -467,12 +580,18 @@ leave:
   return returned;
 }
 
-static ink_first_bytes_byte_set_t
-ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_byte_set_t value) {
+static ink_first_bytes_byte_set_t ink_first_bytes_end_look(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_t* self,
+  size_t look,
+  ink_first_bytes_byte_set_t value
+) {
   ink_first_bytes_byte_set_t after = ink_first_bytes_byte_set_or(self->after_looks.items[look], value);
   if (!ink_first_bytes_byte_set_equal(after, self->after_looks.items[look])) {
     self->after_looks.items[look] = after;
-    self->changed = true;
+    INK_ASSERT(self->ir->blocks.len <= SIZE_MAX - look);
+    ink_first_bytes_enqueue_readers(compiler, arena, self, self->ir->blocks.len + look);
   }
   return INK_FIRST_BYTES_ANYTHING;
 }

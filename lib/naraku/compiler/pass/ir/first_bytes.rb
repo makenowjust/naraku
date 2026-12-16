@@ -37,8 +37,11 @@ module Naraku
       # @rbs @bits: FirstByteSets
       # @rbs @entries: Array[byte_set]
       # @rbs @after_looks: Array[byte_set]
-      # @rbs @changed: bool
       # @rbs @units: bool
+      # @rbs @reader_starts: Array[usize]
+      # @rbs @readers: Array[usize]
+      # @rbs @pending: Array[usize]
+      # @rbs @queued: Array[bool]
 
       #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, bool units) -> void
       def initialize(ir, enc, encoding_cache, units)
@@ -51,7 +54,10 @@ module Naraku
         @bits = FirstByteSets.new(enc, CaseFolds.new(enc, encoding_cache), units)
         @entries = Array.new(ir.blocks.size, 0)
         @after_looks = Array.new(ir.num_looks, 0)
-        @changed = false
+        @reader_starts = []
+        @readers = []
+        @pending = []
+        @queued = []
         solve
       end
 
@@ -103,18 +109,69 @@ module Naraku
 
       #: () -> void
       def solve
-        loop do
-          @changed = false
-          n = @ir.blocks.size
-          n.times do |k|
-            i = n - 1 - k
-            value = transfer(i)
-            next if value == @entries[i]
+        find_readers
+        n = @ir.blocks.size
+        @pending = Array.new(n) { it }
+        @queued = Array.new(n, true)
+        until @pending.empty?
+          i = @pending.pop
+          @queued[i] = false
+          value = transfer(i)
+          next if value == @entries[i]
 
-            @entries[i] = value
-            @changed = true
+          @entries[i] = value
+          enqueue_readers(i)
+        end
+        @reader_starts.clear
+        @readers.clear
+        @queued.clear
+      end
+
+      # The blocks whose transfers read the entry of the block `k`, or, for `k`
+      # past the blocks, the set after the lookaround `k - blocks`, are those
+      # of the ranges of the starts.
+      #
+      #: () -> void
+      def find_readers
+        n = @ir.blocks.size
+        starts = Array.new(n + @ir.num_looks + 1, 0) #: Array[usize]
+        @ir.blocks.each do |b|
+          @ir.successors(b.term).each { starts[it + 1] += 1 }
+          b.ops.each do |op|
+            case op
+            when IR::LookBegin then starts[n + op.look + 1] += 1
+            end
           end
-          break unless @changed
+        end
+        (starts.size - 1).times { starts[it + 1] += starts[it] }
+        readers = Array.new(starts.last, 0) #: Array[usize]
+        filled = starts[0, starts.size - 1]
+        @ir.blocks.each_with_index do |b, i|
+          @ir.successors(b.term).each do |s|
+            readers[filled[s]] = i
+            filled[s] += 1
+          end
+          b.ops.each do |op|
+            case op
+            when IR::LookBegin
+              readers[filled[n + op.look]] = i
+              filled[n + op.look] += 1
+            end
+          end
+        end
+        @reader_starts = starts
+        @readers = readers
+      end
+
+      #: (usize k) -> void
+      def enqueue_readers(k)
+        first = @reader_starts[k]
+        (@reader_starts[k + 1] - first).times do |e|
+          reader = @readers[first + e]
+          next if @queued[reader]
+
+          @queued[reader] = true
+          @pending << reader
         end
       end
 
@@ -219,7 +276,7 @@ module Naraku
         after = @after_looks[look] | value
         if after != @after_looks[look]
           @after_looks[look] = after
-          @changed = true
+          enqueue_readers(@ir.blocks.size + look)
         end
         ANYTHING
       end
