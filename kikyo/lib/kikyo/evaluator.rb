@@ -31,6 +31,7 @@ module Kikyo
     def expression(node)
       case node
       when Prism::IntegerNode then literal(node.value)
+      when Prism::SymbolNode then literal(node.unescaped.to_sym)
       when Prism::StringNode then literal(node.unescaped)
       when Prism::TrueNode then literal(true)
       when Prism::FalseNode then literal(false)

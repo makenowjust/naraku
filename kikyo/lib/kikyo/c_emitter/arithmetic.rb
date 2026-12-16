@@ -157,6 +157,8 @@ module Kikyo
         prec = %i[== !=].include?(ir.op) ? EQUALITY : RELATIONAL
         left = before_index_write(ir.left, ir.right)
         right = value(ir.right)
+        return text("#{compared(left, EQUALITY)} == #{compared(right, EQUALITY + 1)}", EQUALITY) if ir.op == :equal?
+
         if ir.left.type.is_a?(Types::Array) || (ir.left.type.is_a?(Types::Bits) && !ir.left.type.int)
           fn = ir.left.type.is_a?(Types::Bits) ? bits_fn(ir.left.type, :equal) : array_fn(ir.left.type, :equal)
           equal = Call.new(fn, [left, right])

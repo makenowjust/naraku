@@ -75,10 +75,14 @@ module Kikyo
         seen[decl] = true
         queue.concat(links.fetch(decl, []))
         function = by_decl.fetch(decl)
-        # A C entry point may sequence calls on persistent fields. It
-        # creates no temporaries and passes no references between calls.
-        sequence = roots && !links.key?(decl) && decl.return_type == Types::VOID && function.body.all? do |stmt|
-          stmt.is_a?(IR::Perform) && stmt.call.is_a?(IR::Call) && stmt.call.args.empty? && stmt.call.receiver.is_a?(IR::FieldRef)
+        # A void C entry point can call into recursion on self or persistent
+        # fields with scalar arguments. Keep all its allocations persistent.
+        sequence = roots && !links.key?(decl) && decl.return_type == Types::VOID
+        IR.walk(function.body) do |ir|
+          next unless ir.is_a?(IR::Call)
+
+          sequence &&= (ir.receiver.nil? || ir.receiver.is_a?(IR::FieldRef)) &&
+                       ir.args.none? { Types.arena?(it.type) } && !Types.arena?(ir.type)
         end
         analyses.fetch(decl).use_persistent_arena! if decl.fallible
         unsupported = (decl.requires_escape_analysis && !sequence) || decl.arena_boundary

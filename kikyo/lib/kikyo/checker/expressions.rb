@@ -228,6 +228,8 @@ module Kikyo
 
         raise error(node, 'a constant array can only be indexed') if !indexed && const.is_a?(Program::Constant) && const.type.is_a?(Types::Array)
 
+        raise error(node, 'a static hash can only be indexed') if !indexed && const.is_a?(Program::StaticTable) && const.key
+
         IR::ConstRef.new(const, node)
       end
 

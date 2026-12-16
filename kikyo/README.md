@@ -162,6 +162,9 @@ above a Ruby assignment to emit shared storage in the defining C source.
 This permits references to the whole table and its rows. Tables can
 contain integers, integer tuples and nested nonempty arrays. A top-level
 Hash with exactly the keys `0...size` can supply the rows in index order.
+A static `Hash[mode, Array[u8]]` with a symbol union such as
+`type mode = :left | :right` must define every key exactly once. Kikyo
+stores the rows in enum order and uses the enum value as the index.
 The evaluator checks each element. Translated code must treat the table
 and all its rows as read-only. Include the defining source in the build
 even if the file has no methods.

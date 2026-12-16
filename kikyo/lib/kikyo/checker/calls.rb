@@ -55,6 +55,9 @@ module Kikyo
         return unary_not(node) if name == :!
         return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
         return quantified(items(node.receiver), name, node) if QUANTIFIERS.key?(name) && node.receiver.is_a?(Prism::ArrayNode)
+        if QUANTIFIERS.key?(name) && (sequence = integer_sequence(node))
+          return quantified(compose_sequence(sequence, @program.sequence_type, node.receiver), name, node)
+        end
         return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
         return bits_count(node) if name == :count && binary_digits?(node.receiver)
         return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
@@ -73,6 +76,10 @@ module Kikyo
           else
             expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? Types.thawed(expected) : nil)
           end
+        if receiver.is_a?(IR::ConstRef) && receiver.const.is_a?(Program::StaticTable) && receiver.const.key
+          return IR::Element.new(receiver, value(args.first, receiver.const.key), :index, node)
+        end
+
         host = host_call(receiver, node)
         return host if host
         return negate(receiver, node) if name == :-@

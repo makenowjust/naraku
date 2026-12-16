@@ -90,6 +90,20 @@ class EvaluatorTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile(body.sub('= ROWS[i]', '; ROWS[i][0] = 0; ROWS[i]; end'), sig) }
   end
 
+  def test_static_hash_uses_enum_order
+    sig = <<~RBS
+      type side = :left | :right
+      %a{kikyo:static}
+      ROWS: Hash[side, Array[u8]]
+      def row: (side) -> Array[u8]
+    RBS
+    body = 'ROWS = {right: [2], left: [1]}; def row(i) = ROWS[i]'
+    assert_equal [[1], [2]], compile(body, sig).verify!.program.tables.first.value
+    assert_raises(Kikyo::Error) { compile(body.sub('left:', 'other:'), sig) }
+    assert_raises(Kikyo::Error) { compile(body.sub('ROWS[i]', 'ROWS[0]'), sig) }
+    assert_raises(Kikyo::Error) { compile(body.sub('ROWS[i]', 'ROWS'), sig) }
+  end
+
   def test_static_table_of_tuples_without_methods
     t = compile('POINTS = [[1, 2], [3, 4]]', <<~RBS).verify!
       %a{kikyo:fields x y}

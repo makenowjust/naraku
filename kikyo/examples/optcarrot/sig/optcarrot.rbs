@@ -325,6 +325,11 @@ module Optcarrot
 
   %a{kikyo:cext}
   class PPU
+    type mirroring = :horizontal | :vertical | :four_screen | :first | :second
+    %a{kikyo:static}
+    NMT_TABLE: Hash[mirroring, Array[u32]]
+    def nametables=: (mirroring mode) -> void
+    def set_chr_mem: (Array[u32] mem, bool writable) -> void
     @nmt_mem: Array[Array[u32]]
     def initialize: (Config conf, CPU cpu, Array[i32] palette) -> void
     @run: bool

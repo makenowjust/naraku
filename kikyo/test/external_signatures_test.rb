@@ -36,6 +36,27 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:).verify!
   end
 
+  def test_void_entry_point_can_allocate_after_recursing_on_self
+    project = Kikyo::Project.new(prefix: 't', allow_recursion: true)
+    rb = <<~RUBY
+      class Counter
+        # @rbs @values: Array[u32]
+
+        #: (u32 n) -> void
+        def count(n)
+          count(n - 1) if n > 0
+        end
+
+        #: () -> void
+        def start
+          count(2)
+          @values = [1]
+        end
+      end
+    RUBY
+    project.compile(['input.rb'], sources: { 'input.rb' => rb }).verify!
+  end
+
   def test_recursive_array_growth_uses_the_callers_arena
     project = Kikyo::Project.new(prefix: 't', allow_recursion: true)
     rb = <<~RUBY

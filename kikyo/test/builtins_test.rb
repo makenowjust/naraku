@@ -46,6 +46,23 @@ class BuiltinsTest < Minitest::Test
     translation.verify!
   end
 
+  def test_range_quantifiers_and_array_identity
+    translation = compile(<<~RUBY)
+      #: (Array[u32] a, Array[u32] b) -> bool
+      def self.same(a, b) = (0..3).all? { |i| a.equal?(b) && a[i] == i }
+
+      #: () -> bool
+      def self.empty = (3...3).none? { |i| i == 3 }
+    RUBY
+    run_c translation, <<~C
+      uint32_t values[] = {0, 1, 2, 3};
+      demo_u32_array_t a = {values, 4, 4}, b = a;
+      assert(demo_same(&a, &a));
+      assert(!demo_same(&a, &b));
+      assert(demo_empty());
+    C
+  end
+
   def test_indexing_integers_and_multiword_sets
     translation = compile(<<~RUBY)
       # @rbs!

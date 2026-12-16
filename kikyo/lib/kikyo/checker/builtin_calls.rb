@@ -59,6 +59,7 @@ module Kikyo
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op
+        when :identity then IR::Compare.new(:equal?, receiver, args.fetch(0), node)
         when :first, :last then IR::Element.new(receiver, nil, op, node)
         when :concat then IR::Concat.new(receiver, args.fetch(0), node)
         when :uniq then IR::Uniq.new(receiver, node)

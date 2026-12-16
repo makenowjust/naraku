@@ -40,7 +40,7 @@ module Kikyo
       def c = indirect? ? "(*#{symbol})" : symbol
     end
 
-    StaticTable = Data.define(:name, :namespace, :type, :value, :path) do
+    StaticTable = Data.define(:name, :namespace, :type, :value, :path, :key) do
       def symbol = "#{namespace.c_prefix.upcase}_#{name}"
       def c = symbol
       def indirect? = false

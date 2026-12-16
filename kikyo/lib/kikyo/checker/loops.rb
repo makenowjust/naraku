@@ -141,6 +141,10 @@ module Kikyo
                      Range.new(node.left.value, node.right.value, node.exclude_end?).step(1)
                    else integer_sequence(node) or raise error(node, 'expected a finite integer step')
                    end
+        compose_sequence(sequence, type, node)
+      end
+
+      def compose_sequence(sequence, type, node)
         values = [sequence.begin, sequence.step, sequence.size]
         IR::Compose.new(type, values.zip(type.types).map { |v, t| int_literal(v, t, node) }, node)
       end

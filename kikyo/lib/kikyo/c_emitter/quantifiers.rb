@@ -4,8 +4,7 @@ require_relative '../c_code'
 
 module Kikyo
   class CEmitter
-    # The loops of `any?`, `all?` and `none?`, over an array or the C array of
-    # the integers of an array literal.
+    # Loops for `any?`, `all?` and `none?` on arrays and integer sequences.
     module Quantifiers
       include CCode
 
@@ -25,12 +24,19 @@ module Kikyo
       def quantified_into(lvalue, ir, declare: false)
         found, initial = { any: %w[true false], all: %w[false true], none: %w[false true] }.fetch(ir.kind)
         @out.line("#{'bool ' if declare}#{lvalue} = #{initial};")
-        items, len = quantified_items(ir.array)
         index = fresh_index
+        if ir.array.type.is_a?(Types::Sequence)
+          sequence = save_value('sequence', ir.array.type, value(ir.array))
+          len = "#{sequence}.len"
+          element = "#{sequence}.first + (int64_t)#{index} * #{sequence}.step"
+        else
+          items, len = quantified_items(ir.array)
+          element = "#{items}[#{index}]"
+        end
         @loop_indices.push(index)
         @out.line("for (size_t #{index} = 0; #{index} < #{len}; #{index}++) {")
         @out.indented do
-          element_lines(ir.array.type.elem, ir.params, "#{items}[#{index}]")
+          element_lines(ir.array.type.elem, ir.params, element)
           cond = ir.kind == :all ? negate(ir.cond) : value(ir.cond)
           @out.line("if (#{cond.flat}) {")
           @out.indented do

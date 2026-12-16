@@ -20,6 +20,9 @@ class Array[Elem]
   %a{lower max}
   def max: () -> Elem
 
+  %a{lower identity}
+  def equal?: (Array[Elem]) -> bool
+
   %a{lower contains}
   def include?: (Elem) -> bool
 

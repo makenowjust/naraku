@@ -68,6 +68,16 @@ module Kikyo
         rbs = signature.type or raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @kikyo skip)")
         type = resolve_type(rbs, ns, signature.type_file, signature.line)
         if signature.directives.key?('static')
+          key = nil
+          if type.is_a?(Types::Map)
+            key = type.key
+            unless key.is_a?(Types::Enum) && !key.extern && value.is_a?(Hash) && value.size == key.symbols.size && key.symbols.all? { value.key?(it) }
+              raise Error.at(file.path, node, 'a static hash needs exactly the keys of its symbol enum')
+            end
+
+            value = key.symbols.map { value.fetch(it) }
+            type = Types::Array.new(type.value)
+          end
           raise Error.at(file.path, node, 'a static table needs an Array type') unless type.is_a?(Types::Array)
 
           if value.is_a?(Hash)
@@ -76,7 +86,7 @@ module Kikyo
             value = Array.new(value.size) { value.fetch(it) }
           end
           validate_table(file, node, value, type)
-          table = StaticTable.new(name:, namespace: ns, type:, value:, path: file.path)
+          table = StaticTable.new(name:, namespace: ns, type:, value:, path: file.path, key:)
           @tables << table
           ns.constants[name] = table
           return

@@ -35,12 +35,6 @@ static void oc_read_nrom(oc_nrom_t *s, const uint8_t *image) {
 
 static void oc_connect_nrom(oc_context_t *ctx, oc_arena_t *arena, oc_nes_t *nes, oc_nrom_t *s) {
   s->rom.prg_ref = &s->prg;
-  nes->ppu->chr_mem = &s->chr;
-  nes->ppu->chr_mem_writable = s->writable;
-  if (!s->vertical) {
-    // NROM horizontal mirroring pairs adjacent nametables.
-    nes->ppu->nmt_ref.items[1] = nes->ppu->nmt_mem.items[0];
-    nes->ppu->nmt_ref.items[2] = nes->ppu->nmt_mem.items[1];
-    oc_ppu_setup_lut(ctx, arena, nes->ppu);
-  }
+  oc_ppu_set_nametables(ctx, arena, nes->ppu, s->vertical ? OC_PPU_MIRRORING_VERTICAL : OC_PPU_MIRRORING_HORIZONTAL);
+  oc_ppu_set_chr_mem(nes->ppu, &s->chr, s->writable);
 }

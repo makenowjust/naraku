@@ -72,7 +72,7 @@ module Kikyo
         found = []
         @functions.each do |function|
           IR.walk(function.body) do |ir|
-            found << ir.left.type if ir.is_a?(IR::Compare) && ir.left.type.is_a?(Types::Array)
+            found << ir.left.type if ir.is_a?(IR::Compare) && ir.op != :equal? && ir.left.type.is_a?(Types::Array)
           end
         end
         found.uniq

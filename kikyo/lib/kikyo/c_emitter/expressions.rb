@@ -183,6 +183,8 @@ module Kikyo
         case ir
         when IR::Not then value(ir.operand)
         when IR::Compare
+          return text("!#{operand(value(ir), UNARY)}", UNARY) if ir.op == :equal?
+
           opposite = { :< => :>=, :<= => :>, :> => :<=, :>= => :<, :== => :!=, :!= => :== }.fetch(ir.op)
           value(ir.with(op: opposite))
         when IR::ArrayEmpty then empty_test(ir.array, '!=')
