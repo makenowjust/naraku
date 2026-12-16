@@ -159,11 +159,41 @@ module Kikyo
         [ids.keys.flatten, "#{name}_pages"]
       end
 
+      # Give each distinct tuple a stable address even when the initial
+      # values are equal. Already shared or externally bound rows keep
+      # their original addresses through the ordinary store path.
+      def tuple_items(rows, type, name)
+        return unless type.is_a?(Types::Instance) && type.klass.kind == :reference_tuple
+
+        columns = type.klass.fields.values
+        return unless rows.all? { it.is_a?(Array) && it.size == columns.size && !@references.key?(it) }
+        return unless rows.uniq(&:object_id).size == rows.size
+
+        expressions = columns.zip(rows.transpose).map do |field, values|
+          if field.type.is_a?(Types::Int)
+            values.each { scalar(it, field.type) }
+            IndexBits.expression(values)
+          elsif @references.key?(values.first) && values.all? { it.equal?(values.first) }
+            store(values.first, field.type)
+          end
+        end
+        return unless expressions.all?
+
+        storage = "#{name}_rows"
+        fields << "#{c_type(type)} #{storage}[#{rows.size}];"
+        rows.each_with_index { |row, i| bind(row, type, "&state->#{storage}[#{i}]") }
+        setup << "for (size_t i = 0; i < #{rows.size}; i++) { " \
+                 "state->#{storage}[i] = (#{c_type(type)}){#{expressions.join(', ')}}; " \
+                 "state->#{name}[i] = &state->#{storage}[i]; }"
+      end
+
       def items(values, type)
         return 'NULL' if values.empty?
 
         name = "elements_#{fields.size}"
         fields << "#{c_value(type)} #{name}[#{values.size}];"
+        return "state->#{name}" if values.size >= 64 && tuple_items(values, type, name)
+
         if type.is_a?(Types::Int) || type == Types::BOOL
           literals = values.map { scalar(it, type) }
           if values.size >= 64 && (expression = IndexBits.expression(values))

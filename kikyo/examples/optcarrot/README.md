@@ -181,13 +181,21 @@ index for the selected mode. An unrecognized layout fails the build.
 Kikyo's `ObjectGraph` serializes shared arrays and reference tuples. The `update_table` hash uses
 `%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
 aliased pages share updates even after writes. Each machine owns 65,536
-mutable name entries and 1,024 attribute rows. An array annotated with
+mutable name entries and 1,024 attribute rows. A single loop initializes
+the rows in contiguous storage. The address and shift columns use verified
+bit mappings and all rows initially point to the same tile table entry.
+An array annotated with
 `%a{kikyo:indexed u16}` maps 32,768 lookups to those rows using 16 unique
 pages and 128 page numbers (8,320 bytes). Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
 
-On arm64, replacing the two shared name update tables and compacting
+On arm64, page sharing and the subsequent PPU changes reduced `core.c`
+from 6,661,237 to 6,037,383 bytes and the standalone executable from
+2,777,560 to 2,562,904 bytes. Per-machine storage grew by 40 bytes to
+878,872 bytes. The page lookup adds an indirection to indexed reads.
+
+In an earlier comparison, replacing the two shared name update tables and compacting
 integer initializers reduced `core.c` from 8,508,126 to 6,661,237 bytes
 and the standalone executable from 3,487,864 to 2,777,560 bytes.
 The per-machine cost of the reverse index is 256 KiB. Total storage

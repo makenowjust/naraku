@@ -773,7 +773,11 @@ The method tag selects the implementation and each entry keeps its own receiver.
 For integer arrays of at least 64 entries with a power-of-two length,
 `ObjectGraph` checks whether individual index bits toggle individual result
 bits. When every entry matches, it emits an initialization loop with shifts,
-masks and XOR. Other arrays retain their literal initializers.
+masks and XOR. Otherwise it keeps the literal initializer.
+For arrays of distinct reference tuples, the same optimization works
+column by column. Each column must have a matching integer expression
+or point to a single previously bound object. The loop initializes a
+contiguous array of structs and preserves each row's address.
 
 Use `bounded` for writable storage supplied by the C caller.
 Initialize `items` and `cap` with a writable buffer and its element capacity, set

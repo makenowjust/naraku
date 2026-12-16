@@ -132,6 +132,39 @@ class BuiltinsTest < Minitest::Test
     assert_raises(ArgumentError) { graph.store([[1 << 32]], indexed) }
   end
 
+  def test_tuple_storage_preserves_identity
+    project = Kikyo::Project.new(root: 'Demo', prefix: 'demo', signatures: ['demo.rbs'])
+    sig = <<~RBS
+      module Demo
+        %a{kikyo:reference}
+        %a{kikyo:fields first last}
+        type pair = [u32, u32]
+        def self.row: (Array[pair], usize) -> pair
+      end
+    RBS
+    source = "module Demo\n  def self.row(rows, i) = rows[i]\nend"
+    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
+    type = translation.functions.first.decl.params.first.last
+    graph = Kikyo::CCode::ObjectGraph.new(translation.program)
+    values = Array.new(64) { |i| [i >> 1, 7] }
+    rows = graph.store(values, type)
+    assert_equal 2, graph.setup.size
+    first = graph.store(values.first, type.elem)
+    shared = graph.store([values.first] * 64, type)
+    run_c(translation, <<~C)
+      struct storage { #{graph.fields.join("\n")} } a;
+      struct storage *state = &a;
+      #{graph.setup.join("\n")}
+      for (size_t i = 0; i < 64; ++i) {
+        assert(demo_row(#{rows}, i)->first == i / 2);
+        assert(demo_row(#{shared}, i) == #{first});
+      }
+      demo_row(#{shared}, 63)->last = 42;
+      assert(demo_row(#{rows}, 0)->last == 42);
+      assert(demo_row(#{rows}, 1)->last == 7);
+    C
+  end
+
   def test_indexed_array_fallback
     translation = compile(<<~RUBY)
       # @rbs!
