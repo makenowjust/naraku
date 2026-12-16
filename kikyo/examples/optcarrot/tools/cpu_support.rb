@@ -20,6 +20,7 @@ class CPUSupport
         class CPU
           #{(1..8).map { |i| "CLK_#{i} = #{Optcarrot::CPU.const_get("CLK_#{i}")}" }.join("\n    ")}
 
+      #{RegisterMap.new.io.lines.map { "    #{it}" }.join}
           def load_registers
             @apu.restore_clock unless @nrom
             #{REGISTERS.map { |name| "@#{name} = Host.#{name}(@device)" }.join("\n      ")}

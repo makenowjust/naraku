@@ -40,14 +40,22 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
-  def sprite_dma(offset = 0, trace = nil)
+  def sprite_dma(offset = 0, trace = nil, mapper: false)
     nes = Optcarrot::NES.new(['--headless', ROM])
+    if mapper
+      # A ROM subclass uses the dynamic mapping path even with the same banks.
+      rom = nes.instance_variable_get(:@rom)
+      custom = Class.new(Optcarrot::ROM).allocate
+      rom.instance_variables.each { |ivar| custom.instance_variable_set(ivar, rom.instance_variable_get(ivar)) }
+      nes.instance_variable_set(:@rom, custom)
+    end
     nes.reset
     nes.ppu.setup_frame
     nes.ppu.instance_variable_set(:@regs_oam, offset)
     cpu = nes.cpu
-    # Write a byte to page 2 and start DMA in the same run.
-    cpu.ram[0, 10] = [0xa9, 0x75, 0x8d, 0x20, 0x02, 0xa9, 0x02, 0x8d, 0x14, 0x40]
+    # Exercise direct zero-page writes as well as mapped stores before DMA.
+    code = mapper ? [0x85, 0x20, 0xa9, 0] : [0x8d, 0x20, 0x02, 0xa9, 0x02]
+    cpu.ram[0, code.size + 5] = [0xa9, 0x75, *code, 0x8d, 0x14, 0x40]
     cpu.instance_variable_set(:@_pc, 0)
     cpu.instance_variable_set(:@clk, 0)
     cpu.next_frame_clock = 11 * Optcarrot::CPU::CLK_1
@@ -256,6 +264,8 @@ class OptcarrotTest < Minitest::Test
     buttons = controller_reads
     transfers = [0x0f, 0x4f, 0x8f].to_h { |control| [control, dmc_dma(control)] }
     dma = sprite_dma
+    mapped_dma = sprite_dma(mapper: true)
+    assert_equal 0x75, mapped_dma.last[0x20]
     wrapped_dma = sprite_dma(7)
     assert_equal 0x75, dma.last[0x20]
     opcodes = instructions
@@ -293,6 +303,7 @@ class OptcarrotTest < Minitest::Test
     assert_equal [0x56, 0x56], mirrored_read(trace)
     assert_equal clocks, oscillator_clocks(trace)
     transfers.each { |control, state| assert_equal state, dmc_dma(control, trace) }
+    assert_equal mapped_dma, sprite_dma(mapper: true)
     assert_equal dma, sprite_dma(0, trace)
     assert_equal wrapped_dma, sprite_dma(7, trace)
     capture(trace).each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }

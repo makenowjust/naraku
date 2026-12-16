@@ -130,8 +130,12 @@ Kikyo compiles interrupt scheduling, branch instructions, register transfers,
 logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
-[lib/overlay/cpu.rb](lib/overlay/cpu.rb) covers memory dispatch, RAM
-mirroring and device callbacks. The build translates the original
+[lib/overlay/cpu.rb](lib/overlay/cpu.rb) selects native memory or a
+dynamic mapper. The upstream `peek_ram` and `poke_ram` handle mirroring.
+The build records the PPU, APU and pad registrations and emits the I/O
+branches for the native CPU. Before sprite DMA on a dynamic mapper, the
+bridge publishes the whole 2 KiB RAM snapshot, including direct stack
+and zero-page writes. The build translates the original
 `peek16` and `dmc_dma` expressions, binding indexed reads to `fetch`
 and DMC reads to the cartridge window. Going through the full bus would introduce
 a cycle from DMA through memory-mapped I/O back to the DMA scheduler. All instruction bodies
@@ -252,7 +256,7 @@ Count handwritten algorithms in helpers, generators and C adapters as well.
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
 | PPU (1 override) and ports | Share renderer state across the CPU and PPU loops to simplify `run`. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
-| CPU (2 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
+| CPU (2 overrides) | The upstream devices supply I/O targets. RAM and cartridge window bounds are still explicit. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a sparse map of sprite references, direct name and attribute lookups,
 and a bounded pixel buffer. These are native representation choices.

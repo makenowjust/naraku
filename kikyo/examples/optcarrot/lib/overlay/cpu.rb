@@ -4,14 +4,10 @@
 module Optcarrot
   class CPU
     def fetch(addr)
-      return @ram[addr & 0x7ff] if addr < 0x2000
+      return peek_ram(addr) if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
 
-      return @screen.read_port(addr) if @nrom && (addr < 0x4000 || addr == 0x4014)
-
-      return @pads.peek_401x(addr) if @nrom && (addr & 0xfffffffe) == 0x4016
-      return @apu.peek_4015(addr) if @nrom && addr == 0x4015
-      return peek_nop(addr) if @nrom
+      return read_io(addr) if @nrom
 
       mapped = Host.at(@fetch_map, addr)
       return Host.byte(mapped, addr) if Host.array_value(mapped)
@@ -24,26 +20,15 @@ module Optcarrot
 
     def store(addr, value)
       if addr < 0x2000
-        @ram[addr & 0x7ff] = value
-      elsif @nrom && (addr < 0x4000 || addr == 0x4014)
-        @screen.write_port(addr, value)
-      elsif @nrom && addr <= 0x4015
-        @apu.write_audio(addr, value)
-      elsif @nrom && addr == 0x4017
-        @apu.poke_4017(addr, value)
-      elsif @nrom && addr == 0x4016
-        @pads.poke_4016(addr, value)
-      elsif !@nrom
+        poke_ram(addr, value)
+      elsif @nrom
+        write_io(addr, value)
+      else
         save_registers
-        # The PPU can read a complete RAM page during a sprite DMA.
-        if addr == 0x4014 && value < 0x20
-          page = (value & 7) << 8
-          index = 0
+        # Stack and zero-page instructions also write RAM directly.
+        if addr == 0x4014
           ram = Host.ram(@device)
-          while index < 256
-            Host.store_byte(ram, page + index, @ram[page + index])
-            index += 1
-          end
+          @ram.size.times { |i| Host.store_byte(ram, i, @ram[i]) }
         end
         Host.store(@device, addr, value)
         load_registers

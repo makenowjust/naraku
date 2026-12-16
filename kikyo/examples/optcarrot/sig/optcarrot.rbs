@@ -111,7 +111,6 @@ module Optcarrot
     def zpg_x: (bool, bool) -> void
     def zpg_y: (bool, bool) -> void
     %a{kikyo:replace}
-    %a{kikyo:local index u32}
     def store: (u32 addr, u32 value) -> void
     %a{kikyo:replace}
     def peek16: (u32 addr) -> u32
@@ -215,6 +214,9 @@ module Optcarrot
     def _bvc: () -> void
     def _rol: () -> void
     def _ror: () -> void
+
+    def peek_ram: (u32 addr) -> u32
+    def poke_ram: (u32 addr, u32 data) -> void
 
     %a{kikyo:cext}
     def peek_nop: (u32 addr) -> u32
@@ -464,6 +466,7 @@ module Optcarrot
     OSCILLATOR_CLOCKS: Array[IntegerTable]
     def poke_4017: (u32, u32) -> void
     def poke_4015: (u32, u32) -> void
+    def peek_40xx: (u32) -> u32
     def peek_4015: (u32 _addr) -> u32
     def update: (u32 target) -> void
     def clock_frame_counter: () -> void
