@@ -48,7 +48,9 @@ module Kikyo
         count = inputs.size
         raise error(node, "#{called} takes #{count} argument#{'s' unless count == 1}, not #{args.size}") unless args.size == count
 
-        values = args.zip(inputs).map { |arg, input| c_argument(arg, input) }
+        values = args.zip(inputs).map do |arg, input|
+          receiver && node.name == :[] && args.one? ? index_value(arg, input.type) : c_argument(arg, input)
+        end
         values.unshift(receiver) if receiver
         call = IR::CCall.new(function, values, node)
         if call.results.size > 1 && !multiple

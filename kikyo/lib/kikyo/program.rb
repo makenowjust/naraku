@@ -31,7 +31,9 @@ module Kikyo
     end
 
     ExternalConstant = Data.define(:name, :namespace, :type) do
-      def c = "#{namespace.c_prefix.upcase}_#{name}"
+      def symbol = "#{namespace.c_prefix.upcase}_#{name}"
+      def indirect? = type.is_a?(Types::Record)
+      def c = indirect? ? "(*#{symbol})" : symbol
     end
 
     TypeAlias = Data.define(:namespace, :file, :rbs, :line, :directives, :doc)

@@ -86,11 +86,15 @@ in RBS) to map literal indices to fields of an instance. For example,
 Each name must identify a distinct declared field and the class must have
 no `[]` or `[]=` methods. Use a tuple alias for values copied on assignment.
 
-Use `%a{kikyo:extern}` on an RBS constant when the host supplies an instance
-or an array at link time. For example, `ROWS: Array[Row]` in `Table` with
+Use `%a{kikyo:extern}` on an RBS constant when the host supplies an instance,
+an array or an imported C record at link time. For example, `ROWS: Array[Row]` in `Table` with
 prefix `t` declares `extern t_row_array_t* const T_TABLE_ROWS;`. The host
 defines the pointer and keeps its storage and contents valid for all calls.
-Read an external array by index. Kikyo does not evaluate the Ruby initializer.
+Read an external array by index. An imported record is read by value
+through a constant pointer. For example, `TABLE: Bridge::value_t` uses
+`extern const bridge_value_t* const T_TABLE_TABLE;` in the same class.
+The host can initialize the pointed-to storage before the first call.
+Kikyo does not evaluate the Ruby initializer.
 This also works with constants created by multiple assignment in files
 selected with `only_signatures`.
 
@@ -326,7 +330,9 @@ end
 An instance member takes a `Bridge::value_t` receiver as its first C
 argument. A singleton member takes exactly its declared arguments.
 `Bridge.count(obj)` reads `@total` directly and `Bridge.set_count(obj, n)`
-writes it. `Bridge.reset(obj)` dispatches a Ruby method. Passing the generator in `hosts:` also binds the instance members to the
+writes it. `Bridge.reset(obj)` dispatches a Ruby method.
+
+Passing the generator in `hosts:` also binds the instance members to the
 imported `Bridge::value_t`. For example, `obj.count = 1`, `obj.reset` and
 `obj[0]` compile to the same C functions as `Bridge.set_count(obj, 1)`,
 `Bridge.reset(obj)` and `Bridge.at(obj, 0)`. Use an RBS instance alias to

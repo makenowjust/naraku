@@ -37,6 +37,8 @@ module Kikyo
         raise Error.new(path, 1, "unused host expressions: #{@expressions.keys.join(', ')}") unless @expressions.empty?
       end
 
+      def function_names = @functions.keys.map { "#{@prefix}_#{it}" }
+
       def write(directory, include_header: nil)
         File.open(File.join(directory, "#{@prefix}.h"), 'w') do |out|
           out.puts '#pragma once', '#include <stdint.h>', '#include <stddef.h>', '#include <stdbool.h>'

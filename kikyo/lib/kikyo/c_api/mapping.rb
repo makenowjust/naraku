@@ -20,6 +20,7 @@ module Kikyo
         @referenced = referenced
         @types = {}
         @functions = {}
+        @host_functions = project.hosts.flat_map(&:function_names).to_set
         @objects = {}
       end
 
@@ -63,7 +64,7 @@ module Kikyo
         return @functions[c] if @functions.key?(c)
 
         found = @headers.function(c)
-        @functions[c] = found && Signature.of(found, self)
+        @functions[c] = found && Signature.of(found, self, host: @host_functions.include?(c))
       end
 
       def value_type(type)

@@ -4,12 +4,14 @@ module Kikyo
   class CApi
     # Error returns are translated into exceptions in Ruby.
     # `slots` are the C arguments in order: `[:input, i, part]` or `[:output, j]` (`[:output, j, part]` of a view).
-    Signature = Data.define(:name, :inputs, :outputs, :returned, :slots) do
+    Signature = Data.define(:name, :inputs, :outputs, :returned, :slots, :host) do
       def results = [*(returned.result? ? [returned.type] : []), *outputs.map(&:type)]
 
       def fallible? = error? || outputs.any?(&:allocates?)
 
-      def statements? = error? || !outputs.empty?
+      # A host operation can run Ruby. Evaluate it once in source order,
+      # including when a debug assertion reuses the return value.
+      def statements? = host || error? || !outputs.empty?
 
       def error? = returned.kind == :error
 
@@ -30,7 +32,7 @@ module Kikyo
         def result? = %i[value struct object].include?(kind)
       end
 
-      def self.of(function, mapping)
+      def self.of(function, mapping, host: false)
         name = function.name
         params = function.params
         inputs = []
@@ -85,7 +87,7 @@ module Kikyo
 
         returned = returned_of(function, mapping, fixed_param)
         check_written(returned, name) if outputs.any? { it.kind == :capped }
-        new(name:, inputs:, outputs:, returned:, slots:)
+        new(name:, inputs:, outputs:, returned:, slots:, host:)
       end
 
       def self.view_of?(type, after)

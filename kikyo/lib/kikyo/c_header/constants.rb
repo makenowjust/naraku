@@ -13,7 +13,9 @@ module Kikyo
           ns.constants.each_value do |const|
             next unless const.is_a?(Program::ExternalConstant)
 
-            out.line("extern #{c_value(const.type)} const #{const.c};")
+            type = c_value(const.type)
+            type = "const #{type}*" if const.indirect?
+            out.line("extern #{type} const #{const.symbol};")
           end
         end
       end

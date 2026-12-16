@@ -67,6 +67,8 @@ class HostTest < Minitest::Test
       attr_accessor count: i32
       %a{kikyo:call}
       def reset: () -> void
+      %a{kikyo:call}
+      def read: () -> u32
       %a{kikyo:array get}
       def at: (u32) -> i32
       %a{kikyo:array set}
@@ -87,6 +89,9 @@ class HostTest < Minitest::Test
           obj[1] = obj.count
           Bridge.count(obj)
         end
+
+        #: (Bridge::value_t obj) -> u32
+        def self.sum(obj) = obj.read + Bridge.read(obj)
       end
     RUBY
     Dir.mktmpdir do |dir|
@@ -95,9 +100,37 @@ class HostTest < Minitest::Test
       compile = ->(rb) { project.compile(['demo.rb'], sources: { 'demo.rb' => rb }).verify! }
       c = compile.call(source).source('demo.rb', header: 'demo.h')
       %w[reset count set_count at put].each { |name| assert_includes c, "bridge_#{name}(" }
+      assert_equal 2, c.scan('bridge_read(').size
+      refute_match(/assert.*bridge_read/, c)
       assert_raises(Kikyo::Error) { compile.call(source.sub('obj.reset', 'obj.reset(1)')) }
       assert_raises(Kikyo::Error) { compile.call(source.sub('obj[0]', 'obj[true]')) }
       assert_raises(Kikyo::Error) { compile.call(source.sub('obj.reset', 'obj.unknown')) }
+    end
+  end
+
+  def test_external_handle
+    bridge = host('attr_reader count: u32')
+    rb = <<~RUBY
+      module Demo
+        # @kikyo c_header: bridge.h, c_prefix: bridge
+        module Bridge
+        end
+        def self.size = TABLE.count
+      end
+    RUBY
+    sig = <<~RBS
+      module Demo
+        %a{kikyo:extern}
+        TABLE: Bridge::value_t
+        def self.size: () -> u32
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      bridge.write(dir)
+      project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir], hosts: [bridge], signatures: ['demo.rbs'])
+      translation = project.compile(['demo.rb'], sources: { 'demo.rb' => rb, 'demo.rbs' => sig }).verify!
+      assert_includes translation.header('demo.h'), 'extern const bridge_value_t* const DEMO_TABLE;'
+      assert_includes translation.source('demo.rb', header: 'demo.h'), 'bridge_count((*DEMO_TABLE))'
     end
   end
 

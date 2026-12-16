@@ -9,8 +9,8 @@ module Kikyo
         name = entry.decl.name.name.to_s
         @pending << lambda do
           type = resolve_type(entry.decl.type, ns, entry.file, entry.line)
-          unless type.is_a?(Types::Instance) || type.is_a?(Types::Array)
-            raise Error.new(entry.file.path, entry.line, 'an external constant needs an instance or array type')
+          unless type.is_a?(Types::Instance) || type.is_a?(Types::Array) || (type.is_a?(Types::Record) && type.extern)
+            raise Error.new(entry.file.path, entry.line, 'an external constant needs an instance or array type or an imported C record')
           end
           raise Error.new(entry.file.path, entry.line, "duplicate constant #{name}") if ns.constants.key?(name)
 
