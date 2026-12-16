@@ -300,6 +300,23 @@ static void load_tiles(void) {
   }
 }
 
+// A paused scan can resume between bytes of a four-byte OAM entry.
+// The first two entries start at an eight-byte aligned OAM offset.
+// Later entries use their absolute index. Overflow phases wrap at 256.
+static void validate_oam_cursor(const oc_ppu_t* ppu) {
+  uint32_t index = ppu->sp_index;
+  uint64_t phase = ppu->sp_phase;
+  if (ppu->sp_addr > 255 || index > 64 || (ppu->hclk <= 64 && index != 0))
+    rb_raise(rb_eRangeError, "invalid OAM cursor");
+  if (phase == 0 || (phase >= 5 && phase <= 9)) return;
+  bool first = phase == UINT64_MAX;
+  if (first ? index == 64 : (phase < 2 || phase > 4 || index == 0)) rb_raise(rb_eRangeError, "invalid sprite phase");
+  uint32_t slot = first ? index : index - 1;
+  uint32_t byte = first ? 0 : (uint32_t)phase - 1;
+  if (ppu->sp_addr > (slot < 2 ? 248 : 0) + 4 * slot + byte)
+    rb_raise(rb_eRangeError, "OAM cursor would overrun sprite memory");
+}
+
 VALUE ppu_run(VALUE self) {
   // A PPU run ends at a CPU-visible event or the next vertical blank.
   // The palette is stable for this interval.
@@ -369,6 +386,7 @@ VALUE ppu_run(VALUE self) {
   cpu.clk_nmi = host_clk_nmi(cpu_handle);
   ppu.cpu = &cpu;
   oc_ppu_restore(&ppu);
+  validate_oam_cursor(&ppu);
   if (ppu.sp_latch > 255) rb_raise(rb_eRangeError, "invalid sprite latch");
   oc_device_t monitor = {host_a12_monitor(device)};
   if (RTEST(unbox(monitor.handle))) {

@@ -286,6 +286,12 @@ class OptcarrotTest < Minitest::Test
     begin
       invalid.reset
       ppu = invalid.ppu
+      ppu.instance_variable_set(:@sp_addr, 256)
+      assert_raises(RangeError) { ppu.run }
+      ppu.instance_variable_set(:@sp_addr, 255)
+      ppu.instance_variable_set(:@sp_phase, nil)
+      assert_raises(RangeError) { ppu.run }
+      ppu.instance_variable_set(:@sp_addr, 0)
       ppu.instance_variable_set(:@sp_buffered, ppu.instance_variable_get(:@sp_limit))
       ppu.instance_variable_set(:@sp_phase, nil)
       assert_raises(RangeError) { ppu.run }

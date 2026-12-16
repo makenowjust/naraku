@@ -390,7 +390,6 @@ module Optcarrot
     %a{kikyo:local buffer_idx u32}
     def load_extended_sprites: () -> void
 
-    %a{kikyo:replace}
     def evaluate_sprites_even: () -> void
     def evaluate_sprites_odd: () -> void
     def evaluate_sprites_odd_phase_1: () -> void
