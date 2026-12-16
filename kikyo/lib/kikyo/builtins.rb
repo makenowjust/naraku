@@ -50,7 +50,7 @@ module Kikyo
 
     def self.load_signatures
       methods = {}
-      Dir.glob(File.expand_path('../../sig/*.rbs', __dir__)).each do |path|
+      Dir.glob(File.expand_path('../../runtime_sig/*.rbs', __dir__)).each do |path|
         buffer = RBS::Buffer.new(name: path, content: File.read(path))
         RBS::Parser.parse_signature(buffer).last.each do |decl|
           owner = decl.name.name

@@ -318,7 +318,7 @@ emits their C code. The two modules are `Kikyo::Checker::Assignments` and
 
 | Entry point | Responsibility |
 | --- | --- |
-| `builtins.rb` | Load receiver methods and their lowering operations from `sig/*.rbs`. |
+| `builtins.rb` | Load receiver methods and their lowering operations from `runtime_sig/*.rbs`. |
 | `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
 | `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
 | `c_ruby.rb` | Generate CRuby functions, value conversions and object lifetime management. |
@@ -339,7 +339,7 @@ Kikyo translates a typed subset of Ruby, and reports anything outside it as an e
 
 ### Built-in methods
 
-The [RBS files](sig/) describe ordinary calls on Array, Hash, Set, String and Integer.
+The [RBS files](runtime_sig/) describe ordinary calls on Array, Hash, Set, String and Integer.
 Run `bundle exec rake kikyo:report` and see **Built-in receiver calls** in
 `build/kikyo.md` for the signatures and lowering operations read by this checkout.
 
