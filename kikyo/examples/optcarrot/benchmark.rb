@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require 'open3'
+require_relative 'tools/paths'
 
-root = File.expand_path('../../../build/optcarrot-upstream', __dir__)
-native = File.join(__dir__, 'lib/optcarrot_kikyo')
+root = OptcarrotExample::UPSTREAM
+native = OptcarrotExample::WRAPPER
 ruby = [RbConfig.ruby, '-Ilib']
 modes = { upstream: [*ruby, 'bin/optcarrot'], extension: [*ruby, '-r', native, 'bin/optcarrot'] }
-runner = File.expand_path('../kikyo-optcarrot-standalone/optcarrot', root)
+runner = OptcarrotExample::RUNNER
 modes[:standalone] = [runner] if File.executable?(runner)
 results = modes.transform_values { [] }
 checksum = nil

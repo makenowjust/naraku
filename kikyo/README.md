@@ -465,7 +465,7 @@ scalar readers read current native values. A host that needs subsequent
 changes reflected in Ruby instance variables can synchronize them in
 an `around:` callback.
 
-[Optcarrot](examples/optcarrot/tools/core.rb) shows how to integrate an
+[Optcarrot](examples/optcarrot/ext/bindings.rb) shows how to integrate an
 existing native loader. The `storage:` options specify a handle name,
 size and disposal functions, a loader and a zero-argument reload method.
 The optional Ruby `prepare:` hook returns loader arguments or `nil` to

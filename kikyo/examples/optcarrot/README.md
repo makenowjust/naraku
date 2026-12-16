@@ -10,10 +10,15 @@ git clone https://github.com/mame/optcarrot.git build/optcarrot-upstream
 git -C build/optcarrot-upstream checkout --detach c215378a27b2dce8d8e5d98a3ed75e0354c5a840
 ```
 
+Run `build.rb all` to translate the sources once and build both targets.
+The default target is `extension`. The `standalone` target only needs a
+C compiler after generation. Build outputs stay under the repository's
+`build/` directory.
+
 ## Standalone C benchmark
 
 ```sh
-bundle exec ruby kikyo/examples/optcarrot/standalone.rb
+bundle exec ruby kikyo/examples/optcarrot/build.rb standalone
 build/kikyo-optcarrot-standalone/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
 bundle exec ruby kikyo/examples/optcarrot/standalone_test.rb
 ```
@@ -48,7 +53,9 @@ upstream.
 
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/core.rb) against [one RBS file](sig/optcarrot.rbs).
-They produce identical `core.c` and `core.h`. The extension build also
+They produce identical `core.c` and `core.h`. The common loader's
+declarations live in [cartridge.h](lib/cartridge.h). The extension build
+uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
 CPU, PPU, APU and Pads. The generated module implements `initialize`,
 `reset`, `step`, TypedData ownership and the device views. The Ruby
