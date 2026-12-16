@@ -36,7 +36,7 @@ module Kikyo
         decl = Program::MethodDecl.new(name: :"dispatch_#{name}", namespace: first.namespace, kind: :module, params:,
                                        return_type: first.return_type, node: first.node, file: first.file, doc: [], private: false)
         decl.source_path = first.source_path
-        decl.generated_name = "#{union.stem}_dispatch_#{Names.snake(name.to_s.delete_suffix('?').delete_suffix('!'))}"
+        decl.generated_name = "#{union.stem}_dispatch_#{first.c_suffix}"
         decl.generated_name = "#{decl.c_name}_arity_#{count}" if methods.any? { @default_targets.key?(it) }
         locals = params.map { |key, type| IR::Local.new(key, type, key.to_s) }
         receiver, *args = locals.map { IR::LocalRef.new(it, first.node) }

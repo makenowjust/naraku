@@ -499,6 +499,9 @@ class KikyoProjectTest < Minitest::Test
         #: (u32 n) -> u32
         def add(n) = n + offset
 
+        #: (u32 n) -> u32
+        def [](n) = add(n)
+
         #: () -> u32
         def offset = @value
 
@@ -529,6 +532,9 @@ class KikyoProjectTest < Minitest::Test
         def self.dynamic(x) = x.add(4)
 
         #: (Base x) -> u32
+        def self.index(x) = x[4]
+
+        #: (Base x) -> u32
         def self.twice(x) = x.add(1) + x.add(2)
 
         #: (Base x) -> void
@@ -551,7 +557,8 @@ class KikyoProjectTest < Minitest::Test
     assert_includes c, 'return demo_base_ref_dispatch_add(x, 4);'
     assert_includes c, 'demo_child_add(x.as.child, 2)'
     assert_equal 1, c.scan('uint32_t demo_base_ref_dispatch_add(').size
-    assert_equal 2, c.scan('switch (receiver.tag)').size
+    assert_includes c, 'demo_base_ref_dispatch_at(x, 4)'
+    assert_equal 3, c.scan('switch (receiver.tag)').size
     Dir.mktmpdir do |dir|
       execute(dir, translation, <<~C)
         demo_base_t base;
@@ -563,6 +570,7 @@ class KikyoProjectTest < Minitest::Test
         assert(demo_client_direct(&child) == 17);
         assert(demo_client_dynamic(a) == 14);
         assert(demo_client_dynamic(b) == 17);
+        assert(demo_client_index(a) == 14 && demo_client_index(b) == 17);
         assert(demo_client_pass(&child) == 17);
         assert(demo_client_narrow(a) == 0);
         assert(demo_client_narrow(b) == 15);

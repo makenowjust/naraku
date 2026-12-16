@@ -62,15 +62,17 @@ module Kikyo
       def c_name
         return @generated_name if @generated_name
 
-        base =
-          if initializer? then 'init'
-          elsif name == :[] then 'at'
-          elsif name == :[]= then 'set_at'
-          elsif name == :<< then 'append'
-          elsif name.end_with?('=') then "set_#{Names.snake(name.to_s.delete_suffix('='))}"
-          else Names.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
-          end
-        "#{namespace.c_prefix}_#{base}"
+        "#{namespace.c_prefix}_#{c_suffix}"
+      end
+
+      def c_suffix
+        if initializer? then 'init'
+        elsif name == :[] then 'at'
+        elsif name == :[]= then 'set_at'
+        elsif name == :<< then 'append'
+        elsif name.end_with?('=') then "set_#{Names.snake(name.to_s.delete_suffix('='))}"
+        else Names.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
+        end
       end
 
       def to_s = "#{namespace.name}#{instance? ? '#' : '.'}#{name}"
