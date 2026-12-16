@@ -31,8 +31,17 @@ frame step and run loop. Kikyo compiles it and emits CRuby wrappers. The extensi
 attaches the methods through a prepended module. It uses `rb_ensure` for disposal
 and delegates StackProf runs to the original driver.
 
+[tools/device_loops.rb](tools/device_loops.rb) uses the pinned upstream CPU and
+PPU code builders at build time. Prism reads their opcode and clock loops and
+the adapter writes typed Ruby in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
+C switches for all 256 opcodes and the PPU clock handlers. The clock state
+machine replaces the need to suspend a Fiber. [lib/ppu.rb](lib/ppu.rb)
+implements pixel composition. Use the default benchmark options. Upstream
+`--opt` and `--load-*` options can install singleton methods that override the
+native loops, and the generated loops omit debug tracing.
+
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 The CRuby collector owns the objects in the NES instance variables. The
-generated C only borrows values during a call. Device implementations, file I/O,
+generated C only borrows values during a call. Instruction handlers, mapper callbacks, parts of the PPU, audio, file I/O,
 drivers and reporting still use the upstream checkout. Generated files stay in
 `build/kikyo-optcarrot`. Rebuild the extension after editing the example.

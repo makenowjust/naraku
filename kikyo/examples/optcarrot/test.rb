@@ -31,6 +31,9 @@ class OptcarrotTest < Minitest::Test
     %i[initialize reset step run].each do |name|
       assert_nil Optcarrot::NES.instance_method(name).source_location, "NES##{name} must be native"
     end
+    [Optcarrot::CPU, Optcarrot::PPU].each do |klass|
+      assert_nil klass.instance_method(:run).source_location, "#{klass}#run must be native"
+    end
     capture.each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
 
     output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', File.join(__dir__, 'lib/optcarrot_kikyo'),

@@ -26,6 +26,14 @@ static VALUE nes_run(VALUE self) {
   return rb_ensure(run_frames, self, dispose, self);
 }
 
+static VALUE cpu_run(VALUE self) {
+  return c_cpu_run(self, self);
+}
+
+static VALUE ppu_run(VALUE self) {
+  return c_ppu_run(self, self);
+}
+
 void Init_optcarrot_native(void) {
   VALUE optcarrot = rb_path2class("Optcarrot");
   VALUE nes = rb_define_module_under(optcarrot, "NativeNES");
@@ -34,4 +42,12 @@ void Init_optcarrot_native(void) {
   rb_define_method(nes, "step", nes_step, 0);
   rb_define_method(nes, "run", nes_run, 0);
   rb_prepend_module(rb_path2class("Optcarrot::NES"), nes);
+
+  VALUE cpu = rb_define_module_under(optcarrot, "NativeCPU");
+  rb_define_method(cpu, "run", cpu_run, 0);
+  rb_prepend_module(rb_path2class("Optcarrot::CPU"), cpu);
+
+  VALUE ppu = rb_define_module_under(optcarrot, "NativePPU");
+  rb_define_method(ppu, "run", ppu_run, 0);
+  rb_prepend_module(rb_path2class("Optcarrot::PPU"), ppu);
 }
