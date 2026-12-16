@@ -19,6 +19,7 @@ module Kikyo
           return if found.include?(type) || !type.is_a?(Data)
 
           case type
+          when Types::ArrayTarget then next visit.call(type.array)
           when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array, Types::Bounded, Types::Set then visit.call(type.elem)
           when Types::Lookup then [type.key, type.elem].compact.each { visit.call(it) }

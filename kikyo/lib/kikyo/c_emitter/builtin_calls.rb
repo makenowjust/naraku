@@ -92,7 +92,11 @@ module Kikyo
         return text("#{ir.array.const.c}(#{value(ir.index).flat})") if ir.array.is_a?(IR::ConstRef) && ir.array.type.is_a?(Types::FrozenArray)
 
         array = deref(value(ir.array))
-        text("#{array}items[#{element_index(ir, array).flat}]")
+        index = element_index(ir, array).flat
+        # Dispatch indices are pure expressions over the address parameter.
+        return text("((uint64_t)(#{index}) < #{array}len ? #{array}items[#{index}] : (abort(), 0))") if ir.which == :checked
+
+        text("#{array}items[#{index}]")
       end
 
       # `array` is the start of the members of the array.

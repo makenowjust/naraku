@@ -138,6 +138,8 @@ module Kikyo
           if receiver.type.methods?
             raise error(node, 'a bound method supports call or []') unless %i[call []].include?(name)
 
+            raise error(node, 'an array and method union only supports []') if name == :call && receiver.type.variants.any?(Types::ArrayTarget)
+
             return dispatch_call(receiver, :call, args, node)
           end
 

@@ -49,7 +49,7 @@ module Kikyo
       out.line("#include <#{runtime.header}>") if runtime.header
       (@program.c_modules.map(&:header).uniq - [runtime.header]).each { out.line("#include <#{it}>") } if @project.import_headers
       out.line
-      out.line('#include <stdlib.h>') if all_types.any?(Types::Lookup)
+      out.line('#include <stdlib.h>') if all_types.any?(Types::Lookup) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
       out.line('#include <stdbool.h>')
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')

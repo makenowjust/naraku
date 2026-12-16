@@ -50,7 +50,10 @@ module Kikyo
           ns = @namespaces.fetch(owner.join('::')) { raise ArgumentError, "unknown owner for #{name}" }
           raise ArgumentError, "duplicate type #{name}" if ns.aliases.key?(key.to_sym)
 
-          variants = targets.map do |klass, operation, singleton|
+          variants = targets.map do |target|
+            next target if target.is_a?(Types::ArrayTarget)
+
+            klass, operation, singleton = target
             receiver = @namespaces.fetch(klass) { raise ArgumentError, "unknown receiver #{klass} for #{name}" }
             Types::MethodTarget.new(receiver, operation, singleton)
           end

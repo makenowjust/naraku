@@ -156,9 +156,10 @@ registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
 signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
 no-op handlers as out-of-range fallbacks. Both pulse channels share method
-bodies and retain separate state. The generated `support.rb` contains only
-`CPU#cartridge_fetch`. This adapts the upstream array's direct indexing
-to the machine's 32 KiB PRG storage. The original `CPU#fetch`, `store` and
+bodies and retain separate state. RAM and PRG reads use
+`Project::ArrayReader` alongside device methods. The ROM's 32 KiB PRG
+window starts at address `0x8000`. No support Ruby file is generated.
+The original `CPU#fetch`, `store` and
 `peek16` keep expressions such as `@fetch[addr][addr]` unchanged.
 
 Kikyo evaluates the CPU clock constants and triangle waveform directly.

@@ -68,6 +68,11 @@ class CoreProbe
     [@io.read(65_536 * 2), @io.read(32_768 * 3 * 2)]
   end
 
+  def memory
+    @io.write('D')
+    @io.read(2048 + 32_768)
+  end
+
   def bus_tags
     @io.write('T')
     %i[fetch store].to_h { [it, @io.read(65_537 * 4).unpack('L*')] }
@@ -151,7 +156,10 @@ class CoreProbe
           }
           if (op != 'F') nes = oc_load(state, image, size);
           oc_cpu_t *cpu = nes->cpu;
-          if (op == 'T') {
+          if (op == 'D') {
+            for (int i = 0; i < 2048; ++i) putchar(oc_cpu_fetch(cpu, i));
+            for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(cpu, i));
+          } else if (op == 'T') {
             uint32_t tags[65537];
             for (int i = 0; i <= 65536; ++i) tags[i] = oc_cpu_read_handler_u8_indexed_array_get(cpu->fetch, i).tag;
             fwrite(tags, sizeof tags, 1, stdout);

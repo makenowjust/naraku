@@ -198,6 +198,14 @@ Two instances of one class share the same code. A single target needs no
 switch. A host constructing these values can also bind singleton methods
 on translated classes. Arbitrary runtime method lookup is unsupported.
 
+For a table mixing methods and arrays, include
+`Kikyo::Project::ArrayReader.new(bytes, element: :u8, offset: 0x8000)`
+alongside at least one method. Use `f[x]` with an unsigned index and an
+integer return type wide enough for every element. The offset defaults to
+zero. For a nonzero offset, bind the original array to compact storage
+starting at that index with `ObjectGraph#bind`. An index outside the
+stored window aborts, so route such addresses to other handlers.
+
 ### Expanding generated methods
 
 When all instances use the same generated methods, select a configuration

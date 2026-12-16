@@ -74,7 +74,7 @@ module Kikyo
     Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
       def to_s = name.to_s
       def instances? = variants.first.is_a?(Instance)
-      def methods? = variants.first.is_a?(MethodTarget)
+      def methods? = variants.first.is_a?(MethodTarget) || variants.first.is_a?(ArrayTarget)
       def symbol_of(record) = Names.snake(record.short_name).to_sym
       def member_of(record) = Names.local_name(symbol_of(record))
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
@@ -210,6 +210,11 @@ module Kikyo
       def short_name = klass.names.last
     end
 
+    ArrayTarget = Data.define(:array, :offset) do
+      def short_name = "array_#{array.elem.name}_at_#{offset}"
+      def key = self
+    end
+
     MethodTarget = Data.define(:klass, :operation, :singleton) do
       def self.key(method)
         receiver = method.receiver
@@ -227,7 +232,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Lookup, Array, Bounded, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [Lookup, Array, ArrayTarget, Bounded, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)

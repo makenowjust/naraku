@@ -5,6 +5,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'tempfile'
 require 'optcarrot'
+require_relative '../../lib/kikyo'
 require_relative 'tools/core_probe'
 require_relative 'tools/register_map'
 
@@ -201,7 +202,6 @@ class OptcarrotTest < Minitest::Test
     cpu = nes.cpu
     reads = cpu.instance_variable_get(:@fetch)
     writes = cpu.instance_variable_get(:@store)
-    prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
     targets = Hash.new { |h, device| h[device] = Object.new }.compare_by_identity
     observed = nil
     (reads + writes).grep(Method).uniq.each do |handler|
@@ -209,7 +209,8 @@ class OptcarrotTest < Minitest::Test
 
       targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
     end
-    targets[cpu].define_singleton_method(:cartridge_fetch) { |addr| observed = [prg, [addr]] }
+    memory = (0...2048).map { cpu.fetch(it) } + (32_768...65_536).map { cpu.fetch(it) }
+    assert_equal memory.pack('C*'), CoreProbe.open(ROM, &:memory)
     tags = CoreProbe.open(ROM, &:bus_tags)
     native = Optcarrot::CPU.allocate
     %i[fetch store].each do |field|
@@ -217,6 +218,10 @@ class OptcarrotTest < Minitest::Test
       variants = {}
       handlers = map.handlers.to_h do |handler|
         receiver = handler.receiver
+        if handler.is_a?(Kikyo::Project::ArrayReader)
+          tag = variants[handler.target] ||= variants.size + 1
+          next [tag, ->(addr) { observed = [receiver, [addr]] }]
+        end
         key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
         tag = variants[key] ||= variants.size + 1
         tag |= 0x10000 if receiver.equal?(nes.apu.instance_variable_get('@pulse_1'))
@@ -226,15 +231,13 @@ class OptcarrotTest < Minitest::Test
       native.instance_variable_set("@#{field}", table)
     end
 
-    ram_read = cpu.method(:peek_ram)
     ram_write = cpu.method(:poke_ram)
     direct_write = cpu.ram.method(:[]=)
     unused = Optcarrot::CPU.method(:poke_nop)
     mismatch = 0x10000.times.find do |addr|
       observed = nil
       native.fetch(addr)
-      read = reads[addr].equal?(cpu.ram) ? ram_read : reads[addr]
-      next true unless observed == [read, [addr]]
+      next true unless observed == [reads[addr], [addr]]
 
       observed = nil
       native.store(addr, 42)

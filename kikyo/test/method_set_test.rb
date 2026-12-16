@@ -10,9 +10,9 @@ class MethodSetTest < Minitest::Test
     def self.zero(_x) = 0
   end
 
-  def compile(result: 'u32')
+  def compile(result: 'u32', readers: [], invocation: 'f[x] + f.call(x)')
     project = Kikyo::Project.new(prefix: 't', root: 'MethodSetTest', signatures: ['input.rbs'])
-    project.bind_methods('MethodSetTest::Counter::handler', [Counter.new.method(:read), Counter.new.method(:read),
+    project.bind_methods('MethodSetTest::Counter::handler', [*readers, Counter.new.method(:read), Counter.new.method(:read),
                                                              Counter.new.method(:offset), Counter.method(:zero)])
     source = <<~RUBY
       module MethodSetTest
@@ -22,7 +22,7 @@ class MethodSetTest < Minitest::Test
           def self.zero(_x) = 0
           def reader = method(:read)
           def offsetter(other) = other.method(:offset)
-          def invoke(f, x) = f[x] + f.call(x)
+          def invoke(f, x) = #{invocation}
         end
       end
     RUBY
@@ -53,6 +53,21 @@ class MethodSetTest < Minitest::Test
     assert_includes c, 't_counter_zero('
     assert_includes c, '.as.method_set_test_counter_read = self'
     assert_includes c, '.as.method_set_test_counter_offset = other'
+  end
+
+  def test_array_and_method_dispatch
+    reader = Kikyo::Project::ArrayReader.new([nil, 42], element: :u8, offset: 1)
+    translation = compile(readers: [reader], invocation: 'f[x]').verify!
+    c = translation.source('input.rb', header: 'test.h')
+    assert_includes c, 'receiver.as.array_u8_at_1->items'
+    assert_includes c, 't_counter_read(receiver.as.'
+    type = translation.program.namespaces.fetch('MethodSetTest::Counter').aliases.fetch(:handler)
+    graph = Kikyo::CCode::ObjectGraph.new(translation.program)
+    assert_raises(ArgumentError) { graph.store(reader, type) }
+    graph.bind(reader.receiver, reader.target.array, '&window')
+    assert_includes graph.store(reader, type), '.array_u8_at_1 = &window'
+    error = assert_raises(Kikyo::Error) { compile(readers: [reader]) }
+    assert_includes error.message, 'only supports []'
   end
 
   def test_incompatible_methods

@@ -181,7 +181,7 @@ module Kikyo
       def type = value.type
     end
     Variant = Data.define(:value, :record, :node) do
-      def type = record
+      def type = record.is_a?(Types::ArrayTarget) ? record.array : record
     end
     ToUnion = Data.define(:value, :union, :record, :node) do
       def type = union

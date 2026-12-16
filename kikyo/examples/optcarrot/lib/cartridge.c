@@ -9,8 +9,8 @@ oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
   oc_nes_t* nes = oc_reset(state, image[6] & 1);
   const uint8_t* prg = image + 16;
   size_t len = image[4] * 16384;
-  memcpy(nes->cpu->prg->items, prg, len);
-  if (image[4] == 1) memcpy(nes->cpu->prg->items + len, prg, len);
+  memcpy(nes->rom->prg_ref->items, prg, len);
+  if (image[4] == 1) memcpy(nes->rom->prg_ref->items + len, prg, len);
   nes->ppu->chr_mem_writable = !image[5];
   if (image[5]) {
     for (size_t i = 0; i < nes->ppu->chr_mem->len; i++) nes->ppu->chr_mem->items[i] = prg[len + i];

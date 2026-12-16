@@ -42,8 +42,22 @@ module Kikyo
         IR::Call.new(method, nil, [receiver, *values], node)
       end
 
+      def array_dispatch(instance, args, result, node)
+        index = args.first
+        unless args.one? && index.type.is_a?(Types::Int) && !index.type.signed? &&
+               result.is_a?(Types::Int) && result.include?(instance.type.elem.range)
+          raise error(node, 'array dispatch requires an unsigned index and a compatible integer result')
+        end
+
+        offset = instance.record.offset
+        index = arith(:-, index, int_literal(offset, index.type, node), node) if offset.positive?
+        coerce(IR::Element.new(instance, index, :checked, node), result, node)
+      end
+
       def dispatcher(union, name, count, node)
-        methods = union.variants.map do |variant|
+        methods = union.variants.filter_map do |variant|
+          next if variant.is_a?(Types::ArrayTarget)
+
           operation = union.methods? ? variant.operation : name
           method = variant.klass.methods[operation]
           instance = !union.methods? || !variant.singleton
@@ -53,7 +67,7 @@ module Kikyo
 
           with_defaults(method, count)
         end
-        first = methods.first
+        first = methods.first or raise error(node, 'array dispatch needs a method signature')
         unless methods.all? { it.params.map(&:last) == first.params.map(&:last) && it.return_type == first.return_type }
           raise error(node, "incompatible signatures for #{union}##{name}")
         end
@@ -66,9 +80,15 @@ module Kikyo
         decl.generated_name = "#{decl.c_name}_arity_#{count}" if methods.any? { @default_targets.key?(it) }
         locals = params.map { |key, type| IR::Local.new(key, type, key.to_s) }
         receiver, *args = locals.map { IR::LocalRef.new(it, first.node) }
-        arms = union.variants.zip(methods).map do |variant, target|
-          instance = target.instance? ? IR::Variant.new(receiver, variant, first.node) : nil
-          call = IR::Call.new(target, instance, args, first.node)
+        targets = methods.each
+        arms = union.variants.map do |variant|
+          instance = IR::Variant.new(receiver, variant, first.node)
+          call = if variant.is_a?(Types::ArrayTarget)
+                   array_dispatch(instance, args, first.return_type, node)
+                 else
+                   target = targets.next
+                   IR::Call.new(target, target.instance? ? instance : nil, args, first.node)
+                 end
           statement = first.return_type == Types::VOID ? IR::Perform.new(call, first.node) : IR::Return.new(call, first.node)
           [[tag_of(union, variant, first.node)], [statement]]
         end

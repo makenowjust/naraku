@@ -104,9 +104,19 @@ module Kikyo
       end
 
       def bound_method(value, type)
-        key = Types::MethodTarget.key(value)
+        key = value.is_a?(Project::ArrayReader) ? value.target : Types::MethodTarget.key(value)
         variant = type.variants.find { it.key == key } or raise ArgumentError, "unknown method target #{key}"
-        receiver = variant.singleton ? 'NULL' : store(value.receiver, Types::Instance.new(variant.klass))
+        receiver = if variant.is_a?(Types::ArrayTarget)
+                     if variant.offset.positive? && !@references.key?(value.receiver)
+                       raise ArgumentError, 'bind the compact array storage before serializing an offset reader'
+                     end
+
+                     store(value.receiver, variant.array)
+                   elsif variant.singleton
+                     'NULL'
+                   else
+                     store(value.receiver, Types::Instance.new(variant.klass))
+                   end
         tag = type.tag.constant(type.symbol_of(variant))
         "(#{type.c}){#{tag}, {.#{type.member_of(variant)} = #{receiver}}}"
       end

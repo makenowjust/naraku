@@ -65,6 +65,7 @@ module Optcarrot
   end
 
   class ROM
+    @prg_ref: Array[u8]
     def vsync: () -> void
   end
 
@@ -129,7 +130,6 @@ module Optcarrot
     @data: i32
     @ppu_sync: bool
     @ram: Array[u32]
-    @prg: Array[u8]
     %a{kikyo:indexed u8}
     type read_map = Array[read_handler]
     %a{kikyo:indexed u8}

@@ -15,6 +15,7 @@ module Kikyo
 
           width = type.index_type == Types::INTS.fetch(:u8) ? '_u8' : ''
           "#{c_stem(type.elem)}#{width}_indexed_array"
+        when Types::ArrayTarget then c_stem(type.array)
         when Types::Bounded then "#{c_stem(type.elem)}_bounded_array"
         when Types::Array then "#{c_stem(type.elem)}_array"
         when Types::Str then c_stem(Types.storage(type))

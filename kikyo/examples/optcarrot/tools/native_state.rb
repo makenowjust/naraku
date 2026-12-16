@@ -56,6 +56,11 @@ class NativeState
     ns = @namespaces.fetch(object.class.name)
     @references[object] = @graph.bind(object, Kikyo::Types::Instance.new(ns), "&state->#{name}")
     @fields << "#{ns.c_struct} #{name};"
+    if object.is_a?(Optcarrot::NES)
+      prg = object.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
+      @fields << 'uint8_t prg[32768];'
+      @graph.bind(prg, @namespaces.fetch('Optcarrot::ROM').fields.fetch(:prg_ref).type, member('oc_u8_array_t', 'state->prg, 32768, 32768'))
+    end
     if object.is_a?(Optcarrot::PPU)
       banks = object.instance_variable_get(:@nmt_mem)
       @banks = @graph.store([*banks, *banks], ns.fields.fetch(:nmt_ref).type)
@@ -94,12 +99,13 @@ class NativeState
     case key
     when 'fetch', 'store'
       map = @maps.fetch(key.to_sym)
-      map.handlers.each_with_index { |handler, i| device(handler.receiver, "#{name}_device_#{i}") unless handler.receiver.is_a?(Module) }
+      map.handlers.each_with_index do |handler, i|
+        next if handler.is_a?(Kikyo::Project::ArrayReader) || handler.receiver.is_a?(Module)
+
+        device(handler.receiver, "#{name}_device_#{i}")
+      end
       @graph.store(Kikyo::CCode::ObjectGraph::Indexed.new(map.slots, map.fallback), type)
     when 'fps_history' then member('oc_history_t')
-    when 'prg'
-      @fields << 'uint8_t prg[32768];'
-      member('oc_u8_array_t', 'state->prg, 32768, 32768')
     when 'pads'
       return device(@pads, name) unless value.is_a?(Array)
 
