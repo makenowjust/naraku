@@ -6,6 +6,7 @@ module Kikyo
     class MethodDecl
       attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
       # `uses_self` and `exceptions` include those of the methods it calls.
+      attr_accessor :external, :literal, :pure
       attr_accessor :source_path, :cext, :private, :fallible, :uses_self, :exceptions, :arena_boundary, :no_arena, :c_errors
       # Whether it takes the compiler but no arena: a method of `@kikyo no_arena` that may raise.
       attr_accessor :throws
@@ -50,6 +51,10 @@ module Kikyo
       def specialize(receiver, ancestor: false, params: @params)
         copy = MethodDecl.new(name:, namespace: receiver, kind:, params:, return_type:, node:, file:, doc:, private:, owner:)
         copy.generated_name = "#{receiver.c_prefix}_super_#{c_name}" if ancestor
+        copy.external = external
+        copy.uses_self = true if external && instance?
+        copy.literal = literal
+        copy.pure = pure
         copy.source_path = source_path
         copy.no_arena = no_arena
         copy.arena_boundary = arena_boundary

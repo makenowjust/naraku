@@ -83,6 +83,7 @@ module Kikyo
           return Types::Lookup.new(array, Types::INTS.fetch(index.to_sym)) if index
 
           array
+        in ['Float', 0] then Types::FLOAT
         in ['String', 0] then Types::STRING
         in ['Hash', 2]
           map = Types::Map.new(*args)

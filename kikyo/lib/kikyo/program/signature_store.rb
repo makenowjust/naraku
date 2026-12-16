@@ -27,8 +27,6 @@ module Kikyo
         end
       end
 
-      def empty_array?(name) = @entries[name]&.directives&.key?('empty_array')
-
       def each_external
         @entries.each do |key, entry|
           next unless key.is_a?(String) && entry.directives.key?('extern')
@@ -38,15 +36,12 @@ module Kikyo
         end
       end
 
-      # External classes already have their methods synthesized in each_binding.
-      def forwarded_method(ns, node)
-        @entries.fetch(key_for(ns, node)) unless @entries[ns.name]&.directives&.key?('extern')
-      end
-
       def each_binding
         @entries.each do |key, entry|
-          next unless key.is_a?(Array) && key[1] != :constant && @entries[key.first]&.directives&.key?('extern')
+          next unless key.is_a?(Array) && %i[instance singleton].include?(key[1])
+          next unless entry.directives.key?('extern') || @entries[key.first]&.directives&.key?('extern')
 
+          @unused.delete(entry)
           yield key.first, entry
         end
       end
@@ -193,22 +188,19 @@ module Kikyo
           name = qualify(owner, decl.name)
           parts = name.split('::')
           parts.size.times { @namespaces[parts.take(it + 1).join('::')] = true }
-          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern empty_array cext]
+          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern cext]
           entry = entry_for(file, decl, allowed)
-          if entry.directives.key?('empty_array') && !entry.directives.key?('extern')
-            raise Error.new(file.path, entry.line, 'empty_array needs an external class')
-          end
-          if entry.directives.key?('extern') && entry.directives.keys.intersect?(%w[flatten fields])
-            raise Error.new(file.path, entry.line, 'external classes cannot use flatten or fields')
+          if entry.directives.key?('extern') && entry.directives.keys.intersect?(%w[flatten fields cext skip])
+            raise Error.new(file.path, entry.line, 'incompatible external class directives')
           end
 
           register(name, entry) unless @entries[name] && entry.directives.empty?
           decl.members.each { index(file, name, it) } unless entry.directives.key?('skip')
         when RBS::AST::Members::MethodDefinition
           external = @entries[owner]&.directives&.key?('extern')
-          entry = entry_for(file, decl, external ? %w[forward fixed] : %w[skip arena_boundary no_arena cext c local replace forward])
-          if entry.directives.key?('forward') && (!entry.locals.empty? || entry.directives.size > 1)
-            raise Error.new(file.path, entry.line, 'forward must appear alone')
+          entry = entry_for(file, decl, external ? %w[extern] : %w[skip arena_boundary no_arena cext c local replace extern])
+          if entry.directives.key?('extern') && (!entry.locals.empty? || entry.directives.size > 1)
+            raise Error.new(file.path, entry.line, 'extern must appear alone')
           end
           unless entry.directives.key?('skip') || (decl.overloads.size == 1 && !decl.overloading?)
             raise Error.new(file.path, entry.line, 'expected one method type (no overloads)')

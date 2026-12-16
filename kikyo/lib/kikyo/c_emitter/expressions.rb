@@ -109,6 +109,7 @@ module Kikyo
         when IR::Compose, IR::FixedArrayLiteral, IR::FixedElement then struct_value(ir)
         when IR::ToUnion then to_union(ir)
         when IR::Call
+          return text(ir.callee.literal.to_s) if ir.foldable?
           return hoist(ir) if ir.callee.fallible
 
           args = thrown_to(ir.callee)

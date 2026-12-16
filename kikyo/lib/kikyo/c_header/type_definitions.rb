@@ -45,7 +45,7 @@ module Kikyo
           end
           ns.fields.each_value { visit.call(it.type) }
         end
-        @functions.map(&:decl).each do |method|
+        (@program.external_methods + @functions.map(&:decl)).each do |method|
           method.params.each { visit.call(it[1]) }
           visit.call(method.return_type)
         end
@@ -65,7 +65,7 @@ module Kikyo
           raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
         end
         classes = ordered_classes
-        forward = forward_declarations(classes)
+        forward = forward_declarations(classes) | @program.each_namespace.select(&:external)
         @functions.each do |function|
           decl = function.decl
           forward |= [decl.namespace] if decl.instance? && decl.uses_self && decl.namespace.fields.empty?
@@ -80,7 +80,7 @@ module Kikyo
         others.each { type(out, it) }
         forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
         with_instances.each { type(out, it) }
-        (forward - classes).each { |ns| struct(out, ns.c_struct, [[:unused, Types::INTS.fetch(:u8), []]], tagged: true) }
+        (forward - classes).reject(&:external).each { |ns| struct(out, ns.c_struct, [[:unused, Types::INTS.fetch(:u8), []]], tagged: true) }
         classes.each do |ns|
           out.line
           out.doc(ns.doc)

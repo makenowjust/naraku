@@ -81,8 +81,21 @@ module Kikyo
     end
     # `arms` are `[values, expression]`.
     CaseValue = Data.define(:subject, :arms, :else_value, :type, :node)
+
+    def self.stable_read?(ir)
+      case ir
+      when IR::FieldRef, IR::LocalRef, IR::SelfRef, IR::ConstRef, IR::IntLit, IR::BoolLit, IR::EnumLit then true
+      when IR::InstanceField then stable_read?(ir.instance)
+      else false
+      end
+    end
+
     # `receiver` is nil for `self` of the caller.
     Call = Data.define(:callee, :receiver, :args, :node) do
+      def foldable?
+        callee.pure && !callee.literal.nil? && (!receiver || IR.stable_read?(receiver)) && args.all? { IR.stable_read?(it) }
+      end
+
       def type = callee.return_type
       def range = type.range
     end

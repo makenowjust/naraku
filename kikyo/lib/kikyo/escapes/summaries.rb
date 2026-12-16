@@ -36,6 +36,9 @@ module Kikyo
       # the classes of the caller there.
       def call(ir, callee, receivers, args)
         values = args.map { value(it) }
+        # C borrows arguments and can return a reference to one of them.
+        return receivers + values.flatten if callee.external
+
         analysis = @analyses.fetch(callee)
         return [] unless analysis
 

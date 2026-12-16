@@ -4,7 +4,7 @@ module Kikyo
   class Program
     class Namespace
       attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :nil_fields, :children
-      attr_accessor :cext, :kind, :doc, :file, :node, :skipped, :indexed_fields
+      attr_accessor :external, :cext, :kind, :doc, :file, :node, :skipped, :indexed_fields
 
       def initialize(names, parent, project)
         @project = project

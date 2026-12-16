@@ -15,6 +15,8 @@ module Kikyo
       private
 
       def perform(call)
+        return if call.is_a?(IR::Call) && call.foldable?
+
         return c_call_statement(call) if call.is_a?(IR::CCall)
         return @out.statement('', value(call), ';') if call.is_a?(IR::BoundedCall)
 

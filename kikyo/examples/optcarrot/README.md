@@ -185,10 +185,12 @@ mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
 written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
 
-The external signatures also declare the driver bindings. `%a{kikyo:forward}`
-passes the port and selected arguments to the C driver functions. The driver
-can access its machine's pads and buffers through the port. The fixed log
-level lets Kikyo omit the Ruby logging branch. No handwritten Ruby support
+The RBS signatures mark the driver classes and `ROM.load` with
+`%a{kikyo:extern}`. Kikyo emits the C prototypes. The host defines
+[the layouts](lib/drivers.h) and [the functions](lib/drivers.c).
+Each method receives all its arguments. The fixed configuration getters
+use literal return types and `%a{pure}`, so the generated core can omit
+the calls and the unreachable Ruby branches. No handwritten Ruby support
 classes or source overlays are needed.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
@@ -198,9 +200,12 @@ included in the generated header so the standalone build stays self-contained.
 Standalone machines leave their ports disconnected and time frames in
 `main.c`. The extension attaches C callbacks for the duration of one
 step. Each callback has access to its machine, so it can read the pads
-and buffers without copying them across the interface. The FPS handle
-refers to the host's reading for this frame. The extension detaches
-the ports and clears the handle even if a driver raises. Verbose
+and buffers without copying them across the interface. The FPS history uses
+a bounded `Array[Float]` with one native slot per step. The translated
+`<<` records whether a sample was appended. Before calling the audio
+driver, the extension appends the original Ruby reading to the persistent
+history, preserving the initial integer zero and custom driver results.
+It detaches both the buffer and ports even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
@@ -265,14 +270,15 @@ source order. The CPU and NES share the same APU and PPU. The differential
 probe checks these references after loading.
 
 [The shared NROM loader](lib/cartridge.c) prepares a configuration,
-driver ports, palette and cartridge. The [external RBS](sig/optcarrot.rbs)
-binds `Config.new` to the prepared configuration and `Driver.load` and
-`ROM.load` to its driver tuple and cartridge. This bypasses command-line
+driver ports, palette and cartridge. The [C bindings](lib/drivers.c)
+return the prepared configuration from `Config.new`, its device tuple
+from `Driver.load` and its cartridge from `ROM.load`. This bypasses command-line
 parsing, dynamic driver selection and the Ruby ROM loader. Both targets use
 44,100 Hz, 16-bit audio. The standalone caller controls the frame count.
 The extension keeps the Ruby-facing drivers and FPS history.
 
-After `oc_nes_init`, the loader attaches the cartridge to the CPU and PPU,
+`ROM.load` connects the cartridge to the CPU. After `oc_nes_init`,
+the loader connects PRG and CHR storage,
 sets up mirroring, open-bus fallbacks and output buffers, then invokes
 the translated `NES#reset` to build the bus and boot the CPU.
 The NROM specialization excludes battery-backed images.

@@ -4,11 +4,8 @@ module Optcarrot
 
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
-  %a{kikyo:extern}
-  %a{kikyo:c_header drivers.h}
-  %a{kikyo:c_prefix driver}
-  module Drivers
-  end
+  %a{kikyo:bounded}
+  type fps_buffer = Array[Float]
 
   %a{kikyo:fields video audio input}
   type devices = [Video, Audio, Input]
@@ -17,64 +14,46 @@ module Optcarrot
 
   %a{kikyo:extern}
   class Driver
-    %a{kikyo:forward conf.devices}
     def self.load: (Config conf) -> devices
   end
 
   %a{kikyo:extern}
   class Config
-    %a{kikyo:forward conf}
     def self.new: (Config conf) -> Config
-    attr_reader devices: devices
-    attr_reader rom: ROM
-    attr_reader frames: u32
-    %a{kikyo:forward Drivers.invalid_audio}
+    def frames: () -> u32
     def fatal: (String message) -> void
-    %a{kikyo:fixed false}
-    def load_cpu: () -> bool
-    %a{kikyo:fixed false}
-    def opt_cpu: () -> bool
-    %a{kikyo:fixed false}
-    def load_ppu: () -> bool
-    %a{kikyo:fixed false}
-    def opt_ppu: () -> bool
-    %a{kikyo:fixed false}
-    def sprite_limit: () -> bool
-    attr_reader print_fps_history: bool
-    attr_reader print_p95fps: bool
+    %a{pure}
+    def load_cpu: () -> false
+    %a{pure}
+    def opt_cpu: () -> false
+    %a{pure}
+    def load_ppu: () -> false
+    %a{pure}
+    def opt_ppu: () -> false
+    %a{pure}
+    def sprite_limit: () -> false
+    def print_fps_history: () -> bool
+    def print_p95fps: () -> bool
 
     # The entry point logs after the native frame completes.
-    %a{kikyo:fixed 0}
-    def loglevel: () -> u32
+    %a{pure}
+    def loglevel: () -> 0
   end
 
   %a{kikyo:extern}
   class Input
-    @port: Drivers::Port?
-    %a{kikyo:forward Drivers.input @port frame}
     def tick: (u64 frame, Pads pads) -> void
   end
 
   %a{kikyo:extern}
   class Video
-    attr_reader palette: Array[i32]
-    @port: Drivers::Port?
-    %a{kikyo:forward Drivers.video @port}
-    def tick: (output_buffer pixels) -> Drivers::Fps?
-  end
-
-  %a{kikyo:extern}
-  %a{kikyo:empty_array}
-  class History
-    %a{kikyo:forward Drivers.record fps}
-    def <<: (Drivers::Fps? fps) -> void
+    def palette: () -> Array[i32]
+    def tick: (output_buffer pixels) -> Float
   end
 
   %a{kikyo:extern}
   class Audio
-    attr_reader spec: audio_spec
-    @port: Drivers::Port?
-    %a{kikyo:forward Drivers.audio @port}
+    def spec: () -> audio_spec
     def tick: (output_buffer samples) -> void
   end
 
@@ -101,16 +80,16 @@ module Optcarrot
     @video: Video
     @audio: Audio
     @conf: Config
-    @fps: Drivers::Fps?
+    @fps: Float
     %a{kikyo:cext}
-    attr_reader fps_history: History
+    attr_reader fps_history: fps_buffer
     def save_fps_history?: () -> bool
     %a{kikyo:cext}
     def step: () -> void
   end
 
   class ROM
-    %a{kikyo:forward conf.rom}
+    %a{kikyo:extern}
     def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM
     @battery: nil
     def load_battery: () -> void

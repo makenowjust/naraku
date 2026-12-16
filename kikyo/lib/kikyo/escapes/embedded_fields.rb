@@ -98,7 +98,7 @@ module Kikyo
 
       def fresh?(ir)
         return true if FRESH.any? { ir.is_a?(it) }
-        return false unless ir.is_a?(IR::Call)
+        return false unless ir.is_a?(IR::Call) && !ir.callee.external
 
         analysis = @analyses.fetch(ir.callee)
         summary = analysis.summary

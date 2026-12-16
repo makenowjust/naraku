@@ -35,7 +35,7 @@ static VALUE optional_frame(uint64_t limit) {
   return limit == UINT64_MAX ? Qnil : ULL2NUM(limit);
 }
 
-static VALUE history_array(VALUE machine, oc_history_t *history) {
+static VALUE history_array(VALUE machine, oc_float_bounded_array_t *history) {
   if (!history) return Qnil;
   VALUE array = get(machine, "@fps_history");
   if (NIL_P(array)) {
@@ -105,16 +105,11 @@ static VALUE video_time(VALUE video) {
   return n < 2 ? INT2FIX(0) : DBL2NUM((n - 1) / (timestamp - NUM2DBL(rb_ary_entry(times, 0))));
 }
 
-// The port and FPS handle live on the stack for one synchronous step.
-// Their Ruby objects stay rooted even if a custom driver compacts the heap.
-typedef struct {
-  driver_fps_t base;
-  VALUE owner;
-} reading_t;
-
+// One synchronous step appends at most one FPS sample.
 typedef struct {
   driver_port_t base;
-  reading_t reading;
+  VALUE owner;
+  double sample;
   void (*run)(oc_nes_t*);
   oc_nes_t *nes;
 } frame_t;
@@ -122,39 +117,42 @@ typedef struct {
 static void input_tick(driver_port_t *port, uint64_t number) {
   frame_t *frame = (frame_t *)port;
   if (!oc_frame_valid(frame->nes)) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
-  VALUE self = frame->reading.owner, input = get(self, "@input");
+  VALUE self = frame->owner, input = get(self, "@input");
   if (CLASS_OF(input) != rb_path2class("Optcarrot::Input"))
     rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(number), get(self, "@pads"));
 }
 
-static driver_fps_t *video_tick(driver_port_t *port) {
+static double video_tick(driver_port_t *port, oc_i32_bounded_array_t *pixels) {
   frame_t *frame = (frame_t *)port;
-  VALUE self = frame->reading.owner, video = get(self, "@video");
+  VALUE self = frame->owner, video = get(self, "@video");
   VALUE fps = CLASS_OF(video) == rb_path2class("Optcarrot::Video")
                 ? video_time(video)
-                : rb_funcall(video, rb_intern("tick"), 1, snapshot_pixels(get(self, "@ppu"), frame->nes->ppu->output_pixels));
+                : rb_funcall(video, rb_intern("tick"), 1, snapshot_pixels(get(self, "@ppu"), pixels));
   rb_ivar_set(self, rb_intern("@fps"), fps);
-  return &frame->reading.base;
+  return RB_FLOAT_TYPE_P(fps) ? RFLOAT_VALUE(fps) : FIXNUM_P(fps) ? (double)FIX2LONG(fps) : 0.0;
 }
 
-static void record_fps(driver_fps_t *reading) {
-  VALUE self = ((reading_t *)reading)->owner;
-  VALUE history = get(self, "@fps_history");
-  Check_Type(history, T_ARRAY);
-  rb_ary_push(history, get(self, "@fps"));
-}
-
-static void audio_tick(driver_port_t *port) {
+static void audio_tick(driver_port_t *port, oc_i32_bounded_array_t *audio_samples) {
   frame_t *frame = (frame_t *)port;
-  VALUE audio = get(frame->reading.owner, "@audio");
+  oc_float_bounded_array_t *samples = frame->nes->fps_history;
+  if (samples && samples->invalid) rb_raise(rb_eRuntimeError, "Unexpected FPS sample count");
+  if (samples && samples->len) {
+    VALUE history = get(frame->owner, "@fps_history");
+    Check_Type(history, T_ARRAY);
+    // Keep the exact Ruby return value, including the initial integer zero.
+    rb_ary_push(history, get(frame->owner, "@fps"));
+  }
+  VALUE audio = get(frame->owner, "@audio");
   if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio"))
-    rb_funcall(audio, rb_intern("tick"), 1, output(frame->nes->apu->output, Qnil));
+    rb_funcall(audio, rb_intern("tick"), 1, output(audio_samples, Qnil));
 }
 
 static VALUE run_frame(VALUE data) {
   frame_t *frame = (frame_t *)data;
   oc_nes_t *nes = frame->nes;
   nes->input->port = nes->video->port = nes->audio->port = &frame->base;
+  if (nes->fps_history)
+    *nes->fps_history = (oc_float_bounded_array_t){.items = &frame->sample, .cap = 1};
   frame->run(nes);
   return Qnil;
 }
@@ -162,14 +160,14 @@ static VALUE run_frame(VALUE data) {
 static VALUE detach_frame(VALUE data) {
   oc_nes_t *nes = ((frame_t *)data)->nes;
   nes->input->port = nes->video->port = nes->audio->port = NULL;
-  nes->fps = NULL;
+  if (nes->fps_history) *nes->fps_history = (oc_float_bounded_array_t){0};
   return Qnil;
 }
 
 static VALUE with_drivers(VALUE self, oc_nes_t *nes, void (*run)(oc_nes_t*)) {
   if (nes->input->port) rb_raise(rb_eRuntimeError, "Cannot re-enter a frame");
   VALUE machine = get(self, "@machine");
-  frame_t frame = {{input_tick, video_tick, audio_tick}, {{record_fps}, self}, run, nes};
+  frame_t frame = {{input_tick, video_tick, audio_tick}, self, 0.0, run, nes};
   rb_ensure(run_frame, (VALUE)&frame, detach_frame, (VALUE)&frame);
   VALUE next = ULL2NUM(nes->frame);
   RB_GC_GUARD(machine);

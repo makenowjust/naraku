@@ -8,6 +8,8 @@ module Kikyo
       private
 
       def with_defaults(method, count)
+        return method if method.external
+
         missing = method.params.size - count
         return method unless missing.positive? && method.node.parameters&.optionals&.size.to_i >= missing
 

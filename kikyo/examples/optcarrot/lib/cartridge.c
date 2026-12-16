@@ -44,7 +44,6 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   s->config.rom = &s->rom;
   boot->init(ctx, arena, nes, &s->config);
 
-  s->rom.cpu = nes->cpu;
   s->rom.prg_ref = &s->prg;
   nes->ppu->chr_mem = &s->chr;
   nes->ppu->chr_mem_writable = s->writable;

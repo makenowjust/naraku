@@ -32,11 +32,13 @@ module OptcarrotExample
 
   def self.write_core(translation, dir)
     File.open(File.join(dir, 'core.h'), 'w') do |out|
-      out.puts translation.header('core.h').sub('#include <drivers.h>') { File.read(File.join(ROOT, 'lib/drivers.h')) }
+      out.puts translation.header('core.h')
+      out.puts File.read(File.join(ROOT, 'lib/drivers.h'))
       out.puts File.read(File.join(ROOT, 'lib/cartridge.h'))
     end
     File.open(File.join(dir, 'core.c'), 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
+      out.puts File.read(File.join(ROOT, 'lib/drivers.c'))
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   end

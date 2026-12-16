@@ -9,9 +9,6 @@ module Kikyo
         file = signature.file
         node = signature.node
         directives = signature.directives
-        if directives.key?('forward') && (entry = @signature_store.forwarded_method(ns, node))
-          file, node = binding_node(entry, binding_method(ns, entry))
-        end
         doc = signature.doc
         name = node.name
         if directives.key?('skip')
@@ -86,6 +83,12 @@ module Kikyo
         CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params: nil, return_type: nil, unresolved:, node:)
       end
 
+      def required_positionals_only?(function)
+        function.is_a?(RBS::Types::Function) && function.optional_positionals.empty? && !function.rest_positionals &&
+          function.trailing_positionals.empty? && function.required_keywords.empty? && function.optional_keywords.empty? &&
+          !function.rest_keywords
+      end
+
       def params(file, node, method_type)
         params = node.parameters
         others = params && [params.rest, *params.posts, *params.keywords, params.keyword_rest, params.block]
@@ -95,10 +98,7 @@ module Kikyo
         # The signature describes the full parameter list, including defaults.
         names = params ? (params.requireds + params.optionals).map(&:name) : []
         function = method_type.type
-        unless function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&
-               function.required_keywords.empty? && function.optional_keywords.empty? && function.rest_keywords.nil?
-          raise Error.at(file.path, node, "the type of #{node.name} has positional and required parameters")
-        end
+        raise Error.at(file.path, node, "the type of #{node.name} has positional and required parameters") unless required_positionals_only?(function)
 
         types = function.required_positionals
         raise Error.at(file.path, node, "the type of #{node.name} has #{types.size} parameters for #{names.size}") unless types.size == names.size

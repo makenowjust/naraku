@@ -98,7 +98,7 @@ module Kikyo
       callees = []
       IR.walk(function.body) do |ir|
         case ir
-        when IR::Call then callees << ir.callee
+        when IR::Call then callees << ir.callee unless ir.callee.external
         when IR::NewInstance then callees << ir.init if ir.init
         end
       end

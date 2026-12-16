@@ -124,7 +124,9 @@ module Kikyo
 
     def each_namespace(&) = @namespaces.each_value(&)
 
-    def methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
+    def methods = declarations.reject(&:external)
+    def external_methods = declarations.select(&:external)
+    def declarations = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
     private
 

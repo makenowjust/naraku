@@ -132,7 +132,7 @@ module Kikyo
     end
 
     def prototypes(out)
-      @functions.map(&:decl).reject(&:private).each do |method|
+      (@program.external_methods + @functions.map(&:decl)).reject(&:private).each do |method|
         out.line
         out.doc(method.doc)
         out.function_head(*signature(method), ';')

@@ -188,10 +188,12 @@ class ExtensionTest < OptcarrotTest
       raise 'audio failed'
     end
     assert_equal 'audio failed', assert_raises(RuntimeError) { drivers.step }.message
+    assert_equal [60, 60], drivers.instance_variable_get(:@fps_history)
     assert_equal 1, drivers.instance_variable_get(:@frame)
     drivers.reset
     drivers.step
     assert_equal [1, 61_440, 1, 61_440], events.last(4)
+    assert_equal [60, 60, 60], drivers.instance_variable_get(:@fps_history)
     assert_equal 2, drivers.instance_variable_get(:@frame)
     capture_io { drivers.dispose }
   end

@@ -46,6 +46,7 @@ module Kikyo
       def to_s = name.to_s
     end
 
+    FLOAT = Simple.new(:float, 'double')
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
 

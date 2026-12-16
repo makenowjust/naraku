@@ -2,8 +2,7 @@
 
 module Kikyo
   class Program
-    # Feed the ordinary checker small, closed forms of declarations from RBS.
-    # The .rbs path owns the generated functions and their diagnostics.
+    # C owns external class layouts and supplies the method implementations.
     module ExternalBindings
       private
 
@@ -26,14 +25,18 @@ module Kikyo
             end
 
             file, node = binding_node(entry, "class #{local}; end")
+            raise Error.new(entry.file.path, entry.line, 'external classes only declare methods') unless decl.members.all?(RBS::AST::Members::MethodDefinition)
+
             read_namespace(file, parent, node, [], {})
+            @namespaces.fetch(name).external = true
           end
         end
 
         @signature_store.each_binding do |owner, entry|
-          ns = @namespaces.fetch(owner)
-          file, node = binding_node(entry, binding_method(ns, entry))
-          read_statement(file, ns, node, State.new)
+          ns = @namespaces[owner]
+          raise Error.new(entry.file.path, entry.line, "unknown external method owner #{owner}") unless ns
+
+          read_external_method(ns, entry)
         end
       end
 
@@ -42,30 +45,43 @@ module Kikyo
         [file, file.prism.value.statements.body.fetch(0)]
       end
 
-      def binding_method(ns, entry)
+      def read_external_method(ns, entry)
         decl = entry.decl
-        invalid = -> { raise Error.new(entry.file.path, entry.line, "invalid external binding for #{ns.name}##{decl.name}") }
-        invalid.call unless %i[instance singleton].include?(decl.kind) && entry.directives.size == 1
-        invalid.call unless /\A(?:[a-z_]\w*[!?=]?|<<|\[\]=?)\z/.match?(decl.name)
-        fn = decl.overloads.first.method_type.type
-        invalid.call unless fn.is_a?(RBS::Types::Function)
-        params = fn.required_positionals.map { it.name.to_s }
-        invalid.call unless params.all? { /\A[a-z_]\w*\z/.match?(it) }
-        body = if (fixed = entry.directives['fixed'])
-                 invalid.call unless params.empty? && /\A(?:true|false|0|[1-9]\d*)\z/.match?(fixed)
-                 fixed
-               elsif (path = entry.directives['forward']) && params.include?(path.split('.').first)
-                 invalid.call unless /\A[a-z_]\w*(?:\.[a-z_]\w*)?\z/.match?(path)
-                 path
-               else
-                 target, *args = entry.directives.fetch('forward', '').split
-                 invalid.call unless /\A[A-Z]\w*(?:::[A-Z]\w*)*\.[a-z_]\w*\z/.match?(target)
-                 invalid.call unless lookup_namespace(target.split('.').first.split('::'), ns).is_a?(CApi)
-                 invalid.call unless args.all? { params.include?(it) || /\A@[a-z_]\w*\z/.match?(it) }
-                 "#{target}(#{args.join(', ')})"
-               end
-        prefix = 'self.' if decl.kind == :singleton
-        "def #{prefix}#{decl.name}(#{params.join(', ')}); #{body}; end"
+        file = entry.file
+        line = entry.line
+        method = decl.overloads.first.method_type
+        fn = method.type
+        unless (decl.kind == :singleton || (ns.class? && decl.name != :initialize)) && !ns.methods.key?(decl.name) &&
+               /\A(?:[a-z_]\w*[!?=]?|<<|\[\]=?)\z/.match?(decl.name) &&
+               method.type_params.empty? && !method.block && required_positionals_only?(fn)
+          raise Error.new(file.path, line, "invalid external method #{ns.name}##{decl.name}")
+        end
+
+        ns.methods[decl.name] = nil
+        @pending << lambda do
+          params = fn.required_positionals.map.with_index do |param, i|
+            [:"arg#{i}", resolve_type(param.type, ns, file, line)]
+          end
+          result = fn.return_type
+          if result.is_a?(RBS::Types::Literal)
+            literal = result.literal
+            return_type = case literal
+                          when true, false then Types::BOOL
+                          when Types::INTS.fetch(:u32).range then Types::INTS.fetch(:u32)
+                          when Types::I64.range then Types::I64
+                          else raise Error.new(file.path, line, 'expected a boolean or integer external literal')
+                          end
+          else
+            return_type = resolve_type(result, ns, file, line)
+          end
+          ns.methods[decl.name] = MethodDecl.new(name: decl.name, namespace: ns, kind: decl.kind, params:, return_type:,
+                                                 node: nil, file:, doc: [], private: false).tap do |binding|
+            binding.external = true
+            binding.uses_self = binding.instance?
+            binding.literal = literal
+            binding.pure = decl.annotations.any? { it.string == 'pure' }
+          end
+        end
       end
     end
   end

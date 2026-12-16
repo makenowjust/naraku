@@ -69,51 +69,45 @@ each type once.
 
 ### External driver bindings
 
-Use `%a{kikyo:extern}` on an RBS class to define a native layout and
-bindings without a Ruby class body. A C import can also be declared entirely
-in RBS. Include every path from `translation.source_paths` when writing
-translation units. It includes the RBS files that own bound methods.
+Use `%a{kikyo:extern}` on an RBS class when C owns the layout and
+implements its methods. On an individual method of a translated class,
+the same annotation selects a C implementation even if a Ruby body exists.
 
 ```rbs
 %a{kikyo:extern}
-%a{kikyo:c_header display.h}
-%a{kikyo:c_prefix display}
-module Display
-end
-
-%a{kikyo:extern}
 class Output
-  @port: Display::Port?
-  %a{kikyo:forward Display.present @port frame}
   def tick: (u64 frame, Array[u8] pixels) -> void
 
-  %a{kikyo:fixed 0}
-  def loglevel: () -> u32
+  %a{pure}
+  def loglevel: () -> 0
+end
+
+class Machine
+  %a{kikyo:extern}
+  def self.open: () -> Output
 end
 ```
 
-`forward` selects a function from the imported C interface, followed by the
-fields and named positional parameters to pass in order. All Ruby arguments
-are checked against the method signature. The C header controls the
-forwarded argument types. Mark nullable opaque pointer inputs with
-`@kikyo nullable: port` in the C function's documentation. `fixed` defines
-a zero-argument integer or boolean getter. The checker can use its value
-to eliminate unreachable branches. External classes have no superclass or
-type parameters. Their bindings are checked with the usual translation rules.
+With project prefix `t`, the generated header declares the opaque
+`t_output_t` and the prototypes for `t_output_tick`, `t_output_loglevel`
+and `t_machine_open`. Include this header in the C implementation.
+Instance methods receive the receiver pointer first. All methods receive
+every required positional argument in order. The host borrows these
+arguments for the call and owns the lifetime of external objects.
+Declare an explicit `self.new` to construct one from translated code.
+External classes support only method declarations, without inheritance,
+type parameters or fields.
 
-An external instance or singleton method can also forward a named
-argument directly (`%a{kikyo:forward config}`) or return the result of
-a zero-argument call on it (`%a{kikyo:forward config.devices}`). A
-singleton binding for `self.new` takes precedence over the usual
-allocation and initializer call. On a method with a Ruby body, an RBS
-`forward` binding bypasses that body during translation. This lets the
-host supply preloaded resources at an I/O boundary. The return type is
-checked in either case.
+Boolean and integer literal return types on external methods let the
+checker identify unreachable branches. Integers use `u32` when they fit,
+otherwise `i64`. The call still runs unless the method also declares
+`%a{pure}` and evaluating its receiver and arguments has no observable
+effects. Use this annotation only for calls that always return normally
+without side effects. A fully folded call needs no linked implementation.
 
-Use `%a{kikyo:empty_array}` on an external class that represents a
-host-backed array sink. In a context expecting that type, `[]` constructs
-a fresh instance of the class. The binding supplies the supported array
-operations, such as forwarding `<<` to a host callback.
+A separate way to import an existing C API is to declare an empty
+`%a{kikyo:extern}` module with `%a{kikyo:c_header display.h}` and
+`%a{kikyo:c_prefix display}`. Kikyo reads the declarations from the header.
 
 Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
@@ -599,9 +593,10 @@ for the full duration of use.
 | `%a{kikyo:convert}` | Convert one scalar to or from `value_t`. The zero-argument form returns Ruby `nil`. |
 | `%a{kikyo:custom}` | Use a trusted C expression supplied in `expressions:` by method name. Arguments are `x0`, `x1`, etc. Return the declared C type. Supply additional prototypes with `write(..., include_header: 'helpers.h')`. |
 
-A constructor call may end in a splat of a fixed tuple local or field,
+A constructor call may end in a splat of a fixed tuple local, field or call,
 such as `Device.new(config, *audio.spec)`. The preceding arguments must
-be simple reads or literals. Store calls in locals first. In a chained
+be simple reads or literals. A tuple-returning call runs once and its
+fields must match the parameter types exactly. In a chained
 assignment such as `@device = owner.device = Device.new(...)`, the
 inner writer must be a direct field writer. Kikyo evaluates the receiver
 and constructor once and shares the result between both assignments.

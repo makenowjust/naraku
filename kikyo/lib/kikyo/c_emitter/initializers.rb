@@ -109,6 +109,25 @@ module Kikyo
         end
       end
 
+      def constructor_args(ir)
+        last = ir.args.last
+        return call_args(ir.init, ir.args) unless last.is_a?(IR::Member) && last.node.is_a?(Prism::SplatNode) && last.base.is_a?(IR::Call)
+
+        # Snapshot preceding arguments before the tuple producer can mutate
+        # their fields. Project every splatted member from the same result.
+        tuple = last.base
+        start = ir.args.size - tuple.type.fields.size
+        args = ir.args.take(start).map.with_index do |arg, i|
+          name = save_value('arg', arg.type, value(arg))
+          text("#{'&' if ir.init.pointer_params[i]}#{name}")
+        end
+        name = save_value('tuple', tuple.type, value(tuple))
+        tuple.type.fields.each_with_index do |field, i|
+          args << text("#{'&' if ir.init.pointer_params[start + i]}#{name}.#{field}")
+        end
+        args
+      end
+
       def new_instance_into(lvalue, ir)
         type = ir.type
         alloc = cast_call(c_value(type), runtime.function(:alloc), [text(ctx), arena_for(ir), text("sizeof(#{c_type(type)})")])
@@ -120,7 +139,7 @@ module Kikyo
         end
         return unless ir.init
 
-        args = [*(ir.init.fallible ? [text(ctx), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *call_args(ir.init, ir.args)]
+        args = [*(ir.init.fallible ? [text(ctx), arena_for(ir)] : thrown_to(ir.init)), text(lvalue), *constructor_args(ir)]
         call_statement(Call.new(ir.init.c_name, args))
       end
 

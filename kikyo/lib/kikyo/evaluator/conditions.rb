@@ -23,6 +23,8 @@ module Kikyo
       end
 
       def getter(call)
+        return call.callee.literal if call.callee.external
+
         return unless call.args.empty? && call.callee.node.is_a?(Prism::DefNode)
 
         body = call.callee.node.body

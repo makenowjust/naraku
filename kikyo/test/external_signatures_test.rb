@@ -544,8 +544,10 @@ class ExternalSignaturesTest < Minitest::Test
 
   def test_constructor_tuple_splat_and_chained_writer
     rb = <<~RUBY
+      class Options
+      end
       class Device
-        def initialize(x, y)
+        def initialize(options, x, y)
           @x = x
           @y = y
         end
@@ -553,95 +555,111 @@ class ExternalSignaturesTest < Minitest::Test
       class Machine
         def self.load(options) = dynamic_load(options)
         def initialize(options)
-          config = Options.new(options)
-          @device = config.device = Device.new(*config.spec)
-          @sink = []
+          @device = options.device = Device.new(options, *options.spec)
         end
       end
     RUBY
     sig = <<~RBS
-      %a{kikyo:extern}
       class Options
         %a{kikyo:fields x y}
         type spec = [u32, bool]
-        %a{kikyo:forward options}
-        def self.new: (Options options) -> Options
-        attr_reader spec: spec
+        %a{kikyo:extern}
+        def spec: () -> spec
         attr_accessor device: Device
-      end
-      %a{kikyo:extern}
-      %a{kikyo:empty_array}
-      class Sink
-        @count: u32
       end
       class Device
         @x: u32
         @y: bool
-        def initialize: (u32 x, bool y) -> void
+        def initialize: (Options options, u32 x, bool y) -> void
       end
       class Machine
         @device: Device
-        @sink: Sink
-        %a{kikyo:forward options.device}
+        %a{kikyo:extern}
         def self.load: (Options options) -> Device
         def initialize: (Options options) -> void
       end
     RBS
     build = compile(rb, sig).verify!
     c = build.source('input.rb', header: 't.h')
-    assert_includes c, 'return options->device;'
-    assert_includes c, 'config->spec.x, config->spec.y'
+    assert_includes build.header('t.h'), 't_device_t* t_machine_load(t_options_t* arg0);'
+    refute_includes c, 't_machine_load('
+    assert_equal 1, c.scan('t_options_spec(options)').size
+    assert_operator c.index('arg = options;'), :<, c.index('t_options_spec(options)')
+    assert_includes c, 'arg, tuple.x, tuple.y'
     assert_equal 1, c.scan('sizeof(t_device_t)').size
     assert_includes c, 'receiver->device = assigned;'
     assert_includes c, 'self->device = assigned;'
-    assert_includes c, 'sizeof(t_sink_t)'
-    assert_includes build.source('input.rbs', header: 't.h'), 'return options;'
-    assert_raises(Kikyo::Error) { compile(rb.sub('*config.spec', '*config.device'), sig) }
-    assert_raises(Kikyo::Error) { compile(rb.sub('*config.spec', '*Options.new(options).spec'), sig) }
-    assert_raises(Kikyo::Error) { compile(rb, sig.sub('options.device', 'options.missing')) }
-    assert_raises(Kikyo::Error) { compile(rb, sig.sub('%a{kikyo:empty_array}', '')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('*options.spec', '*options.device'), sig) }
   end
 
   def test_external_bindings
+    rb = <<~RUBY
+      class Machine
+        def run(output)
+          output.tick(output.enabled, output.level)
+          output.tick(output.test(output.read), output.read)
+        end
+      end
+    RUBY
     sig = <<~RBS
-      module Demo
-        %a{kikyo:extern}
-        class Output
-          @port: API::Port?
-          %a{kikyo:forward API.send @port number}
-          def tick: (bool ignored, u32 number) -> void
-          %a{kikyo:fixed 0}
-          def level: () -> u32
-        end
-
-        %a{kikyo:extern}
-        %a{kikyo:c_header port.h}
-        %a{kikyo:c_prefix io}
-        module API
-        end
+      %a{kikyo:extern}
+      class Output
+        def tick: (bool, u32) -> void
+        %a{pure}
+        def level: () -> 0
+        %a{pure}
+        def enabled: () -> false
+        def read: () -> 0
+        %a{pure}
+        def test: (u32) -> true
+      end
+      class Machine
+        def run: (Output) -> void
       end
     RBS
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, 'port.h'), <<~C)
-        #include <stdint.h>
-        typedef struct io_port io_port_t;
-        /** @kikyo nullable: port */
-        void io_send(io_port_t *port, uint32_t number);
-      C
-      project = Kikyo::Project.new(prefix: 't', signatures: ['api.rbs'], include_dirs: [dir])
-      build = lambda do |source|
-        project.compile(['demo.rb'], sources: { 'demo.rb' => 'module Demo; end', 'api.rbs' => source })
-      end
-      translation = build.call(sig).verify!
-      assert_includes translation.source_paths, 'api.rbs'
-      c = translation.source('api.rbs', header: 't.h')
-      assert_includes c, 'io_send(self->port, number);'
-      assert_includes c, 'return 0;'
-      ['API.send @port unknown', 'API.send number', 'API.send @port ignored', 'API.send() ', 'Other.send'].each do |target|
-        assert_raises(Kikyo::Error) { build.call(sig.sub('API.send @port number', target)) }
-      end
-      assert_raises(Kikyo::Error) { build.call(sig.sub('fixed 0', 'fixed 1 + 2')) }
+    build = compile(rb, sig).verify!
+    header = build.header('t.h')
+    assert_includes header, 'typedef struct t_output_t t_output_t;'
+    refute_includes header, 'struct t_output_t {'
+    assert_includes header, 'void t_output_tick(t_output_t* self, bool arg0, uint32_t arg1);'
+    c = build.source('input.rb', header: 't.h')
+    assert_includes c, 't_output_tick(output, false, 0);'
+    assert_equal 2, c.scan('t_output_read(output)').size
+    assert_includes c, 't_output_test(output, t_output_read(output))'
+    ['%a{kikyo:fixed 0}', '%a{kikyo:forward output}', '@field: u32'].each do |bad|
+      assert_raises(Kikyo::Error) { compile(rb, sig.sub('%a{pure}', bad)) }
     end
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('(bool, u32)', '(bool, ?u32)')) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('output.level', 'Output.new.level'), sig) }
+  end
+
+  def test_external_literal_preserves_effects_in_guards
+    rb = <<~RUBY
+      class Machine
+        def run(output)
+          unsupported if output.disabled
+          unsupported if output.next.disabled_pure
+          unsupported if output.disabled_pure
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      %a{kikyo:extern}
+      class Output
+        def disabled: () -> false
+        %a{pure}
+        def disabled_pure: () -> false
+        def next: () -> Output
+      end
+      class Machine
+        def run: (Output) -> void
+      end
+    RBS
+    c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 't_output_disabled(output)'
+    assert_includes c, 't_output_disabled_pure(t_output_next(output))'
+    refute_includes c, 't_output_disabled_pure(output)'
+    refute_includes c, 'unsupported'
   end
 
   def test_collection_layouts_preserve_ruby_types

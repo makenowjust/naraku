@@ -254,6 +254,8 @@ module Kikyo
         target = parent&.methods&.[](@method.name)
         raise error(node, "no translated super method for #{@method}") unless @method.instance? && target.is_a?(Program::MethodDecl) && target.instance?
 
+        raise error(node, 'super cannot call an external method with a different receiver layout') if target.external
+
         callee = @super_methods[[@ns, target]] ||= begin
           copy = target.specialize(@ns, ancestor: true)
           @pending_methods << copy
@@ -319,7 +321,12 @@ module Kikyo
 
         target = @program.lookup_namespace(names, @method.owner) or raise error(node, "unknown module #{names.join('::')}")
         raise error(node, "#{target.name} is Ruby only (@kikyo skip)") if target.skipped
-        return new_instance(target, args, node) if node.name == :new && target.class? && !target.methods.key?(:new)
+
+        if node.name == :new && target.class? && !target.methods.key?(:new)
+          raise error(node, 'external classes need an explicit self.new') if target.external
+
+          return new_instance(target, args, node)
+        end
 
         method = target.methods[node.name]
         raise error(node, "unknown method #{target.name}.#{node.name}") unless method
@@ -463,7 +470,7 @@ module Kikyo
           splat = args.last
           args = args[0...-1]
           tuple = expression(splat.expression)
-          raise error(splat, 'a constructor splat needs a tuple local or field') unless tuple.type.is_a?(Types::Tuple) && stable_read?(tuple)
+          raise error(splat, 'a constructor splat needs a tuple') unless tuple.type.is_a?(Types::Tuple) && (IR.stable_read?(tuple) || tuple.is_a?(IR::Call))
 
           members = tuple.type.fields.map { IR::Member.new(tuple, it, splat) }
         end
@@ -474,19 +481,15 @@ module Kikyo
 
         values = args.zip(params).map { |arg, (_, type)| value(arg, type) }
         unless members.empty?
-          raise error(node, 'store arguments before a tuple splat in locals') unless values.all? { stable_read?(it) }
+          raise error(node, 'store arguments before a tuple splat in locals') unless values.all? { IR.stable_read?(it) }
 
-          members.zip(params.drop(args.size)) { |item, (_, type)| values << coerce(item, type, item.node) }
+          members.zip(params.drop(args.size)) do |item, (_, type)|
+            raise error(node, 'store a tuple requiring conversion in a local before splatting') if tuple.is_a?(IR::Call) && type != item.type
+
+            values << coerce(item, type, item.node)
+          end
         end
         IR::NewInstance.new(Types::Instance.new(klass), init, values, node)
-      end
-
-      def stable_read?(ir)
-        case ir
-        when IR::FieldRef, IR::LocalRef, IR::SelfRef, IR::ConstRef, IR::IntLit, IR::BoolLit, IR::EnumLit then true
-        when IR::InstanceField then stable_read?(ir.instance)
-        else false
-        end
       end
 
       def slice(array, args, node)
