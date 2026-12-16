@@ -168,12 +168,17 @@ module Kikyo
       form = '@kikyo c_header: PATH, c_prefix: PREFIX'
       header = values['c_header'] or raise Error.at(file.path, node, "the module #{name} of C needs its header: #{form}")
       prefix = values['c_prefix'] or raise Error.at(file.path, node, "the module #{name} of C needs the prefix of its names: #{form}")
-      raise Error.at(file.path, node, "the module #{name} of C has no body") if node.body
       raise Error.at(file.path, node, "#{name} is defined twice") if parent.children.key?(names.last)
 
       api = CApi.new(names, parent == @top ? nil : parent, prefix, header)
       parent.children[names.last] = api
       @c_modules << api
+      statements(node.body).each do |member|
+        annotations, doc, directives = file.leading_annotations(member)
+        raise Error.at(file.path, member, "the module #{name} of C accepts only @kikyo c methods") unless member.is_a?(Prism::DefNode) && directives.key?('c')
+
+        read_method(file, api, member, doc, annotations, directives, State.new)
+      end
     end
 
     def read_exception(file, ns, node, doc)

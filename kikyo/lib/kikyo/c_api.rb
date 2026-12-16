@@ -24,7 +24,7 @@ module Kikyo
     # An enumerator, of the type of its enum, or an integer macro, of the narrowest type of its value.
     Constant = Data.define(:name, :type, :value, :c)
 
-    attr_reader :names, :parent, :prefix, :header, :constants, :aliases, :records
+    attr_reader :names, :parent, :prefix, :header, :constants, :aliases, :records, :methods
 
     attr_accessor :mapping
 
@@ -33,6 +33,7 @@ module Kikyo
       @parent = parent
       @prefix = prefix
       @header = header
+      @methods = {}
       @constants = Table.new { @mapping.constant("#{prefix.upcase}_#{it}") }
       @aliases = Table.new do |name|
         if name == :range && @mapping.bindings.range&.name == "#{self.name}::range" then @mapping.bindings.range
@@ -47,7 +48,6 @@ module Kikyo
     def class? = false
     def exception? = false
     def children = {}
-    def methods = {}
     def fields = {}
 
     def nesting

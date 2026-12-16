@@ -76,6 +76,22 @@ class AnnotationsTest < Minitest::Test
     assert_includes c, "  return ink_charset_unicode_case_context_classes(code);\n"
   end
 
+  def test_explicit_and_inferred_calls_in_a_header_module
+    _, c = translate(<<~RUBY)
+      # @kikyo c_header: naraku/internal/compiler/runtime.h, c_prefix: ink
+      module Helpers
+        # @kikyo c: ink_{T}_array_new_capacity
+        #: [T] (usize capacity) -> Array[T]
+        def self.reserve(capacity) = []
+      end
+
+      #: () -> Array[u32]
+      def codes = Helpers.reserve(Helpers.insn_count)
+    RUBY
+    assert_includes c, 'ink_u32_array_new_capacity('
+    assert_includes c, 'ink_insn_count()'
+  end
+
   def test_type_variables_replaced_in_the_names_of_the_functions_that_kikyo_writes
     header, c = translate(<<~RUBY)
       #: (usize n) -> Array[u32]
@@ -167,7 +183,7 @@ class AnnotationsTest < Minitest::Test
       "# @kikyo c_header: naraku.h, c_prefix: nk, c_prefix: ink\nmodule Api\nend\n" =>
         [1, 'duplicate @kikyo c_prefix'],
       "# @kikyo c_header: naraku.h, c_prefix: nk\nmodule Api\n  X = 1 #: u32\nend\n" =>
-        [2, 'the module Naraku::Compiler::Sample::Api of C has no body'],
+        [3, 'the module Naraku::Compiler::Sample::Api of C accepts only @kikyo c methods'],
       "# @kikyo c_header: naraku.h, c_prefix: nk\nmodule Api\nend\n\nmodule Api\nend\n" =>
         [5, 'Naraku::Compiler::Sample::Api is a module of C'],
     }.each do |body, (line, message)|

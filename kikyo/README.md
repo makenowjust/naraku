@@ -368,7 +368,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo noarena` | Check that the method needs no arena. |
 | `@kikyo cext` | Generate a CRuby wrapper for a public translated method other than `initialize`. |
 | `@kikyo stage` | Run the method as a compilation stage. |
-| `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
+| `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into a module. It may also define singleton methods with `@kikyo c` for explicit mappings. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
 Inside an `@rbs!` block, put the directive in an RBS comment immediately above
 the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
