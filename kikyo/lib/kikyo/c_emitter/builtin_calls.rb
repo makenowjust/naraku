@@ -138,7 +138,20 @@ module Kikyo
         array
       end
 
+      def push_chain(ir, target, items)
+        array = stable(value(target), target.type, 'array')
+        call_statement(Call.new(array_fn(target.type, :room_for), [text(ctx), arena_for(ir), array, text(items.size.to_s)]))
+        place = deref(array)
+        items.each do |item|
+          @out.statement("#{place}items[#{place}len] = ", value(item), ';')
+          @out.line("#{place}len++;")
+        end
+      end
+
       def push_item(ir)
+        chain = IR.push_chain(ir)
+        return push_chain(ir, *chain) if chain
+
         unless IR.push_in_place?(ir)
           array = value(ir.array)
           item = value(ir.value)

@@ -62,6 +62,12 @@ module Kikyo
 
         inner = []
         case node.value
+        when Prism::IfNode
+          if (pair = predicate_write(node.value.predicate))
+            assignment, test = pair
+            inner << assignment
+            assigned = choice(node.value, nil, test)
+          end
         when Prism::CallNode
           if node.value.attribute_write?
             inner, assigned = node.value.name == :[]= ? indexed_write_value(node.value) : attribute_write_value(node.value)

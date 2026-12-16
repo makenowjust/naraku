@@ -26,7 +26,10 @@ module Kikyo
       def condition(node)
         return IR::BoolLit.new(false, node) if nil_field?(node)
 
-        ir = expression(node, Types::BOOL)
+        truth_test(expression(node, Types::BOOL), node)
+      end
+
+      def truth_test(ir, node)
         return IR::BoolLit.new(true, node) if ir.is_a?(IR::FieldRef) && ir.type.is_a?(Types::Int)
         return IR::Compare.new(:==, ir, IR::BoolLit.new(true, node), node) if ir.type.is_a?(Types::Optional) && ir.type.inner == Types::BOOL
         return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
@@ -250,14 +253,14 @@ module Kikyo
         end
       end
 
-      def choice(node, expected)
+      def choice(node, expected, cond = nil)
         raise error(node, 'an if of a value has else (and no elsif)') unless node.subsequent.is_a?(Prism::ElseNode)
 
         if (selected = static_integer_branch(node))
           return single_value(selected, expected, node)
         end
 
-        cond = condition(node.predicate)
+        cond ||= condition(node.predicate)
         then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
         else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
         type = expected || then_value.type

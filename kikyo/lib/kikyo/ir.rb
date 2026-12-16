@@ -337,6 +337,22 @@ module Kikyo
                 Member, Arith, Compare, Logic, Not, Convert, Choice, Compose, ToUnion, NilLit, Some, Unwrap,
                 Narrowed].freeze
 
+    # Reserve once for chained pushes when evaluating the items cannot
+    # itself mutate the array. Each store still advances the visible length.
+    def self.push_chain(push)
+      return unless push.array.is_a?(PushValue) && push.array.type.elem.is_a?(Types::Int)
+
+      items = []
+      loop do
+        walk(push.value) { |node| return unless IN_PLACE.include?(node.class) }
+        items << push.value
+        break unless push.array.is_a?(PushValue)
+
+        push = push.array
+      end
+      [push.array, items.reverse]
+    end
+
     def self.push_in_place?(push)
       return false unless push.value.is_a?(Compose)
 

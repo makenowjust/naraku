@@ -46,6 +46,34 @@ class BuiltinsTest < Minitest::Test
     C
   end
 
+  def test_assignments_in_conditions_and_chained_pushes
+    translation = compile(<<~RUBY)
+      #: (Array[u32?] src, Array[u32] dst) -> void
+      def self.collect(src, dst)
+        if item = src[0]
+          dst << item
+        end
+        last = (item = src[1]) ? item : 42
+        dst << last << dst[0] << dst[1]
+      end
+    RUBY
+    assert_includes translation.source('demo.rb', header: 'demo.h'), 'demo_u32_array_room_for('
+    run_c translation, <<~C
+      demo_context_t ctx = {0};
+      uint64_t items[] = {7, UINT64_MAX};
+      demo_u32_optional_array_t src = {items, 2, 2};
+      demo_u32_array_t dst = {0};
+      demo_collect(&ctx, &ctx.arenas[0], &src, &dst);
+      assert(dst.len == 4 && dst.items[0] == 7 && dst.items[1] == 42);
+      assert(dst.items[2] == 7 && dst.items[3] == 42);
+      items[0] = UINT64_MAX;
+      items[1] = 3;
+      demo_collect(&ctx, &ctx.arenas[0], &src, &dst);
+      assert(dst.len == 7 && dst.items[4] == 3);
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_optional_boolean
     translation = compile(<<~RUBY)
       #: () -> bool?

@@ -7,10 +7,27 @@ module Kikyo
     module Branches
       private
 
+      def predicate_write(predicate)
+        if predicate.is_a?(Prism::ParenthesesNode)
+          statements = statements_of(predicate.body)
+          return unless statements.one?
+
+          predicate = statements.first
+        end
+        return unless predicate.is_a?(Prism::LocalVariableWriteNode)
+
+        assignment = local_write(predicate)
+        [assignment, truth_test(assigned_value(assignment), predicate)]
+      end
+
       # In `if ready && (x = lookup)`, the assignment belongs inside the
       # short-circuit branch. The inner test narrows x for the body only.
       def conditional_assignment(node)
         cond = node.predicate
+        if (pair = predicate_write(cond))
+          assignment, test = pair
+          return [assignment, if_statement(node, test)]
+        end
         return if node.subsequent || !cond.is_a?(Prism::AndNode) || !cond.right.is_a?(Prism::ParenthesesNode)
 
         statements = statements_of(cond.right.body)
@@ -29,8 +46,7 @@ module Kikyo
         [IR::If.new(left, arm, [], node)]
       end
 
-      def if_statement(node)
-        cond = condition(node.predicate)
+      def if_statement(node, cond = condition(node.predicate))
         known = Evaluator::Conditions.known(cond)
         then_body = known == false ? [] : guarded_body(cond, node.statements)
         else_body = narrowed(false_facts_of(cond)) do

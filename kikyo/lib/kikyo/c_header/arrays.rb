@@ -26,7 +26,7 @@ module Kikyo
             when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
             when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
             when IR::Rotate then used[Types.storage(ir.array.type)] << :rotate
-            when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
+            when IR::Push then push_functions(ir, used)
             when IR::ArrayMutation
               used[Types.storage(ir.array.type)] << ir.operation
             when IR::Element
@@ -55,7 +55,7 @@ module Kikyo
           array_get(out, type) if used[type].include?(:get)
           array_set(out, type) if used[type].include?(:set)
           array_rotate(out, type) if used[type].include?(:rotate)
-          array_room(out, type) if used[type].include?(:room)
+          array_room_functions(out, type, used[type])
           array_dup(out, type) if used[type].include?(:dup)
           array_concat(out, type) if used[type].include?(:concat)
           array_append(out, type) if used[type].include?(:append)
@@ -287,17 +287,31 @@ module Kikyo
         out.line('}')
       end
 
-      def array_room(out, type)
+      def push_functions(ir, used)
+        functions = used[Types.storage(ir.array.type)]
+        functions << :room if IR.push_in_place?(ir)
+        functions << :room_for if IR.push_chain(ir)
+      end
+
+      def array_room_functions(out, type, functions)
+        array_room(out, type) if functions.include?(:room)
+        array_room(out, type, many: true) if functions.include?(:room_for)
+      end
+
+      def array_room(out, type, many: false)
         elem = c_value(type.elem)
         out.line
-        out.doc(['Makes room for one more item at the end of `array`.'])
+        out.doc([many ? 'Makes room for `count` more items.' : 'Makes room for one more item at the end of `array`.'])
         params = [text(context_param), text(arena_param), text("#{c_type(type)}* array")]
-        out.function_head('static inline void', Call.new(array_fn(type, :room), params), ' {')
+        params << text('size_t count') if many
+        out.function_head('static inline void', Call.new(array_fn(type, many ? :room_for : :room), params), ' {')
         out.indented do
-          out.line('if (array->len == array->cap) {')
+          out.line("if (count > SIZE_MAX - array->len) #{runtime.function(:throw)}(#{ctx}, #{runtime.errors.memory});") if many
+          out.line(many ? 'if (array->cap - array->len < count) {' : 'if (array->len == array->cap) {')
           out.indented do
             out.line('void* items = array->items;')
-            call_line(out, '', runtime.function(:grow), [ctx, 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
+            call_line(out, '', runtime.function(:grow),
+                      [ctx, 'arena', '&items', '&array->cap', many ? 'array->len + count' : 'array->len + 1', "sizeof(#{elem})"])
             out.line("array->items = (#{elem}*)items;")
           end
           out.line('}')
