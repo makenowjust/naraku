@@ -25,8 +25,15 @@ void oc_dispose(void *storage) {
   if (storage) oc_context_free(&((oc_state_t *)storage)->context);
 }
 
+typedef struct {
+  oc_state_t *state;
+  oc_init_fn init;
+  oc_reset_fn reset;
+} oc_boot_t;
+
 static void oc_setup(oc_context_t *ctx, void *data) {
-  oc_state_t *s = data;
+  oc_boot_t *boot = data;
+  oc_state_t *s = boot->state;
   oc_arena_t *arena = &ctx->arenas[0];
   oc_nes_t *nes = &s->machine;
   for (int i = 0; i <= 4096; i++) s->colors[i] = i;
@@ -35,7 +42,7 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   s->audio.spec = (oc_audio_spec_t){44100, 16};
   s->config.devices = (oc_devices_t){&s->video, &s->audio, &s->input};
   s->config.rom = &s->rom;
-  oc_nes_init(ctx, arena, nes, &s->config);
+  boot->init(ctx, arena, nes, &s->config);
 
   s->rom.cpu = nes->cpu;
   s->rom.prg_ref = &s->prg;
@@ -55,7 +62,7 @@ static void oc_setup(oc_context_t *ctx, void *data) {
     nes->ppu->nmt_ref.items[2] = nes->ppu->nmt_mem.items[1];
     oc_ppu_setup_lut(ctx, arena, nes->ppu);
   }
-  oc_nes_reset(ctx, arena, nes);
+  boot->reset(ctx, arena, nes);
 }
 
 // NROM image shared by both entry points. A 16 KiB PRG bank is mirrored.
@@ -64,7 +71,8 @@ bool oc_supported(const uint8_t* h, size_t size) {
          !h[9] && size >= 16u + h[4] * 16384u + h[5] * 8192u;
 }
 
-oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, const oc_config_t *options) {
+oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, const oc_config_t *options,
+                             oc_init_fn init, oc_reset_fn reset) {
   if (!oc_supported(image, size)) return NULL;
   oc_state_t *s = state;
   oc_config_t config = options ? *options : (oc_config_t){0};
@@ -82,12 +90,13 @@ oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, con
   if (image[5]) {
     for (size_t i = 0; i < s->chr.len; i++) s->characters[i] = prg[len + i];
   }
-  if (oc_context_run(&s->context, oc_setup, s)) return NULL;
+  oc_boot_t boot = {s, init, reset};
+  if (oc_context_run(&s->context, oc_setup, &boot)) return NULL;
   return &s->machine;
 }
 
 oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
-  return oc_load_configured(state, image, size, NULL);
+  return oc_load_configured(state, image, size, NULL, oc_nes_init, oc_nes_reset);
 }
 
 bool oc_frame_valid(const oc_nes_t* nes) {

@@ -13,13 +13,14 @@ class StandaloneTest < Minitest::Test
   def test_compiled_initialization
     source = File.read(File.join(File.dirname(RUNNER), 'core.c'))
     setup = source.split('static void oc_setup(', 2).fetch(1)
-    assert_includes setup, 'oc_nes_init(ctx, arena, nes, &s->config);'
+    assert_includes setup, 'boot->init(ctx, arena, nes, &s->config);'
     %w[cpu apu ppu pads].each do |device|
       refute_includes setup, "oc_#{device}_init("
       assert_includes source, "void oc_#{device}_init("
       assert_includes source, "void oc_#{device}_reset("
     end
-    assert_includes source, 'oc_nes_reset(ctx, arena, nes);'
+    assert_includes source, 'boot->reset(ctx, arena, nes);'
+    assert_includes setup, 'oc_nes_init, oc_nes_reset);'
     refute_includes source, 'calls[i].addresses'
     refute_includes source, 'state->machine_cpu'
   end

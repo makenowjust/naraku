@@ -48,7 +48,18 @@ upstream.
 
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/core.rb) against [one RBS file](sig/optcarrot.rbs).
-They produce identical `core.c` and `core.h`.
+They produce identical `core.c` and `core.h`. The extension build also
+generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
+CPU, PPU, APU and Pads. The generated module implements `initialize`,
+`reset`, `step`, TypedData ownership and the device views. The Ruby
+`native_options` hook selects the cartridge and drivers. Returning
+`nil` delegates initialization and execution to the upstream class.
+
+[The C adapter](ext/extension.c) connects these bindings to the NROM
+loader and attaches driver ports during a frame. It checks button
+indices, converts snapshots and updates the Ruby frame counter.
+The generated views retain the owner and look up each device again
+after a reset. A failed reload leaves the previous state intact.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb

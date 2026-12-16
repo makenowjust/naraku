@@ -308,9 +308,29 @@ class OptcarrotTest < Minitest::Test
     end
   end
 
+  def test_reset_during_driver_callback_keeps_live_views
+    require_relative 'lib/optcarrot_kikyo'
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    cpu = nes.cpu
+    nes.input.define_singleton_method(:tick) { |*, **| nes.reset }
+    assert_equal 'Cannot reset during a frame', assert_raises(RuntimeError) { nes.step }.message
+    assert_same cpu, nes.cpu
+    nes.reset
+    assert_same cpu, nes.cpu
+    nes = nil
+    GC.start
+    GC.compact if GC.respond_to?(:compact)
+    assert_equal 2048, cpu.ram.size
+  end
+
   def test_native_run_state
     require_relative 'lib/optcarrot_kikyo'
     nes = Optcarrot::NES.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
+    %i[initialize reset step].each { assert_nil Optcarrot::NES.instance_method(it).source_location }
+    assert_nil nes.cpu.method(:current_clock).source_location
+    assert_nil nes.ppu.method(:output_pixels).source_location
+    assert_nil nes.apu.method(:output).source_location
+    assert_nil nes.pads.method(:keydown).source_location
     machine = nes.instance_variable_get(:@machine)
     assert_equal 3, machine.frame_target
     assert_equal machine.frame_target, nes.instance_variable_get(:@frame_target)
@@ -321,6 +341,7 @@ class OptcarrotTest < Minitest::Test
     nes.step
     assert_equal 1, machine.frame
     assert_equal 1, history.size
+    assert_same history, machine.fps_history
     assert_equal 2, pads.keydown(0, 1)
     assert_equal 130, pads.keydown(0, 7)
     assert_equal 128, pads.keyup(0, 1)
