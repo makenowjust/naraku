@@ -51,14 +51,19 @@ class Host
     call(:new_pads, [:value] * 3, :value, owner: 'Pads', method: :new)
     call(:connect_apu, [:value], method: :apu=)
     call(:connect_ppu, [:value], method: :ppu=)
-    %i[reset boot load_battery setup_frame run vsync step].each { call(it) }
-    %i[spec palette output_pixels output].each { call(it, [], :value) }
-    call(:loglevel, [], :u32)
+    %i[reset boot load_battery vsync step].each { call(it) }
+    define(:nrom, [:value], :bool, 'rb_ivar_get(unbox(x0), rb_intern("kikyo_cartridge"))')
+    define(:native_steps, [:value], :bool, 'boolean(CLASS_OF(unbox(x0)) == rb_path2class("Optcarrot::NES"))')
+    define(:run, [:value], :void, 'cpu_run(unbox(x0))')
+    define(:finish_audio, [:value], :void, 'apu_vsync(unbox(x0))')
+    define(:blank, %i[value value], :void, 'while (RARRAY_LEN(unbox(x0)) < 256 * 240) rb_ary_push(unbox(x0), unbox(x1))')
+    define(:history, [:value], :bool, 'unbox(host_fps_history(x0))')
+    define(:deliver, [:value], :value, 'deliver_frame(unbox(x0))')
+    %i[spec palette].each { call(it, [], :value) }
+    %i[output_pixels output].each { field(it) }
+    field(:loglevel, :u32)
     call(:frames, [], :u64)
-    call(:save_history, [], :bool, method: :save_fps_history?)
-    call(:tick, [:value], :value)
-    call(:input_tick, %i[u64 value], method: :tick)
-    call(:push, [:value], method: :<<)
+    %i[print_fps_history print_p95fps].each { field(it, :bool) }
     define(:at, %i[value u32], :value, 'rb_ary_entry(unbox(x0), x1)')
     define(:array, [], :value, 'rb_ary_new()')
     define(:nothing, [], :value, 'Qnil')
@@ -102,9 +107,6 @@ class Host
     define(:reload, [:value], :bool, 'boolean(rb_ivar_get(unbox(x0), rb_intern("@status")) == ID2SYM(rb_intern("reload")))')
     define(:set_reload, %i[value bool], :void, 'rb_ivar_set(unbox(x0), rb_intern("@status"), ID2SYM(x1 ? rb_intern("reload") : rb_intern("counting")))')
     define(:add_frame_ticks, %i[value u32], :void, 'host_set_frame_counter(x0, host_frame_counter(x0) + (int64_t)x1)')
-    call(:current_clock, [], :u32)
-    call(:next_frame, [], :u32, method: :next_frame_clock)
-    call(:update, [:u32])
     field(:pulse_a, ivar: 'pulse_0')
     field(:pulse_b, ivar: 'pulse_1')
     %i[triangle noise dmc].each { field(it) }

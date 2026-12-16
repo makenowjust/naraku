@@ -1,3 +1,4 @@
+#include <time.h>
 #include "values.h"
 #include "core.h"
 #include "cartridge.h"
@@ -45,6 +46,34 @@ static VALUE nes_reset(VALUE self) {
   install_cartridge(unbox(cpu.handle), unbox(ppu.handle), unbox(rom.handle));
   return Qnil;
 }
+// The default headless audio and input ticks are empty. Keep the upstream
+// monotonic timing window, including its zero first sample. Custom drivers
+// (including per-instance overrides) still receive their normal events.
+VALUE deliver_frame(VALUE self) {
+  host_value_t nes = box(self);
+  VALUE input = unbox(host_input(nes)), video = unbox(host_video(nes)), audio = unbox(host_audio(nes));
+  if (CLASS_OF(input) != rb_path2class("Optcarrot::Input"))
+    rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(host_frame(nes)), unbox(host_pads(nes)));
+  VALUE fps;
+  if (CLASS_OF(video) == rb_path2class("Optcarrot::Video")) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now)) rb_sys_fail("clock_gettime");
+    double timestamp = (double)now.tv_sec + (double)now.tv_nsec / 1e9;
+    VALUE times = rb_ivar_get(video, rb_intern("@times"));
+    rb_ary_push(times, DBL2NUM(timestamp));
+    if (RARRAY_LEN(times) > 10) rb_ary_shift(times);
+    long n = RARRAY_LEN(times);
+    fps = n < 2 ? INT2FIX(0) : DBL2NUM(1.0 / ((timestamp - NUM2DBL(rb_ary_entry(times, 0))) / (n - 1)));
+  } else {
+    fps = rb_funcall(video, rb_intern("tick"), 1, unbox(host_output_pixels(host_ppu(nes))));
+  }
+  host_set_fps(nes, box(fps));
+  if (host_history(nes)) rb_ary_push(unbox(host_fps_history(nes)), fps);
+  if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio"))
+    rb_funcall(audio, rb_intern("tick"), 1, unbox(host_output(host_apu(nes))));
+  return fps;
+}
+
 static VALUE nes_step(VALUE self) {
   return c_nes_step(self, self);
 }
@@ -74,7 +103,7 @@ static VALUE next_frame_clock(VALUE self) {
   return c_cpu_next_frame_clock(self, self);
 }
 
-static VALUE cpu_run(VALUE self) {
+VALUE cpu_run(VALUE self) {
   oc_cpu_t cpu = load_cpu(self);
   oc_apu_t apu = load_apu(unbox(host_apu(cpu.device)));
   apu.cpu = &cpu;
@@ -213,7 +242,7 @@ static VALUE apu_flush_sound(VALUE self) {
   return c_apu_flush_sound(self, self);
 }
 
-static VALUE apu_vsync(VALUE self) {
+VALUE apu_vsync(VALUE self) {
   return c_apu_vsync(self, self);
 }
 

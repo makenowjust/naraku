@@ -79,7 +79,7 @@ module Optcarrot
       samples = Host.buffer(apu)
       limit = Host.settings_rate(apu) / 60
       if Host.length(samples) < limit
-        target = Host.current_clock(Host.cpu(apu)) * Host.fixed_clock(apu)
+        target = Host.clk(Host.cpu(apu)) * Host.fixed_clock(apu)
         proceed(target)
         if Host.length(samples) < limit
           clock_frame_counter if Host.frame_counter(apu) < target
@@ -99,7 +99,7 @@ module Optcarrot
       flush_sound
       cpu = Host.cpu(apu)
       advance_audio(Host.clk(cpu))
-      frame = Host.next_frame(cpu)
+      frame = Host.clk_frame(cpu)
       Host.set_dmc_clock(apu, Host.dmc_clock(apu) - frame)
       irq = Host.frame_irq_clock(apu)
       Host.set_frame_irq_clock(apu, irq - frame) if irq != 0xffffffff

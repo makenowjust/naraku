@@ -55,8 +55,8 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
-  def snapshot(nes)
-    nes.step
+  def snapshot(nes, trace)
+    trace ? trace.enable { nes.step } : nes.step
     registers = %w[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
                    @bg_enabled @sp_enabled @sp_active @scroll_addr_0_4 @scroll_addr_5_14 @name_io_addr @io_addr @io_pattern @bg_pattern]
     [audio_state(nes.apu), cpu_state(nes.cpu), registers.map { nes.ppu.instance_variable_get(it) },
@@ -104,10 +104,10 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
-  def capture
+  def capture(trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
-    Array.new(FRAMES) { snapshot(nes) }
+    Array.new(FRAMES) { snapshot(nes, trace) }
   ensure
     nes&.dispose
   end
@@ -142,7 +142,10 @@ class OptcarrotTest < Minitest::Test
       assert_equal expected.last, state.last, label
     end
     assert_equal samples, channel_samples
-    capture.each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
+    calls = []
+    trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
+    capture(trace).each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
+    assert_empty calls.uniq, 'Ruby methods called during native frames'
 
     output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', File.join(__dir__, 'lib/optcarrot_kikyo'),
                                     'bin/optcarrot', '--benchmark', '--frames', FRAMES.to_s, ROM, chdir: ROOT)

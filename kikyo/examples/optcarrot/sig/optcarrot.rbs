@@ -24,6 +24,9 @@ module Optcarrot
     def initialize: (Host::value_t options) -> void
 
     def reset: () -> void
+    %a{kikyo:local frame u32}
+    def begin_frame: (Host::value_t cpu, Host::value_t ppu) -> void
+    def end_frame: (Host::value_t cpu, Host::value_t ppu) -> void
 
     %a{kikyo:replace}
     %a{kikyo:cext}
@@ -265,6 +268,14 @@ module Optcarrot
     RP2C02_HBLANK: u32
     RP2C02_HSYNC: u32
     RP2C02_VINT: u32
+    RP2C02_VACTIVE: u32
+    RP2C02_VSLEEP: u32
+    RP2C02_VDUMMY: u32
+    RP2C02_VBLANK: u32
+    RP2C02_VSYNC: u32
+    RP2C02_HVSYNCBOOT: u32
+    RP2C02_HVSYNC_0: u32
+    HCLOCK_BOOT: u32
     RP2C02_HVINT: u32
     SCANLINE_VBLANK: u32
     @vram_addr_inc: u32

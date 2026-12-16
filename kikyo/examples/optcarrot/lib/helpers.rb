@@ -12,6 +12,46 @@ module Optcarrot
     def load_battery = Host.load_battery(@handle)
   end
 
+  class NES
+    def begin_frame(cpu, ppu)
+      Host.array_clear(Host.output_pixels(ppu))
+      Host.set_odd_frame(ppu, !Host.odd_frame(ppu))
+      if Host.hclk(ppu) == PPU::HCLOCK_DUMMY
+        Host.set_vclk(ppu, (PPU::RP2C02_HVINT / PPU::RP2C02_CC) - PPU::HCLOCK_DUMMY)
+        Host.set_hclk_target(ppu, PPU::RP2C02_HVINT)
+        frame = PPU::RP2C02_HVSYNC_0
+      else
+        Host.set_vclk(ppu, (PPU::RP2C02_HVSYNCBOOT / PPU::RP2C02_CC) - PPU::HCLOCK_BOOT)
+        Host.set_hclk_target(ppu, PPU::RP2C02_HVSYNCBOOT)
+        frame = PPU::RP2C02_HVSYNCBOOT
+      end
+      Host.set_clk_frame(cpu, frame)
+      Host.set_clk_target(cpu, frame) if frame < Host.clk_target(cpu)
+    end
+
+    def end_frame(cpu, ppu)
+      if Host.hclk_target(ppu) != FOREVER_CLOCK
+        Host.set_hclk_target(ppu, FOREVER_CLOCK)
+        Host.draw(ppu)
+      end
+      Host.blank(Host.output_pixels(ppu), Host.at(Host.colors(ppu), 15))
+      Host.finish_audio(Host.apu(@device))
+      unless Host.nrom(cpu)
+        Host.vsync(cpu)
+        Host.vsync(Host.rom(@device))
+        return
+      end
+
+      frame = Host.clk_frame(cpu)
+      Host.set_clk(cpu, Host.clk(cpu) - frame)
+      Host.set_clk_total(cpu, Host.clk_total(cpu) + frame)
+      nmi = Host.clk_nmi(cpu)
+      irq = Host.clk_irq(cpu)
+      Host.set_clk_nmi(cpu, nmi - frame) if nmi != FOREVER_CLOCK
+      Host.set_clk_irq(cpu, irq < frame ? 0 : irq - frame) if irq != FOREVER_CLOCK
+    end
+  end
+
   class Pad
     def read(pad)
       @buttons = Host.buttons(pad)

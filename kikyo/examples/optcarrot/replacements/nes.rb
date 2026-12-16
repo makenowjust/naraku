@@ -29,27 +29,18 @@ module Optcarrot
       Host.set_frame(nes, 0)
       frames = Host.frames(config)
       Host.set_frame_target(nes, frames.zero? ? Host.nothing : Host.number(frames))
-      Host.set_fps_history(nes, Host.array) if Host.save_history(nes)
+      Host.set_fps_history(nes, Host.array) if Host.print_fps_history(config) || Host.print_p95fps(config)
     end
 
     def step
       nes = @device
       ppu = Host.ppu(nes)
       cpu = Host.cpu(nes)
-      apu = Host.apu(nes)
-      Host.setup_frame(ppu)
+      begin_frame(cpu, ppu)
       Host.run(cpu)
-      Host.vsync(ppu)
-      Host.vsync(apu)
-      Host.vsync(cpu)
-      Host.vsync(Host.rom(nes))
-
+      end_frame(cpu, ppu)
       frame = Host.frame(nes)
-      Host.input_tick(Host.input(nes), frame, Host.pads(nes))
-      fps = Host.tick(Host.video(nes), Host.output_pixels(ppu))
-      Host.set_fps(nes, fps)
-      Host.push(Host.fps_history(nes), fps) if Host.save_history(nes)
-      Host.tick(Host.audio(nes), Host.output(apu))
+      Host.deliver(nes)
       Host.set_frame(nes, frame + 1)
       Host.log_frame(nes) if Host.loglevel(Host.conf(nes)) >= 2
     end
@@ -57,7 +48,11 @@ module Optcarrot
     def run
       nes = @device
       Host.reset(nes)
-      Host.step(nes) until Host.finished(nes)
+      if Host.native_steps(nes)
+        step until Host.finished(nes)
+      else
+        Host.step(nes) until Host.finished(nes)
+      end
     end
   end
 end

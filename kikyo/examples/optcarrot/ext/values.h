@@ -4,6 +4,9 @@
 #include "host.h"
 
 VALUE ppu_run(VALUE self);
+VALUE cpu_run(VALUE self);
+VALUE apu_vsync(VALUE self);
+VALUE deliver_frame(VALUE self);
 
 // Handles are borrowed for the duration of a call. Ruby owns the device graph.
 _Static_assert(sizeof(VALUE) == sizeof(size_t), "host_value_t must hold a Ruby VALUE");
