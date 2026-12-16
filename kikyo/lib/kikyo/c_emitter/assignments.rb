@@ -71,8 +71,7 @@ module Kikyo
           return c_call_into(ir, [[lvalue, declare]]) if ir.function.statements? && (declare || direct)
         when *NEW_ARRAYS
           return new_array_into(lvalue, ir) if declare
-        when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
-             IR::Flatten, IR::Slice, IR::CArrayField
+        when *Calls::DIRECT_CALLS, IR::SortedCopy
           if fallible_ir?(ir)
             if !direct && !declare
               temp = hoist(ir)

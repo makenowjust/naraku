@@ -7,6 +7,10 @@ module Kikyo
     module Calls
       include CCode
 
+      # Nodes that fallible_call can emit directly into a return or assignment.
+      DIRECT_CALLS = [IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::NewMap, IR::Uniq,
+                      IR::Flatten, IR::Slice, IR::CArrayField].freeze
+
       private
 
       def perform(call)
@@ -41,6 +45,7 @@ module Kikyo
           return field_view(ir, "#{member}#{ir.field}", length) if ir.view?
 
           Call.new(array_fn(ir.type, :from), [text(ctx), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
+        else raise "unknown direct call #{ir.class}"
         end
       end
 

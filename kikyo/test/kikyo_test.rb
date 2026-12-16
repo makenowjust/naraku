@@ -791,6 +791,14 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_returning_the_array_after_push
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] items, u32 item) -> Array[u32]
+      def append(items, item) = items << item
+    RUBY
+    assert_includes c, "ink_u32_array_push(compiler, arena, items, item);\n  return items;"
+  end
+
   def test_a_struct_pushed_in_place
     _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   # @kikyo fields: low high\n#   type span = [usize, usize]\n")
       #: (Array[span] spans, usize low) -> void

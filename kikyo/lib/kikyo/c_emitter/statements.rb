@@ -66,9 +66,7 @@ module Kikyo
           return @out.statement('return ', value(ir.value), ';')
         end
         return leave(@out, nil) unless ir.value
-        if fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
-           !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall) &&
-           NEW_ARRAYS.none? { ir.value.is_a?(it) }
+        if Calls::DIRECT_CALLS.include?(ir.value.class) && fallible_ir?(ir.value)
           return leave(@out, fallible_call(ir.value))
         end
 
