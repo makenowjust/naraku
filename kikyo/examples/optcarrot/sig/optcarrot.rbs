@@ -301,7 +301,7 @@ module Optcarrot
     @sp_limit: u32
     @sp_latch: u32
     @sp_addr: u32
-    @sp_phase: u32
+    @sp_phase: u32?
     @sp_index: u32
     @sp_buffered: u32
     @sp_zero_in_line: bool
@@ -371,7 +371,6 @@ module Optcarrot
     %a{kikyo:local shift u32}
     %a{kikyo:local x u32}
     def load_sprite: (u32 pat0, u32 pat1, u32 buffer_idx) -> void
-    %a{kikyo:replace}
     %a{kikyo:local buffer_idx u32}
     def load_extended_sprites: () -> void
 
@@ -382,7 +381,6 @@ module Optcarrot
     def evaluate_sprites_odd_phase_1: () -> void
     def evaluate_sprites_odd_phase_2: () -> void
     def evaluate_sprites_odd_phase_3: () -> void
-    %a{kikyo:replace}
     def evaluate_sprites_odd_phase_4: () -> void
     def evaluate_sprites_odd_phase_5: () -> void
     def evaluate_sprites_odd_phase_6: () -> void

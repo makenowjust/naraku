@@ -106,7 +106,7 @@ class DeviceLoops
           def restore
             device = @device
       #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
-            @sp_phase = Host.present(Host.phase(device)) ? Host.sp_phase(device) : 1
+            @sp_phase = Host.present(Host.phase(device)) ? Host.sp_phase(device) : nil
           end
 
           def save
@@ -122,7 +122,7 @@ class DeviceLoops
 
   def save_registers
     fields = REGISTERS.map { |name| "Host.set_#{name}(device, @#{name})" }
-    fields << "if @sp_phase == 1\n  Host.clear_phase(device)\nelse\n  Host.set_sp_phase(device, @sp_phase)\nend"
+    fields << "phase = @sp_phase\nif phase\n  Host.set_sp_phase(device, phase)\nelse\n  Host.clear_phase(device)\nend"
     fields.join("\n")
   end
 
@@ -167,7 +167,7 @@ class DeviceLoops
     when Prism::WhileNode
       body = emit(node.statements)
       condition = emit(node.predicate)
-      return "loop do\n#{indent(body)}\n  break unless #{condition}\nend" if node.begin_modifier?
+      return "begin\n#{indent(body)}\nend while #{condition}" if node.begin_modifier?
 
       "while #{condition}\n#{indent(body)}\nend"
     when Prism::CaseNode
@@ -207,7 +207,7 @@ class DeviceLoops
 
   def write(node)
     name = field(node)
-    return '@sp_phase = 1' if name == 'sp_phase' && node.value.is_a?(Prism::NilNode)
+    return '@sp_phase = nil' if name == 'sp_phase' && node.value.is_a?(Prism::NilNode)
 
     return "#{emit(node.value)}\n#{assign(name, read(field(node.value)))}" if node.value.is_a?(Prism::InstanceVariableWriteNode)
 
