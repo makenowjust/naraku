@@ -25,6 +25,12 @@ module Kikyo
 
         lr = range_of(left)
         rr = range_of(right)
+        # Arithmetic right shifts round down, as Ruby integer division does.
+        if op == :/ && lr.begin.negative? && right.is_a?(IR::IntLit) && rr.begin.positive? &&
+           rr.begin.nobits?(rr.begin - 1) && rr.begin.bit_length <= 64
+          shift = IR::IntLit.new(rr.begin.bit_length - 1, Types::INTS.fetch(:u32), node)
+          return bitwise(:>>, left, shift, node)
+        end
         if %i[/ %].include?(op)
           if lr.begin.negative? || rr.begin.negative? || rr.end <= 0
             raise error(node, "#{op} of the subset is of a value that is not negative by one that is positive")

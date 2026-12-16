@@ -19,6 +19,8 @@ module Kikyo
         end
         inner = []
         case node.value
+        when Prism::CallNode
+          inner, assigned = indexed_write_value(node.value) if node.value.name == :[]= && node.value.attribute_write?
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
              Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
           inner = statement(node.value)
@@ -31,6 +33,22 @@ module Kikyo
           rhs = assigned ? coerce(assigned, field.type, node.value) : value(node.value, field.type)
           inner << IR::Assign.new(IR::FieldTarget.new(field, node), rhs, node)
         end
+      end
+
+      # Capture the receiver and index before evaluating the value. Ruby
+      # returns that value even when the receiver changes during the call.
+      def indexed_write_value(node)
+        write = call_statement(node).first
+        raise error(node, 'a chained indexed assignment needs an array') unless write.is_a?(IR::Assign) && write.target.is_a?(IR::ElementTarget)
+
+        writes = []
+        array, index, assigned = [write.target.array, write.target.index, write.value].zip(%w[items index assigned]).map do |expr, name|
+          local = declare_hidden(expr.type, name)
+          writes << IR::Assign.new(IR::LocalTarget.new(local, node), expr, node)
+          IR::LocalRef.new(local, node)
+        end
+        writes << IR::Assign.new(IR::ElementTarget.new(array, index, node), assigned, node)
+        [writes, assigned]
       end
 
       def assigned_value(write)

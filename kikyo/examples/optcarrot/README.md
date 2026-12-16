@@ -26,8 +26,10 @@ of the last video frame. For a short test use
 RAM, registers and audio channel state after every frame with an upstream run
 before loading the extension. It also runs each opcode individually from two
 initial register states and compares the resulting CPU registers and RAM.
-Two sprite DMA tests cover aligned and wrapping transfers. A TracePoint checks
-for interpreted Ruby method calls during every native step and both transfers.
+Tests cover aligned and wrapping sprite DMA, DMC playback with looping and
+interrupts, and serial reads of both controllers past the eighth button.
+A TracePoint checks for interpreted Ruby method calls during these tests
+and every native step.
 The timed benchmark runs in separate processes without TracePoint.
 
 To alternate fresh processes and compare the median FPS of three runs per mode,
@@ -121,12 +123,16 @@ logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
 [lib/overlay/cpu.rb](lib/overlay/cpu.rb) covers memory dispatch, RAM
-mirroring, two-byte bus reads and the remaining special instructions.
+mirroring, two-byte bus reads and DMC bus access. All instruction bodies
+come from the upstream CPU, including `_rti` and `_sbx`. The scratch register
+`@data` is signed so that SBX can retain a negative difference.
 Kikyo compiles the original stack read in `pull16` by evaluating the first
 `pull8` before the second in `pull8 + 256 * pull8`.
 The CPU uses a native 2 KiB working RAM and copies sprite data directly from
-it or through the emulated bus according to the DMA timing. Controller reads
-use the upstream `Pad#poll_state` and a compiled serial shift register.
+it or through the emulated bus according to the DMA timing. The CPU holds two native pad structs during a run. Kikyo compiles
+`Pads#peek_401x`, `Pads#poke_4016`, `Pad#peek`, `Pad#poke` and `Pad#poll_state`
+directly. The extension synchronizes the serial streams and strobes at the
+CPU boundary.
 
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
@@ -143,7 +149,7 @@ machine replaces the need to suspend a Fiber.
 Sprite evaluation uses native registers during
 the PPU clock loop. [lib/overlay/sprites.rb](lib/overlay/sprites.rb) adapts
 the phase dispatch and packs priority, sprite-zero and colour into each
-sprite map entry. Kikyo translates all nine phases and
+sprite map entry. Kikyo translates all nine phases, `open_sprite` and
 `load_extended_sprites` directly from upstream. The nullable `@sp_phase`
 preserves the original end-of-evaluation state. The scroll counters, display flags and address
 calculations use the original PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
@@ -157,16 +163,36 @@ Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
 native loops, and the generated loops omit debug tracing.
 
-[lib/overlay/apu.rb](lib/overlay/apu.rb) translates the sample loop, buffer flush, vertical
-synchronization and mixer, including its DC filter. Kikyo translates the original DMC sample
-method and [the pulse, triangle and noise implementations](lib/overlay/channels.rb).
-The mixer reads the oscillator state before a batch of samples and synchronizes
-it at frame counter events. [tools/apu_support.rb](tools/apu_support.rb) generates
-`restore` and `save` for each channel from its input and writable registers.
-[lib/support/channels.rb](lib/support/channels.rb) coordinates transfers and DMC DMA.
-Kikyo translates the original `APU#do_clock` and `APU#clock_dma` methods. [lib/support/oscillators.rb](lib/support/oscillators.rb) handles the
-frame sequencer. [lib/support/audio_ports.rb](lib/support/audio_ports.rb) implements channel
-control, frequency changes and frame interrupts.
+Kikyo translates the original mixer, including its DC filter. It also
+translates the envelope, length counter, DMC sampling and DMA, and the
+frame IRQ scheduler. The DMC period and frame clock tables are computed
+from upstream constants at build time. The CPU and mixer share one DMC
+during a run so a sample observes the most recent DAC value.
+
+[tools/apu_support.rb](tools/apu_support.rb) generates register transfers.
+[lib/support/channels.rb](lib/support/channels.rb) coordinates them across
+sampling and clock updates. [lib/support/oscillators.rb](lib/support/oscillators.rb)
+and [lib/support/audio_ports.rb](lib/support/audio_ports.rb) dispatch channel
+operations and update channel state. [lib/overlay/apu.rb](lib/overlay/apu.rb)
+adapts the sample loop, buffer flush and vertical synchronization.
+[lib/overlay/channels.rb](lib/overlay/channels.rb) still implements pulse,
+triangle and noise sampling with nonnegative timers.
+
+### Remaining translation work
+
+Keep dynamic integration at the Ruby boundary. For example, driver selection,
+mapper callbacks and the upstream CPU and PPU code builders depend on runtime
+objects. The following work can reduce the remaining handwritten algorithms.
+
+- Compile oscillator sampling with signed timers, indexed assignments in
+  expressions and waveform lookups. Share inherited oscillator methods
+  and resolve `super` for known receiver classes.
+- Represent the PPU's nested tile and sprite tables and support in-place
+  rotation of the background window. Retain bounds checks when translating
+  sprite evaluation and pixel writes.
+- Share typed device state across the frame loop and the register handlers
+  so that frame setup, clock updates and buffer handling can use upstream
+  methods without repeated host field access.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 CRuby owns the NES object graph. Generated C borrows values during a call

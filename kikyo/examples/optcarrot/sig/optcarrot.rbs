@@ -267,6 +267,7 @@ module Optcarrot
     def poke_2001: (u32, u32) -> void
     @oam_dirty: bool
     def poke_4014: (u32, u32) -> void
+    def poke_2004: (u32, u32) -> void
     def peek_2004: (u32) -> u32
     def peek_2002: (u32) -> u32
     def poke_2003: (u32, u32) -> void

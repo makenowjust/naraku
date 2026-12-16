@@ -515,6 +515,11 @@ table is read-only. Each index must be within the table.
 
 ### Assignments and loops
 
+An instance field can hold an array of translated instances. A statement
+such as `clock.limit = time` calls an explicitly defined public writer when
+one is present. In `result = array[index] = value`, the receiver, index and
+value are each evaluated once in that order.
+
 In a parallel assignment such as `x, y = point.x, point.y`, Kikyo can infer
 new locals from typed expressions. Give a local an explicit type when its
 value is an integer literal. A final assignment to a local or instance
@@ -540,7 +545,9 @@ body runs once before the first test. A `next` still evaluates the condition.
 - `x[i]` reads one bit of an integer or a set declared with `@kikyo bits: N`. The result is a `u32` equal to 0 or 1. Negative indices give 0. Indices beyond the width give the sign bit for signed integers and 0 otherwise.
 - Use an integer such as `u32` for values that also need arithmetic. `~x` takes an input representable as `i64`. A nonnegative mask can extract low bits from a signed result, as in `(x - 1) & 0xff`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
-- `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
+- `/` and `%` take a non-negative dividend and a positive divisor. Division by a
+  literal power of two up to 2^63 also accepts signed dividends and rounds down.
+  Kikyo rejects signed multiplication that may overflow.
 - Unsigned `<<` shifts less than the operand width and no bit out of it.
   Signed `<<` requires a shift count in 0..62 and a result provably within `i64`.
   For signed values, `>>` with a count in 0..63 rounds down, and `^` and `|` accept operands that fit in `i64`.

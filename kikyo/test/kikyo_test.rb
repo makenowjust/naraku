@@ -1046,6 +1046,22 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_chained_array_write
+    _, c = translate(<<~RUBY)
+      #: (i64 x) -> i64
+      def half(x) = x / 2
+
+      #: (Array[i64] a, usize i, i64 x) -> i64
+      def write(a, i, x)
+        result = a[i] = half(x)
+        result
+      end
+    RUBY
+    assert_includes c, '-1 - ((-1 - (int64_t)x) >> 1)'
+    assert_equal 1, c.scan('ink_sample_half(x)').size
+    assert_includes c, 'items->items[index] = assigned;'
+  end
+
   def test_nested_field_assignment_in_a_ternary
     _, c = translate(<<~RUBY)
       class Clock
@@ -2537,7 +2553,7 @@ class KikyoTest < Minitest::Test
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x, u64 y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 and u64 have no common type'],
       "#: (u32 x, u64 y) -> bool\ndef f(x, y) = y == x + 1\n" => [2, 'i64 and u64 have no common type'],
-      "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
+      "#: (i64 x) -> i64\ndef f(x) = x / 3\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],
       "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'a hash literal needs its type from where it goes (u32)'],

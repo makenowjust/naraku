@@ -69,7 +69,4 @@ module Optcarrot
       (@nmt[@io_addr & 0xfff] >> shift) & 3
     end
   end
-
-  #: (u32 offset) -> u32
-  def self.half_clock(offset) = offset / 2
 end

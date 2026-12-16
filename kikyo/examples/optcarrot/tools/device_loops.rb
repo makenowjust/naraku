@@ -227,11 +227,6 @@ class DeviceLoops
       when :sync then return "save_registers\nHost.sync(#{receiver}, #{args.fetch(0)})\nload_registers"
       when :next_frame_clock= then return "#{receiver}.next_frame_clock = #{args.fetch(0)}"
       when :! then return "!#{receiver}"
-      when :/
-        # Every sprite buffer index is a non-negative half-clock offset.
-        raise node.slice unless args == ['2']
-
-        return "Optcarrot.half_clock(#{receiver})"
       else return "(#{receiver} #{name} #{args.fetch(0)})"
       end
     end

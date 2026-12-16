@@ -30,8 +30,8 @@ module Optcarrot
       when 2 then poke_2xxx(port, data)
       when 3 then poke_2003(port, data)
       when 4
-        update(RP2C02_CC)
-        write_oam(data)
+        poke_2004(port, data)
+        @oam_dirty = true
       when 5
         update(RP2C02_CC)
         write_scroll(data)
@@ -40,14 +40,6 @@ module Optcarrot
         update(RP2C02_CC * 4)
         write_vram(data)
       end
-    end
-
-    #: (u32 data) -> void
-    def write_oam(data)
-      @io_latch = io_latch_mask(data)
-      @sp_ram[@regs_oam] = @io_latch
-      @regs_oam = (@regs_oam + 1) & 255
-      @oam_dirty = true
     end
 
     #: (u32 page) -> void

@@ -92,8 +92,7 @@ module Kikyo
         [IR::LocalTarget.new(local, left), converted]
       end
 
-      def declare_hidden(type)
-        base = type.name.to_s.split('::').last
+      def declare_hidden(type, base = type.name.to_s.split('::').last)
         name = base
         count = 1
         name = "#{base}_#{count += 1}" while hidden_name_taken?(name)
