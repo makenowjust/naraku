@@ -35,6 +35,8 @@ static ink_memo_locations_group_word_array_t*
 ink_memo_locations_groups_set_in_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
 static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind);
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n);
+static void
+ink_memo_locations_find_predecessors(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
 static ink_u32_array_array_t* ink_memo_locations_reach(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -386,6 +388,9 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     ink_usize_array_t* successors = ink_ir_successors(compiler, arena, item.term);
     self->successors.items[j] = successors;
   }
+  self->pred_starts = ink_usize_array_new(compiler, arena);
+  self->preds = ink_usize_array_new(compiler, arena);
+  ink_memo_locations_find_predecessors(compiler, arena, self);
   self->places = ink_memo_locations_places(compiler, arena, ir);
 }
 
@@ -947,6 +952,48 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
 }
 
 /**
+ * The blocks that go to each block are those of the ranges of the starts.
+ */
+static void
+ink_memo_locations_find_predecessors(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t n = self->ir->blocks.len;
+  INK_ASSERT(n <= SIZE_MAX - 1);
+  ink_usize_array_t* starts = ink_usize_array_new_filled(compiler, arena, n + 1, 0);
+  for (size_t j = 0; j < self->successors.len; j++) {
+    ink_usize_array_t* successors = self->successors.items[j];
+    for (size_t k = 0; k < successors->len; k++) {
+      size_t item = successors->items[k];
+      INK_ASSERT(item <= SIZE_MAX - 1);
+      INK_ASSERT(item <= SIZE_MAX - 1);
+      INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - 1);
+      starts->items[item + 1] = starts->items[item + 1] + 1;
+    }
+  }
+  for (size_t item = 0; item < n; item++) {
+    INK_ASSERT(item <= SIZE_MAX - 1);
+    INK_ASSERT(item <= SIZE_MAX - 1);
+    INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - starts->items[item]);
+    starts->items[item + 1] = starts->items[item + 1] + starts->items[item];
+  }
+  ink_usize_array_t* preds = ink_usize_array_new_filled(compiler, arena, starts->items[n], 0);
+  ink_usize_array_t* filled = ink_usize_array_slice(compiler, scratch, starts, 0, n);
+  for (size_t i = 0; i < self->successors.len; i++) {
+    ink_usize_array_t* successors = self->successors.items[i];
+    for (size_t j = 0; j < successors->len; j++) {
+      size_t s = successors->items[j];
+      preds->items[filled->items[s]] = i;
+      INK_ASSERT(filled->items[s] <= SIZE_MAX - 1);
+      filled->items[s] = filled->items[s] + 1;
+    }
+  }
+  self->pred_starts = starts;
+  self->preds = preds;
+  ink_arena_release(scratch, scratch_mark);
+}
+
+/**
  * The least `most` groups that the matching from each block may read,
  * changing `own`; all of them would take the blocks times the groups.
  */
@@ -961,40 +1008,57 @@ static ink_u32_array_array_t* ink_memo_locations_reach(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
   ink_u32_array_t* merged = ink_u32_array_new(compiler, scratch);
-  for (;;) {
+  ink_usize_array_t* pending = ink_usize_array_new_sized(compiler, scratch, self->ir->blocks.len);
+  for (size_t item = 0; item < pending->len; item++) {
+    pending->items[item] = item;
+  }
+  ink_bool_array_t* queued = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, true);
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last = pending->items[pending->len - 1];
+    pending->len--;
+    size_t i = last;
+    queued->items[i] = false;
     bool changed = false;
-    for (size_t k = 0, count = self->ir->blocks.len; k < count; k++) {
-      INK_ASSERT(self->ir->blocks.len >= 1);
-      INK_ASSERT(self->ir->blocks.len - 1 >= k);
-      size_t i = self->ir->blocks.len - 1 - k;
-      ink_usize_array_t* array = self->successors.items[i];
-      for (size_t j = 0; j < array->len; j++) {
-        size_t s = array->items[j];
-        if (own->items[s]->len == 0) {
-          continue;
-        }
-        while (merged->len != 0) {
-          INK_ASSERT(merged->len > 0);
-          merged->len--;
-        }
-        ink_memo_locations_merge_least(compiler, scratch, merged, own->items[i], own->items[s], most);
-        if (ink_u32_array_equal(merged, own->items[i])) {
-          continue;
-        }
-        while (own->items[i]->len != 0) {
-          ink_u32_array_t* array_2 = own->items[i];
-          INK_ASSERT(array_2->len > 0);
-          array_2->len--;
-        }
-        for (size_t m = 0; m < merged->len; m++) {
-          uint32_t item = merged->items[m];
-          ink_u32_array_push(compiler, arena, own->items[i], item);
-        }
-        changed = true;
+    ink_usize_array_t* array = self->successors.items[i];
+    for (size_t j = 0; j < array->len; j++) {
+      size_t s = array->items[j];
+      if (own->items[s]->len == 0) {
+        continue;
       }
+      while (merged->len != 0) {
+        INK_ASSERT(merged->len > 0);
+        merged->len--;
+      }
+      ink_memo_locations_merge_least(compiler, scratch, merged, own->items[i], own->items[s], most);
+      if (ink_u32_array_equal(merged, own->items[i])) {
+        continue;
+      }
+      while (own->items[i]->len != 0) {
+        ink_u32_array_t* array_2 = own->items[i];
+        INK_ASSERT(array_2->len > 0);
+        array_2->len--;
+      }
+      for (size_t k = 0; k < merged->len; k++) {
+        uint32_t item = merged->items[k];
+        ink_u32_array_push(compiler, arena, own->items[i], item);
+      }
+      changed = true;
     }
     if (!changed) {
-      break;
+      continue;
+    }
+    size_t first = self->pred_starts->items[i];
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    INK_ASSERT(self->pred_starts->items[i + 1] >= first);
+    for (size_t e = 0, count = self->pred_starts->items[i + 1] - first; e < count; e++) {
+      INK_ASSERT(first <= SIZE_MAX - e);
+      size_t pred = self->preds->items[first + e];
+      if (queued->items[pred]) {
+        continue;
+      }
+      queued->items[pred] = true;
+      ink_usize_array_push(compiler, scratch, pending, pred);
     }
   }
   returned = own;

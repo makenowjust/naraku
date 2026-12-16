@@ -3919,6 +3919,8 @@ typedef struct {
   ink_usize_array_t look_regions;
   ink_usize_optional_array_t range_heads;
   ink_usize_array_array_t successors;
+  ink_usize_array_t* pred_starts;
+  ink_usize_array_t* preds;
 } ink_memo_locations_t;
 
 /**

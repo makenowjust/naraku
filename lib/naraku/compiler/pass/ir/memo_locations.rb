@@ -61,6 +61,8 @@ module Naraku
       # @rbs @look_regions: Array[usize]
       # @rbs @range_heads: Array[usize?]
       # @rbs @successors: Array[Array[usize]]
+      # @rbs @pred_starts: Array[usize]
+      # @rbs @preds: Array[usize]
 
       # The blocks of the memo locations, memoized or not.
       attr_reader :places #: Hash[usize, bool]
@@ -202,6 +204,9 @@ module Naraku
           end
         end
         @successors = ir.blocks.map { ir.successors(it.term) }
+        @pred_starts = []
+        @preds = []
+        find_predecessors
         @places = MemoLocations.places(ir)
       end
 
@@ -470,29 +475,59 @@ module Naraku
         false
       end
 
+      # The blocks that go to each block are those of the ranges of the starts.
+      #
+      #: () -> void
+      def find_predecessors
+        n = @ir.blocks.size
+        starts = Array.new(n + 1, 0) #: Array[usize]
+        @successors.each { |successors| successors.each { starts[it + 1] += 1 } }
+        n.times { starts[it + 1] += starts[it] }
+        preds = Array.new(starts[n], 0) #: Array[usize]
+        filled = starts[0, n]
+        @successors.each_with_index do |successors, i|
+          successors.each do |s|
+            preds[filled[s]] = i
+            filled[s] += 1
+          end
+        end
+        @pred_starts = starts
+        @preds = preds
+      end
+
       # The least `most` groups that the matching from each block may read,
       # changing `own`; all of them would take the blocks times the groups.
       #
       #: (Array[Array[u32]] own, usize most) -> Array[Array[u32]]
       def reach(own, most)
         merged = [] #: Array[u32]
-        loop do
+        pending = Array.new(@ir.blocks.size) { it } #: Array[usize]
+        queued = Array.new(@ir.blocks.size, true)
+        until pending.empty?
+          i = pending.pop
+          queued[i] = false
           changed = false
-          @ir.blocks.size.times do |k|
-            i = @ir.blocks.size - 1 - k
-            @successors[i].each do |s|
-              next if own[s].empty?
+          @successors[i].each do |s|
+            next if own[s].empty?
 
-              merged.pop until merged.empty?
-              merge_least(merged, own[i], own[s], most)
-              next if merged == own[i]
+            merged.pop until merged.empty?
+            merge_least(merged, own[i], own[s], most)
+            next if merged == own[i]
 
-              own[i].pop until own[i].empty?
-              merged.each { own[i] << it }
-              changed = true
-            end
+            own[i].pop until own[i].empty?
+            merged.each { own[i] << it }
+            changed = true
           end
-          break unless changed
+          next unless changed
+
+          first = @pred_starts[i]
+          (@pred_starts[i + 1] - first).times do |e|
+            pred = @preds[first + e]
+            next if queued[pred]
+
+            queued[pred] = true
+            pending << pred
+          end
         end
         own
       end
