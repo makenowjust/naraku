@@ -83,7 +83,7 @@ class Host
     define(:concat, %i[value value], :void, 'rb_ary_concat(unbox(x0), unbox(x1))')
   end
 
-  def write
+  def write(profile: nil)
     File.open('host.h', 'w') do |out|
       out.puts '#pragma once', '#include <stdint.h>', '#include <stddef.h>', '#include <stdbool.h>'
       out.puts 'typedef struct { size_t bits; } host_value_t;'
@@ -91,6 +91,8 @@ class Host
     end
     File.open('host.c', 'w') do |out|
       out.puts '#include "values.h"'
+      next profile.write(out, @functions) if profile
+
       @functions.each_value { |signature, body| out.puts "#{signature} { #{body}; }" }
     end
   end

@@ -31,6 +31,20 @@ run the following command. The script checks the final checksums across runs.
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
+## Measuring the host boundary
+
+The target is 1,800 fps on the upstream headless benchmark with matching frame
+results. At this rate a frame takes about 556 microseconds. Use the uninstrumented
+benchmark above for speed measurements.
+
+Run `bundle exec ruby kikyo/examples/optcarrot/build.rb --profile` to build a
+separate instrumented extension in `build/kikyo-optcarrot-profile`. After 120
+warmup frames it counts host calls over 60 frames and estimates inclusive time
+from samples. Dispatch counts calls to Ruby methods through the host API. Access
+includes instance variables, array operations and other host conversions. A
+callback can invoke other callbacks, so their times overlap. Instrumentation
+and clock reads affect short calls.
+
 ## Translation boundary
 
 [build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb` and `apu.rb`

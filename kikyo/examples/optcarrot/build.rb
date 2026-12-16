@@ -7,13 +7,18 @@ require_relative 'tools/device_loops'
 require_relative '../../../build/optcarrot-upstream/lib/optcarrot'
 
 build = File.expand_path('../../../build/kikyo-optcarrot', __dir__)
+if ARGV.delete('--profile')
+  require_relative 'tools/host_profile'
+  profile = HostProfile.new
+  build += '-profile'
+end
 FileUtils.mkdir_p(build)
 Dir.chdir(build) do
   host = Host.new
   host.nes
   host.apu
   File.write('devices.rb', DeviceLoops.new(host).generate)
-  host.write
+  host.write(profile:)
   project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: true,
                                signatures: Dir[File.join(__dir__, 'sig/*.rbs')],
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
@@ -31,6 +36,11 @@ Dir.chdir(build) do
   end
   FileUtils.cp(Dir[File.join(__dir__, 'ext/*')], '.')
   sources = %w[host.c extension.c] + paths.map { "#{File.basename(it, '.rb')}.c" }
-  system(RbConfig.ruby, '-rmkmf', '-e', "$srcs = #{sources.inspect}; create_makefile('optcarrot_native')", exception: true)
+  flags = profile ? '$defs << "-DOC_PROFILE"' : ''
+  system(RbConfig.ruby, '-rmkmf', '-e', "#{flags}; $srcs = #{sources.inspect}; create_makefile('optcarrot_native')", exception: true)
   system('make', exception: true)
+  if profile
+    require File.join(build, 'optcarrot_native')
+    profile.run(File.expand_path('../optcarrot-upstream/examples/Lan_Master.nes'))
+  end
 end

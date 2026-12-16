@@ -95,6 +95,10 @@ static VALUE mixer_sample(VALUE self) {
 
 void Init_optcarrot_native(void) {
   VALUE optcarrot = rb_path2class("Optcarrot");
+#ifdef OC_PROFILE
+  extern void oc_profile_init(VALUE);
+  oc_profile_init(optcarrot);
+#endif
   VALUE nes = rb_define_module_under(optcarrot, "NativeNES");
   rb_define_private_method(nes, "initialize", nes_initialize, -1);
   rb_define_method(nes, "reset", nes_reset, 0);
