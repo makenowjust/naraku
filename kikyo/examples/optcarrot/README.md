@@ -199,7 +199,7 @@ the calls and the unreachable Ruby branches. No handwritten Ruby support
 classes or source overlays are needed.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
-`ROM#vsync` directly. The generated step controls device order, frame
+`ROM#vsync` directly. The generated step preserves the upstream call order, frame
 numbering and FPS history. [The driver interface](lib/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
 Standalone machines leave their ports disconnected and time frames in

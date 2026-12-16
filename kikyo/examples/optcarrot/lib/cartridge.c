@@ -1,5 +1,5 @@
 // The host owns the cartridge image and driver ports.
-// The translated constructors allocate device internals in the machine arena.
+// The translated constructors allocate CPU, APU, PPU and Pads state in the machine arena.
 typedef struct {
   oc_nes_t machine;
   oc_context_t context;
@@ -40,7 +40,7 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   s->palette = (oc_i32_array_t){s->colors, 4097, 4097};
   s->video.palette = &s->palette;
   s->audio.spec = (oc_audio_spec_t){44100, 16};
-  s->config.devices = (oc_devices_t){&s->video, &s->audio, &s->input};
+  s->config.drivers = (oc_drivers_t){&s->video, &s->audio, &s->input};
   s->config.rom = &s->rom;
   boot->init(ctx, arena, nes, &s->config);
 

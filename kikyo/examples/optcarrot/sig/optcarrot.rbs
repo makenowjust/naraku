@@ -3,13 +3,13 @@ module Optcarrot
   RP2A03_CC: u32
 
   %a{kikyo:fields video audio input}
-  type devices = [Video, Audio, Input]
+  type drivers = [Video, Audio, Input]
   %a{kikyo:fields rate bits}
   type audio_spec = [u32, u32]
 
   %a{kikyo:extern}
   class Driver
-    def self.load: (Config conf) -> devices
+    def self.load: (Config conf) -> drivers
   end
 
   %a{kikyo:extern}

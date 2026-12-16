@@ -9,7 +9,7 @@ struct driver_port {
 };
 
 struct oc_config_t {
-  oc_devices_t devices;
+  oc_drivers_t drivers;
   oc_rom_t* rom;
   uint32_t frames;
   bool print_fps_history;

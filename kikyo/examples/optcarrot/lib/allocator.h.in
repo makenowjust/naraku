@@ -1,4 +1,4 @@
-// Pack short-lived scratch objects and persistent device tables into separate arenas.
+// Pack short-lived scratch objects and persistent lookup tables into separate arenas.
 typedef struct @a@_chunk {
   struct @a@_chunk* prev;
   size_t base, used, capacity;

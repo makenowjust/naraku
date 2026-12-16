@@ -5,18 +5,18 @@ require_relative 'paths'
 require File.join(OptcarrotExample::UPSTREAM, 'lib/optcarrot')
 
 module OptcarrotExample
-  def self.expand_run_method(project, device, **config)
-    builder = device::OptimizedCodeBuilder
-    project.expand_eval(device.name, from: :initialize, arguments: { conf: config.merge(loglevel: 0) },
-                                     constants: { OptimizedCodeBuilder: builder },
-                                     calls: [builder.method(:new), builder.instance_method(:build)])
+  def self.expand_run_method(project, klass, **config)
+    builder = klass::OptimizedCodeBuilder
+    project.expand_eval(klass.name, from: :initialize, arguments: { conf: config.merge(loglevel: 0) },
+                                    constants: { OptimizedCodeBuilder: builder },
+                                    calls: [builder.method(:new), builder.instance_method(:build)])
   end
 
   def self.compile
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
-    # also sees device handlers that could call back into the APU.
+    # also sees handlers that could call back into the APU.
     runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'lib/allocator.h.in'))
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, only_signatures: upstream,
                                  include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
