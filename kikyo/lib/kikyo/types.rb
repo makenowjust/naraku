@@ -214,7 +214,11 @@ module Kikyo
     end
 
     ArrayTarget = Data.define(:array, :offset, :writer) do
-      def short_name = writer ? "array_#{array.elem.name}_set_at" : "array_#{array.elem.name}_at_#{offset}"
+      def short_name
+        elem = array.elem.is_a?(Optional) ? "optional_#{array.elem.inner.name}" : array.elem.name
+        writer ? "array_#{elem}_set_at" : "array_#{elem}_at_#{offset}"
+      end
+
       def key = self
     end
 

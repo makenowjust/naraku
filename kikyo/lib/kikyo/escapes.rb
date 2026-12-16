@@ -74,12 +74,15 @@ module Kikyo
 
         seen[decl] = true
         queue.concat(links.fetch(decl, []))
+      end
+      seen.each_key do |decl|
         function = by_decl.fetch(decl)
-        # A void C entry point can call into recursion on self or persistent
-        # fields with scalar arguments. Keep all its allocations persistent.
-        sequence = roots && !links.key?(decl) && decl.return_type == Types::VOID
+        # Void callers may enter recursion on self or a persistent field
+        # with scalar arguments. Calls outside this graph have full summaries.
+        sequence = roots && decl.return_type == Types::VOID
         IR.walk(function.body) do |ir|
-          next unless ir.is_a?(IR::Call)
+          sequence = false if ir.is_a?(IR::NewInstance) && seen[ir.init]
+          next unless ir.is_a?(IR::Call) && seen[ir.callee]
 
           sequence &&= (ir.receiver.nil? || ir.receiver.is_a?(IR::FieldRef)) &&
                        ir.args.none? { Types.arena?(it.type) } && !Types.arena?(ir.type)

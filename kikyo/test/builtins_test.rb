@@ -46,6 +46,41 @@ class BuiltinsTest < Minitest::Test
     translation.verify!
   end
 
+  def test_consuming_and_replacing_slices
+    translation = compile(<<~RUBY)
+      #: (Array[u8] buf, u32 count) -> Array[Array[u8]]
+      def self.read(buf, count)
+        (0...count).map { buf.slice!(1, 2) }
+      end
+
+      #: (Array[u8] dest, Array[u8] src) -> void
+      def self.replace(dest, src)
+        dest[1, 2] = src
+      end
+
+      #: (String s) -> Array[u8]
+      def self.copy(s) = s.bytes
+    RUBY
+    run_c translation, <<~C
+      demo_context_t ctx = {0};
+      demo_arena_t *arena = &ctx.arenas[0];
+      uint8_t bytes[] = {10, 20, 30, 40};
+      demo_u8_array_t data = {bytes, 4, 4};
+      demo_u8_array_t *copy = demo_copy(&ctx, arena, &data);
+      assert(demo_read(&ctx, arena, copy, 0)->len == 0);
+      demo_u8_array_array_t *parts = demo_read(&ctx, arena, copy, 3);
+      assert(parts->len == 3 && copy->len == 1 && copy->items[0] == 10);
+      assert(parts->items[0]->len == 2 && parts->items[0]->items[1] == 30);
+      assert(parts->items[1]->len == 1 && parts->items[1]->items[0] == 40);
+      assert(parts->items[2]->len == 0);
+      assert(bytes[1] == 20 && bytes[2] == 30);
+      parts->items[0]->items[0] = 77;
+      demo_replace(&data, parts->items[0]);
+      assert(bytes[1] == 77 && bytes[2] == 30 && bytes[3] == 40);
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_range_quantifiers_and_array_identity
     translation = compile(<<~RUBY)
       #: (Array[u32] a, Array[u32] b) -> bool

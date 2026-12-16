@@ -68,13 +68,17 @@ module Kikyo
 
           return IR::Assign.new(IR::ElementTarget.new(instance, index, node), args.last, node)
         end
-        unless args.one? && result.is_a?(Types::Int) && result.include?(instance.type.elem.range)
+        elem = instance.type.elem
+        inner = elem.is_a?(Types::Optional) ? elem.inner : elem
+        unless args.one? && result.is_a?(Types::Int) && inner.is_a?(Types::Int) && result.include?(inner.range)
           raise error(node, 'array dispatch requires an unsigned index and a compatible integer result')
         end
 
         offset = instance.record.offset
         index = arith(:-, index, int_literal(offset, index.type, node), node) if offset.positive?
-        IR::Return.new(coerce(IR::Element.new(instance, index, :checked, node), result, node), node)
+        item = IR::Element.new(instance, index, :checked, node)
+        item = IR::Unwrap.new(item, node) if elem.is_a?(Types::Optional)
+        IR::Return.new(coerce(item, result, node), node)
       end
 
       def dispatcher(union, name, count, node)

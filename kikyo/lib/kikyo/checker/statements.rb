@@ -70,6 +70,11 @@ module Kikyo
 
           return IR::Return.new(nil, node)
         end
+        type = @method.return_type
+        if args.size > 1 && type.is_a?(Types::Tuple) && args.size == type.types.size
+          values = args.zip(type.types).map { |arg, elem| value(arg, elem) }
+          return IR::Return.new(IR::Compose.new(type, values, node), node)
+        end
         raise error(node, "#{@method.name} returns a value") unless args.size == 1
 
         IR::Return.new(value(args[0], @method.return_type), node)

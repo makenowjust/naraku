@@ -11,6 +11,20 @@ module Kikyo
 
       private
 
+      def slice_store(ir)
+        array = save_value('array', ir.array.type, value(ir.array))
+        start = save_value('start', Types::USIZE, value(ir.index))
+        length = save_value('length', Types::USIZE, value(ir.length))
+        source = save_value('source', ir.source.type, value(ir.source))
+        @out.line("if (#{start} > #{array}->len || #{length} > #{array}->len - #{start} || #{source}->len != #{length}) abort();")
+        if ir.array.type.elem == ir.source.type.elem
+          @out.line("if (#{length}) memmove(#{array}->items + #{start}, #{source}->items, #{length} * sizeof(*#{source}->items));")
+        else
+          i = fresh_index
+          @out.line("for (size_t #{i} = 0; #{i} < #{length}; #{i}++) #{array}->items[#{start} + #{i}] = #{source}->items[#{i}];")
+        end
+      end
+
       def tuple_store(ir)
         array = save_value('array', ir.array.type, value(ir.array))
         start = save_value('start', Types::USIZE, value(ir.index))

@@ -47,7 +47,7 @@ module Kikyo
         when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text(ctx), arena_for(ir), value(ir.array)])
         when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text(ctx), arena_for(ir), value(ir.array)])
         when IR::Slice
-          Call.new(array_fn(ir.type, :slice), [text(ctx), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
+          Call.new(array_fn(ir.type, ir.operation), [text(ctx), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
         when IR::CArrayField
           base = c_struct_pointer(ir.base)
           member = base ? "#{operand(base, PRIMARY)}->" : dot(value(ir.base))

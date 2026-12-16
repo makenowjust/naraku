@@ -37,7 +37,7 @@ module Kikyo
             when IR::MinMax then min_max << [ir.op, ir.type]
             when IR::BitLength then bit_lengths << ir.type
             when IR::Concat then used[Types.storage(ir.type)] << :concat
-            when IR::Slice then used[Types.storage(ir.type)] << :slice
+            when IR::Slice then used[Types.storage(ir.type)] << ir.operation
             when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
             when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
             when IR::Flatten then flattened << Types.storage(ir.array.type)
@@ -60,6 +60,7 @@ module Kikyo
           array_concat(out, type) if used[type].include?(:concat)
           array_append(out, type) if used[type].include?(:append)
           array_slice(out, type) if used[type].include?(:slice)
+          array_slice(out, type, remove: true) if used[type].include?(:remove_slice)
           array_reserve(out, type) if used[type].include?(:reserve)
           array_new_capacity(out, type) if used[type].include?(:capacity)
           array_new_filled(out, type) if used[type].include?(:new_filled)
@@ -295,14 +296,14 @@ module Kikyo
         out.line('}')
       end
 
-      def array_slice(out, type)
+      def array_slice(out, type, remove: false)
         elem = c_value(type.elem)
         out.line
-        out.doc(['Makes `array[start, length]`, where `start` is at most the length of `array`.'])
-        params = [text(context_param), text(arena_param), text("const #{c_type(type)}* array"), text('size_t start'), text('size_t length')]
-        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :slice), params), ' {')
+        param = "#{c_type(type)}* array"
+        params = [text(context_param), text(arena_param), text(remove ? param : "const #{param}"), text('size_t start'), text('size_t length')]
+        out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, remove ? :remove_slice : :slice), params), ' {')
         out.indented do
-          out.line("#{runtime.assertion}(start <= array->len);")
+          out.line(remove ? 'if (start > array->len) abort();' : "#{runtime.assertion}(start <= array->len);")
           call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
           out.line('size_t len = array->len - start < length ? array->len - start : length;')
           out.line('if (len > 0) {')
@@ -310,6 +311,10 @@ module Kikyo
             alloc_items(out, elem, 'len')
             call_line(out, '', 'memcpy', ['result->items', 'array->items + start', "len * sizeof(#{elem})"])
             out.line('result->len = len;')
+            if remove
+              out.line('array->len -= len;')
+              out.line("memmove(array->items + start, array->items + start + len, (array->len - start) * sizeof(#{elem}));")
+            end
           end
           out.line('}')
           out.line('return result;')

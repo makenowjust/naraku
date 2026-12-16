@@ -264,6 +264,7 @@ module Kikyo
         return nodes unless source && Types.arena?(source.type)
 
         sources = value(source)
+        write(ir, sources) if ir.is_a?(IR::Slice) && ir.remove?
         (ir.type.is_a?(Types::Map) ? %i[keys values] : %i[items]).each { store(nodes, it, part(sources, it)) }
         nodes
       end

@@ -37,8 +37,11 @@ module Kikyo
         end
         return sequence_literal(node, expected) if name == :step && expected.is_a?(Types::Sequence)
         return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
-        if name == :map && (sequence = integer_sequence(node))
-          return block_array(args, node, expected, sequence)
+
+        if name == :map
+          # (0...n).map has the same size and block parameter as Array.new(n).
+          sequence = integer_sequence(node) { |size| return block_array([size], node, expected) }
+          return block_array(args, node, expected, sequence) if sequence
         end
         return bound_method(node, args, expected) if name == :method && expected.is_a?(Types::Union) && expected.methods?
 
@@ -366,6 +369,10 @@ module Kikyo
           index = args.first
           offset = array.is_a?(IR::ConstRef) || array.is_a?(IR::FieldRef) ? index_value(index, Types::USIZE) : value(index, Types::USIZE)
           IR::Element.new(array, offset, :index, node)
+        when :slice!
+          raise error(node, 'slice! takes a start and length') unless args.size == 2
+
+          slice(mutable(array, name, node), args, node, :remove_slice)
         when :pack
           unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
             raise error(node, "pack of the subset is pack('C*') of an array of u8")
@@ -497,8 +504,8 @@ module Kikyo
         IR::NewInstance.new(Types::Instance.new(klass), init, values, node)
       end
 
-      def slice(array, args, node)
-        IR::Slice.new(array, value(args[0], Types::USIZE), value(args[1], Types::USIZE), node)
+      def slice(array, args, node, operation = :slice)
+        IR::Slice.new(array, value(args[0], Types::USIZE), value(args[1], Types::USIZE), operation, node)
       end
     end
   end

@@ -113,13 +113,13 @@ Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
 disables cycle rejection for the entire project and adds no runtime guard.
-The cycle, its callees and its callers may grow existing arrays in the
-persistent arena. Creating new objects, crossing arena boundaries or
-borrowing C arrays still requires complete escape information and is
-rejected in these methods. Independent entry points can allocate even if
-they share a leaf with a cycle. A void entry point called only from C
-may also sequence zero-argument calls on persistent fields, including
-calls to independent methods that allocate.
+The cycle and its callees may grow existing arrays in the persistent
+arena. They cannot create new objects. A void caller outside the cycle
+may allocate in the persistent arena when calls into the recursive graph
+use self or a field as receiver, pass only scalar arguments and return
+no arena references. Arena boundaries and borrowed C arrays remain
+unsupported on these paths. Independent entry points can allocate even
+if they share a leaf with a cycle.
 
 With `only_signatures: true`, Kikyo visits the namespaces
 selected by RBS and translates only listed methods and constants. Unlisted
@@ -163,7 +163,7 @@ This permits references to the whole table and its rows. Tables can
 contain integers, integer tuples and nested nonempty arrays. A top-level
 Hash with exactly the keys `0...size` can supply the rows in index order.
 A static `Hash[mode, Array[u8]]` with a symbol union such as
-`type mode = :left | :right` must define every key exactly once. Kikyo
+`type mode = :left | :right` must contain exactly the enum keys. Kikyo
 stores the rows in enum order and uses the enum value as the index.
 The evaluator checks each element. Translated code must treat the table
 and all its rows as read-only. Include the defining source in the build
@@ -1058,7 +1058,9 @@ nonzero literal stride. Use a block directly or call `each` or `map` on
 the resulting sequence. Kikyo computes the iteration count at compile
 time and emits a counted loop. Bounds and strides must fit signed or
 unsigned 32-bit integers. The block receives `u32` for nonnegative
-endpoints and `i64` otherwise.
+endpoints and `i64` otherwise. Literal ranges and steps also support
+`any?`, `all?` and `none?` with a block. For `(0...n).map`, the upper
+bound can be a runtime size. The index then has type `usize`.
 
 ```ruby
 (0..0xffff).map { |i| i >> 12 & 7 }
@@ -1116,6 +1118,13 @@ body runs once before the first test. A `next` still evaluates the condition.
   Their block may have statements before the item, but no `break` or `next` of its own.
 - `freeze` of an array is of an expression that makes a new one (`dup`, `map`, `Array.new`, a literal, ...), and nothing changes the frozen array.
 - `array.rotate!(count)` rotates in place by a signed count and returns the array.
+- `String#bytes` produces an independent `Array[u8]`. Array `equal?` compares identity.
+- `array.slice!(start, length)` removes and returns up to `length` items.
+  The start must be between zero and the array size, inclusive.
+- `array[start, length] = source` replaces an existing slice with an
+  integer array of exactly that length. A destination with optional
+  elements can receive the corresponding narrow integers.
+- `return a, b` can return a declared tuple with matching element types.
 - `array[start, N] = tuple` overwrites an existing slice of an integer array.
   The literal length must match the tuple arity, the element types must match,
   and the slice must fit in the destination.

@@ -71,7 +71,7 @@ module Kikyo
       end
 
       def c_suffix
-        if initializer? then 'init'
+        if initializer? then namespace.methods[:init].is_a?(MethodDecl) ? 'initialize' : 'init'
         elsif name == :[] then 'at'
         elsif name == :[]= then 'set_at'
         elsif name == :<< then 'append'

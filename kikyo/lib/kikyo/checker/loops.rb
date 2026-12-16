@@ -118,6 +118,10 @@ module Kikyo
         else return
         end
         raise error(node, "#{node.name} takes no arguments") if source != node && node.arguments
+        if block_given? && source.is_a?(Prism::RangeNode) && source.exclude_end? &&
+           first.is_a?(Prism::IntegerNode) && first.value.zero? && last && !last.is_a?(Prism::IntegerNode)
+          return yield last
+        end
         unless first.is_a?(Prism::IntegerNode) && last.is_a?(Prism::IntegerNode) && (!stride || stride.is_a?(Prism::IntegerNode))
           raise error(source, 'integer iteration needs literal endpoints and stride')
         end

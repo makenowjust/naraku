@@ -45,6 +45,12 @@ module Kikyo
       def statement(ir)
         case ir
         when IR::Assign then assign(ir.target, value(ir.value))
+        when IR::SliceStore
+          nodes = value(ir.array)
+          value(ir.index)
+          value(ir.length)
+          value(ir.source)
+          write(ir, nodes)
         when IR::TupleStore
           nodes = value(ir.array)
           value(ir.index)

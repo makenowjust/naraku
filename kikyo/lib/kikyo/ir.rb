@@ -134,7 +134,8 @@ module Kikyo
     ArrayLiteral = Data.define(:type, :elements, :node)
     # The integers of an array literal that only `any?`, `all?` or `none?` reads, in a C array of the function.
     Items = Data.define(:type, :elements, :node)
-    Slice = Data.define(:array, :start, :length, :node) do
+    Slice = Data.define(:array, :start, :length, :operation, :node) do
+      def remove? = operation == :remove_slice
       def type = Types.thawed(array.type)
     end
     NewInstance = Data.define(:type, :init, :args, :node)
@@ -264,6 +265,7 @@ module Kikyo
 
     Assign = Data.define(:target, :value, :node)
     # The values are taken before the targets are written.
+    SliceStore = Data.define(:array, :index, :length, :source, :node)
     TupleStore = Data.define(:array, :index, :tuple, :node)
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)

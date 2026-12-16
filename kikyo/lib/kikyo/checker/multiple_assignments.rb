@@ -46,6 +46,12 @@ module Kikyo
         array = mutable(expression(node.receiver), :[]=, node)
         index = value(offset, Types::USIZE)
         tuple = expression(rhs)
+        if array.type.is_a?(Types::Array) && tuple.type.is_a?(Types::Array) && tuple.type.elem.is_a?(Types::Int)
+          elem = array.type.elem
+          if elem == tuple.type.elem || (elem.is_a?(Types::Optional) && elem.widened? && elem.inner == tuple.type.elem)
+            return IR::SliceStore.new(array, index, value(length, Types::USIZE), tuple, node)
+          end
+        end
         unless array.type.is_a?(Types::Array) && array.type.elem.is_a?(Types::Int) &&
                length.is_a?(Prism::IntegerNode) && tuple.type.is_a?(Types::Tuple) &&
                length.value == tuple.type.types.size && tuple.type.types.all? { it == array.type.elem }

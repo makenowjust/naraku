@@ -77,6 +77,36 @@ class ExternalSignaturesTest < Minitest::Test
     refute_includes c, 'scratch'
   end
 
+  def test_initialize_and_init_can_coexist
+    rb = <<~RUBY
+      class Example
+        def initialize
+          init
+        end
+
+        def init
+        end
+
+        def pair(a, b)
+          return b, a
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Example
+        %a{kikyo:fields first second}
+        type pair = [u32, u32]
+        def initialize: () -> void
+        def init: () -> void
+        def pair: (u32 a, u32 b) -> pair
+      end
+    RBS
+    c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 'void t_example_initialize('
+    assert_includes c, 'void t_example_init('
+    assert_includes c, '.first = b, .second = a'
+  end
+
   def test_super_initializes_fields_before_the_first_read
     rb = <<~RUBY
       class Parent

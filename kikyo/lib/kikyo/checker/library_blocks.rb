@@ -18,6 +18,7 @@ module Kikyo
 
         # C does not change a shared value of another type either.
         return array unless array.type.is_a?(Types::Array)
+        raise error(node, 'freeze after slice! is unsupported') if array.is_a?(IR::Slice) && array.remove?
         unless NEW_ARRAYS.any? { array.is_a?(it) }
           raise error(node, 'freeze of the subset is of an expression that makes a new array (dup, map, Array.new, a literal, ...)')
         end

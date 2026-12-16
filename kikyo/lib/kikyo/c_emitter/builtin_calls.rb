@@ -102,7 +102,13 @@ module Kikyo
         array = deref(value(ir.array))
         index = element_index(ir, array).flat
         index = checked_index(array, index) if ir.which == :checked
-        text("#{array}items[#{index}]")
+        item = text("#{array}items[#{index}]")
+        if ir.which == :checked && ir.type.is_a?(Types::Optional)
+          name = save_value('item', ir.type, item)
+          @out.line("if (#{name} == #{c_nil(ir.type)}) abort();")
+          return text(name)
+        end
+        item
       end
 
       # Dispatch indices are pure expressions over the address parameter.
