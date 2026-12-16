@@ -40,13 +40,14 @@ bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
 On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
-using `benchmark.rb 5` with the RBS-generated host API gave the following results. Where supported, the extension
+using `benchmark.rb 5` with direct host receivers gave the following results.
+Where supported, the extension
 exports only its Ruby initializer and leaves generated symbols local.
 
 | Mode | FPS in execution order within mode | Median FPS |
 | --- | --- | ---: |
-| Upstream | 48.33, 47.90, 47.60, 48.27, 48.10 | 48.10 |
-| Kikyo | 1888.38, 1827.78, 1740.14, 1854.52, 1906.78 | 1854.52 |
+| Upstream | 48.68, 48.05, 48.99, 48.38, 49.22 | 48.68 |
+| Kikyo | 1893.94, 1910.42, 1891.95, 1891.95, 1917.75 | 1893.94 |
 
 All ten runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
@@ -232,8 +233,11 @@ noise supplies only the envelope. Kikyo checks the inherited register
 methods for each concrete receiver. For example, `Triangle#poke_3` calls
 the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
-[lib/support/helpers.rb](lib/support/helpers.rb) exposes Ruby-owned integer
-tables shared by audio and video. Sample buffers use the host array bindings for `size`, `<<`, `clear` and `concat`. This lets Kikyo translate
+The audio tables, sample buffers and palette RAM are Ruby arrays borrowed
+as `Host::value_t`. [sig/host.rbs](sig/host.rbs) maps `[]` and `[]=` to
+integer reads and writes, and `<<` to signed sample writes. Use `at`, `put`
+and `push` explicitly for elements that are themselves Ruby objects.
+This lets Kikyo translate
 the original frame clock, sample loop, buffer flush and all channel samplers.
 The noise sampler reads the original shift register tables. The triangle
 and pulse samplers advance their waveform indices inside lookups.
@@ -247,7 +251,7 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining adapters
 
-The two compatibility directories contain 215 lines, down from 638.
+The two compatibility directories contain 197 lines, down from 638.
 This count excludes the build tools and C extension, which grew to handle
 source extraction, mapped devices and typed storage. The important change
 is where the emulation logic comes from. For example, sprite loading,
@@ -266,6 +270,8 @@ Count handwritten algorithms in helpers, generators and C adapters as well.
 | PPU (1 override) and ports | The clock loop comes from the upstream builder. `run` transfers state across CPU and renderer calls. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (2 overrides) | The upstream devices supply I/O targets. RAM and cartridge window bounds are still explicit. | Dynamic mappings and register transfers around callbacks. |
 
+[lib/support/helpers.rb](lib/support/helpers.rb) retains the pixel adapter
+because it switches between native palette indices and Ruby color objects.
 The PPU also uses a sparse map of sprite references, direct name and attribute lookups,
 and a bounded pixel buffer. These are native representation choices.
 Evaluate changing them separately from the Ruby integration. Preserve

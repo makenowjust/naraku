@@ -6,19 +6,6 @@ module Optcarrot
   module Host
   end
 
-  # Ruby arrays borrowed at the device boundary.
-  class IntegerTable
-    attr_accessor :handle #: Host::value_t
-
-    #: (u32 index) -> u32
-    def [](index) = Host.byte(@handle, index)
-
-    #: (u32 index, u32 value) -> void
-    def []=(index, value)
-      Host.store_byte(@handle, index, value)
-    end
-  end
-
   class Pixels
     # @rbs @handle: Host::value_t
     # @rbs @native: bool
@@ -27,26 +14,26 @@ module Optcarrot
     # @rbs @count: u32
 
     #: () -> void
-    def clear = Host.array_clear(@handle)
+    def clear = @handle.clear
 
     #: () -> u32
-    def size = Host.length(@handle)
+    def size = @handle.size
 
     #: (u32 index) -> Host::value_t
-    def [](index) = @native ? Host.index(index) : Host.at(@handle, index)
+    def [](index) = @native ? Host.index(index) : @handle.at(index)
 
     #: (u32 index, Host::value_t pixel) -> void
     def []=(index, pixel)
-      Host.put(@handle, index, pixel)
+      @handle.put(index, pixel)
     end
 
     #: (Host::value_t pixel) -> void
     def <<(pixel)
       unless @native
-        Host.push(@handle, pixel)
+        @handle.push(pixel)
         return
       end
-      code = Host.index_value(pixel)
+      code = pixel.index_value
       if @count >= @items.size || code >= 32
         @invalid = true
         return
@@ -59,7 +46,7 @@ module Optcarrot
   class CPU
     #: (u32 addr) -> u32
     def cartridge_fetch(addr)
-      @nrom ? @prg[addr & 0x7fff] : Host.fetch(@device, addr)
+      @nrom ? @prg[addr & 0x7fff] : @device.fetch(addr)
     end
   end
 end

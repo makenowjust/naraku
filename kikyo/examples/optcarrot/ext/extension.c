@@ -8,22 +8,18 @@ static oc_nes_t load_nes(VALUE self) {
 }
 // C99 compound literals live until the enclosing wrapper returns.
 #define COUNTER &(oc_apu_length_counter_t){0}
-#define PULSE_STATE \
-  &(oc_apu_pulse_t){.form = &(oc_integer_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
+#define PULSE_STATE &(oc_apu_pulse_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
 #define MIXER_STATE                                                                                              \
   (oc_apu_mixer_t) {                                                                                             \
     .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE, .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER}, \
-    .noise = &(                                                                                                  \
-      oc_apu_noise_t                                                                                             \
-    ){.shifter = &(oc_integer_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},      \
+    .noise = &(oc_apu_noise_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},                  \
     .dmc = &(oc_apu_dmc_t){0}                                                                                    \
   }
 
-static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_integer_table_t* clocks) {
+static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu) {
   return (oc_apu_t){
     .device = box(self),
     .cpu = cpu,
-    .oscillator_clocks = clocks,
     .mixer = mixer,
     .pulse_0 = mixer->pulse_0,
     .pulse_1 = mixer->pulse_1,
@@ -32,7 +28,7 @@ static oc_apu_t apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_i
     .dmc = mixer->dmc
   };
 }
-#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_integer_table_t){0})
+#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu)
 
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
@@ -206,17 +202,15 @@ VALUE cpu_run(VALUE self) {
   uint32_t oam[256];
   oc_u32_array_t sprites = {oam, 256, 256};
   name_tables_t names;
-  oc_integer_table_t palette_ram;
   oc_pixels_t palette = {0}, output_color = {0};
   if (cart) {
     host_value_t device = cpu.screen->device;
     bind_name_tables(cpu.screen, &names);
     cpu.screen->a12_monitor.value = host_a12_monitor(device);
     cpu.screen->a12_monitor.present = RTEST(unbox(cpu.screen->a12_monitor.value));
-    palette_ram.handle = host_palette_ram(device);
     palette.handle = host_colors(device);
     output_color.handle = host_output_color(device);
-    cpu.screen->palette_ram = &palette_ram;
+    cpu.screen->palette_ram = host_palette_ram(device);
     cpu.screen->palette = &palette;
     cpu.screen->output_color = &output_color;
     if (cart->chr_ram) read_bytes(cart->chr, unbox(host_chr_mem(device)), 8192);
@@ -463,35 +457,30 @@ static VALUE mixer_sample(VALUE self) {
 }
 
 // Keep the Ruby tables themselves, including their identity across register writes.
-static oc_integer_table_t clocks[2], forms[4], noise[2];
-static oc_integer_table_t* clock_rows[2];
-static oc_integer_table_t* form_rows[4];
-oc_integer_table_array_t* const OC_APU_OSCILLATOR_CLOCKS = &(oc_integer_table_array_t){clock_rows, 2, 2};
-oc_integer_table_array_t* const OC_APU_PULSE_WAVE_FORM = &(oc_integer_table_array_t){form_rows, 4, 4};
-oc_integer_table_t* const OC_APU_NOISE_NEXT_BITS_1 = &noise[0];
-oc_integer_table_t* const OC_APU_NOISE_NEXT_BITS_6 = &noise[1];
+static host_value_t clocks[2], forms[4], noise[2];
+oc_value_array_t* const OC_APU_OSCILLATOR_CLOCKS = &(oc_value_array_t){clocks, 2, 2};
+oc_value_array_t* const OC_APU_PULSE_WAVE_FORM = &(oc_value_array_t){forms, 4, 4};
+const host_value_t* const OC_APU_NOISE_NEXT_BITS_1 = &noise[0];
+const host_value_t* const OC_APU_NOISE_NEXT_BITS_6 = &noise[1];
 
-static void load_audio_table(oc_integer_table_t* table, VALUE array) {
+static host_value_t audio_table(VALUE array) {
   Check_Type(array, T_ARRAY);
   rb_gc_register_mark_object(array);
-  table->handle = box(array);
+  return box(array);
 }
 
-static void load_audio_rows(oc_integer_table_array_t* rows, oc_integer_table_t* storage, VALUE array) {
-  for (size_t i = 0; i < rows->len; i++) {
-    load_audio_table(&storage[i], rb_ary_entry(array, i));
-    rows->items[i] = &storage[i];
-  }
+static void load_audio_rows(oc_value_array_t* rows, VALUE array) {
+  for (size_t i = 0; i < rows->len; i++) rows->items[i] = audio_table(rb_ary_entry(array, i));
 }
 
 static void load_audio_tables(void) {
   VALUE apu = rb_path2class("Optcarrot::APU");
   VALUE pulse = rb_const_get(apu, rb_intern("Pulse"));
   VALUE channel = rb_const_get(apu, rb_intern("Noise"));
-  load_audio_rows(OC_APU_OSCILLATOR_CLOCKS, clocks, rb_const_get(apu, rb_intern("OSCILLATOR_CLOCKS")));
-  load_audio_rows(OC_APU_PULSE_WAVE_FORM, forms, rb_const_get(pulse, rb_intern("WAVE_FORM")));
-  load_audio_table(OC_APU_NOISE_NEXT_BITS_1, rb_const_get(channel, rb_intern("NEXT_BITS_1")));
-  load_audio_table(OC_APU_NOISE_NEXT_BITS_6, rb_const_get(channel, rb_intern("NEXT_BITS_6")));
+  load_audio_rows(OC_APU_OSCILLATOR_CLOCKS, rb_const_get(apu, rb_intern("OSCILLATOR_CLOCKS")));
+  load_audio_rows(OC_APU_PULSE_WAVE_FORM, rb_const_get(pulse, rb_intern("WAVE_FORM")));
+  noise[0] = audio_table(rb_const_get(channel, rb_intern("NEXT_BITS_1")));
+  noise[1] = audio_table(rb_const_get(channel, rb_intern("NEXT_BITS_6")));
 }
 
 RUBY_FUNC_EXPORTED void Init_optcarrot_native(void) {

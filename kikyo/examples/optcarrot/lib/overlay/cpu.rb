@@ -5,15 +5,15 @@ module Optcarrot
   class CPU
     def fetch(addr)
       return peek_ram(addr) if addr < 0x2000
-      return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
+      return cartridge_fetch(addr) if @nrom && addr >= 0x8000 && addr <= 0xffff
 
       return read_io(addr) if @nrom
 
-      mapped = Host.at(@fetch_map, addr)
-      return Host.byte(mapped, addr) if Host.array_value(mapped)
+      mapped = @fetch_map.at(addr)
+      return mapped[addr] if mapped.array_value
 
       save_registers
-      value = Host.fetch(@device, addr)
+      value = @device.fetch(addr)
       load_registers
       value
     end
@@ -27,10 +27,10 @@ module Optcarrot
         save_registers
         # Stack and zero-page instructions also write RAM directly.
         if addr == 0x4014
-          ram = Host.ram(@device)
-          @ram.size.times { |i| Host.store_byte(ram, i, @ram[i]) }
+          ram = @device.ram
+          @ram.size.times { |i| ram[i] = @ram[i] }
         end
-        Host.store(@device, addr, value)
+        @device.store(addr, value)
         load_registers
       end
     end

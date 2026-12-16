@@ -5,13 +5,13 @@ module Optcarrot
   class PPU
     def run
       if @frame_end
-        Host.set_hclk_target(@device, @hclk_target)
-        Host.draw(@device)
+        @device.hclk_target = @hclk_target
+        @device.draw
         return
       end
       save_ports
       @cpu.save_registers
-      Host.draw(@device)
+      @device.draw
       @cpu.load_registers
       restore_ports
     end

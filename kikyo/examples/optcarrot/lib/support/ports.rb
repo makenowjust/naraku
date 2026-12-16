@@ -32,8 +32,8 @@ module Optcarrot
 
     #: () -> void
     def publish_oam
-      buffer = Host.sp_ram(@device)
-      256.times { |i| Host.store_byte(buffer, i, @sp_ram[i]) }
+      buffer = @device.sp_ram
+      256.times { |i| buffer[i] = @sp_ram[i] }
     end
   end
 end

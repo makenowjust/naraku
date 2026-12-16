@@ -25,25 +25,21 @@ module APUSupport
 
   def self.read(field)
     case field
-    when :status then 'Host.reload(device) ? :reload : :counting'
+    when :status then 'device.reload ? :reload : :counting'
     else "device.#{accessor(field)}"
     end
-  end
-
-  def self.slot(field)
-    %i[oscillator_clocks form shifter].include?(field) ? "@#{field}.handle" : "@#{field}"
   end
 
   def self.generate
     classes = DEVICES.map do |name, (inputs, registers, children)|
       root = name == :APU
       suffix = root ? '_clock' : ''
-      restore = (inputs + registers).map { "#{slot(it)} = #{read(it)}" }
+      restore = (inputs + registers).map { "@#{it} = #{read(it)}" }
       restore << '@output = device.output' if root
       save = registers.map do |field|
-        next 'Host.set_reload(@device, @status == :reload)' if field == :status
+        next '@device.set_reload(@status == :reload)' if field == :status
 
-        "@device.#{accessor(field)} = #{slot(field)}"
+        "@device.#{accessor(field)} = @#{field}"
       end
       children&.each do |field|
         restore << "@#{field}.restore(#{read(field)})"

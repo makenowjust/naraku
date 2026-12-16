@@ -43,11 +43,11 @@ class DeviceLoops
         class CPU
           def run
             device = @device
-            @fetch_map = Host.fetch_map(device)
-            @ppu_sync = Host.ppu_sync(device)
+            @fetch_map = device.fetch_map
+            @ppu_sync = device.ppu_sync
             @apu.restore_clock if @nrom
             load_registers
-            @clk_total = Host.clk_total(device)
+            @clk_total = device.clk_total
             @screen.restore_ports if @nrom
       #{indent(translate(Optcarrot::CPU), 6)}
             @screen.save_ports if @nrom
@@ -71,8 +71,8 @@ class DeviceLoops
         class NES
           #: () -> void
           def advance_devices
-            cpu = Host.cpu(@device)
-            ppu = Host.ppu(@device)
+            cpu = @device.cpu
+            ppu = @device.ppu
       #{indent(frame_calls, 6)}
           end
         end
@@ -90,26 +90,26 @@ class DeviceLoops
           #: () -> void
           def restore_ports
             device = @device
-            @a12_state = Host.a12_state(device) if @a12_monitor
-            window = Host.bg_pixels(device)
-            16.times { |i| @bg_pixels[i] = Host.byte(window, i) }
-      #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
+            @a12_state = device.a12_state if @a12_monitor
+            window = device.bg_pixels
+            16.times { |i| @bg_pixels[i] = window[i] }
+      #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = device.#{name}" }.join("\n"), 6)}
           end
 
           #: () -> void
           def save_ports
             device = @device
-            Host.set_a12_state(device, @a12_state) if @a12_monitor
+            device.a12_state = @a12_state if @a12_monitor
             publish_oam if @oam_dirty
-            window = Host.bg_pixels(device)
-            16.times { |i| Host.store_byte(window, i, @bg_pixels[i]) }
-      #{indent(PORTS.map { |name| "Host.set_#{name}(device, @#{name})" }.join("\n"), 6)}
+            window = device.bg_pixels
+            16.times { |i| window[i] = @bg_pixels[i] }
+      #{indent(PORTS.map { |name| "device.#{name} = @#{name}" }.join("\n"), 6)}
           end
 
           def restore
             device = @device
-      #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
-            @sp_phase = Host.present(Host.phase(device)) ? Host.sp_phase(device) : nil
+      #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = device.#{name}" }.join("\n"), 6)}
+            @sp_phase = device.phase.present ? device.sp_phase : nil
           end
 
           def save
@@ -128,12 +128,12 @@ class DeviceLoops
   # on the fixed mapper, but custom mappers can override it.
   def frame_calls
     bindings = {
-      '@apu.vsync' => 'Host.finish_audio(Host.apu(@device))',
-      '@cpu.run' => 'Host.run(cpu)',
-      '@cpu.vsync' => "if Host.nrom(cpu)\n  Host.finish_cpu(cpu)\nelse\n  Host.vsync(cpu)\nend",
-      '@ppu.setup_frame' => 'Host.setup_frame(cpu, ppu)',
-      '@ppu.vsync' => 'Host.finish_ppu(ppu)',
-      '@rom.vsync' => 'Host.vsync(Host.rom(@device)) unless Host.nrom(cpu)',
+      '@apu.vsync' => '@device.apu.finish_audio',
+      '@cpu.run' => 'cpu.run',
+      '@cpu.vsync' => "if cpu.nrom\n  cpu.finish_cpu\nelse\n  cpu.vsync\nend",
+      '@ppu.setup_frame' => 'cpu.setup_frame(ppu)',
+      '@ppu.vsync' => 'ppu.finish_ppu',
+      '@rom.vsync' => '@device.rom.vsync unless cpu.nrom',
     }
     statements = Upstream.new(Optcarrot::NES).original(:step).body.body
     first_tick = statements.index { it.slice.start_with?('@input.tick(') } or raise 'missing NES input tick'
@@ -141,8 +141,8 @@ class DeviceLoops
   end
 
   def save_registers
-    fields = REGISTERS.map { |name| "Host.set_#{name}(device, @#{name})" }
-    fields << "phase = @sp_phase\nif phase\n  Host.set_sp_phase(device, phase)\nelse\n  Host.clear_phase(device)\nend"
+    fields = REGISTERS.map { |name| "device.#{name} = @#{name}" }
+    fields << "phase = @sp_phase\nif phase\n  device.sp_phase = phase\nelse\n  device.clear_phase\nend"
     fields.join("\n")
   end
 
@@ -219,7 +219,7 @@ class DeviceLoops
   end
 
   def read(name)
-    return 'Host.ppu(device)' if name == 'ppu'
+    return 'device.ppu' if name == 'ppu'
 
     "@#{name}"
   end
@@ -254,7 +254,7 @@ class DeviceLoops
       receiver = emit(node.receiver)
       case name
       when :[] then return "#{receiver}[#{args.fetch(0)}]"
-      when :sync then return "save_registers\nHost.sync(#{receiver}, #{args.fetch(0)})\nload_registers"
+      when :sync then return "save_registers\n#{receiver}.sync(#{args.fetch(0)})\nload_registers"
       when :next_frame_clock= then return "#{receiver}.next_frame_clock = #{args.fetch(0)}"
       when :! then return "!#{receiver}"
       else return "(#{receiver} #{name} #{args.fetch(0)})"

@@ -59,10 +59,10 @@ class Background < Upstream
 
     # Keep native writes visible to the Ruby cartridge and mirrored ports.
     substitutions = {
-      '@chr_mem_writable' => 'Host.chr_mem_writable(@device)',
+      '@chr_mem_writable' => '@device.chr_mem_writable',
       bank.slice => "bank = #{bank.value.arguments.slice}\n          nmt_bank = @nmt_ref[bank]",
-      'nmt_bank[nmt_idx] = data' => "\\&\n            Host.store_byte(Host.at(Host.nmt_ref(@device), bank), nmt_idx, data)",
-      '@chr_mem[addr] = data' => "\\&\n          Host.store_byte(Host.chr_mem(@device), addr, data)",
+      'nmt_bank[nmt_idx] = data' => "\\&\n            @device.nmt_ref.at(bank)[nmt_idx] = data",
+      '@chr_mem[addr] = data' => "\\&\n          @device.chr_mem[addr] = data",
     }
     substitutions.each { |from, to| raise "missing #{from}" unless body.sub!(from, to) }
     body.lines.reject { it.strip.empty? }.join

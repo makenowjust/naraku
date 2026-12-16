@@ -4,50 +4,45 @@
 module Optcarrot
   class NES
     def initialize(options)
-      nes = @device
       config = Host.config(options)
-      Host.set_conf(nes, config)
+      @device.conf = config
       drivers = Host.drivers(config)
-      video = Host.at(drivers, 0)
-      audio = Host.at(drivers, 1)
-      Host.set_video(nes, video)
-      Host.set_audio(nes, audio)
-      Host.set_input(nes, Host.at(drivers, 2))
+      @device.video = drivers.at(0)
+      @device.audio = drivers.at(1)
+      @device.input = drivers.at(2)
 
       cpu = Host.new_cpu(config)
-      Host.set_cpu(nes, cpu)
-      spec = Host.spec(audio)
-      apu = Host.new_apu(config, cpu, Host.at(spec, 0), Host.at(spec, 1))
-      Host.connect_apu(cpu, apu)
-      Host.set_apu(nes, apu)
-      ppu = Host.new_ppu(config, cpu, Host.palette(video))
-      Host.connect_ppu(cpu, ppu)
-      Host.set_ppu(nes, ppu)
-      Host.set_rom(nes, Host.load_rom(config, cpu, ppu))
-      Host.set_pads(nes, Host.new_pads(config, cpu, apu))
+      @device.cpu = cpu
+      spec = @device.audio.spec
+      apu = Host.new_apu(config, cpu, spec.at(0), spec.at(1))
+      cpu.connect_apu(apu)
+      @device.apu = apu
+      ppu = Host.new_ppu(config, cpu, @device.video.palette)
+      cpu.connect_ppu(ppu)
+      @device.ppu = ppu
+      @device.rom = Host.load_rom(config, cpu, ppu)
+      @device.pads = Host.new_pads(config, cpu, apu)
 
-      Host.set_frame(nes, 0)
-      frames = Host.frames(config)
-      Host.set_frame_target(nes, frames.zero? ? Host.nothing : Host.number(frames))
-      Host.set_fps_history(nes, Host.array) if Host.print_fps_history(config) || Host.print_p95fps(config)
+      @device.frame = 0
+      frames = config.frames
+      @device.frame_target = frames.zero? ? Host.nothing : Host.number(frames)
+      @device.fps_history = Host.array if config.print_fps_history || config.print_p95fps
     end
 
     def step
-      nes = @device
       advance_devices
-      frame = Host.frame(nes)
-      Host.deliver(nes)
-      Host.set_frame(nes, frame + 1)
-      Host.log_frame(nes) if Host.loglevel(Host.conf(nes)) >= 2
+      frame = @device.frame
+      @device.deliver
+      @device.frame = frame + 1
+      @device.log_frame if @device.conf.loglevel >= 2
     end
 
     def run
-      nes = @device
-      Host.reset(nes)
-      if Host.native_steps(nes)
-        step until Host.finished(nes)
+      @device.reset
+      if @device.native_steps
+        step until @device.finished
       else
-        Host.step(nes) until Host.finished(nes)
+        @device.step until @device.finished
       end
     end
   end
