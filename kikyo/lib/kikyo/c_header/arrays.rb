@@ -21,7 +21,7 @@ module Kikyo
             next if frozen[ir] && SizedArrays::FROZEN_COPIES.none? { ir.is_a?(it) }
 
             case ir
-            when IR::NewArray then used[Types.storage(ir.type)] << :capacity if ir.capacity
+            when IR::NewArray then used[Types.storage(ir.type)] << (ir.capacity ? :capacity : :empty)
             when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
             when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
             when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
@@ -44,7 +44,11 @@ module Kikyo
         end
         min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
         bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
-        all_types.grep(Types::Bounded).each { |type| array_new_filled(out, type) if used[type].include?(:new_filled) }
+        all_types.grep(Types::Lookup).each { |type| handler_table_new(out, type) if used[type].include?(:capacity) }
+        all_types.grep(Types::Bounded).each do |type|
+          array_new(out, type) if used[type].include?(:empty)
+          array_new_filled(out, type) if used[type].include?(:new_filled)
+        end
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
           array_push(out, type)
@@ -173,6 +177,27 @@ module Kikyo
         out.line('}')
       end
 
+      def handler_table_new(out, type)
+        array = c_type(type)
+        index = c_value(type.index_type)
+        elem = c_value(type.elem)
+        params = [text(context_param), text(arena_param), text('size_t len')]
+        out.function_head("static inline #{array}*", Call.new(array_fn(type, :new_capacity), params), ' {')
+        out.indented do
+          cast_line(out, "#{array}* a = ", "#{array}*", runtime.function(:alloc), %W[#{ctx} arena sizeof(#{array})])
+          out.line("*a = (#{array}){.len = len};")
+          out.line('size_t cap;')
+          out.line("a->writable = #{runtime.function(:alloc_items)}(#{ctx}, arena, &cap, len, sizeof(#{index}));")
+          out.line('a->indices = a->writable;')
+          out.line("memset(a->writable, 0xff, len * sizeof(#{index}));")
+          out.line("size_t slots = #{type.index_type.max};")
+          out.line("a->items = #{runtime.function(:alloc_items)}(#{ctx}, arena, &cap, slots, sizeof(#{elem}));")
+          out.line('a->capacity = slots;')
+          out.line('return a;')
+        end
+        out.line('}')
+      end
+
       def array_new(out, type)
         out.line
         out.doc(['Makes an empty array (`[]`).'])
@@ -180,7 +205,7 @@ module Kikyo
         out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :new), params), ' {')
         out.indented do
           cast_line(out, "#{c_type(type)}* array = ", "#{c_type(type)}*", runtime.function(:alloc), %W[#{ctx} arena sizeof(#{c_type(type)})])
-          out.line("*array = (#{c_type(type)}){NULL, 0, 0};")
+          out.line("*array = (#{c_type(type)}){0};")
           out.line('return array;')
         end
         out.line('}')

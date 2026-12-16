@@ -2632,7 +2632,6 @@ class KikyoTest < Minitest::Test
       "#: (Array[u32] a) -> void\ndef f(a)\n  x = 0\nend\n" => [3, 'the type of x is not known'],
       "#: (string s) -> void\ndef f(s) = nil\n" => [2, 'unknown type: string'],
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = [1, *a]\n" => [2, 'a splat is out of the subset'],
-      "#: () -> Hash[u32, u32]\ndef f = { 1 => 2 }\n" => [2, 'a hash literal of the subset is empty'],
       "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
       "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
@@ -2715,7 +2714,6 @@ class KikyoTest < Minitest::Test
         [2, 'Naraku::C::Error.from_code takes the code'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
-      "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"

@@ -129,7 +129,10 @@ module Kikyo
 
         subject = expression(node.predicate)
         return class_arms(node, subject) { yield it } if union_of(subject.type)
-        unless subject.type.is_a?(Types::Enum) || subject.type.is_a?(Types::Int)
+
+        arm_type = subject.type
+        arm_type = arm_type.inner if arm_type.is_a?(Types::Optional) && arm_type.widened?
+        unless arm_type.is_a?(Types::Enum) || arm_type.is_a?(Types::Int)
           raise error(node, "a case of the subset is of an enum, an integer or a union: #{subject.type}")
         end
 
@@ -137,7 +140,7 @@ module Kikyo
         arms = node.conditions.map do |when_node|
           raise error(when_node, 'a case of the subset has when') unless when_node.is_a?(Prism::WhenNode)
 
-          values = when_node.conditions.map { value(it, subject.type) }
+          values = when_node.conditions.map { value(it, arm_type) }
           values.each do |v|
             key = if v.respond_to?(:symbol) then v.symbol
                   elsif v.is_a?(IR::ConstRef) then v.const.value

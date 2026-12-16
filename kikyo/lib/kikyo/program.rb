@@ -10,6 +10,7 @@ require_relative 'program/external_bindings'
 require_relative 'program/inheritance'
 require_relative 'program/method_decl'
 require_relative 'program/method_definitions'
+require_relative 'program/method_sets'
 require_relative 'program/namespace'
 require_relative 'program/signatures'
 require_relative 'program/signature_store'
@@ -21,6 +22,7 @@ module Kikyo
     include CEnums
     include Constants
     include MethodDefinitions
+    include MethodSets
     include ExternalBindings
     include Inheritance
     include Signatures
@@ -83,6 +85,7 @@ module Kikyo
       @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @expansions = project.expansions.dup
+      @method_sources = {}
       @untyped_methods = {}
       @files.each { read_file(it) }
       unless @expansions.empty?

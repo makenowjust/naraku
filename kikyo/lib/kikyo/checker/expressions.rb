@@ -92,6 +92,10 @@ module Kikyo
       def expression(node, expected = nil)
         case node
         when Prism::SuperNode, Prism::ForwardingSuperNode then super_call(node)
+        when Prism::SelfNode
+          raise error(node, 'self needs an instance') unless @method.instance?
+
+          IR::SelfRef.new(Types::Instance.new(@ns), node)
         when Prism::IntegerNode
           return bits_literal(node, expected) if expected.is_a?(Types::Bits)
 
@@ -137,16 +141,20 @@ module Kikyo
         when Prism::HashNode, Prism::KeywordHashNode
           return struct_literal(node, expected) if expected.is_a?(Types::Record) && expected.extern
           raise error(node, "a hash literal needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Map)
-          raise error(node, 'a hash literal of the subset is empty ({}); set the values') unless node.elements.empty?
 
-          IR::NewMap.new(expected, node)
+          pairs = node.elements.map do |pair|
+            raise error(pair, 'unsupported hash entry') unless pair.is_a?(Prism::AssocNode)
+
+            [value(pair.key, expected.key), value(pair.value, expected.value)]
+          end
+          IR::NewMap.new(type: expected, node:, pairs:)
         when Prism::IndexOrWriteNode then map_cache(node)
         when Prism::StringNode
-          unless node.unescaped.empty? && [nil, Types::STRING].include?(expected)
-            raise error(node, "a string literal of the subset is '', a String of no bytes")
-          end
+          raise error(node, 'expected String for a string literal') unless [nil, Types::STRING].include?(expected)
+          return IR::NewArray.new(Types::STRING, nil, node) if node.unescaped.empty?
 
-          IR::NewArray.new(Types::STRING, nil, node)
+          bytes = node.unescaped.bytes.map { int_literal(it, Types::INTS.fetch(:u8), node) }
+          IR::ArrayLiteral.new(Types::STRING, bytes, node)
         # The value of `name:` (a keyword of the same name as a local).
         when Prism::ImplicitNode then expression(node.value, expected)
         when Prism::CallNode then call(node, expected)
@@ -279,6 +287,10 @@ module Kikyo
 
       def array_literal(node, expected)
         case expected
+        when Types::Bounded
+          raise error(node, 'expected an empty bounded buffer') unless node.elements.empty?
+
+          IR::NewArray.new(expected, nil, node)
         when Types::Array
           return IR::NewArray.new(expected, nil, node) if node.elements.empty?
           raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)

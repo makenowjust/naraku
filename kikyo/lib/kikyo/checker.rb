@@ -199,6 +199,8 @@ module Kikyo
       checked = check.call(first, rest.empty?)
       guard = checked.size == 1 && checked[0].is_a?(IR::If) && checked[0].else_body.empty? &&
               !checked[0].then_body.empty? && IR::JUMPS.include?(checked[0].then_body.last.class)
+      return checked if guard && Evaluator::Conditions.known(checked[0].cond) == true
+
       facts = guard ? false_facts_of(checked[0].cond) : []
       checked + narrowed(facts) { statement_list(rest, &check) }
     end

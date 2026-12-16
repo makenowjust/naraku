@@ -10,6 +10,14 @@ module Kikyo
       def bound_method(node, args, union)
         raise error(node, 'method needs one literal symbol') unless args.one? && args.first.is_a?(Prism::SymbolNode)
 
+        if (names = constant_name(node.receiver))
+          klass = @program.lookup_namespace(names, @method.owner)
+          variant = Types::MethodTarget.new(klass, args.first.unescaped.to_sym, true)
+          raise error(node, "unregistered class method #{node.slice}") unless union.variants.include?(variant)
+
+          return IR::ToUnion.new(IR::NilLit.new(Types::Optional.new(Types::Instance.new(klass)), node), union, variant, node)
+        end
+
         receiver = if !node.receiver || node.receiver.is_a?(Prism::SelfNode)
                      raise error(node, 'method needs an instance') unless @method.instance?
 

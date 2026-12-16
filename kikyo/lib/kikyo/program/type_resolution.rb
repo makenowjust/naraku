@@ -50,6 +50,9 @@ module Kikyo
           ns = @namespaces.fetch(owner.join('::')) { raise ArgumentError, "unknown owner for #{name}" }
           raise ArgumentError, "duplicate type #{name}" if ns.aliases.key?(key.to_sym)
 
+          targets = inferred_targets(targets) if targets.is_a?(Project::MethodSources)
+          raise ArgumentError, "empty method set #{name}" if targets.empty?
+
           variants = targets.map do |target|
             next target if target.is_a?(Types::ArrayTarget)
 

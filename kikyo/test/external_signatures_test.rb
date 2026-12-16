@@ -36,6 +36,35 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:).verify!
   end
 
+  def test_super_initializes_fields_before_the_first_read
+    rb = <<~RUBY
+      class Parent
+        def initialize
+          @next = @count = nil
+        end
+      end
+      class Child < Parent
+        def initialize
+          super
+          @count = 3
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Parent
+        @next: nil
+        @count: nil
+        def initialize: () -> void
+      end
+      class Child < Parent
+        @count: u32
+        def initialize: () -> void
+      end
+    RBS
+    assert_includes compile(rb, sig).verify!.source('input.rb', header: 't.h'), 'self->count = 3;'
+    assert_raises(Kikyo::Error) { compile(rb.sub('@count = 3', '@count = @count + 1'), sig) }
+  end
+
   def test_defaults_with_explicit_arguments
     rb = <<~RUBY
       class Counter
@@ -318,8 +347,11 @@ class ExternalSignaturesTest < Minitest::Test
       end
     RBS
     assert_includes compile(rb, sig).verify!.source('input.rb', header: 't.h'), 'case 2:'
-    error = assert_raises(Kikyo::Error) { compile(rb.sub('case @phase', "reset\n          case @phase"), sig) }
-    assert_includes error.message, 'case of the subset'
+    # A switch on a widened optional can keep the nil sentinel intact.
+    after_reset = rb.sub('case @phase', "reset\n          case @phase")
+    assert_includes compile(after_reset, sig).verify!.source('input.rb', header: 't.h'), 'switch (self->phase)'
+    error = assert_raises(Kikyo::Error) { compile(rb.sub('if @phase == 9', "reset\n        if @phase < 9"), sig) }
+    assert_includes error.message, 'u32?'
   end
 
   def test_guard_on_a_field_present_only_in_a_subclass

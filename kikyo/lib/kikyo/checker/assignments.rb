@@ -5,6 +5,35 @@ module Kikyo
     module Assignments
       private
 
+      # A base constructor can finish with nil fields that only acquire
+      # storage in a subclass. Skip those writes if the subclass immediately
+      # initializes every such field after super without reading self.
+      def nil_initializer?(node)
+        names = []
+        tail = node
+        while tail.is_a?(Prism::InstanceVariableWriteNode)
+          names << tail.name.to_s.delete_prefix('@').to_sym
+          tail = tail.value
+        end
+        return true if names.all? { @ns.nil_fields.include?(it) }
+        return false unless @method.initializer? && @method.owner != @ns && names.all? { @method.owner.nil_fields.include?(it) }
+
+        body = @ns.methods.fetch(:initialize).node.body.body
+        return false unless body.first.is_a?(Prism::ForwardingSuperNode) && @method.node.body.body.last.equal?(node)
+
+        missing = names.reject { @ns.nil_fields.include?(it) }
+        body.drop(1).each do |write|
+          break unless write.is_a?(Prism::InstanceVariableWriteNode)
+
+          rhs = write.value
+          break unless rhs.is_a?(Prism::IntegerNode) || (rhs.is_a?(Prism::CallNode) && rhs.name == :new &&
+            rhs.receiver.is_a?(Prism::ConstantReadNode) && !rhs.arguments && !rhs.block)
+
+          missing.delete(write.name.to_s.delete_prefix('@').to_sym)
+        end
+        missing.empty?
+      end
+
       # Evaluate a chained assignment once, from the innermost write out.
       def variable_writes(node)
         # Distribute a field write over a ternary with a nested assignment.
@@ -17,8 +46,14 @@ module Kikyo
             return [if_statement(choice.copy(statements: yes, subsequent: choice.subsequent.copy(statements: no)))]
           end
         end
-        if node.is_a?(Prism::InstanceVariableWriteNode) && node.value.is_a?(Prism::NilNode) && @ns.nil_fields.include?(node.name.to_s.delete_prefix('@').to_sym)
-          return []
+        if node.is_a?(Prism::InstanceVariableWriteNode)
+          tail = node
+          tail = tail.value while tail.is_a?(Prism::InstanceVariableWriteNode)
+          if tail.is_a?(Prism::NilNode)
+            return [] if nil_initializer?(node)
+
+            node = node.copy(value: tail) if node.value != tail && nil_initializer?(node.value)
+          end
         end
 
         inner = []
@@ -28,6 +63,8 @@ module Kikyo
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
              Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
           inner = statement(node.value)
+          raise error(node, 'cannot chain an omitted field assignment') if inner.empty?
+
           assigned = assigned_value(inner.last)
         end
         if node.is_a?(Prism::LocalVariableWriteNode)

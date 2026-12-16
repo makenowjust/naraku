@@ -55,7 +55,7 @@ module Kikyo
       unless recursive.empty?
         # A shared leaf cannot reach a recursive caller. Keep independent
         # entry points that also use that leaf out of the recursion check.
-        check_recursive_program(recursive.dup, callers, by_decl)
+        check_recursive_program(recursive.dup, callers, by_decl, roots: true)
         check_recursive_program(recursive, children, by_decl)
       end
       Clears.new(functions, analyses).check
@@ -66,7 +66,7 @@ module Kikyo
 
     # Ignoring an unfinished callee is sound only if there are no arena
     # lifetimes or borrowed C arrays to track, including in callers.
-    def self.check_recursive_program(queue, links, by_decl)
+    def self.check_recursive_program(queue, links, by_decl, roots: false)
       seen = {}.compare_by_identity
       until queue.empty?
         decl = queue.pop
@@ -75,7 +75,12 @@ module Kikyo
         seen[decl] = true
         queue.concat(links.fetch(decl, []))
         function = by_decl.fetch(decl)
-        unsupported = decl.fallible || decl.arena_boundary
+        # A C entry point may sequence calls on persistent fields. It
+        # creates no temporaries and passes no references between calls.
+        sequence = roots && !links.key?(decl) && decl.return_type == Types::VOID && function.body.all? do |stmt|
+          stmt.is_a?(IR::Perform) && stmt.call.is_a?(IR::Call) && stmt.call.args.empty? && stmt.call.receiver.is_a?(IR::FieldRef)
+        end
+        unsupported = (decl.fallible && !sequence) || decl.arena_boundary
         IR.walk(function.body) do |ir|
           unsupported ||= ir.is_a?(IR::CArrayField) && ir.view?
           unsupported ||= ir.is_a?(IR::CCall) && ir.function.outputs.any? { %i[view list].include?(it.kind) }

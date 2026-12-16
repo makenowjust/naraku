@@ -242,7 +242,7 @@ class BuiltinsTest < Minitest::Test
 
   def test_writable_handler_table
     project = Kikyo::Project.new(root: 'BuiltinsTest', prefix: 'demo', signatures: ['demo.rbs'])
-    project.bind_methods('BuiltinsTest::Device::handler', [Device.new.method(:read)])
+    project.infer_methods('BuiltinsTest::Device::handler', from: { 'BuiltinsTest::Device' => :reset }, call: :install, argument: 1)
     sig = <<~RBS
       module BuiltinsTest
         class Device
@@ -253,6 +253,7 @@ class BuiltinsTest < Minitest::Test
           @slots: slots
           def read: () -> u32
           def reader: () -> handler
+          def reset: () -> void
           def intern: (handler?, handler?) -> handler?
           def install: (usize, handler?) -> void
         end
@@ -263,6 +264,10 @@ class BuiltinsTest < Minitest::Test
         class Device
           def read = @value
           def reader = method(:read)
+          def reset
+            @slots = [nil] * 4
+            install(0, method(:read))
+          end
           def intern(h, other)
             h = @cache[h] ||= other
             h
@@ -295,6 +300,10 @@ class BuiltinsTest < Minitest::Test
       demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[1]);
       demo_device_handler_t cached = demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[0]);
       assert(demo_device_handler_equal(cached, handlers[1]) && cache.len == 3);
+      demo_device_reset(&ctx, &ctx.arenas[0], &a);
+      assert(a.slots->count == 1 && a.slots->indices[0] == 0 && a.slots->indices[1] == UINT8_MAX);
+      demo_device_install(&ctx, &ctx.arenas[0], &a, 1, handlers[1]);
+      assert(a.slots->count == 2 && a.slots->indices[1] == 1);
       demo_context_free(&ctx);
     C
   end
@@ -383,6 +392,29 @@ class BuiltinsTest < Minitest::Test
       def self.sample = total(2.step(10, 3), nil) + total(2, 0) + total(2...5, 1)
     RUBY
     run_c(translation, 'assert(demo_sample() == 30);')
+  end
+
+  def test_constructor_literals
+    translation = compile(<<~RUBY)
+      #: () -> Hash[u32, String]
+      def self.names = { 1 => "one", 2 => "two", 1 => "ONE" }
+
+      #: (u32? n) -> u32
+      def self.check(n)
+        case n
+        when 0 then 1
+        else 2
+        end
+      end
+    RUBY
+    run_c(translation, <<~C)
+      demo_context_t ctx = {0};
+      demo_u32_to_u8_array_map_t *names = demo_names(&ctx, &ctx.arenas[0]);
+      assert(names->len == 2 && names->entries[0].value->items[0] == 'O');
+      assert(names->entries[1].value->len == 3);
+      assert(demo_check(0) == 1 && demo_check(UINT64_MAX) == 2);
+      demo_context_free(&ctx);
+    C
   end
 
   def test_reset_collections

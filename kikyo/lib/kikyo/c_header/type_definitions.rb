@@ -51,6 +51,7 @@ module Kikyo
         end
         @functions.each do |function|
           function.locals.each { visit.call(it.type) }
+          IR.walk(function.body) { visit.call(it.type) if it.is_a?(IR::ArrayLiteral) }
           c_api_types(function).each { visit.call(it) }
         end
         @all_types = found
@@ -65,6 +66,10 @@ module Kikyo
         end
         classes = ordered_classes
         forward = forward_declarations(classes)
+        @functions.each do |function|
+          decl = function.decl
+          forward |= [decl.namespace] if decl.instance? && decl.uses_self && decl.namespace.fields.empty?
+        end
         # Composite types store instance pointers even when nested. Declare
         # those classes first and keep all_types' dependency order.
         with_instances, others = declared.partition do |type|
@@ -165,7 +170,10 @@ module Kikyo
                     else
                       [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]
                     end
-          fields << [:writable, "#{c_value(type.index_type)}*", ['Writable alias of indices for a flat table, or NULL.']] if type.handler_table?
+          if type.handler_table?
+            fields << [:writable, "#{c_value(type.index_type)}*", ['Writable alias of indices for a flat table, or NULL.']]
+            fields << [:capacity, Types::USIZE, ['Maximum number of runtime bindings, or zero for closed tables.']]
+          end
           struct(out, c_type(type), fields, type.elem)
         when Types::Bounded
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)

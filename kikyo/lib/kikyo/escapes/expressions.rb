@@ -90,6 +90,26 @@ module Kikyo
         part(nodes, key)
       end
 
+      def new_map(ir)
+        nodes = allocate(ir)
+        ir.pairs.each do |key, item|
+          store(nodes, :keys, value(key))
+          store(nodes, :values, value(item))
+        end
+        nodes
+      end
+
+      def c_array_field(ir)
+        base = value(ir.base)
+        nodes = [made(ir)]
+        allocate_all(ir, nodes, ir.type)
+        if ir.view?
+          nodes[0].view = "the field #{ir.field}"
+          part(nodes, :base).each { |slot| base.each { unify(slot, it) } }
+        end
+        nodes
+      end
+
       def expression(ir)
         case ir
         when IR::BoundedCall then bounded_call(ir)
@@ -125,16 +145,9 @@ module Kikyo
           ir.values.zip(ir.type.fields) { |field, name| store([node], name, value(field)) }
           [node]
         when IR::Call then call(ir, ir.callee, ir.receiver ? value(ir.receiver) : [@self].compact, ir.args)
-        when IR::NewArray, IR::NewMap then allocate(ir)
-        when IR::CArrayField
-          base = value(ir.base)
-          nodes = [made(ir)]
-          allocate_all(ir, nodes, ir.type)
-          if ir.view?
-            nodes[0].view = "the field #{ir.field}"
-            part(nodes, :base).each { |slot| base.each { unify(slot, it) } }
-          end
-          nodes
+        when IR::NewArray then allocate(ir)
+        when IR::NewMap then new_map(ir)
+        when IR::CArrayField then c_array_field(ir)
         when IR::CStruct then value(ir.object)
         when IR::FilledArray
           value(ir.size)

@@ -110,8 +110,8 @@ module Kikyo
         found.uniq
       end
 
-      # Only the index changes. The host supplies a closed set of bound
-      # receivers, including handlers that are overwritten later in reset.
+      # Host tables have a fixed list of receivers. Arena tables intern
+      # receivers on their first write, reserving the last index for holes.
       def indexed_write(out, type)
         elem = type.elem
         out.line("static inline void #{array_fn(type, :set)}(#{c_value(type)} a, size_t index, #{c_value(elem)} item) {")
@@ -123,7 +123,9 @@ module Kikyo
         out.line('      return;')
         out.line('    }')
         out.line('  }')
-        out.line('  abort();')
+        out.line("  if (a->count >= a->capacity || a->count >= #{type.index_type.max}) abort();")
+        out.line('  a->items[a->count] = item;')
+        out.line("  a->writable[index] = (#{c_value(type.index_type)})a->count++;")
         out.line('}')
       end
 

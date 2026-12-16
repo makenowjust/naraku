@@ -34,6 +34,7 @@ module Kikyo
           raise Error.at(file.path, node, '@kikyo cext requires a public translated method other than initialize')
         end
 
+        @method_sources[[ns.name, name]] = node unless project.method_sets.empty?
         ns.methods[name] = nil
         line = signature.line
         type_file = signature.type_file

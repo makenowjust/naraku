@@ -27,7 +27,9 @@ module Kikyo
           return @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0};") unless ir.capacity
 
           call_statement(Call.new(array_fn(type, :init_capacity), [text(ctx), arena_for(ir), Address.new(place), value(ir.capacity)]))
-        when IR::NewMap then @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
+        when IR::NewMap
+          @out.line("#{place} = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
+          map_entries(Address.new(place), ir)
         when IR::FilledArray
           args = [text(ctx), arena_for(ir), Address.new(place), value(ir.size), value(ir.value)]
           call_statement(Call.new(array_fn(type, :fill), args))

@@ -137,7 +137,9 @@ module Kikyo
       def type = Types::USIZE
       def range = 0..bits.type.width
     end
-    NewMap = Data.define(:type, :node)
+    NewMap = Data.define(:type, :node, :pairs) do
+      def initialize(type:, node:, pairs: []) = super
+    end
     MapHas = Builtin.define(:map, :key)
     # `map[key] ||= value`.
     ArrayCache = Data.define(:array, :index, :value, :node) do

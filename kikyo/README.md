@@ -105,9 +105,11 @@ Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
 disables cycle rejection for the entire project and adds no runtime guard.
-Each connected component of the call graph that contains recursion must
-be free of arena operations and borrowed C arrays. Independent entry
-points such as an initializer can still allocate.
+The cycle, its callees and its callers must be free of arena operations
+and borrowed C arrays. Independent entry points can allocate even if
+they share a leaf with a cycle. A void entry point called only from C
+may also sequence zero-argument calls on persistent fields, including
+calls to independent methods that allocate.
 
 With `only_signatures: true`, Kikyo visits the namespaces
 selected by RBS and translates only listed methods and constants. Unlisted
@@ -193,6 +195,21 @@ public signatures. The alias becomes available as `handler` in that
 namespace. An expression such as `device.method(:read)` or `method(:read)`
 in a position expecting that alias binds the receiver. Both `f.call(x)`
 and `f[x]` invoke it.
+
+To derive a set from typed call sites, list the source methods and the
+zero-based argument position passed to the registration method.
+
+```ruby
+project.infer_methods('Machine::handler', from: { 'Machine' => :reset },
+                      call: :install, argument: 1)
+```
+
+Kikyo scans the listed bodies in source order and accepts literal
+`method(:name)`, `@device.method(:name)`, typed array fields and their
+`method(:[]=)` writers. A nil argument contributes no variant. Supply
+additional bound methods via `extra:` and compact array offsets via
+`offsets: { ['Machine', :@rom] => 0x8000 }`. All calls of the given
+name in those bodies must have the selected positional argument.
 
 At runtime a tag selects the method and a pointer identifies the receiver.
 Two instances of one class share the same code. A single target needs no
@@ -793,6 +810,12 @@ registered handler at an in-range position in a writable table, or the
 process aborts. C callers must set `writable` to the flat `indices` buffer
 for writable tables and to `NULL` for read-only tables.
 
+A translated constructor can create an indexed method array using
+`[nil] * size`. The array interns receivers as assignments occur.
+One index denotes an unassigned slot, leaving 255 bindings for `u8`
+or 65,535 for `u16`. A read of an unassigned slot requires a fallback.
+For host tables with a fixed list of bindings, leave `capacity` zero.
+
 Bound methods can also be Hash keys. Equality uses the method tag and
 receiver identity. Array adapters in method sets use the identity of the
 bound storage, even when two arrays have equal contents. Optional method
@@ -937,7 +960,9 @@ endpoints and `i64` otherwise.
 ```
 
 A parameter typed `Enumerator::ArithmeticSequence` accepts a finite integer
-`step` expression with literal bounds. The C value carries `first`, `step`
+`step` expression with literal bounds. Literal integers and finite integer
+ranges in that position become singleton and unit-stride sequences.
+The C value carries `first`, `step`
 and `len`. Its `each` block receives an `i64`. A C caller must supply a
 nonzero stride and ensure the index, product and sum fit `int64_t`.
 A ternary testing `local.is_a?(Integer)` can select its branch at

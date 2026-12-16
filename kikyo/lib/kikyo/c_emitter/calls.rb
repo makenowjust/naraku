@@ -32,7 +32,13 @@ module Kikyo
           return Call.new(array_fn(ir.type, :new), [text(ctx), arena_for(ir)]) unless ir.capacity
 
           Call.new(array_fn(ir.type, :new_capacity), [text(ctx), arena_for(ir), value(ir.capacity)])
-        when IR::NewMap then Call.new(array_fn(ir.type, :new), [text(ctx), arena_for(ir)])
+        when IR::NewMap
+          create = Call.new(array_fn(ir.type, :new), [text(ctx), arena_for(ir)])
+          return create if ir.pairs.empty?
+
+          map = text(save_value('map', ir.type, create))
+          map_entries(map, ir)
+          map
         when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text(ctx), arena_for(ir), value(ir.size), value(ir.value)])
         when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text(ctx), arena_for(ir), value(ir.array)])
         when IR::Concat then Call.new(array_fn(ir.type, :concat), [text(ctx), arena_for(ir), value(ir.left), value(ir.right)])
@@ -48,6 +54,13 @@ module Kikyo
 
           Call.new(array_fn(ir.type, :from), [text(ctx), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
         else raise "unknown direct call #{ir.class}"
+        end
+      end
+
+      def map_entries(map, ir)
+        ir.pairs.each do |key, item|
+          k = text(save_value('key', key.type, value(key)))
+          call_statement(Call.new(array_fn(ir.type, :put), [text(ctx), arena_for(ir), map, k, value(item)]))
         end
       end
 

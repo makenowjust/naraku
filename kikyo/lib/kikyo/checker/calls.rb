@@ -21,13 +21,21 @@ module Kikyo
           raise error(node, '{}.compare_by_identity needs an identity hash type')
         end
 
-        IR::NewMap.new(expected, node)
+        IR::NewMap.new(type: expected, node:)
       end
 
       def collection_call(node, name, args, expected)
-        if name == :* && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one? && args.one? &&
-           (expected.is_a?(Types::Array) || expected.is_a?(Types::Bounded))
-          return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(node.receiver.elements.first, expected.elem), node)
+        if name == :* && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one? && args.one?
+          item = node.receiver.elements.first
+          if expected.is_a?(Types::Lookup) && expected.handler_table? && item.is_a?(Prism::NilNode)
+            return IR::NewArray.new(expected, value(args.first, Types::USIZE), node)
+          end
+          if expected.is_a?(Types::Array) || expected.is_a?(Types::Bounded)
+            return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(item, expected.elem), node)
+          end
+        end
+        if name == :map && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.all?(Prism::IntegerNode)
+          return map_array(value(node.receiver, Types::Array.new(Types::I64)), args, node, expected)
         end
         return sequence_literal(node, expected) if name == :step && expected.is_a?(Types::Sequence)
         return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
@@ -301,7 +309,7 @@ module Kikyo
           raise error(node, "Set.new needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Set)
           raise error(node, 'Set.new of the subset takes no arguments; add the members') unless args.empty?
 
-          return IR::NewMap.new(expected, node)
+          return IR::NewMap.new(type: expected, node:)
         end
         if node.name == :new && (record = @program.lookup(names, @method.owner, :records)).is_a?(Types::Record)
           raise error(node, "#{record} takes #{record.fields.size} values") unless args.size == record.fields.size
