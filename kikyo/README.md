@@ -206,6 +206,12 @@ zero. For a nonzero offset, bind the original array to compact storage
 starting at that index with `ObjectGraph#bind`. An index outside the
 stored window aborts, so route such addresses to other handlers.
 
+For a bound setter, use
+`Kikyo::Project::ArrayWriter.new(words.method(:[]=), element: :u32)`.
+The other methods must accept an unsigned index and the same element type
+and return `void`. Both `f[index, value]` and `f.call(index, value)` write
+to the original storage. A write outside its current length aborts.
+
 ### Expanding generated methods
 
 When all instances use the same generated methods, select a configuration

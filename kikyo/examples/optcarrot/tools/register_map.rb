@@ -9,24 +9,22 @@ class RegisterMap
     cpu = nes.cpu
     read = field == :fetch
     @name = read ? 'read_handler' : 'write_handler'
-    prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
-    direct = cpu.ram.method(:[]=)
-    unused = Optcarrot::CPU.method(:poke_nop)
-    targets = {}
-    cartridge = Kikyo::Project::ArrayReader.new(prg, element: :u8, offset: 0x8000)
-    read_ram = Kikyo::Project::ArrayReader.new(cpu.ram, element: :u32)
-    write_ram = cpu.method(:poke_ram)
-    @slots = cpu.instance_variable_get("@#{field}").map do |entry|
-      # Direct writes and mirrors use the same upstream RAM setter.
-      key = if entry.equal?(cpu.ram) then read_ram
-            elsif entry.equal?(prg) then cartridge
-            elsif entry == direct then write_ram
-            else entry
-            end
-      targets[key] ||= key
+    entries = cpu.instance_variable_get("@#{field}")
+    bindings = {}.compare_by_identity
+    if read
+      prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
+      bindings[prg] = Kikyo::Project::ArrayReader.new(prg, element: :u8, offset: 0x8000)
+      bindings[cpu.ram] = Kikyo::Project::ArrayReader.new(cpu.ram, element: :u32)
+      @fallback = cpu.method(:peek_nop)
+    else
+      direct = entries.fetch(0)
+      raise 'unexpected RAM setter' unless direct == cpu.ram.method(:[]=)
+
+      bindings[direct] = Kikyo::Project::ArrayWriter.new(direct, element: :u32)
+      @fallback = Optcarrot::CPU.method(:poke_nop)
     end
-    @handlers = targets.values
-    @fallback = targets.fetch(read ? cpu.method(:peek_nop) : unused)
+    @slots = entries.map { bindings.fetch(it, it) }
+    @handlers = slots.uniq(&:object_id)
     raise "invalid #{@name}" unless slots.size == 65_536 && handlers.size <= 256
   end
 end

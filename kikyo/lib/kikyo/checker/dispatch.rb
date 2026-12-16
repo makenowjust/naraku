@@ -44,14 +44,22 @@ module Kikyo
 
       def array_dispatch(instance, args, result, node)
         index = args.first
-        unless args.one? && index.type.is_a?(Types::Int) && !index.type.signed? &&
-               result.is_a?(Types::Int) && result.include?(instance.type.elem.range)
+        raise error(node, 'array dispatch requires an unsigned index') unless index&.type.is_a?(Types::Int) && !index.type.signed?
+
+        if instance.record.writer
+          unless args.size == 2 && args.last.type == instance.type.elem && result == Types::VOID
+            raise error(node, 'array writer requires an index, an element and a void return type')
+          end
+
+          return IR::Assign.new(IR::ElementTarget.new(instance, index, node), args.last, node)
+        end
+        unless args.one? && result.is_a?(Types::Int) && result.include?(instance.type.elem.range)
           raise error(node, 'array dispatch requires an unsigned index and a compatible integer result')
         end
 
         offset = instance.record.offset
         index = arith(:-, index, int_literal(offset, index.type, node), node) if offset.positive?
-        coerce(IR::Element.new(instance, index, :checked, node), result, node)
+        IR::Return.new(coerce(IR::Element.new(instance, index, :checked, node), result, node), node)
       end
 
       def dispatcher(union, name, count, node)
@@ -83,13 +91,13 @@ module Kikyo
         targets = methods.each
         arms = union.variants.map do |variant|
           instance = IR::Variant.new(receiver, variant, first.node)
-          call = if variant.is_a?(Types::ArrayTarget)
-                   array_dispatch(instance, args, first.return_type, node)
-                 else
-                   target = targets.next
-                   IR::Call.new(target, target.instance? ? instance : nil, args, first.node)
-                 end
-          statement = first.return_type == Types::VOID ? IR::Perform.new(call, first.node) : IR::Return.new(call, first.node)
+          statement = if variant.is_a?(Types::ArrayTarget)
+                        array_dispatch(instance, args, first.return_type, node)
+                      else
+                        target = targets.next
+                        call = IR::Call.new(target, target.instance? ? instance : nil, args, first.node)
+                        first.return_type == Types::VOID ? IR::Perform.new(call, first.node) : IR::Return.new(call, first.node)
+                      end
           [[tag_of(union, variant, first.node)], [statement]]
         end
         body = arms.one? ? arms.first.last : [IR::Case.new(IR::Tag.new(receiver, first.node), arms, [], first.node)]

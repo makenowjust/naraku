@@ -100,7 +100,7 @@ class NativeState
     when 'fetch', 'store'
       map = @maps.fetch(key.to_sym)
       map.handlers.each_with_index do |handler, i|
-        next if handler.is_a?(Kikyo::Project::ArrayReader) || handler.receiver.is_a?(Module)
+        next if handler.is_a?(Kikyo::Project::ArrayBinding) || handler.receiver.is_a?(Module)
 
         device(handler.receiver, "#{name}_device_#{i}")
       end

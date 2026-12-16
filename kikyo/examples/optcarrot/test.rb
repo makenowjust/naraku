@@ -210,6 +210,8 @@ class OptcarrotTest < Minitest::Test
       targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
     end
     memory = (0...2048).map { cpu.fetch(it) } + (32_768...65_536).map { cpu.fetch(it) }
+    2048.times { |i| cpu.store(i, (i * 31) & 255) }
+    memory.concat(Array.new(8192) { cpu.fetch(it) })
     assert_equal memory.pack('C*'), CoreProbe.open(ROM, &:memory)
     tags = CoreProbe.open(ROM, &:bus_tags)
     native = Optcarrot::CPU.allocate
@@ -218,9 +220,10 @@ class OptcarrotTest < Minitest::Test
       variants = {}
       handlers = map.handlers.to_h do |handler|
         receiver = handler.receiver
-        if handler.is_a?(Kikyo::Project::ArrayReader)
+        if handler.is_a?(Kikyo::Project::ArrayBinding)
           tag = variants[handler.target] ||= variants.size + 1
-          next [tag, ->(addr) { observed = [receiver, [addr]] }]
+          target = handler.target.writer ? receiver.method(:[]=) : receiver
+          next [tag, ->(*args) { observed = [target, args] }]
         end
         key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
         tag = variants[key] ||= variants.size + 1
@@ -231,8 +234,6 @@ class OptcarrotTest < Minitest::Test
       native.instance_variable_set("@#{field}", table)
     end
 
-    ram_write = cpu.method(:poke_ram)
-    direct_write = cpu.ram.method(:[]=)
     unused = Optcarrot::CPU.method(:poke_nop)
     mismatch = 0x10000.times.find do |addr|
       observed = nil
@@ -241,7 +242,7 @@ class OptcarrotTest < Minitest::Test
 
       observed = nil
       native.store(addr, 42)
-      write = writes[addr] == direct_write ? ram_write : writes[addr]
+      write = writes[addr]
       expected = write == unused ? nil : [write, [addr, 42]]
       observed != expected
     end

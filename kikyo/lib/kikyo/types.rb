@@ -210,8 +210,8 @@ module Kikyo
       def short_name = klass.names.last
     end
 
-    ArrayTarget = Data.define(:array, :offset) do
-      def short_name = "array_#{array.elem.name}_at_#{offset}"
+    ArrayTarget = Data.define(:array, :offset, :writer) do
+      def short_name = writer ? "array_#{array.elem.name}_set_at" : "array_#{array.elem.name}_at_#{offset}"
       def key = self
     end
 

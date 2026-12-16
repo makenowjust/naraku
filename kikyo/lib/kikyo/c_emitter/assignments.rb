@@ -130,7 +130,11 @@ module Kikyo
         when IR::LocalTarget then target.local.c_name
         when IR::FieldTarget then "self->#{target.field.name}"
         when IR::InstanceFieldTarget then "#{deref(value(target.instance))}#{target.field.name}"
-        when IR::ElementTarget then "#{deref(value(target.array))}items[#{value(target.index).flat}]"
+        when IR::ElementTarget
+          array = deref(value(target.array))
+          index = value(target.index).flat
+          index = checked_index(array, index) if target.array.is_a?(IR::Variant) && target.array.record.is_a?(Types::ArrayTarget)
+          "#{array}items[#{index}]"
         when IR::MemberTarget then "#{operand(value(target.base), PRIMARY)}.#{target.field}"
         end
       end

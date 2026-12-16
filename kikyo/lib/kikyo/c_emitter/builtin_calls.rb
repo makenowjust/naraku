@@ -93,10 +93,13 @@ module Kikyo
 
         array = deref(value(ir.array))
         index = element_index(ir, array).flat
-        # Dispatch indices are pure expressions over the address parameter.
-        return text("((uint64_t)(#{index}) < #{array}len ? #{array}items[#{index}] : (abort(), 0))") if ir.which == :checked
-
+        index = checked_index(array, index) if ir.which == :checked
         text("#{array}items[#{index}]")
+      end
+
+      # Dispatch indices are pure expressions over the address parameter.
+      def checked_index(array, index)
+        "(uint64_t)(#{index}) < #{array}len ? (#{index}) : (abort(), 0)"
       end
 
       # `array` is the start of the members of the array.

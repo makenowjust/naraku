@@ -36,16 +36,30 @@ module Kikyo
 
     # An Array used alongside Methods via receiver[index]. A host may
     # store only a contiguous window of the original Ruby array.
-    class ArrayReader
+    class ArrayBinding
       attr_reader :receiver, :target
 
+      def initialize(receiver, element, offset, writer:)
+        @receiver = receiver
+        @target = Types::ArrayTarget.new(Types::Array.new(Types::INTS.fetch(element)), offset, writer)
+      end
+    end
+
+    class ArrayWriter < ArrayBinding
+      def initialize(method, element:)
+        raise ArgumentError, 'expected a bound Array#[]=' unless method.is_a?(Method) && method.owner == Array && method.name == :[]=
+        raise ArgumentError, 'cannot write to a frozen array' if method.receiver.frozen?
+
+        super(method.receiver, element, 0, writer: true)
+      end
+    end
+
+    class ArrayReader < ArrayBinding
       def initialize(receiver, element:, offset: 0)
         raise ArgumentError, 'expected an array' unless receiver.is_a?(Array)
         raise ArgumentError, 'invalid array offset' unless offset.is_a?(Integer) && offset.between?(0, receiver.size)
 
-        type = Types::Array.new(Types::INTS.fetch(element))
-        @receiver = receiver
-        @target = Types::ArrayTarget.new(type, offset)
+        super(receiver, element, offset, writer: false)
       end
     end
 
@@ -55,7 +69,7 @@ module Kikyo
       raise ArgumentError, "duplicate method set #{name}" if method_sets.key?(name)
       raise ArgumentError, "empty method set #{name}" if methods.empty?
 
-      method_sets[name] = methods.map { it.is_a?(ArrayReader) ? it.target : Types::MethodTarget.key(it) }.uniq
+      method_sets[name] = methods.map { it.is_a?(ArrayBinding) ? it.target : Types::MethodTarget.key(it) }.uniq
     end
 
     def expand_eval(owner, from:, arguments: {}, constants: {}, calls: [])

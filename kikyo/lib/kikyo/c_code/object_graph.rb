@@ -105,7 +105,7 @@ module Kikyo
       end
 
       def bound_method(value, type)
-        key = value.is_a?(Project::ArrayReader) ? value.target : Types::MethodTarget.key(value)
+        key = value.is_a?(Project::ArrayBinding) ? value.target : Types::MethodTarget.key(value)
         variant = type.variants.find { it.key == key } or raise ArgumentError, "unknown method target #{key}"
         receiver = if variant.is_a?(Types::ArrayTarget)
                      if variant.offset.positive? && !@references.key?(value.receiver)

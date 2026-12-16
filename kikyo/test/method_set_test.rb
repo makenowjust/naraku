@@ -70,6 +70,14 @@ class MethodSetTest < Minitest::Test
     assert_includes error.message, 'only supports []'
   end
 
+  def test_array_writer
+    writer = Kikyo::Project::ArrayWriter.new([0].method(:[]=), element: :u32)
+    assert_raises(ArgumentError) { Kikyo::Project::ArrayWriter.new([].method(:[]), element: :u32) }
+    assert_raises(ArgumentError) { Kikyo::Project::ArrayWriter.new([].freeze.method(:[]=), element: :u32) }
+    error = assert_raises(Kikyo::Error) { compile(readers: [writer]) }
+    assert_includes error.message, 'array writer requires'
+  end
+
   def test_incompatible_methods
     error = assert_raises(Kikyo::Error) { compile(result: 'u64') }
     assert_includes error.message, 'incompatible signatures'
