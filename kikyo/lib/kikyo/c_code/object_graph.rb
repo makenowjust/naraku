@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../c_code'
+require_relative 'index_bits'
 
 module Kikyo
   module CCode
@@ -149,8 +150,12 @@ module Kikyo
         fields << "#{c_value(type)} #{name}[#{values.size}];"
         if type.is_a?(Types::Int) || type == Types::BOOL
           literals = values.map { scalar(it, type) }
-          definitions << "static const #{c_value(type)} initial_#{name}[] = {#{literals.join(',')}};"
-          setup << "memcpy(state->#{name}, initial_#{name}, sizeof(state->#{name}));"
+          if values.size >= 64 && (expression = IndexBits.expression(values))
+            setup << "for (size_t i = 0; i < #{values.size}; i++) state->#{name}[i] = #{expression};"
+          else
+            definitions << "static const #{c_value(type)} initial_#{name}[] = {#{literals.join(',')}};"
+            setup << "memcpy(state->#{name}, initial_#{name}, sizeof(state->#{name}));"
+          end
         else
           values.each_with_index { |v, i| setup << "state->#{name}[#{i}] = #{store(v, type)};" }
         end

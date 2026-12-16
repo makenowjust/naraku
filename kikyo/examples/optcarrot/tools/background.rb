@@ -51,14 +51,19 @@ class Background
   end
 
   def declarations
-    rows = @reverse.map { |layout| layout.flat_map(&:first).map { |row| "{#{row.join(',')}}" }.join(',') }
+    rows = @reverse.map do |layout|
+      layout.flat_map(&:first).transpose.map do |column|
+        Kikyo::CCode::IndexBits.expression(column) or raise 'unexpected name update layout'
+      end
+    end
+    index, fixed = rows.transpose.map { |a, b| a == b ? a : "vertical ? (#{b}) : (#{a})" }
     targets = @reverse.map { |layout| layout.filter_map(&:last).flatten.join(',') }
     offsets = @reverse.map { |layout| layout.each_index.select { layout[it].last }.join(',') }
     <<~C
-      static oc_ppu_name_update_t name_targets[2][65536] = {{#{rows.join('},{')}}};
       static const uint16_t attr_offsets[2][128] = {{#{offsets.join('},{')}}};
       static const uint16_t attr_targets[2][1024] = {{#{targets.join('},{')}}};
       typedef struct {
+        oc_ppu_name_update_t name_targets[65536];
         oc_ppu_attribute_t *targets[1024];
         oc_ppu_attribute_array_t attr_lists[128];
         oc_ppu_name_update_array_t name_lists[2048];
@@ -67,9 +72,12 @@ class Background
       } background_t;
 
       static void init_background(oc_ppu_t *ppu, background_t *bg, bool vertical) {
+        for (unsigned i = 0; i < 65536; i++) {
+          bg->name_targets[i] = (oc_ppu_name_update_t){#{index}, #{fixed}};
+        }
         for (int i = 0; i < 1024; i++) bg->targets[i] = ppu->attr_lut->items[attr_targets[vertical][i]];
         for (int i = 0; i < 2048; i++) {
-          bg->name_lists[i] = (oc_ppu_name_update_array_t){&name_targets[vertical][32*i], 32, 32};
+          bg->name_lists[i] = (oc_ppu_name_update_array_t){&bg->name_targets[32*i], 32, 32};
           bg->updates[i].names = &bg->name_lists[i];
         }
         for (int i = 0; i < 128; i++) {

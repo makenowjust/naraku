@@ -760,6 +760,11 @@ reads static tables from the corresponding loaded Ruby constants. For arrays
 of bound methods, register each instance receiver with `bind` before `store`.
 The method tag selects the implementation and each entry keeps its own receiver.
 
+For integer arrays of at least 64 entries with a power-of-two length,
+`ObjectGraph` checks whether individual index bits toggle individual result
+bits. When every entry matches, it emits an initialization loop with shifts,
+masks and XOR. Other arrays retain their literal initializers.
+
 Use `bounded` for writable storage supplied by the C caller.
 Initialize `items` and `cap` with a writable buffer and its element capacity, set
 `len` to the number of initialized entries and `invalid` to false. Push and concat

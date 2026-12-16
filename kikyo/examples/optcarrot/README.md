@@ -169,8 +169,11 @@ and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
 [Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
-both NROM mirroring modes at build time. It serializes the reset values
-and reverse indexes into C tables. Kikyo's `ObjectGraph` serializes
+both NROM mirroring modes at build time. Kikyo checks every name update
+against a bit mapping derived from the upstream rows. Reset expands the
+selected mapping into 65,536 pairs per machine. An unrecognized reverse
+index layout fails the build. Attribute updates still use static tables.
+Kikyo's `ObjectGraph` serializes
 shared arrays and reference tuples. The `update_table` hash uses
 `%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
 aliased pages share updates even after writes. Each machine owns 65,536
@@ -178,6 +181,12 @@ mutable name entries and 1,024 attribute rows. An array annotated with
 `%a{kikyo:indexed u16}` maps 32,768 lookups to those rows. Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
+
+On arm64, replacing the two shared name update tables and compacting
+integer initializers reduced `core.c` from 8,508,126 to 6,661,237 bytes
+and the standalone executable from 3,487,864 to 2,777,560 bytes.
+The per-machine cost of the reverse index is 256 KiB. Total storage
+reported by `oc_state_size()` rose from 616,688 to 878,832 bytes.
 
 In a separate comparison with the previous live-bank lookup implementation
 (`fd1bebf4e`), the standalone median rose from 2,751 to 2,783 FPS across
