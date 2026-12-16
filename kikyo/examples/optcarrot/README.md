@@ -69,7 +69,16 @@ original driver.
 [tools/device_loops.rb](tools/device_loops.rb) uses the pinned upstream CPU and
 PPU code builders at build time. Prism reads their opcode and clock loops and
 the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
-C switches for all 256 opcodes and the PPU clock handlers. The clock state
+C switches for all 256 opcodes and the PPU clock handlers.
+
+[tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
+synchronizes registers around calls to the Ruby CPU. The branch instructions,
+register stores, rotates and immediate addressing use the original Ruby bodies.
+[replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, zero-page
+access, relative offsets and comparisons. Mapped arrays can be read directly.
+Method-based memory mappings still go through Ruby.
+
+The clock state
 machine replaces the need to suspend a Fiber.
 Sprite evaluation uses native registers during
 the PPU clock loop. [replacements/sprites.rb](replacements/sprites.rb) adapts

@@ -37,6 +37,67 @@ module Optcarrot
     @device: Host::value_t
     @clk: u32
     @clk_frame: u32
+    @clk_target: u32
+    @_pc: u32
+    @_a: u32
+    @_x: u32
+    @_y: u32
+    @_p_nz: u32
+    @_p_c: u32
+    @_p_v: u32
+    @opcode: u32
+    @addr: u32
+    @data: u32
+    @ppu_sync: bool
+    @ram: Host::value_t
+    @fetch_map: Host::value_t
+    CLK_1: u32
+    CLK_2: u32
+    CLK_3: u32
+    CLK_4: u32
+    CLK_5: u32
+    CLK_6: u32
+    CLK_7: u32
+    CLK_8: u32
+
+    def load_registers: () -> void
+    def save_registers: () -> void
+    %a{kikyo:local diff u32}
+    def compare: (u32 register) -> void
+    %a{kikyo:replace}
+    def fetch: (u32 addr) -> u32
+    %a{kikyo:replace}
+    def zpg: (bool read, bool write) -> void
+    %a{kikyo:replace}
+    def zpg_reg: (u32 indexed, bool read, bool write) -> void
+    %a{kikyo:replace}
+    def store_zpg: () -> void
+    %a{kikyo:replace}
+    %a{kikyo:local tmp u32}
+    %a{kikyo:local delta u32}
+    def branch: (bool cond) -> void
+    %a{kikyo:replace}
+    def _cmp: () -> void
+    %a{kikyo:replace}
+    def _cpx: () -> void
+    %a{kikyo:replace}
+    def _cpy: () -> void
+    def imm: (bool, bool) -> void
+    def zpg_x: (bool, bool) -> void
+    def zpg_y: (bool, bool) -> void
+    def _sta: () -> void
+    def _stx: () -> void
+    def _sty: () -> void
+    def _bne: () -> void
+    def _beq: () -> void
+    def _bmi: () -> void
+    def _bpl: () -> void
+    def _bcs: () -> void
+    def _bcc: () -> void
+    def _bvs: () -> void
+    def _bvc: () -> void
+    def _rol: () -> void
+    def _ror: () -> void
 
     %a{kikyo:cext}
     def peek_nop: (u32 addr) -> u32

@@ -14,7 +14,8 @@ class OptcarrotTest < Minitest::Test
     nes.step
     registers = %w[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
                    @bg_enabled @sp_enabled @sp_active @scroll_addr_0_4 @scroll_addr_5_14 @name_io_addr @io_addr @io_pattern @bg_pattern]
-    [registers.map { nes.ppu.instance_variable_get(it) }, nes.ppu.instance_variable_get(:@sp_buffer).dup,
+    cpu = %w[@_pc @_a @_x @_y @_p_nz @_p_c @_p_v @_sp @_p_i @_p_d @opcode @addr @data @clk_target @clk_nmi @clk_irq]
+    [cpu.map { nes.cpu.instance_variable_get(it) }, registers.map { nes.ppu.instance_variable_get(it) }, nes.ppu.instance_variable_get(:@sp_buffer).dup,
      nes.ppu.instance_variable_get(:@bg_pixels).dup, Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('S<*')),
      Digest::SHA256.hexdigest(nes.apu.output.pack('s<*')), nes.cpu.current_clock, nes.cpu.ram.pack('C*')]
   end

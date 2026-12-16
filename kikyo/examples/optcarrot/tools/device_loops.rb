@@ -46,6 +46,9 @@ class DeviceLoops
         class CPU
           def run
             device = @device
+            @fetch_map = Host.fetch_map(device)
+            @ram = Host.ram(device)
+            @ppu_sync = Host.ppu_sync(device)
       #{indent(translate(Optcarrot::CPU), 6)}
           end
         end
@@ -89,6 +92,11 @@ class DeviceLoops
       raise 'unexpected PPU preamble' unless body.take(2).map(&:name) == %i[@name_io_addr @bg_pattern_lut_fetched]
 
       body = body.drop(2)
+    end
+    if klass == Optcarrot::CPU
+      raise 'unexpected CPU preamble' unless body.first.name == :do_clock
+
+      return "Host.do_clock(device)\nload_registers\n#{body.drop(1).map { emit(it) }.join("\n")}"
     end
     body.map { emit(it) }.join("\n")
   end
@@ -149,6 +157,7 @@ class DeviceLoops
   # The CPU is paused during each PPU run. Only the clock handlers change
   # these registers. Publish updates for Ruby callbacks that observe the clock.
   def read(name)
+    return "@#{name}" if @klass == Optcarrot::CPU && name != 'ppu'
     return "@#{name}" if REGISTERS.include?(name) || INPUTS.include?(name)
     return name if %w[hclk hclk_target any_show opcode].include?(name)
 
@@ -156,6 +165,7 @@ class DeviceLoops
   end
 
   def assign(name, expression)
+    return "@#{name} = #{expression}" if @klass == Optcarrot::CPU
     return "@#{name} = #{expression}" if REGISTERS.include?(name) || name == 'sp_phase'
     return "@sp_visible = #{expression}\nHost.set_sp_visible(device, @sp_visible)" if name == 'sp_visible'
     return "@scanline = #{expression}\nHost.set_scanline(device, @scanline)" if name == 'scanline'
@@ -179,14 +189,15 @@ class DeviceLoops
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
-    return "#{name}(#{args.join(', ')})" if @klass == Optcarrot::PPU && PPU_CALLS.include?(name.to_s)
+    methods = @klass == Optcarrot::PPU ? PPU_CALLS : CPUSupport::METHODS
+    return "#{name}(#{args.join(', ')})" if methods.include?(name.to_s)
     return "@hclk = hclk\nrender_pixel" if name == :render_pixel
 
     if node.receiver
       receiver = emit(node.receiver)
       case name
       when :[] then return "Host.byte(#{receiver}, #{args.fetch(0)})"
-      when :sync then return "Host.sync(#{receiver}, #{args.fetch(0)})"
+      when :sync then return "save_registers\nHost.sync(#{receiver}, #{args.fetch(0)})\nload_registers"
       when :next_frame_clock= then return "Host.next_frame_clock(#{receiver}, #{args.fetch(0)})"
       when :! then return "!#{receiver}"
       when :/
@@ -202,6 +213,8 @@ class DeviceLoops
     result = %i[fetch open_sprite].include?(name) ? :u32 : :void
     @host.call(name, params, result)
     code = "Host.#{name}(#{['device', *args].join(', ')})"
+    return "save_registers\n#{code}\nload_registers" if @klass == Optcarrot::CPU
+
     # vblank_0 and vblank_1 move the clock. boot and vblank_2 return immediately.
     case name.to_s
     when 'boot', 'vblank_2' then code = "#{save_registers}\n#{code}" if @klass == Optcarrot::PPU
