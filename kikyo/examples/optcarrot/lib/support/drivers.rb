@@ -25,7 +25,7 @@ module Optcarrot
   class Video
     # @rbs @port: Drivers::Port
 
-    #: (Buffer _pixels) -> Drivers::Fps?
+    #: (BoundedArray[i32] _pixels) -> Drivers::Fps?
     def tick(_pixels) = Drivers.video(@port)
   end
 
@@ -39,7 +39,7 @@ module Optcarrot
   class Audio
     # @rbs @port: Drivers::Port
 
-    #: (Buffer _samples) -> void
+    #: (BoundedArray[i32] _samples) -> void
     def tick(_samples) = Drivers.audio(@port)
   end
 end

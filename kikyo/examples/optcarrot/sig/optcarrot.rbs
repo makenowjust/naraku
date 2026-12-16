@@ -232,7 +232,7 @@ module Optcarrot
     @palette_ram: Array[u32]
     @palette: Array[i32]
     @output_color: Array[i32]
-    attr_reader output_pixels: Buffer
+    attr_reader output_pixels: BoundedArray[i32]
     @cpu: CPU
     RP2C02_CC: u32
     RP2C02_HACTIVE: u32
@@ -345,7 +345,7 @@ module Optcarrot
     @bg_pixels: Array[u8]
     %a{kikyo:static}
     SP_PIXEL_POSITIONS: Array[Array[u8]]
-    @sp_map: SpriteMap
+    @sp_map: BoundedArray[Sprite?]
     @sp_map_buffer: Array[Sprite]
     @hclk: u32
     %a{kikyo:fields address tiles shift}
@@ -407,8 +407,8 @@ module Optcarrot
   end
 
   class APU
-    @buffer: Buffer
-    attr_reader output: Buffer
+    @buffer: BoundedArray[i32]
+    attr_reader output: BoundedArray[i32]
     @oscillator_clocks: Array[u32]
     %a{kikyo:static}
     OSCILLATOR_CLOCKS: Array[Array[u32]]

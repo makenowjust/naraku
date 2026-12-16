@@ -20,8 +20,8 @@ oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
 }
 
 bool oc_frame_valid(const oc_nes_t* nes) {
-  const oc_buffer_t* video = nes->ppu->output_pixels;
-  const oc_buffer_t* audio = nes->apu->output;
-  return !video->invalid && !audio->invalid && !nes->apu->buffer->invalid && video->count == 256 * 240 &&
-         audio->count == 735;
+  const oc_i32_bounded_array_t* video = nes->ppu->output_pixels;
+  const oc_i32_bounded_array_t* audio = nes->apu->output;
+  return !nes->ppu->sp_map->invalid && !video->invalid && !audio->invalid && !nes->apu->buffer->invalid &&
+         video->len == 256 * 240 && audio->len == 735;
 }

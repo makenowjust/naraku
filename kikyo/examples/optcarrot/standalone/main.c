@@ -13,12 +13,12 @@ static double now(void) {
 }
 
 static bool trace_frame(oc_nes_t* nes) {
-  oc_buffer_t *video = nes->ppu->output_pixels, *audio = nes->apu->output;
+  oc_i32_bounded_array_t *video = nes->ppu->output_pixels, *audio = nes->apu->output;
   oc_cpu_t* cpu = nes->cpu;
   uint64_t clocks[] = {cpu->clk, cpu->clk_total, cpu->clk_frame, cpu->_pc};
   return fwrite(clocks, sizeof clocks, 1, stdout) == 1 &&
-         fwrite(video->items->items, sizeof(int32_t), video->count, stdout) == video->count &&
-         fwrite(audio->items->items, sizeof(int32_t), audio->count, stdout) == audio->count &&
+         fwrite(video->items, sizeof(int32_t), video->len, stdout) == video->len &&
+         fwrite(audio->items, sizeof(int32_t), audio->len, stdout) == audio->len &&
          fwrite(cpu->ram->items, sizeof(uint32_t), cpu->ram->len, stdout) == cpu->ram->len;
 }
 
@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
     fprintf(stderr, "Expected a complete NTSC iNES NROM image without trainer or battery\n");
     return 1;
   }
-  oc_buffer_t* video = nes->ppu->output_pixels;
+  oc_i32_bounded_array_t* video = nes->ppu->output_pixels;
   double start = 0;
   for (int i = 0; i < frames; i++) {
     oc_nes_step(nes);
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
   }
   double fps = 9 / (now() - start);
   uint16_t sum = 0;
-  for (size_t i = 0; i < video->count; i++) sum += (uint8_t)video->items->items[i];
+  for (size_t i = 0; i < video->len; i++) sum += (uint8_t)video->items[i];
   free(state);
   printf("fps: %.2f\nchecksum: %u\n", fps, (unsigned)sum);
   return 0;

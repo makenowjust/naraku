@@ -121,7 +121,7 @@ class NativeState
       return device(@pads, name) unless value.is_a?(Array)
 
       array('pad', value.each_with_index.map { |pad, i| device(pad, "#{name}_#{i}") })
-    when 'sp_map' then member('oc_ppu_sprite_map_t', ".slots = #{array('ppu_sprite_optional', value.size)}")
+    when 'sp_map' then bounded_array('ppu_sprite_optional', 'oc_ppu_sprite_t*', value.size)
     when 'sp_map_buffer' then array('ppu_sprite', Array.new(value.size) { member('oc_ppu_sprite_t') })
     when 'nmt_ref' then @banks
     when 'name_lut', 'attr_lut', 'lut_update' then nil # Wired by init_background.
@@ -129,7 +129,7 @@ class NativeState
       return value if value.is_a?(Integer)
 
       capacity = key == 'output_pixels' ? 256 * 240 : 44_100 / 60
-      member('oc_buffer_t', ".items = #{array('i32', capacity)}")
+      bounded_array('i32', 'int32_t', capacity)
     when 'palette', 'output_color' then array('i32', value)
     when 'bg_pixels' then array('u8', value)
     else
@@ -141,12 +141,17 @@ class NativeState
     end
   end
 
+  def bounded_array(type, elem, capacity)
+    name = "items_#{@fields.size}"
+    @fields << "#{elem} #{name}[#{capacity}];"
+    member("oc_#{type}_bounded_array_t", ".items = state->#{name}, .cap = #{capacity}")
+  end
+
   def array(type, values)
     element = case type
               when 'u32' then 'uint32_t'
               when 'i32' then 'int32_t'
               when 'u8' then 'uint8_t'
-              when 'ppu_sprite_optional' then 'oc_ppu_sprite_t*'
               else "oc_#{type}_t*"
               end
     size = values.is_a?(Integer) ? values : values.size

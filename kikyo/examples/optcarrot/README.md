@@ -113,17 +113,23 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.79 |
-| CRuby extension | 2825.75 |
-| Standalone | 2837.33 |
+| Upstream Ruby | 48.65 |
+| CRuby extension | 2923.98 |
+| Standalone | 2856.24 |
 
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
-sources to Kikyo with `only_signatures`. The handwritten support types
-are [a bounded buffer](lib/support/buffer.rb) for pixels and samples,
-[sprite records and a sparse sprite map](lib/support/ports.rb), [bank and cache adapters](lib/support/background.rb) and
-[driver bindings](lib/support/drivers.rb).
+sources to Kikyo with `only_signatures`. Pixels and audio samples use
+`BoundedArray[i32]`. The sparse sprite map uses `BoundedArray[Sprite?]`
+so cleared slots read as `nil`. Each machine supplies its own storage and
+checks the arrays for overflow after each frame. Handwritten support covers
+[mutable sprite records](lib/support/ports.rb), [bank and cache adapters](lib/support/background.rb) and
+[driver bindings](lib/support/drivers.rb). The sprite map and its preallocated
+buffer share mutable triples, so writes through a local must update the same
+record. The background adapters preserve nametable aliases and resolve compact
+indices into shared cache entries. The driver bindings connect the upstream
+tick methods to the host and its FPS history.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step controls device order, frame

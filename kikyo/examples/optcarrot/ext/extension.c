@@ -63,10 +63,10 @@ static VALUE pc(VALUE self) {
   return UINT2NUM(machine_ptr(self)->cpu->_pc);
 }
 
-static VALUE output(oc_buffer_t* buffer, VALUE palette) {
-  VALUE result = rb_ary_new_capa(buffer->count);
-  for (size_t i = 0; i < buffer->count; ++i) {
-    int32_t n = buffer->items->items[i];
+static VALUE output(oc_i32_bounded_array_t* buffer, VALUE palette) {
+  VALUE result = rb_ary_new_capa(buffer->len);
+  for (size_t i = 0; i < buffer->len; ++i) {
+    int32_t n = buffer->items[i];
     rb_ary_push(result, NIL_P(palette) ? INT2NUM(n) : rb_ary_entry(palette, n));
   }
   return rb_obj_freeze(result);

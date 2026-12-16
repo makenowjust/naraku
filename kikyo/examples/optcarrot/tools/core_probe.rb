@@ -166,9 +166,10 @@ class CoreProbe
             fwrite(out, sizeof out, 1, stdout);
             for (int i = 0; i < 2048; i++) putchar(cpu->ram->items[i]);
             for (int i = 0; i < 256; i++) putchar(nes->ppu->sp_ram->items[i]);
-            oc_buffer_t *buffer = nes->apu->buffer;
-            fwrite(&buffer->count, sizeof buffer->count, 1, stdout);
-            fwrite(buffer->items->items, sizeof(int32_t), buffer->count, stdout);
+            oc_i32_bounded_array_t *buffer = nes->apu->buffer;
+            uint32_t count = (uint32_t)buffer->len;
+            fwrite(&count, sizeof count, 1, stdout);
+            fwrite(buffer->items, sizeof(int32_t), buffer->len, stdout);
           }
           fflush(stdout);
         }
