@@ -12,13 +12,8 @@ module Optcarrot
 
       return peek_2004(addr) if port == 4
 
-      if port == 7
-        update(RP2C02_CC)
-        index = vram_address & 0x3fff
-        @io_latch = (index & 0x3f00) == 0x3f00 ? Host.byte(Host.palette_ram(@device), index & 31) & @coloring : @io_buffer
-        bank = Host.at(Host.nmt_ref(@device), (index >> 10) & 3)
-        @io_buffer = index >= 0x2000 ? Host.byte(bank, index & 1023) : Host.byte(Host.chr_mem(@device), index)
-      end
+      return peek_2007(addr) if port == 7
+
       peek_2xxx(addr)
     end
 
@@ -50,13 +45,14 @@ module Optcarrot
     def publish_oam
       buffer = Host.sp_ram(@device)
       256.times { |i| Host.store_byte(buffer, i, @sp_ram[i]) }
+      @oam_dirty = false
     end
 
     #: (u32 index, u32 data) -> void
     def set_color(index, data)
       color = (data & @coloring) | @emphasis
-      Host.store_byte(Host.palette_ram(@device), index, data)
-      Host.put(Host.output_color(@device), index, Host.at(Host.colors(@device), color))
+      @palette_ram[index] = data
+      @output_color[index] = @palette[color]
     end
 
     #: () -> u32
@@ -74,9 +70,11 @@ module Optcarrot
         set_color(addr & 31, data)
         set_color((addr & 31) ^ 16, data) if (addr & 3).zero?
       elsif addr >= 0x2000
-        bank = Host.at(Host.nmt_ref(@device), (addr >> 10) & 3)
-        Host.store_byte(bank, addr & 1023, data)
+        bank = (addr >> 10) & 3
+        @nmt_ref[bank][addr & 1023] = data
+        Host.store_byte(Host.at(Host.nmt_ref(@device), bank), addr & 1023, data)
       elsif Host.chr_mem_writable(@device)
+        @chr_mem[addr] = data
         Host.store_byte(Host.chr_mem(@device), addr, data)
       end
     end

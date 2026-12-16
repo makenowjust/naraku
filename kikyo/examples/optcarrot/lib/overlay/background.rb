@@ -3,23 +3,17 @@
 # Adapted from Optcarrot::PPU (see ../../LICENSE.md).
 module Optcarrot
   class PPU
-    def sync(elapsed)
-      return unless @hclk_target < elapsed
-
-      @hclk_target = (elapsed / RP2C02_CC) - @vclk
+    def run
+      if @frame_end
+        Host.set_hclk_target(@device, @hclk_target)
+        Host.draw(@device)
+        return
+      end
       save_ports
       @cpu.save_registers
       Host.draw(@device)
       @cpu.load_registers
       restore_ports
-    end
-
-    def update_output_color
-      i = 0
-      while i < 32
-        set_color(i, Host.byte(Host.palette_ram(@device), i))
-        i += 1
-      end
     end
 
     def update_scroll_address_line
@@ -35,15 +29,10 @@ module Optcarrot
       Host.update_address_line(@device)
     end
 
-    def make_sure_invariants
-      @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
-      @bg_pattern_lut_fetched = TILE_LUT[palette_bits]
-    end
-
     def fetch_name
       return unless @any_show
 
-      tile = @nmt[(@scroll_addr_0_4 + @scroll_addr_5_14) & 0xfff]
+      tile = @nmt_ref[(@scroll_addr_5_14 >> 10) & 3][(@scroll_addr_0_4 + @scroll_addr_5_14) & 1023]
       row = (@scroll_addr_5_14 >> 12) & 7
       @io_pattern = (tile << 4) | row | @bg_pattern_base
     end

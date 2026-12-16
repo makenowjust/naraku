@@ -259,10 +259,7 @@ module Optcarrot
     @coloring: u32
     @emphasis: u32
     def update: (u32 data_setup) -> void
-    %a{kikyo:replace}
     def sync: (u32 elapsed) -> void
-    %a{kikyo:replace}
-    %a{kikyo:local i u32}
     def update_output_color: () -> void
     def io_latch_mask: (u32 data) -> u32
     def poke_2000: (u32, u32) -> void
@@ -292,7 +289,10 @@ module Optcarrot
     type frame_timing = [u32, u32, u32]
     DUMMY_FRAME: frame_timing
     BOOT_FRAME: frame_timing
-    @output_pixels: Device
+    @frame_end: bool
+    @output_pixels: Pixels
+    @palette: Pixels
+    def vsync: () -> void
     def setup_frame: () -> void
     HCLOCK_DUMMY: u32
     HCLOCK_VBLANK_1: u32
@@ -353,11 +353,13 @@ module Optcarrot
     @count: u32
     @invalid: bool
     @codes: Array[u8]
-    @nmt: Array[u32]
+    @nmt_ref: Array[Array[u32]]
+    @palette_ram: IntegerTable
+    @output_color: Pixels
+    def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
 
-    %a{kikyo:replace}
     def make_sure_invariants: () -> void
     def batch_render_eight_pixels: () -> void
     def update_enabled_flags: () -> void
@@ -408,7 +410,6 @@ module Optcarrot
     def render_pixel: () -> void
 
     %a{kikyo:replace}
-    %a{kikyo:local line u32}
     def run: () -> void
   end
 
@@ -422,7 +423,7 @@ module Optcarrot
     @settings_rate: u32
     @rate_clock: u32
     @frame_divider: u32
-    @oscillator_clocks: AudioTable
+    @oscillator_clocks: IntegerTable
     @output: Samples
     @buffer: Samples
     @frame_counter: i64
@@ -462,7 +463,7 @@ module Optcarrot
     def update_latency: () -> void
     def update_delta: () -> bool
     %a{kikyo:extern}
-    OSCILLATOR_CLOCKS: Array[AudioTable]
+    OSCILLATOR_CLOCKS: Array[IntegerTable]
     def poke_4017: (u32, u32) -> void
     def poke_4015: (u32, u32) -> void
     def peek_4015: (u32 _addr) -> u32
@@ -508,7 +509,7 @@ module Optcarrot
     class Pulse < Oscillator
       def clock_envelope: () -> void
       %a{kikyo:extern}
-      WAVE_FORM: Array[AudioTable]
+      WAVE_FORM: Array[IntegerTable]
       def poke_0: (u32, u32) -> void
       def poke_1: (u32, u32) -> void
       def poke_3: (u32, u32) -> void
@@ -527,7 +528,7 @@ module Optcarrot
       def active?: () -> bool
       @amp: u64
       @step: u32
-      @form: AudioTable
+      @form: IntegerTable
       %a{kikyo:local v u32}
       %a{kikyo:local sum u64}
       %a{kikyo:local count u32}
@@ -559,12 +560,12 @@ module Optcarrot
       def clock_envelope: () -> void
       LUT: Array[u32]
       %a{kikyo:extern}
-      NEXT_BITS_1: AudioTable
+      NEXT_BITS_1: IntegerTable
       %a{kikyo:extern}
-      NEXT_BITS_6: AudioTable
+      NEXT_BITS_6: IntegerTable
       def poke_2: (u32, u32) -> void
       @envelope: Envelope
-      @shifter: AudioTable
+      @shifter: IntegerTable
       def clock_length_counter: () -> void
       @bits: u32
       %a{kikyo:local v u32}

@@ -9,18 +9,18 @@ static oc_nes_t load_nes(VALUE self) {
 // C99 compound literals live until the enclosing wrapper returns.
 #define COUNTER &(oc_apu_length_counter_t){0}
 #define PULSE_STATE \
-  &(oc_apu_pulse_t){.form = &(oc_apu_audio_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
+  &(oc_apu_pulse_t){.form = &(oc_integer_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
 #define MIXER_STATE                                                                                              \
   (oc_apu_mixer_t) {                                                                                             \
     .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE, .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER}, \
     .noise = &(                                                                                                  \
       oc_apu_noise_t                                                                                             \
-    ){.shifter = &(oc_apu_audio_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},    \
+    ){.shifter = &(oc_integer_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}},      \
     .dmc = &(oc_apu_dmc_t){0}                                                                                    \
   }
 
 static oc_apu_t
-apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_apu_audio_table_t* clocks, oc_apu_samples_t* samples) {
+apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_integer_table_t* clocks, oc_apu_samples_t* samples) {
   return (oc_apu_t){
     .device = box(self),
     .cpu = cpu,
@@ -35,7 +35,7 @@ apu_state(VALUE self, oc_apu_mixer_t* mixer, oc_cpu_t* cpu, oc_apu_audio_table_t
     .dmc = mixer->dmc
   };
 }
-#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_apu_audio_table_t){0}, (oc_apu_samples_t[2]){0})
+#define APU_STATE(self, cpu) apu_state((self), &MIXER_STATE, cpu, &(oc_integer_table_t){0}, (oc_apu_samples_t[2]){0})
 
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
@@ -130,6 +130,18 @@ static VALUE next_frame_clock(VALUE self) {
   return c_cpu_next_frame_clock(self, self);
 }
 
+void finish_ppu(host_value_t device) {
+  oc_pixels_t pixels = {host_output_pixels(device)}, palette = {host_colors(device)};
+  oc_ppu_t ppu = {
+    .device = device,
+    .frame_end = true,
+    .hclk_target = host_hclk_target(device),
+    .output_pixels = &pixels,
+    .palette = &palette
+  };
+  oc_ppu_vsync(&ppu);
+}
+
 void finish_cpu(host_value_t device) {
   oc_cpu_t cpu = load_cpu(unbox(device));
   oc_device_t ppu = {host_ppu(device)};
@@ -142,12 +154,12 @@ void finish_cpu(host_value_t device) {
   host_set_clk(device, cpu.clk);
   host_set_clk_total(device, cpu.clk_total);
   host_set_clk_nmi(device, cpu.clk_nmi);
-  host_set_clk_irq(device, cpu.clk_irq);
+  host_set_clk_irq(device, (uint32_t)cpu.clk_irq);
 }
 
 void setup_frame(host_value_t processor, host_value_t device) {
   oc_cpu_t cpu = {.clk_target = host_clk_target(processor)};
-  oc_device_t pixels = {host_output_pixels(device)};
+  oc_pixels_t pixels = {host_output_pixels(device)};
   oc_ppu_t ppu =
     {.cpu = &cpu, .output_pixels = &pixels, .odd_frame = host_odd_frame(device), .hclk = host_hclk(device)};
   oc_ppu_setup_frame(&ppu);
@@ -156,6 +168,31 @@ void setup_frame(host_value_t processor, host_value_t device) {
   host_set_hclk_target(device, ppu.hclk_target);
   host_set_clk_frame(processor, cpu.clk_frame);
   host_set_clk_target(processor, cpu.clk_target);
+}
+
+// The same name table may appear in multiple PPU banks. Keep aliases
+// when copying a snapshot so mirrored reads observe CPU writes immediately.
+typedef struct {
+  uint32_t data[4][1024];
+  oc_u32_array_t banks[4];
+  oc_u32_array_t* refs[4];
+  oc_u32_array_array_t array;
+} name_tables_t;
+
+static void bind_name_tables(oc_ppu_t* ppu, name_tables_t* tables) {
+  VALUE banks = unbox(host_nmt_ref(ppu->device));
+  for (int i = 0; i < 4; i++) {
+    VALUE bank = rb_ary_entry(banks, i);
+    int j = 0;
+    while (j < i && rb_ary_entry(banks, j) != bank) ++j;
+    if (j == i) {
+      read_bytes(tables->data[i], bank, 1024);
+      tables->banks[i] = (oc_u32_array_t){tables->data[i], 1024, 1024};
+    }
+    tables->refs[i] = &tables->banks[j];
+  }
+  tables->array = (oc_u32_array_array_t){tables->refs, 4, 4};
+  ppu->nmt_ref = &tables->array;
 }
 
 VALUE cpu_run(VALUE self) {
@@ -174,7 +211,20 @@ VALUE cpu_run(VALUE self) {
   cartridge_t* cart = cartridge(holder);
   uint32_t oam[256];
   oc_u32_array_t sprites = {oam, 256, 256};
+  name_tables_t names;
+  oc_integer_table_t palette_ram;
+  oc_pixels_t palette, output_color;
   if (cart) {
+    host_value_t device = cpu.screen->device;
+    bind_name_tables(cpu.screen, &names);
+    palette_ram.handle = host_palette_ram(device);
+    palette.handle = host_colors(device);
+    output_color.handle = host_output_color(device);
+    cpu.screen->palette_ram = &palette_ram;
+    cpu.screen->palette = &palette;
+    cpu.screen->output_color = &output_color;
+    if (cart->chr_ram) read_bytes(cart->chr, unbox(host_chr_mem(device)), 8192);
+    cpu.screen->chr_mem = &cart->patterns;
     if (host_regs_oam(cpu.screen->device) > 255) rb_raise(rb_eRangeError, "invalid OAM address");
     read_bytes(oam, unbox(host_sp_ram(cpu.screen->device)), 256);
     cpu.screen->sp_ram = &sprites;
@@ -245,7 +295,7 @@ VALUE ppu_run(VALUE self) {
   enum { capacity = 256 * 240 };
   oc_u8_array_t codes = {ALLOCV_N(uint8_t, storage, capacity), capacity, capacity};
   oc_ppu_t ppu = {.device = device, .bg_pixels = &background, .codes = &codes, .scroll_xfine = offset};
-  uint32_t chr[8192], names[4096], oam[256];
+  uint32_t chr[8192], oam[256];
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
   cartridge_t* cart = cartridge(holder);
   oc_u32_array_t writable = {chr, 8192, 8192};
@@ -256,10 +306,9 @@ VALUE ppu_run(VALUE self) {
     ppu.chr_mem = &writable;
   }
   read_bytes(oam, unbox(host_sp_ram(device)), 256);
-  VALUE banks = unbox(host_nmt_ref(device));
-  for (int i = 0; i < 4; i++) read_bytes(names + i * 1024, rb_ary_entry(banks, i), 1024);
+  name_tables_t names;
+  bind_name_tables(&ppu, &names);
   ppu.sp_ram = &(oc_u32_array_t){oam, 256, 256};
-  ppu.nmt = &(oc_u32_array_t){names, 4096, 4096};
   VALUE lut = rb_const_get(rb_path2class("Optcarrot::PPU"), rb_intern("TILE_LUT"));
   VALUE current = unbox(host_bg_pattern_lut(device));
   for (int i = 0; i < 4; i++) {
@@ -291,7 +340,7 @@ VALUE ppu_run(VALUE self) {
   // to overflow scanning as soon as the last slot has been filled.
   if (used == limit && (ppu.hclk <= 64 || ppu.sp_phase == UINT64_MAX || ppu.sp_phase <= 4))
     rb_raise(rb_eRangeError, "no free sprite slot");
-  oc_ppu_run(&ppu);
+  oc_ppu_render(&ppu);
   oc_ppu_save(&ppu);
   host_set_clk_frame(cpu_handle, cpu.clk_frame);
   host_set_clk_target(cpu_handle, cpu.clk_target);
@@ -362,21 +411,21 @@ static VALUE mixer_sample(VALUE self) {
 }
 
 // Keep the Ruby tables themselves, including their identity across register writes.
-static oc_apu_audio_table_t clocks[2], forms[4], noise[2];
-static oc_apu_audio_table_t* clock_rows[2];
-static oc_apu_audio_table_t* form_rows[4];
-oc_apu_audio_table_array_t* const OC_APU_OSCILLATOR_CLOCKS = &(oc_apu_audio_table_array_t){clock_rows, 2, 2};
-oc_apu_audio_table_array_t* const OC_APU_PULSE_WAVE_FORM = &(oc_apu_audio_table_array_t){form_rows, 4, 4};
-oc_apu_audio_table_t* const OC_APU_NOISE_NEXT_BITS_1 = &noise[0];
-oc_apu_audio_table_t* const OC_APU_NOISE_NEXT_BITS_6 = &noise[1];
+static oc_integer_table_t clocks[2], forms[4], noise[2];
+static oc_integer_table_t* clock_rows[2];
+static oc_integer_table_t* form_rows[4];
+oc_integer_table_array_t* const OC_APU_OSCILLATOR_CLOCKS = &(oc_integer_table_array_t){clock_rows, 2, 2};
+oc_integer_table_array_t* const OC_APU_PULSE_WAVE_FORM = &(oc_integer_table_array_t){form_rows, 4, 4};
+oc_integer_table_t* const OC_APU_NOISE_NEXT_BITS_1 = &noise[0];
+oc_integer_table_t* const OC_APU_NOISE_NEXT_BITS_6 = &noise[1];
 
-static void load_audio_table(oc_apu_audio_table_t* table, VALUE array) {
+static void load_audio_table(oc_integer_table_t* table, VALUE array) {
   Check_Type(array, T_ARRAY);
   rb_gc_register_mark_object(array);
   table->handle = box(array);
 }
 
-static void load_audio_rows(oc_apu_audio_table_array_t* rows, oc_apu_audio_table_t* storage, VALUE array) {
+static void load_audio_rows(oc_integer_table_array_t* rows, oc_integer_table_t* storage, VALUE array) {
   for (size_t i = 0; i < rows->len; i++) {
     load_audio_table(&storage[i], rb_ary_entry(array, i));
     rows->items[i] = &storage[i];

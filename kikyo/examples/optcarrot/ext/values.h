@@ -3,6 +3,7 @@
 #include <ruby.h>
 #include "host.h"
 
+void finish_ppu(host_value_t device);
 void finish_cpu(host_value_t cpu);
 void setup_frame(host_value_t cpu, host_value_t ppu);
 VALUE ppu_run(VALUE self);

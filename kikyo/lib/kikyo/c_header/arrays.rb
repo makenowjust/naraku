@@ -84,7 +84,9 @@ module Kikyo
         out.indented do
           out.line('size_t len = array->len;')
           out.line('if (len < 2) return array;')
-          out.line('size_t offset = count < 0 ? len - (0 - (uint64_t)count) % len : (uint64_t)count % len;')
+          out.line('size_t offset;')
+          out.line('if ((uint64_t)count < len) offset = (size_t)count;')
+          out.line('else offset = count < 0 ? len - (0 - (uint64_t)count) % len : (uint64_t)count % len;')
           out.line('if (offset == 0 || offset == len) return array;')
           out.line('if (offset == len - offset) {')
           out.indented do

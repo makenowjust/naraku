@@ -13,9 +13,6 @@ module Optcarrot
     #: () -> void
     def reset = Host.reset(@handle)
 
-    #: () -> void
-    def clear = Host.array_clear(@handle)
-
     #: (u32 clk) -> void
     def sync(clk) = Host.sync(@handle, clk)
 
@@ -26,14 +23,44 @@ module Optcarrot
     def load_battery = Host.load_battery(@handle)
   end
 
+  # Ruby arrays borrowed at the device boundary.
+  class IntegerTable
+    attr_accessor :handle #: Host::value_t
+
+    #: (u32 index) -> u32
+    def [](index) = Host.byte(@handle, index)
+
+    #: (u32 index, u32 value) -> void
+    def []=(index, value)
+      Host.store_byte(@handle, index, value)
+    end
+  end
+
+  class Pixels
+    # @rbs @handle: Host::value_t
+
+    #: () -> void
+    def clear = Host.array_clear(@handle)
+
+    #: () -> u32
+    def size = Host.length(@handle)
+
+    #: (u32 index) -> Host::value_t
+    def [](index) = Host.at(@handle, index)
+
+    #: (u32 index, Host::value_t pixel) -> void
+    def []=(index, pixel)
+      Host.put(@handle, index, pixel)
+    end
+
+    #: (Host::value_t pixel) -> void
+    def <<(pixel) = Host.push(@handle, pixel)
+  end
+
   class NES
     #: (Host::value_t cpu, Host::value_t ppu) -> void
     def end_frame(cpu, ppu)
-      if Host.hclk_target(ppu) != FOREVER_CLOCK
-        Host.set_hclk_target(ppu, FOREVER_CLOCK)
-        Host.draw(ppu)
-      end
-      Host.blank(Host.output_pixels(ppu), Host.at(Host.colors(ppu), 15))
+      Host.finish_ppu(ppu)
       Host.finish_audio(Host.apu(@device))
       unless Host.nrom(cpu)
         Host.vsync(cpu)
@@ -49,7 +76,7 @@ module Optcarrot
     #: () -> u32
     def palette_bits
       shift = (@scroll_addr_0_4 & 2) | ((@scroll_addr_5_14 >> 4) & 4)
-      (@nmt[@io_addr & 0xfff] >> shift) & 3
+      (@nmt_ref[(@io_addr >> 10) & 3][@io_addr & 1023] >> shift) & 3
     end
   end
 end

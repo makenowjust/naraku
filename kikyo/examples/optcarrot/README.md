@@ -113,7 +113,8 @@ original driver.
 
 [tools/device_loops.rb](tools/device_loops.rb) uses the pinned upstream CPU and
 PPU code builders at build time. Prism reads their opcode and clock loops and
-the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
+the adapter emits `CPU#run` and `PPU#render`. The `PPU#run` adapter synchronizes
+registers before invoking the native renderer from either the CPU or frame end. Kikyo emits
 C switches for all 256 opcodes and the PPU clock handlers.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
@@ -145,6 +146,10 @@ PPU registers and sprite RAM with the original register handlers and
 `CPU#sprite_dma`. It synchronizes the snapshot when the PPU advances.
 [lib/support/ports.rb](lib/support/ports.rb) dispatches port accesses and
 adapts sprite transfers, palette and video memory writes. The original
+`setup_frame`, `sync` and `vsync` handle timing, including the first frame and
+blank pixel padding. `peek_2007` reads the same mapped banks as the renderer.
+Snapshots retain aliases between mirrored banks. `update_output_color`
+uses typed pixel buffer accessors to update the Ruby palette. The original
 `poke_2005` rotates the 16-element background window in place. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
@@ -195,8 +200,9 @@ noise supplies only the envelope. Kikyo checks the inherited register
 methods for each concrete receiver. For example, `Triangle#poke_3` calls
 the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
-[lib/support/audio.rb](lib/support/audio.rb) exposes Ruby-owned integer
-tables and sample buffers through typed methods. This lets Kikyo translate
+[lib/support/helpers.rb](lib/support/helpers.rb) exposes Ruby-owned integer
+tables shared by audio and video. [lib/support/audio.rb](lib/support/audio.rb)
+provides typed methods for the sample buffers. This lets Kikyo translate
 the original frame clock, sample loop, buffer flush and all channel samplers.
 The noise sampler reads the original shift register tables. The triangle
 and pulse samplers advance their waveform indices inside lookups.
@@ -210,17 +216,17 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 17 methods by hand and generates two more
-(`CPU#run` and `PPU#run`) with the upstream code builders. Count handwritten
-algorithms in helpers, generators and C adapters as well. For example,
-`end_frame` implements the work of `PPU#vsync` even though the latter
-has no replacement directive.
+The current build replaces 15 methods by hand, including the adapter for
+`PPU#run`. It also generates `CPU#run` with the upstream code builder.
+Count handwritten algorithms in helpers, generators and C adapters as well.
+For example, `write_vram` implements part of `poke_2007` without a
+replacement directive.
 
 | Area | Work to recover from upstream | Likely remaining boundary |
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
-| NES (3 overrides) and frame helpers | Translate `PPU#vsync` and `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (10 overrides) and ports | Start with `peek_2007` and `update_output_color`. Share palette and bank storage across port access and rendering. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
+| PPU (8 overrides) and ports | Recover port dispatch and `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a packed sprite map, direct name and attribute lookups,

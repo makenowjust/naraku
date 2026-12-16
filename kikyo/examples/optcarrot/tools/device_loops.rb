@@ -77,13 +77,6 @@ class DeviceLoops
           end
         end
 
-        class PPU
-          def run
-            line = 0
-            make_sure_invariants
-      #{indent(translate(Optcarrot::PPU), 6)}
-          end
-        end
       end
     RUBY
   end
@@ -92,6 +85,13 @@ class DeviceLoops
     <<~RUBY
       module Optcarrot
         class PPU
+          #: () -> void
+          def render
+            line = 0 #: u32
+            make_sure_invariants
+      #{indent(translate(Optcarrot::PPU), 6)}
+          end
+
           #: () -> void
           def restore_ports
             device = @device

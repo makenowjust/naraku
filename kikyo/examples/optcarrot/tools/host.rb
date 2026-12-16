@@ -56,7 +56,8 @@ class Host
     define(:setup_frame, %i[value value], :void, 'setup_frame(x0, x1)')
     define(:run, [:value], :void, 'cpu_run(unbox(x0))')
     define(:finish_audio, [:value], :void, 'apu_vsync(unbox(x0))')
-    define(:blank, %i[value value], :void, 'while (RARRAY_LEN(unbox(x0)) < 256 * 240) rb_ary_push(unbox(x0), unbox(x1))')
+    define(:finish_ppu, [:value], :void, 'finish_ppu(x0)')
+    define(:push, %i[value value], :void, 'rb_ary_push(unbox(x0), unbox(x1))')
     define(:history, [:value], :bool, 'unbox(host_fps_history(x0))')
     define(:deliver, [:value], :value, 'deliver_frame(unbox(x0))')
     %i[spec palette].each { call(it, [], :value) }

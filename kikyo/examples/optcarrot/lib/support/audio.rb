@@ -2,14 +2,6 @@
 
 module Optcarrot
   class APU
-    # Ruby owns the tables and sample buffers across device calls.
-    class AudioTable
-      attr_accessor :handle #: Host::value_t
-
-      #: (u32 index) -> u32
-      def [](index) = Host.byte(@handle, index)
-    end
-
     class Samples
       attr_accessor :handle #: Host::value_t
 

@@ -76,6 +76,27 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
+  def mirrored_read(trace = nil)
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    banks = nes.ppu.instance_variable_get(:@nmt_ref)
+    mirror = (1..3).find { |i| banks[i].equal?(banks.first) }
+    refute_nil mirror
+    # Write the first bank, then read through its mirror in the same CPU run.
+    writes = [[6, 0x20], [6, 0], [7, 0x56], [6, 0x20 + (mirror << 2)], [6, 0]]
+    code = writes.flat_map { |port, data| [0xa9, data, 0x8d, port, 0x20] }
+    code.concat([0xad, 7, 0x20] * 2) # PPUDATA buffers the first read.
+    cpu = nes.cpu
+    cpu.ram[0, code.size] = code
+    cpu.instance_variable_set(:@_pc, 0)
+    cpu.instance_variable_set(:@clk, 0)
+    cpu.next_frame_clock = ((writes.size * 6) + 8) * Optcarrot::CPU::CLK_1
+    trace ? trace.enable { cpu.run } : cpu.run
+    [cpu.instance_variable_get(:@_a), banks.first[0]]
+  ensure
+    nes&.dispose
+  end
+
   def oscillator_clocks(trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
@@ -193,6 +214,7 @@ class OptcarrotTest < Minitest::Test
     wrapped_dma = sprite_dma(7)
     assert_equal 0x75, dma.last[0x20]
     opcodes = instructions
+    assert_equal [0x56, 0x56], mirrored_read
     clocks = oscillator_clocks
     assert_equal 15, clocks.first
     samples = channel_samples
@@ -222,6 +244,7 @@ class OptcarrotTest < Minitest::Test
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
     assert_equal buttons, controller_reads(trace)
+    assert_equal [0x56, 0x56], mirrored_read(trace)
     assert_equal clocks, oscillator_clocks(trace)
     transfers.each { |control, state| assert_equal state, dmc_dma(control, trace) }
     assert_equal dma, sprite_dma(0, trace)

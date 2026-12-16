@@ -304,6 +304,11 @@ class KikyoProjectTest < Minitest::Test
         def <<(item)
           @sum += item
         end
+
+        #: (u32 index, u32 item) -> void
+        def []=(index, item)
+          @sum += index * item
+        end
       end
 
       module Client
@@ -312,6 +317,7 @@ class KikyoProjectTest < Minitest::Test
           buffer.clear
           buffer << 7
           buffer << 8
+          buffer[2] = 4
         end
       end
     RUBY
@@ -319,7 +325,7 @@ class KikyoProjectTest < Minitest::Test
       execute(dir, translation, <<~C)
         demo_buffer_t buffer = {.sum = 42};
         demo_client_fill(&buffer);
-        assert(buffer.sum == 15);
+        assert(buffer.sum == 23);
         return 0;
       C
     end
