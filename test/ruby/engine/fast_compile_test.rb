@@ -169,11 +169,10 @@ class EngineUpgradeTest < Minitest::Test
   end
 
   def test_upgrade_by_the_visits_past_the_memo_places
-    regexp = new_regexp(BLOWING_UP)
+    regexp = new_regexp(BLOWING_UP, match_options: { upgrade_ticks: 1 << 40 })
     assert_nil search(regexp, 'ab' * 15)
     assert regexp.program.upgraded?
-    # From each position.
-    regexp = new_regexp('(a|b)*c')
+    regexp = new_regexp('(a|b)*c', match_options: { upgrade_ticks: 1 << 40 })
     assert_nil search(regexp, 'abab')
     assert regexp.program.upgraded?
     %i[forward backward].each do |direction|

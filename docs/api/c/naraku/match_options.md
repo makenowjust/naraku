@@ -62,7 +62,7 @@ or, for a matching, upgrades the program at its start.
 
 - `upgrade_len`: A matching of a string longer than this upgrades the program from its fast compile to its full compile at the
   start.
-- `upgrade_ticks`: After the matchings by the fast compile have taken more ticks than this in all, the next ones upgrade the program.
+- `upgrade_ticks`: The total tick limit for the fast compile, checked at the start of a matching and at VM interrupt points.
 
 ## `nk_match_options_default`
 

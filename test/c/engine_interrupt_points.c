@@ -380,6 +380,19 @@ static void test_backward_upgrade_ticks(const void* arg) {
   err = nk_search_backward(&state, NULL, str, len, attempts - 1, &match, &matched);
   CHECK_EQ(err, NK_ERR_MATCH_INTERRUPTED, "stop at the second interrupt point");
   CHECK_EQ(ink_program_accumulated_ticks(prog) - before, 2 * INK_INTERRUPT_POINT_TICKS, "ticks until interruption");
+  before = ink_program_accumulated_ticks(prog);
+  nk_match_state_destroy(&state);
+  options.upgrade_ticks = before + INK_INTERRUPT_POINT_TICKS + 3;
+  interrupt = (interrupt_t){.after = SIZE_MAX};
+  nk_match_state_init(&state, prog, &settings);
+  err = nk_search_backward(&state, NULL, str, len, attempts - 1, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "restart after an interrupt point");
+  CHECK(!matched && nk_match_state_upgraded(&state), "upgraded during the backward search");
+  CHECK_EQ(
+    ink_program_accumulated_ticks(prog),
+    before + 2 * INK_INTERRUPT_POINT_TICKS,
+    "upgrade at the next interrupt point"
+  );
   free(str);
   nk_match_state_destroy(&state);
   nk_program_free(prog);

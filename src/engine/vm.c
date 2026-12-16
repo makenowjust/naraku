@@ -441,6 +441,13 @@ VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
   if ((m->err = ink_interrupt_point(&st->interrupt)) != NK_SUCCESS) {
     return VM_ERROR;
   }
+  if (
+    m->prog->fast_compile && st->program->full_compile_ops != NULL &&
+    ink_program_accumulated_ticks(st->program) > st->match_options->upgrade_ticks
+  ) {
+    m->err = INK_ERR_UPGRADE_NEEDED;
+    return VM_ERROR;
+  }
   return VM_STAY;
 }
 
