@@ -86,7 +86,10 @@ and clock reads affect short calls.
 ## Translation boundary
 
 [build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb`, `apu.rb` and `pad.rb`
-directly to Kikyo together with [helpers](lib/helpers.rb). All types and
+directly to Kikyo. Only [the loader](lib/optcarrot_kikyo.rb) is required at
+runtime from this example. [support/](support/) adds methods used by generated
+C, while [replacements/](replacements/) overrides specific upstream bodies.
+Both directories are build inputs. All types and
 translation choices live in [sig/optcarrot.rbs](sig/optcarrot.rbs). The
 checkout stays unchanged. The build loads upstream Ruby to run its code
 builders. Kikyo parses the helpers and replacement bodies without loading
@@ -123,7 +126,7 @@ use the upstream `Pad#poll_state` and a compiled serial shift register.
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use
-the current mapping at each PPU run. [lib/ports.rb](lib/ports.rb) implements
+the current mapping at each PPU run. [support/ports.rb](support/ports.rb) implements
 NROM video registers, scroll and palette updates. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
@@ -148,9 +151,9 @@ native loops, and the generated loops omit debug tracing.
 synchronization and mixer, including its DC filter. Kikyo translates the original DMC sample
 method and [the pulse, triangle and noise implementations](replacements/channels.rb).
 The mixer reads the oscillator state before a batch of samples and synchronizes
-it at frame counter events. [lib/channels.rb](lib/channels.rb) handles this
-transfer and DMC DMA. [lib/oscillators.rb](lib/oscillators.rb) handles the
-frame sequencer. [lib/audio_ports.rb](lib/audio_ports.rb) implements channel
+it at frame counter events. [support/channels.rb](support/channels.rb) handles this
+transfer and DMC DMA. [support/oscillators.rb](support/oscillators.rb) handles the
+frame sequencer. [support/audio_ports.rb](support/audio_ports.rb) implements channel
 control, frequency changes and frame interrupts.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
