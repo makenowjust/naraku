@@ -240,7 +240,13 @@ module Optcarrot
   class PPU
     @device: Host::value_t
     @sp_ram: Array[u32]
-    @sp_buffer: Host::value_t
+    @sp_buffer: Array[u32]
+    @sp_zero_hit: bool
+    @sp_base: u32
+    @pattern_end: u32
+    @regs_oam: u32
+    @vclk: u32
+    @map_dirty: bool
     @any_show: bool
     @scanline: i64
     @sp_height: u32
@@ -272,7 +278,7 @@ module Optcarrot
     @bg_pattern_base: u32
     @chr_mem: Array[u32]
     @bg_pixels: Array[u32]
-    @sp_map: Host::value_t
+    @sp_map: Array[u32]
     @hclk: u32
     @count: u32
     @invalid: bool
@@ -311,14 +317,23 @@ module Optcarrot
     def load_tiles: () -> void
 
     %a{kikyo:replace}
+    %a{kikyo:local row u32}
+    def open_sprite: (u32 buffer_idx) -> u32
+    %a{kikyo:replace}
+    %a{kikyo:local dx u32}
+    %a{kikyo:local shift u32}
+    %a{kikyo:local x u32}
+    def load_sprite: (u32 pat0, u32 pat1, u32 buffer_idx) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local buffer_idx u32}
+    def load_extended_sprites: () -> void
+
+    %a{kikyo:replace}
     def evaluate_sprites_even: () -> void
     %a{kikyo:replace}
     def evaluate_sprites_odd: () -> void
-    %a{kikyo:replace}
     def evaluate_sprites_odd_phase_1: () -> void
-    %a{kikyo:replace}
     def evaluate_sprites_odd_phase_2: () -> void
-    %a{kikyo:replace}
     def evaluate_sprites_odd_phase_3: () -> void
     %a{kikyo:replace}
     def evaluate_sprites_odd_phase_4: () -> void

@@ -11,11 +11,11 @@ class DeviceLoops
                sp_addr sp_latch sp_buffered sp_index sp_phase pattern_end bg_pattern_base scroll_addr_0_4 scroll_addr_5_14
                scroll_latch name_io_addr].freeze
 
-  REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow
+  REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow sp_visible sp_zero_hit
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
-                 bg_pattern sp_active bg_enabled sp_enabled].freeze
-  INPUTS = %w[any_show scanline sp_buffer sp_height sp_limit scroll_latch
-              bg_pattern_base sp_map a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
+                 bg_pattern sp_active bg_enabled sp_enabled scanline vclk regs_oam].freeze
+  INPUTS = %w[any_show sp_height sp_limit scroll_latch sp_base pattern_end
+              bg_pattern_base a12_monitor sp_show sp_show_edge bg_show bg_show_edge].freeze
 
   def initialize(host, signatures)
     @host = host
@@ -48,6 +48,7 @@ class DeviceLoops
     %w[sp_buffer nmt_ref bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
     %w[bg_pattern scroll_xfine].each { @host.field(it, :u32) }
     @host.call(:update_address_line)
+    @host.field(:sp_base, :u32)
     @host.field(:sp_height, :u32)
     @host.field(:sp_limit, :u32)
     @host.define(:phase, [:value], :value, 'rb_ivar_get(unbox(x0), rb_intern("@sp_phase"))')
@@ -178,9 +179,6 @@ class DeviceLoops
   def assign(name, expression)
     return "@#{name} = #{expression}" if @klass == Optcarrot::CPU
     return "@#{name} = #{expression}" if REGISTERS.include?(name) || name == 'sp_phase'
-    return "@sp_visible = #{expression}\nHost.set_sp_visible(device, @sp_visible)" if name == 'sp_visible'
-    return "@scanline = #{expression}\nHost.set_scanline(device, @scanline)" if name == 'scanline'
-
     # Only the A12 mapper callback reads @hclk between render operations.
     return "hclk = #{expression}\nHost.set_hclk(device, hclk) if monitor" if name == 'hclk'
     return "Host.set_#{name}(device, #{expression})" unless %w[hclk_target opcode].include?(name)
@@ -232,16 +230,6 @@ class DeviceLoops
     when 'vblank_0', 'vblank_1'
       code += "\nhclk = Host.hclk(device)"
       code += "\n@sp_active = false\n@sp_visible = false" if name.to_s == 'vblank_1'
-    when 'load_sprite', 'load_extended_sprites'
-      code = <<~RUBY.chomp
-        Host.set_sp_buffered(device, @sp_buffered)
-        Host.set_sp_zero_in_line(device, @sp_zero_in_line)
-        Host.set_sp_enabled(device, @sp_enabled)
-        Host.set_sp_active(device, @sp_active)
-        #{code}
-        @sp_active = Host.sp_active(device)
-        @sp_visible = Host.sp_visible(device)
-      RUBY
     end
     code
   end

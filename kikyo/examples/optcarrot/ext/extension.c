@@ -122,7 +122,35 @@ static VALUE ppu_run(VALUE self) {
   for (int i = 0; i < 4; i++) {
     if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = i;
   }
+  uint32_t buffer[128] = {0}, map[264] = {0};
+  VALUE sprites = unbox(host_sp_map(device)), oam_buffer = unbox(host_sp_buffer(device));
+  uint32_t limit = host_sp_limit(device), used = host_sp_buffered(device);
+  if ((limit != 32 && limit != 128) || used > limit || used % 4 != 0 || host_sp_base(device) > 0x1000)
+    rb_raise(rb_eRangeError, "invalid sprite state");
+  read_bytes(buffer, oam_buffer, limit);
+  for (int i = 0; i < 264; i++) {
+    VALUE sprite = rb_ary_entry(sprites, i);
+    if (RTEST(sprite)) {
+      map[i] = (RTEST(rb_ary_entry(sprite, 0)) ? 32 : 0) | (RTEST(rb_ary_entry(sprite, 1)) ? 64 : 0) |
+               checked_byte(rb_ary_entry(sprite, 2));
+    }
+  }
+  ppu.sp_buffer = &(oc_u32_array_t){buffer, limit, limit};
+  ppu.sp_map = &(oc_u32_array_t){map, 264, 264};
   oc_ppu_run(&ppu);
+  for (uint32_t i = 0; i < limit; i++) rb_ary_store(oam_buffer, i, UINT2NUM(buffer[i]));
+  if (ppu.map_dirty) {
+    VALUE pool = rb_ivar_get(self, rb_intern("@sp_map_buffer"));
+    rb_ary_clear(sprites);
+    for (int i = 0; i < 264; i++) {
+      if (!map[i]) continue;
+      VALUE sprite = rb_ary_entry(pool, i);
+      rb_ary_store(sprite, 0, boolean(map[i] & 32));
+      rb_ary_store(sprite, 1, boolean(map[i] & 64));
+      rb_ary_store(sprite, 2, UINT2NUM(map[i] & 31));
+      rb_ary_store(sprites, i, sprite);
+    }
+  }
   RB_GC_GUARD(holder);
   host_set_bg_pattern_lut(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut)));
   host_set_bg_pattern_lut_fetched(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut_fetched)));

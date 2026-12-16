@@ -91,8 +91,8 @@ The clock state
 machine replaces the need to suspend a Fiber.
 Sprite evaluation uses native registers during
 the PPU clock loop. [replacements/sprites.rb](replacements/sprites.rb) adapts
-the shared buffers and phase dispatch. Kikyo translates phases 5 through 9
-directly from upstream. The scroll counters, display flags and address
+the phase dispatch and packs priority, sprite-zero and colour into each
+sprite map entry. Kikyo translates phases 1–3 and 5–9 directly from upstream. The scroll counters, display flags and address
 calculations use the original PPU methods. [replacements/background.rb](replacements/background.rb)
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window

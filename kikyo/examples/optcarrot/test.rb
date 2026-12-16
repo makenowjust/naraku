@@ -44,7 +44,7 @@ class OptcarrotTest < Minitest::Test
     registers = %w[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
                    @bg_enabled @sp_enabled @sp_active @scroll_addr_0_4 @scroll_addr_5_14 @name_io_addr @io_addr @io_pattern @bg_pattern]
     [audio_state(nes.apu), cpu_state(nes.cpu), registers.map { nes.ppu.instance_variable_get(it) },
-     nes.ppu.instance_variable_get(:@sp_buffer).dup,
+     nes.ppu.instance_variable_get(:@sp_buffer).dup, nes.ppu.instance_variable_get(:@sp_map).map(&:dup),
      nes.ppu.instance_variable_get(:@bg_pixels).dup, Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('S<*')),
      Digest::SHA256.hexdigest(nes.apu.output.pack('s<*')), nes.cpu.current_clock]
   end

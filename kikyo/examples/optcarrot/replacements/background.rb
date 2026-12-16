@@ -6,6 +6,7 @@ module Optcarrot
     def update_address_line
       return unless @a12_monitor
 
+      Host.set_vclk(@device, @vclk)
       Host.set_io_addr(@device, @io_addr)
       Host.update_address_line(@device)
     end
@@ -63,14 +64,12 @@ module Optcarrot
       if @any_show
         pixel = @bg_pixels[@hclk % 8] if @bg_enabled
         if @sp_active
-          sprite = Host.at(@sp_map, @hclk)
-          if Host.present(sprite)
-            if (pixel % 4).zero?
-              pixel = Host.byte(sprite, 2)
-            else
-              Host.set_sp_zero_hit(@device, true) if Host.present(Host.at(sprite, 1)) && @hclk != 255
-              pixel = Host.byte(sprite, 2) unless Host.present(Host.at(sprite, 0))
-            end
+          sprite = @sp_map[@hclk]
+          if sprite != 0
+            behind = sprite & 32
+            transparent = (pixel % 4).zero?
+            @sp_zero_hit = true if !transparent && sprite >= 64 && @hclk != 255
+            pixel = sprite & 31 if transparent || behind.zero?
           end
         end
       else
