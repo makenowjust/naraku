@@ -105,13 +105,6 @@ module Optcarrot
       @clk_frame = clk
       @clk_target = clk if clk < @clk_target
     end
-
-    def add_with_carry(data)
-      tmp = @_a + data + @_p_c
-      @_p_v = ((@_a ^ data) ^ 0xff) & (@_a ^ tmp) & 0x80
-      @_p_nz = @_a = tmp & 0xff
-      @_p_c = (tmp >> 8) & 1
-    end
   end
 
   class PPU

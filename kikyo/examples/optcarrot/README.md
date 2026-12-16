@@ -116,9 +116,11 @@ C switches for all 256 opcodes and the PPU clock handlers.
 synchronizes registers at the boundaries of the CPU loop and when a register
 access advances the PPU. The build rejects untranslated opcode handlers.
 Kikyo compiles interrupt scheduling, branch instructions, register transfers,
-logical operations, rotates and immediate addressing from the original bodies.
+logical operations, rotates, indexed addressing, comparisons and add/subtract
+with carry from the original bodies. For example, the CPU reads bit 8 of
+a signed difference with `data[8]` to determine the carry flag.
 [replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, RAM
-mirroring, indirect addressing, stack operations, arithmetic and comparisons.
+mirroring, ordered two-byte reads and the remaining special instructions.
 The CPU uses a native 2 KiB working RAM and copies sprite data directly from
 it or through the emulated bus according to the DMA timing. Controller reads
 use the upstream `Pad#poll_state` and a compiled serial shift register.

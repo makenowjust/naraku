@@ -31,12 +31,6 @@ class CPUSupport
             #{REGISTERS.map { |name| "Host.set_#{name}(@device, @#{name})" }.join("\n      ")}
             Host.set_opcode(@device, @opcode)
           end
-
-          def compare(register)
-            diff = register + 256 - @data
-            @_p_nz = diff & 0xff
-            @_p_c = register >= @data ? 1 : 0
-          end
         end
       end
     RUBY

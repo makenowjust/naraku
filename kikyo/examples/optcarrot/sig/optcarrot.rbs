@@ -101,22 +101,15 @@ module Optcarrot
 
     def load_registers: () -> void
     def save_registers: () -> void
-    %a{kikyo:local diff u32}
-    def compare: (u32 register) -> void
     %a{kikyo:replace}
     def fetch: (u32 addr) -> u32
     def zpg: (bool read, bool write) -> void
     def zpg_reg: (u32 indexed, bool read, bool write) -> void
     def store_zpg: () -> void
-    %a{kikyo:replace}
     %a{kikyo:local tmp u32}
-    %a{kikyo:local delta u32}
     def branch: (bool cond) -> void
-    %a{kikyo:replace}
     def _cmp: () -> void
-    %a{kikyo:replace}
     def _cpx: () -> void
-    %a{kikyo:replace}
     def _cpy: () -> void
     def imm: (bool, bool) -> void
     def zpg_x: (bool, bool) -> void
@@ -127,7 +120,6 @@ module Optcarrot
     %a{kikyo:replace}
     def peek16: (u32 addr) -> u32
     def store_mem: () -> void
-    %a{kikyo:replace}
     def push8: (u32 data) -> void
     def push16: (u32 data) -> void
     def pull8: () -> u32
@@ -136,13 +128,11 @@ module Optcarrot
     def abs: (bool, bool) -> void
     def abs_x: (bool, bool) -> void
     def abs_y: (bool, bool) -> void
-    %a{kikyo:replace}
+    %a{kikyo:local addr u32}
     %a{kikyo:local i u32}
     def abs_reg: (u32 indexed, bool read, bool write) -> void
-    %a{kikyo:replace}
     %a{kikyo:local addr u32}
     def ind_x: (bool read, bool write) -> void
-    %a{kikyo:replace}
     %a{kikyo:local indexed u32}
     def ind_y: (bool read, bool write) -> void
     def read_write: (bool, bool) -> void
@@ -177,24 +167,15 @@ module Optcarrot
     def _jmp_a: () -> void
     def _jmp_i: () -> void
     def _rts: () -> void
-    %a{kikyo:replace}
     def _dex: () -> void
-    %a{kikyo:replace}
     def _dey: () -> void
-    %a{kikyo:replace}
     def _dec: () -> void
-    %a{kikyo:replace}
-    def _adc: () -> void
-    %a{kikyo:replace}
-    def _sbc: () -> void
-    %a{kikyo:replace}
-    def _bit: () -> void
     %a{kikyo:local tmp u32}
-    def add_with_carry: (u32 data) -> void
-    %a{kikyo:replace}
-    %a{kikyo:local flags u32}
+    def _adc: () -> void
+    %a{kikyo:local tmp u32}
+    def _sbc: () -> void
+    def _bit: () -> void
     def flags_pack: () -> u32
-    %a{kikyo:replace}
     def flags_unpack: (u32 f) -> void
     def do_nmi: (u32 clk) -> void
     def next_interrupt_clock: (u32 clk) -> u32
@@ -222,11 +203,8 @@ module Optcarrot
     def _slo: () -> void
     def _sre: () -> void
     def _cli: () -> void
-    %a{kikyo:replace}
     def _jam: () -> void
-    %a{kikyo:replace}
     def _arr: () -> void
-    %a{kikyo:replace}
     def _dcp: () -> void
     %a{kikyo:replace}
     def _rti: () -> void
