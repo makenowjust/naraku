@@ -52,6 +52,8 @@ Dir.chdir(build) do
       $CFLAGS << ' -flto'
       $LDFLAGS << ' -flto'
     end
+    # Keep generated functions local so LTO can specialize internal calls.
+    append_cflags('-fvisibility=hidden')
     $defs << '-DOC_PROFILE' if #{!profile.nil?}
     $srcs = #{sources.inspect}
     create_makefile('optcarrot_native')

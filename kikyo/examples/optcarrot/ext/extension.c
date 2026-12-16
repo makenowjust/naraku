@@ -464,7 +464,7 @@ static void load_audio_tables(void) {
   load_audio_table(OC_APU_NOISE_NEXT_BITS_6, rb_const_get(channel, rb_intern("NEXT_BITS_6")));
 }
 
-void Init_optcarrot_native(void) {
+RUBY_FUNC_EXPORTED void Init_optcarrot_native(void) {
   load_audio_tables();
   load_tiles();
   VALUE optcarrot = rb_path2class("Optcarrot");

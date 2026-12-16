@@ -40,18 +40,20 @@ bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
 On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
-using `benchmark.rb 5` at `258a132a1` gave the following results.
+using `benchmark.rb 5` with the upstream pixel renderer and hidden symbol
+visibility gave the following results. Where supported, the extension
+exports only its Ruby initializer and leaves generated symbols local.
 
 | Mode | FPS in execution order within mode | Median FPS |
 | --- | --- | ---: |
-| Upstream | 47.88, 49.13, 49.09, 49.20, 48.87 | 49.09 |
-| Kikyo | 1915.30, 1938.40, 1989.83, 1987.19, 1942.59 | 1942.59 |
+| Upstream | 40.09, 48.54, 48.91, 47.34, 47.62 | 47.62 |
+| Kikyo | 1823.71, 1925.13, 1921.84, 1943.84, 1952.28 | 1925.13 |
 
 All ten runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
 
-A separate wall-clock measurement of **all** 180 headless steps gave a median
-of 1449.10 fps over five runs on the same host. This includes the initial
+An earlier wall-clock measurement at `258a132a1` of **all** 180 headless
+steps gave a median of 1449.10 fps over five runs on the same host. This includes the initial
 frames and excludes construction, reset and disposal. The instrumented build
 counted 5332 PPU runs during the first 60 frames and 60 in each subsequent
 60-frame interval. Each synchronization currently reloads PPU state and
