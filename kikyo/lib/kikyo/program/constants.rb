@@ -45,7 +45,7 @@ module Kikyo
 
           constant_bits(file, ns, body.body[0])
         when Prism::ConstantReadNode
-          const = ns.constants[node.name.to_s]
+          const = lookup([node.name], ns, :constants)
           unless const.is_a?(Constant) && const.value.is_a?(Integer)
             raise Error.at(file.path, node, "#{node.name} is not a constant of an integer before it of the module")
           end
@@ -53,11 +53,15 @@ module Kikyo
           const.value
         when Prism::CallNode
           args = node.arguments&.arguments || []
-          unless %i[<< >> | & ^ + - *].include?(node.name) && node.receiver && args.size == 1 && !node.block
+          unless %i[<< >> | & ^ + - * /].include?(node.name) && node.receiver && args.size == 1 && !node.block
             raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
           end
 
-          constant_bits(file, ns, node.receiver).public_send(node.name, constant_bits(file, ns, args[0]))
+          left = constant_bits(file, ns, node.receiver)
+          right = constant_bits(file, ns, args[0])
+          raise Error.at(file.path, node, 'division by zero in a constant') if node.name == :/ && right.zero?
+
+          left.public_send(node.name, right)
         else raise Error.at(file.path, node, "an expression out of a constant: #{node.type}")
         end
       end

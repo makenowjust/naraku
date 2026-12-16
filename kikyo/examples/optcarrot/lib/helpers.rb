@@ -1,10 +1,33 @@
 # frozen_string_literal: true
 
-# Optcarrot::PPU#render_pixel, adapted from upstream (see ../LICENSE.md).
+# Helpers for the translated devices (see ../LICENSE.md).
 module Optcarrot
-  #: (Host::value_t ppu, u32 hclk, bool show, bool bg, bool active, Host::value_t, Host::value_t, Host::value_t, Host::value_t) -> void
+  module Host
+  end
+
+  # NES#reset uses the same interface for several Ruby-owned devices.
+  class Device
+    def reset = Host.reset(@handle)
+    def boot = Host.boot(@handle)
+    def load_battery = Host.load_battery(@handle)
+  end
+
+  def self.half_clock(offset) = offset / 2
+
+  # A signed right shift rounds towards negative infinity.
+  def self.filtered_sample(acc)
+    if acc.negative?
+      magnitude = -(acc + 1)
+      partial = magnitude >> 15
+      -1 - partial
+    else
+      positive = acc
+      positive >> 15
+    end
+  end
+
   def self.render_pixel(ppu, hclk, show, bg, active, background, sprites, colors, output)
-    pixel = 0 #: u32
+    pixel = 0
     if show
       pixel = Host.byte(background, hclk % 8) if bg
       if active

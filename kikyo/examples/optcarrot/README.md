@@ -33,23 +33,36 @@ bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 
 ## Translation boundary
 
-[lib/nes.rb](lib/nes.rb) is a typed adaptation of the NES constructor, reset,
-frame step and run loop. Kikyo compiles it and emits CRuby wrappers. The extension
-attaches the methods through a prepended module. It uses `rb_ensure` for disposal
-and delegates StackProf runs to the original driver.
+[build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb` and `apu.rb`
+directly to Kikyo together with [helpers](lib/helpers.rb). All types and
+translation choices live in [sig/optcarrot.rbs](sig/optcarrot.rbs). The
+checkout stays unchanged. The build loads upstream Ruby to run its code
+builders. Kikyo parses the helpers and replacement bodies without loading
+them into the emulator.
+
+Kikyo translates the original bodies of `NES#reset`, `CPU#current_clock`,
+`CPU#next_frame_clock`, `CPU#peek_nop` and `CPU#peek_jam_2`. It also evaluates
+the integer expressions for the mixer coefficients from the original APU.
+The C extension prepares temporary device structs for the calls. The
+`Device` helper forwards reset, boot and battery loading to Ruby.
+
+Methods marked `%a{kikyo:replace}` use separate Ruby bodies.
+[replacements/nes.rb](replacements/nes.rb) supplies the constructor, frame
+step and run loop. The extension attaches the methods through a prepended
+module, uses `rb_ensure` for disposal and delegates StackProf runs to the
+original driver.
 
 [tools/device_loops.rb](tools/device_loops.rb) uses the pinned upstream CPU and
 PPU code builders at build time. Prism reads their opcode and clock loops and
-the adapter writes typed Ruby in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
+the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Kikyo emits
 C switches for all 256 opcodes and the PPU clock handlers. The clock state
-machine replaces the need to suspend a Fiber. [lib/ppu.rb](lib/ppu.rb)
+machine replaces the need to suspend a Fiber. [lib/helpers.rb](lib/helpers.rb)
 implements pixel composition. Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
 native loops, and the generated loops omit debug tracing.
 
-[lib/apu.rb](lib/apu.rb) translates the sample loop, buffer flush, vertical
-synchronization and mixer, including its DC filter. The build reads the mixer
-coefficients from upstream. The generated code calls the Ruby oscillators once
+[replacements/apu.rb](replacements/apu.rb) translates the sample loop, buffer flush, vertical
+synchronization and mixer, including its DC filter. The generated code calls the Ruby oscillators once
 per sample in their original order.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.

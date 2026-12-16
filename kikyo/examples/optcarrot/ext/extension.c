@@ -1,14 +1,44 @@
 #include "values.h"
 #include "core.h"
+
+static oc_nes_t load_nes(VALUE self) {
+  return (oc_nes_t){.device = box(self)};
+}
+static oc_apu_t load_apu(VALUE self) {
+  return (oc_apu_t){.device = box(self)};
+}
+static oc_apu_mixer_t load_apu_mixer(VALUE self) {
+  return (oc_apu_mixer_t){.device = box(self)};
+}
+static oc_ppu_t load_ppu(VALUE self) {
+  return (oc_ppu_t){.device = box(self)};
+}
+static oc_cpu_t load_cpu(VALUE self) {
+  host_value_t device = box(self);
+  return (oc_cpu_t){.device = device, .clk = host_clk(device), .clk_frame = host_clk_frame(device)};
+}
+
 #include "bindings.h"
 
 static VALUE nes_initialize(int argc, VALUE* argv, VALUE self) {
   rb_check_arity(argc, 0, 1);
-  return c_nes_initialize(self, self, argc ? argv[0] : rb_argv);
+  oc_nes_t nes = load_nes(self);
+  host_value_t options = box(argc ? argv[0] : rb_argv);
+  oc_nes_init(&nes, &options);
+  return Qnil;
 }
 
 static VALUE nes_reset(VALUE self) {
-  return c_nes_reset(self, self);
+  oc_nes_t nes = load_nes(self);
+  oc_device_t cpu = {host_cpu(nes.device)}, apu = {host_apu(nes.device)}, ppu = {host_ppu(nes.device)};
+  oc_device_t rom = {host_rom(nes.device)}, pads = {host_pads(nes.device)};
+  nes.cpu = &cpu;
+  nes.apu = &apu;
+  nes.ppu = &ppu;
+  nes.rom = &rom;
+  nes.pads = &pads;
+  oc_nes_reset(&nes);
+  return Qnil;
 }
 static VALUE nes_step(VALUE self) {
   return c_nes_step(self, self);
@@ -24,6 +54,19 @@ static VALUE nes_run(VALUE self) {
   VALUE config = rb_ivar_get(self, rb_intern("@conf"));
   if (RTEST(rb_funcall(config, rb_intern("stackprof_mode"), 0))) return rb_call_super(0, NULL);
   return rb_ensure(run_frames, self, dispose, self);
+}
+
+static VALUE peek_nop(VALUE self, VALUE addr) {
+  return c_cpu_peek_nop(self, self, addr);
+}
+static VALUE peek_jam_2(VALUE self, VALUE addr) {
+  return c_cpu_peek_jam_2(self, self, addr);
+}
+static VALUE current_clock(VALUE self) {
+  return c_cpu_current_clock(self, self);
+}
+static VALUE next_frame_clock(VALUE self) {
+  return c_cpu_next_frame_clock(self, self);
 }
 
 static VALUE cpu_run(VALUE self) {
@@ -47,7 +90,7 @@ static VALUE apu_vsync(VALUE self) {
 }
 
 static VALUE mixer_sample(VALUE self) {
-  return c_mixer_sample(self, self);
+  return c_apu_mixer_sample(self, self);
 }
 
 void Init_optcarrot_native(void) {
@@ -60,6 +103,10 @@ void Init_optcarrot_native(void) {
   rb_prepend_module(rb_path2class("Optcarrot::NES"), nes);
 
   VALUE cpu = rb_define_module_under(optcarrot, "NativeCPU");
+  rb_define_method(cpu, "peek_nop", peek_nop, 1);
+  rb_define_method(cpu, "peek_jam_2", peek_jam_2, 1);
+  rb_define_method(cpu, "current_clock", current_clock, 0);
+  rb_define_method(cpu, "next_frame_clock", next_frame_clock, 0);
   rb_define_method(cpu, "run", cpu_run, 0);
   rb_prepend_module(rb_path2class("Optcarrot::CPU"), cpu);
 

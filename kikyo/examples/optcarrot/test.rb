@@ -35,6 +35,9 @@ class OptcarrotTest < Minitest::Test
     [Optcarrot::CPU, Optcarrot::PPU].each do |klass|
       assert_nil klass.instance_method(:run).source_location, "#{klass}#run must be native"
     end
+    %i[current_clock next_frame_clock peek_nop peek_jam_2].each do |name|
+      assert_nil Optcarrot::CPU.instance_method(name).source_location, "CPU##{name} must be native"
+    end
     %i[proceed flush_sound vsync].each do |name|
       assert_nil Optcarrot::APU.instance_method(name).source_location, "APU##{name} must be native"
     end

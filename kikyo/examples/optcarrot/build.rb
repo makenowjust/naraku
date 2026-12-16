@@ -13,24 +13,24 @@ Dir.chdir(build) do
   host.nes
   host.apu
   File.write('devices.rb', DeviceLoops.new(host).generate)
-  File.open('coefficients.rb', 'w') do |out|
-    out.puts 'module Optcarrot'
-    %w[P_0 P_1 P_2 TND_0 TND_1 TND_2].each do |name|
-      out.puts "  #{name} = #{Optcarrot::APU::Mixer.const_get(name)} #: u64"
-    end
-    out.puts 'end'
-  end
   host.write
-  project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build])
-  paths = ['coefficients.rb', *%w[nes ppu apu].map { File.join(__dir__, "lib/#{it}.rb") }, 'devices.rb']
+  project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: true,
+                               signatures: Dir[File.join(__dir__, 'sig/*.rbs')],
+                               replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
+  upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
+  paths = [File.join(__dir__, 'lib/helpers.rb'), *%w[nes cpu ppu apu].map { File.join(upstream, "#{it}.rb") }]
   translation = project.compile(paths)
   translation.verify!
   File.write('core.h', translation.header('core.h'))
   paths.each { |path| File.write("#{File.basename(path, '.rb')}.c", translation.source(path, header: 'core.h')) }
   File.open('bindings.h', 'w') do |out|
-    translation.cext_bindings(out, inputs: { 'host_value_t' => 'box' }, results: { 'host_value_t' => 'unbox' })
+    receivers = %w[nes cpu ppu apu apu_mixer].to_h do |name|
+      ["oc_#{name}_t", { reader: "load_#{name}", arity: 1, by_value: true }]
+    end
+    translation.cext_bindings(out, receivers:)
   end
   FileUtils.cp(Dir[File.join(__dir__, 'ext/*')], '.')
-  system(RbConfig.ruby, '-rmkmf', '-e', 'create_makefile("optcarrot_native")', exception: true)
+  sources = %w[host.c extension.c] + paths.map { "#{File.basename(it, '.rb')}.c" }
+  system(RbConfig.ruby, '-rmkmf', '-e', "$srcs = #{sources.inspect}; create_makefile('optcarrot_native')", exception: true)
   system('make', exception: true)
 end

@@ -75,6 +75,7 @@ class Host
     %i[triangle noise dmc].each { field(it) }
     %i[acc prev].each { field(it, :i64) }
     field(:feedback, :i32, ivar: :next)
+    call(:mixer_sample, [], :i32, method: :sample)
     call(:channel_sample, [], :u32, method: :sample)
     define(:append_sample, %i[value i32], :void, 'rb_ary_push(unbox(x0), INT2NUM(x1))')
     define(:length, [:value], :u32, 'LONG2NUM(RARRAY_LEN(unbox(x0)))')

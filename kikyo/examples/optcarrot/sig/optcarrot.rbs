@@ -1,0 +1,114 @@
+module Optcarrot
+  %a{kikyo:c_header host.h}
+  %a{kikyo:c_prefix host}
+  module Host
+  end
+
+  class Device
+    @handle: Host::value_t
+    def reset: () -> void
+    def boot: () -> void
+    def load_battery: () -> void
+  end
+
+  class NES
+    @cpu: Device
+    @apu: Device
+    @ppu: Device
+    @rom: Device
+    @pads: Device
+    @device: Host::value_t
+
+    %a{kikyo:replace}
+    def initialize: (Host::value_t options) -> void
+
+    def reset: () -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def step: () -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def run: () -> void
+  end
+
+  class CPU
+    @device: Host::value_t
+    @clk: u32
+    @clk_frame: u32
+
+    %a{kikyo:cext}
+    def peek_nop: (u32 addr) -> u32
+
+    %a{kikyo:cext}
+    def peek_jam_2: (u32 _addr) -> u32
+
+    %a{kikyo:cext}
+    def current_clock: () -> u32
+
+    %a{kikyo:cext}
+    def next_frame_clock: () -> u32
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def run: () -> void
+  end
+
+  class PPU
+    @device: Host::value_t
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    %a{kikyo:local line u32}
+    def run: () -> void
+  end
+
+  def self.half_clock: (u32 offset) -> u32
+
+  %a{kikyo:local pixel u32}
+  def self.render_pixel: (Host::value_t ppu, u32 hclk, bool show, bool bg, bool active,
+                          Host::value_t, Host::value_t, Host::value_t, Host::value_t) -> void
+
+  %a{kikyo:local magnitude u64}
+  %a{kikyo:local partial i64}
+  %a{kikyo:local positive u64}
+  def self.filtered_sample: (i64 acc) -> i64
+
+  class APU
+    @device: Host::value_t
+    CHANNEL_OUTPUT_MUL: u64
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def proceed: (i64 target) -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def flush_sound: () -> void
+
+    %a{kikyo:replace}
+    %a{kikyo:cext}
+    def vsync: () -> void
+
+    class Mixer
+      @device: Host::value_t
+      VOL: u64
+      P_F: u64
+      P_0: u64
+      P_1: u64
+      P_2: u64
+      TND_F: u64
+      TND_0: u64
+      TND_1: u64
+      TND_2: u64
+
+      %a{kikyo:replace}
+      %a{kikyo:cext}
+      %a{kikyo:local dac0 u64}
+      %a{kikyo:local dac1 u64}
+      %a{kikyo:local previous i64}
+      def sample: () -> i32
+    end
+  end
+end

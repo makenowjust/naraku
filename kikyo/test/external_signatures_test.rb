@@ -64,6 +64,14 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/ambiguous/, assert_raises(Kikyo::Error) { compile(rb.sub('1;', '1; a.each { |x| x };'), sig) }.message)
   end
 
+  def test_nested_constant_expressions
+    rb = 'class X; N = 7; class Y; HALF = N / 2; end; end'
+    sig = "class X\nN: u32\nclass Y\nHALF: u32\nend\nend"
+    assert_equal 3, compile(rb, sig).program.namespaces.fetch('X::Y').constants.fetch('HALF').value
+    error = assert_raises(Kikyo::Error) { compile(rb.sub('/ 2', '/ 0'), sig) }
+    assert_match(/division by zero/, error.message)
+  end
+
   def test_missing_definition
     error = assert_raises(Kikyo::Error) { compile('class X; end', "class X\ndef f: () -> u8\nend") }
     assert_match(/input.rbs:2: no Ruby definition/, error.message)

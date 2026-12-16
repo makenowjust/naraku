@@ -29,32 +29,31 @@ class DeviceLoops
     @host.define(:clear_phase, [:value], :void, 'rb_ivar_set(unbox(x0), rb_intern("@sp_phase"), Qnil)')
     <<~RUBY
       module Optcarrot
-        #: (u32 offset) -> u32
-        def self.half_clock(offset) = offset / 2
-
-        # @kikyo cext
-        #: (Host::value_t device) -> void
-        def self.cpu_run(device)
-      #{indent(translate(Optcarrot::CPU), 4)}
+        class CPU
+          def run
+            device = @device
+      #{indent(translate(Optcarrot::CPU), 6)}
+          end
         end
 
-        # @kikyo cext
-        #: (Host::value_t device) -> void
-        def self.ppu_run(device)
-          Host.make_sure_invariants(device)
-          line = 0 #: u32
-          hclk = Host.hclk(device)
-          hclk_target = Host.hclk_target(device)
-          any_show = Host.any_show(device)
-          monitor = Host.a12_monitor(device)
-          bg_enabled = Host.bg_enabled(device)
-          sp_active = Host.sp_active(device)
-          background = Host.bg_pixels(device)
-          sprites = Host.sp_map(device)
-          colors = Host.output_color(device)
-          output = Host.output_pixels(device)
-      #{indent(translate(Optcarrot::PPU), 4)}
-          Host.set_hclk(device, hclk)
+        class PPU
+          def run
+            device = @device
+            Host.make_sure_invariants(device)
+            line = 0
+            hclk = Host.hclk(device)
+            hclk_target = Host.hclk_target(device)
+            any_show = Host.any_show(device)
+            monitor = Host.a12_monitor(device)
+            bg_enabled = Host.bg_enabled(device)
+            sp_active = Host.sp_active(device)
+            background = Host.bg_pixels(device)
+            sprites = Host.sp_map(device)
+            colors = Host.output_color(device)
+            output = Host.output_pixels(device)
+      #{indent(translate(Optcarrot::PPU), 6)}
+            Host.set_hclk(device, hclk)
+          end
         end
       end
     RUBY
@@ -159,7 +158,7 @@ class DeviceLoops
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
-    return 'render_pixel(device, hclk, any_show, bg_enabled, sp_active, background, sprites, colors, output)' if name == :render_pixel
+    return 'Optcarrot.render_pixel(device, hclk, any_show, bg_enabled, sp_active, background, sprites, colors, output)' if name == :render_pixel
 
     if node.receiver
       receiver = emit(node.receiver)
@@ -172,7 +171,7 @@ class DeviceLoops
         # Every sprite buffer index is a non-negative half-clock offset.
         raise node.slice unless args == ['2']
 
-        return "half_clock(#{receiver})"
+        return "Optcarrot.half_clock(#{receiver})"
       else return "(#{receiver} #{name} #{args.fetch(0)})"
       end
     end
