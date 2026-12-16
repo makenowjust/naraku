@@ -1,0 +1,16 @@
+#pragma once
+
+#include <ruby.h>
+#include "host.h"
+
+// Handles are borrowed for the duration of a call. Ruby owns the device graph.
+_Static_assert(sizeof(VALUE) == sizeof(size_t), "host_value_t must hold a Ruby VALUE");
+static inline host_value_t box(VALUE value) {
+  return (host_value_t){value};
+}
+static inline VALUE unbox(host_value_t value) {
+  return value.bits;
+}
+static inline VALUE boolean(bool value) {
+  return value ? Qtrue : Qfalse;
+}

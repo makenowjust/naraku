@@ -1,0 +1,37 @@
+#include "values.h"
+#include "core.h"
+#include "bindings.h"
+
+static VALUE nes_initialize(int argc, VALUE* argv, VALUE self) {
+  rb_check_arity(argc, 0, 1);
+  return c_nes_initialize(self, self, argc ? argv[0] : rb_argv);
+}
+
+static VALUE nes_reset(VALUE self) {
+  return c_nes_reset(self, self);
+}
+static VALUE nes_step(VALUE self) {
+  return c_nes_step(self, self);
+}
+static VALUE run_frames(VALUE self) {
+  return c_nes_run(self, self);
+}
+static VALUE dispose(VALUE self) {
+  return rb_funcall(self, rb_intern("dispose"), 0);
+}
+
+static VALUE nes_run(VALUE self) {
+  VALUE config = rb_ivar_get(self, rb_intern("@conf"));
+  if (RTEST(rb_funcall(config, rb_intern("stackprof_mode"), 0))) return rb_call_super(0, NULL);
+  return rb_ensure(run_frames, self, dispose, self);
+}
+
+void Init_optcarrot_native(void) {
+  VALUE optcarrot = rb_path2class("Optcarrot");
+  VALUE nes = rb_define_module_under(optcarrot, "NativeNES");
+  rb_define_private_method(nes, "initialize", nes_initialize, -1);
+  rb_define_method(nes, "reset", nes_reset, 0);
+  rb_define_method(nes, "step", nes_step, 0);
+  rb_define_method(nes, "run", nes_run, 0);
+  rb_prepend_module(rb_path2class("Optcarrot::NES"), nes);
+}
