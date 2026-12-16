@@ -24,16 +24,9 @@ class DeviceLoops
     <<~RUBY
       module Optcarrot
         class CPU
-          #{(1..8).map { |i| "CLK_#{i} = #{Optcarrot::CPU.const_get("CLK_#{i}")}" }.join("\n    ")}
-
           #: (u32 addr) -> u32
           def cartridge_fetch(addr) = @prg[addr & 0x7fff]
       #{indent(@maps.values.map(&:source).join, 4)}
-        end
-        class APU
-          class Triangle
-            WAVE_FORM = #{Optcarrot::APU::Triangle::WAVE_FORM.inspect} #: Array[u32]
-          end
         end
       end
     RUBY

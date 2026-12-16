@@ -540,6 +540,7 @@ emits their C code. The two modules are `Kikyo::Checker::Assignments` and
 | `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
 | `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
 | `c_ruby.rb` | Generate CRuby functions, value conversions and object lifetime management. |
+| `evaluator.rb` | Evaluate supported constant expressions without executing arbitrary Ruby code. |
 | `checker.rb` | Check method bodies, build typed IR and check the call graph. |
 | `escapes.rb` | Determine allocation lifetimes and which fields can be embedded in a struct. |
 | `c_header.rb` | Write shared C types, constants, helper functions and prototypes. |
@@ -661,11 +662,17 @@ A constant declared as `Array[u32]` (or another integer element type)
 can be read with `TABLE[index]`. The index of a constant table or a translated
 `[]` method may update an integer field,
 as in `TABLE[@step = (@step + 1) & 7]`. Kikyo evaluates the update once.
-Use a nonempty array literal, optionally
-followed by a single integer expression in a `map` block, as in
-`TICKS = [1, 3, 5].map { |n| n * SCALE }`. Kikyo evaluates the expression
-at build time and checks every element against the declared type. The C
-table is read-only. Each index must be within the table.
+Kikyo evaluates constant expressions at build time and checks each element
+against its declared type. The C table is read-only. Each index must be
+within the table.
+
+The evaluator supports bounded integer ranges, nested `map` blocks with
+one parameter, local assignments inside a block, integer arithmetic and
+bit indexing, conditionals, `to_a`, `reverse`, `transpose` and concatenation.
+For a multiple assignment such as `A, B = (1..2).map { |i| i * SCALE }`,
+declare each selected name separately in RBS. The right hand side must
+produce exactly as many values as there are targets. Unsupported calls
+produce a diagnostic at the source location.
 
 ### Assignments and loops
 

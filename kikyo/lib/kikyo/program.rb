@@ -155,6 +155,10 @@ module Kikyo
     end
 
     def read_statement(file, ns, node, state)
+      if node.is_a?(Prism::MultiWriteNode) && !node.rest && node.rights.empty? && node.lefts.all?(Prism::ConstantTargetNode)
+        return read_multiple_constants(file, ns, node)
+      end
+
       signature = @signature_store.signature(file, ns, node)
       unless signature
         @untyped_methods[[ns, node.name]] = [file, node, state.dup] if ns.class? && node.is_a?(Prism::DefNode) && !node.receiver

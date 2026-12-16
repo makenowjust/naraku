@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../evaluator'
+
 module Kikyo
   class Program
     module Constants
@@ -28,98 +30,73 @@ module Kikyo
           ns.records[name] = read_record(file, ns, name, value, doc, data: false)
         elsif data_define?(file, value)
           ns.records[name] = read_record(file, ns, name, value, doc, data: true)
-        elsif (rbs = signature.type)
-          @pending << lambda do
-            type = resolve_type(rbs, ns, signature.type_file, signature.line)
-            case type
-            when Types::Int, Types::Bits
-              const_value = constant_bits(file, ns, value)
-              fits = type.is_a?(Types::Int) ? type.include?(const_value..const_value) : const_value.between?(0, type.max)
-              raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
-            when Types::Tuple
-              unless value.is_a?(Prism::ArrayNode) && value.elements.size == type.types.size && type.types.all?(Types::Int)
-                raise Error.at(file.path, node, "expected an integer tuple of #{type.types.size} elements for #{name}")
-              end
-
-              const_value = value.elements.zip(type.types).map do |item, elem|
-                n = constant_bits(file, ns, item)
-                raise Error.at(file.path, item, "constant tuple element #{n} is out of #{elem}") unless elem.include?(n..n)
-
-                n
-              end.freeze
-            when Types::Array
-              type = Types::FrozenArray.new(type.elem)
-              const_value = integer_table(file, ns, value, type.elem)
-            when Types::Str
-              raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(Prism::StringNode)
-
-              const_value = value.unescaped.b.freeze
-            else
-              raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits, an integer array or tuple, a String or a Struct: #{name}")
-            end
-            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: const_value, doc:, node:)
-          end
         else
-          raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @kikyo skip)")
+          @pending << lambda do
+            evaluated = evaluate_constant(file, ns, value)
+            define_constant(file, ns, node, signature, name, evaluated)
+          end
         end
       end
 
-      def integer_table(file, ns, node, elem)
-        raise Error.at(file.path, node, 'a constant array needs integer elements') unless elem.is_a?(Types::Int)
+      def read_multiple_constants(file, ns, node)
+        targets = node.lefts.map { @signature_store.signature(file, ns, it) }
+        return if targets.compact.all? { it.directives.key?('skip') }
 
-        array = node
-        if node.is_a?(Prism::CallNode) && node.name == :map && !node.arguments && node.block.is_a?(Prism::BlockNode)
-          array = node.receiver
-          params = node.block.parameters
-          body = node.block.body
-          unless params.is_a?(Prism::BlockParametersNode) && params.parameters&.compact_child_nodes&.one? &&
-                 params.parameters.requireds.first.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode) && body.body.one?
-            raise Error.at(file.path, node, 'a constant map needs one parameter and one expression')
+        @pending << lambda do
+          values = evaluate_constant(file, ns, node.value)
+          raise Error.at(file.path, node, "expected #{targets.size} constant values") unless values.is_a?(Array) && values.size == targets.size
+
+          targets.each_with_index do |signature, i|
+            next if !signature || signature.directives.key?('skip')
+
+            define_constant(file, ns, node, signature, node.lefts[i].name.to_s, values[i])
           end
-
-          param = params.parameters.requireds.first.name
         end
-        raise Error.at(file.path, node, 'a constant array needs a nonempty array literal') unless array.is_a?(Prism::ArrayNode) && !array.elements.empty?
-
-        array.elements.map do |item|
-          n = constant_bits(file, ns, item)
-          n = constant_bits(file, ns, body.body.first, { param => n }) if param
-          raise Error.at(file.path, item, "constant array element #{n} is out of #{elem}") unless elem.include?(n..n)
-
-          n
-        end.freeze
       end
 
-      def constant_bits(file, ns, node, locals = {})
-        case node
-        when Prism::IntegerNode then node.value
-        when Prism::LocalVariableReadNode
-          locals.fetch(node.name) { raise Error.at(file.path, node, "unknown local in constant: #{node.name}") }
-        when Prism::ParenthesesNode
-          body = node.body
-          raise Error.at(file.path, node, 'parentheses of a constant have an expression') unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
-
-          constant_bits(file, ns, body.body[0], locals)
-        when Prism::ConstantReadNode
-          const = lookup([node.name], ns, :constants)
-          unless const.is_a?(Constant) && const.value.is_a?(Integer)
-            raise Error.at(file.path, node, "#{node.name} is not a constant of an integer before it of the module")
-          end
+      def evaluate_constant(file, ns, node)
+        evaluator = Evaluator.new(file.path) do |ref|
+          const = lookup([ref.name], ns, :constants)
+          raise Error.at(file.path, ref, "unknown constant #{ref.name}") unless const.is_a?(Constant)
 
           const.value
-        when Prism::CallNode
-          args = node.arguments&.arguments || []
-          unless %i[<< >> | & ^ + - * /].include?(node.name) && node.receiver && args.size == 1 && !node.block
-            raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
+        end
+        evaluator.evaluate(node)
+      end
+
+      def define_constant(file, ns, node, signature, name, value)
+        rbs = signature.type or raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @kikyo skip)")
+        type = resolve_type(rbs, ns, signature.type_file, signature.line)
+        case type
+        when Types::Int, Types::Bits
+          fits = value.is_a?(Integer) && (type.is_a?(Types::Int) ? type.include?(value..value) : value.between?(0, type.max))
+          raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
+        when Types::Tuple
+          unless value.is_a?(Array) && value.size == type.types.size && type.types.all?(Types::Int)
+            raise Error.at(file.path, node, "expected an integer tuple of #{type.types.size} elements for #{name}")
           end
 
-          left = constant_bits(file, ns, node.receiver, locals)
-          right = constant_bits(file, ns, args[0], locals)
-          raise Error.at(file.path, node, 'division by zero in a constant') if node.name == :/ && right.zero?
+          value.zip(type.types).each do |n, elem|
+            raise Error.at(file.path, node, "constant tuple element #{n} is out of #{elem}") unless n.is_a?(Integer) && elem.include?(n..n)
+          end
+        when Types::Array
+          type = Types::FrozenArray.new(type.elem)
+          raise Error.at(file.path, node, 'a constant array needs integer elements') unless type.elem.is_a?(Types::Int)
+          raise Error.at(file.path, node, 'expected nonempty constant array') unless value.is_a?(Array) && !value.empty?
 
-          left.public_send(node.name, right)
-        else raise Error.at(file.path, node, "an expression out of a constant: #{node.type}")
+          value.each do |n|
+            next if n.is_a?(Integer) && type.elem.include?(n..n)
+
+            raise Error.at(file.path, node, "constant array element #{n} is out of #{type.elem}")
+          end
+        when Types::Str
+          raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(String)
+
+          value = value.b
+        else
+          raise Error.at(file.path, node, "unsupported constant type #{type} for #{name}")
         end
+        ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: value.freeze, doc: signature.doc, node:)
       end
 
       def struct_new?(node)

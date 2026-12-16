@@ -97,6 +97,7 @@ module Kikyo
 
           duplicate_type(file, node) unless annotations.empty? && !file.trailing_type(node)
           entry.decl.overloads.first.method_type
+        when Prism::ConstantTargetNode then entry&.decl&.type
         when Prism::ConstantWriteNode
           if entry && !entry.decl.is_a?(RBS::AST::Declarations::Constant)
             unless entry.decl.is_a?(RBS::AST::Declarations::Class) && node.value.is_a?(Prism::CallNode) && %i[new define].include?(node.value.name)
@@ -144,7 +145,7 @@ module Kikyo
         when Prism::ClassNode, Prism::ModuleNode
           [*ns.names, node.constant_path.slice].join('::')
         when Prism::DefNode then [ns.name, node.receiver ? :singleton : :instance, node.name]
-        when Prism::ConstantWriteNode then [ns.name, :constant, node.name]
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode then [ns.name, :constant, node.name]
         end
       end
 
