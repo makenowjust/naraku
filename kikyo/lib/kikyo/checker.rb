@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'builtins'
 require_relative 'c_copies'
 require_relative 'ir'
 require_relative 'program'
@@ -7,6 +8,7 @@ require_relative 'program'
 require_relative 'checker/arena_boundaries'
 require_relative 'checker/assignments'
 require_relative 'checker/branches'
+require_relative 'checker/builtin_calls'
 require_relative 'checker/c_api_checks'
 require_relative 'checker/c_functions'
 require_relative 'checker/call_graph'
@@ -29,6 +31,7 @@ module Kikyo
     include ArenaBoundaries
     include Assignments
     include Branches
+    include BuiltinCalls
     include CApiChecks
     include CFunctions
     include Calls

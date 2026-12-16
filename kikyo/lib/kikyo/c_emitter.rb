@@ -11,6 +11,7 @@ require_relative 'c_emitter/arithmetic'
 require_relative 'c_emitter/assignments'
 require_relative 'c_emitter/blocks'
 require_relative 'c_emitter/branches'
+require_relative 'c_emitter/builtin_calls'
 require_relative 'c_emitter/calls'
 require_relative 'c_emitter/embedded'
 require_relative 'c_emitter/expressions'
@@ -34,6 +35,7 @@ module Kikyo
     include Assignments
     include Blocks
     include Branches
+    include BuiltinCalls
     include Calls
     include Embedded
     include Expressions

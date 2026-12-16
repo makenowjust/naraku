@@ -3,7 +3,6 @@
 module Kikyo
   class Checker
     module Calls
-      INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
       INT_BITS_TESTS = %i[anybits? nobits?].freeze
       QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
       BLOCK_FUNCTIONS = %i[sort_by sort_by! bsearch_index].freeze
@@ -38,10 +37,8 @@ module Kikyo
         return negate(receiver, node) if name == :-@
         return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 
-        if name == :+ && receiver.type.is_a?(Types::Array)
-          raise error(node, '+ takes one array') unless args.size == 1
-
-          return IR::Concat.new(receiver, value(args[0], Types.thawed(receiver.type)), node)
+        if (signature = Builtins.lookup(receiver.type, name))
+          return builtin_call(signature, receiver, args, node)
         end
         return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
         return between(receiver, args, node) if name == :between? && receiver.type.is_a?(Types::Int)
@@ -98,7 +95,6 @@ module Kikyo
 
         case receiver.type
         when Types::Array then array_call(receiver, name, args, node)
-        when Types::Map, Types::Set then map_call(receiver, name, args, node)
         when Types::Opaque
           raise error(node, "an object of the C API (#{receiver.type}) has no methods: it is passed to the functions of the C " \
                             'API, and C.NAME_t(object) reads its struct')
@@ -126,11 +122,8 @@ module Kikyo
         when Types::Int, Types::Literal
           return bit_length(coerce_int(receiver, node), args, node) if name == :bit_length
 
-          test = INT_TESTS[name] or raise error(node, "a method of an integer out of the subset: #{name}")
-          raise error(node, "#{name} takes no arguments") unless args.empty?
-
-          IR::IntTest.new(test, coerce_int(receiver, node), node)
-        when Types::Str then string_call(receiver, name, args, node)
+          raise error(node, "a method of an integer out of the subset: #{name}")
+        when Types::Str then string_call(name, node)
         when Types::Union then variant_field(receiver, name, args, node)
         when @program.project.bindings.error
           raise error(node, "a method of #{@program.project.bindings.error&.name} out of the subset: #{name}") unless name == :code && args.empty?
@@ -140,33 +133,12 @@ module Kikyo
         end
       end
 
-      def string_call(string, name, args, node)
-        case [name, args.size]
-        in [:bytesize, 0] then IR::ByteSize.new(string, node)
-        in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
-        in [:b, 0] then IR::DupArray.new(string, string.type, node)
-        in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
-        in [:<<, _] then raise error(node, '<< of a String of the subset is a statement')
-        in [:byteslice, _]
+      def string_call(name, node)
+        case name
+        when :<< then raise error(node, '<< of a String of the subset is a statement')
+        when :byteslice
           raise error(node, 'byteslice of the subset is an argument of bytes of a function of the C API (a view of them)')
         else raise error(node, "a method of a String out of the subset: #{name}")
-        end
-      end
-
-      def map_call(map, name, args, node)
-        no_args = -> { raise error(node, "#{name} takes no arguments") unless args.empty? }
-        case [name, map.type]
-        in [:size | :length, _]
-          no_args.call
-          IR::ArraySize.new(map, node)
-        in [:empty?, _]
-          no_args.call
-          IR::ArrayEmpty.new(map, node)
-        in [:key?, Types::Map] | [:include?, Types::Set]
-          raise error(node, "#{name} takes a value") unless args.size == 1
-
-          IR::MapHas.new(map, value(args[0], map.type.key), node)
-        else raise error(node, "a method of #{map.type} out of the subset: #{name}")
         end
       end
 
@@ -269,17 +241,7 @@ module Kikyo
 
       def array_call(array, name, args, node)
         elem = array.type.elem
-        no_args = -> { raise error(node, "#{name} takes no arguments") unless args.empty? }
         case name
-        when :size, :length
-          no_args.call
-          IR::ArraySize.new(array, node)
-        when :empty?
-          no_args.call
-          IR::ArrayEmpty.new(array, node)
-        when :first, :last
-          no_args.call
-          IR::Element.new(array, nil, name, node)
         when :[]
           return slice(array, args, node) if args.size == 2
           raise error(node, '[] of an array takes an index (or a start and a length)') unless args.size == 1
@@ -289,55 +251,27 @@ module Kikyo
           end
 
           IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
-        when :dup
-          no_args.call
-          IR::DupArray.new(array, Types.thawed(array.type), node)
         when :pack
           unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
             raise error(node, "pack of the subset is pack('C*') of an array of u8")
           end
 
           IR::DupArray.new(array, Types::STRING, node)
-        when :include?
-          raise error(node, 'include? takes a value') unless args.size == 1
-          raise error(node, "include? of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
-
-          IR::Contains.new(array, value(args[0], elem), node)
         when :any?, :all?, :none?
-          return IR::Not.new(IR::ArrayEmpty.new(array, node), node) if name == :any? && args.empty? && node.block.nil?
+          if name == :any? && args.empty? && node.block.nil?
+            empty = builtin_call(Builtins.lookup(array.type, :empty?), array, [], node)
+            return IR::Not.new(empty, node)
+          end
 
           quantified(array, name, node)
         when :sort_by
-          no_args.call
+          raise error(node, "#{name} takes no arguments") unless args.empty?
+
           IR::SortedCopy.new(array, sort_block(node, elem), node)
         when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
-        when :pop
-          no_args.call
-          IR::Pop.new(mutable(array, name, node), node)
-        when :<<, :push
-          raise error(node, "#{name} of the subset adds one value") unless args.size == 1
-
-          IR::PushValue.new(mutable(array, name, node), value(args[0], elem), node)
-        when :uniq
-          no_args.call
-          raise error(node, "uniq of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
-
-          IR::Uniq.new(array, node)
-        when :sort
-          no_args.call
-          # The elements that the C compares as Ruby does.
-          unless elem.is_a?(Types::Int) || elem.is_a?(Types::Str) || (elem.is_a?(Types::Array) && elem.elem.is_a?(Types::Int))
-            raise error(node, "sort of an array of #{elem} (use sort_by)")
-          end
-
-          IR::SortedCopy.new(array, identity_key(elem, node), node)
-        when :max
-          no_args.call
-          raise error(node, "max of an array of #{elem}") unless elem.is_a?(Types::Int)
-
-          IR::ArrayMax.new(array, node)
         when :flatten
-          no_args.call
+          raise error(node, "#{name} takes no arguments") unless args.empty?
+
           unless elem.is_a?(Types::Tuple) && elem != @program.project.bindings.range && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
             raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
           end

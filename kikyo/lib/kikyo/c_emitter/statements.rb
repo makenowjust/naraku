@@ -66,9 +66,7 @@ module Kikyo
           return @out.statement('return ', value(ir.value), ';')
         end
         return leave(@out, nil) unless ir.value
-        if Calls::DIRECT_CALLS.include?(ir.value.class) && fallible_ir?(ir.value)
-          return leave(@out, fallible_call(ir.value))
-        end
+        return leave(@out, fallible_call(ir.value)) if Calls::DIRECT_CALLS.include?(ir.value.class) && fallible_ir?(ir.value)
 
         leave(@out, value(ir.value))
       end

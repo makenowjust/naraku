@@ -72,9 +72,7 @@ module Kikyo
         when IR::ConstRef then text(ir.const.c)
         when IR::LocalRef then local_value(ir.local)
         when IR::FieldRef then field_value('self->', @method.namespace, ir.field.name)
-        when IR::Element then element(ir)
-        when IR::ArraySize then text("#{deref(value(ir.array))}len")
-        when IR::ArrayEmpty then text("#{deref(value(ir.array))}len == 0", EQUALITY)
+        when IR::Builtin then builtin_value(ir)
         when IR::Member then member(ir)
         when IR::InstanceField then field_value(deref(value(ir.instance)), ir.instance.type.klass, ir.field.name)
         when IR::Arith then arith(ir)
@@ -90,8 +88,6 @@ module Kikyo
         when IR::BsearchIndex then bsearch_index(ir)
         when IR::Choice then choice(ir)
         when IR::MinMax, IR::BitLength then int_function(ir)
-        when IR::IntTest then int_test(ir)
-        when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
         when IR::Compose, IR::FixedArrayLiteral, IR::FixedElement then struct_value(ir)
         when IR::ToUnion then to_union(ir)
         when IR::Call
@@ -106,13 +102,7 @@ module Kikyo
              IR::MapArray, IR::BlockArray, IR::Freeze
           hoist(ir)
         when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
-        when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
         when IR::With then with(ir)
-        when IR::ByteSize then text("#{deref(value(ir.string))}len")
-        when IR::GetByte then text("#{deref(value(ir.string))}items[#{value(ir.index).flat}]")
-        when IR::PushValue then push_value(ir)
-        when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir.array)])
-        when IR::Pop then pop(ir)
         when IR::NilLit then text(c_nil(ir.type))
         when IR::Some then some(ir)
         when IR::Present then present(ir.value, true)
@@ -140,40 +130,6 @@ module Kikyo
           [field, values.key?(field) ? value(values[field]) : text("#{base}#{field}")]
         end
         Braced.new(c_type(ir.type), fields)
-      end
-
-      def push_value(ir)
-        array = stable(value(ir.array), ir.array.type, 'array')
-        call_statement(Call.new(array_fn(ir.array.type, :push), [text(ctx), arena_for(ir), array, value(ir.value)]))
-        array
-      end
-
-      def push_item(ir)
-        unless IR.push_in_place?(ir)
-          array = value(ir.array)
-          item = value(ir.value)
-          return call_statement(Call.new(array_fn(ir.array.type, :push), [text(ctx), arena_for(ir), array, item]))
-        end
-
-        array = stable(value(ir.array), ir.array.type, 'array')
-        item = value(ir.value)
-        call_statement(Call.new(array_fn(ir.array.type, :room), [text(ctx), arena_for(ir), array]))
-        @out.statement("#{deref(array)}items[#{deref(array)}len] = ", item, ';')
-        @out.line("#{deref(array)}len++;")
-      end
-
-      def nonempty(array_ir)
-        array = stable(value(array_ir), array_ir.type, 'array')
-        assert_line("#{deref(array)}len > 0")
-        array
-      end
-
-      def pop(ir)
-        array = deref(nonempty(ir.array))
-        name = temp_name('last')
-        @out.line("#{c_value(ir.type)} #{name} = #{array}items[#{array}len - 1];")
-        @out.line("#{array}len--;")
-        text(name)
       end
 
       def stable(expr, type, base)
@@ -245,18 +201,6 @@ module Kikyo
         slice
       end
 
-      def element(ir)
-        array = deref(value(ir.array))
-        text("#{array}items[#{element_index(ir, array).flat}]")
-      end
-
-      # `array` is the start of the members of the array.
-      def element_index(ir, array)
-        return value(ir.index) if ir.index
-
-        ir.which == :first ? text('0') : text("#{array}len - 1", ADDITIVE)
-      end
-
       def logic(ir)
         op, prec = ir.op == :and ? ['&&', AND] : ['||', OR]
         left = value(ir.left)
@@ -286,7 +230,7 @@ module Kikyo
         when IR::Compare
           opposite = { :< => :>=, :<= => :>, :> => :<=, :>= => :<, :== => :!=, :!= => :== }.fetch(ir.op)
           value(ir.with(op: opposite))
-        when IR::ArrayEmpty then text("#{deref(value(ir.array))}len != 0", EQUALITY)
+        when IR::ArrayEmpty then empty_test(ir.array, '!=')
         when IR::Present then present(ir.value, false)
         when IR::IsA then tag_test(ir, '!=')
         else text("!#{operand(value(ir), UNARY)}", UNARY)
@@ -320,17 +264,6 @@ module Kikyo
         return Call.new(bit_length_fn(ir.type), [value(ir.operand)]) if ir.is_a?(IR::BitLength)
 
         Call.new(min_max_fn(ir.op, ir.type), [value(ir.left), value(ir.right)])
-      end
-
-      def int_test(ir)
-        x = value(ir.operand)
-        case ir.test
-        when :odd then text("#{operand(x, MULTIPLICATIVE)} % 2 != 0", EQUALITY)
-        when :even then text("#{operand(x, MULTIPLICATIVE)} % 2 == 0", EQUALITY)
-        when :zero then text("#{operand(x, EQUALITY)} == 0", EQUALITY)
-        when :positive then text("#{operand(x, RELATIONAL)} > 0", RELATIONAL)
-        when :negative then text("#{operand(x, RELATIONAL)} < 0", RELATIONAL)
-        end
       end
 
       def struct_value(ir)

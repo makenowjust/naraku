@@ -27,16 +27,21 @@ module Kikyo
     FieldRef = Data.define(:field, :node) do
       def type = field.type
     end
+    # Expressions with a dedicated C lowering for receiver calls.
+    module Builtin
+      def self.define(*fields, &)
+        Data.define(*fields, :type, :node, &).include(self)
+      end
+    end
+
     # An element that must be there.
     Element = Data.define(:array, :index, :which, :node) do
+      include Builtin
+
       def type = array.type.elem
     end
-    ArraySize = Data.define(:array, :node) do
-      def type = Types::USIZE
-    end
-    ArrayEmpty = Data.define(:array, :node) do
-      def type = Types::BOOL
-    end
+    ArraySize = Builtin.define(:array)
+    ArrayEmpty = Builtin.define(:array)
     InstanceField = Data.define(:instance, :field, :node) do
       def type = field.type
     end
@@ -82,12 +87,8 @@ module Kikyo
     FixedElement = Data.define(:base, :field, :index, :type, :node)
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
     BitLength = Data.define(:operand, :type, :range, :node)
-    IntTest = Data.define(:test, :operand, :node) do
-      def type = Types::BOOL
-    end
-    Contains = Data.define(:array, :value, :node) do
-      def type = Types::BOOL
-    end
+    IntTest = Builtin.define(:test, :operand)
+    Contains = Builtin.define(:array, :value)
     Quantified = Data.define(:kind, :array, :params, :cond, :node) do
       def type = Types::BOOL
     end
@@ -123,9 +124,7 @@ module Kikyo
       def range = 0..bits.type.width
     end
     NewMap = Data.define(:type, :node)
-    MapHas = Data.define(:map, :key, :node) do
-      def type = Types::BOOL
-    end
+    MapHas = Builtin.define(:map, :key)
     # `map[key] ||= value`.
     MapCache = Data.define(:map, :key, :value, :node) do
       def type = map.type.value
@@ -134,26 +133,17 @@ module Kikyo
     With = Data.define(:base, :values, :node) do
       def type = base.type
     end
-    ByteSize = Data.define(:string, :node) do
-      def type = Types::USIZE
-    end
+    ByteSize = Builtin.define(:string)
     # A byte that must be there.
-    GetByte = Data.define(:string, :index, :node) do
-      def type = Types::INTS.fetch(:u8)
-    end
-    PushValue = Data.define(:array, :value, :node) do
-      def type = array.type
-    end
+    GetByte = Builtin.define(:string, :index)
+    PushValue = Builtin.define(:array, :value)
     Uniq = Data.define(:array, :node) do
       def type = Types.thawed(array.type)
     end
-    ArrayMax = Data.define(:array, :node) do
-      def type = array.type.elem
+    ArrayMax = Builtin.define(:array) do
       def range = type.range
     end
-    Pop = Data.define(:array, :node) do
-      def type = array.type.elem
-    end
+    Pop = Builtin.define(:array)
     Flatten = Data.define(:array, :type, :node)
     # `array.map { ... }`: `body` runs for each item of `array`, and `value` is the item of the result.
     MapArray = Data.define(:array, :params, :body, :value, :type, :node)

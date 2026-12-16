@@ -10,6 +10,7 @@ namespace :kikyo do
     mkdir_p 'build'
     File.open('build/kikyo.md', 'w') do |out|
       translation.report(out)
+      Kikyo::Builtins.report(out)
       Generators::CRuby.report(out)
     end
     puts 'Wrote build/kikyo.md'

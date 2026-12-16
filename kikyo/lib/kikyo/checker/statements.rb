@@ -92,23 +92,18 @@ module Kikyo
           target = IR::MemberTarget.new(place(base, node), field, node)
           return [IR::Assign.new(target, value(node.arguments.arguments[0], target.type), node)]
         end
-        if %i[<< push].include?(node.name) && node.receiver
+        if node.name == :<< && node.receiver
           array = expression(node.receiver)
-          if node.name == :<< && array.type == Types::STRING
+          if array.type == Types::STRING
             args = node.arguments&.arguments || []
             raise error(node, '<< of a String of the subset adds one String') unless args.size == 1
 
             return [IR::Append.new(array, value(args[0], Types::STRING), node)]
           end
-          if array.type.is_a?(Types::Array)
-            args = node.arguments&.arguments || []
-            raise error(node, "#{node.name} of the subset adds one value") unless args.size == 1
-
-            return [IR::Push.new(mutable(array, node.name, node), value(args[0], array.type.elem), node)]
-          end
         end
 
         call = expression(node)
+        return [IR::Push.new(call.array, call.value, node)] if call.is_a?(IR::PushValue)
         return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
         raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call) || call.is_a?(IR::CCall)
 

@@ -318,6 +318,7 @@ emits their C code. The two modules are `Kikyo::Checker::Assignments` and
 
 | Entry point | Responsibility |
 | --- | --- |
+| `builtins.rb` | Load receiver methods and their lowering operations from `sig/*.rbs`. |
 | `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
 | `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
 | `c_ruby.rb` | Generate CRuby functions, value conversions and object lifetime management. |
@@ -335,6 +336,38 @@ reuses the escape analysis across the header and all source files of a translati
 ## Translatable Ruby
 
 Kikyo translates a typed subset of Ruby, and reports anything outside it as an error at its line.
+
+### Built-in methods
+
+The [RBS files](sig/) describe ordinary calls on Array, Hash, Set, String and Integer.
+Run `bundle exec rake kikyo:report` and see **Built-in receiver calls** in
+`build/kikyo.md` for the signatures and lowering operations read by this checkout.
+
+```rbs
+class Array[Elem]
+  %a{lower contains}
+  def include?: (Elem) -> bool
+end
+```
+
+The signature gives the method name, required positional arguments and result.
+For an `Array[u32]`, `Elem` resolves to `u32`. The annotation selects the operation
+that converts the call to typed IR. Methods sharing an operation, such as
+`Array#size` and `Array#length`, only need separate RBS declarations.
+
+* [Checker::BuiltinCalls](lib/kikyo/checker/builtin_calls.rb) resolves the signature
+  with the program's type resolver, checks constraints such as mutability and
+  element comparability, and constructs IR. For example, `contains` uses `IR::Contains`.
+* [CEmitter::BuiltinCalls](lib/kikyo/c_emitter/builtin_calls.rb) emits expressions
+  for `IR::Builtin` nodes. Operations that allocate, such as `dup`, reuse the
+  existing allocation and arena handling in [CEmitter::Calls](lib/kikyo/c_emitter/calls.rb).
+* [BuiltinsTest](test/builtins_test.rb) compiles a sample call for every signature
+  and checks the generated C with Clang.
+
+These signatures describe the Kikyo subset. Indexing, block forms, statement-only
+operations and results that depend on integer ranges still have dedicated checks
+in [checker/](lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
+built-in RBS files. Translated Ruby sources use the directives below.
 
 ### Annotations
 

@@ -1,0 +1,13 @@
+class Hash[Key, Value]
+  %a{lower length}
+  def size: () -> usize
+
+  %a{lower length}
+  def length: () -> usize
+
+  %a{lower empty}
+  def empty?: () -> bool
+
+  %a{lower has_key}
+  def key?: (Key) -> bool
+end

@@ -1,0 +1,13 @@
+class String
+  %a{lower byte_size}
+  def bytesize: () -> usize
+
+  %a{lower empty}
+  def empty?: () -> bool
+
+  %a{lower copy}
+  def b: () -> String
+
+  %a{lower get_byte}
+  def getbyte: (usize) -> u8
+end

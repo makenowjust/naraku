@@ -1,0 +1,16 @@
+class Integer
+  %a{lower odd}
+  def odd?: () -> bool
+
+  %a{lower even}
+  def even?: () -> bool
+
+  %a{lower zero}
+  def zero?: () -> bool
+
+  %a{lower positive}
+  def positive?: () -> bool
+
+  %a{lower negative}
+  def negative?: () -> bool
+end

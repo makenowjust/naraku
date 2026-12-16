@@ -1,0 +1,43 @@
+class Array[Elem]
+  %a{lower length}
+  def size: () -> usize
+
+  %a{lower length}
+  def length: () -> usize
+
+  %a{lower empty}
+  def empty?: () -> bool
+
+  %a{lower first}
+  def first: () -> Elem
+
+  %a{lower last}
+  def last: () -> Elem
+
+  %a{lower max}
+  def max: () -> Elem
+
+  %a{lower contains}
+  def include?: (Elem) -> bool
+
+  %a{lower copy}
+  def dup: () -> Array[Elem]
+
+  %a{lower uniq}
+  def uniq: () -> Array[Elem]
+
+  %a{lower sort}
+  def sort: () -> Array[Elem]
+
+  %a{lower concat}
+  def +: (Array[Elem]) -> Array[Elem]
+
+  %a{lower pop}
+  def pop: () -> Elem
+
+  %a{lower push}
+  def push: (Elem) -> Array[Elem]
+
+  %a{lower push}
+  def <<: (Elem) -> Array[Elem]
+end
