@@ -749,6 +749,10 @@ Two read-only views support precomputed tables.
   65,536 distinct entries. `indexed u8` uses one byte per position for at most
   256 distinct entries. Supply `ObjectGraph::Indexed.new(rows, fallback)` to
   `store` to select a fallback for out-of-range indices.
+  For complete groups of 256 indices, the serializer shares identical
+  pages if the page numbers and unique indices together save space.
+  C callers supplying a flat index array must set the trailing `pages`
+  pointer to `NULL`.
 
 Both views expose `[]`, `length`, `size` and `empty?`. Without a fallback,
 missing keys and out-of-bounds indices return nil for optional values.

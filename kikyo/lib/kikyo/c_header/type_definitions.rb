@@ -157,7 +157,9 @@ module Kikyo
                    else
                      [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []]]
                    end
-          struct(out, c_type(type), fields + [[:items, :pointer, []], [:len, Types::USIZE, []]], type.elem)
+          fields.push([:items, :pointer, []], [:len, Types::USIZE, []])
+          fields << [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']] unless type.identity?
+          struct(out, c_type(type), fields, type.elem)
         when Types::Bounded
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)
         when Types::Array
@@ -174,7 +176,10 @@ module Kikyo
         if type.identity?
           out.line('  for (size_t i = 0; i < a->len; ++i) if (a->keys[i] == k) return a->items[i];')
         else
-          out.line('  if (k < a->len && a->indices[k] < a->count) return a->items[a->indices[k]];')
+          out.line('  if (k < a->len) {')
+          out.line('    if (a->pages) k = 256u * a->pages[k >> 8] + (k & 255u);')
+          out.line('    if (a->indices[k] < a->count) return a->items[a->indices[k]];')
+          out.line('  }')
           out.line('  if (a->fallback) return *a->fallback;')
         end
         out.line(type.elem.is_a?(Types::Optional) ? "  return #{c_nil(type.elem)};" : '  abort();')

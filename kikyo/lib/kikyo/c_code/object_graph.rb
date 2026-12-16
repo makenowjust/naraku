@@ -139,8 +139,24 @@ module Kikyo
         raise ArgumentError, "too many entries for #{type.index_type}" if ids.size > type.index_type.max + 1
 
         name = "indices_#{definitions.size}"
-        definitions << "static const #{c_value(type.index_type)} #{name}[] = {#{indices.empty? ? '0' : indices.join(',')}};"
-        "#{name}, #{ids.size}, #{fallback}, #{items(ids.keys, type.elem)}, #{indices.size}"
+        data, pages = index_pages(indices, name, type.index_type)
+        definitions << "static const #{c_value(type.index_type)} #{name}[] = {#{data.empty? ? '0' : data.join(',')}};"
+        "#{name}, #{ids.size}, #{fallback}, #{items(ids.keys, type.elem)}, #{indices.size}, #{pages}"
+      end
+
+      # Deduplicate complete pages by index sequence, after assigning unique
+      # receiver IDs by identity. The page directory uses one byte per page.
+      def index_pages(indices, name, type)
+        flat = [indices, 'NULL']
+        return flat if indices.size < 512 || indices.size % 256 != 0
+
+        ids = {}
+        pages = indices.each_slice(256).map { |page| ids[page] ||= ids.size }
+        width = type == Types::INTS.fetch(:u8) ? 1 : 2
+        return flat if ids.size > 256 || (ids.size * 256 * width) + pages.size >= indices.size * width
+
+        definitions << "static const uint8_t #{name}_pages[] = {#{pages.join(',')}};"
+        [ids.keys.flatten, "#{name}_pages"]
       end
 
       def items(values, type)

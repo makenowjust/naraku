@@ -150,8 +150,9 @@ logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
 [RegisterMap](tools/register_map.rb) reads the handlers installed by the
-upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
-to slots. Each machine binds its own devices to those slots. The build
+upstream NROM reset. Kikyo shares repeated pages of 256 indices.
+The CPU uses seven distinct read pages, four write pages and two 256-byte
+page directories (3,328 bytes total for 131,072 addresses across both maps). Each machine binds its own devices to those slots. The build
 registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
 signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
@@ -180,7 +181,7 @@ shared arrays and reference tuples. The `update_table` hash uses
 `%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
 aliased pages share updates even after writes. Each machine owns 65,536
 mutable name entries and 1,024 attribute rows. An array annotated with
-`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows. Each write updates a given row only once
+`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows using 16 unique pages and 128 page numbers (8,320 bytes). Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
 

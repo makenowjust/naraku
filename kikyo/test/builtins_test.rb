@@ -106,7 +106,7 @@ class BuiltinsTest < Minitest::Test
     second = [1]
     lookup = translation.functions.find { it.decl.name == :lookup }.decl.params.first.last
     indexed = translation.functions.find { it.decl.name == :row }.decl.params.first.last
-    rows = graph.store([first, second, first], indexed)
+    rows = graph.store([first, second] * 256, indexed)
     hash = {}.compare_by_identity
     hash[first] = 12
     hash[second] = 34
@@ -118,7 +118,8 @@ class BuiltinsTest < Minitest::Test
       #{graph.setup.join("\n")}
       demo_u32_array_t *one = demo_row(#{rows}, 0);
       demo_u32_array_t *two = demo_row(#{rows}, 1);
-      assert(one != two && one == demo_row(#{rows}, 2));
+      assert((#{rows})->pages != NULL);
+      assert(one != two && one == demo_row(#{rows}, 256) && two == demo_row(#{rows}, 511));
       one->items[0] = 9;
       assert(demo_lookup(#{table}, one) == 12 && demo_lookup(#{table}, two) == 34);
       assert(two->items[0] == 1);
@@ -143,6 +144,10 @@ class BuiltinsTest < Minitest::Test
     type = translation.functions.first.decl.params.first.last
     graph = Kikyo::CCode::ObjectGraph.new(translation.program)
     rows = graph.store(Kikyo::CCode::ObjectGraph::Indexed.new([2, 3, 2], 42), type)
+    values = ([2] * 256) + ([3] * 256) + ([2] * 256)
+    paged = graph.store(Kikyo::CCode::ObjectGraph::Indexed.new(values, 42), type)
+    distinct = graph.store(values.first(512), type)
+    partial = graph.store(values + [3], type)
     run_c(translation, <<~C)
       #{graph.definitions.join("\n")}
       struct storage { #{graph.fields.join("\n")} } a;
@@ -150,6 +155,11 @@ class BuiltinsTest < Minitest::Test
       #{graph.setup.join("\n")}
       assert(demo_read(#{rows}, 0) == 2 && demo_read(#{rows}, 1) == 3);
       assert(demo_read(#{rows}, 3) == 42 && demo_read(#{rows}, SIZE_MAX) == 42);
+      assert((#{distinct})->pages == NULL && (#{partial})->pages == NULL);
+      assert((#{paged})->pages != NULL);
+      for (size_t i = 0; i < 768; ++i)
+        assert(demo_read(#{paged}, i) == (i / 256 == 1 ? 3 : 2));
+      assert(demo_read(#{paged}, 768) == 42 && demo_read(#{paged}, SIZE_MAX) == 42);
     C
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
