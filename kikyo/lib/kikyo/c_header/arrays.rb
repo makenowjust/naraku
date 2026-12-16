@@ -27,6 +27,10 @@ module Kikyo
             when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
             when IR::Rotate then used[Types.storage(ir.array.type)] << :rotate
             when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
+            when IR::ArrayMutation
+              used[Types.storage(ir.array.type)] << ir.operation
+            when IR::Element
+              used[Types.storage(ir.array.type)] << :get if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
             when IR::Append then used[Types.storage(ir.string.type)] << :append
             # `include?` of elements compared by a function is written after that function.
             when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
@@ -45,13 +49,11 @@ module Kikyo
         min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
         bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
         all_types.grep(Types::Lookup).each { |type| handler_table_new(out, type) if used[type].include?(:capacity) }
-        all_types.grep(Types::Bounded).each do |type|
-          array_new(out, type) if used[type].include?(:empty)
-          array_new_filled(out, type) if used[type].include?(:new_filled)
-        end
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
           array_push(out, type)
+          array_get(out, type) if used[type].include?(:get)
+          array_set(out, type) if used[type].include?(:set)
           array_rotate(out, type) if used[type].include?(:rotate)
           array_room(out, type) if used[type].include?(:room)
           array_dup(out, type) if used[type].include?(:dup)
@@ -208,6 +210,31 @@ module Kikyo
           out.line("*array = (#{c_type(type)}){0};")
           out.line('return array;')
         end
+        out.line('}')
+      end
+
+      def array_get(out, type)
+        out.line
+        out.line("static inline #{c_value(type.elem)} #{array_fn(type, :get)}(const #{c_type(type)}* a, size_t i) {")
+        out.line("  return i < a->len ? a->items[i] : #{c_nil(type.elem)};")
+        out.line('}')
+      end
+
+      def array_set(out, type)
+        elem = c_value(type.elem)
+        out.line
+        params = [text(context_param), text(arena_param), text("#{c_type(type)}* a"), text('size_t i'), text("#{elem} item")]
+        out.function_head("static inline #{elem}", Call.new(array_fn(type, :set), params), ' {')
+        limit = type.elem.is_a?(Types::Optional) ? 'i == SIZE_MAX' : 'i > a->len || i == SIZE_MAX'
+        out.line("  if (#{limit}) #{runtime.context}_throw(#{ctx}, #{runtime.errors.memory});")
+        out.line('  if (i >= a->cap) {')
+        out.line('    void* items = a->items;')
+        out.line("    #{runtime.function(:grow)}(#{ctx}, arena, &items, &a->cap, i + 1, sizeof(#{elem}));")
+        out.line("    a->items = (#{elem}*)items;")
+        out.line('  }')
+        out.line("  while (a->len < i) a->items[a->len++] = #{c_nil(type.elem)};") if type.elem.is_a?(Types::Optional)
+        out.line('  if (i == a->len) ++a->len;')
+        out.line('  return a->items[i] = item;')
         out.line('}')
       end
 

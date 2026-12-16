@@ -21,15 +21,17 @@ module Kikyo
           method.uses_self = method.initializer?
           IR.walk(function.body) do |ir|
             case ir
-            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
-                 IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
+            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
+                 IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::Uniq, IR::Flatten, IR::Slice,
                  IR::ArenaBoundary, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
-              method.fallible = true
+              method.requires_escape_analysis = method.fallible = true
+            when IR::Push, IR::PushValue then method.fallible = true
+            when IR::ArrayMutation then method.fallible = true if ir.grows?
             # A view that a method of `@kikyo no_arena` keeps is an error where it is written.
-            when IR::CArrayField then method.fallible = true unless method.no_arena && ir.view?
+            when IR::CArrayField then method.requires_escape_analysis = method.fallible = true unless method.no_arena && ir.view?
             when IR::RescueCall then rescued_c_calls[ir.call] = true
             when IR::CCall
-              if ir.function.outputs.any?(&:allocates?) then method.fallible = true
+              if ir.function.outputs.any?(&:allocates?) then method.requires_escape_analysis = method.fallible = true
               elsif ir.fallible? then raises(method)
               end
               method.c_errors = true if ir.function.error? && !rescued_c_calls.key?(ir)
@@ -41,7 +43,7 @@ module Kikyo
               raises(method)
               method.c_errors = true
             when IR::NewInstance
-              method.fallible = true
+              method.requires_escape_analysis = method.fallible = true
               calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
             when IR::SelfRef, IR::FieldRef, IR::FieldTarget then method.uses_self = true
             when IR::RescueClasses
@@ -53,6 +55,7 @@ module Kikyo
         end
         no_recursion(calls) unless allow_recursion
         propagate_arenas(calls)
+        propagate(calls, :requires_escape_analysis) { true } if allow_recursion
         propagate(calls, :c_errors) { true }
         propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
         propagate_exceptions(calls, rescued)

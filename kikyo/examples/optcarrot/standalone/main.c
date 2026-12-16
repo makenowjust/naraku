@@ -13,7 +13,7 @@ static double now(void) {
 }
 
 static bool trace_frame(oc_nes_t* nes) {
-  oc_i32_bounded_array_t *video = nes->ppu->output_pixels, *audio = nes->apu->output;
+  oc_i32_array_t *video = &nes->ppu->output_pixels, *audio = &nes->apu->output;
   oc_cpu_t* cpu = nes->cpu;
   uint64_t clocks[] = {cpu->clk, cpu->clk_total, cpu->clk_frame, cpu->_pc};
   return fwrite(clocks, sizeof clocks, 1, stdout) == 1 &&
@@ -48,11 +48,10 @@ int main(int argc, char** argv) {
     fprintf(stderr, "Expected a complete NTSC iNES NROM image without trainer or battery\n");
     return 1;
   }
-  oc_i32_bounded_array_t* video = nes->ppu->output_pixels;
+  oc_i32_array_t* video = &nes->ppu->output_pixels;
   double start = 0;
   for (int i = 0; i < frames; i++) {
-    oc_nes_step(nes);
-    if (!oc_frame_valid(nes)) {
+    if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) {
       fprintf(stderr, "Unexpected output at frame %d\n", i + 1);
       release_state(state);
       return 1;

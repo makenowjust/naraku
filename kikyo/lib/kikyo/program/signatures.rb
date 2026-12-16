@@ -8,7 +8,7 @@ module Kikyo
         when RBS::Types::Tuple then %w[fields reference]
         when RBS::Types::ClassInstance
           case decl.type.name.to_s
-          when 'Array' then %w[bounded indexed]
+          when 'Array' then %w[indexed]
           when 'Hash' then %w[compare_by_identity]
           else %w[bits]
           end
@@ -75,7 +75,6 @@ module Kikyo
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
         raise Error.new(file.path, line, "duplicate alias #{decl.name}") if ns.aliases.key?(decl.name.name)
 
-        raise Error.new(file.path, line, 'bounded and indexed are mutually exclusive') if directives.key?('bounded') && directives.key?('indexed')
         if directives.key?('indexed') && !%w[u8 u16].include?(directives['indexed'])
           raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices')
         end

@@ -1,11 +1,6 @@
 module Optcarrot
-  %a{kikyo:bounded}
-  type output_buffer = Array[i32]
-
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
-  %a{kikyo:bounded}
-  type fps_buffer = Array[Float]
 
   %a{kikyo:fields video audio input}
   type devices = [Video, Audio, Input]
@@ -48,13 +43,13 @@ module Optcarrot
   %a{kikyo:extern}
   class Video
     def palette: () -> Array[i32]
-    def tick: (output_buffer pixels) -> Float
+    def tick: (Array[i32] pixels) -> Float
   end
 
   %a{kikyo:extern}
   class Audio
     def spec: () -> audio_spec
-    def tick: (output_buffer samples) -> void
+    def tick: (Array[i32] samples) -> void
   end
 
   %a{kikyo:cext}
@@ -82,7 +77,7 @@ module Optcarrot
     @conf: Config
     @fps: Float
     %a{kikyo:cext}
-    attr_reader fps_history: fps_buffer
+    attr_reader fps_history: Array[Float]
     def save_fps_history?: () -> bool
     %a{kikyo:cext}
     def step: () -> void
@@ -342,7 +337,7 @@ module Optcarrot
     @palette: Array[i32]
     @output_color: Array[i32]
     %a{kikyo:cext}
-    attr_reader output_pixels: output_buffer
+    attr_reader output_pixels: Array[i32]
     @cpu: CPU
     RP2C02_CC: u32
     RP2C02_HACTIVE: u32
@@ -458,9 +453,7 @@ module Optcarrot
     %a{kikyo:reference}
     %a{kikyo:fields behind zero color}
     type sprite = [bool, bool, u8]
-    %a{kikyo:bounded}
-    type sprite_map = Array[sprite?]
-    @sp_map: sprite_map
+    @sp_map: Array[sprite?]
     @sp_map_buffer: Array[sprite]
     @hclk: u32
     %a{kikyo:reference}
@@ -541,9 +534,9 @@ module Optcarrot
     %a{kikyo:local multiplier u32}
     def reset_mapping: () -> void
     def reset: (bool mapping) -> void
-    @buffer: output_buffer
+    @buffer: Array[i32]
     %a{kikyo:cext}
-    attr_reader output: output_buffer
+    attr_reader output: Array[i32]
     @oscillator_clocks: Array[u32]
     %a{kikyo:static}
     OSCILLATOR_CLOCKS: Array[Array[u32]]

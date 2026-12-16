@@ -91,6 +91,11 @@ class CoreProbe
     @io.read(2048 + 32_768 + 8192)
   end
 
+  def reuses_frame_storage?
+    @io.write('A')
+    @io.read(1) == 'A'
+  end
+
   def bus_cache_sizes
     @io.write('H')
     @io.read(8).unpack('L*')

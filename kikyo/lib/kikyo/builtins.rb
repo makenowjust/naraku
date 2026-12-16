@@ -7,15 +7,6 @@ module Kikyo
   # The signatures of ordinary receiver calls. Special forms are checked separately.
   module Builtins
     Signature = Data.define(:variables, :method_type, :operations) do
-      # An explicit Array[Elem] in a mutator signature uses the receiver's
-      # layout. A bare Elem may itself be a collection with a different layout.
-      def specialize(type, bindings, receiver)
-        resolved = Types.substitute(type, bindings)
-        return receiver if receiver.is_a?(Types::Bounded) && type.is_a?(Types::Array) && resolved == receiver.ruby_type
-
-        resolved
-      end
-
       def bindings(type)
         type = Types.ruby_type(type)
         arguments =
@@ -54,7 +45,7 @@ module Kikyo
 
       operations = {}
       member.annotations.each do |annotation|
-        match = /\Alower (?:(bounded|indexed|compare_by_identity) )?([a-z_]+)\z/.match(annotation.string)
+        match = /\Alower (?:(indexed|compare_by_identity) )?([a-z_]+)\z/.match(annotation.string)
         raise "expected %a{lower [layout] operation} at #{member.location}" unless match
 
         layout = (match[1] || 'default').to_sym

@@ -172,6 +172,10 @@ class CoreTest < OptcarrotTest
   end
 
   # Replay the native bus tags against spies to check handler and channel identity.
+  def test_frame_storage_stops_growing_after_warmup
+    assert CoreProbe.open(ROM, &:reuses_frame_storage?)
+  end
+
   def test_bus_mapping
     nes = UPSTREAM.new(['--headless', ROM])
     cpu = nes.cpu

@@ -48,7 +48,9 @@ module Kikyo
     end
     Lookup = Builtin.define(:array, :index)
     MapFetch = Builtin.define(:array, :index, :fallback)
-    BoundedCall = Builtin.define(:operation, :array, :args)
+    ArrayMutation = Builtin.define(:operation, :array, :args) do
+      def grows? = operation != :clear
+    end
     ArraySize = Builtin.define(:array)
     ArrayEmpty = Builtin.define(:array)
     InstanceField = Data.define(:instance, :field, :node) do

@@ -30,9 +30,7 @@ module Kikyo
           if expected.is_a?(Types::Lookup) && expected.handler_table? && item.is_a?(Prism::NilNode)
             return IR::NewArray.new(expected, value(args.first, Types::USIZE), node)
           end
-          if expected.is_a?(Types::Array) || expected.is_a?(Types::Bounded)
-            return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(item, expected.elem), node)
-          end
+          return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(item, expected.elem), node) if expected.is_a?(Types::Array)
         end
         if name == :map && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.all?(Prism::IntegerNode)
           return map_array(value(node.receiver, Types::Array.new(Types::I64)), args, node, expected)

@@ -36,6 +36,26 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:).verify!
   end
 
+  def test_recursive_array_growth_uses_the_callers_arena
+    project = Kikyo::Project.new(prefix: 't', allow_recursion: true)
+    rb = <<~RUBY
+      class Counter
+        # @rbs @values: Array[u32]
+
+        #: (u32 n) -> void
+        def count(n)
+          @values << n
+          count(n - 1) if n > 0
+        end
+      end
+    RUBY
+    build = project.compile(['input.rb'], sources: { 'input.rb' => rb }).verify!
+    c = build.source('input.rb', header: 't.h')
+    assert_includes c, 't_u32_array_push(ctx, arena,'
+    assert_includes c, 't_counter_count(ctx, arena, self,'
+    refute_includes c, 'scratch'
+  end
+
   def test_super_initializes_fields_before_the_first_read
     rb = <<~RUBY
       class Parent
@@ -674,7 +694,6 @@ class ExternalSignaturesTest < Minitest::Test
     RUBY
     sig = <<~RBS
       class Stream
-        %a{kikyo:bounded}
         type samples = Array[u32]
         %a{kikyo:compare_by_identity}
         type index = Hash[Stream, samples]
@@ -692,9 +711,7 @@ class ExternalSignaturesTest < Minitest::Test
     assert_equal samples, Kikyo::Types.ruby_type(index).value
     assert_equal Kikyo::Types::Array.new(Kikyo::Types::INTS.fetch(:u32)), Kikyo::Types.ruby_type(samples)
     assert_same Kikyo::Builtins.lookup(Kikyo::Types.ruby_type(samples), :push), Kikyo::Builtins.lookup(samples, :push)
-    assert_raises(Kikyo::Error) { compile(rb, sig.sub('samples buffer', 'Array[u32] buffer')) }
-    assert_raises(Kikyo::Error) { compile(rb, sig.sub('-> samples', '-> Array[u32]')) }
-    assert_raises(Kikyo::Error) { compile(rb.sub('@samples.concat(buffer)', '@samples.freeze'), sig) }
+    compile(rb, sig.sub('samples buffer', 'Array[u32] buffer')).verify!
   end
 
   def test_incompatible_collection_layouts
@@ -720,7 +737,7 @@ class ExternalSignaturesTest < Minitest::Test
       ['bounded', 'Hash[u32, u32]'],
       ['indexed u32', 'Array[u32]'],
       ['indexed u8', 'String'],
-      [['bounded', 'indexed u8'], 'Array[u32]'],
+      ['bounded', 'Array[u32]'],
       ['compare_by_identity', 'Hash[u32, String]'],
       ['compare_by_identity', 'Array[u32]'],
     ].each do |directive, type|

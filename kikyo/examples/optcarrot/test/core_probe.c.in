@@ -26,12 +26,12 @@ static void sample(oc_apu_t *apu) {
   }
 }
 
-static void background(oc_ppu_t *ppu, int page) {
+static void background(oc_context_t *ctx, oc_ppu_t *ppu, int page) {
   for (int i = 0; i < 1024; ++i) {
     unsigned addr = 0x2000 + page * 1024 + i;
     ppu->scroll_addr_0_4 = addr & 31;
     ppu->scroll_addr_5_14 = addr & ~31u;
-    oc_ppu_poke_2007(ppu, 0x2007, getchar());
+    oc_ppu_poke_2007(ctx, &ctx->arenas[0], ppu, 0x2007, getchar());
   }
   fwrite(ppu->name_lut->items, sizeof(uint16_t), 65536, stdout);
   for (int i = 0; i < 32768; ++i) {
@@ -54,6 +54,7 @@ int main(int argc, char **argv) {
   if (!state || !oc_supported(image, size)) return 1;
   oc_nes_t *nes = oc_load(state, image, size);
   if (!nes) return 1;
+  oc_context_t *ctx = oc_context(nes);
   int op;
   while ((op = getchar()) != EOF) {
     if (op == 'B') {
@@ -62,7 +63,7 @@ int main(int argc, char **argv) {
       nes = oc_load(state, image, size);
       if (!nes) return 1;
       image[6] = flags;
-      background(nes->ppu, getchar());
+      background(ctx, nes->ppu, getchar());
       fflush(stdout);
       continue;
     }
@@ -72,11 +73,19 @@ int main(int argc, char **argv) {
     if (cpu->apu != nes->apu || cpu->ppu != nes->ppu ||
         nes->apu->cpu != cpu || nes->ppu->cpu != cpu ||
         nes->pads->cpu != cpu || nes->pads->apu != nes->apu || nes->rom->cpu != cpu) return 2;
-    if (op == 'D') {
-      for (int i = 0; i < 2048; ++i) putchar(oc_cpu_fetch(cpu, i));
-      for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(cpu, i));
-      for (int i = 0; i < 2048; ++i) oc_cpu_store(cpu, i, (i * 31) & 255);
-      for (int i = 0; i < 8192; ++i) putchar(oc_cpu_fetch(cpu, i));
+    if (op == 'A') {
+      if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
+      oc_arena_mark_t mark = oc_arena_mark(&ctx->arenas[0]);
+      for (int i = 0; i < 3600; ++i) {
+        if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
+        if (oc_arena_mark(&ctx->arenas[0]) != mark) return 1;
+      }
+      putchar('A');
+    } else if (op == 'D') {
+      for (int i = 0; i < 2048; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
+      for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
+      for (int i = 0; i < 2048; ++i) oc_cpu_store(ctx, &ctx->arenas[0], cpu, i, (i * 31) & 255);
+      for (int i = 0; i < 8192; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
     } else if (op == 'H') {
       uint32_t counts[] = { cpu->peeks.len, cpu->pokes.len };
       fwrite(counts, sizeof counts, 1, stdout);
@@ -102,7 +111,7 @@ int main(int argc, char **argv) {
       }
       fwrite(tags, sizeof tags, 1, stdout);
     } else if (op == 'F' || op == 'R') {
-      if (op == 'F') oc_nes_step(nes);
+      if (op == 'F' && !oc_step(nes, oc_nes_step)) return 1;
       int64_t frame[] = {
         <%= cpu.join(', ') %>,
         <%= apu.join(', ') %>,
@@ -126,7 +135,7 @@ int main(int argc, char **argv) {
 <% end -%>
       cpu->clk_frame = args[0];
       for (int i = 0; i < 2048; i++) cpu->ram->items[i] = getchar();
-      oc_cpu_run(cpu);
+      oc_cpu_run(ctx, &ctx->arenas[0], cpu);
       int64_t out[] = {
         <%= cpu.join(', ') %>,
         <%= apu.join(', ') %>,
@@ -136,7 +145,7 @@ int main(int argc, char **argv) {
       fwrite(out, sizeof out, 1, stdout);
       for (int i = 0; i < 2048; i++) putchar(cpu->ram->items[i]);
       for (int i = 0; i < 256; i++) putchar(nes->ppu->sp_ram->items[i]);
-      oc_i32_bounded_array_t *buffer = nes->apu->buffer;
+      oc_i32_array_t *buffer = &nes->apu->buffer;
       uint32_t count = (uint32_t)buffer->len;
       fwrite(&count, sizeof count, 1, stdout);
       fwrite(buffer->items, sizeof(int32_t), buffer->len, stdout);

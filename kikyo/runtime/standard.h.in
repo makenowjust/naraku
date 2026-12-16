@@ -125,6 +125,10 @@ static inline void* @c@_alloc_with_items(
   return array;
 }
 
+// Keep the allocation path out of tight loops appending to reused arrays.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((cold))
+#endif
 static inline void @c@_grow(@c@_t* ctx, @a@_t* arena, void** items, size_t* cap, size_t min, size_t size) {
   size_t n = *cap ? *cap : 2;
   while (n < min) {

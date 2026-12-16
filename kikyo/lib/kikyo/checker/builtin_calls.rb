@@ -22,7 +22,7 @@ module Kikyo
         bindings = signature.bindings(receiver.type)
         resolve = lambda do |rbs|
           type = @program.resolve_type(rbs, @ns, @file, node.location.start_line, variables: signature.variables)
-          signature.specialize(type, bindings, receiver.type)
+          Types.substitute(type, bindings)
         end
         type = resolve.call(fn.return_type)
         op = signature.operations.fetch(Types.layout(receiver.type))
@@ -39,7 +39,7 @@ module Kikyo
 
       def check_builtin_receiver(op, receiver, node)
         case op
-        when :push, :pop, :rotate then mutable(receiver, node.name, node)
+        when :push, :pop, :rotate, :append, :clear, :set then mutable(receiver, node.name, node)
         when :contains, :uniq
           elem = receiver.type.elem
           raise error(node, "#{node.name} of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
@@ -55,7 +55,7 @@ module Kikyo
       end
 
       def lower_builtin(op, receiver, args, type, node)
-        return IR::BoundedCall.new(op, receiver, args, type, node) if receiver.type.is_a?(Types::Bounded) && %i[push clear concat get set].include?(op)
+        return IR::ArrayMutation.new(op, receiver, args, type, node) if %i[append clear set].include?(op)
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op

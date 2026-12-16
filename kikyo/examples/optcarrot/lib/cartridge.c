@@ -1,4 +1,4 @@
-// The host owns the cartridge image, driver ports and frame buffers.
+// The host owns the cartridge image and driver ports.
 // The translated constructors allocate device internals in the machine arena.
 typedef struct {
   oc_nes_t machine;
@@ -15,7 +15,7 @@ typedef struct {
   oc_i32_array_t palette;
   uint8_t program[32768];
   uint32_t characters[8192];
-  int32_t colors[4097], pixels[256 * 240], samples[735], buffer[735];
+  int32_t colors[4097];
 } oc_state_t;
 
 _Static_assert(offsetof(oc_state_t, machine) == 0, "TypedData points to the embedded NES");
@@ -52,9 +52,6 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   };
   nes->cpu->fetch->fallback = &s->open_bus;
   nes->cpu->store->fallback = &nes->cpu->poke_nop;
-  *nes->apu->buffer = (oc_i32_bounded_array_t){.items = s->buffer, .cap = 735};
-  *nes->apu->output = (oc_i32_bounded_array_t){.items = s->samples, .cap = 735};
-  *nes->ppu->output_pixels = (oc_i32_bounded_array_t){.items = s->pixels, .cap = 256 * 240};
   if (!s->vertical) {
     // NROM horizontal mirroring pairs adjacent nametables.
     nes->ppu->nmt_ref.items[1] = nes->ppu->nmt_mem.items[0];
@@ -99,8 +96,24 @@ oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
 }
 
 bool oc_frame_valid(const oc_nes_t* nes) {
-  const oc_i32_bounded_array_t* video = nes->ppu->output_pixels;
-  const oc_i32_bounded_array_t* audio = nes->apu->output;
-  return !nes->ppu->sp_map->invalid && !video->invalid && !audio->invalid && !nes->apu->buffer->invalid &&
-         video->len == 256 * 240 && audio->len == 735;
+  return nes->ppu->output_pixels.len == 256 * 240 && nes->apu->output.len == 735;
+}
+
+bool oc_history_enabled(oc_nes_t *nes) { return oc_nes_save_fps_history(nes); }
+
+oc_context_t *oc_context(oc_nes_t *nes) { return &((oc_state_t *)nes)->context; }
+
+typedef struct {
+  oc_nes_t *nes;
+  oc_step_fn step;
+} oc_frame_t;
+
+static void oc_run_frame(oc_context_t *ctx, void *data) {
+  oc_frame_t *frame = data;
+  frame->step(ctx, &ctx->arenas[0], frame->nes);
+}
+
+bool oc_step(oc_nes_t *nes, oc_step_fn step) {
+  oc_frame_t frame = {nes, step};
+  return oc_context_run(oc_context(nes), oc_run_frame, &frame) == 0;
 }

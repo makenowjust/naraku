@@ -21,7 +21,7 @@ module Kikyo
           case type
           when Types::ArrayTarget then next visit.call(type.array)
           when Types::Sequence, Types::Tuple, Types::Record then type.types.each { visit.call(it) }
-          when Types::Array, Types::Bounded, Types::Set then visit.call(type.elem)
+          when Types::Array, Types::Set then visit.call(type.elem)
           when Types::Lookup then [type.key, type.elem].compact.each { visit.call(it) }
           when Types::Map then [type.key, type.value].each { visit.call(it) }
           when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
@@ -126,7 +126,7 @@ module Kikyo
         case type
         when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
-        when Types::Array, Types::Bounded, Types::Set then referenced_classes(type.elem)
+        when Types::Array, Types::Set then referenced_classes(type.elem)
         when Types::Lookup then [type.key, type.elem].compact.flat_map { referenced_classes(it) }
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
         when Types::Union then type.variants.flat_map { referenced_classes(it) }
@@ -175,8 +175,6 @@ module Kikyo
             fields << [:capacity, Types::USIZE, ['Maximum number of runtime bindings, or zero for closed tables.']]
           end
           struct(out, c_type(type), fields, type.elem)
-        when Types::Bounded
-          struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:invalid, Types::BOOL, []]], type.elem)
         when Types::Array
           out.doc(["An array of `#{c_value(type.elem)}` in an arena of the #{ctx}."])
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)

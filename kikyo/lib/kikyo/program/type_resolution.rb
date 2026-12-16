@@ -77,7 +77,6 @@ module Kikyo
         case [type.name.to_s, args.size]
         in ['Array', 1]
           array = Types::Array.new(args.first)
-          return Types::Bounded.new(array) if directives.key?('bounded')
 
           index = directives['indexed']
           return Types::Lookup.new(array, Types::INTS.fetch(index.to_sym)) if index

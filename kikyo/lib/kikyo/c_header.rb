@@ -9,7 +9,6 @@ require_relative 'c_header/api_arrays'
 require_relative 'c_header/appended_arrays'
 require_relative 'c_header/arrays'
 require_relative 'c_header/bits'
-require_relative 'c_header/bounded_arrays'
 require_relative 'c_header/constants'
 require_relative 'c_header/identity_hashes'
 require_relative 'c_header/sized_arrays'
@@ -24,7 +23,6 @@ module Kikyo
     include ApiArrays
     include AppendedArrays
     include Arrays
-    include BoundedArrays
     include IdentityHashes
     include SizedArrays
     include TypeDefinitions
@@ -64,7 +62,6 @@ module Kikyo
       array_functions(out)
       all_types.grep(Types::Lookup).each { lookup_function(out, it) }
       identity_hash_functions(out)
-      all_types.grep(Types::Bounded).each { bounded_array_functions(out, it) }
       constants.write_externals(out)
       constants.write_strings(out)
       Tables.new(@project, all_types, @functions).write(out)

@@ -150,6 +150,7 @@ module Kikyo
 
     def fallible_ir?(ir)
       case ir
+      when IR::ArrayMutation then ir.grows?
       when IR::Call then ir.callee.fallible
       when IR::CCall then ir.fallible?
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace,

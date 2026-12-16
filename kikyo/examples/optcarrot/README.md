@@ -169,18 +169,18 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.03 |
-| CRuby extension | 2952.76 |
-| Standalone | 2817.78 |
+| Upstream Ruby | 48.02 |
+| CRuby extension | 2544.53 |
+| Standalone | 2628.50 |
 
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
-sources to Kikyo with `only_signatures`. The `output_buffer` alias is an
-`Array[i32]` with `%a{kikyo:bounded}` for both pixels and audio samples.
-The sparse sprite map uses the same layout with `Array[sprite?]`
-so cleared slots read as `nil`. Each machine supplies its own storage and
-checks the arrays for overflow after each frame. The [external signatures](sig/optcarrot.rbs)
+sources to Kikyo with `only_signatures`. The translated code uses `Array[i32]` for
+pixels and audio samples and `Array[sprite?]` for the sparse sprite map.
+The standard runtime keeps capacity across `clear` and fills gaps in
+the sprite map with `nil`. The host checks the length of both outputs
+each frame. The [external signatures](sig/optcarrot.rbs)
 mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
 written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
@@ -200,12 +200,11 @@ included in the generated header so the standalone build stays self-contained.
 Standalone machines leave their ports disconnected and time frames in
 `main.c`. The extension attaches C callbacks for the duration of one
 step. Each callback has access to its machine, so it can read the pads
-and buffers without copying them across the interface. The FPS history uses
-a bounded `Array[Float]` with one native slot per step. The translated
-`<<` records whether a sample was appended. Before calling the audio
-driver, the extension appends the original Ruby reading to the persistent
-history, preserving the initial integer zero and custom driver results.
-It detaches both the buffer and ports even if a driver raises. Verbose
+and buffers without copying them across the interface. When enabled, FPS history grows
+in the machine arena as an ordinary `Array[Float]`. The extension
+mirrors each append in the Ruby array before the audio callback.
+It keeps the exact Ruby reading, including the initial integer zero
+and custom driver results. It detaches the ports even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
 The core's constant log level disables the Ruby string formatting branch.
 
@@ -246,11 +245,21 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-On arm64 macOS the fixed state occupies 333,936 bytes. Summing
+On arm64 macOS the fixed state occupies 82,312 bytes. Summing
 `malloc_size` over the retained arena blocks after loading a cartridge
-gave 2,206,080 bytes for vertical mirroring and 4,184,656 bytes for
+gave 2,206,000 bytes for vertical mirroring and 4,184,576 bytes for
 horizontal mirroring. In the latter case the first set of lookup tables
 remains allocated until the next load or disposal.
+
+`oc_step` runs the generated step function with the machine context
+and its persistent arena. The frame buffers grow on demand. A regression
+test runs Lan_Master with FPS history disabled and checks that the arena
+mark stays unchanged for 3,600 frames after the first frame. In the
+same environment the retained arena blocks totaled 2,819,408 bytes on
+both frame 1 and frame 3,601. Growth retains older buffers until disposal.
+With the fixed state included, the measured total rose from 2,540,016
+bytes with caller-provided buffers to 2,901,720 bytes with growable arrays.
+Enabling FPS history retains one reading per frame in both C and Ruby.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes devices that can re-enter the APU, so this project
@@ -279,7 +288,7 @@ The extension keeps the Ruby-facing drivers and FPS history.
 
 `ROM.load` connects the cartridge to the CPU. After `oc_nes_init`,
 the loader connects PRG and CHR storage,
-sets up mirroring, open-bus fallbacks and output buffers, then invokes
+sets up mirroring and open-bus fallbacks, then invokes
 the translated `NES#reset` to build the bus and boot the CPU.
 The NROM specialization excludes battery-backed images.
 

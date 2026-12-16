@@ -55,8 +55,8 @@ module Kikyo
       unless recursive.empty?
         # A shared leaf cannot reach a recursive caller. Keep independent
         # entry points that also use that leaf out of the recursion check.
-        check_recursive_program(recursive.dup, callers, by_decl, roots: true)
-        check_recursive_program(recursive, children, by_decl)
+        check_recursive_program(recursive.dup, callers, by_decl, analyses, roots: true)
+        check_recursive_program(recursive, children, by_decl, analyses)
       end
       Clears.new(functions, analyses).check
       embedded = EmbeddedFields.new(functions, analyses)
@@ -64,9 +64,9 @@ module Kikyo
       Result.new(analyses, embedded)
     end
 
-    # Ignoring an unfinished callee is sound only if there are no arena
-    # lifetimes or borrowed C arrays to track, including in callers.
-    def self.check_recursive_program(queue, links, by_decl, roots: false)
+    # Recursive calls lack a complete escape summary. Growth of existing arrays
+    # must use the caller's persistent arena throughout the recursive graph.
+    def self.check_recursive_program(queue, links, by_decl, analyses, roots: false)
       seen = {}.compare_by_identity
       until queue.empty?
         decl = queue.pop
@@ -80,14 +80,15 @@ module Kikyo
         sequence = roots && !links.key?(decl) && decl.return_type == Types::VOID && function.body.all? do |stmt|
           stmt.is_a?(IR::Perform) && stmt.call.is_a?(IR::Call) && stmt.call.args.empty? && stmt.call.receiver.is_a?(IR::FieldRef)
         end
-        unsupported = (decl.fallible && !sequence) || decl.arena_boundary
+        analyses.fetch(decl).use_persistent_arena! if decl.fallible
+        unsupported = (decl.requires_escape_analysis && !sequence) || decl.arena_boundary
         IR.walk(function.body) do |ir|
           unsupported ||= ir.is_a?(IR::CArrayField) && ir.view?
           unsupported ||= ir.is_a?(IR::CCall) && ir.function.outputs.any? { %i[view list].include?(it.kind) }
         end
         next unless unsupported
 
-        raise Error.at(decl.file.path, decl.node, "recursive programs cannot use arenas or borrowed C arrays (#{decl})")
+        raise Error.at(decl.file.path, decl.node, "recursive programs cannot use arenas except for array growth, or borrow C arrays (#{decl})")
       end
     end
 
@@ -134,7 +135,14 @@ module Kikyo
     # Whether an object that `ir` makes may be in another object or be reachable after the function returns.
     def kept?(ir) = (@places[ir] || []).any? { it.find.escapes || it.find.stored }
 
+    def use_persistent_arena!
+      @persistent = true
+      @scratch = false
+    end
+
     def arena_of(ir)
+      return 'arena' if @persistent
+
       nodes = @places[ir] or return 'arena'
       nodes.any? { it.find.escapes } ? 'arena' : 'scratch'
     end

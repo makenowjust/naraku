@@ -21,7 +21,7 @@ module Kikyo
           test = IR::Not.new(test, node) if node.is_a?(Prism::InstanceVariableOrWriteNode)
           rhs = expression(node.value, field.type)
           branch = []
-          if rhs.is_a?(IR::BoundedCall) && rhs.type.is_a?(Types::Bounded)
+          if rhs.is_a?(IR::ArrayMutation) && rhs.operation != :set
             # Mutators return the receiver, which is truthy even when empty.
             branch << IR::Perform.new(rhs, node)
             rhs = IR::BoolLit.new(true, node)
@@ -108,7 +108,8 @@ module Kikyo
             return [IR::IndexedWrite.new(map, value(args.first, Types::USIZE), value(args.last, map.type.elem), node)]
           end
 
-          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || map.type.is_a?(Types::Bounded)
+          sparse = map.type.is_a?(Types::Array) && map.type.elem.is_a?(Types::Optional)
+          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || sparse
           return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
 
           target = index_target(node.receiver, args[0...1], node)
@@ -150,7 +151,7 @@ module Kikyo
 
         call = expression(node)
         return [IR::Push.new(call.array, call.value, node)] if call.is_a?(IR::PushValue)
-        return [IR::Perform.new(call, node)] if call.is_a?(IR::BoundedCall) && call.operation != :get
+        return [IR::Perform.new(call, node)] if call.is_a?(IR::ArrayMutation)
         return [call] if call.is_a?(IR::Rotate)
         return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
         raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call) || call.is_a?(IR::CCall)
@@ -189,7 +190,11 @@ module Kikyo
         host = host_call(target, node)
         return IR::Perform.new(host, node) if host
 
-        return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node) if target.type.is_a?(Types::Bounded)
+        # The standard runtime retains old allocations until arena release.
+        # Keep capacity here instead of discarding the only reusable buffer.
+        if @program.project.runtime.standard? && target.type.is_a?(Types::Array)
+          return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node)
+        end
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)
 
         raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }

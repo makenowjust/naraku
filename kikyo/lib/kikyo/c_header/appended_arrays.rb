@@ -5,7 +5,7 @@ require_relative '../c_code'
 module Kikyo
   class CHeader
     # The function of the header that adds the items of an array at the end of
-    # another: `string << other` of Strings.
+    # another for `Array#concat` and `String#<<`.
     module AppendedArrays
       include CCode
 
@@ -14,7 +14,7 @@ module Kikyo
       def array_append(out, type)
         elem = c_value(type.elem)
         out.line
-        out.doc(['Adds the items of `other` at the end of `array` (`array << other` of Strings).'])
+        out.doc(['Adds the items of `other` at the end of `array`.'])
         params = [text(context_param), text(arena_param), text("#{c_type(type)}* array"), text("const #{c_type(type)}* other")]
         out.function_head('static inline void', Call.new(array_fn(type, :append), params), ' {')
         out.indented do

@@ -9,23 +9,28 @@ module Kikyo
 
       private
 
-      def bounded_call(ir)
-        # In (a << x) << a.size the inner push must precede the size read.
-        receiver = case ir.array
-                   when IR::LocalRef, IR::FieldRef then value(ir.array)
-                   else hoist(ir.array)
-                   end
-        args = ir.args.map.with_index do |arg, i|
-          i.zero? && ir.operation == :set && !arg.is_a?(IR::IntLit) ? hoist(arg) : value(arg)
+      def array_mutation(ir, discard: false)
+        array = stable(value(ir.array), ir.array.type, 'array')
+        if ir.operation == :clear
+          @out.line("#{deref(array)}len = 0;")
+        else
+          args = ir.args.map.with_index do |arg, i|
+            i.zero? && ir.operation == :set && !arg.is_a?(IR::IntLit) ? hoist(arg) : value(arg)
+          end
+          fn = array_fn(ir.array.type, ir.operation)
+          call = Call.new(fn, [text(ctx), arena_for(ir), array, *args])
+          return text(save_value('assigned', ir.type, call)) if ir.operation == :set && !discard
+
+          call_statement(call)
         end
-        Call.new(array_fn(ir.array.type, ir.operation), [receiver, *args])
+        array
       end
 
       def builtin_value(ir)
         case ir
         when IR::MapFetch then Call.new(array_fn(ir.array.type, :fetch), [value(ir.array), value(ir.index), value(ir.fallback)])
         when IR::Lookup then Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)])
-        when IR::BoundedCall then bounded_call(ir)
+        when IR::ArrayMutation then array_mutation(ir)
         when IR::ArraySize then length_of(ir.array)
         when IR::ByteSize then length_of(ir.string)
         when IR::ArrayEmpty then empty_test(ir.array, '==')
@@ -91,6 +96,8 @@ module Kikyo
 
       def element(ir)
         return text("#{ir.array.const.c}(#{value(ir.index).flat})") if ir.array.is_a?(IR::ConstRef) && ir.array.type.is_a?(Types::FrozenArray)
+
+        return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
 
         array = deref(value(ir.array))
         index = element_index(ir, array).flat

@@ -23,9 +23,9 @@ void oc_input_tick(oc_input_t* input, uint64_t frame, oc_pads_t* pads) {
   (void)pads;
   if (input->port) input->port->input(input->port, frame);
 }
-double oc_video_tick(oc_video_t* video, oc_i32_bounded_array_t* pixels) {
+double oc_video_tick(oc_video_t* video, oc_i32_array_t* pixels) {
   return video->port ? video->port->video(video->port, pixels) : 0.0;
 }
-void oc_audio_tick(oc_audio_t* audio, oc_i32_bounded_array_t* samples) {
+void oc_audio_tick(oc_audio_t* audio, oc_i32_array_t* samples) {
   if (audio->port) audio->port->audio(audio->port, samples);
 }

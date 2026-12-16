@@ -113,8 +113,10 @@ Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
 disables cycle rejection for the entire project and adds no runtime guard.
-The cycle, its callees and its callers must be free of arena operations
-and borrowed C arrays. Independent entry points can allocate even if
+The cycle, its callees and its callers may grow existing arrays in the
+persistent arena. Creating new objects, crossing arena boundaries or
+borrowing C arrays still requires complete escape information and is
+rejected in these methods. Independent entry points can allocate even if
 they share a leaf with a cycle. A void entry point called only from C
 may also sequence zero-argument calls on persistent fields, including
 calls to independent methods that allocate.
@@ -475,7 +477,9 @@ argument conversion. The latter takes precedence. Field-specific
 and `rename:` use `[ruby_class_name, field_symbol]` keys. An `around:`
 entry maps a C function name to a host adapter for a zero-argument
 void method. It receives the Ruby receiver, native instance and method
-pointer and returns a Ruby value.
+pointer and returns a Ruby value. The adapter can supply the runtime
+context and arena when the method needs them. It must also handle
+allocation failures and exceptions.
 
 ### Runtime
 
@@ -835,8 +839,6 @@ alias for fields, parameters, local types and return types that share a layout.
 
 ```rbs
 class Screen
-  %a{kikyo:bounded}
-  type pixels = Array[i32]
   %a{kikyo:indexed u8}
   type palette = Array[u32]
   %a{kikyo:compare_by_identity}
@@ -844,21 +846,17 @@ class Screen
 
   @colors: palette
   @starts: offsets
-  attr_reader output: pixels
-  def draw: (pixels target) -> void
+  attr_reader output: Array[i32]
+  def draw: (Array[i32] target) -> void
 end
 ```
 
-Inside a Ruby `# @rbs!` block, use `# @kikyo bounded`, `# @kikyo indexed: u8`
-or `# @kikyo compare_by_identity` above the alias. To migrate older signatures,
-replace `BoundedArray`, `IndexedArray` and `IdentityHash` with annotated aliases
-like the ones above. These names no longer have special meaning to Kikyo.
+Inside a Ruby `# @rbs!` block, use `# @kikyo indexed: u8` or
+`# @kikyo compare_by_identity` above the alias.
 
 Kikyo resolves methods on the Ruby collection type, then selects the lowering
 for its layout from [array.rbs](runtime_sig/array.rbs) or [hash.rbs](runtime_sig/hash.rbs).
-For example, `Array#push` has one signature with `%a{lower push}` for ordinary
-arrays and `%a{lower bounded push}` for fixed-capacity storage. Each layout
-must opt into an operation. Kikyo rejects incompatible layouts at assignments
+Each layout must opt into an operation. Kikyo rejects incompatible layouts at assignments
 and calls, including different index widths. Freezing an ordinary array keeps
 its existing representation and restricts mutation. The `reference` annotation
 on a tuple controls whether assignment copies its fields or shares a pointer.
@@ -926,15 +924,12 @@ column by column. Each column must have a matching integer expression
 or point to a single previously bound object. The loop initializes a
 contiguous array of structs and preserves each row's address.
 
-Use `bounded` for writable storage supplied by the C caller.
-Initialize `items` and `cap` with a writable buffer and its element capacity, set
-`len` to the number of initialized entries and `invalid` to false. Push and concat
-never reallocate. An overflowing write leaves the contents intact and sets
-`invalid`, which stays set across `clear`. Check this flag before consuming output.
-Indices are nonnegative. For a bounded `Array[T?]`, missing entries read as `nil`
-and writing past the end fills gaps with `nil`. With a required element type,
-writes can only replace or append, and an out-of-range read sets `invalid`
-and returns a zero-initialized value.
+Use ordinary `Array[T]` for growable output. The standard runtime allocates
+items in the arena. `<<` and `concat` grow the backing storage as needed.
+`clear` resets the length and retains capacity for subsequent writes.
+For `Array[T?]` with nonnegative indices, missing entries read as `nil`
+and indexed writes fill gaps with `nil`. Use in-range indices for
+arrays with required elements.
 
 ### Annotations
 
@@ -1117,14 +1112,15 @@ body runs once before the first test. A `next` still evaluates the condition.
 - `raise` raises only `PatternError.new(code, offset, length)`, `C::Error.from_code(code)` or an exception class of the translated files (`class Unsupported < StandardError; end`).
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
-- `a.clear` is allowed only on a collection that nothing else may still hold.
+- When `clear` returns collection storage to the runtime, nothing else may
+  still hold that collection. Standard runtime arrays retain their storage.
 - A call to a method marked `@kikyo arena_boundary` runs in separate arenas.
   Kikyo copies the result across the boundary, preserving shared references.
   After the call, the caller may use the copied result but cannot read objects
   from its previous arenas, including arguments passed to the callee.
   Use a separate assignment to a local, or a standalone call for a void result.
   The caller must be a module or singleton method called only from C.
-- A method annotated `@kikyo no_arena` makes no Array, String, Hash, Set or instance of a class, grows or clears none, crosses no arena boundary, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `@kikyo no_arena`.
+- A method annotated `@kikyo no_arena` makes no Array, String, Hash, Set or instance of a class, grows none, returns no storage to the arena, crosses no arena boundary, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `@kikyo no_arena`.
 - A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `@kikyo no_arena`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
 ## Generated C for Naraku

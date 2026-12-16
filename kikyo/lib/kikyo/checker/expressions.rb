@@ -287,10 +287,6 @@ module Kikyo
 
       def array_literal(node, expected)
         case expected
-        when Types::Bounded
-          raise error(node, 'expected an empty bounded buffer') unless node.elements.empty?
-
-          IR::NewArray.new(expected, nil, node)
         when Types::Array
           return IR::NewArray.new(expected, nil, node) if node.elements.empty?
           raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)

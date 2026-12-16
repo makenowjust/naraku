@@ -36,15 +36,15 @@ module Kikyo
         nodes
       end
 
-      def bounded_call(ir)
+      def array_mutation(ir)
         nodes = value(ir.array)
         args = ir.args.map { value(it) }
-        return part(nodes, :items) if ir.operation == :get
+        place(ir, nodes) if ir.grows?
 
         write(ir, nodes)
         case ir.operation
-        when :set, :push then store(nodes, :items, args.last)
-        when :concat then store(nodes, :items, part(args.first, :items))
+        when :set then store(nodes, :items, args.last)
+        when :append then store(nodes, :items, part(args.first, :items))
         end
         ir.operation == :set ? args.last : nodes
       end
@@ -112,7 +112,7 @@ module Kikyo
 
       def expression(ir)
         case ir
-        when IR::BoundedCall then bounded_call(ir)
+        when IR::ArrayMutation then array_mutation(ir)
         when IR::SelfRef then [@self]
         when IR::LocalRef then @env.fetch(ir.local, [])
         when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))

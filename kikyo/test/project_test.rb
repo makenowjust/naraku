@@ -444,7 +444,9 @@ class KikyoProjectTest < Minitest::Test
         demo_cell_array_t pool = {&ptr, 1, 1};
         demo_cell_optional_array_t slots = {&slot, 1, 1};
         demo_grid_t grid = {.items = &slots};
-        assert(demo_client_fill(&grid, &pool) == 42);
+        demo_context_t ctx = {0};
+        assert(demo_client_fill(&ctx, &ctx.arenas[0], &grid, &pool) == 42);
+        demo_context_free(&ctx);
         assert(slot == &cell && slot->flag && slot->value == 42);
         return 0;
       C

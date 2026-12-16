@@ -148,20 +148,14 @@ module Kikyo
       def to_s = "#{ruby_type} (#{identity? ? layout : "indexed #{index_type}"})"
     end
 
-    Bounded = Data.define(:ruby_type) do
-      def elem = ruby_type.elem
-      def layout = :bounded
-      def to_s = "#{ruby_type} (bounded)"
-    end
-
     def self.ruby_type(type)
       case type
-      when Lookup, Bounded then type.ruby_type
+      when Lookup then type.ruby_type
       else thawed(type)
       end
     end
 
-    def self.layout(type) = type.is_a?(Lookup) || type.is_a?(Bounded) ? type.layout : :default
+    def self.layout(type) = type.is_a?(Lookup) ? type.layout : :default
 
     Variable = Data.define(:name) do
       def to_s = name.to_s
@@ -170,7 +164,7 @@ module Kikyo
     def self.variables(type)
       case type
       when Variable then [type.name]
-      when Bounded, Lookup then variables(type.ruby_type)
+      when Lookup then variables(type.ruby_type)
       when Array, Set then variables(type.elem)
       when Optional then variables(type.inner)
       when Map then variables(type.key) | variables(type.value)
@@ -181,7 +175,7 @@ module Kikyo
     def self.substitute(type, bindings)
       case type
       when Variable then bindings.fetch(type.name)
-      when Bounded, Lookup then type.with(ruby_type: substitute(type.ruby_type, bindings))
+      when Lookup then type.with(ruby_type: substitute(type.ruby_type, bindings))
       when Array then Array.new(substitute(type.elem, bindings))
       when Set then Set.new(substitute(type.elem, bindings))
       when Optional then Optional.new(substitute(type.inner, bindings))
@@ -243,7 +237,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Lookup, Array, ArrayTarget, Bounded, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [Lookup, Array, ArrayTarget, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)

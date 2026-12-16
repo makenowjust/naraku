@@ -130,7 +130,10 @@ module Kikyo
         @methods.fetch(ns, []).each do |decl|
           next if [@init, @reload].include?(decl)
 
-          fail_at(decl, 'expected an instance method without a runtime context') unless decl.instance? && !decl.fallible && !decl.throws
+          around = @around[decl.c_name]
+          unless decl.instance? && (around || (!decl.fallible && !decl.throws))
+            fail_at(decl, 'expected an instance method without a runtime context or an around adapter')
+          end
 
           fn = "#{@prefix}_#{decl.c_name}"
           fail_at(decl, 'CRuby supports at most 15 fixed arguments') if decl.params.size > 15
@@ -141,7 +144,7 @@ module Kikyo
             argv = values.empty? ? 'NULL' : "(VALUE[]){#{values.join(', ')}}"
             @out.puts %(  if (NIL_P(rb_ivar_get(self, rb_intern("#{@ivar}")))) return rb_call_super(#{values.size}, #{argv});)
           end
-          if (around = @around[decl.c_name])
+          if around
             fail_at(decl, 'around needs a no-argument void method') unless values.empty? && decl.uses_self && decl.return_type == Types::VOID
 
             @out.puts "  return #{Names.identifier(around)}(self, #{reader}(self), #{decl.c_name});"

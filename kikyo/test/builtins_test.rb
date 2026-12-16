@@ -8,13 +8,11 @@ require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
-                bounded: 'buffer', indexed: 'rows', compare_by_identity: 'table' }.freeze
+                indexed: 'rows', compare_by_identity: 'table' }.freeze
 
   def test_every_signature_lowers_to_valid_c
     source = +<<~RUBY
       # @rbs!
-      #   # @kikyo bounded
-      #   type buffer = Array[u32]
       #   # @kikyo indexed: u16
       #   type rows = Array[u32]
       #   # @kikyo compare_by_identity
@@ -32,7 +30,6 @@ class BuiltinsTest < Minitest::Test
             "arg#{i}"
           end
           signature = "(#{params.join(', ')}) -> #{fn.return_type}"
-          signature.gsub!('Array[Elem]', 'buffer') if layout == :bounded
           signature.gsub!(/\bKey\b/, layout == :compare_by_identity ? 'Array[u32]' : 'u32')
           signature.gsub!(/\bValue\b/, 'String')
           signature.gsub!(/\bElem\b/, 'u32')
@@ -465,15 +462,9 @@ class BuiltinsTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile("#: () -> void\ndef self.bad = 1.step(4, 0) { }") }
   end
 
-  def test_bounded_arrays
+  def test_array_growth_and_reuse
     translation = compile(<<~RUBY)
-      # @rbs!
-      #   # @kikyo bounded
-      #   type buffer = Array[i32]
-      #   # @kikyo bounded
-      #   type sparse_buffer = Array[u8?]
-
-      #: (buffer dst) -> usize
+      #: (Array[i32] dst) -> usize
       def self.fill(dst)
         dst.clear
         dst << 1 << (dst.size + 1)
@@ -481,41 +472,24 @@ class BuiltinsTest < Minitest::Test
         dst.size
       end
 
-      #: (buffer dst, usize i) -> i32
-      def self.write(dst, i)
-        dst[i] = 9
-        dst[i]
-      end
-
-      #: (sparse_buffer slots) -> bool
+      #: (Array[u8?] slots) -> bool
       def self.sparse(slots)
         slots[0] = 1
         slots.clear
-        slots[2] = 3
-        slots[0].nil? && slots[1].nil? && !slots[2].nil? && slots[3].nil?
+        slots[12] = 3
+        slots[0].nil? && slots[11].nil? && !slots[12].nil? && slots[13].nil?
       end
     RUBY
     run_c(translation, <<~C)
-      int32_t items[4];
-      demo_i32_bounded_array_t a = {.items = items, .cap = 4};
-      assert(demo_fill(&a) == 4 && !a.invalid && items[2] == 1 && items[3] == 2);
-      a.len = 0;
-      a.cap = 3;
-      assert(demo_fill(&a) == 2 && a.invalid);
-      a.cap = 4;
-      assert(demo_fill(&a) == 2 && a.invalid);
-      demo_i32_bounded_array_t required = {.items = items, .cap = 4};
-      assert(demo_write(&required, 0) == 9 && required.len == 1 && !required.invalid);
-      assert(demo_write(&required, 3) == 0 && required.len == 1 && required.invalid);
-      demo_i32_bounded_array_t empty = {0};
-      assert(demo_fill(&empty) == 0 && empty.invalid);
-      demo_u8_optional_bounded_array_t slots = {.cap = 3};
-      slots.items = calloc(3, sizeof(*slots.items));
-      assert(demo_sparse(&slots) && !slots.invalid && slots.len == 3);
-      slots.len = 0;
-      slots.cap = 2;
-      assert(!demo_sparse(&slots) && slots.invalid && slots.len == 0);
-      free(slots.items);
+      demo_context_t ctx = {0};
+      demo_arena_t *arena = &ctx.arenas[0];
+      demo_i32_array_t a = {0};
+      assert(demo_fill(&ctx, arena, &a) == 4 && a.items[2] == 1 && a.items[3] == 2);
+      int32_t *items = a.items;
+      assert(demo_fill(&ctx, arena, &a) == 4 && a.items == items);
+      demo_u8_optional_array_t slots = {0};
+      assert(demo_sparse(&ctx, arena, &slots) && slots.len == 13);
+      demo_context_free(&ctx);
     C
   end
 

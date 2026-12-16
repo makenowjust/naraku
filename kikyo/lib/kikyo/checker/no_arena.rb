@@ -30,6 +30,7 @@ module Kikyo
           'makes an array in an arena'
         when IR::DupArray then 'copies an array into an arena'
         when IR::Freeze then 'makes a frozen array in an arena'
+        when IR::ArrayMutation then 'grows an array in an arena' if ir.grows?
         when IR::ArrayCache, IR::Push, IR::PushValue then 'grows an array in an arena'
         when IR::Append then 'grows a String in an arena'
         when IR::SortInPlace then 'sorts an array with room in an arena'
