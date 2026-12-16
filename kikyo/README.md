@@ -91,6 +91,8 @@ selected with `only_signatures`.
 A constant with a named tuple type can hold a fixed list of integer
 expressions. Tuple destructuring can target an explicit setter method on
 an instance. Receiver expressions are evaluated before the right-hand side.
+In an `if ready && (x = lookup)` statement without an `else`, an optional
+result is narrowed inside the body. The lookup runs only when ready.
 
 For a constant assigned with `Struct.new` or `Data.define`, declare a class
 of the same name in RBS and list its members with `attr_reader`. Member names

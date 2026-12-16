@@ -41,6 +41,10 @@ module Optcarrot
 
   class Pixels
     # @rbs @handle: Host::value_t
+    # @rbs @native: bool
+    # @rbs @items: Array[u8]
+    # @rbs @invalid: bool
+    # @rbs @count: u32
 
     #: () -> void
     def clear = Host.array_clear(@handle)
@@ -49,7 +53,7 @@ module Optcarrot
     def size = Host.length(@handle)
 
     #: (u32 index) -> Host::value_t
-    def [](index) = Host.at(@handle, index)
+    def [](index) = @native ? Host.index(index) : Host.at(@handle, index)
 
     #: (u32 index, Host::value_t pixel) -> void
     def []=(index, pixel)
@@ -57,7 +61,19 @@ module Optcarrot
     end
 
     #: (Host::value_t pixel) -> void
-    def <<(pixel) = Host.push(@handle, pixel)
+    def <<(pixel)
+      unless @native
+        Host.push(@handle, pixel)
+        return
+      end
+      code = Host.index_value(pixel)
+      if @count >= @items.size || code >= 32
+        @invalid = true
+        return
+      end
+      @items[@count] = code
+      @count += 1
+    end
   end
 
   class NES

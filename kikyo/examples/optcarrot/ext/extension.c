@@ -214,7 +214,7 @@ VALUE cpu_run(VALUE self) {
   name_tables_t names;
   oc_integer_table_t palette_ram;
   oc_device_t monitor;
-  oc_pixels_t palette, output_color;
+  oc_pixels_t palette = {0}, output_color = {0};
   if (cart) {
     host_value_t device = cpu.screen->device;
     bind_name_tables(cpu.screen, &names);
@@ -286,7 +286,7 @@ static void load_tiles(void) {
 
 VALUE ppu_run(VALUE self) {
   // A PPU run ends at a CPU-visible event or the next vertical blank.
-  // The palette is stable for this interval. Keep only indices in the loop.
+  // The palette is stable for this interval.
   host_value_t device = box(self);
   VALUE window = unbox(host_bg_pixels(device));
   uint32_t offset = host_scroll_xfine(device);
@@ -296,8 +296,17 @@ VALUE ppu_run(VALUE self) {
   oc_u8_array_t background = {pixels, 16, 16};
   VALUE storage = 0;
   enum { capacity = 256 * 240 };
+  // During rendering the palette is stable. Queue its indices and expand
+  // them at the Ruby array boundary, including for heap-owned colors.
   oc_u8_array_t codes = {ALLOCV_N(uint8_t, storage, capacity), capacity, capacity};
-  oc_ppu_t ppu = {.device = device, .bg_pixels = &background, .codes = &codes, .scroll_xfine = offset};
+  oc_pixels_t sink = {.native = true, .items = &codes}, indices = {.native = true};
+  oc_ppu_t ppu = {
+    .device = device,
+    .bg_pixels = &background,
+    .output_pixels = &sink,
+    .output_color = &indices,
+    .scroll_xfine = offset
+  };
   uint32_t chr[8192], oam[256];
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
   cartridge_t* cart = cartridge(holder);
@@ -318,7 +327,8 @@ VALUE ppu_run(VALUE self) {
     if (rb_ary_entry(lut, i) == current) ppu.bg_pattern_lut = tables[i];
   }
   if (!ppu.bg_pattern_lut || host_bg_pattern(device) > 65535) rb_raise(rb_eRangeError, "invalid tile state");
-  uint32_t buffer[128] = {0}, map[264] = {0};
+  uint32_t buffer[128] = {0};
+  oc_ppu_sprite_optional_t map[264] = {0};
   VALUE sprites = unbox(host_sp_map(device)), oam_buffer = unbox(host_sp_buffer(device));
   uint32_t limit = host_sp_limit(device), used = host_sp_buffered(device);
   if ((limit != 32 && limit != 128) || used > limit || used % 4 != 0 || host_sp_base(device) > 0x1000)
@@ -327,12 +337,14 @@ VALUE ppu_run(VALUE self) {
   for (int i = 0; i < 264; i++) {
     VALUE sprite = rb_ary_entry(sprites, i);
     if (RTEST(sprite)) {
-      map[i] = (RTEST(rb_ary_entry(sprite, 0)) ? 32 : 0) | (RTEST(rb_ary_entry(sprite, 1)) ? 64 : 0) |
-               checked_byte(rb_ary_entry(sprite, 2));
+      map[i].present = true;
+      map[i].value.behind = RTEST(rb_ary_entry(sprite, 0));
+      map[i].value.zero = RTEST(rb_ary_entry(sprite, 1));
+      map[i].value.color = (uint8_t)checked_byte(rb_ary_entry(sprite, 2));
     }
   }
   ppu.sp_buffer = &(oc_u32_array_t){buffer, limit, limit};
-  ppu.sp_map = &(oc_u32_array_t){map, 264, 264};
+  ppu.sp_map = &(oc_ppu_sprite_optional_array_t){map, 264, 264};
   host_value_t cpu_handle = host_cpu(device);
   oc_cpu_t cpu = load_cpu(unbox(cpu_handle));
   cpu.clk_target = host_clk_target(cpu_handle);
@@ -359,20 +371,21 @@ VALUE ppu_run(VALUE self) {
     VALUE pool = rb_ivar_get(self, rb_intern("@sp_map_buffer"));
     rb_ary_clear(sprites);
     for (int i = 0; i < 264; i++) {
-      if (!map[i]) continue;
+      if (!map[i].present) continue;
       VALUE sprite = rb_ary_entry(pool, i);
-      rb_ary_store(sprite, 0, boolean(map[i] & 32));
-      rb_ary_store(sprite, 1, boolean(map[i] & 64));
-      rb_ary_store(sprite, 2, UINT2NUM(map[i] & 31));
+      rb_ary_store(sprite, 0, boolean(map[i].value.behind));
+      rb_ary_store(sprite, 1, boolean(map[i].value.zero));
+      rb_ary_store(sprite, 2, UINT2NUM(map[i].value.color));
       rb_ary_store(sprites, i, sprite);
     }
   }
   RB_GC_GUARD(holder);
   host_set_bg_pattern_lut(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut - palettes)));
   host_set_bg_pattern_lut_fetched(device, box(rb_ary_entry(lut, ppu.bg_pattern_lut_fetched - palettes)));
-  if (ppu.invalid) rb_raise(rb_eRangeError, "invalid PPU output");
+  if (sink.invalid) rb_raise(rb_eRangeError, "invalid PPU output");
   for (int i = 0; i < 16; i++) rb_ary_store(window, i, UINT2NUM(pixels[i]));
-  if (ppu.count) {
+  uint32_t count = sink.count;
+  if (count) {
     VALUE output = unbox(host_output_pixels(device)), colors = unbox(host_output_color(device));
     VALUE palette[32], line[256];
     bool immediate = true;
@@ -383,14 +396,14 @@ VALUE ppu_run(VALUE self) {
     if (immediate) {
       // Headless palettes contain immediate integers, so no write barrier is needed.
       long start = RARRAY_LEN(output);
-      rb_ary_resize(output, start + ppu.count);
+      rb_ary_resize(output, start + count);
       RARRAY_PTR_USE(output, dest, {
-        for (uint32_t i = 0; i < ppu.count; i++) dest[start + i] = palette[codes.items[i]];
+        for (uint32_t i = 0; i < count; i++) dest[start + i] = palette[codes.items[i]];
       });
     } else
-      for (uint32_t i = 0; i < ppu.count;) {
+      for (uint32_t i = 0; i < count;) {
         int n = 0;
-        while (i < ppu.count && n < 256) line[n++] = palette[codes.items[i++]];
+        while (i < count && n < 256) line[n++] = palette[codes.items[i++]];
         rb_ary_cat(output, line, n);
       }
   }

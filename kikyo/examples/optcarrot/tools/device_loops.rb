@@ -138,7 +138,7 @@ class DeviceLoops
 
   def translate(klass)
     @klass = klass
-    options = klass == Optcarrot::PPU ? [:fastpath] : []
+    options = klass == Optcarrot::PPU ? %i[clock_specialization fastpath] : []
     source = klass::OptimizedCodeBuilder.new(0, options).build
     parsed = Prism.parse(source)
     raise parsed.errors.first.message unless parsed.success?
@@ -187,6 +187,7 @@ class DeviceLoops
       end
       "case #{emit(node.predicate)}\n#{arms.join("\n")}\nend"
     when Prism::IfNode
+      return '' if !node.statements && !node.subsequent && node.predicate.is_a?(Prism::InstanceVariableReadNode)
       return '' if node.predicate.is_a?(Prism::FalseNode) # Disabled debug logging.
       return "(#{emit(node.predicate)} ? #{emit(node.statements)} : #{emit(node.subsequent.statements)})" unless node.if_keyword_loc
 

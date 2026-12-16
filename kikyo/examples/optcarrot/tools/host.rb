@@ -69,6 +69,9 @@ class Host
     define(:array, [], :value, 'rb_ary_new()')
     define(:nothing, [], :value, 'Qnil')
     define(:number, [:u64], :value, 'ULL2NUM(x0)')
+    # Native palette indices are small nonnegative fixnums.
+    define(:index, [:u32], :value, 'LONG2FIX((long)x0)')
+    @functions['index_value'] = ['uint32_t host_index_value(host_value_t x0)', 'return (uint32_t)FIX2LONG(unbox(x0))']
     define(:finished, [:value], :bool, 'rb_equal(unbox(host_frame_target(x0)), ULL2NUM(host_frame(x0)))')
     define(:log_frame, [:value], :void, 'rb_funcall(unbox(host_conf(x0)), rb_intern("info"), 1, rb_sprintf("frame %llu", (unsigned long long)host_frame(x0)))')
   end

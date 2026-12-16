@@ -50,31 +50,5 @@ module Optcarrot
       @bg_pattern_lut_fetched = TILE_LUT[palette_bits]
       update_address_line
     end
-
-    def render_pixel
-      pixel = 0
-      if @any_show
-        pixel = @bg_pixels[@hclk % 8] if @bg_enabled
-        if @sp_active
-          sprite = @sp_map[@hclk]
-          if sprite != 0
-            behind = sprite & 32
-            transparent = (pixel % 4).zero?
-            @sp_zero_hit = true if !transparent && sprite >= 64 && @hclk != 255
-            pixel = sprite & 31 if transparent || behind.zero?
-          end
-        end
-      else
-        address = @scroll_addr_5_14 & 0x3f00
-        pixel = @scroll_addr_0_4 if address == 0x3f00
-        @bg_pixels[@hclk % 8] = 0
-      end
-      if @count >= 61_440 || pixel >= 32
-        @invalid = true
-        return
-      end
-      @codes[@count] = pixel
-      @count += 1
-    end
   end
 end

@@ -351,11 +351,10 @@ module Optcarrot
     %a{kikyo:extern}
     TILE_LUT: Array[Array[tile]]
     @bg_pixels: Array[u8]
-    @sp_map: Array[u32]
+    %a{kikyo:fields behind zero color}
+    type sprite = [bool, bool, u8]
+    @sp_map: Array[sprite?]
     @hclk: u32
-    @count: u32
-    @invalid: bool
-    @codes: Array[u8]
     @nmt_ref: Array[Array[u32]]
     @palette_ram: IntegerTable
     @output_color: Pixels
@@ -407,7 +406,6 @@ module Optcarrot
     def evaluate_sprites_odd_phase_8: () -> void
     def evaluate_sprites_odd_phase_9: () -> void
 
-    %a{kikyo:replace}
     %a{kikyo:local pixel u32}
     def render_pixel: () -> void
 

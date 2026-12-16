@@ -118,6 +118,8 @@ registers before invoking the native renderer from either the CPU or frame end. 
 C switches for all 256 opcodes and the PPU clock handlers. The upstream
 PPU builder's `fastpath` groups eight clocks when all eight fit before the
 next synchronization target. It retains the single-clock path otherwise.
+`clock_specialization` folds tests of the current horizontal clock before
+Kikyo reads the loop.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
 synchronizes registers at the boundaries of the CPU loop and when a register
@@ -167,9 +169,13 @@ the original phase dispatch, all nine phases, `open_sprite` and
 `load_extended_sprites` directly from upstream. The nullable `@sp_phase`
 preserves the original end-of-evaluation state.
 [lib/overlay/sprites.rb](lib/overlay/sprites.rb) masks the OAM index and
-packs priority, sprite-zero and colour into each sprite map entry. The scroll counters, display flags and address
-calculations use the original PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
-implements pattern fetches and pixel composition. The PPU uses native arrays
+writes optional tuples of priority, sprite-zero and colour into the sprite
+map. The original `render_pixel` uses the tuple only when a sprite is present.
+It performs composition and sprite-zero detection. The output adapter stores
+one palette index per pixel and checks both the palette and buffer bounds.
+The scroll counters, display flags and address calculations use the original
+PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
+implements name and attribute fetches. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
 and palette indices. Each run reads the current four mapped name tables.
 The extension copies the upstream `TILE_LUT` once at load time into 2 MiB
@@ -222,7 +228,7 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 14 methods by hand, including the adapter for
+The current build replaces 13 methods by hand, including the adapter for
 `PPU#run`. It also generates `CPU#run` with the upstream code builder.
 Count handwritten algorithms in helpers, generators and C adapters as well.
 For example, `poke_2007` is now explicitly marked as a replacement
@@ -232,10 +238,10 @@ instead of handling its writes inside the port dispatcher.
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (7 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| PPU (6 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 
-The PPU also uses a packed sprite map, direct name and attribute lookups,
+The PPU also uses an array of optional sprite tuples, direct name and attribute lookups,
 and a bounded pixel buffer. These are native representation choices.
 Evaluate changing them separately from the Ruby integration. Preserve
 bounds checks, compare every frame and measure throughput and table memory

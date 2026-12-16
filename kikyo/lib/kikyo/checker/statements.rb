@@ -33,7 +33,7 @@ module Kikyo
 
           api = node.value.is_a?(Prism::CallNode) && c_api_of(node.value.receiver)
           api ? c_results(node, api) : tuple_write(node)
-        when Prism::IfNode then [if_statement(node)]
+        when Prism::IfNode then conditional_assignment(node) || [if_statement(node)]
         when Prism::UnlessNode
           raise error(node, 'unless with else is out of the subset') if node.else_clause
 

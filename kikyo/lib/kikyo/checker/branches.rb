@@ -5,6 +5,28 @@ module Kikyo
     module Branches
       private
 
+      # In `if ready && (x = lookup)`, the assignment belongs inside the
+      # short-circuit branch. The inner test narrows x for the body only.
+      def conditional_assignment(node)
+        cond = node.predicate
+        return if node.subsequent || !cond.is_a?(Prism::AndNode) || !cond.right.is_a?(Prism::ParenthesesNode)
+
+        statements = statements_of(cond.right.body)
+        write = statements.first
+        return unless statements.one? && write.is_a?(Prism::LocalVariableWriteNode)
+
+        left = condition(cond.left)
+        arm = narrowed(facts_of(left)) do
+          assignment = local_write(write)
+          ref = assigned_value(assignment)
+          raise error(write, 'conditional assignment needs an optional value') unless ref.type.is_a?(Types::Optional)
+
+          test = IR::Present.new(ref, write)
+          [assignment, IR::If.new(test, guarded_body(test, node.statements), [], node)]
+        end
+        [IR::If.new(left, arm, [], node)]
+      end
+
       def if_statement(node)
         cond = condition(node.predicate)
         then_body = nil_field?(node.predicate) ? [] : guarded_body(cond, node.statements)

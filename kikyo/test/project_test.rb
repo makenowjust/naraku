@@ -290,6 +290,40 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_short_circuit_optional_assignment
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      class Reader
+        # @rbs @calls: u32
+        # @rbs @result: u32
+
+        #: (u32? item) -> u32?
+        def read(item)
+          @calls += 1
+          item
+        end
+
+        #: (bool ready, u32? item) -> void
+        def tick(ready, item)
+          if ready && (x = read(item))
+            @result = x
+          end
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_reader_t reader = {.result = 7};
+        demo_reader_tick(&reader, false, 42);
+        assert(reader.calls == 0 && reader.result == 7);
+        demo_reader_tick(&reader, true, UINT64_MAX);
+        assert(reader.calls == 1 && reader.result == 7);
+        demo_reader_tick(&reader, true, 0);
+        assert(reader.calls == 2 && reader.result == 0);
+        return 0;
+      C
+    end
+  end
+
   def test_instance_buffer_methods
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Buffer
