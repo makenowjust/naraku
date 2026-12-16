@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../evaluator/conditions'
+
 module Kikyo
   class Checker
     module Branches
@@ -27,40 +29,19 @@ module Kikyo
         [IR::If.new(left, arm, [], node)]
       end
 
-      def disabled_branch?(predicate)
-        predicate.is_a?(Prism::FalseNode) || nil_field?(predicate)
-      end
-
-      # A configuration getter that returns a single integer literal
-      # can disable a branch. Keep the condition itself for side effects.
-      def false_comparison?(cond)
-        return false unless cond.is_a?(IR::Compare) && cond.right.is_a?(IR::IntLit)
-
-        call = cond.left
-        return false unless call.is_a?(IR::Call) && call.args.empty? && call.type.is_a?(Types::Int)
-        return false unless call.callee.node.is_a?(Prism::DefNode)
-
-        body = call.callee.node.body
-        return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
-
-        literal = body.body.first
-        return false unless literal.is_a?(Prism::IntegerNode) && call.type.range.cover?(literal.value)
-
-        !literal.value.public_send(cond.op, cond.right.value)
-      end
-
       def if_statement(node)
         cond = condition(node.predicate)
-        disabled = disabled_branch?(node.predicate) || false_comparison?(cond)
-        then_body = disabled ? [] : guarded_body(cond, node.statements)
-        else_body =
-          narrowed(false_facts_of(cond)) do
-            case node.subsequent
-            when nil then []
-            when Prism::ElseNode then body(node.subsequent.statements)
-            else [if_statement(node.subsequent)]
-            end
+        known = Evaluator::Conditions.known(cond)
+        then_body = known == false ? [] : guarded_body(cond, node.statements)
+        else_body = narrowed(false_facts_of(cond)) do
+          next [] if known == true
+
+          case node.subsequent
+          when nil then []
+          when Prism::ElseNode then body(node.subsequent.statements)
+          else [if_statement(node.subsequent)]
           end
+        end
         IR::If.new(cond, then_body, else_body, node)
       end
 
@@ -72,9 +53,11 @@ module Kikyo
           next statement(node) unless stable
 
           stable = false
-          if node.is_a?(Prism::IfNode) && !node.subsequent && !disabled_branch?(node.predicate)
+          if node.is_a?(Prism::IfNode) && !node.subsequent
             test = condition(node.predicate)
             arm = narrowed(facts_of(test)) do
+              next [] if Evaluator::Conditions.known(test) == false
+
               pure_guard?(test) ? guarded_receiver(field, node.statements) : body(node.statements)
             end
             [IR::If.new(test, arm, [], node)]

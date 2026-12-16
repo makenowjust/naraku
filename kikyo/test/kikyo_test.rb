@@ -1635,6 +1635,24 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
   end
 
+  def test_known_boolean_guard
+    _, c = translate(<<~RUBY)
+      #: () -> bool
+      def enabled? = true
+
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if enabled?
+          codes << 42
+        else
+          unknown_debug
+        end
+      end
+    RUBY
+    refute_includes c, 'unknown_debug'
+    assert_includes c, 'ink_sample_enabled()'
+  end
+
   def test_disabled_branch_from_literal_getter
     source = <<~RUBY
       #: () -> u32

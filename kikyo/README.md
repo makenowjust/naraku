@@ -190,7 +190,9 @@ An `if false` statement can also guard Ruby-only code such as debug
 logging in generated sources. Kikyo also skips the body when a direct
 call to a zero-argument getter returning a single integer literal compares
 false against a literal, as in `if config.level >= 2` with `def level = 0`.
-The condition is still evaluated and the `else` branch is checked.
+Kikyo also recognizes boolean literal getters, integer constants and
+negation in statement guards. The condition is still evaluated. Only
+the unreachable branch is skipped when the result is known.
 An integer field is truthy even when its value is zero.
 A call on an exact receiver goes directly to a C function. Inside an override,
 `super` forwards the current parameters, `super()` passes none and
