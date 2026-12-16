@@ -32,6 +32,10 @@ module Optcarrot
       end
     end
 
+    def clock_dma(clk)
+      advance_dma(clk)
+    end
+
     def do_clock
       advance_dma(@cpu.current_clock)
       target = @cpu.current_clock

@@ -36,6 +36,11 @@ class Host
 
   def nes
     %i[conf cpu ppu apu rom video audio input pads frame_target fps fps_history].each { field(it) }
+    field(:buttons, :u32)
+    field(:strobe, :bool)
+    # Keep the sign bit when shifting the NES controller serial stream.
+    define(:stream, [:value], :u32, 'rb_ivar_get(unbox(x0), rb_intern("@stream"))')
+    define(:set_stream, %i[value u32], :void, 'rb_ivar_set(unbox(x0), rb_intern("@stream"), INT2NUM((int32_t)x1))')
     field(:frame, :u64)
     call(:config, [:value], :value, owner: 'Config', method: :new)
     call(:drivers, [:value], :value, owner: 'Driver', method: :load)

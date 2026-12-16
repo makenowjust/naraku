@@ -34,7 +34,19 @@ module Optcarrot
     def run: () -> void
   end
 
+  class Pad
+    @buttons: u32
+    @stream: u32
+    @strobe: bool
+    def poll_state: () -> u32
+    def read: (Host::value_t pad) -> u32
+    def write: (Host::value_t pad, u32 data) -> void
+  end
+
   class CPU
+    @pad: Pad
+    @pads: Host::value_t
+    def update: () -> u32
     @device: Host::value_t
     attr_reader clk: u32
     @apu: APU
@@ -50,6 +62,7 @@ module Optcarrot
     IRQ_EXT: u32
     def do_irq: (u32 line, u32 clk) -> void
     def clear_irq: (u32 line) -> u32
+    %a{kikyo:replace}
     def dmc_dma: (u32 addr) -> u32
     IRQ_VECTOR: u32
     NMI_VECTOR: u32
@@ -393,6 +406,8 @@ module Optcarrot
     @period: u32
     def transfer: (Host::value_t dmc) -> void
     def shift_sample: (Host::value_t dmc) -> void
+    %a{kikyo:replace}
+    def clock_dma: (u32 clk) -> void
     def advance_dma: (u32 target) -> void
     def advance_audio: (u32 elapsed) -> void
     def restore_clock: () -> void

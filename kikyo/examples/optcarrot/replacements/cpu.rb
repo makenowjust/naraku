@@ -3,9 +3,22 @@
 # CPU compatibility methods derived from Optcarrot (see ../LICENSE.md).
 module Optcarrot
   class CPU
+    # DMC addresses are always in the cartridge window, never device I/O.
+    def dmc_dma(addr)
+      @clk += CLK_3
+      data = @nrom ? @prg[addr & 0x7fff] : Host.fetch(@device, addr)
+      @clk += CLK_1
+      data
+    end
+
     def fetch(addr)
       return @ram[addr & 0x7ff] if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
+
+      if @nrom && (addr == 0x4016 || addr == 0x4017)
+        update
+        return @pad.read(Host.at(@pads, addr - 0x4016)) | 0x40
+      end
 
       mapped = Host.at(@fetch_map, addr)
       return Host.byte(mapped, addr) if Host.array_value(mapped)
@@ -19,6 +32,9 @@ module Optcarrot
     def store(addr, value)
       if addr < 0x2000
         @ram[addr & 0x7ff] = value
+      elsif @nrom && addr == 0x4016
+        @pad.write(Host.at(@pads, 0), value)
+        @pad.write(Host.at(@pads, 1), value)
       else
         save_registers
         # The PPU can read a complete RAM page during a sprite DMA.

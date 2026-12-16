@@ -41,6 +41,7 @@ static VALUE nes_reset(VALUE self) {
   nes.rom = &rom;
   nes.pads = &pads;
   oc_nes_reset(&nes);
+  rb_ivar_set(unbox(cpu.handle), rb_intern("kikyo_pads"), unbox(host_pads(pads.handle)));
   install_cartridge(unbox(cpu.handle), unbox(ppu.handle), unbox(rom.handle));
   return Qnil;
 }
@@ -78,6 +79,8 @@ static VALUE cpu_run(VALUE self) {
   oc_apu_t apu = load_apu(unbox(host_apu(cpu.device)));
   apu.cpu = &cpu;
   cpu.apu = &apu;
+  cpu.pad = &(oc_pad_t){0};
+  cpu.pads = box(rb_ivar_get(self, rb_intern("kikyo_pads")));
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
   cartridge_t* cart = cartridge(holder);
   if (cart) {
@@ -178,12 +181,24 @@ static VALUE ppu_run(VALUE self) {
   if (ppu.count) {
     VALUE output = unbox(host_output_pixels(device)), colors = unbox(host_output_color(device));
     VALUE palette[32], line[256];
-    for (int i = 0; i < 32; i++) palette[i] = rb_ary_entry(colors, i);
-    for (uint32_t i = 0; i < ppu.count;) {
-      int n = 0;
-      while (i < ppu.count && n < 256) line[n++] = palette[codes.items[i++]];
-      rb_ary_cat(output, line, n);
+    bool immediate = true;
+    for (int i = 0; i < 32; i++) {
+      palette[i] = rb_ary_entry(colors, i);
+      if (!RB_SPECIAL_CONST_P(palette[i])) immediate = false;
     }
+    if (immediate) {
+      // Headless palettes contain immediate integers, so no write barrier is needed.
+      long start = RARRAY_LEN(output);
+      rb_ary_resize(output, start + ppu.count);
+      RARRAY_PTR_USE(output, dest, {
+        for (uint32_t i = 0; i < ppu.count; i++) dest[start + i] = palette[codes.items[i]];
+      });
+    } else
+      for (uint32_t i = 0; i < ppu.count;) {
+        int n = 0;
+        while (i < ppu.count && n < 256) line[n++] = palette[codes.items[i++]];
+        rb_ary_cat(output, line, n);
+      }
   }
   ALLOCV_END(storage);
   return Qnil;

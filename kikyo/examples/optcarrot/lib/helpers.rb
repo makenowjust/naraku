@@ -12,6 +12,25 @@ module Optcarrot
     def load_battery = Host.load_battery(@handle)
   end
 
+  class Pad
+    def read(pad)
+      @buttons = Host.buttons(pad)
+      return poll_state & 1 if Host.strobe(pad)
+
+      @stream = Host.stream(pad)
+      @stream = (@stream >> 1) | (@stream & 0x80000000)
+      Host.set_stream(pad, @stream)
+      @stream & 1
+    end
+
+    def write(pad, data)
+      @buttons = Host.buttons(pad)
+      @strobe = (data & 1) != 0
+      Host.set_stream(pad, (poll_state << 1) | 0xfffffe00) if Host.strobe(pad) && !@strobe
+      Host.set_strobe(pad, @strobe)
+    end
+  end
+
   class CPU
     def set_frame_clock(clk)
       @clk_frame = clk
