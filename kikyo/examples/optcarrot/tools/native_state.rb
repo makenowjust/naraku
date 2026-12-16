@@ -35,6 +35,7 @@ class NativeState
         #{@fields.join("\n  ")}
       } oc_state_t;
 
+      _Static_assert(offsetof(oc_state_t, machine) == 0, "TypedData points to the embedded NES");
       size_t oc_state_size(void) { return sizeof(oc_state_t); }
 
       static oc_nes_t *oc_reset(void *storage, bool vertical) {

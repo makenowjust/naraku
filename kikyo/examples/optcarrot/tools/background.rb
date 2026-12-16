@@ -31,20 +31,19 @@ class Background < Upstream
     end.join
   end
 
-  def overlays(standalone: false)
+  def overlays
     reads = %i[fetch_name open_attr].map do |name|
       method = original(name)
       lookup = method.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :[] }
       method.slice.sub(lookup.slice, "#{lookup.receiver.slice.delete_prefix('@')}(#{lookup.arguments.slice})")
     end
-    [*reads, write(standalone)].join("\n")
+    [*reads, write].join("\n")
   end
 
   private
 
-  def write(standalone)
+  def write
     method = original(:poke_2007) # rubocop:disable Naming/VariableNumber
-    bank = method.breadth_first_search { it.is_a?(Prism::LocalVariableWriteNode) && it.name == :nmt_bank }
     body = method.slice
     updates = method.breadth_first_search { it.is_a?(Prism::MultiWriteNode) && it.value.slice.start_with?('@lut_update[') }
     raise 'missing cache updates' unless updates
@@ -57,16 +56,6 @@ class Background < Upstream
       body.sub!(update.slice, '')
     end
 
-    return body if standalone
-
-    # Keep native writes visible to the Ruby cartridge and mirrored ports.
-    substitutions = {
-      '@chr_mem_writable' => '@device.chr_mem_writable',
-      bank.slice => "bank = #{bank.value.arguments.slice}\n          nmt_bank = @nmt_ref[bank]",
-      'nmt_bank[nmt_idx] = data' => "\\&\n            @device.nmt_ref.at(bank)[nmt_idx] = data",
-      '@chr_mem[addr] = data' => "\\&\n          @device.chr_mem[addr] = data",
-    }
-    substitutions.each { |from, to| raise "missing #{from}" unless body.sub!(from, to) }
     body.lines.reject { it.strip.empty? }.join
   end
 end

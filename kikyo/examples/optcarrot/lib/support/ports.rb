@@ -12,12 +12,12 @@ module Optcarrot
 
     class SpriteMap
       # @rbs @slots: Array[Sprite?]
-      # @rbs @dirty: bool
 
+      # Upstream uses @sp_visible ||= @sp_map.clear.
       #: () -> bool
-      def clear
+      def clear # rubocop:disable Naming/PredicateMethod
         @slots.size.times { |i| @slots[i] = nil }
-        @dirty = true
+        true
       end
 
       #: (u32 x) -> Sprite?
@@ -26,7 +26,6 @@ module Optcarrot
       #: (u32 x, Sprite value) -> void
       def []=(x, value)
         @slots[x] = value
-        @dirty = true
       end
     end
   end

@@ -3,21 +3,21 @@
 require_relative 'native_state'
 require_relative '../../../lib/kikyo'
 require_relative 'register_map'
-require_relative 'standalone_loops'
+require_relative 'device_loops'
 require_relative '../../../../build/optcarrot-upstream/lib/optcarrot'
 
 module Core
   ROOT = File.expand_path('..', __dir__)
 
   def self.generate
-    signatures = %w[optcarrot standalone].map { File.join(ROOT, "sig/#{it}.rbs") }
-    loops = StandaloneLoops.new(signatures, RegisterMap.new(standalone: true))
+    signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
+    loops = DeviceLoops.new(signatures, RegisterMap.new)
     File.write('devices.rb', loops.generate)
     File.write('support.rb', loops.frame_support)
     upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
                                  signatures:, overlays: ['devices.rb'])
-    paths = [File.join(ROOT, 'lib/support/ports.rb'), File.join(ROOT, 'standalone/buffer.rb'), 'support.rb', *upstream]
+    paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]
     translation = project.compile(paths)
     translation.verify!
     File.open('core.h', 'w') do |out|

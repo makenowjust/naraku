@@ -4,20 +4,8 @@ require_relative 'upstream'
 require_relative 'background'
 
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
-# for Kikyo, replacing accesses to the shared device graph with typed C calls.
+# for Kikyo and specialize the bus for NROM.
 class DeviceLoops
-  REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow sp_visible sp_zero_hit
-                 scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
-                 bg_pattern sp_active bg_enabled sp_enabled scanline vclk regs_oam hclk hclk_target vblank vblanking].freeze
-  INPUTS = %w[odd_frame need_nmi any_show sp_height sp_limit scroll_latch sp_base pattern_end
-              bg_pattern_base bg_pattern_base_15 sp_show sp_show_edge bg_show bg_show_edge].freeze
-
-  # CPU-side register state is shared with the renderer at synchronization points.
-  PORTS = %w[io_latch io_buffer scroll_toggle scroll_latch scroll_xfine scroll_addr_0_4 scroll_addr_5_14 name_io_addr
-             vram_addr_inc need_nmi sp_base bg_pattern_base bg_pattern_base_15 sp_height pattern_end
-             bg_show bg_show_edge sp_show sp_show_edge any_show coloring emphasis bg_enabled sp_enabled sp_active
-             regs_oam vblank vblanking sp_zero_hit sp_overflow hclk_target].freeze
-
   def initialize(signatures, bus)
     @bus = bus
     @background = Background.new
@@ -39,30 +27,30 @@ class DeviceLoops
   end
 
   def generate
+    frame = Upstream.new(Optcarrot::NES).original(:step).body.body.map(&:slice)
+    tick = frame.index { it.start_with?('@input.tick(') } or raise 'missing NES input tick'
     <<~RUBY
       module Optcarrot
+        class NES
+          def step
+      #{indent((frame.take(tick) - ['@rom.vsync']).join("\n"), 6)}
+          end
+        end
         class CPU
           def run
-            device = @device
-            @fetch_map = device.fetch_map
-            @ppu_sync = device.ppu_sync
-            @apu.restore_clock if @nrom
-            load_registers
-            @clk_total = device.clk_total
-            @screen.restore_ports if @nrom
       #{indent(translate(Optcarrot::CPU), 6)}
-            @screen.save_ports if @nrom
-            save_registers
-            @apu.save_clock if @nrom
           end
-
       #{indent(@bus.cpu, 4)}
       #{indent(bus_methods, 4)}
         end
         class PPU
       #{indent(@background.overlays, 4)}
+          def run
+            line = 0 #: u32
+            make_sure_invariants
+      #{indent(translate(Optcarrot::PPU), 6)}
+          end
         end
-
       end
     RUBY
   end
@@ -70,53 +58,20 @@ class DeviceLoops
   def frame_support
     <<~RUBY
       module Optcarrot
-        class NES
-          #: () -> void
-          def advance_devices
-            cpu = @device.cpu
-            ppu = @device.ppu
-      #{indent(frame_calls, 6)}
-          end
-        end
+        class CPU
+          #{(1..8).map { |i| "CLK_#{i} = #{Optcarrot::CPU.const_get("CLK_#{i}")}" }.join("\n    ")}
 
+          #: (u32 addr) -> u32
+          def cartridge_fetch(addr) = @prg[addr & 0x7fff]
+        end
         class PPU
       #{indent(@background.lookups, 4)}
       #{indent(@bus.video, 4)}
-          #: () -> void
-          def render
-            line = 0 #: u32
-            make_sure_invariants
-      #{indent(translate(Optcarrot::PPU), 6)}
-          end
-
-          #: () -> void
-          def restore_ports
-            device = @device
-            @a12_state = device.a12_state if @a12_monitor
-            window = device.bg_pixels
-            16.times { |i| @bg_pixels[i] = window[i] }
-      #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = device.#{name}" }.join("\n"), 6)}
-          end
-
-          #: () -> void
-          def save_ports
-            device = @device
-            device.a12_state = @a12_state if @a12_monitor
-            publish_oam if @oam_dirty
-            window = device.bg_pixels
-            16.times { |i| window[i] = @bg_pixels[i] }
-      #{indent(PORTS.map { |name| "device.#{name} = @#{name}" }.join("\n"), 6)}
-          end
-
-          def restore
-            device = @device
-      #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = device.#{name}" }.join("\n"), 6)}
-            @sp_phase = device.phase.present ? device.sp_phase : nil
-          end
-
-          def save
-            device = @device
-      #{indent(save_registers, 6)}
+        end
+        class APU
+      #{indent(@bus.audio, 4)}
+          class Triangle
+            WAVE_FORM = #{Optcarrot::APU::Triangle::WAVE_FORM.inspect} #: Array[u32]
           end
         end
       end
@@ -124,29 +79,6 @@ class DeviceLoops
   end
 
   private
-
-  # The driver boundary begins at the first input tick. Bind device calls
-  # independently so NES#step determines their order. ROM#vsync is empty
-  # on the fixed mapper, but custom mappers can override it.
-  def frame_calls
-    bindings = {
-      '@apu.vsync' => '@device.apu.finish_audio',
-      '@cpu.run' => 'cpu.run',
-      '@cpu.vsync' => "if cpu.nrom\n  cpu.finish_cpu\nelse\n  cpu.vsync\nend",
-      '@ppu.setup_frame' => 'cpu.setup_frame(ppu)',
-      '@ppu.vsync' => 'ppu.finish_ppu',
-      '@rom.vsync' => '@device.rom.vsync unless cpu.nrom',
-    }
-    statements = Upstream.new(Optcarrot::NES).original(:step).body.body
-    first_tick = statements.index { it.slice.start_with?('@input.tick(') } or raise 'missing NES input tick'
-    statements.take(first_tick).map { bindings.fetch(it.slice) }.join("\n")
-  end
-
-  def save_registers
-    fields = REGISTERS.map { |name| "device.#{name} = @#{name}" }
-    fields << "phase = @sp_phase\nif phase\n  device.sp_phase = phase\nelse\n  device.clear_phase\nend"
-    fields.join("\n")
-  end
 
   # Preserve the upstream read order and DMA timing. Only specialize bus calls.
   def bus_methods
@@ -220,11 +152,7 @@ class DeviceLoops
     end
   end
 
-  def read(name)
-    return 'device.ppu' if name == 'ppu'
-
-    "@#{name}"
-  end
+  def read(name) = "@#{name}"
 
   def assign(name, expression) = "@#{name} = #{expression}"
 
@@ -236,8 +164,6 @@ class DeviceLoops
 
     assign(name, emit(node.value))
   end
-
-  def sync_call(receiver, clock) = "save_registers\n#{receiver}.sync(#{clock})\nload_registers"
 
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
@@ -258,7 +184,7 @@ class DeviceLoops
       receiver = emit(node.receiver)
       case name
       when :[] then return "#{receiver}[#{args.fetch(0)}]"
-      when :sync then return sync_call(receiver, args.fetch(0))
+      when :sync then return "#{receiver}.sync(#{args.fetch(0)})"
       when :next_frame_clock= then return "#{receiver}.next_frame_clock = #{args.fetch(0)}"
       when :! then return "!#{receiver}"
       else return "(#{receiver} #{name} #{args.fetch(0)})"

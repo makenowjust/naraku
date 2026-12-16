@@ -2,7 +2,7 @@
 
 Kikyo translates a typed subset of Ruby to C99. Naraku uses it for parts of its compiler.
 
-See [the Optcarrot example](examples/optcarrot/README.md) for a runnable CRuby extension.
+See [the Optcarrot example](examples/optcarrot/README.md) for a standalone executable and a CRuby extension sharing one C core.
 
 ## Standalone usage
 
@@ -356,7 +356,7 @@ Use fixed positional arguments and one signature per method. Scalar types
 are `bool`, `i32`, `u32`, `i64`, `u64` and `usize`. Only return types may
 be `void`. Direct operations avoid explicit Ruby method dispatch, though
 CRuby coercions and custom expressions may themselves invoke Ruby code.
-See [Optcarrot's host declarations](examples/optcarrot/sig/host.rbs).
+See [the host binding tests](test/host_test.rb) for examples.
 
 ### Generating CRuby bindings
 
