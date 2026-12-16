@@ -441,6 +441,19 @@ module Optcarrot
     %a{kikyo:local delta u32}
     %a{kikyo:local period u32}
     def pitch: (Host::value_t pulse) -> void
+    def frame_irq: (u32 target) -> void
+    def channel_at: (u32 kind) -> Host::value_t
+    def write_audio: (u32 addr, u32 data) -> void
+    def write_dmc: (u32 port, u32 data) -> void
+    def write_sweep: (Host::value_t channel, u32 data) -> void
+    %a{kikyo:local period u32}
+    def write_frequency: (Host::value_t channel, u32 kind, u32 port, u32 data) -> void
+    %a{kikyo:local kind u32}
+    def enable_channels: (u32 data) -> void
+    %a{kikyo:local kind u32}
+    def status: () -> u32
+    %a{kikyo:local elapsed_first u32}
+    def write_sequence: (u32 data, bool odd) -> void
     def transfer: (Host::value_t dmc) -> void
     def shift_sample: (Host::value_t dmc) -> void
     %a{kikyo:replace}

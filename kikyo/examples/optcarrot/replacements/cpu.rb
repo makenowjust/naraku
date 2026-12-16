@@ -22,6 +22,9 @@ module Optcarrot
         return @pad.read(Host.at(@pads, addr - 0x4016)) | 0x40
       end
 
+      return @apu.status if @nrom && addr == 0x4015
+      return 0x40 if @nrom && addr < 0x4014
+
       mapped = Host.at(@fetch_map, addr)
       return Host.byte(mapped, addr) if Host.array_value(mapped)
 
@@ -36,6 +39,12 @@ module Optcarrot
         @ram[addr & 0x7ff] = value
       elsif @nrom && addr < 0x4000
         @screen.write_port(addr & 7, value)
+      elsif @nrom && addr < 0x4014
+        @apu.write_audio(addr - 0x4000, value)
+      elsif @nrom && addr == 0x4015
+        @apu.enable_channels(value)
+      elsif @nrom && addr == 0x4017
+        @apu.write_sequence(value, (Host.clk_total(@device) + @clk) % CLK_2 != 0)
       elsif @nrom && addr == 0x4016
         @pad.write(Host.at(@pads, 0), value)
         @pad.write(Host.at(@pads, 1), value)

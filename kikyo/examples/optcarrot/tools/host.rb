@@ -85,6 +85,14 @@ class Host
     field(:out_shifter, :u32)
     field(:out_active, :bool)
     field(:dma_buffered, :bool)
+    field(:clk_total, :u64)
+    { forms: 'Pulse::WAVE_FORM', lengths: 'LengthCounter::LUT', noise_periods: 'Noise::LUT', dmc_periods: 'DMC::LUT',
+      short_noise: 'Noise::NEXT_BITS_6', long_noise: 'Noise::NEXT_BITS_1', sequences: 'OSCILLATOR_CLOCKS' }.each do |name, path|
+      parts = path.split('::')
+      key = parts.pop
+      owner = ['Optcarrot::APU', *parts].join('::')
+      define(name, [], :value, %(rb_const_get(rb_path2class("#{owner}"), rb_intern("#{key}"))))
+    end
     %i[oscillator_clocks length_counter].each { field(it) }
     %i[frame_divider count volume_base fixed linear_counter linear_counter_load wave_length sweep_rate sweep_shift sweep_count].each { field(it, :u32) }
     %i[enabled looping constant valid_freq linear_counter_start sweep_reload].each { field(it, :bool) }

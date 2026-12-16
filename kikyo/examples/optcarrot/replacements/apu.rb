@@ -39,22 +39,13 @@ module Optcarrot
     def do_clock
       advance_dma(@cpu.current_clock)
       target = @cpu.current_clock
-      if @frame_irq_clock <= target
-        @cpu.do_irq(CPU::IRQ_FRAME, @frame_irq_clock)
-        repeat = Host.frame_irq_repeat(@device)
-        while @frame_irq_clock <= target
-          @frame_irq_clock += repeat % 3 == 2 ? 29_828 * CPU::CLK_1 : CPU::CLK_1
-          repeat += 1
-        end
-        Host.set_frame_irq_repeat(@device, repeat)
-        Host.set_frame_irq_clock(@device, @frame_irq_clock)
-      end
+      frame_irq(target)
       [@dmc_clock, @frame_irq_clock].min
     end
 
     def clock_frame_counter
       divider = Host.frame_divider(@device)
-      tick_channels(divider % 2 == 1)
+      tick_channels(divider.odd?)
       divider = (divider + 1) & 3
       Host.set_frame_divider(@device, divider)
       ticks = Host.byte(Host.oscillator_clocks(@device), divider)
