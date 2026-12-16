@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'prism'
+require_relative 'upstream'
 require_relative 'background'
 
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
@@ -89,9 +89,18 @@ class DeviceLoops
     RUBY
   end
 
-  def ppu_support
+  def frame_support
     <<~RUBY
       module Optcarrot
+        class NES
+          #: () -> void
+          def advance_devices
+            cpu = Host.cpu(@device)
+            ppu = Host.ppu(@device)
+      #{indent(frame_calls, 6)}
+          end
+        end
+
         class PPU
       #{indent(@background.lookups, 4)}
       #{indent(RegisterMap.new.video, 4)}
@@ -138,6 +147,23 @@ class DeviceLoops
 
   private
 
+  # The driver boundary begins at the first input tick. Bind device calls
+  # independently so NES#step determines their order. ROM#vsync is empty
+  # on the fixed mapper, but custom mappers can override it.
+  def frame_calls
+    bindings = {
+      '@apu.vsync' => 'Host.finish_audio(Host.apu(@device))',
+      '@cpu.run' => 'Host.run(cpu)',
+      '@cpu.vsync' => "if Host.nrom(cpu)\n  Host.finish_cpu(cpu)\nelse\n  Host.vsync(cpu)\nend",
+      '@ppu.setup_frame' => 'Host.setup_frame(cpu, ppu)',
+      '@ppu.vsync' => 'Host.finish_ppu(ppu)',
+      '@rom.vsync' => 'Host.vsync(Host.rom(@device)) unless Host.nrom(cpu)',
+    }
+    statements = Upstream.new(Optcarrot::NES).original(:step).body.body
+    first_tick = statements.index { it.slice.start_with?('@input.tick(') } or raise 'missing NES input tick'
+    statements.take(first_tick).map { bindings.fetch(it.slice) }.join("\n")
+  end
+
   def save_registers
     fields = REGISTERS.map { |name| "Host.set_#{name}(device, @#{name})" }
     fields << "phase = @sp_phase\nif phase\n  Host.set_sp_phase(device, phase)\nelse\n  Host.clear_phase(device)\nend"
@@ -147,13 +173,9 @@ class DeviceLoops
   # Preserve the upstream read order and DMA timing. Only specialize bus calls.
   def bus_methods
     @klass = Optcarrot::CPU
-    path = @klass.instance_method(:peek16).source_location.first
-    tree = Prism.parse_file(path).value
+    source = Upstream.new(@klass)
     %i[peek16 dmc_dma].map do |name|
-      file, line = @klass.instance_method(name).source_location
-      method = tree.breadth_first_search { |n| n.is_a?(Prism::DefNode) && n.name == name && n.location.start_line == line }
-      raise "unexpected CPU method #{name}" unless file == path && method
-
+      method = source.original(name)
       @bus_method = name
       "def #{name}(#{method.parameters.slice})\n#{indent(emit(method.body))}\nend"
     ensure

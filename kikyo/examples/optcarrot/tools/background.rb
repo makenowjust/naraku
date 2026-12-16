@@ -1,16 +1,12 @@
 # frozen_string_literal: true
 
-require 'prism'
+require_relative 'upstream'
 
 # Evaluate the original lookup expressions against live banks. This avoids
 # keeping a second copy of Ruby's identity-keyed invalidation lists in C.
-class Background
+class Background < Upstream
   def initialize
-    @tree = Prism.parse_file(Optcarrot::PPU.instance_method(:setup_lut).source_location.first).value
-  end
-
-  def original(name)
-    @tree.breadth_first_search { |node| node.is_a?(Prism::DefNode) && node.name == name } or raise "missing PPU##{name}"
+    super(Optcarrot::PPU)
   end
 
   def lookups

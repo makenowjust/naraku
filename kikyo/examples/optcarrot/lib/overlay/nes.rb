@@ -34,11 +34,7 @@ module Optcarrot
 
     def step
       nes = @device
-      ppu = Host.ppu(nes)
-      cpu = Host.cpu(nes)
-      Host.setup_frame(cpu, ppu)
-      Host.run(cpu)
-      end_frame(cpu, ppu)
+      advance_devices
       frame = Host.frame(nes)
       Host.deliver(nes)
       Host.set_frame(nes, frame + 1)

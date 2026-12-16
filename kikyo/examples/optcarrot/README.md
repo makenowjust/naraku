@@ -40,14 +40,14 @@ bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
 On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
-using `benchmark.rb 5` with the upstream pixel renderer and hidden symbol
-visibility gave the following results. Where supported, the extension
+using `benchmark.rb 5` with device sequencing and background lookups
+derived from upstream gave the following results. Where supported, the extension
 exports only its Ruby initializer and leaves generated symbols local.
 
 | Mode | FPS in execution order within mode | Median FPS |
 | --- | --- | ---: |
-| Upstream | 40.09, 48.54, 48.91, 47.34, 47.62 | 47.62 |
-| Kikyo | 1823.71, 1925.13, 1921.84, 1943.84, 1952.28 | 1925.13 |
+| Upstream | 47.45, 48.16, 46.48, 46.73, 47.86 | 47.45 |
+| Kikyo | 1872.27, 1864.90, 1861.43, 1924.31, 1777.95 | 1864.90 |
 
 All ten runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
@@ -109,7 +109,10 @@ The C extension prepares temporary device structs for the calls. The
 
 Methods marked `%a{kikyo:replace}` use separate Ruby bodies.
 [lib/overlay/nes.rb](lib/overlay/nes.rb) supplies the constructor, frame
-step and run loop. The extension attaches the methods through a prepended
+delivery and run loop. The build reads the device calls in `NES#step`
+up to the first input tick and binds them in source order. It omits the
+empty `ROM#vsync` on NROM and preserves the callback on custom mappers.
+The extension attaches the methods through a prepended
 module, uses `rb_ensure` for disposal and delegates StackProf runs to the
 original driver.
 
@@ -243,7 +246,13 @@ select the rows and save their Ruby identities back to each channel.
 Pulse and noise declare `clock_envelope` in their own signatures so the
 inherited body only runs on channels with an envelope.
 
-### Remaining translation work
+### Remaining adapters
+
+The two compatibility directories contain 256 lines, down from 638.
+This count excludes the build tools and C extension, which grew to handle
+source extraction, mapped devices and typed storage. The important change
+is where the emulation logic comes from. For example, sprite loading,
+palette mirroring, DMA timing and audio synthesis now use upstream code.
 
 The current build replaces six methods by hand, including the adapter for
 `PPU#run`. Six other replacements come from upstream code at build time:
@@ -251,11 +260,11 @@ The current build replaces six methods by hand, including the adapter for
 The generators still depend on the pinned upstream syntax and device layout.
 Count handwritten algorithms in helpers, generators and C adapters as well.
 
-| Area | Work to recover from upstream | Likely remaining boundary |
+| Area | Source of device behavior | Host boundary |
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
-| NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (1 override) and ports | Share renderer state across the CPU and PPU loops to simplify `run`. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| NES (3 overrides) | The original step determines device order. Frame delivery and logging use host values. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
+| PPU (1 override) and ports | The clock loop comes from the upstream builder. `run` transfers state across CPU and renderer calls. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (2 overrides) | The upstream devices supply I/O targets. RAM and cartridge window bounds are still explicit. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a sparse map of sprite references, direct name and attribute lookups,

@@ -82,19 +82,4 @@ module Optcarrot
       @nrom ? @prg[addr & 0x7fff] : Host.fetch(@device, addr)
     end
   end
-
-  class NES
-    #: (Host::value_t cpu, Host::value_t ppu) -> void
-    def end_frame(cpu, ppu)
-      Host.finish_ppu(ppu)
-      Host.finish_audio(Host.apu(@device))
-      unless Host.nrom(cpu)
-        Host.vsync(cpu)
-        Host.vsync(Host.rom(@device))
-        return
-      end
-
-      Host.finish_cpu(cpu)
-    end
-  end
 end
