@@ -824,8 +824,11 @@ nk_error_t ink_onepass_program(
   size_t peeks_size = work_size(b.peeks, sizeof(ink_onepass_peek_t));
   size_t warnings_size = work_size(b.warnings, sizeof(ink_onepass_warning_t));
   size_t set_ends_size = work_size(b.sets, sizeof(size_t));
+  size_t groups_size = work_size(b.groups, sizeof(ink_onepass_group_t));
+  size_t waiting_size = work_size(b.peeks, sizeof(ink_onepass_waiting_t));
   size_t work_at = work_size(bound.size, 1);
-  size_t size = work_at + frames_size + class_frames_size + peeks_size + warnings_size + set_ends_size;
+  size_t size =
+    work_at + frames_size + class_frames_size + peeks_size + warnings_size + set_ends_size + groups_size + waiting_size;
   uint8_t* block = NARAKU_XMALLOC(size);
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -848,6 +851,10 @@ nk_error_t ink_onepass_program(
   };
   at += warnings_size;
   ink_usize_array_t set_ends = {.items = (size_t*)(void*)at, .len = b.sets, .cap = b.sets};
+  at += set_ends_size;
+  ink_onepass_group_array_t groups = {.items = (ink_onepass_group_t*)(void*)at, .len = b.groups, .cap = b.groups};
+  at += groups_size;
+  ink_onepass_waiting_array_t waiting = {.items = (ink_onepass_waiting_t*)(void*)at, .len = b.peeks, .cap = b.peeks};
   ink_insn_array_t insns = {.items = (ink_insn_t*)(void*)(block + bound.insns_at), .len = b.units, .cap = b.units};
   ink_str_array_t strs = {.items = (ink_str_t*)(void*)(block + bound.strs_at), .len = b.strs, .cap = b.strs};
   ink_u8_array_t bytes = {.items = block + bound.bytes_at, .len = b.bytes, .cap = b.bytes};
@@ -862,6 +869,8 @@ nk_error_t ink_onepass_program(
     .warnings = &warnings,
     .frames = &frames,
     .class_frames = &class_frames,
+    .groups = &groups,
+    .waiting = &waiting,
   };
   ink_onepass_walked_optional_t walked = ink_onepass_walk(&nodes, &exprs, &parts);
   if (!walked.present) {

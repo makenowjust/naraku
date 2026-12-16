@@ -112,10 +112,11 @@ module Naraku
 
       parts = Onepass::Parts.new(
         Array.new(bounds.units) { { words: [0, 0] } }, Array.new(bounds.strs) { { offset: 0, len: 0 } }, Array.new(bounds.bytes, 0),
-        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, false, 0) },
+        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, 0, 0) },
         Array.new(bounds.warnings) { Onepass::Warning.new(0, 0, 0) },
         Array.new(bounds.frames) { Onepass::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },
-        Array.new(bounds.class_frames) { Onepass::ClassFrame.new(0, 0) }
+        Array.new(bounds.class_frames) { Onepass::ClassFrame.new(0, 0) },
+        Array.new(bounds.groups) { Onepass::Group.new(0, 0) }, Array.new(bounds.peeks) { Onepass::Waiting.new(0, 0) }
       )
       walked = Onepass.walk(nodes, exprs, parts)
       return nil if walked.nil?

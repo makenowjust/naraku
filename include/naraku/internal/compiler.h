@@ -3108,6 +3108,8 @@ typedef struct {
   size_t ranges;
   size_t peeks;
   size_t warnings;
+  size_t groups;
+  size_t waiting;
 } ink_onepass_counts_t;
 
 /**
@@ -3143,11 +3145,31 @@ typedef struct {
  */
 typedef struct {
   ink_first_bytes_byte_set_t way_bytes;
+  // Written at the end of the walk, from its group.
   ink_first_bytes_byte_set_t exit_bytes;
-  bool waits;
+  size_t group;
   // The string of its table, whose bytes are written after the walk.
   size_t str;
 } ink_onepass_peek_t;
+
+/**
+ * The first bytes that follow the peeks of the group, besides those of
+ * the group `up` that it is joined to, which is after it in `groups`
+ * or is itself.
+ */
+typedef struct {
+  size_t up;
+  ink_first_bytes_byte_set_t bits;
+} ink_onepass_group_t;
+
+/**
+ * A group of the peeks that wait, and the first of them; in the order of
+ * the peeks.
+ */
+typedef struct {
+  size_t peek;
+  size_t group;
+} ink_onepass_waiting_t;
 
 /**
  * A duplicate of a union, ordered by its expression in the class.
@@ -3195,6 +3217,24 @@ typedef struct {
 } ink_onepass_class_frame_array_t;
 
 /**
+ * An array of `ink_onepass_group_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_onepass_group_t* items;
+  size_t len;
+  size_t cap;
+} ink_onepass_group_array_t;
+
+/**
+ * An array of `ink_onepass_waiting_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_onepass_waiting_t* items;
+  size_t len;
+  size_t cap;
+} ink_onepass_waiting_array_t;
+
+/**
  * The arrays of the walk: those of the program, as it has them, and those of the work.
  */
 typedef struct {
@@ -3210,6 +3250,8 @@ typedef struct {
   ink_onepass_warning_array_t* warnings;
   ink_onepass_frame_array_t* frames;
   ink_onepass_class_frame_array_t* class_frames;
+  ink_onepass_group_array_t* groups;
+  ink_onepass_waiting_array_t* waiting;
 } ink_onepass_parts_t;
 
 /**
@@ -3227,6 +3269,8 @@ typedef struct {
   size_t warnings;
   size_t frames;
   size_t class_frames;
+  // A group of each peek and of each join, which joins 2 or more.
+  size_t groups;
 } ink_onepass_bounds_t;
 
 typedef struct {
@@ -7591,6 +7635,60 @@ static inline void ink_onepass_class_frame_array_push(
     void* items = array->items;
     ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_class_frame_t));
     array->items = (ink_onepass_class_frame_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_onepass_group_array_t* ink_onepass_group_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_onepass_group_array_t* array =
+    (ink_onepass_group_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_group_array_t));
+  *array = (ink_onepass_group_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_onepass_group_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_onepass_group_array_t* array,
+  ink_onepass_group_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_group_t));
+    array->items = (ink_onepass_group_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_onepass_waiting_array_t* ink_onepass_waiting_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_onepass_waiting_array_t* array =
+    (ink_onepass_waiting_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_waiting_array_t));
+  *array = (ink_onepass_waiting_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_onepass_waiting_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_onepass_waiting_array_t* array,
+  ink_onepass_waiting_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_waiting_t));
+    array->items = (ink_onepass_waiting_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -15364,11 +15462,8 @@ ink_onepass_walk(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* expr
  * The match ends the program, and the exits that wait for what follows
  * them may be at the end of the match.
  */
-ink_onepass_walked_t ink_onepass_finish(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
-  const ink_onepass_facts_t* facts
-);
+ink_onepass_walked_t
+ink_onepass_finish(const ink_onepass_parts_t* parts, ink_onepass_counts_t counts, const ink_onepass_facts_t* facts);
 
 ink_onepass_counts_t ink_onepass_emit(
   const ink_onepass_parts_t* parts,
@@ -15422,7 +15517,7 @@ ink_onepass_counts_t ink_onepass_before_child(
 ink_onepass_counts_t ink_onepass_child_done(
   ink_flat_node_array_t* nodes,
   const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  ink_onepass_counts_t counts,
   size_t d,
   size_t i,
   const ink_onepass_facts_t* facts
@@ -15437,7 +15532,7 @@ ink_onepass_walked_optional_t ink_onepass_close(
 
 ink_onepass_walked_optional_t ink_onepass_close_quantifier(
   const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  ink_onepass_counts_t counts,
   size_t d,
   const ink_flat_node_t* node,
   const ink_onepass_facts_t* body
@@ -15529,9 +15624,24 @@ ink_first_bytes_byte_set_t ink_onepass_code_range(uint32_t first, uint32_t last)
 
 /**
  * What `facts` are of follows the waiting exits of the peeks from `first`
- * to `last`, which it ends unless it may be empty.
+ * to `last`, which it ends unless it may be empty. The later calls take
+ * all or none of the peeks from `first` to `last`, and all or none of
+ * those from `last`, which it joins each into a group.
  */
-void ink_onepass_follow(const ink_onepass_parts_t* parts, size_t first, size_t last, const ink_onepass_facts_t* facts);
+ink_onepass_counts_t ink_onepass_follow(
+  const ink_onepass_parts_t* parts,
+  const ink_onepass_counts_t* counts,
+  size_t first,
+  size_t last,
+  const ink_onepass_facts_t* facts
+);
+
+/**
+ * The groups that wait from `lo` joined into one at `lo`.
+ */
+ink_onepass_counts_t ink_onepass_join(const ink_onepass_parts_t* parts, const ink_onepass_counts_t* counts, size_t lo);
+
+ink_onepass_counts_t ink_onepass_with_waiting(const ink_onepass_counts_t* counts, size_t waiting);
 
 /**
  * A peek of the first bytes `way`, which waits for the nodes after it,

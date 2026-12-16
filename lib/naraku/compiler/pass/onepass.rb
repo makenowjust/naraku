@@ -32,7 +32,9 @@ module Naraku
         # In codes, 2 of each range.
         :ranges, #: usize
         :peeks, #: usize
-        :warnings #: usize
+        :warnings, #: usize
+        :groups, #: usize
+        :waiting #: usize
       )
 
       # A node that the walk is in: an alternation has the push of its branch,
@@ -62,10 +64,26 @@ module Naraku
       # while they may be empty.
       Peek = Struct.new(
         :way_bytes, #: FirstBytes::byte_set
+        # Written at the end of the walk, from its group.
         :exit_bytes, #: FirstBytes::byte_set
-        :waits, #: bool
+        :group, #: usize
         # The string of its table, whose bytes are written after the walk.
         :str #: usize
+      )
+
+      # The first bytes that follow the peeks of the group, besides those of
+      # the group `up` that it is joined to, which is after it in `groups`
+      # or is itself.
+      Group = Struct.new(
+        :up, #: usize
+        :bits #: FirstBytes::byte_set
+      )
+
+      # A group of the peeks that wait, and the first of them; in the order of
+      # the peeks.
+      Waiting = Struct.new(
+        :peek, #: usize
+        :group #: usize
       )
 
       # A duplicate of a union, ordered by its expression in the class.
@@ -88,7 +106,9 @@ module Naraku
         :peeks, #: Array[Peek]
         :warnings, #: Array[Warning]
         :frames, #: Array[Frame]
-        :class_frames #: Array[ClassFrame]
+        :class_frames, #: Array[ClassFrame]
+        :groups, #: Array[Group]
+        :waiting #: Array[Waiting]
       )
 
       # The most items that the walk writes in each array of `Parts`, and
@@ -103,7 +123,9 @@ module Naraku
         :peeks, #: usize
         :warnings, #: usize
         :frames, #: usize
-        :class_frames #: usize
+        :class_frames, #: usize
+        # A group of each peek and of each join, which joins 2 or more.
+        :groups #: usize
       )
 
       Walked = Data.define(
@@ -184,13 +206,13 @@ module Naraku
             c = exprs[c][:subtree_end]
           end
         end
-        Bounds.new(kinds, units, strs, bytes, sets, ranges, peeks, warnings, frames, class_frames)
+        Bounds.new(kinds, units, strs, bytes, sets, ranges, peeks, warnings, frames, class_frames, 2 * peeks)
       end
 
       #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Parts parts) -> Walked?
       def walk(nodes, exprs, parts)
         frames = parts.frames
-        counts = Counts.new(0, 0, 0, 0, 0, 0, 0)
+        counts = Counts.new(0, 0, 0, 0, 0, 0, 0, 0, 0)
         depth = 0 #: usize
         i = 0 #: usize
         while true # rubocop:disable Style/InfiniteLoop
@@ -247,7 +269,19 @@ module Naraku
       #
       #: %a{kikyo:noarena} (Parts parts, Counts counts, Facts facts) -> Walked
       def finish(parts, counts, facts)
-        follow(parts, 0, counts.peeks, Facts.new(FirstBytes::ANYTHING, true))
+        counts = follow(parts, counts, 0, counts.peeks, Facts.new(FirstBytes::ANYTHING, true))
+        groups = parts.groups
+        g = counts.groups
+        while g.positive?
+          g -= 1
+          up = groups[g].up
+          groups[g].bits = groups[g].bits | groups[up].bits if up != g
+        end
+        k = 0 #: usize
+        while k < counts.peeks
+          parts.peeks[k].exit_bytes = groups[parts.peeks[k].group].bits
+          k += 1
+        end
         Walked.new(emit(parts, counts, :match, 0, 0, 0), facts)
       end
 
@@ -255,7 +289,7 @@ module Naraku
       def emit(parts, counts, op, a, b, c)
         Lowering.put_insn(parts.insns, counts.units, op, a, b, c)
         Counts.new(counts.units + Lowering.units(op), counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks,
-                   counts.warnings)
+                   counts.warnings, counts.groups, counts.waiting)
       end
 
       # The target of the instruction at the unit `at` is the next unit.
@@ -377,7 +411,7 @@ module Naraku
           parts.frames[d].nullable = facts.nullable
           counts
         else
-          follow(parts, parts.frames[d].peeks, parts.frames[d].child_peeks, facts)
+          counts = follow(parts, counts, parts.frames[d].peeks, parts.frames[d].child_peeks, facts)
           return counts unless parts.frames[d].nullable
 
           parts.frames[d].first_bytes = parts.frames[d].first_bytes | facts.first
@@ -426,7 +460,7 @@ module Naraku
         end
         return nil if body.nullable
 
-        follow(parts, parts.frames[d].peeks, counts.peeks, optional)
+        counts = follow(parts, counts, parts.frames[d].peeks, counts.peeks, optional)
         if min.zero?
           after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
           fix_here(parts, after, parts.frames[d].a)
@@ -456,7 +490,7 @@ module Naraku
           end
           parts.strs[counts.strs] = { offset: counts.bytes, len: buf.bytesize }
           added = Counts.new(counts.units, counts.strs + 1, counts.bytes + buf.bytesize, counts.sets, counts.ranges, counts.peeks,
-                             counts.warnings)
+                             counts.warnings, counts.groups, counts.waiting)
           Walked.new(emit(parts, added, :str, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_CLASS
           classed = char_set(nodes, exprs, parts, counts, i)
@@ -585,7 +619,8 @@ module Naraku
             set ^= FirstBytes::ALL_BYTES if exprs[done][:type] == C::CLASS_EXPR_COMPLEMENT
             if depth.zero?
               sort_warnings(parts.warnings, counts.warnings, warnings)
-              after = Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, warnings)
+              after = Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, warnings,
+                                 counts.groups, counts.waiting)
               return Walked.new(after, Facts.new(set, false))
             end
 
@@ -698,18 +733,59 @@ module Naraku
       end
 
       # What `facts` are of follows the waiting exits of the peeks from `first`
-      # to `last`, which it ends unless it may be empty.
+      # to `last`, which it ends unless it may be empty. The later calls take
+      # all or none of the peeks from `first` to `last`, and all or none of
+      # those from `last`, which it joins each into a group.
       #
-      #: %a{kikyo:noarena} (Parts parts, usize first, usize last, Facts facts) -> void
-      def follow(parts, first, last, facts)
-        k = first
-        while k < last
-          if parts.peeks[k].waits
-            parts.peeks[k].exit_bytes = parts.peeks[k].exit_bytes | facts.first
-            parts.peeks[k].waits = facts.nullable
-          end
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize first, usize last, Facts facts) -> Counts
+      def follow(parts, counts, first, last, facts)
+        waiting = parts.waiting
+        hi = counts.waiting
+        hi -= 1 while hi.positive? && waiting[hi - 1].peek >= last
+        joined = join(parts, counts, hi)
+        above = joined.waiting > hi
+        above_peek = above ? waiting[hi].peek : 0
+        above_group = above ? waiting[hi].group : 0
+        lo = hi
+        lo -= 1 while lo.positive? && waiting[lo - 1].peek >= first
+        joined = join(parts, with_waiting(joined, hi), lo)
+        top = lo
+        if hi > lo
+          g = waiting[lo].group
+          parts.groups[g].bits = parts.groups[g].bits | facts.first
+          top = lo + 1 if facts.nullable
+        end
+        if above
+          waiting[top].peek = above_peek
+          waiting[top].group = above_group
+          top += 1
+        end
+        with_waiting(joined, top)
+      end
+
+      # The groups that wait from `lo` joined into one at `lo`.
+      #
+      #: %a{kikyo:noarena} (Parts parts, Counts counts, usize lo) -> Counts
+      def join(parts, counts, lo)
+        return counts if lo + 2 > counts.waiting
+
+        g = counts.groups
+        parts.groups[g].up = g
+        parts.groups[g].bits = 0
+        k = lo
+        while k < counts.waiting
+          parts.groups[parts.waiting[k].group].up = g
           k += 1
         end
+        parts.waiting[lo].group = g
+        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings, g + 1,
+                   lo + 1)
+      end
+
+      #: %a{kikyo:noarena} (Counts counts, usize waiting) -> Counts
+      def with_waiting(counts, waiting)
+        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings,
+                   counts.groups, waiting)
       end
 
       # A peek of the first bytes `way`, which waits for the nodes after it,
@@ -718,12 +794,15 @@ module Naraku
       #: %a{kikyo:noarena} (Parts parts, Counts counts, FirstBytes::byte_set way) -> Counts
       def add_peek(parts, counts, way)
         parts.peeks[counts.peeks].way_bytes = way
-        parts.peeks[counts.peeks].exit_bytes = 0
-        parts.peeks[counts.peeks].waits = true
+        parts.peeks[counts.peeks].group = counts.groups
         parts.peeks[counts.peeks].str = counts.strs
+        parts.groups[counts.groups].up = counts.groups
+        parts.groups[counts.groups].bits = 0
+        parts.waiting[counts.waiting].peek = counts.peeks
+        parts.waiting[counts.waiting].group = counts.groups
         parts.strs[counts.strs] = { offset: counts.bytes, len: TreeRewrites::INK_PEEK_SIZE }
         Counts.new(counts.units, counts.strs + 1, counts.bytes + TreeRewrites::INK_PEEK_SIZE, counts.sets, counts.ranges,
-                   counts.peeks + 1, counts.warnings)
+                   counts.peeks + 1, counts.warnings, counts.groups + 1, counts.waiting + 1)
       end
 
       # The set of the codes `set`, which is not empty, as its ranges in the
@@ -754,7 +833,8 @@ module Naraku
           rest &= ASCII >> (0x80 - first)
         end
         parts.set_ends[counts.sets] = last
-        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, last, counts.peeks, counts.warnings)
+        Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, last, counts.peeks, counts.warnings, counts.groups,
+                   counts.waiting)
       end
 
       # The memo places of a fast compile: the heads of the loops.
