@@ -99,6 +99,15 @@ module Kikyo
 
         return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
 
+        if ir.which == :required
+          array = loop_array(ir.array)
+          index = save_value('index', Types::USIZE, value(ir.index))
+          @out.line("if (#{index} >= #{array}len) {")
+          @out.indented { throw_statement(text(runtime.errors.internal)) }
+          @out.line('}')
+          return text("#{array}items[#{index}]")
+        end
+
         array = deref(value(ir.array))
         index = element_index(ir, array).flat
         index = checked_index(array, index) if ir.which == :checked

@@ -44,7 +44,7 @@ module Kikyo
         write(ir, nodes)
         case ir.operation
         when :set then store(nodes, :items, args.last)
-        when :append then store(nodes, :items, part(args.first, :items))
+        when :append, :replace then store(nodes, :items, part(args.first, :items))
         end
         ir.operation == :set ? args.last : nodes
       end

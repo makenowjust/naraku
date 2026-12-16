@@ -55,10 +55,20 @@ At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
 reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
 share native state. There is no Ruby VM, extension, Host API or mapper callback.
 
-Use trusted NTSC iNES NROM images with 16 or 32 KiB PRG and 8 KiB CHR ROM
-or CHR RAM. The headless runner has no controller input, battery, trainer,
-four-screen mirroring or dynamic mapper support. It is intended for the
-benchmark and does not sandbox arbitrary ROMs.
+Use trusted NTSC iNES images. Both builds translate the upstream
+`ROM`, `UxROM` and `CNROM` classes. Their reset methods install the
+appropriate CPU handlers. Bank selection runs entirely in generated C.
+
+| Mapper | PRG banks (16 KiB) | CHR banks (8 KiB) |
+| --- | --- | --- |
+| NROM (0) | 1–2 | 0–1 |
+| UxROM (2) | 1–8 | 0–1 |
+| CNROM (3) | 1–2 | 0–4 |
+
+Zero CHR banks selects CHR RAM. A write selecting a missing bank fails
+the step. The standalone runner accepts uncompressed images and has no
+controller input. Neither build supports trainers, battery saves or
+four-screen mirroring. The example does not sandbox arbitrary ROMs.
 
 The test reads the native binary `--trace` stream and compares every pixel,
 audio sample, CPU RAM byte, clock and program counter against upstream Ruby
@@ -79,7 +89,7 @@ CPU, PPU, APU and Pads. The generated module implements `initialize`,
 and inherits `run`, `inspect` and `dispose` from the original NES class.
 The C adapter selects the drivers and reads the cartridge.
 
-[The C adapter](ext/extension.c) connects these bindings to the NROM
+[The C adapter](ext/extension.c) connects these bindings to the iNES
 loader and attaches driver ports during a frame. It checks button
 indices, converts snapshots and updates the Ruby frame counter.
 The generated views retain the owner and resolve their references again
@@ -122,7 +132,7 @@ On the native path, `nes.cpu`, `nes.ppu` and `nes.apu` are read-only views.
 demand. The CPU also exposes `pc`, `current_clock`, `next_frame_clock` and
 `total_clock`. Modifying Ruby instance variables cannot change C registers.
 
-The extension uses the same trusted NROM format as the standalone runner.
+The extension uses the same trusted iNES format as the standalone runner.
 Unsupported cartridges and settings raise `NotImplementedError`.
 ZIP archives use the upstream extractor before native initialization.
 
@@ -280,7 +290,7 @@ tables remain allocated until the next load or disposal.
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes handlers that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
-wraps to `0x8000`, so only PRG handlers are reachable on NROM.
+wraps to `0x8000`, so only PRG handlers are reachable on these mappers.
 
 [The translation script](tools/translate.rb) registers the upstream CPU and PPU builders
 as trusted build-time methods. Kikyo follows the selected `eval` branch
@@ -300,7 +310,7 @@ from `Config.new` and the video, audio and input drivers from `Driver.load`.
 Both targets use 44,100 Hz, 16-bit audio. The standalone caller controls
 the frame count. The extension keeps the Ruby-facing drivers and FPS history.
 
-[The NROM loader](src/rom.c) checks format, size and mapper support before
+[The iNES loader](src/rom.c) checks format, size and mapper support before
 initialization. Its `ROM.load` passes a mutable copy of the image to the
 translated `ROM#initialize`. The upstream code calls `ROM#parse_header`,
 extracts banks with `slice!`, maps the first and last PRG banks and calls

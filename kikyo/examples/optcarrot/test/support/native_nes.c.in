@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
   if (argc != 2) return 1;
   FILE *file = fopen(argv[1], "rb");
   if (!file) return 1;
-  uint8_t image[40976];
+  uint8_t image[16 + 8 * 16384 + 4 * 8192];
   size_t size = fread(image, 1, sizeof image, file);
   fclose(file);
   void *state = calloc(1, oc_state_size());
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     oc_cpu_t *cpu = nes->cpu;
     if (cpu->apu != nes->apu || cpu->ppu != nes->ppu ||
         nes->apu->cpu != cpu || nes->ppu->cpu != cpu ||
-        nes->pads->cpu != cpu || nes->pads->apu != nes->apu || nes->rom->cpu != cpu) return 2;
+        nes->pads->cpu != cpu || nes->pads->apu != nes->apu || (nes->rom.tag == OC_ROM_REF_ROM && nes->rom.as.rom->cpu != cpu)) return 2;
     if (op == 'A') {
       if (check_allocator()) return 1;
       if (!oc_step(nes, oc_nes_step) || !oc_frame_valid(nes)) return 1;
@@ -104,6 +104,10 @@ int main(int argc, char **argv) {
         if (oc_arena_mark(&ctx->arenas[0]) != mark) return 1;
       }
       putchar('A');
+    } else if (op == 'W') {
+      oc_cpu_store(ctx, &ctx->arenas[0], cpu, 0x8000, getchar());
+      for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
+      fwrite(nes->ppu->chr_mem->items, 1, nes->ppu->chr_mem->len, stdout);
     } else if (op == 'S') {
       putchar(nes->ppu->chr_mem_writable);
       fwrite(nes->ppu->chr_mem->items, 1, nes->ppu->chr_mem->len, stdout);
@@ -121,7 +125,7 @@ int main(int argc, char **argv) {
       fwrite(tags, sizeof tags, 1, stdout);
       for (int i = 0; i <= 65536; ++i) {
         oc_cpu_write_handler_t h = oc_cpu_write_handler_u8_indexed_array_get(cpu->store, i);
-        tags[i] = h.tag;
+        tags[i] = h.tag == OC_CPU_WRITE_HANDLER_OPTCARROT_CPU_POKE_NOP ? 0 : h.tag;
         // Both pulse receivers use the same method tags.
         switch (h.tag) {
 <% 4.times do |n| -%>

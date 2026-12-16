@@ -1,4 +1,4 @@
-// Headless iNES NROM runner. No Ruby headers or runtime are needed.
+// Headless iNES runner. No Ruby headers or runtime are needed.
 #define _POSIX_C_SOURCE 200809L
 #include "optcarrot.h"
 #include <stdio.h>
@@ -39,13 +39,13 @@ int main(int argc, char** argv) {
     return 1;
   }
   void* state = calloc(1, oc_state_size());
-  uint8_t image[16 + 32768 + 8192];
+  uint8_t image[16 + 8 * 16384 + 4 * 8192];
   size_t length = fread(image, 1, sizeof image, file);
   oc_nes_t* nes = state ? oc_load(state, image, length) : NULL;
   fclose(file);
   if (!nes) {
     release_state(state);
-    fprintf(stderr, "Expected a complete NTSC iNES NROM image without trainer or battery\n");
+    fprintf(stderr, "Expected a complete NTSC iNES image without trainer or battery\n");
     return 1;
   }
   oc_i32_array_t* video = &nes->ppu->output_pixels;

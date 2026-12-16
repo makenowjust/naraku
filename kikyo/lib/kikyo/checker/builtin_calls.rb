@@ -39,7 +39,7 @@ module Kikyo
 
       def check_builtin_receiver(op, receiver, node)
         case op
-        when :push, :pop, :rotate, :append, :clear, :set then mutable(receiver, node.name, node)
+        when :push, :pop, :rotate, :append, :replace, :clear, :set then mutable(receiver, node.name, node)
         when :contains, :uniq
           elem = receiver.type.elem
           raise error(node, "#{node.name} of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
@@ -55,7 +55,8 @@ module Kikyo
       end
 
       def lower_builtin(op, receiver, args, type, node)
-        return IR::ArrayMutation.new(op, receiver, args, type, node) if %i[append clear set].include?(op)
+        args = [required_array(args.first)] if op == :replace
+        return IR::ArrayMutation.new(op, receiver, args, type, node) if %i[append replace clear set].include?(op)
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op

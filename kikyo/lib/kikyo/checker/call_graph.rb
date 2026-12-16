@@ -38,6 +38,7 @@ module Kikyo
               elsif ir.fallible? then raises(method)
               end
               method.c_errors = true if ir.function.error? && !rescued_c_calls.key?(ir)
+            when IR::Element then raises(method) if ir.which == :required
             when IR::RaisePattern, IR::RaiseInternal then raises(method)
             when IR::RaiseException
               raises(method)

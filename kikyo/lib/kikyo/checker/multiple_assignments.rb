@@ -42,6 +42,11 @@ module Kikyo
       end
 
       # A literal length and a matching tuple keep the array size fixed.
+      # An out-of-range subscript would supply nil where a source array is required.
+      def required_array(ir)
+        ir.is_a?(IR::Element) && ir.which == :index ? ir.with(which: :required) : ir
+      end
+
       def tuple_store(node, offset, length, rhs)
         array = mutable(expression(node.receiver), :[]=, node)
         index = value(offset, Types::USIZE)
@@ -49,7 +54,7 @@ module Kikyo
         if array.type.is_a?(Types::Array) && tuple.type.is_a?(Types::Array) && tuple.type.elem.is_a?(Types::Int)
           elem = array.type.elem
           if elem == tuple.type.elem || (elem.is_a?(Types::Optional) && elem.widened? && elem.inner == tuple.type.elem)
-            return IR::SliceStore.new(array, index, value(length, Types::USIZE), tuple, node)
+            return IR::SliceStore.new(array, index, value(length, Types::USIZE), required_array(tuple), node)
           end
         end
         unless array.type.is_a?(Types::Array) && array.type.elem.is_a?(Types::Int) &&

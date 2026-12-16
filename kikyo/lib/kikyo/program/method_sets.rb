@@ -16,11 +16,14 @@ module Kikyo
             calls << child if child.is_a?(Prism::CallNode) && child.name == spec.call
             false
           end
-          calls.sort_by { it.location.start_offset }.filter_map do |call|
+          calls.sort_by { it.location.start_offset }.flat_map do |call|
             argument = call.arguments.arguments.fetch(spec.argument)
-            next if argument.is_a?(Prism::NilNode)
-
-            binding_target(ns, argument, spec.offsets)
+            choices = if argument.is_a?(Prism::IfNode) && argument.subsequent.is_a?(Prism::ElseNode)
+                        [argument.statements.body.last, argument.subsequent.statements.body.last]
+                      else
+                        [argument]
+                      end
+            choices.reject { it.is_a?(Prism::NilNode) }.map { binding_target(ns, it, spec.offsets) }
           end
         end
         targets.concat(spec.extra.map { Types::MethodTarget.key(it) }).uniq
@@ -48,7 +51,9 @@ module Kikyo
       end
 
       def binding_field(ns, node)
-        field = ns.fields.fetch(node.name.to_s.delete_prefix('@').to_sym)
+        name = node.name.to_s.delete_prefix('@').to_sym
+        ns = ns.superclass while ns.superclass && !ns.fields.key?(name)
+        field = ns.fields.fetch(name)
         rbs, file = field.type
         resolve_type(rbs, ns, file, field.line)
       end

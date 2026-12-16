@@ -11,13 +11,17 @@ module Kikyo
 
       private
 
-      def array_append(out, type)
+      def array_append(out, type, replace: false)
         elem = c_value(type.elem)
         out.line
-        out.doc(['Adds the items of `other` at the end of `array`.'])
+        out.doc(['Adds the items of `other` at the end of `array`.']) unless replace
         params = [text(context_param), text(arena_param), text("#{c_type(type)}* array"), text("const #{c_type(type)}* other")]
-        out.function_head('static inline void', Call.new(array_fn(type, :append), params), ' {')
+        out.function_head('static inline void', Call.new(array_fn(type, replace ? :replace : :append), params), ' {')
         out.indented do
+          if replace
+            out.line('if (array == other) return;')
+            out.line('array->len = 0;')
+          end
           out.line('size_t len = other->len;')
           out.line('if (len == 0) {')
           out.indented { out.line('return;') }

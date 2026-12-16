@@ -50,6 +50,9 @@ class Array[Elem]
   %a{lower push}
   def <<: (Elem) -> Array[Elem]
 
+  %a{lower replace}
+  def replace: (Array[Elem]) -> Array[Elem]
+
   %a{lower append}
   def concat: (Array[Elem]) -> Array[Elem]
 

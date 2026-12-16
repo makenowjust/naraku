@@ -101,8 +101,8 @@ module Kikyo
 
         params = [[:receiver, union], *first.params.each_with_index.map { |(_, type), i| [:"arg#{i}", type] }]
         decl = Program::MethodDecl.new(name: :"dispatch_#{name}", namespace: first.namespace, kind: :module, params:,
-                                       return_type: first.return_type, node: first.node, file: first.file, doc: [], private: false)
-        decl.source_path = first.source_path
+                                       return_type: first.return_type, node: first.external ? node : first.node, file: first.external ? @file : first.file, doc: [], private: false)
+        decl.source_path = first.external ? @method.source_path : first.source_path
         decl.generated_name = "#{union.stem}_dispatch_#{union.methods? ? 'call' : first.c_suffix}"
         decl.generated_name = "#{decl.c_name}_arity_#{count}" if methods.any? { @default_targets.key?(it) }
         locals = params.map { |key, type| IR::Local.new(key, type, key.to_s) }

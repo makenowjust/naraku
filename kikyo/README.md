@@ -455,6 +455,12 @@ standard runtime retain their arena until the handle is collected.
 Ordinary exported methods currently require a fixed argument list and
 must run without an additional runtime context.
 
+For a class that owns its TypedData directly, define the class under the
+binding module before registration and pass `direct: true` in `storage:`
+with a loader and reload method. The generated initializer installs
+the data on the instance. A reload swaps storage after a successful load.
+The preparation hook must return an array. See the [Optcarrot bindings](examples/optcarrot/ext/bindings.rb).
+
 An exported reader whose type is itself a `cext` class produces a frozen
 view under the binding module. The view retains its owner and resolves
 the native pointer on every access. The generator supports one direct

@@ -59,6 +59,7 @@ module Kikyo
           array_dup(out, type) if used[type].include?(:dup)
           array_concat(out, type) if used[type].include?(:concat)
           array_append(out, type) if used[type].include?(:append)
+          array_append(out, type, replace: true) if used[type].include?(:replace)
           array_slice(out, type) if used[type].include?(:slice)
           array_slice(out, type, remove: true) if used[type].include?(:remove_slice)
           array_reserve(out, type) if used[type].include?(:reserve)

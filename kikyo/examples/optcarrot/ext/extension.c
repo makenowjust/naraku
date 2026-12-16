@@ -20,7 +20,7 @@ static void load_cartridge(oc_nes_t *storage, VALUE args, oc_nes_t *old, oc_init
     options.print_p95fps = RTEST(get(conf, "@print_p95fps"));
   }
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
-    rb_raise(rb_eArgError, "Invalid NROM image");
+    rb_raise(rb_eArgError, "Invalid ROM image");
   if (!oc_load_configured(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image), &options, init, reset))
     rb_raise(rb_eRuntimeError, "Could not initialize NES");
   if (old) storage->frame = old->frame;
@@ -72,6 +72,16 @@ static VALUE output(oc_i32_array_t* buffer, VALUE palette) {
 static VALUE snapshot_pixels(VALUE self, oc_i32_array_t *buffer);
 static VALUE snapshot_samples(VALUE self, oc_i32_array_t *buffer) {
   return output(buffer, Qnil);
+}
+
+static VALUE rom_view(VALUE self, oc_rom_ref_t ref) {
+  VALUE view = get(self, "@rom");
+  if (!NIL_P(view)) return view;
+  const char *name = ref.tag == OC_ROM_REF_UX_ROM ? "Optcarrot::Native::UxROM" :
+                     ref.tag == OC_ROM_REF_CNROM ? "Optcarrot::Native::CNROM" : "Optcarrot::Native::ROM";
+  view = rb_obj_alloc(rb_path2class(name));
+  rb_ivar_set(view, rb_intern("@owner"), self);
+  return rb_obj_freeze(view);
 }
 
 static VALUE with_drivers(VALUE self, oc_nes_t *nes, oc_step_fn run);
@@ -146,7 +156,10 @@ static VALUE run_frame(VALUE data) {
   frame_t *frame = (frame_t *)data;
   oc_nes_t *nes = frame->nes;
   nes->input->port = nes->video->port = nes->audio->port = &frame->base;
-  if (!oc_step(nes, frame->run)) rb_memerror();
+  if (!oc_step(nes, frame->run)) {
+    if (oc_context(nes)->error == 1) rb_memerror();
+    rb_raise(rb_eRuntimeError, "Native NES step failed (check ROM bank selection)");
+  }
   return Qnil;
 }
 
@@ -203,5 +216,8 @@ void Init_optcarrot_native(void) {
   rb_define_private_method(klass, "prepare_rom", prepare_rom, -1);
   rb_define_method(klass, "save_fps_history?", save_fps_history, 0);
   rb_define_method(nes_ppu_class, "dispose", noop, 0);
-  rb_define_method(nes_rom_class, "save_battery", noop, 0);
+  VALUE rom = rb_define_class_under(mod, "ROM", rb_cObject);
+  rb_define_class_under(mod, "UxROM", rom);
+  rb_define_class_under(mod, "CNROM", rom);
+  rb_define_method(rom, "save_battery", noop, 0);
 }

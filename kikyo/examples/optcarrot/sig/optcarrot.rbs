@@ -114,6 +114,16 @@ module Optcarrot
     def vsync: () -> void
   end
 
+  class UxROM < ROM
+    def reset: () -> void
+    def poke_8000: (u32 _addr, u32 data) -> void
+  end
+
+  class CNROM < ROM
+    def reset: () -> void
+    def poke_8000: (u32 _addr, u32 data) -> void
+  end
+
   %a{kikyo:cext}
   class Pads
     @conf: Config

@@ -137,6 +137,45 @@ class ExtensionTest < OptcarrotTest
     b&.dispose
   end
 
+  def test_bank_switching
+    [[2, 8, 0, Optcarrot::Native::UxROM], [3, 2, 4, Optcarrot::Native::CNROM]].each do |id, prg, chr, klass|
+      Tempfile.create(['mapper', '.nes']) do |file|
+        header = "NES\x1a".b + [prg, chr, id << 4].pack('CCC')
+        data = Random.new(id).bytes((prg * 16_384) + (chr * 8192))
+        File.binwrite(file.path, header.ljust(16, "\0") + data)
+        upstream = UPSTREAM.new(['--headless', file.path])
+        upstream.reset
+        nes = Optcarrot::NES.new(['--headless', file.path])
+        assert_instance_of klass, nes.rom
+        NativeNES.open(file.path) do |native|
+          [0, 1, 2, 3, 4, 5, 6, 7, 255].each do |bank|
+            upstream.cpu.store(0x8000, bank)
+            expected = (0x8000..0xffff).map { upstream.cpu.fetch(it) }.pack('C*')
+            assert_equal [expected, upstream.ppu.instance_variable_get(:@chr_mem).pack('C*')], native.select_bank(bank)
+          end
+        end
+      ensure
+        nes&.dispose
+        upstream&.dispose
+      end
+    end
+  end
+
+  def test_invalid_bank_selection
+    Tempfile.create(['invalid_bank', '.nes']) do |file|
+      [2, 3].each do |id|
+        header = "NES\x1a".b + [1, 1, id << 4].pack('CCC')
+        prg = [0xa9, 7, 0x8d, 0, 0x80].pack('C*').ljust(16_384, "\0")
+        prg[0x3ffc, 2] = [0x8000].pack('v')
+        File.binwrite(file.path, header.ljust(16, "\0") + prg + ("\0" * 8192))
+        nes = Optcarrot::NES.new(['--headless', file.path])
+        assert_raises(RuntimeError) { nes.step }
+        nes.reset
+        nes.dispose
+      end
+    end
+  end
+
   def test_unsupported_options
     assert_raises(NotImplementedError) { Optcarrot::NES.new(['--headless', '--sprite-limit', ROM]) }
   end

@@ -76,6 +76,8 @@ class CPUTest < OptcarrotTest
           next [tag, ->(*args) { observed = [handler, args] }]
         end
         receiver = handler.receiver
+        next [0, handler] if handler.name == :poke_nop
+
         key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
         tag = variants[key] ||= variants.size + 1
         tag |= 0x10000 if receiver.equal?(nes.apu.instance_variable_get('@pulse_1'))

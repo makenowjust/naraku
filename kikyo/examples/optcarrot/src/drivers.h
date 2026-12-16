@@ -10,7 +10,6 @@ struct driver_port {
 
 struct oc_config_t {
   oc_drivers_t drivers;
-  oc_rom_t* rom;
   oc_context_t* context;
   const uint8_t* image;
   uint32_t frames;
