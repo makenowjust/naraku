@@ -162,23 +162,49 @@ addresses and the first out-of-range address. The background test writes a full 
 PPUDATA for every logical page under horizontal and vertical mirroring.
 It compares every cache entry with a fresh upstream `setup_lut` result.
 
-Run the following after building both targets. The script rotates the order
-of fresh processes and checks that all final checksums agree. It skips
-the standalone executable if it has not been built.
+Run the following after building both targets. Each measurement starts
+a fresh process. The script rotates the order of the modes and checks
+each final checksum against `59662`. It skips unavailable JITs and the
+standalone executable if it has not been built.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 5
 ```
 
-Five runs per mode on arm64 macOS with Ruby 4.0.10 produced checksum
-`59662` in every run. FPS covers the last nine frame intervals and varies
-with system load.
+The script runs upstream Optcarrot with the interpreter, YJIT and ZJIT.
+For each engine it measures three code generation settings.
 
-| Mode | Median fps |
+- **Default** uses the original Ruby methods.
+- **`--opt`** enables every upstream CPU and PPU optimization.
+- **Matched** uses the same CPU and PPU generator options as
+  [Kikyo's build](tools/translate.rb). The empty `--opt-cpu=` selects
+  generated CPU code with no optional transformations. The PPU uses
+  the five options listed below.
+
+The extension runs with both JITs disabled. Both native builds use
+the matched options at translation time. All modes run Lan_Master for
+180 frames using the upstream benchmark convention. The last nine
+frame intervals measure neither startup nor total elapsed time. JIT
+compilation can still affect these frames, so the results do not
+establish steady-state performance for longer runs.
+
+Median fps over five runs per mode on arm64 macOS with Ruby 4.0.10.
+All 55 runs produced checksum `59662`.
+
+| Upstream engine | Default | `--opt` | Matched |
+| --- | ---: | ---: | ---: |
+| Interpreter | 48.91 | 130.20 | 69.67 |
+| YJIT | 195.58 | 131.82 | 62.22 |
+| ZJIT | 58.17 | 132.98 | 67.72 |
+
+| Kikyo build | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.21 |
-| CRuby extension | 3123.92 |
-| Standalone | 3136.98 |
+| CRuby extension | 3112.03 |
+| Standalone | 3172.37 |
+
+The fastest upstream configuration here was YJIT with the default Ruby
+methods. Relative to that baseline, the extension ran at 15.9 times
+the frame rate and the standalone executable at 16.2 times.
 
 ## Translation boundary
 

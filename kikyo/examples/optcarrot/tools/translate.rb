@@ -5,6 +5,9 @@ require_relative 'paths'
 require File.join(OptcarrotExample::UPSTREAM, 'lib/optcarrot')
 
 module OptcarrotExample
+  CPU_OPTIONS = [].freeze
+  PPU_OPTIONS = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks].freeze
+
   def self.expand_run_method(project, klass, **config)
     builder = klass::OptimizedCodeBuilder
     project.expand_eval(klass.name, from: :initialize, arguments: { conf: config.merge(loglevel: 0) },
@@ -28,9 +31,8 @@ module OptcarrotExample
     project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1)
     project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
                                                            extra: [Optcarrot::CPU.method(:poke_nop)])
-    expand_run_method(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
-    ppu_options = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks]
-    expand_run_method(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: ppu_options)
+    expand_run_method(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: CPU_OPTIONS)
+    expand_run_method(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: PPU_OPTIONS)
     project.compile(upstream).verify!
   end
 
