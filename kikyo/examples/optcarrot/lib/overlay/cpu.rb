@@ -73,12 +73,6 @@ module Optcarrot
       low | (high << 8)
     end
 
-    def pull16
-      low = pull8
-      high = pull8
-      low | (high << 8)
-    end
-
     def _rti
       @clk += CLK_6
       packed = pull8

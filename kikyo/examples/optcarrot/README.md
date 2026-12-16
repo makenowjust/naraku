@@ -121,7 +121,9 @@ logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
 [lib/overlay/cpu.rb](lib/overlay/cpu.rb) covers memory dispatch, RAM
-mirroring, ordered two-byte reads and the remaining special instructions.
+mirroring, two-byte bus reads and the remaining special instructions.
+Kikyo compiles the original stack read in `pull16` by evaluating the first
+`pull8` before the second in `pull8 + 256 * pull8`.
 The CPU uses a native 2 KiB working RAM and copies sprite data directly from
 it or through the emulated bus according to the DMA timing. Controller reads
 use the upstream `Pad#poll_state` and a compiled serial shift register.
@@ -129,8 +131,11 @@ use the upstream `Pad#poll_state` and a compiled serial shift register.
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use
-the current mapping at each PPU run. [lib/support/ports.rb](lib/support/ports.rb) implements
-NROM video registers, scroll and palette updates. The PPU reads the name
+the current mapping at each PPU run. The CPU loop shares a snapshot of
+PPU registers and sprite RAM with the original register handlers and
+`CPU#sprite_dma`. It synchronizes the snapshot when the PPU advances.
+[lib/support/ports.rb](lib/support/ports.rb) dispatches port accesses and
+adapts sprite transfers, scroll, palette and video memory writes. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
 The clock state
@@ -138,7 +143,9 @@ machine replaces the need to suspend a Fiber.
 Sprite evaluation uses native registers during
 the PPU clock loop. [lib/overlay/sprites.rb](lib/overlay/sprites.rb) adapts
 the phase dispatch and packs priority, sprite-zero and colour into each
-sprite map entry. Kikyo translates phases 1–3 and 5–9 directly from upstream. The scroll counters, display flags and address
+sprite map entry. Kikyo translates all nine phases and
+`load_extended_sprites` directly from upstream. The nullable `@sp_phase`
+preserves the original end-of-evaluation state. The scroll counters, display flags and address
 calculations use the original PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
@@ -154,8 +161,10 @@ native loops, and the generated loops omit debug tracing.
 synchronization and mixer, including its DC filter. Kikyo translates the original DMC sample
 method and [the pulse, triangle and noise implementations](lib/overlay/channels.rb).
 The mixer reads the oscillator state before a batch of samples and synchronizes
-it at frame counter events. [lib/support/channels.rb](lib/support/channels.rb) handles this
-transfer and DMC DMA. [lib/support/oscillators.rb](lib/support/oscillators.rb) handles the
+it at frame counter events. [tools/apu_support.rb](tools/apu_support.rb) generates
+`restore` and `save` for each channel from its input and writable registers.
+[lib/support/channels.rb](lib/support/channels.rb) coordinates transfers and DMC DMA.
+Kikyo translates the original `APU#do_clock` and `APU#clock_dma` methods. [lib/support/oscillators.rb](lib/support/oscillators.rb) handles the
 frame sequencer. [lib/support/audio_ports.rb](lib/support/audio_ports.rb) implements channel
 control, frequency changes and frame interrupts.
 

@@ -1046,6 +1046,18 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_arithmetic_orders_calls_to_the_same_receiver
+    _, c = translate(<<~RUBY)
+      #: () -> u8
+      def read = 1
+
+      #: () -> u32
+      def word = read + 256 * read
+    RUBY
+    assert_equal 2, c.scan('ink_sample_read()').size
+    assert_match(/uint8_t value = ink_sample_read\(\);.*return .*value.*ink_sample_read\(\)/m, c)
+  end
+
   def test_post_test_loops
     _, c = translate(<<~RUBY)
       #: (u32 x) -> u32
@@ -1603,8 +1615,8 @@ class KikyoTest < Minitest::Test
     assert_includes c, "  size_t value_2 = ink_sample_weight(&item_2);\n"
     assert_includes c, "  size_t value_4 = ink_sample_weight(first);\n"
     assert_includes c, <<~C.gsub(/^/, '  ')
-      ink_sample_item_t item_3 = (ink_sample_item_t){.kind = INK_SAMPLE_KIND_SMALL, .size = 0};
       size_t value_5 = value_3 + value_4;
+      ink_sample_item_t item_3 = (ink_sample_item_t){.kind = INK_SAMPLE_KIND_SMALL, .size = 0};
       size_t value_6 = ink_sample_weight(&item_3);
     C
     assert_includes c, "ink_sample_item_t ink_sample_other(ink_sample_item_t item) {\n"
@@ -2148,7 +2160,10 @@ class KikyoTest < Minitest::Test
         return x;
       }
     C
-    assert_includes c, 'int64_t value = (int64_t)ink_sample_checked(compiler, x) + ink_sample_checked(compiler, x);'
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      uint32_t value = ink_sample_checked(compiler, x);
+      int64_t value_2 = (int64_t)value + ink_sample_checked(compiler, x);
+    C
     assert_includes c, <<~C
       static uint32_t ink_sample_or_zero_body(ink_compiler_t* compiler, uint32_t x) {
         return ink_sample_twice(compiler, x);

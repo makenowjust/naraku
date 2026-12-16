@@ -61,8 +61,8 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
     counted->items[node->capture_num] = true;
     size_t group = self->groups->items[node->capture_num];
     size_t expanded_size_2 = ink_inlined_calls_expanded_size(compiler, arena, self, group, inlined, sizes);
-    INK_ASSERT(nodes->items[group].subtree_end >= group);
     size_t value_2 = expanded_size_2;
+    INK_ASSERT(nodes->items[group].subtree_end >= group);
     INK_ASSERT(value_2 >= nodes->items[group].subtree_end - group);
     size_t value_3 = value_2 - (nodes->items[group].subtree_end - group);
     INK_ASSERT(added <= SIZE_MAX - value_3);

@@ -11,9 +11,11 @@ module Kikyo
 
       def arith(ir)
         left = value(ir.left)
+        # C leaves arithmetic operands unordered. Finish calls on the left
+        # before the right operand can advance the same receiver.
+        left = reusable(ir.left, left) if ir.overflow || calls_method?(ir.right)
         right = value(ir.right)
         if ir.overflow
-          left = reusable(ir.left, left)
           right = reusable(ir.right, right)
           overflow_asserts(ir, left, right)
         end
@@ -100,12 +102,15 @@ module Kikyo
         end
       end
 
+      def calls_method?(ir)
+        IR.walk(ir) { return true if it.is_a?(IR::Call) }
+        false
+      end
+
       # A value that calls a method, which may have effects, is kept in a
       # temporary variable to be read again.
       def reusable(ir, c)
-        calls = false
-        IR.walk(ir) { calls = true if it.is_a?(IR::Call) }
-        return c unless calls
+        return c unless calls_method?(ir)
 
         name = temp_name('value')
         @out.line("#{c_value(ir.type)} #{name} = #{c.flat};")

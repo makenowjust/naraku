@@ -108,7 +108,6 @@ module Optcarrot
     def push8: (u32 data) -> void
     def push16: (u32 data) -> void
     def pull8: () -> u32
-    %a{kikyo:replace}
     def pull16: () -> u32
     def abs: (bool, bool) -> void
     def abs_x: (bool, bool) -> void

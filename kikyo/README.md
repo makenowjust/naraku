@@ -504,6 +504,16 @@ the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
 
+### Assignments and loops
+
+In a parallel assignment such as `x, y = point.x, point.y`, Kikyo can infer
+new locals from typed expressions. Give a local an explicit type when its
+value is an integer literal. A final assignment to a local or instance
+variable can supply a method's return value.
+
+In `begin ... end while condition` and `begin ... end until condition`, the
+body runs once before the first test. A `next` still evaluates the condition.
+
 ### Restrictions
 
 - No method calls itself, directly or through other methods.
