@@ -188,9 +188,9 @@ The C caller zero-initializes `oc_state_size()` bytes before the first
 before freeing storage, including after a failed load. The C extension
 also releases this arena when the machine is collected.
 
-On arm64 macOS the fixed state occupies 334,720 bytes. Summing
+On arm64 macOS the fixed state occupies 333,936 bytes. Summing
 `malloc_size` over the retained arena blocks after loading a cartridge
-gave 2,205,152 bytes for vertical mirroring and 4,183,728 bytes for
+gave 2,206,080 bytes for vertical mirroring and 4,184,656 bytes for
 horizontal mirroring. In the latter case the first set of lookup tables
 remains allocated until the next load or disposal.
 
@@ -206,14 +206,24 @@ debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
 Prism parses each generated `def self.run` as an instance specialization.
 No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
 
-[The shared NROM loader](lib/cartridge.c) owns the machine storage,
-validates the cartridge, links the top-level devices and supplies the
-driver ports, palette, output buffers and PRG/CHR memory. It calls the
-compiled CPU, APU, PPU and Pads constructors and then `NES#reset`.
-Those methods create the audio channels, compute clock settings, build
-the bus and boot the CPU from the loaded cartridge. The host handles
-the configuration and I/O normally handled by `NES#initialize` and
-`ROM.load`. The NROM specialization excludes battery-backed images.
+Kikyo translates the upstream `NES#initialize` method. It creates the
+CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
+source order. The CPU and NES share the same APU and PPU. The differential
+probe checks these references after loading.
+
+[The shared NROM loader](lib/cartridge.c) prepares a configuration,
+driver ports, palette and cartridge. The [external RBS](sig/optcarrot.rbs)
+binds `Config.new` to the prepared configuration and `Driver.load` and
+`ROM.load` to its driver tuple and cartridge. This bypasses command-line
+parsing, dynamic driver selection and the Ruby ROM loader. The native
+configuration uses 44,100 Hz, 16-bit audio and no frame limit. The caller
+controls the frame count. The extension keeps the Ruby-facing drivers
+and FPS history.
+
+After `oc_nes_init`, the loader attaches the cartridge to the CPU and PPU,
+sets up mirroring, open-bus fallbacks and output buffers, then invokes
+the translated `NES#reset` to build the bus and boot the CPU.
+The NROM specialization excludes battery-backed images.
 
 The generators depend on the pinned upstream syntax, mappings and device
 layout. Rebuild and run both differential tests after changing the checkout.

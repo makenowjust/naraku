@@ -7,13 +7,8 @@ typedef struct {
   oc_input_t input;
   oc_video_t video;
   oc_audio_t audio;
-  oc_history_t history;
-  oc_cpu_t cpu;
-  oc_apu_t apu;
-  oc_ppu_t ppu;
   oc_rom_t rom;
-  bool vertical;
-  oc_pads_t pads;
+  bool vertical, writable;
   oc_cpu_read_handler_t open_bus;
   oc_u8_array_t prg;
   oc_u32_array_t chr;
@@ -34,36 +29,32 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   oc_state_t *s = data;
   oc_arena_t *arena = &ctx->arenas[0];
   oc_nes_t *nes = &s->machine;
-  *nes = (oc_nes_t){
-    .cpu = &s->cpu, .apu = &s->apu, .ppu = &s->ppu, .rom = &s->rom, .pads = &s->pads,
-    .conf = &s->config, .video = &s->video, .audio = &s->audio, .input = &s->input, .fps_history = &s->history
-  };
-  oc_cpu_init(ctx, arena, nes->cpu, nes->conf);
+  for (int i = 0; i <= 4096; i++) s->colors[i] = i;
+  s->palette = (oc_i32_array_t){s->colors, 4097, 4097};
+  s->video.palette = &s->palette;
+  s->audio.spec = (oc_audio_spec_t){44100, 16};
+  s->config.devices = (oc_devices_t){&s->video, &s->audio, &s->input};
+  s->config.rom = &s->rom;
+  oc_nes_init(ctx, arena, nes, &s->config);
+
+  s->rom.cpu = nes->cpu;
+  s->rom.prg_ref = &s->prg;
+  nes->ppu->chr_mem = &s->chr;
+  nes->ppu->chr_mem_writable = s->writable;
   s->open_bus = (oc_cpu_read_handler_t){
     .tag = OC_CPU_READ_HANDLER_OPTCARROT_CPU_PEEK_NOP, .as.optcarrot_cpu_peek_nop = nes->cpu
   };
-  s->cpu.fetch->fallback = &s->open_bus;
-  s->cpu.store->fallback = &s->cpu.poke_nop;
-  oc_apu_init(ctx, arena, nes->apu, nes->conf, nes->cpu, 44100, 16);
-  s->cpu.apu = nes->apu;
-  *s->apu.buffer = (oc_i32_bounded_array_t){.items = s->buffer, .cap = 735};
-  *s->apu.output = (oc_i32_bounded_array_t){.items = s->samples, .cap = 735};
-  for (int i = 0; i <= 4096; i++) s->colors[i] = i;
-  s->palette = (oc_i32_array_t){s->colors, 4097, 4097};
-  oc_ppu_init(ctx, arena, nes->ppu, nes->conf, nes->cpu, &s->palette);
-  s->cpu.ppu = nes->ppu;
-  *s->ppu.output_pixels = (oc_i32_bounded_array_t){.items = s->pixels, .cap = 256 * 240};
-  s->ppu.chr_mem = &s->chr;
+  nes->cpu->fetch->fallback = &s->open_bus;
+  nes->cpu->store->fallback = &nes->cpu->poke_nop;
+  *nes->apu->buffer = (oc_i32_bounded_array_t){.items = s->buffer, .cap = 735};
+  *nes->apu->output = (oc_i32_bounded_array_t){.items = s->samples, .cap = 735};
+  *nes->ppu->output_pixels = (oc_i32_bounded_array_t){.items = s->pixels, .cap = 256 * 240};
   if (!s->vertical) {
     // NROM horizontal mirroring pairs adjacent nametables.
-    s->ppu.nmt_ref.items[1] = s->ppu.nmt_mem.items[0];
-    s->ppu.nmt_ref.items[2] = s->ppu.nmt_mem.items[1];
+    nes->ppu->nmt_ref.items[1] = nes->ppu->nmt_mem.items[0];
+    nes->ppu->nmt_ref.items[2] = nes->ppu->nmt_mem.items[1];
     oc_ppu_setup_lut(ctx, arena, nes->ppu);
   }
-  s->rom = (oc_rom_t){.cpu = nes->cpu, .prg_ref = &s->prg};
-  oc_pads_init(ctx, arena, nes->pads, nes->conf, nes->cpu, nes->apu);
-  s->cpu.pads = nes->pads;
-
   oc_nes_reset(ctx, arena, nes);
 }
 
@@ -81,7 +72,7 @@ oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
   s->vertical = image[6] & 1;
   s->prg = (oc_u8_array_t){s->program, 32768, 32768};
   s->chr = (oc_u32_array_t){s->characters, 8192, 8192};
-  s->ppu.chr_mem_writable = !image[5];
+  s->writable = !image[5];
   const uint8_t* prg = image + 16;
   size_t len = image[4] * 16384;
   memcpy(s->program, prg, len);

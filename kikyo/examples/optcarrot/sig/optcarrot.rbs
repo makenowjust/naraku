@@ -10,8 +10,24 @@ module Optcarrot
   module Drivers
   end
 
+  %a{kikyo:fields video audio input}
+  type devices = [Video, Audio, Input]
+  %a{kikyo:fields rate bits}
+  type audio_spec = [u32, u32]
+
+  %a{kikyo:extern}
+  class Driver
+    %a{kikyo:forward conf.devices}
+    def self.load: (Config conf) -> devices
+  end
+
   %a{kikyo:extern}
   class Config
+    %a{kikyo:forward conf}
+    def self.new: (Config conf) -> Config
+    attr_reader devices: devices
+    attr_reader rom: ROM
+    attr_reader frames: u32
     %a{kikyo:forward Drivers.invalid_audio}
     def fatal: (String message) -> void
     %a{kikyo:fixed false}
@@ -41,12 +57,14 @@ module Optcarrot
 
   %a{kikyo:extern}
   class Video
+    attr_reader palette: Array[i32]
     @port: Drivers::Port?
     %a{kikyo:forward Drivers.video @port}
     def tick: (output_buffer pixels) -> Drivers::Fps?
   end
 
   %a{kikyo:extern}
+  %a{kikyo:empty_array}
   class History
     %a{kikyo:forward Drivers.record fps}
     def <<: (Drivers::Fps? fps) -> void
@@ -54,12 +72,15 @@ module Optcarrot
 
   %a{kikyo:extern}
   class Audio
+    attr_reader spec: audio_spec
     @port: Drivers::Port?
     %a{kikyo:forward Drivers.audio @port}
     def tick: (output_buffer samples) -> void
   end
 
   class NES
+    def initialize: (Config conf) -> void
+    @frame_target: u32?
     def reset: () -> void
     @cpu: CPU
     @ppu: PPU
@@ -78,6 +99,8 @@ module Optcarrot
   end
 
   class ROM
+    %a{kikyo:forward conf.rom}
+    def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM
     @battery: nil
     def load_battery: () -> void
     @cpu: CPU
@@ -112,17 +135,16 @@ module Optcarrot
     @conf: Config
     def initialize: (Config conf) -> void
     def reset: () -> void
-    @ppu: PPU
+    attr_accessor ppu: PPU
     RESET_VECTOR: u32
     def boot: () -> void
-    @pads: Pads
     @clk_total: u64
     def odd_clock?: () -> bool
     def steal_clocks: (u32 clk) -> void
     def sprite_dma: (u32 addr, Array[u32] sp_ram) -> void
     def update: () -> u32
     attr_reader clk: u32
-    @apu: APU
+    attr_accessor apu: APU
     def do_clock: () -> void
     @clk_frame: u32
     @clk_target: u32

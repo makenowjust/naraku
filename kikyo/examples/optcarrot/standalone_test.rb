@@ -12,7 +12,10 @@ class StandaloneTest < Minitest::Test
 
   def test_compiled_initialization
     source = File.read(File.join(File.dirname(RUNNER), 'core.c'))
+    setup = source.split('static void oc_setup(', 2).fetch(1)
+    assert_includes setup, 'oc_nes_init(ctx, arena, nes, &s->config);'
     %w[cpu apu ppu pads].each do |device|
+      refute_includes setup, "oc_#{device}_init("
       assert_includes source, "void oc_#{device}_init("
       assert_includes source, "void oc_#{device}_reset("
     end

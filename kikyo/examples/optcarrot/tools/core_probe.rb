@@ -164,6 +164,9 @@ class CoreProbe
           }
           if (op != 'F') nes = oc_load(state, image, size);
           oc_cpu_t *cpu = nes->cpu;
+          if (cpu->apu != nes->apu || cpu->ppu != nes->ppu ||
+              nes->apu->cpu != cpu || nes->ppu->cpu != cpu ||
+              nes->pads->cpu != cpu || nes->pads->apu != nes->apu || nes->rom->cpu != cpu) return 2;
           if (op == 'D') {
             for (int i = 0; i < 2048; ++i) putchar(oc_cpu_fetch(cpu, i));
             for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(cpu, i));
@@ -205,7 +208,7 @@ class CoreProbe
             int64_t *args = in + #{CPU.size};
             if (args[1]) oc_ppu_setup_frame(nes->ppu);
             nes->ppu->regs_oam = args[2];
-            for (int i = 0; i < 2; i++) cpu->pads->pads.items[i]->buttons = args[3+i];
+            for (int i = 0; i < 2; i++) nes->pads->pads.items[i]->buttons = args[3+i];
             #{CPU.each_with_index.map { |name, i| "cpu->#{name} = in[#{i}];" }.join("\n")}
             cpu->clk_frame = args[0];
             for (int i = 0; i < 2048; i++) cpu->ram->items[i] = getchar();
@@ -213,7 +216,7 @@ class CoreProbe
             int64_t out[] = {
               #{CPU.map { "cpu->#{it}" }.join(', ')},
               #{APU.map { "nes->apu->#{it.gsub('.', '->')}" }.join(', ')},
-              cpu->pads->pads.items[0]->stream, cpu->pads->pads.items[1]->stream,
+              nes->pads->pads.items[0]->stream, nes->pads->pads.items[1]->stream,
               nes->ppu->nmt_ref.items[0]->items[0]
             };
             fwrite(out, sizeof out, 1, stdout);
