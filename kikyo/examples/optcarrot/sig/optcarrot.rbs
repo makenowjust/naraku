@@ -336,6 +336,8 @@ module Optcarrot
     %a{kikyo:fields address tiles shift}
     type attribute = [u32, Array[tile], u32]
     @nmt_ref: Array[Array[u32]]
+    @name_lut: NameTable
+    @attr_lut: AttributeTable
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
@@ -352,9 +354,7 @@ module Optcarrot
     def scroll_reset_x: () -> void
 
     def update_address_line: () -> void
-    %a{kikyo:replace}
     def fetch_name: () -> void
-    %a{kikyo:replace}
     def open_attr: () -> void
     def fetch_bg_pattern_0: () -> void
     def fetch_bg_pattern_1: () -> void

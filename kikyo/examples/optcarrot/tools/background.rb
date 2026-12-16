@@ -11,7 +11,7 @@ class Background < Upstream
 
   def lookups
     setup = original(:setup_lut).body.body
-    { '@name_lut': 'u32', '@attr_lut': 'attribute' }.map do |table, type|
+    { '@name_lut': ['NameTable', 'u32'], '@attr_lut': ['AttributeTable', 'attribute'] }.map do |table, (klass, type)|
       assignment = setup.find { |node| node.is_a?(Prism::InstanceVariableWriteNode) && node.name == table }
       map = assignment.value
       map = map.receiver if map.name == :freeze
@@ -23,24 +23,17 @@ class Background < Upstream
       statements = body.grep(Prism::LocalVariableWriteNode).reject { it.name == :key }
       result = body.find { it.is_a?(Prism::IndexOrWriteNode) }&.value || body.last
       <<~CODE
-        #: (u32 i) -> #{type}
-        def #{table.to_s.delete_prefix('@')}(#{map.block.parameters.slice.delete('|')})
-          #{[*statements, result].map(&:slice).join("\n  ")}
+        class #{klass}
+          # @rbs @nmt_ref: Array[Array[u32]]
+
+          #: (u32 i) -> #{type}
+          def [](#{map.block.parameters.slice.delete('|')})
+            #{[*statements, result].map(&:slice).join("\n    ")}
+          end
         end
       CODE
     end.join
   end
-
-  def overlays
-    reads = %i[fetch_name open_attr].map do |name|
-      method = original(name)
-      lookup = method.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :[] }
-      method.slice.sub(lookup.slice, "#{lookup.receiver.slice.delete_prefix('@')}(#{lookup.arguments.slice})")
-    end
-    [*reads, write].join("\n")
-  end
-
-  private
 
   def write
     method = original(:poke_2007) # rubocop:disable Naming/VariableNumber

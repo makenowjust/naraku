@@ -57,6 +57,10 @@ class NativeState
     ns = @namespaces.fetch(object.class.name)
     @references[object] = "&state->#{name}"
     @fields << "#{ns.c_struct} #{name};"
+    if object.is_a?(Optcarrot::PPU)
+      banks = object.instance_variable_get(:@nmt_mem)
+      @banks = array('u32_array', [*banks.map { array('u32', it) }, 'NULL', 'NULL'])
+    end
     fields = ns.fields.each_value.filter_map do |field|
       key = field.name.to_s
       value = object.instance_variable_get("@#{key}")
@@ -83,7 +87,9 @@ class NativeState
       array('pad', value.each_with_index.map { |pad, i| device(pad, "#{name}_#{i}") })
     when 'sp_map' then member('oc_ppu_sprite_map_t', ".slots = #{array('ppu_sprite_optional', value.size)}")
     when 'sp_map_buffer' then array('ppu_sprite', Array.new(value.size) { member('oc_ppu_sprite_t') })
-    when 'nmt_ref' then array('u32_array', [array('u32', value.first), array('u32', value.last), 'NULL', 'NULL'])
+    when 'nmt_ref' then @banks
+    when 'name_lut' then member('oc_ppu_name_table_t', ".nmt_ref = #{@banks}")
+    when 'attr_lut' then member('oc_ppu_attribute_table_t', ".nmt_ref = #{@banks}")
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 

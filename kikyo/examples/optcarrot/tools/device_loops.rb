@@ -44,7 +44,7 @@ class DeviceLoops
       #{indent(bus_methods, 4)}
         end
         class PPU
-      #{indent(@background.overlays, 4)}
+      #{indent(@background.write, 4)}
           def run
             line = 0 #: u32
             make_sure_invariants
