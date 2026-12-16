@@ -430,6 +430,17 @@ module Optcarrot
     @out_shifter: u32
     @playing: bool
     @period: u32
+    %a{kikyo:replace}
+    def clock_frame_counter: () -> void
+    def tick_channels: (bool half) -> void
+    def refresh: (Host::value_t channel, u32 kind) -> void
+    def clock_volume: (Host::value_t env) -> void
+    def clock_length: (Host::value_t channel) -> void
+    def clock_pitch: (Host::value_t pulse, u32 complement) -> void
+    def apply_volume: (Host::value_t env) -> void
+    %a{kikyo:local delta u32}
+    %a{kikyo:local period u32}
+    def pitch: (Host::value_t pulse) -> void
     def transfer: (Host::value_t dmc) -> void
     def shift_sample: (Host::value_t dmc) -> void
     %a{kikyo:replace}

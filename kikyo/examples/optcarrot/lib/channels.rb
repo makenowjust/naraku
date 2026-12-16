@@ -5,7 +5,7 @@ module Optcarrot
     def advance_audio(elapsed)
       target = elapsed * Host.fixed_clock(@device)
       proceed(target)
-      Host.clock_frame_counter(@device) if Host.frame_counter(@device) < target
+      clock_frame_counter if Host.frame_counter(@device) < target
     end
 
     def advance_dma(target)

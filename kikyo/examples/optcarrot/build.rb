@@ -30,7 +30,7 @@ Dir.chdir(build) do
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
   upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
   paths = [File.join(__dir__, 'lib/helpers.rb'), File.join(__dir__, 'lib/ports.rb'), 'cpu_support.rb', 'ppu_support.rb',
-           *%w[nes cpu ppu apu pad].map { File.join(upstream, "#{it}.rb") }, File.join(__dir__, 'lib/channels.rb')]
+           *%w[nes cpu ppu apu pad].map { File.join(upstream, "#{it}.rb") }, File.join(__dir__, 'lib/channels.rb'), File.join(__dir__, 'lib/oscillators.rb')]
   translation = project.compile(paths)
   translation.verify!
   File.write('core.h', translation.header('core.h'))

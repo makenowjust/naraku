@@ -85,7 +85,15 @@ class Host
     field(:out_shifter, :u32)
     field(:out_active, :bool)
     field(:dma_buffered, :bool)
-    call(:clock_frame_counter)
+    %i[oscillator_clocks length_counter].each { field(it) }
+    %i[frame_divider count volume_base fixed linear_counter linear_counter_load wave_length sweep_rate sweep_shift sweep_count].each { field(it, :u32) }
+    %i[enabled looping constant valid_freq linear_counter_start sweep_reload].each { field(it, :bool) }
+    field(:restart, :bool, ivar: :reset)
+    field(:level, :u32, ivar: :volume)
+    field(:sweep_increase, :i32)
+    define(:reload, [:value], :bool, 'boolean(rb_ivar_get(unbox(x0), rb_intern("@status")) == ID2SYM(rb_intern("reload")))')
+    define(:set_reload, %i[value bool], :void, 'rb_ivar_set(unbox(x0), rb_intern("@status"), ID2SYM(x1 ? rb_intern("reload") : rb_intern("counting")))')
+    define(:add_frame_ticks, %i[value u32], :void, 'host_set_frame_counter(x0, host_frame_counter(x0) + (int64_t)x1)')
     call(:current_clock, [], :u32)
     call(:next_frame, [], :u32, method: :next_frame_clock)
     call(:update, [:u32])

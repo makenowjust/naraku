@@ -52,6 +52,15 @@ module Optcarrot
       [@dmc_clock, @frame_irq_clock].min
     end
 
+    def clock_frame_counter
+      divider = Host.frame_divider(@device)
+      tick_channels(divider % 2 == 1)
+      divider = (divider + 1) & 3
+      Host.set_frame_divider(@device, divider)
+      ticks = Host.byte(Host.oscillator_clocks(@device), divider)
+      Host.add_frame_ticks(@device, ticks * Host.fixed_clock(@device))
+    end
+
     def proceed(target)
       apu = @device
       rate = Host.rate_counter(apu)
@@ -65,7 +74,7 @@ module Optcarrot
         Host.append_sample(samples, @mixer.sample)
         if Host.frame_counter(apu) <= rate
           @mixer.save
-          Host.clock_frame_counter(apu)
+          clock_frame_counter
           @mixer.restore
         end
         rate += interval
@@ -82,7 +91,7 @@ module Optcarrot
         target = Host.current_clock(Host.cpu(apu)) * Host.fixed_clock(apu)
         proceed(target)
         if Host.length(samples) < limit
-          Host.clock_frame_counter(apu) if Host.frame_counter(apu) < target
+          clock_frame_counter if Host.frame_counter(apu) < target
           @mixer.restore
           Host.append_sample(samples, @mixer.sample) while Host.length(samples) < limit
           @mixer.save
