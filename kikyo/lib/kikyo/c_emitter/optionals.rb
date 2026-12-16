@@ -65,7 +65,7 @@ module Kikyo
 
             fields << ["#{member}.#{field}", value(v)]
           end
-        elsif ir.record.is_a?(Types::MethodTarget) || ir.record.is_a?(Types::Instance) || !ir.record.fields.empty?
+        elsif ir.record.is_a?(Types::MethodTarget) || ir.record.is_a?(Types::ArrayTarget) || ir.record.is_a?(Types::Instance) || !ir.record.fields.empty?
           fields << [member, value(ir.value)]
         end
         fields

@@ -62,8 +62,8 @@ module Kikyo
         elsif !type.wide? && Types::I64.include?(range)
           IR::Arith.new(op, left, right, Types::I64, range, false, node)
         else
-          # The C asserts no overflow, which is not simple for a product of signed integers.
-          raise error(node, "* of #{type} that may overflow is out of the subset") if op == :* && type.signed?
+          # Division by a nonnegative factor safely bounds both ends of a signed product.
+          raise error(node, "* of #{type} that may overflow is out of the subset") if op == :* && type.signed? && rr.begin.negative?
 
           clamped = [range.begin, type.min].max..[range.end, type.max].min
           IR::Arith.new(op, left, right, type, clamped, true, node)

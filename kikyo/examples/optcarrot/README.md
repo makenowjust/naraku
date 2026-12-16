@@ -154,12 +154,11 @@ The core's constant log level disables the Ruby string formatting branch.
 [Initialization](tools/initialization.rb) supplies headless driver settings
 and NROM storage for Kikyo's symbolic evaluation of `NES#initialize` and
 `NES#reset`. It defers CPU boot and PPU lookup construction until load.
-The evaluator follows the reset methods and collects the 37 calls to
-`CPU#add_mappings` with their symbolic receivers. [RegisterMap](tools/register_map.rb) converts
-single addresses and ranges to the same finite arithmetic sequences as
-the PPU's stepped register mirrors. At load time the translated
-`CPU#add_mappings` installs handlers in order, including the temporary
-reset vector handlers later overwritten by the cartridge. Each machine
+The evaluator identifies the possible handlers for the two indexed
+arrays. At load time the compiled CPU, APU, PPU, ROM and Pads reset
+methods call `CPU#add_mappings` directly, in upstream order. Single
+addresses, ranges and stepped mirrors use the same sequence layout.
+Each machine
 owns two 65,536-byte index buffers and the CPU's handler caches.
 The build registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
@@ -217,8 +216,7 @@ The build also generates the initial state and includes a shared loader.
   and APU channel and mixer resets. Channel resets call the translated
   envelope and length counter resets. The build still obtains CPU and
   PPU registers and audio timing settings from symbolic evaluation.
-  The loader replays the recorded registration arguments and runs
-  the translated PPU cache setup.
+  The loader calls the translated device resets and PPU cache setup.
   Read-only tables are shared. RAM, caches, registers and output buffers are private
   to each machine.
 - [The cartridge loader](lib/cartridge.c) validates the image, loads the

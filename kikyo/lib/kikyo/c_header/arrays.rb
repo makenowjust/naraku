@@ -44,6 +44,7 @@ module Kikyo
         end
         min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
         bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
+        all_types.grep(Types::Bounded).each { |type| array_new_filled(out, type) if used[type].include?(:new_filled) }
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
           array_push(out, type)
@@ -310,7 +311,7 @@ module Kikyo
                   text("#{elem} item")]
         out.function_head('static inline void', Call.new(array_fn(type, :fill), params), ' {')
         out.indented do
-          out.line("*result = (#{c_type(type)}){NULL, 0, 0};")
+          out.line("*result = (#{c_type(type)}){0};")
           out.line('if (len > 0) {')
           out.indented { alloc_items(out, elem, 'len') }
           out.line('}')

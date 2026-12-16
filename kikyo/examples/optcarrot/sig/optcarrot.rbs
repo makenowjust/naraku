@@ -12,6 +12,8 @@ module Optcarrot
 
   %a{kikyo:extern}
   class Config
+    %a{kikyo:fixed false}
+    def sprite_limit: () -> bool
     attr_reader print_fps_history: bool
     attr_reader print_p95fps: bool
 
@@ -65,11 +67,15 @@ module Optcarrot
   end
 
   class ROM
+    @cpu: CPU
+    def reset: () -> void
     @prg_ref: Array[u8]
     def vsync: () -> void
   end
 
   class Pads
+    @apu: APU
+    def reset: () -> void
     @cpu: CPU
     @pads: Array[Pad]
     def peek_401x: (u32 addr) -> u32
@@ -88,6 +94,7 @@ module Optcarrot
   end
 
   class CPU
+    def reset: () -> void
     @ppu: PPU
     RESET_VECTOR: u32
     def boot: () -> void
@@ -282,6 +289,10 @@ module Optcarrot
   end
 
   class PPU
+    @run: bool
+    @conf: Config
+    type reset_key = :mapping
+    def reset: (Hash[reset_key, bool] opt) -> void
     @chr_mem_writable: bool
     @a12_monitor: nil
     @palette_ram: Array[u32]
@@ -374,7 +385,7 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
-    @a12_state: bool
+    @a12_state: nil
     @bg_show: bool
     @bg_show_edge: bool
     @sp_show: bool
@@ -476,6 +487,13 @@ module Optcarrot
   end
 
   class APU
+    @cycles_ratecounter: u32
+    CLK_M2_MUL: u32
+    CLK_NTSC: u32
+    CLK_NTSC_DIV: u32
+    %a{kikyo:local multiplier u32}
+    def reset_mapping: () -> void
+    def reset: (bool mapping) -> void
     @buffer: output_buffer
     attr_reader output: output_buffer
     @oscillator_clocks: Array[u32]
@@ -547,6 +565,7 @@ module Optcarrot
     def vsync: () -> void
 
     class Oscillator
+      def update_settings: (u32 r, u32 f) -> void
       def reset: () -> void
       @amp: u64
       @rate: u32

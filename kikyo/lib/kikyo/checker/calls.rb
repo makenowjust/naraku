@@ -24,16 +24,27 @@ module Kikyo
         IR::NewMap.new(expected, node)
       end
 
-      def call(node, expected)
-        check_call_shape(node)
-        name = node.name
-        args = node.arguments&.arguments || []
+      def collection_call(node, name, args, expected)
+        if name == :* && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one? && args.one? &&
+           (expected.is_a?(Types::Array) || expected.is_a?(Types::Bounded))
+          return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(node.receiver.elements.first, expected.elem), node)
+        end
         return sequence_literal(node, expected) if name == :step && expected.is_a?(Types::Sequence)
         return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
         if name == :map && (sequence = integer_sequence(node))
           return block_array(args, node, expected, sequence)
         end
         return bound_method(node, args, expected) if name == :method && expected.is_a?(Types::Union) && expected.methods?
+
+        nil
+      end
+
+      def call(node, expected)
+        check_call_shape(node)
+        name = node.name
+        args = node.arguments&.arguments || []
+        special = collection_call(node, name, args, expected)
+        return special if special
         return self_call(node, args, expected) if node.receiver.nil?
         return unary_not(node) if name == :!
         return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)

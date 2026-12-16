@@ -77,6 +77,19 @@ module Kikyo
       def call_statement(node)
         return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
         return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
+
+        if node.name == :fill && node.receiver && !node.block && node.arguments&.arguments&.one?
+          receiver = expression(node.receiver)
+          if receiver.type.is_a?(Types::Array)
+            writes = []
+            array = capture_assignment(writes, mutable(receiver, :fill, node), 'array', node)
+            item = capture_assignment(writes, value(node.arguments.arguments.first, array.type.elem), 'item', node)
+            index = declare_hidden(Types::USIZE, 'i')
+            target = IR::ElementTarget.new(array, IR::LocalRef.new(index, node), node)
+            count = IR::ArraySize.new(array, Types::USIZE, node)
+            return writes << IR::Times.new(count, index, [IR::Assign.new(target, item, node)], node, nil)
+          end
+        end
         return [clear_statement(node)] if node.name == :clear && node.receiver
         return tuple_unique_checks(node) if node.name == :uniq! && node.block
         return [loop_statement(node)] if node.block

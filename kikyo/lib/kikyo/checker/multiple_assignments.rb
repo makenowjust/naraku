@@ -15,6 +15,7 @@ module Kikyo
 
         targets = node.lefts.map do |left|
           case left
+          when Prism::InstanceVariableTargetNode then IR::FieldTarget.new(field_of(left.name, left), left)
           when Prism::IndexTargetNode then index_target(left.receiver, left.arguments&.arguments || [], left)
           when Prism::LocalVariableTargetNode
             local = @scopes.fetch(-1 - left.depth)[left.name]

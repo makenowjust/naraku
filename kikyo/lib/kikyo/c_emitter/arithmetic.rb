@@ -97,9 +97,11 @@ module Kikyo
             assert_line(rr.end <= 0 ? "#{l} <= #{max} + #{r_add}" : "#{r} >= 0 || #{l} <= #{max} + #{r_add}")
           end
         when :*
-          # Of unsigned integers: `Checker` does not let a product of signed
-          # ones overflow.
           mul_r = operand(right, MULTIPLICATIVE + 1)
+          if type.signed?
+            assert_line("#{r} == 0 || (#{l} >= #{min} / #{mul_r} && #{l} <= #{max} / #{mul_r})")
+            return
+          end
           mul_l = operand(left, MULTIPLICATIVE + 1)
           assert_line(
             if ir.right.is_a?(IR::IntLit) then "#{l} <= #{max} / #{mul_r}"

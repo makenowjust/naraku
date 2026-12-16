@@ -33,6 +33,7 @@ module Kikyo
           index = save_value('index', Types::USIZE, element_index(target, "#{array}->"))
           "#{array}->items[#{index}]"
         when IR::MemberTarget, IR::Member then "#{multi_assign_place(target.base)}.#{target.field}"
+        when IR::FieldTarget then "self->#{target.field.name}"
         when IR::FieldRef then value(target).flat
         when IR::LocalTarget then target.local.c_name
         end

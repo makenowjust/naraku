@@ -380,9 +380,34 @@ class BuiltinsTest < Minitest::Test
       end
 
       #: () -> i64
-      def self.sample = total(2.step(10, 3), nil)
+      def self.sample = total(2.step(10, 3), nil) + total(2, 0) + total(2...5, 1)
     RUBY
-    run_c(translation, 'assert(demo_sample() == 18);')
+    run_c(translation, 'assert(demo_sample() == 30);')
+  end
+
+  def test_reset_collections
+    translation = compile(<<~RUBY)
+      #: (Hash[u32, bool] flags, usize count) -> Array[u32]
+      def self.reset(flags, count)
+        rows = [1] * count #: Array[u32]
+        rows.fill(7) if flags.fetch(1, true)
+        rows
+      end
+
+      #: (i64 n, u16 factor) -> i64
+      def self.scale(n, factor) = n * factor
+    RUBY
+    run_c(translation, <<~C)
+      demo_context_t ctx = {0};
+      demo_arena_t *arena = &ctx.arenas[0];
+      demo_u32_to_bool_map_t flags = {0};
+      demo_u32_array_t *rows = demo_reset(&ctx, arena, &flags, 4);
+      assert(rows->len == 4 && rows->items[3] == 7);
+      demo_u32_to_bool_map_put(&ctx, arena, &flags, 1, false);
+      assert(demo_reset(&ctx, arena, &flags, 1)->items[0] == 1);
+      assert(demo_scale(INT64_MIN, 1) == INT64_MIN && demo_scale(-1, 0) == 0);
+      demo_context_free(&ctx);
+    C
   end
 
   def test_integer_sequences

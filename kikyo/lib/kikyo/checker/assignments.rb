@@ -17,6 +17,10 @@ module Kikyo
             return [if_statement(choice.copy(statements: yes, subsequent: choice.subsequent.copy(statements: no)))]
           end
         end
+        if node.is_a?(Prism::InstanceVariableWriteNode) && node.value.is_a?(Prism::NilNode) && @ns.nil_fields.include?(node.name.to_s.delete_prefix('@').to_sym)
+          return []
+        end
+
         inner = []
         case node.value
         when Prism::CallNode

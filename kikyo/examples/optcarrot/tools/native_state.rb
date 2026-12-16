@@ -13,19 +13,16 @@ class NativeState
     @resets = []
   end
 
-  def generate(nes, calls)
+  def generate(nes)
     @pads = nes.fields.fetch(:pads)
     device(nes, 'machine')
     @fields << 'oc_context_t context;'
-    [*@graph.definitions, initializer(calls)].join("\n")
+    [*@graph.definitions, initializer].join("\n")
   end
 
   private
 
-  def initializer(calls)
-    registrations = calls.map do |addr, read, write|
-      "{{#{addr.first}, #{addr.step}, #{addr.size}}, #{read}, #{write || -1}}"
-    end
+  def initializer
     maps = %i[horizontal vertical].map { |mode| "{#{Optcarrot::PPU::NMT_TABLE.fetch(mode).join(', ')}}" }
     <<~C
       typedef struct {
@@ -41,18 +38,13 @@ class NativeState
 
       static void setup_devices(oc_context_t *ctx, void *data) {
         oc_nes_t *nes = data;
-        oc_cpu_t *cpu = nes->cpu;
-        static const struct {
-          oc_arithmetic_sequence_t addresses;
-          uint8_t read;
-          int16_t write;
-        } calls[] = {
-          #{registrations.join(",\n    ")}
-        };
-        for (size_t i = 0; i < sizeof(calls) / sizeof(*calls); ++i) {
-          oc_cpu_add_mappings(ctx, &ctx->arenas[0], cpu, calls[i].addresses, cpu->fetch->items[calls[i].read],
-            calls[i].write < 0 ? (oc_cpu_write_handler_t){0} : cpu->store->items[calls[i].write]);
-        }
+        oc_arena_t *arena = &ctx->arenas[0];
+        oc_ppu_reset_key_to_bool_map_t options = {0};
+        oc_cpu_reset(ctx, arena, nes->cpu);
+        oc_apu_reset(ctx, arena, nes->apu, true);
+        oc_ppu_reset(ctx, arena, nes->ppu, &options);
+        oc_rom_reset(ctx, arena, nes->rom);
+        oc_pads_reset(ctx, arena, nes->pads);
         oc_ppu_setup_lut(ctx, &ctx->arenas[0], nes->ppu);
       }
 
@@ -96,6 +88,7 @@ class NativeState
               ns.methods.fetch(:reset)
             end
     fields = ns.fields.each_value.filter_map do |field|
+      next if (object.klass == Optcarrot::PPU) && !%i[conf cpu palette output_color output_pixels nmt_ref chr_mem].include?(field.name)
       # The translated channel resets keep the configured frequency
       # scale and device pointers, then initialize their own registers.
       next if reset && !field.type.is_a?(Kikyo::Types::Instance) && !%i[rate fixed].include?(field.name)
@@ -135,9 +128,7 @@ class NativeState
 
       value.each_with_index { |pad, i| device(pad, "#{name}_#{i}") }
       @graph.store(value, type)
-    when 'sp_map' then bounded_array('ppu_sprite_optional', 'oc_ppu_sprite_t*', value.size)
     when 'nmt_ref' then @banks
-    when 'lut_update', 'name_lut', 'attr_lut' then nil # Constructed by PPU#setup_lut.
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 

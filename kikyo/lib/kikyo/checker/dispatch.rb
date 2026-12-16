@@ -17,6 +17,13 @@ module Kikyo
                    else
                      expression(node.receiver)
                    end
+        if receiver.type.is_a?(Types::Array) && args.first.unescaped == '[]='
+          mutable(receiver, :[]=, node)
+          target = union.variants.grep(Types::ArrayTarget).find { it.writer && it.array == receiver.type }
+          raise error(node, "no array writer for #{receiver.type} in #{union}") unless target
+
+          return IR::ToUnion.new(receiver, union, target, node)
+        end
         raise error(node, 'method needs a concrete instance') unless receiver.type.is_a?(Types::Instance)
 
         klass = receiver.type.klass

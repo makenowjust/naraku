@@ -34,7 +34,8 @@ module Kikyo
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
       recursive = []
-      links = {}.compare_by_identity
+      callers = {}.compare_by_identity
+      children = {}.compare_by_identity
       visit = lambda do |function|
         if analyses.key?(function.decl)
           recursive << function.decl if analyses[function.decl].nil?
@@ -44,14 +45,19 @@ module Kikyo
         analyses[function.decl] = nil
 
         callees(function).each do |callee|
-          (links[function.decl] ||= []) << callee
-          (links[callee] ||= []) << function.decl
+          (children[function.decl] ||= []) << callee
+          (callers[callee] ||= []) << function.decl
           visit.call(by_decl.fetch(callee))
         end
         analyses[function.decl] = new(function, analyses)
       end
       functions.each { visit.call(it) }
-      check_recursive_program(recursive, links, by_decl) unless recursive.empty?
+      unless recursive.empty?
+        # A shared leaf cannot reach a recursive caller. Keep independent
+        # entry points that also use that leaf out of the recursion check.
+        check_recursive_program(recursive.dup, callers, by_decl)
+        check_recursive_program(recursive, children, by_decl)
+      end
       Clears.new(functions, analyses).check
       embedded = EmbeddedFields.new(functions, analyses)
       analyses.each_value { embedded.escape_owners(it) }
@@ -60,8 +66,6 @@ module Kikyo
 
     # Ignoring an unfinished callee is sound only if there are no arena
     # lifetimes or borrowed C arrays to track, including in callers.
-    # Independent entry points in a disconnected component still get
-    # the ordinary complete escape analysis.
     def self.check_recursive_program(queue, links, by_decl)
       seen = {}.compare_by_identity
       until queue.empty?
@@ -69,7 +73,7 @@ module Kikyo
         next if seen[decl]
 
         seen[decl] = true
-        queue.concat(links.fetch(decl))
+        queue.concat(links.fetch(decl, []))
         function = by_decl.fetch(decl)
         unsupported = decl.fallible || decl.arena_boundary
         IR.walk(function.body) do |ir|

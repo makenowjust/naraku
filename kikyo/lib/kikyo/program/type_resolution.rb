@@ -137,10 +137,11 @@ module Kikyo
         name = "#{ns.name}::#{rbs.name.name}"
         c_base = "#{ns.c_prefix}_#{rbs.name.name}"
         case type
-        when RBS::Types::Union
-          return union_type(type, ns, file, line, name, c_base, doc) if type.types.all?(RBS::Types::ClassInstance)
+        when RBS::Types::Union, RBS::Types::Literal
+          members = type.is_a?(RBS::Types::Union) ? type.types : [type]
+          return union_type(type, ns, file, line, name, c_base, doc) if members.all?(RBS::Types::ClassInstance)
 
-          symbols = type.types.map do |member|
+          symbols = members.map do |member|
             unless member.is_a?(RBS::Types::Literal) && member.literal.is_a?(Symbol)
               raise Error.new(file.path, line, "a union of the subset is of symbols (an enum): #{type}")
             end

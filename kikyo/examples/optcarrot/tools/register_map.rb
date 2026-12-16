@@ -13,19 +13,13 @@ class RegisterMap
     arrays[ram] = Kikyo::Project::ArrayReader.new(ram, element: :u32)
     setter = ram.method(:[]=)
     writer = Kikyo::Project::ArrayWriter.new(setter, element: :u32)
-    calls = registrations.map do |addr, peek, poke|
-      addr = addr.step(addr) if addr.is_a?(Integer)
-      addr = addr.step(1) if addr.is_a?(Range)
-      unless addr.is_a?(Enumerator::ArithmeticSequence) && addr.step.positive? &&
-             addr.size.positive? && addr.first >= 0 && addr.last < 65_536
-        raise "unsupported bus addresses #{addr.inspect}"
-      end
-
+    registrations.each do |_, peek, poke|
       poke = writer if poke && poke.receiver.equal?(ram) && poke.name == :[]=
-      [addr, reads.index(arrays.fetch(peek, peek)), poke && writes.index(poke)]
+      reads.index(arrays.fetch(peek, peek))
+      writes.index(poke) if poke
     end
     writes.index(writes.fallback)
-    [{ fetch: reads, store: writes }, calls]
+    { fetch: reads, store: writes }
   end
 
   def initialize(name, fallback)

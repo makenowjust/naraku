@@ -12,6 +12,10 @@ module Kikyo
 
       def value(node, type)
         expected = type.is_a?(Types::Optional) && OPTIONAL_NODES.none? { node.is_a?(it) } ? type.inner : type
+        if expected.is_a?(Types::Sequence) && (node.is_a?(Prism::IntegerNode) || node.is_a?(Prism::RangeNode))
+          return coerce(sequence_literal(node, expected), type, node)
+        end
+
         coerce(expression(node, expected), type, node)
       end
 
@@ -60,6 +64,13 @@ module Kikyo
           return IR::Convert.new(ir, type, range, cast, check, node)
         end
         return optional(ir, type, node) if type.is_a?(Types::Optional) && from != type
+
+        if type.is_a?(Types::Union) && type.methods? && from.is_a?(Types::Array)
+          targets = type.variants.grep(Types::ArrayTarget).select { it.array == from && !it.writer }
+          raise error(node, "expected one array reader for #{from} in #{type}") unless targets.one?
+
+          return IR::ToUnion.new(ir, type, targets.first, node)
+        end
         return IR::ToUnion.new(ir, type, from, node) if type.is_a?(Types::Union) && type.variants.include?(from)
         raise error(node, "#{from} for #{type}") unless from == type || Types.thawed(from) == type
 

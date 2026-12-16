@@ -133,7 +133,14 @@ module Kikyo
       end
 
       def sequence_literal(node, type)
-        sequence = integer_sequence(node) or raise error(node, 'expected a finite integer step')
+        sequence = case node
+                   when Prism::IntegerNode then node.value.step(node.value)
+                   when Prism::RangeNode
+                     raise error(node, 'expected literal range bounds') unless node.left.is_a?(Prism::IntegerNode) && node.right.is_a?(Prism::IntegerNode)
+
+                     Range.new(node.left.value, node.right.value, node.exclude_end?).step(1)
+                   else integer_sequence(node) or raise error(node, 'expected a finite integer step')
+                   end
         values = [sequence.begin, sequence.step, sequence.size]
         IR::Compose.new(type, values.zip(type.types).map { |v, t| int_literal(v, t, node) }, node)
       end

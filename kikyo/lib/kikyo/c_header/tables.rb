@@ -41,7 +41,8 @@ module Kikyo
         tables.each do |type|
           table_new(out, type)
           table_index(out, type)
-          map_get(out, type) if reads.include?(type)
+          map_get(out, type) if reads.include?([type, IR::Lookup])
+          map_fetch(out, type) if reads.include?([type, IR::MapFetch])
           if type.is_a?(Types::Map)
             map_find(out, type) if cached.include?(type)
             map_put(out, type, with_hash: cached.include?(type))
@@ -129,7 +130,7 @@ module Kikyo
       def map_reads
         found = []
         @functions.each do |function|
-          IR.walk(function.body) { found << it.array.type if it.is_a?(IR::Lookup) && it.array.type.is_a?(Types::Map) }
+          IR.walk(function.body) { found << [it.array.type, it.class] if (it.is_a?(IR::Lookup) || it.is_a?(IR::MapFetch)) && it.array.type.is_a?(Types::Map) }
         end
         found
       end
@@ -367,6 +368,14 @@ module Kikyo
         params = [text("const #{c_type(type)}* table"), text("#{c_value(type.key)} key")]
         out.function_head('static inline size_t', Call.new(array_fn(type, :index), params), ' {')
         out.indented { out.statement('return ', find_in(type, 'table', 'key', "#{stem(type.key)}_key_hash(key)"), ';') }
+        out.line('}')
+      end
+
+      def map_fetch(out, type)
+        val = c_value(type.value)
+        out.line("static inline #{val} #{array_fn(type, :fetch)}(#{c_value(type)} map, #{c_value(type.key)} key, #{val} fallback) {")
+        out.line("  size_t index = #{array_fn(type, :index)}(map, key);")
+        out.line('  return index < map->len ? map->entries[index].value : fallback;')
         out.line('}')
       end
 

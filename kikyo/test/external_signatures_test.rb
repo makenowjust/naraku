@@ -30,6 +30,10 @@ class ExternalSignaturesTest < Minitest::Test
     sources['input.rb'] = sources['input.rb'].sub('items = [1]', 'items = [count(1)]')
     error = assert_raises(Kikyo::Error) { project.compile(['input.rb'], sources:) }
     assert_includes error.message, 'recursive programs cannot use arenas'
+
+    sources['input.rb'] = sources['input.rb'].sub('items = [count(1)]', "items = [leaf]\n def leaf = 1").sub('? 0 :', '? leaf :')
+    sources['input.rbs'] = sources['input.rbs'].sub('class Counter', "class Counter\n def leaf: () -> u32")
+    project.compile(['input.rb'], sources:).verify!
   end
 
   def test_defaults_with_explicit_arguments

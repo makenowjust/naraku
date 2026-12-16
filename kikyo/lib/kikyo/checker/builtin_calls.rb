@@ -5,7 +5,7 @@ module Kikyo
     module BuiltinCalls
       # These IR nodes take the receiver, positional arguments, result type and source node.
       DIRECT = {
-        lookup: IR::Lookup, length: IR::ArraySize, empty: IR::ArrayEmpty, byte_size: IR::ByteSize, get_byte: IR::GetByte,
+        lookup: IR::Lookup, fetch: IR::MapFetch, length: IR::ArraySize, empty: IR::ArrayEmpty, byte_size: IR::ByteSize, get_byte: IR::GetByte,
         has_key: IR::MapHas, contains: IR::Contains, max: IR::ArrayMax, copy: IR::DupArray,
         push: IR::PushValue, pop: IR::Pop, rotate: IR::Rotate
       }.freeze

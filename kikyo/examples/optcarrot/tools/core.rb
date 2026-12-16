@@ -22,7 +22,7 @@ module Core
     nes, registrations = Initialization.new(upstream).run
     cpu = nes.fields.fetch(:cpu)
     fallback = Kikyo::Evaluator::Initialization::Binding.new(cpu, :peek_nop)
-    maps, calls = RegisterMap.build(registrations, cpu.fields.fetch(:ram), nes.fields.fetch(:rom).fields.fetch(:prg_ref), fallback)
+    maps = RegisterMap.build(registrations, cpu.fields.fetch(:ram), nes.fields.fetch(:rom).fields.fetch(:prg_ref), fallback)
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
@@ -41,7 +41,7 @@ module Core
     end
     File.open('core.c', 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program, maps).generate(nes, calls)
+      out.puts NativeState.new(translation.program, maps).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   end
