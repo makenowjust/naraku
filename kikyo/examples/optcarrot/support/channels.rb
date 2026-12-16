@@ -2,12 +2,14 @@
 
 module Optcarrot
   class APU
+    #: (u32 elapsed) -> void
     def advance_audio(elapsed)
       target = elapsed * Host.fixed_clock(@device)
       proceed(target)
       clock_frame_counter if Host.frame_counter(@device) < target
     end
 
+    #: (u32 target) -> void
     def advance_dma(target)
       while @dmc_clock <= target
         shift_sample(Host.dmc(@device)) if @playing
@@ -16,6 +18,7 @@ module Optcarrot
       end
     end
 
+    #: (Host::value_t dmc) -> void
     def shift_sample(dmc)
       if Host.out_active(dmc)
         buffer = Host.out_buffer(dmc)
@@ -39,6 +42,7 @@ module Optcarrot
       transfer(dmc) unless Host.dma_length_counter(dmc).zero?
     end
 
+    #: (Host::value_t dmc) -> void
     def transfer(dmc)
       address = Host.dma_address(dmc)
       Host.set_dma_buffer(dmc, @cpu.dmc_dma(address))
@@ -57,6 +61,7 @@ module Optcarrot
       end
     end
 
+    #: () -> void
     def restore_clock
       dmc = Host.dmc(@device)
       @dmc_clock = Host.dmc_clock(@device)
@@ -66,12 +71,14 @@ module Optcarrot
       @playing = Host.out_active(dmc) || Host.dma_buffered(dmc)
     end
 
+    #: () -> void
     def save_clock
       Host.set_out_shifter(Host.dmc(@device), @out_shifter)
       Host.set_dmc_clock(@device, @dmc_clock)
     end
 
     class Pulse
+      #: (Host::value_t device) -> void
       def restore(device)
         @device = device
         @active = Host.active(device)
@@ -84,6 +91,7 @@ module Optcarrot
         @volume = Host.volume(Host.envelope(device))
       end
 
+      #: () -> void
       def save
         Host.set_timer(@device, @timer)
         Host.set_position(@device, @step)
@@ -92,10 +100,12 @@ module Optcarrot
     end
 
     class Triangle
+      #: () -> u64
       def wave
         @step < 16 ? @step : 31 - @step
       end
 
+      #: (Host::value_t device) -> void
       def restore(device)
         @device = device
         @active = Host.active(device)
@@ -106,6 +116,7 @@ module Optcarrot
         @amp = Host.amp(device)
       end
 
+      #: () -> void
       def save
         Host.set_timer(@device, @timer)
         Host.set_position(@device, @step)
@@ -114,6 +125,7 @@ module Optcarrot
     end
 
     class Noise
+      #: (Host::value_t device) -> void
       def restore(device)
         @device = device
         @active = Host.active(device)
@@ -125,6 +137,7 @@ module Optcarrot
         @tap = Host.byte(Host.shifter(device), 2) == 1 ? 6 : 1
       end
 
+      #: () -> void
       def save
         Host.set_timer(@device, @timer)
         Host.set_bits(@device, @bits)
@@ -132,18 +145,21 @@ module Optcarrot
     end
 
     class DMC
+      #: (Host::value_t device) -> void
       def restore(device)
         @device = device
         @cur_sample = Host.cur_sample(device)
         @lin_sample = Host.lin_sample(device)
       end
 
+      #: () -> void
       def save
         Host.set_lin_sample(@device, @lin_sample)
       end
     end
 
     class Mixer
+      #: () -> void
       def restore
         @pulse_a.restore(Host.pulse_a(@device))
         @pulse_b.restore(Host.pulse_b(@device))
@@ -155,6 +171,7 @@ module Optcarrot
         @feedback = Host.feedback(@device)
       end
 
+      #: () -> void
       def save
         @pulse_a.save
         @pulse_b.save

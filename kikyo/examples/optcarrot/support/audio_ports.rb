@@ -3,6 +3,7 @@
 # Memory-mapped APU registers, adapted from Optcarrot (see ../LICENSE.md).
 module Optcarrot
   class APU
+    #: (u32 target) -> void
     def frame_irq(target)
       return unless @frame_irq_clock <= target
 
@@ -16,6 +17,7 @@ module Optcarrot
       Host.set_frame_irq_clock(@device, @frame_irq_clock)
     end
 
+    #: (u32 kind) -> Host::value_t
     def channel_at(kind)
       return Host.pulse_a(@device) if kind.zero?
       return Host.pulse_b(@device) if kind == 1
@@ -24,6 +26,7 @@ module Optcarrot
       Host.noise(@device)
     end
 
+    #: (u32 addr, u32 data) -> void
     def write_audio(addr, data)
       port = addr & 3
       kind = addr >> 2
@@ -68,6 +71,7 @@ module Optcarrot
       end
     end
 
+    #: (Host::value_t channel, u32 data) -> void
     def write_sweep(channel, data)
       Host.set_sweep_increase(channel, (data & 8).zero? ? -1 : 0)
       Host.set_sweep_shift(channel, data & 7)
@@ -79,6 +83,7 @@ module Optcarrot
       pitch(channel)
     end
 
+    #: (Host::value_t channel, u32 kind, u32 port, u32 data) -> void
     def write_frequency(channel, kind, port, data)
       if kind == 3
         if port == 2
@@ -91,7 +96,7 @@ module Optcarrot
       wave = port == 2 ? (wave & 0x700) | data : (wave & 255) | ((data & 7) << 8)
       Host.set_wave_length(channel, wave)
       if kind == 2
-        period = wave + 1
+        period = wave + 1 #: u32
         Host.set_freq(channel, period * Host.fixed(channel))
         refresh(channel, kind)
       else
@@ -99,6 +104,7 @@ module Optcarrot
       end
     end
 
+    #: (u32 port, u32 data) -> void
     def write_dmc(port, data)
       dmc = Host.dmc(@device)
       case port
@@ -119,9 +125,10 @@ module Optcarrot
       end
     end
 
+    #: (u32 data) -> void
     def enable_channels(data)
       advance_audio(@cpu.update)
-      kind = 0
+      kind = 0 #: u32
       while kind < 4
         channel = channel_at(kind)
         length = Host.length_counter(channel)
@@ -142,12 +149,13 @@ module Optcarrot
       end
     end
 
+    #: () -> u32
     def status
       elapsed = @cpu.update
       frame_irq(elapsed)
       advance_audio(elapsed) if Host.frame_counter(@device) < elapsed * Host.fixed_clock(@device)
       flags = @cpu.clear_irq(CPU::IRQ_FRAME)
-      kind = 0
+      kind = 0 #: u32
       while kind < 4
         flags |= 1 << kind if Host.count(Host.length_counter(channel_at(kind))) != 0
         kind += 1
@@ -156,6 +164,7 @@ module Optcarrot
       flags
     end
 
+    #: (u32 data, bool odd) -> void
     def write_sequence(data, odd)
       elapsed = @cpu.update
       elapsed += CPU::CLK_1 if odd
@@ -164,7 +173,7 @@ module Optcarrot
       elapsed += CPU::CLK_1
       clocks = Host.at(Host.sequences, (data >> 7) & 1)
       Host.set_oscillator_clocks(@device, clocks)
-      elapsed_first = elapsed + Host.byte(clocks, 0)
+      elapsed_first = elapsed + Host.byte(clocks, 0) #: u32
       Host.set_frame_counter(@device, elapsed_first * Host.fixed_clock(@device))
       Host.set_frame_divider(@device, 0)
       @frame_irq_clock = (data & 0xc0).zero? ? elapsed + (29_830 * CPU::CLK_1) : FOREVER_CLOCK

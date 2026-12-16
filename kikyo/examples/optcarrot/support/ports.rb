@@ -3,8 +3,9 @@
 # NROM register access, adapted from Optcarrot::PPU (see ../LICENSE.md).
 module Optcarrot
   class PPU
+    #: (u32 setup) -> void
     def synchronize(setup)
-      elapsed = @cpu.update + setup
+      elapsed = @cpu.update + setup #: u32
       return if Host.hclk_target(@device) >= elapsed
 
       Host.set_hclk_target(@device, (elapsed / RP2C02_CC) - Host.vclk(@device))
@@ -13,6 +14,7 @@ module Optcarrot
       @cpu.load_registers
     end
 
+    #: (u32 addr) -> u32
     def read_port(addr)
       ppu = @device
       port = addr & 7
@@ -47,6 +49,7 @@ module Optcarrot
       Host.io_latch(ppu)
     end
 
+    #: (u32 port, u32 data) -> void
     def write_port(port, data)
       ppu = @device
       synchronize(port == 7 ? RP2C02_CC * 4 : RP2C02_CC) unless port == 2
@@ -61,6 +64,7 @@ module Optcarrot
       end
     end
 
+    #: (u32 data) -> void
     def write_oam(data)
       ppu = @device
       index = Host.regs_oam(ppu)
@@ -71,6 +75,7 @@ module Optcarrot
       Host.set_regs_oam(ppu, (index + 1) & 255)
     end
 
+    #: (u32 data) -> void
     def write_control(data)
       ppu = @device
       Host.set_scroll_latch(ppu, (Host.scroll_latch(ppu) & 0x73ff) | ((data & 3) << 10))
@@ -88,6 +93,7 @@ module Optcarrot
       Host.set_need_nmi(ppu, enable)
     end
 
+    #: (u32 data) -> void
     def write_mask(data)
       restore
       @bg_show = (data & 8) != 0
@@ -110,19 +116,21 @@ module Optcarrot
       Host.set_any_show(@device, @any_show)
       Host.set_coloring(@device, (data & 1).zero? ? 63 : 48)
       Host.set_emphasis(@device, (data & 0xe0) << 1)
-      i = 0
+      i = 0 #: u32
       while i < 32
         set_color(i, Host.byte(Host.palette_ram(@device), i))
         i += 1
       end
     end
 
+    #: (u32 index, u32 data) -> void
     def set_color(index, data)
       color = (data & Host.coloring(@device)) | Host.emphasis(@device)
       Host.store_byte(Host.palette_ram(@device), index, data)
       Host.put(Host.output_color(@device), index, Host.at(Host.colors(@device), color))
     end
 
+    #: (u32 port, u32 data) -> void
     def write_scroll(port, data)
       ppu = @device
       latch = Host.scroll_latch(ppu)
@@ -131,10 +139,10 @@ module Optcarrot
       if port == 5
         if first
           latch = (latch & 0x7fe0) | (data >> 3)
-          fine = 8 - (data & 7)
+          fine = 8 - (data & 7) #: u32
           window = Host.bg_pixels(ppu)
           temp = Host.array
-          i = 0
+          i = 0 #: u32
           while i < 16
             Host.put(temp, i, Host.at(window, (i + 8 + Host.scroll_xfine(ppu) + (data & 7)) & 15))
             i += 1
@@ -156,6 +164,7 @@ module Optcarrot
       Host.set_scroll_latch(ppu, latch)
     end
 
+    #: () -> u32
     def vram_address
       ppu = @device
       @vram_addr_inc = Host.vram_addr_inc(ppu)
@@ -171,6 +180,7 @@ module Optcarrot
       address
     end
 
+    #: (u32 data) -> void
     def write_vram(data)
       addr = vram_address & 0x3fff
       if addr >= 0x3f00

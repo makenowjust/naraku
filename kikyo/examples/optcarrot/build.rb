@@ -25,12 +25,11 @@ Dir.chdir(build) do
   File.write('devices.rb', loops.generate)
   File.write('ppu_support.rb', loops.ppu_support)
   host.write(profile:)
-  project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: true,
+  upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
+  project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: upstream,
                                signatures:,
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
-  upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
-  paths = [*Dir[File.join(__dir__, 'support/*.rb')], 'cpu_support.rb', 'ppu_support.rb',
-           *%w[nes cpu ppu apu pad].map { File.join(upstream, "#{it}.rb") }]
+  paths = [*Dir[File.join(__dir__, 'support/*.rb')], 'cpu_support.rb', 'ppu_support.rb', *upstream]
   translation = project.compile(paths)
   translation.verify!
   File.write('core.h', translation.header('core.h'))

@@ -89,9 +89,10 @@ and clock reads affect short calls.
 directly to Kikyo. Only [the loader](lib/optcarrot_kikyo.rb) is required at
 runtime from this example. [support/](support/) adds methods used by generated
 C, while [replacements/](replacements/) overrides specific upstream bodies.
-Both directories are build inputs. All types and
-translation choices live in [sig/optcarrot.rbs](sig/optcarrot.rbs). The
-checkout stays unchanged. The build loads upstream Ruby to run its code
+Both directories are build inputs. Write method and local types inline in
+`support/`. Keep shared fields, upstream signatures and replacement directives
+in [sig/optcarrot.rbs](sig/optcarrot.rbs). The build applies `only_signatures`
+to the upstream paths so the checkout stays unchanged. It loads upstream Ruby to run its code
 builders. Kikyo parses the helpers and replacement bodies without loading
 them into the emulator.
 

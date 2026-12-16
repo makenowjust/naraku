@@ -4,6 +4,7 @@
 # Channel numbers follow the register blocks $4000, $4004, $4008 and $400c.
 module Optcarrot
   class APU
+    #: (bool half) -> void
     def tick_channels(half)
       first = Host.pulse_a(@device)
       second = Host.pulse_b(@device)
@@ -30,6 +31,7 @@ module Optcarrot
       clock_length(noise) unless Host.looping(Host.envelope(noise))
     end
 
+    #: (Host::value_t channel, u32 kind) -> void
     def refresh(channel, kind)
       active = Host.count(Host.length_counter(channel)) != 0
       if kind == 2
@@ -41,6 +43,7 @@ module Optcarrot
       Host.set_active(channel, active)
     end
 
+    #: (Host::value_t channel) -> void
     def clock_length(channel)
       length = Host.length_counter(channel)
       n = Host.count(length)
@@ -50,11 +53,13 @@ module Optcarrot
       Host.set_active(channel, false) if n == 1
     end
 
+    #: (Host::value_t env) -> void
     def apply_volume(env)
       level = Host.constant(env) ? Host.volume_base(env) : Host.level(env)
       Host.set_volume(env, level * CHANNEL_OUTPUT_MUL)
     end
 
+    #: (Host::value_t env) -> void
     def clock_volume(env)
       if Host.restart(env)
         Host.set_restart(env, false)
@@ -69,16 +74,18 @@ module Optcarrot
       apply_volume(env)
     end
 
+    #: (Host::value_t pulse) -> void
     def pitch(pulse)
       wave = Host.wave_length(pulse)
-      delta = Host.sweep_increase(pulse).zero? ? 0 : wave >> Host.sweep_shift(pulse)
+      delta = Host.sweep_increase(pulse).zero? ? 0 : wave >> Host.sweep_shift(pulse) #: u32
       valid = wave >= 8 && wave + delta <= 0x7ff
-      period = (wave + 1) * 2
+      period = (wave + 1) * 2 #: u32
       Host.set_freq(pulse, Host.fixed(pulse) * period) if valid
       Host.set_valid_freq(pulse, valid)
       refresh(pulse, 0)
     end
 
+    #: (Host::value_t pulse, u32 complement) -> void
     def clock_pitch(pulse, complement)
       clock_length(pulse) unless Host.looping(Host.envelope(pulse))
       rate = Host.sweep_rate(pulse)

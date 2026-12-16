@@ -1,17 +1,5 @@
 module Optcarrot
   FOREVER_CLOCK: u32
-  %a{kikyo:c_header host.h}
-  %a{kikyo:c_prefix host}
-  module Host
-  end
-
-  class Device
-    @handle: Host::value_t
-    def reset: () -> void
-    def boot: () -> void
-    def load_battery: () -> void
-  end
-
   class NES
     @cpu: Device
     @apu: Device
@@ -24,9 +12,6 @@ module Optcarrot
     def initialize: (Host::value_t options) -> void
 
     def reset: () -> void
-    %a{kikyo:local frame u32}
-    def begin_frame: (Host::value_t cpu, Host::value_t ppu) -> void
-    def end_frame: (Host::value_t cpu, Host::value_t ppu) -> void
 
     %a{kikyo:replace}
     %a{kikyo:cext}
@@ -42,13 +27,9 @@ module Optcarrot
     @stream: u32
     @strobe: bool
     def poll_state: () -> u32
-    def read: (Host::value_t pad) -> u32
-    def write: (Host::value_t pad, u32 data) -> void
   end
 
   class CPU
-    %a{kikyo:local i u32}
-    def copy_sprites: (u32 page) -> void
     @screen: PPU
     @pad: Pad
     @pads: Host::value_t
@@ -179,7 +160,6 @@ module Optcarrot
     def flags_unpack: (u32 f) -> void
     def do_nmi: (u32 clk) -> void
     def next_interrupt_clock: (u32 clk) -> u32
-    def schedule_frame: (u32 clk) -> void
     def do_isr: (u32 vector) -> void
     def fetch_irq_isr_vector: () -> u32
     %a{kikyo:local data u32}
@@ -263,20 +243,6 @@ module Optcarrot
     def update_vram_addr: () -> void
     %a{kikyo:replace}
     def update_scroll_address_line: () -> void
-    %a{kikyo:local elapsed u32}
-    def synchronize: (u32 setup) -> void
-    def read_port: (u32 addr) -> u32
-    def write_port: (u32 port, u32 data) -> void
-    %a{kikyo:local i u32}
-    def write_mask: (u32 data) -> void
-    def set_color: (u32 index, u32 data) -> void
-    def write_oam: (u32 data) -> void
-    def write_control: (u32 data) -> void
-    def vram_address: () -> u32
-    def write_vram: (u32 data) -> void
-    %a{kikyo:local i u32}
-    %a{kikyo:local fine u32}
-    def write_scroll: (u32 port, u32 data) -> void
     @hclk_target: u32
     @vblank: bool
     @vblanking: bool
@@ -341,7 +307,6 @@ module Optcarrot
     @bg_pattern_lut: u32
     @bg_pattern_lut_fetched: u32
 
-    def palette_bits: () -> u32
     %a{kikyo:replace}
     def make_sure_invariants: () -> void
     def batch_render_eight_pixels: () -> void
@@ -406,13 +371,6 @@ module Optcarrot
     def run: () -> void
   end
 
-  def self.half_clock: (u32 offset) -> u32
-
-  %a{kikyo:local magnitude u64}
-  %a{kikyo:local partial i64}
-  %a{kikyo:local positive u64}
-  def self.filtered_sample: (i64 acc) -> i64
-
   class APU
     @device: Host::value_t
     @mixer: Mixer
@@ -424,36 +382,8 @@ module Optcarrot
     @period: u32
     %a{kikyo:replace}
     def clock_frame_counter: () -> void
-    def tick_channels: (bool half) -> void
-    def refresh: (Host::value_t channel, u32 kind) -> void
-    def clock_volume: (Host::value_t env) -> void
-    def clock_length: (Host::value_t channel) -> void
-    def clock_pitch: (Host::value_t pulse, u32 complement) -> void
-    def apply_volume: (Host::value_t env) -> void
-    %a{kikyo:local delta u32}
-    %a{kikyo:local period u32}
-    def pitch: (Host::value_t pulse) -> void
-    def frame_irq: (u32 target) -> void
-    def channel_at: (u32 kind) -> Host::value_t
-    def write_audio: (u32 addr, u32 data) -> void
-    def write_dmc: (u32 port, u32 data) -> void
-    def write_sweep: (Host::value_t channel, u32 data) -> void
-    %a{kikyo:local period u32}
-    def write_frequency: (Host::value_t channel, u32 kind, u32 port, u32 data) -> void
-    %a{kikyo:local kind u32}
-    def enable_channels: (u32 data) -> void
-    %a{kikyo:local kind u32}
-    def status: () -> u32
-    %a{kikyo:local elapsed_first u32}
-    def write_sequence: (u32 data, bool odd) -> void
-    def transfer: (Host::value_t dmc) -> void
-    def shift_sample: (Host::value_t dmc) -> void
     %a{kikyo:replace}
     def clock_dma: (u32 clk) -> void
-    def advance_dma: (u32 target) -> void
-    def advance_audio: (u32 elapsed) -> void
-    def restore_clock: () -> void
-    def save_clock: () -> void
     %a{kikyo:replace}
     def do_clock: () -> u32
     CHANNEL_OUTPUT_MUL: u32
@@ -482,8 +412,6 @@ module Optcarrot
       @step: u32
       @form: Host::value_t
       @volume: u64
-      def restore: (Host::value_t device) -> void
-      def save: () -> void
       %a{kikyo:replace}
       %a{kikyo:local left u64}
       %a{kikyo:local span u64}
@@ -501,9 +429,6 @@ module Optcarrot
       @active: bool
       @amp: u64
       @step: u32
-      def wave: () -> u64
-      def restore: (Host::value_t device) -> void
-      def save: () -> void
       %a{kikyo:replace}
       %a{kikyo:local left u64}
       %a{kikyo:local span u64}
@@ -521,8 +446,6 @@ module Optcarrot
       @volume: u64
       @bits: u32
       @tap: u32
-      def restore: (Host::value_t device) -> void
-      def save: () -> void
       %a{kikyo:replace}
       %a{kikyo:local left u64}
       %a{kikyo:local span u64}
@@ -534,8 +457,6 @@ module Optcarrot
       @device: Host::value_t
       @cur_sample: i64
       @lin_sample: i64
-      def restore: (Host::value_t device) -> void
-      def save: () -> void
       def sample: () -> u32
     end
 
@@ -548,8 +469,6 @@ module Optcarrot
       @acc: i64
       @prev: i64
       @feedback: i32
-      def restore: () -> void
-      def save: () -> void
       @device: Host::value_t
       VOL: u64
       P_F: u64
