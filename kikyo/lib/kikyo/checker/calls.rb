@@ -81,7 +81,7 @@ module Kikyo
       def constant_receiver?(receiver)
         return false unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
 
-        !@program.lookup(constant_name(receiver), @ns, :constants)
+        !@program.lookup(constant_name(receiver), @method.owner, :constants)
       end
 
       def receiver_call(receiver, name, args, node)
@@ -129,7 +129,10 @@ module Kikyo
 
           raise error(node, "a method of an integer out of the subset: #{name}")
         when Types::Str then string_call(name, node)
-        when Types::Union then variant_field(receiver, name, args, node)
+        when Types::Union
+          return dispatch_call(receiver, name, args, node) if receiver.type.variants.first.is_a?(Types::Instance)
+
+          variant_field(receiver, name, args, node)
         when @program.project.bindings.error
           raise error(node, "a method of #{@program.project.bindings.error&.name} out of the subset: #{name}") unless name == :code && args.empty?
 
@@ -187,6 +190,29 @@ module Kikyo
         IR::Not.new(condition(node.receiver), node)
       end
 
+      def super_call(node)
+        raise error(node, 'super with a block is outside the subset') if node.block
+
+        parent = @method.owner.superclass
+        target = parent&.methods&.[](@method.name)
+        raise error(node, "no translated super method for #{@method}") unless @method.instance? && target.is_a?(Program::MethodDecl) && target.instance?
+
+        callee = @super_methods[[@ns, target]] ||= begin
+          copy = target.specialize(@ns, ancestor: true)
+          @pending_methods << copy
+          copy
+        end
+        args =
+          if node.is_a?(Prism::ForwardingSuperNode)
+            raise error(node, "super forwards #{@params.size} arguments to #{target}") unless @params.size == target.params.size
+
+            @params.zip(target.params).map { |local, (_, type)| coerce(local_read(local, node), type, node) }
+          else
+            call_args(target, node.arguments&.arguments || [], node)
+          end
+        IR::Call.new(callee, nil, args, node)
+      end
+
       def self_call(node, args, expected)
         case node.name
         when :raise, :loop then raise error(node, "#{node.name} is a statement")
@@ -225,13 +251,13 @@ module Kikyo
 
           return IR::NewMap.new(expected, node)
         end
-        if node.name == :new && (record = @program.lookup(names, @ns, :records)).is_a?(Types::Record)
+        if node.name == :new && (record = @program.lookup(names, @method.owner, :records)).is_a?(Types::Record)
           raise error(node, "#{record} takes #{record.fields.size} values") unless args.size == record.fields.size
 
           return IR::Compose.new(record, args.zip(record.types).map { |v, t| value(v, t) }, node)
         end
 
-        target = @program.lookup_namespace(names, @ns) or raise error(node, "unknown module #{names.join('::')}")
+        target = @program.lookup_namespace(names, @method.owner) or raise error(node, "unknown module #{names.join('::')}")
         raise error(node, "#{target.name} is Ruby only (@kikyo skip)") if target.skipped
         return new_instance(target, args, node) if node.name == :new && target.class?
 

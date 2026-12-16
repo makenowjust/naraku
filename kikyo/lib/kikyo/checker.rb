@@ -13,6 +13,7 @@ require_relative 'checker/c_api_checks'
 require_relative 'checker/c_functions'
 require_relative 'checker/call_graph'
 require_relative 'checker/calls'
+require_relative 'checker/dispatch'
 require_relative 'checker/exception_classes'
 require_relative 'checker/expressions'
 require_relative 'checker/library_blocks'
@@ -35,6 +36,7 @@ module Kikyo
     include CApiChecks
     include CFunctions
     include Calls
+    include Dispatch
     include ExceptionClasses
     include Expressions
     include LibraryBlocks
@@ -52,7 +54,12 @@ module Kikyo
     end
 
     def check_all
-      functions = @program.methods.flat_map { check(it) }
+      @dispatchers = {}
+      @super_methods = {}
+      @pending_methods = @program.methods
+      functions = []
+      @pending_methods.each { functions.concat(check(it)) }
+      functions.concat(@dispatchers.values)
       CallGraph.mark(functions)
       no_arena_methods(functions)
       functions.each do |function|

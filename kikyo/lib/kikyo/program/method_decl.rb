@@ -19,9 +19,10 @@ module Kikyo
       # assign, which it takes as a pointer.
       attr_accessor :pointer_params
 
-      def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
+      def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:, owner: namespace)
         @name = name
         @namespace = namespace
+        @owner = owner
         @kind = kind
         @params = params
         @return_type = return_type
@@ -42,10 +43,25 @@ module Kikyo
         @pointer_params = params.map { false }
       end
 
+      # Lexical owner stays the same when the receiver is specialized.
+      attr_reader :owner
+      attr_writer :generated_name
+
+      def specialize(receiver, ancestor: false)
+        copy = MethodDecl.new(name:, namespace: receiver, kind:, params:, return_type:, node:, file:, doc:, private:, owner:)
+        copy.generated_name = "#{receiver.c_prefix}_super_#{c_name}" if ancestor
+        copy.source_path = source_path
+        copy.no_arena = no_arena
+        copy.arena_boundary = arena_boundary
+        copy
+      end
+
       def instance? = kind == :instance
       def initializer? = instance? && name == :initialize
 
       def c_name
+        return @generated_name if @generated_name
+
         base =
           if initializer? then 'init'
           elsif name == :[] then 'at'

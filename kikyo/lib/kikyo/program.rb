@@ -6,6 +6,7 @@ require_relative 'types'
 
 require_relative 'program/c_enums'
 require_relative 'program/constants'
+require_relative 'program/inheritance'
 require_relative 'program/method_decl'
 require_relative 'program/method_definitions'
 require_relative 'program/namespace'
@@ -19,6 +20,7 @@ module Kikyo
     include CEnums
     include Constants
     include MethodDefinitions
+    include Inheritance
     include Signatures
     include TypeResolution
 
@@ -72,6 +74,7 @@ module Kikyo
       @c_modules.each { it.mapping = @c_api }
       @c_api.c_enum = method(:c_enum_of)
       resolve_pending
+      inherit_members
     end
 
     def each_namespace(&) = @namespaces.each_value(&)
@@ -145,7 +148,7 @@ module Kikyo
 
       ns = namespace([*(parent == @top ? [] : parent.names), name], parent == @top ? nil : parent)
       kind = node.is_a?(Prism::ModuleNode) ? :module : :class
-      kind = :exception if kind == :class && node.superclass && ns.names.size > @project.root.size && !directives.key?('flatten')
+      kind = superclass_kind(file, ns, node) if kind == :class && node.superclass && ns.names.size > @project.root.size && !directives.key?('flatten')
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
@@ -182,10 +185,7 @@ module Kikyo
     def read_exception(file, ns, node, doc)
       names = node.superclass.slice.split('::')
       superclass = lookup_namespace(names, ns.parent || @top) unless names == %w[StandardError]
-      unless names == %w[StandardError] || superclass&.exception?
-        raise Error.at(file.path, node, 'a translated class has no superclass, but an exception class, of StandardError ' \
-                                        'or of an exception class before it')
-      end
+      raise Error.at(file.path, node, "unknown superclass #{node.superclass.slice}") unless names == %w[StandardError] || superclass&.exception?
       raise Error.at(file.path, node, "the exception class #{ns.name} has no body") if node.body
       raise Error.at(file.path, node, "the exception class #{ns.name} is defined twice") if @exceptions.include?(ns)
 

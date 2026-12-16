@@ -74,7 +74,7 @@ module Kikyo
         end
 
         if annotated
-          type = @program.resolve_type(annotated, @ns, type_file, line)
+          type = @program.resolve_type(annotated, @method.owner, type_file, line)
           rhs = assigned ? coerce(assigned, type, node.value) : value(node.value, type)
         else
           rhs = assigned || expression(node.value)

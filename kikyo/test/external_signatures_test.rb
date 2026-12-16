@@ -100,6 +100,68 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/division by zero/, error.message)
   end
 
+  def test_inherited_method_and_nested_super
+    rb = <<~RUBY
+      class Root
+        N = 7
+        def first = @value + N
+      end
+      class Middle < Root
+        N = 12
+        def first = super + 1
+      end
+      class Leaf < Middle
+        def first = super + 2
+      end
+    RUBY
+    sig = <<~RBS
+      class Root
+        N: u32
+        @value: u32
+        def first: () -> u32
+      end
+      class Middle < Root
+        N: u32
+        def first: () -> u32
+      end
+      class Leaf < Middle
+        def first: () -> u32
+      end
+    RBS
+    c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 't_leaf_super_t_middle_first(self)'
+    assert_includes c, 't_leaf_super_t_root_first(self)'
+    refute_includes c, 'T_MIDDLE_N'
+    refute_includes c, 'switch ('
+  end
+
+  def test_incompatible_dispatch_targets
+    rb = <<~RUBY
+      class Base
+        def get = 1
+      end
+      class Child < Base
+        def get = true
+      end
+      module Use
+        def self.read(x) = x.get
+      end
+    RUBY
+    sig = <<~RBS
+      class Base
+        def get: () -> u32
+      end
+      class Child < Base
+        def get: () -> bool
+      end
+      module Use
+        def self.read: (Base) -> u32
+      end
+    RBS
+    error = assert_raises(Kikyo::Error) { compile(rb, sig) }
+    assert_includes error.message, 'incompatible signatures for Base#get'
+  end
+
   def test_flatten_subclass
     rb = 'class Child < Parent; def read = @value; end'
     sig = "%a{kikyo:flatten}\nclass Child\n@value: u32\ndef read: () -> u32\nend"

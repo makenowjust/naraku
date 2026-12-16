@@ -163,6 +163,95 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_inheritance_and_closed_dispatch
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      class Base
+        # @rbs @value: u32
+
+        #: (u32 value) -> void
+        def initialize(value)
+          @value = value
+        end
+
+        #: (u32 n) -> u32
+        def add(n) = n + offset
+
+        #: () -> u32
+        def offset = @value
+
+        #: (u32 n) -> void
+        def put(n)
+          @value = n
+        end
+      end
+
+      class Child < Base
+        #: (u32 n) -> u32
+        def add(n) = super + 2
+
+        #: () -> u32
+        def offset = super() + 1
+
+        #: (u32 n) -> void
+        def put(n)
+          super(n + 3)
+        end
+      end
+
+      module Client
+        #: (Child x) -> u32
+        def self.direct(x) = x.add(4)
+
+        #: (Base x) -> u32
+        def self.dynamic(x) = x.add(4)
+
+        #: (Base x) -> u32
+        def self.twice(x) = x.add(1) + x.add(2)
+
+        #: (Base x) -> void
+        def self.write(x)
+          x.put(8)
+        end
+
+        #: (Child x) -> u32
+        def self.pass(x) = dynamic(x)
+
+        #: (Base x) -> u32
+        def self.narrow(x)
+          return x.add(2) if x.is_a?(Child)
+          0
+        end
+      end
+    RUBY
+    c = translation.source('demo.rb', header: 'demo.h')
+    assert_includes c, 'return demo_child_add(x, 4);'
+    assert_includes c, 'return demo_base_dispatch_add(x, 4);'
+    assert_includes c, 'demo_child_add(x.as.child, 2)'
+    assert_equal 1, c.scan('uint32_t demo_base_dispatch_add(').size
+    assert_equal 2, c.scan('switch (receiver.tag)').size
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_base_t base;
+        demo_child_t child;
+        demo_base_init(&base, 10);
+        demo_child_init(&child, 10);
+        demo_base_ref_t a = {.tag = DEMO_BASE_REF_BASE, .as.base = &base};
+        demo_base_ref_t b = {.tag = DEMO_BASE_REF_CHILD, .as.child = &child};
+        assert(demo_client_direct(&child) == 17);
+        assert(demo_client_dynamic(a) == 14);
+        assert(demo_client_dynamic(b) == 17);
+        assert(demo_client_pass(&child) == 17);
+        assert(demo_client_narrow(a) == 0);
+        assert(demo_client_narrow(b) == 15);
+        demo_client_write(a);
+        demo_client_write(b);
+        assert(base.value == 8 && child.value == 11);
+        assert(demo_client_twice(b) == 31);
+        return 0;
+      C
+    end
+  end
+
   def test_standard_runtime
     translation = compile(Kikyo::Project.new(prefix: 'demo', root: 'Demo'))
     Dir.mktmpdir do |dir|

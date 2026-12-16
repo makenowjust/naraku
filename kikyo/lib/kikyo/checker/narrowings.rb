@@ -120,6 +120,13 @@ module Kikyo
 
       def class_of(node, union)
         names = constant_name(node) or raise error(node, "a class of #{union} is a constant")
+        if union.variants.first.is_a?(Types::Instance)
+          klass = @program.lookup_namespace(names, @method.owner)
+          matches = union.variants.select { it.klass.subclass_of?(klass) }
+          return matches.first if matches.one?
+
+          raise error(node, "expected a single concrete class of #{union}: #{names.join('::')}")
+        end
         record = @program.lookup(names, @ns, :records)
         found = record && union.variants.find { it.name == record.name }
         raise error(node, "#{names.join('::')} is not a class of #{union}") unless found

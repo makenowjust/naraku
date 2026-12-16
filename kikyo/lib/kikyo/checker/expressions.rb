@@ -57,6 +57,7 @@ module Kikyo
 
       def expression(node, expected = nil)
         case node
+        when Prism::SuperNode, Prism::ForwardingSuperNode then super_call(node)
         when Prism::IntegerNode
           return bits_literal(node, expected) if expected.is_a?(Types::Bits)
 
@@ -145,7 +146,7 @@ module Kikyo
         names = constant_name(node)
         const =
           begin
-            @program.lookup(names, @ns, :constants)
+            @program.lookup(names, @method.owner, :constants)
           rescue CApi::Unsupported => e
             raise error(node, e.message)
           end

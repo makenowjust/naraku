@@ -48,6 +48,7 @@ module Kikyo
 
           [node.is_a?(Prism::BreakNode) ? IR::Break.new(node) : IR::Next.new(node)]
         when Prism::ReturnNode then [return_statement(node)]
+        when Prism::SuperNode, Prism::ForwardingSuperNode then [IR::Perform.new(super_call(node), node)]
         when Prism::CallNode then call_statement(node)
         when Prism::ParenthesesNode then body(node.body)
         else raise error(node, "a statement out of the subset: #{node.type}")

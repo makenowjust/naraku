@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+module Kikyo
+  class Program
+    module Inheritance
+      private
+
+      def superclass_kind(file, ns, node)
+        name = node.superclass.slice
+        return :exception if name == 'StandardError'
+
+        parent = lookup_namespace(name.split('::'), ns.parent || @top)
+        return :exception if parent.is_a?(Namespace) && parent.exception?
+        raise Error.at(file.path, node, "unknown superclass #{name}") unless parent.is_a?(Namespace) && parent.class? && !parent.skipped
+        raise Error.at(file.path, node, "cyclic inheritance of #{ns.name}") if parent.subclass_of?(ns)
+        raise Error.at(file.path, node, "conflicting superclass of #{ns.name}") if ns.superclass && ns.superclass != parent
+
+        ns.file ||= file
+        ns.superclass = parent
+        :class
+      end
+
+      def inherit_members
+        done = {}
+        visit = lambda do |ns|
+          next if done[ns] || !ns.class? || !ns.superclass
+
+          visit.call(ns.superclass)
+          done[ns] = true
+          ns.superclass.fields.each do |name, field|
+            other = ns.fields[name]
+            raise Error.new(ns.file.path, other.line, "incompatible inherited field #{ns.name}#@#{name}") if other && other.type != field.type
+
+            ns.fields[name] ||= field
+          end
+          ns.superclass.methods.each do |name, method|
+            next unless method.is_a?(MethodDecl) && method.instance?
+
+            ns.methods[name] ||= method.specialize(ns)
+          end
+        end
+        each_namespace(&visit)
+      end
+    end
+  end
+end

@@ -19,7 +19,7 @@ module Kikyo
         @doc = []
       end
 
-      # Nil for `StandardError`.
+      # Nil for a root class or a direct subclass of `StandardError`.
       attr_accessor :superclass
 
       def name = names.join('::')

@@ -56,9 +56,24 @@ module Kikyo
           klass = lookup_namespace(names, ns)
           raise Error.new(file.path, line, "#{type} is Ruby only (@kikyo skip)") if klass.is_a?(Namespace) && klass.skipped
 
-          lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class?) or
+          lookup(type.name, ns, :records) || (instance_type(klass, file, line) if klass&.class?) or
             raise Error.new(file.path, line, "unknown type: #{type}")
         else raise Error.new(file.path, line, "unknown type: #{type}")
+        end
+      end
+
+      # An RBS parameter of a superclass admits any translated subclass.
+      # A constructor expression still has its exact instance type.
+      def instance_type(klass, file, line)
+        @instance_types ||= {}
+        @instance_types[klass] ||= begin
+          subclasses = @namespaces.values.select { it.class? && !it.skipped && it.superclass&.subclass_of?(klass) }
+          if subclasses.empty?
+            Types::Instance.new(klass)
+          else
+            variants = [klass, *subclasses].map { Types::Instance.new(it) }
+            tagged_union(variants, file, line, klass.name, "#{klass.c_prefix}_ref", [])
+          end
         end
       end
 
@@ -119,6 +134,10 @@ module Kikyo
 
           record
         end
+        tagged_union(variants, file, line, name, c_base, doc)
+      end
+
+      def tagged_union(variants, file, line, name, c_base, doc)
         symbols = variants.map { Names.snake(it.short_name).to_sym }
         raise Error.new(file.path, line, "the classes of the union #{name} have the same names") unless symbols.uniq.size == symbols.size
         raise Error.new(file.path, line, "a class of the union #{name} is named None (the tag of nil)") if symbols.include?(:none)

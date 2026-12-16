@@ -995,9 +995,9 @@ class KikyoTest < Minitest::Test
       assert_includes error.message, message, body
     end
     {
-      "class Odd < ArgumentError; end\n" => 'of StandardError or of an exception class before it',
+      "class Odd < ArgumentError; end\n" => 'unknown superclass ArgumentError',
       "class Late < Later; end\nclass Later < StandardError; end\n" =>
-        'of StandardError or of an exception class before it',
+        'unknown superclass Later',
       "class Full < StandardError\n  X = 1\nend\n" => 'the exception class Naraku::Compiler::Sample::Full has no body',
     }.each do |declarations, message|
       error = assert_raises(Kikyo::Error, declarations) { translate("#: () -> u32\ndef f = 0\n", declarations:) }

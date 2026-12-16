@@ -61,10 +61,14 @@ module Kikyo
         with_instances, others = declared.partition { instance_in?(it) }
         others.each { type(out, it) }
         classes = ordered_classes
+        refs, with_instances = with_instances.partition { it.is_a?(Types::Union) && it.variants.all?(Types::Instance) }
         arrays, with_instances = with_instances.partition { it.is_a?(Types::Array) && it.elem.is_a?(Types::Instance) }
         forward = forward_declarations(classes) | arrays.map { it.elem.klass }
+        forward |= refs.flat_map { it.variants.map(&:klass) }
         forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
+        refs.each { type(out, it) }
         arrays.each { type(out, it) }
+        (forward - classes).each { |ns| struct(out, ns.c_struct, [[:unused, Types::INTS.fetch(:u8), []]], tagged: true) }
         classes.each do |ns|
           ns.fields.each_value do |field|
             next unless with_instances.include?(Types.storage(field.type))
@@ -158,10 +162,10 @@ module Kikyo
         out.line('typedef struct {')
         out.indented do
           out.line("#{type.tag.c} tag;")
-          variants = type.variants.reject { it.fields.empty? }
+          variants = type.variants.reject { it.is_a?(Types::Record) && it.fields.empty? }
           unless variants.empty?
             out.line('union {')
-            out.indented { variants.each { out.line("#{it.c} #{type.member_of(it)};") } }
+            out.indented { variants.each { out.line("#{c_value(it)} #{type.member_of(it)};") } }
             out.line('} as;')
           end
         end

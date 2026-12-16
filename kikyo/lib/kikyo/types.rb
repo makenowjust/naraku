@@ -177,6 +177,8 @@ module Kikyo
 
     Instance = Data.define(:klass) do
       def to_s = klass.name
+      def name = klass.name
+      def short_name = klass.names.last
     end
 
     POINTERS = [Array, Str, Map, Set, Instance].freeze
