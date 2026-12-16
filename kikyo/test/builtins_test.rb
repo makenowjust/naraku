@@ -197,6 +197,40 @@ class BuiltinsTest < Minitest::Test
     assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
 
+  def test_nested_index_cache
+    translation = compile(<<~RUBY)
+      #: () -> Array[Array[u32]?]
+      def self.unreachable
+        raise "unexpected initialization"
+      end
+
+      #: () -> Array[Array[Array[u32]?]?]
+      def self.groups
+        groups = {} #: Hash[u32, Array[Array[Array[u32]?]?]]
+        (0..15).each do |i|
+          (((groups[1] ||= [])[i & 3] ||= [nil, nil])[0] ||= []) << i
+        end
+        rows = groups[1] ||= []
+        rows[8] ||= [[42], nil]
+        rows[8] ||= unreachable
+        rows
+      end
+    RUBY
+    run_c(translation, <<~C)
+      demo_context_t ctx = {0};
+      demo_arena_t *arena = &ctx.arenas[0];
+      demo_u32_array_optional_array_optional_array_t *rows = demo_groups(&ctx, arena);
+      assert(rows->len == 9 && !rows->items[4] && !rows->items[7]);
+      assert(rows->items[8]->items[0]->items[0] == 42);
+      for (size_t i = 0; i < 4; i++) {
+        assert(rows->items[i]->len == 2 && !rows->items[i]->items[1]);
+        assert(rows->items[i]->items[0]->len == 4);
+        for (size_t j = 0; j < 4; j++) assert(rows->items[i]->items[0]->items[j] == i + 4 * j);
+      }
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_integer_sequences
     translation = compile(<<~RUBY)
       #: () -> u32

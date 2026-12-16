@@ -890,6 +890,11 @@ endpoints and `i64` otherwise.
 0x2000.step(0x3fff, 8) { |address| register(address) }
 ```
 
+For an array of optional references such as `Array[Array[u32]?]`,
+`rows[i] ||= []` evaluates the initializer only for a missing or nil
+element. It fills any gap with nil and returns the stored reference.
+This can be nested, as in `((groups[key] ||= [])[i] ||= []) << value`.
+
 An instance field can hold an array of translated instances. A statement
 such as `clock.limit = time` calls an explicitly defined public writer when
 one is present. In `result = array[index] = value`, the receiver, index and

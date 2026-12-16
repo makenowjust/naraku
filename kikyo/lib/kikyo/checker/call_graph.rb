@@ -22,7 +22,7 @@ module Kikyo
           IR.walk(function.body) do |ir|
             case ir
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
-                 IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
+                 IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
                  IR::ArenaBoundary, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
               method.fallible = true
             # A view that a method of `@kikyo no_arena` keeps is an error where it is written.

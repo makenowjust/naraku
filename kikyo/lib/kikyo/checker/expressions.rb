@@ -142,11 +142,18 @@ module Kikyo
         raise error(node, '&. is out of the subset') if node.safe_navigation?
 
         map = expression(node.receiver)
-        raise error(node, "||= of an index is of a Hash, not #{map.type}") unless map.type.is_a?(Types::Map)
-        raise error(node, "||= of a Hash of #{map.type.value} (false is a value)") if map.type.value == Types::BOOL
-
         args = node.arguments&.arguments || []
         raise error(node, 'an index of the subset is one value') unless args.size == 1
+
+        if map.type.is_a?(Types::Array)
+          mutable(map, :[]=, node)
+          elem = map.type.elem
+          raise error(node, 'array ||= needs optional reference elements') unless elem.is_a?(Types::Optional) && elem.pointer?
+
+          return IR::ArrayCache.new(map, value(args.first, Types::USIZE), value(node.value, elem.inner), node)
+        end
+        raise error(node, "||= of an index is of a Hash, not #{map.type}") unless map.type.is_a?(Types::Map)
+        raise error(node, "||= of a Hash of #{map.type.value} (false is a value)") if map.type.value == Types::BOOL
 
         IR::MapCache.new(map, value(args[0], map.type.key), value(node.value, map.type.value), node)
       end

@@ -116,7 +116,7 @@ module Kikyo
           args.concat(call_args(ir.callee, ir.args))
           Call.new(ir.callee.c_name, args)
         when *Calls::DIRECT_ALLOCATIONS, *NEW_ARRAYS, IR::CaseValue, IR::Quantified, IR::SortedCopy, IR::ArrayLiteral,
-             IR::MapCache, IR::NewInstance
+             IR::ArrayCache, IR::MapCache, IR::NewInstance
           hoist(ir)
         when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
         when IR::With then with(ir)

@@ -62,6 +62,9 @@ module Kikyo
       # `lvalue` (an element of an array may move).
       def into(lvalue, ir, declare: nil, direct: true)
         case ir
+        when IR::ArrayCache
+          @out.line("#{c_value(declare)} #{lvalue};") if declare
+          return array_cache_into(lvalue, ir)
         when IR::MapCache, IR::ArrayLiteral
           if declare || direct
             @out.line("#{c_value(declare)} #{lvalue} = #{c_zero(declare)};") if declare

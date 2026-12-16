@@ -9,6 +9,26 @@ module Kikyo
 
       private
 
+      # Save both operands before evaluating the initializer. It can
+      # mutate the receiver, including moving the backing storage.
+      def array_cache_into(lvalue, ir)
+        array = save_value('array', ir.array.type, value(ir.array))
+        index = save_value('index', Types::USIZE, value(ir.index))
+        slot = "#{array}->items[#{index}]"
+        @out.line("if (#{index} >= #{array}->len || !#{slot}) {")
+        @out.indented do
+          item = save_value('item', ir.type, value(ir.value))
+          @out.line("while (#{index} >= #{array}->len) {")
+          @out.indented do
+            call_statement(Call.new(array_fn(ir.array.type, :push), [text(ctx), arena_for(ir), text(array), text('NULL')]))
+          end
+          @out.line('}')
+          @out.line("#{slot} = #{item};")
+        end
+        @out.line('}')
+        @out.line("#{lvalue} = #{slot};") if lvalue
+      end
+
       def cache_into(lvalue, ir)
         map = stable(value(ir.map), ir.map.type, 'map')
         key = stable(value(ir.key), ir.key.type, 'key')

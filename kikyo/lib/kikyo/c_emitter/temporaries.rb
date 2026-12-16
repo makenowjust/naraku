@@ -45,7 +45,7 @@ module Kikyo
         when IR::NewInstance then Names.snake(ir.type.klass.names.last)
         when IR::Slice then 'part'
         when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
-        when IR::MapCache then 'cached'
+        when IR::ArrayCache, IR::MapCache then 'cached'
         when IR::DupArray then 'copy'
         when IR::SortedCopy then 'sorted'
         when IR::Uniq then 'unique'

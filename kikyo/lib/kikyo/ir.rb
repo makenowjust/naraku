@@ -139,6 +139,9 @@ module Kikyo
     NewMap = Data.define(:type, :node)
     MapHas = Builtin.define(:map, :key)
     # `map[key] ||= value`.
+    ArrayCache = Data.define(:array, :index, :value, :node) do
+      def type = array.type.elem.inner
+    end
     MapCache = Data.define(:map, :key, :value, :node) do
       def type = map.type.value
     end

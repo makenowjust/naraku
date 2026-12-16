@@ -153,7 +153,7 @@ module Kikyo
       when IR::Call then ir.callee.fallible
       when IR::CCall then ir.fallible?
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
+           IR::ArrayLiteral, IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
            IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
         true
       else false

@@ -148,6 +148,13 @@ module Kikyo
           nodes = allocate(ir)
           call(ir, ir.init, nodes, ir.args) if ir.init
           nodes
+        when IR::ArrayCache
+          nodes = value(ir.array)
+          value(ir.index)
+          place(ir, nodes)
+          store(nodes, :items, value(ir.value))
+          write(ir, nodes)
+          part(nodes, :items)
         when IR::MapCache then part(put(ir, ir.map, ir.key, ir.value), :values)
         when IR::Rotate
           nodes = value(ir.array)

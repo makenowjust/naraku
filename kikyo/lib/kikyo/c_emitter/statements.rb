@@ -31,6 +31,7 @@ module Kikyo
           set = value(ir.set)
           call_statement(Call.new(array_fn(ir.set.type, :add), [text(ctx), arena_for(ir), set, value(ir.item)]))
         when IR::SetMerge then merge_into_set(ir)
+        when IR::ArrayCache then array_cache_into(nil, ir)
         when IR::MapCache then cache_into(nil, ir)
         when IR::Perform then perform(ir.call)
         when IR::SortInPlace

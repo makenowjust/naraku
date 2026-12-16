@@ -149,7 +149,7 @@ module Kikyo
             when IR::Call then inner.callee.fallible || inner.callee.throws
             when IR::CCall then inner.fallible?
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
-                 IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
+                 IR::ArrayCache, IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
               true
             else false
             end
