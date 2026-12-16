@@ -19,6 +19,7 @@ Dir.chdir(build) do
   host = Host.new
   host.nes
   host.apu
+  host.ppu
   File.write('cpu_support.rb', CPUSupport.generate(host))
   loops = DeviceLoops.new(host, signatures)
   File.write('devices.rb', loops.generate)
@@ -28,7 +29,7 @@ Dir.chdir(build) do
                                signatures:,
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
   upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
-  paths = [File.join(__dir__, 'lib/helpers.rb'), 'cpu_support.rb', 'ppu_support.rb',
+  paths = [File.join(__dir__, 'lib/helpers.rb'), File.join(__dir__, 'lib/ports.rb'), 'cpu_support.rb', 'ppu_support.rb',
            *%w[nes cpu ppu apu pad].map { File.join(upstream, "#{it}.rb") }, File.join(__dir__, 'lib/channels.rb')]
   translation = project.compile(paths)
   translation.verify!

@@ -79,6 +79,7 @@ static VALUE cpu_run(VALUE self) {
   oc_apu_t apu = load_apu(unbox(host_apu(cpu.device)));
   apu.cpu = &cpu;
   cpu.apu = &apu;
+  cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};
   cpu.pad = &(oc_pad_t){0};
   cpu.pads = box(rb_ivar_get(self, rb_intern("kikyo_pads")));
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
@@ -100,7 +101,7 @@ static VALUE cpu_run(VALUE self) {
   return Qnil;
 }
 
-static VALUE ppu_run(VALUE self) {
+VALUE ppu_run(VALUE self) {
   // A PPU run ends at a CPU-visible event or the next vertical blank.
   // The palette is stable for this interval. Keep only indices in the loop.
   host_value_t device = box(self);

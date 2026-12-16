@@ -67,6 +67,15 @@ class Host
     define(:log_frame, [:value], :void, 'rb_funcall(unbox(host_conf(x0)), rb_intern("info"), 1, rb_sprintf("frame %llu", (unsigned long long)host_frame(x0)))')
   end
 
+  def ppu
+    %i[io_latch io_buffer vram_addr_inc coloring emphasis bg_pattern_base_15].each { field(it, :u32) }
+    %i[scroll_toggle chr_mem_writable].each { field(it, :bool) }
+    field(:palette_ram)
+    field(:colors, ivar: :palette)
+    define(:draw, [:value], :void, 'ppu_run(unbox(x0))')
+    define(:put, %i[value u32 value], :void, 'rb_ary_store(unbox(x0), x1, unbox(x2))')
+  end
+
   def apu
     %i[buffer mixer].each { field(it) }
     %i[rate_counter frame_counter dmc_clock frame_irq_clock].each { field(it, :i64) }

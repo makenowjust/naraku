@@ -32,7 +32,7 @@ module Optcarrot
   end
 
   class CPU
-    def set_frame_clock(clk)
+    def schedule_frame(clk)
       @clk_frame = clk
       @clk_target = clk if clk < @clk_target
     end

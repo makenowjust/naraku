@@ -15,7 +15,9 @@ module Optcarrot
       return @ram[addr & 0x7ff] if addr < 0x2000
       return @prg[addr & 0x7fff] if @nrom && addr >= 0x8000 && addr <= 0xffff
 
-      if @nrom && (addr == 0x4016 || addr == 0x4017)
+      return @screen.read_port(addr) if @nrom && addr < 0x4000
+
+      if @nrom && (addr & 0xfffffffe) == 0x4016
         update
         return @pad.read(Host.at(@pads, addr - 0x4016)) | 0x40
       end
@@ -32,6 +34,8 @@ module Optcarrot
     def store(addr, value)
       if addr < 0x2000
         @ram[addr & 0x7ff] = value
+      elsif @nrom && addr < 0x4000
+        @screen.write_port(addr & 7, value)
       elsif @nrom && addr == 0x4016
         @pad.write(Host.at(@pads, 0), value)
         @pad.write(Host.at(@pads, 1), value)

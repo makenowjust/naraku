@@ -3,6 +3,8 @@
 #include <ruby.h>
 #include "host.h"
 
+VALUE ppu_run(VALUE self);
+
 // Handles are borrowed for the duration of a call. Ruby owns the device graph.
 _Static_assert(sizeof(VALUE) == sizeof(size_t), "host_value_t must hold a Ruby VALUE");
 static inline host_value_t box(VALUE value) {

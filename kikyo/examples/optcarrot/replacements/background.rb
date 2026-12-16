@@ -3,6 +3,10 @@
 # Adapted from Optcarrot::PPU (see ../LICENSE.md).
 module Optcarrot
   class PPU
+    def update_scroll_address_line
+      @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
+    end
+
     def update_address_line
       return unless @a12_monitor
 

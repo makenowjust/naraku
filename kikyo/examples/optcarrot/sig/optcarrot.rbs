@@ -44,6 +44,7 @@ module Optcarrot
   end
 
   class CPU
+    @screen: PPU
     @pad: Pad
     @pads: Host::value_t
     def update: () -> u32
@@ -192,7 +193,7 @@ module Optcarrot
     def flags_unpack: (u32 f) -> void
     def do_nmi: (u32 clk) -> void
     def next_interrupt_clock: (u32 clk) -> u32
-    def set_frame_clock: (u32 clk) -> void
+    def schedule_frame: (u32 clk) -> void
     def do_isr: (u32 vector) -> void
     def fetch_irq_isr_vector: () -> u32
     %a{kikyo:local data u32}
@@ -259,6 +260,31 @@ module Optcarrot
   class PPU
     @device: Host::value_t
     @cpu: CPU
+    RP2C02_CC: u32
+    RP2C02_HACTIVE: u32
+    RP2C02_HBLANK: u32
+    RP2C02_HSYNC: u32
+    RP2C02_VINT: u32
+    RP2C02_HVINT: u32
+    SCANLINE_VBLANK: u32
+    @vram_addr_inc: u32
+    def active?: () -> bool
+    def update_vram_addr: () -> void
+    %a{kikyo:replace}
+    def update_scroll_address_line: () -> void
+    %a{kikyo:local elapsed u32}
+    def synchronize: (u32 setup) -> void
+    def read_port: (u32 addr) -> u32
+    def write_port: (u32 port, u32 data) -> void
+    %a{kikyo:local i u32}
+    def write_mask: (u32 data) -> void
+    def set_color: (u32 index, u32 data) -> void
+    def write_control: (u32 data) -> void
+    def vram_address: () -> u32
+    def write_vram: (u32 data) -> void
+    %a{kikyo:local i u32}
+    %a{kikyo:local fine u32}
+    def write_scroll: (u32 port, u32 data) -> void
     @hclk_target: u32
     @vblank: bool
     @vblanking: bool
