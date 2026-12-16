@@ -11,6 +11,24 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:)
   end
 
+  def test_recursion_requires_project_opt_in
+    sources = {
+      'input.rb' => "class Counter\n def count(n) = n == 0 ? 0 : count(n - 1)\nend",
+      'input.rbs' => "class Counter\n def count: (u32 n) -> u32\nend",
+    }
+    options = { prefix: 't', signatures: ['input.rbs'] }
+    error = assert_raises(Kikyo::Error) { Kikyo::Project.new(**options).compile(['input.rb'], sources:) }
+    assert_includes error.message, 'a recursion'
+    project = Kikyo::Project.new(**options, allow_recursion: true)
+    c = project.compile(['input.rb'], sources:).verify!.source('input.rb', header: 't.h')
+    assert_equal 2, c.scan('t_counter_count(').size
+
+    sources['input.rb'] = sources['input.rb'].sub('class Counter', "class Counter\n def items = [1]")
+    sources['input.rbs'] = sources['input.rbs'].sub('class Counter', "class Counter\n def items: () -> Array[u32]")
+    error = assert_raises(Kikyo::Error) { project.compile(['input.rb'], sources:) }
+    assert_includes error.message, 'recursive programs cannot use arenas'
+  end
+
   def test_defaults_with_explicit_arguments
     rb = <<~RUBY
       class Counter

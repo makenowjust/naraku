@@ -19,8 +19,10 @@ module Core
     File.write('devices.rb', loops.generate)
     File.write('support.rb', loops.frame_support)
     upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
+    # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
+    # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
-                                 signatures:, overlays: ['devices.rb'])
+                                 signatures:, allow_recursion: true, overlays: ['devices.rb'])
     paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]
     translation = project.compile(paths)
     translation.verify!

@@ -10,7 +10,7 @@ module Kikyo
 
       # A `clear` makes a method fallible, as it takes the compiler as an allocation does. A method of
       # `@kikyo no_arena` that only raises or calls such methods takes the compiler without an arena (`throws`).
-      def mark(functions)
+      def mark(functions, allow_recursion:)
         calls = {}
         rescued = {}.compare_by_identity
         # Filled by each `RescueCall` before the walk reaches its call.
@@ -51,7 +51,7 @@ module Kikyo
             end
           end
         end
-        no_recursion(calls)
+        no_recursion(calls) unless allow_recursion
         propagate_arenas(calls)
         propagate(calls, :c_errors) { true }
         propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }

@@ -65,7 +65,16 @@ without executing them. Emit C using the original path. Diagnostics for the body
 refer to the overlay file. Missing and unused replacements are errors.
 
 By default, inline annotations and external declarations can coexist. Supply
-each type once. With `only_signatures: true`, Kikyo visits the namespaces
+each type once.
+
+Kikyo rejects recursive call graphs by default.
+Set `allow_recursion: true` on a project only when the caller can bound
+stack depth or knows a static cycle is unreachable at runtime. This
+disables cycle rejection for the entire project and adds no runtime guard.
+Recursive programs must be free of arena operations and borrowed C
+arrays because escape analysis cannot follow cyclic object graphs.
+
+With `only_signatures: true`, Kikyo visits the namespaces
 selected by RBS and translates only listed methods and constants. Unlisted
 Ruby code stays on the host. A call from translated code still needs a typed
 implementation or binding.

@@ -33,8 +33,17 @@ module Kikyo
     def self.analyze(functions)
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
+      recursive = false
       visit = lambda do |function|
-        next if analyses.key?(function.decl)
+        if analyses.key?(function.decl)
+          if !recursive && analyses[function.decl].nil?
+            check_recursive_program(functions)
+            recursive = true
+          end
+          next
+        end
+
+        analyses[function.decl] = nil
 
         callees(function).each { visit.call(by_decl.fetch(it)) }
         analyses[function.decl] = new(function, analyses)
@@ -44,6 +53,22 @@ module Kikyo
       embedded = EmbeddedFields.new(functions, analyses)
       analyses.each_value { embedded.escape_owners(it) }
       Result.new(analyses, embedded)
+    end
+
+    # Ignoring an unfinished callee is sound only if there are no arena
+    # lifetimes or borrowed C arrays to track, including in callers.
+    def self.check_recursive_program(functions)
+      functions.each do |function|
+        decl = function.decl
+        unsupported = decl.fallible || decl.arena_boundary
+        IR.walk(function.body) do |ir|
+          unsupported ||= ir.is_a?(IR::CArrayField) && ir.view?
+          unsupported ||= ir.is_a?(IR::CCall) && ir.function.outputs.any? { %i[view list].include?(it.kind) }
+        end
+        next unless unsupported
+
+        raise Error.at(decl.file.path, decl.node, "recursive programs cannot use arenas or borrowed C arrays (#{decl})")
+      end
     end
 
     # The key of an instance variable among the parts of a class of objects.

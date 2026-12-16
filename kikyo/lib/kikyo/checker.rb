@@ -64,7 +64,7 @@ module Kikyo
       functions = []
       @pending_methods.each { functions.concat(check(it)) }
       functions.concat(@dispatchers.values)
-      CallGraph.mark(functions)
+      CallGraph.mark(functions, allow_recursion: @project.allow_recursion)
       no_arena_methods(functions)
       functions.each do |function|
         function.decl.pointer_params = function.params.map { pointer_param?(function, it) }

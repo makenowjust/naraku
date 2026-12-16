@@ -9,15 +9,16 @@ module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
     attr_reader :hosts, :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :overlays,
-                :only_signatures
+                :only_signatures, :allow_recursion
 
     def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
-                   hosts: [], signatures: [], overlays: [], only_signatures: false,
+                   hosts: [], signatures: [], overlays: [], only_signatures: false, allow_recursion: false,
                    description: nil, guard: nil, import_headers: true, clang: ENV.fetch('CLANG', 'clang'))
       @hosts = hosts
       @signatures = signatures
       @overlays = overlays
       @only_signatures = only_signatures
+      @allow_recursion = allow_recursion
       @prefix = Names.identifier(prefix)
       @root = root.to_s.split('::').freeze
       @include_dirs = include_dirs.map { File.expand_path(it) }.freeze

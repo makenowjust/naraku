@@ -50,7 +50,6 @@ module Optcarrot
     IRQ_EXT: u32
     def do_irq: (u32 line, u32 clk) -> void
     def clear_irq: (u32 line) -> u32
-    %a{kikyo:replace}
     def dmc_dma: (u32 addr) -> u32
     IRQ_VECTOR: u32
     NMI_VECTOR: u32

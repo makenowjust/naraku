@@ -21,7 +21,6 @@ class DeviceLoops
         end
         class CPU
       #{indent(run(Optcarrot::CPU), 4)}
-      #{indent(dmc_dma, 4)}
         end
         class PPU
       #{indent(run(Optcarrot::PPU, %i[clock_specialization fastpath]), 4)}
@@ -50,14 +49,6 @@ class DeviceLoops
   end
 
   private
-
-  # DMC addresses are always in PRG. A full bus read would introduce a
-  # cycle through the PPU and the APU clock in Kikyo's call graph.
-  def dmc_dma
-    method = Upstream.new(Optcarrot::CPU).original(:dmc_dma)
-    fetch = method.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :fetch }
-    method.slice.sub(fetch.slice, "cartridge_fetch(#{fetch.arguments.slice})")
-  end
 
   # Upstream installs singleton methods on individual devices. Kikyo
   # compiles one instance method for all machines of the same type.

@@ -149,7 +149,12 @@ relative to run-to-run variation. The median peak RSS measured with
 reported by `oc_state_size()` grew from 490,992 to 748,224 bytes.
 The cache lets the build drop the source rewrite for PPUDATA writes.
 
-Four methods use `%a{kikyo:replace}`. The build generates their bodies in
+DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
+dispatch includes devices that can re-enter the APU, so this project
+opts into `allow_recursion`. The DMC starts at or above `0xc000` and
+wraps to `0x8000`, so only PRG handlers are reachable on NROM.
+
+Three methods use `%a{kikyo:replace}`. The build generates their bodies in
 `devices.rb` through [DeviceLoops](tools/device_loops.rb).
 For both `run` methods, the upstream `OptimizedCodeBuilder` supplies the
 entire body. DeviceLoops changes the declaration from `def self.run` to
@@ -160,7 +165,6 @@ The PPU builder uses `clock_specialization` and `fastpath`.
 | --- | --- |
 | `NES#step` | Keep device order up to the input tick, omit the empty NROM mapper callback and leave driver delivery to each entry point. |
 | `CPU#run` | Use the upstream opcode builder to specialize instruction dispatch. |
-| `CPU#dmc_dma` | Read PRG directly. DMC addresses are in the cartridge window. General bus dispatch would create a cycle in Kikyo's static call graph through device reads and DMA. |
 | `PPU#run` | Use the upstream clock builder to generate the renderer without a Ruby Fiber. |
 
 The build also generates the initial state and includes a shared loader.
