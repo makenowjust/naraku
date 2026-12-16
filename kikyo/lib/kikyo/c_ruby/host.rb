@@ -12,6 +12,8 @@ module Kikyo
       Function = Data.define(:signature, :body, :operation)
       VALUE = 'value_t'
 
+      attr_reader :prefix, :receivers
+
       def initialize(path, prefix:, expressions: {}, source: File.read(path))
         @path = path
         @prefix = Names.identifier(prefix)
@@ -19,11 +21,19 @@ module Kikyo
         @types = integers.transform_keys(&:to_s).merge('bool' => 'bool', 'void' => 'void', VALUE => "#{prefix}_value_t")
         @expressions = expressions.transform_keys(&:to_s)
         @functions = {}
+        @receivers = {}
         buffer = RBS::Buffer.new(name: path.to_s, content: source)
         declarations = RBS::Parser.parse_signature(buffer).last
         raise Error.new(path, 1, 'expected a single host module') unless declarations.one? && declarations.first.is_a?(RBS::AST::Declarations::Module)
 
-        declarations.first.members.each { |member| register(member) }
+        aliases, members = declarations.first.members.partition { it.is_a?(RBS::AST::Members::Alias) }
+        members.each { register(it) }
+        aliases.each do |member|
+          @member = member
+          invalid('expected an instance alias') unless member.kind == :instance && member.annotations.empty?
+          bind(member.new_name, @receivers.fetch(member.old_name) { invalid("unknown host method #{member.old_name}") })
+        end
+        @receivers.freeze
         raise Error.new(path, 1, "unused host expressions: #{@expressions.keys.join(', ')}") unless @expressions.empty?
       end
 
@@ -100,15 +110,25 @@ module Kikyo
         end
       end
 
+      def bind(method, function)
+        invalid("duplicate host method #{method}") if @receivers.key?(method)
+
+        @receivers[method] = function
+      end
+
       def field(member)
         invalid('expected an instance attribute backed by an ivar') unless member.kind == :instance && member.ivar_name != false && member.annotations.empty?
         name = member.name.to_s
         t = type(member.type)
         args = %(#{to_ruby(VALUE, 0)}, rb_intern("#{member.ivar_name || "@#{name}"}"))
-        define(name, [VALUE], t, from_ruby(t, "rb_ivar_get(#{args})"), :field) unless member.is_a?(RBS::AST::Members::AttrWriter)
+        unless member.is_a?(RBS::AST::Members::AttrWriter)
+          define(name, [VALUE], t, from_ruby(t, "rb_ivar_get(#{args})"), :field)
+          bind(member.name, name)
+        end
         return if member.is_a?(RBS::AST::Members::AttrReader)
 
         define("set_#{name}", [VALUE, t], 'void', "rb_ivar_set(#{args}, #{to_ruby(t, 1)})", :field)
+        bind(:"#{name}=", "set_#{name}")
       end
 
       def method_binding(member)
@@ -123,18 +143,23 @@ module Kikyo
         result = type(fn.return_type, result: true)
         name = member.name.to_s
         op, target = member.annotations.first.string.split(' ', 2)
+        invalid('expected a host instance or singleton method') unless %i[instance singleton].include?(member.kind)
+        if member.kind == :instance
+          inputs.unshift(VALUE)
+          bind(member.name, name)
+        end
         if op == 'kikyo:call'
           receiver, message = call_target(member, target || name)
-          args = inputs.each_with_index.map { |t, i| to_ruby(t, i + (member.kind == :instance ? 1 : 0)) }
+          args = inputs.each_with_index.map { |t, i| to_ruby(t, i) }
+          args.shift if member.kind == :instance
           params = [receiver, %(rb_intern("#{message}")), args.size, *args]
-          inputs.unshift(VALUE) if member.kind == :instance
           define(name, inputs, result, from_ruby(result, "rb_funcall(#{params.join(', ')})"), :call)
-        elsif member.kind == :singleton && op == 'kikyo:array'
+        elsif op == 'kikyo:array'
           expr = array_operation(target, inputs, result)
           define(name, inputs, result, from_ruby(result, expr), :array)
-        elsif member.kind == :singleton && op == 'kikyo:convert' && !target
+        elsif op == 'kikyo:convert' && !target
           define(name, inputs, result, conversion(inputs, result), :convert)
-        elsif member.kind == :singleton && op == 'kikyo:custom' && !target
+        elsif op == 'kikyo:custom' && !target
           define(name, inputs, result, @expressions.delete(name) || invalid("missing expression for #{name}"), :custom)
         else
           invalid("unsupported host operation #{op}")

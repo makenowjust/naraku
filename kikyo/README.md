@@ -294,7 +294,8 @@ module Bridge
   attr_accessor count(@total): u32
 
   %a{kikyo:array get}
-  def self.at: (value_t, u32) -> value_t
+  def at: (u32) -> value_t
+  alias [] at
 
   %a{kikyo:call}
   def reset: () -> void
@@ -309,6 +310,7 @@ require 'kikyo'
 
 bridge = Kikyo::CRuby::Host.new('bridge.rbs', prefix: 'bridge')
 bridge.write('build') # bridge.h and bridge.c
+project = Kikyo::Project.new(prefix: 'demo', include_dirs: ['build'], hosts: [bridge])
 ```
 
 Pass `build` in the project's `include_dirs`. Keep the host RBS separate
@@ -324,8 +326,15 @@ end
 An instance member takes a `Bridge::value_t` receiver as its first C
 argument. A singleton member takes exactly its declared arguments.
 `Bridge.count(obj)` reads `@total` directly and `Bridge.set_count(obj, n)`
-writes it. `Bridge.reset(obj)` dispatches a Ruby method. A host call can
-raise a Ruby exception and requires the GVL. A `value_t` borrows a Ruby
+writes it. `Bridge.reset(obj)` dispatches a Ruby method. Passing the generator in `hosts:` also binds the instance members to the
+imported `Bridge::value_t`. For example, `obj.count = 1`, `obj.reset` and
+`obj[0]` compile to the same C functions as `Bridge.set_count(obj, 1)`,
+`Bridge.reset(obj)` and `Bridge.at(obj, 0)`. Use an RBS instance alias to
+choose the operation behind an operator. All handles of one host share
+these bindings. The compiler checks the declared argument types and the
+receiver's C type. It does not infer the class of a borrowed Ruby object.
+
+A host call can raise a Ruby exception and requires the GVL. A `value_t` borrows a Ruby
 VALUE and provides no GC root. Keep the owning Ruby objects reachable
 for the full duration of use.
 

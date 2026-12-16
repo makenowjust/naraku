@@ -79,6 +79,9 @@ module Kikyo
           raise error(node, 'an index of the subset is one value') unless args.size == 2
 
           map = expression(node.receiver)
+          host = host_call(map, node)
+          return [IR::Perform.new(host, node)] if host
+
           return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance)
           return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
 
@@ -90,6 +93,9 @@ module Kikyo
 
         if node.attribute_write? && node.receiver
           base = expression(node.receiver)
+          host = host_call(base, node)
+          return [IR::Perform.new(host, node)] if host
+
           if base.type.is_a?(Types::Instance)
             if base.type.klass.methods.key?(node.name)
               call = instance_call(base, node.name, node.arguments.arguments, node)
@@ -153,6 +159,9 @@ module Kikyo
         raise error(node, '&. is out of the subset') if node.safe_navigation?
 
         target = expression(node.receiver)
+        host = host_call(target, node)
+        return IR::Perform.new(host, node) if host
+
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)
 
         raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }

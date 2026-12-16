@@ -62,10 +62,51 @@ class HostTest < Minitest::Test
     end
   end
 
+  def test_receiver_calls
+    bridge = host(<<~RBS)
+      attr_accessor count: i32
+      %a{kikyo:call}
+      def reset: () -> void
+      %a{kikyo:array get}
+      def at: (u32) -> i32
+      %a{kikyo:array set}
+      def put: (u32, i32) -> void
+      alias [] at
+      alias []= put
+    RBS
+    source = <<~RUBY
+      module Demo
+        # @kikyo c_header: bridge.h, c_prefix: bridge
+        module Bridge
+        end
+
+        #: (Bridge::value_t obj) -> i32
+        def self.run(obj)
+          obj.reset
+          obj.count = obj[0]
+          obj[1] = obj.count
+          Bridge.count(obj)
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      bridge.write(dir)
+      project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir], hosts: [bridge])
+      compile = ->(rb) { project.compile(['demo.rb'], sources: { 'demo.rb' => rb }).verify! }
+      c = compile.call(source).source('demo.rb', header: 'demo.h')
+      %w[reset count set_count at put].each { |name| assert_includes c, "bridge_#{name}(" }
+      assert_raises(Kikyo::Error) { compile.call(source.sub('obj.reset', 'obj.reset(1)')) }
+      assert_raises(Kikyo::Error) { compile.call(source.sub('obj[0]', 'obj[true]')) }
+      assert_raises(Kikyo::Error) { compile.call(source.sub('obj.reset', 'obj.unknown')) }
+    end
+  end
+
   def test_rejects_invalid_signatures
     {
       "attr_accessor x: u32\nattr_reader set_x: u32" => /duplicate/,
       'attr_accessor name: String' => /unsupported host type/,
+      'alias [] missing' => /unknown host method/,
+      "attr_reader x: u32\nalias x x" => /duplicate host method/,
       'def implicit: () -> void' => /operation/,
       "%a{kikyo:call}\ndef f: (?u32) -> void" => /fixed positional/,
       "%a{kikyo:call}\ndef self.f: () -> void" => /receiver/,

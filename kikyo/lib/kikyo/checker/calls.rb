@@ -39,6 +39,8 @@ module Kikyo
           else
             expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? Types.thawed(expected) : nil)
           end
+        host = host_call(receiver, node)
+        return host if host
         return negate(receiver, node) if name == :-@
         return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 

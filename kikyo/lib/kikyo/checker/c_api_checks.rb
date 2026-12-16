@@ -12,14 +12,23 @@ module Kikyo
         ns.is_a?(CApi) ? ns : nil
       end
 
-      def c_api_call(api, node, multiple: false)
+      def host_call(receiver, node)
+        return unless receiver.type.is_a?(Types::Record)
+
+        api, bindings = @program.host_methods[receiver.type]
+        name = bindings&.[](node.name)
+        return unless name
+
+        c_api_call(api, node, receiver:, name:)
+      end
+
+      def c_api_call(api, node, multiple: false, receiver: nil, name: node.name.to_s)
         args = node.arguments&.arguments || []
-        name = node.name.to_s
-        called = "#{node.receiver.slice}.#{name}"
+        called = "#{node.receiver.slice}.#{node.name}"
         raise error(node, "#{called} takes no block") if node.block
         raise error(node, "the arguments of #{called} are positional (no keywords, splats or blocks)") if args.any? { c_argument_form?(it) }
 
-        record = api.object_struct(name) if name.end_with?('_t')
+        record = api.object_struct(name) if !receiver && name.end_with?('_t')
         return c_struct_of(record, called, args, node) if record
 
         function =
@@ -30,10 +39,17 @@ module Kikyo
           end
         raise error(node, "unknown function #{called} (#{api.prefix}_#{name} is not a function of the headers)") unless function
 
-        count = function.inputs.size
+        inputs = function.inputs
+        if receiver
+          raise error(node, "invalid host receiver for #{called}") unless inputs.first&.type == receiver.type
+
+          inputs = inputs.drop(1)
+        end
+        count = inputs.size
         raise error(node, "#{called} takes #{count} argument#{'s' unless count == 1}, not #{args.size}") unless args.size == count
 
-        values = args.zip(function.inputs).map { |arg, input| c_argument(arg, input) }
+        values = args.zip(inputs).map { |arg, input| c_argument(arg, input) }
+        values.unshift(receiver) if receiver
         call = IR::CCall.new(function, values, node)
         if call.results.size > 1 && !multiple
           raise error(node, "#{called} gives #{call.results.size} results: they are assigned to locals (a, b = #{called}(...))")

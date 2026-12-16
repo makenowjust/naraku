@@ -82,7 +82,8 @@ module Kikyo
       # integer comparison into its else branch cannot call Ruby or write self.
       def guarded_body(cond, statements)
         previous = @guarded_tests
-        if cond.is_a?(IR::Present) && cond.value.is_a?(IR::FieldRef) && cond.value.type.inner.is_a?(Types::Instance)
+        if cond.is_a?(IR::Present) && cond.value.is_a?(IR::FieldRef) &&
+           (cond.value.type.inner.is_a?(Types::Instance) || @program.host_methods.key?(cond.value.type.inner))
           return guarded_receiver(cond.value, statements)
         end
 

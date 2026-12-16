@@ -46,7 +46,7 @@ module Kikyo
       def to_s = "#{namespace.name}.#{name}"
     end
 
-    attr_reader :signature_store, :project, :c_modules, :files, :namespaces, :top
+    attr_reader :host_methods, :signature_store, :project, :c_modules, :files, :namespaces, :top
 
     # `CApi::Mapping`.
     attr_reader :c_api
@@ -80,6 +80,15 @@ module Kikyo
       @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
       @c_modules.each { it.mapping = @c_api }
       @c_api.c_enum = method(:c_enum_of)
+      @host_methods = {}
+      project.hosts.each do |host|
+        api = @c_modules.find { it.prefix == host.prefix }
+        type = api&.aliases&.[](:value_t)
+        raise ArgumentError, "missing C import for host #{host.prefix}" unless type.is_a?(Types::Record)
+        raise ArgumentError, "duplicate host #{host.prefix}" if @host_methods.key?(type)
+
+        @host_methods[type] = [api, host.receivers]
+      end
       resolve_pending
       inherit_members
       each_namespace do |ns|
