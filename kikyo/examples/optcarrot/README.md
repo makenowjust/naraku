@@ -39,17 +39,19 @@ run the following command. The script checks the final checksums across runs.
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
 
-On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
-using `benchmark.rb 5` with direct host receivers gave the following results.
+On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, two batches of five runs per mode
+using `benchmark.rb 5` with generated CPU bus dispatch gave the following results.
 Where supported, the extension
 exports only its Ruby initializer and leaves generated symbols local.
 
 | Mode | FPS in execution order within mode | Median FPS |
 | --- | --- | ---: |
-| Upstream | 48.68, 48.05, 48.99, 48.38, 49.22 | 48.68 |
-| Kikyo | 1893.94, 1910.42, 1891.95, 1891.95, 1917.75 | 1893.94 |
+| Upstream 1 | 33.37, 24.43, 34.44, 37.43, 39.74 | 34.44 |
+| Kikyo 1 | 265.91, 1831.50, 1321.97, 1839.74, 1835.61 | 1831.50 |
+| Upstream 2 | 47.43, 48.29, 47.30, 48.19, 48.20 | 48.19 |
+| Kikyo 2 | 1837.48, 1843.13, 1883.24, 1870.71, 1899.94 | 1870.71 |
 
-All ten runs reported checksum `59662`. These timings depend on the host
+All twenty runs reported checksum `59662`. These timings depend on the host
 and cover only the final window. The differential test covers all 180 frames.
 
 An earlier wall-clock measurement at `258a132a1` of **all** 180 headless
@@ -134,12 +136,17 @@ Kikyo compiles interrupt scheduling, branch instructions, register transfers,
 logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
-[lib/overlay/cpu.rb](lib/overlay/cpu.rb) selects native memory or a
-dynamic mapper. The upstream `peek_ram` and `poke_ram` handle mirroring.
-The build records the PPU, APU and pad registrations and emits the I/O
-branches for the native CPU. Before sprite DMA on a dynamic mapper, the
-bridge publishes the whole 2 KiB RAM snapshot, including direct stack
-and zero-page writes. The build translates the original
+[tools/register_map.rb](tools/register_map.rb) registers the APU, PPU, NROM
+and pads on one upstream CPU in reset order. It reads the final `@fetch`
+and `@store` tables and generates the CPU, PPU and APU dispatchers together.
+The native `fetch` and `store` specialize the upstream double lookup into
+range tests and switches. The original `peek_ram` and `poke_ram` handle
+mirroring. The test compares the generated Ruby dispatchers with the
+upstream handlers and arguments for all 65,536 addresses in both directions.
+
+[lib/support/mapper.rb](lib/support/mapper.rb) synchronizes registers for
+dynamic mappings. Before sprite DMA it publishes the whole 2 KiB RAM
+snapshot, including direct stack and zero-page writes. The build translates the original
 `peek16` and `dmc_dma` expressions, binding indexed reads to `fetch`
 and DMC reads to the cartridge window. Going through the full bus would introduce
 a cycle from DMA through memory-mapped I/O back to the DMA scheduler. All instruction bodies
@@ -217,9 +224,9 @@ from upstream constants at build time. The CPU and mixer share one DMC
 during a run so a sample observes the most recent DAC value.
 
 [tools/apu_support.rb](tools/apu_support.rb) generates register transfers.
-The same register map generator runs the original `APU#reset_mapping`
-against a recording CPU at build time. Each mapped address becomes a direct call to its channel method in
-a C switch. Unmapped addresses such as `$4009` and `$400d` do nothing.
+The shared CPU map includes the handlers from `APU#reset_mapping`
+and the frame counter write installed by `Pads#reset`. Each mapped
+address becomes a direct call to its channel method in a C switch. Unmapped addresses such as `$4009` and `$400d` do nothing.
 The build also imports the triangle waveform from the upstream constant.
 
 The original register methods share native channel state with the mixer.
@@ -251,15 +258,15 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining adapters
 
-The two compatibility directories contain 197 lines, down from 638.
+The two compatibility directories contain 188 lines, down from 638.
 This count excludes the build tools and C extension, which grew to handle
 source extraction, mapped devices and typed storage. The important change
 is where the emulation logic comes from. For example, sprite loading,
 palette mirroring, DMA timing and audio synthesis now use upstream code.
 
-The current build replaces six methods by hand, including the adapter for
-`PPU#run`. Six other replacements come from upstream code at build time:
-`CPU#run`, `peek16`, `dmc_dma`, `fetch_name`, `open_attr` and `poke_2007`.
+The current build replaces four methods by hand, including the adapter for
+`PPU#run`. Eight other replacements come from upstream code and mappings at build time.
+These are `CPU#run`, `fetch`, `store`, `peek16`, `dmc_dma`, `fetch_name`, `open_attr` and `poke_2007`.
 The generators still depend on the pinned upstream syntax and device layout.
 Count handwritten algorithms in helpers, generators and C adapters as well.
 
@@ -268,7 +275,7 @@ Count handwritten algorithms in helpers, generators and C adapters as well.
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) | The original step determines device order. Frame delivery and logging use host values. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
 | PPU (1 override) and ports | The clock loop comes from the upstream builder. `run` transfers state across CPU and renderer calls. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
-| CPU (2 overrides) | The upstream devices supply I/O targets. RAM and cartridge window bounds are still explicit. | Dynamic mappings and register transfers around callbacks. |
+| CPU (0 handwritten overrides) | The build derives RAM and PRG windows and I/O targets from the upstream maps. | Dynamic mappings and register transfers around callbacks. |
 
 [lib/support/helpers.rb](lib/support/helpers.rb) retains the pixel adapter
 because it switches between native palette indices and Ruby color objects.

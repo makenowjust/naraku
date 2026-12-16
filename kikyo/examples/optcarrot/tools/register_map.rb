@@ -1,68 +1,71 @@
 # frozen_string_literal: true
 
-# Let each upstream device register its handlers on a recording CPU.
+# Build one upstream NROM bus. All three dispatchers use the final handlers,
+# including overrides installed by later devices during NES#reset.
 class RegisterMap
   def initialize
-    @reads = {}
-    @writes = {}
+    conf = Optcarrot::Config.new({})
+    @cpu = Optcarrot::CPU.new(conf)
+    @apu = Optcarrot::APU.new(conf, @cpu, 44_100, 16)
+    @ppu = Optcarrot::PPU.new(conf, @cpu, [])
+    @pads = Optcarrot::Pads.new(conf, @cpu, @apu)
+    @apu.reset_mapping
+    @ppu.reset
+    # ROM#reset only needs the CPU and the identity of the PRG array.
+    rom = Optcarrot::ROM.allocate
+    rom.instance_variable_set(:@cpu, @cpu)
+    rom.instance_variable_set(:@prg_ref, :prg)
+    rom.reset
+    @pads.reset
+    @reads = @cpu.instance_variable_get(:@fetch)
+    @writes = @cpu.instance_variable_get(:@store)
+    @ram_end = ram_end
+    @video_end = @ram_end
+    @video_end += 1 while @reads[@video_end].receiver.equal?(@ppu)
+    @read_ports = ports(@reads, @cpu.method(:peek_nop))
+    @write_ports = ports(@writes, Optcarrot::CPU.method(:poke_nop))
+    @prg_start = @reads.index(:prg)
+    raise 'unexpected PRG window' unless @prg_start && @reads.drop(@prg_start).all?(:prg)
   end
 
-  def add_mappings(addresses, read, write)
-    addresses = [addresses] if addresses.is_a?(Integer)
-    addresses.each do |addr|
-      @reads[addr] = read
-      @writes[addr] = write
-    end
-  end
-
-  def io
-    apu = Optcarrot::APU.new(nil, self, 44_100, 16)
-    apu.reset_mapping
-    audio_ports = @writes.keys
-    ppu = Optcarrot::PPU.new(Optcarrot::Config.new({}), self, [])
-    ppu.reset
-    pads = Optcarrot::Pads.new(nil, self, apu)
-    pads.reset
-    receivers = { apu => '@apu', pads => '@pads' }
-    reads = io_arms(@reads, ppu, 'read_port(addr)') do |_, handler|
-      "#{receivers.fetch(handler.receiver)}.#{handler.name}(addr)"
-    end
-    writes = io_arms(@writes, ppu, 'write_port(addr, data)') do |addr, handler|
-      next '@apu.write_audio(addr, data)' if audio_ports.include?(addr)
-
-      "#{receivers.fetch(handler.receiver)}.#{handler.name}(addr, data)"
-    end
+  def cpu
     <<~RUBY
-      #: (u32 addr) -> u32
-      def read_io(addr)
-        return @screen.read_port(addr) if addr < 0x4000
+      def fetch(addr)
+        return peek_ram(addr) if addr < #{@ram_end}
+        return mapper_read(addr) unless @nrom
+        return cartridge_fetch(addr) if addr >= #{@prg_start} && addr < #{@reads.size}
+        return @screen.read_port(addr) if addr < #{@video_end}
+
         case addr
-        #{reads}
+        #{arms(@read_ports, 'addr', 'read_port')}
         else peek_nop(addr)
         end
       end
 
-      #: (u32 addr, u32 data) -> void
-      def write_io(addr, data)
-        if addr < 0x4000
-          @screen.write_port(addr, data)
-          return
-        end
-        case addr
-        #{writes}
+      def store(addr, value)
+        if addr < #{@ram_end}
+          poke_ram(addr, value)
+        elsif !@nrom
+          mapper_write(addr, value)
+        elsif addr < #{@video_end}
+          @screen.write_port(addr, value)
+        else
+          case addr
+          #{arms(@write_ports, 'addr, value', 'write_port')}
+          end
         end
       end
     RUBY
   end
 
   def audio
-    apu = Optcarrot::APU.new(nil, self, 44_100, 16)
-    apu.reset_mapping
-    receivers = apu.instance_variables.to_h { |name| [apu.instance_variable_get(name), "#{name}."] }
-    receivers[apu] = ''
-    arms = @writes.map do |address, write|
-      target = receivers.fetch(write.receiver)
-      "when 0x#{address.to_s(16)} then #{target}#{write.name}(addr, data)"
+    channels = {}.compare_by_identity
+    @apu.instance_variables.each { |name| channels[@apu.instance_variable_get(name)] = "#{name}." }
+    channels[@apu] = ''
+    arms = @write_ports.filter_map do |address, write|
+      next if write.receiver.equal?(@ppu) || write.receiver.equal?(@pads)
+
+      "when 0x#{address.to_s(16)} then #{channels.fetch(write.receiver)}#{write.name}(addr, data)"
     end
     <<~RUBY
       #: (u32 addr, u32 data) -> void
@@ -75,7 +78,6 @@ class RegisterMap
   end
 
   def video
-    Optcarrot::PPU.new(Optcarrot::Config.new({}), self, []).reset
     <<~RUBY
       #: (u32 addr) -> u32
       def read_port(addr)
@@ -91,25 +93,50 @@ class RegisterMap
 
   private
 
-  def io_arms(map, ppu, port)
-    grouped = Hash.new { |hash, key| hash[key] = [] }
-    map.each do |addr, handler|
-      next if addr < 0x4000
+  # Direct RAM and its mirrors share the upstream modulo operation.
+  def ram_end
+    read = @cpu.method(:peek_ram)
+    writes = [@cpu.ram.method(:[]=), @cpu.method(:poke_ram)]
+    limit = @reads.index { |h| !h.equal?(@cpu.ram) && h != read }
+    raise 'inconsistent RAM mapping' unless limit.positive? && limit == @writes.index { !writes.include?(it) }
 
-      call = handler.receiver.equal?(ppu) ? "@screen.#{port}" : yield(addr, handler)
-      grouped[call] << "0x#{addr.to_s(16)}"
+    limit
+  end
+
+  # Only the sparse I/O ports remain after the contiguous windows.
+  def ports(map, default)
+    ports = {}
+    (@video_end...map.size).each do |addr|
+      handler = map[addr]
+      ports[addr] = handler unless handler == :prg || handler == default
     end
-    grouped.map { |call, addresses| "when #{addresses.join(', ')} then #{call}" }.join("\n  ")
+    ports
+  end
+
+  def arms(ports, args, video_method)
+    grouped = ports.keys.group_by do |addr|
+      handler = ports.fetch(addr)
+      if handler.receiver.equal?(@ppu) then "@screen.#{video_method}"
+      elsif handler.receiver.equal?(@pads) then "@pads.#{handler.name}"
+      elsif ports.equal?(@write_ports) then '@apu.write_audio'
+      elsif handler.receiver.equal?(@apu) then "@apu.#{handler.name}"
+      else raise "unknown port handler #{handler}"
+      end
+    end
+    grouped.map do |target, addresses|
+      "when #{addresses.map { "0x#{it.to_s(16)}" }.join(', ')} then #{target}(#{args})"
+    end.join(ports.equal?(@write_ports) ? "\n    " : "\n  ")
   end
 
   # Compress the complete mirror window, retaining any exceptional addresses.
   def dispatch(map)
-    handlers = (0x2000..0x2007).map { map.fetch(it) }
-    raise 'incomplete PPU register window' unless (0x2000..0x3fff).all? { map.key?(it) }
+    handlers = map[@ram_end, 8]
+    raise 'incomplete PPU register window' unless map[@ram_end...@video_end].all? { it.receiver.equal?(@ppu) }
 
     lines = []
-    map.each do |addr, handler|
-      next if addr < 0x4000 && handler == handlers[addr & 7]
+    map.each_with_index do |handler, addr|
+      next unless handler.is_a?(Method) && handler.receiver.equal?(@ppu)
+      next if addr < @video_end && handler == handlers[addr & 7]
 
       lines << "if addr == 0x#{addr.to_s(16)}" << "  #{yield(handler.name)}"
       lines << '  return' if map.equal?(@writes)

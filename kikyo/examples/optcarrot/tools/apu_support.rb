@@ -30,7 +30,7 @@ module APUSupport
     end
   end
 
-  def self.generate
+  def self.generate(bus)
     classes = DEVICES.map do |name, (inputs, registers, children)|
       root = name == :APU
       suffix = root ? '_clock' : ''
@@ -59,7 +59,7 @@ module APUSupport
       RUBY
       root ? methods : "class #{name}\n#{methods.gsub(/^(?=.)/, '  ')}end\n"
     end
-    classes << RegisterMap.new.audio
+    classes << bus.audio
     classes << <<~RUBY
       class Triangle
         WAVE_FORM = #{Optcarrot::APU::Triangle::WAVE_FORM.inspect} #: Array[u32]

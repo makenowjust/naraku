@@ -18,7 +18,8 @@ class DeviceLoops
              bg_show bg_show_edge sp_show sp_show_edge any_show coloring emphasis bg_enabled sp_enabled sp_active
              regs_oam vblank vblanking sp_zero_hit sp_overflow hclk_target].freeze
 
-  def initialize(signatures)
+  def initialize(signatures, bus)
+    @bus = bus
     @background = Background.new
     @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
     signatures.each do |path|
@@ -55,6 +56,7 @@ class DeviceLoops
             @apu.save_clock if @nrom
           end
 
+      #{indent(@bus.cpu, 4)}
       #{indent(bus_methods, 4)}
         end
         class PPU
@@ -79,7 +81,7 @@ class DeviceLoops
 
         class PPU
       #{indent(@background.lookups, 4)}
-      #{indent(RegisterMap.new.video, 4)}
+      #{indent(@bus.video, 4)}
           #: () -> void
           def render
             line = 0 #: u32

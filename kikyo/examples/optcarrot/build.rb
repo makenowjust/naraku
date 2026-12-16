@@ -20,9 +20,10 @@ Dir.chdir(build) do
   signatures = [File.join(__dir__, 'sig/optcarrot.rbs')]
   host = Kikyo::CRuby::Host.new(File.join(__dir__, 'sig/host.rbs'), prefix: 'host', expressions: HOST_EXPRESSIONS)
   host.write(build, include_header: 'values.h', &profile&.method(:write))
-  File.write('apu_support.rb', APUSupport.generate)
+  bus = RegisterMap.new
+  File.write('apu_support.rb', APUSupport.generate(bus))
   File.write('cpu_support.rb', CPUSupport.generate)
-  loops = DeviceLoops.new(signatures)
+  loops = DeviceLoops.new(signatures, bus)
   File.write('devices.rb', loops.generate)
   File.write('frame_support.rb', loops.frame_support)
   upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }

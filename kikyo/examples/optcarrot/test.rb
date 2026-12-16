@@ -5,6 +5,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'optcarrot'
 require_relative 'tools/background'
+require_relative 'tools/register_map'
 
 class OptcarrotTest < Minitest::Test
   ROOT = File.expand_path('../../../build/optcarrot-upstream', __dir__)
@@ -237,6 +238,57 @@ class OptcarrotTest < Minitest::Test
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
     Array.new(FRAMES) { snapshot(nes, trace) }
+  ensure
+    nes&.dispose
+  end
+
+  # Run the generated Ruby dispatchers against spies before compiling them.
+  # Compare targets, including channel identity, without touching device state.
+  def test_bus_mapping
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    bus = RegisterMap.new
+    cpu = nes.cpu
+    reads = cpu.instance_variable_get(:@fetch)
+    writes = cpu.instance_variable_get(:@store)
+    prg = nes.instance_variable_get(:@rom).instance_variable_get(:@prg_ref)
+    targets = Hash.new { |h, device| h[device] = Object.new }.compare_by_identity
+    observed = nil
+    (reads + writes).grep(Method).uniq.each do |handler|
+      next if handler.receiver.equal?(cpu.ram) || handler.name == :poke_nop
+
+      targets[handler.receiver].define_singleton_method(handler.name) { |*args| observed = [handler, args] }
+    end
+    native = targets[cpu]
+    native.instance_variable_set(:@nrom, true)
+    native.instance_variable_set(:@screen, targets[nes.ppu])
+    native.instance_variable_set(:@apu, targets[nes.apu])
+    native.instance_variable_set(:@pads, targets[nes.instance_variable_get(:@pads)])
+    nes.apu.instance_variables.each do |name|
+      targets[nes.apu].instance_variable_set(name, targets[nes.apu.instance_variable_get(name)])
+    end
+    native.define_singleton_method(:cartridge_fetch) { |addr| observed = [prg, [addr]] }
+    native.singleton_class.class_eval(bus.cpu)
+    targets[nes.ppu].singleton_class.class_eval(bus.video)
+    targets[nes.apu].singleton_class.class_eval(bus.audio)
+
+    ram_read = cpu.method(:peek_ram)
+    ram_write = cpu.method(:poke_ram)
+    direct_write = cpu.ram.method(:[]=)
+    unused = Optcarrot::CPU.method(:poke_nop)
+    mismatch = 0x10000.times.find do |addr|
+      observed = nil
+      native.fetch(addr)
+      read = reads[addr].equal?(cpu.ram) ? ram_read : reads[addr]
+      next true unless observed == [read, [addr]]
+
+      observed = nil
+      native.store(addr, 42)
+      write = writes[addr] == direct_write ? ram_write : writes[addr]
+      expected = write == unused ? nil : [write, [addr, 42]]
+      observed != expected
+    end
+    assert_nil mismatch, "first CPU bus mismatch at #{mismatch}"
   ensure
     nes&.dispose
   end
