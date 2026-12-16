@@ -89,7 +89,12 @@ module Optcarrot
     @bg_pattern: u32
     @bg_pattern_base_15: u32
     @chr_mem: Host::value_t
-    @bg_pixels: Host::value_t
+    @bg_pixels: Array[u32]
+    @sp_map: Host::value_t
+    @hclk: u32
+    @count: u32
+    @invalid: bool
+    @codes: Array[u8]
     @name_lut: Host::value_t
     @attr_lut: Host::value_t
     @bg_pattern_lut: Host::value_t
@@ -116,8 +121,11 @@ module Optcarrot
     %a{kikyo:replace}
     def fetch_bg_pattern_1: () -> void
     %a{kikyo:replace}
+    %a{kikyo:local i u32}
+    %a{kikyo:local shift u32}
     def preload_tiles: () -> void
     %a{kikyo:replace}
+    %a{kikyo:local i u32}
     def load_tiles: () -> void
 
     %a{kikyo:replace}
@@ -139,16 +147,15 @@ module Optcarrot
     def evaluate_sprites_odd_phase_9: () -> void
 
     %a{kikyo:replace}
-    %a{kikyo:cext}
+    %a{kikyo:local pixel u32}
+    def render_pixel: () -> void
+
+    %a{kikyo:replace}
     %a{kikyo:local line u32}
     def run: () -> void
   end
 
   def self.half_clock: (u32 offset) -> u32
-
-  %a{kikyo:local pixel u32}
-  def self.render_pixel: (Host::value_t ppu, u32 hclk, bool show, bool bg, bool active,
-                          Host::value_t, Host::value_t, Host::value_t, Host::value_t) -> void
 
   %a{kikyo:local magnitude u64}
   %a{kikyo:local partial i64}

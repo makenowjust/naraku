@@ -14,8 +14,8 @@ class DeviceLoops
   REGISTERS = %w[sp_latch sp_addr sp_index sp_buffered sp_zero_in_line sp_overflow
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
                  bg_pattern bg_pattern_lut bg_pattern_lut_fetched sp_active bg_enabled sp_enabled].freeze
-  INPUTS = %w[any_show scanline sp_buffer sp_ram sp_height sp_limit scroll_latch scroll_xfine chr_mem
-              bg_pattern_base_15 bg_pixels name_lut attr_lut a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
+  INPUTS = %w[any_show scanline sp_buffer sp_ram sp_height sp_limit scroll_latch chr_mem
+              bg_pattern_base_15 sp_map name_lut attr_lut a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
   PPU_CALLS = %w[evaluate_sprites_even evaluate_sprites_odd open_name open_pattern fetch_name open_attr fetch_attr
                  fetch_bg_pattern_0 fetch_bg_pattern_1 scroll_clock_x scroll_clock_y scroll_reset_x preload_tiles load_tiles
                  batch_render_eight_pixels update_enabled_flags update_enabled_flags_edge].freeze
@@ -30,7 +30,6 @@ class DeviceLoops
     @host.field(:a12_monitor, :bool)
     @host.define(:present, [:value], :bool, 'unbox(x0)')
     @host.define(:store_byte, %i[value u32 u32], :void, 'rb_ary_store(unbox(x0), x1, UINT2NUM(x2))')
-    @host.define(:append, %i[value value], :void, 'rb_ary_push(unbox(x0), unbox(x1))')
     @host.call(:sync, [:u32])
     @host.call(:next_frame_clock, [:u32], method: :next_frame_clock=)
     @host.call(:make_sure_invariants)
@@ -38,7 +37,6 @@ class DeviceLoops
     %w[sp_buffer name_lut attr_lut bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
     %w[bg_pattern bg_pattern_base_15 scroll_xfine].each { @host.field(it, :u32) }
     @host.call(:update_address_line)
-    @host.define(:copy_tile, %i[value u32 value bool], :void, 'copy_tile(unbox(x0), x1, unbox(x2), x3)')
     @host.field(:sp_height, :u32)
     @host.field(:sp_limit, :u32)
     @host.define(:phase, [:value], :value, 'rb_ivar_get(unbox(x0), rb_intern("@sp_phase"))')
@@ -61,12 +59,7 @@ class DeviceLoops
             hclk_target = Host.hclk_target(device)
       #{indent((INPUTS + REGISTERS).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
             @sp_phase = Host.present(Host.phase(device)) ? Host.sp_phase(device) : 1
-            any_show = @any_show
             monitor = @a12_monitor
-            background = @bg_pixels
-            sprites = Host.sp_map(device)
-            colors = Host.output_color(device)
-            output = Host.output_pixels(device)
       #{indent(translate(Optcarrot::PPU), 6)}
             Host.set_hclk(device, hclk)
       #{indent(save_registers, 6)}
@@ -187,7 +180,7 @@ class DeviceLoops
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
     return "#{name}(#{args.join(', ')})" if @klass == Optcarrot::PPU && PPU_CALLS.include?(name.to_s)
-    return 'Optcarrot.render_pixel(device, hclk, any_show, @bg_enabled, @sp_active, background, sprites, colors, output)' if name == :render_pixel
+    return "@hclk = hclk\nrender_pixel" if name == :render_pixel
 
     if node.receiver
       receiver = emit(node.receiver)

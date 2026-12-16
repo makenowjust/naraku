@@ -10,9 +10,6 @@ static oc_apu_t load_apu(VALUE self) {
 static oc_apu_mixer_t load_apu_mixer(VALUE self) {
   return (oc_apu_mixer_t){.device = box(self)};
 }
-static oc_ppu_t load_ppu(VALUE self) {
-  return (oc_ppu_t){.device = box(self)};
-}
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
   return (oc_cpu_t){.device = device, .clk = host_clk(device), .clk_frame = host_clk_frame(device)};
@@ -74,7 +71,34 @@ static VALUE cpu_run(VALUE self) {
 }
 
 static VALUE ppu_run(VALUE self) {
-  return c_ppu_run(self, self);
+  // A PPU run ends at a CPU-visible event or the next vertical blank.
+  // The palette is stable for this interval. Keep only indices in the loop.
+  host_value_t device = box(self);
+  VALUE window = unbox(host_bg_pixels(device));
+  uint32_t offset = host_scroll_xfine(device);
+  if (offset > 8) rb_raise(rb_eRangeError, "invalid fine scroll");
+  uint32_t pixels[16];
+  for (int i = 0; i < 16; i++) pixels[i] = NUM2UINT(rb_ary_entry(window, i));
+  oc_u32_array_t background = {pixels, 16, 16};
+  VALUE storage = 0;
+  enum { capacity = 256 * 240 };
+  oc_u8_array_t codes = {ALLOCV_N(uint8_t, storage, capacity), capacity, capacity};
+  oc_ppu_t ppu = {.device = device, .bg_pixels = &background, .codes = &codes, .scroll_xfine = offset};
+  oc_ppu_run(&ppu);
+  if (ppu.invalid) rb_raise(rb_eRangeError, "invalid PPU output");
+  for (int i = 0; i < 16; i++) rb_ary_store(window, i, UINT2NUM(pixels[i]));
+  if (ppu.count) {
+    VALUE output = unbox(host_output_pixels(device)), colors = unbox(host_output_color(device));
+    VALUE palette[32], line[256];
+    for (int i = 0; i < 32; i++) palette[i] = rb_ary_entry(colors, i);
+    for (uint32_t i = 0; i < ppu.count;) {
+      int n = 0;
+      while (i < ppu.count && n < 256) line[n++] = palette[codes.items[i++]];
+      rb_ary_cat(output, line, n);
+    }
+  }
+  ALLOCV_END(storage);
+  return Qnil;
 }
 
 static VALUE apu_proceed(VALUE self, VALUE target) {

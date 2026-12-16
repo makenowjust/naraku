@@ -36,11 +36,59 @@ module Optcarrot
     # rubocop:enable Naming/VariableNumber
 
     def preload_tiles
-      Host.copy_tile(@bg_pixels, @scroll_xfine, Host.at(@bg_pattern_lut, @bg_pattern), false) if @any_show
+      return unless @any_show
+
+      # Pattern 255 is all colour one. Its top bits identify the palette.
+      palette = Host.byte(Host.at(@bg_pattern_lut, 255), 0) & 12
+      i = 0
+      while i < 8
+        shift = 7 - i
+        bits = @bg_pattern >> shift
+        color = (bits & 1) | ((bits >> 7) & 2)
+        @bg_pixels[@scroll_xfine + i] = color.zero? ? 0 : (palette | color)
+        i += 1
+      end
     end
 
     def load_tiles
-      Host.copy_tile(@bg_pixels, @scroll_xfine, Host.at(@bg_pattern_lut, @bg_pattern), true) if @any_show
+      return unless @any_show
+
+      i = 0
+      while i < 8
+        low = @bg_pixels[i]
+        @bg_pixels[i] = @bg_pixels[i + 8]
+        @bg_pixels[i + 8] = low
+        i += 1
+      end
+      preload_tiles
+    end
+
+    def render_pixel
+      pixel = 0
+      if @any_show
+        pixel = @bg_pixels[@hclk % 8] if @bg_enabled
+        if @sp_active
+          sprite = Host.at(@sp_map, @hclk)
+          if Host.present(sprite)
+            if (pixel % 4).zero?
+              pixel = Host.byte(sprite, 2)
+            else
+              Host.set_sp_zero_hit(@device, true) if Host.present(Host.at(sprite, 1)) && @hclk != 255
+              pixel = Host.byte(sprite, 2) unless Host.present(Host.at(sprite, 0))
+            end
+          end
+        end
+      else
+        address = @scroll_addr_5_14 & 0x3f00
+        pixel = @scroll_addr_0_4 if address == 0x3f00
+        @bg_pixels[@hclk % 8] = 0
+      end
+      if @count >= 61_440 || pixel >= 32
+        @invalid = true
+        return
+      end
+      @codes[@count] = pixel
+      @count += 1
     end
   end
 end
