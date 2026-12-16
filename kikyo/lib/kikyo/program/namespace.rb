@@ -3,7 +3,7 @@
 module Kikyo
   class Program
     class Namespace
-      attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :children
+      attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :nil_fields, :children
       attr_accessor :kind, :doc, :file, :node, :skipped
 
       def initialize(names, parent, project)
@@ -15,6 +15,7 @@ module Kikyo
         @records = {}
         @methods = {}
         @fields = {}
+        @nil_fields = Set.new
         @children = {}
         @doc = []
       end

@@ -7,7 +7,7 @@ module Kikyo
 
       def if_statement(node)
         cond = condition(node.predicate)
-        then_body = narrowed(facts_of(cond)) { body(node.statements) }
+        then_body = nil_field?(node.predicate) ? [] : narrowed(facts_of(cond)) { body(node.statements) }
         else_body =
           narrowed(false_facts_of(cond)) do
             case node.subsequent

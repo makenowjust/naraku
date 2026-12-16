@@ -226,7 +226,12 @@ module Kikyo
 
     def add_field(file, ns, name, rbs, doc, line, reader: false, writer: false)
       raise Error.new(file.path, line, "instance variables are of a class: @#{name}") unless ns.class?
-      raise Error.new(file.path, line, "@#{name} is declared twice") if ns.fields.key?(name)
+      raise Error.new(file.path, line, "@#{name} is declared twice") if ns.fields.key?(name) || ns.nil_fields.include?(name)
+
+      if rbs.is_a?(RBS::Types::Bases::Nil) && !reader && !writer
+        ns.nil_fields << name
+        return
+      end
 
       ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:, reader:, writer:)
     end

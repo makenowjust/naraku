@@ -15,8 +15,15 @@ module Kikyo
         coerce(expression(node, expected), type, node)
       end
 
+      def nil_field?(node)
+        node.is_a?(Prism::InstanceVariableReadNode) && @method.instance? && @ns.nil_fields.include?(node.name.to_s.delete_prefix('@').to_sym)
+      end
+
       def condition(node)
+        return IR::BoolLit.new(false, node) if nil_field?(node)
+
         ir = expression(node, Types::BOOL)
+        return IR::BoolLit.new(true, node) if ir.is_a?(IR::FieldRef) && ir.type.is_a?(Types::Int)
         return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
 
         return IR::BoolLit.new(true, node) if ir.type.is_a?(Types::Instance) && (ir.is_a?(IR::FieldRef) || ir.is_a?(IR::LocalRef))
@@ -96,6 +103,8 @@ module Kikyo
           left = condition(node.left)
           IR::Logic.new(:or, left, narrowed(false_facts_of(left)) { condition(node.right) }, node)
         when Prism::AndNode
+          return IR::BoolLit.new(false, node) if expected == Types::BOOL && nil_field?(node.left)
+
           left = condition(node.left)
           right = narrowed(facts_of(left)) { guarded_condition(left, node.right) }
           IR::Logic.new(:and, left, right, node)

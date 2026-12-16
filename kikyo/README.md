@@ -93,6 +93,11 @@ Kikyo specializes inherited instance methods for each receiver class.
 A subclass can declare a field of type `T?` as `T` when it always supplies
 a value. Kikyo checks inherited bodies against the narrower field type,
 including assignments. Guards on non-null instance fields are always true.
+For an instance variable that only exists on some subclasses, declare
+`@period: nil` in the parent and give it a concrete type such as `u16`
+in those subclasses. The nil declaration reserves no storage. Kikyo
+skips the guarded body of `if @period` on receivers where it stays nil.
+An integer field is truthy even when its value is zero.
 A call on an exact receiver goes directly to a C function. Inside an override,
 `super` forwards the current parameters, `super()` passes none and
 `super(args)` passes explicit arguments. Lookup starts above the lexical

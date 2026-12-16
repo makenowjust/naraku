@@ -154,6 +154,44 @@ class ExternalSignaturesTest < Minitest::Test
     refute_includes c, 'switch ('
   end
 
+  def test_guard_on_a_field_present_only_in_a_subclass
+    rb = <<~RUBY
+      class Voice
+        def tick
+          if @period
+            @period += 1
+            refresh
+          end
+        end
+      end
+      class Noise < Voice
+      end
+      class Pulse < Voice
+        def refresh
+          @result = @period
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Voice
+        @period: nil
+        def tick: () -> void
+      end
+      class Noise < Voice
+      end
+      class Pulse < Voice
+        @period: u16
+        @result: u16
+        def refresh: () -> void
+      end
+    RBS
+    c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
+    assert_includes c, 't_pulse_refresh(self)'
+    refute_includes c, 't_noise_refresh'
+    error = assert_raises(Kikyo::Error) { compile(rb.sub('if @period', 'if @missing'), sig) }
+    assert_includes error.message, '@missing is not declared'
+  end
+
   def test_explicit_channel_union_and_optional_reader
     rb = <<~RUBY
       class Counter

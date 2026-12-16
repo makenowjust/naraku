@@ -27,7 +27,11 @@ module Kikyo
 
           visit.call(ns.superclass)
           done[ns] = true
+          # A field declared nil occupies no storage on this receiver.
+          ns.nil_fields.merge(ns.superclass.nil_fields.reject { ns.fields.key?(it) })
           ns.superclass.fields.each do |name, field|
+            raise Error.new(ns.file.path, field.line, "incompatible inherited field #{ns.name}#@#{name}") if ns.nil_fields.include?(name)
+
             other = ns.fields[name]
             # Inherited bodies are checked again against the concrete layout.
             next if other && field.type.is_a?(Types::Optional) && other.type == field.type.inner
