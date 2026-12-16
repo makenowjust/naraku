@@ -49,7 +49,7 @@ oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
   return ref;
 }
 
-// Battery-backed cartridges are rejected before initialization.
+// Battery-backed ROMs are rejected before initialization.
 void oc_rom_load_battery(oc_rom_t *rom) { assert(!rom->battery); }
 void oc_mmc3_load_battery(oc_mmc3_t *rom) { assert(!rom->battery); }
 void oc_mmc1_load_battery(oc_mmc1_t *rom) { assert(!rom->battery); }

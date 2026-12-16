@@ -1,4 +1,4 @@
-// The host owns the cartridge image and driver ports.
+// The host owns the ROM image and driver ports.
 // The translated constructors allocate CPU, APU, PPU and Pads state in the NES arena.
 typedef struct {
   oc_nes_t nes;

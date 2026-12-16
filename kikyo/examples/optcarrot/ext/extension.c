@@ -6,7 +6,7 @@ static VALUE get(VALUE self, const char* name) {
   return rb_ivar_get(self, rb_intern(name));
 }
 
-static void load_cartridge(oc_nes_t *storage, VALUE args, oc_init_fn init) {
+static void load_nes(oc_nes_t *storage, VALUE args, oc_init_fn init) {
   Check_Type(args, T_ARRAY);
   rb_check_arity(RARRAY_LENINT(args), 1, 2);
   VALUE image = rb_ary_entry(args, 0), conf = rb_ary_entry(args, 1);
@@ -204,7 +204,7 @@ static VALUE prepare_rom(int argc, VALUE *argv, VALUE self) {
     ? rb_funcall(rb_path2class("Optcarrot::ROM"), rb_intern("zip_extract"), 1, path)
     : rb_funcall(rb_cFile, rb_intern("binread"), 1, path);
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
-    rb_raise(rb_eNotImpError, "Unsupported NES cartridge");
+    rb_raise(rb_eNotImpError, "Unsupported NES ROM");
   VALUE drivers = rb_funcall(rb_path2class("Optcarrot::Driver"), rb_intern("load"), 1, conf);
   rb_ivar_set(self, rb_intern("@conf"), conf);
   rb_ivar_set(self, rb_intern("@video"), rb_ary_entry(drivers, 0));

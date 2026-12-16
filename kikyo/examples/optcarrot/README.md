@@ -27,7 +27,7 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb all
 | [tools](tools) | Shared build paths and translation of upstream Ruby to C |
 | [sig](sig) | External RBS for the emulator and host bindings |
 | [lib](lib) | Ruby entry point |
-| [src](src) | Shared C implementation of the cartridge loader, driver interface and allocator |
+| [src](src) | Shared C implementation of the ROM loader, driver interface and allocator |
 | [ext](ext) | CRuby binding settings, build configuration and driver adapter |
 | [standalone](standalone) | C entry point for the headless runner |
 | [test](test) | Differential tests against upstream Ruby |
@@ -49,9 +49,9 @@ cc -std=c11 -O3 -DNDEBUG -I. optcarrot.c main.c -o optcarrot
 ```
 
 The executable uses one NES per process. Kikyo translates the NES, CPU, PPU, APU and Pads constructors
-and reset methods from upstream Ruby. The build does not instantiate an NES or use a temporary cartridge. No benchmark ROM data
+and reset methods from upstream Ruby. The build does not instantiate an NES or use a temporary ROM. No benchmark ROM data
 or frame results are embedded.
-At runtime `standalone/main.c` reads the cartridge, boots the CPU from its
+At runtime `standalone/main.c` reads the ROM, boots the CPU from its
 reset vector and calls `oc_nes_step` for 180 frames. The CPU, PPU and APU
 share native state. There is no Ruby VM, extension, Host API or mapper callback.
 
@@ -92,6 +92,17 @@ generates `bindings.h` from the `%a{kikyo:cext}` declarations on NES,
 `Optcarrot::NES`. It inherits directly from Object, owns its TypedData
 and preserves `NES::FPS` for drivers. CPU, PPU, APU, ROM and Pads stay in C.
 
+The generated `register_nes` function installs the allocator, private
+`initialize` and public `run` on `Native::NES`. The allocator reserves
+`oc_state_size()` bytes during initialization and the garbage collector
+releases that storage through `oc_dispose`. The extension supplies two
+adapters for the generated methods.
+
+- `initialize` calls `prepare_rom` to read options and ROM bytes, then
+  passes them to `load_nes` together with the translated `oc_nes_init`.
+- `run` passes `oc_nes_run` to `with_drivers`, which connects the Ruby
+  drivers for the duration of the call and detaches them on exit.
+
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
 bundle exec ruby kikyo/examples/optcarrot/test.rb
@@ -106,7 +117,7 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
 
 The original CLI calls `Optcarrot::NES.new.run`. Each instance supports
 one run. [The C adapter](ext/extension.c) prepares the configuration,
-cartridge and drivers. Kikyo translates the original `NES#run`, including
+ROM and drivers. Kikyo translates the original `NES#run`, including
 reset, the frame loop and the method-level `ensure`. The signature fixes
 `stackprof_mode` to false, so StackProf is disabled.
 
@@ -119,7 +130,7 @@ Custom video and audio drivers receive frozen arrays. Default headless
 frames update timing in C without calling Ruby methods or building output arrays.
 
 The extension uses the same trusted iNES format as the standalone runner.
-Unsupported cartridges and settings raise `NotImplementedError`.
+Unsupported ROMs and settings raise `NotImplementedError`.
 ZIP archives use the upstream extractor before native initialization.
 
 ## Tests and benchmarks
@@ -140,7 +151,7 @@ all six suites. Each file can also run directly, for example
   custom drivers, unsupported options and disposal on native and Ruby errors.
   A TracePoint checks for Ruby method calls during headless frames.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
-  180-frame trace, the benchmark and rejection of invalid cartridges.
+  180-frame trace, the benchmark and rejection of invalid ROMs.
 
 Set `FRAMES=10` for a shorter NES and extension comparison.
 The [test helper](test/test_helper.rb) saves the upstream NES class before
@@ -306,7 +317,7 @@ memory than the previous 32 KiB buffer with an address offset.
 After `NES#initialize`, the C caller sets the out-of-range CPU bus handlers
 and the standalone loader invokes the translated `NES#reset` to build the bus
 and boot the CPU. In the extension, `NES#run` invokes reset itself.
-Battery-backed cartridges are excluded before loading, so the C binding
+Battery-backed ROMs are excluded before loading, so the C binding
 for `ROM#load_battery` does nothing and the basename is empty.
 
 The generators depend on the pinned upstream syntax, mappings and instance

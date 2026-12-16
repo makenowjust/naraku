@@ -47,7 +47,7 @@ class CPUTest < OptcarrotTest
     cpu = nes.cpu
     nes.reset
     # Upstream's caches retain first registration order, even for the
-    # temporary handlers replaced by the cartridge.
+    # temporary handlers replaced by the ROM.
     maps = { fetch: cpu.instance_variable_get(:@peeks).keys,
              store: cpu.instance_variable_get(:@pokes).keys.compact + [Optcarrot::CPU.method(:poke_nop)] }
     reads = cpu.instance_variable_get(:@fetch)

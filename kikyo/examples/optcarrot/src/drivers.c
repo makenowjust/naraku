@@ -3,7 +3,7 @@ void oc_nes_dispose(oc_nes_t *nes) {
   if (port && port->dispose) port->dispose(port);
 }
 
-// The host supplies a configured cartridge and drivers before NES#initialize.
+// The host supplies the ROM image and driver configuration before NES#initialize.
 oc_config_t* oc_config_new(oc_config_t* conf) { return conf; }
 oc_drivers_t oc_driver_load(oc_config_t* conf) { return conf->drivers; }
 
