@@ -490,6 +490,55 @@ static void test_long_run(const void* arg) {
   free(p);
 }
 
+static void check_prefilled_cache(const uint8_t* p, size_t n, size_t cap) {
+  uint64_t* storage = test_xmalloc(cap * sizeof(uint64_t));
+  memset(storage, 0xFF, cap * sizeof(uint64_t));
+  nk_grapheme_cache_t cache;
+  nk_grapheme_cache_init(&cache, storage, cap);
+  for (size_t pos = 0; pos <= n; pos++) {
+    bool want_b = nk_encoding_grapheme_is_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, NULL);
+    size_t want_next = nk_encoding_grapheme_next_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, NULL);
+    size_t want_prev = nk_encoding_grapheme_prev_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, NULL);
+    bool got_b = nk_encoding_grapheme_is_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, &cache);
+    size_t got_next = nk_encoding_grapheme_next_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, &cache);
+    size_t got_prev = nk_encoding_grapheme_prev_boundary(&nk_encoding_utf_8, NK_CHARSET_COMPAT, p, n, pos, &cache);
+    if (!CHECK(
+          got_b == want_b && got_next == want_next && got_prev == want_prev,
+          "cap=%zu pos=%zu: got (%d, %zu, %zu), expected (%d, %zu, %zu)",
+          cap,
+          pos,
+          got_b,
+          got_next,
+          got_prev,
+          want_b,
+          want_next,
+          want_prev
+        )) {
+      break;
+    }
+  }
+  free(storage);
+}
+
+static void test_cache_past_limit(const void* arg) {
+  (void)arg;
+  // "a" + 70 x U+0301 + "b" (cluster [0, 141), then "b" [141, 142)).
+  uint8_t cluster[1 + 70 * 2 + 1];
+  cluster[0] = 'a';
+  for (size_t i = 0; i < 70; i++) {
+    cluster[1 + i * 2] = 0xCC;
+    cluster[1 + i * 2 + 1] = 0x81;
+  }
+  cluster[sizeof(cluster) - 1] = 'b';
+  check_prefilled_cache(cluster, sizeof(cluster), 2);
+
+  // Boundaries recorded in word 0 before a cluster crosses past word 2.
+  uint8_t prefixed[64 + sizeof(cluster)];
+  memset(prefixed, 'x', 64);
+  memcpy(prefixed + 64, cluster, sizeof(cluster));
+  check_prefilled_cache(prefixed, sizeof(prefixed), 3);
+}
+
 void grapheme_invariants_register(test_add_fn_t add) {
   char name[160];
   for (size_t i = 0; i < test_encoding_count; i++) {
@@ -497,4 +546,5 @@ void grapheme_invariants_register(test_add_fn_t add) {
     add(name, test_grapheme, &test_encodings[i]);
   }
   add("grapheme/long run of regional indicators", test_long_run, NULL);
+  add("grapheme/cache cleared when a cluster passes its limit", test_cache_past_limit, NULL);
 }
