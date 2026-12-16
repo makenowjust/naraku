@@ -167,6 +167,48 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_integer_tuple_constant_and_setter_target
+    source = <<~RUBY
+      class Sink
+        # @rbs @value: u32
+
+        #: (u32 n) -> void
+        def value=(n)
+          @value = n + 1
+        end
+      end
+      class Frame
+        # @rbs!
+        #   # @kikyo fields: first second
+        #   type pair = [u8, u32]
+
+        FIRST = 3 #: u8
+        TIMING = [FIRST, FIRST * 100] #: pair
+        # @rbs @sink: Sink
+        # @rbs @first: u8
+
+        #: () -> void
+        def setup
+          @first, @sink.value = TIMING
+        end
+      end
+    RUBY
+    project = Kikyo::Project.new(prefix: 'demo')
+    translation = compile(project, source)
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_sink_t sink = {0};
+        demo_frame_t frame = {.sink = &sink};
+        demo_frame_setup(&frame);
+        assert(frame.first == 3 && sink.value == 301);
+        return 0;
+      C
+    end
+    assert_raises(Kikyo::Error) { compile(project, source.sub('[FIRST,', '[256,')) }
+    assert_raises(Kikyo::Error) { compile(project, source.sub('[FIRST, FIRST * 100]', '[1]')) }
+    assert_raises(Kikyo::Error) { compile(project, source.sub('@sink.value', '@sink.unknown')) }
+  end
+
   def test_fixed_length_slice_from_tuple
     source = <<~RUBY
       module Rows

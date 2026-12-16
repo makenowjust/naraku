@@ -36,7 +36,7 @@ module Optcarrot
       nes = @device
       ppu = Host.ppu(nes)
       cpu = Host.cpu(nes)
-      begin_frame(cpu, ppu)
+      Host.setup_frame(cpu, ppu)
       Host.run(cpu)
       end_frame(cpu, ppu)
       frame = Host.frame(nes)

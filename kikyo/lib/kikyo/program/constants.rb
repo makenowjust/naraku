@@ -36,6 +36,17 @@ module Kikyo
               const_value = constant_bits(file, ns, value)
               fits = type.is_a?(Types::Int) ? type.include?(const_value..const_value) : const_value.between?(0, type.max)
               raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
+            when Types::Tuple
+              unless value.is_a?(Prism::ArrayNode) && value.elements.size == type.types.size && type.types.all?(Types::Int)
+                raise Error.at(file.path, node, "expected an integer tuple of #{type.types.size} elements for #{name}")
+              end
+
+              const_value = value.elements.zip(type.types).map do |item, elem|
+                n = constant_bits(file, ns, item)
+                raise Error.at(file.path, item, "constant tuple element #{n} is out of #{elem}") unless elem.include?(n..n)
+
+                n
+              end.freeze
             when Types::Array
               type = Types::FrozenArray.new(type.elem)
               const_value = integer_table(file, ns, value, type.elem)
@@ -44,7 +55,7 @@ module Kikyo
 
               const_value = value.unescaped.b.freeze
             else
-              raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits, a String or a Struct: #{name}")
+              raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits, an integer array or tuple, a String or a Struct: #{name}")
             end
             ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: const_value, doc:, node:)
           end

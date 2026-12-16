@@ -52,6 +52,8 @@ class Host
     %i[reset boot load_battery vsync step].each { call(it) }
     define(:nrom, [:value], :bool, 'rb_ivar_get(unbox(x0), rb_intern("kikyo_cartridge"))')
     define(:native_steps, [:value], :bool, 'boolean(CLASS_OF(unbox(x0)) == rb_path2class("Optcarrot::NES"))')
+    define(:finish_cpu, [:value], :void, 'finish_cpu(x0)')
+    define(:setup_frame, %i[value value], :void, 'setup_frame(x0, x1)')
     define(:run, [:value], :void, 'cpu_run(unbox(x0))')
     define(:finish_audio, [:value], :void, 'apu_vsync(unbox(x0))')
     define(:blank, %i[value value], :void, 'while (RARRAY_LEN(unbox(x0)) < 256 * 240) rb_ary_push(unbox(x0), unbox(x1))')

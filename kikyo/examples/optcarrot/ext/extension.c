@@ -130,6 +130,34 @@ static VALUE next_frame_clock(VALUE self) {
   return c_cpu_next_frame_clock(self, self);
 }
 
+void finish_cpu(host_value_t device) {
+  oc_cpu_t cpu = load_cpu(unbox(device));
+  oc_device_t ppu = {host_ppu(device)};
+  cpu.ppu = &ppu;
+  cpu.ppu_sync = host_ppu_sync(device);
+  cpu.clk_total = host_clk_total(device);
+  cpu.clk_nmi = host_clk_nmi(device);
+  cpu.clk_irq = host_clk_irq(device);
+  oc_cpu_vsync(&cpu);
+  host_set_clk(device, cpu.clk);
+  host_set_clk_total(device, cpu.clk_total);
+  host_set_clk_nmi(device, cpu.clk_nmi);
+  host_set_clk_irq(device, cpu.clk_irq);
+}
+
+void setup_frame(host_value_t processor, host_value_t device) {
+  oc_cpu_t cpu = {.clk_target = host_clk_target(processor)};
+  oc_device_t pixels = {host_output_pixels(device)};
+  oc_ppu_t ppu =
+    {.cpu = &cpu, .output_pixels = &pixels, .odd_frame = host_odd_frame(device), .hclk = host_hclk(device)};
+  oc_ppu_setup_frame(&ppu);
+  host_set_odd_frame(device, ppu.odd_frame);
+  host_set_vclk(device, ppu.vclk);
+  host_set_hclk_target(device, ppu.hclk_target);
+  host_set_clk_frame(processor, cpu.clk_frame);
+  host_set_clk_target(processor, cpu.clk_target);
+}
+
 VALUE cpu_run(VALUE self) {
   oc_cpu_t cpu = load_cpu(self);
   oc_apu_t apu = APU_STATE(unbox(host_apu(cpu.device)), &cpu);

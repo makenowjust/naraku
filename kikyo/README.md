@@ -88,6 +88,10 @@ Read an external array by index. Kikyo does not evaluate the Ruby initializer.
 This also works with constants created by multiple assignment in files
 selected with `only_signatures`.
 
+A constant with a named tuple type can hold a fixed list of integer
+expressions. Tuple destructuring can target an explicit setter method on
+an instance. Receiver expressions are evaluated before the right-hand side.
+
 For a constant assigned with `Struct.new` or `Data.define`, declare a class
 of the same name in RBS and list its members with `attr_reader`. Member names
 select the types and the Ruby definition determines their order in C.

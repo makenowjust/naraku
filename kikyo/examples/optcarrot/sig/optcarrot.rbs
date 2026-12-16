@@ -54,7 +54,9 @@ module Optcarrot
     @clk_frame: u32
     @clk_target: u32
     @clk_nmi: u32
-    @clk_irq: u32
+    @clk_irq: i64
+    @ppu: Device
+    def vsync: () -> void
     @irq_flags: u32
     @jammed: bool
     IRQ_FRAME: u32
@@ -286,6 +288,12 @@ module Optcarrot
     @vblanking: bool
     @odd_frame: bool
     @need_nmi: bool
+    %a{kikyo:fields vertical target frame}
+    type frame_timing = [u32, u32, u32]
+    DUMMY_FRAME: frame_timing
+    BOOT_FRAME: frame_timing
+    @output_pixels: Device
+    def setup_frame: () -> void
     HCLOCK_DUMMY: u32
     HCLOCK_VBLANK_1: u32
     HCLOCK_VBLANK_2: u32

@@ -98,7 +98,8 @@ to the upstream paths so the checkout stays unchanged. It loads upstream Ruby to
 builders. Kikyo parses the helpers and replacement bodies without loading
 them into the emulator.
 
-Kikyo translates the original bodies of `NES#reset`, `CPU#current_clock`,
+Kikyo translates the original bodies of `NES#reset`, `PPU#setup_frame`,
+`CPU#vsync`, `CPU#current_clock`,
 `CPU#next_frame_clock`, `CPU#peek_nop` and `CPU#peek_jam_2`. It also evaluates
 the integer expressions for the mixer coefficients from the original APU.
 The C extension prepares temporary device structs for the calls. The
@@ -212,13 +213,13 @@ inherited body only runs on channels with an envelope.
 The current build replaces 17 methods by hand and generates two more
 (`CPU#run` and `PPU#run`) with the upstream code builders. Count handwritten
 algorithms in helpers, generators and C adapters as well. For example,
-`begin_frame` implements the work of `PPU#setup_frame` even though the latter
+`end_frame` implements the work of `PPU#vsync` even though the latter
 has no replacement directive.
 
 | Area | Work to recover from upstream | Likely remaining boundary |
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
-| NES (3 overrides) and frame helpers | Share typed CPU and PPU state so the upstream frame setup, vsync and step methods can run in sequence. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
+| NES (3 overrides) and frame helpers | Translate `PPU#vsync` and `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
 | PPU (10 overrides) and ports | Start with `peek_2007` and `update_output_color`. Share palette and bank storage across port access and rendering. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 

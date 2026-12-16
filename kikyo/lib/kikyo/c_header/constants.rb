@@ -83,6 +83,11 @@ module Kikyo
       def value(const)
         return "(#{CCode.bits_literal(const.type, const.value)})" if const.type.is_a?(Types::Bits)
 
+        if const.type.is_a?(Types::Tuple)
+          fields = const.type.types.zip(const.value).map { |type, n| integer(type, n.to_s) }
+          return "((#{c_type(const.type)}){#{fields.join(', ')}})"
+        end
+
         text = const.node.value.is_a?(Prism::IntegerNode) ? const.node.value.slice.delete('_') : const.value.to_s
         integer(const.type, text)
       end

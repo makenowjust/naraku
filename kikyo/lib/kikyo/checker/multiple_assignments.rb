@@ -58,6 +58,18 @@ module Kikyo
         first_fields = node.rest.is_a?(Prism::ImplicitRestNode)
         raise error(node, 'a multiple assignment of the subset has no splat') if (node.rest && !first_fields) || !node.rights.empty?
 
+        # Ruby evaluates setter receivers before the RHS and calls them
+        # after destructuring, in left-to-right assignment order.
+        stmts = []
+        receivers = {}
+        node.lefts.grep(Prism::CallTargetNode).each do |left|
+          receiver = expression(left.receiver)
+          raise error(left, 'a tuple setter needs an instance receiver') unless receiver.type.is_a?(Types::Instance)
+
+          local = declare_hidden(receiver.type)
+          stmts << IR::Assign.new(IR::LocalTarget.new(local, left), receiver, left)
+          receivers[left] = IR::LocalRef.new(local, left)
+        end
         value = expression(node.value)
         type = value.type
         range_by_first_and_last(type, node)
@@ -67,7 +79,7 @@ module Kikyo
         end
 
         tuple = declare_hidden(type)
-        stmts = [IR::Assign.new(IR::LocalTarget.new(tuple, node), value, node)]
+        stmts << IR::Assign.new(IR::LocalTarget.new(tuple, node), value, node)
         node.lefts.zip(type.fields) do |left, field|
           member = IR::Member.new(IR::LocalRef.new(tuple, left), field, left)
           case left
@@ -75,6 +87,9 @@ module Kikyo
             next if left.name.start_with?('_')
 
             stmts << IR::Assign.new(*field_to_local(member, left), left)
+          when Prism::CallTargetNode
+            call = instance_call(receivers.fetch(left), left.name, [member], left) { |type| coerce_tuple_member(member, type, left) }
+            stmts << IR::Perform.new(call, left)
           when Prism::InstanceVariableTargetNode then stmts << IR::Assign.new(*field_to_instance_variable(member, left), left)
           else raise error(left, "a target of a multiple assignment of a tuple is a local or an instance variable, not #{left.type}")
           end
