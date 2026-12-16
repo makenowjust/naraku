@@ -415,6 +415,7 @@ class KikyoProjectTest < Minitest::Test
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Wave
         # @rbs @step: u32
+        # @rbs @values: Array[u32]
         VALUES = [2, 4, 8, 16] #: Array[u32]
 
         #: (u32 a, u32 b) -> u32
@@ -423,13 +424,14 @@ class KikyoProjectTest < Minitest::Test
         #: () -> u32
         def sample
           n = @step + VALUES[@step = (@step + 1) & 3] #: u32
-          n + pair(@step, VALUES[@step = (@step + 1) & 3])
+          n + pair(@step, @values[@step = (@step + 1) & 3])
         end
       end
     RUBY
     Dir.mktmpdir do |dir|
       execute(dir, translation, <<~C)
-        demo_wave_t wave = {0};
+        demo_u32_array_t values = {(uint32_t[]){2, 4, 8, 16}, 4, 4};
+        demo_wave_t wave = {.values = &values};
         assert(demo_wave_sample(&wave) == 22 && wave.step == 2);
         assert(demo_wave_sample(&wave) == 50 && wave.step == 0);
         return 0;

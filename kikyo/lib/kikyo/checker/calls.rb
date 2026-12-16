@@ -306,7 +306,7 @@ module Kikyo
           end
 
           index = args.first
-          offset = array.is_a?(IR::ConstRef) ? index_value(index, Types::USIZE) : value(index, Types::USIZE)
+          offset = array.is_a?(IR::ConstRef) || array.is_a?(IR::FieldRef) ? index_value(index, Types::USIZE) : value(index, Types::USIZE)
           IR::Element.new(array, offset, :index, node)
         when :pack
           unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'

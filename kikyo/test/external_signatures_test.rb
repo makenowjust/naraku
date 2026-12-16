@@ -125,6 +125,7 @@ class ExternalSignaturesTest < Minitest::Test
         ROWS = dynamic_rows
         LEFT, RIGHT = dynamic_pair
         def pick(i) = i == 0 ? LEFT : ROWS[i]
+        def rows = ROWS
       end
     RUBY
     sig = <<~RBS
@@ -135,11 +136,13 @@ class ExternalSignaturesTest < Minitest::Test
         %a{kikyo:extern}
         LEFT: Table
         def pick: (u32) -> Table
+        def rows: () -> Array[Table]
       end
     RBS
     translation = compile(rb, sig, only: true).verify!
     header = translation.header('t.h')
     assert_includes header, 'extern t_table_array_t* const T_TABLE_ROWS;'
+    assert_includes translation.source('input.rb', header: 't.h'), 'return T_TABLE_ROWS;'
     assert_includes header, 'extern t_table_t* const T_TABLE_LEFT;'
     assert_includes translation.source('input.rb', header: 't.h'), 'T_TABLE_ROWS->items'
     error = assert_raises(Kikyo::Error) { compile(rb, sig.sub('LEFT: Table', 'LEFT: u32'), only: true) }
