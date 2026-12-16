@@ -1,6 +1,6 @@
 // Headless iNES NROM runner. No Ruby headers or runtime are needed.
 #define _POSIX_C_SOURCE 200809L
-#include "core.h"
+#include "optcarrot.h"
 #include <stdio.h>
 #include <time.h>
 

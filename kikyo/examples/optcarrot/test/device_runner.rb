@@ -6,8 +6,8 @@ require 'fileutils'
 require 'tmpdir'
 
 # Test-only access to internal registers. Replay the short CPU programs
-# directly against core.o without exposing mutable device state to Ruby.
-class CoreProbe
+# directly against optcarrot.o without exposing mutable device state to Ruby.
+class DeviceRunner
   BUILD = OptcarrotExample::EXTENSION
   CPU = %w[_pc _a _x _y _p_nz _p_c _p_v _sp _p_i _p_d opcode addr data clk_target clk_nmi clk_irq clk jammed irq_flags].freeze
   APU = %w[frame_counter rate_counter dmc_clock frame_irq_clock frame_divider frame_irq_repeat
@@ -21,22 +21,22 @@ class CoreProbe
 
   def self.executable
     @executable ||= begin
-      dir = Dir.mktmpdir('optcarrot-probe')
+      dir = Dir.mktmpdir('optcarrot-device-runner')
       Minitest.after_run { FileUtils.remove_entry_secure(dir) }
-      source = File.join(dir, 'probe.c')
-      exe = File.join(dir, 'probe')
-      template = ERB.new(File.read(File.join(__dir__, 'core_probe.c.in')), trim_mode: '-')
+      source = File.join(dir, 'device_runner.c')
+      exe = File.join(dir, 'device_runner')
+      template = ERB.new(File.read(File.join(__dir__, 'device_runner.c.in')), trim_mode: '-')
       File.write(source, template.result_with_hash(cpu: CPU.map { "cpu->#{it}" },
                                                    apu: APU.map { "nes->apu->#{it.gsub('.', '->')}" },
                                                    ppu: PPU.map { "nes->ppu->#{it}" }))
-      system(ENV.fetch('CC', 'cc'), "-I#{BUILD}", source, File.join(BUILD, 'core.o'), '-o', exe, exception: true)
+      system(ENV.fetch('CC', 'cc'), "-I#{BUILD}", source, File.join(BUILD, 'optcarrot.o'), '-o', exe, exception: true)
       exe
     end
   end
 
   def self.open(rom)
     result = IO.popen([executable, rom], 'r+b') { |io| yield new(io) }
-    raise "Core probe failed: #{$CHILD_STATUS}" unless $CHILD_STATUS.success?
+    raise "Device runner failed: #{$CHILD_STATUS}" unless $CHILD_STATUS.success?
 
     result
   end

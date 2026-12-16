@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative 'core_probe'
+require_relative 'device_runner'
 
-class CoreTest < OptcarrotTest
+class DevicesTest < OptcarrotTest
   def compare_cpu(nes, label, dma: false)
-    @probe.run(nes, dma:) { |expected, actual| assert_equal expected, actual, label }
+    @runner.run(nes, dma:) { |expected, actual| assert_equal expected, actual, label }
   end
 
   def instructions
@@ -20,7 +20,7 @@ class CoreTest < OptcarrotTest
         cpu.ram[0x200, 3] = [opcode, 0x81, 2]
         state = [0x200, seed, seed, seed, seed, seed & 1, seed & 0x80, 0xfd, 4, 0,
                  0, 0, 0, 0, 0xffffffff, 0xffffffff, 0, false, 0]
-        CoreProbe::CPU.zip(state) { |name, value| cpu.instance_variable_set("@#{name}", value) }
+        DeviceRunner::CPU.zip(state) { |name, value| cpu.instance_variable_set("@#{name}", value) }
         cpu.next_frame_clock = 1
         compare_cpu(nes, format('opcode %02x, seed %d', opcode, seed))
       end
@@ -157,9 +157,9 @@ class CoreTest < OptcarrotTest
     nes&.dispose
   end
 
-  def test_core
-    CoreProbe.open(ROM) do |probe|
-      @probe = probe
+  def test_cpu_instructions_dma_and_audio
+    DeviceRunner.open(ROM) do |runner|
+      @runner = runner
       instructions
       controller_reads
       [0x0f, 0x4f, 0x8f].each { dmc_dma(it) }
@@ -167,15 +167,15 @@ class CoreTest < OptcarrotTest
       sprite_dma(7)
       assert_equal [0x56, 0x56], mirrored_read
       assert_equal 15, oscillator_clocks
-      assert_equal channel_samples, probe.samples
+      assert_equal channel_samples, runner.samples
     end
   end
 
-  # Replay the native bus tags against spies to check handler and channel identity.
   def test_frame_storage_stops_growing_after_warmup
-    assert CoreProbe.open(ROM, &:reuses_frame_storage?)
+    assert DeviceRunner.open(ROM, &:reuses_frame_storage?)
   end
 
+  # Replay the native bus tags against spies to check handler and channel identity.
   def test_bus_mapping
     nes = UPSTREAM.new(['--headless', ROM])
     cpu = nes.cpu
@@ -196,10 +196,10 @@ class CoreTest < OptcarrotTest
     memory = (0...2048).map { cpu.fetch(it) } + (32_768...65_536).map { cpu.fetch(it) }
     2048.times { |i| cpu.store(i, (i * 31) & 255) }
     memory.concat(Array.new(8192) { cpu.fetch(it) })
-    assert_equal memory.pack('C*'), CoreProbe.open(ROM, &:memory)
-    tags = CoreProbe.open(ROM) do |probe|
-      assert_equal %i[@peeks @pokes].map { cpu.instance_variable_get(it).size }, probe.bus_cache_sizes
-      probe.bus_tags
+    assert_equal memory.pack('C*'), DeviceRunner.open(ROM, &:memory)
+    tags = DeviceRunner.open(ROM) do |runner|
+      assert_equal %i[@peeks @pokes].map { cpu.instance_variable_get(it).size }, runner.bus_cache_sizes
+      runner.bus_tags
     end
     native = Optcarrot::CPU.allocate
     %i[fetch store].each do |field|
@@ -247,7 +247,7 @@ class CoreTest < OptcarrotTest
     random = Random.new(123)
     tiles = {}.compare_by_identity
     Optcarrot::PPU::TILE_LUT.each_with_index { |row, i| tiles[row] = i }
-    CoreProbe.open(ROM) do |probe|
+    DeviceRunner.open(ROM) do |runner|
       %i[horizontal vertical].each do |mode|
         4.times do |page|
           banks = Array.new(2) { Array.new(1024, 0xff) }
@@ -257,7 +257,7 @@ class CoreTest < OptcarrotTest
           renderer = Optcarrot::PPU.allocate
           renderer.instance_variable_set(:@nmt_ref, refs)
           renderer.send(:setup_lut)
-          names, attrs = probe.background(mode, page, bytes)
+          names, attrs = runner.background(mode, page, bytes)
           expected = renderer.instance_variable_get(:@attr_lut).flat_map do |address, row, shift|
             [address, tiles.fetch(row), shift]
           end
@@ -272,11 +272,11 @@ class CoreTest < OptcarrotTest
     assert_predicate FRAMES, :positive?
     upstream = UPSTREAM.new(['--headless', ROM])
     upstream.reset
-    CoreProbe.open(ROM) do |probe|
-      probe.frame(upstream, reset: true) { |expected, actual| assert_equal expected, actual, 'device state after reset' }
+    DeviceRunner.open(ROM) do |runner|
+      runner.frame(upstream, reset: true) { |expected, actual| assert_equal expected, actual, 'device state after reset' }
       FRAMES.times do |i|
         upstream.step
-        probe.frame(upstream) { |expected, actual| assert_equal expected, actual, "device state at frame #{i}" }
+        runner.frame(upstream) { |expected, actual| assert_equal expected, actual, "device state at frame #{i}" }
       end
     end
   ensure

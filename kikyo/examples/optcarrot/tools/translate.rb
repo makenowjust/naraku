@@ -5,7 +5,7 @@ require_relative 'paths'
 require File.join(OptcarrotExample::UPSTREAM, 'lib/optcarrot')
 
 module OptcarrotExample
-  def self.expand_core(project, device, **config)
+  def self.expand_run_method(project, device, **config)
     builder = device::OptimizedCodeBuilder
     project.expand_eval(device.name, from: :initialize, arguments: { conf: config.merge(loglevel: 0) },
                                      constants: { OptimizedCodeBuilder: builder },
@@ -26,19 +26,19 @@ module OptcarrotExample
                                                           offsets: { ['Optcarrot::ROM', :@prg_ref] => 0x8000 })
     project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
                                                            extra: [Optcarrot::CPU.method(:poke_nop)])
-    expand_core(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
-    expand_core(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
+    expand_run_method(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
+    expand_run_method(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
     project.compile(upstream).verify!
   end
 
-  def self.write_core(translation, dir)
-    File.open(File.join(dir, 'core.h'), 'w') do |out|
-      out.puts translation.header('core.h')
+  def self.write_translation(translation, dir)
+    File.open(File.join(dir, 'optcarrot.h'), 'w') do |out|
+      out.puts translation.header('optcarrot.h')
       out.puts File.read(File.join(ROOT, 'lib/drivers.h'))
       out.puts File.read(File.join(ROOT, 'lib/cartridge.h'))
     end
-    File.open(File.join(dir, 'core.c'), 'w') do |out|
-      translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
+    File.open(File.join(dir, 'optcarrot.c'), 'w') do |out|
+      translation.source_paths.each { out.puts translation.source(it, header: 'optcarrot.h') }
       out.puts File.read(File.join(ROOT, 'lib/drivers.c'))
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end

@@ -9,7 +9,7 @@ class StandaloneTest < OptcarrotTest
   RUNNER = OptcarrotExample::RUNNER
 
   def test_compiled_initialization
-    source = File.read(File.join(File.dirname(RUNNER), 'core.c'))
+    source = File.read(File.join(File.dirname(RUNNER), 'optcarrot.c'))
     setup = source.split('static void oc_setup(', 2).fetch(1)
     assert_includes setup, 'boot->init(ctx, arena, nes, &s->config);'
     %w[cpu apu ppu pads].each do |device|

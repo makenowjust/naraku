@@ -1,5 +1,5 @@
 #include "ruby.h"
-#include "core.h"
+#include "optcarrot.h"
 #include <time.h>
 
 static VALUE supported(VALUE klass, VALUE image) {

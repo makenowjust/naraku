@@ -2,7 +2,7 @@
 
 Kikyo translates a typed subset of Ruby to C99. Naraku uses it for parts of its compiler.
 
-See [the Optcarrot example](examples/optcarrot/README.md) for a standalone executable and a CRuby extension sharing one C core.
+See [the Optcarrot example](examples/optcarrot/README.md) for a standalone executable and a CRuby extension sharing the same generated C code.
 
 ## Standalone usage
 

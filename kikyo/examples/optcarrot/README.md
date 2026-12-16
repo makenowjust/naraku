@@ -29,7 +29,7 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb all
 | [lib](lib) | Cartridge loader, driver interface and Ruby entry point |
 | [ext](ext) | CRuby binding settings, build configuration and driver adapter |
 | [standalone](standalone) | C entry point for the headless runner |
-| [test](test) | Differential tests and the test-only probe |
+| [test](test) | Differential tests and the device test runner |
 
 ## Standalone C benchmark
 
@@ -40,11 +40,11 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb standalone
 ```
 
 Ruby runs Kikyo at generation time. To rebuild the executable independently,
-copy just `core.c`, `core.h` and `main.c` from `build/kikyo-optcarrot-standalone`
+copy just `optcarrot.c`, `optcarrot.h` and `main.c` from `build/kikyo-optcarrot-standalone`
 and run the following command in the destination directory.
 
 ```sh
-cc -std=c11 -O3 -DNDEBUG -I. core.c main.c -o optcarrot
+cc -std=c11 -O3 -DNDEBUG -I. optcarrot.c main.c -o optcarrot
 ```
 
 The executable uses one machine per process. Kikyo translates the device constructors
@@ -68,8 +68,8 @@ upstream.
 ## Optional CRuby extension
 
 This target needs CRuby development headers and make. Both builds run
-[the same generator](tools/core.rb) against [one RBS file](sig/optcarrot.rbs).
-They produce identical `core.c` and `core.h`. The common loader's
+[the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
+They produce identical `optcarrot.c` and `optcarrot.h`. The common loader's
 declarations live in [cartridge.h](lib/cartridge.h). The extension build
 uses [bindings.rb](ext/bindings.rb) and [extconf.rb](ext/extconf.rb). It
 generates `bindings.h` from the `%a{kikyo:cext}` declarations for NES,
@@ -129,12 +129,12 @@ format restrictions apply. The former Host profiling build has been retired.
 
 ## Tests and benchmarks
 
-`test.rb` defaults to the core and extension suites. Use `test.rb standalone`
+`test.rb` defaults to the device and extension suites. Use `test.rb standalone`
 for the standalone executable or `test.rb all` for all three suites.
 The [test helper](test/test_helper.rb) saves the upstream NES class before
 the extension is loaded. Each suite can also run directly.
 
-- [Core](test/core_test.rb) compares device registers immediately after
+- [Device tests](test/devices_test.rb) compare device registers immediately after
   reset and at every frame against the Ruby emulator.
 - [Extension](test/extension_test.rb) checks frame outputs, clocks, RAM,
   PC, GC compaction, reset, custom drivers, mapper fallback and disposal.
@@ -142,9 +142,9 @@ the extension is loaded. Each suite can also run directly.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
   180-frame trace, the benchmark and rejection of invalid cartridges.
 
-Set `FRAMES=10` for a shorter core and extension comparison.
-[CoreProbe](test/core_probe.rb) renders [the C probe](test/core_probe.c.in)
-and links it once per test process to the extension's `core.o`. Only tests
+Set `FRAMES=10` for a shorter device and extension comparison.
+[DeviceRunner](test/device_runner.rb) renders [the C device runner](test/device_runner.c.in)
+and links it once per test process to the extension's `optcarrot.o`. Only tests
 use this temporary executable to inspect and modify internal registers.
 It compares selected CPU, APU and PPU registers and rendering buffers after
 each frame. Separate tests exercise all 256 opcodes from two initial states,
@@ -191,7 +191,7 @@ The RBS signatures mark the driver classes and `ROM.load` with
 `%a{kikyo:extern}`. Kikyo emits the C prototypes. The host defines
 [the layouts](lib/drivers.h) and [the functions](lib/drivers.c).
 Each method receives all its arguments. The fixed configuration getters
-use literal return types and `%a{pure}`, so the generated core can omit
+use literal return types and `%a{pure}`, so the generated C code can omit
 the calls and the unreachable Ruby branches. No handwritten Ruby support
 classes or source overlays are needed.
 
@@ -208,9 +208,9 @@ mirrors each append in the Ruby array before the audio callback.
 It keeps the exact Ruby reading, including the initial integer zero
 and custom driver results. It detaches the ports even if a driver raises. Verbose
 logging stays in the extension after the frame counter advances.
-The core's constant log level disables the Ruby string formatting branch.
+The constant log level disables the Ruby string formatting branch.
 
-[Core](tools/core.rb) uses `Project#infer_methods` to find possible bus
+[The translation script](tools/translate.rb) uses `Project#infer_methods` to find possible bus
 handlers in the typed reset methods. The build examines the source of
 the calls to `CPU#add_mappings`. It emits neither a reset snapshot nor a
 list of registrations to replay. At load time the compiled CPU, APU,
@@ -269,7 +269,7 @@ generated static data and process overhead.
 | Frame 3,601 (total bytes) | 2,901,720 | 2,310,568 |
 | Live arena blocks on frame 1 | 17,172 | 88 |
 
-The core probe checks that the arena mark stays unchanged for 3,600
+The device test runner checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per
 frame in both C and Ruby. With horizontal mirroring the initial lookup
 tables remain allocated until the next load or disposal.
@@ -279,7 +279,7 @@ dispatch includes devices that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on NROM.
 
-[Core](tools/core.rb) registers the upstream CPU and PPU builders
+[The translation script](tools/translate.rb) registers the upstream CPU and PPU builders
 as trusted build-time methods. Kikyo follows the selected `eval` branch
 of each initializer with a fixed configuration. The CPU builder disables
 debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
@@ -288,8 +288,8 @@ No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
 
 Kikyo translates the upstream `NES#initialize` method. It creates the
 CPU, APU, PPU and Pads in the machine arena and connects them in Ruby
-source order. The CPU and NES share the same APU and PPU. The differential
-probe checks these references after loading.
+source order. The CPU and NES share the same APU and PPU. The device test
+runner checks these references after loading.
 
 [The shared NROM loader](lib/cartridge.c) prepares a configuration,
 driver ports, palette and cartridge. The [C bindings](lib/drivers.c)

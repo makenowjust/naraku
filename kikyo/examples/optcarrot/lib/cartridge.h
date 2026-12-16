@@ -1,4 +1,4 @@
-// Appended to the generated core.h for the standalone and CRuby hosts.
+// Appended to the generated optcarrot.h for the standalone and CRuby hosts.
 size_t oc_state_size(void);
 bool oc_supported(const uint8_t*, size_t);
 
