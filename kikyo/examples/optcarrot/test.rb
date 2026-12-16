@@ -56,6 +56,26 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
+  def controller_reads(trace = nil)
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    pads = nes.instance_variable_get(:@pads).instance_variable_get(:@pads)
+    pads[0].buttons = 0x59
+    pads[1].buttons = 0xb6
+    cpu = nes.cpu
+    # Read once with the strobe high, then shift past the eight button bits.
+    code = [0xa9, 1, 0x8d, 0x16, 0x40, 0xad, 0x16, 0x40, 0x85, 0xef, 0xa9, 0, 0x8d, 0x16, 0x40]
+    20.times { |i| code.concat([0xad, 0x16 + i % 2, 0x40, 0x85, 0xc0 + i]) }
+    cpu.ram[0, code.size + 3] = code + [0x4c, code.size, 0]
+    cpu.instance_variable_set(:@_pc, 0)
+    cpu.instance_variable_set(:@clk, 0)
+    cpu.next_frame_clock = 180 * Optcarrot::CPU::CLK_1
+    trace ? trace.enable { cpu.run } : cpu.run
+    [cpu_state(cpu), pads.map { it.instance_variable_get(:@stream) }]
+  ensure
+    nes&.dispose
+  end
+
   def dmc_dma(control, trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
@@ -136,6 +156,7 @@ class OptcarrotTest < Minitest::Test
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
     refute_nil Optcarrot::NES.instance_method(:step).source_location
+    buttons = controller_reads
     transfers = [0x0f, 0x4f, 0x8f].to_h { |control| [control, dmc_dma(control)] }
     dma = sprite_dma
     wrapped_dma = sprite_dma(7)
@@ -166,6 +187,7 @@ class OptcarrotTest < Minitest::Test
     assert_equal samples, channel_samples
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
+    assert_equal buttons, controller_reads(trace)
     transfers.each { |control, state| assert_equal state, dmc_dma(control, trace) }
     assert_equal dma, sprite_dma(0, trace)
     assert_equal wrapped_dma, sprite_dma(7, trace)

@@ -17,11 +17,7 @@ module Optcarrot
 
       return @screen.read_port(addr) if @nrom && addr < 0x4000
 
-      if @nrom && (addr & 0xfffffffe) == 0x4016
-        update
-        return @pad.read(Host.at(@pads, addr - 0x4016)) | 0x40
-      end
-
+      return @pads.peek_401x(addr) if @nrom && (addr & 0xfffffffe) == 0x4016
       return @apu.status if @nrom && addr == 0x4015
       return peek_nop(addr) if @nrom
 
@@ -48,8 +44,7 @@ module Optcarrot
       elsif @nrom && addr == 0x4017
         @apu.write_sequence(value, odd_clock?)
       elsif @nrom && addr == 0x4016
-        @pad.write(Host.at(@pads, 0), value)
-        @pad.write(Host.at(@pads, 1), value)
+        @pads.poke_4016(addr, value)
       elsif !@nrom
         save_registers
         # The PPU can read a complete RAM page during a sprite DMA.

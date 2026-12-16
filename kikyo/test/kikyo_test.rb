@@ -1188,6 +1188,24 @@ class KikyoTest < Minitest::Test
     assert_includes c, '  return b ? x : 0;'
   end
 
+  def test_field_with_an_array_of_instances
+    header, c = translate(<<~RUBY)
+      class Bank
+        # @rbs @items: Array[Item]
+
+        #: (usize index) -> u32
+        def read(index) = @items[index].code
+      end
+
+      class Item
+        attr_reader :code #: u32
+      end
+    RUBY
+    assert_includes header, 'typedef struct ink_sample_item_t ink_sample_item_t;'
+    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes c, 'self->items->items[index]->code'
+  end
+
   def test_instances_of_the_translated_classes
     header, c = translate(<<~RUBY)
       class Counter

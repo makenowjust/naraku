@@ -113,8 +113,9 @@ VALUE cpu_run(VALUE self) {
   apu.dmc->attached = true;
   cpu.apu = &apu;
   cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};
-  cpu.pad = &(oc_pad_t){0};
-  cpu.pads = box(rb_ivar_get(self, rb_intern("kikyo_pads")));
+  VALUE pads = rb_ivar_get(self, rb_intern("kikyo_pads"));
+  oc_pad_t* items[] = {&(oc_pad_t){0}, &(oc_pad_t){0}};
+  cpu.pads = &(oc_pads_t){.cpu = &cpu, .pads = &(oc_pad_array_t){items, 2, 2}};
   VALUE holder = rb_ivar_get(self, rb_intern("kikyo_cartridge"));
   cartridge_t* cart = cartridge(holder);
   uint32_t oam[256];
@@ -123,6 +124,12 @@ VALUE cpu_run(VALUE self) {
     if (host_regs_oam(cpu.screen->device) > 255) rb_raise(rb_eRangeError, "invalid OAM address");
     read_bytes(oam, unbox(host_sp_ram(cpu.screen->device)), 256);
     cpu.screen->sp_ram = &sprites;
+    for (int i = 0; i < 2; ++i) {
+      host_value_t pad = box(rb_ary_entry(pads, i));
+      items[i]->buttons = host_buttons(pad);
+      items[i]->stream = host_stream(pad);
+      items[i]->strobe = host_strobe(pad);
+    }
     cpu.nrom = true;
     cpu.prg = &cart->program;
   }
@@ -131,6 +138,13 @@ VALUE cpu_run(VALUE self) {
   read_bytes(bytes, ram, 2048);
   cpu.ram = &(oc_u32_array_t){bytes, 2048, 2048};
   oc_cpu_run(&cpu);
+  if (cart) {
+    for (int i = 0; i < 2; ++i) {
+      host_value_t pad = box(rb_ary_entry(pads, i));
+      host_set_stream(pad, items[i]->stream);
+      host_set_strobe(pad, items[i]->strobe);
+    }
+  }
   for (int i = 0; i < 2048; i++) {
     VALUE value = UINT2NUM(bytes[i]);
     if (value != rb_ary_entry(ram, i)) rb_ary_store(ram, i, value);

@@ -51,8 +51,7 @@ module Kikyo
         @all_types = found
       end
 
-      # A type that has an instance of a class in it goes after the structs of
-      # the classes, which cannot have it in their instance variables.
+      # Arrays of instance pointers can use forward declarations of the classes.
       def types(out)
         # C has no empty struct.
         declared = all_types.reject { it == @program.project.bindings.range || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
@@ -62,8 +61,10 @@ module Kikyo
         with_instances, others = declared.partition { instance_in?(it) }
         others.each { type(out, it) }
         classes = ordered_classes
-        forward = forward_declarations(classes)
+        arrays, with_instances = with_instances.partition { it.is_a?(Types::Array) && it.elem.is_a?(Types::Instance) }
+        forward = forward_declarations(classes) | arrays.map { it.elem.klass }
         forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
+        arrays.each { type(out, it) }
         classes.each do |ns|
           ns.fields.each_value do |field|
             next unless with_instances.include?(Types.storage(field.type))
