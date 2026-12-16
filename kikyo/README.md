@@ -451,7 +451,7 @@ arenas when the handle is collected. Handles reject reentrant calls and
 cannot be reused after a call unwinds with a Ruby or runtime error.
 Each separate handle owns independent storage. The host can use
 `arena_inputs:` for application-specific configuration, for example in
-[Optcarrot](examples/optcarrot/build.rb).
+[Optcarrot](examples/optcarrot/Rakefile).
 
 ```ruby
 translation.cext_bindings(out, register: 'register_nes',

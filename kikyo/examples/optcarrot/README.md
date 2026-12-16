@@ -10,17 +10,23 @@ git clone https://github.com/mame/optcarrot.git build/optcarrot-upstream
 git -C build/optcarrot-upstream checkout --detach c215378a27b2dce8d8e5d98a3ed75e0354c5a840
 ```
 
-Run `build.rb all` to translate the sources once and build both targets.
-The default target is `extension`. The `standalone` target only needs a
-C compiler after generation. Build outputs stay under the repository's
-`build/` directory.
+## Rake tasks
 
-To build and check both targets from the repository root, run
+Run these commands from the repository root. The test and benchmark
+tasks build their prerequisites automatically. Rake tracks the upstream
+sources, Kikyo compiler and runtime, RBS and C files. A build of both
+targets shares one translation. Build outputs stay under `build/`.
 
 ```sh
-bundle exec ruby kikyo/examples/optcarrot/build.rb all
-bundle exec ruby kikyo/examples/optcarrot/test.rb all
+bundle exec rake -T kikyo:optcarrot
+bundle exec rake kikyo:optcarrot:build
+bundle exec rake kikyo:optcarrot:test
+bundle exec rake kikyo:optcarrot:benchmark RUNS=5
 ```
+
+Inside `kikyo/examples/optcarrot`, omit the `kikyo:optcarrot:` prefix.
+For example, `bundle exec rake test` builds and tests both targets.
+Running `bundle exec rake` here also runs the tests.
 
 | Directory | Contents |
 | --- | --- |
@@ -35,9 +41,9 @@ bundle exec ruby kikyo/examples/optcarrot/test.rb all
 ## Standalone C benchmark
 
 ```sh
-bundle exec ruby kikyo/examples/optcarrot/build.rb standalone
+bundle exec rake kikyo:optcarrot:build:standalone
 build/kikyo-optcarrot-standalone/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
-bundle exec ruby kikyo/examples/optcarrot/test.rb standalone
+bundle exec rake kikyo:optcarrot:test:standalone
 ```
 
 Ruby runs Kikyo at generation time. To rebuild the executable independently,
@@ -85,7 +91,7 @@ upstream.
 This target needs CRuby development headers and make. Both builds run
 [the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
 They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
-[nes.h](src/nes.h) and [rom.h](src/rom.h). [build.rb](build.rb) generates
+[nes.h](src/nes.h) and [rom.h](src/rom.h). [Rakefile](Rakefile) generates
 `bindings.h` from the two `%a{kikyo:cext}` annotations on `NES#initialize`
 and `NES#run`. The generated `register_nes` function installs two module
 functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot_kikyo.rb)
@@ -99,8 +105,8 @@ defines `Optcarrot::NES` and preserves the original `FPS` constant.
   CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
-bundle exec ruby kikyo/examples/optcarrot/build.rb
-bundle exec ruby kikyo/examples/optcarrot/test.rb
+bundle exec rake kikyo:optcarrot:build:extension
+bundle exec rake kikyo:optcarrot:test:extension
 ```
 
 Run the original benchmark entry point with the native methods loaded.
@@ -131,10 +137,13 @@ ZIP archives use the upstream extractor before native initialization.
 
 ## Tests and benchmarks
 
-`test.rb` runs the NES, CPU, PPU, APU and extension tests by default.
-Use `test.rb standalone` for the standalone executable or `test.rb all` for
-all six suites. Each file can also run directly, for example
-`bundle exec ruby kikyo/examples/optcarrot/test/cpu_test.rb`.
+`test:extension` runs the NES, CPU, PPU, APU and extension suites.
+`test:standalone` runs the standalone suite. Use `TESTOPTS` for Minitest
+arguments, for example from the repository root:
+
+```sh
+bundle exec rake kikyo:optcarrot:test:extension TESTOPTS='--name=/bank_switching/'
+```
 
 - [NES](test/nes_test.rb) compares CPU, APU and PPU registers and rendering
   buffers after reset and each step, and checks arena usage after warmup.
@@ -162,13 +171,12 @@ addresses and the first out-of-range address. The background test writes a full 
 PPUDATA for every logical page under horizontal and vertical mirroring.
 It compares every cache entry with a fresh upstream `setup_lut` result.
 
-Run the following after building both targets. Each measurement starts
+Set `RUNS` to a positive odd number (default 3). Each measurement starts
 a fresh process. The script rotates the order of the modes and checks
-each final checksum against `59662`. It skips unavailable JITs and the
-standalone executable if it has not been built.
+each final checksum against `59662`. It skips unavailable JITs.
 
 ```sh
-bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 5
+bundle exec rake kikyo:optcarrot:benchmark RUNS=5
 ```
 
 The script runs upstream Optcarrot with the interpreter, YJIT and ZJIT.

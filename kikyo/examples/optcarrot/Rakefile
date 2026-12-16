@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+require 'rake/testtask'
+require_relative 'tools/paths'
+
+example = OptcarrotExample
+root = example::ROOT
+extension = example::EXTENSION
+standalone = example::STANDALONE
+upstream = File.join(example::UPSTREAM, 'lib/optcarrot.rb')
+sources = [
+  "#{root}/../../lib/**/*.rb", "#{root}/../../runtime/**/*.*", "#{root}/../../runtime_sig/**/*.rbs",
+  "#{root}/tools/translate.rb", "#{root}/tools/paths.rb", "#{root}/sig/**/*.rbs", "#{root}/src/*",
+  "#{example::UPSTREAM}/lib/optcarrot/**/*.rb"
+]
+inputs = [__FILE__, upstream, *Dir.glob(sources)]
+
+file upstream do
+  abort "Missing Optcarrot checkout at #{example::UPSTREAM}. See #{root}/README.md for setup."
+end
+
+# Share one translation across both targets without loading upstream when listing tasks.
+translation = nil
+compile = lambda do
+  require_relative 'tools/translate'
+  translation ||= example.compile
+end
+
+generated = {}
+[extension, standalone].each do |dir|
+  directory dir
+  generated[dir] = %w[optcarrot.c optcarrot.h].map { File.join(dir, it) }
+  generated[dir].each do |path|
+    file path => inputs + [dir] do
+      example.write_translation(compile.call, dir)
+    end
+  end
+end
+
+bindings = File.join(extension, 'bindings.h')
+file bindings => inputs + [extension] do
+  result = compile.call
+  File.open(bindings, 'w') do |out|
+    result.cext_bindings(out, register: 'register_nes', arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+  end
+end
+
+{ extension => %w[ext/extension.c ext/extconf.rb], standalone => %w[standalone/main.c] }.each do |dir, paths|
+  paths.each do |path|
+    file File.join(dir, File.basename(path)) => [File.join(root, path), dir] do |task|
+      cp task.source, task.name
+    end
+  end
+end
+
+makefile = File.join(extension, 'Makefile')
+file makefile => File.join(extension, 'extconf.rb') do
+  Dir.chdir(extension) { ruby 'extconf.rb' }
+end
+
+desc 'Build the Optcarrot CRuby extension'
+task 'build:extension' => [*generated[extension], bindings, File.join(extension, 'extension.c'), makefile] do
+  Dir.chdir(extension) { sh 'make' }
+end
+
+file example::RUNNER => [*generated[standalone], File.join(standalone, 'main.c')] do
+  Dir.chdir(standalone) do
+    sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', 'optcarrot.c', 'main.c', '-o', 'optcarrot'
+  end
+end
+
+desc 'Build the standalone Optcarrot executable'
+task 'build:standalone' => example::RUNNER
+
+desc 'Build both Optcarrot targets'
+task build: %w[build:extension build:standalone]
+
+{ extension: %w[nes cpu ppu apu extension], standalone: %w[standalone] }.each do |target, suites|
+  Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
+    test.description = "Test the Optcarrot #{target} build"
+    test.test_files = suites.map { File.join(root, "test/#{it}_test.rb") }
+    test.warning = false
+  end
+end
+
+desc 'Build and test both Optcarrot targets'
+task test: %w[test:extension test:standalone]
+
+desc 'Benchmark upstream Optcarrot and both Kikyo builds (RUNS=3)'
+task benchmark: :build do
+  ruby File.join(root, 'tools/benchmark.rb'), ENV.fetch('RUNS', '3')
+end
+
+task default: :test

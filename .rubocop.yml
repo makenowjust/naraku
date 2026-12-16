@@ -80,6 +80,10 @@ Naming/ClassAndModuleCamelCase:
   Exclude:
     - 'test/ruby/encoding/*'
 
+Naming/FileName:
+  Exclude:
+    - 'kikyo/examples/optcarrot/Rakefile'
+
 Naming/MethodParameterName:
   Enabled: false
 

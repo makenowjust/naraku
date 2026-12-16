@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
-require_relative 'tools/translate'
+require_relative 'translate'
 
 root = OptcarrotExample::UPSTREAM
 native = OptcarrotExample::WRAPPER

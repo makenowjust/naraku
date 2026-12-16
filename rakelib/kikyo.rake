@@ -15,4 +15,8 @@ namespace :kikyo do
     end
     puts 'Wrote build/kikyo.md'
   end
+
+  namespace :optcarrot do
+    load File.expand_path('../kikyo/examples/optcarrot/Rakefile', __dir__)
+  end
 end
