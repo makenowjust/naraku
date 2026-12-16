@@ -458,11 +458,12 @@ ink_alphabet_runs_of_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_usi
   ink_usize_array_push(compiler, arena, runs, 0);
   for (size_t i = 0; i < parts->len; i++) {
     size_t part = parts->items[i];
-    size_t found = ids->items[part];
+    size_t found = ink_usize_optional_array_get(ids, part);
     size_t id = runs->items[0];
     if (found == SIZE_MAX) {
+      size_t value = part;
       INK_ASSERT(id != SIZE_MAX);
-      ids->items[part] = id;
+      ink_usize_optional_array_set(compiler, scratch, ids, value, id);
       INK_ASSERT(runs->items[0] <= SIZE_MAX - 1);
       runs->items[0] = runs->items[0] + 1;
     } else {
@@ -647,11 +648,12 @@ ink_alphabet_numbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_ar
   size_t r = 1;
   while (r < runs->len) {
     INK_ASSERT(r <= SIZE_MAX - 1);
-    uint64_t found = ids->items[runs->items[r + 1]];
+    uint64_t found = ink_u32_optional_array_get(ids, runs->items[r + 1]);
     uint32_t id = next_id;
     if (found == UINT64_MAX) {
       INK_ASSERT(r <= SIZE_MAX - 1);
-      ids->items[runs->items[r + 1]] = id;
+      size_t value = runs->items[r + 1];
+      ink_u32_optional_array_set(compiler, scratch, ids, value, id);
       INK_ASSERT((int64_t)next_id + 1 <= UINT32_MAX);
       next_id += 1;
     } else {

@@ -4164,7 +4164,7 @@ static inline size_t ink_bit_length_usize(size_t x) {
  */
 static inline ink_u32_array_t* ink_u32_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u32_array_t* array = (ink_u32_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_t));
-  *array = (ink_u32_array_t){NULL, 0, 0};
+  *array = (ink_u32_array_t){0};
   return array;
 }
 
@@ -4229,7 +4229,7 @@ ink_u32_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_arra
  */
 static inline void
 ink_u32_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* result, size_t len, uint32_t item) {
-  *result = (ink_u32_array_t){NULL, 0, 0};
+  *result = (ink_u32_array_t){0};
   if (len > 0) {
     result->items = (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint32_t));
   }
@@ -4332,7 +4332,7 @@ ink_u32_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink
 static inline ink_u32_array_array_t* ink_u32_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u32_array_array_t* array =
     (ink_u32_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_t));
-  *array = (ink_u32_array_array_t){NULL, 0, 0};
+  *array = (ink_u32_array_array_t){0};
   return array;
 }
 
@@ -4469,7 +4469,7 @@ ink_u32_array_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, con
  */
 static inline ink_u8_array_t* ink_u8_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u8_array_t* array = (ink_u8_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_t));
-  *array = (ink_u8_array_t){NULL, 0, 0};
+  *array = (ink_u8_array_t){0};
   return array;
 }
 
@@ -4528,7 +4528,7 @@ static inline ink_u8_array_t* ink_u8_array_concat(
 }
 
 /**
- * Adds the items of `other` at the end of `array` (`array << other` of Strings).
+ * Adds the items of `other` at the end of `array`.
  */
 static inline void
 ink_u8_array_append(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* array, const ink_u8_array_t* other) {
@@ -4582,7 +4582,7 @@ static inline ink_u8_array_t* ink_u8_array_new_capacity(ink_compiler_t* compiler
  */
 static inline void
 ink_u8_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* result, size_t len, uint8_t item) {
-  *result = (ink_u8_array_t){NULL, 0, 0};
+  *result = (ink_u8_array_t){0};
   if (len > 0) {
     result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint8_t));
   }
@@ -4676,7 +4676,7 @@ static inline ink_u8_array_t* ink_u8_array_new_sized(ink_compiler_t* compiler, i
 static inline ink_flat_node_array_t* ink_flat_node_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_flat_node_array_t* array =
     (ink_flat_node_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_flat_node_array_t));
-  *array = (ink_flat_node_array_t){NULL, 0, 0};
+  *array = (ink_flat_node_array_t){0};
   return array;
 }
 
@@ -4703,7 +4703,7 @@ static inline void ink_flat_node_array_push(
 static inline ink_flat_class_expr_array_t* ink_flat_class_expr_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_flat_class_expr_array_t* array =
     (ink_flat_class_expr_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_flat_class_expr_array_t));
-  *array = (ink_flat_class_expr_array_t){NULL, 0, 0};
+  *array = (ink_flat_class_expr_array_t){0};
   return array;
 }
 
@@ -4730,7 +4730,7 @@ static inline void ink_flat_class_expr_array_push(
 static inline ink_u8_array_array_t* ink_u8_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u8_array_array_t* array =
     (ink_u8_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_array_t));
-  *array = (ink_u8_array_array_t){NULL, 0, 0};
+  *array = (ink_u8_array_array_t){0};
   return array;
 }
 
@@ -4785,7 +4785,7 @@ static inline void ink_u8_array_array_fill(
   size_t len,
   ink_u8_array_t* item
 ) {
-  *result = (ink_u8_array_array_t){NULL, 0, 0};
+  *result = (ink_u8_array_array_t){0};
   if (len > 0) {
     result->items =
       (ink_u8_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u8_array_t*));
@@ -4836,7 +4836,7 @@ ink_u8_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_
  */
 static inline ink_usize_array_t* ink_usize_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_usize_array_t* array = (ink_usize_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_t));
-  *array = (ink_usize_array_t){NULL, 0, 0};
+  *array = (ink_usize_array_t){0};
   return array;
 }
 
@@ -4901,7 +4901,7 @@ ink_usize_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_
  */
 static inline void
 ink_usize_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* result, size_t len, size_t item) {
-  *result = (ink_usize_array_t){NULL, 0, 0};
+  *result = (ink_usize_array_t){0};
   if (len > 0) {
     result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(size_t));
   }
@@ -4948,7 +4948,7 @@ static inline ink_usize_array_t* ink_usize_array_new_sized(ink_compiler_t* compi
 static inline ink_usize_array_array_t* ink_usize_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_usize_array_array_t* array =
     (ink_usize_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_array_t));
-  *array = (ink_usize_array_array_t){NULL, 0, 0};
+  *array = (ink_usize_array_array_t){0};
   return array;
 }
 
@@ -5015,7 +5015,7 @@ ink_usize_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, si
  */
 static inline ink_bool_array_t* ink_bool_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_bool_array_t* array = (ink_bool_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_bool_array_t));
-  *array = (ink_bool_array_t){NULL, 0, 0};
+  *array = (ink_bool_array_t){0};
   return array;
 }
 
@@ -5045,7 +5045,7 @@ ink_bool_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_ar
  */
 static inline void
 ink_bool_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array_t* result, size_t len, bool item) {
-  *result = (ink_bool_array_t){NULL, 0, 0};
+  *result = (ink_bool_array_t){0};
   if (len > 0) {
     result->items = (bool*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(bool));
   }
@@ -5103,7 +5103,7 @@ static inline ink_bool_array_t* ink_bool_array_new_sized(ink_compiler_t* compile
  */
 static inline ink_range_array_t* ink_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_range_array_t* array = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
-  *array = (ink_range_array_t){NULL, 0, 0};
+  *array = (ink_range_array_t){0};
   return array;
 }
 
@@ -5191,7 +5191,7 @@ static inline void ink_range_array_fill(
   size_t len,
   nk_range_t item
 ) {
-  *result = (ink_range_array_t){NULL, 0, 0};
+  *result = (ink_range_array_t){0};
   if (len > 0) {
     result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
   }
@@ -5277,7 +5277,7 @@ static inline ink_char_sets_builtin_array_t*
 ink_char_sets_builtin_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_char_sets_builtin_array_t* array =
     (ink_char_sets_builtin_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_builtin_array_t));
-  *array = (ink_char_sets_builtin_array_t){NULL, 0, 0};
+  *array = (ink_char_sets_builtin_array_t){0};
   return array;
 }
 
@@ -5316,7 +5316,7 @@ ink_char_sets_builtin_array_room(ink_compiler_t* compiler, ink_arena_t* arena, i
 static inline ink_class_set_node_array_t* ink_class_set_node_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_class_set_node_array_t* array =
     (ink_class_set_node_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_node_array_t));
-  *array = (ink_class_set_node_array_t){NULL, 0, 0};
+  *array = (ink_class_set_node_array_t){0};
   return array;
 }
 
@@ -5355,7 +5355,7 @@ ink_class_set_node_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_
 static inline ink_class_set_key_array_t* ink_class_set_key_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_class_set_key_array_t* array =
     (ink_class_set_key_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_key_array_t));
-  *array = (ink_class_set_key_array_t){NULL, 0, 0};
+  *array = (ink_class_set_key_array_t){0};
   return array;
 }
 
@@ -5381,7 +5381,7 @@ static inline void ink_class_set_key_array_push(
  */
 static inline ink_ir_op_array_t* ink_ir_op_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_op_array_t* array = (ink_ir_op_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_op_array_t));
-  *array = (ink_ir_op_array_t){NULL, 0, 0};
+  *array = (ink_ir_op_array_t){0};
   return array;
 }
 
@@ -5404,7 +5404,7 @@ ink_ir_op_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_op_arr
 static inline ink_ir_block_array_t* ink_ir_block_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_block_array_t* array =
     (ink_ir_block_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_block_array_t));
-  *array = (ink_ir_block_array_t){NULL, 0, 0};
+  *array = (ink_ir_block_array_t){0};
   return array;
 }
 
@@ -5431,7 +5431,7 @@ static inline void ink_ir_block_array_push(
 static inline ink_ir_region_array_t* ink_ir_region_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_region_array_t* array =
     (ink_ir_region_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_region_array_t));
-  *array = (ink_ir_region_array_t){NULL, 0, 0};
+  *array = (ink_ir_region_array_t){0};
   return array;
 }
 
@@ -5469,7 +5469,7 @@ ink_ir_region_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_re
  */
 static inline ink_ir_fold_array_t* ink_ir_fold_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_fold_array_t* array = (ink_ir_fold_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_fold_array_t));
-  *array = (ink_ir_fold_array_t){NULL, 0, 0};
+  *array = (ink_ir_fold_array_t){0};
   return array;
 }
 
@@ -5492,7 +5492,7 @@ ink_ir_fold_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_fold
 static inline ink_range_array_array_t* ink_range_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_range_array_array_t* array =
     (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
-  *array = (ink_range_array_array_t){NULL, 0, 0};
+  *array = (ink_range_array_array_t){0};
   return array;
 }
 
@@ -5523,7 +5523,7 @@ static inline void ink_range_array_array_fill(
   size_t len,
   ink_range_array_t* item
 ) {
-  *result = (ink_range_array_array_t){NULL, 0, 0};
+  *result = (ink_range_array_array_t){0};
   if (len > 0) {
     result->items =
       (ink_range_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_range_array_t*));
@@ -5579,7 +5579,7 @@ ink_range_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, si
 static inline ink_ir_repetition_array_t* ink_ir_repetition_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_repetition_array_t* array =
     (ink_ir_repetition_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_repetition_array_t));
-  *array = (ink_ir_repetition_array_t){NULL, 0, 0};
+  *array = (ink_ir_repetition_array_t){0};
   return array;
 }
 
@@ -5617,7 +5617,7 @@ ink_ir_repetition_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_i
  */
 static inline ink_ir_look_array_t* ink_ir_look_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_look_array_t* array = (ink_ir_look_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_look_array_t));
-  *array = (ink_ir_look_array_t){NULL, 0, 0};
+  *array = (ink_ir_look_array_t){0};
   return array;
 }
 
@@ -5652,7 +5652,7 @@ static inline ink_ir_shortest_match_contents_array_t*
 ink_ir_shortest_match_contents_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_shortest_match_contents_array_t* array = (ink_ir_shortest_match_contents_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_ir_shortest_match_contents_array_t));
-  *array = (ink_ir_shortest_match_contents_array_t){NULL, 0, 0};
+  *array = (ink_ir_shortest_match_contents_array_t){0};
   return array;
 }
 
@@ -5694,7 +5694,7 @@ static inline void ink_ir_shortest_match_contents_array_room(
 static inline ink_ir_builtin_set_array_t* ink_ir_builtin_set_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_ir_builtin_set_array_t* array =
     (ink_ir_builtin_set_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_builtin_set_array_t));
-  *array = (ink_ir_builtin_set_array_t){NULL, 0, 0};
+  *array = (ink_ir_builtin_set_array_t){0};
   return array;
 }
 
@@ -5733,7 +5733,7 @@ ink_ir_builtin_set_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_
 static inline ink_u32_array_array_array_t* ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u32_array_array_array_t* array =
     (ink_u32_array_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_array_t));
-  *array = (ink_u32_array_array_array_t){NULL, 0, 0};
+  *array = (ink_u32_array_array_array_t){0};
   return array;
 }
 
@@ -5764,7 +5764,7 @@ static inline void ink_u32_array_array_array_fill(
   size_t len,
   ink_u32_array_array_t* item
 ) {
-  *result = (ink_u32_array_array_array_t){NULL, 0, 0};
+  *result = (ink_u32_array_array_array_t){0};
   if (len > 0) {
     result->items = (ink_u32_array_array_t**)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u32_array_array_t*));
@@ -5796,7 +5796,7 @@ static inline ink_u32_array_array_array_t* ink_u32_array_array_array_new_filled(
 static inline ink_builder_task_array_t* ink_builder_task_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_builder_task_array_t* array =
     (ink_builder_task_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_builder_task_array_t));
-  *array = (ink_builder_task_array_t){NULL, 0, 0};
+  *array = (ink_builder_task_array_t){0};
   return array;
 }
 
@@ -5837,7 +5837,7 @@ static inline ink_builder_subroutine_array_t*
 ink_builder_subroutine_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_builder_subroutine_array_t* array =
     (ink_builder_subroutine_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_builder_subroutine_array_t));
-  *array = (ink_builder_subroutine_array_t){NULL, 0, 0};
+  *array = (ink_builder_subroutine_array_t){0};
   return array;
 }
 
@@ -5865,7 +5865,7 @@ static inline ink_first_bytes_byte_set_array_t*
 ink_first_bytes_byte_set_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_first_bytes_byte_set_array_t* array =
     (ink_first_bytes_byte_set_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_byte_set_array_t));
-  *array = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
+  *array = (ink_first_bytes_byte_set_array_t){0};
   return array;
 }
 
@@ -5931,7 +5931,7 @@ static inline void ink_first_bytes_byte_set_array_fill(
   size_t len,
   ink_first_bytes_byte_set_t item
 ) {
-  *result = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
+  *result = (ink_first_bytes_byte_set_array_t){0};
   if (len > 0) {
     result->items = (ink_first_bytes_byte_set_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_first_bytes_byte_set_t));
@@ -5963,7 +5963,7 @@ static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_n
 static inline ink_usize_optional_array_t* ink_usize_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_usize_optional_array_t* array =
     (ink_usize_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_optional_array_t));
-  *array = (ink_usize_optional_array_t){NULL, 0, 0};
+  *array = (ink_usize_optional_array_t){0};
   return array;
 }
 
@@ -5984,6 +5984,28 @@ static inline void ink_usize_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline size_t ink_usize_optional_array_get(const ink_usize_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : SIZE_MAX;
+}
+
+static inline size_t ink_usize_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_optional_array_t* a,
+  size_t i,
+  size_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(size_t));
+    a->items = (size_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = SIZE_MAX;
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -5994,7 +6016,7 @@ static inline void ink_usize_optional_array_fill(
   size_t len,
   size_t item
 ) {
-  *result = (ink_usize_optional_array_t){NULL, 0, 0};
+  *result = (ink_usize_optional_array_t){0};
   if (len > 0) {
     result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(size_t));
   }
@@ -6021,7 +6043,7 @@ ink_usize_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena
 static inline ink_lengths_length_array_t* ink_lengths_length_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_length_array_t* array =
     (ink_lengths_length_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_length_array_t));
-  *array = (ink_lengths_length_array_t){NULL, 0, 0};
+  *array = (ink_lengths_length_array_t){0};
   return array;
 }
 
@@ -6076,7 +6098,7 @@ ink_lengths_length_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena,
 static inline ink_automaton_state_array_t* ink_automaton_state_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_state_array_t* array =
     (ink_automaton_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_state_array_t));
-  *array = (ink_automaton_state_array_t){NULL, 0, 0};
+  *array = (ink_automaton_state_array_t){0};
   return array;
 }
 
@@ -6147,7 +6169,7 @@ static inline void ink_automaton_state_array_fill(
   size_t len,
   ink_automaton_state_t item
 ) {
-  *result = (ink_automaton_state_array_t){NULL, 0, 0};
+  *result = (ink_automaton_state_array_t){0};
   if (len > 0) {
     result->items = (ink_automaton_state_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_automaton_state_t));
@@ -6179,7 +6201,7 @@ static inline ink_automaton_state_array_t* ink_automaton_state_array_new_filled(
 static inline ink_nfa_state_array_t* ink_nfa_state_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_nfa_state_array_t* array =
     (ink_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_nfa_state_array_t));
-  *array = (ink_nfa_state_array_t){NULL, 0, 0};
+  *array = (ink_nfa_state_array_t){0};
   return array;
 }
 
@@ -6246,7 +6268,7 @@ static inline ink_automaton_absence_array_t*
 ink_automaton_absence_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_absence_array_t* array =
     (ink_automaton_absence_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_absence_array_t));
-  *array = (ink_automaton_absence_array_t){NULL, 0, 0};
+  *array = (ink_automaton_absence_array_t){0};
   return array;
 }
 
@@ -6286,7 +6308,7 @@ static inline ink_automaton_pending_block_array_t*
 ink_automaton_pending_block_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_pending_block_array_t* array = (ink_automaton_pending_block_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_pending_block_array_t));
-  *array = (ink_automaton_pending_block_array_t){NULL, 0, 0};
+  *array = (ink_automaton_pending_block_array_t){0};
   return array;
 }
 
@@ -6329,7 +6351,7 @@ static inline ink_automaton_context_array_t*
 ink_automaton_context_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_context_array_t* array =
     (ink_automaton_context_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_context_array_t));
-  *array = (ink_automaton_context_array_t){NULL, 0, 0};
+  *array = (ink_automaton_context_array_t){0};
   return array;
 }
 
@@ -6370,7 +6392,7 @@ static inline ink_automaton_pending_copy_array_t*
 ink_automaton_pending_copy_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_pending_copy_array_t* array = (ink_automaton_pending_copy_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_pending_copy_array_t));
-  *array = (ink_automaton_pending_copy_array_t){NULL, 0, 0};
+  *array = (ink_automaton_pending_copy_array_t){0};
   return array;
 }
 
@@ -6413,7 +6435,7 @@ static inline ink_u32_array_optional_array_t*
 ink_u32_array_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u32_array_optional_array_t* array =
     (ink_u32_array_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_optional_array_t));
-  *array = (ink_u32_array_optional_array_t){NULL, 0, 0};
+  *array = (ink_u32_array_optional_array_t){0};
   return array;
 }
 
@@ -6434,6 +6456,28 @@ static inline void ink_u32_array_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline ink_u32_array_t* ink_u32_array_optional_array_get(const ink_u32_array_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : NULL;
+}
+
+static inline ink_u32_array_t* ink_u32_array_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_optional_array_t* a,
+  size_t i,
+  ink_u32_array_t* item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_u32_array_t*));
+    a->items = (ink_u32_array_t**)items;
+  }
+  while (a->len < i) a->items[a->len++] = NULL;
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -6444,7 +6488,7 @@ static inline void ink_u32_array_optional_array_fill(
   size_t len,
   ink_u32_array_t* item
 ) {
-  *result = (ink_u32_array_optional_array_t){NULL, 0, 0};
+  *result = (ink_u32_array_optional_array_t){0};
   if (len > 0) {
     result->items =
       (ink_u32_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u32_array_t*));
@@ -6477,7 +6521,7 @@ static inline ink_prefilter_rows_row_array_t*
 ink_prefilter_rows_row_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_prefilter_rows_row_array_t* array =
     (ink_prefilter_rows_row_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_row_array_t));
-  *array = (ink_prefilter_rows_row_array_t){NULL, 0, 0};
+  *array = (ink_prefilter_rows_row_array_t){0};
   return array;
 }
 
@@ -6517,7 +6561,7 @@ static inline ink_first_bytes_byte_set_array_array_t*
 ink_first_bytes_byte_set_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_first_bytes_byte_set_array_array_t* array = (ink_first_bytes_byte_set_array_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_byte_set_array_array_t));
-  *array = (ink_first_bytes_byte_set_array_array_t){NULL, 0, 0};
+  *array = (ink_first_bytes_byte_set_array_array_t){0};
   return array;
 }
 
@@ -6545,7 +6589,7 @@ static inline ink_prefilter_rows_frame_array_t*
 ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_prefilter_rows_frame_array_t* array =
     (ink_prefilter_rows_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_frame_array_t));
-  *array = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
+  *array = (ink_prefilter_rows_frame_array_t){0};
   return array;
 }
 
@@ -6588,7 +6632,7 @@ static inline ink_prefilter_literals_literal_place_array_t*
 ink_prefilter_literals_literal_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_prefilter_literals_literal_place_array_t* array = (ink_prefilter_literals_literal_place_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_literals_literal_place_array_t));
-  *array = (ink_prefilter_literals_literal_place_array_t){NULL, 0, 0};
+  *array = (ink_prefilter_literals_literal_place_array_t){0};
   return array;
 }
 
@@ -6658,7 +6702,7 @@ static inline ink_memo_locations_dep_array_t*
 ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_dep_array_t* array =
     (ink_memo_locations_dep_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_dep_array_t));
-  *array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  *array = (ink_memo_locations_dep_array_t){0};
   return array;
 }
 
@@ -6698,7 +6742,7 @@ static inline ink_lowering_memo_location_array_t*
 ink_lowering_memo_location_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_memo_location_array_t* array = (ink_lowering_memo_location_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_memo_location_array_t));
-  *array = (ink_lowering_memo_location_array_t){NULL, 0, 0};
+  *array = (ink_lowering_memo_location_array_t){0};
   return array;
 }
 
@@ -6724,7 +6768,7 @@ static inline void ink_lowering_memo_location_array_push(
  */
 static inline ink_insn_array_t* ink_insn_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_insn_array_t* array = (ink_insn_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_insn_array_t));
-  *array = (ink_insn_array_t){NULL, 0, 0};
+  *array = (ink_insn_array_t){0};
   return array;
 }
 
@@ -6748,7 +6792,7 @@ static inline ink_memo_locations_location_optional_array_t*
 ink_memo_locations_location_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_location_optional_array_t* array = (ink_memo_locations_location_optional_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_location_optional_array_t));
-  *array = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
+  *array = (ink_memo_locations_location_optional_array_t){0};
   return array;
 }
 
@@ -6776,6 +6820,28 @@ static inline void ink_memo_locations_location_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline ink_memo_locations_location_optional_t ink_memo_locations_location_optional_array_get(const ink_memo_locations_location_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : (ink_memo_locations_location_optional_t){.present = false};
+}
+
+static inline ink_memo_locations_location_optional_t ink_memo_locations_location_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_memo_locations_location_optional_array_t* a,
+  size_t i,
+  ink_memo_locations_location_optional_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_memo_locations_location_optional_t));
+    a->items = (ink_memo_locations_location_optional_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = (ink_memo_locations_location_optional_t){.present = false};
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -6786,7 +6852,7 @@ static inline void ink_memo_locations_location_optional_array_fill(
   size_t len,
   ink_memo_locations_location_optional_t item
 ) {
-  *result = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
+  *result = (ink_memo_locations_location_optional_array_t){0};
   if (len > 0) {
     result->items = (ink_memo_locations_location_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_memo_locations_location_optional_t));
@@ -6819,7 +6885,7 @@ static inline ink_lowering_memoized_array_t*
 ink_lowering_memoized_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_memoized_array_t* array =
     (ink_lowering_memoized_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_memoized_array_t));
-  *array = (ink_lowering_memoized_array_t){NULL, 0, 0};
+  *array = (ink_lowering_memoized_array_t){0};
   return array;
 }
 
@@ -6858,7 +6924,7 @@ ink_lowering_memoized_array_room(ink_compiler_t* compiler, ink_arena_t* arena, i
 static inline ink_lowering_fixup_array_t* ink_lowering_fixup_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_fixup_array_t* array =
     (ink_lowering_fixup_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_fixup_array_t));
-  *array = (ink_lowering_fixup_array_t){NULL, 0, 0};
+  *array = (ink_lowering_fixup_array_t){0};
   return array;
 }
 
@@ -6898,7 +6964,7 @@ static inline ink_lowering_label_optional_array_t*
 ink_lowering_label_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_label_optional_array_t* array = (ink_lowering_label_optional_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_label_optional_array_t));
-  *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+  *array = (ink_lowering_label_optional_array_t){0};
   return array;
 }
 
@@ -6919,6 +6985,24 @@ static inline void ink_lowering_label_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline ink_lowering_label_optional_t ink_lowering_label_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lowering_label_optional_array_t* a,
+  size_t i,
+  ink_lowering_label_optional_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_lowering_label_optional_t));
+    a->items = (ink_lowering_label_optional_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = (ink_lowering_label_optional_t){.present = false};
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -6929,7 +7013,7 @@ static inline void ink_lowering_label_optional_array_fill(
   size_t len,
   ink_lowering_label_optional_t item
 ) {
-  *result = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+  *result = (ink_lowering_label_optional_array_t){0};
   if (len > 0) {
     result->items = (ink_lowering_label_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_lowering_label_optional_t));
@@ -6961,7 +7045,7 @@ static inline ink_lowering_label_optional_array_t* ink_lowering_label_optional_a
 static inline ink_lowering_stub_array_t* ink_lowering_stub_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_stub_array_t* array =
     (ink_lowering_stub_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_stub_array_t));
-  *array = (ink_lowering_stub_array_t){NULL, 0, 0};
+  *array = (ink_lowering_stub_array_t){0};
   return array;
 }
 
@@ -7001,7 +7085,7 @@ static inline ink_lowering_char_loop_optional_array_t*
 ink_lowering_char_loop_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lowering_char_loop_optional_array_t* array = (ink_lowering_char_loop_optional_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_char_loop_optional_array_t));
-  *array = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
+  *array = (ink_lowering_char_loop_optional_array_t){0};
   return array;
 }
 
@@ -7022,6 +7106,28 @@ static inline void ink_lowering_char_loop_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline ink_lowering_char_loop_optional_t ink_lowering_char_loop_optional_array_get(const ink_lowering_char_loop_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : (ink_lowering_char_loop_optional_t){.present = false};
+}
+
+static inline ink_lowering_char_loop_optional_t ink_lowering_char_loop_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lowering_char_loop_optional_array_t* a,
+  size_t i,
+  ink_lowering_char_loop_optional_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_lowering_char_loop_optional_t));
+    a->items = (ink_lowering_char_loop_optional_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = (ink_lowering_char_loop_optional_t){.present = false};
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -7032,7 +7138,7 @@ static inline void ink_lowering_char_loop_optional_array_fill(
   size_t len,
   ink_lowering_char_loop_optional_t item
 ) {
-  *result = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
+  *result = (ink_lowering_char_loop_optional_array_t){0};
   if (len > 0) {
     result->items = (ink_lowering_char_loop_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_lowering_char_loop_optional_t));
@@ -7063,7 +7169,7 @@ static inline ink_lowering_char_loop_optional_array_t* ink_lowering_char_loop_op
  */
 static inline ink_str_array_t* ink_str_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_str_array_t* array = (ink_str_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_str_array_t));
-  *array = (ink_str_array_t){NULL, 0, 0};
+  *array = (ink_str_array_t){0};
   return array;
 }
 
@@ -7087,7 +7193,7 @@ static inline ink_u8_array_optional_array_t*
 ink_u8_array_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u8_array_optional_array_t* array =
     (ink_u8_array_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_optional_array_t));
-  *array = (ink_u8_array_optional_array_t){NULL, 0, 0};
+  *array = (ink_u8_array_optional_array_t){0};
   return array;
 }
 
@@ -7108,6 +7214,28 @@ static inline void ink_u8_array_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline ink_u8_array_t* ink_u8_array_optional_array_get(const ink_u8_array_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : NULL;
+}
+
+static inline ink_u8_array_t* ink_u8_array_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u8_array_optional_array_t* a,
+  size_t i,
+  ink_u8_array_t* item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_u8_array_t*));
+    a->items = (ink_u8_array_t**)items;
+  }
+  while (a->len < i) a->items[a->len++] = NULL;
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -7118,7 +7246,7 @@ static inline void ink_u8_array_optional_array_fill(
   size_t len,
   ink_u8_array_t* item
 ) {
-  *result = (ink_u8_array_optional_array_t){NULL, 0, 0};
+  *result = (ink_u8_array_optional_array_t){0};
   if (len > 0) {
     result->items =
       (ink_u8_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u8_array_t*));
@@ -7147,7 +7275,7 @@ static inline ink_tree_lowering_task_array_t*
 ink_tree_lowering_task_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_task_array_t* array =
     (ink_tree_lowering_task_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_task_array_t));
-  *array = (ink_tree_lowering_task_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_task_array_t){0};
   return array;
 }
 
@@ -7188,7 +7316,7 @@ static inline ink_tree_lowering_task_array_array_t*
 ink_tree_lowering_task_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_task_array_array_t* array = (ink_tree_lowering_task_array_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_task_array_array_t));
-  *array = (ink_tree_lowering_task_array_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_task_array_array_t){0};
   return array;
 }
 
@@ -7219,7 +7347,7 @@ static inline void ink_tree_lowering_task_array_array_fill(
   size_t len,
   ink_tree_lowering_task_array_t* item
 ) {
-  *result = (ink_tree_lowering_task_array_array_t){NULL, 0, 0};
+  *result = (ink_tree_lowering_task_array_array_t){0};
   if (len > 0) {
     result->items = (ink_tree_lowering_task_array_t**)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_tree_lowering_task_array_t*));
@@ -7252,7 +7380,7 @@ static inline ink_tree_lowering_frame_array_t*
 ink_tree_lowering_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_frame_array_t* array =
     (ink_tree_lowering_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_frame_array_t));
-  *array = (ink_tree_lowering_frame_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_frame_array_t){0};
   return array;
 }
 
@@ -7322,7 +7450,7 @@ static inline ink_tree_lowering_point_array_t*
 ink_tree_lowering_point_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_point_array_t* array =
     (ink_tree_lowering_point_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_point_array_t));
-  *array = (ink_tree_lowering_point_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_point_array_t){0};
   return array;
 }
 
@@ -7392,7 +7520,7 @@ static inline ink_tree_lowering_loop_array_t*
 ink_tree_lowering_loop_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_loop_array_t* array =
     (ink_tree_lowering_loop_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_loop_array_t));
-  *array = (ink_tree_lowering_loop_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_loop_array_t){0};
   return array;
 }
 
@@ -7432,7 +7560,7 @@ static inline ink_tree_lowering_fixup_array_t*
 ink_tree_lowering_fixup_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_fixup_array_t* array =
     (ink_tree_lowering_fixup_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_fixup_array_t));
-  *array = (ink_tree_lowering_fixup_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_fixup_array_t){0};
   return array;
 }
 
@@ -7502,7 +7630,7 @@ static inline ink_tree_lowering_stub_array_t*
 ink_tree_lowering_stub_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_stub_array_t* array =
     (ink_tree_lowering_stub_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_stub_array_t));
-  *array = (ink_tree_lowering_stub_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_stub_array_t){0};
   return array;
 }
 
@@ -7541,7 +7669,7 @@ ink_tree_lowering_stub_array_room(ink_compiler_t* compiler, ink_arena_t* arena, 
 static inline ink_onepass_peek_array_t* ink_onepass_peek_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_onepass_peek_array_t* array =
     (ink_onepass_peek_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_peek_array_t));
-  *array = (ink_onepass_peek_array_t){NULL, 0, 0};
+  *array = (ink_onepass_peek_array_t){0};
   return array;
 }
 
@@ -7568,7 +7696,7 @@ static inline void ink_onepass_peek_array_push(
 static inline ink_onepass_warning_array_t* ink_onepass_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_onepass_warning_array_t* array =
     (ink_onepass_warning_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_warning_array_t));
-  *array = (ink_onepass_warning_array_t){NULL, 0, 0};
+  *array = (ink_onepass_warning_array_t){0};
   return array;
 }
 
@@ -7595,7 +7723,7 @@ static inline void ink_onepass_warning_array_push(
 static inline ink_onepass_frame_array_t* ink_onepass_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_onepass_frame_array_t* array =
     (ink_onepass_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_frame_array_t));
-  *array = (ink_onepass_frame_array_t){NULL, 0, 0};
+  *array = (ink_onepass_frame_array_t){0};
   return array;
 }
 
@@ -7623,7 +7751,7 @@ static inline ink_onepass_class_frame_array_t*
 ink_onepass_class_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_onepass_class_frame_array_t* array =
     (ink_onepass_class_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_class_frame_array_t));
-  *array = (ink_onepass_class_frame_array_t){NULL, 0, 0};
+  *array = (ink_onepass_class_frame_array_t){0};
   return array;
 }
 
@@ -7705,7 +7833,7 @@ static inline ink_tree_reads_trie_way_array_t*
 ink_tree_reads_trie_way_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_reads_trie_way_array_t* array =
     (ink_tree_reads_trie_way_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_reads_trie_way_array_t));
-  *array = (ink_tree_reads_trie_way_array_t){NULL, 0, 0};
+  *array = (ink_tree_reads_trie_way_array_t){0};
   return array;
 }
 
@@ -7733,7 +7861,7 @@ static inline ink_class_set_reader_operation_array_t*
 ink_class_set_reader_operation_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_class_set_reader_operation_array_t* array = (ink_class_set_reader_operation_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_reader_operation_array_t));
-  *array = (ink_class_set_reader_operation_array_t){NULL, 0, 0};
+  *array = (ink_class_set_reader_operation_array_t){0};
   return array;
 }
 
@@ -7761,7 +7889,7 @@ static inline ink_recursion_at_same_position_edge_array_t*
 ink_recursion_at_same_position_edge_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_recursion_at_same_position_edge_array_t* array = (ink_recursion_at_same_position_edge_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_edge_array_t));
-  *array = (ink_recursion_at_same_position_edge_array_t){NULL, 0, 0};
+  *array = (ink_recursion_at_same_position_edge_array_t){0};
   return array;
 }
 
@@ -7818,7 +7946,7 @@ static inline ink_recursion_at_same_position_visit_array_t*
 ink_recursion_at_same_position_visit_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_recursion_at_same_position_visit_array_t* array = (ink_recursion_at_same_position_visit_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_visit_array_t));
-  *array = (ink_recursion_at_same_position_visit_array_t){NULL, 0, 0};
+  *array = (ink_recursion_at_same_position_visit_array_t){0};
   return array;
 }
 
@@ -7875,7 +8003,7 @@ static inline ink_pattern_checks_warning_array_t*
 ink_pattern_checks_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_pattern_checks_warning_array_t* array = (ink_pattern_checks_warning_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_pattern_checks_warning_array_t));
-  *array = (ink_pattern_checks_warning_array_t){NULL, 0, 0};
+  *array = (ink_pattern_checks_warning_array_t){0};
   return array;
 }
 
@@ -7918,7 +8046,7 @@ static inline ink_alphabet_class_range_array_t*
 ink_alphabet_class_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_alphabet_class_range_array_t* array =
     (ink_alphabet_class_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_class_range_array_t));
-  *array = (ink_alphabet_class_range_array_t){NULL, 0, 0};
+  *array = (ink_alphabet_class_range_array_t){0};
   return array;
 }
 
@@ -7961,7 +8089,7 @@ static inline ink_lengths_fold_option_array_t*
 ink_lengths_fold_option_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_fold_option_array_t* array =
     (ink_lengths_fold_option_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_fold_option_array_t));
-  *array = (ink_lengths_fold_option_array_t){NULL, 0, 0};
+  *array = (ink_lengths_fold_option_array_t){0};
   return array;
 }
 
@@ -7989,7 +8117,7 @@ static inline ink_lengths_fold_way_array_t*
 ink_lengths_fold_way_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_fold_way_array_t* array =
     (ink_lengths_fold_way_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_fold_way_array_t));
-  *array = (ink_lengths_fold_way_array_t){NULL, 0, 0};
+  *array = (ink_lengths_fold_way_array_t){0};
   return array;
 }
 
@@ -8030,7 +8158,7 @@ static inline ink_lengths_heap_item_array_t*
 ink_lengths_heap_item_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_heap_item_array_t* array =
     (ink_lengths_heap_item_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_heap_item_array_t));
-  *array = (ink_lengths_heap_item_array_t){NULL, 0, 0};
+  *array = (ink_lengths_heap_item_array_t){0};
   return array;
 }
 
@@ -8071,7 +8199,7 @@ static inline ink_memo_locations_sureness_array_t*
 ink_memo_locations_sureness_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_sureness_array_t* array = (ink_memo_locations_sureness_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_sureness_array_t));
-  *array = (ink_memo_locations_sureness_array_t){NULL, 0, 0};
+  *array = (ink_memo_locations_sureness_array_t){0};
   return array;
 }
 
@@ -8102,7 +8230,7 @@ static inline void ink_memo_locations_sureness_array_fill(
   size_t len,
   ink_memo_locations_sureness_t item
 ) {
-  *result = (ink_memo_locations_sureness_array_t){NULL, 0, 0};
+  *result = (ink_memo_locations_sureness_array_t){0};
   if (len > 0) {
     result->items = (ink_memo_locations_sureness_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_memo_locations_sureness_t));
@@ -8135,7 +8263,7 @@ static inline ink_memo_locations_group_word_array_t*
 ink_memo_locations_group_word_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_group_word_array_t* array = (ink_memo_locations_group_word_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_group_word_array_t));
-  *array = (ink_memo_locations_group_word_array_t){NULL, 0, 0};
+  *array = (ink_memo_locations_group_word_array_t){0};
   return array;
 }
 
@@ -8163,7 +8291,7 @@ static inline ink_memo_locations_group_word_array_array_t*
 ink_memo_locations_group_word_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_memo_locations_group_word_array_array_t* array = (ink_memo_locations_group_word_array_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_group_word_array_array_t));
-  *array = (ink_memo_locations_group_word_array_array_t){NULL, 0, 0};
+  *array = (ink_memo_locations_group_word_array_array_t){0};
   return array;
 }
 
@@ -8226,7 +8354,7 @@ static inline ink_recursion_at_same_position_cursor_array_t*
 ink_recursion_at_same_position_cursor_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_recursion_at_same_position_cursor_array_t* array = (ink_recursion_at_same_position_cursor_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_cursor_array_t));
-  *array = (ink_recursion_at_same_position_cursor_array_t){NULL, 0, 0};
+  *array = (ink_recursion_at_same_position_cursor_array_t){0};
   return array;
 }
 
@@ -8295,7 +8423,7 @@ static inline void ink_recursion_at_same_position_cursor_array_reserve(
 static inline ink_u32_optional_array_t* ink_u32_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_u32_optional_array_t* array =
     (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
-  *array = (ink_u32_optional_array_t){NULL, 0, 0};
+  *array = (ink_u32_optional_array_t){0};
   return array;
 }
 
@@ -8316,6 +8444,28 @@ static inline void ink_u32_optional_array_push(
   array->items[array->len++] = item;
 }
 
+static inline uint64_t ink_u32_optional_array_get(const ink_u32_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : UINT64_MAX;
+}
+
+static inline uint64_t ink_u32_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_optional_array_t* a,
+  size_t i,
+  uint64_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(uint64_t));
+    a->items = (uint64_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = UINT64_MAX;
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -8326,7 +8476,7 @@ static inline void ink_u32_optional_array_fill(
   size_t len,
   uint64_t item
 ) {
-  *result = (ink_u32_optional_array_t){NULL, 0, 0};
+  *result = (ink_u32_optional_array_t){0};
   if (len > 0) {
     result->items = (uint64_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint64_t));
   }
@@ -8354,7 +8504,7 @@ static inline ink_alphabet_builtin_bits_array_t*
 ink_alphabet_builtin_bits_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_alphabet_builtin_bits_array_t* array =
     (ink_alphabet_builtin_bits_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_builtin_bits_array_t));
-  *array = (ink_alphabet_builtin_bits_array_t){NULL, 0, 0};
+  *array = (ink_alphabet_builtin_bits_array_t){0};
   return array;
 }
 
@@ -8382,7 +8532,7 @@ static inline ink_first_bytes_unit_place_array_t*
 ink_first_bytes_unit_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_first_bytes_unit_place_array_t* array = (ink_first_bytes_unit_place_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_unit_place_array_t));
-  *array = (ink_first_bytes_unit_place_array_t){NULL, 0, 0};
+  *array = (ink_first_bytes_unit_place_array_t){0};
   return array;
 }
 
@@ -8424,7 +8574,7 @@ static inline void ink_first_bytes_unit_place_array_room(
 static inline ink_unfold_prefix_array_t* ink_unfold_prefix_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_unfold_prefix_array_t* array =
     (ink_unfold_prefix_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_unfold_prefix_array_t));
-  *array = (ink_unfold_prefix_array_t){NULL, 0, 0};
+  *array = (ink_unfold_prefix_array_t){0};
   return array;
 }
 
@@ -8470,7 +8620,7 @@ static inline ink_unfold_prefix_array_t* ink_unfold_prefix_array_from(
 static inline ink_lengths_frame_array_t* ink_lengths_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_lengths_frame_array_t* array =
     (ink_lengths_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_frame_array_t));
-  *array = (ink_lengths_frame_array_t){NULL, 0, 0};
+  *array = (ink_lengths_frame_array_t){0};
   return array;
 }
 
@@ -8523,7 +8673,7 @@ static inline ink_automaton_fold_way_array_t*
 ink_automaton_fold_way_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_automaton_fold_way_array_t* array =
     (ink_automaton_fold_way_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_fold_way_array_t));
-  *array = (ink_automaton_fold_way_array_t){NULL, 0, 0};
+  *array = (ink_automaton_fold_way_array_t){0};
   return array;
 }
 
@@ -8563,7 +8713,7 @@ static inline ink_prefilter_reader_entered_array_t*
 ink_prefilter_reader_entered_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_prefilter_reader_entered_array_t* array = (ink_prefilter_reader_entered_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_reader_entered_array_t));
-  *array = (ink_prefilter_reader_entered_array_t){NULL, 0, 0};
+  *array = (ink_prefilter_reader_entered_array_t){0};
   return array;
 }
 
@@ -8619,7 +8769,7 @@ static inline ink_tree_lowering_unit_way_array_t*
 ink_tree_lowering_unit_way_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_tree_lowering_unit_way_array_t* array = (ink_tree_lowering_unit_way_array_t*)
     ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_unit_way_array_t));
-  *array = (ink_tree_lowering_unit_way_array_t){NULL, 0, 0};
+  *array = (ink_tree_lowering_unit_way_array_t){0};
   return array;
 }
 

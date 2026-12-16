@@ -1490,7 +1490,8 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
     case NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD:
     {
       ink_u8_array_t* peek = ink_tree_rewrites_byte_peek(compiler, arena, self->rewrites, i);
-      self->peeks.items[i] = peek;
+      size_t value = i;
+      ink_u8_array_optional_array_set(compiler, arena, &self->peeks, value, peek);
       if (peek != NULL) {
         return (ink_tree_lowering_facts_t){
           .own = (ink_first_bytes_byte_set_t){{0}},
@@ -3421,7 +3422,7 @@ static size_t ink_tree_lowering_build_lookaround(
   bool back
 ) {
   size_t after = 0;
-  ink_u8_array_t* peek = self->peeks.items[i];
+  ink_u8_array_t* peek = ink_u8_array_optional_array_get(&self->peeks, i);
   if (peek != NULL) {
     INK_ASSERT(self->ops_in_block <= SIZE_MAX - 1);
     self->ops_in_block += 1;

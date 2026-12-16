@@ -1091,8 +1091,9 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     if (kind.tag == INK_IR_REGION_KIND_REPEAT_REGION) {
+      size_t value = kind.as.repeat_region.repeat;
       INK_ASSERT(i != SIZE_MAX);
-      self->repeat_regions->items[kind.as.repeat_region.repeat] = i;
+      ink_usize_optional_array_set(compiler, arena, self->repeat_regions, value, i);
     }
     if (kind.tag == INK_IR_REGION_KIND_LOOP_REGION) {
       self->loop_entries->items[region.entry] = true;
@@ -1233,7 +1234,7 @@ ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton
 static size_t
 ink_automaton_repeat_region(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t repeat) {
   (void)arena;
-  size_t region = self->repeat_regions->items[repeat];
+  size_t region = ink_usize_optional_array_get(self->repeat_regions, repeat);
   if (region == SIZE_MAX) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
@@ -1467,12 +1468,13 @@ ink_automaton_str_codes(ink_compiler_t* compiler, ink_arena_t* arena, ink_automa
   if (str >= self->decoded.len) {
     return ink_automaton_decode(compiler, arena, self, self->ir->strs.items[str]);
   }
-  ink_u32_array_t* cached = self->decoded.items[str];
+  ink_u32_array_t* cached = ink_u32_array_optional_array_get(&self->decoded, str);
   if (cached != NULL) {
     return cached;
   }
   ink_u32_array_t* codes = ink_automaton_decode(compiler, arena, self, self->ir->strs.items[str]);
-  self->decoded.items[str] = codes;
+  size_t value = str;
+  ink_u32_array_optional_array_set(compiler, arena, &self->decoded, value, codes);
   return codes;
 }
 
@@ -1517,8 +1519,9 @@ static size_t ink_automaton_emit_fold(
   nk_case_fold_t case_fold = case_folding.case_fold;
   INK_ASSERT(codes->len <= SIZE_MAX - 1);
   ink_usize_optional_array_t* at = ink_usize_optional_array_new_filled(compiler, scratch, codes->len + 1, SIZE_MAX);
+  size_t value = codes->len;
   INK_ASSERT(nxt != SIZE_MAX);
-  at->items[codes->len] = nxt;
+  ink_usize_optional_array_set(compiler, scratch, at, value, nxt);
   for (size_t k = 0, count = codes->len; k < count; k++) {
     INK_ASSERT(codes->len >= 1);
     INK_ASSERT(codes->len - 1 >= k);
@@ -1552,7 +1555,7 @@ static size_t ink_automaton_emit_fold(
       size_t n = unique->items[j].folded_len;
       uint32_t code = unique->items[j].code;
       INK_ASSERT(i <= SIZE_MAX - n);
-      size_t after = at->items[i + n];
+      size_t after = ink_usize_optional_array_get(at, i + n);
       if (after != SIZE_MAX) {
         size_t read_folded = ink_automaton_read_folded(compiler, arena, self, code, after);
         ink_usize_array_push(compiler, scratch, states, read_folded);
@@ -1561,12 +1564,13 @@ static size_t ink_automaton_emit_fold(
     if (states->len == 0) {
       continue;
     }
+    size_t value_2 = i;
     size_t choices = ink_automaton_choices(compiler, arena, self, states);
-    size_t value = choices;
-    INK_ASSERT(value != SIZE_MAX);
-    at->items[i] = value;
+    size_t value_3 = choices;
+    INK_ASSERT(value_3 != SIZE_MAX);
+    ink_usize_optional_array_set(compiler, scratch, at, value_2, value_3);
   }
-  size_t first = at->items[0];
+  size_t first = ink_usize_optional_array_get(at, 0);
   if (first != SIZE_MAX) {
     returned = first;
     goto leave;
@@ -2038,13 +2042,14 @@ ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t
     }
     return cached;
   }
-  size_t plain = self->plain_copies->items[s];
+  size_t plain = ink_usize_optional_array_get(self->plain_copies, s);
   if (plain != SIZE_MAX) {
     return plain;
   }
   size_t at = ink_automaton_new_copy(compiler, arena, self, s, SIZE_MAX);
+  size_t value = s;
   INK_ASSERT(at != SIZE_MAX);
-  self->plain_copies->items[s] = at;
+  ink_usize_optional_array_set(compiler, arena, self->plain_copies, value, at);
   return at;
 }
 
@@ -2157,11 +2162,12 @@ static void ink_automaton_keep(
   ink_usize_array_t* order,
   size_t i
 ) {
-  if (index->items[i] != SIZE_MAX) {
+  if (ink_usize_optional_array_get(index, i) != SIZE_MAX) {
     return;
   }
+  size_t value = i;
   INK_ASSERT(order->len != SIZE_MAX);
-  index->items[i] = order->len;
+  ink_usize_optional_array_set(compiler, arena, index, value, order->len);
   ink_usize_array_push(compiler, arena, order, i);
 }
 
@@ -2200,7 +2206,7 @@ static size_t ink_automaton_target(
 static size_t
 ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_optional_array_t* index, size_t i) {
   (void)arena;
-  size_t at = index->items[i];
+  size_t at = ink_usize_optional_array_get(index, i);
   if (at == SIZE_MAX) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }

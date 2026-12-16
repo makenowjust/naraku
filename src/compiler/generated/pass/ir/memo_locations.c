@@ -374,10 +374,13 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
         self->look_regions.items[kind.as.lookaround_region.look] = i;
         break;
       case INK_IR_REGION_KIND_LOOP_REGION:
+      {
         if (kind.as.loop_region.shortest_match != SIZE_MAX) {
-          self->range_heads.items[region.entry] = kind.as.loop_region.shortest_match;
+          size_t value = region.entry;
+          ink_usize_optional_array_set(compiler, arena, &self->range_heads, value, kind.as.loop_region.shortest_match);
         }
         break;
+      }
       default:
         break;
     }
@@ -457,7 +460,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
       compared_values->items[i],
       INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS
     );
-    size_t nearest = self->range_heads.items[i];
+    size_t nearest = ink_usize_optional_array_get(&self->range_heads, i);
     size_t num_values = 0;
     if (nearest == SIZE_MAX) {
       num_values = groups->len;
