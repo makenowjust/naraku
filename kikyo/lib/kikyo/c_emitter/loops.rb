@@ -12,18 +12,33 @@ module Kikyo
       private
 
       def while_statement(ir)
-        if attempt { @cond = value(ir.cond) }.nil?
-          condition_line('while', @cond)
+        cond = nil
+        if attempt { cond = value(ir.cond) }.nil?
+          ir.post_test ? @out.line('do {') : condition_line('while', cond)
           @out.indented { block(ir.body, @placement.id_of(ir.body)) }
-        else
-          @out.line('for (;;) {')
-          @out.indented do
-            condition_line('if', negate(ir.cond))
-            @out.indented { @out.line('break;') }
-            @out.line('}')
-            block(ir.body, @placement.id_of(ir.body))
-          end
+          @out.line(ir.post_test ? "} while (#{cond.flat});" : '}')
+          return
         end
+
+        # A condition needing temporaries must run on continue as well.
+        first = temp_name('first') if ir.post_test
+        @out.line(first ? "for (bool #{first} = true;; #{first} = false) {" : 'for (;;) {')
+        @out.indented do
+          if first
+            @out.line("if (!#{first}) {")
+            @out.indented { loop_guard(ir) }
+            @out.line('}')
+          else
+            loop_guard(ir)
+          end
+          block(ir.body, @placement.id_of(ir.body))
+        end
+        @out.line('}')
+      end
+
+      def loop_guard(ir)
+        condition_line('if', negate(ir.cond))
+        @out.indented { @out.line('break;') }
         @out.line('}')
       end
 

@@ -118,6 +118,16 @@ class ExternalSignaturesTest < Minitest::Test
     assert_includes source, 'self->x = y;'
   end
 
+  def test_assignment_at_the_end_of_a_branch_returns_the_stored_value
+    rb = 'class A; def f(flag); if flag; @x = 3; else; y = @x; end; end; end'
+    sig = "class A\n@x: u32\ndef f: (bool flag) -> u32\nend"
+    translation = compile(rb, sig)
+    translation.verify!
+    source = translation.source('input.rb', header: 't.h')
+    assert_includes source, 'return self->x;'
+    assert_includes source, 'return y;'
+  end
+
   def test_short_circuit_assignment_to_boolean_fields
     rb = 'class A; def f; @a ||= @b; @b &&= @a; end; end'
     sig = "class A\n@a: bool\n@b: bool\ndef f: () -> void\nend"

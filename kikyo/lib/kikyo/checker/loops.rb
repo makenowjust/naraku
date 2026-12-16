@@ -6,11 +6,20 @@ module Kikyo
       private
 
       def while_statement(node)
-        raise error(node, 'begin ... end while is out of the subset') if node.begin_modifier?
+        if node.begin_modifier?
+          block = node.statements.body.fetch(0)
+          if block.rescue_clause || block.else_clause || block.ensure_clause
+            raise error(block, 'a post-test loop cannot contain rescue, else or ensure clauses')
+          end
 
+          # The first iteration has no facts from the condition. Its locals
+          # are already in scope when the predicate is evaluated.
+          statements = in_loop { body(block.statements) }
+        end
         cond = condition(node.predicate)
         cond = IR::Not.new(cond, node) if node.is_a?(Prism::UntilNode)
-        IR::While.new(cond, in_loop { narrowed(facts_of(cond)) { body(node.statements) } }, node)
+        statements ||= in_loop { narrowed(facts_of(cond)) { body(node.statements) } }
+        IR::While.new(cond, statements, node.begin_modifier?, node)
       end
 
       def in_loop

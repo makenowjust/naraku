@@ -1046,6 +1046,42 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_post_test_loops
+    _, c = translate(<<~RUBY)
+      #: (u32 x) -> u32
+      def count(x)
+        begin
+          x += 1
+          n = x
+          next if x == 1
+        end while n < 3
+        begin
+          x += 1
+        end until x[0] == 1
+        x
+      end
+    RUBY
+    assert_includes c, 'do {'
+    assert_includes c, 'continue;'
+    assert_includes c, '} while (n < 3);'
+    assert_equal 2, c.scan('} while (').length
+    assert_match(/uint32_t n = 0;.*do \{/m, c)
+  end
+
+  def test_post_test_condition_with_temporaries
+    _, c = translate(<<~RUBY)
+      #: (u32 x, i64 bit) -> u32
+      def scan(x, bit)
+        begin
+          x += 1
+          next if x == 1
+        end while x[bit] == 1
+        x
+      end
+    RUBY
+    assert_match(/for \(bool first = true;; first = false\).*if \(!first\).*uint64_t word.*break;.*continue;/m, c)
+  end
+
   def test_multiple_assignment_infers_new_locals_after_checking_all_values
     _, c = translate(<<~RUBY)
       #: (u32 n, bool flag) -> u32

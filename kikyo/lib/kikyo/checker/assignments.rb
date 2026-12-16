@@ -12,11 +12,7 @@ module Kikyo
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
              Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
           inner = statement(node.value)
-          target = inner.last.target
-          assigned = case target
-                     when IR::LocalTarget then IR::LocalRef.new(target.local, node.value)
-                     when IR::FieldTarget then IR::FieldRef.new(target.field, node.value)
-                     end
+          assigned = assigned_value(inner.last)
         end
         if node.is_a?(Prism::LocalVariableWriteNode)
           inner << local_write(node, assigned)
@@ -24,6 +20,14 @@ module Kikyo
           field = field_of(node.name, node)
           rhs = assigned ? coerce(assigned, field.type, node.value) : value(node.value, field.type)
           inner << IR::Assign.new(IR::FieldTarget.new(field, node), rhs, node)
+        end
+      end
+
+      def assigned_value(write)
+        target = write.target
+        case target
+        when IR::LocalTarget then IR::LocalRef.new(target.local, write.node)
+        when IR::FieldTarget then IR::FieldRef.new(target.field, write.node)
         end
       end
 

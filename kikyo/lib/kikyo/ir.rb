@@ -241,7 +241,7 @@ module Kikyo
     ArenaBoundary = Data.define(:target, :call, :node)
     If = Data.define(:cond, :then_body, :else_body, :node)
     Case = Data.define(:subject, :arms, :else_body, :node)
-    While = Data.define(:cond, :body, :node)
+    While = Data.define(:cond, :body, :post_test, :node)
     Loop = Data.define(:body, :node)
     # `params` are one local, or one per field of a tuple, nil for `_`.
     Each = Data.define(:array, :params, :index, :body, :node)

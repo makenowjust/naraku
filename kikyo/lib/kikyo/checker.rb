@@ -206,6 +206,9 @@ module Kikyo
     def returning(node, type)
       case node
       when Prism::ReturnNode then statement(node)
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+        writes = variable_writes(node)
+        writes << IR::Return.new(coerce(assigned_value(writes.last), type, node), node)
       when Prism::IfNode
         return [IR::Return.new(value(node, type), node)] if ternary?(node)
 
