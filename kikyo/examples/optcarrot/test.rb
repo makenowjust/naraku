@@ -76,6 +76,33 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
+  def address_edges
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    ppu = nes.ppu
+    edges = []
+    monitor = Object.new
+    monitor.define_singleton_method(:a12_signaled) { |clk| edges << clk }
+    ppu.monitor_a12_rising_edge(monitor)
+    cpu = nes.cpu
+    cpu.ram[0, 10] = [0xa9, 0x10, 0x8d, 6, 0x20, 0xa9, 0, 0x8d, 6, 0x20]
+    cpu.instance_variable_set(:@_pc, 0)
+    cpu.instance_variable_set(:@clk, 0)
+    cpu.next_frame_clock = 12 * Optcarrot::CPU::CLK_1
+    cpu.run
+    assert_equal 1, edges.size
+    ppu.setup_frame
+    ppu.vsync
+    ppu.instance_variable_set(:@any_show, true)
+    ppu.instance_variable_set(:@bg_pattern_base, 0x1000)
+    ppu.instance_variable_set('@bg_pattern_base_15', 0x8000)
+    ppu.setup_frame
+    ppu.vsync
+    edges
+  ensure
+    nes&.dispose
+  end
+
   def mirrored_read(trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
@@ -208,6 +235,8 @@ class OptcarrotTest < Minitest::Test
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
     refute_nil Optcarrot::NES.instance_method(:step).source_location
+    edges = address_edges
+    assert_operator edges.size, :>, 1
     buttons = controller_reads
     transfers = [0x0f, 0x4f, 0x8f].to_h { |control| [control, dmc_dma(control)] }
     dma = sprite_dma
@@ -240,6 +269,7 @@ class OptcarrotTest < Minitest::Test
       assert_equal expected.first, state.first, label
       assert_equal expected.last, state.last, label
     end
+    assert_equal edges, address_edges
     assert_equal samples, channel_samples
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }

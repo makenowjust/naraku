@@ -16,6 +16,9 @@ module Optcarrot
     #: (u32 clk) -> void
     def sync(clk) = Host.sync(@handle, clk)
 
+    #: (u32 clk) -> void
+    def a12_signaled(clk) = Host.a12_signaled(@handle, clk)
+
     #: () -> void
     def boot = Host.boot(@handle)
 

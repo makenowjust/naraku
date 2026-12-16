@@ -15,7 +15,7 @@ class DeviceLoops
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
                  bg_pattern sp_active bg_enabled sp_enabled scanline vclk regs_oam hclk hclk_target vblank vblanking].freeze
   INPUTS = %w[odd_frame need_nmi any_show sp_height sp_limit scroll_latch sp_base pattern_end
-              bg_pattern_base a12_monitor sp_show sp_show_edge bg_show bg_show_edge].freeze
+              bg_pattern_base sp_show sp_show_edge bg_show bg_show_edge].freeze
 
   # CPU-side register state is shared with the renderer at synchronization points.
   PORTS = %w[io_latch io_buffer scroll_toggle scroll_latch scroll_xfine scroll_addr_0_4 scroll_addr_5_14 name_io_addr
@@ -45,7 +45,8 @@ class DeviceLoops
   def generate
     %i[bg_pixels sp_map output_color].each { @host.field(it) }
     %w[bg_enabled sp_enabled bg_show bg_show_edge sp_show sp_show_edge].each { @host.field(it, :bool) }
-    @host.field(:a12_monitor, :bool)
+    @host.field(:a12_monitor)
+    @host.field(:a12_state, :bool)
     @host.define(:present, [:value], :bool, 'unbox(x0)')
     @host.define(:store_byte, %i[value u32 u32], :void, 'rb_ary_store(unbox(x0), x1, UINT2NUM(x2))')
     @host.call(:sync, [:u32])
@@ -53,7 +54,7 @@ class DeviceLoops
     @host.define(:byte, %i[value u32], :u32, 'rb_ary_entry(unbox(x0), x1)')
     %w[sp_buffer nmt_ref bg_pattern_lut bg_pattern_lut_fetched].each { @host.field(it) }
     %w[bg_pattern scroll_xfine].each { @host.field(it, :u32) }
-    @host.call(:update_address_line)
+    @host.call(:a12_signaled, [:u32])
     @host.field(:sp_base, :u32)
     @host.field(:sp_height, :u32)
     @host.field(:sp_limit, :u32)
@@ -96,6 +97,7 @@ class DeviceLoops
           #: () -> void
           def restore_ports
             device = @device
+            @a12_state = Host.a12_state(device) if @a12_monitor
             window = Host.bg_pixels(device)
             16.times { |i| @bg_pixels[i] = Host.byte(window, i) }
       #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
@@ -104,6 +106,7 @@ class DeviceLoops
           #: () -> void
           def save_ports
             device = @device
+            Host.set_a12_state(device, @a12_state) if @a12_monitor
             publish_oam if @oam_dirty
             window = Host.bg_pixels(device)
             16.times { |i| Host.store_byte(window, i, @bg_pixels[i]) }

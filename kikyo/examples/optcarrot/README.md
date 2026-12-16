@@ -157,8 +157,10 @@ uses typed pixel buffer accessors to update the Ruby palette. The original
 `poke_2005` rotates the 16-element background window in place. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
-The clock state
-machine replaces the need to suspend a Fiber.
+The clock state machine replaces the need to suspend a Fiber.
+The original `update_address_line` and `update_scroll_address_line` detect
+A12 rising edges. Only delivery to an installed mapper monitor calls Ruby.
+The test compares edge times both for CPU writes and for PPU rendering.
 Sprite evaluation uses native registers during the PPU clock loop.
 The extension validates the sprite buffer at entry. Kikyo translates
 the original phase dispatch, all nine phases, `open_sprite` and
@@ -220,7 +222,7 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 16 methods by hand, including the adapter for
+The current build replaces 14 methods by hand, including the adapter for
 `PPU#run`. It also generates `CPU#run` with the upstream code builder.
 Count handwritten algorithms in helpers, generators and C adapters as well.
 For example, `poke_2007` is now explicitly marked as a replacement
@@ -230,7 +232,7 @@ instead of handling its writes inside the port dispatcher.
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (9 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| PPU (7 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (4 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a packed sprite map, direct name and attribute lookups,

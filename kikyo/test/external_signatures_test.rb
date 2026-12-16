@@ -226,6 +226,42 @@ class ExternalSignaturesTest < Minitest::Test
     refute_includes c, 'switch ('
   end
 
+  def test_optional_receiver_after_pure_local_writes
+    rb = <<~RUBY
+      class Monitor
+        def notify
+          @count += 1
+        end
+      end
+      class State
+        def reset
+          @monitor = nil
+        end
+        def tick(n)
+          if @monitor
+            odd = n[0] == 1
+            @monitor.notify if odd
+          end
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Monitor
+        @count: u32
+        def notify: () -> void
+      end
+      class State
+        @monitor: Monitor?
+        def reset: () -> void
+        def tick: (u32) -> void
+      end
+    RBS
+    assert_includes compile(rb, sig).verify!.source('input.rb', header: 't.h'), 't_monitor_notify(self->monitor)'
+    ['reset', '@monitor = nil'].each do |change|
+      assert_raises(Kikyo::Error) { compile(rb.sub('odd =', "#{change}\n      odd ="), sig) }
+    end
+  end
+
   def test_guarded_integer_tests_end_at_a_call
     rb = <<~RUBY
       class State

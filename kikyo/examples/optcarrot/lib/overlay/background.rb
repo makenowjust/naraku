@@ -35,19 +35,6 @@ module Optcarrot
       end
     end
 
-    def update_scroll_address_line
-      @name_io_addr = ((@scroll_addr_0_4 | @scroll_addr_5_14) & 0xfff) | 0x2000
-    end
-
-    def update_address_line
-      return unless @a12_monitor
-
-      Host.set_hclk(@device, @hclk)
-      Host.set_vclk(@device, @vclk)
-      Host.set_io_addr(@device, @io_addr)
-      Host.update_address_line(@device)
-    end
-
     def fetch_name
       return unless @any_show
 

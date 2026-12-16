@@ -19,10 +19,51 @@ module Kikyo
         IR::If.new(cond, then_body, else_body, node)
       end
 
+      # A guarded receiver stays present through pure local calculations
+      # and a side-effect-free condition. Stop at the first call or write.
+      def guarded_receiver(field, statements)
+        stable = true
+        statement_list(statements_of(statements)) do |node, _|
+          next statement(node) unless stable
+
+          stable = false
+          if node.is_a?(Prism::IfNode) && !node.subsequent && !nil_field?(node.predicate)
+            test = condition(node.predicate)
+            arm = narrowed(facts_of(test)) do
+              pure_guard?(test) ? guarded_receiver(field, node.statements) : body(node.statements)
+            end
+            [IR::If.new(test, arm, [], node)]
+          elsif node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::InstanceVariableReadNode) && node.receiver.name == field.node.name
+            guarded_call(node)
+          else
+            writes = statement(node)
+            stable = writes.all? { it.is_a?(IR::Assign) && it.target.is_a?(IR::LocalTarget) && pure_guard?(it.value) }
+            writes
+          end
+        end
+      end
+
+      def pure_guard?(expr)
+        IR.walk(expr) { |ir| return false unless IR::IN_PLACE.include?(ir.class) || ir.is_a?(IR::IntBit) || ir.is_a?(IR::Bitwise) }
+        true
+      end
+
+      def guarded_call(node)
+        previous = @guarded_read
+        @guarded_read = node.receiver
+        statement(node)
+      ensure
+        @guarded_read = previous
+      end
+
       # Only the initial tests of a guarded field are stable. Following an
       # integer comparison into its else branch cannot call Ruby or write self.
       def guarded_body(cond, statements)
         previous = @guarded_tests
+        if cond.is_a?(IR::Present) && cond.value.is_a?(IR::FieldRef) && cond.value.type.inner.is_a?(Types::Instance)
+          return guarded_receiver(cond.value, statements)
+        end
+
         if cond.is_a?(IR::Present) && cond.value.is_a?(IR::FieldRef) && cond.value.type.inner.is_a?(Types::Int)
           @guarded_tests = (previous || []).dup
           branch = statements&.body&.first

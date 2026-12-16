@@ -213,10 +213,13 @@ VALUE cpu_run(VALUE self) {
   oc_u32_array_t sprites = {oam, 256, 256};
   name_tables_t names;
   oc_integer_table_t palette_ram;
+  oc_device_t monitor;
   oc_pixels_t palette, output_color;
   if (cart) {
     host_value_t device = cpu.screen->device;
     bind_name_tables(cpu.screen, &names);
+    monitor.handle = host_a12_monitor(device);
+    if (RTEST(unbox(monitor.handle))) cpu.screen->a12_monitor = &monitor;
     palette_ram.handle = host_palette_ram(device);
     palette.handle = host_colors(device);
     output_color.handle = host_output_color(device);
@@ -336,12 +339,18 @@ VALUE ppu_run(VALUE self) {
   cpu.clk_nmi = host_clk_nmi(cpu_handle);
   ppu.cpu = &cpu;
   oc_ppu_restore(&ppu);
+  oc_device_t monitor = {host_a12_monitor(device)};
+  if (RTEST(unbox(monitor.handle))) {
+    ppu.a12_monitor = &monitor;
+    ppu.a12_state = host_a12_state(device);
+  }
   // Phases 1 (nil) through 4 fill one four-byte slot. Phase 4 switches
   // to overflow scanning as soon as the last slot has been filled.
   if (used == limit && (ppu.hclk <= 64 || ppu.sp_phase == UINT64_MAX || ppu.sp_phase <= 4))
     rb_raise(rb_eRangeError, "no free sprite slot");
   oc_ppu_render(&ppu);
   oc_ppu_save(&ppu);
+  if (ppu.a12_monitor) host_set_a12_state(device, ppu.a12_state);
   host_set_clk_frame(cpu_handle, cpu.clk_frame);
   host_set_clk_target(cpu_handle, cpu.clk_target);
   host_set_clk_nmi(cpu_handle, cpu.clk_nmi);

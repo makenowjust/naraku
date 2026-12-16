@@ -281,7 +281,6 @@ module Optcarrot
     def poke_2xxx: (u32, u32) -> void
     def active?: () -> bool
     def update_vram_addr: () -> void
-    %a{kikyo:replace}
     def update_scroll_address_line: () -> void
     @hclk_target: u32
     @vblank: bool
@@ -327,7 +326,8 @@ module Optcarrot
     @sp_buffered: u32
     @sp_zero_in_line: bool
     @sp_overflow: bool
-    @a12_monitor: bool
+    @a12_monitor: Device?
+    @a12_state: bool
     @bg_show: bool
     @bg_show_edge: bool
     @sp_show: bool
@@ -374,7 +374,6 @@ module Optcarrot
     def scroll_clock_y: () -> void
     def scroll_reset_x: () -> void
 
-    %a{kikyo:replace}
     def update_address_line: () -> void
     %a{kikyo:replace}
     def fetch_name: () -> void
