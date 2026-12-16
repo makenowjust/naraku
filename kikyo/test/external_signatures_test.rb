@@ -81,6 +81,14 @@ class ExternalSignaturesTest < Minitest::Test
     assert_raises(Kikyo::Error) { compile(rb, sig.lines.drop(1).join) }
   end
 
+  def test_forward_and_cyclic_class_references
+    rb = 'class A; end; class B; end'
+    sig = "class A\n@b: B\nend\nclass B\n@a: A\nend"
+    translation = compile(rb, sig)
+    assert_includes translation.header('t.h'), 'typedef struct t_b_t t_b_t;'
+    translation.verify!
+  end
+
   def test_record_fields
     rb = 'module M; Pair = Data.define(:first, :last); end'
     sig = "module M\nclass Pair\nattr_reader last: u32\nattr_reader first: u8\nend\nend"

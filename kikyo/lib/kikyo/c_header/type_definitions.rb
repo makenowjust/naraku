@@ -61,9 +61,10 @@ module Kikyo
         end
         with_instances, others = declared.partition { instance_in?(it) }
         others.each { type(out, it) }
-        @program.each_namespace do |ns|
-          next unless ns.class? && !ns.skipped && !ns.fields.empty?
-
+        classes = ordered_classes
+        forward = forward_declarations(classes)
+        forward.each { |ns| out.line("typedef struct #{ns.c_struct} #{ns.c_struct};") }
+        classes.each do |ns|
           ns.fields.each_value do |field|
             next unless with_instances.include?(Types.storage(field.type))
 
@@ -71,9 +72,43 @@ module Kikyo
           end
           out.line
           out.doc(ns.doc)
-          struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? c_type(it.type) : it.type, it.doc] })
+          fields = ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? c_type(it.type) : it.type, it.doc] }
+          struct(out, ns.c_struct, fields, tagged: forward.include?(ns))
         end
         with_instances.each { type(out, it) }
+      end
+
+      # Embedded values need a complete definition. Pointers may refer to
+      # the class itself or to a class defined later in another source file.
+      def ordered_classes
+        classes = []
+        seen = {}
+        visit = lambda do |ns|
+          next if seen[ns] || !ns.class? || ns.skipped || ns.fields.empty?
+
+          seen[ns] = true
+          ns.fields.each_value do |field|
+            visit.call(field.type.klass) if field.type.is_a?(Types::Instance) && @embedded.embedded?(ns, field.name)
+          end
+          classes << ns
+        end
+        @program.each_namespace(&visit)
+        classes
+      end
+
+      def forward_declarations(classes)
+        positions = classes.each_with_index.to_h
+        forward = []
+        classes.each_with_index do |ns, index|
+          ns.fields.each_value do |field|
+            type = field.type
+            type = type.inner if type.is_a?(Types::Optional)
+            next unless type.is_a?(Types::Instance)
+
+            forward << type.klass if positions.fetch(type.klass, index) >= index
+          end
+        end
+        forward.uniq
       end
 
       def instance_in?(type)
@@ -134,8 +169,8 @@ module Kikyo
 
       # The type of a field is a type of Kikyo, `:pointer` to an array of `elem`,
       # or the text of a type of C.
-      def struct(out, name, fields, elem = nil)
-        out.line('typedef struct {')
+      def struct(out, name, fields, elem = nil, tagged: false)
+        out.line(tagged ? "struct #{name} {" : 'typedef struct {')
         out.indented do
           fields.each do |field, type, doc|
             out.comment(doc)
@@ -148,7 +183,7 @@ module Kikyo
             out.line("#{c} #{field};")
           end
         end
-        out.line("} #{name};")
+        out.line(tagged ? '};' : "} #{name};")
       end
 
       def table_types(out, type)
