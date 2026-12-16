@@ -3,13 +3,14 @@
 require_relative 'runtime'
 require_relative 'c_api/bindings'
 require_relative 'checker'
+require_relative 'evaluator/expansion'
 require_relative 'translation'
 
 module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
     attr_reader :hosts, :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :overlays,
-                :only_signatures, :allow_recursion
+                :only_signatures, :allow_recursion, :expansions
 
     def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
                    hosts: [], signatures: [], overlays: [], only_signatures: false, allow_recursion: false,
@@ -29,6 +30,16 @@ module Kikyo
       @guard = guard && Names.identifier(guard)
       @clang = clang
       @headers = {}
+      @expansions = {}
+    end
+
+    def expand_eval(owner, from:, arguments: {}, constants: {}, calls: [])
+      raise ArgumentError, 'expected Method or UnboundMethod' unless calls.all? { it.is_a?(Method) || it.is_a?(UnboundMethod) }
+
+      key = [owner, from]
+      raise ArgumentError, "duplicate expansion for #{owner}##{from}" if expansions.key?(key)
+
+      expansions[key] = Evaluator::Expansion::Spec.new(arguments:, constants:, calls:)
     end
 
     def only_signatures?(path)

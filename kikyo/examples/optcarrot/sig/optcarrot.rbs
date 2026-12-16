@@ -220,7 +220,6 @@ module Optcarrot
     def next_frame_clock: () -> u32
     def next_frame_clock=: (u32 clk) -> void
 
-    %a{kikyo:replace}
     def run: () -> void
   end
 
@@ -401,7 +400,6 @@ module Optcarrot
     def render_pixel: () -> void
 
     %a{kikyo:local line u32}
-    %a{kikyo:replace}
     def run: () -> void
   end
 

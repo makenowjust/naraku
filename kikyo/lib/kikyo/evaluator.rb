@@ -78,7 +78,7 @@ module Kikyo
         no = expression(node.subsequent)
         ->(env) { test.call(env) ? yes.call(env) : no.call(env) }
       when Prism::ElseNode then expression(node.statements)
-      when nil then literal(nil)
+      when nil, Prism::NilNode then literal(nil)
       when Prism::CallNode then call(node)
       else raise error(node, "an expression out of a constant: #{node.type}")
       end

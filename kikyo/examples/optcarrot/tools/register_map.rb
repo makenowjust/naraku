@@ -40,6 +40,18 @@ class RegisterMap
     raise "invalid #{@name}" unless indices.size == 65_536 && handlers.size <= 256
   end
 
+  def self.support(maps)
+    <<~RUBY
+      module Optcarrot
+        class CPU
+          #: (u32 addr) -> u32
+          def cartridge_fetch(addr) = @prg[addr & 0x7fff]
+      #{maps.values.map(&:source).join.gsub(/^(?=.)/, '    ')}
+        end
+      end
+    RUBY
+  end
+
   def source
     # Pulse channels have separate receivers but share the same method bodies.
     variants = handlers.uniq(&:variant)

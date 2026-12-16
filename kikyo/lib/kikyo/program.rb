@@ -80,8 +80,13 @@ module Kikyo
       @c_modules = []
       @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
+      @expansions = project.expansions.dup
       @untyped_methods = {}
       @files.each { read_file(it) }
+      unless @expansions.empty?
+        owner, name = @expansions.keys.first
+        raise ArgumentError, "missing expansion source #{owner}##{name}"
+      end
       read_inherited_signatures
       @untyped_methods = nil
       @signature_store.check!
@@ -213,7 +218,37 @@ module Kikyo
       end
       read_members(ns)
       state = State.new
-      statements(node.body).each { read_statement(file, ns, it, state) }
+      body = statements(node.body)
+      expanded = expand_methods(file, ns, body)
+      body.each do |stmt|
+        next if stmt.is_a?(Prism::DefNode) && !stmt.receiver && expanded.key?(stmt.name)
+
+        read_statement(file, ns, stmt, state)
+      end
+      expanded.each_value do |source, definition|
+        signature = @signature_store.signature(source, ns, definition)
+        raise Error.at(source.path, definition, "missing signature for #{definition.name}") unless signature
+
+        read_method(ns, signature.with(source_path: file.path), State.new)
+      end
+    end
+
+    def expand_methods(file, ns, body)
+      methods = {}
+      return methods if @expansions.empty?
+
+      body.each do |stmt|
+        next unless stmt.is_a?(Prism::DefNode) && !stmt.receiver
+
+        spec = @expansions.delete([ns.name, stmt.name]) or next
+        Evaluator::Expansion.new(file.path, spec).expand(stmt).each do |source, definition|
+          name = definition.name
+          raise Error.at(source.path, definition, "duplicate expansion for #{name}") if methods.key?(name)
+
+          methods[name] = [source, definition]
+        end
+      end
+      methods
     end
 
     def read_c_module(file, parent, node, values)

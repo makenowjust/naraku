@@ -3,11 +3,17 @@
 require_relative 'native_state'
 require_relative '../../../lib/kikyo'
 require_relative 'register_map'
-require_relative 'device_loops'
 require_relative '../../../../build/optcarrot-upstream/lib/optcarrot'
 
 module Core
   ROOT = File.expand_path('..', __dir__)
+
+  def self.expand_core(project, device, **config)
+    builder = device::OptimizedCodeBuilder
+    project.expand_eval(device.name, from: :initialize, arguments: { conf: config.merge(loglevel: 0) },
+                                     constants: { OptimizedCodeBuilder: builder },
+                                     calls: [builder.method(:new), builder.instance_method(:build)])
+  end
 
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
@@ -15,14 +21,14 @@ module Core
     nes = Optcarrot::NES.new(['--headless', 'blank.nes'])
     nes.reset
     maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
-    loops = DeviceLoops.new(maps)
-    File.write('devices.rb', loops.generate)
-    File.write('support.rb', loops.frame_support)
+    File.write('support.rb', RegisterMap.support(maps))
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
-                                 include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true, overlays: ['devices.rb'])
+                                 include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true)
+    expand_core(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
+    expand_core(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
     paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]
     translation = project.compile(paths)
     translation.verify!

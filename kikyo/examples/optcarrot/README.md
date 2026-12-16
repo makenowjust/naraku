@@ -173,18 +173,12 @@ dispatch includes devices that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on NROM.
 
-Only the two upstream code generators require overrides. Both methods
-use `%a{kikyo:replace}`. The build generates their bodies in
-`devices.rb` through [DeviceLoops](tools/device_loops.rb).
-For both `run` methods, the upstream `OptimizedCodeBuilder` supplies the
-entire body. DeviceLoops changes the declaration from `def self.run` to
-`def run` for Kikyo. The CPU builder disables debug logging with `if false`.
-The PPU builder uses `clock_specialization` and `fastpath`.
-
-| Method | Reason for replacement |
-| --- | --- |
-| `CPU#run` | Use the upstream opcode builder to specialize instruction dispatch. |
-| `PPU#run` | Use the upstream clock builder to generate the renderer without a Ruby Fiber. |
+[Core](tools/core.rb) registers the upstream CPU and PPU builders
+as trusted build-time methods. Kikyo follows the selected `eval` branch
+of each initializer with a fixed configuration. The CPU builder disables
+debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
+Prism parses each generated `def self.run` as an instance specialization.
+No overlay, `devices.rb` or `kikyo:replace` annotation is needed.
 
 The build also generates the initial state and includes a shared loader.
 

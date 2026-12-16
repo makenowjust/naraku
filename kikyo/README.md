@@ -133,6 +133,32 @@ settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`,
 `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}`
 or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
 
+### Expanding generated methods
+
+When all instances use the same generated methods, select a configuration
+for an instance method that installs them with `eval`.
+
+```ruby
+project.expand_eval('Machine', from: :initialize, arguments: { conf: { level: 0 } },
+                    constants: { Builder: Machine::Builder },
+                    calls: [Machine::Builder.method(:new), Machine::Builder.instance_method(:build)])
+```
+
+Kikyo follows field assignments and `if` branches up to the first selected
+`eval`. A hash argument supplies known attributes such as `conf.level`.
+A field assigned an unknown argument can remain unused. Reading it fails
+translation. The selected call may use a nil binding and a literal filename.
+Kikyo parses the resulting string with Prism and accepts only `def self.name`
+definitions. They become instance methods with the original class's RBS
+signatures and supersede same-named fallback definitions in the class body.
+Emit the original source path as usual. The rest of the initializer is
+outside this expansion.
+
+The registered Ruby methods execute at build time with the permissions of
+the build process. Only register trusted generators. Kikyo never calls Ruby
+`eval` on their output. Arbitrary bindings and runtime code loading are
+unsupported.
+
 ### Inheritance and dispatch
 
 Define the superclass before its subclasses in the translated Ruby files.
