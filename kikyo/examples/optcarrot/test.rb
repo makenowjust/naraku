@@ -51,7 +51,7 @@ class OptcarrotTest < Minitest::Test
 
   def audio_state(apu)
     channels = %w[@pulse_0 @pulse_1 @triangle @noise @dmc @mixer]
-    fields = %w[@timer @step @amp @bits @lin_sample @acc @prev @next]
+    fields = %w[@out_shifter @timer @step @amp @bits @lin_sample @acc @prev @next]
     channels.map do |name|
       channel = apu.instance_variable_get(name)
       fields.map { channel.instance_variable_get(it) }

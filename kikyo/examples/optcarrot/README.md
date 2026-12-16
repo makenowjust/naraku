@@ -74,7 +74,10 @@ the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Ki
 C switches for all 256 opcodes and the PPU clock handlers.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
-synchronizes registers around calls to the Ruby CPU. The branch instructions,
+synchronizes registers around mapped I/O. The build checks that all opcode handlers
+resolve to translated methods. The original CPU clock scheduler calls a
+native APU divider while the DMC is idle. Active DMA and frame IRQ events
+synchronize with the Ruby APU. The branch instructions,
 register transfers, logical operations, rotates and immediate addressing use the original Ruby bodies.
 [replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, zero-page
 access, indirect addressing, stack operations, arithmetic and comparisons. Mapped arrays can be read directly.
@@ -110,7 +113,7 @@ transfer.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 The CRuby collector owns the objects in the NES instance variables. The
-generated C only borrows values during a call. Instruction handlers, mapper callbacks,
+generated C only borrows values during a call. Mapper callbacks,
 parts of the PPU, APU clock events, file I/O, drivers and reporting still use the
 upstream checkout. This example targets the headless Lan Master benchmark.
 Generated files stay in

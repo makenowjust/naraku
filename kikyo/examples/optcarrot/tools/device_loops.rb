@@ -60,7 +60,9 @@ class DeviceLoops
             @fetch_map = Host.fetch_map(device)
             @ram = Host.ram(device)
             @ppu_sync = Host.ppu_sync(device)
+            load_registers
       #{indent(translate(Optcarrot::CPU), 6)}
+            save_registers
           end
         end
 
@@ -103,11 +105,6 @@ class DeviceLoops
       raise 'unexpected PPU preamble' unless body.take(2).map(&:name) == %i[@name_io_addr @bg_pattern_lut_fetched]
 
       body = body.drop(2)
-    end
-    if klass == Optcarrot::CPU
-      raise 'unexpected CPU preamble' unless body.first.name == :do_clock
-
-      return "Host.do_clock(device)\nload_registers\n#{body.drop(1).map { emit(it) }.join("\n")}"
     end
     body.map { emit(it) }.join("\n")
   end
@@ -227,7 +224,7 @@ class DeviceLoops
     result = %i[fetch open_sprite].include?(name) ? :u32 : :void
     @host.call(name, params, result)
     code = "Host.#{name}(#{['device', *args].join(', ')})"
-    return "save_registers\n#{code}\nload_registers" if @klass == Optcarrot::CPU
+    raise "untranslated CPU operation #{name}" if @klass == Optcarrot::CPU
 
     # vblank_0 and vblank_1 move the clock. boot and vblank_2 return immediately.
     case name.to_s

@@ -66,6 +66,10 @@ class Host
     %i[buffer mixer].each { field(it) }
     %i[rate_counter frame_counter dmc_clock frame_irq_clock].each { field(it, :i64) }
     %i[settings_rate rate_clock fixed_clock].each { field(it, :u32) }
+    call(:apu_clock, [], :u32, method: :do_clock)
+    field(:out_shifter, :u32)
+    field(:out_active, :bool)
+    field(:dma_buffered, :bool)
     call(:clock_frame_counter)
     call(:current_clock, [], :u32)
     call(:next_frame, [], :u32, method: :next_frame_clock)

@@ -2,6 +2,20 @@
 
 module Optcarrot
   class APU
+    def restore_clock
+      dmc = Host.dmc(@device)
+      @dmc_clock = Host.dmc_clock(@device)
+      @frame_irq_clock = Host.frame_irq_clock(@device)
+      @out_shifter = Host.out_shifter(dmc)
+      @period = Host.freq(dmc)
+      @playing = Host.out_active(dmc) || Host.dma_buffered(dmc)
+    end
+
+    def save_clock
+      Host.set_out_shifter(Host.dmc(@device), @out_shifter)
+      Host.set_dmc_clock(@device, @dmc_clock)
+    end
+
     class Pulse
       def restore(device)
         @device = device

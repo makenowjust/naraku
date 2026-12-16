@@ -91,6 +91,59 @@ module Optcarrot
       read_write(read, write)
     end
 
+    def flags_pack
+      flags = ((@_p_nz | (@_p_nz >> 1)) & 0x80) | @_p_c | @_p_i | @_p_d | 0x20
+      flags |= 2 if (@_p_nz % 256).zero?
+      flags |= 0x40 if @_p_v != 0
+      flags
+    end
+
+    def flags_unpack(f)
+      @_p_nz = ((f ^ 2) & 2) | ((f & 0x80) << 1)
+      @_p_c = f & 1
+      @_p_v = f & 0x40
+      @_p_i = f & 4
+      @_p_d = f & 8
+    end
+
+    def _rti
+      @clk += CLK_6
+      packed = pull8
+      @_pc = pull16
+      flags_unpack(packed)
+      @clk_irq = FOREVER_CLOCK
+      @clk_irq = @clk_target = 0 if @irq_flags != 0 && @_p_i.zero?
+    end
+
+    def _jam
+      @_pc = (@_pc + 0xffff) & 0xffff
+      @clk += CLK_2
+      return if @jammed
+
+      @jammed = true
+      @clk_nmi = @clk_irq = FOREVER_CLOCK
+      @irq_flags = 0
+    end
+
+    def _arr
+      @_a = ((@data & @_a) >> 1) | (@_p_c << 7)
+      @_p_nz = @_a
+      @_p_c = (@_a >> 6) & 1
+      @_p_v = @_p_c ^ ((@_a >> 5) & 1)
+    end
+
+    def _dcp
+      @data = (@data + 255) & 0xff
+      _cmp
+    end
+
+    def _sbx
+      left = @_a & @_x
+      @_p_c = left >= @data ? 1 : 0
+      @data = left >= @data ? left - @data : 0xffffffff - (@data - left) + 1
+      @_p_nz = @_x = @data & 0xff
+    end
+
     def _adc
       add_with_carry(@data)
     end

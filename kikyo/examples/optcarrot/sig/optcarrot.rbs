@@ -1,4 +1,5 @@
 module Optcarrot
+  FOREVER_CLOCK: u32
   %a{kikyo:c_header host.h}
   %a{kikyo:c_prefix host}
   module Host
@@ -35,9 +36,17 @@ module Optcarrot
 
   class CPU
     @device: Host::value_t
-    @clk: u32
+    attr_reader clk: u32
+    @apu: APU
+    def do_clock: () -> void
     @clk_frame: u32
     @clk_target: u32
+    @clk_nmi: u32
+    @clk_irq: u32
+    @irq_flags: u32
+    @jammed: bool
+    IRQ_VECTOR: u32
+    NMI_VECTOR: u32
     @_pc: u32
     @_sp: u32
     @_p_i: u32
@@ -160,6 +169,44 @@ module Optcarrot
     def _bit: () -> void
     %a{kikyo:local tmp u32}
     def add_with_carry: (u32 data) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local flags u32}
+    def flags_pack: () -> u32
+    %a{kikyo:replace}
+    def flags_unpack: (u32 f) -> void
+    def do_isr: (u32 vector) -> void
+    def fetch_irq_isr_vector: () -> u32
+    %a{kikyo:local data u32}
+    def _brk: () -> void
+    def _asr: () -> void
+    def _isb: () -> void
+    def _las: () -> void
+    def _lax: () -> void
+    def _lxa: () -> void
+    def _nop: () -> void
+    def _php: () -> void
+    def _plp: () -> void
+    def _rla: () -> void
+    def _rra: () -> void
+    def _sax: () -> void
+    def _sei: () -> void
+    def _sha: () -> void
+    def _shs: () -> void
+    def _shx: () -> void
+    def _shy: () -> void
+    def _slo: () -> void
+    def _sre: () -> void
+    def _cli: () -> void
+    %a{kikyo:replace}
+    def _jam: () -> void
+    %a{kikyo:replace}
+    def _arr: () -> void
+    %a{kikyo:replace}
+    def _dcp: () -> void
+    %a{kikyo:replace}
+    def _rti: () -> void
+    %a{kikyo:replace}
+    def _sbx: () -> void
     def _sta: () -> void
     def _stx: () -> void
     def _sty: () -> void
@@ -300,6 +347,16 @@ module Optcarrot
   class APU
     @device: Host::value_t
     @mixer: Mixer
+    @cpu: CPU
+    @dmc_clock: u32
+    @frame_irq_clock: u32
+    @out_shifter: u32
+    @playing: bool
+    @period: u32
+    def restore_clock: () -> void
+    def save_clock: () -> void
+    %a{kikyo:replace}
+    def do_clock: () -> u32
     CHANNEL_OUTPUT_MUL: u32
     CHANNEL_OUTPUT_DECAY: u32
 

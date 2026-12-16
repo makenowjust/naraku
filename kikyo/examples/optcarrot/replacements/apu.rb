@@ -32,6 +32,23 @@ module Optcarrot
       end
     end
 
+    def do_clock
+      clk = @cpu.clk
+      if @playing || @frame_irq_clock <= clk
+        @cpu.save_registers
+        clock = Host.apu_clock(@device)
+        @cpu.load_registers
+        return clock
+      end
+
+      # An idle DMC still advances its divider and output shifter.
+      while @dmc_clock <= clk
+        @out_shifter = (@out_shifter + 7) & 7
+        @dmc_clock += @period
+      end
+      [@dmc_clock, @frame_irq_clock].min
+    end
+
     def proceed(target)
       apu = @device
       rate = Host.rate_counter(apu)
