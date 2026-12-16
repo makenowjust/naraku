@@ -8,7 +8,8 @@ static oc_nes_t load_nes(VALUE self) {
 }
 // C99 compound literals live until the enclosing wrapper returns.
 #define COUNTER &(oc_apu_length_counter_t){0}
-#define PULSE_STATE &(oc_apu_pulse_t){.length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
+#define PULSE_STATE \
+  &(oc_apu_pulse_t){.form = &(oc_apu_audio_table_t){0}, .length_counter = COUNTER, .envelope = &(oc_apu_envelope_t){0}}
 #define MIXER_STATE                                                                                              \
   (oc_apu_mixer_t) {                                                                                             \
     .pulse_0 = PULSE_STATE, .pulse_1 = PULSE_STATE, .triangle = &(oc_apu_triangle_t){.length_counter = COUNTER}, \

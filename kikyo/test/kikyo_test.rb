@@ -2553,7 +2553,7 @@ class KikyoTest < Minitest::Test
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x, u64 y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 and u64 have no common type'],
       "#: (u32 x, u64 y) -> bool\ndef f(x, y) = y == x + 1\n" => [2, 'i64 and u64 have no common type'],
-      "#: (i64 x) -> i64\ndef f(x) = x / 3\n" => [2, '/ of the subset is of a value that is not negative'],
+      "#: (i64 x) -> i64\ndef f(x) = x % 3\n" => [2, '% requires a non-negative dividend'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],
       "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'a hash literal needs its type from where it goes (u32)'],

@@ -9,6 +9,14 @@ module Kikyo
 
       private
 
+      # C truncates toward zero. For a positive divisor only a negative
+      # remainder requires correction, including for INT64_MIN.
+      def floor_div(ir)
+        dividend = save_value('dividend', Types::I64, value(ir.left))
+        divisor = save_value('divisor', Types::I64, value(ir.right))
+        text("#{dividend} / #{divisor} - (#{dividend} % #{divisor} < 0)", ADDITIVE)
+      end
+
       def arith(ir)
         left = before_index_write(ir.left, ir.right)
         # C leaves arithmetic operands unordered. Finish calls on the left

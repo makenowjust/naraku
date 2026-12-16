@@ -92,6 +92,7 @@ module Kikyo
         when IR::Member then member(ir)
         when IR::InstanceField then field_value(deref(value(ir.instance)), ir.instance.type.klass, ir.field.name)
         when IR::Arith then arith(ir)
+        when IR::FloorDiv then floor_div(ir)
         when IR::Compare then compare(ir)
         when IR::Logic then logic(ir)
         when IR::Not then negate(ir.operand)

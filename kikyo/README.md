@@ -544,7 +544,8 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 ### Integer lookup tables
 
 A constant declared as `Array[u32]` (or another integer element type)
-can be read with `TABLE[index]`. The index may update an integer field,
+can be read with `TABLE[index]`. The index of a constant table or a translated
+`[]` method may update an integer field,
 as in `TABLE[@step = (@step + 1) & 7]`. Kikyo evaluates the update once.
 Use a nonempty array literal, optionally
 followed by a single integer expression in a `map` block, as in
@@ -588,8 +589,10 @@ body runs once before the first test. A `next` still evaluates the condition.
 - `x[i]` reads one bit of an integer or a set declared with `@kikyo bits: N`. The result is a `u32` equal to 0 or 1. Negative indices give 0. Indices beyond the width give the sign bit for signed integers and 0 otherwise.
 - Use an integer such as `u32` for values that also need arithmetic. `~x` takes an input representable as `i64`. A nonnegative mask can extract low bits from a signed result, as in `(x - 1) & 0xff`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
-- `/` and `%` take a non-negative dividend and a positive divisor. Division by a
-  literal power of two up to 2^63 also accepts signed dividends and rounds down.
+- `/` and `%` require a positive divisor. Division also accepts signed
+  dividends when both operands fit in `i64`, or when the divisor is a
+  literal power of two up to 2^63. It rounds down as in Ruby.
+  The dividend of `%` must be non-negative.
   Kikyo rejects signed multiplication that may overflow.
 - Unsigned `<<` shifts less than the operand width and no bit out of it.
   Signed `<<` requires a shift count in 0..62 and a result provably within `i64`.

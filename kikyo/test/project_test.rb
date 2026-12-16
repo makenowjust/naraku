@@ -167,6 +167,25 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_signed_division_rounds_down
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      module MathOps
+        #: (i64 a, u32 b) -> i64
+        def self.divide(a, b) = a / b
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        assert(demo_math_ops_divide(-7, 3) == -3);
+        assert(demo_math_ops_divide(-6, 3) == -2);
+        assert(demo_math_ops_divide(7, 3) == 2);
+        assert(demo_math_ops_divide(INT64_MIN, 1) == INT64_MIN);
+        assert(demo_math_ops_divide(-1, UINT32_MAX) == -1);
+        return 0;
+      C
+    end
+  end
+
   def test_instance_buffer_methods
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Buffer

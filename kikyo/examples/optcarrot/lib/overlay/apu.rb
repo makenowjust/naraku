@@ -13,7 +13,7 @@ module Optcarrot
     class Pulse
       def poke_0(_addr, data)
         super
-        @form = Host.at(Host.forms, (data >> 6) & 3)
+        @form.handle = Host.at(Host.forms, (data >> 6) & 3)
       end
     end
 

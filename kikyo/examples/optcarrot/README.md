@@ -188,12 +188,11 @@ the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
 
 [lib/support/audio.rb](lib/support/audio.rb) exposes Ruby-owned integer
 tables and sample buffers through typed methods. This lets Kikyo translate
-the original frame clock, sample loop, buffer flush and noise sampler.
+the original frame clock, sample loop, buffer flush and all channel samplers.
 The noise sampler reads the original shift register tables. The triangle
-sampler advances its waveform index inside the lookup.
+and pulse samplers advance their waveform indices inside lookups.
 [lib/overlay/apu.rb](lib/overlay/apu.rb) adapts table selection and guards
-the envelope clock. [lib/overlay/channels.rb](lib/overlay/channels.rb)
-still implements pulse sampling with a nonnegative timer.
+the envelope clock.
 
 ### Remaining translation work
 

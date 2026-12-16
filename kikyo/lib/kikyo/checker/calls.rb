@@ -176,7 +176,10 @@ module Kikyo
         method = with_defaults(method, args.size)
         raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
 
-        IR::Call.new(method, receiver, args.zip(method.params).map { |arg, (_, type)| value(arg, type) }, node)
+        values = args.zip(method.params).map do |arg, (_, type)|
+          name == :[] && args.one? ? index_value(arg, type) : value(arg, type)
+        end
+        IR::Call.new(method, receiver, values, node)
       end
 
       # The type that a symbol operand, or an array literal, takes from the other operand.
@@ -276,6 +279,15 @@ module Kikyo
         IR::Call.new(method, nil, call_args(method, args, node), node)
       end
 
+      def index_value(index, type)
+        return value(index, type) unless index.is_a?(Prism::InstanceVariableWriteNode) && type.is_a?(Types::Int)
+
+        field = field_of(index.name, index)
+        target = IR::FieldTarget.new(field, index)
+        written = IR::AssignedIndex.new(target, value(index.value, field.type), index)
+        coerce(written, type, index)
+      end
+
       def array_call(array, name, args, node)
         elem = array.type.elem
         case name
@@ -288,13 +300,8 @@ module Kikyo
           end
 
           index = args.first
-          if array.is_a?(IR::ConstRef) && index.is_a?(Prism::InstanceVariableWriteNode)
-            field = field_of(index.name, index)
-            target = IR::FieldTarget.new(field, index)
-            written = IR::AssignedIndex.new(target, value(index.value, field.type), index)
-            return IR::Element.new(array, coerce(written, Types::USIZE, index), :index, node)
-          end
-          IR::Element.new(array, value(index, Types::USIZE), :index, node)
+          offset = array.is_a?(IR::ConstRef) ? index_value(index, Types::USIZE) : value(index, Types::USIZE)
+          IR::Element.new(array, offset, :index, node)
         when :pack
           unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
             raise error(node, "pack of the subset is pack('C*') of an array of u8")

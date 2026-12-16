@@ -34,7 +34,7 @@ module Kikyo
       end
     end
 
-    # An integer field assignment used as the index of a constant table.
+    # An integer field assignment used as the index of a table.
     AssignedIndex = Data.define(:target, :value, :node) do
       def type = target.type
     end
@@ -56,6 +56,7 @@ module Kikyo
     # `overflow` is whether the result may be out of `type`.
     Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
     # A divisor asserted not to be 0.
+    FloorDiv = Data.define(:left, :right, :type, :range, :node)
     Divisor = Data.define(:value, :type, :range, :node)
     Compare = Data.define(:op, :left, :right, :node) do
       def type = Types::BOOL

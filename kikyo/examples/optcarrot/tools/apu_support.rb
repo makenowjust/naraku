@@ -61,7 +61,7 @@ module APUSupport
   end
 
   def self.slot(field)
-    %i[oscillator_clocks shifter buffer].include?(field) ? "@#{field}.handle" : "@#{field}"
+    %i[oscillator_clocks form shifter buffer].include?(field) ? "@#{field}.handle" : "@#{field}"
   end
 
   def self.generate

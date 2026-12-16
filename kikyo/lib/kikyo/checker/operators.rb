@@ -32,14 +32,19 @@ module Kikyo
           return bitwise(:>>, left, shift, node)
         end
         if %i[/ %].include?(op)
-          if lr.begin.negative? || rr.begin.negative? || rr.end <= 0
-            raise error(node, "#{op} of the subset is of a value that is not negative by one that is positive")
-          end
+          raise error(node, "#{op} requires a positive divisor") if rr.begin.negative? || rr.end <= 0
+          raise error(node, '% requires a non-negative dividend') if op == :% && lr.begin.negative?
 
           # A divisor that may be 0 is asserted not to be.
           if rr.begin.zero?
             right = IR::Divisor.new(right, right.type, 1..rr.end, right.node)
             rr = range_of(right)
+          end
+          if lr.begin.negative?
+            raise error(node, 'signed division requires i64 operands') unless Types::I64.include?(lr) && Types::I64.include?(rr)
+
+            high = lr.end / (lr.end.negative? ? rr.end : rr.begin)
+            return IR::FloorDiv.new(left, right, Types::I64, (lr.begin / rr.begin)..high, node)
           end
         end
 
