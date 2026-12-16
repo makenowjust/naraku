@@ -176,9 +176,9 @@ with system load.
 
 | Mode | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.63 |
-| CRuby extension | 2549.58 |
-| Standalone | 2563.37 |
+| Upstream Ruby | 48.21 |
+| CRuby extension | 3123.92 |
+| Standalone | 3136.98 |
 
 ## Translation boundary
 
@@ -286,7 +286,12 @@ wraps to `0x8000`, so only PRG handlers are reachable on these mappers.
 [The translation script](tools/translate.rb) registers the upstream CPU and PPU builders
 as trusted build-time methods. Kikyo follows the selected `eval` branch
 of each initializer with a fixed configuration. The CPU builder disables
-debug logging. The PPU builder uses `clock_specialization` and `fastpath`.
+debug logging. The PPU builder uses `clock_specialization`, `fastpath` and
+`batch_render_pixels` to draw eight pixels together when the clock budget
+allows it. `split_show_mode` and `split_a12_checks` select the loop for
+the current display and mapper state before iterating. Kikyo reserves
+space once for the resulting chain of integer array pushes and writes
+the pixels in order. Both builds use the same options and ordinary `-O3`.
 Prism parses each generated `def self.run` as an instance specialization.
 No overlay or `kikyo:replace` annotation is needed.
 

@@ -29,7 +29,8 @@ module OptcarrotExample
     project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
                                                            extra: [Optcarrot::CPU.method(:poke_nop)])
     expand_run_method(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
-    expand_run_method(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
+    ppu_options = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks]
+    expand_run_method(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: ppu_options)
     project.compile(upstream).verify!
   end
 
