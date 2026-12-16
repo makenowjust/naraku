@@ -86,6 +86,11 @@ class NativeNES
     [@io.read(65_536 * 2), @io.read(32_768 * 3 * 2)]
   end
 
+  def chr_memory
+    @io.write('S')
+    [@io.getbyte == 1, @io.read(8192)]
+  end
+
   def memory
     @io.write('D')
     @io.read(2048 + 32_768 + 8192)

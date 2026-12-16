@@ -22,8 +22,7 @@ module OptcarrotExample
                                  include_dirs: [File.join(ROOT, 'src')], signatures:, allow_recursion: true)
     from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
              'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset }
-    project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1,
-                                                          offsets: { ['Optcarrot::ROM', :@prg_ref] => 0x8000 })
+    project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1)
     project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
                                                            extra: [Optcarrot::CPU.method(:poke_nop)])
     expand_run_method(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])

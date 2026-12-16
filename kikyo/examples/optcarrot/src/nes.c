@@ -7,7 +7,7 @@ typedef struct {
   oc_input_t input;
   oc_video_t video;
   oc_audio_t audio;
-  oc_nrom_t nrom;
+  oc_rom_t rom;
   oc_cpu_read_handler_t open_bus;
   oc_i32_array_t palette;
   int32_t colors[4097];
@@ -36,10 +36,11 @@ static void oc_setup(oc_context_t *ctx, void *data) {
   s->video.palette = &s->palette;
   s->audio.spec = (oc_audio_spec_t){44100, 16};
   s->config.drivers = (oc_drivers_t){&s->video, &s->audio, &s->input};
-  s->config.rom = &s->nrom.rom;
+  s->config.rom = &s->rom;
+  s->config.context = ctx;
   boot->init(ctx, arena, nes, &s->config);
 
-  oc_connect_nrom(ctx, arena, nes, &s->nrom);
+  s->config.image = NULL;
   s->open_bus = (oc_cpu_read_handler_t){
     .tag = OC_CPU_READ_HANDLER_OPTCARROT_CPU_PEEK_NOP, .as.optcarrot_cpu_peek_nop = nes->cpu
   };
@@ -56,7 +57,7 @@ oc_nes_t* oc_load_configured(void* state, const uint8_t* image, size_t size, con
   oc_dispose(s);
   memset(s, 0, sizeof(*s));
   s->config = config;
-  oc_read_nrom(&s->nrom, image);
+  s->config.image = image;
   oc_boot_t boot = {s, init, reset};
   if (oc_context_run(&s->context, oc_setup, &boot)) return NULL;
   return &s->machine;

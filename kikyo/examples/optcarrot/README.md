@@ -136,6 +136,7 @@ all six suites. Each file can also run directly, for example
 
 - [NES](test/nes_test.rb) compares CPU, APU and PPU registers and rendering
   buffers after reset and each step, and checks arena usage after warmup.
+  It compares PRG and CHR data for one and two PRG banks with both CHR RAM and CHR ROM.
 - [CPU](test/cpu_test.rb) covers all 256 opcodes from two initial states,
   controller reads and the fetch and store mappings.
 - [PPU](test/ppu_test.rb) checks sprite DMA, mirroring and background lookups.
@@ -167,17 +168,15 @@ the standalone executable if it has not been built.
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 5
 ```
 
-Five runs per mode on arm64 macOS with Ruby 4.0.10 gave the following
-medians before and after replacing the allocator. All runs produced
-checksum `59662`. FPS covers the last nine frame intervals and varies
-with system load. The small timing differences may reflect run-to-run
-variation.
+Five runs per mode on arm64 macOS with Ruby 4.0.10 produced checksum
+`59662` in every run. FPS covers the last nine frame intervals and varies
+with system load.
 
-| Mode | Standard allocator (fps) | Optcarrot allocator (fps) |
-| --- | ---: | ---: |
-| Upstream Ruby (control) | 48.63 | 47.84 |
-| CRuby extension | 2561.91 | 2616.28 |
-| Standalone | 2572.90 | 2619.32 |
+| Mode | Median fps |
+| --- | ---: |
+| Upstream Ruby | 48.45 |
+| CRuby extension | 2569.96 |
+| Standalone | 2683.36 |
 
 ## Translation boundary
 
@@ -191,7 +190,7 @@ mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
 written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
 
-The RBS signatures mark the driver classes and `ROM.load` with
+The RBS signatures mark the driver classes, `ROM.load` and `ROM#load_battery` with
 `%a{kikyo:extern}`. Kikyo emits the C prototypes. The host defines
 [the layouts](src/drivers.h) and [the functions](src/drivers.c).
 Each method receives all its arguments. The fixed configuration getters
@@ -233,14 +232,15 @@ The original `CPU#fetch`, `store` and
 `peek16` keep expressions such as `@fetch[addr][addr]` unchanged.
 
 Kikyo evaluates the CPU clock constants and triangle waveform directly.
-The six `%a{kikyo:static}` declarations in [the RBS](sig/optcarrot.rbs)
-also emit the tile and sprite tables, oscillator clocks, pulse waveforms
+The seven `%a{kikyo:static}` declarations in [the RBS](sig/optcarrot.rbs)
+emit the nametable, tile and sprite tables, oscillator clocks, pulse waveforms
 and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
 The translated `PPU#initialize` calls `PPU#setup_lut` for vertical
-mirroring. When the NROM header selects horizontal mirroring the loader
-changes the bank references and calls `setup_lut` again. Its identity hash
+mirroring. The translated `PPU#nametables=` looks up the requested mode
+in `NMT_TABLE`. It uses `equal?` to check bank identities and rebuilds
+the tables only when the mapping changes. The identity hash in `setup_lut`
 distinguishes physical banks even when they have the same contents.
 The 32,768 attribute slots share 1,024 mutable reference tuples. Each
 tuple contains an address, a tile array and a shift. The address and
@@ -267,11 +267,11 @@ generated static data and process overhead.
 
 | Measurement | Standard allocator | Optcarrot allocator |
 | --- | ---: | ---: |
-| Fixed state (bytes) | 82,312 | 82,344 |
-| After load (total bytes) | 2,288,312 | 2,015,656 |
-| Frame 1 (total bytes) | 2,901,720 | 2,310,568 |
-| Frame 3,601 (total bytes) | 2,901,720 | 2,310,568 |
-| Live arena blocks on frame 1 | 17,172 | 88 |
+| Fixed state (bytes) | 16,856 | 16,888 |
+| After load (total bytes) | 2,835,544 | 2,597,368 |
+| Frame 1 (total bytes) | 3,448,952 | 2,892,280 |
+| Frame 3,601 (total bytes) | 3,448,952 | 2,892,280 |
+| Live arena blocks on frame 1 | 17,189 | 95 |
 
 The NES test checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per
@@ -296,18 +296,23 @@ source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
 [NES initialization](src/nes.c) prepares the configuration, driver ports
-and palette. [The NROM loader](src/rom.c) reads the cartridge. The [C bindings](src/drivers.c)
-return the prepared configuration from `Config.new`, its video, audio and input drivers
-from `Driver.load` and its cartridge from `ROM.load`. This bypasses command-line
-parsing, dynamic driver selection and the Ruby ROM loader. Both targets use
-44,100 Hz, 16-bit audio. The standalone caller controls the frame count.
-The extension keeps the Ruby-facing drivers and FPS history.
+and palette. [The C bindings](src/drivers.c) return the configuration
+from `Config.new` and the video, audio and input drivers from `Driver.load`.
+Both targets use 44,100 Hz, 16-bit audio. The standalone caller controls
+the frame count. The extension keeps the Ruby-facing drivers and FPS history.
 
-`ROM.load` connects the cartridge to the CPU. After `oc_nes_init`,
-the loader connects PRG and CHR storage,
-sets up mirroring and open-bus fallbacks, then invokes
-the translated `NES#reset` to build the bus and boot the CPU.
-The NROM specialization excludes battery-backed images.
+[The NROM loader](src/rom.c) checks format, size and mapper support before
+initialization. Its `ROM.load` passes a mutable copy of the image to the
+translated `ROM#initialize`. The upstream code calls `ROM#parse_header`,
+extracts banks with `slice!`, maps the first and last PRG banks and calls
+`PPU#nametables=` and `PPU#set_chr_mem`. The original `@prg_ref` is now a
+65,536-element `Array[u8?]`. The lower half stays nil. This uses more
+memory than the previous 32 KiB buffer with an address offset.
+
+After `NES#initialize`, the C caller sets the out-of-range CPU bus handlers
+and invokes the translated `NES#reset` to build the bus and boot the CPU.
+Battery-backed cartridges are excluded before loading, so the C binding
+for `ROM#load_battery` does nothing and the basename is empty.
 
 The generators depend on the pinned upstream syntax, mappings and instance
 variables. Rebuild and run both differential tests after changing the checkout.

@@ -104,6 +104,9 @@ int main(int argc, char **argv) {
         if (oc_arena_mark(&ctx->arenas[0]) != mark) return 1;
       }
       putchar('A');
+    } else if (op == 'S') {
+      putchar(nes->ppu->chr_mem_writable);
+      fwrite(nes->ppu->chr_mem->items, 1, nes->ppu->chr_mem->len, stdout);
     } else if (op == 'D') {
       for (int i = 0; i < 2048; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));
       for (int i = 32768; i < 65536; ++i) putchar(oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, i));

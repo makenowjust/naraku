@@ -17,6 +17,10 @@ class StandaloneTest < OptcarrotTest
       assert_includes source, "void oc_#{klass}_init("
       assert_includes source, "void oc_#{klass}_reset("
     end
+    assert_includes source, 'void oc_rom_initialize('
+    assert_includes source, 'oc_rom_parse_header(ctx,'
+    assert_includes source, 'oc_ppu_set_nametables(ctx, arena, self->ppu, self->mirroring);'
+    assert_includes source, 'oc_ppu_set_chr_mem(self->ppu, self->chr_ref, self->chr_ram);'
     assert_includes source, 'boot->reset(ctx, arena, nes);'
     assert_includes setup, 'oc_nes_init, oc_nes_reset);'
     refute_includes source, 'calls[i].addresses'

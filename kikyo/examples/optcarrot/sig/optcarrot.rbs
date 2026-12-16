@@ -86,11 +86,29 @@ module Optcarrot
   class ROM
     %a{kikyo:extern}
     def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM
-    @battery: nil
+    %a{kikyo:fields prg chr wrk}
+    type bank_counts = [u32, u32, u32]
+    @mapper: u32
+    def parse_header: (Array[u8] buf) -> bank_counts
+    @conf: Config
+    @ppu: PPU
+    @basename: String
+    @mirroring: PPU::mirroring
+    @prg_banks: Array[Array[u8]]
+    @chr_banks: Array[Array[u8]]
+    @chr_ref: Array[u8]
+    @chr_ram: bool
+    @wrk_readable: bool
+    @wrk_writable: bool
+    @wrk: Array[u8]?
+    def initialize: (Config conf, CPU cpu, PPU ppu, String basename, Array[u8] buf) -> void
+    def init: () -> void
+    @battery: bool
+    %a{kikyo:extern}
     def load_battery: () -> void
     @cpu: CPU
     def reset: () -> void
-    @prg_ref: Array[u8]
+    @prg_ref: Array[u8?]
     def vsync: () -> void
   end
 
@@ -329,7 +347,7 @@ module Optcarrot
     %a{kikyo:static}
     NMT_TABLE: Hash[mirroring, Array[u32]]
     def nametables=: (mirroring mode) -> void
-    def set_chr_mem: (Array[u32] mem, bool writable) -> void
+    def set_chr_mem: (Array[u8] mem, bool writable) -> void
     @nmt_mem: Array[Array[u32]]
     def initialize: (Config conf, CPU cpu, Array[i32] palette) -> void
     @run: bool
@@ -447,7 +465,7 @@ module Optcarrot
     @io_pattern: u32
     @bg_pattern: u32
     @bg_pattern_base: u32
-    @chr_mem: Array[u32]
+    @chr_mem: Array[u8]
     %a{kikyo:fields a b c d e f g h}
     type tile = [u8, u8, u8, u8, u8, u8, u8, u8]
     %a{kikyo:static}
