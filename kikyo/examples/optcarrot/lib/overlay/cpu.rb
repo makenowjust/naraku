@@ -35,14 +35,12 @@ module Optcarrot
         @ram[addr & 0x7ff] = value
       elsif @nrom && addr < 0x4000
         @screen.write_port(addr & 7, value)
-      elsif @nrom && addr < 0x4014
-        @apu.write_audio(addr - 0x4000, value)
       elsif @nrom && addr == 0x4014
         @screen.transfer_sprites(value)
-      elsif @nrom && addr == 0x4015
-        @apu.enable_channels(value)
+      elsif @nrom && addr <= 0x4015
+        @apu.write_audio(addr, value)
       elsif @nrom && addr == 0x4017
-        @apu.write_sequence(value, odd_clock?)
+        @apu.poke_4017(addr, value)
       elsif @nrom && addr == 0x4016
         @pads.poke_4016(addr, value)
       elsif !@nrom

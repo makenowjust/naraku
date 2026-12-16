@@ -170,24 +170,24 @@ from upstream constants at build time. The CPU and mixer share one DMC
 during a run so a sample observes the most recent DAC value.
 
 [tools/apu_support.rb](tools/apu_support.rb) generates register transfers.
-Each channel shares its native state with the mixer during CPU execution.
-Upstream `clock_oscillators` drives the two pulse sweeps, triangle linear
-counter, envelopes and length counters. Each pulse and the noise channel
-require an envelope, while the triangle inherits the optional field.
-The original `update`, `vsync` and `peek_4015` also run in C. All translated
-callers pass the clock explicitly to `update`. The C extension receiver
-writer saves the APU state once per Ruby call, including when `vsync`
-calls `flush_sound` and `proceed` internally.
-[lib/overlay/apu.rb](lib/overlay/apu.rb) guards the envelope clock and
-adapts frame sequencing, the sample loop and buffer flush.
+It runs the original `APU#reset_mapping` against a recording CPU at build
+time. Each mapped address becomes a direct call to its channel method in
+a C switch. Unmapped addresses such as `$4009` and `$400d` do nothing.
+The build also imports the triangle waveform from the upstream constant.
 
-[lib/support/audio_ports.rb](lib/support/audio_ports.rb) selects a channel
-for register writes and enable. Status reads call the channels directly. The RBS alias `channel` restricts
-dispatch to `Pulse`, `Triangle` and `Noise`. The inherited `enable` calls
-the concrete `active?` directly. Pulse and triangle call the original
-`Oscillator#active?` via `super`. Noise inherits that implementation.
-The per-sample calls in `Mixer#sample` have concrete receiver types.
+The original register methods share native channel state with the mixer.
+Calls to `update` without arguments evaluate `@cpu.update` on the APU.
+The C extension receiver writer saves state once per Ruby call, including
+when `vsync` calls `flush_sound` and `proceed` internally.
 
+In the RBS for `Oscillator`, `@wave_length` and `@envelope` default to
+`nil`. Pulse supplies both, triangle supplies only the wavelength, and
+noise supplies only the envelope. Kikyo checks the inherited register
+methods for each concrete receiver. For example, `Triangle#poke_3` calls
+the specialized `Oscillator#poke_3` via `super`, then reloads its counter.
+
+[lib/overlay/apu.rb](lib/overlay/apu.rb) adapts pulse and noise table
+lookups, the envelope guard, frame sequencing and Ruby sample buffers.
 [lib/overlay/channels.rb](lib/overlay/channels.rb) still implements pulse,
 triangle and noise sampling with nonnegative timers.
 

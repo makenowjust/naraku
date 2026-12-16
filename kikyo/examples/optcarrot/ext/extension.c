@@ -126,6 +126,7 @@ static VALUE next_frame_clock(VALUE self) {
 VALUE cpu_run(VALUE self) {
   oc_cpu_t cpu = load_cpu(self);
   oc_apu_t apu = APU_STATE(unbox(host_apu(cpu.device)), &cpu);
+  apu.pulse_0->apu = apu.pulse_1->apu = apu.triangle->apu = apu.noise->apu = apu.dmc->apu = &apu;
   apu.dmc->cpu = &cpu;
   cpu.apu = &apu;
   cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};

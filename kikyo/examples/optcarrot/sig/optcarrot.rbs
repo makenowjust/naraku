@@ -445,6 +445,11 @@ module Optcarrot
     end
 
     @dmc: DMC
+    def update_latency: () -> void
+    def update_delta: () -> bool
+    %a{kikyo:replace}
+    def poke_4017: (u32, u32) -> void
+    def poke_4015: (u32, u32) -> void
     def peek_4015: (u32 _addr) -> u32
     def update: (u32 target) -> void
     %a{kikyo:replace}
@@ -469,8 +474,6 @@ module Optcarrot
     %a{kikyo:cext}
     def vsync: () -> void
 
-    type channel = Pulse | Triangle | Noise
-
     class Oscillator
       @device: Host::value_t
       @rate: u64
@@ -483,11 +486,20 @@ module Optcarrot
       def status: () -> bool
       %a{kikyo:replace}
       def clock_envelope: () -> void
-      @envelope: Envelope?
+      @apu: APU
+      @envelope: nil
+      @wave_length: nil
+      def poke_0: (u32, u32) -> void
+      def poke_2: (u32, u32) -> void
+      def poke_3: (u32, u32) -> void
       def active?: () -> bool
     end
 
     class Pulse < Oscillator
+      %a{kikyo:replace}
+      def poke_0: (u32, u32) -> void
+      def poke_1: (u32, u32) -> void
+      def poke_3: (u32, u32) -> void
       @envelope: Envelope
       MIN_FREQ: u32
       MAX_FREQ: u32
@@ -513,6 +525,8 @@ module Optcarrot
     end
 
     class Triangle < Oscillator
+      def poke_0: (u32, u32) -> void
+      def poke_3: (u32, u32) -> void
       MIN_FREQ: u32
       type state = :counting | :reload
       @status: state
@@ -534,6 +548,9 @@ module Optcarrot
     end
 
     class Noise < Oscillator
+      LUT: Array[u32]
+      %a{kikyo:replace}
+      def poke_2: (u32, u32) -> void
       @envelope: Envelope
       @shifter: Host::value_t
       def clock_length_counter: () -> void
@@ -547,6 +564,8 @@ module Optcarrot
     end
 
     class DMC
+      @apu: APU
+      def poke_1: (u32, u32) -> void
       @cpu: CPU
       @out_shifter: u32
       @out_active: bool

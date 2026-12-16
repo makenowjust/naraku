@@ -30,6 +30,36 @@ module APUSupport
     end
   end
 
+  # Let upstream install its own register mappings on a recording CPU.
+  class RegisterMap
+    def initialize
+      @writes = {}
+    end
+
+    def add_mappings(address, _read, write)
+      @writes[address] = write
+    end
+
+    def generate
+      apu = Optcarrot::APU.new(nil, self, 44_100, 16)
+      apu.reset_mapping
+      receivers = apu.instance_variables.to_h { |name| [apu.instance_variable_get(name), "#{name}."] }
+      receivers[apu] = ''
+      arms = @writes.map do |address, write|
+        target = receivers.fetch(write.receiver)
+        "when 0x#{address.to_s(16)} then #{target}#{write.name}(addr, data)"
+      end
+      <<~RUBY
+        #: (u32 addr, u32 data) -> void
+        def write_audio(addr, data)
+          case addr
+          #{arms.join("\n  ")}
+          end
+        end
+      RUBY
+    end
+  end
+
   def self.generate
     classes = DEVICES.map do |name, (inputs, registers, children)|
       root = name == :APU
@@ -58,6 +88,12 @@ module APUSupport
       RUBY
       root ? methods : "class #{name}\n#{methods.gsub(/^(?=.)/, '  ')}end\n"
     end
+    classes << RegisterMap.new.generate
+    classes << <<~RUBY
+      class Triangle
+        WAVE_FORM = #{Optcarrot::APU::Triangle::WAVE_FORM.inspect} #: Array[u32]
+      end
+    RUBY
     body = classes.join("\n").gsub(/^(?=.)/, '    ')
     "module Optcarrot\n  class APU\n#{body}  end\nend\n"
   end

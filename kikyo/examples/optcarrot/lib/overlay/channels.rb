@@ -45,12 +45,12 @@ module Optcarrot
       def sample
         if @active
           if @timer < @rate
-            sum = @timer * wave
+            sum = @timer * WAVE_FORM[@step]
             left = @rate - @timer
             loop do
               @step = (@step + 1) & 31
               span = [left, @freq].min
-              sum += span * wave
+              sum += span * WAVE_FORM[@step]
               break if left <= @freq
 
               left -= @freq
@@ -59,7 +59,7 @@ module Optcarrot
             @amp = ((sum * CHANNEL_OUTPUT_MUL) + (@rate / 2)) / @rate * 3
           else
             @timer -= @rate
-            @amp = wave * CHANNEL_OUTPUT_MUL * 3
+            @amp = WAVE_FORM[@step] * CHANNEL_OUTPUT_MUL * 3
           end
         else
           return 0 if @amp < CHANNEL_OUTPUT_DECAY
