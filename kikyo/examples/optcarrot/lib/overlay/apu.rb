@@ -3,35 +3,6 @@
 # Adapted from Optcarrot::APU and its Mixer (see ../../LICENSE.md).
 module Optcarrot
   class APU
-    class Mixer
-      def sample
-        # Each oscillator advances once. Keep Ruby's sample order.
-        pulse_a = @pulse_a.sample
-        pulse_b = @pulse_b.sample
-        triangle = @triangle.sample
-        noise = @noise.sample
-        dmc = @dmc.sample
-        dac0 = pulse_a + pulse_b
-        dac1 = triangle + noise + dmc
-        pulse = P_0 * dac0 / (P_1 + (P_2 * dac0))
-        other = TND_0 * dac1 / (TND_1 + (TND_2 * dac1))
-        previous = (pulse + other) << 15
-        acc = @acc
-        prior = @prev
-        feedback = @feedback
-        acc -= prior
-        acc += previous - (feedback * 3)
-        sample = Optcarrot.filtered_sample(acc)
-        @acc = acc
-        @prev = previous
-        @feedback = sample
-        return -0x7fff if sample < -0x7fff
-        return 0x7fff if sample > 0x7fff
-
-        sample
-      end
-    end
-
     def clock_dmc(target)
       while @dmc_clock <= target
         shift_sample(Host.dmc(@device)) if @playing

@@ -9,7 +9,7 @@ static oc_nes_t load_nes(VALUE self) {
 // C99 compound literals live until the enclosing wrapper returns.
 #define MIXER_STATE(handle)                                                                       \
   (oc_apu_mixer_t) {                                                                              \
-    .device = (handle), .pulse_a = &(oc_apu_pulse_t){0}, .pulse_b = &(oc_apu_pulse_t){0},         \
+    .device = (handle), .pulse_0 = &(oc_apu_pulse_t){0}, .pulse_1 = &(oc_apu_pulse_t){0},         \
     .triangle = &(oc_apu_triangle_t){0}, .noise = &(oc_apu_noise_t){0}, .dmc = &(oc_apu_dmc_t){0} \
   }
 #define load_apu(self)                                                \

@@ -7,6 +7,16 @@ module Kikyo
 
       # Evaluate a chained assignment once, from the innermost write out.
       def variable_writes(node)
+        # Distribute a field write over a ternary with a nested assignment.
+        # Only the selected arm may perform the inner write.
+        if node.is_a?(Prism::InstanceVariableWriteNode) && ternary?(node.value)
+          choice = node.value
+          arms = [choice.statements, choice.subsequent.statements]
+          if arms.all? { it.body.one? } && arms.any? { it.body.first.is_a?(Prism::InstanceVariableWriteNode) }
+            yes, no = arms.map { it.copy(body: [node.copy(value: it.body.first)]) }
+            return [if_statement(choice.copy(statements: yes, subsequent: choice.subsequent.copy(statements: no)))]
+          end
+        end
         inner = []
         case node.value
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
@@ -24,6 +34,9 @@ module Kikyo
       end
 
       def assigned_value(write)
+        # Both branches of a distributed write end at the same field.
+        return assigned_value(write.then_body.last) if write.is_a?(IR::If)
+
         target = write.target
         case target
         when IR::LocalTarget then IR::LocalRef.new(target.local, write.node)

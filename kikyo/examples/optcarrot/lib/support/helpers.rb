@@ -101,17 +101,4 @@ module Optcarrot
 
   #: (u32 offset) -> u32
   def self.half_clock(offset) = offset / 2
-
-  # A signed right shift rounds towards negative infinity.
-  #: (i64 acc) -> i64
-  def self.filtered_sample(acc)
-    if acc.negative?
-      magnitude = -(acc + 1) #: u64
-      partial = magnitude >> 15 #: i64
-      -1 - partial
-    else
-      positive = acc #: u64
-      positive >> 15
-    end
-  end
 end

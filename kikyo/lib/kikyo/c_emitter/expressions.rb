@@ -53,6 +53,17 @@ module Kikyo
       def bitwise(ir)
         left = value(ir.left)
         right = value(ir.right)
+        if ir.op == :^ && [ir.left, ir.right].any? { range_of(it).begin.negative? }
+          return text("(int64_t)#{operand(left, UNARY)} ^ (int64_t)#{operand(right, UNARY)}", BITWISE.fetch(:^))
+        end
+        if ir.op == :>> && range_of(ir.left).begin.negative?
+          x = operand(reusable(ir.left, left), UNARY)
+          n = operand(right, UNARY)
+          return text("(#{x} < 0 ? -1 - ((-1 - (int64_t)#{x}) >> #{n}) : (int64_t)#{x} >> #{n})")
+        end
+        if ir.op == :<< && ir.type.signed?
+          return text("(int64_t)#{operand(left, UNARY)} * (INT64_C(1) << #{operand(right, UNARY)})", BITWISE.fetch(:<<))
+        end
         if ir.op == :& && [ir.left, ir.right].any? { range_of(it).begin.negative? }
           return text("(#{c_type(ir.type)})((uint64_t)#{operand(left, UNARY)} & (uint64_t)#{operand(right, UNARY)})", UNARY)
         end

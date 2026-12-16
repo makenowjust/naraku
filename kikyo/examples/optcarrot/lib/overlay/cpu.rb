@@ -73,15 +73,6 @@ module Optcarrot
       low | (high << 8)
     end
 
-    def _rti
-      @clk += CLK_6
-      packed = pull8
-      @_pc = pull16
-      flags_unpack(packed)
-      @clk_irq = FOREVER_CLOCK
-      @clk_irq = @clk_target = 0 if @irq_flags != 0 && @_p_i.zero?
-    end
-
     def _sbx
       left = @_a & @_x
       @_p_c = left >= @data ? 1 : 0

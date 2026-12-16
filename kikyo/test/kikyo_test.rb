@@ -1046,6 +1046,37 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_nested_field_assignment_in_a_ternary
+    _, c = translate(<<~RUBY)
+      class Clock
+        # @rbs @target: u32
+        # @rbs @irq: u32
+
+        #: (bool masked) -> u32
+        def schedule(masked)
+          @irq = masked ? 100 : @target = 0
+        end
+      end
+    RUBY
+    assert_match(/if .*masked.*self->irq = 100;.*else.*self->target = 0;.*self->irq = self->target;.*return self->irq;/m, c)
+  end
+
+  def test_signed_shifts_and_xor
+    _, c = translate(<<~RUBY)
+      #: (i32 x) -> i64
+      def scale(x) = x << 15
+
+      #: (i64 x) -> i64
+      def unscale(x) = x >> 15
+
+      #: (i64 x, u32 y) -> i64
+      def flip(x, y) = x ^ y
+    RUBY
+    assert_includes c, '(int64_t)x * (INT64_C(1) << 15)'
+    assert_includes c, '-1 - ((-1 - (int64_t)x) >> 15)'
+    assert_includes c, '(int64_t)x ^ (int64_t)y'
+  end
+
   def test_arithmetic_orders_calls_to_the_same_receiver
     _, c = translate(<<~RUBY)
       #: () -> u8

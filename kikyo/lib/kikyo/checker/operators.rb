@@ -164,7 +164,17 @@ module Kikyo
 
         lr = range_of(left)
         rr = range_of(right)
+        if lr.begin.negative? && rr.begin >= 0 && op == :>> && rr.end < 64
+          return IR::Bitwise.new(op, left, right, Types::I64, (lr.begin >> rr.begin)..([lr.end, 0].max >> rr.begin), false, node)
+        end
+        if op == :<< && left.type.is_a?(Types::Int) && left.type.signed? && rr.begin >= 0 && rr.end < 63
+          range = ([lr.begin, 0].min << rr.end)..([lr.end, 0].max << rr.end)
+          return IR::Bitwise.new(op, left, right, Types::I64, range, false, node) if Types::I64.include?(range)
+        end
         if lr.begin.negative? || rr.begin.negative?
+          if op == :^ && Types::I64.include?(lr) && Types::I64.include?(rr)
+            return IR::Bitwise.new(op, left, right, Types::I64, Types::I64.range, false, node)
+          end
           # A nonnegative mask bounds the result even when the other input is signed.
           raise error(node, "#{op} of the subset is of integers that are not negative") unless op == :& && (lr.begin >= 0 || rr.begin >= 0)
 

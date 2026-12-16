@@ -189,7 +189,6 @@ module Optcarrot
     def _jam: () -> void
     def _arr: () -> void
     def _dcp: () -> void
-    %a{kikyo:replace}
     def _rti: () -> void
     %a{kikyo:replace}
     def _sbx: () -> void
@@ -362,8 +361,7 @@ module Optcarrot
     %a{kikyo:local i u32}
     def load_tiles: () -> void
 
-    %a{kikyo:replace}
-    %a{kikyo:local row u32}
+    %a{kikyo:local addr u32}
     def open_sprite: (u32 buffer_idx) -> u32
     %a{kikyo:replace}
     %a{kikyo:local dx u32}
@@ -488,14 +486,14 @@ module Optcarrot
     end
 
     class Mixer
-      @pulse_a: Pulse
-      @pulse_b: Pulse
+      @pulse_0: Pulse
+      @pulse_1: Pulse
       @triangle: Triangle
       @noise: Noise
       @dmc: DMC
       @acc: i64
       @prev: i64
-      @feedback: i32
+      @next: i32
       @device: Host::value_t
       VOL: u64
       P_F: u64
@@ -507,10 +505,9 @@ module Optcarrot
       TND_1: u64
       TND_2: u64
 
-      %a{kikyo:replace}
       %a{kikyo:local dac0 u64}
       %a{kikyo:local dac1 u64}
-      %a{kikyo:local previous i64}
+      %a{kikyo:local sample i32}
       def sample: () -> i32
     end
   end

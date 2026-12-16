@@ -4,18 +4,6 @@
 # The map packs palette and priority into a single integer.
 module Optcarrot
   class PPU
-    def open_sprite(buffer_idx)
-      flags = @sp_buffer[buffer_idx + 2]
-      row = @scanline - @sp_buffer[buffer_idx]
-      row ^= 15 if flags >= 128
-      tile = @sp_buffer[buffer_idx + 1]
-      if @sp_height == 16
-        ((tile & 1) << 12) | ((tile & 0xfe) << 4) | ((row & 8) << 1) | (row & 7)
-      else
-        @sp_base | (tile << 4) | (row & 7)
-      end
-    end
-
     def load_sprite(pat0, pat1, buffer_idx)
       flags = @sp_buffer[buffer_idx + 2]
       x_base = @sp_buffer[buffer_idx + 3] & 0xff

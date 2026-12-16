@@ -532,7 +532,9 @@ body runs once before the first test. A `next` still evaluates the condition.
 - Use an integer such as `u32` for values that also need arithmetic. `~x` takes an input representable as `i64`. A nonnegative mask can extract low bits from a signed result, as in `(x - 1) & 0xff`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
 - `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
-- `<<` is of an unsigned integer, and shifts less than its width and no bit out of it.
+- Unsigned `<<` shifts less than the operand width and no bit out of it.
+  Signed `<<` requires a shift count in 0..62 and a result provably within `i64`.
+  For signed values, `>>` with a count in 0..63 rounds down, and `^` accepts operands that fit in `i64`.
 - A comparison of `i64` and `u64` is outside the subset.
 - An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
 - `byteslice` is allowed only as an argument of a call of the C API.

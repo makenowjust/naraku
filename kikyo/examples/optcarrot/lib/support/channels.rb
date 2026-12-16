@@ -78,26 +78,26 @@ module Optcarrot
     class Mixer
       #: () -> void
       def restore
-        @pulse_a.restore(Host.pulse_a(@device))
-        @pulse_b.restore(Host.pulse_b(@device))
+        @pulse_0.restore(Host.pulse_a(@device))
+        @pulse_1.restore(Host.pulse_b(@device))
         @triangle.restore(Host.triangle(@device))
         @noise.restore(Host.noise(@device))
         @dmc.restore(Host.dmc(@device))
         @acc = Host.acc(@device)
         @prev = Host.prev(@device)
-        @feedback = Host.feedback(@device)
+        @next = Host.feedback(@device)
       end
 
       #: () -> void
       def save
-        @pulse_a.save
-        @pulse_b.save
+        @pulse_0.save
+        @pulse_1.save
         @triangle.save
         @noise.save
         @dmc.save
         Host.set_acc(@device, @acc)
         Host.set_prev(@device, @prev)
-        Host.set_feedback(@device, @feedback)
+        Host.set_feedback(@device, @next)
       end
     end
   end
