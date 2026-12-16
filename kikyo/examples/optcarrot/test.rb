@@ -10,15 +10,43 @@ class OptcarrotTest < Minitest::Test
   ROM = File.join(ROOT, 'examples/Lan_Master.nes')
   FRAMES = Integer(ENV.fetch('FRAMES', '180'))
 
+  CPU_FIELDS = %w[@_pc @_a @_x @_y @_p_nz @_p_c @_p_v @_sp @_p_i @_p_d @opcode @addr @data @clk_target @clk_nmi @clk_irq
+                  @clk @jammed @irq_flags].freeze
+
+  def cpu_state(cpu)
+    [CPU_FIELDS.map { cpu.instance_variable_get(it) }, cpu.ram.pack('C*')]
+  end
+
+  def instructions
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    cpu = nes.cpu
+    # Stop the clock loop after a single instruction. Addressing modes use
+    # mirrored RAM, including page crossings and zero-page wraparound.
+    [0, 255].flat_map do |seed|
+      Array.new(256) do |opcode|
+        cpu.ram.fill(2)
+        cpu.ram[0x200, 3] = [opcode, 0x81, 2]
+        state = [0x200, seed, seed, seed, seed, seed & 1, seed & 0x80, 0xfd, 4, 0,
+                 0, 0, 0, 0, 0xffffffff, 0xffffffff, 0, false, 0]
+        CPU_FIELDS.zip(state) { |name, value| cpu.instance_variable_set(name, value) }
+        cpu.next_frame_clock = 1
+        cpu.run
+        cpu_state(cpu)
+      end
+    end
+  ensure
+    nes&.dispose
+  end
+
   def snapshot(nes)
     nes.step
     registers = %w[@sp_addr @sp_index @sp_latch @sp_phase @sp_overflow @sp_buffered @sp_zero_in_line
                    @bg_enabled @sp_enabled @sp_active @scroll_addr_0_4 @scroll_addr_5_14 @name_io_addr @io_addr @io_pattern @bg_pattern]
-    cpu = %w[@_pc @_a @_x @_y @_p_nz @_p_c @_p_v @_sp @_p_i @_p_d @opcode @addr @data @clk_target @clk_nmi @clk_irq]
-    [audio_state(nes.apu), cpu.map { nes.cpu.instance_variable_get(it) }, registers.map { nes.ppu.instance_variable_get(it) },
+    [audio_state(nes.apu), cpu_state(nes.cpu), registers.map { nes.ppu.instance_variable_get(it) },
      nes.ppu.instance_variable_get(:@sp_buffer).dup,
      nes.ppu.instance_variable_get(:@bg_pixels).dup, Digest::SHA256.hexdigest(nes.ppu.output_pixels.pack('S<*')),
-     Digest::SHA256.hexdigest(nes.apu.output.pack('s<*')), nes.cpu.current_clock, nes.cpu.ram.pack('C*')]
+     Digest::SHA256.hexdigest(nes.apu.output.pack('s<*')), nes.cpu.current_clock]
   end
 
   def audio_state(apu)
@@ -71,6 +99,7 @@ class OptcarrotTest < Minitest::Test
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
     refute_nil Optcarrot::NES.instance_method(:step).source_location
+    opcodes = instructions
     samples = channel_samples
     reference = capture
     require_relative 'lib/optcarrot_kikyo'
@@ -87,6 +116,12 @@ class OptcarrotTest < Minitest::Test
       assert_nil Optcarrot::APU.instance_method(name).source_location, "APU##{name} must be native"
     end
     assert_nil Optcarrot::APU::Mixer.instance_method(:sample).source_location
+    instructions.each_with_index do |state, i|
+      expected = opcodes[i]
+      label = format('opcode %02x, seed %d', i % 256, i / 256)
+      assert_equal expected.first, state.first, label
+      assert_equal expected.last, state.last, label
+    end
     assert_equal samples, channel_samples
     capture.each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
 

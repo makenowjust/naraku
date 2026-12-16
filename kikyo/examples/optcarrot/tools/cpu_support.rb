@@ -3,14 +3,16 @@
 # Expose the original clock constants and synchronize registers at calls
 # that still run in the upstream Ruby CPU.
 class CPUSupport
-  REGISTERS = %w[_a _x _y _pc _p_c _p_nz _p_v addr data clk clk_target clk_frame].freeze
-  METHODS = %w[fetch imm zpg zpg_reg zpg_x zpg_y store_zpg _sta _stx _sty _cmp _cpx _cpy
-               _bne _beq _bmi _bpl _bcs _bcc _bvs _bvc _rol _ror].freeze
+  REGISTERS = %w[_a _x _y _pc _sp _p_d _p_i _p_c _p_nz _p_v addr data clk clk_target clk_frame].freeze
 
   def self.generate(host)
-    REGISTERS.each { host.field(it, :u32) }
+    (REGISTERS - %w[data]).each { host.field(it, :u32) }
+    # SBX retains a signed difference in the scratch register.
+    host.define(:data, [:value], :u32, 'rb_ivar_get(unbox(x0), rb_intern("@data"))')
+    host.define(:set_data, %i[value u32], :void, 'rb_ivar_set(unbox(x0), rb_intern("@data"), INT2NUM((int32_t)x1))')
     host.field(:fetch_map, ivar: :fetch)
     host.field(:ram)
+    host.call(:store, %i[u32 u32])
     host.call(:fetch, [:u32], :u32)
     host.define(:array_value, [:value], :bool, 'RB_TYPE_P(unbox(x0), T_ARRAY) ? Qtrue : Qfalse')
     <<~RUBY

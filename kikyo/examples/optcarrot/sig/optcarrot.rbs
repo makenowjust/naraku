@@ -39,6 +39,9 @@ module Optcarrot
     @clk_frame: u32
     @clk_target: u32
     @_pc: u32
+    @_sp: u32
+    @_p_i: u32
+    @_p_d: u32
     @_a: u32
     @_x: u32
     @_y: u32
@@ -87,6 +90,76 @@ module Optcarrot
     def imm: (bool, bool) -> void
     def zpg_x: (bool, bool) -> void
     def zpg_y: (bool, bool) -> void
+    %a{kikyo:replace}
+    def store: (u32 addr, u32 value) -> void
+    %a{kikyo:replace}
+    def peek16: (u32 addr) -> u32
+    def store_mem: () -> void
+    %a{kikyo:replace}
+    def push8: (u32 data) -> void
+    def push16: (u32 data) -> void
+    %a{kikyo:replace}
+    def pull8: () -> u32
+    %a{kikyo:replace}
+    def pull16: () -> u32
+    def abs: (bool, bool) -> void
+    def abs_x: (bool, bool) -> void
+    def abs_y: (bool, bool) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local i u32}
+    def abs_reg: (u32 indexed, bool read, bool write) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local addr u32}
+    def ind_x: (bool read, bool write) -> void
+    %a{kikyo:replace}
+    %a{kikyo:local indexed u32}
+    def ind_y: (bool read, bool write) -> void
+    def read_write: (bool, bool) -> void
+    %a{kikyo:local data u32}
+    def _jsr: () -> void
+    def _lda: () -> void
+    def _ldx: () -> void
+    def _ldy: () -> void
+    def _tax: () -> void
+    def _tay: () -> void
+    def _txa: () -> void
+    def _tya: () -> void
+    def _and: () -> void
+    def _ora: () -> void
+    def _eor: () -> void
+    def _asl: () -> void
+    def _lsr: () -> void
+    def _inc: () -> void
+    def _inx: () -> void
+    def _iny: () -> void
+    def _sec: () -> void
+    def _clc: () -> void
+    def _clv: () -> void
+    def _cld: () -> void
+    def _sed: () -> void
+    def _pha: () -> void
+    def _pla: () -> void
+    def _tsx: () -> void
+    def _txs: () -> void
+    def _anc: () -> void
+    def _ane: () -> void
+    def _jmp_a: () -> void
+    def _jmp_i: () -> void
+    def _rts: () -> void
+    %a{kikyo:replace}
+    def _dex: () -> void
+    %a{kikyo:replace}
+    def _dey: () -> void
+    %a{kikyo:replace}
+    def _dec: () -> void
+    %a{kikyo:replace}
+    def _adc: () -> void
+    %a{kikyo:replace}
+    def _sbc: () -> void
+    %a{kikyo:replace}
+    def _bit: () -> void
+    %a{kikyo:local tmp u32}
+    def add_with_carry: (u32 data) -> void
     def _sta: () -> void
     def _stx: () -> void
     def _sty: () -> void

@@ -16,12 +16,24 @@ class DeviceLoops
                  bg_pattern sp_active bg_enabled sp_enabled].freeze
   INPUTS = %w[any_show scanline sp_buffer sp_height sp_limit scroll_latch
               bg_pattern_base sp_map a12_monitor sp_show sp_show_edge bg_show bg_show_edge sp_visible].freeze
-  PPU_CALLS = %w[evaluate_sprites_even evaluate_sprites_odd open_name open_pattern fetch_name open_attr fetch_attr
-                 fetch_bg_pattern_0 fetch_bg_pattern_1 scroll_clock_x scroll_clock_y scroll_reset_x preload_tiles load_tiles
-                 batch_render_eight_pixels update_enabled_flags update_enabled_flags_edge].freeze
 
-  def initialize(host)
+  def initialize(host, signatures)
     @host = host
+    @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
+    signatures.each do |path|
+      RBS::Parser.parse_signature(File.read(path)).last.each do |root|
+        next unless root.name.to_s == 'Optcarrot'
+
+        root.members.grep(RBS::AST::Declarations::Class).each do |klass|
+          next unless %w[CPU PPU].include?(klass.name.to_s)
+
+          methods = @native.fetch(Optcarrot.const_get(klass.name.name))
+          klass.members.grep(RBS::AST::Members::MethodDefinition).each do |decl|
+            methods << decl.name if decl.kind == :instance && decl.annotations.none? { it.string == 'kikyo:skip' }
+          end
+        end
+      end
+    end
   end
 
   def generate
@@ -104,6 +116,8 @@ class DeviceLoops
 
   def field(node)
     name = node.name.to_s.delete_prefix('@')
+    return name if @klass == Optcarrot::CPU && CPUSupport::REGISTERS.include?(name)
+
     type =
       case name
       when *FLAGS then :bool
@@ -189,8 +203,6 @@ class DeviceLoops
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
-    methods = @klass == Optcarrot::PPU ? PPU_CALLS : CPUSupport::METHODS
-    return "#{name}(#{args.join(', ')})" if methods.include?(name.to_s)
     return "@hclk = hclk\nrender_pixel" if name == :render_pixel
 
     if node.receiver
@@ -208,6 +220,8 @@ class DeviceLoops
       else return "(#{receiver} #{name} #{args.fetch(0)})"
       end
     end
+
+    return "#{name}(#{args.join(', ')})" if @native.fetch(@klass).include?(name)
 
     params = args.map { %w[true false].include?(it) ? :bool : :u32 }
     result = %i[fetch open_sprite].include?(name) ? :u32 : :void

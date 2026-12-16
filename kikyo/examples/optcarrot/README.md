@@ -22,7 +22,9 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
 The original CLI still calls `Optcarrot::NES.new.run`. The benchmark prints the FPS of
 the last ten frames and a checksum of the last video frame. For a short test use
 `FRAMES=10` with the test command. The test compares video, audio, CPU clock and
-RAM after every frame with an upstream run before loading the extension.
+RAM, registers and audio channel state after every frame with an upstream run
+before loading the extension. It also runs each opcode individually from two
+initial register states and compares the resulting CPU registers and RAM.
 
 To alternate fresh processes and compare the median FPS of three runs per mode,
 run the following command. The script checks the final checksums across runs.
@@ -73,9 +75,9 @@ C switches for all 256 opcodes and the PPU clock handlers.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
 synchronizes registers around calls to the Ruby CPU. The branch instructions,
-register stores, rotates and immediate addressing use the original Ruby bodies.
+register transfers, logical operations, rotates and immediate addressing use the original Ruby bodies.
 [replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, zero-page
-access, relative offsets and comparisons. Mapped arrays can be read directly.
+access, indirect addressing, stack operations, arithmetic and comparisons. Mapped arrays can be read directly.
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use

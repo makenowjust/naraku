@@ -15,14 +15,15 @@ if ARGV.delete('--profile')
 end
 FileUtils.mkdir_p(build)
 Dir.chdir(build) do
+  signatures = Dir[File.join(__dir__, 'sig/*.rbs')]
   host = Host.new
   host.nes
   host.apu
   File.write('cpu_support.rb', CPUSupport.generate(host))
-  File.write('devices.rb', DeviceLoops.new(host).generate)
+  File.write('devices.rb', DeviceLoops.new(host, signatures).generate)
   host.write(profile:)
   project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', include_dirs: [build], only_signatures: true,
-                               signatures: Dir[File.join(__dir__, 'sig/*.rbs')],
+                               signatures:,
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
   upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
   paths = [File.join(__dir__, 'lib/helpers.rb'), 'cpu_support.rb',
