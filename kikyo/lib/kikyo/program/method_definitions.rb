@@ -88,7 +88,7 @@ module Kikyo
         raise Error.at(file.path, node, "the parameters of #{node.name} are positional and required") if others&.any?
         raise Error.at(file.path, node, "a method of the subset takes no block: #{node.name}") if method_type.block
 
-        # All translated calls supply every argument, so Ruby defaults never run.
+        # The signature describes the full parameter list, including defaults.
         names = params ? (params.requireds + params.optionals).map(&:name) : []
         function = method_type.type
         unless function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&

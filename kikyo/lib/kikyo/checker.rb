@@ -13,6 +13,7 @@ require_relative 'checker/c_api_checks'
 require_relative 'checker/c_functions'
 require_relative 'checker/call_graph'
 require_relative 'checker/calls'
+require_relative 'checker/default_arguments'
 require_relative 'checker/dispatch'
 require_relative 'checker/exception_classes'
 require_relative 'checker/expressions'
@@ -36,6 +37,7 @@ module Kikyo
     include CApiChecks
     include CFunctions
     include Calls
+    include DefaultArguments
     include Dispatch
     include ExceptionClasses
     include Expressions
@@ -54,6 +56,8 @@ module Kikyo
     end
 
     def check_all
+      @default_methods = {}
+      @default_targets = {}
       @dispatchers = {}
       @super_methods = {}
       @pending_methods = @program.methods
@@ -74,6 +78,9 @@ module Kikyo
 
     # A method that ends with `rescue` of exception classes has a function of its statements before `rescue`, too.
     def check(method)
+      target = @default_targets[method]
+      return [default_function(method, target)] if target
+
       node = method.node.body
       @ns = method.namespace
       return rescued_classes(method, node) if rescued?(node) && !rescues_c_error?(node.rescue_clause)

@@ -47,7 +47,7 @@ module Kikyo
       attr_reader :owner
       attr_writer :generated_name
 
-      def specialize(receiver, ancestor: false)
+      def specialize(receiver, ancestor: false, params: @params)
         copy = MethodDecl.new(name:, namespace: receiver, kind:, params:, return_type:, node:, file:, doc:, private:, owner:)
         copy.generated_name = "#{receiver.c_prefix}_super_#{c_name}" if ancestor
         copy.source_path = source_path

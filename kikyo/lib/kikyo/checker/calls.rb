@@ -172,6 +172,8 @@ module Kikyo
         method = klass.methods[name]
         raise error(node, "#{klass.name}##{name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
         raise error(node, "unknown method #{klass.name}##{name}") unless method&.instance? && !method.private
+
+        method = with_defaults(method, args.size)
         raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
 
         IR::Call.new(method, receiver, args.zip(method.params).map { |arg, (_, type)| value(arg, type) }, node)
@@ -208,7 +210,9 @@ module Kikyo
 
             @params.zip(target.params).map { |local, (_, type)| coerce(local_read(local, node), type, node) }
           else
-            call_args(target, node.arguments&.arguments || [], node)
+            supplied = node.arguments&.arguments || []
+            callee = with_defaults(callee, supplied.size)
+            call_args(callee, supplied, node)
           end
         IR::Call.new(callee, nil, args, node)
       end
@@ -223,6 +227,7 @@ module Kikyo
         return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
         raise error(node, "#{method} is called without its receiver from #{@method}") if @method.instance? != method.instance?
 
+        method = with_defaults(method, args.size)
         IR::Call.new(method, nil, call_args(method, args, node), node)
       end
 
@@ -267,6 +272,7 @@ module Kikyo
         return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
         raise error(node, "#{method} is an instance method") if method.instance?
 
+        method = with_defaults(method, args.size)
         IR::Call.new(method, nil, call_args(method, args, node), node)
       end
 
@@ -384,6 +390,7 @@ module Kikyo
       def new_instance(klass, args, node)
         init = klass.methods[:initialize]
         init = nil unless init.is_a?(Program::MethodDecl)
+        init = with_defaults(init, args.size) if init
         params = init ? init.params : []
         raise error(node, "#{klass.name}.new takes #{params.size} arguments") unless args.size == params.size
 

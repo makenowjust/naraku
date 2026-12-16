@@ -167,6 +167,53 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_default_arguments_run_on_concrete_receiver
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      class Counter
+        # @rbs @n: u32
+
+        #: () -> u32
+        def advance
+          @n += 1
+          @n
+        end
+
+        #: (u32 a, u32 b) -> u32
+        def sum(a = advance, b = a + advance) = a + b
+      end
+
+      class Child < Counter
+        #: (u32 a, u32 b) -> u32
+        def sum(a = 2, b = 3) = super + 10
+      end
+
+      module Client
+        #: (Counter x) -> u32
+        def self.all(x) = x.sum
+
+        #: (Counter x) -> u32
+        def self.one(x) = x.sum(4)
+
+        #: (Counter x) -> u32
+        def self.none(x) = x.sum(5, 6)
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_counter_t counter = {0};
+        demo_child_t child = {0};
+        demo_counter_ref_t a = {.tag = DEMO_COUNTER_REF_COUNTER, .as.counter = &counter};
+        demo_counter_ref_t b = {.tag = DEMO_COUNTER_REF_CHILD, .as.child = &child};
+        assert(demo_client_all(a) == 4 && counter.n == 2);
+        assert(demo_client_one(a) == 11 && counter.n == 3);
+        assert(demo_client_none(a) == 11 && counter.n == 3);
+        assert(demo_client_all(b) == 15 && child.n == 0);
+        assert(demo_client_one(b) == 17 && child.n == 0);
+        return 0;
+      C
+    end
+  end
+
   def test_inheritance_and_closed_dispatch
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       class Base

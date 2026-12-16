@@ -27,7 +27,7 @@ class ExternalSignaturesTest < Minitest::Test
     c = compile(rb, sig).verify!.source('input.rb', header: 't.h')
     refute_includes c, 'dynamic_default'
     error = assert_raises(Kikyo::Error) { compile(rb.sub('add(2)', 'add'), sig) }
-    assert_includes error.message, 'takes 1 arguments'
+    assert_includes error.message, 'unknown method dynamic_default'
   end
 
   def test_external
