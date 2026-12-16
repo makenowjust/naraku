@@ -65,7 +65,7 @@ class OptcarrotTest < Minitest::Test
     cpu = nes.cpu
     # Read once with the strobe high, then shift past the eight button bits.
     code = [0xa9, 1, 0x8d, 0x16, 0x40, 0xad, 0x16, 0x40, 0x85, 0xef, 0xa9, 0, 0x8d, 0x16, 0x40]
-    20.times { |i| code.concat([0xad, 0x16 + i % 2, 0x40, 0x85, 0xc0 + i]) }
+    20.times { |i| code.push(0xad, 0x16 + (i % 2), 0x40, 0x85, 0xc0 + i) }
     cpu.ram[0, code.size + 3] = code + [0x4c, code.size, 0]
     cpu.instance_variable_set(:@_pc, 0)
     cpu.instance_variable_set(:@clk, 0)

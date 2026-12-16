@@ -226,6 +226,7 @@ module Optcarrot
 
     %a{kikyo:cext}
     def next_frame_clock: () -> u32
+    def next_frame_clock=: (u32 clk) -> void
 
     %a{kikyo:replace}
     def run: () -> void

@@ -87,7 +87,13 @@ module Kikyo
 
         if node.attribute_write? && node.receiver
           base = expression(node.receiver)
-          return [instance_field_write(base, node)] if base.type.is_a?(Types::Instance)
+          if base.type.is_a?(Types::Instance)
+            if base.type.klass.methods.key?(node.name)
+              call = instance_call(base, node.name, node.arguments.arguments, node)
+              return [IR::Perform.new(call, node)]
+            end
+            return [instance_field_write(base, node)]
+          end
           raise error(node, "an attribute is written to a Struct, not #{base.type}") unless base.type.is_a?(Types::Record)
           raise error(node, "#{base.type} is a Data, whose fields are not written") if base.type.immutable?
 

@@ -1188,6 +1188,25 @@ class KikyoTest < Minitest::Test
     assert_includes c, '  return b ? x : 0;'
   end
 
+  def test_explicit_writer_method
+    _, c = translate(<<~RUBY)
+      class Clock
+        # @rbs @limit: u32
+
+        #: (u32 time) -> void
+        def limit=(time)
+          @limit = time if time < @limit
+        end
+      end
+
+      #: (Clock clock) -> void
+      def stop(clock)
+        clock.limit = 0
+      end
+    RUBY
+    assert_includes c, 'ink_sample_clock_set_limit(clock, 0);'
+  end
+
   def test_field_with_an_array_of_instances
     header, c = translate(<<~RUBY)
       class Bank

@@ -225,7 +225,7 @@ class DeviceLoops
       case name
       when :[] then return "#{receiver}[#{args.fetch(0)}]"
       when :sync then return "save_registers\nHost.sync(#{receiver}, #{args.fetch(0)})\nload_registers"
-      when :next_frame_clock= then return "#{receiver}.schedule_frame(#{args.fetch(0)})"
+      when :next_frame_clock= then return "#{receiver}.next_frame_clock = #{args.fetch(0)}"
       when :! then return "!#{receiver}"
       when :/
         # Every sprite buffer index is a non-negative half-clock offset.

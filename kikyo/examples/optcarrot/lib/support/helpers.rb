@@ -62,14 +62,6 @@ module Optcarrot
     end
   end
 
-  class CPU
-    #: (u32 clk) -> void
-    def schedule_frame(clk)
-      @clk_frame = clk
-      @clk_target = clk if clk < @clk_target
-    end
-  end
-
   class PPU
     #: () -> u32
     def palette_bits
