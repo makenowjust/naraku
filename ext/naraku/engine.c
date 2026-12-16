@@ -132,15 +132,15 @@ static nk_match_state_t* match_state_get(VALUE obj) {
   return &data->state;
 }
 
-// `raised` is the exception that the clock or the interrupt check raised in a
-// matching, which stops it.
+// `state` is the jump tag from `rb_protect` when the clock or the interrupt
+// check leaves non-locally, which stops the matching.
 typedef struct {
   nk_match_settings_t settings;
   nk_match_limits_t limits;
   nk_match_options_t options;
   VALUE clock;
   VALUE interrupt_check;
-  VALUE raised;
+  int state;
   uint64_t now;
   bool interrupted;
 } settings_data_t;
@@ -158,21 +158,15 @@ static VALUE call_interrupt_check(VALUE arg) {
 }
 
 static bool call_protected(settings_data_t* data, VALUE (*call)(VALUE)) {
-  int tag = 0;
-  rb_protect(call, (VALUE)data, &tag);
-  if (tag != 0) {
-    data->raised = rb_errinfo();
-    rb_set_errinfo(Qnil);
-    return false;
-  }
-  return true;
+  rb_protect(call, (VALUE)data, &data->state);
+  return data->state == 0;
 }
 
-// After an exception, the time is 0 and then the largest one, so that the
+// After a non-local jump, the time is 0 and then the largest one, so that the
 // matching stops at its timeout soon.
 static uint64_t clock_of_settings(void* user_data) {
   settings_data_t* data = (settings_data_t*)user_data;
-  if (!NIL_P(data->raised)) {
+  if (data->state != 0) {
     return UINT64_MAX;
   }
   return call_protected(data, call_clock) ? data->now : 0;
@@ -180,7 +174,7 @@ static uint64_t clock_of_settings(void* user_data) {
 
 static bool interrupt_check_of_settings(void* user_data) {
   settings_data_t* data = (settings_data_t*)user_data;
-  if (!NIL_P(data->raised)) {
+  if (data->state != 0) {
     return true;
   }
   return !call_protected(data, call_interrupt_check) || data->interrupted;
@@ -190,7 +184,7 @@ static const nk_match_settings_t* settings_get(VALUE value, settings_data_t* dat
   data->settings = (nk_match_settings_t){0};
   data->clock = Qnil;
   data->interrupt_check = Qnil;
-  data->raised = Qnil;
+  data->state = 0;
   if (NIL_P(value)) {
     return NULL;
   }
@@ -1116,21 +1110,22 @@ static void matching_begin(
 }
 
 static void matching_check_error(settings_data_t* data, nk_error_t err) {
-  VALUE raised = data->raised;
-  if (!NIL_P(raised)) {
-    data->raised = Qnil;
-    rb_exc_raise(raised);
+  if (data->state != 0) {
+    rb_jump_tag(data->state);
   }
   naraku_c_check_error(err);
 }
 
 static VALUE matching_end(matching_t* m, nk_error_t err) {
+  if (m->settings_data.state != 0 || err != NK_SUCCESS) {
+    xfree(m->match.captures);
+    matching_check_error(&m->settings_data, err);
+  }
   VALUE values = rb_ary_new_capa((long)m->n);
   for (size_t i = 0; i < m->n; i++) {
     rb_ary_push(values, written_value(m->match.captures[i]));
   }
   xfree(m->match.captures);
-  matching_check_error(&m->settings_data, err);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
   SET(h, "tried_at", written_value(m->match.tried_at));

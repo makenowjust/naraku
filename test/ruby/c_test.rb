@@ -1024,6 +1024,54 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.search(program, {}, C::MatchState.allocate, cache, 'a', 0) }
   end
 
+  def test_match_callbacks
+    cache = C.encoding_cache_new
+    program = new_program('(a|b)*\1', cache)
+    subject = 'ab' * 100_000
+    timeout_limits = PATTERN_OPTIONS[:match_limits].merge(match_timeout_ns: 1)
+
+    calls = 0
+    settings = match_settings(interrupt_check: -> { throw :done, (calls += 1) })
+    assert_equal 1, catch(:done) { C.search(program, settings, C::MatchState.allocate, cache, subject, 0) }
+    assert_equal 1, calls
+
+    calls = 0
+    settings = match_settings(match_limits: timeout_limits, clock: -> { throw :done, (calls += 1) })
+    assert_equal 1, catch(:done) { C.search(program, settings, C::MatchState.allocate, cache, subject, 0) }
+    assert_equal 1, calls
+
+    calls = 0
+    settings = match_settings(interrupt_check: -> { throw :done, (calls += 1) })
+    assert_equal 1, catch(:done) { C.search_exists(program, settings, C::MatchState.allocate, cache, subject, 0) }
+    assert_equal 1, calls
+
+    calls = 0
+    return_from_callback = lambda do
+      settings = match_settings(interrupt_check: proc { return (calls += 1) })
+      C.search(program, settings, C::MatchState.allocate, cache, subject, 0)
+    end
+    assert_equal 1, return_from_callback.call
+    assert_equal 1, calls
+
+    calls = 0
+    thread = Thread.new do
+      settings = match_settings(interrupt_check: -> { Thread.current.kill if (calls += 1) == 1 })
+      C.search(program, settings, C::MatchState.allocate, cache, subject, 0)
+      :not_reached
+    end
+    assert_nil thread.value
+    assert_equal 1, calls
+
+    clocks = 0
+    checks = 0
+    settings = match_settings(match_limits: timeout_limits,
+                              clock: -> { raise IndexError, "clock #{clocks += 1}" },
+                              interrupt_check: -> { (checks += 1) && false })
+    error = assert_raises(IndexError) { C.search(program, settings, C::MatchState.allocate, cache, subject, 0) }
+    assert_equal 'clock 1', error.message
+    assert_equal [1, 1], [clocks, checks]
+  end
+
   def test_search
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)
