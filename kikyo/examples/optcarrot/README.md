@@ -19,12 +19,16 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
   build/optcarrot-upstream/bin/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
 ```
 
-The original CLI still calls `Optcarrot::NES.new.run`. The benchmark prints the FPS of
-the last ten frames and a checksum of the last video frame. For a short test use
+The original CLI still calls `Optcarrot::NES.new.run`. The benchmark calculates FPS
+from the last ten timestamps (nine frame intervals) and prints the checksum
+of the last video frame. For a short test use
 `FRAMES=10` with the test command. The test compares video, audio, CPU clock and
 RAM, registers and audio channel state after every frame with an upstream run
 before loading the extension. It also runs each opcode individually from two
 initial register states and compares the resulting CPU registers and RAM.
+Two sprite DMA tests cover aligned and wrapping transfers. A TracePoint checks
+for interpreted Ruby method calls during every native step and both transfers.
+The timed benchmark runs in separate processes without TracePoint.
 
 To alternate fresh processes and compare the median FPS of three runs per mode,
 run the following command. The script checks the final checksums across runs.
@@ -32,6 +36,17 @@ run the following command. The script checks the final checksums across runs.
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/benchmark.rb 3
 ```
+
+On arm64 macOS with Ruby 4.0.10 and Apple Clang 21, five runs per mode
+using `benchmark.rb 5` at `258a132a1` gave the following results.
+
+| Mode | FPS in execution order within mode | Median FPS |
+| --- | --- | ---: |
+| Upstream | 47.88, 49.13, 49.09, 49.20, 48.87 | 49.09 |
+| Kikyo | 1915.30, 1938.40, 1989.83, 1987.19, 1942.59 | 1942.59 |
+
+All ten runs reported checksum `59662`. These timings depend on the host
+and cover only the final window. The differential test covers all 180 frames.
 
 ## Measuring the host boundary
 
@@ -49,7 +64,7 @@ and clock reads affect short calls.
 
 ## Translation boundary
 
-[build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb` and `apu.rb`
+[build.rb](build.rb) passes upstream `nes.rb`, `cpu.rb`, `ppu.rb`, `apu.rb` and `pad.rb`
 directly to Kikyo together with [helpers](lib/helpers.rb). All types and
 translation choices live in [sig/optcarrot.rbs](sig/optcarrot.rbs). The
 checkout stays unchanged. The build loads upstream Ruby to run its code
@@ -74,20 +89,22 @@ the adapter writes replacement methods in `build/kikyo-optcarrot/devices.rb`. Ki
 C switches for all 256 opcodes and the PPU clock handlers.
 
 [tools/cpu_support.rb](tools/cpu_support.rb) imports clock constants and
-synchronizes registers around mapped I/O. The build checks that all opcode handlers
-resolve to translated methods. The original CPU clock scheduler calls a
-native APU divider while the DMC is idle. Active DMA and frame IRQ events
-synchronize with the Ruby APU. The branch instructions,
-register transfers, logical operations, rotates and immediate addressing use the original Ruby bodies.
+synchronizes registers at the boundaries of the CPU loop and when a register
+access advances the PPU. The build rejects untranslated opcode handlers.
+Kikyo compiles interrupt scheduling, branch instructions, register transfers,
+logical operations, rotates and immediate addressing from the original bodies.
 [replacements/cpu.rb](replacements/cpu.rb) covers memory dispatch, RAM
 mirroring, indirect addressing, stack operations, arithmetic and comparisons.
-The CPU uses a native 2 KiB working RAM during execution and publishes the
-selected page before sprite DMA. Mapped arrays can be read directly.
+The CPU uses a native 2 KiB working RAM and copies sprite data directly from
+it or through the emulated bus according to the DMA timing. Controller reads
+use the upstream `Pad#poll_state` and a compiled serial shift register.
+
 [ext/cartridge.h](ext/cartridge.h) copies fixed NROM program banks and
 read-only character memory into native arrays at reset. Both devices retain
 the same cartridge. Writable character RAM and bank-switching mappers use
-the current mapping at each PPU run. Method-based memory mappings still go
-through Ruby.
+the current mapping at each PPU run. [lib/ports.rb](lib/ports.rb) implements
+NROM video registers, scroll and palette updates. The PPU reads the name
+tables directly, without maintaining the Ruby renderer's tile caches.
 
 The clock state
 machine replaces the need to suspend a Fiber.
@@ -99,8 +116,8 @@ calculations use the original PPU methods. [replacements/background.rb](replacem
 implements pattern fetches and pixel composition. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
 and palette indices. Each run reads the current four mapped name tables.
-The original two pattern fetch methods run directly on native arrays. The extension appends
-the output in batches at each synchronization point.
+The original two pattern fetch methods run directly on native arrays. The extension writes immediate palette values directly into the output array.
+Other palette objects use the ordinary Ruby array API for GC write barriers.
 
 Use the default benchmark options. Upstream
 `--opt` and `--load-*` options can install singleton methods that override the
@@ -111,12 +128,20 @@ synchronization and mixer, including its DC filter. Kikyo translates the origina
 method and [the pulse, triangle and noise implementations](replacements/channels.rb).
 The mixer reads the oscillator state before a batch of samples and synchronizes
 it at frame counter events. [lib/channels.rb](lib/channels.rb) handles this
-transfer.
+transfer and DMC DMA. [lib/oscillators.rb](lib/oscillators.rb) handles the
+frame sequencer. [lib/audio_ports.rb](lib/audio_ports.rb) implements channel
+control, frequency changes and frame interrupts.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
-The CRuby collector owns the objects in the NES instance variables. The
-generated C only borrows values during a call. Mapper callbacks,
-parts of the PPU, APU clock events, file I/O, drivers and reporting still use the
-upstream checkout. This example targets the headless Lan Master benchmark.
-Generated files stay in
+CRuby owns the NES object graph. Generated C borrows values during a call
+and uses the C API for state and buffers. [ext/extension.c](ext/extension.c)
+handles driver delivery. For the default headless drivers it reproduces the
+empty input and audio ticks and the monotonic clock window of `Video#tick`.
+Every frame still renders the full video and generates audio.
+
+The native frame loop targets the supplied Lan Master NROM benchmark. CLI
+parsing, object construction, device reset, ROM loading, battery I/O, disposal
+and reporting still use upstream Ruby. Other mappers, custom drivers and
+overridden steps can call Ruby during a frame. This is a CRuby extension
+and requires the pinned upstream checkout. Generated files stay in
 `build/kikyo-optcarrot`. Rebuild the extension after editing the example.
