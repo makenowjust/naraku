@@ -152,7 +152,8 @@ The core's constant log level disables the Ruby string formatting branch.
 [RegisterMap](tools/register_map.rb) reads the handlers installed by the
 upstream NROM reset. Kikyo shares repeated pages of 256 indices.
 The CPU uses seven distinct read pages, four write pages and two 256-byte
-page directories (3,328 bytes total for 131,072 addresses across both maps). Each machine binds its own devices to those slots. The build
+page directories (3,328 bytes total for both maps). Each machine binds
+its own devices to those slots. The build
 registers two sets of bound methods with `Project#bind_methods`. Kikyo
 generates dispatchers for `[]` directly from the targets and their
 signatures. The two arrays annotated with `%a{kikyo:indexed u8}` use the upstream
@@ -171,17 +172,18 @@ also emit the tile and sprite tables, oscillator clocks, pulse waveforms
 and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
-[Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
-both NROM mirroring modes at build time. Kikyo checks every name update
-against a bit mapping derived from the upstream rows. Reset expands the
-selected mapping into 65,536 pairs per machine. An unrecognized reverse
-index layout fails the build. Attribute updates still use static tables.
-Kikyo's `ObjectGraph` serializes
-shared arrays and reference tuples. The `update_table` hash uses
+[Background](tools/background.rb) reuses the PPU's initial vertical
+lookup tables and switches the device to horizontal mirroring through
+`PPU#nametables=`. This runs upstream `PPU#setup_lut` once per mode.
+Kikyo verifies the bit mappings for name and attribute updates against
+every upstream row. Reset uses these expressions to build the reverse
+index for the selected mode. An unrecognized layout fails the build.
+Kikyo's `ObjectGraph` serializes shared arrays and reference tuples. The `update_table` hash uses
 `%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
 aliased pages share updates even after writes. Each machine owns 65,536
 mutable name entries and 1,024 attribute rows. An array annotated with
-`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows using 16 unique pages and 128 page numbers (8,320 bytes). Each write updates a given row only once
+`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows using 16 unique
+pages and 128 page numbers (8,320 bytes). Each write updates a given row only once
 because repeated references receive the same value. Kikyo compiles
 `PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
 

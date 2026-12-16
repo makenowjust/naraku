@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'tempfile'
 require_relative 'native_state'
 require_relative '../../../lib/kikyo'
 require_relative 'register_map'
@@ -17,8 +18,15 @@ module Core
 
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
-    File.binwrite('blank.nes', "NES\x1a\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
-    nes = Optcarrot::NES.new(['--headless', 'blank.nes'])
+    # The PPU starts in vertical mode. Reuse its first set of lookup
+    # tables before switching the same device to horizontal mirroring.
+    nes = Tempfile.create(['blank', '.nes']) do |rom|
+      rom.binmode
+      rom.write("NES\x1a\x01\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
+      rom.close
+      Optcarrot::NES.new(['--headless', rom.path])
+    end
+    background = Background.new(nes.ppu)
     nes.reset
     maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
@@ -38,7 +46,7 @@ module Core
     end
     File.open('core.c', 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program, maps).generate(nes)
+      out.puts NativeState.new(translation.program, maps, background).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   ensure

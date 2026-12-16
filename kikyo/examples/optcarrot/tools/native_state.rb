@@ -5,7 +5,8 @@ require_relative 'background'
 # Capture a reset machine with an empty cartridge. Only the fields selected
 # by Kikyo are serialized. Shared devices keep their identity across cycles.
 class NativeState
-  def initialize(program, maps)
+  def initialize(program, maps, background)
+    @background = background
     @maps = maps
     @namespaces = program.namespaces
     @references = {}.compare_by_identity
@@ -17,7 +18,6 @@ class NativeState
 
   def generate(nes)
     @pads = nes.instance_variable_get(:@pads)
-    @background = Background.new(nes.ppu)
     device(nes, 'machine')
     @fields << 'background_t background;'
     [@background.declarations, *@graph.definitions, initializer].join("\n")
@@ -64,7 +64,7 @@ class NativeState
     if object.is_a?(Optcarrot::PPU)
       banks = object.instance_variable_get(:@nmt_mem)
       @banks = @graph.store([*banks, *banks], ns.fields.fetch(:nmt_ref).type)
-      @background.bind(@graph, ns, banks)
+      @background.bind(@graph, ns, banks, object.instance_variable_get(:@lut_update))
     end
     # Channel resets also reset their own envelopes and length counters.
     return @references.fetch(object) if object.is_a?(Optcarrot::APU::Envelope) || object.is_a?(Optcarrot::APU::LengthCounter)
@@ -113,7 +113,7 @@ class NativeState
       @graph.store(value, type)
     when 'sp_map' then bounded_array('ppu_sprite_optional', 'oc_ppu_sprite_t*', value.size)
     when 'nmt_ref' then @banks
-    when 'name_lut', 'attr_lut', 'lut_update' then @graph.store(@background.fetch(key), type)
+    when 'lut_update' then @graph.store(value, type)
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 
