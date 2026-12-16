@@ -25,13 +25,14 @@ Dir.chdir(build) do
                                signatures: Dir[File.join(__dir__, 'sig/*.rbs')],
                                replacements: ['devices.rb', *Dir[File.join(__dir__, 'replacements/*.rb')]])
   upstream = File.expand_path('../optcarrot-upstream/lib/optcarrot')
-  paths = [File.join(__dir__, 'lib/helpers.rb'), 'cpu_support.rb', *%w[nes cpu ppu apu].map { File.join(upstream, "#{it}.rb") }]
+  paths = [File.join(__dir__, 'lib/helpers.rb'), 'cpu_support.rb',
+           *%w[nes cpu ppu apu].map { File.join(upstream, "#{it}.rb") }, File.join(__dir__, 'lib/channels.rb')]
   translation = project.compile(paths)
   translation.verify!
   File.write('core.h', translation.header('core.h'))
   paths.each { |path| File.write("#{File.basename(path, '.rb')}.c", translation.source(path, header: 'core.h')) }
   File.open('bindings.h', 'w') do |out|
-    receivers = %w[nes cpu apu apu_mixer].to_h do |name|
+    receivers = %w[nes cpu apu].to_h do |name|
       ["oc_#{name}_t", { reader: "load_#{name}", arity: 1, by_value: true }]
     end
     translation.cext_bindings(out, receivers:)

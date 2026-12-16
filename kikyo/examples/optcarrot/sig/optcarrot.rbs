@@ -225,7 +225,9 @@ module Optcarrot
 
   class APU
     @device: Host::value_t
-    CHANNEL_OUTPUT_MUL: u64
+    @mixer: Mixer
+    CHANNEL_OUTPUT_MUL: u32
+    CHANNEL_OUTPUT_DECAY: u32
 
     %a{kikyo:replace}
     %a{kikyo:cext}
@@ -239,7 +241,85 @@ module Optcarrot
     %a{kikyo:cext}
     def vsync: () -> void
 
+    %a{kikyo:flatten}
+    class Pulse
+      @device: Host::value_t
+      @rate: u64
+      @freq: u64
+      @timer: u64
+      @active: bool
+      @amp: u64
+      @step: u32
+      @form: Host::value_t
+      @volume: u64
+      def restore: (Host::value_t device) -> void
+      def save: () -> void
+      %a{kikyo:replace}
+      %a{kikyo:local left u64}
+      %a{kikyo:local span u64}
+      %a{kikyo:local sum u64}
+      %a{kikyo:local remaining u64}
+      def sample: () -> u32
+    end
+
+    %a{kikyo:flatten}
+    class Triangle
+      @device: Host::value_t
+      @rate: u64
+      @freq: u64
+      @timer: u64
+      @active: bool
+      @amp: u64
+      @step: u32
+      def wave: () -> u64
+      def restore: (Host::value_t device) -> void
+      def save: () -> void
+      %a{kikyo:replace}
+      %a{kikyo:local left u64}
+      %a{kikyo:local span u64}
+      %a{kikyo:local sum u64}
+      def sample: () -> u32
+    end
+
+    %a{kikyo:flatten}
+    class Noise
+      @device: Host::value_t
+      @rate: u64
+      @freq: u64
+      @timer: u64
+      @active: bool
+      @volume: u64
+      @bits: u32
+      @tap: u32
+      def restore: (Host::value_t device) -> void
+      def save: () -> void
+      %a{kikyo:replace}
+      %a{kikyo:local left u64}
+      %a{kikyo:local span u64}
+      %a{kikyo:local sum u64}
+      def sample: () -> u32
+    end
+
+    class DMC
+      @device: Host::value_t
+      @cur_sample: i64
+      @lin_sample: i64
+      def restore: (Host::value_t device) -> void
+      def save: () -> void
+      def sample: () -> u32
+    end
+
     class Mixer
+      @pulse_a: Pulse
+      @pulse_b: Pulse
+      @triangle: Triangle
+      @noise: Noise
+      @dmc: DMC
+      @acc: i64
+      @prev: i64
+      @feedback: i32
+      def restore: () -> void
+      def save: () -> void
       @device: Host::value_t
       VOL: u64
       P_F: u64
@@ -252,7 +332,6 @@ module Optcarrot
       TND_2: u64
 
       %a{kikyo:replace}
-      %a{kikyo:cext}
       %a{kikyo:local dac0 u64}
       %a{kikyo:local dac1 u64}
       %a{kikyo:local previous i64}

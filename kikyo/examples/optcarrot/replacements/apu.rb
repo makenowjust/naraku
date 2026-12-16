@@ -5,27 +5,26 @@ module Optcarrot
   class APU
     class Mixer
       def sample
-        mixer = @device
         # Each oscillator advances once. Keep Ruby's sample order.
-        pulse_a = Host.channel_sample(Host.pulse_a(mixer))
-        pulse_b = Host.channel_sample(Host.pulse_b(mixer))
-        triangle = Host.channel_sample(Host.triangle(mixer))
-        noise = Host.channel_sample(Host.noise(mixer))
-        dmc = Host.channel_sample(Host.dmc(mixer))
+        pulse_a = @pulse_a.sample
+        pulse_b = @pulse_b.sample
+        triangle = @triangle.sample
+        noise = @noise.sample
+        dmc = @dmc.sample
         dac0 = pulse_a + pulse_b
         dac1 = triangle + noise + dmc
         pulse = P_0 * dac0 / (P_1 + (P_2 * dac0))
         other = TND_0 * dac1 / (TND_1 + (TND_2 * dac1))
         previous = (pulse + other) << 15
-        acc = Host.acc(mixer)
-        prior = Host.prev(mixer)
-        feedback = Host.feedback(mixer)
+        acc = @acc
+        prior = @prev
+        feedback = @feedback
         acc -= prior
         acc += previous - (feedback * 3)
         sample = Optcarrot.filtered_sample(acc)
-        Host.set_acc(mixer, acc)
-        Host.set_prev(mixer, previous)
-        Host.set_feedback(mixer, sample)
+        @acc = acc
+        @prev = previous
+        @feedback = sample
         return -0x7fff if sample < -0x7fff
         return 0x7fff if sample > 0x7fff
 
@@ -40,13 +39,18 @@ module Optcarrot
 
       samples = Host.buffer(apu)
       limit = Host.settings_rate(apu) / 60
-      mixer = Host.mixer(apu)
+      @mixer.restore
       interval = Host.rate_clock(apu)
       while rate < target && Host.length(samples) < limit
-        Host.append_sample(samples, Host.mixer_sample(mixer))
-        Host.clock_frame_counter(apu) if Host.frame_counter(apu) <= rate
+        Host.append_sample(samples, @mixer.sample)
+        if Host.frame_counter(apu) <= rate
+          @mixer.save
+          Host.clock_frame_counter(apu)
+          @mixer.restore
+        end
         rate += interval
       end
+      @mixer.save
       Host.set_rate_counter(apu, rate)
     end
 
@@ -59,8 +63,9 @@ module Optcarrot
         proceed(target)
         if Host.length(samples) < limit
           Host.clock_frame_counter(apu) if Host.frame_counter(apu) < target
-          mixer = Host.mixer(apu)
-          Host.append_sample(samples, Host.mixer_sample(mixer)) while Host.length(samples) < limit
+          @mixer.restore
+          Host.append_sample(samples, @mixer.sample) while Host.length(samples) < limit
+          @mixer.save
         end
       end
       output = Host.output(apu)

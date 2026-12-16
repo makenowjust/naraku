@@ -4,12 +4,17 @@
 static oc_nes_t load_nes(VALUE self) {
   return (oc_nes_t){.device = box(self)};
 }
-static oc_apu_t load_apu(VALUE self) {
-  return (oc_apu_t){.device = box(self)};
-}
-static oc_apu_mixer_t load_apu_mixer(VALUE self) {
-  return (oc_apu_mixer_t){.device = box(self)};
-}
+// C99 compound literals live until the enclosing wrapper returns.
+#define MIXER_STATE(handle)                                                                       \
+  (oc_apu_mixer_t) {                                                                              \
+    .device = (handle), .pulse_a = &(oc_apu_pulse_t){0}, .pulse_b = &(oc_apu_pulse_t){0},         \
+    .triangle = &(oc_apu_triangle_t){0}, .noise = &(oc_apu_noise_t){0}, .dmc = &(oc_apu_dmc_t){0} \
+  }
+#define load_apu(self)                                                \
+  (oc_apu_t) {                                                        \
+    .device = box(self), .mixer = &MIXER_STATE(host_mixer(box(self))) \
+  }
+
 static oc_cpu_t load_cpu(VALUE self) {
   host_value_t device = box(self);
   return (oc_cpu_t){.device = device, .clk = host_clk(device), .clk_frame = host_clk_frame(device)};
@@ -114,7 +119,11 @@ static VALUE apu_vsync(VALUE self) {
 }
 
 static VALUE mixer_sample(VALUE self) {
-  return c_apu_mixer_sample(self, self);
+  oc_apu_mixer_t mixer = MIXER_STATE(box(self));
+  oc_apu_mixer_restore(&mixer);
+  int32_t sample = oc_apu_mixer_sample(&mixer);
+  oc_apu_mixer_save(&mixer);
+  return INT2NUM(sample);
 }
 
 void Init_optcarrot_native(void) {

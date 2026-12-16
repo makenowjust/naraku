@@ -94,13 +94,16 @@ Use the default benchmark options. Upstream
 native loops, and the generated loops omit debug tracing.
 
 [replacements/apu.rb](replacements/apu.rb) translates the sample loop, buffer flush, vertical
-synchronization and mixer, including its DC filter. The generated code calls the Ruby oscillators once
-per sample in their original order.
+synchronization and mixer, including its DC filter. Kikyo translates the original DMC sample
+method and [the pulse, triangle and noise implementations](replacements/channels.rb).
+The mixer reads the oscillator state before a batch of samples and synchronizes
+it at frame counter events. [lib/channels.rb](lib/channels.rb) handles this
+transfer.
 
 The [host API](tools/host.rb) exposes Ruby objects through a value struct.
 The CRuby collector owns the objects in the NES instance variables. The
 generated C only borrows values during a call. Instruction handlers, mapper callbacks,
-parts of the PPU, oscillators, file I/O, drivers and reporting still use the
+parts of the PPU, APU clock events, file I/O, drivers and reporting still use the
 upstream checkout. This example targets the headless Lan Master benchmark.
 Generated files stay in
 `build/kikyo-optcarrot`. Rebuild the extension after editing the example.

@@ -75,8 +75,13 @@ class Host
     %i[triangle noise dmc].each { field(it) }
     %i[acc prev].each { field(it, :i64) }
     field(:feedback, :i32, ivar: :next)
-    call(:mixer_sample, [], :i32, method: :sample)
-    call(:channel_sample, [], :u32, method: :sample)
+    %i[rate freq timer amp].each { field(it, :u64) }
+    %i[lin_sample cur_sample].each { field(it, :i64) }
+    %i[form shifter envelope].each { field(it) }
+    field(:volume, :u64, ivar: :output)
+    field(:position, :u32, ivar: :step)
+    field(:bits, :u32)
+    field(:active, :bool)
     define(:append_sample, %i[value i32], :void, 'rb_ary_push(unbox(x0), INT2NUM(x1))')
     define(:length, [:value], :u32, 'LONG2NUM(RARRAY_LEN(unbox(x0)))')
     define(:array_clear, [:value], :void, 'rb_ary_clear(unbox(x0))')
