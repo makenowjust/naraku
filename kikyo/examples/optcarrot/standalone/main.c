@@ -6,31 +6,6 @@
 
 enum { frames = 180 };
 
-static oc_nes_t* load_rom(FILE* file) {
-  uint8_t h[16];
-  if (
-    fread(h, 1, sizeof h, file) != sizeof h || memcmp(h, "NES\032", 4) || (h[4] != 1 && h[4] != 2) || h[5] > 1 ||
-    (h[6] & ~1) || h[7] || h[9]
-  )
-    return NULL;
-  oc_nes_t* nes = oc_machine(h[6] & 1);
-  uint8_t* prg = nes->cpu->prg->items;
-  size_t len = h[4] * 16384;
-  if (fread(prg, 1, len, file) != len) return NULL;
-  if (h[4] == 1) memcpy(prg + len, prg, len);
-
-  oc_ppu_t* ppu = nes->ppu;
-  ppu->chr_mem_writable = !h[5];
-  if (h[5]) {
-    for (size_t i = 0; i < ppu->chr_mem->len; i++) {
-      int byte = fgetc(file);
-      if (byte == EOF) return NULL;
-      ppu->chr_mem->items[i] = byte;
-    }
-  }
-  return nes;
-}
-
 static double now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -58,31 +33,40 @@ int main(int argc, char** argv) {
     perror(argv[2]);
     return 1;
   }
-  oc_nes_t* nes = load_rom(file);
+  oc_init_tiles();
+  void* state = malloc(oc_state_size());
+  uint8_t image[16 + 32768 + 8192];
+  size_t length = fread(image, 1, sizeof image, file);
+  oc_nes_t* nes = state ? oc_load(state, image, length) : NULL;
   fclose(file);
   if (!nes) {
+    free(state);
     fprintf(stderr, "Expected a complete NTSC iNES NROM image without trainer or battery\n");
     return 1;
   }
-  oc_cpu_boot(nes->cpu);
   oc_buffer_t* video = nes->ppu->output_pixels;
   double start = 0;
   for (int i = 0; i < frames; i++) {
     oc_nes_step(nes);
-    if (
-      video->invalid || nes->apu->output->invalid || nes->apu->buffer->invalid || video->count != 256 * 240 ||
-      nes->apu->output->count != 735
-    ) {
+    if (!oc_frame_valid(nes)) {
       fprintf(stderr, "Unexpected output at frame %d\n", i + 1);
+      free(state);
       return 1;
     }
-    if (trace && !trace_frame(nes)) return 1;
+    if (trace && !trace_frame(nes)) {
+      free(state);
+      return 1;
+    }
     if (i == frames - 10) start = now();
   }
-  if (trace) return fflush(stdout) != 0;
+  if (trace) {
+    free(state);
+    return fflush(stdout) != 0;
+  }
   double fps = 9 / (now() - start);
   uint16_t sum = 0;
   for (size_t i = 0; i < video->count; i++) sum += (uint8_t)video->items->items[i];
+  free(state);
   printf("fps: %.2f\nchecksum: %u\n", fps, (unsigned)sum);
   return 0;
 }

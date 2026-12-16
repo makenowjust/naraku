@@ -8,7 +8,8 @@ class NativeState
   def initialize(program)
     @namespaces = program.namespaces
     @references = {}.compare_by_identity
-    @declarations = []
+    @fields = []
+    @setup = []
     @definitions = []
   end
 
@@ -18,8 +19,9 @@ class NativeState
     nes.reset
     @pads = nes.instance_variable_get(:@pads)
     tables
+    @instance = true
     device(nes, 'machine')
-    [*@declarations, *@definitions, initializer].join("\n")
+    [*@definitions, initializer].join("\n")
   ensure
     nes&.dispose
   end
@@ -29,13 +31,21 @@ class NativeState
   def initializer
     maps = %i[horizontal vertical].map { |mode| "{#{Optcarrot::PPU::NMT_TABLE.fetch(mode).join(', ')}}" }
     <<~C
-      oc_nes_t *oc_machine(bool vertical) {
+      typedef struct {
+        #{@fields.join("\n  ")}
+      } oc_state_t;
+
+      size_t oc_state_size(void) { return sizeof(oc_state_t); }
+
+      static oc_nes_t *oc_reset(void *storage, bool vertical) {
+        oc_state_t *state = storage;
+        memset(state, 0, sizeof(*state));
+        #{@setup.join("\n  ")}
         static const unsigned map[2][4] = {#{maps.join(', ')}};
-        oc_u32_array_t **banks = machine.ppu->nmt_ref->items;
+        oc_u32_array_t **banks = state->machine.ppu->nmt_ref->items;
         oc_u32_array_t *memory[] = {banks[0], banks[1]};
         for (int i = 0; i < 4; i++) banks[i] = memory[map[vertical][i]];
-        oc_init_tiles();
-        return &machine;
+        return &state->machine;
       }
     C
   end
@@ -44,16 +54,23 @@ class NativeState
     return @references[object] if @references.key?(object)
 
     ns = @namespaces.fetch(object.class.name)
-    @references[object] = "&#{name}"
-    @declarations << "static #{ns.c_struct} #{name};"
+    @references[object] = "&state->#{name}"
+    @fields << "#{ns.c_struct} #{name};"
     fields = ns.fields.each_value.filter_map do |field|
       key = field.name.to_s
       value = object.instance_variable_get("@#{key}")
       initializer = field_value(key, value, "#{name}_#{key}")
       ".#{key} = #{initializer}" if initializer
     end
-    @definitions << "static #{ns.c_struct} #{name} = {#{fields.join(', ')}};"
-    "&#{name}"
+    @setup << "state->#{name} = (#{ns.c_struct}){#{fields.join(', ')}};"
+    @references.fetch(object)
+  end
+
+  def member(type, init = nil)
+    name = "storage_#{@fields.size}"
+    @fields << "#{type} #{name};"
+    @setup << "state->#{name} = (#{type}){#{init}};" if init
+    "&state->#{name}"
   end
 
   def field_value(key, value, name)
@@ -63,14 +80,14 @@ class NativeState
       return device(@pads, name) unless value
 
       array('pad', value.each_with_index.map { |pad, i| device(pad, "#{name}_#{i}") })
-    when 'sp_map' then "&(oc_ppu_sprite_map_t){.slots = #{array('ppu_sprite_optional', value.size)}}"
-    when 'sp_map_buffer' then array('ppu_sprite', Array.new(value.size, '&(oc_ppu_sprite_t){0}'))
+    when 'sp_map' then member('oc_ppu_sprite_map_t', ".slots = #{array('ppu_sprite_optional', value.size)}")
+    when 'sp_map_buffer' then array('ppu_sprite', Array.new(value.size) { member('oc_ppu_sprite_t') })
     when 'nmt_ref' then array('u32_array', [array('u32', value.first), array('u32', value.last), 'NULL', 'NULL'])
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 
       capacity = key == 'output_pixels' ? 256 * 240 : 44_100 / 60
-      "&(oc_buffer_t){.items = #{array('i32', capacity)}}"
+      member('oc_buffer_t', ".items = #{array('i32', capacity)}")
     when 'palette', 'output_color' then array('i32', value)
     when 'bg_pixels' then array('u8', value)
     when 'status' then "OC_APU_TRIANGLE_STATE_#{value.upcase}"
@@ -93,7 +110,17 @@ class NativeState
               end
     size = values.is_a?(Integer) ? values : values.size
     items = values.is_a?(Integer) ? '0' : values.join(',')
-    "&(oc_#{type}_array_t){(#{element}[#{size}]){#{items}}, #{size}, #{size}}"
+    return "&(oc_#{type}_array_t){(#{element}[#{size}]){#{items}}, #{size}, #{size}}" unless @instance
+
+    name = "items_#{@fields.size}"
+    @fields << "#{element} #{name}[#{size}];"
+    if values.is_a?(Array) && element.end_with?('*')
+      values.each_with_index { |item, i| @setup << "state->#{name}[#{i}] = #{item};" unless item == 'NULL' }
+    elsif values.is_a?(Array) && values.any?(&:nonzero?)
+      @definitions << "static const #{element} initial_#{name}[#{size}] = {#{items}};"
+      @setup << "memcpy(state->#{name}, initial_#{name}, sizeof(state->#{name}));"
+    end
+    member("oc_#{type}_array_t", "state->#{name}, #{size}, #{size}")
   end
 
   def tables
@@ -109,7 +136,7 @@ class NativeState
       @references[tiles] = "&#{name}"
     end
     copies = rows.each_index.map { |i| "memcpy(pixels_#{i}, bytes_#{i}, sizeof(pixels_#{i}));" }
-    @definitions << "static void oc_init_tiles(void) { #{copies.join(' ')} }"
+    @definitions << "void oc_init_tiles(void) { #{copies.join(' ')} }"
     @definitions << "oc_ppu_tile_array_array_t* const OC_PPU_TILE_LUT = #{array('ppu_tile_array', rows)};"
     positions = [0, 1].map { array('u8', Optcarrot::PPU::SP_PIXEL_POSITIONS.fetch(it)) }
     @definitions << "oc_u8_array_array_t* const OC_PPU_SP_PIXEL_POSITIONS = #{array('u8_array', positions)};"
