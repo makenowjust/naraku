@@ -53,6 +53,10 @@ module Kikyo
       def bitwise(ir)
         left = value(ir.left)
         right = value(ir.right)
+        if ir.op == :& && [ir.left, ir.right].any? { range_of(it).begin.negative? }
+          return text("(#{c_type(ir.type)})((uint64_t)#{operand(left, UNARY)} & (uint64_t)#{operand(right, UNARY)})", UNARY)
+        end
+
         if ir.check
           right = reusable(ir.right, right)
           assert_line("#{operand(right, RELATIONAL + 1)} < #{ir.type.max.bit_length}")

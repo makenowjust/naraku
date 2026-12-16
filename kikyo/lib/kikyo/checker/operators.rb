@@ -164,7 +164,14 @@ module Kikyo
 
         lr = range_of(left)
         rr = range_of(right)
-        raise error(node, "#{op} of the subset is of integers that are not negative") if lr.begin.negative? || rr.begin.negative?
+        if lr.begin.negative? || rr.begin.negative?
+          # A nonnegative mask bounds the result even when the other input is signed.
+          raise error(node, "#{op} of the subset is of integers that are not negative") unless op == :& && (lr.begin >= 0 || rr.begin >= 0)
+
+          mask = lr.begin.negative? ? rr : lr
+          type = mask.end > Types::I64.max ? Types::INTS.fetch(:u64) : Types::I64
+          return IR::Bitwise.new(op, left, right, type, 0..mask.end, false, node)
+        end
 
         if op == :>>
           type = left.type.is_a?(Types::Int) ? left.type : common_type(left, right, node)

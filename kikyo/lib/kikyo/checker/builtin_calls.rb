@@ -59,6 +59,8 @@ module Kikyo
         when :concat then IR::Concat.new(receiver, args.fetch(0), node)
         when :uniq then IR::Uniq.new(receiver, node)
         when :sort then IR::SortedCopy.new(receiver, identity_key(receiver.type.elem, node), node)
+        when :bit_at then IR::IntBit.new(coerce_int(receiver, node), args.fetch(0), type, node)
+        when :complement then IR::Complement.new(coerce(receiver, type, node), type, node)
         when :odd, :even, :zero, :positive, :negative then IR::IntTest.new(op, coerce_int(receiver, node), type, node)
         else raise "unknown builtin lowering #{op}"
         end

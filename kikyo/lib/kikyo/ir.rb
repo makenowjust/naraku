@@ -87,6 +87,10 @@ module Kikyo
     FixedElement = Data.define(:base, :field, :index, :type, :node)
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
     BitLength = Data.define(:operand, :type, :range, :node)
+    Complement = Builtin.define(:operand)
+    IntBit = Builtin.define(:operand, :index) do
+      def range = 0..1
+    end
     IntTest = Builtin.define(:test, :operand)
     Contains = Builtin.define(:array, :value)
     Quantified = Data.define(:kind, :array, :params, :cond, :node) do

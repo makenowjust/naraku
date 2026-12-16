@@ -2,6 +2,8 @@
 
 require 'minitest/autorun'
 require 'stringio'
+require 'open3'
+require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
@@ -27,6 +29,54 @@ class BuiltinsTest < Minitest::Test
     translation = compile(source)
     assert_equal Kikyo::Builtins::METHODS.values.sum(&:size), translation.functions.size
     translation.verify!
+  end
+
+  def test_indexing_integers_and_multiword_sets
+    translation = compile(<<~RUBY)
+      # @rbs!
+      #   # @kikyo bits: 130
+      #   type flags = Integer
+
+      #: (flags x, i64 i) -> u32
+      def self.member(x, i) = x[i]
+
+      #: (i64 x, i64 i) -> u32
+      def self.bit(x, i) = x[i]
+
+      #: (u64 x, i64 i) -> u32
+      def self.unsigned(x, i) = x[i]
+
+      #: (u32 x) -> u32
+      def self.mask(x) = (~x & 0xff) | (x[2] == 1 ? 512 : 0)
+
+      #: (u32 x) -> u32
+      def self.previous(x) = (x - 1) & 0xff
+    RUBY
+    flags = (1 << 129) | (1 << 64) | 1
+    checks = [-1, 0, 1, 63, 64, 65, 129, 130].map do |index|
+      <<~C
+        assert(demo_member(flags, #{index}) == #{flags[index]});
+        assert(demo_bit(-2, #{index}) == #{-2[index]});
+        assert(demo_unsigned(UINT64_MAX, #{index}) == #{((1 << 64) - 1)[index]});
+      C
+    end
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
+      File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h') + <<~C)
+        #include <assert.h>
+        int main(void) {
+          demo_flags_t flags = {{1, 1, 2}};
+          #{checks.join}
+          assert(demo_mask(4) == 763);
+          assert(demo_previous(0) == 255);
+          return 0;
+        }
+      C
+      _, err, status = Open3.capture3(ENV.fetch('CLANG', 'clang'), '-std=c99', '-I.', 'demo.c', '-o', 'demo', chdir: dir)
+      assert status.success?, err
+      _, err, status = Open3.capture3('./demo', chdir: dir)
+      assert status.success?, err
+    end
   end
 
   def test_report_uses_the_signatures

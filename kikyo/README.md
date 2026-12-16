@@ -513,6 +513,8 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - A Hash is read only with `h[k] ||= v`, so its values cannot be `bool`, as `false` would be taken as missing.
 - A field of a union is read only where its class is known: in a `when` of a `case` on its classes, or where `is_a?` is true.
 - `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
+- `x[i]` reads one bit of an integer or a set declared with `@kikyo bits: N`. The result is a `u32` equal to 0 or 1. Negative indices give 0. Indices beyond the width give the sign bit for signed integers and 0 otherwise.
+- Use an integer such as `u32` for values that also need arithmetic. `~x` takes an input representable as `i64`. A nonnegative mask can extract low bits from a signed result, as in `(x - 1) & 0xff`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
 - `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
 - `<<` is of an unsigned integer, and shifts less than its width and no bit out of it.

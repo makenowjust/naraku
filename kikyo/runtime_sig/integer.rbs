@@ -1,4 +1,10 @@
 class Integer
+  %a{lower bit_at}
+  def []: (i64 index) -> u32
+
+  %a{lower complement}
+  def ~: () -> i64
+
   %a{lower odd}
   def odd?: () -> bool
 

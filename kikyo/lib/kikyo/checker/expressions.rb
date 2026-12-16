@@ -162,6 +162,11 @@ module Kikyo
         then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
         else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
         type = expected || then_value.type
+        if type.is_a?(Types::Literal) && else_value.type.is_a?(Types::Literal)
+          low, high = [then_value.value, else_value.value].minmax
+          type = Types.int_for(low..high, Types::INTS.values_at(:u32, :i64, :u64))
+          raise error(node, 'integer alternatives have no common type') unless type
+        end
         # A conversion of a branch is of its expression, where the checks of Ruby wrap it.
         then_node = node.statements.body.first
         else_node = node.subsequent.statements.body.first

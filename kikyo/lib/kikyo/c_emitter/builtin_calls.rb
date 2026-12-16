@@ -15,6 +15,9 @@ module Kikyo
         when IR::ByteSize then length_of(ir.string)
         when IR::ArrayEmpty then empty_test(ir.array, '==')
         when IR::Element then element(ir)
+        when IR::IntBit then int_bit(ir)
+        # -1 - x fits i64 even for INT64_MIN.
+        when IR::Complement then text("-1 - (int64_t)#{operand(value(ir.operand), UNARY)}", ADDITIVE)
         when IR::IntTest then int_test(ir)
         when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
         when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
@@ -29,6 +32,33 @@ module Kikyo
       def length_of(receiver) = text("#{deref(value(receiver))}len")
 
       def empty_test(receiver, op) = text("#{length_of(receiver).flat} #{op} 0", EQUALITY)
+
+      def int_bit(ir)
+        # Convert before shifting so negative receivers have well-defined low bits.
+        # Beyond bit 63 Ruby repeats the sign bit, including for narrow signed types.
+        type = ir.operand.type
+        return bit_in_set(ir) if type.is_a?(Types::Bits) && !type.int
+
+        x = value(ir.operand)
+        index = value(ir.index)
+        return text("(uint32_t)(((uint64_t)#{operand(x, UNARY)} >> #{index.flat}) & 1u)", UNARY) if ir.index.is_a?(IR::IntLit) && ir.index.value.between?(0, 63)
+
+        word = temp_name('word')
+        bit = temp_name('bit')
+        @out.line("uint64_t #{word} = (uint64_t)#{operand(x, UNARY)};")
+        @out.line("int64_t #{bit} = #{index.flat};")
+        high = type.is_a?(Types::Int) && type.signed? ? "#{word} >> 63" : '0'
+        text("(uint32_t)(#{bit} < 0 ? 0 : #{bit} >= 64 ? #{high} : (#{word} >> #{bit}) & 1u)", UNARY)
+      end
+
+      def bit_in_set(ir)
+        type = ir.operand.type
+        set = temp_name('set')
+        bit = temp_name('bit')
+        @out.line("#{type.c} #{set} = #{value(ir.operand).flat};")
+        @out.line("int64_t #{bit} = #{value(ir.index).flat};")
+        text("(uint32_t)(#{bit} >= 0 && #{bit} < #{type.width} && #{bits_fn(type, :has_bit)}(#{set}, (size_t)#{bit}))", UNARY)
+      end
 
       def int_test(ir)
         x = value(ir.operand)

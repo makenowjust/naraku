@@ -69,7 +69,11 @@ module Kikyo
 
     METHODS = load_signatures
 
-    def self.lookup(type, name) = METHODS.dig(owner(type), name)
+    def self.lookup(type, name)
+      return METHODS.dig(:Integer, name) if type.is_a?(Types::Bits) && name == :[]
+
+      METHODS.dig(owner(type), name)
+    end
 
     def self.report(out)
       out.puts '# Built-in receiver calls', '', '| Ruby | RBS | Lowering |', '| --- | --- | --- |'
