@@ -76,6 +76,9 @@ module Kikyo
             slots << [:output, outputs.size - 1]
           else
             input, count = input_of(params, i, mapping, where)
+            if input.type.is_a?(Types::Opaque) && mapping.headers.annotations(name)['nullable'] == [param.name]
+              input = input.with(type: Types::Optional.new(input.type))
+            end
             inputs << input
             count.times { slots << [:input, inputs.size - 1, it] }
             i += count

@@ -1,6 +1,49 @@
 module Optcarrot
   FOREVER_CLOCK: u32
   RP2A03_CC: u32
+  %a{kikyo:extern}
+  %a{kikyo:c_header drivers.h}
+  %a{kikyo:c_prefix driver}
+  module Drivers
+  end
+
+  %a{kikyo:extern}
+  class Config
+    attr_reader print_fps_history: bool
+    attr_reader print_p95fps: bool
+
+    # The entry point logs after the native frame completes.
+    %a{kikyo:fixed 0}
+    def loglevel: () -> u32
+  end
+
+  %a{kikyo:extern}
+  class Input
+    @port: Drivers::Port?
+    %a{kikyo:forward Drivers.input @port frame}
+    def tick: (u64 frame, Pads pads) -> void
+  end
+
+  %a{kikyo:extern}
+  class Video
+    @port: Drivers::Port?
+    %a{kikyo:forward Drivers.video @port}
+    def tick: (BoundedArray[i32] pixels) -> Drivers::Fps?
+  end
+
+  %a{kikyo:extern}
+  class History
+    %a{kikyo:forward Drivers.record fps}
+    def <<: (Drivers::Fps? fps) -> void
+  end
+
+  %a{kikyo:extern}
+  class Audio
+    @port: Drivers::Port?
+    %a{kikyo:forward Drivers.audio @port}
+    def tick: (BoundedArray[i32] samples) -> void
+  end
+
   class NES
     @cpu: CPU
     @ppu: PPU

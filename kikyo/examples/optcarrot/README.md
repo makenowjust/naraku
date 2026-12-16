@@ -113,9 +113,9 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 48.77 |
-| CRuby extension | 2893.89 |
-| Standalone | 2904.16 |
+| Upstream Ruby | 47.91 |
+| CRuby extension | 2860.78 |
+| Standalone | 2849.90 |
 
 ## Translation boundary
 
@@ -128,8 +128,11 @@ mark `sprite` and `attribute` tuples with `%a{kikyo:reference}`. A sprite
 written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
 
-The [driver bindings](lib/support/drivers.rb) connect the upstream tick
-methods to the host and its FPS history.
+The external signatures also declare the driver bindings. `%a{kikyo:forward}`
+passes the port and selected arguments to the C driver functions. The driver
+can access its machine's pads and buffers through the port. The fixed log
+level lets Kikyo omit the Ruby logging branch. No handwritten Ruby support
+classes or source overlays are needed.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step controls device order, frame

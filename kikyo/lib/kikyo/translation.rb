@@ -29,6 +29,8 @@ module Kikyo
       CEmitter.new(program, functions, header:, line_directives:, analysis: @analysis).source(path)
     end
 
+    def source_paths = functions.map { it.decl.source_path }.uniq | program.tables.map(&:path)
+
     def cext_exports = functions.map(&:decl).select(&:cext)
 
     # Emit a separate C fragment. The host chooses where to register the methods.
@@ -41,7 +43,7 @@ module Kikyo
       Dir.mktmpdir('kikyo') do |dir|
         name = 'kikyo_check.h'
         File.write(File.join(dir, name), header(name))
-        paths = functions.map { it.decl.source_path } | program.tables.map(&:path)
+        paths = source_paths
         paths = [nil] if paths.empty?
         paths.each do |path|
           unit = path ? source(path, header: name) : "#include <#{name}>"

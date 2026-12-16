@@ -27,6 +27,23 @@ module Kikyo
         end
       end
 
+      def each_external
+        @entries.each do |key, entry|
+          next unless key.is_a?(String) && entry.directives.key?('extern')
+
+          @unused.delete(entry)
+          yield key, entry
+        end
+      end
+
+      def each_binding
+        @entries.each do |key, entry|
+          next unless key.is_a?(Array) && key[1] != :constant && @entries[key.first]&.directives&.key?('extern')
+
+          yield key.first, entry
+        end
+      end
+
       def unmatched_instances
         @entries.filter_map do |key, entry|
           [key.first, key.last] if key.is_a?(Array) && key[1] == :instance && @unused.key?(entry)
@@ -52,7 +69,11 @@ module Kikyo
       def signature(file, ns, node)
         key = key_for(ns, node)
         entry = @entries[key]
-        return if entry&.directives&.key?('extern')
+        if entry&.directives&.key?('extern')
+          raise Error.at(file.path, node, "external namespace #{key} has a Ruby definition") if key.is_a?(String)
+
+          return
+        end
 
         entry = @entries[[*ns.names, node.name].join('::')] if !entry && node.is_a?(Prism::ConstantWriteNode)
         return if @project.only_signatures?(file.path) && !entry && !@namespaces[key] && !visibility?(node)
@@ -165,12 +186,17 @@ module Kikyo
           name = qualify(owner, decl.name)
           parts = name.split('::')
           parts.size.times { @namespaces[parts.take(it + 1).join('::')] = true }
-          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix] : %w[skip flatten fields]
+          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern]
           entry = entry_for(file, decl, allowed)
+          if entry.directives.key?('extern') && entry.directives.keys.intersect?(%w[flatten fields])
+            raise Error.new(file.path, entry.line, 'external classes cannot use flatten or fields')
+          end
+
           register(name, entry) unless @entries[name] && entry.directives.empty?
           decl.members.each { index(file, name, it) } unless entry.directives.key?('skip')
         when RBS::AST::Members::MethodDefinition
-          entry = entry_for(file, decl, %w[skip arena_boundary no_arena cext c local replace])
+          external = @entries[owner]&.directives&.key?('extern')
+          entry = entry_for(file, decl, external ? %w[forward fixed] : %w[skip arena_boundary no_arena cext c local replace])
           unless entry.directives.key?('skip') || (decl.overloads.size == 1 && !decl.overloading?)
             raise Error.new(file.path, entry.line, 'expected one method type (no overloads)')
           end

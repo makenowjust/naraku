@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class ExternalSignaturesTest < Minitest::Test
@@ -474,6 +475,48 @@ class ExternalSignaturesTest < Minitest::Test
     translation = compile(rb, sig)
     assert_includes translation.header('t.h'), 'typedef struct t_b_t t_b_t;'
     translation.verify!
+  end
+
+  def test_external_bindings
+    sig = <<~RBS
+      module Demo
+        %a{kikyo:extern}
+        class Output
+          @port: API::Port?
+          %a{kikyo:forward API.send @port number}
+          def tick: (bool ignored, u32 number) -> void
+          %a{kikyo:fixed 0}
+          def level: () -> u32
+        end
+
+        %a{kikyo:extern}
+        %a{kikyo:c_header port.h}
+        %a{kikyo:c_prefix io}
+        module API
+        end
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'port.h'), <<~C)
+        #include <stdint.h>
+        typedef struct io_port io_port_t;
+        /** @kikyo nullable: port */
+        void io_send(io_port_t *port, uint32_t number);
+      C
+      project = Kikyo::Project.new(prefix: 't', signatures: ['api.rbs'], include_dirs: [dir])
+      build = lambda do |source|
+        project.compile(['demo.rb'], sources: { 'demo.rb' => 'module Demo; end', 'api.rbs' => source })
+      end
+      translation = build.call(sig).verify!
+      assert_includes translation.source_paths, 'api.rbs'
+      c = translation.source('api.rbs', header: 't.h')
+      assert_includes c, 'io_send(self->port, number);'
+      assert_includes c, 'return 0;'
+      ['API.send @port unknown', 'API.send number', 'API.send @port ignored', 'API.send() ', 'Other.send'].each do |target|
+        assert_raises(Kikyo::Error) { build.call(sig.sub('API.send @port number', target)) }
+      end
+      assert_raises(Kikyo::Error) { build.call(sig.sub('fixed 0', 'fixed 1 + 2')) }
+    end
   end
 
   def test_reference_tuple

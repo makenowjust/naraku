@@ -6,6 +6,7 @@ require_relative 'types'
 
 require_relative 'program/c_enums'
 require_relative 'program/constants'
+require_relative 'program/external_bindings'
 require_relative 'program/inheritance'
 require_relative 'program/method_decl'
 require_relative 'program/method_definitions'
@@ -20,6 +21,7 @@ module Kikyo
     include CEnums
     include Constants
     include MethodDefinitions
+    include ExternalBindings
     include Inheritance
     include Signatures
     include TypeResolution
@@ -87,6 +89,7 @@ module Kikyo
         owner, name = @expansions.keys.first
         raise ArgumentError, "missing expansion source #{owner}##{name}"
       end
+      read_external_bindings
       read_inherited_signatures
       @untyped_methods = nil
       @signature_store.check!

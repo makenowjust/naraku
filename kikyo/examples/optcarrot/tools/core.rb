@@ -30,7 +30,7 @@ module Core
     maps.each_value { |map| project.bind_methods("Optcarrot::CPU::#{map.name}::handler", map.handlers) }
     expand_core(project, Optcarrot::CPU, load_cpu: nil, opt_cpu: [])
     expand_core(project, Optcarrot::PPU, load_ppu: nil, opt_ppu: %i[clock_specialization fastpath])
-    paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]
+    paths = ['support.rb', *upstream]
     translation = project.compile(paths)
     translation.verify!
     File.open('core.h', 'w') do |out|
@@ -39,7 +39,7 @@ module Core
       out.puts 'oc_nes_t *oc_load(void*, const uint8_t*, size_t);', 'bool oc_frame_valid(const oc_nes_t*);'
     end
     File.open('core.c', 'w') do |out|
-      paths.each { out.puts translation.source(it, header: 'core.h') }
+      translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
       out.puts NativeState.new(translation.program, maps).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end

@@ -67,6 +67,40 @@ refer to the overlay file. Missing and unused replacements are errors.
 By default, inline annotations and external declarations can coexist. Supply
 each type once.
 
+### External driver bindings
+
+Use `%a{kikyo:extern}` on an RBS class to define a native layout and
+bindings without a Ruby class body. A C import can also be declared entirely
+in RBS. Include every path from `translation.source_paths` when writing
+translation units. It includes the RBS files that own bound methods.
+
+```rbs
+%a{kikyo:extern}
+%a{kikyo:c_header display.h}
+%a{kikyo:c_prefix display}
+module Display
+end
+
+%a{kikyo:extern}
+class Output
+  @port: Display::Port?
+  %a{kikyo:forward Display.present @port frame}
+  def tick: (u64 frame, Array[u8] pixels) -> void
+
+  %a{kikyo:fixed 0}
+  def loglevel: () -> u32
+end
+```
+
+`forward` selects a function from the imported C interface, followed by the
+fields and named positional parameters to pass in order. All Ruby arguments
+are checked against the method signature. The C header controls the
+forwarded argument types. Mark nullable opaque pointer inputs with
+`@kikyo nullable: port` in the C function's documentation. `fixed` defines
+a zero-argument integer or boolean getter. The checker can use its value
+to eliminate unreachable branches. External classes have no superclass or
+type parameters. Their bindings are checked with the usual translation rules.
+
 Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
