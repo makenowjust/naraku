@@ -9,6 +9,9 @@ module Kikyo
         file = signature.file
         node = signature.node
         directives = signature.directives
+        if directives.key?('forward') && (entry = @signature_store.forwarded_method(ns, node))
+          file, node = binding_node(entry, binding_method(ns, entry))
+        end
         doc = signature.doc
         name = node.name
         if directives.key?('skip')

@@ -298,6 +298,7 @@ module Kikyo
           IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
         when Types::Instance
           klass = expected.klass
+          return new_instance(klass, [], node) if node.elements.empty? && @program.signature_store.empty_array?(klass.name)
           unless klass.kind == :reference_tuple && node.elements.size == klass.indexed_fields.size
             raise error(node, "invalid reference tuple literal for #{expected}")
           end

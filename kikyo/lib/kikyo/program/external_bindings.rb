@@ -45,7 +45,7 @@ module Kikyo
       def binding_method(ns, entry)
         decl = entry.decl
         invalid = -> { raise Error.new(entry.file.path, entry.line, "invalid external binding for #{ns.name}##{decl.name}") }
-        invalid.call unless decl.kind == :instance && entry.directives.size == 1
+        invalid.call unless %i[instance singleton].include?(decl.kind) && entry.directives.size == 1
         invalid.call unless /\A(?:[a-z_]\w*[!?=]?|<<|\[\]=?)\z/.match?(decl.name)
         fn = decl.overloads.first.method_type.type
         invalid.call unless fn.is_a?(RBS::Types::Function)
@@ -54,6 +54,9 @@ module Kikyo
         body = if (fixed = entry.directives['fixed'])
                  invalid.call unless params.empty? && /\A(?:true|false|0|[1-9]\d*)\z/.match?(fixed)
                  fixed
+               elsif (path = entry.directives['forward']) && params.include?(path.split('.').first)
+                 invalid.call unless /\A[a-z_]\w*(?:\.[a-z_]\w*)?\z/.match?(path)
+                 path
                else
                  target, *args = entry.directives.fetch('forward', '').split
                  invalid.call unless /\A[A-Z]\w*(?:::[A-Z]\w*)*\.[a-z_]\w*\z/.match?(target)
@@ -61,7 +64,8 @@ module Kikyo
                  invalid.call unless args.all? { params.include?(it) || /\A@[a-z_]\w*\z/.match?(it) }
                  "#{target}(#{args.join(', ')})"
                end
-        "def #{decl.name}(#{params.join(', ')}); #{body}; end"
+        prefix = 'self.' if decl.kind == :singleton
+        "def #{prefix}#{decl.name}(#{params.join(', ')}); #{body}; end"
       end
     end
   end

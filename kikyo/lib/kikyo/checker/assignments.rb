@@ -59,7 +59,9 @@ module Kikyo
         inner = []
         case node.value
         when Prism::CallNode
-          inner, assigned = indexed_write_value(node.value) if node.value.name == :[]= && node.value.attribute_write?
+          if node.value.attribute_write?
+            inner, assigned = node.value.name == :[]= ? indexed_write_value(node.value) : attribute_write_value(node.value)
+          end
         when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode,
              Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
           inner = statement(node.value)
@@ -74,6 +76,17 @@ module Kikyo
           rhs = assigned ? coerce(assigned, field.type, node.value) : value(node.value, field.type)
           inner << IR::Assign.new(IR::FieldTarget.new(field, node), rhs, node)
         end
+      end
+
+      def attribute_write_value(node)
+        write = call_statement(node).first
+        raise error(node, 'a chained attribute assignment needs a field writer') unless write.is_a?(IR::Assign) && write.target.is_a?(IR::InstanceFieldTarget)
+
+        writes = []
+        receiver = capture_assignment(writes, write.target.instance, 'receiver', node)
+        assigned = capture_assignment(writes, write.value, 'assigned', node)
+        writes << IR::Assign.new(IR::InstanceFieldTarget.new(receiver, write.target.field, node), assigned, node)
+        [writes, assigned]
       end
 
       # Capture the receiver and index before evaluating the value. Ruby

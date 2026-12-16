@@ -319,7 +319,7 @@ module Kikyo
 
         target = @program.lookup_namespace(names, @method.owner) or raise error(node, "unknown module #{names.join('::')}")
         raise error(node, "#{target.name} is Ruby only (@kikyo skip)") if target.skipped
-        return new_instance(target, args, node) if node.name == :new && target.class?
+        return new_instance(target, args, node) if node.name == :new && target.class? && !target.methods.key?(:new)
 
         method = target.methods[node.name]
         raise error(node, "unknown method #{target.name}.#{node.name}") unless method
@@ -456,11 +456,37 @@ module Kikyo
       def new_instance(klass, args, node)
         init = klass.methods[:initialize]
         init = nil unless init.is_a?(Program::MethodDecl)
-        init = with_defaults(init, args.size) if init
-        params = init ? init.params : []
-        raise error(node, "#{klass.name}.new takes #{params.size} arguments") unless args.size == params.size
+        # Only project a tuple directly when repeating the read cannot
+        # duplicate a call or observe a mutation by an earlier argument.
+        members = []
+        if args.last.is_a?(Prism::SplatNode)
+          splat = args.last
+          args = args[0...-1]
+          tuple = expression(splat.expression)
+          raise error(splat, 'a constructor splat needs a tuple local or field') unless tuple.type.is_a?(Types::Tuple) && stable_read?(tuple)
 
-        IR::NewInstance.new(Types::Instance.new(klass), init, args.zip(params).map { |arg, (_, type)| value(arg, type) }, node)
+          members = tuple.type.fields.map { IR::Member.new(tuple, it, splat) }
+        end
+        count = args.size + members.size
+        init = with_defaults(init, count) if init
+        params = init ? init.params : []
+        raise error(node, "#{klass.name}.new takes #{params.size} arguments") unless count == params.size
+
+        values = args.zip(params).map { |arg, (_, type)| value(arg, type) }
+        unless members.empty?
+          raise error(node, 'store arguments before a tuple splat in locals') unless values.all? { stable_read?(it) }
+
+          members.zip(params.drop(args.size)) { |item, (_, type)| values << coerce(item, type, item.node) }
+        end
+        IR::NewInstance.new(Types::Instance.new(klass), init, values, node)
+      end
+
+      def stable_read?(ir)
+        case ir
+        when IR::FieldRef, IR::LocalRef, IR::SelfRef, IR::ConstRef, IR::IntLit, IR::BoolLit, IR::EnumLit then true
+        when IR::InstanceField then stable_read?(ir.instance)
+        else false
+        end
       end
 
       def slice(array, args, node)

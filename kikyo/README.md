@@ -101,6 +101,20 @@ a zero-argument integer or boolean getter. The checker can use its value
 to eliminate unreachable branches. External classes have no superclass or
 type parameters. Their bindings are checked with the usual translation rules.
 
+An external instance or singleton method can also forward a named
+argument directly (`%a{kikyo:forward config}`) or return the result of
+a zero-argument call on it (`%a{kikyo:forward config.devices}`). A
+singleton binding for `self.new` takes precedence over the usual
+allocation and initializer call. On a method with a Ruby body, an RBS
+`forward` binding bypasses that body during translation. This lets the
+host supply preloaded resources at an I/O boundary. The return type is
+checked in either case.
+
+Use `%a{kikyo:empty_array}` on an external class that represents a
+host-backed array sink. In a context expecting that type, `[]` constructs
+a fresh instance of the class. The binding supplies the supported array
+operations, such as forwarding `<<` to a host callback.
+
 Kikyo rejects recursive call graphs by default.
 Set `allow_recursion: true` on a project only when the caller can bound
 stack depth or knows a static cycle is unreachable at runtime. This
@@ -525,6 +539,13 @@ for the full duration of use.
 | `%a{kikyo:array OP}` | CRuby array operations `check`, `new`, `get`, `set`, `push`, `clear`, `concat` and `length`. Indices and lengths use `u32`. |
 | `%a{kikyo:convert}` | Convert one scalar to or from `value_t`. The zero-argument form returns Ruby `nil`. |
 | `%a{kikyo:custom}` | Use a trusted C expression supplied in `expressions:` by method name. Arguments are `x0`, `x1`, etc. Return the declared C type. Supply additional prototypes with `write(..., include_header: 'helpers.h')`. |
+
+A constructor call may end in a splat of a fixed tuple local or field,
+such as `Device.new(config, *audio.spec)`. The preceding arguments must
+be simple reads or literals. Store calls in locals first. In a chained
+assignment such as `@device = owner.device = Device.new(...)`, the
+inner writer must be a direct field writer. Kikyo evaluates the receiver
+and constructor once and shares the result between both assignments.
 
 Use fixed positional arguments and one signature per method. Scalar types
 are `bool`, `i32`, `u32`, `i64`, `u64` and `usize`. Only return types may

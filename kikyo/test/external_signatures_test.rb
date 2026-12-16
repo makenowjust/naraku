@@ -515,6 +515,66 @@ class ExternalSignaturesTest < Minitest::Test
     translation.verify!
   end
 
+  def test_constructor_tuple_splat_and_chained_writer
+    rb = <<~RUBY
+      class Device
+        def initialize(x, y)
+          @x = x
+          @y = y
+        end
+      end
+      class Machine
+        def self.load(options) = dynamic_load(options)
+        def initialize(options)
+          config = Options.new(options)
+          @device = config.device = Device.new(*config.spec)
+          @sink = []
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      %a{kikyo:extern}
+      class Options
+        %a{kikyo:fields x y}
+        type spec = [u32, bool]
+        %a{kikyo:forward options}
+        def self.new: (Options options) -> Options
+        attr_reader spec: spec
+        attr_accessor device: Device
+      end
+      %a{kikyo:extern}
+      %a{kikyo:empty_array}
+      class Sink
+        @count: u32
+      end
+      class Device
+        @x: u32
+        @y: bool
+        def initialize: (u32 x, bool y) -> void
+      end
+      class Machine
+        @device: Device
+        @sink: Sink
+        %a{kikyo:forward options.device}
+        def self.load: (Options options) -> Device
+        def initialize: (Options options) -> void
+      end
+    RBS
+    build = compile(rb, sig).verify!
+    c = build.source('input.rb', header: 't.h')
+    assert_includes c, 'return options->device;'
+    assert_includes c, 'config->spec.x, config->spec.y'
+    assert_equal 1, c.scan('sizeof(t_device_t)').size
+    assert_includes c, 'receiver->device = assigned;'
+    assert_includes c, 'self->device = assigned;'
+    assert_includes c, 'sizeof(t_sink_t)'
+    assert_includes build.source('input.rbs', header: 't.h'), 'return options;'
+    assert_raises(Kikyo::Error) { compile(rb.sub('*config.spec', '*config.device'), sig) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('*config.spec', '*Options.new(options).spec'), sig) }
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('options.device', 'options.missing')) }
+    assert_raises(Kikyo::Error) { compile(rb, sig.sub('%a{kikyo:empty_array}', '')) }
+  end
+
   def test_external_bindings
     sig = <<~RBS
       module Demo
