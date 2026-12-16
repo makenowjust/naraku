@@ -97,12 +97,4 @@ module Optcarrot
       Host.finish_cpu(cpu)
     end
   end
-
-  class PPU
-    #: () -> u32
-    def palette_bits
-      shift = (@scroll_addr_0_4 & 2) | ((@scroll_addr_5_14 >> 4) & 4)
-      (@nmt_ref[(@io_addr >> 10) & 3][@io_addr & 1023] >> shift) & 3
-    end
-  end
 end

@@ -4,6 +4,7 @@ require 'digest/sha2'
 require 'minitest/autorun'
 require 'open3'
 require 'optcarrot'
+require_relative 'tools/background'
 
 class OptcarrotTest < Minitest::Test
   ROOT = File.expand_path('../../../build/optcarrot-upstream', __dir__)
@@ -230,6 +231,21 @@ class OptcarrotTest < Minitest::Test
     Array.new(FRAMES) { snapshot(nes, trace) }
   ensure
     nes&.dispose
+  end
+
+  def test_background_lookups
+    renderer = Class.new(Optcarrot::PPU)
+    renderer.class_eval(Background.new.lookups)
+    ppu = renderer.allocate
+    random = Random.new(123)
+    banks = Array.new(2) { Array.new(1024) { random.rand(256) } }
+    ppu.instance_variable_set(:@nmt_ref, banks * 2)
+    ppu.send(:setup_lut)
+    %i[name_lut attr_lut].each do |name|
+      cache = ppu.instance_variable_get("@#{name}")
+      mismatch = cache.each_index.find { |i| ppu.public_send(name, i) != cache[i] }
+      assert_nil mismatch, "first mismatch in #{name} at #{mismatch}"
+    end
   end
 
   def test_frames_and_entry_point

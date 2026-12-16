@@ -15,40 +15,5 @@ module Optcarrot
       @cpu.load_registers
       restore_ports
     end
-
-    # The native renderer reads the banks directly and needs no lookup cache invalidation.
-    def poke_2007(_addr, data)
-      update(RP2C02_CC * 4)
-      addr = (@scroll_addr_0_4 | @scroll_addr_5_14) & 0x3fff
-      update_vram_addr
-      @io_latch = data
-      if addr >= 0x3f00
-        set_color(addr & 31, data)
-        set_color((addr & 31) ^ 16, data) if addr.nobits?(3)
-      elsif addr >= 0x2000
-        bank = (addr >> 10) & 3
-        @nmt_ref[bank][addr & 1023] = data
-        Host.store_byte(Host.at(Host.nmt_ref(@device), bank), addr & 1023, data)
-      elsif Host.chr_mem_writable(@device)
-        @chr_mem[addr] = data
-        Host.store_byte(Host.chr_mem(@device), addr, data)
-      end
-    end
-
-    def fetch_name
-      return unless @any_show
-
-      tile = @nmt_ref[(@scroll_addr_5_14 >> 10) & 3][(@scroll_addr_0_4 + @scroll_addr_5_14) & 1023]
-      row = (@scroll_addr_5_14 >> 12) & 7
-      @io_pattern = (tile << 4) | row | @bg_pattern_base
-    end
-
-    def open_attr
-      return unless @any_show
-
-      @io_addr = 0x23c0 | (@scroll_addr_5_14 & 0xc00) | ((@scroll_addr_5_14 >> 4) & 0x38) | (@scroll_addr_0_4 >> 2)
-      @bg_pattern_lut_fetched = TILE_LUT[palette_bits]
-      update_address_line
-    end
   end
 end

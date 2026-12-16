@@ -154,7 +154,7 @@ PPU registers and sprite RAM with the original register handlers and
 [tools/register_map.rb](tools/register_map.rb) records the reads and writes
 installed by `PPU#reset` at build time. It generates dispatch for the mirrored
 window, the exceptional read at `$3000` and sprite DMA at `$4014`.
-[lib/support/ports.rb](lib/support/ports.rb) publishes sprite and palette data. The original
+[lib/support/ports.rb](lib/support/ports.rb) publishes sprite data. The original
 `setup_frame`, `sync` and `vsync` handle timing, including the first frame and
 blank pixel padding. `peek_2007` reads the same mapped banks as the renderer.
 Snapshots retain aliases between mirrored banks. `update_output_color`
@@ -181,7 +181,14 @@ It performs composition and sprite-zero detection. The output adapter stores
 one palette index per pixel and checks both the palette and buffer bounds.
 The scroll counters, display flags and address calculations use the original
 PPU methods. [lib/overlay/background.rb](lib/overlay/background.rb)
-implements name and attribute fetches. The PPU uses native arrays
+synchronizes the renderer with CPU-side register state.
+[tools/background.rb](tools/background.rb) extracts the two map expressions
+from upstream `setup_lut`. It binds the original `fetch_name` and `open_attr`
+to those expressions and removes the corresponding cache updates from
+`poke_2007`. Writes reach both the snapshot and the Ruby bank. The Ruby
+renderer’s private lookup caches can therefore be stale after native writes.
+The test compares all 65,536 name and 32,768 attribute lookups with the
+original caches on randomized mirrored banks. The PPU uses native arrays
 for pattern memory, name tables, sprite RAM, the 16-pixel background window
 and palette indices. Each run reads the current four mapped name tables.
 The extension copies the upstream `TILE_LUT` once at load time into 2 MiB
@@ -234,17 +241,17 @@ inherited body only runs on channels with an envelope.
 
 ### Remaining translation work
 
-The current build replaces 9 methods by hand, including the adapter for
-`PPU#run`. It also generates `CPU#run` with the upstream code builder.
+The current build replaces six methods by hand, including the adapter for
+`PPU#run`. Six other replacements come from upstream code at build time:
+`CPU#run`, `peek16`, `dmc_dma`, `fetch_name`, `open_attr` and `poke_2007`.
+The generators still depend on the pinned upstream syntax and device layout.
 Count handwritten algorithms in helpers, generators and C adapters as well.
-For example, `poke_2007` is now explicitly marked as a replacement
-instead of handling its writes inside the port dispatcher.
 
 | Area | Work to recover from upstream | Likely remaining boundary |
 | --- | --- | --- |
 | APU (0 overrides) | All four former overrides use upstream bodies. | Reading tables and sharing sample buffers with Ruby. |
 | NES (3 overrides) and frame helpers | Translate `NES#step` with the same device state as frame setup. | Driver and mapper selection, optional profiling, overridden steps, reset, battery I/O and driver delivery. |
-| PPU (4 overrides) and ports | Recover `poke_2007`, which maintains the upstream identity-keyed lookup caches. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
+| PPU (1 override) and ports | Share renderer state across the CPU and PPU loops to simplify `run`. | Mapper callbacks, register synchronization and validation of externally supplied buffers. |
 | CPU (2 overrides) | Derive bus dispatch from the upstream mapping where the target is known. Keep DMC reads within the cartridge window to avoid recursive I/O. | Dynamic mappings and register transfers around callbacks. |
 
 The PPU also uses a sparse map of sprite references, direct name and attribute lookups,

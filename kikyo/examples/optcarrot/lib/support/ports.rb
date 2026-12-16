@@ -35,12 +35,5 @@ module Optcarrot
       buffer = Host.sp_ram(@device)
       256.times { |i| Host.store_byte(buffer, i, @sp_ram[i]) }
     end
-
-    #: (u32 index, u32 data) -> void
-    def set_color(index, data)
-      color = (data & @coloring) | @emphasis
-      @palette_ram[index] = data
-      @output_color[index] = @palette[color]
-    end
   end
 end

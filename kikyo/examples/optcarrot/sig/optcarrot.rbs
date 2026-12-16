@@ -355,6 +355,8 @@ module Optcarrot
     @sp_map: SpriteMap
     @sp_map_buffer: Array[Sprite]
     @hclk: u32
+    %a{kikyo:fields address tiles shift}
+    type attribute = [u32, Array[tile], u32]
     @nmt_ref: Array[Array[u32]]
     @palette_ram: IntegerTable
     @output_color: Pixels

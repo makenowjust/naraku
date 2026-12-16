@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'prism'
+require_relative 'background'
 
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
 # for Kikyo, replacing accesses to the shared device graph with typed C calls.
@@ -15,7 +16,7 @@ class DeviceLoops
                  scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern
                  bg_pattern sp_active bg_enabled sp_enabled scanline vclk regs_oam hclk hclk_target vblank vblanking].freeze
   INPUTS = %w[odd_frame need_nmi any_show sp_height sp_limit scroll_latch sp_base pattern_end
-              bg_pattern_base sp_show sp_show_edge bg_show bg_show_edge].freeze
+              bg_pattern_base bg_pattern_base_15 sp_show sp_show_edge bg_show bg_show_edge].freeze
 
   # CPU-side register state is shared with the renderer at synchronization points.
   PORTS = %w[io_latch io_buffer scroll_toggle scroll_latch scroll_xfine scroll_addr_0_4 scroll_addr_5_14 name_io_addr
@@ -24,6 +25,7 @@ class DeviceLoops
              regs_oam vblank vblanking sp_zero_hit sp_overflow hclk_target].freeze
 
   def initialize(host, signatures)
+    @background = Background.new
     @host = host
     @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
     signatures.each do |path|
@@ -79,6 +81,9 @@ class DeviceLoops
 
       #{indent(bus_methods, 4)}
         end
+        class PPU
+      #{indent(@background.overlays, 4)}
+        end
 
       end
     RUBY
@@ -88,6 +93,7 @@ class DeviceLoops
     <<~RUBY
       module Optcarrot
         class PPU
+      #{indent(@background.lookups, 4)}
       #{indent(RegisterMap.new.video, 4)}
           #: () -> void
           def render
