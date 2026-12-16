@@ -167,6 +167,40 @@ class KikyoProjectTest < Minitest::Test
     assert status.success?, err
   end
 
+  def test_rotate_in_place
+    translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
+      module Window
+        #: (Array[u32] xs, i64 count) -> Array[u32]
+        def self.shift(xs, count) = xs.rotate!(count)
+
+        #: (Array[u32] xs) -> void
+        def self.reverse_step(xs)
+          xs.rotate!(-1)
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        uint32_t items[] = {0, 1, 2, 3, 4};
+        demo_u32_array_t xs = {items, 5, 5};
+        assert(demo_window_shift(&xs, 7) == &xs);
+        assert(items[0] == 2 && items[4] == 1);
+        demo_window_reverse_step(&xs);
+        assert(items[0] == 1 && items[4] == 0);
+        demo_window_shift(&xs, INT64_MIN);
+        assert(items[0] == 3 && items[4] == 2);
+        demo_window_shift(&xs, -10);
+        assert(items[0] == 3 && items[4] == 2);
+        xs.len = 4;
+        demo_window_shift(&xs, 2);
+        assert(items[0] == 0 && items[1] == 1 && items[2] == 3 && items[3] == 4);
+        demo_u32_array_t empty = {0};
+        assert(demo_window_shift(&empty, -1) == &empty);
+        return 0;
+      C
+    end
+  end
+
   def test_signed_division_rounds_down
     translation = compile(Kikyo::Project.new(prefix: 'demo'), <<~RUBY)
       module MathOps

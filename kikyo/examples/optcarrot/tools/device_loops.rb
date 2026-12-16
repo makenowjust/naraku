@@ -95,6 +95,8 @@ class DeviceLoops
           #: () -> void
           def restore_ports
             device = @device
+            window = Host.bg_pixels(device)
+            16.times { |i| @bg_pixels[i] = Host.byte(window, i) }
       #{indent((PORTS + %w[vclk hclk scanline sp_visible sp_latch]).map { |name| "@#{name} = Host.#{name}(device)" }.join("\n"), 6)}
           end
 
@@ -102,6 +104,8 @@ class DeviceLoops
           def save_ports
             device = @device
             publish_oam if @oam_dirty
+            window = Host.bg_pixels(device)
+            16.times { |i| Host.store_byte(window, i, @bg_pixels[i]) }
       #{indent(PORTS.map { |name| "Host.set_#{name}(device, @#{name})" }.join("\n"), 6)}
           end
 

@@ -73,13 +73,7 @@ module Optcarrot
     def load_tiles
       return unless @any_show
 
-      i = 0
-      while i < 8
-        low = @bg_pixels[i]
-        @bg_pixels[i] = @bg_pixels[i + 8]
-        @bg_pixels[i + 8] = low
-        i += 1
-      end
+      @bg_pixels.rotate!(8)
       preload_tiles
     end
 

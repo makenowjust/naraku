@@ -32,9 +32,7 @@ module Optcarrot
       when 4
         poke_2004(port, data)
         @oam_dirty = true
-      when 5
-        update(RP2C02_CC)
-        write_scroll(data)
+      when 5 then poke_2005(port, data)
       when 6 then poke_2006(port, data)
       when 7
         update(RP2C02_CC * 4)
@@ -59,27 +57,6 @@ module Optcarrot
       color = (data & @coloring) | @emphasis
       Host.store_byte(Host.palette_ram(@device), index, data)
       Host.put(Host.output_color(@device), index, Host.at(Host.colors(@device), color))
-    end
-
-    #: (u32 data) -> void
-    def write_scroll(data)
-      @io_latch = data
-      @scroll_toggle = !@scroll_toggle
-      if @scroll_toggle
-        @scroll_latch = (@scroll_latch & 0x7fe0) | (data >> 3)
-        window = Host.bg_pixels(@device)
-        temp = Host.array
-        i = 0 #: u32
-        while i < 16
-          Host.put(temp, i, Host.at(window, (i + 8 + @scroll_xfine + (data & 7)) & 15))
-          i += 1
-        end
-        Host.array_clear(window)
-        Host.concat(window, temp)
-        @scroll_xfine = 8 - (data & 7)
-      else
-        @scroll_latch = (@scroll_latch & 0xc1f) | (((data << 2) | (data << 12)) & 0x73e0)
-      end
     end
 
     #: () -> u32

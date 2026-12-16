@@ -19,6 +19,7 @@ module Kikyo
         when IR::Append
           string = value(ir.string)
           call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text(ctx), arena_for(ir), string, value(ir.value)]))
+        when IR::Rotate then call_statement(rotate_call(ir))
         when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
         when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes_of.clear_contents(ir))
         when IR::MapPut

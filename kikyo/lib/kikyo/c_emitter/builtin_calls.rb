@@ -22,12 +22,15 @@ module Kikyo
         when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
         when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
         when IR::GetByte then text("#{deref(value(ir.string))}items[#{value(ir.index).flat}]")
+        when IR::Rotate then text(save_value('rotated', ir.type, rotate_call(ir)))
         when IR::PushValue then push_value(ir)
         when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir.array)])
         when IR::Pop then pop(ir)
         else raise "unknown builtin #{ir.class}"
         end
       end
+
+      def rotate_call(ir) = Call.new(array_fn(ir.array.type, :rotate), [value(ir.array), value(ir.count)])
 
       def length_of(receiver) = text("#{deref(value(receiver))}len")
 

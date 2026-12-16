@@ -7,7 +7,7 @@ module Kikyo
       DIRECT = {
         length: IR::ArraySize, empty: IR::ArrayEmpty, byte_size: IR::ByteSize, get_byte: IR::GetByte,
         has_key: IR::MapHas, contains: IR::Contains, max: IR::ArrayMax, copy: IR::DupArray,
-        push: IR::PushValue, pop: IR::Pop
+        push: IR::PushValue, pop: IR::Pop, rotate: IR::Rotate
       }.freeze
 
       private
@@ -36,7 +36,7 @@ module Kikyo
 
       def check_builtin_receiver(op, receiver, node)
         case op
-        when :push, :pop then mutable(receiver, node.name, node)
+        when :push, :pop, :rotate then mutable(receiver, node.name, node)
         when :contains, :uniq
           elem = receiver.type.elem
           raise error(node, "#{node.name} of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)

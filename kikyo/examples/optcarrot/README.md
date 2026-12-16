@@ -123,7 +123,9 @@ logical operations, rotates, indexed addressing, comparisons and add/subtract
 with carry from the original bodies. For example, the CPU reads bit 8 of
 a signed difference with `data[8]` to determine the carry flag.
 [lib/overlay/cpu.rb](lib/overlay/cpu.rb) covers memory dispatch, RAM
-mirroring, two-byte bus reads and DMC bus access. All instruction bodies
+mirroring, two-byte bus reads and DMC bus access. DMC reads use the
+cartridge window directly. Going through the full bus would introduce
+a cycle from DMA through memory-mapped I/O back to the DMA scheduler. All instruction bodies
 come from the upstream CPU, including `_rti` and `_sbx`. The scratch register
 `@data` is signed so that SBX can retain a negative difference.
 Kikyo compiles the original stack read in `pull16` by evaluating the first
@@ -141,7 +143,8 @@ the current mapping at each PPU run. The CPU loop shares a snapshot of
 PPU registers and sprite RAM with the original register handlers and
 `CPU#sprite_dma`. It synchronizes the snapshot when the PPU advances.
 [lib/support/ports.rb](lib/support/ports.rb) dispatches port accesses and
-adapts sprite transfers, scroll, palette and video memory writes. The PPU reads the name
+adapts sprite transfers, palette and video memory writes. The original
+`poke_2005` rotates the 16-element background window in place. The PPU reads the name
 tables directly, without maintaining the Ruby renderer's tile caches.
 
 The clock state
@@ -201,8 +204,7 @@ Keep dynamic integration at the Ruby boundary. For example, driver selection,
 mapper callbacks and the upstream CPU and PPU code builders depend on runtime
 objects. The following work can reduce the remaining handwritten algorithms.
 
-- Represent the PPU's nested tile and sprite tables and support in-place
-  rotation of the background window. Retain bounds checks when translating
+- Represent the PPU's nested tile and sprite tables. Retain bounds checks when translating
   sprite evaluation and pixel writes.
 - Share typed device state across the frame loop and the register handlers
   so that frame setup, clock updates and buffer handling can use upstream

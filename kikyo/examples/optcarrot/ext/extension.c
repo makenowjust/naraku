@@ -136,7 +136,9 @@ VALUE cpu_run(VALUE self) {
   apu.pulse_0->apu = apu.pulse_1->apu = apu.triangle->apu = apu.noise->apu = apu.dmc->apu = &apu;
   apu.dmc->cpu = &cpu;
   cpu.apu = &apu;
-  cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};
+  uint32_t pixels[16];
+  oc_u32_array_t background = {pixels, 16, 16};
+  cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu, .bg_pixels = &background};
   VALUE pads = rb_ivar_get(self, rb_intern("kikyo_pads"));
   oc_pad_t* items[] = {&(oc_pad_t){0}, &(oc_pad_t){0}};
   cpu.pads = &(oc_pads_t){.cpu = &cpu, .pads = &(oc_pad_array_t){items, 2, 2}};

@@ -116,6 +116,7 @@ module Kikyo
 
         call = expression(node)
         return [IR::Push.new(call.array, call.value, node)] if call.is_a?(IR::PushValue)
+        return [call] if call.is_a?(IR::Rotate)
         return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
         raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call) || call.is_a?(IR::CCall)
 

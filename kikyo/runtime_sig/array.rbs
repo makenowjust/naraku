@@ -32,6 +32,9 @@ class Array[Elem]
   %a{lower concat}
   def +: (Array[Elem]) -> Array[Elem]
 
+  %a{lower rotate}
+  def rotate!: (i64) -> Array[Elem]
+
   %a{lower pop}
   def pop: () -> Elem
 

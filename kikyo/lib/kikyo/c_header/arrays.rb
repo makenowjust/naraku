@@ -25,6 +25,7 @@ module Kikyo
             when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
             when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
             when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
+            when IR::Rotate then used[Types.storage(ir.array.type)] << :rotate
             when IR::Push then used[Types.storage(ir.array.type)] << :room if IR.push_in_place?(ir)
             when IR::Append then used[Types.storage(ir.string.type)] << :append
             # `include?` of elements compared by a function is written after that function.
@@ -46,6 +47,7 @@ module Kikyo
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
           array_push(out, type)
+          array_rotate(out, type) if used[type].include?(:rotate)
           array_room(out, type) if used[type].include?(:room)
           array_dup(out, type) if used[type].include?(:dup)
           array_concat(out, type) if used[type].include?(:concat)
@@ -61,6 +63,47 @@ module Kikyo
           sized_array_functions(out, type, used[type])
         end
         flattened.uniq.each { array_flatten(out, it) }
+      end
+
+      def array_rotate(out, type)
+        reverse = array_fn(type, :reverse_range)
+        out.line
+        out.line("static inline void #{reverse}(#{c_type(type)}* array, size_t lo, size_t hi) {")
+        out.indented do
+          out.line('while (lo < hi && lo < --hi) {')
+          out.indented do
+            out.line("#{c_value(type.elem)} tmp = array->items[lo];")
+            out.line('array->items[lo++] = array->items[hi];')
+            out.line('array->items[hi] = tmp;')
+          end
+          out.line('}')
+        end
+        out.line('}')
+        out.line
+        out.line("static inline #{c_type(type)}* #{array_fn(type, :rotate)}(#{c_type(type)}* array, int64_t count) {")
+        out.indented do
+          out.line('size_t len = array->len;')
+          out.line('if (len < 2) return array;')
+          out.line('size_t offset = count < 0 ? len - (0 - (uint64_t)count) % len : (uint64_t)count % len;')
+          out.line('if (offset == 0 || offset == len) return array;')
+          out.line('if (offset == len - offset) {')
+          out.indented do
+            out.line('for (size_t i = 0; i < offset; ++i) {')
+            out.indented do
+              out.line("#{c_value(type.elem)} tmp = array->items[i];")
+              out.line('array->items[i] = array->items[offset + i];')
+              out.line('array->items[offset + i] = tmp;')
+            end
+            out.line('}')
+            out.line('return array;')
+          end
+          out.line('}')
+          out.line("#{reverse}(array, 0, offset);")
+          out.line("#{reverse}(array, offset, len);")
+          out.line("#{reverse}(array, 0, len);")
+          out.line('return array;')
+        end
+        out.line('}')
       end
 
       def array_compare(out, type)

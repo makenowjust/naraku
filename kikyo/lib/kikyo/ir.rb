@@ -146,6 +146,7 @@ module Kikyo
     ByteSize = Builtin.define(:string)
     # A byte that must be there.
     GetByte = Builtin.define(:string, :index)
+    Rotate = Builtin.define(:array, :count)
     PushValue = Builtin.define(:array, :value)
     Uniq = Data.define(:array, :node) do
       def type = Types.thawed(array.type)

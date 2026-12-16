@@ -24,6 +24,18 @@ module Kikyo
         end
       end
 
+      def array_from_block(ir)
+        nodes = allocate(ir)
+        value(ir.size) if ir.is_a?(IR::BlockArray)
+        elements = ir.is_a?(IR::MapArray) ? elements(ir.array, ir.params) : []
+        loop_of do
+          elements.each { |local, items| bind(local, items) }
+          run(ir.body)
+          store(nodes, :items, value(ir.value)) if @env
+        end
+        nodes
+      end
+
       def expression(ir)
         case ir
         when IR::LocalRef then @env.fetch(ir.local, [])
@@ -73,16 +85,7 @@ module Kikyo
           store(nodes, :items, value(ir.value))
           nodes
         when IR::DupArray, IR::Uniq then allocate(ir, ir.array)
-        when IR::MapArray, IR::BlockArray
-          nodes = allocate(ir)
-          value(ir.size) if ir.is_a?(IR::BlockArray)
-          elements = ir.is_a?(IR::MapArray) ? elements(ir.array, ir.params) : []
-          loop_of do
-            elements.each { |local, items| bind(local, items) }
-            run(ir.body)
-            store(nodes, :items, value(ir.value)) if @env
-          end
-          nodes
+        when IR::MapArray, IR::BlockArray then array_from_block(ir)
         when IR::Freeze
           nodes = value(ir.array)
           nodes.each { it.find.frozen = true }
@@ -116,6 +119,11 @@ module Kikyo
           call(ir, ir.init, nodes, ir.args) if ir.init
           nodes
         when IR::MapCache then part(put(ir, ir.map, ir.key, ir.value), :values)
+        when IR::Rotate
+          nodes = value(ir.array)
+          value(ir.count)
+          write(ir, nodes)
+          nodes
         when IR::PushValue
           nodes = add(ir, ir.array, :items, ir.value)
           write(ir, nodes)

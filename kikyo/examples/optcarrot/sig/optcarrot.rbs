@@ -271,6 +271,8 @@ module Optcarrot
     def peek_2004: (u32) -> u32
     def peek_2002: (u32) -> u32
     def poke_2003: (u32, u32) -> void
+    %a{kikyo:local xfine u32}
+    def poke_2005: (u32, u32) -> void
     def poke_2006: (u32, u32) -> void
     def peek_3000: (u32) -> u32
     def peek_2xxx: (u32) -> u32
@@ -368,7 +370,6 @@ module Optcarrot
     %a{kikyo:local shift u32}
     def preload_tiles: () -> void
     %a{kikyo:replace}
-    %a{kikyo:local i u32}
     def load_tiles: () -> void
 
     %a{kikyo:local addr u32}
