@@ -126,7 +126,7 @@ module Naraku
       # a type, a warning of each child of a union, and a frame of each union
       # and complement.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs) -> Bounds
       def bounds(nodes, exprs)
         units = 1 #: usize
@@ -188,7 +188,7 @@ module Naraku
         Bounds.new(kinds, units, strs, bytes, sets, ranges, peeks, warnings, frames, class_frames)
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts) -> Walked?
       def walk(nodes, exprs, parts)
         frames = parts.frames
@@ -247,14 +247,14 @@ module Naraku
       # The match ends the program, and the exits that wait for what follows
       # them may be at the end of the match.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, Facts facts) -> Walked
       def finish(parts, counts, facts)
         follow(parts, 0, counts.peeks, Facts.new(FirstBytes::ANYTHING, true))
         Walked.new(emit(parts, counts, :match, 0, 0, 0), facts)
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, Lowering::opcode op, u32 a, u32 b, u32 c) -> Counts
       def emit(parts, counts, op, a, b, c)
         Lowering.put_insn(parts.insns, counts.units, op, a, b, c)
@@ -264,14 +264,14 @@ module Naraku
 
       # The target of the instruction at the unit `at` is the next unit.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, usize at) -> void
       def fix_here(parts, counts, at)
         split = Lowering.code_at(parts.insns, at) == Runtime.insn_code(:split_peek)
         Lowering.put_operand(parts.insns, at, split ? 1 : 0, counts.units)
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, usize d, usize i, Facts facts, u32 a, u32 b, u32 c) -> void
       def enter(parts, counts, d, i, facts, a, b, c)
         parts.frames[d].node = i
@@ -284,7 +284,7 @@ module Naraku
         parts.frames[d].child_peeks = counts.peeks
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, usize d, usize i, Runtime::flat_node_t node) -> Counts
       def open_node(parts, counts, d, i, node)
         case node[:type]
@@ -301,7 +301,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, usize d, usize i, Runtime::flat_node_t node) -> Counts?
       def open_quantifier(parts, counts, d, i, node)
         min = node[:lower_bound]
@@ -350,7 +350,7 @@ module Naraku
         after
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Parts parts, Counts counts, usize d, usize i) -> Counts
       def before_child(nodes, parts, counts, d, i)
         parts.frames[d].child_peeks = counts.peeks
@@ -361,7 +361,7 @@ module Naraku
         emit(parts, counts, :push, 0, 0, 0)
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Parts parts, Counts counts, usize d, usize i, Facts facts) -> Counts
       def child_done(nodes, parts, counts, d, i, facts)
         node = nodes[parts.frames[d].node]
@@ -396,7 +396,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Parts parts, Counts counts, usize d) -> Walked?
       def close(nodes, parts, counts, d)
         node = nodes[parts.frames[d].node]
@@ -418,7 +418,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, usize d, Runtime::flat_node_t node, Facts body) -> Walked?
       def close_quantifier(parts, counts, d, node, body)
         min = node[:lower_bound]
@@ -453,7 +453,7 @@ module Naraku
         Walked.new(after, body)
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def leaf_of(nodes, exprs, parts, counts, i)
         node = nodes[i]
@@ -489,7 +489,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (C::assertion_type_t type) -> Lowering::opcode?
       def assertion_op(type)
         case type
@@ -503,21 +503,21 @@ module Naraku
 
       # The first bytes of a character of the byte `byte` first.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u8 byte) -> FirstBytes::byte_set
       def byte_bits(byte) = byte < 0x80 ? 1 << byte : HIGH
 
       # An invalid byte is read as the code 0, so a set of it may begin at any
       # byte from 0x80.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (FirstBytes::byte_set set) -> FirstBytes::byte_set
       def first_bytes_of_set(set) = set.anybits?(1) ? set | HIGH : set
 
       # Whether the quantifier `i` is a greedy `*` or `+` of a node that reads
       # a character, also in groups of only it, as a `LOOP_SET`.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, usize i) -> bool
       def loop_of_set?(nodes, i)
         node = nodes[i]
@@ -538,7 +538,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, usize i) -> usize
       def lone_child(nodes, i)
         c = i
@@ -551,7 +551,7 @@ module Naraku
 
       # The exit of the loop waits for what follows it.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def char_loop(nodes, exprs, parts, counts, i)
         c = lone_child(nodes, i + 1)
@@ -581,7 +581,7 @@ module Naraku
       # facts; a set of other codes is out of the onepass compile. The
       # warnings of the unions are in the order of the expressions.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts, Counts counts, usize i) -> Walked?
       def char_set(nodes, exprs, parts, counts, i)
         node = nodes[i]
@@ -633,7 +633,7 @@ module Naraku
         nil
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_class_expr_t] exprs, Parts parts, usize warnings, usize d, usize child, FirstBytes::byte_set set) -> usize
       def class_child_done(exprs, parts, warnings, d, child, set)
         frame = parts.class_frames[d]
@@ -650,7 +650,7 @@ module Naraku
 
       # The warnings from `first` to `last`, by their expressions.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Warning] warnings, usize first, usize last) -> void
       def sort_warnings(warnings, first, last)
         k = first + 1
@@ -675,7 +675,7 @@ module Naraku
       # A range out of order is an error of `Pipeline.check`, which may give
       # another error first.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::flat_class_expr_t] exprs, usize e) -> FirstBytes::byte_set?
       def class_item(exprs, e)
         expr = exprs[e]
@@ -695,7 +695,7 @@ module Naraku
 
       # `\d \s \w \h` of ASCII.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Runtime::flat_class_expr_t expr) -> FirstBytes::byte_set?
       def named_set(expr)
         return nil unless expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
@@ -714,7 +714,7 @@ module Naraku
 
       # Of codes below 0x80.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u32 first, u32 last) -> FirstBytes::byte_set
       def code_range(first, last)
         below = 128 - first #: usize
@@ -725,7 +725,7 @@ module Naraku
       # What `facts` are of follows the waiting exits of the peeks from `first`
       # to `last`, which it ends unless it may be empty.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, usize first, usize last, Facts facts) -> void
       def follow(parts, first, last, facts)
         k = first
@@ -741,7 +741,7 @@ module Naraku
       # A peek of the first bytes `way`, which waits for the nodes after it,
       # and the string of its table.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, FirstBytes::byte_set way) -> Counts
       def add_peek(parts, counts, way)
         parts.peeks[counts.peeks].way_bytes = way
@@ -756,7 +756,7 @@ module Naraku
       # The set of the codes `set`, which is not empty, as its ranges in the
       # order of the codes, written from the last by the highest bits.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Parts parts, Counts counts, FirstBytes::byte_set set) -> Counts
       def put_set(parts, counts, set)
         low = set & ASCII
@@ -787,7 +787,7 @@ module Naraku
 
       # The memo places of a fast compile: the heads of the loops.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::insn_t] insns, usize len) -> usize
       def places(insns, len)
         count = 0 #: usize

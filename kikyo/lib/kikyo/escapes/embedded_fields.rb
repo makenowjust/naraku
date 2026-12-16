@@ -8,8 +8,8 @@ module Kikyo
     # The instance variables of containers that the struct of the instance has
     # in it, not behind a pointer; reading one gives its address in the
     # instance. Such a container is set once, by `initialize` out of a loop, to
-    # one that nothing else has, and no other object and no result of a stage
-    # has it, so that its address is the object of Ruby.
+    # one that nothing else has, and no other object or result copied
+    # across an arena boundary references it, so that its address is the object of Ruby.
     class EmbeddedFields
       CONTAINERS = [Types::Array, Types::Str, Types::Map, Types::Set].freeze
 
@@ -78,8 +78,8 @@ module Kikyo
         end
       end
 
-      # The keys of the parts that an object has with another, or that a stage
-      # gives out.
+      # The keys of the parts that an object has with another, or that cross
+      # an arena boundary.
       def shared_keys
         keys = Set.new
         @analyses.each_value do |analysis|
@@ -89,7 +89,7 @@ module Kikyo
 
             list.each { keys << it[1] }
           end
-          next unless analysis.function.decl.stage
+          next unless analysis.function.decl.arena_boundary
 
           analysis.result_nodes.each { |node| owners[node.find].each { keys << it[1] } }
         end

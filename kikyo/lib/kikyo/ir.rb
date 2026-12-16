@@ -244,7 +244,7 @@ module Kikyo
     SetMerge = Data.define(:set, :array, :node)
     SortInPlace = Data.define(:array, :block, :node)
     Perform = Data.define(:call, :node)
-    Stage = Data.define(:target, :call, :node)
+    ArenaBoundary = Data.define(:target, :call, :node)
     If = Data.define(:cond, :then_body, :else_body, :node)
     Case = Data.define(:subject, :arms, :else_body, :node)
     While = Data.define(:cond, :body, :node)

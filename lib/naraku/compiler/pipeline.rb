@@ -2,10 +2,8 @@
 
 module Naraku
   class Compiler
-    # The stages of the compiler, translated to C so that the order of the
-    # stages and of the passes is written once. In C, each stage of Kikyo
-    # (`@kikyo stage`) runs in an arena of its own, freed after its result is
-    # copied out.
+    # In C, the arena boundary at `build` keeps the resulting IR and
+    # releases the temporary objects and the input node arrays.
     module Pipeline # :nodoc:
       Settings = Struct.new(
         :optimize, #: bool
@@ -34,7 +32,7 @@ module Naraku
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        # Kikyo calls a stage only as a statement, which frees its arenas but the result.
+        # An arena boundary requires a separate assignment for the copied result.
         ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize) # rubocop:disable Style/RedundantAssignment
         ir
       end
@@ -60,7 +58,7 @@ module Naraku
         checks.warnings
       end
 
-      # @kikyo stage
+      # @kikyo arena_boundary
       # @kikyo cext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR

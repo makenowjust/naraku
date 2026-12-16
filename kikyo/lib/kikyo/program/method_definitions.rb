@@ -20,12 +20,10 @@ module Kikyo
           else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
           end
         method_type = method_type(file, node, annotations)
-        stage = directives.key?('stage')
-        noarena = directives.key?('noarena')
         private = state.private
         raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
-        c_name = c_function_name(file, node, directives, method_type, kind, stage, noarena)
+        c_name = c_function_name(file, node, directives, method_type, kind)
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
         if directives.key?('cext') && (private || (kind == :instance && name == :initialize) || c_name)
@@ -44,19 +42,21 @@ module Kikyo
           ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
             decl.cext = directives.key?('cext')
-            decl.stage = stage
-            decl.noarena = noarena
+            decl.arena_boundary = directives.key?('arena_boundary')
+            decl.no_arena = directives.key?('no_arena')
           end
         end
       end
 
-      def c_function_name(file, node, directives, method_type, kind, stage, noarena)
+      def c_function_name(file, node, directives, method_type, kind)
         name = directives['c'] or return nil
 
         raise Error.at(file.path, node, "the C of #{node.name} is one function: @kikyo c: NAME") unless name.match?(/\A[a-z]\w*(?:\{\w+\}\w*)*\z/)
         raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is a method of self or a module_function") if kind == :instance
-        raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is not a stage") if stage
-        raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} is not @kikyo noarena") if noarena
+
+        %w[arena_boundary no_arena].each do |flag|
+          raise Error.at(file.path, node, "#{node.name} of @kikyo c: #{name} cannot use @kikyo #{flag}") if directives.key?(flag)
+        end
 
         variables = method_type.type_params.map(&:name)
         unknown = name.scan(/\{(\w+)\}/).flatten.map(&:to_sym) - variables

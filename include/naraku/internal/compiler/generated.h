@@ -13502,8 +13502,8 @@ static inline void ink_memo_locations_dep_array_clear(ink_compiler_t* compiler, 
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_op_array_copy_into(
   ink_compiler_t* compiler,
@@ -13521,7 +13521,7 @@ static inline void ink_ir_op_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_op_array_t*
 ink_ir_op_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_op_array_t* value) {
@@ -13536,8 +13536,8 @@ ink_ir_op_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_usize_array_copy_into(
   ink_compiler_t* compiler,
@@ -13555,7 +13555,7 @@ static inline void ink_usize_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_usize_array_t*
 ink_usize_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usize_array_t* value) {
@@ -13570,7 +13570,7 @@ ink_usize_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usi
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into `arena`.
+ * Copies the objects referenced by `value` into `arena`.
  */
 static inline ink_ir_split_t ink_ir_split_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_split_t value) {
   value.blocks = ink_usize_array_copy(compiler, arena, value.blocks);
@@ -13578,7 +13578,7 @@ static inline ink_ir_split_t ink_ir_split_copy(ink_compiler_t* compiler, ink_are
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into `arena`.
+ * Copies the objects referenced by `value` into `arena`.
  */
 static inline ink_ir_term_t ink_ir_term_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_term_t value) {
   switch (value.tag) {
@@ -13592,7 +13592,7 @@ static inline ink_ir_term_t ink_ir_term_copy(ink_compiler_t* compiler, ink_arena
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into `arena`.
+ * Copies the objects referenced by `value` into `arena`.
  */
 static inline ink_ir_block_t ink_ir_block_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_block_t value) {
   value.ops = ink_ir_op_array_copy(compiler, arena, value.ops);
@@ -13601,8 +13601,8 @@ static inline ink_ir_block_t ink_ir_block_copy(ink_compiler_t* compiler, ink_are
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_block_array_copy_into(
   ink_compiler_t* compiler,
@@ -13623,7 +13623,7 @@ static inline void ink_ir_block_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_block_array_t*
 ink_ir_block_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_block_array_t* value) {
@@ -13638,8 +13638,8 @@ ink_ir_block_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_region_array_copy_into(
   ink_compiler_t* compiler,
@@ -13657,7 +13657,7 @@ static inline void ink_ir_region_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_region_array_t*
 ink_ir_region_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_region_array_t* value) {
@@ -13672,8 +13672,8 @@ ink_ir_region_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u8_array_copy_into(
   ink_compiler_t* compiler,
@@ -13691,7 +13691,7 @@ static inline void ink_u8_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_u8_array_t*
 ink_u8_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_t* value) {
@@ -13705,8 +13705,8 @@ ink_u8_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_arr
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u8_array_array_copy_into(
   ink_compiler_t* compiler,
@@ -13727,7 +13727,7 @@ static inline void ink_u8_array_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_u8_array_array_t*
 ink_u8_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_array_t* value) {
@@ -13742,8 +13742,8 @@ ink_u8_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u32_array_copy_into(
   ink_compiler_t* compiler,
@@ -13761,7 +13761,7 @@ static inline void ink_u32_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_u32_array_t*
 ink_u32_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_t* value) {
@@ -13775,8 +13775,8 @@ ink_u32_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_a
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u32_array_array_copy_into(
   ink_compiler_t* compiler,
@@ -13798,7 +13798,7 @@ static inline void ink_u32_array_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_u32_array_array_t*
 ink_u32_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_array_t* value) {
@@ -13813,8 +13813,8 @@ ink_u32_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_fold_array_copy_into(
   ink_compiler_t* compiler,
@@ -13832,7 +13832,7 @@ static inline void ink_ir_fold_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_fold_array_t*
 ink_ir_fold_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_fold_array_t* value) {
@@ -13847,8 +13847,8 @@ ink_ir_fold_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_i
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_range_array_copy_into(
   ink_compiler_t* compiler,
@@ -13866,7 +13866,7 @@ static inline void ink_range_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_range_array_t*
 ink_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* value) {
@@ -13881,8 +13881,8 @@ ink_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ran
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_range_array_array_copy_into(
   ink_compiler_t* compiler,
@@ -13904,7 +13904,7 @@ static inline void ink_range_array_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_range_array_array_t*
 ink_range_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_array_t* value) {
@@ -13919,8 +13919,8 @@ ink_range_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const i
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_repetition_array_copy_into(
   ink_compiler_t* compiler,
@@ -13939,7 +13939,7 @@ static inline void ink_ir_repetition_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_repetition_array_t*
 ink_ir_repetition_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_repetition_array_t* value) {
@@ -13954,8 +13954,8 @@ ink_ir_repetition_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_bool_array_copy_into(
   ink_compiler_t* compiler,
@@ -13973,7 +13973,7 @@ static inline void ink_bool_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_bool_array_t*
 ink_bool_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_bool_array_t* value) {
@@ -13988,8 +13988,8 @@ ink_bool_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_bool
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_look_array_copy_into(
   ink_compiler_t* compiler,
@@ -14007,7 +14007,7 @@ static inline void ink_ir_look_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_look_array_t*
 ink_ir_look_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_look_array_t* value) {
@@ -14022,8 +14022,8 @@ ink_ir_look_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_i
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_shortest_match_contents_array_copy_into(
   ink_compiler_t* compiler,
@@ -14042,7 +14042,7 @@ static inline void ink_ir_shortest_match_contents_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_shortest_match_contents_array_t* ink_ir_shortest_match_contents_array_copy(
   ink_compiler_t* compiler,
@@ -14060,8 +14060,8 @@ static inline ink_ir_shortest_match_contents_array_t* ink_ir_shortest_match_cont
 }
 
 /**
- * Copies the items of the array `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the items of the array `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_builtin_set_array_copy_into(
   ink_compiler_t* compiler,
@@ -14080,7 +14080,7 @@ static inline void ink_ir_builtin_set_array_copy_into(
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once.
+ * Copies the array `value` into `arena`, once.
  */
 static inline ink_ir_builtin_set_array_t*
 ink_ir_builtin_set_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_builtin_set_array_t* value) {
@@ -14095,8 +14095,8 @@ ink_ir_builtin_set_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, cons
 }
 
 /**
- * Copies the entries of the Hash `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the entries of the Hash `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u8_array_to_usize_map_copy_into(
   ink_compiler_t* compiler,
@@ -14121,7 +14121,7 @@ static inline void ink_u8_array_to_usize_map_copy_into(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once.
+ * Copies the Hash `value` into `arena`, once.
  */
 static inline ink_u8_array_to_usize_map_t*
 ink_u8_array_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_to_usize_map_t* value) {
@@ -14136,8 +14136,8 @@ ink_u8_array_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, con
 }
 
 /**
- * Copies the entries of the Hash `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the entries of the Hash `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_u32_array_to_usize_map_copy_into(
   ink_compiler_t* compiler,
@@ -14162,7 +14162,7 @@ static inline void ink_u32_array_to_usize_map_copy_into(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once.
+ * Copies the Hash `value` into `arena`, once.
  */
 static inline ink_u32_array_to_usize_map_t* ink_u32_array_to_usize_map_copy(
   ink_compiler_t* compiler,
@@ -14180,8 +14180,8 @@ static inline ink_u32_array_to_usize_map_t* ink_u32_array_to_usize_map_copy(
 }
 
 /**
- * Copies the entries of the Hash `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the entries of the Hash `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_ir_fold_to_usize_map_copy_into(
   ink_compiler_t* compiler,
@@ -14203,7 +14203,7 @@ static inline void ink_ir_fold_to_usize_map_copy_into(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once.
+ * Copies the Hash `value` into `arena`, once.
  */
 static inline ink_ir_fold_to_usize_map_t*
 ink_ir_fold_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_fold_to_usize_map_t* value) {
@@ -14218,8 +14218,8 @@ ink_ir_fold_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, cons
 }
 
 /**
- * Copies the entries of the Hash `value` of the result of a stage into `copy` in
- * `arena`, with the objects that they point to.
+ * Copies the entries of the Hash `value` into `copy` in `arena`, with the objects
+ * that they point to.
  */
 static inline void ink_range_array_to_usize_map_copy_into(
   ink_compiler_t* compiler,
@@ -14244,7 +14244,7 @@ static inline void ink_range_array_to_usize_map_copy_into(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once.
+ * Copies the Hash `value` into `arena`, once.
  */
 static inline ink_range_array_to_usize_map_t* ink_range_array_to_usize_map_copy(
   ink_compiler_t* compiler,
@@ -14262,8 +14262,8 @@ static inline ink_range_array_to_usize_map_t* ink_range_array_to_usize_map_copy(
 }
 
 /**
- * Copies the instance `value` of the result of a stage into `arena`, once, with
- * the objects that its instance variables point to.
+ * Copies the instance `value` into `arena`, once, with the objects that its
+ * instance variables point to.
  */
 static inline ink_ir_t* ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_t* value) {
   bool fresh;

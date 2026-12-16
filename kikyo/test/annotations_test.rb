@@ -130,9 +130,11 @@ class AnnotationsTest < Minitest::Test
       "#: (Dumper d) -> void\ndef f(d) = nil\n" => [2, 'Dumper is Ruby only (@kikyo skip)'],
       "#: (u32 n) -> String\ndef f(n) = Holder.new(n).dump\n" => [2, 'Naraku::Compiler::Holder#dump is Ruby only (@kikyo skip)'],
       "# @kikyo cext\n# @kikyo c: ink_x\n#: () -> u32\ndef self.g = 0\n" => [4, '@kikyo cext requires'],
-      "# @kikyo skip\n# @kikyo noarena\ndef g = 0\n" => [2, '@kikyo skip must appear alone'],
+      "# @kikyo skip\n# @kikyo no_arena\ndef g = 0\n" => [2, '@kikyo skip must appear alone'],
       "# @kikyo\ndef g = 0\n" => [1, 'missing @kikyo directive'],
-      "# @kikyo stage\nVALUE = 1 #: u32\n" => [1, 'invalid @kikyo directive: stage'],
+      "# @kikyo c: ink_x\n# @kikyo arena_boundary\n#: () -> u32\ndef g = 0\n" =>
+        [4, 'g of @kikyo c: ink_x cannot use @kikyo arena_boundary'],
+      "# @kikyo arena_boundary\nVALUE = 1 #: u32\n" => [1, 'invalid @kikyo directive: arena_boundary'],
       "# @kikyo skip\ndef g = 0\n\n#: () -> u32\ndef f = g\n" => [5, 'g is Ruby only (@kikyo skip)'],
       "#: () -> void\ndef f\n  Intrinsics.tree_of(nil)\nend\n" =>
         [3, 'Naraku::Compiler::Intrinsics.tree_of is ink_tree_of in C, which the translated methods do not call: its type is out of the ' \
@@ -152,7 +154,7 @@ class AnnotationsTest < Minitest::Test
       "# @kikyo c: ink_x\n# @kikyo c: ink_y\n#: () -> u32\ndef g = 0\n" => [2, 'duplicate @kikyo c'],
       "#: [T] (Array[T] a) -> usize\ndef g(a) = a.size\n" => [2, 'g has type variables, which only a method of @kikyo c: NAME has'],
       "#: %a(inline) () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{inline}'],
-      "#: %a{stage} () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{stage}'],
+      "#: %a{arena_boundary} () -> u32\ndef g = 0\n" => [2, 'an annotation out of the subset of a method: %a{arena_boundary}'],
       "# @rbs!\n#   %a{bits: 3}\n#   type small = Integer\n" => [3, 'an annotation out of the subset of a type: %a{bits: 3}'],
       "# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n" =>
         [3, 'an annotation out of the subset of a type: %a{fields: low high}'],

@@ -121,6 +121,9 @@ project = Kikyo::Project.new(prefix: 'demo', runtime: runtime, include_dirs: ['i
 ```
 
 The runtime supplies `lib_pool_t`, `lib_arena_t` and operations such as `lib_pool_alloc`.
+When translated code crosses an arena boundary, the caller invokes
+`lib_pool_begin_arena_boundary` before the call, `lib_pool_prepare_arena_boundary_copy`
+before copying the result and `lib_pool_end_arena_boundary` after the copy.
 See the template for signatures, with `@c@` standing for `lib_pool` and `@a@` for `lib_arena`.
 `translation.verify!` uses Clang to check the declarations used by the generated C.
 It does not link or run the program.
@@ -372,9 +375,9 @@ def array_with_capacity(capacity) = []
 | --- | --- |
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
-| `@kikyo noarena` | Check that the method needs no arena. |
+| `@kikyo no_arena` | Check that the method needs no arena. |
 | `@kikyo cext` | Generate a CRuby wrapper for a public translated method other than `initialize`. |
-| `@kikyo stage` | Run the method as a compilation stage. |
+| `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
 Inside an `@rbs!` block, put the directive in an RBS comment immediately above
@@ -425,21 +428,25 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
 - `a.clear` is allowed only on a collection that nothing else may still hold.
-- A method annotated `@kikyo stage` is a stage of the compilation.
-  It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
-- A method annotated `@kikyo noarena` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `@kikyo noarena`.
-- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `@kikyo noarena`, in a local that is set only to a new Struct and is read only by its fields or returned.
+- A call to a method marked `@kikyo arena_boundary` runs in separate arenas.
+  Kikyo copies the result across the boundary, preserving shared references.
+  After the call, the caller may use the copied result but cannot read objects
+  from its previous arenas, including arguments passed to the callee.
+  Use a separate assignment to a local, or a standalone call for a void result.
+  The caller must be a module or singleton method called only from C.
+- A method annotated `@kikyo no_arena` makes no Array, String, Hash, Set or instance of a class, grows or clears none, crosses no arena boundary, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `@kikyo no_arena`.
+- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `@kikyo no_arena`, in a local that is set only to a new Struct and is read only by its fields or returned.
 
 ## Generated C for Naraku
 
 A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
-A method that does none of these takes neither, and a method of `@kikyo noarena` takes only the compiler if it may raise.
+A method that does none of these takes neither, and a method of `@kikyo no_arena` takes only the compiler if it may raise.
 An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
 A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
 
 Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
 
-An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and no stage gives it out; reading the variable gives its address.
+An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and it never escapes across an arena boundary; reading the variable gives its address.
 A method takes a Struct or a Data that it does not assign as a `const` pointer.
 A push of a Struct or a Data made of reads and arithmetic makes room in the array first and writes the item in its slot.
 `map`, `Array.new(n) { ... }` and `flatten` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.

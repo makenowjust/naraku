@@ -2,7 +2,7 @@
 
 module Kikyo
   class Checker
-    # The locals of a method of `@kikyo noarena` whose fields are written.
+    # The locals of a method of `@kikyo no_arena` whose fields are written.
     module WrittenStructs
       private
 

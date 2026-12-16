@@ -52,7 +52,7 @@ module Kikyo
         when IR::RaiseException then throw_statement(text(ir.exception.c_code))
         when IR::RescueCall then rescue_call_statement(ir)
         when IR::CResults then c_results_statement(ir)
-        when IR::Stage then stage_statement(ir)
+        when IR::ArenaBoundary then arena_boundary_statement(ir)
         when IR::RescueClasses then rescue_classes_statement(ir)
         else raise "unknown statement #{ir.class}"
         end

@@ -29,7 +29,7 @@ module Kikyo
       end
 
       # The classes stay apart even where `callee` reaches one from two ports.
-      def stage_writes(ir, callee, values)
+      def arena_boundary_writes(ir, callee, values)
         summary = @analyses.fetch(callee).summary
         seen = {}
         visit = lambda do |index, nodes|

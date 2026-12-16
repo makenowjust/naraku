@@ -9,7 +9,7 @@ module Kikyo
       module_function
 
       # A `clear` makes a method fallible, as it takes the compiler as an allocation does. A method of
-      # `@kikyo noarena` that only raises or calls such methods takes the compiler without an arena (`throws`).
+      # `@kikyo no_arena` that only raises or calls such methods takes the compiler without an arena (`throws`).
       def mark(functions)
         calls = {}
         rescued = {}.compare_by_identity
@@ -23,10 +23,10 @@ module Kikyo
             case ir
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
                  IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice,
-                 IR::Stage, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
+                 IR::ArenaBoundary, IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
               method.fallible = true
-            # A view that a method of `@kikyo noarena` keeps is an error where it is written.
-            when IR::CArrayField then method.fallible = true unless method.noarena && ir.view?
+            # A view that a method of `@kikyo no_arena` keeps is an error where it is written.
+            when IR::CArrayField then method.fallible = true unless method.no_arena && ir.view?
             when IR::RescueCall then rescued_c_calls[ir.call] = true
             when IR::CCall
               if ir.function.outputs.any?(&:allocates?) then method.fallible = true
@@ -60,8 +60,8 @@ module Kikyo
       end
 
       # The errors before a `rescue` release the scratch arenas of the methods
-      # that they leave. A stage is not among them, as no translated method calls
-      # a method that runs a stage.
+      # that they leave. Calls that cross an arena boundary are restricted
+      # to functions invoked directly from C.
       def mark_rescued(calls, bodies)
         queue = bodies.dup
         until queue.empty?
@@ -74,25 +74,25 @@ module Kikyo
       end
 
       def raises(method)
-        if method.noarena
+        if method.no_arena
           method.throws = true
         else
           method.fallible = true
         end
       end
 
-      # A method that is not of `@kikyo noarena` takes an arena to call one that throws.
+      # A method that is not of `@kikyo no_arena` takes an arena to call one that throws.
       def propagate_arenas(calls)
         loop do
           changed = false
           calls.each do |method, list|
             list.each do |call|
               callee = call.callee
-              if !method.fallible && (callee.fallible || (!method.noarena && callee.throws))
+              if !method.fallible && (callee.fallible || (!method.no_arena && callee.throws))
                 method.fallible = true
                 changed = true
               end
-              next unless method.noarena && !method.throws && callee.throws
+              next unless method.no_arena && !method.throws && callee.throws
 
               method.throws = true
               changed = true

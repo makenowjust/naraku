@@ -4,13 +4,13 @@ require_relative 'c_code'
 require_relative 'types'
 
 module Kikyo
-  # Writes the functions that copy the results of the stages into the arena of
-  # their caller. An object is copied once, so that the copy shares what Ruby
+  # Writes the functions that copy results across arena boundaries.
+  # An object is copied once, so that the copy shares what Ruby
   # shares.
   class CCopies
     include CCode
 
-    # A type of the result of a stage that has itself in it: its copy would not end.
+    # A recursive result type would make copying across the boundary recurse forever.
     class Recursive < StandardError
       attr_reader :type
 
@@ -20,7 +20,7 @@ module Kikyo
       end
     end
 
-    VALUE_DOC = 'Copies the objects that `value` of the result of a stage points to into `arena`.'
+    VALUE_DOC = 'Copies the objects referenced by `value` into `arena`.'
     private_constant :VALUE_DOC
 
     # Each type is after those that its function calls.
@@ -66,7 +66,7 @@ module Kikyo
 
     def initialize(project, functions, embedded)
       @project = project
-      @types = self.class.order(functions.map(&:decl).select(&:stage).map(&:return_type))
+      @types = self.class.order(functions.map(&:decl).select(&:arena_boundary).map(&:return_type))
       @embedded = embedded
     end
 
@@ -113,7 +113,7 @@ module Kikyo
     end
 
     def copy_object_into(out, type, what)
-      head(out, type, "Copies the #{what} `value` of the result of a stage into `arena`, once.")
+      head(out, type, "Copies the #{what} `value` into `arena`, once.")
       out.indented do
         object_copy(out, type, 'copy')
         call_line(out, '', into_function(type), %W[#{ctx} arena copy value])
@@ -124,7 +124,7 @@ module Kikyo
 
     def array_copy(out, type)
       elem = c_value(type.elem)
-      into_head(out, type, 'Copies the items of the array `value` of the result of a stage into `copy` in `arena`, ' \
+      into_head(out, type, 'Copies the items of the array `value` into `copy` in `arena`, ' \
                            'with the objects that they point to.')
       out.indented do
         out.line("*copy = (#{c_type(type)}){NULL, 0, 0};")
@@ -149,7 +149,7 @@ module Kikyo
     def table_copy(out, type)
       map = type.is_a?(Types::Map)
       name = 'copy'
-      into_head(out, type, "Copies the entries of the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into " \
+      into_head(out, type, "Copies the entries of the #{map ? 'Hash' : 'Set'} `value` into " \
                            '`copy` in `arena`, with the objects that they point to.')
       out.indented do
         out.line("*#{name} = (#{c_type(type)}){NULL, 0, 0, {NULL, 0}};")
@@ -183,7 +183,7 @@ module Kikyo
     end
 
     def instance_copy(out, type)
-      head(out, type, 'Copies the instance `value` of the result of a stage into `arena`, once, with the objects ' \
+      head(out, type, 'Copies the instance `value` into `arena`, once, with the objects ' \
                       'that its instance variables point to.')
       out.indented do
         object_copy(out, type, 'instance')

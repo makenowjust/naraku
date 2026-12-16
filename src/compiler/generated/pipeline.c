@@ -13,13 +13,13 @@ ink_ir_t* ink_pipeline_compile(
   uint32_t num_captures,
   const ink_pipeline_settings_t* settings
 ) {
-  // Kikyo calls a stage only as a statement, which frees its arenas but the result.
-  ink_compiler_begin_stage(compiler);
+  // An arena boundary requires a separate assignment for the copied result.
+  ink_compiler_begin_arena_boundary(compiler);
   ink_ir_t* ir =
     ink_pipeline_build(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings->optimize);
-  ink_compiler_copy_stage(compiler);
+  ink_compiler_prepare_arena_boundary_copy(compiler);
   ir = ink_ir_copy(compiler, arena, ir);
-  ink_compiler_end_stage(compiler);
+  ink_compiler_end_arena_boundary(compiler);
   return ir;
 }
 

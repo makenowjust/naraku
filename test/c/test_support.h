@@ -105,7 +105,7 @@ void engine_stateless_register(test_add_fn_t add);
 void engine_program_size_register(test_add_fn_t add);
 void compiler_sets_register(test_add_fn_t add);
 void compiler_maps_register(test_add_fn_t add);
-void compiler_stages_register(test_add_fn_t add);
+void compiler_arena_boundaries_register(test_add_fn_t add);
 void arena_marks_register(test_add_fn_t add);
 void arena_spare_register(test_add_fn_t add);
 void arena_free_lists_register(test_add_fn_t add);

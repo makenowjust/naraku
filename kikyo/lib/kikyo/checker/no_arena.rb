@@ -2,24 +2,24 @@
 
 module Kikyo
   class Checker
-    # A method of `@kikyo noarena` takes no arena in C: nothing in it allocates,
+    # A method of `@kikyo no_arena` takes no arena in C: nothing in it allocates,
     # clears or calls a method or a function that does. It takes the compiler if
     # it may raise.
     module NoArena
       private
 
-      def noarena_methods(functions)
+      def no_arena_methods(functions)
         functions.each do |function|
           method = function.decl
-          next unless method.noarena && method.fallible
+          next unless method.no_arena && method.fallible
 
           name = (method.body_of || method).name
           IR.walk(function.body) do |ir|
             what = takes_arena(ir) or next
 
-            raise Error.at(method.file.path, ir.node, "#{name} is @kikyo noarena, but `#{source(ir)}` #{what}")
+            raise Error.at(method.file.path, ir.node, "#{name} is @kikyo no_arena, but `#{source(ir)}` #{what}")
           end
-          raise Error.at(method.file.path, method.node, "#{name} is @kikyo noarena, but takes an arena")
+          raise Error.at(method.file.path, method.node, "#{name} is @kikyo no_arena, but takes an arena")
         end
       end
 
@@ -39,7 +39,7 @@ module Kikyo
         when IR::NewInstance then "makes an instance of #{ir.type.klass.name} in an arena"
         when IR::CArrayField then 'reads an array of the C API into an arena' unless ir.view?
         when IR::Clear then 'puts the items of a collection back into its arena'
-        when IR::Stage then 'runs a stage in arenas of its own'
+        when IR::ArenaBoundary then 'crosses an arena boundary'
         when IR::CCall then "puts the results of #{ir.function.name} in an arena" if ir.function.outputs.any?(&:allocates?)
         when IR::Call then "calls #{ir.callee.name}, which takes an arena" if ir.callee.fallible
         end

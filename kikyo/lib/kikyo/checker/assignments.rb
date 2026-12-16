@@ -63,13 +63,13 @@ module Kikyo
       end
 
       # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local,
-      # but in a local of a Struct of its own in a method of `@kikyo noarena` (`written_structs`).
+      # but in a local of a Struct of its own in a method of `@kikyo no_arena` (`written_structs`).
       def place(base, node)
         case base
         when IR::Element, IR::FieldRef then base
         when IR::Member then place(base.base, node) && base
         when IR::LocalRef
-          unless @method.noarena && base.type.is_a?(Types::Record)
+          unless @method.no_arena && base.type.is_a?(Types::Record)
             raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
           end
 

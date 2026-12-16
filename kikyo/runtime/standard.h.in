@@ -176,23 +176,23 @@ static inline bool @c@_slots_reserve(@c@_t* ctx, @a@_t* arena, @c@_slots_t* slot
   return true;
 }
 
-// Stage entry and copying both keep the addresses of the two active arenas stable.
-static inline void @c@_begin_stage(@c@_t* ctx) {
+// Entering an arena boundary and copying the result both keep the addresses of the two active arenas stable.
+static inline void @c@_begin_arena_boundary(@c@_t* ctx) {
   for (size_t i = 0; i < 2; i++) {
     ctx->saved[i] = ctx->arenas[i];
     ctx->arenas[i].head = NULL;
   }
 }
 
-static inline void @c@_copy_stage(@c@_t* ctx) {
+static inline void @c@_prepare_arena_boundary_copy(@c@_t* ctx) {
   for (size_t i = 0; i < 2; i++) {
-    @a@_t stage = ctx->arenas[i];
+    @a@_t callee = ctx->arenas[i];
     ctx->arenas[i] = ctx->saved[i];
-    ctx->saved[i] = stage;
+    ctx->saved[i] = callee;
   }
 }
 
-static inline void @c@_end_stage(@c@_t* ctx) {
+static inline void @c@_end_arena_boundary(@c@_t* ctx) {
   ctx->copies = NULL;
   for (size_t i = 0; i < 2; i++) @a@_release(&ctx->saved[i], NULL);
 }

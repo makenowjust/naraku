@@ -101,7 +101,7 @@ module Kikyo
           stmt, path = @first[local]
           value, targets =
             case stmt
-            when IR::Assign, IR::Stage then [stmt.is_a?(IR::Assign) ? stmt.value : stmt.call, [stmt.target]]
+            when IR::Assign, IR::ArenaBoundary then [stmt.is_a?(IR::Assign) ? stmt.value : stmt.call, [stmt.target]]
             when IR::CResults then [stmt.call, stmt.targets]
             end
           direct = value && targets.any? { it.is_a?(IR::LocalTarget) && it.local.equal?(local) } && path == common &&

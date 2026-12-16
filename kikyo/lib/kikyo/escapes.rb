@@ -70,7 +70,7 @@ module Kikyo
       @made = {}.compare_by_identity
       @bound = {}.compare_by_identity
       @loops = []
-      @stages = false
+      @arena_boundaries = false
       decl = function.decl
       @self = decl.instance? ? Node.new : nil
       @ports = function.params.map { tracked?(it.type) ? Node.new : nil }
@@ -96,8 +96,8 @@ module Kikyo
 
     def scratch? = @scratch
 
-    # A stage replaces the arenas of the compiler, and so its `scratch`.
-    def stages? = @stages
+    # An arena boundary replaces the arenas of the compiler, and so its `scratch`.
+    def arena_boundaries? = @arena_boundaries
 
     def escapes?(local) = @bound.fetch(local, []).any? { it.find.escapes }
 

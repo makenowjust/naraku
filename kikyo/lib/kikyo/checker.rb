@@ -4,6 +4,7 @@ require_relative 'c_copies'
 require_relative 'ir'
 require_relative 'program'
 
+require_relative 'checker/arena_boundaries'
 require_relative 'checker/assignments'
 require_relative 'checker/branches'
 require_relative 'checker/c_api_checks'
@@ -18,7 +19,6 @@ require_relative 'checker/multiple_assignments'
 require_relative 'checker/narrowings'
 require_relative 'checker/no_arena'
 require_relative 'checker/operators'
-require_relative 'checker/stages'
 require_relative 'checker/statements'
 require_relative 'checker/written_structs'
 
@@ -26,6 +26,7 @@ module Kikyo
   # Checks the bodies of the methods against the subset and the types, and makes their `IR`.
   class Checker
     include CCode::TypeNames
+    include ArenaBoundaries
     include Assignments
     include Branches
     include CApiChecks
@@ -39,7 +40,6 @@ module Kikyo
     include Narrowings
     include NoArena
     include Operators
-    include Stages
     include Statements
     include WrittenStructs
 
@@ -51,14 +51,14 @@ module Kikyo
     def check_all
       functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
-      noarena_methods(functions)
+      no_arena_methods(functions)
       functions.each do |function|
         function.decl.pointer_params = function.params.map { pointer_param?(function, it) }
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
         c_errors_rescued(function)
       end
-      stages_called_from_c(functions)
+      check_arena_boundary_callers(functions)
       functions
     end
 
@@ -78,7 +78,7 @@ module Kikyo
       params = method.params.map { |name, type| declare(name, type) }
       @params = params
       body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
-      body = stage_statements(body, params)
+      body = arena_boundary_statements(body, params)
       written_structs(body)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end

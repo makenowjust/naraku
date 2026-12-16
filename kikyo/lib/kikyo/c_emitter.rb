@@ -95,7 +95,7 @@ module Kikyo
       @file = function.decl.file
       @names = function.locals.map(&:c_name) + %W[#{ctx} arena scratch scratch_mark scratch_frame self err returned rescued]
       @escapes_of = @escapes.fetch(@method)
-      @releases = @method.fallible && @escapes_of.scratch? && !@escapes_of.stages?
+      @releases = @method.fallible && @escapes_of.scratch? && !@escapes_of.arena_boundaries?
       @temps = []
       @loop_indices = []
       @gotos = 0

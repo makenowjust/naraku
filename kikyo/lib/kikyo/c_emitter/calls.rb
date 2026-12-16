@@ -46,7 +46,7 @@ module Kikyo
 
       def call_statement(call) = @out.statement('', call, ';')
 
-      # The compiler, for a method of `@kikyo noarena` that may raise.
+      # The compiler, for a method of `@kikyo no_arena` that may raise.
       def thrown_to(method) = method.throws ? [text(ctx)] : []
 
       # The view of the items of a field is a struct of the function unless it
@@ -54,9 +54,9 @@ module Kikyo
       def field_view(ir, items, length)
         type = Types.storage(ir.type)
         if @escapes_of.kept?(ir)
-          if @method.noarena
+          if @method.no_arena
             name = (@method.body_of || @method).name
-            raise Error.at(@file.path, ir.node, "#{name} is @kikyo noarena, but keeps the view `#{ir.node.slice}` in an arena")
+            raise Error.at(@file.path, ir.node, "#{name} is @kikyo no_arena, but keeps the view `#{ir.node.slice}` in an arena")
           end
 
           return Call.new(array_fn(type, :view), [text(ctx), arena_for(ir), text(items), text(length)])
@@ -86,24 +86,24 @@ module Kikyo
 
       def throw_statement(code) = call_statement(Call.new(runtime.function(:throw), [text(ctx), code]))
 
-      # An error of the stage leaves it running, and `context_free` frees its arenas.
-      def stage_statement(ir)
+      # On error, context_free also releases the arenas saved at the boundary.
+      def arena_boundary_statement(ir)
         call = ir.call
         local = ir.target&.local
         expr = call.callee.fallible ? fallible_call(call) : value(call)
-        @out.line("#{runtime.context}_begin_stage(#{ctx});")
+        @out.line("#{runtime.function(:begin_arena_boundary)}(#{ctx});")
         if local
           @out.statement(@declared[local] ? "#{local.c_name} = " : "#{c_value(local.type)} #{local.c_name} = ", expr, ';')
           @declared[local] = true
         else
           call_statement(expr)
         end
-        @out.line("#{runtime.context}_copy_stage(#{ctx});")
+        @out.line("#{runtime.function(:prepare_arena_boundary_copy)}(#{ctx});")
         if local && CCopies.copied(local.type)
           copy = Call.new(copy_function(local.type), [text(ctx), text('arena'), text(local.c_name)])
           @out.statement("#{local.c_name} = ", copy, ';')
         end
-        @out.line("#{runtime.context}_end_stage(#{ctx});")
+        @out.line("#{runtime.function(:end_arena_boundary)}(#{ctx});")
       end
 
       def rescued_struct(method) = "#{method.c_name}_rescued_t"

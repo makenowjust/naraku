@@ -36,7 +36,7 @@ module Kikyo
       # the classes of the caller there.
       def call(ir, callee, receivers, args)
         values = args.map { value(it) }
-        @stages ||= @analyses.fetch(callee).stages?
+        @arena_boundaries ||= @analyses.fetch(callee).arena_boundaries?
         summary = @analyses.fetch(callee).summary
         images = {}
         instantiate = lambda do |index, nodes|

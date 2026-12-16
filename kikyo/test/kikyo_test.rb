@@ -1841,7 +1841,7 @@ class KikyoTest < Minitest::Test
     end
   end
 
-  STAGES = <<~RUBY
+  ARENA_BOUNDARIES = <<~RUBY
     Leaf = Data.define(
       :strs #: Array[String]
     )
@@ -1877,8 +1877,8 @@ class KikyoTest < Minitest::Test
     end
   RUBY
 
-  def test_stages_in_arenas_of_their_own
-    header, c = translate(<<~RUBY, declarations: STAGES)
+  def test_arena_boundaries_in_arenas_of_their_own
+    header, c = translate(<<~RUBY, declarations: ARENA_BOUNDARIES)
       #: (Array[u32] codes, u32 n) -> u32
       def compile(codes, n)
         table = build(codes)
@@ -1886,26 +1886,26 @@ class KikyoTest < Minitest::Test
         made.count + n
       end
 
-      # @kikyo stage
+      # @kikyo arena_boundary
       #: (Array[u32] codes) -> Table
       def build(codes) = Table.new
 
-      # @kikyo stage
+      # @kikyo arena_boundary
       #: (Table table) -> Made
       def made_of(table) = Made.new([table.strs, 1], Leaf.new(table.strs), 0)
     RUBY
     assert_includes c, <<~C
       uint32_t ink_sample_compile(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* codes, uint32_t n) {
-        ink_compiler_begin_stage(compiler);
+        ink_compiler_begin_arena_boundary(compiler);
         ink_sample_table_t* table = ink_sample_build(compiler, arena, codes);
-        ink_compiler_copy_stage(compiler);
+        ink_compiler_prepare_arena_boundary_copy(compiler);
         table = ink_sample_table_copy(compiler, arena, table);
-        ink_compiler_end_stage(compiler);
-        ink_compiler_begin_stage(compiler);
+        ink_compiler_end_arena_boundary(compiler);
+        ink_compiler_begin_arena_boundary(compiler);
         ink_sample_made_t made = ink_sample_made_of(table);
-        ink_compiler_copy_stage(compiler);
+        ink_compiler_prepare_arena_boundary_copy(compiler);
         made = ink_sample_made_copy(compiler, arena, made);
-        ink_compiler_end_stage(compiler);
+        ink_compiler_end_arena_boundary(compiler);
     C
     assert_includes header, <<~C
       static inline void ink_u8_array_array_copy_into(
@@ -1988,36 +1988,36 @@ class KikyoTest < Minitest::Test
     refute_includes header, 'ink_sample_mark_copy'
   end
 
-  def test_errors_of_stages
-    stage = "\n# @kikyo stage\n#: (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
+  def test_errors_of_arena_boundaries
+    boundary = "\n# @kikyo arena_boundary\n#: (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
     {
       "#: (Array[u32] codes) -> usize\ndef f(codes)\n  doubled = double(codes)\n  codes.size + doubled.size\nend\n" =>
-        [4, 'codes is read after the stage double, which frees the arena of the variables of its caller'],
+        [4, 'codes is read after double released its arena at the boundary'],
       "#: (Array[u32] codes) -> usize\ndef f(codes) = double(codes).size\n" =>
-        [2, 'double is a stage: it is called as a statement of the body of its caller'],
+        [2, 'call double at the top level of the method body because it crosses an arena boundary'],
       "#: (Array[u32] codes) -> usize\ndef f(codes)\n  double(codes)\n  0\nend\n" =>
-        [3, 'the value of the stage double is assigned to a local'],
+        [3, 'assign the result of double to a local at the arena boundary'],
       "#: (Array[u32] codes) -> usize\ndef g(codes) = f(codes)\n#: (Array[u32] codes) -> usize\ndef f(codes)\n  " \
       "doubled = double(codes)\n  doubled.size\nend\n" =>
-        [2, 'Naraku::Compiler::Sample.f calls a stage, which frees the arena of its caller'],
+        [2, 'Naraku::Compiler::Sample.f crosses an arena boundary and can only be called from C'],
       "class Counter\n  #: (Array[u32] codes) -> usize\n  def f(codes)\n    doubled = Sample.double(codes)\n    " \
       "doubled.size\n  end\nend\n" =>
-        [4, 'f calls a stage: it is a method of a module or a singleton method'],
+        [4, 'instance method f cannot cross an arena boundary because it releases self'],
       "#: %a{fast} (Array[u32] codes) -> Array[Array[u32]]\ndef g(codes) = [codes, codes]\n" =>
         [2, 'an annotation out of the subset of a method: %a{fast}'],
       "class Node\n  attr_reader :next_node #: Node?\n\n  #: () -> void\n  def initialize\n    @next_node = nil\n  " \
-      "end\nend\n\n# @kikyo stage\n#: () -> Node\ndef make = Node.new\n" =>
-        [12, 'the result of the stage make has Naraku::Compiler::Sample::Node, which has itself in it'],
+      "end\nend\n\n# @kikyo arena_boundary\n#: () -> Node\ndef make = Node.new\n" =>
+        [12, 'make cannot copy recursive type Naraku::Compiler::Sample::Node across an arena boundary'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(body + stage) }
+      error = assert_raises(Kikyo::Error, body) { translate(body + boundary) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
   end
 
-  def test_noarena_methods_without_the_compiler_and_an_arena
+  def test_no_arena_methods_without_the_compiler_and_an_arena
     _, c = translate(<<~RUBY)
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[code_range] ranges, u32 code) -> bool
       def covers?(ranges, code)
         found = false
@@ -2025,11 +2025,11 @@ class KikyoTest < Minitest::Test
         found
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u32 code) -> code_range
       def pair(code) = [code, code]
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (C::case_fold_t case_fold) -> bool
       def valid?(case_fold) = C.case_fold_valid(case_fold)
 
@@ -2047,9 +2047,9 @@ class KikyoTest < Minitest::Test
                        "ink_code_range_array_push(compiler, arena, found, ink_sample_pair(code));\n"
   end
 
-  def test_noarena_methods_that_raise_take_only_the_compiler
+  def test_no_arena_methods_that_raise_take_only_the_compiler
     header, c = translate(<<~RUBY, declarations: "class Unsupported < StandardError; end\n")
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u32 x) -> u32
       def checked(x)
         raise Unsupported if x.zero?
@@ -2057,11 +2057,11 @@ class KikyoTest < Minitest::Test
         x
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u32 x) -> u32
       def twice(x) = checked(x) + checked(x)
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (u32 x) -> u32
       def or_zero(x)
         twice(x)
@@ -2117,9 +2117,9 @@ class KikyoTest < Minitest::Test
     C
   end
 
-  def test_noarena_methods_with_views_of_fields
+  def test_no_arena_methods_with_views_of_fields
     header, c = translate(<<~RUBY)
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Internal::flat_node_t] nodes, usize i) -> u8
       def first_byte(nodes, i)
         buf = nodes[i][:buf]
@@ -2129,17 +2129,17 @@ class KikyoTest < Minitest::Test
     assert_includes header, "uint8_t ink_sample_first_byte(ink_flat_node_array_t* nodes, size_t i);\n"
     assert_includes c, "  ink_u8_array_t buf_view;\n"
     error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Internal::flat_node_t node) -> String
       def buf(node) = node[:buf]
     RUBY
-    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 2}: buf is @kikyo noarena, but keeps the view `node[:buf]` in an arena"
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 2}: buf is @kikyo no_arena, but keeps the view `node[:buf]` in an arena"
   end
 
-  def test_noarena_methods_that_write_fields_of_their_own_structs
+  def test_no_arena_methods_that_write_fields_of_their_own_structs
     declarations = "Counts = Struct.new(\n  :ones, #: u32\n  :others #: u32\n)\n"
     _, c = translate(<<~RUBY, declarations:)
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[u32] codes) -> Counts
       def counts(codes)
         counts = Counts.new(0, 0)
@@ -2156,14 +2156,14 @@ class KikyoTest < Minitest::Test
     assert_includes c, "ink_sample_counts_t ink_sample_counts(ink_u32_array_t* codes) {\n"
     assert_includes c, 'counts.ones = (uint32_t)((int64_t)counts.ones + 1);'
     first_line = FIRST_LINE + declarations.lines.size + 2
-    noarena = "# @kikyo noarena\n#: (Counts given) -> u32\n"
+    no_arena = "# @kikyo no_arena\n#: (Counts given) -> u32\n"
     {
       "def f(given)\n  given.ones = 1\n  0\nend\n" => [3, 'the fields of the parameter given are written'],
       "def f(given)\n  counts = given\n  counts.ones = 1\n  0\nend\n" => [3, 'counts, whose fields are written, is set to other than a new'],
       "def f(given)\n  counts = Counts.new(0, 0)\n  counts.ones = 1\n  other = counts\n  other.others\nend\n" =>
         [5, 'counts, whose fields are written, is read as a whole'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      error = assert_raises(Kikyo::Error, body) { translate(no_arena + body, declarations:) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
@@ -2178,32 +2178,32 @@ class KikyoTest < Minitest::Test
     assert_includes error.message, 'a field is written in an element of an array or an instance variable, not in a copy'
   end
 
-  def test_errors_of_noarena_methods
+  def test_errors_of_no_arena_methods
     declarations = "class Counter\n  attr_reader :count #: u32\n\n  #: () -> void\n  def initialize\n    @count = 0\n  end\nend\n\n" \
                    "class Unsupported < StandardError; end\n"
     first_line = FIRST_LINE + declarations.lines.size + 2
-    noarena = "# @kikyo noarena\n#: (Array[u32] codes, u32 x) -> u32\n"
+    no_arena = "# @kikyo no_arena\n#: (Array[u32] codes, u32 x) -> u32\n"
     {
-      "def f(codes, x)\n  codes << x\n  x\nend\n" => [3, 'f is @kikyo noarena, but `codes << x` grows an array in an arena'],
-      "def f(codes, x)\n  ys = [x] #: Array[u32]\n  ys.size\nend\n" => [3, 'f is @kikyo noarena, but `[x]` makes an array in an arena'],
-      "def f(codes, x) = codes.dup.size\n" => [2, 'f is @kikyo noarena, but `codes.dup` copies an array into an arena'],
-      "def f(codes, x) = codes.map { it + 1 }.size\n" => [2, 'f is @kikyo noarena, but `codes.map { it + 1 }` makes an array in an arena'],
-      "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is @kikyo noarena, but `Set.new` makes a Set in an arena'],
+      "def f(codes, x)\n  codes << x\n  x\nend\n" => [3, 'f is @kikyo no_arena, but `codes << x` grows an array in an arena'],
+      "def f(codes, x)\n  ys = [x] #: Array[u32]\n  ys.size\nend\n" => [3, 'f is @kikyo no_arena, but `[x]` makes an array in an arena'],
+      "def f(codes, x) = codes.dup.size\n" => [2, 'f is @kikyo no_arena, but `codes.dup` copies an array into an arena'],
+      "def f(codes, x) = codes.map { it + 1 }.size\n" => [2, 'f is @kikyo no_arena, but `codes.map { it + 1 }` makes an array in an arena'],
+      "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is @kikyo no_arena, but `Set.new` makes a Set in an arena'],
       "def f(codes, x) = Counter.new.count\n" =>
-        [2, 'f is @kikyo noarena, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
-      "def f(codes, x)\n  codes.clear\n  x\nend\n" => [3, 'f is @kikyo noarena, but `codes.clear` puts the items of a collection back into its arena'],
+        [2, 'f is @kikyo no_arena, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
+      "def f(codes, x)\n  codes.clear\n  x\nend\n" => [3, 'f is @kikyo no_arena, but `codes.clear` puts the items of a collection back into its arena'],
       "def f(codes, x) = g(codes, x)\n#: (Array[u32] codes, u32 x) -> u32\ndef g(codes, x)\n  codes << x\n  x\nend\n" =>
-        [2, 'f is @kikyo noarena, but `g(codes, x)` calls g, which takes an arena'],
+        [2, 'f is @kikyo no_arena, but `g(codes, x)` calls g, which takes an arena'],
       "def f(codes, x)\n  codes << x\n  raise Unsupported if x.zero?\n\n  x\nrescue Unsupported\n  0\nend\n" =>
-        [3, 'f is @kikyo noarena, but `codes << x` grows an array in an arena'],
+        [3, 'f is @kikyo no_arena, but `codes << x` grows an array in an arena'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      error = assert_raises(Kikyo::Error, body) { translate(no_arena + body, declarations:) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
 
     error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
       def unfolded(enc, case_fold, codes)
         total = 0 #: usize
@@ -2211,15 +2211,15 @@ class KikyoTest < Minitest::Test
         total
       end
     RUBY
-    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 4}: unfolded is @kikyo noarena, but " \
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 4}: unfolded is @kikyo no_arena, but " \
                                    '`C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes)` puts the results of ' \
                                    'nk_encoding_unfold_prefixes in an arena'
 
     error = assert_raises(Kikyo::Error) do
-      translate("# @kikyo c: ink_{T}_array_new_capacity\n# @kikyo noarena\n#: [T] (usize capacity) -> Array[T]\n" \
+      translate("# @kikyo c: ink_{T}_array_new_capacity\n# @kikyo no_arena\n#: [T] (usize capacity) -> Array[T]\n" \
                 "def with_capacity(capacity) = []\n")
     end
-    assert_includes error.message, 'with_capacity of @kikyo c: ink_{T}_array_new_capacity is not @kikyo noarena'
+    assert_includes error.message, 'with_capacity of @kikyo c: ink_{T}_array_new_capacity cannot use @kikyo no_arena'
   end
 
   def test_two_types_of_a_name_in_c

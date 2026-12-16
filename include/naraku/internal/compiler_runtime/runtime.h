@@ -31,10 +31,10 @@ typedef struct {
 } ink_compiler_copied_t;
 
 typedef enum {
-  INK_COMPILER_NO_STAGE,
-  INK_COMPILER_RUNNING_STAGE,
-  INK_COMPILER_COPYING_STAGE,
-} ink_compiler_stage_t;
+  INK_COMPILER_NO_ARENA_BOUNDARY,
+  INK_COMPILER_ARENA_BOUNDARY_RUNNING,
+  INK_COMPILER_ARENA_BOUNDARY_COPYING,
+} ink_compiler_arena_boundary_t;
 
 #define INK_COMPILER_FIRST_COPIES 64
 
@@ -54,18 +54,18 @@ typedef struct ink_compiler_rescue {
 } ink_compiler_rescue_t;
 
 /**
- * A stage (a method of `%a{stage}`) runs in arenas of its own, and its caller
- * copies its result into new arenas and frees the old ones, so a function that
- * calls a stage, also indirectly, gives back other arenas than it took.
+ * A method marked `arena_boundary` runs in its own arenas. The caller
+ * copies the result into fresh arenas and frees both its previous arenas and
+ * the callee's arenas. Only the copied result survives the boundary.
  */
 typedef struct {
   ink_arena_t arenas[2];
-  // Set aside while a stage runs; `stage_arenas` only while its result is copied.
+  // Save the caller arenas during the call and the callee arenas during the copy.
   ink_arena_t caller_arenas[2];
-  ink_arena_t stage_arenas[2];
+  ink_arena_t callee_arenas[2];
   // Of all the arenas, so that a chunk given up by one is taken by another.
   ink_arena_spare_t spare;
-  ink_compiler_stage_t stage;
+  ink_compiler_arena_boundary_t arena_boundary;
   // Of all the arenas together.
   size_t size_limit;
   // `copies_len` is 0 or a power of two, and at most half of them are used.
@@ -107,7 +107,7 @@ static inline void ink_compiler_leave(ink_compiler_t* compiler, ink_compiler_fra
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
 
-/** Also after an error, which may leave a stage running. */
+/** Also after an error, which may leave an arena boundary active. */
 void ink_compiler_free(ink_compiler_t* compiler);
 
 typedef void (*ink_compiler_body_t)(ink_compiler_t* compiler, void* context);
@@ -122,13 +122,14 @@ nk_error_t ink_compiler_run(ink_compiler_t* compiler, ink_compiler_body_t body, 
 /** Goes to the innermost `ink_compiler_run` with `code`, releasing the frames that it leaves. */
 __attribute__((noreturn)) void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code);
 
-/** No other stage may be running. */
-void ink_compiler_begin_stage(ink_compiler_t* compiler);
+/** Arena boundaries cannot nest. */
+void ink_compiler_begin_arena_boundary(ink_compiler_t* compiler);
 
-void ink_compiler_copy_stage(ink_compiler_t* compiler);
+/** Switch to fresh arenas before copying the result. */
+void ink_compiler_prepare_arena_boundary_copy(ink_compiler_t* compiler);
 
-/** Also frees the arenas of the caller, whose objects it does not use after the stage. */
-void ink_compiler_end_stage(ink_compiler_t* compiler);
+/** Also frees the arenas of the caller, whose objects it does not use after the boundary. */
+void ink_compiler_end_arena_boundary(ink_compiler_t* compiler);
 
 /**
  * An object already copied gives the same copy (`*out_fresh` false); a fresh
@@ -168,7 +169,7 @@ void ink_compiler_grow(
   size_t item_size
 );
 
-/** An object in none of the arenas of `compiler` (of the caller of a stage) is left as it is. */
+/** An object in none of the arenas of `compiler` (outside the arena boundary) is left as it is. */
 static inline void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
   ink_arena_put_back_either(&compiler->arenas[0], &compiler->arenas[1], ptr, size);
 }

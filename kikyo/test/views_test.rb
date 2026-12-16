@@ -82,7 +82,7 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Sample.add may write #{MESSAGE}"
   end
 
-  def test_a_view_given_to_a_stage_that_writes_it_is_an_error
+  def test_a_view_given_to_an_arena_boundary_that_writes_it_is_an_error
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> usize
       def f(enc, cache, cf)
@@ -90,7 +90,7 @@ class ViewsTest < Minitest::Test
         n
       end
 
-      # @kikyo stage
+      # @kikyo arena_boundary
       #: (Array[u32] a) -> usize
       def add(a)
         a << 0

@@ -538,7 +538,7 @@ int main(int argc, char** argv) {
   engine_program_size_register(add_case);
   compiler_sets_register(add_case);
   compiler_maps_register(add_case);
-  compiler_stages_register(add_case);
+  compiler_arena_boundaries_register(add_case);
   arena_marks_register(add_case);
   arena_spare_register(add_case);
   arena_free_lists_register(add_case);

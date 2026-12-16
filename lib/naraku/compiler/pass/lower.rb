@@ -239,7 +239,7 @@ module Naraku
       # Writes the instruction at the unit `unit` of `insns`, which has its
       # units.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
       def self.put_insn(insns, unit, op, a, b, c)
         code = Runtime.insn_code(op)
@@ -254,7 +254,7 @@ module Naraku
       # The operand `i` of the instruction at `unit` is `value`; a value above
       # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
       #
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::insn_t] insns, usize unit, usize i, u32 value) -> void
       def self.put_operand(insns, unit, i, value)
         first = insns[unit][:words][0]
@@ -269,7 +269,7 @@ module Naraku
         end
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::insn_t] insns, usize unit, usize i) -> u32
       def self.operand(insns, unit, i)
         first = insns[unit][:words][0]
@@ -280,7 +280,7 @@ module Naraku
         insns[unit + 1][:words][0]
       end
 
-      # @kikyo noarena
+      # @kikyo no_arena
       #: (Array[Runtime::insn_t] insns, usize unit) -> u32
       def self.code_at(insns, unit) = insns[unit][:words][0] & 0xFF
 

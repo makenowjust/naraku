@@ -70,10 +70,10 @@ module Kikyo
           write(ir, value(ir.array))
           block(ir.block, ir.array)
         when IR::Perform then value(ir.call)
-        when IR::Stage
-          @stages = true
-          stage_writes(ir, ir.call.callee, ir.call.args.map { value(it) })
-          # The result is copied into `arena`, and nothing from before the stage
+        when IR::ArenaBoundary
+          @arena_boundaries = true
+          arena_boundary_writes(ir, ir.call.callee, ir.call.args.map { value(it) })
+          # The result is copied into `arena`, and nothing from before the boundary
           # is read after it.
           assign(ir.target, [made(ir)]) if ir.target
         when IR::If

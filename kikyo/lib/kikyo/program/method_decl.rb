@@ -6,8 +6,8 @@ module Kikyo
     class MethodDecl
       attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
       # `uses_self` and `exceptions` include those of the methods it calls.
-      attr_accessor :cext, :private, :fallible, :uses_self, :exceptions, :stage, :noarena, :c_errors
-      # Whether it takes the compiler but no arena: a method of `@kikyo noarena` that may raise.
+      attr_accessor :cext, :private, :fallible, :uses_self, :exceptions, :arena_boundary, :no_arena, :c_errors
+      # Whether it takes the compiler but no arena: a method of `@kikyo no_arena` that may raise.
       attr_accessor :throws
       # Whether it may run in the statements of a method before its `rescue`.
       attr_accessor :rescued
@@ -33,8 +33,8 @@ module Kikyo
         @fallible = false
         @uses_self = false
         @exceptions = []
-        @stage = false
-        @noarena = false
+        @arena_boundary = false
+        @no_arena = false
         @throws = false
         @rescued = false
         @body_of = nil

@@ -25,7 +25,7 @@ class KikyoProjectTest < Minitest::Test
           table[x] ||= x
         end
 
-        # @kikyo stage
+        # @kikyo arena_boundary
         #: (u32 x) -> Array[Array[u32]]
         def self.duplicate(x)
           a = [x] #: Array[u32]
@@ -33,7 +33,7 @@ class KikyoProjectTest < Minitest::Test
         end
 
         #: (u32 x) -> Array[Array[u32]]
-        def self.run_stage(x)
+        def self.run_arena_boundary(x)
           result = duplicate(x)
           result
         end
@@ -172,7 +172,7 @@ class KikyoProjectTest < Minitest::Test
         assert(demo_calc_cached(&ctx, arena, 10) == 10);
         assert(demo_calc_checked(&ctx, arena, 0) == 42);
         assert(demo_calc_checked(&ctx, arena, 7) == 7);
-        demo_u32_array_array_t* result = demo_calc_run_stage(&ctx, arena, 21);
+        demo_u32_array_array_t* result = demo_calc_run_arena_boundary(&ctx, arena, 21);
         assert(result->len == 2 && result->items[0] == result->items[1]);
         assert(result->items[0]->items[0] == 21);
         demo_context_free(&ctx);
