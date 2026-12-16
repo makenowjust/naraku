@@ -59,6 +59,7 @@ module Kikyo
             visit_block(stmt.handler, [*path, id_of(stmt.handler)], in_loop)
           when IR::RescueClasses
             visit_expr(stmt.call, path, stmt)
+            visit_block(stmt.cleanup, [*path, id_of(stmt.cleanup)], in_loop) if stmt.cleanup
             stmt.clauses.each { visit_block(it.handler, [*path, id_of(it.handler)], in_loop) }
           else visit_expr(stmt, path, stmt)
           end

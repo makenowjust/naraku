@@ -100,6 +100,7 @@ module Kikyo
 
       node = method.node.body
       @ns = method.namespace
+      return rescued_classes(method, node) if node.is_a?(Prism::BeginNode) && !node.begin_keyword_loc && node.ensure_clause && !node.rescue_clause
       return rescued_classes(method, node) if rescued?(node) && !rescues_c_error?(node.rescue_clause)
 
       [function_of(method, node)]

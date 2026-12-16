@@ -58,6 +58,8 @@ module Kikyo
         # context. Keep the old storage alive until the new one is ready.
         def emit_loader
           loader = Names.identifier(@storage.fetch(:load))
+          return if @direct && !@storage[:reload]
+
           @reload = @methods.fetch(@owner).find { it.name == @storage[:reload] }
           fail_at(@init, 'reload needs an exported zero-argument instance method') unless @reload&.instance? && @reload.params.empty?
           return emit_direct_loader(loader) if @direct
@@ -120,9 +122,21 @@ module Kikyo
               if (RTYPEDDATA_DATA(self)) rb_raise(rb_eRuntimeError, "already initialized");
               VALUE args = #{args};
               Check_Type(args, T_ARRAY);
-              rb_ivar_set(self, rb_intern("@arguments"), rb_obj_freeze(rb_ary_dup(args)));
-              #{@prefix}_reload(self);
             C
+            if @reload
+              @out.puts <<~C
+                rb_ivar_set(self, rb_intern("@arguments"), rb_obj_freeze(rb_ary_dup(args)));
+                #{@prefix}_reload(self);
+              C
+            else
+              @out.puts <<~C
+                VALUE fresh = #{@prefix}_new();
+                #{Names.identifier(@storage.fetch(:load))}(#{@prefix}_ptr(fresh), args, #{@init.c_name});
+                RTYPEDDATA_DATA(self) = RTYPEDDATA_DATA(fresh);
+                RTYPEDDATA_DATA(fresh) = NULL;
+                RB_GC_GUARD(fresh);
+              C
+            end
             @out.puts(*@publish, '  return Qnil;', '}')
             @registrations << %(  rb_define_private_method(klass, "initialize", #{@prefix}_initialize, -1);)
             return

@@ -305,7 +305,7 @@ module Kikyo
     CResults = Data.define(:call, :targets, :node)
     RaiseException = Data.define(:exception, :node)
     # An error of a code that no clause rescues passes up.
-    RescueClasses = Data.define(:target, :call, :clauses, :node)
+    RescueClasses = Data.define(:target, :call, :clauses, :cleanup, :node)
     # `exceptions` are the classes that no clause before it rescues.
     RescueClause = Data.define(:exceptions, :handler, :node)
 

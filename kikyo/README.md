@@ -465,7 +465,8 @@ must run without an additional runtime context.
 
 For a class that owns its TypedData directly, define the class under the
 binding module before registration and pass `direct: true` in `storage:`
-with a loader and reload method. The generated initializer installs
+with a loader. Without a reload method the loader receives fresh storage,
+the prepared argument array and the translated constructor. The generated initializer installs
 the data on the instance. A reload swaps storage after a successful load.
 The preparation hook must return an array. See the [Optcarrot bindings](examples/optcarrot/ext/bindings.rb).
 
@@ -479,7 +480,7 @@ changes reflected in Ruby instance variables can synchronize them in
 an `around:` callback.
 
 [Optcarrot](examples/optcarrot/ext/bindings.rb) shows how to integrate an
-existing native loader. The `storage:` options specify a handle name,
+existing native loader. In the reloadable form the `storage:` options specify a handle name,
 size and disposal functions, a loader and a zero-argument reload method.
 The optional Ruby `prepare:` hook returns loader arguments or `nil` to
 delegate to the upstream implementation. The loader receives fresh
@@ -1166,6 +1167,7 @@ body runs once before the first test. A `next` still evaluates the condition.
 - An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
 - `byteslice` is allowed only as an argument of a call of the C API.
 - `raise` raises only `PatternError.new(code, offset, length)`, `C::Error.from_code(code)` or an exception class of the translated files (`class Unsupported < StandardError; end`).
+- A method may end in an `ensure` clause without `rescue`. The cleanup runs on normal return and on errors thrown through the runtime context. It may use fields and parameters, but cannot read locals assigned in the protected body. A foreign exception that bypasses the runtime needs cleanup in the host.
 - `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
 - `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
 - When `clear` offers storage to the runtime, Kikyo checks that no other

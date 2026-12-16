@@ -10,6 +10,42 @@ class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
                 indexed: 'rows', compare_by_identity: 'table' }.freeze
 
+  def test_method_ensure
+    translation = compile(<<~RUBY)
+      class Failed < StandardError
+      end
+
+      #: (u64 frame, u32? target) -> bool
+      def self.finished(frame, target) = frame == target
+
+      #: (Array[u32] log, bool fail) -> u32
+      def self.work(log, fail)
+        raise Failed if fail
+        7
+      ensure
+        log << 1
+      end
+
+      #: (Array[u32] log, bool fail) -> u32
+      def self.check(log, fail)
+        work(log, fail)
+      rescue Failed
+        0
+      end
+    RUBY
+    run_c translation, <<~C
+      demo_context_t ctx = {0};
+      assert(demo_finished(4, 4));
+      assert(!demo_finished(UINT64_MAX, UINT64_MAX));
+      demo_u32_array_t log = {0};
+      assert(demo_check(&ctx, &ctx.arenas[0], &log, false) == 7);
+      assert(log.len == 1 && log.items[0] == 1);
+      assert(demo_check(&ctx, &ctx.arenas[0], &log, true) == 0);
+      assert(log.len == 2 && log.items[1] == 1);
+      demo_context_free(&ctx);
+    C
+  end
+
   def test_optional_boolean
     translation = compile(<<~RUBY)
       #: () -> bool?

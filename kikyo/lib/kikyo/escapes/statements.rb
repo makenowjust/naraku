@@ -137,6 +137,7 @@ module Kikyo
           before = @env
           result = value(ir.call)
           @results.concat(result) if ir.target == :result
+          run(ir.cleanup) if ir.cleanup
           ir.clauses.each do |clause|
             @env = before.dup
             run(clause.handler)

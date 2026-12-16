@@ -122,6 +122,11 @@ module Kikyo
         right = comparison_literal(right, left, node)
         lt = left.type
         rt = right.type
+        if %i[== !=].include?(op) && lt.is_a?(Types::Int) && rt.is_a?(Types::Optional) && rt.inner.is_a?(Types::Int) &&
+           [left, right].all? { it.is_a?(IR::FieldRef) || it.is_a?(IR::LocalRef) }
+          equal = IR::Logic.new(:and, IR::Present.new(right, node), compare(:==, left, IR::Unwrap.new(right, node), node), node)
+          return op == :== ? equal : IR::Not.new(equal, node)
+        end
         return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && lt.is_a?(Types::Optional) && lt.widened? && rt == lt.inner
         return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && lt.is_a?(Types::Optional) && lt.inner == rt && rt.is_a?(Types::Enum)
         return IR::Compare.new(op, left, right, node) if %i[== !=].include?(op) && rt.is_a?(Types::Optional) && rt.inner == lt && lt.is_a?(Types::Enum)

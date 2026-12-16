@@ -33,7 +33,7 @@ module Kikyo
       def rescued_classes(method, node)
         start(method)
         raise error(node.else_clause, 'a rescue of the subset has no else') if node.else_clause
-        raise error(node.ensure_clause, 'ensure is out of the subset') if node.ensure_clause
+        raise error(node.ensure_clause, 'ensure is out of the subset') if node.ensure_clause && node.rescue_clause
 
         rescue_clauses = []
         clause = node.rescue_clause
@@ -45,14 +45,28 @@ module Kikyo
         body_function = function_of(body_decl, node.statements)
         start(method)
         params = method.params.map { |name, type| declare(name, type) }
+        @params = params
         args = params.map { IR::LocalRef.new(it, method.node) }
         call = IR::Call.new(body_decl, nil, args, method.node)
         caught = []
         clauses = rescue_clauses.map { |c, namespaces| rescue_clause(c, namespaces, method.return_type, caught) }
+        cleanup = check_ensure(node.ensure_clause, body_function) if node.ensure_clause
         target = method.return_type == Types::VOID ? nil : :result
-        function = IR::Function.new(decl: method, params:, body: [IR::RescueClasses.new(target, call, clauses, method.node)],
+        function = IR::Function.new(decl: method, params:, body: [IR::RescueClasses.new(target, call, clauses, cleanup, method.node)],
                                     locals: @locals)
         [body_function, function]
+      end
+
+      def check_ensure(clause, body)
+        # The body executes in another C function. Its reassigned arguments
+        # cannot be read from the original parameter slots on exceptional exit.
+        written = []
+        IR.walk(body.body) { |ir| written << ir.local.name if ir.is_a?(IR::LocalTarget) }
+        cleanup = method_body(clause.statements, Types::VOID)
+        IR.walk(cleanup) do |ir|
+          raise error(ir.node, "ensure cannot read #{ir.local.name} assigned in the method body") if ir.is_a?(IR::LocalRef) && written.include?(ir.local.name)
+        end
+        cleanup
       end
 
       def body_method(method)
@@ -61,7 +75,7 @@ module Kikyo
 
         decl = Program::MethodDecl.new(name:, namespace: method.namespace, kind: method.kind, params: method.params,
                                        return_type: method.return_type, node: method.node, file: method.file,
-                                       doc: ["The statements of `#{method.name}` before its `rescue`."], private: true)
+                                       doc: ["The protected statements of `#{method.name}`."], private: true)
         decl.body_of = method
         decl.no_arena = method.no_arena
         decl

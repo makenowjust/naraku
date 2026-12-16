@@ -18,6 +18,7 @@ module Kikyo
         functions.each do |function|
           method = function.decl
           calls[method] = []
+          raises(method) if method.body_of
           method.uses_self = method.initializer?
           IR.walk(function.body) do |ir|
             case ir

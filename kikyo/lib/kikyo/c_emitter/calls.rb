@@ -178,6 +178,12 @@ module Kikyo
         call.callee.params.map(&:first).zip(call.args) { |name, arg| values << [@project.local_name(name), value(arg)] }
         @out.statement("#{rescued_struct(@method)} rescued = ", Braced.new(rescued_struct(@method), values), ';')
         @out.statement('err = ', Call.new(runtime.function(:run), [text(ctx), text("#{@method.c_name}_rescued"), text('&rescued')]), ';')
+        if ir.cleanup
+          # A fallible C API call in the cleanup can reuse err.
+          @out.line("const #{runtime.errors.type} saved_error = err;")
+          block(ir.cleanup, @placement.id_of(ir.cleanup))
+          @out.line('err = saved_error;')
+        end
         @out.line("if (err == #{runtime.errors.success}) {")
         @out.indented { leave(@out, ir.target == :result ? 'rescued.result' : nil) }
         @out.line('}')
