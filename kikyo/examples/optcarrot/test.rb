@@ -39,17 +39,18 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
-  def sprite_dma
+  def sprite_dma(offset = 0, trace = nil)
     nes = Optcarrot::NES.new(['--headless', ROM])
     nes.reset
     nes.ppu.setup_frame
+    nes.ppu.instance_variable_set(:@regs_oam, offset)
     cpu = nes.cpu
     # Write a byte to page 2 and start DMA in the same run.
     cpu.ram[0, 10] = [0xa9, 0x75, 0x8d, 0x20, 0x02, 0xa9, 0x02, 0x8d, 0x14, 0x40]
     cpu.instance_variable_set(:@_pc, 0)
     cpu.instance_variable_set(:@clk, 0)
     cpu.next_frame_clock = 11 * Optcarrot::CPU::CLK_1
-    cpu.run
+    trace ? trace.enable { cpu.run } : cpu.run
     [cpu_state(cpu), nes.ppu.instance_variable_get(:@sp_ram).dup]
   ensure
     nes&.dispose
@@ -116,6 +117,7 @@ class OptcarrotTest < Minitest::Test
     assert_predicate FRAMES, :positive?
     refute_nil Optcarrot::NES.instance_method(:step).source_location
     dma = sprite_dma
+    wrapped_dma = sprite_dma(7)
     assert_equal 0x75, dma.last[0x20]
     opcodes = instructions
     samples = channel_samples
@@ -134,7 +136,6 @@ class OptcarrotTest < Minitest::Test
       assert_nil Optcarrot::APU.instance_method(name).source_location, "APU##{name} must be native"
     end
     assert_nil Optcarrot::APU::Mixer.instance_method(:sample).source_location
-    assert_equal dma, sprite_dma
     instructions.each_with_index do |state, i|
       expected = opcodes[i]
       label = format('opcode %02x, seed %d', i % 256, i / 256)
@@ -144,6 +145,8 @@ class OptcarrotTest < Minitest::Test
     assert_equal samples, channel_samples
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
+    assert_equal dma, sprite_dma(0, trace)
+    assert_equal wrapped_dma, sprite_dma(7, trace)
     capture(trace).each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }
     assert_empty calls.uniq, 'Ruby methods called during native frames'
 

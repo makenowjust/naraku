@@ -72,6 +72,35 @@ module Optcarrot
   end
 
   class CPU
+    def copy_sprites(page)
+      @clk += CLK_1 if (Host.clk_total(@device) + @clk) % CLK_2 != 0
+      @screen.synchronize(PPU::RP2C02_CC)
+      @clk += CLK_1
+      ppu = Host.ppu(@device)
+      oam = Host.sp_ram(ppu)
+      start = page << 8
+      i = 0
+      if Host.regs_oam(ppu).zero? && page < 32 && (!Host.any_show(ppu) || @clk + (CLK_1 * 512) <= PPU::RP2C02_HVINT)
+        @clk += CLK_1 * 512
+        while i < 256
+          byte = @ram[(start & 0x7ff) + i]
+          byte &= 0xe3 if (i & 3) == 2
+          Host.store_byte(oam, i, byte)
+          i += 1
+        end
+        Host.set_io_latch(ppu, Host.byte(oam, 255))
+      else
+        while i < 256
+          Host.set_io_latch(ppu, fetch(start + i))
+          @clk += CLK_1
+          @screen.synchronize(PPU::RP2C02_CC)
+          @clk += CLK_1
+          @screen.write_oam(Host.io_latch(ppu))
+          i += 1
+        end
+      end
+    end
+
     def schedule_frame(clk)
       @clk_frame = clk
       @clk_target = clk if clk < @clk_target

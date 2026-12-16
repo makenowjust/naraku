@@ -47,6 +47,8 @@ module Optcarrot
   end
 
   class CPU
+    %a{kikyo:local i u32}
+    def copy_sprites: (u32 page) -> void
     @screen: PPU
     @pad: Pad
     @pads: Host::value_t
@@ -290,6 +292,7 @@ module Optcarrot
     %a{kikyo:local i u32}
     def write_mask: (u32 data) -> void
     def set_color: (u32 index, u32 data) -> void
+    def write_oam: (u32 data) -> void
     def write_control: (u32 data) -> void
     def vram_address: () -> u32
     def write_vram: (u32 data) -> void

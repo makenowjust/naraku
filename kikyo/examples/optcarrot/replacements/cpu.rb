@@ -23,7 +23,7 @@ module Optcarrot
       end
 
       return @apu.status if @nrom && addr == 0x4015
-      return 0x40 if @nrom && addr < 0x4014
+      return peek_nop(addr) if @nrom
 
       mapped = Host.at(@fetch_map, addr)
       return Host.byte(mapped, addr) if Host.array_value(mapped)
@@ -41,6 +41,8 @@ module Optcarrot
         @screen.write_port(addr & 7, value)
       elsif @nrom && addr < 0x4014
         @apu.write_audio(addr - 0x4000, value)
+      elsif @nrom && addr == 0x4014
+        copy_sprites(value)
       elsif @nrom && addr == 0x4015
         @apu.enable_channels(value)
       elsif @nrom && addr == 0x4017
@@ -48,7 +50,7 @@ module Optcarrot
       elsif @nrom && addr == 0x4016
         @pad.write(Host.at(@pads, 0), value)
         @pad.write(Host.at(@pads, 1), value)
-      else
+      elsif !@nrom
         save_registers
         # The PPU can read a complete RAM page during a sprite DMA.
         if addr == 0x4014 && value < 0x20

@@ -55,16 +55,20 @@ module Optcarrot
       when 0 then write_control(data)
       when 1 then write_mask(data)
       when 3 then Host.set_regs_oam(ppu, data)
-      when 4
-        index = Host.regs_oam(ppu)
-        data &= 0xe3 if (index & 3) == 2
-        data = 255 if Host.scanline(ppu) != SCANLINE_VBLANK && Host.any_show(ppu)
-        Host.set_io_latch(ppu, data)
-        Host.store_byte(Host.sp_ram(ppu), index, data)
-        Host.set_regs_oam(ppu, (index + 1) & 255)
+      when 4 then write_oam(data)
       when 5, 6 then write_scroll(port, data)
       when 7 then write_vram(data)
       end
+    end
+
+    def write_oam(data)
+      ppu = @device
+      index = Host.regs_oam(ppu)
+      data &= 0xe3 if (index & 3) == 2
+      data = 255 if Host.scanline(ppu) != SCANLINE_VBLANK && Host.any_show(ppu)
+      Host.set_io_latch(ppu, data)
+      Host.store_byte(Host.sp_ram(ppu), index, data)
+      Host.set_regs_oam(ppu, (index + 1) & 255)
     end
 
     def write_control(data)
