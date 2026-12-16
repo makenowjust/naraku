@@ -91,12 +91,12 @@ and `NES#run`. The generated `register_nes` function installs two module
 functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot_kikyo.rb)
 defines `Optcarrot::NES` and preserves the original `FPS` constant.
 
-- `Native.nes_new(self)` passes the translated initializer and the Ruby
-  owner to `load_nes`. It reads the configured ROM via the owner's
-  `rom_image` method and returns a TypedData handle. The handle retains
-  the owner and releases the native arenas through `oc_dispose` on GC.
-- `Native.nes_run(@nes)` passes the translated run method and that handle
-  to `with_drivers`. CPU, PPU, APU, ROM and Pads stay in C.
+- `Native.nes_new(self)` allocates the NES and its context. The
+  `config_from_ruby` input converter connects the drivers and supplies
+  the ROM bytes to the translated initializer. The resulting TypedData
+  handle retains the Ruby owner and releases its arenas on collection.
+- `Native.nes_run(@nes)` calls `oc_nes_run` directly with that context.
+  CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
 bundle exec ruby kikyo/examples/optcarrot/build.rb
@@ -120,7 +120,7 @@ The [C adapter](ext/extension.c) implements the `dispose` extern by
 passing the checksum to the wrapper, which prints the requested statistics
 and closes the drivers. The translated ensure calls it on success and on
 Kikyo errors. A Ruby driver exception unwinds past the C runtime, so
-`rb_ensure` handles that case and detaches the ports on every exit.
+the Ruby wrapper also ensures disposal if the translated cleanup was skipped.
 Custom input drivers receive an object with `keydown` and `keyup`.
 Custom video and audio drivers receive frozen arrays. Default headless
 frames update timing in C without calling Ruby methods or building output arrays.
@@ -176,9 +176,9 @@ with system load.
 
 | Mode | Median fps |
 | --- | ---: |
-| Upstream Ruby | 48.78 |
-| CRuby extension | 2610.21 |
-| Standalone | 2583.24 |
+| Upstream Ruby | 48.63 |
+| CRuby extension | 2549.58 |
+| Standalone | 2563.37 |
 
 ## Translation boundary
 
@@ -205,13 +205,12 @@ Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 numbering and FPS history. [The driver interface](src/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
 Standalone builds leave their ports disconnected and time frames in
-`main.c`. The extension attaches C callbacks for the duration of one
-run. Each callback has access to its NES, so it can read the pads
+`main.c`. The extension allocates the driver callbacks in the NES arena. Each callback has access to its NES, so it can read the pads
 and buffers without copying them across the interface. When enabled, FPS history grows
 in the NES arena as an ordinary `Array[Float]`. The extension
 mirrors each append in the Ruby array before the audio callback.
 It keeps the exact Ruby reading, including the initial integer zero
-and custom driver results. It detaches the ports even if a driver raises. Verbose
+and custom driver results. Verbose
 logging stays in the extension at the end of the audio callback.
 The constant log level disables the Ruby string formatting branch.
 
@@ -269,11 +268,11 @@ generated static data and process overhead.
 
 | Measurement | Standard allocator | Optcarrot allocator |
 | --- | ---: | ---: |
-| Fixed state (bytes) | 16,728 | 16,768 |
-| After load (total bytes) | 2,835,576 | 2,613,632 |
-| Frame 1 (total bytes) | 3,448,984 | 2,908,544 |
-| Frame 3,601 (total bytes) | 3,448,984 | 2,908,544 |
-| Live arena blocks on frame 1 | 17,190 | 96 |
+| Fixed state (bytes) | 208 | 248 |
+| After load (total bytes) | 2,839,568 | 2,617,592 |
+| Frame 1 (total bytes) | 3,452,976 | 2,912,504 |
+| Frame 3,601 (total bytes) | 3,452,976 | 2,912,504 |
+| Live arena blocks on frame 1 | 17,192 | 97 |
 
 The NES test checks that the arena mark stays unchanged for 3,600
 frames after the first frame. Enabling FPS history retains one reading per
@@ -296,8 +295,8 @@ CPU, APU, PPU and Pads in the NES arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
-[NES initialization](src/nes.c) prepares the configuration, driver ports
-and palette. [The C bindings](src/drivers.c) return the configuration
+[The driver bindings](src/drivers.c) prepare the configuration, driver ports
+and palette. They return the configuration
 from `Config.new` and the video, audio and input drivers from `Driver.load`.
 Both targets use 44,100 Hz, 16-bit audio. The standalone caller controls
 the frame count. The extension keeps the Ruby-facing drivers and FPS history.
@@ -310,8 +309,8 @@ extracts banks with `slice!`, maps the first and last PRG banks and calls
 65,536-element `Array[u8?]`. The lower half stays nil. This uses more
 memory than the previous 32 KiB buffer with an address offset.
 
-After `NES#initialize`, the C caller sets the out-of-range CPU bus handlers
-and the standalone loader invokes the translated `NES#reset` to build the bus
+The ROM loader sets the out-of-range CPU bus handlers. After initialization,
+the [standalone loader](src/nes.c) invokes the translated `NES#reset` to build the bus
 and boot the CPU. In the extension, `NES#run` invokes reset itself.
 Battery-backed ROMs are excluded before loading, so the C binding
 for `ROM#load_battery` does nothing and the basename is empty.

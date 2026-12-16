@@ -20,7 +20,7 @@ module OptcarrotExample
     runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'src/allocator.h.in'))
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, only_signatures: upstream,
                                  include_dirs: [File.join(ROOT, 'src')], signatures:, allow_recursion: true)
-    project.bind_arena('Optcarrot::PPU#setup_lut', 'oc_lut_arena')
+    project.bind_arena('Optcarrot::PPU#setup_lut')
     from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
              'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset,
              'Optcarrot::UxROM' => :reset, 'Optcarrot::CNROM' => :reset, 'Optcarrot::MMC1' => :reset,

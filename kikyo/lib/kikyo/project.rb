@@ -84,9 +84,13 @@ module Kikyo
       method_sets[name] = MethodSources.new(from, call, argument, offsets, extra)
     end
 
-    # The host owns the lifetime of storage returned by the selector.
-    def bind_arena(method, selector)
-      @arenas[method] = Names.identifier(selector)
+    # Without a host selector the context owns a resettable arena.
+    def bind_arena(method, selector = nil)
+      raise ArgumentError, 'a managed arena requires a managed context' unless selector || runtime.managed_context
+
+      raise ArgumentError, "duplicate arena for #{method}" if @arenas.key?(method)
+
+      @arenas[method] = selector ? Names.identifier(selector) : @arenas.values.grep(Integer).size
     end
 
     def expand_eval(owner, from:, arguments: {}, constants: {}, calls: [])

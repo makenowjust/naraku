@@ -23,7 +23,7 @@ typedef struct @c@_copy_entry {
 } @c@_copy_entry_t;
 
 typedef struct {
-  @a@_t arenas[2];
+  @a@_t arenas[@arena_count@];
   @a@_t saved[2];
   @c@_copy_entry_t* copies;
   @c@_frame_t* frame;
@@ -33,10 +33,8 @@ typedef struct {
 } @c@_t;
 
 static inline void @c@_free(@c@_t* ctx) {
-  for (size_t i = 0; i < 2; i++) {
-    @a@_release(&ctx->arenas[i], (@a@_mark_t){0});
-    @a@_release(&ctx->saved[i], (@a@_mark_t){0});
-  }
+  for (size_t i = 0; i < @arena_count@; i++) @a@_release(&ctx->arenas[i], (@a@_mark_t){0});
+  for (size_t i = 0; i < 2; i++) @a@_release(&ctx->saved[i], (@a@_mark_t){0});
   *ctx = (@c@_t){0};
 }
 

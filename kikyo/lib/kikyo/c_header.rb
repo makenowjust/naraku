@@ -54,7 +54,7 @@ module Kikyo
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
-      runtime.write(out) if needs_runtime?
+      runtime.write(out, bound: @project.arenas.values.grep(Integer).size) if needs_runtime?
       constants = Constants.new(@program)
       constants.write(out)
       exception_codes(out)
@@ -84,7 +84,7 @@ module Kikyo
     end
 
     def needs_runtime?
-      @functions.any? { it.decl.fallible || it.decl.throws } ||
+      @functions.any? { it.decl.fallible || it.decl.throws || (it.decl.initializer? && it.decl.cext) } ||
         all_types.any? { Types.reference?(it) } || !@program.exceptions.empty?
     end
 
@@ -129,7 +129,7 @@ module Kikyo
     end
 
     def prototypes(out)
-      @project.arenas.values.uniq.each { out.line("#{runtime.arena}_t* #{it}(#{runtime.context}_t*);") }
+      @project.arenas.values.grep(String).uniq.each { out.line("#{runtime.arena}_t* #{it}(#{runtime.context}_t*);") }
       (@program.external_methods + @functions.map(&:decl)).reject(&:private).each do |method|
         out.line
         out.doc(method.doc)

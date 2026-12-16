@@ -11,7 +11,7 @@ class StandaloneTest < OptcarrotTest
   def test_compiled_initialization
     source = File.read(File.join(File.dirname(RUNNER), 'optcarrot.c'))
     setup = source.split('static void oc_setup(', 2).fetch(1)
-    assert_includes setup, 'boot->init(ctx, arena, nes, &s->config);'
+    assert_includes setup, 'oc_nes_init(ctx, arena, boot->nes, conf);'
     %w[cpu apu ppu pads].each do |klass|
       refute_includes setup, "oc_#{klass}_init("
       assert_includes source, "void oc_#{klass}_init("
@@ -21,8 +21,7 @@ class StandaloneTest < OptcarrotTest
     assert_includes source, 'oc_rom_parse_header(ctx,'
     assert_includes source, 'oc_ppu_set_nametables(ctx, arena, self->ppu, self->mirroring);'
     assert_includes source, 'oc_ppu_set_chr_mem(self->ppu, self->chr_ref, self->chr_ram);'
-    assert_includes source, 'boot->reset(ctx, arena, nes);'
-    assert_includes setup, 'oc_nes_init, oc_nes_reset);'
+    assert_includes setup, 'oc_nes_reset(ctx, arena, boot->nes);'
     refute_includes source, 'calls[i].addresses'
   end
 

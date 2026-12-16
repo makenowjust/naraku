@@ -15,24 +15,31 @@ module Optcarrot
         raise NotImplementedError, 'Unsupported native NES configuration'
       end
 
+      path = @conf.romfile
+      @image = File.extname(path) == '.zip' ? ROM.zip_extract(path) : File.binread(path)
       @nes = Native.nes_new(self)
+      @image = nil
       @video, @audio, @input = Driver.load(@conf)
       @verbose = @conf.loglevel >= 2
       @fps_history = [] if @conf.print_fps_history || @conf.print_p95fps
     end
 
     def run
-      Native.nes_run(@nes)
+      raise 'NES already started' if @started
+
+      @started = true
+      begin
+        Native.nes_run(@nes)
+      ensure
+        # A Ruby driver exception can unwind past the translated ensure.
+        dispose(nil) unless @disposed
+      end
     end
 
     private
 
-    def rom_image
-      path = @conf.romfile
-      File.extname(path) == '.zip' ? ROM.zip_extract(path) : File.binread(path)
-    end
-
     def dispose(checksum)
+      @disposed = true
       if @fps
         @conf.info(format('fps: %.2f (in the last 10 frames)', @fps))
         if @conf.print_fps_history

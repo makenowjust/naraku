@@ -5,7 +5,7 @@ typedef struct driver_port driver_port_t;
 struct driver_port {
   void (*input)(driver_port_t *, uint64_t);
   double (*video)(driver_port_t *, oc_i32_array_t *);
-  void (*dispose)(driver_port_t *);
+  void (*dispose)(driver_port_t *, oc_nes_t *);
   void (*audio)(driver_port_t *, oc_i32_array_t *);
 };
 
@@ -26,4 +26,5 @@ struct oc_audio_t {
   oc_audio_spec_t spec;
   driver_port_t* port;
 };
+oc_config_t *oc_configure(oc_context_t *, oc_arena_t *, const uint8_t *, driver_port_t *);
 #endif

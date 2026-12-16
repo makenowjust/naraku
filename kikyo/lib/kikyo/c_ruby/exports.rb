@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
+require_relative 'exports/handles'
+
 module Kikyo
   class CRuby
     # Emit wrappers from the checked Ruby declarations, before the signatures
     # lose the distinction between explicit parameters and runtime arguments.
     class Exports
       include CCode
+      include Handles
 
       def initialize(project, prefix:, inputs: {}, results: {}, arena_inputs: {}, arena_results: {}, receivers: {},
-                     arguments: {}, runner: nil, adapters: {})
+                     arguments: {}, runner: nil)
         @project = project
         @prefix = Names.identifier(prefix)
         @inputs = INTEGERS.transform_values(&:first).merge('bool' => 'RTEST').merge(inputs)
@@ -16,33 +19,32 @@ module Kikyo
         @arena_inputs = arena_inputs
         @arena_results = arena_results
         @arguments = arguments
-        @adapters = adapters.transform_keys(&:to_s)
         @receivers = receivers
         @runner = Names.identifier(runner) if runner
       end
 
       def write(out, methods, register:)
+        handles = write_handles(out, methods)
         arities = {}
         methods.each do |decl|
           function = decl.initializer? ? "#{decl.namespace.c_prefix}_new" : decl.c_name
           name = function.delete_prefix("#{@project.prefix}_")
           fail_at(decl, "duplicate binding #{name}") if arities.key?(name)
 
-          adapter = @adapters[name]
-          receiver = adapter ? nil : receiver_for(decl, name)
-          arity = if adapter
-                    decl.params.size + (decl.instance? && !decl.initializer? ? 1 : 0)
-                  else
-                    binding_arity(decl, receiver)
-                  end
+          handle = decl.instance? && handles[decl.namespace]
+          receiver = handle ? nil : receiver_for(decl)
+          arity = binding_arity(decl, receiver)
+          arity += 1 if handle && !decl.initializer?
           fail_at(decl, 'CRuby supports at most 15 fixed arguments') if arity > 15
 
-          emit(out, decl, "#{@prefix}_#{name}", receiver, arity, adapter)
+          wrapper = "#{@prefix}_#{name}"
+          if handle
+            emit_handle_method(out, decl, wrapper, handle, arity)
+          else
+            emit(out, decl, wrapper, receiver, arity)
+          end
           arities[name] = arity
         end
-        unknown = @adapters.keys - arities.keys
-        raise ArgumentError, "unknown cext adapters: #{unknown.join(', ')}" unless unknown.empty?
-
         if register
           out.puts "static void #{Names.identifier(register)}(VALUE mod) {"
           arities.each { |name, arity| out.puts CRuby.registration('mod', name, "#{@prefix}_#{name}", arity) }
@@ -61,8 +63,7 @@ module Kikyo
         type.is_a?(Types::Optional) ? "#{c_value(type)}?" : c_value(type)
       end
 
-      def receiver_for(decl, name)
-        fail_at(decl, "constructor requires an adapter for #{name}") if decl.initializer?
+      def receiver_for(decl)
         receiver = decl.instance? ? @receivers[decl.namespace.c_struct] : nil
         fail_at(decl, "no receiver conversion for #{decl.namespace.c_struct}") if decl.instance? && !receiver
         fail_at(decl, 'receiver writer requires by_value') if receiver && receiver[:writer] && !receiver[:by_value]
@@ -80,8 +81,8 @@ module Kikyo
         arity
       end
 
-      def emit(out, decl, wrapper, receiver, arity, adapter)
-        scoped = !adapter && needs_runner?(decl, receiver)
+      def emit(out, decl, wrapper, receiver, arity)
+        scoped = needs_runner?(decl, receiver)
         fail_at(decl, "#{decl} requires a runtime runner") if scoped && !@runner
 
         lines = Lines.new
@@ -96,10 +97,7 @@ module Kikyo
         params = ['VALUE self', *names.map { "VALUE #{it}" }].map { text(it) }
         lines.function_head('static VALUE', Call.new(wrapper, params), ' {')
         lines.indented do
-          if adapter
-            args = [decl.c_name, *names].map { text(it) }
-            lines.statement('return ', Call.new(Names.identifier(adapter), args), ';')
-          elsif scoped
+          if scoped
             lines.line("const VALUE values[] = {#{names.join(', ')}};") unless names.empty?
             lines.line("return #{@runner}(#{wrapper}_body, #{names.empty? ? 'NULL' : 'values'});")
           else
@@ -143,10 +141,11 @@ module Kikyo
         end
       end
 
-      def invoke(lines, decl, values, receiver = nil)
+      def invoke(lines, decl, values, receiver = nil, instance: nil)
         args = []
         args << text(ctx) if decl.fallible || decl.throws
         args << text('arena') if decl.fallible
+        args << text(instance) if instance && decl.uses_self
         if receiver
           inputs = values.shift(receiver.fetch(:arity))
           inputs.unshift(ctx, 'arena') unless receiver[:by_value]

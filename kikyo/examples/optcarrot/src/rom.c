@@ -46,6 +46,13 @@ oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
     default: abort();
   }
   oc_arena_release(scratch, mark);
+  conf->image = NULL;
+  oc_cpu_read_handler_t *open_bus = oc_context_alloc(ctx, arena, sizeof(*open_bus));
+  *open_bus = (oc_cpu_read_handler_t){
+    .tag = OC_CPU_READ_HANDLER_OPTCARROT_CPU_PEEK_NOP, .as.optcarrot_cpu_peek_nop = cpu
+  };
+  cpu->fetch->fallback = open_bus;
+  cpu->store->fallback = &cpu->poke_nop;
   return ref;
 }
 

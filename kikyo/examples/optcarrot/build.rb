@@ -6,7 +6,7 @@ require_relative 'tools/translate'
 module OptcarrotExample
   def self.build_extension(translation)
     File.open(File.join(EXTENSION, 'bindings.h'), 'w') do |out|
-      translation.cext_bindings(out, register: 'register_nes', adapters: { nes_new: 'load_nes', nes_run: 'with_drivers' })
+      translation.cext_bindings(out, register: 'register_nes', arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
     end
     FileUtils.cp(%w[extension.c extconf.rb].map { File.join(ROOT, 'ext', it) }, EXTENSION)
     system(RbConfig.ruby, 'extconf.rb', chdir: EXTENSION, exception: true)

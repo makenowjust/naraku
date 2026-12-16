@@ -121,12 +121,14 @@ no arena references. Arena boundaries and borrowed C arrays remain
 unsupported on these paths. Independent entry points can allocate even
 if they share a leaf with a cycle.
 
-A host may bind a separate arena to a parameterless void instance
-method that makes no calls, for example
-`project.bind_arena('Optcarrot::PPU#setup_lut', 'oc_lut_arena')`.
-The selector receives the runtime context and returns an arena pointer.
-The host must keep that arena alive until all references to the allocated
-objects have expired. The Optcarrot PPU replaces all three lookup tables
+Use `project.bind_arena('Optcarrot::PPU#setup_lut')` for a parameterless
+void instance method that makes no calls and replaces all its previous
+allocations. Each context owns a dedicated arena for that method. Kikyo
+resets it on entry and releases it with the context. References from a
+previous invocation must expire before the next call, including calls
+on another receiver in the same context. An optional second argument
+names a host selector that supplies and manages the arena instead.
+The Optcarrot PPU replaces all three lookup tables
 together and keeps no other references to their rows.
 
 With `only_signatures: true`, Kikyo visits the namespaces
@@ -433,28 +435,30 @@ inside the runner so temporary storage remains valid until conversion finishes.
 
 ### Constructors and persistent instances
 
-Use `cext` on methods. Define the public class in Ruby and call the
-generated module functions from it. For a constructor, Kikyo exports
-`initialize` as `<class>_new` and requires an adapter to allocate and
-return the Ruby handle. An instance method receives the handle first.
+Mark `initialize` and each method to export with `cext`. Kikyo exposes
+the constructor as `<class>_new`. It returns an opaque TypedData handle
+containing the instance and its runtime context. Pass the handle as the
+first argument of subsequent instance calls. The handle keeps the Ruby
+constructor arguments alive and pinned for converters that retain a Ruby
+object. Release temporary data held by those arguments after initialization.
+Arguments of later calls are only valid during their call.
 
-For example, [Optcarrot](examples/optcarrot/build.rb) uses the following
-bindings for `NES#initialize` and `NES#run`.
+Kikyo runs the translated methods in that context and releases all its
+arenas when the handle is collected. Handles reject reentrant calls and
+cannot be reused after a call unwinds with a Ruby or runtime error.
+Each separate handle owns independent storage. The host can use
+`arena_inputs:` for application-specific configuration, for example in
+[Optcarrot](examples/optcarrot/build.rb).
 
 ```ruby
 translation.cext_bindings(out, register: 'register_nes',
-                          adapters: { nes_new: 'load_nes', nes_run: 'with_drivers' })
+                          arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
 ```
 
-Each adapter receives a pointer to the translated function followed by
-the original Ruby arguments as `VALUE`s, and returns a `VALUE`. Kikyo
-derives the Ruby arity from the signature and adds one for the receiver
-of a non-constructor instance method. An adapter handles all conversions,
-runtime context, error handling and storage lifetime for that call.
-The [C implementation](examples/optcarrot/ext/extension.c) keeps the NES
-arena alive across calls with a TypedData handle. The
-[Ruby wrapper](examples/optcarrot/lib/optcarrot_kikyo.rb) keeps that
-handle in an instance variable.
+The [Ruby wrapper](examples/optcarrot/lib/optcarrot_kikyo.rb) defines
+the public class and calls `Native.nes_new(self)` and `Native.nes_run(@nes)`.
+The [converter](examples/optcarrot/ext/extension.c) connects the Ruby
+drivers. Generated bindings call the translated methods directly.
 
 ### Runtime
 
@@ -506,7 +510,7 @@ When translated code crosses an arena boundary, the caller invokes
 before copying the result and `lib_pool_end_arena_boundary` after the copy.
 External runtimes that implement the generated C extension constructor's
 zero-initialized context, run and disposal interface can opt into
-`managed_context: true`. Otherwise provide a loader for fallible constructors.
+`managed_context: true`. Exported constructors require this interface.
 See the template for signatures, with `@c@` standing for `lib_pool` and `@a@` for `lib_arena`.
 `translation.verify!` uses Clang to check the declarations used by the generated C.
 It does not link or run the program.

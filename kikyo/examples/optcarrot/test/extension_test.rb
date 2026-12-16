@@ -28,6 +28,13 @@ class ExtensionTest < OptcarrotTest
     assert_empty(calls.reject { |_, name| %i[dispose info].include?(name) })
   end
 
+  def test_handle_keeps_drivers_alive
+    handle = Optcarrot::NES.new(['--headless', '--frames', '2', ROM]).instance_variable_get(:@nes)
+    GC.start
+    GC.compact if GC.respond_to?(:compact)
+    assert_nil Optcarrot::Native.nes_run(handle)
+  end
+
   def test_invalid_bank_selection
     Tempfile.create(['invalid_bank', '.nes']) do |file|
       [2, 3].each do |id|
@@ -75,6 +82,7 @@ class ExtensionTest < OptcarrotTest
     [video, audio, input].each { |driver| driver.define_singleton_method(:dispose) { events << driver } }
     assert_equal 'audio failed', assert_raises(RuntimeError) { nes.run }.message
     assert_equal [0, 2, 0, 61_440, 735, video, audio, input], events
+    assert_raises(RuntimeError) { Optcarrot::Native.nes_run(nes.instance_variable_get(:@nes)) }
   end
 
   def test_cli_benchmark

@@ -33,12 +33,13 @@ module Kikyo
       @errors = errors
     end
 
-    def write(out)
+    def write(out, bound: 0)
       return if header
 
       names = { 'GUARD' => "#{context.upcase}_RUNTIME_H", 'EXCEPTIONS' => exceptions, 'a' => arena, 'c' => context }
       template = File.read(File.join(DIRECTORY, 'standard.h.in')).sub('@allocator@') { File.read(@allocator).chomp }
       out.line
+      names['arena_count'] = (2 + bound).to_s
       template.each_line { |line| out.line(line.chomp.gsub(/@(\w+)@/) { names.fetch(Regexp.last_match(1)) }) }
     end
 

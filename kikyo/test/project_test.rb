@@ -61,35 +61,59 @@ class KikyoProjectTest < Minitest::Test
     project.compile(['demo.rb'], sources: { 'demo.rb' => source })
   end
 
-  def test_cext_constructor_and_instance_adapters
+  def test_cext_constructor_keeps_its_arena_across_calls
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)
       module Demo
         class Counter
-          # @rbs @value: u32
+          # @rbs @values: Array[u32]
 
           # @kikyo cext
           #: (u32 value) -> void
           def initialize(value)
-            @value = value
+            @values = [value]
           end
 
           # @kikyo cext
-          #: (u32 n) -> bool
-          def matches?(n) = @value == n
+          #: (u32 n) -> void
+          def append(n)
+            @values << n
+          end
+
+          # @kikyo cext
+          #: (u32 i) -> u32
+          def read(i) = @values[i]
         end
       end
     RUBY
     out = StringIO.new
-    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out) }
-    assert_includes error.message, 'constructor requires an adapter for counter_new'
-    adapters = { counter_new: 'create_counter', counter_matches: 'matches' }
-    exports = translation.cext_bindings(out, adapters:, register: 'register_demo')
-    assert_equal({ 'counter_new' => 1, 'counter_matches' => 2 }, exports)
-    assert_includes out.string, 'return create_counter(demo_counter_init, value0);'
-    assert_includes out.string, 'return matches(demo_counter_matches, value0, value1);'
-    assert_includes out.string, 'rb_define_module_function(mod, "counter_new", c_counter_new, 1);'
-    assert_raises(ArgumentError) { translation.cext_bindings(out, adapters: adapters.merge(typo: 'unknown')) }
+    exports = translation.cext_bindings(out, register: 'register_demo')
+    assert_equal({ 'counter_new' => 1, 'counter_append' => 2, 'counter_read' => 2 }, exports)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
+      File.write(File.join(dir, 'demo.c'), translation.source('demo.rb', header: 'demo.h'))
+      File.write(File.join(dir, 'ext.c'), <<~C)
+        #include <ruby.h>
+        #include "demo.h"
+        #{out.string}
+        void Init_native_demo(void) { register_demo(rb_define_module("NativeDemo")); }
+      C
+      File.write(File.join(dir, 'check.rb'), <<~RUBY)
+        require_relative 'native_demo'
+        a = NativeDemo.counter_new(41)
+        b = NativeDemo.counter_new(20)
+        100.times { |n| NativeDemo.counter_append(a, n) }
+        GC.start
+        GC.compact if GC.respond_to?(:compact)
+        raise unless NativeDemo.counter_read(a, 0) == 41
+        raise unless NativeDemo.counter_read(a, 100) == 99
+        raise unless NativeDemo.counter_read(b, 0) == 20
+      RUBY
+      [[RbConfig.ruby, '-rmkmf', '-e', "create_makefile('native_demo')"], ['make'], [RbConfig.ruby, 'check.rb']].each do |args|
+        log, status = Open3.capture2e(*args, chdir: dir)
+        assert status.success?, log
+      end
+    end
   end
 
   def test_cext_exports
