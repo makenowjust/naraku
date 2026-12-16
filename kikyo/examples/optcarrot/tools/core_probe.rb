@@ -129,7 +129,7 @@ class CoreProbe
         }
         fwrite(ppu->name_lut->items, sizeof(uint16_t), 65536, stdout);
         for (int i = 0; i < 32768; ++i) {
-          oc_ppu_attribute_t *row = oc_ppu_attribute_indexed_array_get(ppu->attr_lut, i);
+          oc_ppu_attribute_t *row = ppu->attr_lut->items[i];
           uint16_t palette = 0;
           while (palette < 4 && row->tiles != OC_PPU_TILE_LUT->items[palette]) ++palette;
           uint16_t tuple[] = {row->address, palette, row->shift};
@@ -141,7 +141,7 @@ class CoreProbe
         uint8_t image[40976];
         size_t size = fread(image, 1, sizeof image, file);
         fclose(file);
-        void *state = malloc(oc_state_size());
+        void *state = calloc(1, oc_state_size());
         oc_nes_t *nes = oc_load(state, image, size);
         int op;
         while ((op = getchar()) != EOF) {
@@ -215,6 +215,7 @@ class CoreProbe
           }
           fflush(stdout);
         }
+        oc_dispose(state);
         free(state);
         return 0;
       }

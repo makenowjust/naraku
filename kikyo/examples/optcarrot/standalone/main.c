@@ -22,6 +22,11 @@ static bool trace_frame(oc_nes_t* nes) {
          fwrite(cpu->ram->items, sizeof(uint32_t), cpu->ram->len, stdout) == cpu->ram->len;
 }
 
+static void release_state(void* state) {
+  oc_dispose(state);
+  free(state);
+}
+
 int main(int argc, char** argv) {
   if (argc != 3 || (strcmp(argv[1], "--benchmark") && strcmp(argv[1], "--trace"))) {
     fprintf(stderr, "usage: %s --benchmark|--trace ROM.nes\n", argv[0]);
@@ -33,13 +38,13 @@ int main(int argc, char** argv) {
     perror(argv[2]);
     return 1;
   }
-  void* state = malloc(oc_state_size());
+  void* state = calloc(1, oc_state_size());
   uint8_t image[16 + 32768 + 8192];
   size_t length = fread(image, 1, sizeof image, file);
   oc_nes_t* nes = state ? oc_load(state, image, length) : NULL;
   fclose(file);
   if (!nes) {
-    free(state);
+    release_state(state);
     fprintf(stderr, "Expected a complete NTSC iNES NROM image without trainer or battery\n");
     return 1;
   }
@@ -49,23 +54,23 @@ int main(int argc, char** argv) {
     oc_nes_step(nes);
     if (!oc_frame_valid(nes)) {
       fprintf(stderr, "Unexpected output at frame %d\n", i + 1);
-      free(state);
+      release_state(state);
       return 1;
     }
     if (trace && !trace_frame(nes)) {
-      free(state);
+      release_state(state);
       return 1;
     }
     if (i == frames - 10) start = now();
   }
   if (trace) {
-    free(state);
+    release_state(state);
     return fflush(stdout) != 0;
   }
   double fps = 9 / (now() - start);
   uint16_t sum = 0;
   for (size_t i = 0; i < video->len; i++) sum += (uint8_t)video->items[i];
-  free(state);
+  release_state(state);
   printf("fps: %.2f\nchecksum: %u\n", fps, (unsigned)sum);
   return 0;
 }

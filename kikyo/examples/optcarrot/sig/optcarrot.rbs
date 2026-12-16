@@ -408,6 +408,7 @@ module Optcarrot
     type attribute = [u32, Array[tile], u32]
     %a{kikyo:fields index fixed}
     type name_update = [u16, u16]
+    %a{kikyo:reference}
     %a{kikyo:fields names attributes}
     type updates = [Array[name_update]?, Array[attribute]?]
     @nmt_ref: Array[Array[u32]]
@@ -415,9 +416,12 @@ module Optcarrot
     type update_table = Hash[Array[u32], Array[updates]]
     @lut_update: update_table
     @name_lut: Array[u16]
-    %a{kikyo:indexed u16}
-    type attribute_table = Array[attribute]
-    @attr_lut: attribute_table
+    @attr_lut: Array[attribute]
+    %a{kikyo:fields address shift}
+    type attribute_key = [u32, u32]
+    %a{kikyo:local entries Hash[attribute_key, attribute]}
+    %a{kikyo:local key attribute_key}
+    def setup_lut: () -> void
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]

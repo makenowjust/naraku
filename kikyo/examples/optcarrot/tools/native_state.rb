@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
-require_relative 'background'
-
 # Capture a reset machine with an empty cartridge. Only the fields selected
 # by Kikyo are serialized. Shared devices keep their identity across cycles.
 class NativeState
-  def initialize(program, maps, background)
-    @background = background
+  def initialize(program, maps)
     @maps = maps
     @namespaces = program.namespaces
     @references = {}.compare_by_identity
@@ -19,8 +16,8 @@ class NativeState
   def generate(nes)
     @pads = nes.instance_variable_get(:@pads)
     device(nes, 'machine')
-    @fields << 'background_t background;'
-    [@background.declarations, *@graph.definitions, initializer].join("\n")
+    @fields << 'oc_context_t context;'
+    [*@graph.definitions, initializer].join("\n")
   end
 
   private
@@ -35,8 +32,17 @@ class NativeState
       _Static_assert(offsetof(oc_state_t, machine) == 0, "TypedData points to the embedded NES");
       size_t oc_state_size(void) { return sizeof(oc_state_t); }
 
+      void oc_dispose(void *storage) {
+        if (storage) oc_context_free(&((oc_state_t *)storage)->context);
+      }
+
+      static void setup_lut(oc_context_t *ctx, void *ppu) {
+        oc_ppu_setup_lut(ctx, &ctx->arenas[0], ppu);
+      }
+
       static oc_nes_t *oc_reset(void *storage, bool vertical) {
         oc_state_t *state = storage;
+        oc_dispose(state);
         memset(state, 0, sizeof(*state));
         #{(@graph.setup + @setup).join("\n  ")}
         #{@resets.join("\n  ")}
@@ -44,7 +50,7 @@ class NativeState
         oc_u32_array_t **banks = state->machine.ppu->nmt_ref->items;
         oc_u32_array_t *memory[] = {banks[0], banks[1]};
         for (int i = 0; i < 4; i++) banks[i] = memory[map[vertical][i]];
-        init_background(state->machine.ppu, &state->background, vertical);
+        if (oc_context_run(&state->context, setup_lut, state->machine.ppu)) return NULL;
         return &state->machine;
       }
     C
@@ -64,7 +70,6 @@ class NativeState
     if object.is_a?(Optcarrot::PPU)
       banks = object.instance_variable_get(:@nmt_mem)
       @banks = @graph.store([*banks, *banks], ns.fields.fetch(:nmt_ref).type)
-      @background.bind(@graph, ns, banks, object.instance_variable_get(:@lut_update))
     end
     # Channel resets also reset their own envelopes and length counters.
     return @references.fetch(object) if object.is_a?(Optcarrot::APU::Envelope) || object.is_a?(Optcarrot::APU::LengthCounter)
@@ -113,7 +118,7 @@ class NativeState
       @graph.store(value, type)
     when 'sp_map' then bounded_array('ppu_sprite_optional', 'oc_ppu_sprite_t*', value.size)
     when 'nmt_ref' then @banks
-    when 'lut_update' then @graph.store(value, type)
+    when 'lut_update', 'name_lut', 'attr_lut' then nil # Constructed by PPU#setup_lut.
     when 'output_pixels', 'buffer', 'output'
       return value if value.is_a?(Integer)
 

@@ -18,15 +18,12 @@ module Core
 
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
-    # The PPU starts in vertical mode. Reuse its first set of lookup
-    # tables before switching the same device to horizontal mirroring.
     nes = Tempfile.create(['blank', '.nes']) do |rom|
       rom.binmode
       rom.write("NES\x1a\x01\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
       rom.close
       Optcarrot::NES.new(['--headless', rom.path])
     end
-    background = Background.new(nes.ppu)
     nes.reset
     maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
     upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
@@ -42,11 +39,13 @@ module Core
     File.open('core.h', 'w') do |out|
       out.puts translation.header('core.h').sub('#include <drivers.h>') { File.read(File.join(ROOT, 'lib/drivers.h')) }
       out.puts 'size_t oc_state_size(void);', 'bool oc_supported(const uint8_t*, size_t);'
+      out.puts '// Zero-initialize storage before its first load. Dispose it before freeing.'
+      out.puts 'void oc_dispose(void*);'
       out.puts 'oc_nes_t *oc_load(void*, const uint8_t*, size_t);', 'bool oc_frame_valid(const oc_nes_t*);'
     end
     File.open('core.c', 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program, maps, background).generate(nes)
+      out.puts NativeState.new(translation.program, maps).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
   ensure

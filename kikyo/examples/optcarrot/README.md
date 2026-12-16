@@ -64,7 +64,8 @@ bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib
 The original CLI calls `Optcarrot::NES.new.run`. The Ruby wrapper selects
 a driver and cartridge, and upstream `run` handles frame limits and disposal.
 Each native NES owns one CRuby TypedData object containing the mutable
-machine state. Calling `reset` reinitializes that storage in place.
+machine state. Ruby reset builds a replacement state first, then releases
+the old state when initialization succeeds.
 The C extension copies the two controller button masks before each step.
 Custom drivers receive Ruby video and audio arrays during their ticks. The
 default headless step updates the timing window in C without calling Ruby
@@ -172,42 +173,26 @@ also emit the tile and sprite tables, oscillator clocks, pulse waveforms
 and both noise tables in the generated C source. The reset state points
 to shared rows. No runtime tile unpacking is needed.
 
-[Background](tools/background.rb) reuses the PPU's initial vertical
-lookup tables and switches the device to horizontal mirroring through
-`PPU#nametables=`. This runs upstream `PPU#setup_lut` once per mode.
-Kikyo verifies the bit mappings for name and attribute updates against
-every upstream row. Reset uses these expressions to build the reverse
-index for the selected mode. An unrecognized layout fails the build.
-Kikyo's `ObjectGraph` serializes shared arrays and reference tuples. The `update_table` hash uses
-`%a{kikyo:compare_by_identity}` with physical bank arrays as keys, so
-aliased pages share updates even after writes. Each machine owns 65,536
-mutable name entries and 1,024 attribute rows. A single loop initializes
-the rows in contiguous storage. The address and shift columns use verified
-bit mappings and all rows initially point to the same tile table entry.
-An array annotated with
-`%a{kikyo:indexed u16}` maps 32,768 lookups to those rows using 16 unique
-pages and 128 page numbers (8,320 bytes). Each write updates a given row only once
-because repeated references receive the same value. Kikyo compiles
-`PPU#fetch_name`, `open_attr` and `poke_2007` directly from upstream.
+Kikyo compiles upstream `PPU#setup_lut` directly. The generator still
+constructs a blank NES, which initializes its own Ruby PPU. It discards
+those lookup tables. On cartridge load the native initializer selects
+the nametable banks and calls the translated method. Its identity hash
+distinguishes physical banks even when they have the same contents.
+The 32,768 attribute slots share 1,024 mutable reference tuples. Each
+tuple contains an address, a tile array and a shift. The address and
+shift are always distinct, so the final `uniq!` keeps the tuple shape.
 
-On arm64, page sharing and the subsequent PPU changes reduced `core.c`
-from 6,661,237 to 6,037,383 bytes and the standalone executable from
-2,777,560 to 2,562,904 bytes. Per-machine storage grew by 40 bytes to
-878,872 bytes. The page lookup adds an indirection to indexed reads.
+The C caller zero-initializes `oc_state_size()` bytes before the first
+`oc_load`. Subsequent loads release the previous arena. Call `oc_dispose`
+before freeing storage, including after a failed load. The C extension
+also releases this arena when the machine is collected.
 
-In an earlier comparison, replacing the two shared name update tables and compacting
-integer initializers reduced `core.c` from 8,508,126 to 6,661,237 bytes
-and the standalone executable from 3,487,864 to 2,777,560 bytes.
-The per-machine cost of the reverse index is 256 KiB. Total storage
-reported by `oc_state_size()` rose from 616,688 to 878,832 bytes.
-
-In a separate comparison with the previous live-bank lookup implementation
-(`fd1bebf4e`), the standalone median rose from 2,751 to 2,783 FPS across
-16 runs per version with alternating order. The difference is small
-relative to run-to-run variation. The median peak RSS measured with
-`/usr/bin/time -l` grew from 6,880 to 7,600 KiB. At that revision, per-machine storage
-reported by `oc_state_size()` grew from 490,992 to 748,224 bytes.
-The cache lets the build drop the source rewrite for PPUDATA writes.
+On arm64 macOS the fixed state dropped from 878,872 to 359,600 bytes.
+Reset now keeps additional arena allocations for the PPU tables,
+including intermediate buffers from growing arrays. Summing
+`malloc_size` for the 16,540 retained blocks gave 1,978,576 bytes in
+either mirroring mode. This increases total per-machine memory.
+The generated `core.c` shrank from 6,037,383 to 6,023,921 bytes.
 
 DMC reads use the original `CPU#dmc_dma` and `fetch`. The static bus
 dispatch includes devices that can re-enter the APU, so this project
@@ -229,7 +214,7 @@ The build also generates the initial state and includes a shared loader.
   and APU channel and mixer resets. Channel resets call the translated
   envelope and length counter resets. The build still obtains CPU and
   PPU registers, audio timing settings and bus mappings from the reset
-  machine. It also captures the PPU cache layout at build time.
+  machine. The translated PPU builds its own caches at runtime.
   Read-only tables are shared. RAM, caches, registers and output buffers are private
   to each machine.
 - [The cartridge loader](lib/cartridge.c) validates the image, loads the

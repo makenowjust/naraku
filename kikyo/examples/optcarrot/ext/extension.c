@@ -8,9 +8,14 @@ static size_t machine_size(const void* ptr) {
   return oc_state_size();
 }
 
+static void machine_free(void* ptr) {
+  oc_dispose(ptr);
+  ruby_xfree(ptr);
+}
+
 static const rb_data_type_t machine_type = {
   .wrap_struct_name = "Optcarrot::Native::Machine",
-  .function = {.dfree = RUBY_TYPED_DEFAULT_FREE, .dsize = machine_size},
+  .function = {.dfree = machine_free, .dsize = machine_size},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
@@ -19,13 +24,22 @@ static VALUE supported(VALUE klass, VALUE image) {
   return oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)) ? Qtrue : Qfalse;
 }
 
-static VALUE machine_load(VALUE klass, VALUE image) {
+static void* load_storage(VALUE image) {
   Check_Type(image, T_STRING);
-  VALUE machine = TypedData_Wrap_Struct(klass, &machine_type, NULL);
-  void* storage = ruby_xmalloc(oc_state_size());
-  RTYPEDDATA_DATA(machine) = storage;
-  if (!oc_load(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
+  if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eArgError, "Invalid NROM image");
+  void* storage = ruby_xcalloc(1, oc_state_size());
+  if (!oc_load(storage, (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image))) {
+    machine_free(storage);
+    rb_raise(rb_eRuntimeError, "Could not initialize NROM machine");
+  }
+  return storage;
+}
+
+static VALUE machine_load(VALUE klass, VALUE image) {
+  VALUE machine = TypedData_Wrap_Struct(klass, &machine_type, NULL);
+  void* storage = load_storage(image);
+  RTYPEDDATA_DATA(machine) = storage;
   return machine;
 }
 
@@ -38,8 +52,9 @@ static oc_nes_t* machine_ptr(VALUE machine) {
 static VALUE machine_reset(VALUE self, VALUE image) {
   Check_Type(image, T_STRING);
   if (machine_ptr(self)->input->port) rb_raise(rb_eRuntimeError, "Cannot reset during a frame");
-  if (!oc_load(machine_ptr(self), (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
-    rb_raise(rb_eArgError, "Invalid NROM image");
+  void* storage = load_storage(image);
+  machine_free(machine_ptr(self));
+  RTYPEDDATA_DATA(self) = storage;
   return Qnil;
 }
 

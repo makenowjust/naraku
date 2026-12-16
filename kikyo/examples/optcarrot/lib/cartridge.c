@@ -7,6 +7,7 @@ bool oc_supported(const uint8_t* h, size_t size) {
 oc_nes_t* oc_load(void* state, const uint8_t* image, size_t size) {
   if (!oc_supported(image, size)) return NULL;
   oc_nes_t* nes = oc_reset(state, image[6] & 1);
+  if (!nes) return NULL;
   const uint8_t* prg = image + 16;
   size_t len = image[4] * 16384;
   memcpy(nes->rom->prg_ref->items, prg, len);
