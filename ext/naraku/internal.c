@@ -1,7 +1,6 @@
 #include "naraku_ext.h"
 
 #include <naraku/internal/encoding_cache.h>
-#include <naraku/internal/charset.h>
 #include <naraku/internal/compiler/runtime.h>
 
 static size_t bits_words(VALUE bits, uint64_t* words, size_t capacity) {

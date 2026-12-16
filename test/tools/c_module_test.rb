@@ -141,7 +141,7 @@ class CModuleTest < Minitest::Test
   def c_methods(mod) = mod.definitions.values.select { it.kind == :class_method && it.origin == :c }.map(&:name)
 
   def internal_names
-    [internal, compiler_internal, engine_internal, runtime].flat_map { c_methods(it) }
+    [compiler_internal, engine_internal, runtime].flat_map { c_methods(it) }
   end
 
   def internal_functions = internal_names.reject { it.end_with?('_t') }
@@ -150,6 +150,7 @@ class CModuleTest < Minitest::Test
 
   def test_internal_functions_are_functions_of_the_internal_headers
     assert internal.hidden
+    assert_empty c_methods(internal)
     assert compiler_internal.hidden
     assert engine_internal.hidden
     assert runtime.hidden

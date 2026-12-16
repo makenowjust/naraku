@@ -286,7 +286,7 @@ conversion helpers. The generator groups methods by their callers.
 - `Naraku::Internal::Compiler` runs the compiler and its passes from Ruby.
   It includes the `@kikyo cext` exports and the batch adapters in `COMPILER_CALLS`.
 - `Naraku::Internal::Engine` handles matching and program inspection.
-  Shared helpers such as `unicode_is_upper_or_titlecase` live on `Naraku::Internal`.
+  `Naraku::Internal` itself is only a namespace.
 
 The private compiler and engine headers live in `include/naraku/internal/compiler/`
 and `include/naraku/internal/engine/`. Kikyo writes `compiler/generated.h`.

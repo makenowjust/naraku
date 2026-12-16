@@ -69,7 +69,6 @@ module Generators
       runtime = {}
       compiler_methods = {}
       engine = {}
-      shared = {}
       case group
       when 'compiler'
         direct(out, compiler_methods, %w[parse_result_flat_nodes parse_result_flat_class_exprs])
@@ -82,14 +81,12 @@ module Generators
         instruction_names(out, engine)
         Programs.new(emitter, headers).engine(out, engine, compiler_methods)
       when 'internal'
-        direct(out, shared, %w[unicode_is_upper_or_titlecase])
         direct(out, runtime, %w[encoding_fold_members_cached encoding_cached_alphabet encoding_cache_alphabet peek_table])
       else
         raise ArgumentError, "unknown binding group #{group}"
       end
-      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");',
-               '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");'
-      register(out, 'mInternal', shared)
+      out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");'
+      out.puts '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");' unless compiler_methods.empty? && engine.empty?
       out.puts '  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);'
       register_under(out, 'cCompiler', 'Runtime', runtime, RUNTIME_ENUMS[group])
       register_under(out, 'mInternal', 'Compiler', compiler_methods) unless compiler_methods.empty?
@@ -104,10 +101,6 @@ module Generators
         emitter.enum_constants(out, mod, prefix: 'INK_', only: enums)
         out.puts unless methods.empty?
       end
-      register(out, mod, methods)
-    end
-
-    def register(out, mod, methods)
       methods.sort.each do |method, arity|
         out.puts Kikyo::CRuby.registration(mod, method, "c_internal_#{method}", arity)
       end
