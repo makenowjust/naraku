@@ -59,7 +59,7 @@ module Kikyo
       end
 
       def emit(out, decl, wrapper, receiver, arity)
-        scoped = receiver || decl.fallible || decl.throws || @arguments[decl.c_name]&.any?(Hash) ||
+        scoped = (receiver && !receiver[:by_value]) || decl.fallible || decl.throws || @arguments[decl.c_name]&.any?(Hash) ||
                  @arena_results.key?(conversion_key(decl.return_type)) || decl.params.any? { |_, type| @arena_inputs.key?(conversion_key(type)) }
         fail_at(decl, "#{decl} requires a runtime runner") if scoped && !@runner
 
@@ -79,7 +79,7 @@ module Kikyo
             lines.line("const VALUE values[] = {#{names.join(', ')}};") unless names.empty?
             lines.line("return #{@runner}(#{wrapper}_body, #{names.empty? ? 'NULL' : 'values'});")
           else
-            invoke(lines, decl, names)
+            invoke(lines, decl, names, receiver)
           end
         end
         lines.line('}')
@@ -119,9 +119,11 @@ module Kikyo
         args << text(ctx) if decl.fallible || decl.throws
         args << text('arena') if decl.fallible
         if receiver
-          inputs = [ctx, 'arena', *values.shift(receiver.fetch(:arity))].map { text(it) }
+          inputs = values.shift(receiver.fetch(:arity))
+          inputs.unshift(ctx, 'arena') unless receiver[:by_value]
+          inputs.map! { text(it) }
           read = Call.new(receiver.fetch(:reader), inputs)
-          args << text('instance') if decl.uses_self
+          args << text(receiver[:by_value] ? '&instance' : 'instance') if decl.uses_self
           if (unpack = receiver[:unpack])
             count = @arguments.fetch(decl.c_name, decl.params).size
             lines.line("#{unpack}(#{values.first}, #{count});")
@@ -134,7 +136,8 @@ module Kikyo
         end
         # Conversions such as NUM2UINT can call Ruby and invalidate borrowed handles.
         if receiver
-          prefix = decl.uses_self ? "#{decl.namespace.c_struct}* instance = " : ''
+          pointer = receiver[:by_value] ? '' : '*'
+          prefix = decl.uses_self ? "#{decl.namespace.c_struct}#{pointer} instance = " : ''
           lines.statement(prefix, read, ';')
         end
         call = Call.new(decl.c_name, args)

@@ -135,6 +135,11 @@ Ruby Array and its expected length before Kikyo reads its elements as arguments.
 Omit `unpack:` to pass each argument separately. Kikyo converts the arguments
 before obtaining the receiver, since Ruby coercions can release a native handle.
 
+For a temporary receiver, set `by_value: true`. Its reader takes only the specified
+Ruby arguments and returns the struct by value. The wrapper passes a pointer to
+this local copy. Changes to its fields are discarded on return. This conversion
+alone does not require a runner.
+
 Use `arguments:` when one Ruby value supplies several parameters. List arguments
 in the order the extension receives them. Each translated parameter must occur
 exactly once. For example, this entry exposes `pipeline_check` with four arguments.
