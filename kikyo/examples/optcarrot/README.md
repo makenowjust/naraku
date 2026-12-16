@@ -110,9 +110,9 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 41.36 |
-| CRuby extension | 2953.72 |
-| Standalone | 2931.60 |
+| Upstream Ruby | 48.93 |
+| CRuby extension | 2760.74 |
+| Standalone | 2757.35 |
 
 ## Translation boundary
 
@@ -121,14 +121,31 @@ sources to Kikyo with `only_signatures`. The handwritten support types
 are [a bounded buffer](lib/support/buffer.rb) for pixels and samples and
 [sprite records and a sparse sprite map](lib/support/ports.rb).
 
-- [DeviceLoops](tools/device_loops.rb) takes the device calls from
-  `NES#step` up to the input tick and omits the empty NROM mapper callback.
-  It uses the upstream CPU and PPU code builders to specialize the opcode
-  and clock loops. It also adapts indexed bus calls in `peek16` and `dmc_dma`.
-- [RegisterMap](tools/register_map.rb) inspects the upstream NROM handler
-  tables after reset to generate direct CPU, PPU and APU calls.
-- [Background](tools/background.rb) extracts name and attribute lookups
-  from the upstream cache builder and reads the live mirrored banks.
+[RegisterMap](tools/register_map.rb) reads the handlers installed by the
+upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
+to slots. Each machine binds its own devices to those slots. The RBS
+union of handler types lets Kikyo generate a dispatcher for `[]`. This
+allows the original `CPU#fetch`, `store` and `peek16` to use expressions
+such as `@fetch[addr][addr]` unchanged. Both pulse channels share method
+bodies and retain separate state.
+
+[Background](tools/background.rb) derives typed name and attribute tables
+from the upstream cache builder. Their `[]` methods read live mirrored banks,
+so `PPU#fetch_name` and `open_attr` use their original bodies.
+
+Five methods use `%a{kikyo:replace}`. The build generates their bodies in
+`devices.rb` through [DeviceLoops](tools/device_loops.rb) and Background.
+
+| Method | Reason for replacement |
+| --- | --- |
+| `NES#step` | Keep device order up to the input tick, omit the empty NROM mapper callback and leave driver delivery to each entry point. |
+| `CPU#run` | Use the upstream opcode builder to specialize instruction dispatch. |
+| `CPU#dmc_dma` | Read PRG directly. DMC addresses are in the cartridge window. General bus dispatch would create a cycle in Kikyo's static call graph through device reads and DMA. |
+| `PPU#run` | Use the upstream clock builder to generate the renderer without a Ruby Fiber. |
+| `PPU#poke_2007` | Omit the cache invalidation loops because the tables read live banks. |
+
+The build also generates the initial state and includes a shared loader.
+
 - [NativeState](tools/native_state.rb) uses Kikyo's typed fields and the
   upstream reset graph to generate storage and pointer initialization.
   Lookup tables are shared. RAM, registers and output buffers are private

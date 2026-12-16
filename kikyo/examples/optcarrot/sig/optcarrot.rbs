@@ -70,6 +70,8 @@ module Optcarrot
     @ppu_sync: bool
     @ram: Array[u32]
     @prg: Array[u8]
+    @fetch: ReadMap
+    @store: WriteMap
     CLK_1: u32
     CLK_2: u32
     CLK_3: u32
@@ -79,7 +81,6 @@ module Optcarrot
     CLK_7: u32
     CLK_8: u32
 
-    %a{kikyo:replace}
     def fetch: (u32 addr) -> u32
     def zpg: (bool read, bool write) -> void
     def zpg_reg: (u32 indexed, bool read, bool write) -> void
@@ -92,9 +93,7 @@ module Optcarrot
     def imm: (bool, bool) -> void
     def zpg_x: (bool, bool) -> void
     def zpg_y: (bool, bool) -> void
-    %a{kikyo:replace}
     def store: (u32 addr, u32 value) -> void
-    %a{kikyo:replace}
     def peek16: (u32 addr) -> u32
     def store_mem: () -> void
     def push8: (u32 data) -> void

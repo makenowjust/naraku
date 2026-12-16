@@ -6,8 +6,8 @@ require_relative 'background'
 # Use Optcarrot's own opcode and clock tables. Keep the control flow in Ruby
 # for Kikyo and specialize the bus for NROM.
 class DeviceLoops
-  def initialize(signatures, bus)
-    @bus = bus
+  def initialize(signatures, maps)
+    @maps = maps
     @background = Background.new
     @native = { Optcarrot::CPU => [], Optcarrot::PPU => [] }
     signatures.each do |path|
@@ -40,8 +40,7 @@ class DeviceLoops
           def run
       #{indent(translate(Optcarrot::CPU), 6)}
           end
-      #{indent(@bus.cpu, 4)}
-      #{indent(bus_methods, 4)}
+      #{indent(dmc_dma, 4)}
         end
         class PPU
       #{indent(@background.write, 4)}
@@ -63,13 +62,12 @@ class DeviceLoops
 
           #: (u32 addr) -> u32
           def cartridge_fetch(addr) = @prg[addr & 0x7fff]
+      #{indent(@maps.values.map(&:source).join, 4)}
         end
         class PPU
       #{indent(@background.lookups, 4)}
-      #{indent(@bus.video, 4)}
         end
         class APU
-      #{indent(@bus.audio, 4)}
           class Triangle
             WAVE_FORM = #{Optcarrot::APU::Triangle::WAVE_FORM.inspect} #: Array[u32]
           end
@@ -80,17 +78,12 @@ class DeviceLoops
 
   private
 
-  # Preserve the upstream read order and DMA timing. Only specialize bus calls.
-  def bus_methods
-    @klass = Optcarrot::CPU
-    source = Upstream.new(@klass)
-    %i[peek16 dmc_dma].map do |name|
-      method = source.original(name)
-      @bus_method = name
-      "def #{name}(#{method.parameters.slice})\n#{indent(emit(method.body))}\nend"
-    ensure
-      @bus_method = nil
-    end.join("\n")
+  # DMC addresses are always in PRG. A full bus read would introduce a
+  # cycle through the PPU and the APU clock in Kikyo's call graph.
+  def dmc_dma
+    method = Upstream.new(Optcarrot::CPU).original(:dmc_dma)
+    fetch = method.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :fetch }
+    method.slice.sub(fetch.slice, "cartridge_fetch(#{fetch.arguments.slice})")
   end
 
   def translate(klass)
@@ -168,17 +161,6 @@ class DeviceLoops
   def call(node)
     args = node.arguments&.arguments&.map { emit(it) } || []
     name = node.name
-
-    return "cartridge_fetch(#{args.fetch(0)})" if @bus_method == :dmc_dma && !node.receiver && name == :fetch
-
-    if @bus_method == :peek16 && name == :[] && node.receiver.is_a?(Prism::CallNode)
-      lookup = node.receiver
-      unless lookup.name == :[] && lookup.receiver.slice == '@fetch' && lookup.arguments.slice == node.arguments.slice
-        raise "unexpected bus lookup #{node.slice}"
-      end
-
-      return "fetch(#{args.fetch(0)})"
-    end
 
     if node.receiver
       receiver = emit(node.receiver)

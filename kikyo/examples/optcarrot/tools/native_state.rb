@@ -5,7 +5,8 @@
 class NativeState
   NOISE_TABLES = %w[NEXT_BITS_1 NEXT_BITS_6].freeze
 
-  def initialize(program)
+  def initialize(program, maps)
+    @maps = maps
     @namespaces = program.namespaces
     @references = {}.compare_by_identity
     @fields = []
@@ -13,17 +14,12 @@ class NativeState
     @definitions = []
   end
 
-  def generate
-    File.binwrite('blank.nes', "NES\x1a\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
-    nes = Optcarrot::NES.new(['--headless', 'blank.nes'])
-    nes.reset
+  def generate(nes)
     @pads = nes.instance_variable_get(:@pads)
     tables
     @instance = true
     device(nes, 'machine')
     [*@definitions, initializer].join("\n")
-  ensure
-    nes&.dispose
   end
 
   private
@@ -78,8 +74,28 @@ class NativeState
     "&state->#{name}"
   end
 
+  def bus_map(map, name)
+    ns = @namespaces.fetch("Optcarrot::CPU::#{map.name}")
+    type = ns.fields.fetch(:handlers).type.elem
+    count = map.handlers.size
+    @fields << "#{type.c} #{name}_handlers[#{count}];"
+    variants = type.variants.to_h { [it.short_name, it] }
+    map.handlers.each_with_index do |handler, i|
+      variant = variants.fetch(handler.variant)
+      ref = device(handler.device, "#{name}_device_#{i}")
+      bound = member(variant.klass.c_struct, ".device = #{ref}")
+      tag = type.tag.constant(type.symbol_of(variant))
+      @setup << "state->#{name}_handlers[#{i}] = (#{type.c}){#{tag}, {.#{type.member_of(variant)} = #{bound}}};"
+    end
+    handlers = member("#{type.stem}_array_t", "state->#{name}_handlers, #{count}, #{count}")
+    @definitions << "static uint8_t #{name}_indices[] = {#{map.indices.join(',')}};"
+    indices = member('oc_u8_array_t', "#{name}_indices, 65536, 65536")
+    member(ns.c_struct, ".indices = #{indices}, .handlers = #{handlers}")
+  end
+
   def field_value(key, value, name)
     case key
+    when 'fetch', 'store' then bus_map(@maps.fetch(key.to_sym), name)
     when 'prg' then array('u8', 32_768)
     when 'pads'
       return device(@pads, name) unless value

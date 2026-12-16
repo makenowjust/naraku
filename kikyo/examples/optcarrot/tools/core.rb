@@ -11,7 +11,11 @@ module Core
 
   def self.generate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
-    loops = DeviceLoops.new(signatures, RegisterMap.new)
+    File.binwrite('blank.nes', "NES\x1a\x01\x01".ljust(16 + 16_384 + 8192, "\0"))
+    nes = Optcarrot::NES.new(['--headless', 'blank.nes'])
+    nes.reset
+    maps = %i[fetch store].to_h { [it, RegisterMap.new(nes, it)] }
+    loops = DeviceLoops.new(signatures, maps)
     File.write('devices.rb', loops.generate)
     File.write('support.rb', loops.frame_support)
     upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
@@ -27,8 +31,10 @@ module Core
     end
     File.open('core.c', 'w') do |out|
       paths.each { out.puts translation.source(it, header: 'core.h') }
-      out.puts NativeState.new(translation.program).generate
+      out.puts NativeState.new(translation.program, maps).generate(nes)
       out.puts File.read(File.join(ROOT, 'lib/cartridge.c'))
     end
+  ensure
+    nes&.dispose
   end
 end
