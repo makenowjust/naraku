@@ -18,16 +18,16 @@ module Core
     loops = DeviceLoops.new(maps)
     File.write('devices.rb', loops.generate)
     File.write('support.rb', loops.frame_support)
-    upstream = %w[nes cpu ppu apu pad].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
+    upstream = %w[nes cpu ppu apu pad rom].map { File.expand_path("../optcarrot-upstream/lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
     # also sees device handlers that could call back into the APU.
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', only_signatures: upstream,
-                                 signatures:, allow_recursion: true, overlays: ['devices.rb'])
+                                 include_dirs: [File.join(ROOT, 'lib')], signatures:, allow_recursion: true, overlays: ['devices.rb'])
     paths = [*Dir[File.join(ROOT, 'lib/support/*.rb')], 'support.rb', *upstream]
     translation = project.compile(paths)
     translation.verify!
     File.open('core.h', 'w') do |out|
-      out.puts translation.header('core.h')
+      out.puts translation.header('core.h').sub('#include <drivers.h>') { File.read(File.join(ROOT, 'lib/drivers.h')) }
       out.puts 'void oc_init_tiles(void);', 'size_t oc_state_size(void);', 'bool oc_supported(const uint8_t*, size_t);'
       out.puts 'oc_nes_t *oc_load(void*, const uint8_t*, size_t);', 'bool oc_frame_valid(const oc_nes_t*);'
     end

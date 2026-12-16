@@ -66,7 +66,7 @@ a driver and cartridge, and upstream `run` handles frame limits and disposal.
 Each native NES owns one CRuby TypedData object containing the mutable
 machine state. Calling `reset` reinitializes that storage in place.
 The C extension copies the two controller button masks before each step.
-Custom drivers receive Ruby video and audio arrays after the step. The
+Custom drivers receive Ruby video and audio arrays during their ticks. The
 default headless step updates the timing window in C without calling Ruby
 methods or constructing output arrays.
 
@@ -112,17 +112,30 @@ frame intervals and can vary with system load.
 
 | Mode | Median FPS |
 | --- | ---: |
-| Upstream Ruby | 47.55 |
-| CRuby extension | 2628.50 |
-| Standalone | 2599.65 |
+| Upstream Ruby | 48.40 |
+| CRuby extension | 2731.41 |
+| Standalone | 2738.06 |
 
 ## Translation boundary
 
-The generator passes the unmodified upstream NES, CPU, PPU, APU and pad
+The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
 sources to Kikyo with `only_signatures`. The handwritten support types
 are [a bounded buffer](lib/support/buffer.rb) for pixels and samples,
-[sprite records and a sparse sprite map](lib/support/ports.rb), and
-[bank and cache adapters](lib/support/background.rb).
+[sprite records and a sparse sprite map](lib/support/ports.rb), [bank and cache adapters](lib/support/background.rb) and
+[driver bindings](lib/support/drivers.rb).
+
+Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
+`ROM#vsync` directly. The generated step controls device order, frame
+numbering and FPS history. [The driver interface](lib/drivers.h) is
+included in the generated header so the standalone build stays self-contained.
+Standalone machines leave their ports disconnected and time frames in
+`main.c`. The extension attaches C callbacks for the duration of one
+step. Each callback has access to its machine, so it can read the pads
+and buffers without copying them across the interface. The FPS handle
+refers to the host's reading for this frame. The extension detaches
+the ports and clears the handle even if a driver raises. Verbose
+logging stays in the extension after the frame counter advances.
+The core's constant log level disables the Ruby string formatting branch.
 
 [RegisterMap](tools/register_map.rb) reads the handlers installed by the
 upstream NROM reset. Two shared byte tables (128 KiB total) map addresses
@@ -145,7 +158,7 @@ In a separate comparison with the previous live-bank lookup implementation
 (`fd1bebf4e`), the standalone median rose from 2,751 to 2,783 FPS across
 16 runs per version with alternating order. The difference is small
 relative to run-to-run variation. The median peak RSS measured with
-`/usr/bin/time -l` grew from 6,880 to 7,600 KiB. Per-machine storage
+`/usr/bin/time -l` grew from 6,880 to 7,600 KiB. At that revision, per-machine storage
 reported by `oc_state_size()` grew from 490,992 to 748,224 bytes.
 The cache lets the build drop the source rewrite for PPUDATA writes.
 
@@ -154,7 +167,8 @@ dispatch includes devices that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on NROM.
 
-Three methods use `%a{kikyo:replace}`. The build generates their bodies in
+Only the two upstream code generators require overrides. Both methods
+use `%a{kikyo:replace}`. The build generates their bodies in
 `devices.rb` through [DeviceLoops](tools/device_loops.rb).
 For both `run` methods, the upstream `OptimizedCodeBuilder` supplies the
 entire body. DeviceLoops changes the declaration from `def self.run` to
@@ -163,7 +177,6 @@ The PPU builder uses `clock_specialization` and `fastpath`.
 
 | Method | Reason for replacement |
 | --- | --- |
-| `NES#step` | Keep device order up to the input tick, omit the empty NROM mapper callback and leave driver delivery to each entry point. |
 | `CPU#run` | Use the upstream opcode builder to specialize instruction dispatch. |
 | `PPU#run` | Use the upstream clock builder to generate the renderer without a Ruby Fiber. |
 

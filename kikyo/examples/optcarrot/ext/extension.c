@@ -37,6 +37,7 @@ static oc_nes_t* machine_ptr(VALUE machine) {
 
 static VALUE machine_reset(VALUE self, VALUE image) {
   Check_Type(image, T_STRING);
+  if (machine_ptr(self)->input->port) rb_raise(rb_eRuntimeError, "Cannot reset during a frame");
   if (!oc_load(machine_ptr(self), (const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eArgError, "Invalid NROM image");
   return Qnil;
@@ -97,37 +98,88 @@ static VALUE video_time(VALUE video) {
   return n < 2 ? INT2FIX(0) : DBL2NUM((n - 1) / (timestamp - NUM2DBL(rb_ary_entry(times, 0))));
 }
 
+// The port and FPS handle live on the stack for one synchronous step.
+// Their Ruby objects stay rooted even if a custom driver compacts the heap.
+typedef struct {
+  driver_fps_t base;
+  VALUE owner;
+} reading_t;
+
+typedef struct {
+  driver_port_t base;
+  reading_t reading;
+  VALUE machine;
+  oc_nes_t *nes;
+} frame_t;
+
+static void input_tick(driver_port_t *port, uint64_t number) {
+  frame_t *frame = (frame_t *)port;
+  if (!oc_frame_valid(frame->nes)) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
+  VALUE self = frame->reading.owner, input = get(self, "@input");
+  if (CLASS_OF(input) != rb_path2class("Optcarrot::Input"))
+    rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(number), get(self, "@pads"));
+}
+
+static driver_fps_t *video_tick(driver_port_t *port) {
+  frame_t *frame = (frame_t *)port;
+  VALUE self = frame->reading.owner, video = get(self, "@video");
+  VALUE fps = CLASS_OF(video) == rb_path2class("Optcarrot::Video")
+                ? video_time(video)
+                : rb_funcall(video, rb_intern("tick"), 1, pixels(frame->machine, rb_funcall(video, rb_intern("palette"), 0)));
+  rb_ivar_set(self, rb_intern("@fps"), fps);
+  return &frame->reading.base;
+}
+
+static void record_fps(driver_fps_t *reading) {
+  VALUE self = ((reading_t *)reading)->owner;
+  VALUE history = get(self, "@fps_history");
+  Check_Type(history, T_ARRAY);
+  rb_ary_push(history, get(self, "@fps"));
+}
+
+static void audio_tick(driver_port_t *port) {
+  frame_t *frame = (frame_t *)port;
+  VALUE audio = get(frame->reading.owner, "@audio");
+  if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio"))
+    rb_funcall(audio, rb_intern("tick"), 1, samples(frame->machine));
+}
+
+static VALUE run_frame(VALUE data) {
+  frame_t *frame = (frame_t *)data;
+  oc_nes_t *nes = frame->nes;
+  nes->input->port = nes->video->port = nes->audio->port = &frame->base;
+  oc_nes_step(nes);
+  return Qnil;
+}
+
+static VALUE detach_frame(VALUE data) {
+  oc_nes_t *nes = ((frame_t *)data)->nes;
+  nes->input->port = nes->video->port = nes->audio->port = NULL;
+  nes->fps = NULL;
+  return Qnil;
+}
+
 static VALUE step(VALUE self) {
   VALUE machine = get(self, "@machine");
   if (NIL_P(machine)) return rb_call_super(0, NULL);
   oc_nes_t* nes = machine_ptr(machine);
-  VALUE pads = get(self, "@pads"), controllers = get(pads, "@pads");
+  if (nes->input->port) rb_raise(rb_eRuntimeError, "Cannot re-enter a frame");
+  VALUE controllers = get(get(self, "@pads"), "@pads");
   Check_Type(controllers, T_ARRAY);
   for (int i = 0; i < 2; ++i) {
     VALUE pad = rb_ary_entry(controllers, i);
-    nes->cpu->pads->pads->items[i]->buttons = NUM2UINT(get(pad, "@buttons"));
+    nes->pads->pads->items[i]->buttons = NUM2UINT(get(pad, "@buttons"));
   }
-  oc_nes_step(nes);
-  if (!oc_frame_valid(nes)) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
-
-  VALUE frame = get(self, "@frame"), input = get(self, "@input");
-  VALUE video = get(self, "@video"), audio = get(self, "@audio");
-  ID tick = rb_intern("tick");
-  if (CLASS_OF(input) != rb_path2class("Optcarrot::Input")) rb_funcall(input, tick, 2, frame, pads);
-  VALUE fps = CLASS_OF(video) == rb_path2class("Optcarrot::Video")
-                ? video_time(video)
-                : rb_funcall(video, tick, 1, pixels(machine, rb_funcall(video, rb_intern("palette"), 0)));
-  rb_ivar_set(self, rb_intern("@fps"), fps);
-  VALUE history = get(self, "@fps_history");
-  if (RTEST(history)) {
-    Check_Type(history, T_ARRAY);
-    rb_ary_push(history, fps);
-  }
-  if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio")) rb_funcall(audio, tick, 1, samples(machine));
-  VALUE next = ULL2NUM(NUM2ULL(frame) + 1);
+  nes->frame = NUM2ULL(get(self, "@frame"));
+  VALUE conf = get(self, "@conf");
+  nes->conf->print_fps_history = RTEST(get(conf, "@print_fps_history"));
+  nes->conf->print_p95fps = RTEST(get(conf, "@print_p95fps"));
+  frame_t frame = {{input_tick, video_tick, audio_tick}, {{record_fps}, self}, machine, nes};
+  rb_ensure(run_frame, (VALUE)&frame, detach_frame, (VALUE)&frame);
+  VALUE next = ULL2NUM(nes->frame);
   rb_ivar_set(self, rb_intern("@frame"), next);
   if (RTEST(get(self, "@verbose")))
-    rb_funcall(get(self, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
+    rb_funcall(conf, rb_intern("info"), 1, rb_sprintf("frame %" PRIsVALUE, next));
   return Qnil;
 }
 

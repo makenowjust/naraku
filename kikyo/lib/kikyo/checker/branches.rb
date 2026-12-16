@@ -31,9 +31,28 @@ module Kikyo
         predicate.is_a?(Prism::FalseNode) || nil_field?(predicate)
       end
 
+      # A configuration getter that returns a single integer literal
+      # can disable a branch. Keep the condition itself for side effects.
+      def false_comparison?(cond)
+        return false unless cond.is_a?(IR::Compare) && cond.right.is_a?(IR::IntLit)
+
+        call = cond.left
+        return false unless call.is_a?(IR::Call) && call.args.empty? && call.type.is_a?(Types::Int)
+        return false unless call.callee.node.is_a?(Prism::DefNode)
+
+        body = call.callee.node.body
+        return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+        literal = body.body.first
+        return false unless literal.is_a?(Prism::IntegerNode) && call.type.range.cover?(literal.value)
+
+        !literal.value.public_send(cond.op, cond.right.value)
+      end
+
       def if_statement(node)
         cond = condition(node.predicate)
-        then_body = disabled_branch?(node.predicate) ? [] : guarded_body(cond, node.statements)
+        disabled = disabled_branch?(node.predicate) || false_comparison?(cond)
+        then_body = disabled ? [] : guarded_body(cond, node.statements)
         else_body =
           narrowed(false_facts_of(cond)) do
             case node.subsequent

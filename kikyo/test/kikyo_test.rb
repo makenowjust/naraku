@@ -1635,6 +1635,27 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
   end
 
+  def test_disabled_branch_from_literal_getter
+    source = <<~RUBY
+      #: () -> u32
+      def level = 0
+
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if level >= 2
+          debug_only
+        else
+          codes << 42
+        end
+      end
+    RUBY
+    _, c = translate(source)
+    refute_includes c, 'debug_only'
+    assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
+    error = assert_raises(Kikyo::Error) { translate(source.sub('level = 0', 'level = 2')) }
+    assert_includes error.message, 'unknown method debug_only'
+  end
+
   def test_an_elsif_whose_condition_needs_statements
     _, c = translate(<<~RUBY)
       #: (Array[u32] codes, u32 code) -> void

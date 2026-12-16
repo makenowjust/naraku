@@ -340,7 +340,7 @@ class OptcarrotTest < Minitest::Test
     end
 
     events = []
-    drivers = Optcarrot::NES.new(['--headless', ROM])
+    drivers = Optcarrot::NES.new(['--headless', '--print-p95fps', ROM])
     drivers.input.define_singleton_method(:tick) do |frame, pads|
       events << frame
       pads.keydown(0, 1)
@@ -353,7 +353,21 @@ class OptcarrotTest < Minitest::Test
     drivers.step
     assert_equal [0, 61_440, 735], events
     assert_equal 60, drivers.fps
-    drivers.dispose
+    assert_equal [60], drivers.instance_variable_get(:@fps_history)
+    fail_once = true
+    drivers.audio.define_singleton_method(:tick) do |_samples|
+      next unless fail_once
+
+      fail_once = false
+      raise 'audio failed'
+    end
+    assert_equal 'audio failed', assert_raises(RuntimeError) { drivers.step }.message
+    assert_equal 1, drivers.instance_variable_get(:@frame)
+    drivers.reset
+    drivers.step
+    assert_equal [1, 61_440, 1, 61_440], events.last(4)
+    assert_equal 2, drivers.instance_variable_get(:@frame)
+    capture_io { drivers.dispose }
 
     output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', File.join(__dir__, 'lib/optcarrot_kikyo'),
                                     'bin/optcarrot', '--benchmark', '--frames', FRAMES.to_s, ROM, chdir: ROOT)

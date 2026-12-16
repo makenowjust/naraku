@@ -5,8 +5,21 @@ module Optcarrot
     @cpu: CPU
     @ppu: PPU
     @apu: APU
-    %a{kikyo:replace}
+    @rom: ROM
+    @pads: Pads
+    @frame: u64
+    @input: Input
+    @video: Video
+    @audio: Audio
+    @conf: Config
+    @fps: Drivers::Fps?
+    @fps_history: History
+    def save_fps_history?: () -> bool
     def step: () -> void
+  end
+
+  class ROM
+    def vsync: () -> void
   end
 
   class Pads
@@ -217,7 +230,7 @@ module Optcarrot
     @palette_ram: Array[u32]
     @palette: Array[i32]
     @output_color: Array[i32]
-    @output_pixels: Buffer
+    attr_reader output_pixels: Buffer
     @cpu: CPU
     RP2C02_CC: u32
     RP2C02_HACTIVE: u32
@@ -394,7 +407,7 @@ module Optcarrot
 
   class APU
     @buffer: Buffer
-    @output: Buffer
+    attr_reader output: Buffer
     @oscillator_clocks: Array[u32]
     %a{kikyo:extern}
     OSCILLATOR_CLOCKS: Array[Array[u32]]

@@ -102,9 +102,10 @@ class NativeState
   def field_value(key, value, name)
     case key
     when 'fetch', 'store' then bus_map(@maps.fetch(key.to_sym), name)
+    when 'fps_history' then member('oc_history_t')
     when 'prg' then array('u8', 32_768)
     when 'pads'
-      return device(@pads, name) unless value
+      return device(@pads, name) unless value.is_a?(Array)
 
       array('pad', value.each_with_index.map { |pad, i| device(pad, "#{name}_#{i}") })
     when 'sp_map' then member('oc_ppu_sprite_map_t', ".slots = #{array('ppu_sprite_optional', value.size)}")
