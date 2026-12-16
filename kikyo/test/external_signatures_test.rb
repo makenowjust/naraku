@@ -72,6 +72,20 @@ class ExternalSignaturesTest < Minitest::Test
     assert_match(/division by zero/, error.message)
   end
 
+  def test_record_fields
+    rb = 'module M; Pair = Data.define(:first, :last); end'
+    sig = "module M\nclass Pair\nattr_reader last: u32\nattr_reader first: u8\nend\nend"
+    pair = compile(rb, sig, only: true).program.namespaces.fetch('M').records.fetch('Pair')
+    assert_equal %i[first last], pair.fields
+    assert_equal %w[u8 u32], pair.types.map(&:to_s)
+  end
+
+  def test_local_diagnostic
+    sig = "class X\n%a{kikyo:local i Missing}\ndef f: () -> u32\nend"
+    error = assert_raises(Kikyo::Error) { compile('class X; def f; i = 1; i; end; end', sig) }
+    assert_equal ['input.rbs', 2], [error.path, error.line]
+  end
+
   def test_missing_definition
     error = assert_raises(Kikyo::Error) { compile('class X; end', "class X\ndef f: () -> u8\nend") }
     assert_match(/input.rbs:2: no Ruby definition/, error.message)

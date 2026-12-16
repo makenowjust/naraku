@@ -5,18 +5,19 @@ module Kikyo
     module Constants
       private
 
-      def read_constant(file, ns, node, doc, skip, entry)
+      def read_constant(file, ns, node, signature)
+        doc = signature.doc
         name = node.name.to_s
-        return ns.constants[name] = Skipped.new(name:, namespace: ns, node:) if skip
+        return ns.constants[name] = Skipped.new(name:, namespace: ns, node:) if signature.directives.key?('skip')
 
         value = node.value
         if struct_new?(value)
           ns.records[name] = read_record(file, ns, name, value, doc, data: false)
         elsif data_define?(file, value)
           ns.records[name] = read_record(file, ns, name, value, doc, data: true)
-        elsif (rbs = entry&.decl&.type || file.trailing_type(node))
+        elsif (rbs = signature.type)
           @pending << lambda do
-            type = resolve_type(rbs, ns, entry&.file || file, entry&.line || node.location.start_line)
+            type = resolve_type(rbs, ns, signature.type_file, signature.line)
             case type
             when Types::Int, Types::Bits
               const_value = constant_bits(file, ns, value)
@@ -88,21 +89,37 @@ module Kikyo
 
       def read_record(file, ns, name, node, doc, data:)
         members = node.arguments&.arguments || []
+        external = {}
+        @signature_store.members([*ns.names, name].join('::')).each do |entry|
+          field = entry.decl.name.to_s.delete_prefix('@').to_sym
+          raise Error.new(entry.file.path, entry.line, "duplicate record field #{field}") if external.key?(field)
+
+          external[field] = entry
+        end
         fields = []
         types = []
         docs = []
         members.each do |member|
           raise Error.at(file.path, member, 'a member of a Struct is a symbol') unless member.is_a?(Prism::SymbolNode)
 
-          rbs = file.trailing_type(member) or raise Error.at(file.path, member, "the member #{member.unescaped} needs its type: #: TYPE")
-          fields << member.unescaped.to_sym
-          types << rbs
+          field = member.unescaped.to_sym
+          entry = external.delete(field)
+          inline = file.trailing_type(member)
+          raise Error.at(file.path, member, "duplicate type for #{field}") if inline && entry
+
+          rbs = inline || entry&.decl&.type or raise Error.at(file.path, member, "the member #{field} needs its type: #: TYPE")
+          fields << field
+          types << [rbs, entry&.file || file, entry&.line || member.location.start_line]
           docs << (file.leading_block(member)&.then { file.doc_lines(it) } || [])
         end
+        if (unused = external.values.first)
+          raise Error.new(unused.file.path, unused.line, "unknown record field #{unused.decl.name}")
+        end
+
         stem = "#{ns.c_prefix}_#{Names.snake(name)}"
         record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{stem}_t", stem:, fields:, types: [], docs:, doc:,
                                    extern: false, data:)
-        @pending << -> { types.each { record.types << resolve_type(it, ns, file, node.location.start_line) } }
+        @pending << -> { types.each { |type, source, line| record.types << resolve_type(type, ns, source, line) } }
         record
       end
     end

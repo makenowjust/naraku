@@ -4,6 +4,7 @@ module Kikyo
   class Program
     # One index per translation. Keep Prism nodes and their original locations.
     class SignatureStore
+      Signature = Data.define(:source_path, :file, :node, :doc, :directives, :type, :type_file, :line)
       FileRef = Data.define(:path)
       Entry = Data.define(:file, :decl, :directives, :locals) do
         def line = decl.location.start_line
@@ -14,7 +15,7 @@ module Kikyo
         @entries = {}
         @members = Hash.new { |h, k| h[k] = [] }
         @namespaces = {}
-        @unused = {}
+        @unused = {}.compare_by_identity
         @replacements = {}
         @locals = {}
         project.signatures.each do |path|
@@ -45,35 +46,83 @@ module Kikyo
       def signature(file, ns, node)
         key = key_for(ns, node)
         entry = @entries[key]
-        return if @select && !entry && !(@namespaces[key] || (node.is_a?(Prism::CallNode) && %i[module_function private].include?(node.name)))
+        entry = @entries[[*ns.names, node.name].join('::')] if !entry && node.is_a?(Prism::ConstantWriteNode)
+        return if @select && !entry && !@namespaces[key] && !visibility?(node)
 
+        source_path = file.path
         annotations, doc, flags = file.leading_annotations(node)
         if entry
           @unused.delete(entry)
           flags = flags.merge(entry.directives) { |k| raise Error.at(file.path, node, "duplicate @kikyo #{k}") }
           raise Error.at(file.path, node, '@kikyo skip must appear alone') if flags.key?('skip') && flags.size > 1
 
-          file, node = @replacements.delete(key) || raise(Error.at(file.path, node, "missing replacement for #{node.name}")) if flags.key?('replace')
-          unless flags.key?('skip')
-            if node.is_a?(Prism::DefNode)
-              bind_locals(entry, node) unless entry.locals.empty?
-              duplicate_type(file, node) unless annotations.empty? && !file.trailing_type(node)
-            elsif node.is_a?(Prism::ConstantWriteNode) && file.trailing_type(node)
-              duplicate_type(file, node)
-            end
+          if flags.key?('replace')
+            replacement = @replacements.delete(key) or raise Error.at(file.path, node, "missing replacement for #{node.name}")
+            file, node = replacement
           end
         end
-        [file, node, annotations, doc, flags, entry]
+        type = declaration_type(file, node, annotations, entry) unless flags.key?('skip')
+        Signature.new(source_path, file, node, doc, flags, type, entry&.file || file, entry&.line || node.location.start_line)
       end
 
       def local_type(file, node)
         inline = file.trailing_type(node)
         external = @locals[node]
         duplicate_type(file, node) if inline && external
-        external || inline
+        external || (inline && [inline, file, node.location.start_line])
       end
 
       private
+
+      def visibility?(node)
+        node.is_a?(Prism::CallNode) && !node.receiver && !node.arguments && !node.block && %i[module_function private].include?(node.name)
+      end
+
+      def declaration_type(file, node, annotations, entry)
+        case node
+        when Prism::DefNode
+          return inline_method_type(file, node, annotations) unless entry
+
+          duplicate_type(file, node) unless annotations.empty? && !file.trailing_type(node)
+          bind_locals(entry, node) unless entry.locals.empty?
+          entry.decl.overloads.first.method_type
+        when Prism::ConstantWriteNode
+          if entry && !entry.decl.is_a?(RBS::AST::Declarations::Constant)
+            unless entry.decl.is_a?(RBS::AST::Declarations::Class) && node.value.is_a?(Prism::CallNode) && %i[new define].include?(node.value.name)
+              raise Error.new(entry.file.path, entry.line, "expected a record for #{node.name}")
+            end
+
+            return
+          end
+          inline = file.trailing_type(node)
+          duplicate_type(file, node) if inline && entry
+          entry ? entry.decl.type : inline
+        when Prism::ClassNode, Prism::ModuleNode
+          if entry && node.is_a?(Prism::ClassNode) != entry.decl.is_a?(RBS::AST::Declarations::Class)
+            raise Error.new(entry.file.path, entry.line, "class/module mismatch for #{entry.decl.name}")
+          end
+        end
+      end
+
+      def inline_method_type(file, node, annotations)
+        types = annotations.grep(RBS::AST::Ruby::Annotations::ColonMethodTypeAnnotation)
+        others = annotations - types
+        raise Error.at(file.path, node, "an annotation out of the subset of a method: #{others.first.class.name.split('::').last}") unless others.empty?
+
+        if types.empty?
+          rbs = file.trailing_type(node)
+          raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
+
+          return RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil)
+        end
+        raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
+
+        if (annotation = types.first.annotations.first)
+          raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{annotation.string}}")
+        end
+
+        types.first.method_type
+      end
 
       def duplicate_type(file, node)
         raise Error.at(file.path, node, "duplicate type for #{node.name}")
@@ -157,7 +206,7 @@ module Kikyo
             raise Error.new(file.path, line, "duplicate local #{name}") if locals.key?(name.to_sym)
 
             begin
-              locals[name.to_sym] = RBS::Parser.parse_type(type, require_eof: true)
+              locals[name.to_sym] = [RBS::Parser.parse_type(type, require_eof: true), file, line]
             rescue RBS::ParsingError => e
               raise Error.new(file.path, line, e.message)
             end
@@ -174,6 +223,8 @@ module Kikyo
         names = node.locals.dup
         writes = {}
         visit = lambda do |child|
+          next if child.is_a?(Prism::DefNode)
+
           names.concat(child.locals) if child.is_a?(Prism::BlockNode)
           writes[child.name] ||= child if child.is_a?(Prism::LocalVariableWriteNode)
           child.compact_child_nodes.each { visit.call(it) }

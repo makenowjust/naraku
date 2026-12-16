@@ -126,15 +126,12 @@ module Kikyo
     end
 
     def read_statement(file, ns, node, state)
-      source_path = file.path
       signature = @signature_store.signature(file, ns, node) or return
-      file, node, annotations, doc, directives, entry = signature
-      skip = directives.key?('skip')
       case node
-      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, doc, directives)
-      when Prism::ConstantWriteNode then read_constant(file, ns, node, doc, skip, entry)
-      when Prism::DefNode then read_method(file, ns, node, doc, annotations, directives, state, entry, source_path)
-      when Prism::CallNode then read_call(file, ns, node, doc, state)
+      when Prism::ModuleNode, Prism::ClassNode then read_namespace(file, ns, node, signature.doc, signature.directives)
+      when Prism::ConstantWriteNode then read_constant(file, ns, node, signature)
+      when Prism::DefNode then read_method(ns, signature, state)
+      when Prism::CallNode then read_call(file, ns, node, signature.doc, state)
       else raise Error.at(file.path, node, "a statement out of the subset in a module or a class: #{node.type}")
       end
     end

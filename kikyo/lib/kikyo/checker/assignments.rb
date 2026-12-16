@@ -13,7 +13,7 @@ module Kikyo
       end
 
       def local_write(node, assigned = nil)
-        annotated = @program.signature_store.local_type(@file, node)
+        annotated, type_file, line = @program.signature_store.local_type(@file, node)
         existing = (@scopes[-1 - node.depth] || {})[node.name]
         if existing
           raise error(node, "the type of #{node.name} is given where it is first written") if annotated
@@ -24,7 +24,7 @@ module Kikyo
         end
 
         if annotated
-          type = @program.resolve_type(annotated, @ns, @file, node.location.start_line)
+          type = @program.resolve_type(annotated, @ns, type_file, line)
           rhs = assigned ? coerce(assigned, type, node.value) : value(node.value, type)
         else
           rhs = assigned || expression(node.value)

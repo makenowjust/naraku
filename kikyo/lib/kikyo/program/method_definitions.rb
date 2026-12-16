@@ -5,7 +5,11 @@ module Kikyo
     module MethodDefinitions
       private
 
-      def read_method(file, ns, node, doc, annotations, directives, state, entry, source_path)
+      def read_method(ns, signature, state)
+        file = signature.file
+        node = signature.node
+        directives = signature.directives
+        doc = signature.doc
         name = node.name
         if directives.key?('skip')
           ns.methods[name] = Skipped.new(name:, namespace: ns, node:)
@@ -19,7 +23,7 @@ module Kikyo
           elsif ns.class? then :instance
           else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
           end
-        method_type = entry ? entry.decl.overloads.first.method_type : method_type(file, node, annotations)
+        method_type = signature.type
         private = state.private
         raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
@@ -31,8 +35,8 @@ module Kikyo
         end
 
         ns.methods[name] = nil
-        line = entry&.line || node.location.start_line
-        type_file = entry&.file || file
+        line = signature.line
+        type_file = signature.type_file
         @pending << lambda do
           typed = params(file, node, method_type)
           next ns.methods[name] = c_function(file, ns, node, c_name, method_type, typed) if c_name
@@ -42,7 +46,7 @@ module Kikyo
           return_type = Types::VOID if kind == :instance && name == :initialize
           ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
-            decl.source_path = source_path
+            decl.source_path = signature.source_path
             decl.cext = directives.key?('cext')
             decl.arena_boundary = directives.key?('arena_boundary')
             decl.no_arena = directives.key?('no_arena')
@@ -76,26 +80,6 @@ module Kikyo
       rescue Error => e
         unresolved = e.message.delete_prefix("#{e.path}:#{e.line}: ")
         CFunctionMethod.new(name: node.name, namespace: ns, c_name:, params: nil, return_type: nil, unresolved:, node:)
-      end
-
-      def method_type(file, node, annotations)
-        types = annotations.grep(RBS::AST::Ruby::Annotations::ColonMethodTypeAnnotation)
-        others = annotations - types
-        raise Error.at(file.path, node, "an annotation out of the subset of a method: #{others.first.class.name.split('::').last}") unless others.empty?
-
-        if types.empty?
-          rbs = file.trailing_type(node)
-          raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
-
-          return RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil)
-        end
-        raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
-
-        if (annotation = types.first.annotations.first)
-          raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{annotation.string}}")
-        end
-
-        types.first.method_type
       end
 
       def params(file, node, method_type)
