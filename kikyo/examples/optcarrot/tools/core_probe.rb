@@ -118,7 +118,6 @@ class CoreProbe
         uint8_t image[40976];
         size_t size = fread(image, 1, sizeof image, file);
         fclose(file);
-        oc_init_tiles();
         void *state = malloc(oc_state_size());
         oc_nes_t *nes = oc_load(state, image, size);
         int op;

@@ -28,7 +28,7 @@ module Core
     translation.verify!
     File.open('core.h', 'w') do |out|
       out.puts translation.header('core.h').sub('#include <drivers.h>') { File.read(File.join(ROOT, 'lib/drivers.h')) }
-      out.puts 'void oc_init_tiles(void);', 'size_t oc_state_size(void);', 'bool oc_supported(const uint8_t*, size_t);'
+      out.puts 'size_t oc_state_size(void);', 'bool oc_supported(const uint8_t*, size_t);'
       out.puts 'oc_nes_t *oc_load(void*, const uint8_t*, size_t);', 'bool oc_frame_valid(const oc_nes_t*);'
     end
     File.open('core.c', 'w') do |out|

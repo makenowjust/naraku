@@ -145,6 +145,12 @@ allows the original `CPU#fetch`, `store` and `peek16` to use expressions
 such as `@fetch[addr][addr]` unchanged. Both pulse channels share method
 bodies and retain separate state.
 
+Kikyo evaluates the CPU clock constants and triangle waveform directly.
+The six `%a{kikyo:static}` declarations in [the RBS](sig/optcarrot.rbs)
+also emit the tile and sprite tables, oscillator clocks, pulse waveforms
+and both noise tables in the generated C source. The reset state points
+to shared rows. No runtime tile unpacking is needed.
+
 [Background](tools/background.rb) runs the upstream `PPU#setup_lut` for
 both NROM mirroring modes at build time. It serializes the reset values
 and reverse indexes into C tables. Physical bank IDs preserve identity

@@ -184,7 +184,6 @@ static VALUE step(VALUE self) {
 }
 
 void Init_optcarrot_native(void) {
-  oc_init_tiles();
   VALUE mod = rb_define_module_under(rb_path2class("Optcarrot"), "Native");
   VALUE machine = rb_define_class_under(mod, "Machine", rb_cObject);
   rb_undef_alloc_func(machine);

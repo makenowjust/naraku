@@ -33,7 +33,7 @@ module Kikyo
           found << type
         end
         @program.each_namespace do |ns|
-          ns.constants.each_value { visit.call(it.type) if it.is_a?(Program::ExternalConstant) }
+          ns.constants.each_value { visit.call(it.type) if it.is_a?(Program::ExternalConstant) || it.is_a?(Program::StaticTable) }
           ns.records.each_value { visit.call(it) }
           ns.aliases.each_value do |decl|
             type = RBS::Types::Alias.new(name: decl.rbs.name, args: [], location: nil)

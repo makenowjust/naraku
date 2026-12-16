@@ -57,7 +57,7 @@ module Kikyo
       def evaluate_constant(file, ns, node)
         evaluator = Evaluator.new(file.path) do |ref|
           const = lookup([ref.name], ns, :constants)
-          raise Error.at(file.path, ref, "unknown constant #{ref.name}") unless const.is_a?(Constant)
+          raise Error.at(file.path, ref, "unknown constant #{ref.name}") unless const.is_a?(Constant) || const.is_a?(StaticTable)
 
           const.value
         end
@@ -67,28 +67,31 @@ module Kikyo
       def define_constant(file, ns, node, signature, name, value)
         rbs = signature.type or raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @kikyo skip)")
         type = resolve_type(rbs, ns, signature.type_file, signature.line)
+        if signature.directives.key?('static')
+          raise Error.at(file.path, node, 'a static table needs an Array type') unless type.is_a?(Types::Array)
+
+          if value.is_a?(Hash)
+            raise Error.at(file.path, node, 'a static table needs dense keys starting at zero') unless value.size.times.all? { value.key?(it) }
+
+            value = Array.new(value.size) { value.fetch(it) }
+          end
+          validate_table(file, node, value, type)
+          table = StaticTable.new(name:, namespace: ns, type:, value:, path: file.path)
+          @tables << table
+          ns.constants[name] = table
+          return
+        end
+
         case type
         when Types::Int, Types::Bits
           fits = value.is_a?(Integer) && (type.is_a?(Types::Int) ? type.include?(value..value) : value.between?(0, type.max))
           raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
-        when Types::Tuple
-          unless value.is_a?(Array) && value.size == type.types.size && type.types.all?(Types::Int)
-            raise Error.at(file.path, node, "expected an integer tuple of #{type.types.size} elements for #{name}")
-          end
-
-          value.zip(type.types).each do |n, elem|
-            raise Error.at(file.path, node, "constant tuple element #{n} is out of #{elem}") unless n.is_a?(Integer) && elem.include?(n..n)
-          end
+        when Types::Tuple then validate_table(file, node, value, type)
         when Types::Array
-          type = Types::FrozenArray.new(type.elem)
           raise Error.at(file.path, node, 'a constant array needs integer elements') unless type.elem.is_a?(Types::Int)
-          raise Error.at(file.path, node, 'expected nonempty constant array') unless value.is_a?(Array) && !value.empty?
 
-          value.each do |n|
-            next if n.is_a?(Integer) && type.elem.include?(n..n)
-
-            raise Error.at(file.path, node, "constant array element #{n} is out of #{type.elem}")
-          end
+          validate_table(file, node, value, type)
+          type = Types::FrozenArray.new(type.elem)
         when Types::Str
           raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(String)
 
@@ -97,6 +100,28 @@ module Kikyo
           raise Error.at(file.path, node, "unsupported constant type #{type} for #{name}")
         end
         ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: value.freeze, doc: signature.doc, node:)
+      end
+
+      def validate_table(file, node, value, type)
+        case type
+        when Types::Array
+          raise Error.at(file.path, node, 'expected nonempty constant array') unless value.is_a?(Array) && !value.empty?
+
+          value.each { |item| validate_table(file, node, item, type.elem) }
+          value.freeze
+        when Types::Tuple
+          unless value.is_a?(Array) && value.size == type.types.size && type.types.all?(Types::Int)
+            raise Error.at(file.path, node, "expected an integer tuple of #{type.types.size} elements")
+          end
+
+          type.types.each_with_index { |elem, i| validate_table(file, node, value[i], elem) }
+          value.freeze
+        when Types::Int
+          return if value.is_a?(Integer) && type.range.cover?(value)
+
+          raise Error.at(file.path, node, "constant array element #{value} is out of #{type}")
+        else raise Error.at(file.path, node, "unsupported table element #{type}")
+        end
       end
 
       def struct_new?(node)

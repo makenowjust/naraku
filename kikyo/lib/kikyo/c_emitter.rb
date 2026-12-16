@@ -25,6 +25,7 @@ require_relative 'c_emitter/placement'
 require_relative 'c_emitter/quantifiers'
 require_relative 'c_emitter/record_pointers'
 require_relative 'c_emitter/statements'
+require_relative 'c_emitter/tables'
 require_relative 'c_emitter/temporaries'
 
 module Kikyo
@@ -50,6 +51,7 @@ module Kikyo
     include Quantifiers
     include RecordPointers
     include Statements
+    include Tables
     include Temporaries
 
     NEW_ARRAYS = [IR::MapArray, IR::BlockArray, IR::Freeze].freeze
@@ -71,6 +73,7 @@ module Kikyo
       out.line
       out.line("#include <#{runtime.assertions_header}>") if runtime.assertions_header
       out.line("#include <#{@header}>")
+      @program.tables.each { |table| write_table(out, table) if table.path == path }
       statics = functions.select { it.decl.private }
       unless statics.empty?
         out.line

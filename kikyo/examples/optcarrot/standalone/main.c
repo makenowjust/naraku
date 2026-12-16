@@ -33,7 +33,6 @@ int main(int argc, char** argv) {
     perror(argv[2]);
     return 1;
   }
-  oc_init_tiles();
   void* state = malloc(oc_state_size());
   uint8_t image[16 + 32768 + 8192];
   size_t length = fread(image, 1, sizeof image, file);

@@ -180,7 +180,7 @@ module Kikyo
           parts = qualify(owner, decl.name).split('::')
           name = parts.pop.to_sym
           owner = parts.join('::')
-          entry = entry_for(file, decl, %w[skip extern])
+          entry = entry_for(file, decl, %w[skip extern static])
           register([owner, :constant, name], entry)
           @members[owner] << entry if entry.directives.key?('extern')
         when RBS::AST::Declarations::TypeAlias, RBS::AST::Members::InstanceVariable,

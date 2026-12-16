@@ -9,7 +9,7 @@ module Kikyo
   class Program
     class SourceFile
       DIRECTIVE = /\A\s*@kikyo\b/
-      FLAGS = %w[skip arena_boundary no_arena cext replace flatten extern].freeze
+      FLAGS = %w[skip arena_boundary no_arena cext replace flatten extern static].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -47,7 +47,7 @@ module Kikyo
                   when Prism::DefNode then %w[skip arena_boundary no_arena cext c]
                   when Prism::ModuleNode then %w[skip c_header c_prefix]
                   when Prism::ClassNode then %w[skip fields]
-                  when Prism::ConstantWriteNode then %w[skip]
+                  when Prism::ConstantWriteNode then %w[skip static]
                   else []
                   end
         lines = block.comments.map { it.location.slice.delete_prefix('#') }
@@ -77,6 +77,10 @@ module Kikyo
         end
         raise Error.new(path, line, "duplicate @kikyo #{key}") if values.key?(key)
         raise Error.new(path, line, '@kikyo skip must appear alone') if values.any? && (key == 'skip' || values.key?('skip'))
+
+        if (key == 'static' && values.key?('extern')) || (key == 'extern' && values.key?('static'))
+          raise Error.new(path, line, 'static and extern are mutually exclusive')
+        end
 
         values[key] = value || true
       end

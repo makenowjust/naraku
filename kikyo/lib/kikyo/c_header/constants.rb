@@ -11,7 +11,7 @@ module Kikyo
       def write_externals(out)
         @program.each_namespace do |ns|
           ns.constants.each_value do |const|
-            next unless const.is_a?(Program::ExternalConstant)
+            next unless const.is_a?(Program::ExternalConstant) || const.is_a?(Program::StaticTable)
 
             type = c_value(const.type)
             type = "const #{type}*" if const.indirect?

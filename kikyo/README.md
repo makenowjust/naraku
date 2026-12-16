@@ -95,6 +95,15 @@ in RBS) to map literal indices to fields of an instance. For example,
 Each name must identify a distinct declared field and the class must have
 no `[]` or `[]=` methods. Use a tuple alias for values copied on assignment.
 
+Use `%a{kikyo:static}` on an RBS array constant or `# @kikyo static`
+above a Ruby assignment to emit shared storage in the defining C source.
+This permits references to the whole table and its rows. Tables can
+contain integers, integer tuples and nested nonempty arrays. A top-level
+Hash with exactly the keys `0...size` can supply the rows in index order.
+The evaluator checks each element. Translated code must treat the table
+and all its rows as read-only. Include the defining source in the build
+even if the file has no methods.
+
 Use `%a{kikyo:extern}` on an RBS constant when the host supplies an instance,
 an array or an imported C record at link time. For example, `ROWS: Array[Row]` in `Table` with
 prefix `t` declares `extern t_row_array_t* const T_TABLE_ROWS;`. The host

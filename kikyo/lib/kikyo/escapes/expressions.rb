@@ -145,6 +145,15 @@ module Kikyo
         when IR::ConstRef
           node = made(ir, dirty: false)
           node.constant = true
+          if ir.const.is_a?(Program::StaticTable)
+            type = ir.type
+            entry = node
+            while type.is_a?(Types::Array)
+              entry.view = ir.const.symbol
+              type = type.elem
+              entry = part([entry], :items).first if type.is_a?(Types::Array)
+            end
+          end
           [node]
         when IR::NilLit then []
         when IR::With

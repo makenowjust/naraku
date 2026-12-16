@@ -5,12 +5,14 @@ require_relative 'background'
 # Capture a reset machine with an empty cartridge. Only the fields selected
 # by Kikyo are serialized. Shared devices keep their identity across cycles.
 class NativeState
-  NOISE_TABLES = %w[NEXT_BITS_1 NEXT_BITS_6].freeze
-
   def initialize(program, maps)
     @maps = maps
     @namespaces = program.namespaces
     @references = {}.compare_by_identity
+    program.tables.each do |table|
+      original = Object.const_get(table.namespace.name).const_get(table.name)
+      bind_table(original, table.c, table.type)
+    end
     @fields = []
     @setup = []
     @definitions = []
@@ -18,8 +20,6 @@ class NativeState
 
   def generate(nes)
     @pads = nes.instance_variable_get(:@pads)
-    tables
-    @instance = true
     @definitions << Background.new(nes.ppu).declarations
     device(nes, 'machine')
     @fields << 'background_t background;'
@@ -139,8 +139,6 @@ class NativeState
               end
     size = values.is_a?(Integer) ? values : values.size
     items = values.is_a?(Integer) ? '0' : values.join(',')
-    return "&(oc_#{type}_array_t){(#{element}[#{size}]){#{items}}, #{size}, #{size}}" unless @instance
-
     name = "items_#{@fields.size}"
     @fields << "#{element} #{name}[#{size}];"
     if values.is_a?(Array) && element.end_with?('*')
@@ -152,30 +150,13 @@ class NativeState
     member("oc_#{type}_array_t", "state->#{name}, #{size}, #{size}")
   end
 
-  def tables
-    rows = Optcarrot::PPU::TILE_LUT.map.with_index do |tiles, i|
-      name = "tiles_#{i}"
-      bytes = tiles.flatten.pack('C*')
-      # Byte strings keep the C parser from processing two million integer literals.
-      strings = bytes.unpack1('H*').scan(/.{1,256}/).map { |s| %("#{s.gsub(/../) { |v| "\\x#{v}" }}") }
-      @definitions << "static oc_ppu_tile_t pixels_#{i}[#{tiles.size}];"
-      @definitions << "static oc_ppu_tile_array_t #{name} = {pixels_#{i}, #{tiles.size}, #{tiles.size}};"
-      @definitions << "static const char bytes_#{i}[] =\n#{strings.join("\n")};"
-      @definitions << "_Static_assert(sizeof(bytes_#{i}) - 1 == sizeof(pixels_#{i}), \"tile layout\");"
-      @references[tiles] = "&#{name}"
-    end
-    copies = rows.each_index.map { |i| "memcpy(pixels_#{i}, bytes_#{i}, sizeof(pixels_#{i}));" }
-    @definitions << "void oc_init_tiles(void) { #{copies.join(' ')} }"
-    @definitions << "oc_ppu_tile_array_array_t* const OC_PPU_TILE_LUT = #{array('ppu_tile_array', rows)};"
-    positions = [0, 1].map { array('u8', Optcarrot::PPU::SP_PIXEL_POSITIONS.fetch(it)) }
-    @definitions << "oc_u8_array_array_t* const OC_PPU_SP_PIXEL_POSITIONS = #{array('u8_array', positions)};"
-    { OSCILLATOR_CLOCKS: Optcarrot::APU::OSCILLATOR_CLOCKS, PULSE_WAVE_FORM: Optcarrot::APU::Pulse::WAVE_FORM }.each do |name, table|
-      entries = table.map { array('u32', it) }
-      @definitions << "oc_u32_array_array_t* const OC_APU_#{name} = #{array('u32_array', entries)};"
-    end
-    NOISE_TABLES.each do |key|
-      values = Optcarrot::APU::Noise.const_get(key)
-      @definitions << "oc_u32_array_t* const OC_APU_NOISE_#{key} = #{array('u32', values)};"
-    end
+  # A reset field can point into a shared constant table.
+  def bind_table(value, reference, type)
+    return unless value.is_a?(Array) && type.is_a?(Kikyo::Types::Array)
+
+    @references[value] = reference
+    return unless type.elem.is_a?(Kikyo::Types::Array)
+
+    value.each_with_index { |row, i| bind_table(row, "#{reference}->items[#{i}]", type.elem) }
   end
 end

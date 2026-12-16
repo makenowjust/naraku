@@ -35,6 +35,32 @@ class EvaluatorTest < Minitest::Test
     assert_equal [3, 0], translation.program.namespaces.fetch('X').constants.fetch('ROW').value
   end
 
+  def test_static_tables
+    sig = <<~RBS
+      %a{kikyo:static}
+      ROWS: Array[Array[u8]]
+      def row: (u32) -> Array[u8]
+    RBS
+    body = 'ROWS = {1 => [3, 4], 0 => [1, 2]}; def row(i) = ROWS[i]'
+    t = compile(body, sig).verify!
+    assert_includes t.header('test.h'), 'extern t_u8_array_array_t* const T_X_ROWS;'
+    assert_equal [[1, 2], [3, 4]], t.program.tables.first.value
+    assert_includes t.source('input.rb', header: 'test.h'), 't_u8_array_array_t* const T_X_ROWS ='
+    assert_raises(Kikyo::Error) { compile(body.sub('1 =>', '2 =>'), sig) }
+    assert_raises(Kikyo::Error) { compile(body.sub('3, 4', '3, 256'), sig) }
+    assert_raises(Kikyo::Error) { compile(body.sub('= ROWS[i]', '; ROWS[i][0] = 0; ROWS[i]; end'), sig) }
+  end
+
+  def test_static_table_of_tuples_without_methods
+    t = compile('POINTS = [[1, 2], [3, 4]]', <<~RBS).verify!
+      %a{kikyo:fields x y}
+      type point = [u32, u32]
+      %a{kikyo:static}
+      POINTS: Array[point]
+    RBS
+    assert_includes t.source('input.rb', header: 'test.h'), '{1,2},{3,4}'
+  end
+
   def test_rejects_unsupported_operations
     assert_raises(Kikyo::Error) { compile('A, B = [1]', 'A: u32') }
     assert_raises(Kikyo::Error) { compile('A = [256].map { |x| x }', 'A: Array[u8]') }

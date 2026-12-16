@@ -36,6 +36,12 @@ module Kikyo
       def c = indirect? ? "(*#{symbol})" : symbol
     end
 
+    StaticTable = Data.define(:name, :namespace, :type, :value, :path) do
+      def symbol = "#{namespace.c_prefix.upcase}_#{name}"
+      def c = symbol
+      def indirect? = false
+    end
+
     TypeAlias = Data.define(:namespace, :file, :rbs, :line, :directives, :doc)
 
     Field = Data.define(:name, :type, :doc, :line, :reader, :writer)
@@ -48,7 +54,7 @@ module Kikyo
       def to_s = "#{namespace.name}.#{name}"
     end
 
-    attr_reader :host_methods, :signature_store, :project, :c_modules, :files, :namespaces, :top
+    attr_reader :tables, :host_methods, :signature_store, :project, :c_modules, :files, :namespaces, :top
 
     # `CApi::Mapping`.
     attr_reader :c_api
@@ -62,6 +68,7 @@ module Kikyo
 
     def initialize(paths, sources:, project:)
       @project = project
+      @tables = []
       @top = Namespace.new([], nil, project)
       @top.kind = :module
       @namespaces = {}
