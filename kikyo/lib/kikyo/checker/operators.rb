@@ -173,7 +173,10 @@ module Kikyo
           return IR::Bitwise.new(op, left, right, Types::I64, range, false, node) if Types::I64.include?(range)
         end
         if lr.begin.negative? || rr.begin.negative?
-          return IR::Bitwise.new(op, left, right, Types::I64, Types::I64.range, false, node) if op == :^ && Types::I64.include?(lr) && Types::I64.include?(rr)
+          if %i[^ |].include?(op) && Types::I64.include?(lr) && Types::I64.include?(rr)
+            return IR::Bitwise.new(op, left, right, Types::I64, Types::I64.range, false, node)
+          end
+
           # A nonnegative mask bounds the result even when the other input is signed.
           raise error(node, "#{op} of the subset is of integers that are not negative") unless op == :& && (lr.begin >= 0 || rr.begin >= 0)
 

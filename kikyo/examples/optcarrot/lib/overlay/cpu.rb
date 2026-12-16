@@ -67,12 +67,5 @@ module Optcarrot
       high = fetch(addr + 1)
       low | (high << 8)
     end
-
-    def _sbx
-      left = @_a & @_x
-      @_p_c = left >= @data ? 1 : 0
-      @data = left >= @data ? left - @data : 0xffffffff - (@data - left) + 1
-      @_p_nz = @_x = @data & 0xff
-    end
   end
 end

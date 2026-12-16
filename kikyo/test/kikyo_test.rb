@@ -1071,10 +1071,14 @@ class KikyoTest < Minitest::Test
 
       #: (i64 x, u32 y) -> i64
       def flip(x, y) = x ^ y
+
+      #: (i32 x, u32 y) -> i64
+      def combine(x, y) = x | y
     RUBY
     assert_includes c, '(int64_t)x * (INT64_C(1) << 15)'
     assert_includes c, '-1 - ((-1 - (int64_t)x) >> 15)'
     assert_includes c, '(int64_t)x ^ (int64_t)y'
+    assert_includes c, '(int64_t)x | (int64_t)y'
   end
 
   def test_arithmetic_orders_calls_to_the_same_receiver

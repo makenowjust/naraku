@@ -78,7 +78,7 @@ module Optcarrot
     @_p_v: u32
     @opcode: u32
     @addr: u32
-    @data: u32
+    @data: i32
     @ppu_sync: bool
     @ram: Array[u32]
     @fetch_map: Host::value_t
@@ -199,7 +199,6 @@ module Optcarrot
     def _arr: () -> void
     def _dcp: () -> void
     def _rti: () -> void
-    %a{kikyo:replace}
     def _sbx: () -> void
     def _sta: () -> void
     def _stx: () -> void

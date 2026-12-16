@@ -9,8 +9,7 @@ class CPUSupport
     host.field(:jammed, :bool)
     (REGISTERS - %w[data jammed]).each { host.field(it, :u32) }
     # SBX retains a signed difference in the scratch register.
-    host.define(:data, [:value], :u32, 'rb_ivar_get(unbox(x0), rb_intern("@data"))')
-    host.define(:set_data, %i[value u32], :void, 'rb_ivar_set(unbox(x0), rb_intern("@data"), INT2NUM((int32_t)x1))')
+    host.field(:data, :i32)
     host.field(:fetch_map, ivar: :fetch)
     host.field(:ram)
     host.call(:store, %i[u32 u32])
