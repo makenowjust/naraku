@@ -2,70 +2,33 @@
 
 module Optcarrot
   class APU
-    #: (u32 elapsed) -> void
-    def advance_audio(elapsed)
-      target = elapsed * Host.fixed_clock(@device)
-      proceed(target)
-      clock_frame_counter if Host.frame_counter(@device) < target
-    end
-
-    #: (Host::value_t dmc) -> void
-    def shift_sample(dmc)
-      if Host.out_active(dmc)
-        buffer = Host.out_buffer(dmc)
-        level = Host.out_dac(dmc) + ((buffer & 1) << 2)
-        Host.set_out_buffer(dmc, buffer >> 1)
-        if level > 1 && level < 130
-          Host.set_out_dac(dmc, level - 2)
-          advance_audio(@dmc_clock)
-          sample = Host.out_dac(dmc) * CHANNEL_OUTPUT_MUL
-          Host.set_cur_sample(dmc, sample)
-        end
-      end
-      return unless @out_shifter.zero?
-
-      @playing = Host.dma_buffered(dmc)
-      Host.set_out_active(dmc, @playing)
-      return unless @playing
-
-      Host.set_dma_buffered(dmc, false)
-      Host.set_out_buffer(dmc, Host.dma_buffer(dmc))
-      transfer(dmc) unless Host.dma_length_counter(dmc).zero?
-    end
-
-    #: (Host::value_t dmc) -> void
-    def transfer(dmc)
-      address = Host.dma_address(dmc)
-      Host.set_dma_buffer(dmc, @cpu.dmc_dma(address))
-      Host.set_dma_address(dmc, 0x8000 | ((address + 1) & 0x7fff))
-      Host.set_dma_buffered(dmc, true)
-      @playing = true
-      count = Host.dma_length_counter(dmc) - 1
-      Host.set_dma_length_counter(dmc, count)
-      return unless count.zero?
-
-      if Host.loop(dmc)
-        Host.set_dma_address(dmc, Host.regs_address(dmc))
-        Host.set_dma_length_counter(dmc, Host.regs_length_counter(dmc))
-      elsif Host.irq_enable(dmc)
-        @cpu.do_irq(CPU::IRQ_DMC, @cpu.current_clock)
-      end
-    end
-
     #: () -> void
     def restore_clock
-      dmc = Host.dmc(@device)
       @dmc_clock = Host.dmc_clock(@device)
       @frame_irq_clock = Host.frame_irq_clock(@device)
-      @out_shifter = Host.out_shifter(dmc)
-      @period = Host.freq(dmc)
-      @playing = Host.out_active(dmc) || Host.dma_buffered(dmc)
+      @dmc.restore_dma(Host.dmc(@device))
     end
 
     #: () -> void
     def save_clock
-      Host.set_out_shifter(Host.dmc(@device), @out_shifter)
+      @dmc.save_dma
       Host.set_dmc_clock(@device, @dmc_clock)
+    end
+
+    class DMC
+      #: (u32 data) -> void
+      def configure(data)
+        @loop = data[6] != 0
+        @irq_enable = data[7] != 0
+        @freq = Host.byte(Host.dmc_periods, data & 15)
+        @cpu.clear_irq(CPU::IRQ_DMC) unless @irq_enable
+      end
+
+      #: (u32 data) -> void
+      def set_dac(data)
+        @out_dac = data & 127
+        update
+      end
     end
 
     class Triangle

@@ -107,6 +107,9 @@ VALUE cpu_run(VALUE self) {
   oc_cpu_t cpu = load_cpu(self);
   oc_apu_t apu = load_apu(unbox(host_apu(cpu.device)));
   apu.cpu = &cpu;
+  apu.dmc = apu.mixer->dmc;
+  apu.dmc->cpu = &cpu;
+  apu.dmc->attached = true;
   cpu.apu = &apu;
   cpu.screen = &(oc_ppu_t){.device = host_ppu(cpu.device), .cpu = &cpu};
   cpu.pad = &(oc_pad_t){0};

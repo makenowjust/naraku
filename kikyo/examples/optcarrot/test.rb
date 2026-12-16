@@ -56,6 +56,24 @@ class OptcarrotTest < Minitest::Test
     nes&.dispose
   end
 
+  def dmc_dma(control, trace = nil)
+    nes = Optcarrot::NES.new(['--headless', ROM])
+    nes.reset
+    cpu = nes.cpu
+    # Program the fastest DMC period, a one-byte sample and a midrange DAC.
+    code = [control, 63, 0, 0, 16].zip([0x10, 0x11, 0x12, 0x13, 0x15]).flat_map do |data, port|
+      [0xa9, data, 0x8d, port, 0x40]
+    end
+    cpu.ram[0, code.size + 3] = code + [0x4c, code.size, 0]
+    cpu.instance_variable_set(:@_pc, 0)
+    cpu.instance_variable_set(:@clk, 0)
+    cpu.next_frame_clock = 2500 * Optcarrot::CPU::CLK_1
+    trace ? trace.enable { cpu.run } : cpu.run
+    [cpu_state(cpu), audio_state(nes.apu), nes.apu.instance_variable_get(:@buffer).dup]
+  ensure
+    nes&.dispose
+  end
+
   def snapshot(nes, trace)
     trace ? trace.enable { nes.step } : nes.step
     registers = %w[@io_latch @io_buffer @scroll_latch @scroll_toggle @scroll_xfine @regs_oam @need_nmi @vblank @vblanking
@@ -69,7 +87,8 @@ class OptcarrotTest < Minitest::Test
 
   def audio_state(apu)
     channels = %w[@pulse_0 @pulse_1 @triangle @noise @dmc @mixer]
-    fields = %w[@out_shifter @timer @step @amp @bits @lin_sample @acc @prev @next]
+    fields = %w[@out_dac @out_buffer @out_active @dma_address @dma_buffered @dma_length_counter @cur_sample
+                @out_shifter @timer @step @amp @bits @lin_sample @acc @prev @next]
     channels.map do |name|
       channel = apu.instance_variable_get(name)
       fields.map { channel.instance_variable_get(it) }
@@ -117,6 +136,7 @@ class OptcarrotTest < Minitest::Test
   def test_frames_and_entry_point
     assert_predicate FRAMES, :positive?
     refute_nil Optcarrot::NES.instance_method(:step).source_location
+    transfers = [0x0f, 0x4f, 0x8f].to_h { |control| [control, dmc_dma(control)] }
     dma = sprite_dma
     wrapped_dma = sprite_dma(7)
     assert_equal 0x75, dma.last[0x20]
@@ -146,6 +166,7 @@ class OptcarrotTest < Minitest::Test
     assert_equal samples, channel_samples
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
+    transfers.each { |control, state| assert_equal state, dmc_dma(control, trace) }
     assert_equal dma, sprite_dma(0, trace)
     assert_equal wrapped_dma, sprite_dma(7, trace)
     capture(trace).each_with_index { |frame, i| assert_equal reference[i], frame, "frame #{i}" }

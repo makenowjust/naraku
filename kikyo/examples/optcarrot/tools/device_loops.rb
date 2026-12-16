@@ -66,12 +66,14 @@ class DeviceLoops
             device = @device
             @fetch_map = Host.fetch_map(device)
             @ppu_sync = Host.ppu_sync(device)
+            @apu.restore_clock if @nrom
             load_registers
             @clk_total = Host.clk_total(device)
             @screen.restore_ports if @nrom
       #{indent(translate(Optcarrot::CPU), 6)}
             @screen.save_ports if @nrom
             save_registers
+            @apu.save_clock if @nrom
           end
         end
 

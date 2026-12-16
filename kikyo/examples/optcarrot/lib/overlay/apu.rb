@@ -3,12 +3,10 @@
 # Adapted from Optcarrot::APU and its Mixer (see ../../LICENSE.md).
 module Optcarrot
   class APU
-    def clock_dmc(target)
-      while @dmc_clock <= target
-        shift_sample(Host.dmc(@device)) if @playing
-        @out_shifter = (@out_shifter + 7) & 7
-        @dmc_clock += @period
-      end
+    def update(target)
+      elapsed = target * Host.fixed_clock(@device)
+      proceed(elapsed)
+      clock_frame_counter if Host.frame_counter(@device) < elapsed
     end
 
     def clock_frame_irq(target)
@@ -77,7 +75,7 @@ module Optcarrot
       apu = @device
       flush_sound
       cpu = Host.cpu(apu)
-      advance_audio(Host.clk(cpu))
+      update(Host.clk(cpu))
       frame = Host.clk_frame(cpu)
       Host.set_dmc_clock(apu, Host.dmc_clock(apu) - frame)
       irq = Host.frame_irq_clock(apu)

@@ -400,12 +400,11 @@ module Optcarrot
     @cpu: CPU
     @dmc_clock: u32
     @frame_irq_clock: u32
-    @out_shifter: u32
-    @playing: bool
-    @period: u32
+    @dmc: DMC
+    %a{kikyo:replace}
+    def update: (u32 target) -> void
     %a{kikyo:replace}
     def clock_frame_counter: () -> void
-    %a{kikyo:replace}
     def clock_dmc: (u32 target) -> void
     %a{kikyo:replace}
     def clock_frame_irq: (u32 target) -> void
@@ -479,6 +478,29 @@ module Optcarrot
     end
 
     class DMC
+      @cpu: CPU
+      @attached: bool
+      @out_shifter: u32
+      @out_active: bool
+      @out_buffer: u32
+      @out_dac: u32
+      @dma_buffered: bool
+      @dma_buffer: u32
+      @dma_address: u32
+      @dma_length_counter: u32
+      @regs_address: u32
+      @regs_length_counter: u32
+      @loop: bool
+      @irq_enable: bool
+      attr_reader freq: u32
+      def clock_dac: () -> bool
+      def clock_dma: () -> void
+      def do_dma: () -> void
+      def enable: (bool enabled) -> void
+      def update: () -> void
+      def status: () -> bool
+      def poke_2: (u32, u32) -> void
+      def poke_3: (u32, u32) -> void
       @device: Host::value_t
       @cur_sample: i64
       @lin_sample: i64

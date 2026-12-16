@@ -22,12 +22,12 @@ class CPUSupport
           #{(1..8).map { |i| "CLK_#{i} = #{Optcarrot::CPU.const_get("CLK_#{i}")}" }.join("\n    ")}
 
           def load_registers
-            @apu.restore_clock
+            @apu.restore_clock unless @nrom
             #{REGISTERS.map { |name| "@#{name} = Host.#{name}(@device)" }.join("\n      ")}
           end
 
           def save_registers
-            @apu.save_clock
+            @apu.save_clock unless @nrom
             #{REGISTERS.map { |name| "Host.set_#{name}(@device, @#{name})" }.join("\n      ")}
             Host.set_opcode(@device, @opcode)
           end

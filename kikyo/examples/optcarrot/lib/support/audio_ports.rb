@@ -17,7 +17,14 @@ module Optcarrot
       port = addr & 3
       kind = addr >> 2
       if kind == 4
-        write_dmc(port, data)
+        case port
+        when 0 then @dmc.configure(data)
+        when 1
+          update(@cpu.update)
+          @dmc.set_dac(data)
+        when 2 then @dmc.poke_2(addr, data)
+        when 3 then @dmc.poke_3(addr, data)
+        end
         return
       end
       return if port == 1 && kind >= 2
@@ -26,7 +33,7 @@ module Optcarrot
       elapsed = @cpu.update
       delta = Host.frame_counter(@device) != elapsed * Host.fixed_clock(@device)
       latency = port == 3 || (port.zero? && kind != 2)
-      advance_audio(latency ? elapsed + 1 : elapsed)
+      update(latency ? elapsed + 1 : elapsed)
       if port.zero?
         if kind == 2
           Host.set_linear_counter_load(channel, data & 127)
@@ -90,30 +97,9 @@ module Optcarrot
       end
     end
 
-    #: (u32 port, u32 data) -> void
-    def write_dmc(port, data)
-      dmc = Host.dmc(@device)
-      case port
-      when 0
-        Host.set_loop(dmc, (data & 64) != 0)
-        Host.set_irq_enable(dmc, (data & 128) != 0)
-        @period = Host.byte(Host.dmc_periods, data & 15)
-        Host.set_freq(dmc, @period)
-        @cpu.clear_irq(CPU::IRQ_DMC) unless Host.irq_enable(dmc)
-      when 1
-        advance_audio(@cpu.update)
-        Host.set_out_dac(dmc, data & 127)
-        Host.set_cur_sample(dmc, (data & 127) * CHANNEL_OUTPUT_MUL)
-      when 2
-        Host.set_regs_address(dmc, 0xc000 | (data << 6))
-      when 3
-        Host.set_regs_length_counter(dmc, (data << 4) + 1)
-      end
-    end
-
     #: (u32 data) -> void
     def enable_channels(data)
-      advance_audio(@cpu.update)
+      update(@cpu.update)
       kind = 0 #: u32
       while kind < 4
         channel = channel_at(kind)
@@ -124,29 +110,21 @@ module Optcarrot
         refresh(channel, kind)
         kind += 1
       end
-      @cpu.clear_irq(CPU::IRQ_DMC)
-      dmc = Host.dmc(@device)
-      if (data & 16).zero?
-        Host.set_dma_length_counter(dmc, 0)
-      elsif Host.dma_length_counter(dmc).zero?
-        Host.set_dma_length_counter(dmc, Host.regs_length_counter(dmc))
-        Host.set_dma_address(dmc, Host.regs_address(dmc))
-        transfer(dmc) unless Host.dma_buffered(dmc)
-      end
+      @dmc.enable(data[4] != 0)
     end
 
     #: () -> u32
     def status
       elapsed = @cpu.update
       clock_frame_irq(elapsed) if @frame_irq_clock <= elapsed
-      advance_audio(elapsed) if Host.frame_counter(@device) < elapsed * Host.fixed_clock(@device)
+      update(elapsed) if Host.frame_counter(@device) < elapsed * Host.fixed_clock(@device)
       flags = @cpu.clear_irq(CPU::IRQ_FRAME)
       kind = 0 #: u32
       while kind < 4
         flags |= 1 << kind if Host.count(Host.length_counter(channel_at(kind))) != 0
         kind += 1
       end
-      flags |= 16 if Host.dma_length_counter(Host.dmc(@device)) != 0
+      flags |= 16 if @dmc.status
       flags
     end
 
@@ -154,7 +132,7 @@ module Optcarrot
     def write_sequence(data, odd)
       elapsed = @cpu.update
       elapsed += CPU::CLK_1 if odd
-      advance_audio(elapsed)
+      update(elapsed)
       clock_frame_irq(elapsed) if @frame_irq_clock <= elapsed
       elapsed += CPU::CLK_1
       clocks = Host.at(Host.sequences, (data >> 7) & 1)

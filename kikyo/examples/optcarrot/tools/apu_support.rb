@@ -21,20 +21,26 @@ module APUSupport
     end
   end
 
+  DMA = %i[cur_sample freq loop irq_enable out_dac out_active out_shifter out_buffer dma_buffered
+           dma_buffer dma_address dma_length_counter regs_address regs_length_counter].freeze
+
   def self.generate
-    classes = CHANNELS.map do |name, (inputs, registers)|
+    transfers = CHANNELS.map { |name, (inputs, registers)| [name, '', inputs, registers] }
+    transfers << [:DMC, '_dma', [], DMA]
+    classes = transfers.map do |name, suffix, inputs, registers|
       restore = (inputs + registers).map { "@#{it} = #{read(it)}" }
+      restore[0] += ' unless @attached' if name == :DMC && suffix.empty?
       save = registers.map { "Host.set_#{accessor(it)}(@device, @#{it})" }
       <<~RUBY
         class #{name}
           #: (Host::value_t device) -> void
-          def restore(device)
+          def restore#{suffix}(device)
             @device = device
             #{restore.join("\n    ")}
           end
 
           #: () -> void
-          def save
+          def save#{suffix}
             #{save.join("\n    ")}
           end
         end
