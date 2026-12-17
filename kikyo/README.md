@@ -282,31 +282,29 @@ the build. Unsupported expressions and calls without source or a hook fail
 evaluation. The evaluator limits recursion and collection sizes and allows
 array mutation only on arrays it created.
 
-### Expanding generated methods
+### Adding generated instance methods
 
-When all instances use the same generated methods, select a configuration
-for an instance method that installs them with `eval`.
+Use `Project#add_instance_methods` when a build-time generator produces
+Ruby method definitions for an existing class.
 
 ```ruby
-project.expand_eval('Machine', from: :initialize, arguments: { conf: { level: 0 } },
-                    constants: { Builder: Machine::Builder },
-                    calls: [Machine::Builder.method(:new), Machine::Builder.instance_method(:build)])
+project.add_instance_methods('Machine') do
+  Machine::Builder.new(0).build
+end
 ```
 
-Kikyo follows field assignments and `if` branches up to the first selected
-`eval`. A hash argument supplies known attributes such as `conf.level`.
-A field assigned an unknown argument can remain unused. Reading it fails
-translation. The selected call may use a nil binding and a literal filename.
-Kikyo parses the resulting string with Prism and accepts only `def self.name`
-definitions. They become instance methods with the original class's RBS
-signatures and supersede same-named fallback definitions in the class body.
-Emit the original source path as usual. The rest of the initializer is
-outside this expansion.
+The block runs once when registered, with the permissions of the build
+process. Use a trusted generator. Return a string containing one or more
+method definitions. Kikyo parses the string with Prism and never evaluates
+it as Ruby. Both `def run` and `def self.run` define an instance method here.
+The second form supports generators that normally install a singleton
+method on each instance.
 
-The registered Ruby methods execute at build time with the permissions of
-the build process. Only register trusted generators. Kikyo never calls Ruby
-`eval` on their output. Arbitrary bindings and runtime code loading are
-unsupported.
+Generated methods can add new names or replace same-named instance methods
+in the input files. Provide their types in external RBS or inline on the
+generated definitions. Kikyo type-checks the bodies and emits them with
+the class's first source file. A missing class or duplicate generated
+definition is an error. No initializer or call to `eval` is required.
 
 ### Inheritance and dispatch
 

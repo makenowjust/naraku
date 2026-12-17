@@ -315,9 +315,10 @@ dispatch includes handlers that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on these mappers.
 
-[The translation script](rakelib/translate.rb) registers the upstream CPU and PPU builders
-as trusted build-time methods. Kikyo follows the selected `eval` branch
-of each initializer with a fixed configuration. The CPU builder disables
+[The translation script](rakelib/translate.rb) runs the upstream CPU
+and PPU builders in Ruby at build time and passes their output to
+`Project#add_instance_methods`. Kikyo parses the generated source directly.
+The CPU builder disables
 debug logging. The PPU builder uses `clock_specialization`, `fastpath` and
 `batch_render_pixels` to draw eight pixels together when the clock budget
 allows it. `split_show_mode` and `split_a12_checks` select the loop for

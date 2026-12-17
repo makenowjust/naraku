@@ -84,20 +84,22 @@ module Kikyo
       @c_modules = []
       @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
-      @expansions = project.expansions.dup
+      @pending_generated = project.generated_methods.dup
       @method_sources = {}
       @untyped_methods = {}
       @files.each { read_file(it) }
-      unless @expansions.empty?
-        owner, name = @expansions.keys.first
-        raise ArgumentError, "missing expansion source #{owner}##{name}"
-      end
+      raise ArgumentError, "missing class for generated methods: #{@pending_generated.keys.first}" unless @pending_generated.empty?
+
       read_external_bindings
       read_inherited_signatures
       @untyped_methods = nil
       @signature_store.check!
       headers = project.headers(@c_modules.map(&:header).uniq, @c_modules.map(&:prefix))
-      @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
+      referenced = @files.flat_map { c_api_names(it.prism.value) }
+      project.generated_methods.each_value do |methods|
+        methods.each_value { |_, node| referenced.concat(c_api_names(node)) }
+      end
+      @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: referenced.uniq)
       @c_modules.each { it.mapping = @c_api }
       @c_api.c_enum = method(:c_enum_of)
       @host_methods = {}
@@ -227,37 +229,20 @@ module Kikyo
       end
       read_members(ns)
       state = State.new
-      body = statements(node.body)
-      expanded = expand_methods(file, ns, body)
-      body.each do |stmt|
-        next if stmt.is_a?(Prism::DefNode) && !stmt.receiver && expanded.key?(stmt.name)
+      generated = @project.generated_methods[ns.name] if ns.class?
+      statements(node.body).each do |stmt|
+        next if generated && stmt.is_a?(Prism::DefNode) && !stmt.receiver && generated.key?(stmt.name)
 
         read_statement(file, ns, stmt, state)
       end
-      expanded.each_value do |source, definition|
+      return unless generated && @pending_generated.delete(ns.name)
+
+      generated.each_value do |source, definition|
         signature = @signature_store.signature(source, ns, definition)
         raise Error.at(source.path, definition, "missing signature for #{definition.name}") unless signature
 
         read_method(ns, signature.with(source_path: file.path), State.new)
       end
-    end
-
-    def expand_methods(file, ns, body)
-      methods = {}
-      return methods if @expansions.empty?
-
-      body.each do |stmt|
-        next unless stmt.is_a?(Prism::DefNode) && !stmt.receiver
-
-        spec = @expansions.delete([ns.name, stmt.name]) or next
-        Evaluator::Expansion.new(file.path, spec).expand(stmt).each do |source, definition|
-          name = definition.name
-          raise Error.at(source.path, definition, "duplicate expansion for #{name}") if methods.key?(name)
-
-          methods[name] = [source, definition]
-        end
-      end
-      methods
     end
 
     def read_c_module(file, parent, node, values)
