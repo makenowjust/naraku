@@ -88,7 +88,7 @@ module Naraku
             lowering = Pipeline.lower_tree(nodes, exprs, enc, @encoding_cache, num_captures, settings)
             Internal::Compiler.program_of_tree_lowering(@result.c_result, enc, options, lowering, program)
           else
-            ir = Pipeline.build(nodes, exprs, enc, @encoding_cache, num_captures, settings.optimize)
+            ir = Pipeline.compile(nodes, exprs, enc, @encoding_cache, num_captures, settings)
             lowering = Pipeline.lower(ir, enc, @encoding_cache, settings)
             Internal::Compiler.program_of_lowering(@result.c_result, enc, options, settings.no_backtrack, lowering, program)
           end
