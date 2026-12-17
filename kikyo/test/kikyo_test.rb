@@ -2180,7 +2180,7 @@ class KikyoTest < Minitest::Test
         if (value->len == 0) {
           return;
         }
-        copy->items = (ink_u8_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_u8_array_t*));
+        copy->items = (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
         copy->len = value->len;
         copy->cap = value->len;
         for (size_t i = 0; i < value->len; i++) {
