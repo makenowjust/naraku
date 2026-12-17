@@ -91,16 +91,17 @@ This target needs CRuby development headers and make. Both builds run
 They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 [nes.h](src/nes.h) and [rom.h](src/rom.h). [Rakefile](Rakefile) generates
 `bindings.h` from the two `%a{kikyo:cext}` annotations on `NES#initialize`
-and `NES#run`. The generated `register_nes` function installs two module
+and `NES#run`. [The extension](ext/extension.c) wraps the generated bindings in two module
 functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot_kikyo.rb)
 defines `Optcarrot::NES` and preserves the original `FPS` constant.
 
-- `Native.nes_new(self)` allocates the NES and its context. The
-  `config_from_ruby` input converter connects the drivers and supplies
-  the ROM bytes to the translated initializer. The resulting TypedData
-  handle retains the Ruby owner and releases its arenas on collection.
-- `Native.nes_run(@nes)` calls `oc_nes_run` directly with that context.
-  CPU, PPU, APU, ROM and Pads stay in C.
+- `Native.nes_new(conf, image)` allocates the NES and its context.
+  The translated initializer consumes the ROM bytes during construction.
+  The TypedData handle releases its arenas on collection.
+- `Native.nes_run(@nes, @drivers)` connects the Ruby drivers while the
+  generated binding calls `oc_nes_run`. An `rb_ensure` disconnects them
+  even if a Ruby callback raises. The extension never needs the Ruby
+  `NES` instance. CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
 bundle exec rake build:extension
@@ -121,7 +122,7 @@ reset, the frame loop and the method-level `ensure`. The signature fixes
 `stackprof_mode` to false, so StackProf is disabled.
 
 The [C adapter](ext/extension.c) implements the `dispose` extern by
-passing the checksum to the wrapper, which prints the requested statistics
+passing the checksum to `NES::Drivers`, which prints the requested statistics
 and closes the drivers. The translated ensure calls it on success and on
 Kikyo errors. A Ruby driver exception unwinds past the C runtime, so
 the Ruby wrapper also ensures disposal if the translated cleanup was skipped.
@@ -237,7 +238,8 @@ Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 numbering and FPS history. [The driver interface](src/drivers.h) is
 included in the generated header so the standalone build stays self-contained.
 Standalone builds leave their ports disconnected and time frames in
-`main.c`. The extension allocates the driver callbacks in the NES arena. Each callback has access to its NES, so it can read the pads
+`main.c`. The extension keeps the driver callbacks on the stack during
+`nes_run`. Each callback has access to the native handle, so it can read the pads
 and buffers without copying them across the interface. When enabled, FPS history grows
 in the NES arena as an ordinary `Array[Float]`. The extension
 mirrors each append in the Ruby array before the audio callback.

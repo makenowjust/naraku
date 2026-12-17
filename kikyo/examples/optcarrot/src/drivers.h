@@ -26,5 +26,5 @@ struct oc_audio_t {
   oc_audio_spec_t spec;
   driver_port_t* port;
 };
-oc_config_t *oc_configure(oc_context_t *, oc_arena_t *, const uint8_t *, driver_port_t *);
+oc_config_t *oc_configure(oc_context_t *, oc_arena_t *, const uint8_t *);
 #endif

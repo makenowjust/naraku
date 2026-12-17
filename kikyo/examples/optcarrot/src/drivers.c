@@ -4,7 +4,7 @@ void oc_nes_dispose(oc_nes_t *nes) {
 }
 
 // Config and all driver storage share the lifetime of the NES arena.
-oc_config_t *oc_configure(oc_context_t *ctx, oc_arena_t *arena, const uint8_t *image, driver_port_t *port) {
+oc_config_t *oc_configure(oc_context_t *ctx, oc_arena_t *arena, const uint8_t *image) {
   typedef struct {
     oc_config_t config;
     oc_input_t input;
@@ -16,9 +16,9 @@ oc_config_t *oc_configure(oc_context_t *ctx, oc_arena_t *arena, const uint8_t *i
   drivers_t *s = oc_context_alloc(ctx, arena, sizeof(*s));
   for (int i = 0; i <= 4096; i++) s->colors[i] = i;
   s->palette = (oc_i32_array_t){s->colors, 4097, 4097};
-  s->video = (oc_video_t){&s->palette, port};
-  s->audio = (oc_audio_t){{44100, 16}, port};
-  s->input = (oc_input_t){port};
+  s->video = (oc_video_t){&s->palette, NULL};
+  s->audio = (oc_audio_t){{44100, 16}, NULL};
+  s->input = (oc_input_t){NULL};
   s->config = (oc_config_t){.drivers = {&s->video, &s->audio, &s->input}, .context = ctx, .image = image};
   return &s->config;
 }

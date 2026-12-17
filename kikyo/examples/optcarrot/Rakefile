@@ -41,7 +41,7 @@ bindings = File.join(extension, 'bindings.h')
 file bindings => inputs + [extension] do
   result = compile.call
   File.open(bindings, 'w') do |out|
-    result.cext_bindings(out, register: 'register_nes', arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+    result.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
   end
 end
 

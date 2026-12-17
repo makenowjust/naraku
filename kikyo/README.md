@@ -454,14 +454,15 @@ Each separate handle owns independent storage. The host can use
 [Optcarrot](examples/optcarrot/Rakefile).
 
 ```ruby
-translation.cext_bindings(out, register: 'register_nes',
+translation.cext_bindings(out,
                           arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
 ```
 
 The [Ruby wrapper](examples/optcarrot/lib/optcarrot_kikyo.rb) defines
-the public class and calls `Native.nes_new(self)` and `Native.nes_run(@nes)`.
-The [converter](examples/optcarrot/ext/extension.c) connects the Ruby
-drivers. Generated bindings call the translated methods directly.
+the public class and calls `Native.nes_new(conf, image)` and
+`Native.nes_run(@nes, @drivers)`. The [extension](examples/optcarrot/ext/extension.c)
+passes the configuration and ROM to the generated constructor binding
+and connects the Ruby drivers for the duration of the run.
 
 ### Runtime
 
