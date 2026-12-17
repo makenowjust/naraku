@@ -845,7 +845,20 @@ that converts the call to typed IR. Methods sharing an operation, such as
 * [BuiltinsTest](test/builtins_test.rb) compiles a sample call for every signature
   and checks the generated C with Clang.
 
-These signatures describe the Kikyo subset. Indexing, block forms, statement-only
+For a method with multiple arities, put the lowering on each overload.
+For example, [Array#[]](runtime_sig/array.rbs) selects an element or a slice.
+
+```rbs
+def []: %a{lower element} %a{lower indexed lookup} (usize) -> Elem
+      | %a{lower slice} (usize, usize) -> Array[Elem]
+```
+
+Kikyo chooses a signature by Ruby class, method name, storage layout and
+argument count. An indexed array supports only the first overload. A second
+signature with the same four keys is an error. The argument types check the
+selected call and do not participate in overload selection.
+
+These signatures describe the Kikyo subset. Block forms, statement-only
 operations and results that depend on integer ranges still have dedicated checks
 in [checker/](lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
 built-in RBS files. Translated Ruby sources use the directives below.

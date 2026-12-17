@@ -59,8 +59,11 @@ class Array[Elem]
   %a{lower clear}
   def clear: () -> Array[Elem]
 
-  %a{lower indexed lookup}
-  def []: (usize) -> Elem
+  def []: %a{lower element} %a{lower indexed lookup} (usize) -> Elem
+        | %a{lower slice} (usize, usize) -> Array[Elem]
+
+  %a{lower remove_slice}
+  def slice!: (usize, usize) -> Array[Elem]
 
   %a{lower set}
   def []=: (usize, Elem) -> Elem

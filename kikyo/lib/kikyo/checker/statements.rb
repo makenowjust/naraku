@@ -201,7 +201,7 @@ module Kikyo
                           when IR::FieldRef then !target.field.reader && !target.field.writer
                           end
         if target.type.is_a?(Types::Array) && !private_storage
-          return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear), target, [], node), node)
+          return IR::Perform.new(builtin_call(Builtins.lookup(target.type, :clear, 0), target, [], node), node)
         end
         return IR::Perform.new(instance_call(target, :clear, [], node), node) if target.type.is_a?(Types::Instance)
 

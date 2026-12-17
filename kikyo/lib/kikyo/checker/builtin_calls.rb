@@ -12,24 +12,37 @@ module Kikyo
 
       private
 
+      def builtin_signature(type, name, arity, node)
+        Builtins.lookup(type, name, arity) do |counts|
+          expected = case counts
+                     when [0] then 'no arguments'
+                     when [1] then 'a value'
+                     else "#{counts.sort.join(' or ')} arguments"
+                     end
+          raise error(node, "#{name} takes #{expected}")
+        end
+      end
+
       def builtin_call(signature, receiver, args, node)
         fn = signature.method_type.type
         params = fn.required_positionals
-        unless args.size == params.size
-          raise error(node, "#{node.name} takes #{params.empty? ? 'no arguments' : 'a value'}")
-        end
-
         bindings = signature.bindings(receiver.type)
         resolve = lambda do |rbs|
           type = @program.resolve_type(rbs, @ns, @file, node.location.start_line, variables: signature.variables)
           Types.substitute(type, bindings)
         end
         type = resolve.call(fn.return_type)
-        op = signature.operations.fetch(Types.layout(receiver.type))
+        op = signature.operation
         check_builtin_receiver(op, receiver, node)
         values = params.zip(args).map do |param, arg|
           expected = resolve.call(param.type)
-          block_given? ? yield(expected, arg) : value(arg, expected)
+          if block_given?
+            yield(expected, arg)
+          elsif op == :element && (receiver.is_a?(IR::ConstRef) || receiver.is_a?(IR::FieldRef))
+            index_value(arg, expected)
+          else
+            value(arg, expected)
+          end
         end
         ir = lower_builtin(op, receiver, values, type, node)
         raise "inconsistent result of #{op}: #{ir.type} vs #{type}" unless ir.type == type
@@ -39,7 +52,7 @@ module Kikyo
 
       def check_builtin_receiver(op, receiver, node)
         case op
-        when :push, :pop, :rotate, :append, :replace, :clear, :set then mutable(receiver, node.name, node)
+        when :push, :pop, :rotate, :append, :replace, :clear, :set, :remove_slice then mutable(receiver, node.name, node)
         when :contains, :uniq
           elem = receiver.type.elem
           raise error(node, "#{node.name} of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
@@ -60,6 +73,13 @@ module Kikyo
         return DIRECT.fetch(op).new(receiver, *args, type, node) if DIRECT.key?(op)
 
         case op
+        when :element
+          if receiver.is_a?(IR::CArrayField) && receiver.base.type.field_type(receiver.field).is_a?(Types::FixedArray)
+            return IR::FixedElement.new(receiver.base, receiver.field, args.first, type, node)
+          end
+
+          IR::Element.new(receiver, args.first, :index, node)
+        when :slice, :remove_slice then IR::Slice.new(receiver, *args, op, node)
         when :identity then IR::Compare.new(:equal?, receiver, args.fetch(0), node)
         when :first, :last then IR::Element.new(receiver, nil, op, node)
         when :concat then IR::Concat.new(receiver, args.fetch(0), node)

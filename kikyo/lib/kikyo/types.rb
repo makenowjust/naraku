@@ -155,7 +155,13 @@ module Kikyo
       end
     end
 
-    def self.layout(type) = type.is_a?(Lookup) ? type.layout : :default
+    def self.layout(type)
+      case type
+      when Lookup then type.layout
+      when Bits then :bits
+      else :default
+      end
+    end
 
     Variable = Data.define(:name) do
       def to_s = name.to_s

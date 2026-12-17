@@ -101,7 +101,7 @@ module Kikyo
         return negate(receiver, node) if name == :-@
         return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 
-        if (signature = Builtins.lookup(receiver.type, name))
+        if (signature = builtin_signature(receiver.type, name, args.size, node))
           return builtin_call(signature, receiver, args, node)
         end
         return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
@@ -391,21 +391,6 @@ module Kikyo
       def array_call(array, name, args, node)
         elem = array.type.elem
         case name
-        when :[]
-          return slice(array, args, node) if args.size == 2
-          raise error(node, '[] of an array takes an index (or a start and a length)') unless args.size == 1
-
-          if array.is_a?(IR::CArrayField) && array.base.type.field_type(array.field).is_a?(Types::FixedArray)
-            return IR::FixedElement.new(array.base, array.field, value(args[0], Types::USIZE), array.type.elem, node)
-          end
-
-          index = args.first
-          offset = array.is_a?(IR::ConstRef) || array.is_a?(IR::FieldRef) ? index_value(index, Types::USIZE) : value(index, Types::USIZE)
-          IR::Element.new(array, offset, :index, node)
-        when :slice!
-          raise error(node, 'slice! takes a start and length') unless args.size == 2
-
-          slice(mutable(array, name, node), args, node, :remove_slice)
         when :pack
           unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
             raise error(node, "pack of the subset is pack('C*') of an array of u8")
@@ -414,7 +399,7 @@ module Kikyo
           IR::DupArray.new(array, Types::STRING, node)
         when :any?, :all?, :none?
           if name == :any? && args.empty? && node.block.nil?
-            empty = builtin_call(Builtins.lookup(array.type, :empty?), array, [], node)
+            empty = builtin_call(Builtins.lookup(array.type, :empty?, 0), array, [], node)
             return IR::Not.new(empty, node)
           end
 
@@ -535,10 +520,6 @@ module Kikyo
           end
         end
         IR::NewInstance.new(Types::Instance.new(klass), init, values, node)
-      end
-
-      def slice(array, args, node, operation = :slice)
-        IR::Slice.new(array, value(args[0], Types::USIZE), value(args[1], Types::USIZE), operation, node)
       end
     end
   end

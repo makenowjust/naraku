@@ -8,7 +8,7 @@ require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
-                indexed: 'rows', compare_by_identity: 'table' }.freeze
+                indexed: 'rows', compare_by_identity: 'table', bits: 'flags' }.freeze
 
   def test_method_ensure
     translation = compile(<<~RUBY)
@@ -119,6 +119,8 @@ class BuiltinsTest < Minitest::Test
   def test_every_signature_lowers_to_valid_c
     source = +<<~RUBY
       # @rbs!
+      #   # @kikyo bits: 130
+      #   type flags = Integer
       #   # @kikyo indexed: u16
       #   type rows = Array[u32]
       #   # @kikyo compare_by_identity
@@ -126,30 +128,39 @@ class BuiltinsTest < Minitest::Test
 
     RUBY
     count = 0
-    Kikyo::Builtins::METHODS.each do |owner, methods|
-      methods.each do |name, sig|
-        sig.operations.each_key do |layout|
-          fn = sig.method_type.type
-          params = ["#{RECEIVERS.fetch(layout == :default ? owner : layout)} receiver"]
-          args = fn.required_positionals.each_with_index.map do |param, i|
-            params << "#{param.type} arg#{i}"
-            "arg#{i}"
-          end
-          signature = "(#{params.join(', ')}) -> #{fn.return_type}"
-          signature.gsub!(/\bKey\b/, layout == :compare_by_identity ? 'Array[u32]' : 'u32')
-          signature.gsub!(/\bValue\b/, 'String')
-          signature.gsub!(/\bElem\b/, 'u32')
-          source << <<~RUBY
-            #: #{signature}
-            def self.#{owner.downcase}_#{count}(receiver#{args.map { ", #{it}" }.join}) = receiver.#{name}(#{args.join(', ')})
-          RUBY
-          count += 1
-        end
+    Kikyo::Builtins.each do |owner, name, layout, sig|
+      fn = sig.method_type.type
+      params = ["#{RECEIVERS.fetch(layout == :default ? owner : layout)} receiver"]
+      args = fn.required_positionals.each_with_index.map do |param, i|
+        params << "#{param.type} arg#{i}"
+        "arg#{i}"
       end
+      signature = "(#{params.join(', ')}) -> #{fn.return_type}"
+      signature.gsub!(/\bKey\b/, layout == :compare_by_identity ? 'Array[u32]' : 'u32')
+      signature.gsub!(/\bValue\b/, 'String')
+      signature.gsub!(/\bElem\b/, 'u32')
+      source << <<~RUBY
+        #: #{signature}
+        def self.#{owner.downcase}_#{count}(receiver#{args.map { ", #{it}" }.join}) = receiver.#{name}(#{args.join(', ')})
+      RUBY
+      count += 1
     end
     translation = compile(source)
     assert_equal count, translation.functions.size
     translation.verify!
+  end
+
+  def test_array_overloads_by_layout_and_arity
+    array = Kikyo::Types::Array.new(Kikyo::Types::I64)
+    indexed = Kikyo::Types::Lookup.new(array, Kikyo::Types::INTS.fetch(:u8))
+    assert_equal :element, Kikyo::Builtins.lookup(array, :[], 1).operation
+    assert_equal :slice, Kikyo::Builtins.lookup(array, :[], 2).operation
+    assert_equal :lookup, Kikyo::Builtins.lookup(indexed, :[], 1).operation
+    assert_nil Kikyo::Builtins.lookup(indexed, :[], 2)
+    error = assert_raises(Kikyo::Error) { compile("#: (Array[u8] a) -> u8\ndef self.read(a) = a[]") }
+    assert_includes error.message, '[] takes 1 or 2 arguments'
+    error = assert_raises(Kikyo::Error) { compile("#: (Array[u8] a) -> Array[u8]\ndef self.read(a) = a.slice!(0)") }
+    assert_includes error.message, 'slice! takes 2 arguments'
   end
 
   def test_consuming_and_replacing_slices

@@ -259,7 +259,7 @@ module Kikyo
       def index_setter(receiver, args, node, &)
         return instance_call(receiver, :[]=, args, node, &) if receiver.type.is_a?(Types::Instance)
 
-        builtin_call(Builtins.lookup(receiver.type, :[]=), receiver, args, node, &)
+        builtin_call(builtin_signature(receiver.type, :[]=, args.size, node), receiver, args, node, &)
       end
 
       def instance_field_write(instance, node)

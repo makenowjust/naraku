@@ -6,7 +6,7 @@ require_relative 'types'
 module Kikyo
   # The signatures of ordinary receiver calls. Special forms are checked separately.
   module Builtins
-    Signature = Data.define(:variables, :method_type, :operations) do
+    Signature = Data.define(:variables, :method_type, :operation) do
       def bindings(type)
         type = Types.ruby_type(type)
         arguments =
@@ -27,35 +27,38 @@ module Kikyo
       when Types::Map then :Hash
       when Types::Set then :Set
       when Types::Str then :String
-      when Types::Int, Types::Literal then :Integer
+      when Types::Int, Types::Literal, Types::Bits then :Integer
       end
     end
 
-    def self.signature(member, variables)
-      unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.kind == :instance && !member.overloading? && member.overloads.one?
-        raise "expected a single instance method at #{member.location}"
+    def self.register(methods, owner, member, variables)
+      unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.kind == :instance && !member.overloading?
+        raise "expected an instance method at #{member.location}"
       end
 
-      method = member.overloads.first.method_type
-      fn = method.type
-      unless method.type_params.empty? && !method.block && fn.is_a?(RBS::Types::Function) && !fn.has_keyword? &&
-             fn.optional_positionals.empty? && !fn.rest_positionals && fn.trailing_positionals.empty?
-        raise "expected required positional arguments at #{member.location}"
+      member.overloads.each do |overload|
+        method = overload.method_type
+        fn = method.type
+        unless method.type_params.empty? && !method.block && fn.is_a?(RBS::Types::Function) && !fn.has_keyword? &&
+               fn.optional_positionals.empty? && !fn.rest_positionals && fn.trailing_positionals.empty?
+          raise "expected required positional arguments at #{member.location}"
+        end
+
+        arity = fn.required_positionals.size
+        annotations = member.annotations + overload.annotations
+        raise "missing lowering at #{member.location}" if annotations.empty?
+
+        annotations.each do |annotation|
+          match = /\Alower (?:(indexed|compare_by_identity|bits) )?([a-z_]+)\z/.match(annotation.string)
+          raise "expected %a{lower [layout] operation} at #{member.location}" unless match
+
+          layout = (match[1] || 'default').to_sym
+          variants = methods[[owner, member.name, layout]] ||= {}
+          raise "duplicate lowering for #{owner}##{member.name} (#{layout}, #{arity} arguments)" if variants.key?(arity)
+
+          variants[arity] = Signature.new(variables, method, match[2].to_sym)
+        end
       end
-
-      operations = {}
-      member.annotations.each do |annotation|
-        match = /\Alower (?:(indexed|compare_by_identity) )?([a-z_]+)\z/.match(annotation.string)
-        raise "expected %a{lower [layout] operation} at #{member.location}" unless match
-
-        layout = (match[1] || 'default').to_sym
-        raise "duplicate lowering for #{layout} at #{member.location}" if operations.key?(layout)
-
-        operations[layout] = match[2].to_sym
-      end
-      raise "missing lowering at #{member.location}" if operations.empty?
-
-      Signature.new(variables, method, operations.freeze)
     end
 
     def self.load_signatures
@@ -65,13 +68,7 @@ module Kikyo
         RBS::Parser.parse_signature(buffer).last.each do |decl|
           owner = decl.name.name
           variables = decl.type_params.map(&:name).freeze
-          table = methods[owner] ||= {}
-          decl.members.each do |member|
-            sig = signature(member, variables)
-            raise "duplicate builtin #{owner}##{member.name}" if table.key?(member.name)
-
-            table[member.name] = sig
-          end
+          decl.members.each { register(methods, owner, it, variables) }
         end
       end
       methods.each_value(&:freeze).freeze
@@ -79,22 +76,25 @@ module Kikyo
 
     METHODS = load_signatures
 
-    def self.lookup(type, name)
-      return METHODS.dig(:Integer, name) if type.is_a?(Types::Bits) && name == :[]
+    def self.lookup(type, name, arity = nil)
+      variants = METHODS[[owner(type), name, Types.layout(type)]]
+      return unless variants
+      return variants.values.first if arity.nil? && variants.one?
 
-      signature = METHODS.dig(owner(type), name)
-      signature if signature&.operations&.key?(Types.layout(type))
+      variants.fetch(arity) { yield variants.keys if block_given? }
+    end
+
+    def self.each
+      METHODS.each do |(owner, name, layout), variants|
+        variants.each_value { yield owner, name, layout, it }
+      end
     end
 
     def self.report(out)
       out.puts '# Built-in receiver calls', '', '| Ruby | RBS | Lowering |', '| --- | --- | --- |'
-      METHODS.each do |owner, methods|
-        methods.each do |name, sig|
-          sig.operations.each do |layout, operation|
-            label = layout == :default ? owner : "#{owner} (#{layout})"
-            out.puts "| `#{label}##{name}` | `#{sig.method_type}` | `#{operation}` |"
-          end
-        end
+      each do |owner, name, layout, sig|
+        label = layout == :default ? owner : "#{owner} (#{layout})"
+        out.puts "| `#{label}##{name}` | `#{sig.method_type}` | `#{sig.operation}` |"
       end
       out.puts
     end
