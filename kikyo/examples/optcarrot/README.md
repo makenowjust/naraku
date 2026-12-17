@@ -78,4 +78,4 @@ Optcarrot measures the last nine frame intervals, so expect some variation.
 Use only trusted ROMs. The [ROM loader](src/rom.c) accepts a subset of NTSC
 iNES images with mappers 0–4 and no trainer, battery saves or four-screen mirroring.
 
-Adapted Optcarrot code is covered by [Optcarrot's MIT license](LICENSE.md).
+See [COPYRIGHT](COPYRIGHT) for Optcarrot's copyright notice and MIT license.
