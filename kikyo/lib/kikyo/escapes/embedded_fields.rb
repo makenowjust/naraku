@@ -67,15 +67,9 @@ module Kikyo
       private
 
       def visit(node, in_loop, &)
-        case node
-        when ::Array then node.each { visit(it, in_loop, &) }
-        else
-          return unless IR.node?(node)
-
-          yield node, in_loop
-          inner = in_loop || LOOPS.any? { node.is_a?(it) }
-          node.to_h.each_value { visit(it, inner, &) }
-        end
+        yield node, in_loop unless node.is_a?(::Array)
+        inner = in_loop || LOOPS.any? { node.is_a?(it) }
+        IR.each_child(node) { visit(it, inner, &) }
       end
 
       # The keys of the parts that an object has with another, or that cross

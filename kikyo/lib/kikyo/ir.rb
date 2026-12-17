@@ -368,16 +368,25 @@ module Kikyo
 
     def self.node?(value) = value.is_a?(Data) && value.class.name.start_with?('Kikyo::IR::')
 
+    # An operand can be a single node, a statement list or nested pairs
+    # (case arms, named fields). Ignore metadata such as types and locations.
+    def self.each_child(node, &)
+      values = node.is_a?(::Array) ? node : node.deconstruct
+      values.each do |value|
+        if value.is_a?(::Array)
+          each_child(value, &)
+        elsif node?(value)
+          yield value
+        end
+      end
+    end
+
     # Visits the outer nodes first.
     def self.walk(node, &)
-      case node
-      when ::Array then node.each { walk(it, &) }
-      else
-        return unless node?(node)
+      return unless node.is_a?(::Array) || node?(node)
 
-        yield node
-        node.to_h.each_value { walk(it, &) }
-      end
+      yield node unless node.is_a?(::Array)
+      each_child(node) { walk(it, &) }
     end
   end
 end

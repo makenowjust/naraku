@@ -225,13 +225,12 @@ module Kikyo
         end
       end
 
-      def parts(ir) = ir.to_h.each_value { visit(it) }
+      def parts(ir) = IR.each_child(ir) { visit(it) }
 
       def visit(ir)
         case ir
-        when ::Array then ir.each { visit(it) }
-        when IR::SortKey then visit(ir.values)
-        else value(ir) if IR.node?(ir) && ir.respond_to?(:type)
+        when ::Array, IR::SortKey then parts(ir)
+        else value(ir) if ir.respond_to?(:type)
         end
       end
 
