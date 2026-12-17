@@ -34,7 +34,7 @@ module OptcarrotExample
   # Share one translation across both targets without loading upstream when listing tasks.
   def self.translation
     require_relative 'rakelib/translate'
-    @translation ||= translate
+    @translation ||= translate.verify!
   end
 
   INPUTS = FileList[
@@ -103,6 +103,8 @@ module OptcarrotExample
     Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
       test.description = "Test the Optcarrot #{target} build"
       test.test_files = suites.map { File.join(ROOT, "test/#{it}_test.rb") }
+      # Run the upstream Ruby reference for every frame.
+      test.ruby_opts << '--yjit' if defined?(RubyVM::YJIT)
       test.warning = false
     end
   end

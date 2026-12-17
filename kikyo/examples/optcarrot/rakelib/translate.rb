@@ -65,7 +65,7 @@ module OptcarrotExample
     project.add_instance_methods('Optcarrot::CPU') { Optcarrot::CPU::OptimizedCodeBuilder.new(0, CPU_OPTIONS).build }
     project.add_instance_methods('Optcarrot::PPU') { Optcarrot::PPU::OptimizedCodeBuilder.new(0, PPU_OPTIONS).build }
     program = Program.new(upstream, sources: {}, project:)
-    Kikyo::Translation.new(program, Checker.new(program).check_all).verify!
+    Kikyo::Translation.new(program, Checker.new(program).check_all)
   end
 
   def self.write_translation(translation, dir)
