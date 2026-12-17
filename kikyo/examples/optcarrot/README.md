@@ -39,7 +39,10 @@ fps: 3188.0977654675917
 checksum: 59662
 ```
 
-## Play in a window
+The [ROM loader](src/rom.c) accepts a subset of NTSC
+iNES images with mappers 0–4 and no trainer, battery saves or four-screen mirroring.
+
+### Play in a window
 
 Install SDL2 (`brew install sdl2` on macOS or `sudo apt install libsdl2-dev`
 on Debian or Ubuntu). The bundle includes the `ffi` gem for Optcarrot's SDL2
@@ -94,7 +97,6 @@ standalone   median 3220.04 fps
 
 Optcarrot measures the last nine frame intervals, so expect some variation.
 
-Use only trusted ROMs. The [ROM loader](src/rom.c) accepts a subset of NTSC
-iNES images with mappers 0–4 and no trainer, battery saves or four-screen mirroring.
+## License
 
 See [COPYRIGHT](COPYRIGHT) for Optcarrot's copyright notice and MIT license.
