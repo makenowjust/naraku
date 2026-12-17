@@ -56,13 +56,14 @@ For debugging, `FORCE=1 LINE_DIRECTIVES=1 rake generate` emits C with `#line` di
 ### Test
 
 ```console
-$ rake test        # all the tests below
-$ rake test:c      # tests in C, without Ruby
-$ rake test:ruby   # tests in Ruby, with the CRuby extension
-$ rake test:kagura # the spec's test cases on Kagura, a plain matcher in Ruby
-$ rake test:kikyo  # tests of Kikyo, the translator of the compiler to C
-$ rake test:tools  # tests of the Rake tasks and the generators
-$ rake test:builds # tests of building the sources as Ruby and Prism do
+$ rake test                 # all the tests below
+$ rake test:c               # tests in C, without Ruby
+$ rake test:ruby            # tests in Ruby, with the CRuby extension
+$ rake test:kagura          # the spec's test cases on Kagura, a plain matcher in Ruby
+$ rake test:kikyo           # tests of Kikyo, the translator of the compiler to C
+$ rake test:kikyo:optcarrot # tests of the Optcarrot extension and standalone executable
+$ rake test:tools           # tests of the Rake tasks and the generators
+$ rake test:builds          # tests of building the sources as Ruby and Prism do
 ```
 
 Options:

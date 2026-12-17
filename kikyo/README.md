@@ -54,4 +54,5 @@ The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](do
 ## Development
 
 Run `bundle exec rake test:kikyo` from the repository root.
+Run `bundle exec rake test:kikyo:optcarrot` to test the [Optcarrot example](examples/optcarrot/).
 See [Developing Kikyo](docs/internals.md) for the source layout and a walkthrough of how an array slice becomes a C call.
