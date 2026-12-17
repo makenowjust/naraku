@@ -32,6 +32,19 @@ including the example ROM. Both commands run 180 frames and should print
 `checksum: 59662` alongside the frame rate. To build just one target, use
 `bundle exec rake build:standalone` or `bundle exec rake build:extension`.
 
+## Play in a window
+
+Install SDL2 (`brew install sdl2` on macOS or `sudo apt install libsdl2-dev`
+on Debian or Ubuntu). The bundle includes the `ffi` gem for Optcarrot's SDL2
+drivers. With the extension built, launch the example ROM in a window.
+
+```sh
+bundle exec ruby bin/optcarrot-native "$rom"
+```
+
+Use `--sdl2` to require SDL2 explicitly. Move with the arrow keys, use Z and X
+for A and B, Space for Start, Enter for Select and Q to quit.
+
 ## Follow the translation
 
 1. Start with `class NES` in [the RBS file](sig/optcarrot.rbs). Look for

@@ -3,6 +3,8 @@ GEM
   specs:
     ast (2.4.3)
     drb (2.2.3)
+    ffi (1.17.4)
+    ffi (1.17.4-arm64-darwin)
     fiddle (1.1.8)
     json (2.19.3)
     language_server-protocol (3.17.0.5)
@@ -46,9 +48,11 @@ GEM
 
 PLATFORMS
   arm64-darwin-25
+  arm64-darwin-27
   ruby
 
 DEPENDENCIES
+  ffi
   fiddle
   minitest
   rake
@@ -58,6 +62,8 @@ DEPENDENCIES
 CHECKSUMS
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
+  ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
+  ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
   fiddle (1.1.8) sha256=7fa8ee3627271497f3add5503acdbc3f40b32f610fc1cf49634f083ef3f32eee
   json (2.19.3) sha256=289b0bb53052a1fa8c34ab33cc750b659ba14a5c45f3fcf4b18762dc67c78646
   language_server-protocol (3.17.0.5) sha256=fd1e39a51a28bf3eec959379985a72e296e9f9acfce46f6a79d31ca8760803cc

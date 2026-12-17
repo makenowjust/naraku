@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require 'English'
 require 'open3'
+require 'pty'
 require 'tempfile'
 require_relative 'test_helper'
 require_relative '../lib/optcarrot/native'
@@ -199,6 +201,24 @@ class ExtensionTest < OptcarrotTest
     input.define_singleton_method(:dispose) { events << :input }
     assert_equal 'video dispose failed', assert_raises(RuntimeError) { nes.run }.message
     assert_equal %i[audio input], events
+  end
+
+  def test_cli_terminal_input
+    PTY.open do |_master, terminal|
+      args = [RbConfig.ruby, OptcarrotExample::NATIVE, '--headless', '--input=term', '--frames', '3', '--print-fps', ROM]
+      output = IO.popen(args, in: terminal, &:read)
+      assert_predicate $CHILD_STATUS, :success?
+      assert_match(/^fps: \d+/, output)
+    end
+  end
+
+  def test_cli_sdl2
+    env = { 'SDL_VIDEODRIVER' => 'dummy', 'SDL_AUDIODRIVER' => 'dummy', 'SDL_RENDER_DRIVER' => 'software' }
+    output, status = Open3.capture2e(env, RbConfig.ruby, OptcarrotExample::NATIVE, '--sdl2', '--frames', '3', '--print-fps', ROM)
+    skip 'SDL2 is not installed' if output.include?("Could not open library 'SDL2'")
+
+    assert_predicate status, :success?, output
+    assert_match(/^fps: \d+/, output)
   end
 
   def test_cli_benchmark

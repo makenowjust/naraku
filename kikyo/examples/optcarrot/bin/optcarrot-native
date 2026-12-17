@@ -3,4 +3,10 @@
 
 require_relative '../lib/optcarrot/native'
 
+# Upstream TermInput polls IO#ready?, which Ruby 4 no longer provides.
+require 'io/wait'
+if $stdin.tty? && !$stdin.respond_to?(:ready?)
+  def $stdin.ready? = !!wait_readable(0)
+end
+
 Optcarrot::Native.new(ARGV).run
