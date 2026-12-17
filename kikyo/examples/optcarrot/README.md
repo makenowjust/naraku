@@ -17,20 +17,27 @@ One translation produces two ways to run the emulator.
 Start at the repository root. You'll need Ruby with Bundler, Git, a C11
 compiler and make on a POSIX system. The extension also needs CRuby headers.
 
-```sh
-bundle install
-cd kikyo/examples/optcarrot
-bundle exec rake build
-
-rom=../../../build/optcarrot-upstream/examples/Lan_Master.nes
-../../../build/kikyo-optcarrot-standalone/optcarrot --benchmark "$rom"
-bundle exec ruby bin/optcarrot-native --benchmark "$rom"
+```console
+$ bundle install
+$ cd kikyo/examples/optcarrot
+$ bundle exec rake build
 ```
 
-The first build fetches the Optcarrot revision pinned in the [Rakefile](Rakefile),
-including the example ROM. Both commands run 180 frames and should print
-`checksum: 59662` alongside the frame rate. To build just one target, use
-`bundle exec rake build:standalone` or `bundle exec rake build:extension`.
+The first build fetches the Optcarrot revision pinned in the [Rakefile](Rakefile)
+and its example ROM. To build just one target, use `bundle exec rake build:standalone`
+or `bundle exec rake build:extension`.
+
+Run the same 180-frame benchmark with both builds.
+
+```console
+$ rom=../../../build/optcarrot-upstream/examples/Lan_Master.nes
+$ ../../../build/kikyo-optcarrot-standalone/optcarrot --benchmark "$rom"
+fps: 3378.38
+checksum: 59662
+$ bundle exec ruby bin/optcarrot-native --benchmark "$rom"
+fps: 3188.0977654675917
+checksum: 59662
+```
 
 ## Play in a window
 
@@ -38,8 +45,8 @@ Install SDL2 (`brew install sdl2` on macOS or `sudo apt install libsdl2-dev`
 on Debian or Ubuntu). The bundle includes the `ffi` gem for Optcarrot's SDL2
 drivers. With the extension built, launch the example ROM in a window.
 
-```sh
-bundle exec ruby bin/optcarrot-native "$rom"
+```console
+$ bundle exec ruby bin/optcarrot-native "$rom"
 ```
 
 Use `--sdl2` to require SDL2 explicitly. Move with the arrow keys, use Z and X
@@ -59,9 +66,8 @@ for A and B, Space for Start, Enter for Select and Q to quit.
 
 ## Check correctness and performance
 
-```sh
-bundle exec rake test
-bundle exec rake benchmark RUNS=3
+```console
+$ bundle exec rake test
 ```
 
 The tests compare video, audio, CPU clocks and RAM against upstream Ruby
@@ -69,10 +75,23 @@ frame by frame. A [RubyChecks test](test/ruby_checks_test.rb) also runs the
 translated Ruby methods with runtime checks for three frames and compares
 RAM and video output with the original emulator.
 
-The [benchmark](rakelib/benchmark.rake) reports median FPS
-for both native builds and upstream Ruby, including available JITs.
-Each Ruby runtime runs twice per round, once with the default settings
-and once with Optcarrot's `--opt` optimizations enabled.
+Compare both builds with upstream Ruby and the available JITs. The
+[benchmark](rakelib/benchmark.rake) runs each Ruby configuration with
+and without Optcarrot's `--opt` flag.
+
+```console
+$ bundle exec rake benchmark RUNS=3
+...
+Ruby         median   48.75 fps
+Ruby --opt   median  125.97 fps
+YJIT         median  192.08 fps
+YJIT --opt   median  132.24 fps
+ZJIT         median   57.64 fps
+ZJIT --opt   median  129.04 fps
+extension    median 3273.92 fps
+standalone   median 3220.04 fps
+```
+
 Optcarrot measures the last nine frame intervals, so expect some variation.
 
 Use only trusted ROMs. The [ROM loader](src/rom.c) accepts a subset of NTSC
