@@ -78,7 +78,6 @@ module Kikyo
       def methods? = variants.first.is_a?(MethodTarget) || variants.first.is_a?(ArrayTarget)
       def symbol_of(record) = Names.snake(record.short_name).to_sym
       def member_of(record) = Names.local_name(symbol_of(record))
-      def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
     # `int` is the C integer of a set of the C API (`X_set_t`), whose value is the bits themselves.

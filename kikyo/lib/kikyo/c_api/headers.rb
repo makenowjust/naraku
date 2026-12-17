@@ -91,8 +91,6 @@ module Kikyo
         names.to_h { [it, @macro_values[it]] }
       end
 
-      def macro_value(name) = macro_values([name])[name]
-
       private
 
       def run(args, input)

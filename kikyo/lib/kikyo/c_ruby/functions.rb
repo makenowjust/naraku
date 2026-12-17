@@ -2,10 +2,9 @@
 
 module Kikyo
   class CRuby
-    # Emit one wrapper per declaration. An adapter takes a typed function
-    # pointer when conversion requires a protocol spanning multiple arguments.
+    # A block can supply a custom conversion for a whole argument list.
     module Functions
-      def function(out, name, wrapper:, adapter: nil, arguments: nil)
+      def function(out, name, wrapper:, arguments: nil)
         fn = @mapping.headers.function(name) or raise CApi::Unsupported, "no declaration of #{name}"
         tags = @mapping.headers.annotations(name)
         raise CApi::Unsupported, "#{name}: excluded from bindings" if tags.key?('skip')
@@ -15,18 +14,14 @@ module Kikyo
         end
 
         lines = CCode::Lines.new
-        raise CApi::Unsupported, 'expected argument names for the custom conversion' if (adapter || block_given?) && !arguments
+        raise CApi::Unsupported, 'expected argument names for the custom conversion' if block_given? && !arguments
 
-        parameters, body = adapter || block_given? ? [arguments, nil] : direct(fn, tags)
+        parameters, body = block_given? ? [arguments, nil] : direct(fn, tags)
         params = ['VALUE self', *parameters.map { "VALUE #{it}" }]
         lines.function_head('static VALUE', invocation(wrapper, params), ' {')
         lines.indented do
           if block_given?
             yield fn, lines
-          elsif adapter
-            call = invocation(adapter, [name, *parameters])
-            lines.statement('VALUE converted = ', call, ';')
-            lines.line("return #{freeze_result('converted')};")
           else
             body.each { lines.line(it) }
           end
@@ -36,17 +31,6 @@ module Kikyo
         parameters.size
       rescue CApi::Unsupported => e
         raise CApi::Unsupported, "#{name}: #{e.message}"
-      end
-
-      def adapter_declaration(out, name, adapter:, arguments:)
-        fn = @mapping.headers.functions.fetch(name)
-        params = fn.params.map { c_type(it.type) }
-        params << 'void' if params.empty?
-        lines = CCode::Lines.new
-        lines.function_head("typedef #{c_type(fn.return_type)}", invocation("#{adapter}_fn", params), ';')
-        args = ["#{adapter}_fn* call", *arguments.map { "VALUE #{it}" }]
-        lines.function_head('VALUE', invocation(adapter, args), ';')
-        out.write(lines.to_s)
       end
 
       private
