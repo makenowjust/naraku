@@ -59,7 +59,7 @@ module Naraku
       #   type copy_key = [usize, usize?]
       #
       #   # @kikyo fields: state fresh at
-      #   type pending_copy = [usize, usize?, usize]
+      #   type pending_copy = [usize, usize?, u32]
       #
       #   # @kikyo fields: starts preds
       #   type predecessors = [Array[usize], Array[usize]]
@@ -94,8 +94,8 @@ module Naraku
       # @rbs @loop_contexts: Array[usize]
       # @rbs @loop_entries: Array[bool]
       # @rbs @repeat_regions: Array[usize?]
-      # @rbs @copies: Hash[copy_key, usize]
-      # @rbs @plain_copies: Array[usize?]
+      # @rbs @copies: Hash[copy_key, u32]
+      # @rbs @plain_copies: Array[u32?]
       # @rbs @pending_copies: Array[pending_copy]
       # @rbs @copied: Array[state]
       # @rbs @visits: Array[usize]
@@ -637,7 +637,7 @@ module Naraku
       def emit_fold(fold_str, fold, nxt)
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
-        at = Array.new(codes.size + 1, nil) #: Array[usize?]
+        at = Array.new(codes.size + 1, nil) #: Array[u32?]
         at[codes.size] = nxt
         codes.size.times do |k|
           i = codes.size - 1 - k
@@ -829,7 +829,7 @@ module Naraku
         end
       end
 
-      #: (usize s, usize? fresh) -> usize
+      #: (usize s, usize? fresh) -> u32
       def copy(s, fresh)
         return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
 
@@ -841,7 +841,7 @@ module Naraku
         at
       end
 
-      #: (usize s, usize? fresh) -> usize
+      #: (usize s, usize? fresh) -> u32
       def new_copy(s, fresh)
         raise TooLarge if @copied.size >= @max_states
 
@@ -854,7 +854,7 @@ module Naraku
       #
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
-        index = Array.new(states.size, nil) #: Array[usize?]
+        index = Array.new(states.size, nil) #: Array[u32?]
         targets = Array.new(states.size, states.size + 1) #: Array[usize]
         path = [] #: Array[usize]
         order = [] #: Array[usize]
@@ -887,7 +887,7 @@ module Naraku
         [out, renumbered(index, start)]
       end
 
-      #: (Array[usize?] index, Array[usize] order, usize i) -> void
+      #: (Array[u32?] index, Array[usize] order, usize i) -> void
       def keep(index, order, i)
         return if index[i]
 
@@ -912,7 +912,7 @@ module Naraku
         i
       end
 
-      #: (Array[usize?] index, usize i) -> usize
+      #: (Array[u32?] index, usize i) -> usize
       def renumbered(index, i)
         at = index[i]
         raise 'a state that compact drops' if at.nil?

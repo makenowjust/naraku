@@ -165,8 +165,8 @@ module Naraku
       #
       #: (Array[u32] intervals, Array[usize] parts, usize num_parts, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
       def parted(intervals, parts, num_parts, sets, limit)
-        runs = runs_of_parts(parts, num_parts)
-        return nil if runs[0] > limit
+        runs = runs_of_parts(parts, num_parts, limit)
+        return nil if runs.nil?
 
         partitions = [runs] #: Array[Array[usize]]
         sets.each { partitions << runs_of_set(intervals, it) }
@@ -189,14 +189,16 @@ module Naraku
       # The runs of the parts: the number of the classes, and then the first
       # interval and the class of each run, numbered from 0 in their order.
       #
-      #: (Array[usize] parts, usize num_parts) -> Array[usize]
-      def runs_of_parts(parts, num_parts)
-        ids = Array.new(num_parts, nil) #: Array[usize?]
+      #: (Array[usize] parts, usize num_parts, usize limit) -> Array[usize]?
+      def runs_of_parts(parts, num_parts, limit)
+        ids = Array.new(num_parts, nil) #: Array[u32?]
         runs = [0] #: Array[usize]
         parts.each_with_index do |part, i|
           found = ids[part]
           id = runs[0]
           if found.nil?
+            return nil if id >= limit
+
             ids[part] = id
             runs[0] += 1
           else

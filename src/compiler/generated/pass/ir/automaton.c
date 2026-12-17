@@ -192,16 +192,16 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
   size_t start
 );
 static bool ink_automaton_loop_op(ink_automaton_op_t op);
-static size_t
+static uint32_t
 ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh);
-static size_t
+static uint32_t
 ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh);
 static ink_automaton_rooted_t
 ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states, size_t root);
 static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_usize_optional_array_t* index,
+  ink_u32_optional_array_t* index,
   ink_usize_array_t* order,
   size_t i
 );
@@ -214,7 +214,7 @@ static size_t ink_automaton_target(
   size_t i
 );
 static size_t
-ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_optional_array_t* index, size_t i);
+ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_optional_array_t* index, size_t i);
 static size_t ink_automaton_successor_count(ink_automaton_op_t op);
 static ink_automaton_rooted_t ink_automaton_reverse(
   ink_compiler_t* compiler,
@@ -251,7 +251,7 @@ void ink_automaton_init(
 }
 
 /**
- * The statements of `to_a` before its `rescue`.
+ * The protected statements of `to_a`.
  */
 static ink_automaton_nfa_optional_t
 ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
@@ -538,7 +538,7 @@ static ink_automaton_absence_automata_optional_t ink_automaton_absence_automata(
 }
 
 /**
- * The statements of `contents_automata` before its `rescue`.
+ * The protected statements of `contents_automata`.
  */
 static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata_body(
   ink_compiler_t* compiler,
@@ -778,7 +778,7 @@ static bool ink_automaton_supported(ink_automaton_t* self, ink_ir_op_t op) {
 }
 
 /**
- * The statements of `reverse_of` before its `rescue`.
+ * The protected statements of `reverse_of`.
  */
 static ink_automaton_rooted_t ink_automaton_reverse_of_body(
   ink_compiler_t* compiler,
@@ -1518,10 +1518,10 @@ static size_t ink_automaton_emit_fold(
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
   INK_ASSERT(codes->len <= SIZE_MAX - 1);
-  ink_usize_optional_array_t* at = ink_usize_optional_array_new_filled(compiler, scratch, codes->len + 1, SIZE_MAX);
+  ink_u32_optional_array_t* at = ink_u32_optional_array_new_filled(compiler, scratch, codes->len + 1, UINT64_MAX);
   size_t value = codes->len;
-  INK_ASSERT(nxt != SIZE_MAX);
-  ink_usize_optional_array_set(compiler, scratch, at, value, nxt);
+  INK_ASSERT(nxt <= UINT32_MAX);
+  ink_u32_optional_array_set(compiler, scratch, at, value, (uint32_t)nxt);
   for (size_t k = 0, count = codes->len; k < count; k++) {
     INK_ASSERT(codes->len >= 1);
     INK_ASSERT(codes->len - 1 >= k);
@@ -1555,9 +1555,9 @@ static size_t ink_automaton_emit_fold(
       size_t n = unique->items[j].folded_len;
       uint32_t code = unique->items[j].code;
       INK_ASSERT(i <= SIZE_MAX - n);
-      size_t after = ink_usize_optional_array_get(at, i + n);
-      if (after != SIZE_MAX) {
-        size_t read_folded = ink_automaton_read_folded(compiler, arena, self, code, after);
+      uint64_t after = ink_u32_optional_array_get(at, i + n);
+      if (after != UINT64_MAX) {
+        size_t read_folded = ink_automaton_read_folded(compiler, arena, self, code, (uint32_t)after);
         ink_usize_array_push(compiler, scratch, states, read_folded);
       }
     }
@@ -1567,12 +1567,12 @@ static size_t ink_automaton_emit_fold(
     size_t value_2 = i;
     size_t choices = ink_automaton_choices(compiler, arena, self, states);
     size_t value_3 = choices;
-    INK_ASSERT(value_3 != SIZE_MAX);
-    ink_usize_optional_array_set(compiler, scratch, at, value_2, value_3);
+    INK_ASSERT(value_3 <= UINT32_MAX);
+    ink_u32_optional_array_set(compiler, scratch, at, value_2, (uint32_t)value_3);
   }
-  size_t first = ink_usize_optional_array_get(at, 0);
-  if (first != SIZE_MAX) {
-    returned = first;
+  uint64_t first = ink_u32_optional_array_get(at, 0);
+  if (first != UINT64_MAX) {
+    returned = (uint32_t)first;
     goto leave;
   }
   returned = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0);
@@ -1936,17 +1936,17 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
   if (!found) {
     return (ink_automaton_rooted_t){.states = states, .root = start};
   }
-  self->copies = ink_automaton_copy_key_to_usize_map_new(compiler, arena);
-  self->plain_copies = ink_usize_optional_array_new_filled(compiler, arena, states->len, SIZE_MAX);
+  self->copies = ink_automaton_copy_key_to_u32_map_new(compiler, arena);
+  self->plain_copies = ink_u32_optional_array_new_filled(compiler, arena, states->len, UINT64_MAX);
   self->pending_copies = ink_automaton_pending_copy_array_new(compiler, arena);
   self->copied = ink_automaton_state_array_new(compiler, arena);
-  size_t root = ink_automaton_copy(compiler, arena, self, start, SIZE_MAX);
+  uint32_t root = ink_automaton_copy(compiler, arena, self, start, SIZE_MAX);
   size_t done = 0;
   while (done < self->pending_copies->len) {
     ink_automaton_pending_copy_t pending_copy = self->pending_copies->items[done];
     size_t s = pending_copy.state;
     size_t fresh = pending_copy.fresh;
-    size_t at = pending_copy.at;
+    uint32_t at = pending_copy.at;
     INK_ASSERT(done <= SIZE_MAX - 1);
     done += 1;
     ink_automaton_state_t state = states->items[s];
@@ -1958,14 +1958,14 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
       case INK_AUTOMATON_OP_CODE:
       case INK_AUTOMATON_OP_SET:
       {
-        size_t copy = ink_automaton_copy(compiler, arena, self, nxt, SIZE_MAX);
+        uint32_t copy = ink_automaton_copy(compiler, arena, self, nxt, SIZE_MAX);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy, .alt = 0};
         break;
       }
       case INK_AUTOMATON_OP_SPLIT:
       {
-        size_t copy_2 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
-        size_t copy_3 = ink_automaton_copy(compiler, arena, self, alt, fresh);
+        uint32_t copy_2 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
+        uint32_t copy_3 = ink_automaton_copy(compiler, arena, self, alt, fresh);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy_2, .alt = copy_3};
         break;
       }
@@ -1978,7 +1978,7 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
           least = arg;
         }
         INK_ASSERT(least != SIZE_MAX);
-        size_t copy_4 = ink_automaton_copy(compiler, arena, self, nxt, least);
+        uint32_t copy_4 = ink_automaton_copy(compiler, arena, self, nxt, least);
         self->copied->items[at] =
           (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = copy_4, .alt = 0};
         break;
@@ -1991,7 +1991,7 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
         } else {
           target = alt;
         }
-        size_t copy_5 =
+        uint32_t copy_5 =
           ink_automaton_copy(compiler, arena, self, target, fresh != SIZE_MAX && fresh < arg ? fresh : SIZE_MAX);
         self->copied->items[at] =
           (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = copy_5, .alt = 0};
@@ -2003,15 +2003,15 @@ static ink_automaton_rooted_t ink_automaton_unfold_loops(
         break;
       default:
       {
-        size_t copy_6 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
+        uint32_t copy_6 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy_6, .alt = 0};
         break;
       }
     }
   }
   ink_automaton_rooted_t rooted = ink_automaton_compact(compiler, arena, self->copied, root);
-  ink_automaton_copy_key_to_usize_map_clear(compiler, self->copies);
-  ink_usize_optional_array_clear(compiler, self->plain_copies);
+  ink_automaton_copy_key_to_u32_map_clear(compiler, self->copies);
+  ink_u32_optional_array_clear(compiler, self->plain_copies);
   ink_automaton_pending_copy_array_clear(compiler, self->pending_copies);
   ink_automaton_state_array_clear(compiler, self->copied);
   return rooted;
@@ -2027,33 +2027,32 @@ static bool ink_automaton_loop_op(ink_automaton_op_t op) {
   }
 }
 
-static size_t
+static uint32_t
 ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh) {
   if (fresh != SIZE_MAX) {
-    size_t cached = 0;
+    uint32_t cached = 0;
     ink_automaton_copy_key_t key = (ink_automaton_copy_key_t){.state = s, .fresh = fresh};
     uint64_t hash;
-    size_t index = ink_automaton_copy_key_to_usize_map_find(self->copies, key, &hash);
+    size_t index = ink_automaton_copy_key_to_u32_map_find(self->copies, key, &hash);
     if (index < self->copies->len) {
       cached = self->copies->entries[index].value;
     } else {
       cached = ink_automaton_new_copy(compiler, arena, self, s, fresh);
-      ink_automaton_copy_key_to_usize_map_put_with_hash(compiler, arena, self->copies, key, hash, cached);
+      ink_automaton_copy_key_to_u32_map_put_with_hash(compiler, arena, self->copies, key, hash, cached);
     }
     return cached;
   }
-  size_t plain = ink_usize_optional_array_get(self->plain_copies, s);
-  if (plain != SIZE_MAX) {
-    return plain;
+  uint64_t plain = ink_u32_optional_array_get(self->plain_copies, s);
+  if (plain != UINT64_MAX) {
+    return (uint32_t)plain;
   }
-  size_t at = ink_automaton_new_copy(compiler, arena, self, s, SIZE_MAX);
+  uint32_t at = ink_automaton_new_copy(compiler, arena, self, s, SIZE_MAX);
   size_t value = s;
-  INK_ASSERT(at != SIZE_MAX);
-  ink_usize_optional_array_set(compiler, arena, self->plain_copies, value, at);
+  ink_u32_optional_array_set(compiler, arena, self->plain_copies, value, at);
   return at;
 }
 
-static size_t
+static uint32_t
 ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh) {
   if (self->copied->len >= self->max_states) {
     ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
@@ -2063,12 +2062,14 @@ ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automat
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0};
   self->copied->len++;
   INK_ASSERT(self->copied->len >= 1);
+  INK_ASSERT(self->copied->len - 1 <= UINT32_MAX);
   ink_automaton_pending_copy_array_room(compiler, arena, self->pending_copies);
   self->pending_copies->items[self->pending_copies->len] =
-    (ink_automaton_pending_copy_t){.state = s, .fresh = fresh, .at = self->copied->len - 1};
+    (ink_automaton_pending_copy_t){.state = s, .fresh = fresh, .at = (uint32_t)(self->copied->len - 1)};
   self->pending_copies->len++;
   INK_ASSERT(self->copied->len >= 1);
-  return self->copied->len - 1;
+  INK_ASSERT(self->copied->len - 1 <= UINT32_MAX);
+  return (uint32_t)(self->copied->len - 1);
 }
 
 /**
@@ -2084,7 +2085,7 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   size_t count = 0;
   size_t after = 0;
   size_t other = 0;
-  ink_usize_optional_array_t* index = ink_usize_optional_array_new_filled(compiler, scratch, states->len, SIZE_MAX);
+  ink_u32_optional_array_t* index = ink_u32_optional_array_new_filled(compiler, scratch, states->len, UINT64_MAX);
   INK_ASSERT(states->len <= SIZE_MAX - 1);
   ink_usize_array_t* targets = ink_usize_array_new_filled(compiler, scratch, states->len, states->len + 1);
   ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
@@ -2158,16 +2159,16 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
 static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_usize_optional_array_t* index,
+  ink_u32_optional_array_t* index,
   ink_usize_array_t* order,
   size_t i
 ) {
-  if (ink_usize_optional_array_get(index, i) != SIZE_MAX) {
+  if (ink_u32_optional_array_get(index, i) != UINT64_MAX) {
     return;
   }
   size_t value = i;
-  INK_ASSERT(order->len != SIZE_MAX);
-  ink_usize_optional_array_set(compiler, arena, index, value, order->len);
+  INK_ASSERT(order->len <= UINT32_MAX);
+  ink_u32_optional_array_set(compiler, arena, index, value, (uint32_t)order->len);
   ink_usize_array_push(compiler, arena, order, i);
 }
 
@@ -2204,13 +2205,13 @@ static size_t ink_automaton_target(
 }
 
 static size_t
-ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_optional_array_t* index, size_t i) {
+ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_optional_array_t* index, size_t i) {
   (void)arena;
-  size_t at = ink_usize_optional_array_get(index, i);
-  if (at == SIZE_MAX) {
+  uint64_t at = ink_u32_optional_array_get(index, i);
+  if (at == UINT64_MAX) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  return at;
+  return (uint32_t)at;
 }
 
 static size_t ink_automaton_successor_count(ink_automaton_op_t op) {

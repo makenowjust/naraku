@@ -2129,7 +2129,7 @@ typedef struct {
 typedef struct {
   size_t state;
   size_t fresh;
-  size_t at;
+  uint32_t at;
 } ink_automaton_pending_copy_t;
 
 typedef struct {
@@ -2194,23 +2194,32 @@ typedef struct {
 } ink_automaton_context_array_t;
 
 /**
- * An entry of `ink_automaton_copy_key_to_usize_map_t`.
+ * An entry of `ink_automaton_copy_key_to_u32_map_t`.
  */
 typedef struct {
   ink_automaton_copy_key_t key;
-  size_t value;
-} ink_automaton_copy_key_to_usize_map_entry_t;
+  uint32_t value;
+} ink_automaton_copy_key_to_u32_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_automaton_copy_key_t` to `size_t`, in an arena of the
+ * A Hash of Ruby from `ink_automaton_copy_key_t` to `uint32_t`, in an arena of the
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_automaton_copy_key_to_usize_map_entry_t* entries;
+  ink_automaton_copy_key_to_u32_map_entry_t* entries;
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_automaton_copy_key_to_usize_map_t;
+} ink_automaton_copy_key_to_u32_map_t;
+
+/**
+ * An array of `uint64_t` in an arena of the compiler.
+ */
+typedef struct {
+  uint64_t* items;
+  size_t len;
+  size_t cap;
+} ink_u32_optional_array_t;
 
 /**
  * An array of `ink_automaton_pending_copy_t` in an arena of the compiler.
@@ -3462,15 +3471,6 @@ typedef struct {
 } ink_recursion_at_same_position_cursor_array_t;
 
 /**
- * An array of `uint64_t` in an arena of the compiler.
- */
-typedef struct {
-  uint64_t* items;
-  size_t len;
-  size_t cap;
-} ink_u32_optional_array_t;
-
-/**
  * An array of `ink_alphabet_builtin_bits_t` in an arena of the compiler.
  */
 typedef struct {
@@ -3888,8 +3888,8 @@ typedef struct {
   ink_usize_array_t* loop_contexts;
   ink_bool_array_t* loop_entries;
   ink_usize_optional_array_t* repeat_regions;
-  ink_automaton_copy_key_to_usize_map_t* copies;
-  ink_usize_optional_array_t* plain_copies;
+  ink_automaton_copy_key_to_u32_map_t* copies;
+  ink_u32_optional_array_t* plain_copies;
   ink_automaton_pending_copy_array_t* pending_copies;
   ink_automaton_state_array_t* copied;
   ink_usize_array_t visits;
@@ -4195,9 +4195,6 @@ ink_u32_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_ar
   return result;
 }
 
-/**
- * Makes `array[start, length]`, where `start` is at most the length of `array`.
- */
 static inline ink_u32_array_t* ink_u32_array_slice(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -4867,9 +4864,6 @@ ink_usize_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usiz
   return result;
 }
 
-/**
- * Makes `array[start, length]`, where `start` is at most the length of `array`.
- */
 static inline ink_usize_array_t* ink_usize_array_slice(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -5886,9 +5880,6 @@ static inline void ink_first_bytes_byte_set_array_push(
   array->items[array->len++] = item;
 }
 
-/**
- * Makes `array[start, length]`, where `start` is at most the length of `array`.
- */
 static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_slice(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -6383,6 +6374,86 @@ static inline void ink_automaton_context_array_reserve(
 ) {
   result->items = (ink_automaton_context_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_automaton_context_t));
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_u32_optional_array_t* ink_u32_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_u32_optional_array_t* array =
+    (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
+  *array = (ink_u32_optional_array_t){0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_u32_optional_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_optional_array_t* array,
+  uint64_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint64_t));
+    array->items = (uint64_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+static inline uint64_t ink_u32_optional_array_get(const ink_u32_optional_array_t* a, size_t i) {
+  return i < a->len ? a->items[i] : UINT64_MAX;
+}
+
+static inline uint64_t ink_u32_optional_array_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_optional_array_t* a,
+  size_t i,
+  uint64_t item
+) {
+  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  if (i >= a->cap) {
+    void* items = a->items;
+    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(uint64_t));
+    a->items = (uint64_t*)items;
+  }
+  while (a->len < i) a->items[a->len++] = UINT64_MAX;
+  if (i == a->len) ++a->len;
+  return a->items[i] = item;
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void ink_u32_optional_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_optional_array_t* result,
+  size_t len,
+  uint64_t item
+) {
+  *result = (ink_u32_optional_array_t){0};
+  if (len > 0) {
+    result->items = (uint64_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint64_t));
+  }
+  for (size_t i = 0; i < len; i++) {
+    result->items[i] = item;
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u32_optional_array_t*
+ink_u32_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint64_t item) {
+  ink_u32_optional_array_t* result =
+    (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
+  ink_u32_optional_array_fill(compiler, arena, result, len, item);
+  return result;
 }
 
 /**
@@ -8415,86 +8486,6 @@ static inline void ink_recursion_at_same_position_cursor_array_reserve(
 ) {
   result->items = (ink_recursion_at_same_position_cursor_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_recursion_at_same_position_cursor_t));
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline ink_u32_optional_array_t* ink_u32_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_u32_optional_array_t* array =
-    (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
-  *array = (ink_u32_optional_array_t){0};
-  return array;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline void ink_u32_optional_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_optional_array_t* array,
-  uint64_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint64_t));
-    array->items = (uint64_t*)items;
-  }
-  array->items[array->len++] = item;
-}
-
-static inline uint64_t ink_u32_optional_array_get(const ink_u32_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : UINT64_MAX;
-}
-
-static inline uint64_t ink_u32_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_optional_array_t* a,
-  size_t i,
-  uint64_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(uint64_t));
-    a->items = (uint64_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = UINT64_MAX;
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
-/**
- * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
- */
-static inline void ink_u32_optional_array_fill(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_optional_array_t* result,
-  size_t len,
-  uint64_t item
-) {
-  *result = (ink_u32_optional_array_t){0};
-  if (len > 0) {
-    result->items = (uint64_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint64_t));
-  }
-  for (size_t i = 0; i < len; i++) {
-    result->items[i] = item;
-  }
-  result->len = len;
-}
-
-/**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
- */
-static inline ink_u32_optional_array_t*
-ink_u32_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint64_t item) {
-  ink_u32_optional_array_t* result =
-    (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
-  ink_u32_optional_array_fill(compiler, arena, result, len, item);
-  return result;
 }
 
 /**
@@ -12493,26 +12484,26 @@ static inline void ink_automaton_head_key_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_automaton_copy_key_to_usize_map_t*
-ink_automaton_copy_key_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_automaton_copy_key_to_usize_map_t* table = (ink_automaton_copy_key_to_usize_map_t*)
-    ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_copy_key_to_usize_map_t));
-  *table = (ink_automaton_copy_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_automaton_copy_key_to_u32_map_t*
+ink_automaton_copy_key_to_u32_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_automaton_copy_key_to_u32_map_t* table = (ink_automaton_copy_key_to_u32_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_copy_key_to_u32_map_t));
+  *table = (ink_automaton_copy_key_to_u32_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_automaton_copy_key_to_usize_map_index(
-  const ink_automaton_copy_key_to_usize_map_t* table,
+static inline size_t ink_automaton_copy_key_to_u32_map_index(
+  const ink_automaton_copy_key_to_u32_map_t* table,
   ink_automaton_copy_key_t key
 ) {
   return ink_automaton_copy_key_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    sizeof(ink_automaton_copy_key_to_u32_map_entry_t),
     key,
     ink_automaton_copy_key_key_hash(key)
   );
@@ -12522,8 +12513,8 @@ static inline size_t ink_automaton_copy_key_to_usize_map_index(
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_automaton_copy_key_to_usize_map_find(
-  const ink_automaton_copy_key_to_usize_map_t* map,
+static inline size_t ink_automaton_copy_key_to_u32_map_find(
+  const ink_automaton_copy_key_to_u32_map_t* map,
   ink_automaton_copy_key_t key,
   uint64_t* hash
 ) {
@@ -12532,7 +12523,7 @@ static inline size_t ink_automaton_copy_key_to_usize_map_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    sizeof(ink_automaton_copy_key_to_u32_map_entry_t),
     key,
     *hash
   );
@@ -12541,19 +12532,19 @@ static inline size_t ink_automaton_copy_key_to_usize_map_find(
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_automaton_copy_key_to_usize_map_put_with_hash(
+static inline void ink_automaton_copy_key_to_u32_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_automaton_copy_key_to_usize_map_t* map,
+  ink_automaton_copy_key_to_u32_map_t* map,
   ink_automaton_copy_key_t key,
   uint64_t hash,
-  size_t value
+  uint32_t value
 ) {
   size_t index = ink_automaton_copy_key_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    sizeof(ink_automaton_copy_key_to_u32_map_entry_t),
     key,
     hash
   );
@@ -12569,18 +12560,18 @@ static inline void ink_automaton_copy_key_to_usize_map_put_with_hash(
       &entries,
       &map->cap,
       map->len + 1,
-      sizeof(ink_automaton_copy_key_to_usize_map_entry_t)
+      sizeof(ink_automaton_copy_key_to_u32_map_entry_t)
     );
-    map->entries = (ink_automaton_copy_key_to_usize_map_entry_t*)entries;
+    map->entries = (ink_automaton_copy_key_to_u32_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_automaton_copy_key_to_usize_map_entry_t){key, value};
+  map->entries[map->len++] = (ink_automaton_copy_key_to_u32_map_entry_t){key, value};
   ink_automaton_copy_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    sizeof(ink_automaton_copy_key_to_u32_map_entry_t),
     hash
   );
 }
@@ -12588,14 +12579,14 @@ static inline void ink_automaton_copy_key_to_usize_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_automaton_copy_key_to_usize_map_put(
+static inline void ink_automaton_copy_key_to_u32_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_automaton_copy_key_to_usize_map_t* map,
+  ink_automaton_copy_key_to_u32_map_t* map,
   ink_automaton_copy_key_t key,
-  size_t value
+  uint32_t value
 ) {
-  ink_automaton_copy_key_to_usize_map_put_with_hash(
+  ink_automaton_copy_key_to_u32_map_put_with_hash(
     compiler,
     arena,
     map,
@@ -13549,10 +13540,21 @@ static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_
  * table back to their arena.
  */
 static inline void
-ink_automaton_copy_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_copy_key_to_usize_map_t* table) {
-  ink_compiler_put_back(compiler, table->entries, table->cap * sizeof(ink_automaton_copy_key_to_usize_map_entry_t));
+ink_automaton_copy_key_to_u32_map_clear(ink_compiler_t* compiler, ink_automaton_copy_key_to_u32_map_t* table) {
+  ink_compiler_put_back(compiler, table->entries, table->cap * sizeof(ink_automaton_copy_key_to_u32_map_entry_t));
   ink_compiler_put_back(compiler, table->slots.items, table->slots.len * sizeof(size_t));
-  *table = (ink_automaton_copy_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  *table = (ink_automaton_copy_key_to_u32_map_t){NULL, 0, 0, {NULL, 0}};
+}
+
+/**
+ * Empties `array` and retains capacity if the arena declines the storage.
+ */
+static inline void ink_u32_optional_array_clear(ink_compiler_t* compiler, ink_u32_optional_array_t* array) {
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint64_t))) {
+    array->items = NULL;
+    array->cap = 0;
+  }
+  array->len = 0;
 }
 
 /**
@@ -15203,8 +15205,13 @@ ink_u32_array_t* ink_alphabet_parted(
  * The runs of the parts: the number of the classes, and then the first
  * interval and the class of each run, numbered from 0 in their order.
  */
-ink_usize_array_t*
-ink_alphabet_runs_of_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* parts, size_t num_parts);
+ink_usize_array_t* ink_alphabet_runs_of_parts(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_t* parts,
+  size_t num_parts,
+  size_t limit
+);
 
 ink_usize_array_t* ink_alphabet_runs_of_set(
   ink_compiler_t* compiler,

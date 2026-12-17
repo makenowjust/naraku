@@ -400,8 +400,8 @@ ink_u32_array_t* ink_alphabet_parted(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_u32_array_t* returned = NULL;
-  ink_usize_array_t* runs = ink_alphabet_runs_of_parts(compiler, scratch, parts, num_parts);
-  if (runs->items[0] > limit) {
+  ink_usize_array_t* runs = ink_alphabet_runs_of_parts(compiler, scratch, parts, num_parts, limit);
+  if (runs == NULL) {
     returned = NULL;
     goto leave;
   }
@@ -445,29 +445,38 @@ leave:
   return returned;
 }
 
-ink_usize_array_t*
-ink_alphabet_runs_of_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* parts, size_t num_parts) {
+ink_usize_array_t* ink_alphabet_runs_of_parts(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_t* parts,
+  size_t num_parts,
+  size_t limit
+) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_usize_array_t* returned = NULL;
-  ink_usize_optional_array_t* ids = ink_usize_optional_array_new_filled(compiler, scratch, num_parts, SIZE_MAX);
+  ink_u32_optional_array_t* ids = ink_u32_optional_array_new_filled(compiler, scratch, num_parts, UINT64_MAX);
   ink_usize_array_t* runs = NULL;
   runs = ink_usize_array_new(compiler, arena);
   ink_usize_array_reserve(compiler, arena, runs, 2);
   ink_usize_array_push(compiler, arena, runs, 0);
   for (size_t i = 0; i < parts->len; i++) {
     size_t part = parts->items[i];
-    size_t found = ink_usize_optional_array_get(ids, part);
+    uint64_t found = ink_u32_optional_array_get(ids, part);
     size_t id = runs->items[0];
-    if (found == SIZE_MAX) {
+    if (found == UINT64_MAX) {
+      if (id >= limit) {
+        returned = NULL;
+        goto leave;
+      }
       size_t value = part;
-      INK_ASSERT(id != SIZE_MAX);
-      ink_usize_optional_array_set(compiler, scratch, ids, value, id);
+      INK_ASSERT(id <= UINT32_MAX);
+      ink_u32_optional_array_set(compiler, scratch, ids, value, (uint32_t)id);
       INK_ASSERT(runs->items[0] <= SIZE_MAX - 1);
       runs->items[0] = runs->items[0] + 1;
     } else {
-      id = found;
+      id = (uint32_t)found;
     }
     if (runs->len > 1 && runs->items[runs->len - 1] == id) {
       continue;
@@ -476,6 +485,7 @@ ink_alphabet_runs_of_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_usi
     ink_usize_array_push(compiler, arena, runs, id);
   }
   returned = runs;
+leave:
   ink_compiler_leave(compiler, &scratch_frame);
   return returned;
 }
