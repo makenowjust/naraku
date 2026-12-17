@@ -42,7 +42,7 @@ class MethodSetTest < Minitest::Test
     project.compile(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => sig })
   end
 
-  def annotated(set: 'Bus::handler', type: 'Method | Array[u32]')
+  def annotated(set: 'Bus::handler', type: 'Method')
     project = Kikyo::Project.new(prefix: 't', root: 'Demo', signatures: ['input.rbs'])
     source = <<~RUBY
       module Demo
@@ -83,47 +83,16 @@ class MethodSetTest < Minitest::Test
 
   def test_method_annotations
     variants = annotated.program.namespaces.fetch('Demo::Bus').aliases.fetch(:handler).variants
-    assert_equal 4, variants.size
-    assert_instance_of Kikyo::Types::ArrayTarget, variants.first
+    assert_equal 3, variants.size
     assert_equal([['Demo::Counter', :read, false], ['Demo::Child', :read, false], ['Demo::Counter', :zero, true]],
-                 variants.drop(1).map { [it.klass.name, it.operation, it.singleton] })
+                 variants.map { [it.klass.name, it.operation, it.singleton] })
   end
 
   def test_invalid_method_annotations
     error = assert_raises(Kikyo::Error) { annotated(set: 'Bus::missing') }
     assert_includes error.message, 'unknown method set Bus::missing'
-    error = assert_raises(Kikyo::Error) { annotated(type: 'Method | Counter') }
+    error = assert_raises(Kikyo::Error) { annotated(type: 'Method | Array[u32]') }
     assert_includes error.message, 'method_set requires Method'
-  end
-
-  def test_array_writer_annotation
-    project = Kikyo::Project.new(prefix: 't', root: 'Demo', signatures: ['input.rbs'])
-    source = <<~RUBY
-      module Demo
-        class Bus
-          def writer = @ram.method(:[]=)
-        end
-      end
-    RUBY
-    sig = <<~RBS
-      module Demo
-        class Bus
-          %a{kikyo:method_set}
-          type handler = Method
-          %a{kikyo:method handler []=}
-          attr_reader ram: Array[u32]
-          def writer: () -> handler
-        end
-      end
-    RBS
-    compile = ->(rbs) { project.compile(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => rbs }).verify! }
-    target = compile.call(sig).program.namespaces.fetch('Demo::Bus').aliases.fetch(:handler).variants.fetch(0)
-    assert_instance_of Kikyo::Types::ArrayTarget, target
-    assert target.writer
-    error = assert_raises(Kikyo::Error) { compile.call(sig.sub('Array[u32]', 'u32')) }
-    assert_includes error.message, 'requires an array'
-    error = assert_raises(Kikyo::Error) { compile.call(sig.sub('%a{kikyo:method handler []=}', '')) }
-    assert_includes error.message, 'empty method set'
   end
 
   def test_bound_receiver_dispatch

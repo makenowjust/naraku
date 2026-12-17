@@ -216,7 +216,7 @@ module Kikyo
           @members[owner] << entry if entry.directives.key?('extern')
         when RBS::AST::Declarations::TypeAlias, RBS::AST::Members::InstanceVariable,
              RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor
-          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : %w[method]
+          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : []
           entry = entry_for(file, decl, allowed)
           @members[owner] << entry
           @unused[entry] = true

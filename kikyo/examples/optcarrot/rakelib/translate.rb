@@ -8,6 +8,33 @@ module OptcarrotExample
   CPU_OPTIONS = [].freeze
   PPU_OPTIONS = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks].freeze
 
+  # CPU#add_mappings accepts RAM and PRG directly for reads and
+  # @ram.method(:[]=) for writes. Keep this convention local to Optcarrot.
+  class Program < Kikyo::Program
+    private
+
+    def method_set_variants(decl, targets)
+      return super unless decl.namespace.name == 'Optcarrot::CPU'
+
+      case decl.rbs.name.name
+      when :read_handler
+        readers = decl.rbs.type.types.grep(RBS::Types::ClassInstance).filter_map do |type|
+          next unless type.name.to_s == 'Array'
+
+          array = resolve_type(type, decl.namespace, decl.file, decl.line)
+          Kikyo::Types::ArrayTarget.new(array, 0, false)
+        end
+        readers + targets
+      when :write_handler
+        ram = decl.namespace.fields.fetch(:ram)
+        type, file = ram.type
+        array = resolve_type(type, decl.namespace, file, ram.line)
+        [Kikyo::Types::ArrayTarget.new(array, 0, true), *super]
+      else super
+      end
+    end
+  end
+
   def self.translate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1 mapper/mmc3].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
@@ -17,7 +44,8 @@ module OptcarrotExample
     project.bind_arena('Optcarrot::PPU#setup_lut')
     project.add_instance_methods('Optcarrot::CPU') { Optcarrot::CPU::OptimizedCodeBuilder.new(0, CPU_OPTIONS).build }
     project.add_instance_methods('Optcarrot::PPU') { Optcarrot::PPU::OptimizedCodeBuilder.new(0, PPU_OPTIONS).build }
-    project.compile(upstream).verify!
+    program = Program.new(upstream, sources: {}, project:)
+    Kikyo::Translation.new(program, Kikyo::Checker.new(program).check_all).verify!
   end
 
   def self.write_translation(translation, dir)

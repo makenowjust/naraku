@@ -220,12 +220,7 @@ method with the alias name.
 ```rbs
 class Bus
   %a{kikyo:method_set}
-  type reader = Method | Array[u32]
-  %a{kikyo:method_set}
-  type writer = Method
-
-  %a{kikyo:method writer []=}
-  attr_reader ram: Array[u32]
+  type reader = Method
 
   %a{kikyo:method reader}
   def read: (u32) -> u32
@@ -244,11 +239,7 @@ All targets must have compatible translated public signatures.
 
 In a position expecting a method set, `timer.method(:count)` or
 `method(:read)` binds the receiver. Both `f.call(x)` and `f[x]` invoke
-a method. A set including arrays only supports `f[x]` for reads.
-Each `Array[T]` in the union adds a direct, zero-based reader.
-The annotation on `ram` permits `@ram.method(:[]=)` for the writer set.
-The target represents the array type and operation, so any array of
-that type can bind the same operation.
+a method.
 
 For programmatic registration, `project.bind_methods('Bus::reader', methods)`
 takes Ruby Method objects and uses each receiver's concrete class and

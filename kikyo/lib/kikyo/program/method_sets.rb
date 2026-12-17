@@ -27,7 +27,7 @@ module Kikyo
           decl = ns.aliases.fetch(key)
           raise Error.new(decl.file.path, decl.line, "empty method set #{key}") if targets.empty?
 
-          install_method_set(ns, key, array_readers(decl) + targets.uniq)
+          install_method_set(ns, key, method_set_variants(decl, targets.uniq))
         end
       end
 
@@ -40,15 +40,13 @@ module Kikyo
         ns.aliases[key] = tagged_union(variants, ns.file, ns.node&.location&.start_line, name, stem, [])
       end
 
-      def array_readers(decl)
+      def method_set_variants(decl, targets)
         type = decl.rbs.type
-        members = type.is_a?(RBS::Types::Union) ? type.types : [type]
-        arrays = members.reject { it.is_a?(RBS::Types::ClassInstance) && it.name.to_s == 'Method' && it.args.empty? }
-        unless members.size == arrays.size + 1 && arrays.all? { it.is_a?(RBS::Types::ClassInstance) && it.name.to_s == 'Array' && it.args.one? }
-          raise Error.new(decl.file.path, decl.line, 'method_set requires Method optionally joined with Array types')
+        unless type.is_a?(RBS::Types::ClassInstance) && type.name.to_s == 'Method' && type.args.empty?
+          raise Error.new(decl.file.path, decl.line, 'method_set requires Method')
         end
 
-        arrays.map { Types::ArrayTarget.new(resolve_type(it, decl.namespace, decl.file, decl.line), 0, false) }
+        targets
       end
 
       def bind_target(ns, name, file, line, target)
@@ -57,13 +55,6 @@ module Kikyo
         raise Error.new(file.path, line, "unknown method set #{name}") unless decl.is_a?(TypeAlias) && decl.directives.key?('method_set')
 
         targets = @method_sets.fetch([decl.namespace, decl.rbs.name.name])
-        unless target.is_a?(Types::MethodTarget)
-          array = resolve_type(target, ns, file, line)
-          raise Error.new(file.path, line, 'method SET []= requires an array') unless array.is_a?(Types::Array)
-
-          return targets << Types::ArrayTarget.new(array, 0, true)
-        end
-
         targets << target
         return if target.singleton
 

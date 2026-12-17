@@ -262,7 +262,6 @@ module Optcarrot
     @addr: u32
     @data: i32
     attr_accessor ppu_sync: bool
-    %a{kikyo:method write_handler []=}
     attr_reader ram: Array[u32]
     %a{kikyo:method_set}
     type read_handler = Method | Array[u32] | Array[u8?]

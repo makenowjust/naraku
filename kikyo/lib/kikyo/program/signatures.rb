@@ -123,12 +123,6 @@ module Kikyo
           elsif decl.is_a?(RBS::AST::Declarations::TypeAlias)
             register_alias(ns, entry.file, decl, entry.line, entry.directives, [])
           else
-            if (binding = entry.directives['method'])
-              set, operation = binding.split(/\s+/, 2)
-              raise Error.new(entry.file.path, entry.line, 'expected method SET []=') unless operation == '[]='
-
-              @method_bindings << [ns, set, entry.file, entry.line, decl.type]
-            end
             name = decl.name.to_s.delete_prefix('@').to_sym
             add_field(entry.file, ns, name, decl.type, [], entry.line,
                       reader: !decl.is_a?(RBS::AST::Members::InstanceVariable), writer: decl.is_a?(RBS::AST::Members::AttrAccessor))

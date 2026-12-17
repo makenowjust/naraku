@@ -248,8 +248,10 @@ The constant log level disables the Ruby string formatting branch.
 
 [The RBS declarations](sig/optcarrot.rbs) define the possible targets of
 `CPU::read_handler` and `CPU::write_handler`. Each eligible method names
-its set with `%a{kikyo:method ...}`. The read alias includes the RAM and
-PRG array types. The annotation on `ram` registers its `[]=` method.
+its set with `%a{kikyo:method ...}`. [The translation script](rakelib/translate.rb)
+specializes Kikyo's method sets for the CPU bus. It takes the RAM and PRG
+array types from the read alias and registers `@ram.method(:[]=)` using
+the type of `ram`. This convention only applies to the Optcarrot translation.
 At load time the compiled CPU, APU,
 PPU, ROM and Pads reset methods install handlers in upstream order.
 Single addresses, ranges and stepped mirrors use the same sequence layout.
