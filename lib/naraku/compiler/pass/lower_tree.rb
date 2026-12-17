@@ -372,6 +372,7 @@ module Naraku
         end
         @subroutine_calls.each { @num_places += 1 if it >= 2 }
         emit_stubs
+        @ir.check_parts(@num_units)
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @repeat_exit_points.each { @repeat_exits << @points[it].start }
         @prefilter = prefilter_of(@own[0] | @pass[0], first_unit)
@@ -973,6 +974,8 @@ module Naraku
 
       #: (usize point) -> void
       def place(point)
+        # Check once per block before saving its instruction position.
+        @ir.check_parts(@num_units)
         @points[point].placed = true
         @points[point].start = @num_units
         @current = point
@@ -1104,7 +1107,6 @@ module Naraku
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
         units = Lowering.units(op)
-        @ir.check_parts(@num_units + units)
         units.times { @parts.insns << { words: [0, 0] } }
         Lowering.put_insn(@parts.insns, @num_units, op, a, b, c)
         @last_insn = @num_units

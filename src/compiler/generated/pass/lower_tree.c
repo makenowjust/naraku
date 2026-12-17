@@ -707,6 +707,7 @@ void ink_tree_lowering_lower(
     }
   }
   ink_tree_lowering_emit_stubs(compiler, arena, self);
+  ink_ir_check_parts(compiler, arena, self->ir, self->num_units);
   for (size_t i = 0; i < self->fixups.len; i++) {
     size_t at = self->fixups.items[i].insn;
     size_t operand = self->fixups.items[i].operand;
@@ -2125,6 +2126,8 @@ static size_t ink_tree_lowering_new_head(
 
 static void
 ink_tree_lowering_place(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point) {
+  // Check once per block before saving its instruction position.
+  ink_ir_check_parts(compiler, arena, self->ir, self->num_units);
   self->points.items[point].placed = true;
   self->points.items[point].start = self->num_units;
   self->current = point;
@@ -2350,8 +2353,6 @@ static void ink_tree_lowering_emit(
   uint32_t c
 ) {
   size_t units = ink_lowering_units(op);
-  INK_ASSERT(self->num_units <= SIZE_MAX - units);
-  ink_ir_check_parts(compiler, arena, self->ir, self->num_units + units);
   for (size_t i = 0; i < units; i++) {
     ink_insn_array_push(compiler, arena, self->parts.insns, (ink_insn_t){.words = {0, 0}});
   }

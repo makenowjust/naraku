@@ -841,6 +841,34 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal Naraku::C::ERR_PROGRAM_TOO_LARGE, error.code
   end
 
+  def test_tree_lowering_unit_limit
+    enc = Naraku::Encoding::UTF_8
+    result = Naraku.parse('a'.b, enc)
+    nodes = C.parse_result_flat_nodes(result.c_result)
+    exprs = C.parse_result_flat_class_exprs(result.c_result)
+    # Simulate a nearly full instruction array without allocating it.
+    args = [nodes, exprs, FlatNodes.groups_of(nodes), enc.c_encoding, NARAKU_ENCODING_CACHE, 1]
+    lowering = Naraku::Compiler::TreeLowering.new(*args)
+    lowering.instance_variable_set(:@num_units, IR::MAX_PARTS + 1)
+    error = assert_raises(Naraku::Compiler::PatternError) { lowering.lower(0) }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 1], [error.code, error.offset, error.length]
+
+    [IR::MAX_PARTS, IR::MAX_PARTS + 1].each do |count|
+      lowering = Naraku::Compiler::TreeLowering.new(*args)
+      lowering.define_singleton_method(:emit_stubs) do
+        super()
+        @num_units = count
+      end
+      if count == IR::MAX_PARTS
+        lowering.lower(0)
+        assert_equal count, lowering.num_units
+      else
+        error = assert_raises(Naraku::Compiler::PatternError) { lowering.lower(0) }
+        assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 1], [error.code, error.offset, error.length]
+      end
+    end
+  end
+
   def test_ir_index_limit
     ir = IR.new(17)
     last = 0xFFFF_FFFF
