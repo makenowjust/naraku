@@ -187,9 +187,10 @@ static inline void* <%= context %>_dup(<%= context %>_t* ctx, <%= arena %>_t* ar
 }
 
 static inline void* <%= context %>_copy(<%= context %>_t* ctx, <%= arena %>_t* arena, const void* source, size_t size, bool* fresh) {
+  *fresh = false;
+  if (source == NULL) return NULL;
   for (<%= context %>_copy_entry_t* entry = ctx->copies; entry; entry = entry->next) {
     if (entry->source == source) {
-      *fresh = false;
       return entry->copy;
     }
   }

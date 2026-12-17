@@ -672,6 +672,47 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_standard_runtime_copies_nil_across_arena_boundary
+    translation = compile(Kikyo::Project.new(prefix: 'demo', root: 'Demo'), <<~RUBY)
+      module Demo
+        class Node
+          attr_reader :values #: Array[u32]?
+
+          #: () -> void
+          def initialize
+            @values = nil
+          end
+        end
+
+        # @kikyo arena_boundary
+        #: () -> Array[Node?]
+        def self.nodes
+          node = Node.new
+          [nil, node, node]
+        end
+
+        #: () -> Array[Node?]
+        def self.run
+          result = nodes
+          result
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      execute(dir, translation, <<~C)
+        demo_context_t ctx = {0};
+        bool fresh = true;
+        assert(demo_context_copy(&ctx, &ctx.arenas[0], NULL, sizeof(demo_node_t), &fresh) == NULL);
+        assert(!fresh && ctx.copies == NULL);
+        demo_node_optional_array_t* result = demo_run(&ctx, &ctx.arenas[0]);
+        assert(result->len == 3 && result->items[0] == NULL);
+        assert(result->items[1] != NULL && result->items[1]->values == NULL);
+        assert(result->items[1] == result->items[2]);
+        demo_context_free(&ctx);
+      C
+    end
+  end
+
   def test_project_isolation
     a = compile(Kikyo::Project.new(prefix: 'one', root: 'Demo'))
     b = compile(Kikyo::Project.new(prefix: 'two', root: 'Demo::Calc'))
