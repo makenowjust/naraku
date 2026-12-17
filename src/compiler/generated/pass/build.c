@@ -156,14 +156,14 @@ static void ink_builder_optionals(
   bool greedy,
   uint32_t max
 );
-static ink_usize_optional_t ink_builder_enter_region(
+static uint64_t ink_builder_enter_region(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_t* self,
   ink_ir_region_kind_t kind,
   size_t entry
 );
-static void ink_builder_leave_region(ink_builder_t* self, ink_usize_optional_t parent);
+static void ink_builder_leave_region(ink_builder_t* self, uint64_t parent);
 
 void ink_builder_init(
   ink_compiler_t* compiler,
@@ -203,7 +203,7 @@ void ink_builder_init(
   *ir = (ink_ir_t){0};
   ink_ir_init(compiler, arena, ir, pattern_length);
   self->ir = ir;
-  self->region = (ink_usize_optional_t){.present = false};
+  self->region = UINT64_MAX;
   self->dir = INK_DIRECTION_FORWARD;
   self->block = 0;
   self->tasks = (ink_builder_task_array_t){NULL, 0, 0};
@@ -1008,7 +1008,7 @@ static void ink_builder_build_lookaround(
   ink_direction_t dir,
   bool positive
 ) {
-  ink_usize_optional_t parent = (ink_usize_optional_t){.present = false};
+  uint64_t parent = UINT64_MAX;
   if (self->optimize) {
     ink_u8_array_t* table = ink_tree_rewrites_byte_peek(compiler, arena, self->rewrites, i);
     if (table != NULL) {
@@ -1242,7 +1242,7 @@ static void ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* aren
     self->block,
     (ink_ir_op_t){.tag = INK_IR_OP_ATOMIC_BEGIN, .as.atomic_begin.atomic = index}
   );
-  ink_usize_optional_t parent = ink_builder_enter_region(
+  uint64_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
@@ -1288,7 +1288,7 @@ static void ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* are
       .as.shortest_match.after = after,
     }
   );
-  ink_usize_optional_t parent = ink_builder_enter_region(
+  uint64_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
@@ -1374,7 +1374,7 @@ static void ink_builder_absence_ranges(
   size_t body = ink_ir_new_block(compiler, arena, self->ir);
   size_t exit_block = ink_ir_new_block(compiler, arena, self->ir);
   INK_ASSERT(shortest_match <= UINT32_MAX);
-  ink_usize_optional_t parent = ink_builder_enter_region(
+  uint64_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
@@ -1419,7 +1419,7 @@ static void ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* are
       self->block,
       (ink_ir_op_t){.tag = INK_IR_OP_CAPTURE_BEGIN, .as.capture_begin.group = num}
     );
-    ink_usize_optional_t parent = ink_builder_enter_region(
+    uint64_t parent = ink_builder_enter_region(
       compiler,
       arena,
       self,
@@ -1698,7 +1698,7 @@ static void ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t*
     uint32_t num = subroutine.group;
     ink_direction_t dir = subroutine.dir;
     size_t entry = self->subroutine_entries.items[k];
-    ink_builder_leave_region(self, (ink_usize_optional_t){.present = false});
+    ink_builder_leave_region(self, UINT64_MAX);
     ink_builder_enter_region(
       compiler,
       arena,
@@ -1731,7 +1731,7 @@ static void ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t*
     }
     ink_builder_run(compiler, arena, self);
     self->dir = INK_DIRECTION_FORWARD;
-    ink_builder_leave_region(self, (ink_usize_optional_t){.present = false});
+    ink_builder_leave_region(self, UINT64_MAX);
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
   }
@@ -1879,7 +1879,7 @@ static void ink_builder_counted_repeat(
   );
   size_t body = ink_ir_new_block(compiler, arena, self->ir);
   size_t exit_block = ink_ir_new_block(compiler, arena, self->ir);
-  ink_usize_optional_t parent = ink_builder_enter_region(
+  uint64_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
@@ -1950,7 +1950,7 @@ static void ink_builder_uncounted_loop(
   );
   size_t body = ink_ir_new_block(compiler, arena, self->ir);
   size_t exit_block = ink_ir_new_block(compiler, arena, self->ir);
-  ink_usize_optional_t parent = ink_builder_enter_region(
+  uint64_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
@@ -2056,21 +2056,23 @@ static void ink_builder_optionals(
   }
 }
 
-static ink_usize_optional_t ink_builder_enter_region(
+static uint64_t ink_builder_enter_region(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_t* self,
   ink_ir_region_kind_t kind,
   size_t entry
 ) {
-  ink_usize_optional_t parent = self->region;
+  uint64_t parent = self->region;
   size_t region = ink_ir_new_region(compiler, arena, self->ir, kind, parent, entry);
-  self->region = (ink_usize_optional_t){.present = true, .value = region};
-  self->ir->current_region = (ink_usize_optional_t){.present = true, .value = region};
+  INK_ASSERT(region <= UINT32_MAX);
+  self->region = (uint32_t)region;
+  INK_ASSERT(region <= UINT32_MAX);
+  self->ir->current_region = (uint32_t)region;
   return parent;
 }
 
-static void ink_builder_leave_region(ink_builder_t* self, ink_usize_optional_t parent) {
+static void ink_builder_leave_region(ink_builder_t* self, uint64_t parent) {
   self->region = parent;
   self->ir->current_region = parent;
 }

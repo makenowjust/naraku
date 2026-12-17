@@ -841,6 +841,18 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal Naraku::C::ERR_PROGRAM_TOO_LARGE, error.code
   end
 
+  def test_ir_index_limit
+    ir = IR.new(17)
+    last = 0xFFFF_FFFF
+    ir.check_index(last)
+    error = assert_raises(Naraku::Compiler::PatternError) { ir.check_index(last + 1) }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 17], [error.code, error.offset, error.length]
+
+    calls = [[:new_region, IR::PatternRegion.new, nil, 0], [:new_region, IR::LoopRegion.new(nil), last, 0]]
+    assert_equal replay_ir(calls), C.ir_init(calls)
+    assert_raises(RangeError) { C.ir_init([[:current_region=, last + 1]]) }
+  end
+
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
     assert_raises(ArgumentError) { replay_ir(calls) }

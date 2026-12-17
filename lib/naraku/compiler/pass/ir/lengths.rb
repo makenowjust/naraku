@@ -49,7 +49,7 @@ module Naraku
       # @rbs @succ_starts: Array[usize]
       # @rbs @succs: Array[usize]
       # @rbs @succ_bounded: Array[bool]
-      # @rbs @depths: Array[usize?]
+      # @rbs @depths: Array[u32?]
       # @rbs @weights: Array[length]
       # @rbs @pred_starts: Array[usize]
       # @rbs @preds: Array[usize]
@@ -109,7 +109,7 @@ module Naraku
 
       # The number of the positive lookarounds around the beginning of a block.
       #
-      #: (usize block) -> usize?
+      #: (usize block) -> u32?
       def depth(block) = @depths[block]
 
       #: (IR::op op) -> length
@@ -289,9 +289,9 @@ module Naraku
         @succ_bounded << bounded
       end
 
-      #: () -> Array[usize?]
+      #: () -> Array[u32?]
       def depths
-        depths = Array.new(@ir.blocks.size, nil) #: Array[usize?]
+        depths = Array.new(@ir.blocks.size, nil) #: Array[u32?]
         depths[0] = 0
         queue = [0] #: Array[usize]
         k = 0 #: usize
@@ -601,7 +601,7 @@ module Naraku
         order.size == queue.size ? most : nil
       end
 
-      #: (IR::term? term) -> usize?
+      #: (IR::term? term) -> u32?
       def look_body(term)
         case term
         when IR::NegLook, IR::ShortestMatch then term.body
@@ -821,7 +821,7 @@ module Naraku
             b = order[order.size - 1 - k]
             next if b.zero?
 
-            dom = nil #: usize?
+            dom = nil #: u32?
             first = starts[b]
             (starts[b + 1] - first).times do |e|
               pred = preds[first + e]

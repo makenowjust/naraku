@@ -108,7 +108,7 @@ static size_t
 ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t ctx, size_t block);
 static size_t
 ink_automaton_repeat_region(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t repeat);
-static bool ink_automaton_inside(ink_automaton_t* self, ink_usize_optional_t region, size_t outer);
+static bool ink_automaton_inside(ink_automaton_t* self, uint64_t region, size_t outer);
 static size_t
 ink_automaton_emit_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx);
 static size_t
@@ -1080,17 +1080,13 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   self->loop_heads = ink_usize_array_new(compiler, arena);
   self->loop_contexts = ink_usize_array_new(compiler, arena);
   self->loop_entries = ink_bool_array_new_filled(compiler, arena, self->ir->blocks.len, false);
-  self->repeat_regions = ink_usize_optional_array_new_filled(
-    compiler,
-    arena,
-    self->ir->repeats.len,
-    (ink_usize_optional_t){.present = false}
-  );
+  self->repeat_regions = ink_u32_optional_array_new_filled(compiler, arena, self->ir->repeats.len, UINT64_MAX);
   for (size_t i = 0; i < self->ir->regions.len; i++) {
     ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     if (kind.tag == INK_IR_REGION_KIND_REPEAT_REGION) {
-      self->repeat_regions->items[kind.as.repeat_region.repeat] = (ink_usize_optional_t){.present = true, .value = i};
+      INK_ASSERT(i <= UINT32_MAX);
+      self->repeat_regions->items[kind.as.repeat_region.repeat] = (uint32_t)i;
     }
     if (kind.tag == INK_IR_REGION_KIND_LOOP_REGION) {
       self->loop_entries->items[region.entry] = true;
@@ -1120,7 +1116,7 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   ink_usize_array_clear(compiler, self->loop_heads);
   ink_usize_array_clear(compiler, self->loop_contexts);
   ink_bool_array_clear(compiler, self->loop_entries);
-  ink_usize_optional_array_clear(compiler, self->repeat_regions);
+  ink_u32_optional_array_clear(compiler, self->repeat_regions);
   return rooted;
 }
 
@@ -1213,7 +1209,7 @@ static size_t ink_automaton_new_block_state(
  */
 static size_t
 ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t ctx, size_t block) {
-  ink_usize_optional_t region = self->ir->blocks.items[block].region;
+  uint64_t region = self->ir->blocks.items[block].region;
   for (;;) {
     bool both = ctx != 0;
     if (both) {
@@ -1231,22 +1227,22 @@ ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton
 static size_t
 ink_automaton_repeat_region(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t repeat) {
   (void)arena;
-  ink_usize_optional_t region = self->repeat_regions->items[repeat];
-  if (!region.present) {
+  uint64_t region = self->repeat_regions->items[repeat];
+  if (region == UINT64_MAX) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  return region.value;
+  return (uint32_t)region;
 }
 
 /**
  * A region is made after those around it.
  */
-static bool ink_automaton_inside(ink_automaton_t* self, ink_usize_optional_t region, size_t outer) {
-  while (region.present) {
-    if (region.value <= outer) {
-      return region.value == outer;
+static bool ink_automaton_inside(ink_automaton_t* self, uint64_t region, size_t outer) {
+  while (region != UINT64_MAX) {
+    if ((uint32_t)region <= outer) {
+      return (uint32_t)region == outer;
     }
-    region = self->ir->regions.items[region.value].parent;
+    region = self->ir->regions.items[(uint32_t)region].parent;
   }
   return false;
 }

@@ -93,7 +93,7 @@ module Naraku
       # @rbs @loop_heads: Array[usize]
       # @rbs @loop_contexts: Array[usize]
       # @rbs @loop_entries: Array[bool]
-      # @rbs @repeat_regions: Array[usize?]
+      # @rbs @repeat_regions: Array[u32?]
       # @rbs @copies: Hash[copy_key, u32]
       # @rbs @plain_copies: Array[u32?]
       # @rbs @pending_copies: Array[pending_copy]
@@ -529,7 +529,7 @@ module Naraku
 
       # A region is made after those around it.
       #
-      #: (usize? region, usize outer) -> bool
+      #: (u32? region, usize outer) -> bool
       def inside?(region, outer)
         while region
           return region == outer if region <= outer

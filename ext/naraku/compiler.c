@@ -727,11 +727,6 @@ static VALUE optional_size_to_ruby(ink_usize_optional_t size) {
   return size.present ? SIZET2NUM(size.value) : Qnil;
 }
 
-static ink_usize_optional_t optional_size_from_ruby(VALUE value) {
-  if (NIL_P(value)) return (ink_usize_optional_t){0};
-  return (ink_usize_optional_t){.present = true, .value = size_from_ruby(value)};
-}
-
 static int union_from_ruby(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -890,7 +885,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     VALUE values[] = {
       ops,
       term_to_ruby(&block->term),
-      optional_size_to_ruby(block->region),
+      optional_u32_to_ruby(block->region),
       sizes_to_ruby(successors),
       SIZET2NUM(through),
     };
@@ -901,7 +896,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     const ink_ir_region_t* region = &ir->regions.items[i];
     VALUE values[] = {
       region_kind_to_ruby(&region->kind),
-      optional_size_to_ruby(region->parent),
+      optional_u32_to_ruby(region->parent),
       SIZET2NUM(region->entry),
     };
     rb_ary_push(regions, rb_ary_new_from_values(3, values));
@@ -962,7 +957,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     SIZET2NUM(ir->num_looks),
     SIZET2NUM(ir->num_shortest_matches),
     UINT2NUM(ir->num_captures),
-    optional_size_to_ruby(ir->current_region),
+    optional_u32_to_ruby(ir->current_region),
   };
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
@@ -1015,7 +1010,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
     } else if (name == rb_intern("new_region")) {
       ink_ir_region_kind_t kind = region_kind_from_ruby(compiler, arena, a);
       size_t entry_block = size_from_ruby(rb_ary_entry(entry, 3));
-      index = ink_ir_new_region(compiler, arena, &ir, kind, optional_size_from_ruby(b), entry_block);
+      index = ink_ir_new_region(compiler, arena, &ir, kind, optional_u32_from_ruby(b), entry_block);
       result = SIZET2NUM(index);
     } else if (name == rb_intern("str")) {
       index = ink_ir_str(compiler, arena, &ir, bytes_from_ruby(compiler, arena, a));
@@ -1067,7 +1062,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
     } else if (name == rb_intern("num_captures=")) {
       ir.num_captures = code_from_ruby(a);
     } else if (name == rb_intern("current_region=")) {
-      ir.current_region = optional_size_from_ruby(a);
+      ir.current_region = optional_u32_from_ruby(a);
     } else {
       rb_raise(rb_eArgError, "an unknown method of the IR: %" PRIsVALUE, rb_ary_entry(entry, 0));
     }
@@ -1269,7 +1264,7 @@ static VALUE lengths_body(VALUE arg) {
   VALUE op_lengths = rb_ary_new_capa((long)ir.blocks.len);
   VALUE fold_options = rb_ary_new_capa((long)ir.blocks.len);
   for (size_t i = 0; i < ir.blocks.len; i++) {
-    rb_ary_push(depths, optional_size_to_ruby(ink_lengths_depth(&lengths, i)));
+    rb_ary_push(depths, optional_u32_to_ruby(ink_lengths_depth(&lengths, i)));
     ink_lengths_block_distance_t distance = ink_lengths_distance(&lengths, i);
     rb_ary_push(distances, rb_assoc_new(optional_size_to_ruby(distance.min), optional_size_to_ruby(distance.max)));
     ink_ir_op_array_t* ops = ir.blocks.items[i].ops;

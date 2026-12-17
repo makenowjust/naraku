@@ -942,6 +942,7 @@ module Naraku
           first = FirstBytes::ANYTHING
           sure = true
         end
+        @ir.check_index(@frames.size)
         @frames << Frame.new(task, nxt, first, sure, forward, back, PURE)
         @frames.size - 1
       end
@@ -998,7 +999,7 @@ module Naraku
           point = @pending.pop
           next if @points[point].placed
 
-          current = enter(point) #: usize?
+          current = enter(point) #: u32?
           loop do
             frame = current
             break if frame.nil?
@@ -1323,7 +1324,7 @@ module Naraku
 
       # The frame where the block goes on, or `nil` where it ends.
       #
-      #: (usize frame) -> usize?
+      #: (usize frame) -> u32?
       def step(frame)
         task = @frames[frame].task
         nxt = @frames[frame].nxt
@@ -1377,7 +1378,7 @@ module Naraku
         end
       end
 
-      #: (usize i, usize nxt, bool forward, bool back) -> usize?
+      #: (usize i, usize nxt, bool forward, bool back) -> u32?
       def build(i, nxt, forward, back)
         node = @nodes[i]
         case node[:type]
@@ -1434,7 +1435,7 @@ module Naraku
         end
       end
 
-      #: (usize nxt, bool forward, bool back) -> usize?
+      #: (usize nxt, bool forward, bool back) -> u32?
       def build_newline(nxt, forward, back)
         after = begin_atomic(nxt, forward, back)
         push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)], after, forward, back)
@@ -1508,7 +1509,7 @@ module Naraku
         depth.negative? ? depth + 0x1_0000_0000 : depth
       end
 
-      #: (usize i, usize nxt, bool back) -> usize?
+      #: (usize i, usize nxt, bool back) -> u32?
       def build_assertion(i, nxt, back)
         node = @nodes[i]
         case node[:assertion_type]
@@ -1534,7 +1535,7 @@ module Naraku
       # A PEEK tells nothing if the matching after it fails from each byte it
       # fails at.
       #
-      #: (usize i, bool look_forward, bool positive, usize nxt, bool back) -> usize?
+      #: (usize i, bool look_forward, bool positive, usize nxt, bool back) -> u32?
       def build_lookaround(i, look_forward, positive, nxt, back)
         peek = @peeks[i]
         unless peek.nil?
@@ -1569,7 +1570,7 @@ module Naraku
       # Branches
       # ----------------------------------------------------------------------
 
-      #: (Array[task] ways, usize nxt, bool forward, bool back) -> usize?
+      #: (Array[task] ways, usize nxt, bool forward, bool back) -> u32?
       def push_ways(ways, nxt, forward, back)
         return new_frame(ways[0], nxt, forward, back) if ways.size == 1
 
@@ -1585,7 +1586,7 @@ module Naraku
         split(entries, back)
       end
 
-      #: (usize trie, String bytes, bool shorter_first, usize nxt, bool forward, bool back) -> usize?
+      #: (usize trie, String bytes, bool shorter_first, usize nxt, bool forward, bool back) -> u32?
       def read_trie(trie, bytes, shorter_first, nxt, forward, back)
         read_str(bytes, forward)
         ways = [] #: Array[task]
@@ -1599,7 +1600,7 @@ module Naraku
       # The block ends with a choice of `targets`, in the order of the
       # priority, and goes on at the first.
       #
-      #: (Array[usize] targets, bool back) -> usize?
+      #: (Array[usize] targets, bool back) -> u32?
       def split(targets, back)
         flush_strs
         rest = [] #: Array[FirstBytes::byte_set]
@@ -1697,7 +1698,7 @@ module Naraku
       # The block ends with a jump to `point`; an empty block is the same as
       # `point`, and so is its memo location.
       #
-      #: (usize point) -> usize?
+      #: (usize point) -> u32?
       def goto(point)
         flush_strs
         if @ops_in_block.zero?
@@ -1732,7 +1733,7 @@ module Naraku
       # Repetitions
       # ----------------------------------------------------------------------
 
-      #: (usize i, usize nxt, bool forward, bool back) -> usize?
+      #: (usize i, usize nxt, bool forward, bool back) -> u32?
       def build_quantifier(i, nxt, forward, back)
         index, min = @rewrites.reduce_nested(i)
         node = @nodes[index]
@@ -1748,7 +1749,7 @@ module Naraku
         frame
       end
 
-      #: (usize node, u32 min, u32? max, bool greedy, bool unrolled, usize nxt, bool forward, bool back) -> usize?
+      #: (usize node, u32 min, u32? max, bool greedy, bool unrolled, usize nxt, bool forward, bool back) -> u32?
       def repeat_rest(node, min, max, greedy, unrolled, nxt, forward, back)
         return nxt if unrolled && !max.nil? && max.zero?
 
@@ -1766,7 +1767,7 @@ module Naraku
         end
       end
 
-      #: (usize child, usize exit_point, bool greedy, u32 left, bool forward, bool back) -> usize?
+      #: (usize child, usize exit_point, bool greedy, u32 left, bool forward, bool back) -> u32?
       def optional(child, exit_point, greedy, left, forward, back)
         after =
           if left > 1
@@ -1778,7 +1779,7 @@ module Naraku
         split(greedy ? [body, exit_point] : [exit_point, body], back)
       end
 
-      #: (usize child, bool greedy, usize nxt, bool forward, bool back) -> usize?
+      #: (usize child, bool greedy, usize nxt, bool forward, bool back) -> u32?
       def uncounted_loop(child, greedy, nxt, forward, back)
         exit_point = new_point(nxt, false)
         char_set = greedy && !back ? lone_set(child) : nil
@@ -1790,7 +1791,7 @@ module Naraku
         goto(head)
       end
 
-      #: (usize child, u32 min, u32? max, bool greedy, usize nxt, bool forward, bool back) -> usize?
+      #: (usize child, u32 min, u32? max, bool greedy, usize nxt, bool forward, bool back) -> u32?
       def counted_repeat(child, min, max, greedy, nxt, forward, back)
         checks_empty = @nullable.nullable?(child)
         repeat = @ir.new_repeat(min, max, checks_empty, false)
@@ -1849,7 +1850,7 @@ module Naraku
         enter(loop.body)
       end
 
-      #: (usize repeat, usize head) -> usize?
+      #: (usize repeat, usize head) -> u32?
       def repeat_end(repeat, head)
         flush_strs
         emit(:repeat_end, repeat, 0, 0)

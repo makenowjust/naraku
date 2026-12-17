@@ -300,7 +300,7 @@ module Naraku
       # leave or enter an atomic group or a lookaround; a group adds no
       # dependencies.
       #
-      #: (usize i) -> usize?
+      #: (usize i) -> u32?
       def start_region(i)
         ops = @ir.blocks[i].ops
         region = @ir.blocks[i].region
@@ -533,7 +533,7 @@ module Naraku
         own
       end
 
-      #: (usize? region, u32? head) -> location?
+      #: (u32? region, u32? head) -> location?
       def location_of(region, head)
         deps = [] #: Array[dep]
         atomics = [] #: Array[usize]

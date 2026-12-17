@@ -86,7 +86,7 @@ module Naraku
       # @rbs @memo_places: Hash[usize, bool]
       # @rbs @memo_deps: Array[MemoLocations::location?]
       # @rbs @memoized: Array[memoized]
-      # @rbs @location: usize?
+      # @rbs @location: u32?
       # @rbs @look_ends: Array[u32?]
       # @rbs @fixups: Array[fixup]
       # @rbs @exit_labels: Array[label?]
@@ -96,7 +96,7 @@ module Naraku
       # @rbs @enc: C::Encoding
       # @rbs @first_bytes: FirstBytes?
       # @rbs @char_loops: Array[char_loop?]
-      # @rbs @next_block: usize?
+      # @rbs @next_block: u32?
       # @rbs @peek_tables: Hash[peek_ways, usize]
 
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
@@ -627,9 +627,9 @@ module Naraku
       #: (u32? table) -> usize
       def peek_str(table) = Lowering.peek_str_in(@ir, table)
 
-      #: () -> Array[usize?]
+      #: () -> Array[u32?]
       def rotated_loops
-        loops = Array.new(@ir.blocks.size, nil) #: Array[usize?]
+        loops = Array.new(@ir.blocks.size, nil) #: Array[u32?]
         @ir.regions.each_with_index do |region, index|
           head = region.entry
           next unless region.kind.is_a?(IR::LoopRegion) && @char_loops[head].nil?
@@ -650,7 +650,7 @@ module Naraku
         loops
       end
 
-      #: (usize? region, usize outer) -> bool
+      #: (u32? region, usize outer) -> bool
       def in_region?(region, outer)
         current = region
         current = @ir.regions[current].parent until current.nil? || current == outer

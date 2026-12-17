@@ -439,13 +439,13 @@ module Naraku
       Block = Struct.new(
         :ops, #: Array[op]
         :term, #: term?
-        :region #: usize?
+        :region #: u32?
       )
 
       # The parent is `nil` for the pattern and the subroutines.
       Region = Struct.new(
         :kind, #: region_kind
-        :parent, #: usize?
+        :parent, #: u32?
         :entry #: usize
       )
 
@@ -464,7 +464,7 @@ module Naraku
       attr_accessor :num_looks #: usize
       attr_accessor :num_shortest_matches #: usize
       attr_accessor :num_captures #: u32
-      attr_accessor :current_region #: usize?
+      attr_accessor :current_region #: u32?
       # The sets that are those of the built-in classes, with their keys.
       attr_reader :builtin_sets #: Array[builtin_set]
 
@@ -514,14 +514,26 @@ module Naraku
         count - 1
       end
 
+      # Blocks, regions, operations and frames have internal indices independent of the instruction operands.
+      #
+      #: (usize index) -> void
+      def check_index(index)
+        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, @pattern_length) if index > 0xFFFF_FFFF
+      end
+
       #: () -> usize
       def new_block
+        check_index(@blocks.size)
         @blocks << Block.new([], nil, nil)
         @blocks.size - 1
       end
 
       #: (usize block, op op) -> void
-      def add_op(block, op) = @blocks[block].ops << op
+      def add_op(block, op)
+        ops = @blocks[block].ops
+        check_index(ops.size)
+        ops << op
+      end
 
       # In the order they are laid out.
       #
@@ -567,8 +579,9 @@ module Naraku
         @blocks[block].region = @current_region
       end
 
-      #: (region_kind kind, usize? parent, usize entry) -> usize
+      #: (region_kind kind, u32? parent, usize entry) -> usize
       def new_region(kind, parent, entry)
+        check_index(@regions.size)
         @regions << Region.new(kind, parent, entry)
         @regions.size - 1
       end

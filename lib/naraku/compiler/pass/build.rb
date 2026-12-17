@@ -63,7 +63,7 @@ module Naraku
       )
 
       LeaveRegion = Data.define(
-        :parent #: usize?
+        :parent #: u32?
       )
 
       RestoreDir = Data.define(
@@ -113,7 +113,7 @@ module Naraku
       # @rbs @class_set_singles: Array[Array[C::range]]
       # @rbs @class_set_sequences: Array[Array[Array[u32]]]
       # @rbs @ir: IR
-      # @rbs @region: usize?
+      # @rbs @region: u32?
       # @rbs @dir: direction
       # @rbs @block: usize
       # @rbs @tasks: Array[task]
@@ -822,7 +822,7 @@ module Naraku
         end
       end
 
-      #: (IR::region_kind kind, usize entry) -> usize?
+      #: (IR::region_kind kind, usize entry) -> u32?
       def enter_region(kind, entry)
         parent = @region
         region = @ir.new_region(kind, parent, entry)
@@ -831,7 +831,7 @@ module Naraku
         parent
       end
 
-      #: (usize? parent) -> void
+      #: (u32? parent) -> void
       def leave_region(parent)
         @region = parent
         @ir.current_region = parent

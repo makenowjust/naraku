@@ -30,7 +30,7 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, s
   self->num_looks = 0;
   self->num_shortest_matches = 0;
   self->num_captures = 0;
-  self->current_region = (ink_usize_optional_t){.present = false};
+  self->current_region = UINT64_MAX;
 }
 
 void ink_ir_check_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count) {
@@ -46,24 +46,30 @@ size_t ink_ir_part_index(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t*
   return count - 1;
 }
 
+void ink_ir_check_index(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t index) {
+  (void)arena;
+  if (index > 0xFFFFFFFF) {
+    ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, self->pattern_length);
+  }
+}
+
 size_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self) {
+  ink_ir_check_index(compiler, arena, self, self->blocks.len);
   ink_ir_op_array_t* array = ink_ir_op_array_new(compiler, arena);
   ink_ir_block_array_push(
     compiler,
     arena,
     &self->blocks,
-    (ink_ir_block_t){
-      .ops = array,
-      .term = (ink_ir_term_t){.tag = INK_IR_TERM_NONE},
-      .region = (ink_usize_optional_t){.present = false},
-    }
+    (ink_ir_block_t){.ops = array, .term = (ink_ir_term_t){.tag = INK_IR_TERM_NONE}, .region = UINT64_MAX}
   );
   INK_ASSERT(self->blocks.len >= 1);
   return self->blocks.len - 1;
 }
 
 void ink_ir_add_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_op_t op) {
-  ink_ir_op_array_push(compiler, arena, self->blocks.items[block].ops, op);
+  ink_ir_op_array_t* ops = self->blocks.items[block].ops;
+  ink_ir_check_index(compiler, arena, self, ops->len);
+  ink_ir_op_array_push(compiler, arena, ops, op);
 }
 
 ink_usize_array_t* ink_ir_successors(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_term_t term) {
@@ -175,9 +181,10 @@ size_t ink_ir_new_region(
   ink_arena_t* arena,
   ink_ir_t* self,
   ink_ir_region_kind_t kind,
-  ink_usize_optional_t parent,
+  uint64_t parent,
   size_t entry
 ) {
+  ink_ir_check_index(compiler, arena, self, self->regions.len);
   ink_ir_region_array_room(compiler, arena, &self->regions);
   self->regions.items[self->regions.len] = (ink_ir_region_t){.kind = kind, .parent = parent, .entry = entry};
   self->regions.len++;

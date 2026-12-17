@@ -46,7 +46,7 @@ module Naraku
         end
       end
 
-      #: (Array[IR::op] ops, usize i, usize stop) -> usize?
+      #: (Array[IR::op] ops, usize i, usize stop) -> u32?
       def self.look_end_index(ops, i, stop)
         first = ops[i]
         return nil unless first.is_a?(IR::LookBegin)
@@ -61,7 +61,7 @@ module Naraku
         nil
       end
 
-      #: (IR ir, IR::term? term) -> usize?
+      #: (IR ir, IR::term? term) -> u32?
       def self.next_block(ir, term)
         case term
         when IR::Goto then term.block
@@ -278,7 +278,7 @@ module Naraku
 
           pos = [min, max] #: Lengths::length?
           @scans += 1
-          current = block #: usize?
+          current = block #: u32?
           while current && @scanned[current] != @scans && pos
             break if current != block && @row.empty? && own_rows?(current, pos)
 
@@ -1184,7 +1184,7 @@ module Naraku
           after.nil? ? false : reads_first?(after, needle.sets)
         end
 
-        #: (byte_set bytes) -> usize?
+        #: (byte_set bytes) -> u32?
         def loop_exit(bytes)
           block = 0 #: usize
           seen = Set.new #: Set[usize]
@@ -1235,7 +1235,7 @@ module Naraku
         def reads_first?(block, sets)
           k = 0 #: usize
           seen = Set.new #: Set[usize]
-          current = block #: usize?
+          current = block #: u32?
           while current && !seen.include?(current)
             seen << current
             ops = @ir.blocks[current].ops

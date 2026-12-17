@@ -75,9 +75,9 @@ static uint64_t ink_lowering_peek_table(
   ink_first_bytes_byte_set_t b
 );
 static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, uint64_t table);
-static ink_usize_optional_array_t*
+static ink_u32_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
-static bool ink_lowering_in_region(ink_lowering_t* self, ink_usize_optional_t region, size_t outer);
+static bool ink_lowering_in_region(ink_lowering_t* self, uint64_t region, size_t outer);
 static ink_lowering_char_loop_optional_array_t*
 ink_lowering_char_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
 static ink_lowering_char_loop_optional_t ink_lowering_char_loop(
@@ -165,7 +165,7 @@ void ink_lowering_init(
   self->nfa = (ink_automaton_nfa_optional_t){.present = false};
   self->nfa_too_large = false;
   self->absences = (ink_automaton_absences_optional_t){.present = false};
-  self->location = (ink_usize_optional_t){.present = false};
+  self->location = UINT64_MAX;
   ink_u32_optional_array_fill(compiler, arena, &self->look_ends, ir->num_looks, UINT64_MAX);
   self->num_units = 0;
   self->fixups = (ink_lowering_fixup_array_t){NULL, 0, 0};
@@ -206,13 +206,14 @@ void ink_lowering_lower_program(
   self->block_starts = ink_u32_optional_array_new_filled(compiler, arena, self->ir->blocks.len, UINT64_MAX);
   for (size_t i = 0; i < order->len; i++) {
     size_t block = order->items[i];
-    ink_usize_optional_t value = (ink_usize_optional_t){.present = false};
+    uint64_t value = UINT64_MAX;
     INK_ASSERT(i <= SIZE_MAX - 1);
     if (i + 1 < order->len) {
       INK_ASSERT(i <= SIZE_MAX - 1);
-      value = (ink_usize_optional_t){.present = true, .value = order->items[i + 1]};
+      INK_ASSERT(order->items[i + 1] <= UINT32_MAX);
+      value = (uint32_t)order->items[i + 1];
     } else {
-      value = (ink_usize_optional_t){.present = false};
+      value = UINT64_MAX;
     }
     self->next_block = value;
     ink_lowering_emit_block(compiler, arena, self, block);
@@ -529,16 +530,11 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
   ink_usize_array_t* returned = NULL;
   ink_usize_array_t* order = ink_usize_array_new(compiler, arena);
   ink_bool_array_t* placed = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
-  ink_usize_optional_array_t* rotated = NULL;
+  ink_u32_optional_array_t* rotated = NULL;
   if (self->optimize) {
     rotated = ink_lowering_rotated_loops(compiler, scratch, self);
   } else {
-    rotated = ink_usize_optional_array_new_filled(
-      compiler,
-      scratch,
-      self->ir->blocks.len,
-      (ink_usize_optional_t){.present = false}
-    );
+    rotated = ink_u32_optional_array_new_filled(compiler, scratch, self->ir->blocks.len, UINT64_MAX);
   }
   ink_usize_array_t* pending = NULL;
   pending = ink_usize_array_new(compiler, scratch);
@@ -553,11 +549,11 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
       if (placed->items[block]) {
         break;
       }
-      ink_usize_optional_t body = rotated->items[block];
-      if (body.present) {
-        rotated->items[block] = (ink_usize_optional_t){.present = false};
+      uint64_t body = rotated->items[block];
+      if (body != UINT64_MAX) {
+        rotated->items[block] = UINT64_MAX;
         ink_usize_array_push(compiler, scratch, pending, block);
-        block = body.value;
+        block = (uint32_t)body;
         continue;
       }
       placed->items[block] = true;
@@ -584,7 +580,7 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
       block = successors->items[0];
     }
   }
-  ink_usize_optional_array_clear(compiler, rotated);
+  ink_u32_optional_array_clear(compiler, rotated);
   returned = order;
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -598,14 +594,15 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
   INK_ASSERT(self->num_units <= UINT32_MAX);
   self->block_starts->items[block] = (uint32_t)self->num_units;
   ink_ir_op_array_t* ops = ink_lowering_simplify(compiler, arena, self, block);
-  ink_usize_optional_t value = (ink_usize_optional_t){.present = false};
+  uint64_t value = UINT64_MAX;
   if (ink_usize_to_bool_map_include(self->memo_places, block)) {
-    value = (ink_usize_optional_t){.present = true, .value = block};
+    INK_ASSERT(block <= UINT32_MAX);
+    value = (uint32_t)block;
   } else {
-    value = (ink_usize_optional_t){.present = false};
+    value = UINT64_MAX;
   }
   self->location = value;
-  if (self->location.present) {
+  if (self->location != UINT64_MAX) {
     INK_ASSERT(self->num_places <= SIZE_MAX - 1);
     self->num_places += 1;
     bool in_head = ops->len == 0 && ink_lowering_loop_head(self, block);
@@ -1152,8 +1149,8 @@ static void ink_lowering_split(
     default:
     {
       ink_first_bytes_byte_set_array_t* rest = ink_lowering_rest_bytes(compiler, arena, self, targets, block);
-      ink_usize_optional_t location = self->location;
-      if (location.present && location.value == block && ink_lowering_loop_peek(self, targets)) {
+      uint64_t location = self->location;
+      if (location != UINT64_MAX && (uint32_t)location == block && ink_lowering_loop_peek(self, targets)) {
         ink_lowering_memo_location(compiler, arena, self);
         uint64_t table = ink_lowering_table(compiler, arena, self, targets, 0, rest);
         size_t peek_str = ink_lowering_peek_str(compiler, arena, self, table);
@@ -1273,14 +1270,10 @@ ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
   return ink_lowering_peek_str_in(compiler, arena, self->ir, table);
 }
 
-static ink_usize_optional_array_t*
+static ink_u32_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self) {
-  ink_usize_optional_array_t* loops = ink_usize_optional_array_new_filled(
-    compiler,
-    arena,
-    self->ir->blocks.len,
-    (ink_usize_optional_t){.present = false}
-  );
+  ink_u32_optional_array_t* loops =
+    ink_u32_optional_array_new_filled(compiler, arena, self->ir->blocks.len, UINT64_MAX);
   for (size_t index = 0; index < self->ir->regions.len; index++) {
     ink_ir_region_t region = self->ir->regions.items[index];
     size_t head = region.entry;
@@ -1301,19 +1294,20 @@ ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_low
       if (!ink_lowering_in_region(self, self->ir->blocks.items[body].region, index)) {
         continue;
       }
-      loops->items[head] = (ink_usize_optional_t){.present = true, .value = body};
+      INK_ASSERT(body <= UINT32_MAX);
+      loops->items[head] = (uint32_t)body;
       break;
     }
   }
   return loops;
 }
 
-static bool ink_lowering_in_region(ink_lowering_t* self, ink_usize_optional_t region, size_t outer) {
-  ink_usize_optional_t current = region;
-  while (!(!current.present || current.value == outer)) {
-    current = self->ir->regions.items[current.value].parent;
+static bool ink_lowering_in_region(ink_lowering_t* self, uint64_t region, size_t outer) {
+  uint64_t current = region;
+  while (!(current == UINT64_MAX || (uint32_t)current == outer)) {
+    current = self->ir->regions.items[(uint32_t)current].parent;
   }
-  return current.present && current.value == outer;
+  return current != UINT64_MAX && (uint32_t)current == outer;
 }
 
 static ink_lowering_char_loop_optional_array_t*
@@ -1481,21 +1475,21 @@ static bool ink_lowering_loop_peek(ink_lowering_t* self, ink_usize_array_t* targ
  * has one not placed yet and it is memoized.
  */
 static bool ink_lowering_memo_location(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self) {
-  ink_usize_optional_t location = self->location;
-  self->location = (ink_usize_optional_t){.present = false};
-  if (!location.present || !self->memo_deps.items[location.value].present) {
+  uint64_t location = self->location;
+  self->location = UINT64_MAX;
+  if (location == UINT64_MAX || !self->memo_deps.items[(uint32_t)location].present) {
     return false;
   }
   ink_lowering_memoized_array_room(compiler, arena, &self->memoized);
   self->memoized.items[self->memoized.len] =
-    (ink_lowering_memoized_t){.insn = self->num_units, .block = location.value};
+    (ink_lowering_memoized_t){.insn = self->num_units, .block = (uint32_t)location};
   self->memoized.len++;
   return true;
 }
 
 static bool ink_lowering_placed_next(ink_lowering_t* self, size_t target) {
-  ink_usize_optional_t successor = self->next_block;
-  return successor.present && successor.value == target;
+  uint64_t successor = self->next_block;
+  return successor != UINT64_MAX && (uint32_t)successor == target;
 }
 
 static ink_lowering_label_t ink_lowering_label(size_t block) {

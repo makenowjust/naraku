@@ -197,7 +197,7 @@ static bool ink_prefilter_reader_loop_before_needle(
   ink_prefilter_reader_t* self,
   ink_prefilter_reader_needle_optional_t needle
 );
-static ink_usize_optional_t ink_prefilter_reader_loop_exit(
+static uint64_t ink_prefilter_reader_loop_exit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
@@ -315,42 +315,46 @@ bool ink_prefilter_zero_width(ink_ir_op_t op) {
   }
 }
 
-ink_usize_optional_t ink_prefilter_look_end_index(ink_ir_op_array_t* ops, size_t i, size_t stop) {
+uint64_t ink_prefilter_look_end_index(ink_ir_op_array_t* ops, size_t i, size_t stop) {
   ink_ir_op_t first = ops->items[i];
   if (first.tag != INK_IR_OP_LOOK_BEGIN) {
-    return (ink_usize_optional_t){.present = false};
+    return UINT64_MAX;
   }
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t j = i + 1;
   while (j < stop) {
     ink_ir_op_t op = ops->items[j];
     if (op.tag == INK_IR_OP_LOOK_END && op.as.look_end.look == first.as.look_begin.look) {
-      return (ink_usize_optional_t){.present = true, .value = j};
+      INK_ASSERT(j <= UINT32_MAX);
+      return (uint32_t)j;
     }
     INK_ASSERT(j <= SIZE_MAX - 1);
     j += 1;
   }
-  return (ink_usize_optional_t){.present = false};
+  return UINT64_MAX;
 }
 
-ink_usize_optional_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term) {
+uint64_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term) {
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      return (ink_usize_optional_t){.present = true, .value = term.as.goto_.block};
+      INK_ASSERT(term.as.goto_.block <= UINT32_MAX);
+      return (uint32_t)term.as.goto_.block;
     case INK_IR_TERM_REPEAT:
     {
-      ink_usize_optional_t value = (ink_usize_optional_t){.present = false};
+      uint64_t value = UINT64_MAX;
       if (ir->repeats.items[term.as.repeat.repeat].min > 0) {
-        value = (ink_usize_optional_t){.present = true, .value = term.as.repeat.body};
+        INK_ASSERT(term.as.repeat.body <= UINT32_MAX);
+        value = (uint32_t)term.as.repeat.body;
       } else {
-        value = (ink_usize_optional_t){.present = false};
+        value = UINT64_MAX;
       }
       return value;
     }
     case INK_IR_TERM_NEG_LOOK:
-      return (ink_usize_optional_t){.present = true, .value = term.as.neg_look.after};
+      INK_ASSERT(term.as.neg_look.after <= UINT32_MAX);
+      return (uint32_t)term.as.neg_look.after;
     default:
-      return (ink_usize_optional_t){.present = false};
+      return UINT64_MAX;
   }
 }
 
@@ -659,25 +663,29 @@ ink_prefilter_rows_row_array_t*
 ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self, size_t block) {
   ink_prefilter_rows_recycle_rows(compiler, arena, self);
   self->full = false;
-  ink_usize_optional_t depth = ink_lengths_depth(self->lengths, block);
+  uint64_t depth = ink_lengths_depth(self->lengths, block);
   ink_lengths_block_distance_t block_distance = ink_lengths_distance(self->lengths, block);
   ink_usize_optional_t min = block_distance.min;
   ink_usize_optional_t max = block_distance.max;
-  if (!depth.present || !(depth.value == 0) || !min.present) {
+  if (depth == UINT64_MAX || !((uint32_t)depth == 0) || !min.present) {
     return &self->rows;
   }
   ink_lengths_length_optional_t pos =
     (ink_lengths_length_optional_t){.present = true, .value = (ink_lengths_length_t){.min = min.value, .max = max}};
   INK_ASSERT(self->scans <= SIZE_MAX - 1);
   self->scans += 1;
-  ink_usize_optional_t current = (ink_usize_optional_t){.present = true, .value = block};
-  while (current.present && self->scanned.items[current.value] != self->scans && pos.present) {
-    if (current.value != block && self->row->len == 0 && ink_prefilter_rows_own_rows(self, current.value, pos.value)) {
+  INK_ASSERT(block <= UINT32_MAX);
+  uint64_t current = (uint32_t)block;
+  while (current != UINT64_MAX && self->scanned.items[(uint32_t)current] != self->scans && pos.present) {
+    if (
+      (uint32_t)current != block && self->row->len == 0 &&
+      ink_prefilter_rows_own_rows(self, (uint32_t)current, pos.value)
+    ) {
       break;
     }
-    self->scanned.items[current.value] = self->scans;
-    pos = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks.items[current.value].ops, pos.value);
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current.value].term);
+    self->scanned.items[(uint32_t)current] = self->scans;
+    pos = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks.items[(uint32_t)current].ops, pos.value);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[(uint32_t)current].term);
   }
   ink_prefilter_rows_flush(compiler, arena, self);
   return &self->rows;
@@ -712,8 +720,8 @@ ink_prefilter_rows_new_row(ink_compiler_t* compiler, ink_arena_t* arena, ink_pre
  * there.
  */
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos) {
-  ink_usize_optional_t depth = ink_lengths_depth(self->lengths, block);
-  if (!self->required.items[block] || !depth.present || !(depth.value == 0)) {
+  uint64_t depth = ink_lengths_depth(self->lengths, block);
+  if (!self->required.items[block] || depth == UINT64_MAX || !((uint32_t)depth == 0)) {
     return false;
   }
   ink_lengths_block_distance_t block_distance = ink_lengths_distance(self->lengths, block);
@@ -756,18 +764,18 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
     }
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_LOOK_BEGIN) {
-      ink_usize_optional_t j = ink_prefilter_look_end_index(ops, i, stop);
-      if (!j.present) {
+      uint64_t j = ink_prefilter_look_end_index(ops, i, stop);
+      if (j == UINT64_MAX) {
         if (frames->len == 0) {
           return (ink_lengths_length_optional_t){.present = false};
         }
         i = stop;
       } else if (self->ir->looks.items[op.as.look_begin.look].backward) {
-        i = j.value + 1;
+        i = (uint32_t)j + 1;
       } else {
         ink_prefilter_rows_frame_array_room(compiler, arena, frames);
         frames->items[frames->len] = (ink_prefilter_rows_frame_t){
-          .resume = j.value + 1,
+          .resume = (uint32_t)j + 1,
           .stop = stop,
           .pos = pos,
           .row = self->row,
@@ -775,7 +783,7 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
         };
         frames->len++;
         self->row = ink_prefilter_rows_new_row(compiler, arena, self);
-        stop = j.value;
+        stop = (uint32_t)j;
         INK_ASSERT(i <= SIZE_MAX - 1);
         i += 1;
       }
@@ -1064,12 +1072,12 @@ static void ink_prefilter_literals_paths(
   while (i < ops->len) {
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_LOOK_BEGIN) {
-      ink_usize_optional_t j = ink_prefilter_look_end_index(ops, i, ops->len);
-      if (!j.present) {
+      uint64_t j = ink_prefilter_look_end_index(ops, i, ops->len);
+      if (j == UINT64_MAX) {
         ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
         goto leave;
       }
-      i = j.value + 1;
+      i = (uint32_t)j + 1;
     } else if (ink_prefilter_zero_width(op)) {
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
@@ -1493,11 +1501,11 @@ ink_prefilter_reader_meets_first(ink_ir_op_array_t* ops, ink_ir_assertion_t kind
     if (op.tag == INK_IR_OP_ASSERT && op.as.assert.assertion == kind) {
       return INK_PREFILTER_READER_MEETING_ASSERTION;
     } else if (op.tag == INK_IR_OP_LOOK_BEGIN) {
-      ink_usize_optional_t j = ink_prefilter_look_end_index(ops, i, ops->len);
-      if (!j.present) {
+      uint64_t j = ink_prefilter_look_end_index(ops, i, ops->len);
+      if (j == UINT64_MAX) {
         return INK_PREFILTER_READER_MEETING_READING;
       }
-      i = j.value;
+      i = (uint32_t)j;
     } else if (!ink_prefilter_zero_width(op)) {
       return INK_PREFILTER_READER_MEETING_READING;
     }
@@ -2458,22 +2466,22 @@ static bool ink_prefilter_reader_loop_before_needle(
   if (!needle.present || needle.value.max.present) {
     return false;
   }
-  ink_usize_optional_t after = ink_prefilter_reader_loop_exit(
+  uint64_t after = ink_prefilter_reader_loop_exit(
     compiler,
     arena,
     self,
     ink_first_bytes_byte_set_and(ink_first_bytes_at(self->first_bytes, 0), INK_FIRST_BYTES_ALL_BYTES)
   );
   bool value = false;
-  if (!after.present) {
+  if (after == UINT64_MAX) {
     value = false;
   } else {
-    value = ink_prefilter_reader_reads_first(compiler, arena, self, after.value, needle.value.sets);
+    value = ink_prefilter_reader_reads_first(compiler, arena, self, (uint32_t)after, needle.value.sets);
   }
   return value;
 }
 
-static ink_usize_optional_t ink_prefilter_reader_loop_exit(
+static uint64_t ink_prefilter_reader_loop_exit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
@@ -2481,7 +2489,7 @@ static ink_usize_optional_t ink_prefilter_reader_loop_exit(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_optional_t returned = (ink_usize_optional_t){.present = false};
+  uint64_t returned = UINT64_MAX;
   size_t block = 0;
   ink_usize_set_t* seen = ink_usize_set_new(compiler, scratch);
   while (!ink_usize_set_include(seen, block)) {
@@ -2497,7 +2505,7 @@ static ink_usize_optional_t ink_prefilter_reader_loop_exit(
       }
     }
     if (!all) {
-      returned = (ink_usize_optional_t){.present = false};
+      returned = UINT64_MAX;
       goto leave;
     }
     ink_ir_term_t term = self->ir->blocks.items[block].term;
@@ -2508,34 +2516,36 @@ static ink_usize_optional_t ink_prefilter_reader_loop_exit(
       case INK_IR_TERM_SPLIT:
       {
         if (term.as.split.blocks->len != 2) {
-          returned = (ink_usize_optional_t){.present = false};
+          returned = UINT64_MAX;
           goto leave;
         }
         size_t first = term.as.split.blocks->items[0];
         size_t second = term.as.split.blocks->items[1];
         if (first == second) {
-          returned = (ink_usize_optional_t){.present = false};
+          returned = UINT64_MAX;
           goto leave;
         }
         bool loop_body = ink_prefilter_reader_loop_body(compiler, arena, self, first, block, bytes);
         if (loop_body) {
-          returned = (ink_usize_optional_t){.present = true, .value = second};
+          INK_ASSERT(second <= UINT32_MAX);
+          returned = (uint32_t)second;
           goto leave;
         }
         bool loop_body_2 = ink_prefilter_reader_loop_body(compiler, arena, self, second, block, bytes);
         if (loop_body_2) {
-          returned = (ink_usize_optional_t){.present = true, .value = first};
+          INK_ASSERT(first <= UINT32_MAX);
+          returned = (uint32_t)first;
           goto leave;
         }
-        returned = (ink_usize_optional_t){.present = false};
+        returned = UINT64_MAX;
         goto leave;
       }
       default:
-        returned = (ink_usize_optional_t){.present = false};
+        returned = UINT64_MAX;
         goto leave;
     }
   }
-  returned = (ink_usize_optional_t){.present = false};
+  returned = UINT64_MAX;
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -2616,20 +2626,21 @@ static bool ink_prefilter_reader_reads_first(
   bool returned = false;
   size_t k = 0;
   ink_usize_set_t* seen = ink_usize_set_new(compiler, scratch);
-  ink_usize_optional_t current = (ink_usize_optional_t){.present = true, .value = block};
-  while (current.present && !ink_usize_set_include(seen, current.value)) {
-    ink_usize_set_add(compiler, scratch, seen, current.value);
-    ink_ir_op_array_t* ops = self->ir->blocks.items[current.value].ops;
+  INK_ASSERT(block <= UINT32_MAX);
+  uint64_t current = (uint32_t)block;
+  while (current != UINT64_MAX && !ink_usize_set_include(seen, (uint32_t)current)) {
+    ink_usize_set_add(compiler, scratch, seen, (uint32_t)current);
+    ink_ir_op_array_t* ops = self->ir->blocks.items[(uint32_t)current].ops;
     size_t i = 0;
     while (i < ops->len) {
       ink_ir_op_t op = ops->items[i];
       if (op.tag == INK_IR_OP_LOOK_BEGIN) {
-        ink_usize_optional_t j = ink_prefilter_look_end_index(ops, i, ops->len);
-        if (!j.present) {
+        uint64_t j = ink_prefilter_look_end_index(ops, i, ops->len);
+        if (j == UINT64_MAX) {
           returned = false;
           goto leave;
         }
-        i = j.value;
+        i = (uint32_t)j;
       } else if (!ink_prefilter_zero_width(op)) {
         INK_ASSERT(sets->len >= k);
         ink_prefilter_known_t known = ink_prefilter_byte_sets_of(compiler, scratch, self->byte_sets, op, sets->len - k);
@@ -2656,7 +2667,7 @@ static bool ink_prefilter_reader_reads_first(
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current.value].term);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[(uint32_t)current].term);
   }
   returned = false;
 leave:
