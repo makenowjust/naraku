@@ -3479,6 +3479,24 @@ typedef struct {
 } ink_recursion_at_same_position_cursor_array_t;
 
 /**
+ * An array of `uint32_t` in an arena of the compiler.
+ */
+typedef struct {
+  uint32_t* items;
+  size_t len;
+  size_t cap;
+} ink_u16_optional_array_t;
+
+/**
+ * An array of `uint16_t` in an arena of the compiler.
+ */
+typedef struct {
+  uint16_t* items;
+  size_t len;
+  size_t cap;
+} ink_u16_array_t;
+
+/**
  * An array of `ink_alphabet_builtin_bits_t` in an arena of the compiler.
  */
 typedef struct {
@@ -8374,6 +8392,111 @@ static inline void ink_recursion_at_same_position_cursor_array_reserve(
 ) {
   result->items = (ink_recursion_at_same_position_cursor_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_recursion_at_same_position_cursor_t));
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_u16_optional_array_t* ink_u16_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_u16_optional_array_t* array =
+    (ink_u16_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u16_optional_array_t));
+  *array = (ink_u16_optional_array_t){0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_u16_optional_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u16_optional_array_t* array,
+  uint32_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint32_t));
+    array->items = (uint32_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void ink_u16_optional_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u16_optional_array_t* result,
+  size_t len,
+  uint32_t item
+) {
+  *result = (ink_u16_optional_array_t){0};
+  if (len > 0) {
+    result->items = (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint32_t));
+  }
+  for (size_t i = 0; i < len; i++) {
+    result->items[i] = item;
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u16_optional_array_t*
+ink_u16_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint32_t item) {
+  ink_u16_optional_array_t* result =
+    (ink_u16_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u16_optional_array_t));
+  ink_u16_optional_array_fill(compiler, arena, result, len, item);
+  return result;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_u16_array_t* ink_u16_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_u16_array_t* array = (ink_u16_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u16_array_t));
+  *array = (ink_u16_array_t){0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void
+ink_u16_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_u16_array_t* array, uint16_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint16_t));
+    array->items = (uint16_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void
+ink_u16_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_u16_array_t* result, size_t len, uint16_t item) {
+  *result = (ink_u16_array_t){0};
+  if (len > 0) {
+    result->items = (uint16_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint16_t));
+  }
+  for (size_t i = 0; i < len; i++) {
+    result->items[i] = item;
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u16_array_t*
+ink_u16_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint16_t item) {
+  ink_u16_array_t* result = (ink_u16_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u16_array_t));
+  ink_u16_array_fill(compiler, arena, result, len, item);
+  return result;
 }
 
 /**

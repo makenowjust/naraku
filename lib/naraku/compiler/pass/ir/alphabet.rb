@@ -191,7 +191,7 @@ module Naraku
       #
       #: (Array[usize] parts, usize num_parts, usize limit) -> Array[usize]?
       def runs_of_parts(parts, num_parts, limit)
-        ids = Array.new(num_parts, nil) #: Array[u32?]
+        ids = Array.new(num_parts, nil) #: Array[u16?]
         runs = [0] #: Array[usize]
         parts.each_with_index do |part, i|
           found = ids[part]
@@ -248,12 +248,12 @@ module Naraku
       #: (Array[usize] a, Array[usize] b, usize limit) -> Array[usize]?
       def merged_runs(a, b, limit)
         firsts = [] #: Array[usize]
-        a_classes = [] #: Array[usize]
-        b_classes = [] #: Array[usize]
+        a_classes = [] #: Array[u16]
+        b_classes = [] #: Array[u16]
         x = 1 #: usize
         y = 1 #: usize
-        a_class = 0 #: usize
-        b_class = 0 #: usize
+        a_class = 0 #: u16
+        b_class = 0 #: u16
         while x < a.size || y < b.size
           first = x < a.size ? a[x] : b[y]
           first = b[y] if x < a.size && y < b.size && b[y] < first
@@ -277,21 +277,22 @@ module Naraku
           order[starts[klass]] = r
           starts[klass] += 1
         end
-        seen = Array.new(b[0], 0) #: Array[usize]
-        ids = Array.new(b[0], 0) #: Array[usize]
-        classes = Array.new(firsts.size, 0) #: Array[usize]
-        count = 0 #: usize
+        seen = Array.new(b[0], nil) #: Array[u16?]
+        ids = Array.new(b[0], 0) #: Array[u16]
+        classes = Array.new(firsts.size, 0) #: Array[u16]
+        count = 0 #: u16
         order.each do |r|
           a_class = a_classes[r]
           b_class = b_classes[r]
-          if seen[b_class] != a_class + 1
-            seen[b_class] = a_class + 1
+          if seen[b_class] != a_class
+            return nil if count >= limit
+
+            seen[b_class] = a_class
             ids[b_class] = count
             count += 1
           end
           classes[r] = ids[b_class]
         end
-        return nil if count > limit
 
         runs = [count] #: Array[usize]
         firsts.each_with_index do |first, r|
@@ -306,8 +307,8 @@ module Naraku
       #: (Array[usize] runs, usize num_intervals) -> Array[u32]
       def numbered(runs, num_intervals)
         classes = Array.new(num_intervals, 0) #: Array[u32]
-        ids = Array.new(runs[0], nil) #: Array[u32?]
-        next_id = 0 #: u32
+        ids = Array.new(runs[0], nil) #: Array[u16?]
+        next_id = 0 #: u16
         r = 1 #: usize
         while r < runs.size
           found = ids[runs[r + 1]]

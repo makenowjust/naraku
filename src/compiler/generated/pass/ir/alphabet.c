@@ -456,26 +456,26 @@ ink_usize_array_t* ink_alphabet_runs_of_parts(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_usize_array_t* returned = NULL;
-  ink_u32_optional_array_t* ids = ink_u32_optional_array_new_filled(compiler, scratch, num_parts, UINT64_MAX);
+  ink_u16_optional_array_t* ids = ink_u16_optional_array_new_filled(compiler, scratch, num_parts, UINT32_MAX);
   ink_usize_array_t* runs = NULL;
   runs = ink_usize_array_new(compiler, arena);
   ink_usize_array_reserve(compiler, arena, runs, 2);
   ink_usize_array_push(compiler, arena, runs, 0);
   for (size_t i = 0; i < parts->len; i++) {
     size_t part = parts->items[i];
-    uint64_t found = ids->items[part];
+    uint32_t found = ids->items[part];
     size_t id = runs->items[0];
-    if (found == UINT64_MAX) {
+    if (found == UINT32_MAX) {
       if (id >= limit) {
         returned = NULL;
         goto leave;
       }
-      INK_ASSERT(id <= UINT32_MAX);
-      ids->items[part] = (uint32_t)id;
+      INK_ASSERT(id <= UINT16_MAX);
+      ids->items[part] = (uint16_t)id;
       INK_ASSERT(runs->items[0] <= SIZE_MAX - 1);
       runs->items[0] = runs->items[0] + 1;
     } else {
-      id = (uint32_t)found;
+      id = (uint16_t)found;
     }
     if (runs->len > 1 && runs->items[runs->len - 1] == id) {
       continue;
@@ -554,12 +554,12 @@ ink_usize_array_t* ink_alphabet_merged_runs(
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_usize_array_t* returned = NULL;
   ink_usize_array_t* firsts = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_t* a_classes = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_t* b_classes = ink_usize_array_new(compiler, scratch);
+  ink_u16_array_t* a_classes = ink_u16_array_new(compiler, scratch);
+  ink_u16_array_t* b_classes = ink_u16_array_new(compiler, scratch);
   size_t x = 1;
   size_t y = 1;
-  size_t a_class = 0;
-  size_t b_class = 0;
+  uint16_t a_class = 0;
+  uint16_t b_class = 0;
   while (x < a->len || y < b->len) {
     size_t first = 0;
     if (x < a->len) {
@@ -572,28 +572,28 @@ ink_usize_array_t* ink_alphabet_merged_runs(
     }
     if (x < a->len && a->items[x] == first) {
       INK_ASSERT(x <= SIZE_MAX - 1);
-      a_class = a->items[x + 1];
+      INK_ASSERT(a->items[x + 1] <= UINT16_MAX);
+      a_class = (uint16_t)a->items[x + 1];
       INK_ASSERT(x <= SIZE_MAX - 2);
       x += 2;
     }
     if (y < b->len && b->items[y] == first) {
       INK_ASSERT(y <= SIZE_MAX - 1);
-      b_class = b->items[y + 1];
+      INK_ASSERT(b->items[y + 1] <= UINT16_MAX);
+      b_class = (uint16_t)b->items[y + 1];
       INK_ASSERT(y <= SIZE_MAX - 2);
       y += 2;
     }
     ink_usize_array_push(compiler, scratch, firsts, first);
-    ink_usize_array_push(compiler, scratch, a_classes, a_class);
-    ink_usize_array_push(compiler, scratch, b_classes, b_class);
+    ink_u16_array_push(compiler, scratch, a_classes, a_class);
+    ink_u16_array_push(compiler, scratch, b_classes, b_class);
   }
   INK_ASSERT(a->items[0] <= SIZE_MAX - 1);
   ink_usize_array_t* starts = ink_usize_array_new_filled(compiler, scratch, a->items[0] + 1, 0);
   for (size_t i = 0; i < a_classes->len; i++) {
-    size_t item = a_classes->items[i];
-    INK_ASSERT(item <= SIZE_MAX - 1);
-    INK_ASSERT(item <= SIZE_MAX - 1);
-    INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - 1);
-    starts->items[item + 1] = starts->items[item + 1] + 1;
+    uint16_t item = a_classes->items[i];
+    INK_ASSERT(starts->items[(size_t)((int64_t)item + 1)] <= SIZE_MAX - 1);
+    starts->items[(size_t)((int64_t)item + 1)] = starts->items[(size_t)((int64_t)item + 1)] + 1;
   }
   for (size_t item = 0, count_2 = a->items[0]; item < count_2; item++) {
     INK_ASSERT(item <= SIZE_MAX - 1);
@@ -603,32 +603,30 @@ ink_usize_array_t* ink_alphabet_merged_runs(
   }
   ink_usize_array_t* order = ink_usize_array_new_filled(compiler, scratch, firsts->len, 0);
   for (size_t r = 0; r < a_classes->len; r++) {
-    size_t klass = a_classes->items[r];
+    uint16_t klass = a_classes->items[r];
     order->items[starts->items[klass]] = r;
     INK_ASSERT(starts->items[klass] <= SIZE_MAX - 1);
     starts->items[klass] = starts->items[klass] + 1;
   }
-  ink_usize_array_t* seen = ink_usize_array_new_filled(compiler, scratch, b->items[0], 0);
-  ink_usize_array_t* ids = ink_usize_array_new_filled(compiler, scratch, b->items[0], 0);
-  ink_usize_array_t* classes = ink_usize_array_new_filled(compiler, scratch, firsts->len, 0);
-  size_t count = 0;
+  ink_u16_optional_array_t* seen = ink_u16_optional_array_new_filled(compiler, scratch, b->items[0], UINT32_MAX);
+  ink_u16_array_t* ids = ink_u16_array_new_filled(compiler, scratch, b->items[0], 0);
+  ink_u16_array_t* classes = ink_u16_array_new_filled(compiler, scratch, firsts->len, 0);
+  uint16_t count = 0;
   for (size_t i = 0; i < order->len; i++) {
     size_t r = order->items[i];
     a_class = a_classes->items[r];
     b_class = b_classes->items[r];
-    INK_ASSERT(a_class <= SIZE_MAX - 1);
-    if (seen->items[b_class] != a_class + 1) {
-      INK_ASSERT(a_class <= SIZE_MAX - 1);
-      seen->items[b_class] = a_class + 1;
+    if (seen->items[b_class] != a_class) {
+      if (count >= limit) {
+        returned = NULL;
+        goto leave;
+      }
+      seen->items[b_class] = a_class;
       ids->items[b_class] = count;
-      INK_ASSERT(count <= SIZE_MAX - 1);
-      count += 1;
+      INK_ASSERT((int64_t)count + 1 <= UINT16_MAX);
+      count = (uint16_t)((int64_t)count + 1);
     }
     classes->items[r] = ids->items[b_class];
-  }
-  if (count > limit) {
-    returned = NULL;
-    goto leave;
   }
   ink_usize_array_t* runs = NULL;
   runs = ink_usize_array_new(compiler, arena);
@@ -652,20 +650,20 @@ ink_alphabet_numbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_ar
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_u32_array_t* returned = NULL;
   ink_u32_array_t* classes = ink_u32_array_new_filled(compiler, arena, num_intervals, 0);
-  ink_u32_optional_array_t* ids = ink_u32_optional_array_new_filled(compiler, scratch, runs->items[0], UINT64_MAX);
-  uint32_t next_id = 0;
+  ink_u16_optional_array_t* ids = ink_u16_optional_array_new_filled(compiler, scratch, runs->items[0], UINT32_MAX);
+  uint16_t next_id = 0;
   size_t r = 1;
   while (r < runs->len) {
     INK_ASSERT(r <= SIZE_MAX - 1);
-    uint64_t found = ids->items[runs->items[r + 1]];
-    uint32_t id = next_id;
-    if (found == UINT64_MAX) {
+    uint32_t found = ids->items[runs->items[r + 1]];
+    uint16_t id = next_id;
+    if (found == UINT32_MAX) {
       INK_ASSERT(r <= SIZE_MAX - 1);
       ids->items[runs->items[r + 1]] = id;
-      INK_ASSERT((int64_t)next_id + 1 <= UINT32_MAX);
-      next_id += 1;
+      INK_ASSERT((int64_t)next_id + 1 <= UINT16_MAX);
+      next_id = (uint16_t)((int64_t)next_id + 1);
     } else {
-      id = (uint32_t)found;
+      id = (uint16_t)found;
     }
     size_t last = 0;
     INK_ASSERT(r <= SIZE_MAX - 2);
