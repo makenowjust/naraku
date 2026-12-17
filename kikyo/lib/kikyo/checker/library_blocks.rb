@@ -5,10 +5,6 @@ require_relative '../ir'
 module Kikyo
   class Checker
     module LibraryBlocks
-      # The expressions that make a new array, which `freeze` takes.
-      NEW_ARRAYS = [IR::NewArray, IR::ArrayLiteral, IR::FilledArray, IR::DupArray, IR::Slice, IR::Concat, IR::SortedCopy,
-                    IR::Uniq, IR::Flatten, IR::MapArray, IR::BlockArray, IR::CArrayField].freeze
-
       private
 
       def array_new?(node) = node.name == :new && constant_name(node.receiver) == %w[Array]
@@ -19,9 +15,7 @@ module Kikyo
         # C does not change a shared value of another type either.
         return array unless array.type.is_a?(Types::Array)
         raise error(node, 'freeze after slice! is unsupported') if array.is_a?(IR::Slice) && array.remove?
-        unless NEW_ARRAYS.any? { array.is_a?(it) }
-          raise error(node, 'freeze of the subset is of an expression that makes a new array (dup, map, Array.new, a literal, ...)')
-        end
+        raise error(node, 'freeze of the subset is of an expression that makes a new array (dup, map, Array.new, a literal, ...)') unless IR.fresh_array?(array)
 
         IR::Freeze.new(array, Types::FrozenArray.new(array.type.elem), node)
       end

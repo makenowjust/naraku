@@ -22,9 +22,8 @@ module Kikyo
           method.uses_self = method.initializer?
           IR.walk(function.body) do |ir|
             case ir
-            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Append, IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral,
-                 IR::NewMap, IR::ArrayCache, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::Uniq, IR::Flatten, IR::Slice,
-                 IR::ArenaBoundary, IR::MapArray, IR::BlockArray, IR::Freeze
+            when *IR::ARRAY_ALLOCATIONS, IR::Append, IR::SortInPlace, IR::NewMap, IR::ArrayCache, IR::MapCache,
+                 IR::MapPut, IR::SetAdd, IR::SetMerge, IR::ArenaBoundary, IR::Freeze
               method.requires_escape_analysis = method.fallible = true
             when IR::Clear
               method.fallible = true

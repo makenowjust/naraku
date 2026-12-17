@@ -25,10 +25,8 @@ module Kikyo
 
       def takes_arena(ir)
         case ir
-        when IR::NewArray, IR::FilledArray, IR::ArrayLiteral, IR::MapArray, IR::BlockArray, IR::Concat, IR::SortedCopy,
-             IR::Uniq, IR::Flatten, IR::Slice
-          'makes an array in an arena'
         when IR::DupArray then 'copies an array into an arena'
+        when *IR::ARRAY_ALLOCATIONS then 'makes an array in an arena'
         when IR::Freeze then 'makes a frozen array in an arena'
         when IR::ArrayMutation then 'grows an array in an arena' if ir.grows?
         when IR::ArrayCache, IR::Push, IR::PushValue then 'grows an array in an arena'

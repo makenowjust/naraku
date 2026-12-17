@@ -360,6 +360,12 @@ module Kikyo
       true
     end
 
+    ARRAY_ALLOCATIONS = [NewArray, FilledArray, ArrayLiteral, MapArray, BlockArray, Concat, SortedCopy,
+                         Uniq, Flatten, Slice, DupArray].freeze
+
+    # A C field can also supply a fresh array. Its arena requirements depend on the field.
+    def self.fresh_array?(node) = node.is_a?(CArrayField) || ARRAY_ALLOCATIONS.any? { node.is_a?(it) }
+
     METHOD_ENDS = [Return, RaisePattern, RaiseCError, RaiseInternal, RaiseException].freeze
 
     JUMPS = [Break, Next, *METHOD_ENDS].freeze

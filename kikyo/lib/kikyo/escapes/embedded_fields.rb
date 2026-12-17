@@ -13,10 +13,6 @@ module Kikyo
     class EmbeddedFields
       CONTAINERS = [Types::Array, Types::Str, Types::Map, Types::Set].freeze
 
-      # The values that are new objects.
-      FRESH = [IR::NewArray, IR::NewMap, IR::FilledArray, IR::ArrayLiteral, IR::DupArray, IR::Slice, IR::Concat,
-               IR::SortedCopy, IR::Uniq, IR::Flatten, IR::CArrayField, IR::MapArray, IR::BlockArray].freeze
-
       LOOPS = [IR::While, IR::Loop, IR::Each, IR::Times, IR::MapArray, IR::BlockArray].freeze
 
       def initialize(functions, analyses)
@@ -91,7 +87,7 @@ module Kikyo
       end
 
       def fresh?(ir)
-        return true if FRESH.any? { ir.is_a?(it) }
+        return true if ir.is_a?(IR::NewMap) || IR.fresh_array?(ir)
         return false unless ir.is_a?(IR::Call) && !ir.callee.external
 
         analysis = @analyses.fetch(ir.callee)
