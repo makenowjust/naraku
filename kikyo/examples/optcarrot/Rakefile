@@ -99,18 +99,12 @@ module OptcarrotExample
   desc 'Build both Optcarrot targets'
   task build: %w[build:extension build:standalone]
 
-  { extension: %w[extension], standalone: %w[nes cpu ppu apu standalone ruby_checks] }.each do |target, suites|
-    Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
-      test.description = "Test the Optcarrot #{target} build"
-      test.test_files = suites.map { File.join(ROOT, "test/#{it}_test.rb") }
-      # Run the upstream Ruby reference for every frame.
-      test.ruby_opts << '--yjit' if defined?(RubyVM::YJIT)
-      test.warning = false
-    end
+  Rake::TestTask.new(test: :build) do |test|
+    test.description = 'Build and test both Optcarrot targets'
+    test.pattern = 'test/**/*_test.rb'
+    test.ruby_opts << '--yjit' if defined?(RubyVM::YJIT)
+    test.warning = false
   end
-
-  desc 'Build and test both Optcarrot targets'
-  task test: %w[test:extension test:standalone]
 
   task default: :test
 end
