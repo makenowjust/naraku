@@ -32,6 +32,29 @@ module OptcarrotExample
     end
   end
 
+  # The high byte of a word at 0xffff is outside the CPU bus.
+  class Checker < Kikyo::Checker
+    private
+
+    def receiver_call(receiver, name, args, node)
+      return super unless name == :[] && @ns.name == 'Optcarrot::CPU' &&
+                          receiver.is_a?(Kikyo::IR::Element) && receiver.array.is_a?(Kikyo::IR::FieldRef)
+
+      type = receiver.type
+      case receiver.array.field.name
+      when :fetch
+        target = Kikyo::Types::MethodTarget.new(@ns, :peek_nop, false)
+        cpu = Kikyo::IR::SelfRef.new(Kikyo::Types::Instance.new(@ns), node)
+        fallback = Kikyo::IR::ToUnion.new(cpu, type.inner, target, node)
+      when :store
+        fallback = Kikyo::IR::FieldRef.new(field_of(:poke_nop, node), node)
+      else return super
+      end
+      handler = Kikyo::IR::Choice.new(Kikyo::IR::Present.new(receiver, node), Kikyo::IR::Unwrap.new(receiver, node), fallback, type.inner, node)
+      super(handler, name, args, node)
+    end
+  end
+
   def self.translate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1 mapper/mmc3].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
@@ -42,7 +65,7 @@ module OptcarrotExample
     project.add_instance_methods('Optcarrot::CPU') { Optcarrot::CPU::OptimizedCodeBuilder.new(0, CPU_OPTIONS).build }
     project.add_instance_methods('Optcarrot::PPU') { Optcarrot::PPU::OptimizedCodeBuilder.new(0, PPU_OPTIONS).build }
     program = Program.new(upstream, sources: {}, project:)
-    Kikyo::Translation.new(program, Kikyo::Checker.new(program).check_all).verify!
+    Kikyo::Translation.new(program, Checker.new(program).check_all).verify!
   end
 
   def self.write_translation(translation, dir)

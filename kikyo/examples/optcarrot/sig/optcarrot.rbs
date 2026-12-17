@@ -267,12 +267,8 @@ module Optcarrot
     %a{kikyo:method_set}
     type write_handler = Method
 
-    %a{kikyo:indexed u8}
-    type read_map = Array[read_handler]
-    %a{kikyo:indexed u8}
-    type write_map = Array[write_handler]
-    @fetch: read_map
-    @store: write_map
+    @fetch: Array[read_handler?]
+    @store: Array[write_handler?]
     @peeks: Hash[read_handler, read_handler]
     @pokes: Hash[write_handler?, write_handler?]
     @poke_nop: write_handler

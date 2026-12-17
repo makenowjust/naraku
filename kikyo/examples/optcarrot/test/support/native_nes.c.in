@@ -139,11 +139,14 @@ int main(int argc, char **argv) {
       uint32_t counts[] = { cpu->peeks.len, cpu->pokes.len };
       fwrite(counts, sizeof counts, 1, stdout);
     } else if (op == 'T') {
-      uint32_t tags[65537];
-      for (int i = 0; i <= 65536; ++i) tags[i] = oc_cpu_read_handler_u8_indexed_array_get(cpu->fetch, i).tag;
+      // A word read at 0xffff also touches the first address outside the bus.
+      oc_cpu_store(ctx, &ctx->arenas[0], cpu, 0x10000, 42);
+      if (oc_cpu_fetch(ctx, &ctx->arenas[0], cpu, 0x10000) != 0x100) return 1;
+      uint32_t tags[65536];
+      for (int i = 0; i < 65536; ++i) tags[i] = cpu->fetch.items[i].tag;
       fwrite(tags, sizeof tags, 1, stdout);
-      for (int i = 0; i <= 65536; ++i) {
-        oc_cpu_write_handler_t h = oc_cpu_write_handler_u8_indexed_array_get(cpu->store, i);
+      for (int i = 0; i < 65536; ++i) {
+        oc_cpu_write_handler_t h = cpu->store.items[i];
         tags[i] = h.tag == OC_CPU_WRITE_HANDLER_OPTCARROT_CPU_POKE_NOP ? 0 : h.tag;
         // Both pulse receivers use the same method tags.
         switch (h.tag) {

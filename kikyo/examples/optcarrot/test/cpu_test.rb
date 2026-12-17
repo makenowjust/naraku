@@ -105,13 +105,6 @@ class CPUTest < OptcarrotTest
       observed != expected
     end
     assert_nil mismatch, "first CPU bus mismatch at #{mismatch}"
-    # The second byte of a word at the top of the bus falls outside the map.
-    observed = nil
-    native.fetch(0x10000)
-    assert_equal [cpu.method(:peek_nop), [0x10000]], observed
-    observed = nil
-    native.store(0x10000, 42)
-    assert_nil observed
   ensure
     nes&.dispose
   end

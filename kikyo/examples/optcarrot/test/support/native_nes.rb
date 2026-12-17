@@ -118,7 +118,7 @@ class NativeNES
 
   def bus_tags
     @io.write('T')
-    %i[fetch store].to_h { [it, @io.read(65_537 * 4).unpack('L*')] }
+    %i[fetch store].to_h { [it, @io.read(65_536 * 4).unpack('L*')] }
   end
 
   def samples
