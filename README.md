@@ -46,15 +46,12 @@ $ rake data
 $ rake generate
 ```
 
-The generators read the UCD and some mapping tables, which are not in the repository:
-`rake data` downloads the missing ones into `data/`, so it is needed only the first time.
+The generators read the UCD and some mapping tables, which are not in the repository: `rake data` downloads the missing ones into `data/`, so it is needed only the first time.
 
-[Kikyo](kikyo/README.md) translates the compiler using the
-[project settings](rakelib/kikyo/project.rb). After changing translated Ruby,
-Kikyo or the C headers, run `rake generate` and `rake lint:generated`.
+[Kikyo](kikyo/README.md) translates the compiler using the [project settings](rakelib/kikyo/project.rb).
+After changing translated Ruby, Kikyo or the C headers, run `rake generate` and `rake lint:generated`.
 Use `rake kikyo:report` to inspect Ruby and C signatures in `build/kikyo.md`.
-For debugging, `FORCE=1 LINE_DIRECTIVES=1 rake generate` emits C with
-`#line` directives pointing to the Ruby source.
+For debugging, `FORCE=1 LINE_DIRECTIVES=1 rake generate` emits C with `#line` directives pointing to the Ruby source.
 
 ### Test
 
@@ -85,10 +82,10 @@ $ rake verify:fuzz # fuzz with libFuzzer
 
 ## License
 
-BSD License. See [LICENSE](LICENSE).
+BSD License.
+See [LICENSE](LICENSE).
 
 - Some code is derived from Oniguruma, Onigmo and Ruby (also BSD).
-- Third-party data are under their own terms:
-  the mapping tables, and the files generated from them and the UCD.
+- Third-party data are under their own terms: the mapping tables, and the files generated from them and the UCD.
 
 See [COPYRIGHT](COPYRIGHT) for details.

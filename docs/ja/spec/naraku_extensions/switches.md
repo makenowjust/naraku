@@ -32,7 +32,8 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 どちらもパターン全体の先頭にだけ書けます。
 
 - `(*max_parse_depth=値)`、`(*timeout=値)` など: 資源の制限を下げます ([`execution_settings`](./execution_settings.md))。
-- `(**名前)`、`(**名前=値)`: 実装の設定です。エンジンは知らない名前を、警告を出して無視します ([`execution_settings`](./execution_settings.md))。
+- `(**名前)`、`(**名前=値)`: 実装の設定です。
+  エンジンは知らない名前を、警告を出して無視します ([`execution_settings`](./execution_settings.md))。
 
 ## 理由
 

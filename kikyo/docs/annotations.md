@@ -1,8 +1,8 @@
 # Annotation reference
 
-Use RBS for the Ruby interface. Use Kikyo directives to control translation,
-storage and C bindings. [External signatures](project.md#external-signatures)
-let you annotate an existing library without changing its Ruby files.
+Use RBS for the Ruby interface.
+Use Kikyo directives to control translation, storage and C bindings.
+[External signatures](project.md#external-signatures) let you annotate an existing library without changing its Ruby files.
 
 ## Inline RBS
 
@@ -19,19 +19,21 @@ The types are written as RBS inline annotations.
 
 ## External RBS
 
-Use one `%a{kikyo:local NAME TYPE}` per local on its method. The type applies at
-the first assignment. Unknown names, duplicate entries and shadowed names are
-errors. Standard RBS describes the interface. Use annotations for compiler
-settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`,
-`%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}`
-or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
+Use one `%a{kikyo:local NAME TYPE}` per local on its method.
+The type applies at the first assignment.
+Unknown names, duplicate entries and shadowed names are errors.
+Standard RBS describes the interface.
+Use annotations for compiler settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`, `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}` or `%a{kikyo:bits 256}`.
+Use separate annotations for each setting.
 
 ## Translation directives
 
 Use RBS for Ruby types and `# @kikyo` for instructions to the C translator.
 Place each directive before the declaration and its method signature.
-`@rbs skip` affects RBS only. Use `@kikyo skip` to keep a declaration Ruby-only.
-Its types can be outside the translated subset. Referencing it from translated code is an error.
+`@rbs skip` affects RBS only.
+Use `@kikyo skip` to keep a declaration Ruby-only.
+Its types can be outside the translated subset.
+Referencing it from translated code is an error.
 
 ```ruby
 # @kikyo skip
@@ -57,8 +59,8 @@ def array_with_capacity(capacity) = []
 | `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
-Inside an `@rbs!` block, put the directive in an RBS comment immediately above
-the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
+Inside an `@rbs!` block, put the directive in an RBS comment immediately above the alias.
+The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 
 ```ruby
 # @rbs!
