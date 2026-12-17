@@ -819,6 +819,18 @@ class KikyoProjectTest < Minitest::Test
       assert_includes out.string, 'destroy(&data->state);'
       assert_includes out.string, 'rb_define_alloc_func'
       assert_includes out.string, 'wrapper_state_destroy(wrapper_state_data(state), demo_destroy);'
+      named = "#include <stddef.h>\n#{header.sub('!zero', 'demo_init')}void demo_init(demo_state_t* state, size_t count);"
+      emitter = Kikyo::CRuby.new(read.call(named), owners: { 'demo_state_t' => 'wrapper_state' })
+      out = StringIO.new
+      state = emitter.objects.fetch(0)
+      state.definition(out, 'wrapper_state')
+      state.register(out, 'wrapper_state', 'mDemo', allocatable: true)
+      assert_equal 1, emitter.function(out, 'demo_init', wrapper: 'c_init')
+      assert_includes out.string, 'rb_undef_alloc_func'
+      assert_includes out.string, 'demo_init(&state_data->state, arg0);'
+      assert_includes out.string, 'data->destroyed = false;'
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(named.sub('void demo_init', 'int demo_init')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(named.sub('demo_init(demo_', 'demo_init(const demo_')) }
       plain = read.call(header.sub('@kikyo destroy: demo_destroy', ''))
       out = StringIO.new
       Kikyo::CRuby.new(plain).objects.fetch(0).definition(out, 'wrapper_state')

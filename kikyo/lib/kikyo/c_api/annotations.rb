@@ -132,7 +132,15 @@ module Kikyo
         return values.empty? if key == 'opaque'
 
         tags = annotations(name)
-        return values == ['!zero'] && struct(name).complete? && !tags.key?('free') if key == 'init'
+        if key == 'init'
+          return false unless values.one? && struct(name).complete? && !tags.key?('free')
+          return true if values == ['!zero']
+
+          init = function(values.first) or return false
+          state = init.params.first&.type
+          return state&.pointers == 1 && !state.const && state.name == name && init.return_type.text == 'void' &&
+                 values != tags['destroy'] && init.params.drop(1).all?(&:name)
+        end
 
         op = function(values.first)
         return false unless opaque?(name) && values.one? && op&.params&.one?

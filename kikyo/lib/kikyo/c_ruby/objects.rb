@@ -9,15 +9,30 @@ module Kikyo
         @objects ||= @mapping.headers.structs.keys.sort.filter_map do |type|
           tags = @mapping.headers.annotations(type)
           if tags['init']
-            StateType.new(type, @mapping.object(type).name, tags['destroy']&.first, nil)
+            StateType.new(type, @mapping.object(type).name, tags['destroy']&.first, tags['init'].first)
           elsif tags['free']
             ObjectType.new(type, @mapping.object(type).name, tags['free'].first, tags['size']&.first)
           end
         end
       end
 
-      ObjectType = Data.define(:type, :name, :release, :size) do
+      module Registration
         def klass = name.split('::').last
+
+        def register(out, prefix, mod, allocatable:)
+          out.puts %(  #{prefix}_class = rb_define_class_under(#{mod}, "#{klass}", rb_cObject);)
+          if allocate?(allocatable)
+            out.puts "  rb_define_alloc_func(#{prefix}_class, #{prefix}_alloc);"
+          else
+            out.puts "  rb_undef_alloc_func(#{prefix}_class);"
+          end
+        end
+      end
+
+      ObjectType = Data.define(:type, :name, :release, :size) do
+        include Registration
+
+        def allocate?(allocatable) = allocatable
 
         def declarations(out, prefix)
           out.puts "VALUE #{prefix}_new_owner(void);"
@@ -79,20 +94,14 @@ module Kikyo
 
           C
         end
-
-        def register(out, prefix, mod, allocatable:)
-          out.puts %(  #{prefix}_class = rb_define_class_under(#{mod}, "#{klass}", rb_cObject);)
-          if allocatable || is_a?(StateType)
-            out.puts "  rb_define_alloc_func(#{prefix}_class, #{prefix}_alloc);"
-          else
-            out.puts "  rb_undef_alloc_func(#{prefix}_class);"
-          end
-        end
       end
 
-      # Caller-allocated structs start at zero and must stay at a stable
-      # address. Only the resources inside the struct belong to C.
-      class StateType < ObjectType
+      # Caller-allocated structs stay at a stable address throughout initialization.
+      StateType = Data.define(:type, :name, :release, :initializer) do
+        include Registration
+
+        def allocate?(_allocatable) = initializer == '!zero'
+
         def declarations(out, prefix)
           out.puts "#{type}* #{prefix}_get(VALUE obj);", ''
         end
@@ -120,7 +129,11 @@ module Kikyo
 
             static VALUE #{prefix}_alloc(VALUE klass) {
               #{prefix}_data_t* data;
-              return TypedData_Make_Struct(klass, #{prefix}_data_t, &#{prefix}_type, data);
+              VALUE obj = TypedData_Make_Struct(klass, #{prefix}_data_t, &#{prefix}_type, data);
+          C
+          out.puts '  data->destroyed = true;' if release && initializer != '!zero'
+          out.puts <<~C
+              return obj;
             }
 
             static #{prefix}_data_t* #{prefix}_data(VALUE obj) {

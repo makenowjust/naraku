@@ -43,7 +43,28 @@ module Kikyo
 
       def freeze_result(value) = @helpers[:freeze_result] ? "#{@helpers[:freeze_result]}(#{value})" : "rb_obj_freeze(#{value})"
 
+      def state_initializer(fn, owner, tags)
+        prefix = @owners.fetch(owner.type)
+        params = fn.params.drop(1)
+        body = ["VALUE state_obj = #{prefix}_alloc(#{prefix}_class);", "#{prefix}_data_t* state_data = #{prefix}_data(state_obj);"]
+        borrow = []
+        cleanup = []
+        args = params.map.with_index do |param, i|
+          input, = CApi::Signature.input_of([param], 0, @mapping, fn.name)
+          convert_input(body, borrow, cleanup, input, i, tags).first
+        end
+        body.concat(borrow)
+        body << "#{fn.name}(#{['&state_data->state', *args].join(', ')});"
+        body << 'state_data->destroyed = false;' if owner.release
+        body.concat(cleanup)
+        body << 'return state_obj;'
+        [params.map(&:name), body]
+      end
+
       def direct(fn, tags)
+        state = objects.find { it.is_a?(Objects::StateType) && it.initializer == fn.name }
+        return state_initializer(fn, state, tags) if state
+
         body = []
         return owned_outputs(fn, tags) if tags['owned'] && tags['owned'] != ['return']
 
