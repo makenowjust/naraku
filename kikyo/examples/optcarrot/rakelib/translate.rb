@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
 require_relative '../../../lib/kikyo'
-require_relative 'paths'
+require_relative 'config'
 require File.join(OptcarrotExample::UPSTREAM, 'lib/optcarrot')
 
 module OptcarrotExample
-  CPU_OPTIONS = [].freeze
-  PPU_OPTIONS = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks].freeze
-
   # CPU#add_mappings accepts RAM and PRG directly for reads and
   # @ram.method(:[]=) for writes. Keep this convention local to Optcarrot.
   class Program < Kikyo::Program

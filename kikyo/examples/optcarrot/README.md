@@ -30,7 +30,7 @@ Running `bundle exec rake` builds and tests both targets.
 
 | Directory | Contents |
 | --- | --- |
-| [rakelib](rakelib) | Build paths, Ruby-to-C translation and benchmark scripts |
+| [rakelib](rakelib) | Shared configuration, Ruby-to-C translation and the benchmark task |
 | [sig](sig) | External RBS for the emulator and host bindings |
 | [lib](lib) | Ruby entry point |
 | [bin](bin) | Native CLI |
@@ -196,20 +196,20 @@ PPUDATA for every logical page under horizontal and vertical mirroring.
 It compares every cache entry with a fresh upstream `setup_lut` result.
 
 Set `RUNS` to a positive odd number (default 3). Each measurement starts
-a fresh process. The script rotates the order of the modes and checks
+a fresh process. The [benchmark task](rakelib/benchmark.rake) rotates the order of the modes and checks
 each final checksum against `59662`. It skips unavailable JITs.
 
 ```sh
 bundle exec rake benchmark RUNS=5
 ```
 
-The script runs upstream Optcarrot with the interpreter, YJIT and ZJIT.
+The task runs upstream Optcarrot with the interpreter, YJIT and ZJIT.
 For each engine it measures three code generation settings.
 
 - **Default** uses the original Ruby methods.
 - **`--opt`** enables every upstream CPU and PPU optimization.
 - **Matched** uses the same CPU and PPU generator options as
-  [Kikyo's build](rakelib/translate.rb). The empty `--opt-cpu=` selects
+  [Kikyo's build](rakelib/config.rb). The empty `--opt-cpu=` selects
   generated CPU code with no optional transformations. The PPU uses
   the five options listed below.
 

@@ -2,121 +2,113 @@
 
 require 'open3'
 require 'rake/testtask'
-require_relative 'rakelib/paths'
+require_relative 'rakelib/config'
 
-example = OptcarrotExample
-root = example::ROOT
-extension = example::EXTENSION
-standalone = example::STANDALONE
-upstream_commit = 'c215378a27b2dce8d8e5d98a3ed75e0354c5a840'
-upstream = File.join(example::UPSTREAM, 'lib/optcarrot.rb')
-sources = [
-  "#{root}/../../lib/**/*.rb", "#{root}/../../runtime/**/*.*", "#{root}/../../runtime_sig/**/*.rbs",
-  "#{root}/rakelib/translate.rb", "#{root}/rakelib/paths.rb", "#{root}/sig/**/*.rbs", "#{root}/src/*",
-  "#{example::UPSTREAM}/lib/optcarrot/**/*.rb"
-]
-inputs = [__FILE__, upstream, *Dir.glob(sources)]
+module OptcarrotExample
+  extend Rake::DSL
 
-desc "Clone or verify Optcarrot at #{upstream_commit[0, 7]}"
-task :upstream do
-  dir = example::UPSTREAM
-  unless File.exist?(dir)
-    mkdir_p example::BUILD
-    sh 'git', 'clone', '--no-checkout', 'https://github.com/mame/optcarrot.git', dir
-    sh 'git', '-C', dir, 'checkout', '--detach', upstream_commit
-  end
+  UPSTREAM_COMMIT = 'c215378a27b2dce8d8e5d98a3ed75e0354c5a840'
+  UPSTREAM_SOURCE = File.join(UPSTREAM, 'lib/optcarrot.rb')
 
-  abort "Incomplete Optcarrot checkout at #{dir}" unless File.exist?(File.join(dir, '.git')) && File.file?(upstream)
+  desc "Clone or verify Optcarrot at #{UPSTREAM_COMMIT[0, 7]}"
+  task :upstream do
+    unless File.exist?(UPSTREAM)
+      mkdir_p BUILD
+      sh 'git', 'clone', '--no-checkout', 'https://github.com/mame/optcarrot.git', UPSTREAM
+      sh 'git', '-C', UPSTREAM, 'checkout', '--detach', UPSTREAM_COMMIT
+    end
 
-  head, status = Open3.capture2('git', '-C', dir, 'rev-parse', 'HEAD')
-  unless status.success? && head.chomp == upstream_commit
-    abort "Expected Optcarrot #{upstream_commit} at #{dir}, found #{head.chomp}. The existing checkout was left unchanged."
-  end
-end
+    abort "Incomplete Optcarrot checkout at #{UPSTREAM}" unless File.exist?(File.join(UPSTREAM, '.git')) && File.file?(UPSTREAM_SOURCE)
 
-# Keep the revision check off file prerequisites so it does not invalidate generated C.
-file upstream do
-  Rake::Task[:upstream].invoke
-end
-
-# Share one translation across both targets without loading upstream when listing tasks.
-translation = nil
-translate = lambda do
-  require_relative 'rakelib/translate'
-  translation ||= example.translate
-end
-
-generated = {}
-[extension, standalone].each do |dir|
-  directory dir
-  generated[dir] = %w[optcarrot.c optcarrot.h].map { File.join(dir, it) }
-  extra = dir == standalone ? %w[drivers.c nes.c nes.h].map { File.join(root, 'standalone', it) } : []
-  generated[dir].each do |path|
-    file path => inputs + extra + [dir] do
-      example.write_translation(translate.call, dir)
+    head, status = Open3.capture2('git', '-C', UPSTREAM, 'rev-parse', 'HEAD')
+    unless status.success? && head.chomp == UPSTREAM_COMMIT
+      abort "Expected Optcarrot #{UPSTREAM_COMMIT} at #{UPSTREAM}, found #{head.chomp}. The existing checkout was left unchanged."
     end
   end
-end
 
-bindings = File.join(extension, 'bindings.h')
-file bindings => inputs + [extension] do
-  result = translate.call
-  File.open(bindings, 'w') do |out|
-    result.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+  # Keep the revision check off file prerequisites so it does not invalidate generated C.
+  file UPSTREAM_SOURCE do
+    Rake::Task[:upstream].invoke
   end
-end
 
-extension_sources = %w[extension.c config.h config.c drivers.c]
-{ extension => (extension_sources + ['extconf.rb']).map { "ext/#{it}" }, standalone => %w[standalone/main.c] }.each do |dir, paths|
-  paths.each do |path|
-    file File.join(dir, File.basename(path)) => [File.join(root, path), dir] do |task|
-      cp task.source, task.name
+  # Share one translation across both targets without loading upstream when listing tasks.
+  def self.translation
+    require_relative 'rakelib/translate'
+    @translation ||= translate
+  end
+
+  INPUTS = FileList[
+    __FILE__, UPSTREAM_SOURCE, "#{UPSTREAM}/lib/optcarrot/**/*.rb",
+    "#{ROOT}/../../lib/**/*.rb", "#{ROOT}/../../runtime/**/*.*", "#{ROOT}/../../runtime_sig/**/*.rbs",
+    "#{ROOT}/rakelib/*.rb", "#{ROOT}/sig/**/*.rbs", "#{ROOT}/src/*"
+  ].to_a.freeze
+  GENERATED = [EXTENSION, STANDALONE].to_h do |dir|
+    [dir, %w[optcarrot.c optcarrot.h].map { File.join(dir, it) }]
+  end.freeze
+
+  GENERATED.each do |dir, paths|
+    directory dir
+    extra = dir == STANDALONE ? %w[drivers.c nes.c nes.h].map { File.join(ROOT, 'standalone', it) } : []
+    paths.each do |path|
+      file path => INPUTS + extra + [dir] do
+        write_translation(translation, dir)
+      end
     end
   end
-end
 
-makefile = File.join(extension, 'Makefile')
-file makefile => File.join(extension, 'extconf.rb') do
-  Dir.chdir(extension) { ruby 'extconf.rb' }
-end
-
-extension_files = extension_sources.map { File.join(extension, it) }
-desc 'Build the Optcarrot CRuby extension'
-task 'build:extension' => [:upstream, *generated[extension], bindings, *extension_files, makefile] do
-  Dir.chdir(extension) { sh 'make' }
-end
-
-standalone_object = File.join(standalone, 'optcarrot.o')
-file standalone_object => generated[standalone] do
-  Dir.chdir(standalone) { sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', '-c', 'optcarrot.c' }
-end
-
-file example::RUNNER => [standalone_object, File.join(standalone, 'main.c')] do
-  Dir.chdir(standalone) do
-    sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', 'optcarrot.o', 'main.c', '-o', 'optcarrot'
+  BINDINGS = File.join(EXTENSION, 'bindings.h')
+  file BINDINGS => INPUTS + [EXTENSION] do
+    File.open(BINDINGS, 'w') do |out|
+      translation.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+    end
   end
-end
 
-desc 'Build the standalone Optcarrot executable'
-task 'build:standalone' => [:upstream, example::RUNNER]
-
-desc 'Build both Optcarrot targets'
-task build: %w[build:extension build:standalone]
-
-{ extension: %w[extension], standalone: %w[nes cpu ppu apu standalone] }.each do |target, suites|
-  Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
-    test.description = "Test the Optcarrot #{target} build"
-    test.test_files = suites.map { File.join(root, "test/#{it}_test.rb") }
-    test.warning = false
+  EXTENSION_SOURCES = %w[extension.c config.h config.c drivers.c].freeze
+  { EXTENSION => (EXTENSION_SOURCES + ['extconf.rb']).map { "ext/#{it}" }, STANDALONE => %w[standalone/main.c] }.each do |dir, paths|
+    paths.each do |path|
+      file File.join(dir, File.basename(path)) => [File.join(ROOT, path), dir] do |task|
+        cp task.source, task.name
+      end
+    end
   end
+
+  MAKEFILE = File.join(EXTENSION, 'Makefile')
+  file MAKEFILE => File.join(EXTENSION, 'extconf.rb') do
+    Dir.chdir(EXTENSION) { ruby 'extconf.rb' }
+  end
+
+  EXTENSION_FILES = EXTENSION_SOURCES.map { File.join(EXTENSION, it) }.freeze
+  desc 'Build the Optcarrot CRuby extension'
+  task 'build:extension' => [:upstream, *GENERATED.fetch(EXTENSION), BINDINGS, *EXTENSION_FILES, MAKEFILE] do
+    Dir.chdir(EXTENSION) { sh 'make' }
+  end
+
+  CC = [ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.'].freeze
+  STANDALONE_OBJECT = File.join(STANDALONE, 'optcarrot.o')
+  file STANDALONE_OBJECT => GENERATED.fetch(STANDALONE) do
+    Dir.chdir(STANDALONE) { sh(*CC, '-c', 'optcarrot.c') }
+  end
+
+  file RUNNER => [STANDALONE_OBJECT, File.join(STANDALONE, 'main.c')] do
+    Dir.chdir(STANDALONE) { sh(*CC, 'optcarrot.o', 'main.c', '-o', 'optcarrot') }
+  end
+
+  desc 'Build the standalone Optcarrot executable'
+  task 'build:standalone' => [:upstream, RUNNER]
+
+  desc 'Build both Optcarrot targets'
+  task build: %w[build:extension build:standalone]
+
+  { extension: %w[extension], standalone: %w[nes cpu ppu apu standalone] }.each do |target, suites|
+    Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
+      test.description = "Test the Optcarrot #{target} build"
+      test.test_files = suites.map { File.join(ROOT, "test/#{it}_test.rb") }
+      test.warning = false
+    end
+  end
+
+  desc 'Build and test both Optcarrot targets'
+  task test: %w[test:extension test:standalone]
+
+  task default: :test
 end
-
-desc 'Build and test both Optcarrot targets'
-task test: %w[test:extension test:standalone]
-
-desc 'Benchmark upstream Optcarrot and both Kikyo builds (RUNS=3)'
-task benchmark: :build do
-  ruby File.join(root, 'rakelib/benchmark.rb'), ENV.fetch('RUNS', '3')
-end
-
-task default: :test

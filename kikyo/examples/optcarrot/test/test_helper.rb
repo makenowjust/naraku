@@ -2,7 +2,7 @@
 
 require 'minitest/autorun'
 require 'tempfile'
-require_relative '../rakelib/paths'
+require_relative '../rakelib/config'
 require_relative 'support/native_nes'
 
 $LOAD_PATH.unshift(File.join(OptcarrotExample::UPSTREAM, 'lib'))

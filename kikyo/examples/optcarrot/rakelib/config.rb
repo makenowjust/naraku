@@ -8,4 +8,7 @@ module OptcarrotExample
   STANDALONE = File.join(BUILD, 'kikyo-optcarrot-standalone')
   RUNNER = File.join(STANDALONE, 'optcarrot')
   NATIVE = File.join(ROOT, 'bin/optcarrot-native')
+
+  CPU_OPTIONS = [].freeze
+  PPU_OPTIONS = %i[clock_specialization fastpath batch_render_pixels split_show_mode split_a12_checks].freeze
 end
