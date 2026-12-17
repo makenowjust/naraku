@@ -21,9 +21,9 @@ module Kikyo
           into(local.c_name, ir.value, declare: local.type)
         elsif (arith = compound(target, ir.value))
           right = value(arith.right)
-          if ir.value.is_a?(IR::Convert) && ir.value.check
+          if ir.value.is_a?(IR::Convert) && Kikyo::Checks.for(ir.value)
             assert_in(arith.range, arith_text(arith, value(arith.left), right), target.type)
-          elsif arith.overflow
+          elsif Kikyo::Checks.for(arith)
             overflow_asserts(arith, value(arith.left), right)
           end
           @out.statement("#{lvalue(target)} #{arith.op}= ", right, ';')
@@ -136,7 +136,7 @@ module Kikyo
         when IR::ElementTarget
           array = deref(value(target.array))
           index = value(target.index).flat
-          index = checked_index(array, index) if target.array.is_a?(IR::Variant) && target.array.record.is_a?(Types::ArrayTarget)
+          index = checked_index(array, index) if Kikyo::Checks.for(target).failure == :abort
           "#{array}items[#{index}]"
         when IR::MemberTarget then "#{operand(value(target.base), PRIMARY)}.#{target.field}"
         end

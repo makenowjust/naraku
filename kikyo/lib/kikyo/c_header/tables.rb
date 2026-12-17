@@ -328,7 +328,7 @@ module Kikyo
         out.line("static inline #{c_value(type.value)} #{array_fn(type, :get)}(#{c_value(type)} map, #{c_value(type.key)} key) {")
         out.line("  size_t index = #{array_fn(type, :index)}(map, key);")
         out.line('  if (index < map->len) return map->entries[index].value;')
-        out.line(type.value.is_a?(Types::Optional) ? "  return #{c_nil(type.value)};" : '  abort();')
+        out.line(Checks.required_value?(type.value) ? '  abort();' : "  return #{c_nil(type.value)};")
         out.line('}')
       end
 

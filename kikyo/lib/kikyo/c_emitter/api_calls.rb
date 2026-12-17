@@ -142,9 +142,10 @@ module Kikyo
 
       def c_bytes(arg)
         if arg.is_a?(IR::ByteView)
-          string = stable(value(arg.string), Types::STRING, 'bytes')
-          start = stable(value(arg.start), Types::USIZE, 'start')
-          length = stable(value(arg.length), Types::USIZE, 'length')
+          check = Kikyo::Checks.for(arg)
+          string = stable(value(check.array), Types::STRING, 'bytes')
+          start = stable(value(check.start), Types::USIZE, 'start')
+          length = stable(value(check.length), Types::USIZE, 'length')
           len = "#{deref(string)}len"
           assert_line("#{operand(start, RELATIONAL + 1)} <= #{len}")
           assert_line("#{operand(length, RELATIONAL + 1)} <= #{len} - #{operand(start, ADDITIVE + 1)}")

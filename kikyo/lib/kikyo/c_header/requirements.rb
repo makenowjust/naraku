@@ -103,7 +103,7 @@ module Kikyo
           ops << :room_for if IR.push_chain(ir)
         when IR::ArrayMutation then @operations[Types.storage(ir.array.type)] << ir.operation
         when IR::Element
-          @operations[Types.storage(ir.array.type)] << :get if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
+          @operations[Types.storage(ir.array.type)] << :get if Checks.optional_read?(ir)
         when IR::Append then @operations[Types.storage(ir.string.type)] << :append
         when IR::Contains
           type = Types.storage(ir.array.type)

@@ -15,7 +15,7 @@ module Kikyo
         inner = value(ir.value)
         return Braced.new(c_type(ir.type), [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
 
-        if ir.check
+        if Kikyo::Checks.for(ir)
           inner = reusable(ir.value, inner)
           assert_line("#{operand(inner, EQUALITY + 1)} != #{c_nil(ir.type)}")
         end

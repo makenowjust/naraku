@@ -305,7 +305,7 @@ module Kikyo
         params = [text(context_param), text(arena_param), text(remove ? param : "const #{param}"), text('size_t start'), text('size_t length')]
         out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, remove ? :remove_slice : :slice), params), ' {')
         out.indented do
-          out.line(remove ? 'if (start > array->len) abort();' : "#{runtime.assertion}(start <= array->len);")
+          out.line(Checks.slice_failure(remove) == :abort ? 'if (start > array->len) abort();' : "#{runtime.assertion}(start <= array->len);")
           call_line(out, "#{c_type(type)}* result = ", array_fn(type, :new), %W[#{ctx} arena])
           out.line('size_t len = array->len - start < length ? array->len - start : length;')
           out.line('if (len > 0) {')

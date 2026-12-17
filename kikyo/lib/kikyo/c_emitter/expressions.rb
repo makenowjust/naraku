@@ -21,7 +21,7 @@ module Kikyo
 
       def convert(ir)
         inner = value(ir.value)
-        if ir.check
+        if Kikyo::Checks.for(ir)
           inner = reusable(ir.value, inner)
           assert_in(range_of(ir.value), inner, ir.type)
         end
@@ -67,11 +67,11 @@ module Kikyo
           return text("(#{c_type(ir.type)})((uint64_t)#{operand(left, UNARY)} & (uint64_t)#{operand(right, UNARY)})", UNARY)
         end
 
-        if ir.check
+        if (check = Kikyo::Checks.for(ir))
           right = reusable(ir.right, right)
-          assert_line("#{operand(right, RELATIONAL + 1)} < #{ir.type.max.bit_length}")
-          left = reusable(ir.left, left) if ir.op == :<<
-          assert_line("#{operand(left, RELATIONAL + 1)} <= #{Types::BOUNDS.fetch(c_type(ir.type))[1]} >> #{operand(right, UNARY)}") if ir.op == :<<
+          assert_line("#{operand(right, RELATIONAL + 1)} < #{check.width}")
+          left = reusable(ir.left, left) if check.result
+          assert_line("#{operand(left, RELATIONAL + 1)} <= #{Types::BOUNDS.fetch(c_type(ir.type))[1]} >> #{operand(right, UNARY)}") if check.result
         end
         text("#{operand(left, UNARY)} #{ir.op} #{operand(right, UNARY)}", BITWISE.fetch(ir.op))
       end

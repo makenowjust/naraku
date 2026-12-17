@@ -4,6 +4,7 @@ require_relative 'c_code'
 require_relative 'c_copies'
 require_relative 'escapes'
 require_relative 'ir'
+require_relative 'checks'
 
 require_relative 'c_header/api_arrays'
 require_relative 'c_header/appended_arrays'

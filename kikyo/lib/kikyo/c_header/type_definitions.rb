@@ -186,7 +186,7 @@ module Kikyo
           out.line('  }')
           out.line('  if (a->fallback) return *a->fallback;')
         end
-        out.line(type.elem.is_a?(Types::Optional) ? "  return #{c_nil(type.elem)};" : '  abort();')
+        out.line(Checks.required_value?(type.elem) ? '  abort();' : "  return #{c_nil(type.elem)};")
         out.line('}')
       end
 

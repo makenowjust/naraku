@@ -16,7 +16,8 @@ module Kikyo
         when IR::Assign then assign(ir)
         when IR::SwapSlices
           array = save_value('array', ir.array.type, value(ir.array))
-          @out.line("if (#{array}->len < #{[ir.first, ir.second].max + ir.length}) abort();")
+          check = Kikyo::Checks.for(ir)
+          @out.line("if (#{array}->len < #{check.start + check.length}) abort();")
           i = fresh_index
           @out.line("for (size_t #{i} = 0; #{i} < #{ir.length}; #{i}++) {")
           @out.indented do
@@ -36,7 +37,7 @@ module Kikyo
           string = value(ir.string)
           call_statement(Call.new(array_fn(Types.storage(ir.string.type), :append), [text(ctx), arena_for(ir), string, value(ir.value)]))
         when IR::Rotate then call_statement(rotate_call(ir))
-        when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
+        when IR::Drop then @out.line("#{deref(nonempty(ir))}len--;")
         when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes_of.clear_contents(ir))
         when IR::IndexedWrite
           call_statement(Call.new(array_fn(ir.array.type, :set), [value(ir.array), value(ir.index), value(ir.value)]))

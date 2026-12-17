@@ -13,6 +13,7 @@ require_relative 'c_emitter/blocks'
 require_relative 'c_emitter/branches'
 require_relative 'c_emitter/builtin_calls'
 require_relative 'c_emitter/calls'
+require_relative 'c_emitter/checks'
 require_relative 'c_emitter/embedded'
 require_relative 'c_emitter/expressions'
 require_relative 'c_emitter/initializers'
@@ -40,6 +41,7 @@ module Kikyo
     include Branches
     include BuiltinCalls
     include Calls
+    include Checks
     include Embedded
     include Expressions
     include Initializers

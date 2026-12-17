@@ -44,7 +44,7 @@ module Kikyo
         when IR::GetByte then text("#{deref(value(ir.string))}items[#{value(ir.index).flat}]")
         when IR::Rotate then text(save_value('rotated', ir.type, rotate_call(ir)))
         when IR::PushValue then push_value(ir)
-        when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir.array)])
+        when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir)])
         when IR::Pop then pop(ir)
         else raise "unknown builtin #{ir.class}"
         end
@@ -97,9 +97,10 @@ module Kikyo
       def element(ir)
         return text("#{ir.array.const.c}(#{value(ir.index).flat})") if ir.array.is_a?(IR::ConstRef) && ir.array.type.is_a?(Types::FrozenArray)
 
-        return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
+        return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if Kikyo::Checks.optional_read?(ir)
 
-        if ir.which == :required
+        check = Kikyo::Checks.for(ir)
+        if check.is_a?(Kikyo::Checks::Index) && check.failure == :throw
           array = loop_array(ir.array)
           index = save_value('index', Types::USIZE, value(ir.index))
           @out.line("if (#{index} >= #{array}len) {")
@@ -110,9 +111,10 @@ module Kikyo
 
         array = deref(value(ir.array))
         index = element_index(ir, array).flat
-        index = checked_index(array, index) if ir.which == :checked
+        checked = check.is_a?(Kikyo::Checks::Index) && check.failure == :abort
+        index = checked_index(array, index) if checked
         item = text("#{array}items[#{index}]")
-        if ir.which == :checked && ir.type.is_a?(Types::Optional)
+        if checked && ir.type.is_a?(Types::Optional)
           name = save_value('item', ir.type, item)
           @out.line("if (#{name} == #{c_nil(ir.type)}) abort();")
           return text(name)
@@ -165,14 +167,15 @@ module Kikyo
         @out.line("#{deref(array)}len++;")
       end
 
-      def nonempty(array_ir)
+      def nonempty(ir)
+        array_ir = Kikyo::Checks.for(ir).array
         array = stable(value(array_ir), array_ir.type, 'array')
         assert_line("#{deref(array)}len > 0")
         array
       end
 
       def pop(ir)
-        array = deref(nonempty(ir.array))
+        array = deref(nonempty(ir))
         name = temp_name('last')
         @out.line("#{c_value(ir.type)} #{name} = #{array}items[#{array}len - 1];")
         @out.line("#{array}len--;")

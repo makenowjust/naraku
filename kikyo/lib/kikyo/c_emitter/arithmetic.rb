@@ -21,9 +21,10 @@ module Kikyo
         left = before_index_write(ir.left, ir.right)
         # C leaves arithmetic operands unordered. Finish calls on the left
         # before the right operand can advance the same receiver.
-        left = reusable(ir.left, left) if ir.overflow || calls_method?(ir.right)
+        check = Kikyo::Checks.for(ir)
+        left = reusable(ir.left, left) if check || calls_method?(ir.right)
         right = value(ir.right)
-        if ir.overflow
+        if check
           right = reusable(ir.right, right)
           overflow_asserts(ir, left, right)
         end
@@ -140,7 +141,7 @@ module Kikyo
 
       def negate_int(ir)
         inner = value(ir.operand)
-        if ir.overflow
+        if Kikyo::Checks.for(ir)
           inner = reusable(ir.operand, inner)
           assert_line("#{operand(inner, EQUALITY + 1)} != #{bound(ir.type, :min)}")
         end

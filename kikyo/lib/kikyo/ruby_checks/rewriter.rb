@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../checks'
+
 module Kikyo
   module RubyChecks
     class Rewriter
@@ -14,40 +16,35 @@ module Kikyo
       def add(function)
         @path = function.decl.file.path
         IR.walk(function.body) do |ir|
-          case ir
-          when IR::Arith, IR::Negate then int(ir.node, ir.type) if ir.overflow
-          when IR::Convert then int(ir.node, ir.type) if ir.check
-          when IR::Divisor then edit(ir.node, [:int, 1, ir.type.max, where(ir.node)])
-          when IR::Element, IR::ElementTarget then element(ir)
-          when IR::GetByte then edit(ir.node.arguments.arguments[0], [:index, ir.node.receiver, where(ir.node)])
-          when IR::ArrayMax, IR::Pop, IR::Drop then edit(ir.node.receiver, [:nonempty, where(ir.node)])
-          when IR::Some then int(ir.value.node, ir.type.inner, ir.type.inner.max - 1) if ir.check
-          when IR::BitsBit then edit(ir.index.node, [:int, 0, ir.type.width - 1, where(ir.node)])
-          when IR::BitsOp then edit(ir.right.node, [:int, 0, ir.left.type.width, where(ir.node)]) if ir.op == :>>
-          when IR::Bitwise
-            if ir.check
-              edit(ir.right.node, [:int, 0, ir.type.max.bit_length - 1, where(ir.node)])
-              int(ir.node, ir.type) if ir.op == :<<
+          check = Checks.for(ir)
+          next unless check
+
+          node = ir.node
+          case check
+          when Checks::RequiredValue then edit(node, [:required, where(node)])
+          when Checks::IntegerRange then edit(check.value.node, [:int, check.min, check.max, where(check.value.node)])
+          when Checks::Shift
+            edit(check.count.node, [:int, 0, check.width - 1, where(node)])
+            edit(node, [:int, check.result.min, check.result.max, where(node)]) if check.result
+          when Checks::NonEmpty then edit(node.receiver, [:nonempty, where(node)])
+          when Checks::Index, Checks::SliceStart
+            next if node.is_a?(Prism::CallNode) && node.name == :fill
+
+            edit(node.receiver, [:access, where(node)])
+          when Checks::SliceBounds
+            if ir.is_a?(IR::SwapSlices)
+              edit(node.lefts.first.receiver, [:capacity, check.start + check.length, where(node)])
+            else
+              edit(node.receiver, [:access, where(node)])
             end
-          when IR::Slice then edit(ir.start.node, [:start, ir.node.receiver, where(ir.node)])
-          when IR::ByteView then edit(ir.node, [:byteslice, ir.node, where(ir.node)])
+          else raise "unsupported Ruby check #{check.class}"
           end
         end
       end
 
-      def int(node, type, max = type.max) = edit(node, [:int, type.min, max, where(node)])
-
-      def edit(node, edit) = (@edits[node] ||= []) << edit
-
-      def element(ir)
-        node = ir.node
-        receiver = node.receiver
-        if ir.is_a?(IR::Element) && ir.which != :index
-          edit(receiver, [:nonempty, where(node)])
-        else
-          index = node.arguments.arguments[0]
-          edit(index, [:index, receiver, where(node)])
-        end
+      def edit(node, edit)
+        edits = (@edits[node] ||= [])
+        edits << edit unless edits.include?(edit)
       end
 
       def where(node) = "#{@path}:#{node.location.start_line}"
@@ -70,12 +67,10 @@ module Kikyo
       def check(text, edit)
         case edit
         in [:int, min, max, where] then "#{CHECKS}.int((#{text}), #{min}, #{max}, #{where.dump})"
-        in [:index, receiver, where] then "#{CHECKS}.index((#{rewrite(receiver)}), (#{text}), #{where.dump})"
-        in [:start, receiver, where] then "#{CHECKS}.start((#{rewrite(receiver)}), (#{text}), #{where.dump})"
+        in [:required, where] then "#{CHECKS}.required((#{text}), #{where.dump})"
+        in [:access, where] then "#{CHECKS}::Access.new((#{text}), #{where.dump})"
+        in [:capacity, size, where] then "#{CHECKS}.capacity((#{text}), #{size}, #{where.dump})"
         in [:nonempty, where] then "#{CHECKS}.nonempty((#{text}), #{where.dump})"
-        in [:byteslice, node, where]
-          start, length = node.arguments.arguments.map { rewrite(it) }
-          "#{CHECKS}.byteslice((#{rewrite(node.receiver)}), (#{start}), (#{length}), #{where.dump})"
         end
       end
     end

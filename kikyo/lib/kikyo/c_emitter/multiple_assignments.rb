@@ -16,7 +16,7 @@ module Kikyo
         start = save_value('start', Types::USIZE, value(ir.index))
         length = save_value('length', Types::USIZE, value(ir.length))
         source = save_value('source', ir.source.type, value(ir.source))
-        @out.line("if (#{start} > #{array}->len || #{length} > #{array}->len - #{start} || #{source}->len != #{length}) abort();")
+        check_slice(Kikyo::Checks.for(ir), array, start, length, source)
         if ir.array.type.elem == ir.source.type.elem
           @out.line("if (#{length}) memmove(#{array}->items + #{start}, #{source}->items, #{length} * sizeof(*#{source}->items));")
         else
@@ -30,7 +30,8 @@ module Kikyo
         start = save_value('start', Types::USIZE, value(ir.index))
         tuple = save_value('tuple', ir.tuple.type, value(ir.tuple))
         fields = ir.tuple.type.fields
-        assert_line("#{start} <= #{array}->len && #{fields.size} <= #{array}->len - #{start}")
+        check = Kikyo::Checks.for(ir)
+        check_slice(check, array, start, check.length)
         fields.each_with_index { |field, i| @out.line("#{array}->items[#{start} + #{i}] = #{tuple}.#{field};") }
       end
 
