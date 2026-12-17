@@ -26,9 +26,37 @@ class StandaloneTest < OptcarrotTest
   end
 
   def test_frames
-    nes = UPSTREAM.new(['--headless', ROM])
+    compare_frames(ROM)
+  end
+
+  def test_audio_formats
+    compare_frames(ROM, '--audio-sample-rate=11050', '--audio-bit-depth=8')
+    compare_frames(ROM, '--audio-sample-rate', '48000', '--audio-bit-depth', '16')
+  end
+
+  def test_sprite_limit
+    with_sprite_rom do |path|
+      compare_frames(path, '--sprite-limit')
+      compare_frames(path, '--no-sprite-limit')
+    end
+  end
+
+  def test_invalid_options
+    [
+      %w[--audio-sample-rate 11049], %w[--audio-sample-rate 4294967296],
+      %w[--audio-sample-rate -1], %w[--audio-sample-rate 48000Hz],
+      %w[--audio-bit-depth 24], %w[--audio-bit-depth], %w[--trace]
+    ].each do |options|
+      output, status = Open3.capture2e(RUNNER, '--benchmark', *options, ROM)
+      assert_equal 1, status.exitstatus
+      assert_includes output, 'usage:'
+    end
+  end
+
+  def compare_frames(path, *options)
+    nes = UPSTREAM.new(['--headless', *options, path])
     nes.reset
-    IO.popen([RUNNER, '--trace', ROM], 'rb') do |io|
+    IO.popen([RUNNER, '--trace', *options, path], 'rb') do |io|
       180.times do |i|
         nes.step
         cpu = nes.cpu

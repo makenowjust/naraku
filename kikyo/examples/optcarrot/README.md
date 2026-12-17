@@ -45,6 +45,19 @@ bundle exec rake build:standalone
 bundle exec rake test:standalone
 ```
 
+Both `--benchmark` and `--trace` accept `--sprite-limit` or `--no-sprite-limit`,
+`--audio-sample-rate HZ` and `--audio-bit-depth 8|16`. For example,
+
+```sh
+../../../build/kikyo-optcarrot-standalone/optcarrot --benchmark --sprite-limit --audio-sample-rate 48000 --audio-bit-depth 8 ../../../build/optcarrot-upstream/examples/Lan_Master.nes
+```
+
+The defaults are 32 sprites per scanline, 44,100 Hz and 16 bits.
+Enabling the limit selects eight sprites. The sample rate must fit in a
+`u32` and be at least 11,050 Hz. The headless runner generates samples
+without playing them. The binary trace contains `rate / 60` signed 32-bit
+samples per frame (integer division), independent of the driver bit depth.
+
 Ruby runs Kikyo at generation time. To rebuild the executable independently,
 copy just `optcarrot.c`, `optcarrot.h` and `main.c` from `build/kikyo-optcarrot-standalone`
 and run the following command in the destination directory.
@@ -166,7 +179,7 @@ bundle exec rake test:standalone TESTOPTS='--name=/bank_switching/'
   and checks both sprite limits using a ROM with nine sprites on one scanline.
   A TracePoint checks for Ruby method calls during headless frames.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
-  180-frame trace, the benchmark and rejection of invalid ROMs.
+  180-frame traces across sprite limits and audio formats, the benchmark and rejection of invalid ROMs and options.
 
 Set `FRAMES=10` for a shorter NES and extension comparison.
 The [test helper](test/test_helper.rb) uses the upstream NES directly. [NativeNES](test/support/native_nes.rb) renders
@@ -236,7 +249,7 @@ written through a local is visible through the sprite map. Background
 updates and lookups share the same attribute rows.
 
 The RBS signatures mark the driver classes, `ROM.load` and `ROM#load_battery` with
-`%a{kikyo:extern}`. Kikyo emits the C prototypes. The [standalone implementation](standalone/drivers.c) supplies a fixed audio
+`%a{kikyo:extern}`. Kikyo emits the C prototypes. The [standalone implementation](standalone/drivers.c) supplies the requested audio
 format and an index palette. The extension uses [Ruby configuration](ext/config.c)
 and [Ruby drivers](ext/drivers.c).
 Each method receives all its arguments. The fixed configuration getters
@@ -346,8 +359,9 @@ CPU, APU, PPU and Pads in the NES arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
-The standalone runner uses 44,100 Hz, 16-bit audio and 32 sprites per scanline. The standalone caller controls
-the frame count. The extension keeps the Ruby-facing drivers and FPS history.
+The standalone C API accepts an `oc_options_t` through `oc_load_with_options`.
+Start with `OC_DEFAULT_OPTIONS` or use `oc_load` for the defaults.
+The standalone caller controls the frame count. The extension keeps the Ruby-facing drivers and FPS history.
 
 [The iNES loader](src/rom.c) checks format, size and mapper support before
 initialization. The host-specific `ROM.load` calls `oc_rom_from_image`, which passes a mutable copy of the image to the

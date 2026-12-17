@@ -137,25 +137,10 @@ class ExtensionTest < OptcarrotTest
   end
 
   def test_sprite_limit
-    # Wait for two vertical blanks, set sprite color 1 and put nine opaque
-    # sprites on the same scanline. The ninth disappears with the limit on.
-    program = [0x2c, 2, 0x20, 0x10, 0xfb] * 2
-    write = ->(reg, value) { program.push(0xa9, value, 0x8d, reg, 0x20) }
-    write.call(6, 0x3f)
-    write.call(6, 0x11)
-    write.call(7, 0x16)
-    write.call(3, 0)
-    9.times { |i| [40, 0, 0, 16 + (i * 8)].each { write.call(4, it) } }
-    write.call(1, 0x14)
-    program.push(0x4c, program.size, 0x80)
-    prg = program.pack('C*').ljust(16_384, "\0")
-    prg[0x3ffc, 2] = [0x8000].pack('v')
-    chr = ("\xff".b * 8).ljust(8192, "\0")
-    Tempfile.create(['sprites', '.nes']) do |file|
-      File.binwrite(file.path, "NES\x1a\x01\x01".b.ljust(16, "\0") + prg + chr)
+    with_sprite_rom do |path|
       frames = [[], ['--sprite-limit']].map do |options|
-        expected = capture_frames(UPSTREAM, file.path, 5, *options).first
-        actual = capture_frames(Optcarrot::Native, file.path, 5, *options).first
+        expected = capture_frames(UPSTREAM, path, 5, *options).first
+        actual = capture_frames(Optcarrot::Native, path, 5, *options).first
         assert expected == actual, "sprite mismatch for #{options.inspect}"
         actual.last
       end
