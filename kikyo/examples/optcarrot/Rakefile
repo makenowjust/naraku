@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rake/testtask'
-require_relative 'tools/paths'
+require_relative 'rakelib/paths'
 
 example = OptcarrotExample
 root = example::ROOT
@@ -10,7 +10,7 @@ standalone = example::STANDALONE
 upstream = File.join(example::UPSTREAM, 'lib/optcarrot.rb')
 sources = [
   "#{root}/../../lib/**/*.rb", "#{root}/../../runtime/**/*.*", "#{root}/../../runtime_sig/**/*.rbs",
-  "#{root}/tools/translate.rb", "#{root}/tools/paths.rb", "#{root}/sig/**/*.rbs", "#{root}/src/*",
+  "#{root}/rakelib/translate.rb", "#{root}/rakelib/paths.rb", "#{root}/sig/**/*.rbs", "#{root}/src/*",
   "#{example::UPSTREAM}/lib/optcarrot/**/*.rb"
 ]
 inputs = [__FILE__, upstream, *Dir.glob(sources)]
@@ -22,7 +22,7 @@ end
 # Share one translation across both targets without loading upstream when listing tasks.
 translation = nil
 compile = lambda do
-  require_relative 'tools/translate'
+  require_relative 'rakelib/translate'
   translation ||= example.compile
 end
 
@@ -88,7 +88,7 @@ task test: %w[test:extension test:standalone]
 
 desc 'Benchmark upstream Optcarrot and both Kikyo builds (RUNS=3)'
 task benchmark: :build do
-  ruby File.join(root, 'tools/benchmark.rb'), ENV.fetch('RUNS', '3')
+  ruby File.join(root, 'rakelib/benchmark.rb'), ENV.fetch('RUNS', '3')
 end
 
 task default: :test

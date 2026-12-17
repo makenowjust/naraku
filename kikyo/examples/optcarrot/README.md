@@ -12,25 +12,23 @@ git -C build/optcarrot-upstream checkout --detach c215378a27b2dce8d8e5d98a3ed75e
 
 ## Rake tasks
 
-Run these commands from the repository root. The test and benchmark
+Run the following commands from `kikyo/examples/optcarrot`. The test and benchmark
 tasks build their prerequisites automatically. Rake tracks the upstream
 sources, Kikyo compiler and runtime, RBS and C files. A build of both
-targets shares one translation. Build outputs stay under `build/`.
+targets shares one translation. Build outputs stay under `build/` at the repository root.
 
 ```sh
-bundle exec rake -T kikyo:optcarrot
-bundle exec rake kikyo:optcarrot:build
-bundle exec rake kikyo:optcarrot:test
-bundle exec rake kikyo:optcarrot:benchmark RUNS=5
+bundle exec rake -T
+bundle exec rake build
+bundle exec rake test
+bundle exec rake benchmark RUNS=5
 ```
 
-Inside `kikyo/examples/optcarrot`, omit the `kikyo:optcarrot:` prefix.
-For example, `bundle exec rake test` builds and tests both targets.
-Running `bundle exec rake` here also runs the tests.
+Running `bundle exec rake` builds and tests both targets.
 
 | Directory | Contents |
 | --- | --- |
-| [tools](tools) | Shared build paths and translation of upstream Ruby to C |
+| [rakelib](rakelib) | Build paths, Ruby-to-C translation and benchmark scripts |
 | [sig](sig) | External RBS for the emulator and host bindings |
 | [lib](lib) | Ruby entry point |
 | [src](src) | Shared C implementation of the ROM loader, driver interface and allocator |
@@ -41,9 +39,9 @@ Running `bundle exec rake` here also runs the tests.
 ## Standalone C benchmark
 
 ```sh
-bundle exec rake kikyo:optcarrot:build:standalone
-build/kikyo-optcarrot-standalone/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
-bundle exec rake kikyo:optcarrot:test:standalone
+bundle exec rake build:standalone
+../../../build/kikyo-optcarrot-standalone/optcarrot --benchmark ../../../build/optcarrot-upstream/examples/Lan_Master.nes
+bundle exec rake test:standalone
 ```
 
 Ruby runs Kikyo at generation time. To rebuild the executable independently,
@@ -89,7 +87,7 @@ upstream.
 ## Optional CRuby extension
 
 This target needs CRuby development headers and make. Both builds run
-[the same generator](tools/translate.rb) against [one RBS file](sig/optcarrot.rbs).
+[the same generator](rakelib/translate.rb) against [one RBS file](sig/optcarrot.rbs).
 They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 [nes.h](src/nes.h) and [rom.h](src/rom.h). [Rakefile](Rakefile) generates
 `bindings.h` from the two `%a{kikyo:cext}` annotations on `NES#initialize`
@@ -105,15 +103,15 @@ defines `Optcarrot::NES` and preserves the original `FPS` constant.
   CPU, PPU, APU, ROM and Pads stay in C.
 
 ```sh
-bundle exec rake kikyo:optcarrot:build:extension
-bundle exec rake kikyo:optcarrot:test:extension
+bundle exec rake build:extension
+bundle exec rake test:extension
 ```
 
 Run the original benchmark entry point with the native methods loaded.
 
 ```sh
-bundle exec ruby -Ibuild/optcarrot-upstream/lib -r./kikyo/examples/optcarrot/lib/optcarrot_kikyo \
-  build/optcarrot-upstream/bin/optcarrot --benchmark build/optcarrot-upstream/examples/Lan_Master.nes
+bundle exec ruby -I../../../build/optcarrot-upstream/lib -r./lib/optcarrot_kikyo \
+  ../../../build/optcarrot-upstream/bin/optcarrot --benchmark ../../../build/optcarrot-upstream/examples/Lan_Master.nes
 ```
 
 The original CLI calls `Optcarrot::NES.new.run`. Each instance supports
@@ -139,10 +137,10 @@ ZIP archives use the upstream extractor before native initialization.
 
 `test:extension` runs the NES, CPU, PPU, APU and extension suites.
 `test:standalone` runs the standalone suite. Use `TESTOPTS` for Minitest
-arguments, for example from the repository root:
+arguments. To run a single test, use
 
 ```sh
-bundle exec rake kikyo:optcarrot:test:extension TESTOPTS='--name=/bank_switching/'
+bundle exec rake test:extension TESTOPTS='--name=/bank_switching/'
 ```
 
 - [NES](test/nes_test.rb) compares CPU, APU and PPU registers and rendering
@@ -176,7 +174,7 @@ a fresh process. The script rotates the order of the modes and checks
 each final checksum against `59662`. It skips unavailable JITs.
 
 ```sh
-bundle exec rake kikyo:optcarrot:benchmark RUNS=5
+bundle exec rake benchmark RUNS=5
 ```
 
 The script runs upstream Optcarrot with the interpreter, YJIT and ZJIT.
@@ -185,7 +183,7 @@ For each engine it measures three code generation settings.
 - **Default** uses the original Ruby methods.
 - **`--opt`** enables every upstream CPU and PPU optimization.
 - **Matched** uses the same CPU and PPU generator options as
-  [Kikyo's build](tools/translate.rb). The empty `--opt-cpu=` selects
+  [Kikyo's build](rakelib/translate.rb). The empty `--opt-cpu=` selects
   generated CPU code with no optional transformations. The PPU uses
   the five options listed below.
 
@@ -248,7 +246,7 @@ and custom driver results. Verbose
 logging stays in the extension at the end of the audio callback.
 The constant log level disables the Ruby string formatting branch.
 
-[The translation script](tools/translate.rb) uses `Project#infer_methods` to find possible bus
+[The translation script](rakelib/translate.rb) uses `Project#infer_methods` to find possible bus
 handlers in the typed reset methods. The build examines the source of
 the calls to `CPU#add_mappings`. It emits neither a reset snapshot nor a
 list of registrations to replay. At load time the compiled CPU, APU,
@@ -317,7 +315,7 @@ dispatch includes handlers that can re-enter the APU, so this project
 opts into `allow_recursion`. The DMC starts at or above `0xc000` and
 wraps to `0x8000`, so only PRG handlers are reachable on these mappers.
 
-[The translation script](tools/translate.rb) registers the upstream CPU and PPU builders
+[The translation script](rakelib/translate.rb) registers the upstream CPU and PPU builders
 as trusted build-time methods. Kikyo follows the selected `eval` branch
 of each initializer with a fixed configuration. The CPU builder disables
 debug logging. The PPU builder uses `clock_specialization`, `fastpath` and
