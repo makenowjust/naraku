@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'open3'
 require 'rake/testtask'
 require_relative 'rakelib/paths'
 
@@ -7,6 +8,7 @@ example = OptcarrotExample
 root = example::ROOT
 extension = example::EXTENSION
 standalone = example::STANDALONE
+upstream_commit = 'c215378a27b2dce8d8e5d98a3ed75e0354c5a840'
 upstream = File.join(example::UPSTREAM, 'lib/optcarrot.rb')
 sources = [
   "#{root}/../../lib/**/*.rb", "#{root}/../../runtime/**/*.*", "#{root}/../../runtime_sig/**/*.rbs",
@@ -15,8 +17,26 @@ sources = [
 ]
 inputs = [__FILE__, upstream, *Dir.glob(sources)]
 
+desc "Clone or verify Optcarrot at #{upstream_commit[0, 7]}"
+task :upstream do
+  dir = example::UPSTREAM
+  unless File.exist?(dir)
+    mkdir_p example::BUILD
+    sh 'git', 'clone', '--no-checkout', 'https://github.com/mame/optcarrot.git', dir
+    sh 'git', '-C', dir, 'checkout', '--detach', upstream_commit
+  end
+
+  abort "Incomplete Optcarrot checkout at #{dir}" unless File.exist?(File.join(dir, '.git')) && File.file?(upstream)
+
+  head, status = Open3.capture2('git', '-C', dir, 'rev-parse', 'HEAD')
+  unless status.success? && head.chomp == upstream_commit
+    abort "Expected Optcarrot #{upstream_commit} at #{dir}, found #{head.chomp}. The existing checkout was left unchanged."
+  end
+end
+
+# Keep the revision check off file prerequisites so it does not invalidate generated C.
 file upstream do
-  abort "Missing Optcarrot checkout at #{example::UPSTREAM}. See #{root}/README.md for setup."
+  Rake::Task[:upstream].invoke
 end
 
 # Share one translation across both targets without loading upstream when listing tasks.
@@ -62,7 +82,7 @@ end
 
 extension_files = extension_sources.map { File.join(extension, it) }
 desc 'Build the Optcarrot CRuby extension'
-task 'build:extension' => [*generated[extension], bindings, *extension_files, makefile] do
+task 'build:extension' => [:upstream, *generated[extension], bindings, *extension_files, makefile] do
   Dir.chdir(extension) { sh 'make' }
 end
 
@@ -78,7 +98,7 @@ file example::RUNNER => [standalone_object, File.join(standalone, 'main.c')] do
 end
 
 desc 'Build the standalone Optcarrot executable'
-task 'build:standalone' => example::RUNNER
+task 'build:standalone' => [:upstream, example::RUNNER]
 
 desc 'Build both Optcarrot targets'
 task build: %w[build:extension build:standalone]

@@ -3,22 +3,24 @@
 The example targets [Optcarrot at c215378](https://github.com/mame/optcarrot/tree/c215378a27b2dce8d8e5d98a3ed75e0354c5a840).
 The adapted code uses [Optcarrot's MIT license](LICENSE.md).
 Use the Naraku bundle and a C11 compiler on a POSIX system.
-Run these commands from the Naraku root, starting with a separate checkout for the emulator and ROM.
-
-```sh
-git clone https://github.com/mame/optcarrot.git build/optcarrot-upstream
-git -C build/optcarrot-upstream checkout --detach c215378a27b2dce8d8e5d98a3ed75e0354c5a840
-```
 
 ## Rake tasks
 
-Run the following commands from `kikyo/examples/optcarrot`. The test and benchmark
+Run the following commands from `kikyo/examples/optcarrot`.
+The `upstream` task clones Optcarrot into `build/optcarrot-upstream` at the
+repository root and checks out the commit pinned in the [Rakefile](Rakefile).
+Builds run this task automatically. An existing checkout is reused offline
+if its HEAD matches. A different revision stops the build without changing
+the checkout.
+
+The test and benchmark
 tasks build their prerequisites automatically. Rake tracks the upstream
 sources, Kikyo compiler and runtime, RBS and C files. A build of both
 targets shares one translation. Build outputs stay under `build/` at the repository root.
 
 ```sh
 bundle exec rake -T
+bundle exec rake upstream
 bundle exec rake build
 bundle exec rake test
 bundle exec rake benchmark RUNS=5
