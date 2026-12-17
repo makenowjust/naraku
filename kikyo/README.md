@@ -37,7 +37,7 @@ Use a separate RBS file to compile Ruby files without editing them.
 
 ```ruby
 project = Kikyo::Project.new(prefix: 'demo', signatures: Dir['sig/**/*.rbs'],
-                             overlays: Dir['lib/overlay/**/*.rb'], only_signatures: true)
+                             overlays: Dir['lib/overlay/**/*.rb'], skip_undeclared: true)
 translation = project.compile(['lib/counter.rb'])
 ```
 
@@ -131,8 +131,8 @@ names a host selector that supplies and manages the arena instead.
 The Optcarrot PPU replaces all three lookup tables
 together and keeps no other references to their rows.
 
-With `only_signatures: true`, Kikyo visits the namespaces
-selected by RBS and translates only listed methods and constants. Unlisted
+With `skip_undeclared: true`, Kikyo translates only methods and constants
+declared in the external RBS files listed in `signatures:`. Unlisted
 Ruby code stays on the host. A call from translated code still needs a typed
 implementation or binding.
 
@@ -142,7 +142,7 @@ that receiver's fields and local types. Constants and `super` still use
 the class that defines the Ruby method. Include both classes in the RBS.
 
 To apply this selection only to upstream files, pass their paths as
-`only_signatures: upstream_paths` and compile `upstream_paths + helper_paths`.
+`skip_undeclared: upstream_paths` and compile `upstream_paths + helper_paths`.
 Use the same paths as in the argument to `compile`. Helper files follow the
 default rules, so an untyped helper method raises an error.
 
@@ -189,7 +189,7 @@ through a constant pointer. For example, `TABLE: Bridge::value_t` uses
 The host can initialize the pointed-to storage before the first call.
 Kikyo does not evaluate the Ruby initializer.
 This also works with constants created by multiple assignment in files
-selected with `only_signatures`.
+selected with `skip_undeclared`.
 
 A constant with a named tuple type can hold a fixed list of integer
 expressions. Tuple destructuring can target an explicit setter method on

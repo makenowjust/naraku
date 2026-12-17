@@ -5,9 +5,9 @@ require 'tmpdir'
 require_relative '../lib/kikyo'
 
 class ExternalSignaturesTest < Minitest::Test
-  def compile(rb, sig, replacement: nil, only: false)
+  def compile(rb, sig, replacement: nil, skip_undeclared: false)
     sources = { 'input.rb' => rb, 'input.rbs' => sig, 'overlay.rb' => replacement }
-    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: only,
+    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], skip_undeclared:,
                                  overlays: replacement ? ['overlay.rb'] : [])
     project.compile(['input.rb'], sources:)
   end
@@ -184,8 +184,8 @@ class ExternalSignaturesTest < Minitest::Test
     assert_includes translation.source('input.rb', header: 't.h'), 'uint32_t x = 0;'
   end
 
-  def test_only_signatures_for_selected_paths
-    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: ['upstream.rb'])
+  def test_skip_undeclared_for_selected_paths
+    project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], skip_undeclared: ['upstream.rb'])
     sources = {
       'input.rbs' => "class X\ndef read: () -> u32\nend",
       'upstream.rb' => 'class X; def read = helper; def ignored = send(:dynamic); end',
@@ -216,12 +216,12 @@ class ExternalSignaturesTest < Minitest::Test
     rb = 'module M; class X; def self.read(*args) = send(*args); def other; end; end; end'
     sig = "class M::X\n%a{kikyo:replace}\ndef self.read: () -> u8\nend"
     replacement = 'class M::X; def self.read = 7; end'
-    translation = compile(rb, sig, replacement:, only: true)
+    translation = compile(rb, sig, replacement:, skip_undeclared: true)
     source = translation.source('input.rb', header: 't.h', line_directives: true)
     assert_includes source, 'return 7;'
     assert_includes source, 'overlay.rb'
-    assert_match(/missing replacement/, assert_raises(Kikyo::Error) { compile(rb, sig, only: true) }.message)
-    assert_match(/unused replacement/, assert_raises(Kikyo::Error) { compile(rb, '', replacement:, only: true) }.message)
+    assert_match(/missing replacement/, assert_raises(Kikyo::Error) { compile(rb, sig, skip_undeclared: true) }.message)
+    assert_match(/unused replacement/, assert_raises(Kikyo::Error) { compile(rb, '', replacement:, skip_undeclared: true) }.message)
   end
 
   def test_invalid_local
@@ -264,18 +264,18 @@ class ExternalSignaturesTest < Minitest::Test
         def rows: () -> Array[Table]
       end
     RBS
-    translation = compile(rb, sig, only: true).verify!
+    translation = compile(rb, sig, skip_undeclared: true).verify!
     header = translation.header('t.h')
     assert_includes header, 'extern t_table_array_t* const T_TABLE_ROWS;'
     assert_includes translation.source('input.rb', header: 't.h'), 'return T_TABLE_ROWS;'
     assert_includes header, 'extern t_table_t* const T_TABLE_LEFT;'
     assert_includes translation.source('input.rb', header: 't.h'), 'T_TABLE_ROWS->items'
-    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub('LEFT: Table', 'LEFT: u32'), only: true) }
+    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub('LEFT: Table', 'LEFT: u32'), skip_undeclared: true) }
     assert_includes error.message, 'an external constant needs an instance or array type'
-    assert_raises(Kikyo::Error) { compile(rb.sub('ROWS[i]', 'ROWS.clear'), sig, only: true) }
+    assert_raises(Kikyo::Error) { compile(rb.sub('ROWS[i]', 'ROWS.clear'), sig, skip_undeclared: true) }
   end
 
-  def test_subclass_only_signatures
+  def test_subclass_skip_undeclared
     rb = <<~RUBY
       class Base
         N = 1
@@ -310,7 +310,7 @@ class ExternalSignaturesTest < Minitest::Test
       class Other < Base
       end
     RBS
-    c = compile(rb, sig, only: true).verify!.source('input.rb', header: 't.h')
+    c = compile(rb, sig, skip_undeclared: true).verify!.source('input.rb', header: 't.h')
     assert_includes c, 't_small_read'
     assert_includes c, 't_large_read'
     assert_includes c, 'T_BASE_N'
@@ -504,13 +504,13 @@ class ExternalSignaturesTest < Minitest::Test
         def active?: (usize i) -> bool
       end
     RBS
-    c = compile(rb, sig, only: true).verify!.source('input.rb', header: 't.h')
+    c = compile(rb, sig, skip_undeclared: true).verify!.source('input.rb', header: 't.h')
     assert_includes c, 'case T_RACK_VOICE_A:'
     assert_includes c, 'case T_RACK_VOICE_B:'
     refute_includes c, 'case T_RACK_VOICE_VOICE:'
     assert_includes c, 'self->counter != NULL && self->counter->count == 0'
     assert_includes c, 'true && self->counter->count == 0'
-    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub("@counter: Counter\n", "@counter: u32\n"), only: true).verify! }
+    error = assert_raises(Kikyo::Error) { compile(rb, sig.sub("@counter: Counter\n", "@counter: u32\n"), skip_undeclared: true).verify! }
     assert_includes error.message, 'incompatible inherited field'
   end
 
@@ -818,7 +818,7 @@ class ExternalSignaturesTest < Minitest::Test
         def self.update: (Array[pair] rows) -> u32
       end
     RBS
-    translation = compile(rb, sig, only: true).verify!
+    translation = compile(rb, sig, skip_undeclared: true).verify!
     c = translation.source('input.rb', header: 't.h')
     assert_includes c, 'row->last = 42'
     assert_includes c, '->first'
@@ -848,7 +848,7 @@ class ExternalSignaturesTest < Minitest::Test
   def test_record_fields
     rb = 'module M; Pair = Data.define(:first, :last); end'
     sig = "module M\nclass Pair\nattr_reader last: u32\nattr_reader first: u8\nend\nend"
-    pair = compile(rb, sig, only: true).program.namespaces.fetch('M').records.fetch('Pair')
+    pair = compile(rb, sig, skip_undeclared: true).program.namespaces.fetch('M').records.fetch('Pair')
     assert_equal %i[first last], pair.fields
     assert_equal %w[u8 u32], pair.types.map(&:to_s)
   end

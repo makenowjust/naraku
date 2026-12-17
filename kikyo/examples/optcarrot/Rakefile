@@ -21,9 +21,9 @@ end
 
 # Share one translation across both targets without loading upstream when listing tasks.
 translation = nil
-compile = lambda do
+translate = lambda do
   require_relative 'rakelib/translate'
-  translation ||= example.compile
+  translation ||= example.translate
 end
 
 generated = {}
@@ -33,14 +33,14 @@ generated = {}
   extra = dir == standalone ? %w[drivers.c nes.c nes.h].map { File.join(root, 'standalone', it) } : []
   generated[dir].each do |path|
     file path => inputs + extra + [dir] do
-      example.write_translation(compile.call, dir)
+      example.write_translation(translate.call, dir)
     end
   end
 end
 
 bindings = File.join(extension, 'bindings.h')
 file bindings => inputs + [extension] do
-  result = compile.call
+  result = translate.call
   File.open(bindings, 'w') do |out|
     result.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
   end

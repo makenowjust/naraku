@@ -5,7 +5,7 @@ require_relative '../lib/kikyo'
 
 class GeneratedMethodsTest < Minitest::Test
   def setup
-    @project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], only_signatures: true)
+    @project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], skip_undeclared: true)
   end
 
   def compile(source = 'class X; end', methods = 'def answer: () -> u32')

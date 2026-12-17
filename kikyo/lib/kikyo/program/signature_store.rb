@@ -78,7 +78,7 @@ module Kikyo
         end
 
         entry = @entries[[*ns.names, node.name].join('::')] if !entry && node.is_a?(Prism::ConstantWriteNode)
-        return if @project.only_signatures?(file.path) && !entry && !@namespaces[key] && !visibility?(node)
+        return if @project.skip_undeclared?(file.path) && !entry && !@namespaces[key] && !visibility?(node)
 
         source_path = file.path
         annotations, doc, flags = file.leading_annotations(node)

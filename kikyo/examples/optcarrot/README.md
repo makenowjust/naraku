@@ -216,7 +216,7 @@ the frame rate and the standalone executable at 16.2 times.
 ## Translation boundary
 
 The generator passes the unmodified upstream NES, CPU, PPU, APU, ROM and pad
-sources to Kikyo with `only_signatures`. The translated code uses `Array[i32]` for
+sources to Kikyo with `skip_undeclared: true`. The translated code uses `Array[i32]` for
 pixels and audio samples and `Array[sprite?]` for the sparse sprite map.
 The standard runtime keeps capacity across `clear` and fills gaps in
 the sprite map with `nil`. The host checks the length of both outputs

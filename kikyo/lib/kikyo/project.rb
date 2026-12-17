@@ -10,16 +10,16 @@ module Kikyo
   # All translation settings belong to a project. Two projects can use the same Ruby sources.
   class Project
     attr_reader :hosts, :root, :prefix, :import_headers, :include_dirs, :runtime, :bindings, :description, :guard, :clang, :signatures, :overlays,
-                :only_signatures, :allow_recursion, :generated_methods, :method_sets, :arenas
+                :skip_undeclared, :allow_recursion, :generated_methods, :method_sets, :arenas
 
     def initialize(prefix:, root: nil, include_dirs: [], runtime: Runtime.standard(prefix:), bindings: CApi::Bindings.new, # rubocop:disable Metrics/ParameterLists
-                   hosts: [], signatures: [], overlays: [], only_signatures: false, allow_recursion: false,
+                   hosts: [], signatures: [], overlays: [], skip_undeclared: false, allow_recursion: false,
                    description: nil, guard: nil, import_headers: true, clang: ENV.fetch('CLANG', 'clang'))
       @arenas = {}
       @hosts = hosts
       @signatures = signatures
       @overlays = overlays
-      @only_signatures = only_signatures
+      @skip_undeclared = skip_undeclared
       @allow_recursion = allow_recursion
       @prefix = Names.identifier(prefix)
       @root = root.to_s.split('::').freeze
@@ -115,8 +115,8 @@ module Kikyo
       generated_methods[owner] = methods
     end
 
-    def only_signatures?(path)
-      only_signatures.is_a?(Array) ? only_signatures.include?(path) : only_signatures
+    def skip_undeclared?(path)
+      skip_undeclared.is_a?(Array) ? skip_undeclared.include?(path) : skip_undeclared
     end
 
     def local_name(name) = name.to_s == runtime.parameter ? "#{name}_" : Names.local_name(name)
