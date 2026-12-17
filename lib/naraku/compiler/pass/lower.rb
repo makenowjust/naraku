@@ -96,9 +96,7 @@ module Naraku
       # @rbs @enc: C::Encoding
       # @rbs @first_bytes: FirstBytes?
       # @rbs @char_loops: Array[char_loop?]
-      # @rbs @rotated: Array[usize?]
-      # @rbs @layout: Array[usize]
-      # @rbs @position: Array[usize?]
+      # @rbs @next_block: usize?
       # @rbs @peek_tables: Hash[peek_ways, usize]
 
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
@@ -127,7 +125,6 @@ module Naraku
         @fixups = []
         @exit_labels = Array.new(ir.repeats.size, nil)
         @repeat_exits = Array.new(ir.repeats.size, 0)
-        @block_starts = Array.new(ir.blocks.size, nil)
         @stub_starts = []
         @stubs = []
         @peek_tables = {}
@@ -138,11 +135,13 @@ module Naraku
         @enc = enc
         first_bytes = @first_bytes
         @char_loops = first_bytes.nil? ? Array.new(@ir.blocks.size, nil) : char_loops
-        @rotated = @optimize ? rotated_loops : Array.new(@ir.blocks.size, nil)
-        @layout = layout
-        @position = Array.new(@ir.blocks.size, nil)
-        @layout.each_with_index { |block, i| @position[block] = i }
-        @layout.each { emit_block(it) }
+        order = layout
+        @block_starts = Array.new(@ir.blocks.size, nil)
+        order.each_with_index do |block, i|
+          @next_block = i + 1 < order.size ? order[i + 1] : nil
+          emit_block(block)
+        end
+        order.clear
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @exit_labels.each_with_index do |target, repeat|
@@ -154,9 +153,6 @@ module Naraku
         @stub_starts.clear
         @stubs.clear
         @char_loops.clear
-        @rotated.clear
-        @layout.clear
-        @position.clear
         @peek_tables.clear
       end
 
@@ -324,23 +320,23 @@ module Naraku
         end
       end
 
-      # The head of a loop of `@rotated` waits for the block that goes back to
+      # The head of a loop of `rotated` waits for the block that goes back to
       # it, so that each iteration goes on to the head with no jump.
       #
       #: () -> Array[usize]
       def layout
         order = [] #: Array[usize]
         placed = Array.new(@ir.blocks.size, false)
-        waiting = Array.new(@ir.blocks.size, false)
+        rotated = @optimize ? rotated_loops : Array.new(@ir.blocks.size, nil)
         pending = [0] #: Array[usize]
         until pending.empty?
           block = pending.pop
           loop do
             break if placed[block]
 
-            body = @rotated[block]
-            if body && !waiting[block]
-              waiting[block] = true
+            body = rotated[block]
+            if body
+              rotated[block] = nil
               pending << block
               block = body
               next
@@ -361,6 +357,7 @@ module Naraku
             block = successors[0]
           end
         end
+        rotated.clear
         order
       end
 
@@ -507,46 +504,46 @@ module Naraku
 
           memo_location
           emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), NO_MEMO)
-          jump(out, block)
+          jump(out)
           return
         end
 
         case term
-        when IR::Goto then jump(term.block, block)
+        when IR::Goto then jump(term.block)
         when IR::Split then split(term.blocks, block)
         when IR::Repeat
           memo_location
           emit(term.greedy ? :repeat_greedy : :repeat_lazy, term.repeat, NO_MEMO, 0)
           @exit_labels[term.repeat] = label(term.exit)
           emit(:loop_enter, term.repeat, 0, 0)
-          raise 'the body of a repetition is not after its head' unless placed_next?(block, term.body)
+          raise 'the body of a repetition is not after its head' unless placed_next?(term.body)
         when IR::RepeatEnd
           emit(:repeat_end, term.repeat, 0, 0)
           label_operand(2, label(term.head))
         when IR::NegLook
           emit(:neg_look_begin, term.look, 0, 0)
           label_operand(2, label(term.after))
-          jump(term.body, block)
+          jump(term.body)
         when IR::NegLookEnd
           @look_ends[term.look] = @num_units
           emit(:neg_look_end, term.look, 0, 0)
         when IR::IfSet
           emit(:jump_if_set, term.group, 0, 0)
           label_operand(2, label(term.yes))
-          jump(term.no, block)
+          jump(term.no)
         when IR::IfSetLevel
           emit(:jump_if_set_level, term.group, term.level, 0)
           label_operand(3, label(term.yes))
-          jump(term.no, block)
+          jump(term.no)
         when IR::Call
           emit(:call, 0, 0, 0)
           label_operand(1, label(term.target))
-          jump(term.after, block)
+          jump(term.after)
         when IR::Return then emit(:return, 0, 0, 0)
         when IR::ShortestMatch
           emit(:shortest_match_begin, term.shortest_match, 0, 0)
           label_operand(2, label(term.after))
-          jump(term.body, block)
+          jump(term.body)
         when IR::ShortestMatchEnd then emit(:shortest_match_end, term.shortest_match, 0, 0)
         when IR::Match then emit(:match, 0, 0, 0)
         when IR::Fail then emit(:fail, 0, 0, 0)
@@ -554,10 +551,10 @@ module Naraku
         end
       end
 
-      #: (usize target, usize block) -> void
-      def jump(target, block)
+      #: (usize target) -> void
+      def jump(target)
         to = @ir.through(target)
-        return if placed_next?(block, target) || placed_next?(block, to)
+        return if placed_next?(target) || placed_next?(to)
 
         emit(:jump, 0, 0, 0)
         label_operand(1, label(to))
@@ -567,17 +564,17 @@ module Naraku
       def split(targets, block)
         case targets.size
         when 0 then emit(:fail, 0, 0, 0)
-        when 1 then jump(targets[0], block)
+        when 1 then jump(targets[0])
         else
           rest = rest_bytes(targets, block)
           location = @location
-          if !location.nil? && location == block && loop_peek?(block, targets)
+          if !location.nil? && location == block && loop_peek?(targets)
             memo_location
             emit(:loop_peek, peek_str(table(targets, 0, rest)), 0, NO_MEMO)
             label_operand(2, label(@ir.through(targets[0])))
           else
             choose(targets, 0, rest, block)
-            jump(targets[0], block)
+            jump(targets[0])
           end
         end
       end
@@ -714,12 +711,12 @@ module Naraku
       #: (usize block) -> bool
       def loop_head?(block)
         term = @ir.blocks[block].term
-        !@char_loops[block].nil? || term.is_a?(IR::Repeat) || (term.is_a?(IR::Split) && loop_peek?(block, term.blocks))
+        !@char_loops[block].nil? || term.is_a?(IR::Repeat) || (term.is_a?(IR::Split) && loop_peek?(term.blocks))
       end
 
-      #: (usize block, Array[usize] targets) -> bool
-      def loop_peek?(block, targets)
-        !@first_bytes.nil? && targets.size == 2 && !placed_next?(block, targets[0]) && placed_next?(block, targets[1])
+      #: (Array[usize] targets) -> bool
+      def loop_peek?(targets)
+        !@first_bytes.nil? && targets.size == 2 && !placed_next?(targets[0]) && placed_next?(targets[1])
       end
 
       # The next instruction is the memo location of the block laid out, if it
@@ -735,12 +732,10 @@ module Naraku
         true
       end
 
-      #: (usize block, usize target) -> bool
-      def placed_next?(block, target)
-        position = @position[block]
-        raise 'the block is not laid out' if position.nil?
-
-        position + 1 < @layout.size && @layout[position + 1] == target
+      #: (usize target) -> bool
+      def placed_next?(target)
+        successor = @next_block
+        !successor.nil? && successor == target
       end
 
       #: (usize block) -> label

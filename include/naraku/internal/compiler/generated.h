@@ -2108,8 +2108,8 @@ typedef struct {
   size_t depth;
   size_t exit_state;
   size_t body;
-  ink_usize_optional_t next_head;
-  ink_usize_optional_t body_state;
+  uint64_t next_head;
+  uint64_t body_state;
 } ink_automaton_context_t;
 
 typedef struct {
@@ -4004,15 +4004,13 @@ typedef struct {
   ink_usize_optional_array_t look_ends;
   ink_lowering_fixup_array_t fixups;
   ink_lowering_label_optional_array_t exit_labels;
-  ink_usize_optional_array_t block_starts;
+  ink_usize_optional_array_t* block_starts;
   ink_usize_array_t stub_starts;
   ink_lowering_stub_array_t stubs;
   const nk_encoding_t* enc;
   ink_first_bytes_t* first_bytes;
   ink_lowering_char_loop_optional_array_t* char_loops;
-  ink_usize_optional_array_t* rotated;
-  ink_usize_array_t* layout;
-  ink_usize_optional_array_t* position;
+  ink_usize_optional_t next_block;
   ink_lowering_peek_ways_to_usize_map_t peek_tables;
 } ink_lowering_t;
 
@@ -6138,6 +6136,33 @@ static inline ink_automaton_state_array_t* ink_automaton_state_array_concat(
     }
   }
   result->len = len;
+  return result;
+}
+
+/**
+ * Makes `result` an empty array with room for `cap` items.
+ */
+static inline void ink_automaton_state_array_init_capacity(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_state_array_t* result,
+  size_t cap
+) {
+  *result = (ink_automaton_state_array_t){NULL, 0, 0};
+  if (cap > 0) {
+    result->items = (ink_automaton_state_t*)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_automaton_state_t));
+  }
+}
+
+/**
+ * Makes an empty array with room for `cap` items.
+ */
+static inline ink_automaton_state_array_t*
+ink_automaton_state_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, size_t cap) {
+  ink_automaton_state_array_t* result =
+    (ink_automaton_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_state_array_t));
+  ink_automaton_state_array_init_capacity(compiler, arena, result, cap);
   return result;
 }
 

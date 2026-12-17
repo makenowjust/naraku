@@ -44,7 +44,7 @@ module Naraku
       #   # count stays at the lower bound, and `body_state` the state of
       #   # `body` in them.
       #   # @kikyo fields: parent repeat count depth exit_state body next_head body_state
-      #   type context = [usize, usize, usize, usize, usize, usize, usize?, usize?]
+      #   type context = [usize, usize, usize, usize, usize, usize, u32?, u32?]
       #
       #   # @kikyo fields: block ctx
       #   type block_key = [usize, usize]
@@ -876,13 +876,14 @@ module Naraku
           afters[done - 1] = after
           others[done - 1] = other
         end
-        out = Array.new(order.size, [:fail, 0, 0, 0]) #: Array[state]
+        # Leave room for the split and set appended by add_search.
+        out = Intrinsics.array_with_capacity(order.size + 2) #: Array[state]
         order.each_with_index do |i, k|
           op, arg, = states[i]
           count = successor_count(op)
           after = count >= 1 ? renumbered(index, afters[k]) : 0
           other = count == 2 ? renumbered(index, others[k]) : 0
-          out[k] = [op, arg, after, other]
+          out << [op, arg, after, other]
         end
         [out, renumbered(index, start)]
       end

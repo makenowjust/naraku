@@ -1085,8 +1085,8 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
       .depth = 0,
       .exit_state = 0,
       .body = 0,
-      .next_head = (ink_usize_optional_t){.present = false},
-      .body_state = (ink_usize_optional_t){.present = false},
+      .next_head = UINT64_MAX,
+      .body_state = UINT64_MAX,
     }
   );
   self->reading_contexts = ink_bool_array_new(compiler, arena);
@@ -1197,12 +1197,13 @@ static size_t ink_automaton_block_state(
     }
     return cached_2;
   }
-  ink_usize_optional_t cached = self->contexts->items[inner].body_state;
-  if (cached.present) {
-    return cached.value;
+  uint64_t cached = self->contexts->items[inner].body_state;
+  if (cached != UINT64_MAX) {
+    return (uint32_t)cached;
   }
   size_t at = ink_automaton_new_block_state(compiler, arena, self, block, inner);
-  self->contexts->items[inner].body_state = (ink_usize_optional_t){.present = true, .value = at};
+  INK_ASSERT(at <= UINT32_MAX);
+  self->contexts->items[inner].body_state = (uint32_t)at;
   return at;
 }
 
@@ -1779,9 +1780,9 @@ static size_t ink_automaton_next_head_state(
     INK_ASSERT(k <= SIZE_MAX - 1);
     return ink_automaton_head_state(compiler, arena, self, head, outer, k + 1);
   }
-  ink_usize_optional_t cached = self->contexts->items[inner].next_head;
-  if (cached.present) {
-    return cached.value;
+  uint64_t cached = self->contexts->items[inner].next_head;
+  if (cached != UINT64_MAX) {
+    return (uint32_t)cached;
   }
   INK_ASSERT(k <= SIZE_MAX - 1);
   size_t at = ink_automaton_new_head_state(
@@ -1795,7 +1796,8 @@ static size_t ink_automaton_next_head_state(
     outer,
     k + 1
   );
-  self->contexts->items[inner].next_head = (ink_usize_optional_t){.present = true, .value = at};
+  INK_ASSERT(at <= UINT32_MAX);
+  self->contexts->items[inner].next_head = (uint32_t)at;
   return at;
 }
 
@@ -1848,8 +1850,8 @@ static size_t ink_automaton_new_head_state(
       .depth = value,
       .exit_state = exit_state,
       .body = body,
-      .next_head = (ink_usize_optional_t){.present = false},
-      .body_state = (ink_usize_optional_t){.present = false},
+      .next_head = UINT64_MAX,
+      .body_state = UINT64_MAX,
     }
   );
   ink_bool_array_push(compiler, arena, self->reading_contexts, false);
@@ -2149,12 +2151,9 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     INK_ASSERT(done >= 1);
     others->items[done - 1] = other;
   }
-  ink_automaton_state_array_t* out = ink_automaton_state_array_new_filled(
-    compiler,
-    arena,
-    order->len,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_FAIL, .arg = 0, .next = 0, .alt = 0}
-  );
+  // Leave room for the split and set appended by add_search.
+  INK_ASSERT(order->len <= SIZE_MAX - 2);
+  ink_automaton_state_array_t* out = ink_automaton_state_array_new_capacity(compiler, arena, order->len + 2);
   for (size_t k = 0; k < order->len; k++) {
     size_t i = order->items[k];
     ink_automaton_state_t state_2 = states->items[i];
@@ -2171,7 +2170,9 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     } else {
       other = 0;
     }
-    out->items[k] = (ink_automaton_state_t){.op = op, .arg = arg, .next = after, .alt = other};
+    ink_automaton_state_array_room(compiler, arena, out);
+    out->items[out->len] = (ink_automaton_state_t){.op = op, .arg = arg, .next = after, .alt = other};
+    out->len++;
   }
   size_t renumbered = ink_automaton_renumbered(compiler, arena, index, start);
   returned = (ink_automaton_rooted_t){.states = out, .root = renumbered};
