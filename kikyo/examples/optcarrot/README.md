@@ -28,10 +28,10 @@ Run the same 180-frame benchmark with both builds.
 ```console
 $ rom=../../../build/optcarrot-upstream/examples/Lan_Master.nes
 $ ../../../build/kikyo-optcarrot-standalone/optcarrot --benchmark "$rom"
-fps: 3378.38
+fps: 3205.13
 checksum: 59662
 $ bundle exec ruby bin/optcarrot-native --benchmark "$rom"
-fps: 3188.0977654675917
+fps: 3291.8800362035045
 checksum: 59662
 ```
 
@@ -72,15 +72,16 @@ The [benchmark](rakelib/benchmark.rake) runs each Ruby configuration with and wi
 
 ```console
 $ bundle exec rake benchmark RUNS=3
+ruby 4.0.10 (2026-11-19 revision a704b7cd95) +PRISM [arm64-darwin27]
 ...
-Ruby         median   48.75 fps
-Ruby --opt   median  125.97 fps
-YJIT         median  192.08 fps
-YJIT --opt   median  132.24 fps
-ZJIT         median   57.64 fps
-ZJIT --opt   median  129.04 fps
-extension    median 3273.92 fps
-standalone   median 3220.04 fps
+Ruby         median   49.15 fps
+Ruby --opt   median  131.10 fps
+YJIT         median  197.85 fps
+YJIT --opt   median  130.23 fps
+ZJIT         median   58.83 fps
+ZJIT --opt   median  133.00 fps
+extension    median 3367.00 fps
+standalone   median 3236.25 fps
 ```
 
 ## License
