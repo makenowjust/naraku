@@ -23,20 +23,13 @@ static ink_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->callee_arenas[i - 4];
 }
 
-static size_t active_arenas(const ink_compiler_t* compiler) {
-  if (compiler->arena_boundary == INK_COMPILER_NO_ARENA_BOUNDARY) {
-    return 2;
-  }
-  return compiler->arena_boundary == INK_COMPILER_ARENA_BOUNDARY_RUNNING ? 4 : ALL_ARENAS;
-}
-
 static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
   if (ink_arena_has_room(arena, size)) {
     return;
   }
   size_t others = 0;
   bool found = false;
-  for (size_t i = 0, n = active_arenas(compiler); i < n; i++) {
+  for (size_t i = 0; i < ALL_ARENAS; i++) {
     ink_arena_t* other = arena_at(compiler, i);
     if (other == arena) {
       found = true;
@@ -48,8 +41,9 @@ static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t siz
   arena->size_limit = others < compiler->size_limit ? compiler->size_limit - others : 0;
 }
 
-// Keep the first allocation, including the chunk header, within 4 KiB.
-#define FIRST_CHUNK_SIZE ((size_t)4096 - sizeof(ink_arena_chunk_t))
+// Larger than the first objects of a compile (the state of the tree lowering is
+// 1,040 bytes), so that they do not decide the sizes of the chunks after them.
+#define FIRST_CHUNK_SIZE ((size_t)2080)
 
 static void init_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size_limit) {
   ink_arena_init(arena, size_limit);
@@ -70,8 +64,8 @@ static void drop_copies(ink_compiler_t* compiler) {
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
   ink_arena_spare_init(&compiler->spare);
-  for (size_t i = 0; i < 2; i++) {
-    init_arena(compiler, &compiler->arenas[i], size_limit);
+  for (size_t i = 0; i < ALL_ARENAS; i++) {
+    init_arena(compiler, arena_at(compiler, i), size_limit);
   }
   compiler->arena_boundary = INK_COMPILER_NO_ARENA_BOUNDARY;
   compiler->size_limit = size_limit;
@@ -85,7 +79,7 @@ void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
 }
 
 void ink_compiler_free(ink_compiler_t* compiler) {
-  for (size_t i = 0, n = active_arenas(compiler); i < n; i++) {
+  for (size_t i = 0; i < ALL_ARENAS; i++) {
     ink_arena_free(arena_at(compiler, i));
   }
   ink_arena_spare_free(&compiler->spare);
