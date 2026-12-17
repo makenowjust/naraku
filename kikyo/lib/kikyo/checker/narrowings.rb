@@ -109,8 +109,7 @@ module Kikyo
       def optional(ir, type, node)
         inner = type.inner
         value = coerce(ir, inner, node)
-        check = type.sentinel? && range_of(value).end >= inner.max
-        IR::Some.new(value, type, check, node)
+        IR::Some.new(value, type, node)
       end
 
       def union_of(type)

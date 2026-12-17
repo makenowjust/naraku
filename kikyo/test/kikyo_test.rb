@@ -1931,8 +1931,8 @@ class KikyoTest < Minitest::Test
     assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
                        ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit},\n  };\n"
     assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
-    assert_includes c, 'return index != SIZE_MAX ? index : 0;'
-    assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
+    assert_includes c, 'return index.present ? index.value : 0;'
+    assert_includes c, "ink_usize_optional_t ink_sample_some_index(size_t index) {\n  return (ink_usize_optional_t){.present = true, .value = index};\n}"
     assert_includes c, 'return (upper == UINT64_MAX || (uint32_t)upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && ' \
                        's.as.leaf.code % 2 != 0;'
   end
@@ -1963,7 +1963,7 @@ class KikyoTest < Minitest::Test
         count
       end
     RUBY
-    assert_includes header, "typedef struct {\n  size_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
+    assert_includes header, "typedef struct {\n  ink_usize_optional_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
     assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
     assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    value = bytes;\n  } else {\n    " \
                        "value = ink_u8_array_new(compiler, arena);\n"
@@ -2646,7 +2646,6 @@ class KikyoTest < Minitest::Test
       "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
       "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
-      "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x, u64 y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 and u64 have no common type'],
       "#: (u32 x, u64 y) -> bool\ndef f(x, y) = y == x + 1\n" => [2, 'i64 and u64 have no common type'],
@@ -2822,8 +2821,7 @@ class KikyoTest < Minitest::Test
     RUBY
     max = (1 << 64) - 1
     assert_equal max - 1, sample.some(max - 1)
-    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.some(max) }
-    assert_equal "#{PATH}:#{FIRST_LINE + 1}: #{max} is out of 0..#{max - 1}", error.message
+    assert_equal max, sample.some(max)
   end
 
   def test_ruby_checks_of_shifts

@@ -10,16 +10,11 @@ module Kikyo
 
       private
 
-      # An unboxed `T?` takes a value of `T` for `nil`: the value is asserted not to be it.
       def some(ir)
         inner = value(ir.value)
-        return Braced.new(c_type(ir.type), [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
+        return inner unless ir.type.boxed?
 
-        if Kikyo::Checks.for(ir)
-          inner = reusable(ir.value, inner)
-          assert_line("#{operand(inner, EQUALITY + 1)} != #{c_nil(ir.type)}")
-        end
-        inner
+        Braced.new(c_type(ir.type), [[:present, text('true')], [:value, inner]])
       end
 
       def unwrap(ir)
@@ -47,6 +42,8 @@ module Kikyo
 
       def presence_test(expr, type, present)
         c = operand(expr, PRIMARY)
+        return present ? text("#{c}.present") : text("!#{c}.present", UNARY) if type.boxed?
+
         op = present ? '!=' : '=='
         case type.inner
         when Types::BOOL, Types::Int, Types::Enum, Types::Opaque, *Types::POINTERS then text("#{operand(expr, EQUALITY)} #{op} #{c_nil(type)}", EQUALITY)
@@ -54,7 +51,7 @@ module Kikyo
         when Types::Bits
           equal = "#{bits_fn(type.inner, :equal)}(#{operand(expr, CONDITIONAL)}, #{c_nil(type)})"
           present ? text("!#{equal}", UNARY) : text(equal)
-        else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
+        else raise "unsupported optional #{type}"
         end
       end
 

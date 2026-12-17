@@ -199,7 +199,7 @@ module Kikyo
     NilLit = Data.define(:type, :node)
     # `check` is whether an integer may be the largest of its type, which is
     # `nil` in C.
-    Some = Data.define(:value, :type, :check, :node)
+    Some = Data.define(:value, :type, :node)
     Present = Data.define(:value, :node) do
       def type = Types::BOOL
     end

@@ -10,6 +10,37 @@ class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
                 compare_by_identity: 'table', bits: 'flags' }.freeze
 
+  def test_optional_integer_storage
+    translation = compile(%w[u8 u16 u32 i32 usize u64 i64].map do |type|
+      <<~RUBY
+        #: (#{type} n, bool keep) -> #{type}?
+        def self.maybe_#{type}(n, keep) = keep ? n : nil
+
+        #: (#{type}? n) -> #{type}
+        def self.unwrap_#{type}(n) = n || 0
+      RUBY
+    end.join)
+    run_c(translation, <<~C)
+      assert(sizeof(demo_maybe_u8(0, false)) == sizeof(uint16_t));
+      assert(sizeof(demo_maybe_u16(0, false)) == sizeof(uint32_t));
+      assert(demo_maybe_u8(0, false) == UINT16_MAX);
+      assert(demo_maybe_u16(0, false) == UINT32_MAX);
+      assert(demo_maybe_u32(0, false) == UINT64_MAX);
+      assert(demo_maybe_i32(0, false) == INT64_MAX);
+      assert(demo_unwrap_i32(demo_maybe_i32(INT32_MIN, true)) == INT32_MIN);
+      assert(demo_unwrap_u8(demo_maybe_u8(UINT8_MAX, true)) == UINT8_MAX);
+      assert(demo_unwrap_u16(demo_maybe_u16(UINT16_MAX, true)) == UINT16_MAX);
+      assert(demo_unwrap_u32(demo_maybe_u32(UINT32_MAX, true)) == UINT32_MAX);
+      assert(demo_unwrap_usize(demo_maybe_usize(SIZE_MAX, true)) == SIZE_MAX);
+      assert(demo_unwrap_u64(demo_maybe_u64(UINT64_MAX, true)) == UINT64_MAX);
+      assert(demo_unwrap_i64(demo_maybe_i64(INT64_MIN, true)) == INT64_MIN);
+      assert(demo_unwrap_i64(demo_maybe_i64(INT64_MAX, true)) == INT64_MAX);
+      assert(!demo_maybe_usize(0, false).present);
+      assert(!demo_maybe_u64(0, false).present);
+      assert(!demo_maybe_i64(0, false).present);
+    C
+  end
+
   def test_method_ensure
     translation = compile(<<~RUBY)
       class Failed < StandardError

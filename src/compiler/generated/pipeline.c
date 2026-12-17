@@ -45,7 +45,7 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, scratch, case_folds, enc, encoding_cache);
   ink_char_sets_init(compiler, scratch, char_sets, nodes, exprs, enc, encoding_cache, names, case_folds);
-  size_t recursion = SIZE_MAX;
+  ink_usize_optional_t recursion = (ink_usize_optional_t){.present = false};
   if (ink_flat_nodes_calls(nodes)) {
     ink_recursion_at_same_position_t* recursion_at_same_position = (ink_recursion_at_same_position_t*)
       ink_compiler_alloc(compiler, scratch, sizeof(ink_recursion_at_same_position_t));

@@ -143,7 +143,7 @@ module Generators
         out,
         prefix: 'c_internal', runner: 'run_export',
         inputs: {
-          'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'size_t?' => 'optional_size_from_ruby',
+          'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'ink_usize_optional_t?' => 'optional_size_from_ruby',
           'nk_charset_mode_t' => 'charset_mode_from_ruby', 'const nk_encoding_t*' => 'naraku_encoding_get',
           'nk_encoding_cache_t*' => 'naraku_c_encoding_cache_get'
         },
@@ -163,7 +163,7 @@ module Generators
           'ink_recursion_at_same_position_t' => { reader: 'recursion_from_ruby', arity: 1 },
         },
         results: {
-          'ink_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL', 'size_t?' => 'optional_size_to_ruby',
+          'ink_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL', 'ink_usize_optional_t?' => 'optional_size_to_ruby',
           'ink_names_prop_name_t' => 'prop_name_to_ruby', 'ink_names_char_name_t' => 'char_name_to_ruby',
           'ink_u32_array_array_t*' => 'code_lists_to_ruby', 'ink_char_sets_char_set_t' => 'char_set_to_ruby',
           'ink_bool_array_t*' => 'bools_to_ruby', 'ink_pattern_checks_warning_array_t*' => 'warnings_to_ruby'

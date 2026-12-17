@@ -89,14 +89,13 @@ module Kikyo
       def max = (1 << width) - 1
     end
 
-    # In C, `nil` of an integer of 32 bits or less is the largest value of 64 bits, and `nil` of `usize?` is
-    # `SIZE_MAX`, which a size or an index never is. An integer of 64 bits but `usize` has no `T?`.
+    # Use a wider integer only when its maximum is outside the original range.
+    WIDER_INTS = { u8: :u16, u16: :u32, u32: :u64, i32: :i64 }.freeze
     Optional = Data.define(:inner) do
       def to_s = "#{inner}?"
-      def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record)
+      def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record) || (inner.is_a?(Int) && inner.wide?)
       def widened? = inner.is_a?(Int) && !inner.wide?
-      # A value of `T` is asserted not to be `nil` where it becomes one of `T?`.
-      def sentinel? = inner == USIZE
+      def storage_integer = INTS.fetch(WIDER_INTS.fetch(inner.name) { inner.signed? ? :i64 : :u64 })
       def pointer? = POINTERS.any? { inner.is_a?(it) } || inner.is_a?(Opaque)
     end
 
@@ -247,7 +246,7 @@ module Kikyo
 
     def self.optional_of?(type)
       return true if type == BOOL
-      return !type.wide? || type == USIZE if type.is_a?(Int)
+      return true if type.is_a?(Int)
 
       return !type.int && !(type.width % 64).zero? if type.is_a?(Bits)
 
@@ -280,7 +279,7 @@ module Kikyo
 
     # Whether the values of `type` are compared by `==` of C.
     def self.scalar?(type)
-      type.is_a?(Int) || type.is_a?(Enum) || type == BOOL || (type.is_a?(Optional) && (type.inner.is_a?(Int) || type.inner.is_a?(Enum)))
+      type.is_a?(Int) || type.is_a?(Enum) || type == BOOL || (type.is_a?(Optional) && (type.widened? || type.inner.is_a?(Enum)))
     end
   end
 end

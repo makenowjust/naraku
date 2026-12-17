@@ -35,6 +35,8 @@ module Kikyo
         if type.is_a?(Types::Optional) && (type.pointer? || type.inner.is_a?(Types::Int))
           return c_nil(type) if value.nil?
 
+          return "(#{c_type(type)}){.present = true, .value = #{scalar(value, type.inner)}}" if type.boxed?
+
           type = type.inner
         end
         return bound_method(value, type) if type.is_a?(Types::Union) && type.methods?

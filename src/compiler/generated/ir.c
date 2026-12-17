@@ -29,7 +29,7 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self) {
   self->num_looks = 0;
   self->num_shortest_matches = 0;
   self->num_captures = 0;
-  self->current_region = SIZE_MAX;
+  self->current_region = (ink_usize_optional_t){.present = false};
 }
 
 size_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self) {
@@ -38,7 +38,11 @@ size_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     compiler,
     arena,
     &self->blocks,
-    (ink_ir_block_t){.ops = array, .term = (ink_ir_term_t){.tag = INK_IR_TERM_NONE}, .region = SIZE_MAX}
+    (ink_ir_block_t){
+      .ops = array,
+      .term = (ink_ir_term_t){.tag = INK_IR_TERM_NONE},
+      .region = (ink_usize_optional_t){.present = false},
+    }
   );
   INK_ASSERT(self->blocks.len >= 1);
   return self->blocks.len - 1;
@@ -157,7 +161,7 @@ size_t ink_ir_new_region(
   ink_arena_t* arena,
   ink_ir_t* self,
   ink_ir_region_kind_t kind,
-  size_t parent,
+  ink_usize_optional_t parent,
   size_t entry
 ) {
   ink_ir_region_array_room(compiler, arena, &self->regions);

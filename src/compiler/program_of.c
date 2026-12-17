@@ -254,7 +254,7 @@ static nk_error_t lowered_memo(const lowered_t* l, ink_program_body_t* prog) {
   const ink_lowering_memo_location_array_t* locations = l->memo->locations;
   for (size_t i = 0; i < locations->len; i++) {
     const ink_lowering_memo_location_t* location = &locations->items[i];
-    size_t look_end = location->look_end == SIZE_MAX ? INK_NO_MEMO : location->look_end;
+    size_t look_end = location->look_end.present ? location->look_end.value : INK_NO_MEMO;
     if (location->dep_begin > UINT32_MAX || location->num_deps > UINT32_MAX || look_end > UINT32_MAX) {
       return NK_ERR_INTERNAL_ERROR;
     }

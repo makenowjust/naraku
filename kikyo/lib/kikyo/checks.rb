@@ -36,7 +36,6 @@ module Kikyo
       when IR::Arith, IR::Negate then IntegerRange.new(ir, ir.type.min, ir.type.max) if ir.overflow
       when IR::Convert then IntegerRange.new(ir, ir.type.min, ir.type.max) if ir.check
       when IR::Divisor then IntegerRange.new(ir, 1, ir.type.max)
-      when IR::Some then IntegerRange.new(ir.value, ir.type.inner.min, ir.type.inner.max - 1) if ir.check
       when IR::BitsBit then IntegerRange.new(ir.index, 0, ir.type.width - 1)
       when IR::BitsOp then IntegerRange.new(ir.right, 0, ir.left.type.width) if ir.op == :>>
       when IR::Bitwise then Shift.new(ir.right, ir.type.max.bit_length, ir.op == :<< ? ir.type : nil) if ir.check

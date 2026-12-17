@@ -95,6 +95,9 @@ module Kikyo
         out.function_head('static inline uint64_t', Call.new("#{stem(type)}_hash", params), ' {')
         out.indented do
           case type
+          when Types::Optional
+            out.line("hash = #{runtime.context}_hash_mix(hash, value.present);")
+            out.line("if (value.present) hash = #{runtime.context}_hash_mix(hash, (uint64_t)value.value);")
           when Types::Union
             out.line("hash = #{runtime.context}_hash_mix(hash, value.tag);")
             out.line('switch (value.tag) {')
@@ -135,6 +138,8 @@ module Kikyo
         out.function_head('static inline bool', Call.new("#{stem(type)}_equal", params), ' {')
         out.indented do
           case type
+          when Types::Optional
+            out.line('return left.present == right.present && (!left.present || left.value == right.value);')
           when Types::Union
             out.line('if (left.tag != right.tag) return false;')
             out.line('switch (left.tag) {')

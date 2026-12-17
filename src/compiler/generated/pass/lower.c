@@ -9,7 +9,8 @@ static size_t ink_lowering_add_deps(
   ink_memo_locations_dep_array_t* deps,
   ink_memo_locations_dep_array_t* list
 );
-static size_t ink_lowering_look_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t look);
+static ink_usize_optional_t
+ink_lowering_look_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_usize_optional_t look);
 static bool ink_lowering_linear_constructs(ink_lowering_t* self);
 static bool ink_lowering_back_ref(ink_ir_op_t op);
 static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
@@ -59,7 +60,7 @@ static ink_first_bytes_byte_set_array_t* ink_lowering_rest_bytes(
   ink_usize_array_t* targets,
   size_t block
 );
-static size_t ink_lowering_table(
+static ink_usize_optional_t ink_lowering_table(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_lowering_t* self,
@@ -67,17 +68,18 @@ static size_t ink_lowering_table(
   size_t from,
   ink_first_bytes_byte_set_array_t* rest
 );
-static size_t ink_lowering_peek_table(
+static ink_usize_optional_t ink_lowering_peek_table(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_lowering_t* self,
   ink_first_bytes_byte_set_t a,
   ink_first_bytes_byte_set_t b
 );
-static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t table);
+static size_t
+ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_usize_optional_t table);
 static ink_usize_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
-static bool ink_lowering_in_region(ink_lowering_t* self, size_t region, size_t outer);
+static bool ink_lowering_in_region(ink_lowering_t* self, ink_usize_optional_t region, size_t outer);
 static ink_lowering_char_loop_optional_array_t*
 ink_lowering_char_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
 static ink_lowering_char_loop_optional_t ink_lowering_char_loop(
@@ -88,7 +90,7 @@ static ink_lowering_char_loop_optional_t ink_lowering_char_loop(
   size_t body,
   size_t out
 );
-static size_t
+static ink_usize_optional_t
 ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_ir_op_t op);
 static ink_lowering_label_t ink_lowering_stub(
   ink_compiler_t* compiler,
@@ -184,8 +186,14 @@ void ink_lowering_init(
   self->nfa = (ink_automaton_nfa_optional_t){.present = false};
   self->nfa_too_large = false;
   self->absences = (ink_automaton_absences_optional_t){.present = false};
-  self->location = SIZE_MAX;
-  ink_usize_optional_array_fill(compiler, arena, &self->look_ends, ir->num_looks, SIZE_MAX);
+  self->location = (ink_usize_optional_t){.present = false};
+  ink_usize_optional_array_fill(
+    compiler,
+    arena,
+    &self->look_ends,
+    ir->num_looks,
+    (ink_usize_optional_t){.present = false}
+  );
   self->num_units = 0;
   self->fixups = (ink_lowering_fixup_array_t){NULL, 0, 0};
   ink_lowering_label_optional_array_fill(
@@ -196,7 +204,13 @@ void ink_lowering_init(
     (ink_lowering_label_optional_t){.present = false}
   );
   ink_usize_array_fill(compiler, arena, &self->repeat_exits, ir->repeats.len, 0);
-  ink_usize_optional_array_fill(compiler, arena, &self->block_starts, ir->blocks.len, SIZE_MAX);
+  ink_usize_optional_array_fill(
+    compiler,
+    arena,
+    &self->block_starts,
+    ir->blocks.len,
+    (ink_usize_optional_t){.present = false}
+  );
   self->stub_starts = (ink_usize_array_t){NULL, 0, 0};
   self->stubs = (ink_lowering_stub_array_t){NULL, 0, 0};
   self->peek_tables = (ink_lowering_peek_ways_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
@@ -223,15 +237,30 @@ void ink_lowering_lower_program(
   if (self->optimize) {
     self->rotated = ink_lowering_rotated_loops(compiler, arena, self);
   } else {
-    self->rotated = ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks.len, SIZE_MAX);
+    self->rotated = ink_usize_optional_array_new_filled(
+      compiler,
+      arena,
+      self->ir->blocks.len,
+      (ink_usize_optional_t){.present = false}
+    );
   }
   self->layout = ink_lowering_layout(compiler, arena, self);
-  self->position = ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks.len, SIZE_MAX);
+  self->position = ink_usize_optional_array_new_filled(
+    compiler,
+    arena,
+    self->ir->blocks.len,
+    (ink_usize_optional_t){.present = false}
+  );
   for (size_t i = 0; i < self->layout->len; i++) {
     size_t block = self->layout->items[i];
     size_t value = block;
-    INK_ASSERT(i != SIZE_MAX);
-    ink_usize_optional_array_set(compiler, arena, self->position, value, i);
+    ink_usize_optional_array_set(
+      compiler,
+      arena,
+      self->position,
+      value,
+      (ink_usize_optional_t){.present = true, .value = i}
+    );
   }
   for (size_t j = 0; j < self->layout->len; j++) {
     size_t item = self->layout->items[j];
@@ -283,7 +312,7 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
     }
     ink_memo_locations_location_t location_2 = location.value;
     ink_memo_locations_dep_array_t* block_deps = location_2.deps;
-    size_t look = location_2.look;
+    ink_usize_optional_t look = location_2.look;
     bool captures = location_2.captures;
     uint64_t n = ink_memo_locations_keys(block_deps, look, &self->ir->repeats);
     INK_ASSERT(INK_LOWERING_MAX_MEMO_KEYS >= keys);
@@ -320,7 +349,7 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
       ink_lowering_memo_operand(ink_lowering_code_at(&self->insns, insn)),
       (uint32_t)locations->len
     );
-    size_t look_end = ink_lowering_look_end(compiler, arena, self, look);
+    ink_usize_optional_t look_end = ink_lowering_look_end(compiler, arena, self, look);
     ink_lowering_memo_location_array_push(
       compiler,
       arena,
@@ -355,7 +384,7 @@ void ink_lowering_add_automata(
   self->absences = absences;
 }
 
-size_t ink_lowering_peek_table_in(
+ink_usize_optional_t ink_lowering_peek_table_in(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
@@ -365,9 +394,9 @@ size_t ink_lowering_peek_table_in(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = SIZE_MAX;
+  ink_usize_optional_t returned = (ink_usize_optional_t){.present = false};
   if (ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING)) {
-    returned = SIZE_MAX;
+    returned = (ink_usize_optional_t){.present = false};
     goto leave;
   }
   size_t cached = 0;
@@ -385,20 +414,19 @@ size_t ink_lowering_peek_table_in(
     cached = ink_ir_str(compiler, arena, ir, peek_table);
     ink_lowering_peek_ways_to_usize_map_put_with_hash(compiler, arena, tables, key, hash, cached);
   }
-  size_t value = cached;
-  INK_ASSERT(value != SIZE_MAX);
-  returned = value;
+  returned = (ink_usize_optional_t){.present = true, .value = cached};
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
 
-size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, size_t table) {
+size_t
+ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, ink_usize_optional_t table) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t returned = 0;
-  if (table != SIZE_MAX) {
-    returned = table;
+  if (table.present) {
+    returned = table.value;
     goto leave;
   }
   ink_u8_array_t* all_ways = ink_u8_array_new_filled(compiler, scratch, 257, 3);
@@ -488,16 +516,17 @@ static size_t ink_lowering_add_deps(
   return start;
 }
 
-static size_t ink_lowering_look_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t look) {
+static ink_usize_optional_t
+ink_lowering_look_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_usize_optional_t look) {
   (void)arena;
-  if (look == SIZE_MAX) {
-    return SIZE_MAX;
+  if (!look.present) {
+    return (ink_usize_optional_t){.present = false};
   }
-  size_t look_end = ink_usize_optional_array_get(&self->look_ends, look);
-  if (look_end == SIZE_MAX) {
+  ink_usize_optional_t look_end = ink_usize_optional_array_get(&self->look_ends, look.value);
+  if (!look_end.present) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  return look_end;
+  return (ink_usize_optional_t){.present = true, .value = look_end.value};
 }
 
 static bool ink_lowering_linear_constructs(ink_lowering_t* self) {
@@ -562,11 +591,11 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
       if (placed->items[block]) {
         break;
       }
-      size_t body = ink_usize_optional_array_get(self->rotated, block);
-      if (body != SIZE_MAX && !waiting->items[block]) {
+      ink_usize_optional_t body = ink_usize_optional_array_get(self->rotated, block);
+      if (body.present && !waiting->items[block]) {
         waiting->items[block] = true;
         ink_usize_array_push(compiler, scratch, pending, block);
-        block = body;
+        block = body.value;
         continue;
       }
       placed->items[block] = true;
@@ -604,18 +633,22 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
  */
 static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t block) {
   size_t value = block;
-  INK_ASSERT(self->num_units != SIZE_MAX);
-  ink_usize_optional_array_set(compiler, arena, &self->block_starts, value, self->num_units);
+  ink_usize_optional_array_set(
+    compiler,
+    arena,
+    &self->block_starts,
+    value,
+    (ink_usize_optional_t){.present = true, .value = self->num_units}
+  );
   ink_ir_op_array_t* ops = ink_lowering_simplify(compiler, arena, self, block);
-  size_t value_2 = SIZE_MAX;
+  ink_usize_optional_t value_2 = (ink_usize_optional_t){.present = false};
   if (ink_usize_to_bool_map_include(self->memo_places, block)) {
-    INK_ASSERT(block != SIZE_MAX);
-    value_2 = block;
+    value_2 = (ink_usize_optional_t){.present = true, .value = block};
   } else {
-    value_2 = SIZE_MAX;
+    value_2 = (ink_usize_optional_t){.present = false};
   }
   self->location = value_2;
-  if (self->location != SIZE_MAX) {
+  if (self->location.present) {
     INK_ASSERT(self->num_places <= SIZE_MAX - 1);
     self->num_places += 1;
     bool both = ops->len == 0;
@@ -950,8 +983,13 @@ static void ink_lowering_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, i
     case INK_IR_OP_LOOK_END:
     {
       size_t value = op.as.look_end.look;
-      INK_ASSERT(self->num_units != SIZE_MAX);
-      ink_usize_optional_array_set(compiler, arena, &self->look_ends, value, self->num_units);
+      ink_usize_optional_array_set(
+        compiler,
+        arena,
+        &self->look_ends,
+        value,
+        (ink_usize_optional_t){.present = true, .value = self->num_units}
+      );
       INK_ASSERT(op.as.look_end.look <= UINT32_MAX);
       ink_lowering_emit(compiler, arena, self, INK_OP_LOOK_END, (uint32_t)op.as.look_end.look, 0, 0);
       break;
@@ -1023,7 +1061,7 @@ static void ink_lowering_emit_term(
     }
     ink_lowering_memo_location(compiler, arena, self);
     INK_ASSERT(operand <= UINT32_MAX);
-    size_t peek_table = ink_lowering_peek_table(
+    ink_usize_optional_t peek_table = ink_lowering_peek_table(
       compiler,
       arena,
       self,
@@ -1087,8 +1125,13 @@ static void ink_lowering_emit_term(
     case INK_IR_TERM_NEG_LOOK_END:
     {
       size_t value_3 = term.as.neg_look_end.look;
-      INK_ASSERT(self->num_units != SIZE_MAX);
-      ink_usize_optional_array_set(compiler, arena, &self->look_ends, value_3, self->num_units);
+      ink_usize_optional_array_set(
+        compiler,
+        arena,
+        &self->look_ends,
+        value_3,
+        (ink_usize_optional_t){.present = true, .value = self->num_units}
+      );
       INK_ASSERT(term.as.neg_look_end.look <= UINT32_MAX);
       ink_lowering_emit(compiler, arena, self, INK_OP_NEG_LOOK_END, (uint32_t)term.as.neg_look_end.look, 0, 0);
       break;
@@ -1189,15 +1232,15 @@ static void ink_lowering_split(
     default:
     {
       ink_first_bytes_byte_set_array_t* rest = ink_lowering_rest_bytes(compiler, arena, self, targets, block);
-      size_t location = self->location;
-      bool both = location != SIZE_MAX && location == block;
+      ink_usize_optional_t location = self->location;
+      bool both = location.present && location.value == block;
       if (both) {
         bool loop_peek = ink_lowering_loop_peek(compiler, arena, self, block, targets);
         both = loop_peek;
       }
       if (both) {
         ink_lowering_memo_location(compiler, arena, self);
-        size_t table = ink_lowering_table(compiler, arena, self, targets, 0, rest);
+        ink_usize_optional_t table = ink_lowering_table(compiler, arena, self, targets, 0, rest);
         size_t peek_str = ink_lowering_peek_str(compiler, arena, self, table);
         size_t value = peek_str;
         INK_ASSERT(value <= UINT32_MAX);
@@ -1240,13 +1283,13 @@ static void ink_lowering_choose(
     INK_ASSERT(from <= SIZE_MAX - 1);
     target = ink_lowering_stub(compiler, arena, self, targets, from + 1, rest, block);
   }
-  size_t table = ink_lowering_table(compiler, arena, self, targets, from, rest);
-  if (table == SIZE_MAX) {
+  ink_usize_optional_t table = ink_lowering_table(compiler, arena, self, targets, from, rest);
+  if (!table.present) {
     ink_lowering_emit(compiler, arena, self, INK_OP_PUSH, 0, 0, 0);
     ink_lowering_label_operand(compiler, arena, self, 1, target);
   } else {
-    INK_ASSERT(table <= UINT32_MAX);
-    ink_lowering_emit(compiler, arena, self, INK_OP_SPLIT_PEEK, (uint32_t)table, 0, 0);
+    INK_ASSERT(table.value <= UINT32_MAX);
+    ink_lowering_emit(compiler, arena, self, INK_OP_SPLIT_PEEK, (uint32_t)table.value, 0, 0);
     ink_lowering_label_operand(compiler, arena, self, 2, target);
   }
 }
@@ -1279,7 +1322,7 @@ static ink_first_bytes_byte_set_array_t* ink_lowering_rest_bytes(
   return rest;
 }
 
-static size_t ink_lowering_table(
+static ink_usize_optional_t ink_lowering_table(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_lowering_t* self,
@@ -1289,7 +1332,7 @@ static size_t ink_lowering_table(
 ) {
   ink_first_bytes_t* first_bytes = self->first_bytes;
   if (first_bytes == NULL || rest->len == 0) {
-    return SIZE_MAX;
+    return (ink_usize_optional_t){.present = false};
   }
   INK_ASSERT(from <= SIZE_MAX - 1);
   return ink_lowering_peek_table(
@@ -1301,7 +1344,7 @@ static size_t ink_lowering_table(
   );
 }
 
-static size_t ink_lowering_peek_table(
+static ink_usize_optional_t ink_lowering_peek_table(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_lowering_t* self,
@@ -1311,14 +1354,19 @@ static size_t ink_lowering_peek_table(
   return ink_lowering_peek_table_in(compiler, arena, self->ir, &self->peek_tables, a, b);
 }
 
-static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t table) {
+static size_t
+ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_usize_optional_t table) {
   return ink_lowering_peek_str_in(compiler, arena, self->ir, table);
 }
 
 static ink_usize_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self) {
-  ink_usize_optional_array_t* loops =
-    ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks.len, SIZE_MAX);
+  ink_usize_optional_array_t* loops = ink_usize_optional_array_new_filled(
+    compiler,
+    arena,
+    self->ir->blocks.len,
+    (ink_usize_optional_t){.present = false}
+  );
   for (size_t index = 0; index < self->ir->regions.len; index++) {
     ink_ir_region_t region = self->ir->regions.items[index];
     size_t head = region.entry;
@@ -1342,20 +1390,25 @@ ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_low
         continue;
       }
       size_t value = head;
-      INK_ASSERT(body != SIZE_MAX);
-      ink_usize_optional_array_set(compiler, arena, loops, value, body);
+      ink_usize_optional_array_set(
+        compiler,
+        arena,
+        loops,
+        value,
+        (ink_usize_optional_t){.present = true, .value = body}
+      );
       break;
     }
   }
   return loops;
 }
 
-static bool ink_lowering_in_region(ink_lowering_t* self, size_t region, size_t outer) {
-  size_t current = region;
-  while (!(current == SIZE_MAX || current == outer)) {
-    current = self->ir->regions.items[current].parent;
+static bool ink_lowering_in_region(ink_lowering_t* self, ink_usize_optional_t region, size_t outer) {
+  ink_usize_optional_t current = region;
+  while (!(!current.present || current.value == outer)) {
+    current = self->ir->regions.items[current.value].parent;
   }
-  return current != SIZE_MAX && current == outer;
+  return current.present && current.value == outer;
 }
 
 static ink_lowering_char_loop_optional_array_t*
@@ -1395,13 +1448,13 @@ static ink_lowering_char_loop_optional_t ink_lowering_char_loop(
   size_t out
 ) {
   if (ops->len == 1) {
-    size_t set = ink_lowering_char_set_of(compiler, arena, self, ops->items[0]);
-    if (set == SIZE_MAX) {
+    ink_usize_optional_t set = ink_lowering_char_set_of(compiler, arena, self, ops->items[0]);
+    if (!set.present) {
       return (ink_lowering_char_loop_optional_t){.present = false};
     }
     return (ink_lowering_char_loop_optional_t){
       .present = true,
-      .value = (ink_lowering_char_loop_t){.op = INK_OP_LOOP_SET, .operand = set, .body = body, .exit = out},
+      .value = (ink_lowering_char_loop_t){.op = INK_OP_LOOP_SET, .operand = set.value, .body = body, .exit = out},
     };
   }
   if (!(ops->len == 2 && ops->items[0].tag == INK_IR_OP_ANY)) {
@@ -1422,15 +1475,14 @@ static ink_lowering_char_loop_optional_t ink_lowering_char_loop(
   };
 }
 
-static size_t
+static ink_usize_optional_t
 ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, ink_ir_op_t op) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = SIZE_MAX;
+  ink_usize_optional_t returned = (ink_usize_optional_t){.present = false};
   switch (op.tag) {
     case INK_IR_OP_CHAR_SET:
-      INK_ASSERT(op.as.char_set.set != SIZE_MAX);
-      returned = op.as.char_set.set;
+      returned = (ink_usize_optional_t){.present = true, .value = op.as.char_set.set};
       goto leave;
     case INK_IR_OP_ANY:
     {
@@ -1439,9 +1491,7 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       ink_range_array_reserve(compiler, scratch, array, 2);
       ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
       size_t set = ink_ir_set(compiler, arena, self->ir, array);
-      size_t value = set;
-      INK_ASSERT(value != SIZE_MAX);
-      returned = value;
+      returned = (ink_usize_optional_t){.present = true, .value = set};
       goto leave;
     }
     case INK_IR_OP_ANY_BUT_NEWLINE:
@@ -1457,9 +1507,7 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
         (nk_range_t){.first = INK_LOWERING_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
       );
       size_t set_2 = ink_ir_set(compiler, arena, self->ir, array_2);
-      size_t value_2 = set_2;
-      INK_ASSERT(value_2 != SIZE_MAX);
-      returned = value_2;
+      returned = (ink_usize_optional_t){.present = true, .value = set_2};
       goto leave;
     }
     case INK_IR_OP_STR:
@@ -1472,18 +1520,16 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
         ink_range_array_reserve(compiler, scratch, array_3, 2);
         ink_range_array_push(compiler, scratch, array_3, (nk_range_t){.first = char_.code, .last = char_.code});
         size_t set_3 = ink_ir_set(compiler, arena, self->ir, array_3);
-        size_t value_3 = set_3;
-        INK_ASSERT(value_3 != SIZE_MAX);
-        returned = value_3;
+        returned = (ink_usize_optional_t){.present = true, .value = set_3};
         goto leave;
       } else {
-        returned = SIZE_MAX;
+        returned = (ink_usize_optional_t){.present = false};
         goto leave;
       }
       break;
     }
     default:
-      returned = SIZE_MAX;
+      returned = (ink_usize_optional_t){.present = false};
       goto leave;
   }
 leave:
@@ -1547,13 +1593,14 @@ static bool ink_lowering_loop_peek(
  * has one not placed yet and it is memoized.
  */
 static bool ink_lowering_memo_location(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self) {
-  size_t location = self->location;
-  self->location = SIZE_MAX;
-  if (location == SIZE_MAX || !ink_memo_locations_location_optional_array_get(&self->memo_deps, location).present) {
+  ink_usize_optional_t location = self->location;
+  self->location = (ink_usize_optional_t){.present = false};
+  if (!location.present || !ink_memo_locations_location_optional_array_get(&self->memo_deps, location.value).present) {
     return false;
   }
   ink_lowering_memoized_array_room(compiler, arena, &self->memoized);
-  self->memoized.items[self->memoized.len] = (ink_lowering_memoized_t){.insn = self->num_units, .block = location};
+  self->memoized.items[self->memoized.len] =
+    (ink_lowering_memoized_t){.insn = self->num_units, .block = location.value};
   self->memoized.len++;
   return true;
 }
@@ -1566,11 +1613,11 @@ static bool ink_lowering_placed_next(
   size_t target
 ) {
   (void)arena;
-  size_t position = ink_usize_optional_array_get(self->position, block);
-  if (position == SIZE_MAX) {
+  ink_usize_optional_t position = ink_usize_optional_array_get(self->position, block);
+  if (!position.present) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  return position + 1 < self->layout->len && self->layout->items[position + 1] == target;
+  return position.value + 1 < self->layout->len && self->layout->items[position.value + 1] == target;
 }
 
 static ink_lowering_label_t ink_lowering_label(size_t block) {
@@ -1586,11 +1633,11 @@ ink_lowering_start_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
   if (kind == INK_LOWERING_LABEL_KIND_STUB) {
     return self->stub_starts.items[index];
   }
-  size_t start = ink_usize_optional_array_get(&self->block_starts, index);
-  if (start == SIZE_MAX) {
+  ink_usize_optional_t start = ink_usize_optional_array_get(&self->block_starts, index);
+  if (!start.present) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  return start;
+  return start.value;
 }
 
 static void ink_lowering_emit(

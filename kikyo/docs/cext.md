@@ -56,7 +56,7 @@ The runner invokes the generated callback with a context, an arena and the Ruby 
 See `run_export` in [`ext/naraku/compiler.c`](../../ext/naraku/compiler.c) for an example.
 
 For optional types, append `?` to the C type in the conversion table.
-For example, `size_t?` lets the host convert a sentinel to `nil` without changing the conversion of ordinary `size_t` values.
+For example, the conversion key for `usize?` with prefix `demo` is `demo_usize_optional_t?`.
 
 An instance method needs a receiver for each call.
 Configure `receivers:` by C struct name and pass a `runner:`.

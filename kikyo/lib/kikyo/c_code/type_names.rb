@@ -29,7 +29,7 @@ module Kikyo
         when Types::Optional
           if type.inner == Types::BOOL then 'uint8_t'
           elsif type.boxed? then "#{c_stem(type)}_t"
-          elsif type.widened? then type.inner.signed? ? 'int64_t' : 'uint64_t'
+          elsif type.widened? then type.storage_integer.c
           else c_value(type.inner)
           end
         when *Types::POINTERS then "#{c_stem(type)}_t"
@@ -52,6 +52,8 @@ module Kikyo
       end
 
       def c_nil(type)
+        return "(#{c_type(type)}){.present = false}" if type.boxed?
+
         inner = type.inner
         case inner
         when Types::BOOL then '2'

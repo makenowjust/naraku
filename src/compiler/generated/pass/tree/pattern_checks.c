@@ -16,7 +16,7 @@ static void ink_pattern_checks_check_recursion(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  size_t call
+  ink_usize_optional_t call
 );
 static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
 
@@ -39,7 +39,7 @@ void ink_pattern_checks_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  size_t recursion
+  ink_usize_optional_t recursion
 ) {
   ink_pattern_checks_check_keeps(compiler, arena, self);
   ink_pattern_checks_check_recursion(compiler, arena, self, recursion);
@@ -155,13 +155,13 @@ static void ink_pattern_checks_check_recursion(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  size_t call
+  ink_usize_optional_t call
 ) {
   (void)arena;
-  if (call == SIZE_MAX) {
+  if (!call.present) {
     return;
   }
-  const ink_flat_node_t* node = &self->nodes->items[call];
+  const ink_flat_node_t* node = &self->nodes->items[call.value];
   ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node->span_offset, node->span_length);
 }
 

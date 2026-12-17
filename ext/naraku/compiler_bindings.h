@@ -486,7 +486,7 @@ static VALUE c_internal_inlined_calls_find(VALUE self, VALUE value0) {
 static VALUE
 c_internal_recursion_at_same_position_find_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
   ink_recursion_at_same_position_t* instance = recursion_from_ruby(compiler, arena, args[0]);
-  size_t output = ink_recursion_at_same_position_find(compiler, arena, instance);
+  ink_usize_optional_t output = ink_recursion_at_same_position_find(compiler, arena, instance);
   return optional_size_to_ruby(output);
 }
 
@@ -497,7 +497,7 @@ static VALUE c_internal_recursion_at_same_position_find(VALUE self, VALUE value0
 
 static VALUE c_internal_memo_locations_keys_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
   ink_memo_locations_dep_array_t* input0 = memo_deps_from_ruby(compiler, arena, args[0]);
-  size_t input1 = optional_size_from_ruby(args[1]);
+  ink_usize_optional_t input1 = optional_size_from_ruby(args[1]);
   ink_ir_repetition_array_t* input2 = repeats_from_ruby(compiler, arena, args[2]);
   uint64_t output = ink_memo_locations_keys(input0, input1, input2);
   return ULL2NUM(output);

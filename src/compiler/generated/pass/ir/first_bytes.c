@@ -144,16 +144,16 @@ bool ink_first_bytes_units(const nk_encoding_t* enc) {
 }
 
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
-  size_t region = ir->blocks.items[block].region;
-  while (region != SIZE_MAX) {
-    ink_ir_region_kind_t kind = ir->regions.items[region].kind;
+  ink_usize_optional_t region = ir->blocks.items[block].region;
+  while (region.present) {
+    ink_ir_region_kind_t kind = ir->regions.items[region.value].kind;
     if (kind.tag == INK_IR_REGION_KIND_LOOKAROUND_REGION && ir->looks.items[kind.as.lookaround_region.look].backward) {
       return true;
     }
     if (kind.tag == INK_IR_REGION_KIND_SUBROUTINE_REGION && kind.as.subroutine_region.backward) {
       return true;
     }
-    region = ir->regions.items[region].parent;
+    region = ir->regions.items[region.value].parent;
   }
   return false;
 }

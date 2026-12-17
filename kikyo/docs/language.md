@@ -9,10 +9,17 @@ Kikyo translates a typed subset of Ruby, and reports anything outside it as an e
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `@kikyo fields: prop mode`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `type byte_set = Integer` with `@kikyo bits: N`;
-- `T?`, except for the sets of the C API, `u64` and `i64`; `bool?` uses 0 for false, 1 for true and 2 for nil; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
+- `T?`, except for the sets of the C API; `bool?` uses 0 for false, 1 for true and 2 for nil; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
+
+### Optional integers
+
+An optional integer can represent every value of its underlying type as well as `nil`.
+Kikyo stores `u8?`, `u16?`, `u32?` and `i32?` in `uint16_t`, `uint32_t`, `uint64_t` and `int64_t`, respectively.
+The maximum of the wider type represents `nil`.
+For `usize?`, `u64?` and `i64?`, Kikyo generates a struct with a `bool present` flag and a `value` of the original integer type.
 
 ## Built-in methods
 

@@ -715,12 +715,13 @@ static ink_usize_array_t* sizes_from_ruby(ink_compiler_t* compiler, ink_arena_t*
   return sizes;
 }
 
-static VALUE optional_size_to_ruby(size_t size) {
-  return size == SIZE_MAX ? Qnil : SIZET2NUM(size);
+static VALUE optional_size_to_ruby(ink_usize_optional_t size) {
+  return size.present ? SIZET2NUM(size.value) : Qnil;
 }
 
-static size_t optional_size_from_ruby(VALUE value) {
-  return NIL_P(value) ? SIZE_MAX : size_from_ruby(value);
+static ink_usize_optional_t optional_size_from_ruby(VALUE value) {
+  if (NIL_P(value)) return (ink_usize_optional_t){0};
+  return (ink_usize_optional_t){.present = true, .value = size_from_ruby(value)};
 }
 
 static int union_from_ruby(
@@ -751,7 +752,7 @@ static int union_from_ruby(
         *(size_t*)field = size_from_ruby(value);
         break;
       case IR_OPTIONAL_USIZE:
-        *(size_t*)field = optional_size_from_ruby(value);
+        *(ink_usize_optional_t*)field = optional_size_from_ruby(value);
         break;
       case IR_U32:
         *(uint32_t*)field = code_from_ruby(value);
@@ -802,7 +803,7 @@ static VALUE union_to_ruby(int tag, const ir_field_t* fields, size_t len, const 
         value = SIZET2NUM(*(const size_t*)field);
         break;
       case IR_OPTIONAL_USIZE:
-        value = optional_size_to_ruby(*(const size_t*)field);
+        value = optional_size_to_ruby(*(const ink_usize_optional_t*)field);
         break;
       case IR_U32:
         value = UINT2NUM(*(const uint32_t*)field);
@@ -1778,7 +1779,7 @@ static ink_lowering_memoization_t memo_from_ruby(VALUE memo, VALUE keep) {
     location_items[i] = (ink_lowering_memo_location_t){
       .dep_begin = NUM2SIZET(rb_ary_entry(location, 0)),
       .num_deps = NUM2SIZET(rb_ary_entry(location, 1)),
-      .look_end = NIL_P(look_end) ? SIZE_MAX : NUM2SIZET(look_end),
+      .look_end = optional_size_from_ruby(look_end),
       .captures = RTEST(rb_ary_entry(location, 3)),
     };
   }

@@ -81,18 +81,18 @@ void ink_recursion_at_same_position_init(
   self->may_read = *may_read_nodes;
 }
 
-size_t ink_recursion_at_same_position_find(
+ink_usize_optional_t ink_recursion_at_same_position_find(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = SIZE_MAX;
+  ink_usize_optional_t returned = (ink_usize_optional_t){.present = false};
   ink_recursion_at_same_position_edge_array_t* edges =
     ink_recursion_at_same_position_entered_edges(compiler, scratch, self);
   if (edges->len == 0) {
-    returned = SIZE_MAX;
+    returned = (ink_usize_optional_t){.present = false};
     goto leave;
   }
   INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
@@ -143,12 +143,11 @@ size_t ink_recursion_at_same_position_find(
   for (size_t i = 0; i < found->len; i++) {
     bool call = found->items[i];
     if (call) {
-      INK_ASSERT(i != SIZE_MAX);
-      returned = i;
+      returned = (ink_usize_optional_t){.present = true, .value = i};
       goto leave;
     }
   }
-  returned = SIZE_MAX;
+  returned = (ink_usize_optional_t){.present = false};
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
