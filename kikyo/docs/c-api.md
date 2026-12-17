@@ -4,13 +4,11 @@
 
 To call functions declared in an existing header, give Kikyo the include
 directory via `Kikyo::Project.new(prefix: 'demo', include_dirs: ['include'])`.
-Set `CLANG` to select the Clang executable. Declare the module in an
-[external signature](project.md#external-signatures).
+Set `CLANG` to select the Clang executable. Declare an empty Ruby
+module and annotate it with the header and prefix.
 
-```rbs
-%a{kikyo:extern}
-%a{kikyo:c_header display.h}
-%a{kikyo:c_prefix display}
+```ruby
+# @kikyo c_header: display.h, c_prefix: display
 module Display
 end
 ```

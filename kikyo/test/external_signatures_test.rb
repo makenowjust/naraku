@@ -12,6 +12,18 @@ class ExternalSignaturesTest < Minitest::Test
     project.compile(['input.rb'], sources:)
   end
 
+  def test_extern_rejects_modules
+    sig = <<~RBS
+      %a{kikyo:extern}
+      %a{kikyo:c_header display.h}
+      %a{kikyo:c_prefix display}
+      module Display
+      end
+    RBS
+    error = assert_raises(Kikyo::Error) { compile('', sig) }
+    assert_includes error.message, 'invalid @kikyo directive: extern'
+  end
+
   def test_recursion_requires_project_opt_in
     sources = {
       'input.rb' => "class Counter\n def count(n) = n == 0 ? 0 : count(n - 1)\nend",

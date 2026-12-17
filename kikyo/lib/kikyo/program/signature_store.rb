@@ -27,7 +27,7 @@ module Kikyo
         end
       end
 
-      def each_external
+      def each_external_class
         @entries.each do |key, entry|
           next unless key.is_a?(String) && entry.directives.key?('extern')
 
@@ -188,7 +188,7 @@ module Kikyo
           name = qualify(owner, decl.name)
           parts = name.split('::')
           parts.size.times { @namespaces[parts.take(it + 1).join('::')] = true }
-          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix extern] : %w[skip flatten fields extern]
+          allowed = decl.is_a?(RBS::AST::Declarations::Module) ? %w[skip c_header c_prefix] : %w[skip flatten fields extern]
           entry = entry_for(file, decl, allowed)
           if entry.directives.key?('extern') && entry.directives.keys.intersect?(%w[flatten fields skip])
             raise Error.new(file.path, entry.line, 'incompatible external class directives')

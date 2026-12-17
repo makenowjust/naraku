@@ -7,29 +7,23 @@ module Kikyo
       private
 
       def read_external_bindings
-        @signature_store.each_external do |name, entry|
+        @signature_store.each_external_class do |name, entry|
           *path, local = name.split('::')
           parent = path.empty? ? @top : @namespaces[path.join('::')]
           raise Error.new(entry.file.path, entry.line, "missing enclosing namespace for #{name}") unless parent
           raise Error.new(entry.file.path, entry.line, "#{name} is already defined") if parent.children.key?(local)
 
           decl = entry.decl
-          if decl.is_a?(RBS::AST::Declarations::Module)
-            raise Error.new(entry.file.path, entry.line, 'an external C module has no members') unless decl.members.empty?
-
-            file, node = binding_node(entry, "module #{local}; end")
-            read_c_module(file, parent, node, entry.directives)
-          else
-            if decl.super_class || !decl.type_params.empty?
-              raise Error.new(entry.file.path, entry.line, 'external classes cannot inherit or take type parameters')
-            end
-
-            file, node = binding_node(entry, "class #{local}; end")
-            raise Error.new(entry.file.path, entry.line, 'external classes only declare methods') unless decl.members.all?(RBS::AST::Members::MethodDefinition)
-
-            read_namespace(file, parent, node, [], {})
-            @namespaces.fetch(name).external = true
+          if decl.super_class || !decl.type_params.empty?
+            raise Error.new(entry.file.path, entry.line, 'external classes cannot inherit or take type parameters')
           end
+          unless decl.members.all?(RBS::AST::Members::MethodDefinition)
+            raise Error.new(entry.file.path, entry.line, 'external classes only declare methods')
+          end
+
+          file = SourceFile.new(entry.file.path, ("\n" * (entry.line - 1)) + "class #{local}; end")
+          read_namespace(file, parent, file.prism.value.statements.body.fetch(0), [], {})
+          @namespaces.fetch(name).external = true
         end
 
         @signature_store.each_binding do |owner, entry|
@@ -38,11 +32,6 @@ module Kikyo
 
           read_external_method(ns, entry)
         end
-      end
-
-      def binding_node(entry, source)
-        file = SourceFile.new(entry.file.path, ("\n" * (entry.line - 1)) + source)
-        [file, file.prism.value.statements.body.fetch(0)]
       end
 
       def read_external_method(ns, entry)
