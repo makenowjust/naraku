@@ -3,17 +3,29 @@
 require 'open3'
 require 'tempfile'
 require_relative 'test_helper'
-require_relative '../lib/optcarrot_kikyo'
+require_relative '../lib/optcarrot/native'
+require 'optcarrot/driver/misc'
 
 class ExtensionTest < OptcarrotTest
+  def with_drivers(&)
+    drivers = nil
+    trace = TracePoint.new(:return) do |event|
+      drivers = event.return_value if event.self.equal?(Optcarrot::Driver) && event.method_id == :load
+    end
+    result = trace.enable(&)
+    [result, *drivers]
+  end
+
   def test_native_run
-    assert_same Object, Optcarrot::NES.superclass
-    assert_equal [:run], Optcarrot::NES.public_instance_methods(false)
-    assert_equal UPSTREAM::FPS, Optcarrot::NES::FPS
-    assert_empty Optcarrot::Native.constants(false)
-    assert_equal %i[nes_new nes_run], Optcarrot::Native.singleton_methods(false).sort
-    assert_raises(TypeError) { Optcarrot::Native.nes_run(Object.new, nil) }
-    nes = Optcarrot::NES.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
+    assert_same UPSTREAM, Optcarrot::NES
+    original = Optcarrot::NES.new(['--headless', '--frames', '1', ROM])
+    original.run
+    assert_equal 1, original.instance_variable_get(:@frame)
+    assert_equal [:run], Optcarrot::Native.public_instance_methods(false)
+    assert_equal %i[config_new nes_new nes_run], Optcarrot::Native.singleton_methods(false).sort
+    assert_raises(TypeError) { Optcarrot::Native.nes_run(Object.new) }
+    assert_raises(TypeError) { Optcarrot::Native.nes_new(Object.new) }
+    nes = Optcarrot::Native.new(['--headless', '--frames', '3', '--print-fps-history', ROM])
     GC.compact if GC.respond_to?(:compact)
     output, = capture_io { nes.run }
     assert_raises(RuntimeError) { nes.run }
@@ -21,28 +33,28 @@ class ExtensionTest < OptcarrotTest
   end
 
   def test_headless_frames
-    nes = Optcarrot::NES.new(['--headless', '--frames', FRAMES.to_s, ROM])
+    nes = Optcarrot::Native.new(['--headless', '--frames', FRAMES.to_s, ROM])
     calls = []
     trace = TracePoint.new(:call) { |event| calls << [event.defined_class, event.method_id] }
-    trace.enable { Optcarrot::Native.nes_run(nes.instance_variable_get(:@nes), nes.instance_variable_get(:@drivers)) }
-    assert_empty(calls.reject { |_, name| %i[dispose info].include?(name) })
+    trace.enable { Optcarrot::Native.nes_run(nes.instance_variable_get(:@native_nes)) }
+    assert_empty(calls.reject { |_, name| %i[dispose info report].include?(name) })
   end
 
   def test_native_constructor_and_run_are_independent
-    conf = Optcarrot::Config.new(['--headless', '--frames', '2', ROM])
-    image = File.binread(ROM)
-    handle = Optcarrot::Native.nes_new(conf, image)
-    image.clear
-    drivers = Optcarrot::NES.const_get(:Drivers).new(conf)
+    conf = Optcarrot::Config.new(['--headless', '--frames', '3', ROM])
+    conf.define_singleton_method(:frames) { 2 }
+    native_conf = Optcarrot::Native.config_new(conf)
+    handle, video, _, input = with_drivers { Optcarrot::Native.nes_new(native_conf) }
+    assert_same conf, video.instance_variable_get(:@conf)
+    assert_raises(RuntimeError) { Optcarrot::Native.nes_new(native_conf) }
     frames = []
     test = self
-    input = drivers.instance_variable_get(:@input)
     input.define_singleton_method(:tick) do |frame, _pads|
       GC.compact if GC.respond_to?(:compact)
-      test.assert_raises(RuntimeError) { Optcarrot::Native.nes_run(handle, drivers) }
+      test.assert_raises(RuntimeError) { Optcarrot::Native.nes_run(handle) }
       frames << frame
     end
-    assert_nil Optcarrot::Native.nes_run(handle, drivers)
+    assert_nil Optcarrot::Native.nes_run(handle)
     assert_equal [0, 1], frames
   end
 
@@ -53,9 +65,9 @@ class ExtensionTest < OptcarrotTest
         prg = [0xa9, 7, 0x8d, 0, 0x80].pack('C*').ljust(16_384, "\0")
         prg[0x3ffc, 2] = [0x8000].pack('v')
         File.binwrite(file.path, header.ljust(16, "\0") + prg + ("\0" * 8192))
-        nes = Optcarrot::NES.new(['--headless', '--frames', '1', file.path])
+        nes, _, audio = with_drivers { Optcarrot::Native.new(['--headless', '--frames', '1', file.path]) }
         events = []
-        nes.instance_variable_get(:@drivers).instance_variable_get(:@audio).define_singleton_method(:dispose) { events << :audio }
+        audio.define_singleton_method(:dispose) { events << :audio }
         assert_raises(RuntimeError) { nes.run }
         assert_equal [:audio], events
       end
@@ -67,18 +79,17 @@ class ExtensionTest < OptcarrotTest
       image = File.binread(ROM)
       image.setbyte(6, 5 << 4)
       File.binwrite(file.path, image)
-      assert_raises(NotImplementedError) { Optcarrot::NES.new(['--headless', file.path]) }
+      assert_raises(NotImplementedError) { Optcarrot::Native.new(['--headless', file.path]) }
     end
   end
 
   def test_unsupported_options
-    assert_raises(NotImplementedError) { Optcarrot::NES.new(['--headless', '--sprite-limit', ROM]) }
+    assert_raises(NotImplementedError) { Optcarrot::Native.new(['--headless', '--sprite-limit', ROM]) }
   end
 
   def test_custom_drivers_and_audio_failure
     events = []
-    nes = Optcarrot::NES.new(['--headless', '--frames', '2', ROM])
-    input, video, audio = %i[@input @video @audio].map { nes.instance_variable_get(:@drivers).instance_variable_get(it) }
+    nes, video, audio, input = with_drivers { Optcarrot::Native.new(['--headless', '--frames', '2', ROM]) }
     input.define_singleton_method(:tick) do |frame, pads|
       events << frame << pads.keydown(0, 1) << pads.keyup(0, 1)
     end
@@ -94,14 +105,43 @@ class ExtensionTest < OptcarrotTest
     assert_equal 'audio failed', assert_raises(RuntimeError) { nes.run }.message
     assert_equal [0, 2, 0, 61_440, 735, video, audio, input], events
     error = assert_raises(RuntimeError) do
-      Optcarrot::Native.nes_run(nes.instance_variable_get(:@nes), nes.instance_variable_get(:@drivers))
+      Optcarrot::Native.nes_run(nes.instance_variable_get(:@native_nes))
     end
-    assert_equal 'native instance failed', error.message
+    assert_equal 'NES already started', error.message
+  end
+
+  def test_gui_driver_can_modify_its_copy_of_the_frame
+    nes, video = with_drivers { Optcarrot::Native.new(['--headless', '--frames', '2', ROM]) }
+    sizes = []
+    video.define_singleton_method(:tick) do |pixels|
+      Optcarrot::Driver.cutoff_overscan(pixels)
+      Optcarrot::Driver.show_fps(pixels, 60, palette)
+      sizes << pixels.size
+      60
+    end
+    nes.run
+    assert_equal [256 * 224, 256 * 224], sizes
+  end
+
+  def test_handle_keeps_ruby_drivers_alive
+    handle = Optcarrot::Native.new(['--headless', '--frames', '2', ROM]).instance_variable_get(:@native_nes)
+    GC.start
+    GC.compact if GC.respond_to?(:compact)
+    assert_nil Optcarrot::Native.nes_run(handle)
+  end
+
+  def test_dispose_continues_after_a_driver_error
+    nes, video, audio, input = with_drivers { Optcarrot::Native.new(['--headless', '--frames', '1', ROM]) }
+    events = []
+    video.define_singleton_method(:dispose) { raise 'video dispose failed' }
+    audio.define_singleton_method(:dispose) { events << :audio }
+    input.define_singleton_method(:dispose) { events << :input }
+    assert_equal 'video dispose failed', assert_raises(RuntimeError) { nes.run }.message
+    assert_equal %i[audio input], events
   end
 
   def test_cli_benchmark
-    output, status = Open3.capture2(RbConfig.ruby, '-Ilib', '-r', OptcarrotExample::WRAPPER,
-                                    'bin/optcarrot', '--benchmark', '--frames', FRAMES.to_s, ROM, chdir: OptcarrotExample::UPSTREAM)
+    output, status = Open3.capture2(RbConfig.ruby, OptcarrotExample::NATIVE, '--benchmark', '--frames', FRAMES.to_s, ROM)
     assert_predicate status, :success?
     assert_match(/^fps: \d+/, output)
     assert_match(/^checksum: \d+$/, output)

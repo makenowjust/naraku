@@ -8,8 +8,7 @@ $LOAD_PATH.unshift(File.join(OptcarrotExample::UPSTREAM, 'lib'))
 require 'optcarrot'
 
 class OptcarrotTest < Minitest::Test
-  # Preserve the reference implementation before the extension replaces NES.
-  UPSTREAM = Optcarrot::NES.dup
+  UPSTREAM = Optcarrot::NES
   ROM = File.join(OptcarrotExample::UPSTREAM, 'examples/Lan_Master.nes')
   FRAMES = Integer(ENV.fetch('FRAMES', '180'))
 

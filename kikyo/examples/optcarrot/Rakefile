@@ -30,8 +30,9 @@ generated = {}
 [extension, standalone].each do |dir|
   directory dir
   generated[dir] = %w[optcarrot.c optcarrot.h].map { File.join(dir, it) }
+  extra = dir == standalone ? %w[drivers.c nes.c nes.h].map { File.join(root, 'standalone', it) } : []
   generated[dir].each do |path|
-    file path => inputs + [dir] do
+    file path => inputs + extra + [dir] do
       example.write_translation(compile.call, dir)
     end
   end
@@ -45,7 +46,8 @@ file bindings => inputs + [extension] do
   end
 end
 
-{ extension => %w[ext/extension.c ext/extconf.rb], standalone => %w[standalone/main.c] }.each do |dir, paths|
+extension_sources = %w[extension.c config.h config.c drivers.c]
+{ extension => (extension_sources + ['extconf.rb']).map { "ext/#{it}" }, standalone => %w[standalone/main.c] }.each do |dir, paths|
   paths.each do |path|
     file File.join(dir, File.basename(path)) => [File.join(root, path), dir] do |task|
       cp task.source, task.name
@@ -58,14 +60,20 @@ file makefile => File.join(extension, 'extconf.rb') do
   Dir.chdir(extension) { ruby 'extconf.rb' }
 end
 
+extension_files = extension_sources.map { File.join(extension, it) }
 desc 'Build the Optcarrot CRuby extension'
-task 'build:extension' => [*generated[extension], bindings, File.join(extension, 'extension.c'), makefile] do
+task 'build:extension' => [*generated[extension], bindings, *extension_files, makefile] do
   Dir.chdir(extension) { sh 'make' }
 end
 
-file example::RUNNER => [*generated[standalone], File.join(standalone, 'main.c')] do
+standalone_object = File.join(standalone, 'optcarrot.o')
+file standalone_object => generated[standalone] do
+  Dir.chdir(standalone) { sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', '-c', 'optcarrot.c' }
+end
+
+file example::RUNNER => [standalone_object, File.join(standalone, 'main.c')] do
   Dir.chdir(standalone) do
-    sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', 'optcarrot.c', 'main.c', '-o', 'optcarrot'
+    sh ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.', 'optcarrot.o', 'main.c', '-o', 'optcarrot'
   end
 end
 
@@ -75,7 +83,7 @@ task 'build:standalone' => example::RUNNER
 desc 'Build both Optcarrot targets'
 task build: %w[build:extension build:standalone]
 
-{ extension: %w[nes cpu ppu apu extension], standalone: %w[standalone] }.each do |target, suites|
+{ extension: %w[extension], standalone: %w[nes cpu ppu apu standalone] }.each do |target, suites|
   Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
     test.description = "Test the Optcarrot #{target} build"
     test.test_files = suites.map { File.join(root, "test/#{it}_test.rb") }

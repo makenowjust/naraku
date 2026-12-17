@@ -16,13 +16,11 @@ bool oc_supported(const uint8_t* h, size_t size) {
   }
 }
 
-oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
+oc_rom_ref_t oc_load_image(oc_context_t *ctx, oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu, const uint8_t *image) {
   // ROM#initialize consumes the bytes with slice!. Keep the caller's image intact.
-  oc_context_t *ctx = conf->context;
   oc_arena_t *arena = &ctx->arenas[0];
   oc_arena_t *scratch = oc_context_scratch(ctx, arena);
   oc_arena_mark_t mark = oc_arena_mark(scratch);
-  const uint8_t *image = conf->image;
   size_t len = oc_image_size(image);
   oc_u8_array_t *buf = oc_u8_array_new_sized(ctx, scratch, len);
   memcpy(buf->items, image, len);
@@ -46,7 +44,6 @@ oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
     default: abort();
   }
   oc_arena_release(scratch, mark);
-  conf->image = NULL;
   oc_cpu_read_handler_t *open_bus = oc_context_alloc(ctx, arena, sizeof(*open_bus));
   *open_bus = (oc_cpu_read_handler_t){
     .tag = OC_CPU_READ_HANDLER_OPTCARROT_CPU_PEEK_NOP, .as.optcarrot_cpu_peek_nop = cpu

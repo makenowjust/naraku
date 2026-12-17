@@ -458,11 +458,12 @@ translation.cext_bindings(out,
                           arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
 ```
 
-The [Ruby wrapper](examples/optcarrot/lib/optcarrot_kikyo.rb) defines
-the public class and calls `Native.nes_new(conf, image)` and
-`Native.nes_run(@nes, @drivers)`. The [extension](examples/optcarrot/ext/extension.c)
-passes the configuration and ROM to the generated constructor binding
-and connects the Ruby drivers for the duration of the run.
+The [Ruby wrapper](examples/optcarrot/lib/optcarrot/native.rb) defines
+`Optcarrot::Native` alongside the original `Optcarrot::NES`. The handwritten
+`Native.config_new(conf)` wraps an upstream Ruby configuration.
+`Native.nes_new(@native_conf)` and `Native.nes_run(@native_nes)` call the
+generated constructor and run bindings. The extension keeps the Ruby
+configuration and drivers alive for the lifetime of the NES handle.
 
 ### Runtime
 

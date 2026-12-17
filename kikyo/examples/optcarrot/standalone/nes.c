@@ -19,7 +19,8 @@ typedef struct {
 static void oc_setup(oc_context_t *ctx, void *data) {
   oc_boot_t *boot = data;
   oc_arena_t *arena = &ctx->arenas[0];
-  oc_config_t *conf = oc_configure(ctx, arena, boot->image);
+  oc_config_t *conf = oc_context_alloc(ctx, arena, sizeof(*conf));
+  *conf = (oc_config_t){ctx, boot->image};
   oc_nes_init(ctx, arena, boot->nes, conf);
   oc_nes_reset(ctx, arena, boot->nes);
 }

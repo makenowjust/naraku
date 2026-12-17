@@ -1,178 +1,51 @@
-#include "ruby.h"
-#include "optcarrot.h"
-#include <time.h>
+#include "config.h"
 
-static VALUE get(VALUE self, const char* name) {
-  return rb_ivar_get(self, rb_intern(name));
+static oc_config_t *config_from_ruby(oc_context_t *ctx, oc_arena_t *arena, VALUE value) {
+  oc_config_t *conf = native_config(value);
+  conf->context = ctx;
+  return conf;
 }
 
-static oc_config_t *config_from_ruby(oc_context_t *, oc_arena_t *, VALUE);
 #include "bindings.h"
 
-static oc_nes_t *nes_ptr(VALUE handle) {
+oc_nes_t *native_nes(VALUE handle) {
   return &c_oc_nes_get(handle)->instance;
 }
 
-static uint32_t controller_index(VALUE controller) {
-  int index = NUM2INT(controller);
-  if (index < 0 || index >= 2) rb_raise(rb_eIndexError, "Invalid controller index");
-  return (uint32_t)index;
+static VALUE initialize_nes(VALUE config) {
+  return c_nes_new(Qnil, config);
 }
 
-static uint32_t button_index(VALUE button) {
-  int bit = NUM2INT(button);
-  if (bit < 0 || bit >= 8) rb_raise(rb_eRangeError, "Invalid NES button");
-  return (uint32_t)bit;
-}
-
-static VALUE output(oc_i32_array_t* buffer, VALUE palette) {
-  if (!NIL_P(palette)) Check_Type(palette, T_ARRAY);
-  VALUE result = rb_ary_new_capa(buffer->len);
-  for (size_t i = 0; i < buffer->len; ++i) {
-    int32_t n = buffer->items[i];
-    rb_ary_push(result, NIL_P(palette) ? INT2NUM(n) : rb_ary_entry(palette, n));
+static VALUE nes_new(VALUE klass, VALUE config) {
+  oc_config_t *conf = native_config(config);
+  if (conf->context || NIL_P(conf->image)) rb_raise(rb_eRuntimeError, "Config already used");
+  int state;
+  VALUE handle = rb_protect(initialize_nes, config, &state);
+  conf->context = NULL;
+  conf->image = Qnil;
+  if (state) {
+    dispose_drivers((VALUE)conf);
+    rb_jump_tag(state);
   }
-  return rb_obj_freeze(result);
-}
-
-// Match Video#tick without materializing the output array on headless runs.
-static VALUE video_time(VALUE video) {
-  struct timespec now;
-  if (clock_gettime(CLOCK_MONOTONIC, &now)) rb_sys_fail("clock_gettime");
-  double timestamp = (double)now.tv_sec + (double)now.tv_nsec / 1e9;
-  VALUE times = get(video, "@times");
-  Check_Type(times, T_ARRAY);
-  rb_ary_push(times, DBL2NUM(timestamp));
-  if (RARRAY_LEN(times) > 10) rb_ary_shift(times);
-  long n = RARRAY_LEN(times);
-  return n < 2 ? INT2FIX(0) : DBL2NUM((n - 1) / (timestamp - NUM2DBL(rb_ary_entry(times, 0))));
-}
-
-// Only custom input drivers need a Ruby receiver for button events.
-static VALUE keydown(VALUE self, VALUE index, VALUE button) {
-  oc_nes_t *nes = nes_ptr(get(self, "@nes"));
-  return UINT2NUM(oc_pads_keydown(nes->pads, controller_index(index), button_index(button)));
-}
-
-static VALUE keyup(VALUE self, VALUE index, VALUE button) {
-  oc_nes_t *nes = nes_ptr(get(self, "@nes"));
-  return UINT2NUM(oc_pads_keyup(nes->pads, controller_index(index), button_index(button)));
-}
-
-typedef struct {
-  driver_port_t base;
-  VALUE drivers, handle;
-} ruby_drivers_t;
-
-static VALUE input_buttons(VALUE self, VALUE handle) {
-  VALUE pads = get(self, "@pads");
-  if (NIL_P(pads)) {
-    pads = rb_obj_alloc(rb_cObject);
-    rb_ivar_set(pads, rb_intern("@nes"), handle);
-    rb_define_singleton_method(pads, "keydown", keydown, 2);
-    rb_define_singleton_method(pads, "keyup", keyup, 2);
-    rb_ivar_set(self, rb_intern("@pads"), pads);
-  }
-  return pads;
-}
-
-static void input_tick(driver_port_t *port, uint64_t number) {
-  ruby_drivers_t *run = (ruby_drivers_t *)port;
-  if (!oc_frame_valid(nes_ptr(run->handle))) rb_raise(rb_eRuntimeError, "Unexpected native frame size");
-  rb_thread_check_ints();
-  VALUE input = get(run->drivers, "@input");
-  if (CLASS_OF(input) != rb_path2class("Optcarrot::Input"))
-    rb_funcall(input, rb_intern("tick"), 2, ULL2NUM(number), input_buttons(run->drivers, run->handle));
-}
-
-static double video_tick(driver_port_t *port, oc_i32_array_t *pixels) {
-  ruby_drivers_t *run = (ruby_drivers_t *)port;
-  VALUE video = get(run->drivers, "@video");
-  VALUE fps = CLASS_OF(video) == rb_path2class("Optcarrot::Video")
-                ? video_time(video)
-                : rb_funcall(video, rb_intern("tick"), 1, output(pixels, rb_funcall(video, rb_intern("palette"), 0)));
-  rb_ivar_set(run->drivers, rb_intern("@fps"), fps);
-  return RB_FLOAT_TYPE_P(fps) ? RFLOAT_VALUE(fps) : FIXNUM_P(fps) ? (double)FIX2LONG(fps) : 0.0;
-}
-
-static void audio_tick(driver_port_t *port, oc_i32_array_t *audio_samples) {
-  ruby_drivers_t *run = (ruby_drivers_t *)port;
-  VALUE history = get(run->drivers, "@fps_history");
-  if (!NIL_P(history)) {
-    Check_Type(history, T_ARRAY);
-    rb_ary_push(history, get(run->drivers, "@fps"));
-  }
-  VALUE audio = get(run->drivers, "@audio");
-  if (CLASS_OF(audio) != rb_path2class("Optcarrot::Audio"))
-    rb_funcall(audio, rb_intern("tick"), 1, output(audio_samples, Qnil));
-  if (RTEST(get(run->drivers, "@verbose")))
-    rb_funcall(get(run->drivers, "@conf"), rb_intern("info"), 1, rb_sprintf("frame %llu", (unsigned long long)nes_ptr(run->handle)->frame + 1));
-}
-
-static void dispose_drivers(driver_port_t *port, oc_nes_t *nes) {
-  ruby_drivers_t *run = (ruby_drivers_t *)port;
-  VALUE conf = get(run->drivers, "@conf"), video = get(run->drivers, "@video");
-  VALUE checksum = Qnil;
-  if (RTEST(get(conf, "@print_video_checksum")) && rb_obj_class(video) == rb_path2class("Optcarrot::Video")) {
-    oc_i32_array_t *pixels = &nes->ppu->output_pixels;
-    unsigned sum = 0;
-    for (size_t i = 0; i < pixels->len; ++i) sum += (uint8_t)pixels->items[i];
-    checksum = UINT2NUM(sum & 0xffff);
-  }
-  rb_funcall(run->drivers, rb_intern("dispose"), 1, checksum);
-}
-
-static oc_config_t *config_from_ruby(oc_context_t *ctx, oc_arena_t *arena, VALUE args) {
-  VALUE conf = rb_ary_entry(args, 0);
-  VALUE image = rb_ary_entry(args, 1);
-  uint32_t frames = NUM2UINT(get(conf, "@frames"));
-  Check_Type(image, T_STRING);
-  if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
-    rb_raise(rb_eNotImpError, "Unsupported NES ROM");
-
-  oc_config_t *config = oc_configure(ctx, arena, (const uint8_t*)RSTRING_PTR(image));
-  config->frames = frames;
-  config->print_fps_history = RTEST(get(conf, "@print_fps_history"));
-  config->print_p95fps = RTEST(get(conf, "@print_p95fps"));
-  return config;
-}
-
-static VALUE nes_new(VALUE self, VALUE conf, VALUE image) {
-  // The translated initializer takes one Config. Its handle roots that argument.
-  VALUE args = rb_ary_new_from_args(2, conf, image);
-  VALUE handle = c_nes_new(self, args);
-  nes_ptr(handle)->conf->image = NULL;
-  rb_ary_clear(args);
   return handle;
 }
 
-static VALUE run_with_drivers(VALUE data) {
-  ruby_drivers_t *run = (ruby_drivers_t *)data;
-  return c_nes_run(Qnil, run->handle);
+static VALUE run_nes(VALUE handle) {
+  return c_nes_run(Qnil, handle);
 }
 
-static VALUE disconnect_drivers(VALUE data) {
-  oc_nes_t *nes = (oc_nes_t *)data;
-  nes->input->port = nes->video->port = nes->audio->port = NULL;
-  return Qnil;
-}
-
-static VALUE nes_run(VALUE self, VALUE handle, VALUE drivers) {
-  oc_nes_t *nes = nes_ptr(handle);
-  if (nes->input->port) rb_raise(rb_eRuntimeError, "recursive native call");
-  ruby_drivers_t run = {
-    .base = {.input = input_tick, .video = video_tick, .audio = audio_tick, .dispose = dispose_drivers},
-    .drivers = drivers, .handle = handle
-  };
-  nes->input->port = nes->video->port = nes->audio->port = &run.base;
-  VALUE result = rb_ensure(run_with_drivers, (VALUE)&run, disconnect_drivers, (VALUE)nes);
-  RB_GC_GUARD(drivers);
-  RB_GC_GUARD(handle);
-  return result;
+static VALUE nes_run(VALUE klass, VALUE handle) {
+  oc_config_t *conf = native_nes(handle)->conf;
+  if (conf->started) rb_raise(rb_eRuntimeError, "NES already started");
+  conf->started = true;
+  conf->input.handle = handle;
+  // A Ruby driver exception can unwind past the translated ensure.
+  return rb_ensure(run_nes, handle, dispose_drivers, (VALUE)conf);
 }
 
 void Init_optcarrot_native(void) {
-  VALUE mod = rb_define_module_under(rb_path2class("Optcarrot"), "Native");
-  rb_define_module_function(mod, "nes_new", nes_new, 2);
-  rb_define_module_function(mod, "nes_run", nes_run, 2);
+  VALUE klass = rb_define_class_under(rb_path2class("Optcarrot"), "Native", rb_cObject);
+  rb_define_singleton_method(klass, "config_new", native_config_new, 1);
+  rb_define_singleton_method(klass, "nes_new", nes_new, 1);
+  rb_define_singleton_method(klass, "nes_run", nes_run, 1);
 }

@@ -1,4 +1,4 @@
-// Appended to the generated optcarrot.h for the standalone and CRuby hosts.
+// Appended to the generated optcarrot.h for the standalone runner.
 size_t oc_state_size(void);
 
 // Zero-initialize storage before its first load. Dispose it before freeing.

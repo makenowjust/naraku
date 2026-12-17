@@ -8,7 +8,7 @@ require 'tmpdir'
 # Test-only access to internal registers. Replay the short CPU programs
 # directly against optcarrot.o without exposing mutable registers to Ruby.
 class NativeNES
-  BUILD = OptcarrotExample::EXTENSION
+  BUILD = OptcarrotExample::STANDALONE
   CPU = %w[_pc _a _x _y _p_nz _p_c _p_v _sp _p_i _p_d opcode addr data clk_target clk_nmi clk_irq clk jammed irq_flags].freeze
   APU = %w[frame_counter rate_counter dmc_clock frame_irq_clock frame_divider frame_irq_repeat
            dmc.dma_address dmc.dma_buffered dmc.dma_length_counter dmc.cur_sample dmc.out_shifter dmc.out_active

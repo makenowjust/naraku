@@ -39,15 +39,16 @@ module OptcarrotExample
   def self.write_translation(translation, dir)
     File.open(File.join(dir, 'optcarrot.h'), 'w') do |out|
       out.puts translation.header('optcarrot.h')
-      out.puts File.read(File.join(ROOT, 'src/drivers.h'))
       out.puts File.read(File.join(ROOT, 'src/rom.h'))
-      out.puts File.read(File.join(ROOT, 'src/nes.h'))
+      out.puts File.read(File.join(ROOT, 'standalone/nes.h')) if dir == STANDALONE
     end
     File.open(File.join(dir, 'optcarrot.c'), 'w') do |out|
       translation.source_paths.each { out.puts translation.source(it, header: 'optcarrot.h') }
-      out.puts File.read(File.join(ROOT, 'src/drivers.c'))
       out.puts File.read(File.join(ROOT, 'src/rom.c'))
-      out.puts File.read(File.join(ROOT, 'src/nes.c'))
+      if dir == STANDALONE
+        out.puts File.read(File.join(ROOT, 'standalone/drivers.c'))
+        out.puts File.read(File.join(ROOT, 'standalone/nes.c'))
+      end
     end
   end
 end

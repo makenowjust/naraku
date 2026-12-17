@@ -6,8 +6,8 @@ require 'mkmf'
 # rubocop:disable Style/GlobalVars
 $CFLAGS << ' -O3'
 $defs << '-DNDEBUG'
-$srcs = %w[optcarrot.c extension.c]
+$srcs = %w[optcarrot.c extension.c config.c drivers.c]
 # rubocop:enable Style/GlobalVars
 
 create_makefile('optcarrot_native')
-File.open('Makefile', 'a') { it.puts "\nextension.o: bindings.h optcarrot.h\noptcarrot.o: optcarrot.h" }
+File.open('Makefile', 'a') { it.puts "\nextension.o: bindings.h\nextension.o config.o drivers.o: config.h optcarrot.h\noptcarrot.o: optcarrot.h" }
