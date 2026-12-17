@@ -35,6 +35,13 @@ class EvaluatorTest < Minitest::Test
     assert_equal [3, 0], translation.program.namespaces.fetch('X').constants.fetch('ROW').value
   end
 
+  def test_map_locals_do_not_leak_between_iterations
+    error = assert_raises(Kikyo::Error) do
+      compile('A = [1, 0].map { |i| i == 1 ? (x = i) : x }', 'A: Array[u8]')
+    end
+    assert_includes error.message, 'unknown local in constant: x'
+  end
+
   def test_static_tables
     sig = <<~RBS
       %a{kikyo:static}

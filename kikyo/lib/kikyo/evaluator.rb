@@ -41,7 +41,11 @@ module Kikyo
         steps = node.body.map { expression(it) }
         return steps.first if steps.one?
 
-        ->(env) { steps.reduce(nil) { |_, step| step.call(env) } }
+        lambda do |env|
+          result = nil
+          steps.each { |step| result = step.call(env) }
+          result
+        end
       when Prism::LocalVariableReadNode
         name = node.name
         ->(env) { env.fetch(name) { raise error(node, "unknown local in constant: #{name}") } }
@@ -99,7 +103,19 @@ module Kikyo
       return ->(env) { unary(node, receiver.call(env)) } if args.empty?
 
       arg = expression(args.first)
-      ->(env) { binary(node, name, receiver.call(env), arg.call(env)) }
+      integer_op = INTEGER_OPS.include?(name)
+      division = %i[/ %].include?(name)
+      lambda do |env|
+        left = receiver.call(env)
+        right = arg.call(env)
+        if integer_op && left.is_a?(Integer) && right.is_a?(Integer)
+          raise error(node, 'division by zero in a constant') if division && right.zero?
+
+          left.public_send(name, right)
+        else
+          collection_operation(node, name, left, right)
+        end
+      end
     end
 
     def map(node, receiver)
@@ -110,13 +126,20 @@ module Kikyo
       end
 
       name = params.parameters.requireds.first.name
+      locals = node.block.locals - [name]
       body = expression(node.block.body)
       lambda do |env|
         items = receiver.call(env)
         raise error(node, 'expected array or range for map') unless items.is_a?(Array) || items.is_a?(Range)
 
         reserve(node, items.size)
-        items.map { |item| body.call(env.merge(name => item)) }
+        # Reuse the captured environment, clearing block locals on each iteration.
+        scope = env.dup
+        items.map do |item|
+          locals.each { |local| scope.delete(local) }
+          scope[name] = item
+          body.call(scope)
+        end
       end
     end
 
@@ -135,12 +158,7 @@ module Kikyo
       raise error(node, e.message)
     end
 
-    def binary(node, name, left, right)
-      if left.is_a?(Integer) && right.is_a?(Integer) && INTEGER_OPS.include?(name)
-        raise error(node, 'division by zero in a constant') if %i[/ %].include?(name) && right.zero?
-
-        return left.public_send(name, right)
-      end
+    def collection_operation(node, name, left, right)
       if name == :+
         if (left.is_a?(Array) && right.is_a?(Array)) || (left.is_a?(String) && right.is_a?(String))
           reserve(node, left.size + right.size)
