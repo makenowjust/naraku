@@ -131,7 +131,12 @@ module Kikyo
         out.line('if (value->len == 0) {')
         out.indented { out.line('return;') }
         out.line('}')
-        cast_line(out, 'copy->items = ', "#{elem}*", runtime.function(:dup), [ctx, 'arena', 'value->items', "value->len * sizeof(#{elem})"])
+        size = "value->len * sizeof(#{elem})"
+        if self.class.copied(type.elem)
+          cast_line(out, 'copy->items = ', "#{elem}*", runtime.function(:alloc), [ctx, 'arena', size])
+        else
+          cast_line(out, 'copy->items = ', "#{elem}*", runtime.function(:dup), [ctx, 'arena', 'value->items', size])
+        end
         out.line('copy->len = value->len;')
         out.line('copy->cap = value->len;')
         if self.class.copied(type.elem)
