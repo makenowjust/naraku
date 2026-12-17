@@ -83,8 +83,6 @@ extension    median 3273.92 fps
 standalone   median 3220.04 fps
 ```
 
-Optcarrot measures the last nine frame intervals, so expect some variation.
-
 ## License
 
 See [COPYRIGHT](COPYRIGHT) for Optcarrot's copyright notice and MIT license.
