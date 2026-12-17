@@ -19,7 +19,7 @@ module Naraku
       #
       #   # `captures` is whether its record has the groups set.
       #   # @kikyo fields: deps look captures
-      #   type location = [Array[dep], usize?, bool]
+      #   type location = [Array[dep], u32?, bool]
       #
       #   # @kikyo fields: index kept keys
       #   type count_left = [usize, u64, u64]
@@ -59,7 +59,7 @@ module Naraku
       # @rbs @ir: IR
       # @rbs @atomic_regions: Array[usize]
       # @rbs @look_regions: Array[usize]
-      # @rbs @range_heads: Array[usize?]
+      # @rbs @range_heads: Array[u32?]
       # @rbs @successors: Array[Array[usize]]
       # @rbs @pred_starts: Array[usize]
       # @rbs @preds: Array[usize]
@@ -71,7 +71,7 @@ module Naraku
       # once above `MAX_KEYS_OF_LOCATION`.
       #
       # @kikyo cext
-      #: (Array[dep] deps, usize? look, Array[IR::repetition] repeats) -> u64
+      #: (Array[dep] deps, u32? look, Array[IR::repetition] repeats) -> u64
       def self.keys(deps, look, repeats)
         empty = 0 #: u64
         values = look.nil? ? 1 : 2 #: u64
@@ -227,7 +227,7 @@ module Naraku
           next if in_shortest_match?(i)
 
           term = @ir.blocks[i].term
-          head = term.is_a?(IR::Repeat) ? term.repeat : nil #: usize?
+          head = term.is_a?(IR::Repeat) ? term.repeat : nil #: u32?
           location = location_of(start_region(i), head)
           next if location.nil?
 
@@ -533,7 +533,7 @@ module Naraku
         own
       end
 
-      #: (usize? region, usize? head) -> location?
+      #: (usize? region, u32? head) -> location?
       def location_of(region, head)
         deps = [] #: Array[dep]
         atomics = [] #: Array[usize]
@@ -570,7 +570,7 @@ module Naraku
       # most keys one on the iterations left, keeping the numbers under the
       # lower bound but at the head, where there are none.
       #
-      #: (Array[dep] deps, usize? head) -> void
+      #: (Array[dep] deps, u32? head) -> void
       def count_left(deps, head)
         best = nil #: count_left?
         deps.each_with_index do |dep, i|

@@ -148,8 +148,8 @@ module Naraku
         :body, #: usize
         :exit, #: usize
         :greedy, #: bool
-        :repeat, #: usize?
-        :char_set, #: usize?
+        :repeat, #: u32?
+        :char_set, #: u32?
         :backward, #: bool
         :waiting #: bool
       )
@@ -205,7 +205,7 @@ module Naraku
       # @rbs @pending: Array[usize]
       # @rbs @current: usize
       # @rbs @ops_in_block: usize
-      # @rbs @memo_insn: usize?
+      # @rbs @memo_insn: u32?
       # @rbs @last_insn: usize
       # 1 past the last string and set of each key, and 1 past that of the same
       # key before each, or 0.
@@ -231,8 +231,8 @@ module Naraku
       # @rbs @subroutine_calls: Array[usize]
 
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
-      #   C::EncodingCache encoding_cache) -> void
-      def initialize(nodes, exprs, groups, enc, encoding_cache)
+      #   C::EncodingCache encoding_cache, usize pattern_length) -> void
+      def initialize(nodes, exprs, groups, enc, encoding_cache, pattern_length)
         @nodes = nodes
         @exprs = exprs
         @groups = groups
@@ -260,7 +260,7 @@ module Naraku
         @literal_parts = Array.new(n, [])
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
-        @ir = IR.new
+        @ir = IR.new(pattern_length)
         @parts = Parts.new([], [], ''.b, [], [], [])
         @last_insn = 0
         @num_strs = 0
@@ -846,7 +846,7 @@ module Naraku
 
       # The set of the loop of a character that `x` makes, or `nil`.
       #
-      #: (usize x) -> usize?
+      #: (usize x) -> u32?
       def lone_set(x)
         return nil unless @ops[x] == 1 && @terms[x] == PURE
 
@@ -1102,10 +1102,12 @@ module Naraku
 
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        Lowering.units(op).times { @parts.insns << { words: [0, 0] } }
+        units = Lowering.units(op)
+        @ir.check_parts(@num_units + units)
+        units.times { @parts.insns << { words: [0, 0] } }
         Lowering.put_insn(@parts.insns, @num_units, op, a, b, c)
         @last_insn = @num_units
-        @num_units += Lowering.units(op)
+        @num_units += units
       end
 
       #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
@@ -1159,6 +1161,7 @@ module Naraku
           found = @str_next[index]
         end
         index = @num_strs
+        @ir.check_parts(index + 1)
         @parts.strs << { offset: @parts.bytes.bytesize, len: }
         pieces.each { @parts.bytes << it }
         @str_next << head
@@ -1213,6 +1216,7 @@ module Naraku
           found = @set_next[index]
         end
         index = @num_sets
+        @ir.check_parts(index + 1)
         @parts.set_ends << @num_ranges
         @parts.set_shared << shared
         @set_next << head
@@ -1249,14 +1253,14 @@ module Naraku
       # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil`
       # if both may succeed from each.
       #
-      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
       def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
         @peek_tables[[a, b]] ||= str(Runtime.peek_table(a, b))
       end
 
-      #: (usize? table) -> usize
+      #: (u32? table) -> usize
       def peek_str(table)
         return table unless table.nil?
 
@@ -1648,7 +1652,7 @@ module Naraku
       def loop_peek(targets, rest)
         drop_memo
         @memo_insn = nil
-        table = nil #: usize?
+        table = nil #: u32?
         table = peek_table(@points[targets[0]].first_bytes, rest[1]) unless rest.empty?
         emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
         label_operand(2, [:through, targets[0]])
@@ -1666,7 +1670,7 @@ module Naraku
           @stubs << [targets, from + 1, rest]
           target = [:stub, @stubs.size - 1]
         end
-        table = nil #: usize?
+        table = nil #: u32?
         table = peek_table(@points[targets[from]].first_bytes, rest[from + 1]) unless rest.empty?
         if table.nil?
           emit(:push, 0, 0, 0)
@@ -1822,7 +1826,7 @@ module Naraku
         body_first = @points[loop.body].first_bytes
         exit_first = @points[loop.exit].first_bytes
         if loop.greedy
-          table = nil #: usize?
+          table = nil #: u32?
           table = peek_table(body_first, exit_first) unless loop.backward
           emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
           label_operand(2, [:through, loop.body])

@@ -20,11 +20,6 @@ module Naraku
         :pattern_length #: usize
       )
 
-      # The most units of the instructions, and of each part they refer to by
-      # indices of 24 bits. The memo locations are fewer, up to
-      # `Lowering::NO_MEMO`.
-      MAX_PARTS = 1 << 24 #: usize
-
       module_function
 
       # In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
@@ -33,7 +28,7 @@ module Naraku
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
       def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
         # An arena boundary requires a separate assignment for the copied result.
-        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize) # rubocop:disable Style/RedundantAssignment
+        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize, settings.pattern_length) # rubocop:disable Style/RedundantAssignment
         ir
       end
 
@@ -61,8 +56,8 @@ module Naraku
       # @kikyo arena_boundary
       # @kikyo cext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
-      def build(nodes, exprs, enc, encoding_cache, num_captures, optimize)
+      #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize, usize pattern_length) -> IR
+      def build(nodes, exprs, enc, encoding_cache, num_captures, optimize, pattern_length)
         groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
@@ -71,7 +66,7 @@ module Naraku
         inlined = Array.new(nodes.size, false)
         inlined = InlinedCalls.new(nodes, groups).find if optimize
         rewrites = TreeRewrites.new(nodes, groups, enc, char_sets, nullable, inlined)
-        builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
+        builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined, pattern_length)
         builder.build_pattern(num_captures)
       end
 
@@ -97,8 +92,6 @@ module Naraku
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
         lowering.add_automata(prefilter, nfa, automaton.too_large?, absences)
-        locations_of, = lowering.memo
-        check_parts(lowering.num_units, locations_of.size, ir.strs.size, ir.sets.size, ir, settings)
         check_execution_settings(lowering, settings)
         lowering
       end
@@ -116,19 +109,9 @@ module Naraku
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> TreeLowering
       def lower_tree(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache)
+        lowering = TreeLowering.new(nodes, exprs, FlatNodes.groups_of(nodes), enc, encoding_cache, settings.pattern_length)
         lowering.lower(num_captures)
-        check_parts(lowering.num_units, 0, lowering.num_strs, lowering.num_sets, lowering.ir, settings)
         lowering
-      end
-
-      #: (usize num_units, usize num_memo_locations, usize num_strs, usize num_sets, IR ir, Settings settings) -> void
-      def check_parts(num_units, num_memo_locations, num_strs, num_sets, ir, settings)
-        return unless [num_units, num_memo_locations + 1, num_strs, ir.fold_strs.size, ir.folds.size, num_sets,
-                       ir.group_lists.size, ir.repeats.size, ir.num_atomics, ir.num_looks,
-                       ir.num_shortest_matches].any? { it > MAX_PARTS }
-
-        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length)
       end
 
       #: (Lowering lowering, Settings settings) -> void

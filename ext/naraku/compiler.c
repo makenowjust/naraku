@@ -565,7 +565,7 @@ static VALUE warnings_to_ruby(const ink_pattern_checks_warning_array_t* warnings
 
 typedef enum {
   IR_USIZE,
-  IR_OPTIONAL_USIZE,
+  IR_OPTIONAL_U32,
   IR_U32,
   IR_BOOL,
   IR_ASSERTION,
@@ -681,7 +681,7 @@ static const ir_field_t region_fields[] = {
   REGION("LookaroundRegion", LOOKAROUND_REGION, lookaround_region, look, IR_USIZE),
   REGION("AtomicRegion", ATOMIC_REGION, atomic_region, atomic, IR_USIZE),
   REGION("ShortestMatchRegion", SHORTEST_MATCH_REGION, shortest_match_region, shortest_match, IR_USIZE),
-  REGION("LoopRegion", LOOP_REGION, loop_region, shortest_match, IR_OPTIONAL_USIZE),
+  REGION("LoopRegion", LOOP_REGION, loop_region, shortest_match, IR_OPTIONAL_U32),
   REGION("CaptureRegion", CAPTURE_REGION, capture_region, group, IR_U32),
   REGION("SubroutineRegion", SUBROUTINE_REGION, subroutine_region, group, IR_U32),
   REGION("SubroutineRegion", SUBROUTINE_REGION, subroutine_region, backward, IR_BOOL),
@@ -713,6 +713,14 @@ static ink_usize_array_t* sizes_from_ruby(ink_compiler_t* compiler, ink_arena_t*
     ink_usize_array_push(compiler, arena, sizes, size_from_ruby(rb_ary_entry(ary, i)));
   }
   return sizes;
+}
+
+static VALUE optional_u32_to_ruby(uint64_t value) {
+  return value == UINT64_MAX ? Qnil : UINT2NUM((uint32_t)value);
+}
+
+static uint64_t optional_u32_from_ruby(VALUE value) {
+  return NIL_P(value) ? UINT64_MAX : code_from_ruby(value);
 }
 
 static VALUE optional_size_to_ruby(ink_usize_optional_t size) {
@@ -751,8 +759,8 @@ static int union_from_ruby(
       case IR_USIZE:
         *(size_t*)field = size_from_ruby(value);
         break;
-      case IR_OPTIONAL_USIZE:
-        *(ink_usize_optional_t*)field = optional_size_from_ruby(value);
+      case IR_OPTIONAL_U32:
+        *(uint64_t*)field = optional_u32_from_ruby(value);
         break;
       case IR_U32:
         *(uint32_t*)field = code_from_ruby(value);
@@ -802,8 +810,8 @@ static VALUE union_to_ruby(int tag, const ir_field_t* fields, size_t len, const 
       case IR_USIZE:
         value = SIZET2NUM(*(const size_t*)field);
         break;
-      case IR_OPTIONAL_USIZE:
-        value = optional_size_to_ruby(*(const ink_usize_optional_t*)field);
+      case IR_OPTIONAL_U32:
+        value = optional_u32_to_ruby(*(const uint64_t*)field);
         break;
       case IR_U32:
         value = UINT2NUM(*(const uint32_t*)field);
@@ -965,11 +973,13 @@ static void build_inputs(
   VALUE value,
   ink_flat_node_array_t** nodes,
   ink_flat_class_expr_array_t** exprs,
-  uint32_t* num_captures
+  uint32_t* num_captures,
+  size_t* pattern_length
 ) {
   const nk_parse_result_t* result = naraku_c_parse_result_get(value);
   ink_flat_nodes_of(compiler, arena, result, nodes, exprs);
   *num_captures = nk_parse_result_num_capture_groups(result);
+  *pattern_length = ink_parse_result_pattern_length(result);
 }
 
 static VALUE build_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir) {
@@ -985,7 +995,7 @@ static VALUE build_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_
 static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls, ink_ir_t* out_ir) {
   Check_Type(calls, T_ARRAY);
   ink_ir_t ir;
-  ink_ir_init(compiler, arena, &ir);
+  ink_ir_init(compiler, arena, &ir, 0);
   VALUE results = rb_ary_new_capa(RARRAY_LEN(calls));
   for (long i = 0; i < RARRAY_LEN(calls); i++) {
     VALUE entry = rb_ary_entry(calls, i);
@@ -1037,12 +1047,12 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
       index = ink_ir_new_repeat(compiler, arena, &ir, code_from_ruby(a), max, checks_empty, sets_groups);
       result = SIZET2NUM(index);
     } else if (name == rb_intern("new_atomic")) {
-      result = SIZET2NUM(ink_ir_new_atomic(&ir));
+      result = SIZET2NUM(ink_ir_new_atomic(compiler, arena, &ir));
     } else if (name == rb_intern("new_look")) {
       index = ink_ir_new_look(compiler, arena, &ir, RTEST(a), RTEST(b), RTEST(rb_ary_entry(entry, 3)));
       result = SIZET2NUM(index);
     } else if (name == rb_intern("new_shortest_match")) {
-      result = SIZET2NUM(ink_ir_new_shortest_match(&ir));
+      result = SIZET2NUM(ink_ir_new_shortest_match(compiler, arena, &ir));
     } else if (name == rb_intern("successors")) {
       ink_usize_array_t* successors = ink_ir_successors(compiler, arena, term_from_ruby(compiler, arena, a));
       result = sizes_to_ruby(successors);
@@ -1134,7 +1144,7 @@ static VALUE alphabet_body(VALUE arg) {
   Check_Type(strs, T_ARRAY);
   Check_Type(states_ary, T_ARRAY);
   ink_ir_t ir;
-  ink_ir_init(compiler, arena, &ir);
+  ink_ir_init(compiler, arena, &ir, 0);
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
     ink_range_array_array_push(compiler, arena, &ir.sets, ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i)));
   }
@@ -1386,7 +1396,7 @@ static VALUE memo_locations_body(VALUE arg) {
     VALUE values[] = {
       SIZET2NUM(locations->entries[i].key),
       memo_deps_to_ruby(location.deps),
-      optional_size_to_ruby(location.look),
+      optional_u32_to_ruby(location.look),
       NK_RBOOL(location.captures),
       ULL2NUM(ink_memo_locations_keys(location.deps, location.look, &ir.repeats)),
     };
@@ -1779,7 +1789,7 @@ static ink_lowering_memoization_t memo_from_ruby(VALUE memo, VALUE keep) {
     location_items[i] = (ink_lowering_memo_location_t){
       .dep_begin = NUM2SIZET(rb_ary_entry(location, 0)),
       .num_deps = NUM2SIZET(rb_ary_entry(location, 1)),
-      .look_end = optional_size_from_ruby(look_end),
+      .look_end = optional_u32_from_ruby(look_end),
       .captures = RTEST(rb_ary_entry(location, 3)),
     };
   }

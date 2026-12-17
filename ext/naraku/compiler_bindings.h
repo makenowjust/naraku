@@ -497,7 +497,7 @@ static VALUE c_internal_recursion_at_same_position_find(VALUE self, VALUE value0
 
 static VALUE c_internal_memo_locations_keys_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
   ink_memo_locations_dep_array_t* input0 = memo_deps_from_ruby(compiler, arena, args[0]);
-  ink_usize_optional_t input1 = optional_size_from_ruby(args[1]);
+  uint64_t input1 = optional_u32_from_ruby(args[1]);
   ink_ir_repetition_array_t* input2 = repeats_from_ruby(compiler, arena, args[2]);
   uint64_t output = ink_memo_locations_keys(input0, input1, input2);
   return ULL2NUM(output);
@@ -529,11 +529,12 @@ static VALUE c_internal_pipeline_build_body(ink_compiler_t* compiler, ink_arena_
   ink_flat_node_array_t* input0;
   ink_flat_class_expr_array_t* input1;
   uint32_t input4;
-  build_inputs(compiler, arena, args[0], &input0, &input1, &input4);
+  size_t input6;
+  build_inputs(compiler, arena, args[0], &input0, &input1, &input4, &input6);
   const nk_encoding_t* input2 = naraku_encoding_get(args[1]);
   nk_encoding_cache_t* input3 = naraku_c_encoding_cache_get(args[2]);
   bool input5 = RTEST(args[3]);
-  ink_ir_t* output = ink_pipeline_build(compiler, arena, input0, input1, input2, input3, input4, input5);
+  ink_ir_t* output = ink_pipeline_build(compiler, arena, input0, input1, input2, input3, input4, input5, input6);
   return build_to_ruby(compiler, arena, output);
 }
 

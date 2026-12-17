@@ -179,7 +179,8 @@ void ink_builder_init(
   ink_char_sets_t* char_sets,
   ink_nullable_t* nullable,
   ink_tree_rewrites_t* rewrites,
-  ink_bool_array_t* inlined
+  ink_bool_array_t* inlined,
+  size_t pattern_length
 ) {
   self->nodes = nodes;
   self->exprs = exprs;
@@ -200,7 +201,7 @@ void ink_builder_init(
   ink_u32_array_array_array_fill(compiler, arena, &self->class_set_sequences, nodes->len, array_2);
   ink_ir_t* ir = (ink_ir_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_t));
   *ir = (ink_ir_t){0};
-  ink_ir_init(compiler, arena, ir);
+  ink_ir_init(compiler, arena, ir, pattern_length);
   self->ir = ir;
   self->region = (ink_usize_optional_t){.present = false};
   self->dir = INK_DIRECTION_FORWARD;
@@ -1233,7 +1234,7 @@ static void ink_builder_push_ways(
 }
 
 static void ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
-  size_t index = ink_ir_new_atomic(self->ir);
+  size_t index = ink_ir_new_atomic(compiler, arena, self->ir);
   ink_ir_add_op(
     compiler,
     arena,
@@ -1272,7 +1273,7 @@ static void ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* aren
  * that the captures made in X do not stay.
  */
 static void ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  size_t index = ink_ir_new_shortest_match(self->ir);
+  size_t index = ink_ir_new_shortest_match(compiler, arena, self->ir);
   size_t head = ink_ir_new_block(compiler, arena, self->ir);
   size_t after = ink_ir_new_block(compiler, arena, self->ir);
   ink_ir_terminate(
@@ -1372,13 +1373,14 @@ static void ink_builder_absence_ranges(
   ink_ir_terminate(compiler, arena, self->ir, block, (ink_ir_term_t){.tag = INK_IR_TERM_GOTO, .as.goto_.block = head});
   size_t body = ink_ir_new_block(compiler, arena, self->ir);
   size_t exit_block = ink_ir_new_block(compiler, arena, self->ir);
+  INK_ASSERT(shortest_match <= UINT32_MAX);
   ink_usize_optional_t parent = ink_builder_enter_region(
     compiler,
     arena,
     self,
     (ink_ir_region_kind_t){
       .tag = INK_IR_REGION_KIND_LOOP_REGION,
-      .as.loop_region.shortest_match = (ink_usize_optional_t){.present = true, .value = shortest_match},
+      .as.loop_region.shortest_match = (uint32_t)shortest_match,
     },
     head
   );
@@ -1952,10 +1954,7 @@ static void ink_builder_uncounted_loop(
     compiler,
     arena,
     self,
-    (ink_ir_region_kind_t){
-      .tag = INK_IR_REGION_KIND_LOOP_REGION,
-      .as.loop_region.shortest_match = (ink_usize_optional_t){.present = false},
-    },
+    (ink_ir_region_kind_t){.tag = INK_IR_REGION_KIND_LOOP_REGION, .as.loop_region.shortest_match = UINT64_MAX},
     head
   );
   self->block = body;

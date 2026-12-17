@@ -81,7 +81,7 @@ module Naraku
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @max_states: usize
       # @rbs @too_large: bool
-      # @rbs @absence: usize?
+      # @rbs @absence: u32?
       # @rbs @backward: bool
       # @rbs @states: Array[state]
       # @rbs @skipped_states: usize

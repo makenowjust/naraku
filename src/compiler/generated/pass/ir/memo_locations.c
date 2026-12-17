@@ -49,7 +49,7 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_usize_optional_t region,
-  ink_usize_optional_t head
+  uint64_t head
 );
 static void ink_memo_locations_add_atomic_deps(
   ink_compiler_t* compiler,
@@ -57,11 +57,8 @@ static void ink_memo_locations_add_atomic_deps(
   ink_memo_locations_dep_array_t* deps,
   ink_usize_array_t* atomics
 );
-static void ink_memo_locations_count_left(
-  ink_memo_locations_t* self,
-  ink_memo_locations_dep_array_t* deps,
-  ink_usize_optional_t head
-);
+static void
+ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep_array_t* deps, uint64_t head);
 static void ink_memo_locations_add_count_dep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -113,14 +110,11 @@ static ink_u32_array_t* ink_memo_locations_least_but(
   size_t most
 );
 
-uint64_t ink_memo_locations_keys(
-  ink_memo_locations_dep_array_t* deps,
-  ink_usize_optional_t look,
-  ink_ir_repetition_array_t* repeats
-) {
+uint64_t
+ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, uint64_t look, ink_ir_repetition_array_t* repeats) {
   uint64_t empty = 0;
   uint64_t values = 0;
-  if (!look.present) {
+  if (look == UINT64_MAX) {
     values = 1;
   } else {
     values = 2;
@@ -368,13 +362,7 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
   self->ir = ir;
   ink_usize_array_fill(compiler, arena, &self->atomic_regions, ir->num_atomics, 0);
   ink_usize_array_fill(compiler, arena, &self->look_regions, ir->looks.len, 0);
-  ink_usize_optional_array_fill(
-    compiler,
-    arena,
-    &self->range_heads,
-    ir->blocks.len,
-    (ink_usize_optional_t){.present = false}
-  );
+  ink_u32_optional_array_fill(compiler, arena, &self->range_heads, ir->blocks.len, UINT64_MAX);
   for (size_t i = 0; i < ir->regions.len; i++) {
     ink_ir_region_t region = ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
@@ -386,7 +374,7 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
         self->look_regions.items[kind.as.lookaround_region.look] = i;
         break;
       case INK_IR_REGION_KIND_LOOP_REGION:
-        if (kind.as.loop_region.shortest_match.present) {
+        if (kind.as.loop_region.shortest_match != UINT64_MAX) {
           self->range_heads.items[region.entry] = kind.as.loop_region.shortest_match;
         }
         break;
@@ -445,11 +433,12 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
       continue;
     }
     ink_ir_term_t term = self->ir->blocks.items[i].term;
-    ink_usize_optional_t head = (ink_usize_optional_t){.present = false};
+    uint64_t head = UINT64_MAX;
     if (term.tag == INK_IR_TERM_REPEAT) {
-      head = (ink_usize_optional_t){.present = true, .value = term.as.repeat.repeat};
+      INK_ASSERT(term.as.repeat.repeat <= UINT32_MAX);
+      head = (uint32_t)term.as.repeat.repeat;
     } else {
-      head = (ink_usize_optional_t){.present = false};
+      head = UINT64_MAX;
     }
     ink_memo_locations_location_optional_t location =
       ink_memo_locations_location_of(compiler, arena, self, ink_memo_locations_start_region(self, i), head);
@@ -458,7 +447,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     }
     ink_memo_locations_location_t location_2 = location.value;
     ink_memo_locations_dep_array_t* deps = location_2.deps;
-    ink_usize_optional_t look = location_2.look;
+    uint64_t look = location_2.look;
     ink_u32_array_t* groups = ink_u32_array_new(compiler, scratch);
     ink_memo_locations_merge_least(
       compiler,
@@ -468,9 +457,9 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
       compared_values->items[i],
       INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS
     );
-    ink_usize_optional_t nearest = self->range_heads.items[i];
+    uint64_t nearest = self->range_heads.items[i];
     size_t num_values = 0;
-    if (!nearest.present) {
+    if (nearest == UINT64_MAX) {
       num_values = groups->len;
     } else {
       INK_ASSERT(groups->len <= SIZE_MAX - 1);
@@ -514,7 +503,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_SET, .index = item, .radix = 2};
       deps->len++;
     }
-    bool both = !look.present && num_values == 0;
+    bool both = look == UINT64_MAX && num_values == 0;
     if (both) {
       bool none = true;
       for (size_t k = 0; k < deps->len; k++) {
@@ -545,10 +534,10 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_ENTERED, .index = item, .radix = 0};
       deps->len++;
     }
-    if (nearest.present) {
+    if (nearest != UINT64_MAX) {
       ink_memo_locations_dep_array_room(compiler, arena, deps);
       deps->items[deps->len] =
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_NEAREST_END, .index = nearest.value, .radix = 0};
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_NEAREST_END, .index = (uint32_t)nearest, .radix = 0};
       deps->len++;
     }
     ink_usize_to_memo_locations_location_map_put(compiler, arena, result, i, location.value);
@@ -1080,19 +1069,19 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_usize_optional_t region,
-  ink_usize_optional_t head
+  uint64_t head
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_memo_locations_location_optional_t returned = (ink_memo_locations_location_optional_t){.present = false};
   ink_memo_locations_dep_array_t* deps = ink_memo_locations_dep_array_new(compiler, arena);
   ink_usize_array_t* atomics = ink_usize_array_new(compiler, scratch);
-  if (head.present) {
-    ink_memo_locations_add_count_dep(compiler, arena, self, deps, head.value, true);
-    if (self->ir->repeats.items[head.value].checks_empty && self->ir->repeat_sets_groups.items[head.value]) {
+  if (head != UINT64_MAX) {
+    ink_memo_locations_add_count_dep(compiler, arena, self, deps, (uint32_t)head, true);
+    if (self->ir->repeats.items[(uint32_t)head].checks_empty && self->ir->repeat_sets_groups.items[(uint32_t)head]) {
       ink_memo_locations_dep_array_room(compiler, arena, deps);
       deps->items[deps->len] =
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = head.value, .radix = 1};
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = (uint32_t)head, .radix = 1};
       deps->len++;
     }
   }
@@ -1108,11 +1097,12 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
         bool positive = look.positive;
         bool sets_groups = look.sets_groups;
         ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
+        INK_ASSERT(kind.as.lookaround_region.look <= UINT32_MAX);
         returned = (ink_memo_locations_location_optional_t){
           .present = true,
           .value = (ink_memo_locations_location_t){
             .deps = deps,
-            .look = (ink_usize_optional_t){.present = true, .value = kind.as.lookaround_region.look},
+            .look = (uint32_t)kind.as.lookaround_region.look,
             .captures = positive && sets_groups,
           },
         };
@@ -1146,11 +1136,7 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
   returned = (ink_memo_locations_location_optional_t){
     .present = true,
-    .value = (ink_memo_locations_location_t){
-      .deps = deps,
-      .look = (ink_usize_optional_t){.present = false},
-      .captures = false,
-    },
+    .value = (ink_memo_locations_location_t){.deps = deps, .look = UINT64_MAX, .captures = false},
   };
 leave:
   ink_arena_release(scratch, scratch_mark);
@@ -1181,11 +1167,8 @@ static void ink_memo_locations_add_atomic_deps(
  * most keys one on the iterations left, keeping the numbers under the
  * lower bound but at the head, where there are none.
  */
-static void ink_memo_locations_count_left(
-  ink_memo_locations_t* self,
-  ink_memo_locations_dep_array_t* deps,
-  ink_usize_optional_t head
-) {
+static void
+ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep_array_t* deps, uint64_t head) {
   ink_memo_locations_count_left_optional_t best = (ink_memo_locations_count_left_optional_t){.present = false};
   for (size_t i = 0; i < deps->len; i++) {
     ink_memo_locations_dep_t dep = deps->items[i];
@@ -1203,7 +1186,7 @@ static void ink_memo_locations_count_left(
       continue;
     }
     uint64_t kept = 0;
-    if (head.present && k == head.value) {
+    if (head != UINT64_MAX && k == (uint32_t)head) {
       kept = 0;
     } else {
       kept = min;

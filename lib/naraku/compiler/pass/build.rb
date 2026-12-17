@@ -124,8 +124,8 @@ module Naraku
 
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
       #   bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable, TreeRewrites rewrites,
-      #   Array[bool] inlined) -> void
-      def initialize(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined) # rubocop:disable Metrics/ParameterLists
+      #   Array[bool] inlined, usize pattern_length) -> void
+      def initialize(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined, pattern_length) # rubocop:disable Metrics/ParameterLists
         @nodes = nodes
         @exprs = exprs
         @groups = groups
@@ -141,7 +141,7 @@ module Naraku
         @in_subroutine = false
         @class_set_singles = Array.new(nodes.size, [])
         @class_set_sequences = Array.new(nodes.size, [])
-        @ir = IR.new
+        @ir = IR.new(pattern_length)
         @region = nil
         @dir = :forward
         @block = 0

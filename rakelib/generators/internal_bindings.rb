@@ -143,7 +143,7 @@ module Generators
         out,
         prefix: 'c_internal', runner: 'run_export',
         inputs: {
-          'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'ink_usize_optional_t?' => 'optional_size_from_ruby',
+          'uint32_t' => 'code_from_ruby', 'size_t' => 'size_from_ruby', 'uint64_t?' => 'optional_u32_from_ruby',
           'nk_charset_mode_t' => 'charset_mode_from_ruby', 'const nk_encoding_t*' => 'naraku_encoding_get',
           'nk_encoding_cache_t*' => 'naraku_c_encoding_cache_get'
         },
@@ -153,7 +153,7 @@ module Generators
         },
         arguments: {
           'ink_pipeline_check' => [:enc, :encoding_cache, { reader: 'flat_inputs', into: %i[nodes exprs] }, :warnings],
-          'ink_pipeline_build' => [{ reader: 'build_inputs', into: %i[nodes exprs num_captures] }, :enc, :encoding_cache, :optimize],
+          'ink_pipeline_build' => [{ reader: 'build_inputs', into: %i[nodes exprs num_captures pattern_length] }, :enc, :encoding_cache, :optimize],
         },
         arena_results: { 'ink_ir_t*' => 'build_to_ruby' },
         receivers: {

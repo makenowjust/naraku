@@ -54,6 +54,13 @@
 #define INK_TREE_REWRITES_COUNTED UINT8_C(2)
 
 /**
+ * The most units of the instructions, and of each part they refer to by
+ * indices of 24 bits. The memo locations are fewer, up to
+ * `Lowering::NO_MEMO`.
+ */
+#define INK_IR_MAX_PARTS ((size_t)16777216)
+
+/**
  * A group this small in a subroutine is read in place, not called, as a
  * call takes a frame on the stack.
  */
@@ -226,13 +233,6 @@
  * The end of the chain of the jumps of an alternation.
  */
 #define INK_ONEPASS_NO_JUMP UINT32_C(0xFFFFFFFF)
-
-/**
- * The most units of the instructions, and of each part they refer to by
- * indices of 24 bits. The memo locations are fewer, up to
- * `Lowering::NO_MEMO`.
- */
-#define INK_PIPELINE_MAX_PARTS ((size_t)16777216)
 
 /**
  * The error code of `raise Automaton::Unsupported`.
@@ -903,19 +903,11 @@ typedef struct {
 } ink_ir_shortest_match_region_t;
 
 /**
- * `size_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  size_t value;
-} ink_usize_optional_t;
-
-/**
  * The body of a loop that counts nothing: of a repetition, or of the
  * ranges of the absence operator whose shortest match is `shortest_match`.
  */
 typedef struct {
-  ink_usize_optional_t shortest_match;
+  uint64_t shortest_match;
 } ink_ir_loop_region_t;
 
 typedef struct {
@@ -1059,6 +1051,14 @@ typedef struct {
     ink_ir_call_t call;
   } as;
 } ink_ir_term_t;
+
+/**
+ * `size_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  size_t value;
+} ink_usize_optional_t;
 
 /**
  * The terminator is in the region where it was set.
@@ -2408,7 +2408,7 @@ typedef struct {
  */
 typedef struct {
   ink_memo_locations_dep_array_t* deps;
-  ink_usize_optional_t look;
+  uint64_t look;
   bool captures;
 } ink_memo_locations_location_t;
 
@@ -2655,7 +2655,7 @@ typedef struct {
 typedef struct {
   size_t dep_begin;
   size_t num_deps;
-  ink_usize_optional_t look_end;
+  uint64_t look_end;
   bool captures;
 } ink_lowering_memo_location_t;
 
@@ -2978,8 +2978,8 @@ typedef struct {
   size_t body;
   size_t exit;
   bool greedy;
-  ink_usize_optional_t repeat;
-  ink_usize_optional_t char_set;
+  uint64_t repeat;
+  uint64_t char_set;
   bool backward;
   bool waiting;
 } ink_tree_lowering_loop_t;
@@ -3796,6 +3796,7 @@ typedef struct {
   ink_ir_fold_to_usize_map_t fold_index;
   ink_range_array_to_usize_map_t set_index;
   ink_u32_array_to_usize_map_t group_list_index;
+  size_t pattern_length;
 } ink_ir_t;
 
 /**
@@ -3901,7 +3902,7 @@ typedef struct {
   nk_encoding_cache_t* encoding_cache;
   size_t max_states;
   bool too_large;
-  ink_usize_optional_t absence;
+  uint64_t absence;
   bool backward;
   ink_automaton_state_array_t* states;
   size_t skipped_states;
@@ -3987,7 +3988,7 @@ typedef struct {
   ink_ir_t* ir;
   ink_usize_array_t atomic_regions;
   ink_usize_array_t look_regions;
-  ink_usize_optional_array_t range_heads;
+  ink_u32_optional_array_t range_heads;
   ink_usize_array_array_t successors;
   ink_usize_array_t* pred_starts;
   ink_usize_array_t* preds;
@@ -4019,10 +4020,10 @@ typedef struct {
   ink_memo_locations_location_optional_array_t memo_deps;
   ink_lowering_memoized_array_t memoized;
   ink_usize_optional_t location;
-  ink_usize_optional_array_t look_ends;
+  ink_u32_optional_array_t look_ends;
   ink_lowering_fixup_array_t fixups;
   ink_lowering_label_optional_array_t exit_labels;
-  ink_usize_optional_array_t* block_starts;
+  ink_u32_optional_array_t* block_starts;
   ink_usize_array_t stub_starts;
   ink_lowering_stub_array_t stubs;
   const nk_encoding_t* enc;
@@ -4079,7 +4080,7 @@ typedef struct {
   ink_usize_array_t pending;
   size_t current;
   size_t ops_in_block;
-  ink_usize_optional_t memo_insn;
+  uint64_t memo_insn;
   size_t last_insn;
   ink_u64_to_usize_map_t str_heads;
   ink_usize_array_t str_next;
@@ -15070,7 +15071,11 @@ bool ink_tree_rewrites_unrolled(ink_tree_rewrites_t* self, size_t child, uint32_
 
 uint8_t ink_tree_rewrites_rest_kind(ink_tree_rewrites_t* self, size_t child, uint32_t min, uint64_t max);
 
-void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self);
+void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t pattern_length);
+
+void ink_ir_check_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count);
+
+size_t ink_ir_part_index(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count);
 
 size_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self);
 
@@ -15131,7 +15136,7 @@ size_t ink_ir_new_repeat(
   bool sets_groups
 );
 
-size_t ink_ir_new_atomic(ink_ir_t* self);
+size_t ink_ir_new_atomic(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self);
 
 size_t ink_ir_new_look(
   ink_compiler_t* compiler,
@@ -15142,7 +15147,7 @@ size_t ink_ir_new_look(
   bool backward
 );
 
-size_t ink_ir_new_shortest_match(ink_ir_t* self);
+size_t ink_ir_new_shortest_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self);
 
 void ink_builder_init(
   ink_compiler_t* compiler,
@@ -15158,7 +15163,8 @@ void ink_builder_init(
   ink_char_sets_t* char_sets,
   ink_nullable_t* nullable,
   ink_tree_rewrites_t* rewrites,
-  ink_bool_array_t* inlined
+  ink_bool_array_t* inlined,
+  size_t pattern_length
 );
 
 /**
@@ -15533,11 +15539,8 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
  * The bits of a location in the memo table for each position, not exact
  * once above `MAX_KEYS_OF_LOCATION`.
  */
-uint64_t ink_memo_locations_keys(
-  ink_memo_locations_dep_array_t* deps,
-  ink_usize_optional_t look,
-  ink_ir_repetition_array_t* repeats
-);
+uint64_t
+ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, uint64_t look, ink_ir_repetition_array_t* repeats);
 
 /**
  * The blocks of the memo locations, which the matching may reach in more
@@ -15623,7 +15626,7 @@ void ink_lowering_add_automata(
  * The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
  * both may succeed from each.
  */
-ink_usize_optional_t ink_lowering_peek_table_in(
+uint64_t ink_lowering_peek_table_in(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
@@ -15632,7 +15635,7 @@ ink_usize_optional_t ink_lowering_peek_table_in(
   ink_first_bytes_byte_set_t b
 );
 
-size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, ink_usize_optional_t table);
+size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, uint64_t table);
 
 size_t ink_lowering_units(ink_opcode_t op);
 
@@ -15660,7 +15663,8 @@ void ink_tree_lowering_init(
   ink_flat_class_expr_array_t* exprs,
   ink_usize_array_t* groups,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  size_t pattern_length
 );
 
 /**
@@ -15961,7 +15965,8 @@ ink_ir_t* ink_pipeline_build(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  bool optimize
+  bool optimize,
+  size_t pattern_length
 );
 
 /**
@@ -15998,17 +16003,6 @@ ink_tree_lowering_t* ink_pipeline_lower_tree(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  const ink_pipeline_settings_t* settings
-);
-
-void ink_pipeline_check_parts(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  size_t num_units,
-  size_t num_memo_locations,
-  size_t num_strs,
-  size_t num_sets,
-  ink_ir_t* ir,
   const ink_pipeline_settings_t* settings
 );
 

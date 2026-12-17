@@ -236,7 +236,7 @@ void ink_automaton_init(
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
   self->too_large = false;
   // The shortest match whose contents are made, `nil` for the pattern.
-  self->absence = (ink_usize_optional_t){.present = false};
+  self->absence = UINT64_MAX;
   self->backward = false;
   ink_usize_array_fill(compiler, arena, &self->visits, ir->blocks.len, 0);
   self->visit = 0;
@@ -519,12 +519,13 @@ static ink_automaton_absence_automata_optional_t ink_automaton_absence_automata(
   size_t room
 ) {
   size_t max_states = self->max_states;
-  self->absence = (ink_usize_optional_t){.present = true, .value = index};
+  INK_ASSERT(index <= UINT32_MAX);
+  self->absence = (uint32_t)index;
   self->backward = backward;
   self->max_states = room;
   ink_automaton_absence_automata_optional_t automata =
     ink_automaton_contents_automata(compiler, arena, self, entry, room);
-  self->absence = (ink_usize_optional_t){.present = false};
+  self->absence = UINT64_MAX;
   self->backward = false;
   self->max_states = max_states;
   return automata;
@@ -1041,9 +1042,9 @@ static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* 
 }
 
 static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term) {
-  ink_usize_optional_t absence = self->absence;
-  return absence.present && term.tag == INK_IR_TERM_SHORTEST_MATCH_END &&
-         term.as.shortest_match_end.shortest_match == absence.value;
+  uint64_t absence = self->absence;
+  return absence != UINT64_MAX && term.tag == INK_IR_TERM_SHORTEST_MATCH_END &&
+         term.as.shortest_match_end.shortest_match == (uint32_t)absence;
 }
 
 /**

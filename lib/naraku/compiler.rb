@@ -63,7 +63,7 @@ module Naraku
 
     def build # :nodoc:
       nodes, exprs = checked_flat_nodes
-      Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
+      Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, @pattern.bytesize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -108,7 +108,7 @@ module Naraku
       nodes = Internal::Compiler.parse_result_flat_nodes(@result.c_result)
       exprs = Internal::Compiler.parse_result_flat_class_exprs(@result.c_result)
       bounds = Onepass.bounds(nodes, exprs)
-      return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= Pipeline::MAX_PARTS }
+      return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= IR::MAX_PARTS }
 
       parts = Onepass::Parts.new(
         Array.new(bounds.units) { { words: [0, 0] } }, Array.new(bounds.strs) { { offset: 0, len: 0 } }, Array.new(bounds.bytes, 0),

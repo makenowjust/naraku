@@ -38,7 +38,7 @@ module Naraku
       #   type memoized = [usize, usize]
       #
       #   # @kikyo fields: dep_begin num_deps look_end captures
-      #   type memo_location = [usize, usize, usize?, bool]
+      #   type memo_location = [usize, usize, u32?, bool]
       #
       #   # @kikyo fields: first rest
       #   type peek_ways = [FirstBytes::byte_set, FirstBytes::byte_set]
@@ -87,10 +87,10 @@ module Naraku
       # @rbs @memo_deps: Array[MemoLocations::location?]
       # @rbs @memoized: Array[memoized]
       # @rbs @location: usize?
-      # @rbs @look_ends: Array[usize?]
+      # @rbs @look_ends: Array[u32?]
       # @rbs @fixups: Array[fixup]
       # @rbs @exit_labels: Array[label?]
-      # @rbs @block_starts: Array[usize?]
+      # @rbs @block_starts: Array[u32?]
       # @rbs @stub_starts: Array[usize]
       # @rbs @stubs: Array[stub]
       # @rbs @enc: C::Encoding
@@ -185,6 +185,7 @@ module Naraku
           keys += n
           linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
           start = starts[block_deps] ||= add_deps(deps, block_deps)
+          @ir.check_parts(locations.size + 2)
           Lowering.put_operand(@insns, insn, memo_operand(Lowering.code_at(@insns, insn)), locations.size)
           locations << [start, block_deps.size, look_end(look), captures]
         end
@@ -207,14 +208,14 @@ module Naraku
       # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
       # both may succeed from each.
       #
-      #: (IR ir, Hash[peek_ways, usize] tables, FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      #: (IR ir, Hash[peek_ways, usize] tables, FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
       def self.peek_table_in(ir, tables, a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
         tables[[a, b]] ||= ir.str(Runtime.peek_table(a, b))
       end
 
-      #: (IR ir, usize? table) -> usize
+      #: (IR ir, u32? table) -> usize
       def self.peek_str_in(ir, table)
         return table unless table.nil?
 
@@ -289,7 +290,7 @@ module Naraku
         start
       end
 
-      #: (usize? look) -> usize?
+      #: (u32? look) -> u32?
       def look_end(look)
         return nil if look.nil?
 
@@ -612,7 +613,7 @@ module Naraku
         rest
       end
 
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> usize?
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> u32?
       def table(targets, from, rest)
         first_bytes = @first_bytes
         return nil if first_bytes.nil? || rest.empty?
@@ -620,10 +621,10 @@ module Naraku
         peek_table(first_bytes[targets[from]], rest[from + 1])
       end
 
-      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
       def peek_table(a, b) = Lowering.peek_table_in(@ir, @peek_tables, a, b)
 
-      #: (usize? table) -> usize
+      #: (u32? table) -> usize
       def peek_str(table) = Lowering.peek_str_in(@ir, table)
 
       #: () -> Array[usize?]
@@ -689,7 +690,7 @@ module Naraku
         [:loop_before_shortest_match, second.shortest_match, body, out]
       end
 
-      #: (IR::op op) -> usize?
+      #: (IR::op op) -> u32?
       def char_set_of(op)
         case op
         when IR::CharSet then op.set
@@ -754,10 +755,12 @@ module Naraku
 
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        Lowering.units(op).times { @insns << { words: [0, 0] } }
+        units = Lowering.units(op)
+        @ir.check_parts(@num_units + units)
+        units.times { @insns << { words: [0, 0] } }
         Lowering.put_insn(@insns, @num_units, op, a, b, c)
         @last_insn = @num_units
-        @num_units += Lowering.units(op)
+        @num_units += units
       end
 
       # The operand that is the memo location of an instruction of `code`.

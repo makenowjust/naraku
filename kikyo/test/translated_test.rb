@@ -828,6 +828,19 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator within[false], :>, 100
   end
 
+  def test_ir_part_limit
+    ir = IR.new(13)
+    ir.num_atomics = IR::MAX_PARTS - 1
+    assert_equal IR::MAX_PARTS - 1, ir.new_atomic
+    error = assert_raises(Naraku::Compiler::PatternError) { ir.new_atomic }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 13], [error.code, error.offset, error.length]
+
+    calls = [[:num_atomics=, IR::MAX_PARTS - 1], [:new_atomic]]
+    assert_equal replay_ir(calls), C.ir_init(calls)
+    error = assert_raises(Naraku::Compiler::PatternError) { C.ir_init(calls + [[:new_atomic]]) }
+    assert_equal Naraku::C::ERR_PROGRAM_TOO_LARGE, error.code
+  end
+
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
     assert_raises(ArgumentError) { replay_ir(calls) }
@@ -1099,7 +1112,7 @@ class TranslatedCompilerTest < Minitest::Test
     nodes = C.parse_result_flat_nodes(result.c_result)
     exprs = C.parse_result_flat_class_exprs(result.c_result)
     begin
-      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize)
+      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize, bytes.bytesize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
         C.pipeline_build(result.c_result, enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
@@ -1252,7 +1265,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def replay_ir(calls)
-    ir = IR.new
+    ir = IR.new(0)
     results = calls.map do |name, *args|
       value = ir.public_send(name, *args)
       IR_VOID_METHODS.include?(name) ? nil : value
@@ -1283,7 +1296,7 @@ class TranslatedCompilerTest < Minitest::Test
   # other makes, and those without the cache.
   def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
     alphabet = lambda do |builtins, cache|
-      ir = IR.new
+      ir = IR.new(0)
       ir.sets.concat(sets)
       ir.strs.concat(strs)
       ir.builtin_sets.concat(builtins)
@@ -1301,7 +1314,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_first_bytes(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     blocks = ir.blocks.size
     [false, FirstBytes.units?(enc.c_encoding)].uniq.each do |units|
@@ -1324,7 +1337,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_lengths(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     lengths = Lengths.new(ir, enc.c_encoding)
     blocks = ir.blocks.size
@@ -1354,7 +1367,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_automaton(calls, contents, enc, max_states)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     ir.shortest_match_contents.concat(contents.map(&:dup))
     automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
@@ -1376,7 +1389,7 @@ class TranslatedCompilerTest < Minitest::Test
   def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Runtime::ABSENCE_DFA) }
 
   def check_memo_locations(calls)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     memo = MemoLocations.new(ir)
     locations = memo.locations
@@ -1400,7 +1413,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_prefilter(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     first_units = FirstBytes.units?(enc.c_encoding) ? FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, true) : nil
     fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, false), first_units)

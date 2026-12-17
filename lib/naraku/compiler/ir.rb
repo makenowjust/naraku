@@ -7,6 +7,11 @@ module Naraku
     # each other by their indices. The `kind` of an operation but `Assert` is
     # also the name of its instruction.
     class IR # :nodoc:
+      # The most units of the instructions, and of each part they refer to by
+      # indices of 24 bits. The memo locations are fewer, up to
+      # `Lowering::NO_MEMO`.
+      MAX_PARTS = 1 << 24 #: usize
+
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
       #
@@ -410,7 +415,7 @@ module Naraku
       # The body of a loop that counts nothing: of a repetition, or of the
       # ranges of the absence operator whose shortest match is `shortest_match`.
       LoopRegion = Data.define(
-        :shortest_match #: usize?
+        :shortest_match #: u32?
       )
 
       CaptureRegion = Data.define(
@@ -469,8 +474,11 @@ module Naraku
       # @rbs @set_index: Hash[Array[C::range], usize]
       # @rbs @group_list_index: Hash[Array[u32], usize]
 
-      #: () -> void
-      def initialize
+      # @rbs @pattern_length: usize
+
+      #: (usize pattern_length) -> void
+      def initialize(pattern_length)
+        @pattern_length = pattern_length
         @blocks = []
         @regions = []
         @strs = []
@@ -493,6 +501,17 @@ module Naraku
         @num_shortest_matches = 0
         @num_captures = 0
         @current_region = nil
+      end
+
+      #: (usize count) -> void
+      def check_parts(count)
+        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, @pattern_length) if count > MAX_PARTS
+      end
+
+      #: (usize count) -> usize
+      def part_index(count)
+        check_parts(count)
+        count - 1
       end
 
       #: () -> usize
@@ -557,19 +576,19 @@ module Naraku
       #: (String bytes) -> usize
       def str(bytes)
         bytes = bytes.b.freeze
-        @str_index[bytes] ||= (@strs << bytes).size - 1
+        @str_index[bytes] ||= part_index((@strs << bytes).size)
       end
 
       #: (Array[u32] codes) -> usize
       def fold_str(codes)
         key = codes.dup.freeze
-        @fold_str_index[key] ||= (@fold_strs << key).size - 1
+        @fold_str_index[key] ||= part_index((@fold_strs << key).size)
       end
 
       #: (fold fold) -> usize
       def fold(fold)
         key = fold.dup.freeze
-        @fold_index[key] ||= (@folds << key).size - 1
+        @fold_index[key] ||= part_index((@folds << key).size)
       end
 
       #: (usize fold) -> case_folding
@@ -581,7 +600,7 @@ module Naraku
       #: (Array[C::range] ranges) -> usize
       def set(ranges)
         key = ranges.dup.freeze
-        @set_index[key] ||= (@sets << key).size - 1
+        @set_index[key] ||= part_index((@sets << key).size)
       end
 
       #: (Array[C::range] ranges, u32 key) -> void
@@ -604,33 +623,33 @@ module Naraku
       #: (Array[u32] nums) -> usize
       def group_list(nums)
         key = nums.dup.freeze
-        @group_list_index[key] ||= (@group_lists << key).size - 1
+        @group_list_index[key] ||= part_index((@group_lists << key).size)
       end
 
       #: (u32 min, u32? max, bool checks_empty, bool sets_groups) -> usize
       def new_repeat(min, max, checks_empty, sets_groups)
         @repeats << [min, max, checks_empty]
         @repeat_sets_groups << sets_groups
-        @repeats.size - 1
+        part_index(@repeats.size)
       end
 
       #: () -> usize
       def new_atomic
         @num_atomics += 1
-        @num_atomics - 1
+        part_index(@num_atomics)
       end
 
       #: (bool positive, bool sets_groups, bool backward) -> usize
       def new_look(positive, sets_groups, backward)
         @looks << [positive, sets_groups, backward]
         @num_looks += 1
-        @num_looks - 1
+        part_index(@num_looks)
       end
 
       #: () -> usize
       def new_shortest_match
         @num_shortest_matches += 1
-        @num_shortest_matches - 1
+        part_index(@num_shortest_matches)
       end
 
       # @kikyo skip

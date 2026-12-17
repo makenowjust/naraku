@@ -23,7 +23,7 @@ CHECK_MEMO_DEP(NEAREST_END)
 typedef char memo_max_groups_check_t[INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION == INK_MEMO_MAX_GROUPS ? 1 : -1];
 typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == INK_TEDDY_MAX_LITERALS ? 1 : -1];
 typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
-typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
+typedef char max_parts_check_t[INK_IR_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
 typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
 
 static nk_match_options_t match_options_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
@@ -254,7 +254,7 @@ static nk_error_t lowered_memo(const lowered_t* l, ink_program_body_t* prog) {
   const ink_lowering_memo_location_array_t* locations = l->memo->locations;
   for (size_t i = 0; i < locations->len; i++) {
     const ink_lowering_memo_location_t* location = &locations->items[i];
-    size_t look_end = location->look_end.present ? location->look_end.value : INK_NO_MEMO;
+    uint64_t look_end = location->look_end == UINT64_MAX ? INK_NO_MEMO : location->look_end;
     if (location->dep_begin > UINT32_MAX || location->num_deps > UINT32_MAX || look_end > UINT32_MAX) {
       return NK_ERR_INTERNAL_ERROR;
     }
@@ -810,8 +810,8 @@ nk_error_t ink_onepass_program(
   ink_program_body_layout_t bound;
   // Larger parts are an error of the other compile, which says where.
   if (
-    !b.kinds || b.units > INK_PIPELINE_MAX_PARTS || b.strs + 1 > INK_PIPELINE_MAX_PARTS ||
-    b.sets > INK_PIPELINE_MAX_PARTS || b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
+    !b.kinds || b.units > INK_IR_MAX_PARTS || b.strs + 1 > INK_IR_MAX_PARTS ||
+    b.sets > INK_IR_MAX_PARTS || b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
   ) {
     return NK_SUCCESS;
   }
