@@ -855,62 +855,48 @@ module Naraku
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
         index = Array.new(states.size, nil) #: Array[u32?]
-        targets = Array.new(states.size, states.size + 1) #: Array[usize]
-        path = [] #: Array[usize]
-        order = [] #: Array[usize]
-        start = target(states, targets, path, root)
-        keep(index, order, start)
-        # The successors of the kept states, after their GOTOs.
-        afters = Array.new(states.size, 0) #: Array[usize]
-        others = Array.new(states.size, 0) #: Array[usize]
+        path = [] #: Array[u32]
+        order = [] #: Array[u32]
+        keep(states, index, order, path, root)
         done = 0 #: usize
         while done < order.size
-          i = order[done]
+          op, _arg, nxt, alt = states[order[done]]
           done += 1
-          op, _arg, nxt, alt = states[i]
           count = successor_count(op)
-          after = count >= 1 ? target(states, targets, path, nxt) : 0
-          other = count == 2 ? target(states, targets, path, alt) : 0
-          keep(index, order, after) if count >= 1
-          keep(index, order, other) if count == 2
-          afters[done - 1] = after
-          others[done - 1] = other
+          keep(states, index, order, path, nxt) if count >= 1
+          keep(states, index, order, path, alt) if count == 2
         end
         # Leave room for the split and set appended by add_search.
         out = Intrinsics.array_with_capacity(order.size + 2) #: Array[state]
-        order.each_with_index do |i, k|
-          op, arg, = states[i]
+        order.each do |i|
+          op, arg, nxt, alt = states[i]
           count = successor_count(op)
-          after = count >= 1 ? renumbered(index, afters[k]) : 0
-          other = count == 2 ? renumbered(index, others[k]) : 0
+          after = count >= 1 ? renumbered(index, nxt) : 0
+          other = count == 2 ? renumbered(index, alt) : 0
           out << [op, arg, after, other]
         end
-        [out, renumbered(index, start)]
+        [out, renumbered(index, root)]
       end
 
-      #: (Array[u32?] index, Array[usize] order, usize i) -> void
-      def keep(index, order, i)
-        return if index[i]
-
-        index[i] = order.size
-        order << i
-      end
-
-      # The state after the GOTOs from `i`; a way back to a GOTO on the path is
-      # a loop.
+      # Give every GOTO on the path the same new index as its destination.
+      # No new index can equal states.size, which marks a GOTO on the current path.
       #
-      #: (Array[state] states, Array[usize] targets, Array[usize] path, usize i) -> usize
-      def target(states, targets, path, i)
-        while states[i][0] == :goto && targets[i] > states.size
-          targets[i] = states.size
+      #: (Array[state] states, Array[u32?] index, Array[u32] order, Array[u32] path, usize i) -> void
+      def keep(states, index, order, path, i)
+        while index[i].nil? && states[i][0] == :goto
+          index[i] = states.size
           path << i
           i = states[i][2]
         end
-        i = targets[i] if states[i][0] == :goto
-        raise Unsupported, 'a loop of no state' if i == states.size
+        at = index[i]
+        raise Unsupported, 'a loop of no state' if !at.nil? && at == states.size
 
-        targets[path.pop] = i until path.empty?
-        i
+        if at.nil?
+          at = order.size
+          index[i] = at
+          order << i
+        end
+        index[path.pop] = at until path.empty?
       end
 
       #: (Array[u32?] index, usize i) -> usize

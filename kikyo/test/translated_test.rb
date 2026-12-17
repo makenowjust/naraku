@@ -701,6 +701,15 @@ class TranslatedCompilerTest < Minitest::Test
 
   AUTOMATON_LIMITS = [0, 3, 16, 64].freeze
 
+  def test_compact_automata_with_shared_gotos
+    states = [[:goto, 0, 1, 0], [:split, 0, 2, 3], [:goto, 0, 3, 0], [:goto, 0, 4, 0], [:code, 97, 0, 0]]
+    automaton = Automaton.allocate
+    assert_equal [[[:split, 0, 1, 1], [:code, 97, 0, 0]], 0], automaton.send(:compact, states, 0)
+
+    states[3] = [:goto, 0, 2, 0]
+    assert_raises(Automaton::Unsupported) { automaton.send(:compact, states, 0) }
+  end
+
   def test_automata
     random = Random.new(20_261_211)
     sources = Array.new(300) { random_calls(random, 5) }

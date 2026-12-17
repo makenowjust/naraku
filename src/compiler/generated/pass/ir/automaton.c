@@ -211,16 +211,10 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
 static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_u32_optional_array_t* index,
-  ink_usize_array_t* order,
-  size_t i
-);
-static size_t ink_automaton_target(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
   ink_automaton_state_array_t* states,
-  ink_usize_array_t* targets,
-  ink_usize_array_t* path,
+  ink_u32_optional_array_t* index,
+  ink_u32_array_t* order,
+  ink_u32_array_t* path,
   size_t i
 );
 static size_t
@@ -2107,66 +2101,49 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_automaton_rooted_t returned = (ink_automaton_rooted_t){0};
   ink_automaton_op_t op = INK_AUTOMATON_OP_CODE;
+  size_t nxt = 0;
+  size_t alt = 0;
   size_t count = 0;
-  size_t after = 0;
-  size_t other = 0;
   ink_u32_optional_array_t* index = ink_u32_optional_array_new_filled(compiler, scratch, states->len, UINT64_MAX);
-  INK_ASSERT(states->len <= SIZE_MAX - 1);
-  ink_usize_array_t* targets = ink_usize_array_new_filled(compiler, scratch, states->len, states->len + 1);
-  ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
-  size_t start = ink_automaton_target(compiler, scratch, states, targets, path, root);
-  ink_automaton_keep(compiler, scratch, index, order, start);
-  // The successors of the kept states, after their GOTOs.
-  ink_usize_array_t* afters = ink_usize_array_new_filled(compiler, scratch, states->len, 0);
-  ink_usize_array_t* others = ink_usize_array_new_filled(compiler, scratch, states->len, 0);
+  ink_u32_array_t* path = ink_u32_array_new(compiler, scratch);
+  ink_u32_array_t* order = ink_u32_array_new(compiler, scratch);
+  ink_automaton_keep(compiler, scratch, states, index, order, path, root);
   size_t done = 0;
   while (done < order->len) {
-    size_t i = order->items[done];
+    ink_automaton_state_t state = states->items[order->items[done]];
+    op = state.op;
+    nxt = state.next;
+    alt = state.alt;
     INK_ASSERT(done <= SIZE_MAX - 1);
     done += 1;
-    ink_automaton_state_t state = states->items[i];
-    op = state.op;
-    size_t nxt = state.next;
-    size_t alt = state.alt;
     count = ink_automaton_successor_count(op);
     if (count >= 1) {
-      after = ink_automaton_target(compiler, scratch, states, targets, path, nxt);
-    } else {
-      after = 0;
+      ink_automaton_keep(compiler, scratch, states, index, order, path, nxt);
     }
     if (count == 2) {
-      other = ink_automaton_target(compiler, scratch, states, targets, path, alt);
-    } else {
-      other = 0;
+      ink_automaton_keep(compiler, scratch, states, index, order, path, alt);
     }
-    if (count >= 1) {
-      ink_automaton_keep(compiler, scratch, index, order, after);
-    }
-    if (count == 2) {
-      ink_automaton_keep(compiler, scratch, index, order, other);
-    }
-    INK_ASSERT(done >= 1);
-    afters->items[done - 1] = after;
-    INK_ASSERT(done >= 1);
-    others->items[done - 1] = other;
   }
   // Leave room for the split and set appended by add_search.
   INK_ASSERT(order->len <= SIZE_MAX - 2);
   ink_automaton_state_array_t* out = ink_automaton_state_array_new_capacity(compiler, arena, order->len + 2);
-  for (size_t k = 0; k < order->len; k++) {
-    size_t i = order->items[k];
+  for (size_t j = 0; j < order->len; j++) {
+    uint32_t i = order->items[j];
     ink_automaton_state_t state_2 = states->items[i];
     op = state_2.op;
     size_t arg = state_2.arg;
+    nxt = state_2.next;
+    alt = state_2.alt;
     count = ink_automaton_successor_count(op);
+    size_t after = 0;
     if (count >= 1) {
-      after = ink_automaton_renumbered(compiler, arena, index, afters->items[k]);
+      after = ink_automaton_renumbered(compiler, arena, index, nxt);
     } else {
       after = 0;
     }
+    size_t other = 0;
     if (count == 2) {
-      other = ink_automaton_renumbered(compiler, arena, index, others->items[k]);
+      other = ink_automaton_renumbered(compiler, arena, index, alt);
     } else {
       other = 0;
     }
@@ -2174,57 +2151,49 @@ ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     out->items[out->len] = (ink_automaton_state_t){.op = op, .arg = arg, .next = after, .alt = other};
     out->len++;
   }
-  size_t renumbered = ink_automaton_renumbered(compiler, arena, index, start);
+  size_t renumbered = ink_automaton_renumbered(compiler, arena, index, root);
   returned = (ink_automaton_rooted_t){.states = out, .root = renumbered};
   ink_compiler_leave(compiler, &scratch_frame);
   return returned;
 }
 
+/**
+ * Give every GOTO on the path the same new index as its destination.
+ * No new index can equal states.size, which marks a GOTO on the current path.
+ */
 static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_u32_optional_array_t* index,
-  ink_usize_array_t* order,
-  size_t i
-) {
-  if (index->items[i] != UINT64_MAX) {
-    return;
-  }
-  INK_ASSERT(order->len <= UINT32_MAX);
-  index->items[i] = (uint32_t)order->len;
-  ink_usize_array_push(compiler, arena, order, i);
-}
-
-/**
- * The state after the GOTOs from `i`; a way back to a GOTO on the path is
- * a loop.
- */
-static size_t ink_automaton_target(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
   ink_automaton_state_array_t* states,
-  ink_usize_array_t* targets,
-  ink_usize_array_t* path,
+  ink_u32_optional_array_t* index,
+  ink_u32_array_t* order,
+  ink_u32_array_t* path,
   size_t i
 ) {
-  while (states->items[i].op == INK_AUTOMATON_OP_GOTO && targets->items[i] > states->len) {
-    targets->items[i] = states->len;
-    ink_usize_array_push(compiler, arena, path, i);
+  while (index->items[i] == UINT64_MAX && states->items[i].op == INK_AUTOMATON_OP_GOTO) {
+    INK_ASSERT(states->len <= UINT32_MAX);
+    index->items[i] = (uint32_t)states->len;
+    INK_ASSERT(i <= UINT32_MAX);
+    ink_u32_array_push(compiler, arena, path, (uint32_t)i);
     i = states->items[i].next;
   }
-  if (states->items[i].op == INK_AUTOMATON_OP_GOTO) {
-    i = targets->items[i];
-  }
-  if (i == states->len) {
+  uint64_t at = index->items[i];
+  if (at != UINT64_MAX && (uint32_t)at == states->len) {
     ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
+  }
+  if (at == UINT64_MAX) {
+    INK_ASSERT(order->len <= UINT32_MAX);
+    at = (uint32_t)order->len;
+    index->items[i] = at;
+    INK_ASSERT(i <= UINT32_MAX);
+    ink_u32_array_push(compiler, arena, order, (uint32_t)i);
   }
   while (path->len != 0) {
     INK_ASSERT(path->len > 0);
-    size_t last = path->items[path->len - 1];
+    uint32_t last = path->items[path->len - 1];
     path->len--;
-    targets->items[last] = i;
+    index->items[last] = at;
   }
-  return i;
 }
 
 static size_t
