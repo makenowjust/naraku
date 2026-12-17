@@ -332,9 +332,11 @@ nk_error_t ink_parser_init(
 typedef struct ink_part {
   const uint8_t* bytes;
   const uint8_t* bytes_end;
+  size_t offset;  // where the part begins among the parts joined
 } ink_part_t;
 
 typedef struct {
+  // In memory, each part begins at or after the end of the one before it.
   const ink_part_t* parts;
   size_t len;  // at least 1
 } ink_parts_t;

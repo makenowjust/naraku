@@ -137,38 +137,52 @@ void ink_parser_set_parts(ink_parser_t* parser, const ink_parts_t* parts) {
   parser->pattern_bytes_end = parts->parts[0].bytes_end;
 }
 
-// A place at the end of a part and at the beginning of the next is the same
-// offset, so the first part that has it gives the offset.
-size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes) {
-  size_t base = 0;
-  for (size_t i = 0; i < parser->parts_len; i++) {
-    const ink_part_t* part = &parser->parts[i];
-    if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes <= (uintptr_t)part->bytes_end) {
-      return base + (size_t)(bytes - part->bytes);
+// The last part that begins at or before `bytes`, or the first part.
+static const ink_part_t* last_part_from(const ink_parser_t* parser, const uint8_t* bytes) {
+  size_t lo = 0;
+  size_t hi = parser->parts_len;
+  while (hi - lo > 1) {
+    size_t mid = lo + (hi - lo) / 2;
+    if ((uintptr_t)parser->parts[mid].bytes <= (uintptr_t)bytes) {
+      lo = mid;
+    } else {
+      hi = mid;
     }
-    base += (size_t)(part->bytes_end - part->bytes);
   }
-  return base;
+  return &parser->parts[lo];
+}
+
+size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes) {
+  const ink_part_t* part = last_part_from(parser, bytes);
+  if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes <= (uintptr_t)part->bytes_end) {
+    return part->offset + (size_t)(bytes - part->bytes);
+  }
+  const ink_part_t* last = &parser->parts[parser->parts_len - 1];
+  return last->offset + (size_t)(last->bytes_end - last->bytes);
 }
 
 const uint8_t* ink_parser_parts_bytes_at(const ink_parser_t* parser, size_t offset) {
-  for (size_t i = 0; i < parser->parts_len; i++) {
-    const ink_part_t* part = &parser->parts[i];
-    size_t len = (size_t)(part->bytes_end - part->bytes);
-    if (offset <= len) {
-      return part->bytes + offset;
+  size_t lo = 0;
+  size_t hi = parser->parts_len - 1;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (parser->parts[mid + 1].offset >= offset) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
     }
-    offset -= len;
   }
-  return parser->parts[parser->parts_len - 1].bytes_end;
+  const ink_part_t* part = &parser->parts[lo];
+  if (offset - part->offset > (size_t)(part->bytes_end - part->bytes)) {
+    return part->bytes_end;
+  }
+  return part->bytes + (offset - part->offset);
 }
 
 const uint8_t* ink_parser_parts_end_of(const ink_parser_t* parser, const uint8_t* bytes) {
-  for (size_t i = 0; i < parser->parts_len; i++) {
-    const ink_part_t* part = &parser->parts[i];
-    if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes < (uintptr_t)part->bytes_end) {
-      return part->bytes_end;
-    }
+  const ink_part_t* part = last_part_from(parser, bytes);
+  if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes < (uintptr_t)part->bytes_end) {
+    return part->bytes_end;
   }
   return parser->pattern_bytes_end;
 }
