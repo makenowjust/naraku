@@ -1508,9 +1508,6 @@ static ink_usize_array_t* ink_lengths_postorder(
   return returned;
 }
 
-/**
- * 0 for the nodes out of the order.
- */
 static ink_usize_array_t* ink_lengths_dominator_tree(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -1519,14 +1516,12 @@ static ink_usize_array_t* ink_lengths_dominator_tree(
   ink_usize_array_t* preds,
   ink_usize_array_t* index
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* returned = NULL;
-  INK_ASSERT(starts->len >= 1);
-  ink_usize_array_t* idom = ink_usize_array_new_filled(compiler, arena, starts->len - 1, 0);
-  INK_ASSERT(starts->len >= 1);
-  ink_bool_array_t* known = ink_bool_array_new_filled(compiler, scratch, starts->len - 1, false);
-  known->items[0] = true;
+  // The sink has no successors, so it cannot be an immediate dominator.
+  INK_ASSERT(starts->len >= 2);
+  size_t sink = starts->len - 2;
+  INK_ASSERT(sink <= SIZE_MAX - 1);
+  ink_usize_array_t* idom = ink_usize_array_new_filled(compiler, arena, sink + 1, sink);
+  idom->items[0] = 0;
   bool changed = true;
   while (changed) {
     changed = false;
@@ -1544,7 +1539,7 @@ static ink_usize_array_t* ink_lengths_dominator_tree(
       for (size_t e = 0, count_2 = starts->items[b + 1] - first; e < count_2; e++) {
         INK_ASSERT(first <= SIZE_MAX - e);
         size_t pred = preds->items[first + e];
-        if (!known->items[pred]) {
+        if (idom->items[pred] == sink) {
           continue;
         }
         ink_usize_optional_t found = dom;
@@ -1560,17 +1555,14 @@ static ink_usize_array_t* ink_lengths_dominator_tree(
       if (!dom.present) {
         continue;
       }
-      if (known->items[b] && idom->items[b] == dom.value) {
+      if (idom->items[b] == dom.value) {
         continue;
       }
       idom->items[b] = dom.value;
-      known->items[b] = true;
       changed = true;
     }
   }
-  returned = idom;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
+  return idom;
 }
 
 static size_t ink_lengths_intersect(size_t x, size_t y, ink_usize_array_t* idom, ink_usize_array_t* index) {

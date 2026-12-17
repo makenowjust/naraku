@@ -808,13 +808,12 @@ module Naraku
         order
       end
 
-      # 0 for the nodes out of the order.
-      #
       #: (Array[usize] order, Array[usize] starts, Array[usize] preds, Array[usize] index) -> Array[usize]
       def dominator_tree(order, starts, preds, index)
-        idom = Array.new(starts.size - 1, 0) #: Array[usize]
-        known = Array.new(starts.size - 1, false)
-        known[0] = true
+        # The sink has no successors, so it cannot be an immediate dominator.
+        sink = starts.size - 2
+        idom = Array.new(sink + 1, sink) #: Array[usize]
+        idom[0] = 0
         changed = true
         while changed
           changed = false
@@ -826,16 +825,15 @@ module Naraku
             first = starts[b]
             (starts[b + 1] - first).times do |e|
               pred = preds[first + e]
-              next unless known[pred]
+              next if idom[pred] == sink
 
               found = dom
               dom = found ? intersect(found, pred, idom, index) : pred
             end
             next unless dom
-            next if known[b] && idom[b] == dom
+            next if idom[b] == dom
 
             idom[b] = dom
-            known[b] = true
             changed = true
           end
         end
