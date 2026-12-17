@@ -1,0 +1,203 @@
+#ifndef <%= guard %>
+#define <%= guard %>
+
+#include <setjmp.h>
+#include <stdlib.h>
+
+#define <%= exceptions %> 150
+
+typedef union { long double alignment; uint64_t integer; void* pointer; } <%= arena %>_alignment_t;
+
+<%= allocator %>
+
+typedef struct <%= context %>_frame {
+  <%= arena %>_t* arena;
+  <%= arena %>_mark_t mark;
+  struct <%= context %>_frame* prev;
+} <%= context %>_frame_t;
+
+typedef struct <%= context %>_copy_entry {
+  const void* source;
+  void* copy;
+  struct <%= context %>_copy_entry* next;
+} <%= context %>_copy_entry_t;
+
+typedef struct {
+  <%= arena %>_t arenas[<%= arena_count %>];
+  <%= arena %>_t saved[2];
+  <%= context %>_copy_entry_t* copies;
+  <%= context %>_frame_t* frame;
+  <%= context %>_frame_t* boundary;
+  jmp_buf* rescue;
+  int error;
+} <%= context %>_t;
+
+static inline void <%= context %>_free(<%= context %>_t* ctx) {
+  for (size_t i = 0; i < <%= arena_count %>; i++) <%= arena %>_release(&ctx->arenas[i], (<%= arena %>_mark_t){0});
+  for (size_t i = 0; i < 2; i++) <%= arena %>_release(&ctx->saved[i], (<%= arena %>_mark_t){0});
+  *ctx = (<%= context %>_t){0};
+}
+
+static inline <%= arena %>_t* <%= context %>_scratch(<%= context %>_t* ctx, const <%= arena %>_t* arena) {
+  return &ctx->arenas[arena == &ctx->arenas[0]];
+}
+
+static inline void <%= context %>_enter(<%= context %>_t* ctx, <%= context %>_frame_t* frame, <%= arena %>_t* arena) {
+  *frame = (<%= context %>_frame_t){arena, <%= arena %>_mark(arena), ctx->frame};
+  ctx->frame = frame;
+}
+
+static inline void <%= context %>_leave(<%= context %>_t* ctx, <%= context %>_frame_t* frame) {
+  <%= arena %>_release(frame->arena, frame->mark);
+  ctx->frame = frame->prev;
+}
+
+static inline int <%= context %>_run(<%= context %>_t* ctx, void (*body)(<%= context %>_t*, void*), void* data) {
+  jmp_buf target;
+  jmp_buf* prev = ctx->rescue;
+  <%= context %>_frame_t* boundary = ctx->boundary;
+  ctx->rescue = &target;
+  ctx->boundary = ctx->frame;
+  if (setjmp(target) == 0) {
+    body(ctx, data);
+    ctx->error = 0;
+  }
+  ctx->rescue = prev;
+  ctx->boundary = boundary;
+  return ctx->error;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noreturn))
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Noreturn
+#endif
+static inline void <%= context %>_throw(<%= context %>_t* ctx, int code) {
+  if (!ctx->rescue) abort();
+  while (ctx->frame != ctx->boundary) <%= context %>_leave(ctx, ctx->frame);
+  ctx->error = code;
+  longjmp(*ctx->rescue, 1);
+}
+
+static inline void* <%= context %>_alloc(<%= context %>_t* ctx, <%= arena %>_t* arena, size_t size) {
+  void* result = <%= arena %>_alloc(arena, size);
+  if (!result) <%= context %>_throw(ctx, 1);
+  return result;
+}
+
+static inline void* <%= context %>_alloc_items(<%= context %>_t* ctx, <%= arena %>_t* arena, size_t* cap, size_t len, size_t size) {
+  if (len > SIZE_MAX / size) <%= context %>_throw(ctx, 1);
+  void* items = <%= context %>_alloc(ctx, arena, len * size);
+  *cap = len;
+  return items;
+}
+
+static inline void* <%= context %>_alloc_with_items(
+  <%= context %>_t* ctx, <%= arena %>_t* arena, size_t size, size_t len, size_t item_size, void** items
+) {
+  size_t align = sizeof(<%= arena %>_alignment_t);
+  if (size > SIZE_MAX - align) <%= context %>_throw(ctx, 1);
+  size_t offset = (size + align - 1) / align * align;
+  if (len > (SIZE_MAX - offset) / item_size) <%= context %>_throw(ctx, 1);
+  void* array = <%= context %>_alloc(ctx, arena, offset + len * item_size);
+  *items = (unsigned char*)array + offset;
+  return array;
+}
+
+// Keep the allocation path out of tight loops appending to reused arrays.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((cold))
+#endif
+static inline void <%= context %>_grow(<%= context %>_t* ctx, <%= arena %>_t* arena, void** items, size_t* cap, size_t min, size_t size) {
+  size_t n = *cap ? *cap : 2;
+  while (n < min) {
+    if (n > SIZE_MAX / 2) <%= context %>_throw(ctx, 1);
+    n *= 2;
+  }
+  if (n > SIZE_MAX / size) <%= context %>_throw(ctx, 1);
+  void* result = <%= arena %>_grow(arena, *items, *cap * size, n * size);
+  if (!result) <%= context %>_throw(ctx, 1);
+  *cap = n;
+  *items = result;
+}
+
+// Old storage is reclaimed at the next arena release.
+static inline bool <%= context %>_put_back(<%= context %>_t* ctx, void* items, size_t size) {
+  (void)ctx;
+  (void)items;
+  (void)size;
+  return false;
+}
+
+typedef struct { size_t* items; size_t len; } <%= context %>_slots_t;
+
+static inline uint64_t <%= context %>_hash_mix(uint64_t hash, uint64_t value) {
+  return (hash ^ value) * UINT64_C(1099511628211);
+}
+
+static inline uint64_t <%= context %>_hash_bytes(uint64_t hash, const uint8_t* bytes, size_t len) {
+  for (size_t i = 0; i < len; i++) hash = <%= context %>_hash_mix(hash, bytes[i]);
+  return hash;
+}
+
+static inline size_t <%= context %>_first_slot(uint64_t hash, size_t mask) { return (size_t)hash & mask; }
+
+static inline void <%= context %>_slots_put(<%= context %>_slots_t* slots, uint64_t hash, size_t index) {
+  size_t mask = slots->len - 1;
+  size_t i = <%= context %>_first_slot(hash, mask);
+  while (slots->items[i]) i = (i + 1) & mask;
+  slots->items[i] = index + 1;
+}
+
+static inline bool <%= context %>_slots_reserve(<%= context %>_t* ctx, <%= arena %>_t* arena, <%= context %>_slots_t* slots, size_t len) {
+  if (len <= slots->len / 2) return false;
+  size_t n = 8;
+  while (len > n / 2) {
+    if (n > SIZE_MAX / 2) <%= context %>_throw(ctx, 1);
+    n *= 2;
+  }
+  slots->items = <%= context %>_alloc_items(ctx, arena, &slots->len, n, sizeof(size_t));
+  memset(slots->items, 0, n * sizeof(size_t));
+  return true;
+}
+
+// Entering an arena boundary and copying the result both keep the addresses of the two active arenas stable.
+static inline void <%= context %>_begin_arena_boundary(<%= context %>_t* ctx) {
+  for (size_t i = 0; i < 2; i++) {
+    ctx->saved[i] = ctx->arenas[i];
+    ctx->arenas[i] = (<%= arena %>_t){0};
+  }
+}
+
+static inline void <%= context %>_prepare_arena_boundary_copy(<%= context %>_t* ctx) {
+  for (size_t i = 0; i < 2; i++) {
+    <%= arena %>_t callee = ctx->arenas[i];
+    ctx->arenas[i] = ctx->saved[i];
+    ctx->saved[i] = callee;
+  }
+}
+
+static inline void <%= context %>_end_arena_boundary(<%= context %>_t* ctx) {
+  ctx->copies = NULL;
+  for (size_t i = 0; i < 2; i++) <%= arena %>_release(&ctx->saved[i], (<%= arena %>_mark_t){0});
+}
+
+static inline void* <%= context %>_dup(<%= context %>_t* ctx, <%= arena %>_t* arena, const void* source, size_t size) {
+  return memcpy(<%= context %>_alloc(ctx, arena, size), source, size);
+}
+
+static inline void* <%= context %>_copy(<%= context %>_t* ctx, <%= arena %>_t* arena, const void* source, size_t size, bool* fresh) {
+  for (<%= context %>_copy_entry_t* entry = ctx->copies; entry; entry = entry->next) {
+    if (entry->source == source) {
+      *fresh = false;
+      return entry->copy;
+    }
+  }
+  <%= context %>_copy_entry_t* entry = <%= context %>_alloc(ctx, &ctx->saved[0], sizeof(*entry));
+  *entry = (<%= context %>_copy_entry_t){source, <%= context %>_dup(ctx, arena, source, size), ctx->copies};
+  ctx->copies = entry;
+  *fresh = true;
+  return entry->copy;
+}
+
+#endif

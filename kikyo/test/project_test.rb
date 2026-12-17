@@ -715,17 +715,17 @@ class KikyoProjectTest < Minitest::Test
 
   def test_custom_allocator_with_embedded_context
     Dir.mktmpdir do |dir|
-      path = File.join(dir, 'allocator.h.in')
+      path = File.join(dir, 'allocator.h.erb')
       File.write(path, <<~C)
-        typedef size_t @a@_mark_t;
-        typedef struct { size_t used; @a@_alignment_t slots[4]; } @a@_t;
-        static inline size_t @a@_mark(@a@_t *a) { return a->used; }
-        static inline void @a@_release(@a@_t *a, size_t mark) { a->used = mark; }
-        static inline void *@a@_alloc(@a@_t *a, size_t n) {
+        typedef size_t <%= arena %>_mark_t;
+        typedef struct { size_t used; <%= arena %>_alignment_t slots[4]; } <%= arena %>_t;
+        static inline size_t <%= arena %>_mark(<%= arena %>_t *a) { return a->used; }
+        static inline void <%= arena %>_release(<%= arena %>_t *a, size_t mark) { a->used = mark; }
+        static inline void *<%= arena %>_alloc(<%= arena %>_t *a, size_t n) {
           return n <= sizeof(a->slots[0]) && a->used < 4 ? &a->slots[a->used++] : NULL;
         }
-        static inline void *@a@_grow(@a@_t *a, void *items, size_t old, size_t n) {
-          void *p = @a@_alloc(a, n);
+        static inline void *<%= arena %>_grow(<%= arena %>_t *a, void *items, size_t old, size_t n) {
+          void *p = <%= arena %>_alloc(a, n);
           if (p && old) memcpy(p, items, old);
           return p;
         }

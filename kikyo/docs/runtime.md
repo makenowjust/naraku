@@ -2,7 +2,7 @@
 
 ## Standard runtime
 
-For methods that allocate or raise, Kikyo embeds the standard runtime from [standard.h.in](../runtime/standard.h.in) in the generated header.
+For methods that allocate or raise, Kikyo embeds the standard runtime from [standard.h.erb](../runtime/standard.h.erb) in the generated header.
 With the prefix `demo`, initialize `demo_context_t ctx = {0};`, pass `&ctx` and `&ctx.arenas[0]` as required by each prototype, and call `demo_context_free(&ctx)` once all results are unused.
 Wrap calls that can fail in `demo_context_run`.
 An uncaught error outside a run aborts the process.
@@ -14,19 +14,20 @@ To replace just the allocator, pass a C template to the standard runtime.
 Kikyo embeds it in the generated header along with the context, exception handling, collection helpers and arena boundary operations.
 
 ```ruby
-runtime = Kikyo::Runtime.standard(prefix: 'demo', allocator: 'allocator.h.in')
+runtime = Kikyo::Runtime.standard(prefix: 'demo', allocator: 'allocator.h.erb')
 project = Kikyo::Project.new(prefix: 'demo', runtime:)
 ```
 
-Use [the default allocator](../runtime/allocator.h.in) as the interface.
-The template expands `@a@` to the arena prefix (here `demo_arena`).
-Define `@a@_t` and `@a@_mark_t` so that zero initialization means an empty arena and its initial mark.
-Provide `@a@_mark`, `@a@_release`, `@a@_alloc` and `@a@_grow`.
+Use [the default allocator](../runtime/allocator.h.erb) as the interface.
+Kikyo executes the allocator template as Ruby through ERB, so use only trusted templates.
+The template expands `<%= arena %>` to the arena prefix (here `demo_arena`).
+Define `<%= arena %>_t` and `<%= arena %>_mark_t` so that zero initialization means an empty arena and its initial mark.
+Provide `<%= arena %>_mark`, `<%= arena %>_release`, `<%= arena %>_alloc` and `<%= arena %>_grow`.
 Sizes are in bytes.
-The allocator returns storage aligned for `@a@_alignment_t` or NULL on failure.
+The allocator returns storage aligned for `<%= arena %>_alignment_t` or NULL on failure.
 Growth must preserve the previous bytes and leave the old buffer valid on failure.
 Kikyo checks size arithmetic and turns allocation failures into runtime errors.
-[Optcarrot](../examples/optcarrot/src/allocator.h.in) uses this interface to share chunks among small objects.
+[Optcarrot](../examples/optcarrot/src/allocator.h.erb) uses this interface to share chunks among small objects.
 
 A standalone `Array#clear` on a private field or local can offer its backing storage to the runtime.
 The runtime's `put_back(ctx, items, size)` returns a boolean indicating whether the caller must discard the buffer.
@@ -48,7 +49,7 @@ The runtime supplies `lib_pool_t`, `lib_arena_t` and operations such as `lib_poo
 When translated code crosses an arena boundary, the caller invokes `lib_pool_begin_arena_boundary` before the call, `lib_pool_prepare_arena_boundary_copy` before copying the result and `lib_pool_end_arena_boundary` after the copy.
 External runtimes that implement the generated C extension constructor's zero-initialized context, run and disposal interface can opt into `managed_context: true`.
 Exported constructors require this interface.
-See the template for signatures, with `@c@` standing for `lib_pool` and `@a@` for `lib_arena`.
+See the template for signatures, with `<%= context %>` standing for `lib_pool` and `<%= arena %>` for `lib_arena`.
 `translation.verify!` uses Clang to check the declarations used by the generated C.
 It does not link or run the program.
 

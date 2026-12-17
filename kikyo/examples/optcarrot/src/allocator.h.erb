@@ -1,37 +1,37 @@
 // Pack short-lived scratch objects and persistent lookup tables into separate arenas.
-typedef struct @a@_chunk {
-  struct @a@_chunk* prev;
+typedef struct <%= arena %>_chunk {
+  struct <%= arena %>_chunk* prev;
   size_t base, used, capacity;
-  @a@_alignment_t data[];
-} @a@_chunk_t;
+  <%= arena %>_alignment_t data[];
+} <%= arena %>_chunk_t;
 
-typedef size_t @a@_mark_t;
+typedef size_t <%= arena %>_mark_t;
 typedef struct {
-  @a@_chunk_t* head;
+  <%= arena %>_chunk_t* head;
   void* last;
-} @a@_t;
+} <%= arena %>_t;
 
-static inline @a@_mark_t @a@_mark(@a@_t* arena) {
+static inline <%= arena %>_mark_t <%= arena %>_mark(<%= arena %>_t* arena) {
   // A later growth must not straddle a point to which we can rewind.
   arena->last = NULL;
   return arena->head ? arena->head->base + arena->head->used : 0;
 }
 
-static inline void @a@_release(@a@_t* arena, @a@_mark_t mark) {
+static inline void <%= arena %>_release(<%= arena %>_t* arena, <%= arena %>_mark_t mark) {
   arena->last = NULL;
   while (arena->head && arena->head->base >= mark) {
-    @a@_chunk_t* chunk = arena->head;
+    <%= arena %>_chunk_t* chunk = arena->head;
     arena->head = chunk->prev;
     free(chunk);
   }
   if (arena->head) arena->head->used = mark - arena->head->base;
 }
 
-static inline void* @a@_alloc(@a@_t* arena, size_t size) {
-  const size_t align = sizeof(@a@_alignment_t);
+static inline void* <%= arena %>_alloc(<%= arena %>_t* arena, size_t size) {
+  const size_t align = sizeof(<%= arena %>_alignment_t);
   if (size > SIZE_MAX - align) return NULL;
   size_t bytes = size ? (size + align - 1) / align * align : align;
-  @a@_chunk_t* chunk = arena->head;
+  <%= arena %>_chunk_t* chunk = arena->head;
   if (!chunk || bytes > chunk->capacity - chunk->used) {
     size_t base = chunk ? chunk->base + chunk->used : 0;
     const size_t payload = 16384 - sizeof(*chunk);
@@ -39,7 +39,7 @@ static inline void* @a@_alloc(@a@_t* arena, size_t size) {
     if (capacity > SIZE_MAX - sizeof(*chunk) || capacity > SIZE_MAX - base) return NULL;
     chunk = malloc(sizeof(*chunk) + capacity);
     if (!chunk) return NULL;
-    *chunk = (@a@_chunk_t){arena->head, base, 0, capacity};
+    *chunk = (<%= arena %>_chunk_t){arena->head, base, 0, capacity};
     arena->head = chunk;
   }
   arena->last = (unsigned char*)chunk->data + chunk->used;
@@ -47,11 +47,11 @@ static inline void* @a@_alloc(@a@_t* arena, size_t size) {
   return arena->last;
 }
 
-static inline void* @a@_grow(@a@_t* arena, void* items, size_t old_size, size_t size) {
+static inline void* <%= arena %>_grow(<%= arena %>_t* arena, void* items, size_t old_size, size_t size) {
   if (items && items == arena->last) {
-    @a@_chunk_t* chunk = arena->head;
+    <%= arena %>_chunk_t* chunk = arena->head;
     size_t start = (unsigned char*)items - (unsigned char*)chunk->data;
-    const size_t align = sizeof(@a@_alignment_t);
+    const size_t align = sizeof(<%= arena %>_alignment_t);
     if (size <= chunk->capacity - start) {
       chunk->used = start + (size + align - 1) / align * align;
       return items;
@@ -67,7 +67,7 @@ static inline void* @a@_grow(@a@_t* arena, void* items, size_t old_size, size_t 
       return arena->last;
     }
   }
-  void* result = @a@_alloc(arena, size);
+  void* result = <%= arena %>_alloc(arena, size);
   if (result && old_size) memcpy(result, items, old_size);
   return result;
 }

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'erb'
 require_relative 'names'
 
 module Kikyo
@@ -22,7 +23,7 @@ module Kikyo
                    parameter: 'ctx', errors: DEFAULT_ERRORS, allocator: nil, managed_context: true)
       raise ArgumentError, 'an external header supplies its own allocator' if header && allocator
 
-      @allocator = allocator || File.join(DIRECTORY, 'allocator.h.in')
+      @allocator = allocator || File.join(DIRECTORY, 'allocator.h.erb')
       @managed_context = managed_context
       @prefix = Names.identifier(prefix)
       @context = "#{prefix}_#{Names.identifier(context)}"
@@ -36,11 +37,14 @@ module Kikyo
     def write(out, bound: 0)
       return if header
 
-      names = { 'GUARD' => "#{context.upcase}_RUNTIME_H", 'EXCEPTIONS' => exceptions, 'a' => arena, 'c' => context }
-      template = File.read(File.join(DIRECTORY, 'standard.h.in')).sub('@allocator@') { File.read(@allocator).chomp }
+      allocator = ERB.new(File.read(@allocator)).result_with_hash(arena:)
+      template = ERB.new(File.read(File.join(DIRECTORY, 'standard.h.erb')))
+      source = template.result_with_hash(
+        guard: "#{context.upcase}_RUNTIME_H", exceptions:, arena:, context:,
+        arena_count: 2 + bound, allocator: allocator.chomp
+      )
       out.line
-      names['arena_count'] = (2 + bound).to_s
-      template.each_line { |line| out.line(line.chomp.gsub(/@(\w+)@/) { names.fetch(Regexp.last_match(1)) }) }
+      source.each_line { |line| out.line(line.chomp) }
     end
 
     def function(name) = "#{context}_#{name}"

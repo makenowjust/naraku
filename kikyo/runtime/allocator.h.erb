@@ -1,0 +1,34 @@
+// Each allocation belongs to one arena until the arena is released to a mark.
+typedef union <%= arena %>_block {
+  union <%= arena %>_block* prev;
+  long double alignment;
+  uint64_t integer;
+} <%= arena %>_block_t;
+
+typedef <%= arena %>_block_t* <%= arena %>_mark_t;
+typedef struct { <%= arena %>_mark_t head; } <%= arena %>_t;
+
+static inline <%= arena %>_mark_t <%= arena %>_mark(<%= arena %>_t* arena) { return arena->head; }
+
+static inline void <%= arena %>_release(<%= arena %>_t* arena, <%= arena %>_mark_t mark) {
+  while (arena->head != mark) {
+    <%= arena %>_block_t* block = arena->head;
+    arena->head = block->prev;
+    free(block);
+  }
+}
+
+static inline void* <%= arena %>_alloc(<%= arena %>_t* arena, size_t size) {
+  if (size > SIZE_MAX - sizeof(<%= arena %>_block_t)) return NULL;
+  <%= arena %>_block_t* block = malloc(sizeof(*block) + size);
+  if (!block) return NULL;
+  block->prev = arena->head;
+  arena->head = block;
+  return block + 1;
+}
+
+static inline void* <%= arena %>_grow(<%= arena %>_t* arena, void* items, size_t old_size, size_t size) {
+  void* result = <%= arena %>_alloc(arena, size);
+  if (result && old_size) memcpy(result, items, old_size);
+  return result;
+}
