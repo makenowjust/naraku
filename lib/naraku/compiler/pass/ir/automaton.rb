@@ -56,10 +56,10 @@ module Naraku
       #   type pending_block = [usize, usize, usize]
       #
       #   # @kikyo fields: state fresh
-      #   type copy_key = [usize, usize?]
+      #   type copy_key = [usize, u32]
       #
       #   # @kikyo fields: state fresh at
-      #   type pending_copy = [usize, usize?, u32]
+      #   type pending_copy = [usize, u32?, u32]
       #
       #   # @kikyo fields: starts preds
       #   type predecessors = [Array[usize], Array[usize]]
@@ -829,7 +829,7 @@ module Naraku
         end
       end
 
-      #: (usize s, usize? fresh) -> u32
+      #: (usize s, u32? fresh) -> u32
       def copy(s, fresh)
         return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
 
@@ -841,7 +841,7 @@ module Naraku
         at
       end
 
-      #: (usize s, usize? fresh) -> u32
+      #: (usize s, u32? fresh) -> u32
       def new_copy(s, fresh)
         raise TooLarge if @copied.size >= @max_states
 

@@ -2131,12 +2131,12 @@ typedef struct {
 
 typedef struct {
   size_t state;
-  ink_usize_optional_t fresh;
+  uint32_t fresh;
 } ink_automaton_copy_key_t;
 
 typedef struct {
   size_t state;
-  ink_usize_optional_t fresh;
+  uint64_t fresh;
   uint32_t at;
 } ink_automaton_pending_copy_t;
 
@@ -9024,22 +9024,6 @@ ink_char_sets_builtin_key_equal(ink_char_sets_builtin_key_t left, ink_char_sets_
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_usize_optional_hash(uint64_t hash, ink_usize_optional_t value) {
-  hash = ink_compiler_hash_mix(hash, value.present);
-  if (value.present) hash = ink_compiler_hash_mix(hash, (uint64_t)value.value);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_usize_optional_equal(ink_usize_optional_t left, ink_usize_optional_t right) {
-  return left.present == right.present && (!left.present || left.value == right.value);
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
 static inline uint64_t ink_ir_fold_hash(uint64_t hash, ink_ir_fold_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.charset_mode);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.kind);
@@ -9202,7 +9186,7 @@ static inline bool ink_automaton_head_key_equal(ink_automaton_head_key_t left, i
  */
 static inline uint64_t ink_automaton_copy_key_hash(uint64_t hash, ink_automaton_copy_key_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.state);
-  hash = ink_usize_optional_hash(hash, value.fresh);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fresh);
   return hash;
 }
 
@@ -9210,7 +9194,7 @@ static inline uint64_t ink_automaton_copy_key_hash(uint64_t hash, ink_automaton_
  * Whether `left` and `right` are equal, by their contents (`left == right`).
  */
 static inline bool ink_automaton_copy_key_equal(ink_automaton_copy_key_t left, ink_automaton_copy_key_t right) {
-  return left.state == right.state && ink_usize_optional_equal(left.fresh, right.fresh);
+  return left.state == right.state && left.fresh == right.fresh;
 }
 
 /**
