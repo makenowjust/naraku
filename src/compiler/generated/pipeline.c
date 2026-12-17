@@ -3,26 +3,6 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
-ink_ir_t* ink_pipeline_compile(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_flat_node_array_t* nodes,
-  ink_flat_class_expr_array_t* exprs,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  uint32_t num_captures,
-  const ink_pipeline_settings_t* settings
-) {
-  // An arena boundary requires a separate assignment for the copied result.
-  ink_compiler_begin_arena_boundary(compiler);
-  ink_ir_t* ir =
-    ink_pipeline_build(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings->optimize);
-  ink_compiler_prepare_arena_boundary_copy(compiler);
-  ir = ink_ir_copy(compiler, arena, ir);
-  ink_compiler_end_arena_boundary(compiler);
-  return ir;
-}
-
 ink_pattern_checks_warning_array_t* ink_pipeline_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,

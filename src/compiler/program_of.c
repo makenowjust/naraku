@@ -536,7 +536,7 @@ nk_program_t* ink_program_of_flat_nodes(
       ink_pipeline_lower_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
     err = ink_program_of_tree_lowering(result, enc, options, lowering, &prog);
   } else {
-    ink_ir_t* ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
+    ink_ir_t* ir = ink_pipeline_build(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings.optimize);
     // The lowering runs in arenas of its own, which are freed with
     // those of the IR once the program is made.
     ink_compiler_begin_arena_boundary(compiler);

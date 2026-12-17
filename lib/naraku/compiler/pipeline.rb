@@ -2,8 +2,6 @@
 
 module Naraku
   class Compiler
-    # In C, the arena boundary at `build` keeps the resulting IR and
-    # releases the temporary objects and the input node arrays.
     module Pipeline # :nodoc:
       Settings = Struct.new(
         :optimize, #: bool
@@ -27,16 +25,6 @@ module Naraku
 
       module_function
 
-      # In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
-      #
-      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> IR
-      def compile(nodes, exprs, enc, encoding_cache, num_captures, settings)
-        # An arena boundary requires a separate assignment for the copied result.
-        ir = build(nodes, exprs, enc, encoding_cache, num_captures, settings.optimize) # rubocop:disable Style/RedundantAssignment
-        ir
-      end
-
       # The errors of the pattern that the encoding of a program does not
       # change, in `enc`, the encoding of the pattern, and, with `warnings`,
       # the warnings of the classes. Any program of the pattern is compiled
@@ -58,7 +46,6 @@ module Naraku
         checks.warnings
       end
 
-      # @kikyo arena_boundary
       # @kikyo cext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
