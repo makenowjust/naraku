@@ -810,8 +810,8 @@ nk_error_t ink_onepass_program(
   ink_program_body_layout_t bound;
   // Larger parts are an error of the other compile, which says where.
   if (
-    !b.kinds || b.units > INK_IR_MAX_PARTS || b.strs + 1 > INK_IR_MAX_PARTS ||
-    b.sets > INK_IR_MAX_PARTS || b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
+    !b.kinds || b.units > INK_IR_MAX_PARTS || b.strs + 1 > INK_IR_MAX_PARTS || b.sets > INK_IR_MAX_PARTS ||
+    b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
   ) {
     return NK_SUCCESS;
   }
