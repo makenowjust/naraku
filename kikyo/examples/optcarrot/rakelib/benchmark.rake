@@ -7,8 +7,6 @@ module OptcarrotExample
   BENCHMARK_ROM = 'examples/Lan_Master.nes'
   EXPECTED_CHECKSUM = 59_662
   RUBY_COMMAND = [RbConfig.ruby, '--disable=yjit,zjit'].freeze
-  # An empty --opt-cpu= selects generated code with all CPU optimizations disabled.
-  MATCHED_OPTIONS = ["--opt-cpu=#{CPU_OPTIONS.join(',')}", "--opt-ppu=#{PPU_OPTIONS.join(',')}"].freeze
 
   def self.benchmark_modes
     modes = {}
@@ -24,7 +22,6 @@ module OptcarrotExample
       end
       modes[name] = [*command, 'bin/optcarrot']
       modes["#{name} --opt"] = [*command, 'bin/optcarrot', '--opt']
-      modes["#{name} matched"] = [*command, 'bin/optcarrot', *MATCHED_OPTIONS]
     end
     modes['extension'] = [*RUBY_COMMAND, NATIVE]
     modes['standalone'] = [RUNNER]
@@ -39,7 +36,7 @@ module OptcarrotExample
     abort "unexpected checksum #{checksum} for #{mode}" unless checksum == EXPECTED_CHECKSUM
 
     fps = Float(output[/^fps: ([\d.]+)$/, 1])
-    puts format('%-12s %6.2f fps  checksum %d', mode, fps, checksum)
+    puts format('%-12s %7.2f fps  checksum %d', mode, fps, checksum)
     fps
   end
 
@@ -57,7 +54,7 @@ module OptcarrotExample
       end
     end
     results.each do |mode, values|
-      puts format('%-12s median %6.2f fps', mode, values.sort.fetch(runs / 2))
+      puts format('%-12s median %7.2f fps', mode, values.sort.fetch(runs / 2))
     end
   end
 end

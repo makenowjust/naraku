@@ -53,8 +53,9 @@ bundle exec rake benchmark RUNS=3
 
 The tests compare video, audio, CPU clocks and RAM against upstream Ruby
 frame by frame. The [benchmark](rakelib/benchmark.rake) reports median FPS
-for both builds and upstream Ruby, including available JITs. The `matched`
-rows use the [same optimization settings](rakelib/config.rb) as Kikyo.
+for both native builds and upstream Ruby, including available JITs.
+Each Ruby runtime runs twice per round, once with the default settings
+and once with Optcarrot's `--opt` optimizations enabled.
 Optcarrot measures the last nine frame intervals, so expect some variation.
 
 Use only trusted ROMs. The [ROM loader](src/rom.c) accepts a subset of NTSC
