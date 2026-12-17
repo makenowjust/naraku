@@ -159,6 +159,18 @@ class BuiltinsTest < Minitest::Test
     translation.verify!
   end
 
+  def test_duplicate_lowering_with_different_argument_types
+    source = <<~RBS
+      class Array[Elem]
+        def []: %a{lower element} (usize) -> Elem
+              | %a{lower element} (u32) -> Elem
+      end
+    RBS
+    member = RBS::Parser.parse_signature(source).last.first.members.first
+    error = assert_raises(RuntimeError) { Kikyo::Builtins.register({}, :Array, member, [:Elem]) }
+    assert_includes error.message, 'duplicate lowering for Array#[]'
+  end
+
   def test_array_overloads_by_layout_and_arity
     array = Kikyo::Types::Array.new(Kikyo::Types::I64)
     indexed = Kikyo::Types::Lookup::Indexed.new(array, Kikyo::Types::INTS.fetch(:u8))

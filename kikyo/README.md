@@ -858,6 +858,28 @@ argument count. An indexed array supports only the first overload. A second
 signature with the same four keys is an error. The argument types check the
 selected call and do not participate in overload selection.
 
+For an ordinary array, `items[start, count]` passes through four steps.
+
+1. [Checker::Calls](lib/kikyo/checker/calls.rb) resolves the receiver and asks
+   [Builtins](lib/kikyo/builtins.rb) for the two-argument overload.
+   [Checker::CallPatterns](lib/kikyo/checker/call_patterns.rb) handles syntax
+   that needs the original AST, such as a chain of calls on `flatten`.
+2. [Checker::BuiltinCalls](lib/kikyo/checker/builtin_calls.rb) checks the two
+   arguments against `usize` and builds `IR::Slice` with operation `slice`.
+   When adding an operation that creates an array, check the allocation list
+   in [IR](lib/kikyo/ir.rb). Arena and ownership checks share this list.
+3. [CHeader::Requirements](lib/kikyo/c_header/requirements.rb) records the
+   operation for the array's storage type during IR traversal.
+   [CHeader::Arrays](lib/kikyo/c_header/arrays.rb) writes the requested helper.
+4. [CEmitter::Calls](lib/kikyo/c_emitter/calls.rb) emits the call with its
+   destination arena. The same IR node carries `remove_slice` for `slice!`,
+   which also requires a mutable receiver.
+
+From the repository root, run `bundle exec ruby kikyo/test/builtins_test.rb`
+for signature coverage and `bundle exec rake test:kikyo` for the full suite.
+Add a behavior test for a new operation and a rejection test for unsupported
+arguments or layouts.
+
 These signatures describe the Kikyo subset. Block forms, statement-only
 operations and results that depend on integer ranges still have dedicated checks
 in [checker/](lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
@@ -1004,7 +1026,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo no_arena` | Check that the method needs no arena. |
-| `@kikyo cext` | Export a translated method as a CRuby module function. Constructors require an adapter. |
+| `@kikyo cext` | Export a translated method as a CRuby module function. Constructors require a managed runtime context. |
 | `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
