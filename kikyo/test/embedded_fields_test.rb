@@ -33,6 +33,8 @@ class EmbeddedFieldsTest < Minitest::Test
         ink_u32_array_t pair;
       } ink_holder_t;
     C
+    assert_includes header, '*array = (ink_u32_array_t){NULL, 0, 0};'
+    assert_includes header, '*result = (ink_usize_array_t){NULL, 0, 0};'
     assert_includes c, <<~C
       void ink_holder_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_holder_t* self, uint32_t n) {
         self->items = (ink_u32_array_t){NULL, 0, 0};

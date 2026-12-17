@@ -180,7 +180,7 @@ module Kikyo
         out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, :new), params), ' {')
         out.indented do
           cast_line(out, "#{c_type(type)}* array = ", "#{c_type(type)}*", runtime.function(:alloc), %W[#{ctx} arena sizeof(#{c_type(type)})])
-          out.line("*array = (#{c_type(type)}){0};")
+          out.line("*array = (#{c_type(type)}){NULL, 0, 0};")
           out.line('return array;')
         end
         out.line('}')
@@ -279,6 +279,7 @@ module Kikyo
       def array_slice(out, type, remove: false)
         elem = c_value(type.elem)
         out.line
+        out.doc(['Makes `array[start, length]`, where `start` is at most the length of `array`.']) unless remove
         param = "#{c_type(type)}* array"
         params = [text(context_param), text(arena_param), text(remove ? param : "const #{param}"), text('size_t start'), text('size_t length')]
         out.function_head("static inline #{c_type(type)}*", Call.new(array_fn(type, remove ? :remove_slice : :slice), params), ' {')
@@ -348,7 +349,7 @@ module Kikyo
                   text("#{elem} item")]
         out.function_head('static inline void', Call.new(array_fn(type, :fill), params), ' {')
         out.indented do
-          out.line("*result = (#{c_type(type)}){0};")
+          out.line("*result = (#{c_type(type)}){NULL, 0, 0};")
           out.line('if (len > 0) {')
           out.indented { alloc_items(out, elem, 'len') }
           out.line('}')
