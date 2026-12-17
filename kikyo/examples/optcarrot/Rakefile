@@ -100,7 +100,7 @@ module OptcarrotExample
   task build: %w[build:extension build:standalone]
 
   NATIVE_NES_SOURCE = File.join(STANDALONE, 'native_nes.c')
-  file NATIVE_NES_SOURCE => ['test/support/native_nes.c.in', 'test/support/native_nes.rb', __FILE__, STANDALONE] do |task|
+  file NATIVE_NES_SOURCE => ['test/support/native_nes.c.erb', 'test/support/native_nes.rb', __FILE__, STANDALONE] do |task|
     require 'erb'
     require_relative 'test/support/native_nes'
 
