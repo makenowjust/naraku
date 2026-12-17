@@ -120,29 +120,3 @@ in the input files. Provide their types in external RBS or inline on the
 generated definitions. Kikyo type-checks the bodies and emits them with
 the class's first source file. A missing class or duplicate generated
 definition is an error. No initializer or call to `eval` is required.
-
-## Evaluating initialization
-
-`Kikyo::Evaluator::Initialization` interprets a subset of Ruby from the
-listed source files. Load these files first so the evaluator can look up
-method owners, source locations and constants.
-
-```ruby
-evaluator = Kikyo::Evaluator::Initialization.new(paths)
-evaluator.on(Driver.method(:load)) { |_, config| device_inputs(config) }
-machine = evaluator.construct(Machine, config)
-evaluator.invoke(machine, :reset)
-cpu = machine.fields.fetch(:cpu)
-```
-
-Each symbolic instance stores a class and a field hash. Assignments preserve
-receiver identity, including cycles. A literal `method(:read)` produces a
-binding that can be passed to `Project#bind_methods`. Bind the symbolic
-receiver to its C address in the object graph before storing the method.
-
-Use `on` with a bound class method or an unbound instance method to provide
-an external input or defer work to the C loader. The hook receives the
-receiver followed by the arguments. Hooks execute trusted Ruby code during
-the build. Unsupported expressions and calls without source or a hook fail
-evaluation. The evaluator limits recursion and collection sizes and allows
-array mutation only on arrays it created.

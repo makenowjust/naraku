@@ -3,7 +3,6 @@
 require_relative 'runtime'
 require_relative 'c_api/bindings'
 require_relative 'checker'
-require_relative 'evaluator/initialization'
 require_relative 'translation'
 
 module Kikyo

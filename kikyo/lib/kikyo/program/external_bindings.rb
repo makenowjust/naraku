@@ -17,9 +17,7 @@ module Kikyo
           if decl.super_class || !decl.type_params.empty?
             raise Error.new(entry.file.path, entry.line, 'external classes cannot inherit or take type parameters')
           end
-          unless decl.members.all?(RBS::AST::Members::MethodDefinition)
-            raise Error.new(entry.file.path, entry.line, 'external classes only declare methods')
-          end
+          raise Error.new(entry.file.path, entry.line, 'external classes only declare methods') unless decl.members.all?(RBS::AST::Members::MethodDefinition)
 
           file = SourceFile.new(entry.file.path, ("\n" * (entry.line - 1)) + "class #{local}; end")
           read_namespace(file, parent, file.prism.value.statements.body.fetch(0), [], {})
