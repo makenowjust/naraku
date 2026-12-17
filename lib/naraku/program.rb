@@ -209,7 +209,7 @@ module Naraku
     # `nil` for those of the program.
     def match_limits=(limits) # :nodoc:
       @match_limits = limits
-      forget_state
+      @state = nil
     end
 
     # The limits of the matchings that the program keeps.
@@ -218,7 +218,7 @@ module Naraku
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
       @match_options = options && Program.options_of(C.program_match_options(@program), options)
-      forget_state
+      @state = nil
     end
 
     # :call-seq:
@@ -242,7 +242,7 @@ module Naraku
       @clock_calls = 0
       @clock_step = ns
       @clock = ns && method(:tick)
-      forget_state
+      @state = nil
     end
 
     # The calls of the fake clock since its step was set.
@@ -254,7 +254,7 @@ module Naraku
       @interrupt_calls = 0
       @interrupt_after = n
       @interrupt_check = n && method(:interrupt?)
-      forget_state
+      @state = nil
     end
 
     # The calls of the interrupt check since it was set.
@@ -337,14 +337,8 @@ module Naraku
       { match_limits: @match_limits&.to_ext, match_options: @match_options, clock: @clock, interrupt_check: @interrupt_check }
     end
 
-    # The state keeps the settings that it was made with.
-    def forget_state
-      C.match_state_destroy(@state) if @state
-      @state = nil
-    end
-
     def new_state
-      forget_state
+      C.match_state_destroy(@state) if @state
       @state = C.match_state_init(C::MatchState.allocate, @program, settings)
       Internal.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
       Internal.match_state_set_engine(@state, @engine) if @engine

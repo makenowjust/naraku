@@ -112,6 +112,31 @@ module EngineTimeoutTest
     end
   end
 
+  def test_settings_changed_during_a_search
+    %i[backtrack pike].each do |engine|
+      string = 'a' * 100_000
+      prog = program('\A[a-z]*\d', engine)
+      calls = 0
+      prog.define_singleton_method(:interrupt?) do
+        calls += 1
+        if calls == 1
+          self.interrupt_after = nil
+          self.clock_step = nil
+          GC.start
+        end
+        false
+      end
+      prog.interrupt_after = 1
+      prog.clock_step = CLOCK_STEP
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
+      assert_nil prog.search(string, 0)
+      assert_operator calls, :>, 1
+      previous_calls = calls
+      assert_nil prog.search_again(string, 0, 0)
+      assert_equal previous_calls, calls
+    end
+  end
+
   def test_interrupt_of_the_scans
     SCANNED.each do |source, _, filler|
       string = filler * (3 * SCAN_BYTES)
