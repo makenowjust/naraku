@@ -3,7 +3,6 @@
 require_relative 'c_api'
 require_relative 'c_code'
 require_relative 'c_ruby/exports'
-require_relative 'c_ruby/dynamic'
 require_relative 'c_ruby/host'
 require_relative 'c_ruby/objects'
 require_relative 'c_ruby/functions'
