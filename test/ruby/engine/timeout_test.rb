@@ -97,6 +97,21 @@ module EngineTimeoutTest
     end
   end
 
+  def test_settings_changed_after_a_search
+    %i[backtrack pike].each do |engine|
+      string = "x#{'a' * 100_000}"
+      prog = program('x|[a-z]*\\d', engine)
+      previous = prog.search(string, 0)
+      prog.interrupt_after = 1
+      assert_stops(INTERRUPTED, engine, 'search_next') { prog.search_next(string, previous) }
+      prog.interrupt_after = nil
+      prog.search(string, 0)
+      prog.clock_step = CLOCK_STEP
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
+      assert_stops(TIMEOUT, engine, 'search_again') { prog.search_again(string, 1, 1) }
+    end
+  end
+
   def test_interrupt_of_the_scans
     SCANNED.each do |source, _, filler|
       string = filler * (3 * SCAN_BYTES)
