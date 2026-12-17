@@ -19,9 +19,8 @@ In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_
 See [runtime_sig](../runtime_sig/) for the supported receiver methods,
 argument types and results. The available overloads depend on the
 [collection layout](runtime.md#collection-layouts). For example, ordinary
-arrays support both `a[i]` and `a[start, length]`. Indexed arrays support
-only the first form. Block forms and range-dependent operations have
-additional restrictions listed below.
+arrays support both `a[i]` and `a[start, length]`.
+Block forms and range-dependent operations have additional restrictions listed below.
 
 ## Fields and tuples
 

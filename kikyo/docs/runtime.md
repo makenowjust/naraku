@@ -92,65 +92,27 @@ together and keeps no other references to their rows.
 
 ## Collection layouts
 
-Use Ruby's `Array` and `Hash` in RBS. Give a type alias a layout annotation
-when the C caller supplies specialized storage. RBS accepts annotations on
-type aliases and rejects them on instance variable declarations. Use the same
-alias for fields, parameters, local types and return types that share a layout.
+Use `Array[T]` for ordinary arrays, including arrays of bound methods.
+For example, [Optcarrot](../examples/optcarrot/sig/optcarrot.rbs) uses
+`Array[read_handler?]` for its CPU read map. Each slot starts as `nil` and
+holds a method tag and receiver once assigned.
+
+For hashes created with `{}.compare_by_identity`, annotate the type alias
+and use it consistently for fields, parameters, locals and return types.
 
 ```rbs
 class Screen
-  %a{kikyo:indexed u8}
-  type palette = Array[u32]
   %a{kikyo:compare_by_identity}
   type offsets = Hash[Array[u8], u32?]
 
-  @colors: palette
   @starts: offsets
-  attr_reader output: Array[i32]
-  def draw: (Array[i32] target) -> void
 end
 ```
 
-Inside a Ruby `# @rbs!` block, use `# @kikyo indexed: u8` or
-`# @kikyo compare_by_identity` above the alias.
-
-Kikyo resolves methods on the Ruby collection type, then selects the lowering
-for its layout from [array.rbs](../runtime_sig/array.rbs) or [hash.rbs](../runtime_sig/hash.rbs).
-Each layout must opt into an operation. Kikyo rejects incompatible layouts at assignments
-and calls, including different index widths. Freezing an ordinary array keeps
-its existing representation and restricts mutation. The `reference` annotation
-on a tuple controls whether assignment copies its fields or shares a pointer.
-
-Two storage layouts support precomputed tables.
-
-* `compare_by_identity` compares reference keys by pointer equality and scans a
-  small set of keys linearly. It describes an existing identity hash.
-* `indexed u16` maps logical positions through 16-bit indices to at most
-  65,536 distinct entries. `indexed u8` uses one byte per position for at most
-  256 distinct entries. Supply `ObjectGraph::Indexed.new(rows, fallback)` to
-  `store` to select a fallback for out-of-range indices.
-  For complete groups of 256 indices, the serializer shares identical
-  pages if the page numbers and unique indices together save space.
-  C callers supplying a flat index array must set the `pages`
-  pointer to `NULL`.
-
-Both views expose `[]`, `length`, `size` and `empty?`. Without a fallback,
-missing keys and out-of-bounds indices return nil for optional values.
-Required values must be present, and a violation aborts the native process.
-
-Indexed arrays are read-only by default. For an indexed array of bound
-methods, pass `ObjectGraph::WritableIndexed.new(size, handlers, fallback)`
-to `store` and zero-initialize the state. Each slot initially selects
-the first handler. An assignment changes just the index. It must select a
-registered handler at an in-range position in a writable table, or the
-process aborts. C callers must set `writable` to the flat `indices` buffer
-for writable tables and to `NULL` for read-only tables.
-
-A translated constructor can create an indexed method array using
-`[nil] * size`. The array interns receivers as assignments occur.
-One index denotes an unassigned slot, leaving 255 bindings for `u8`
-or 65,535 for `u16`. A read of an unassigned slot requires a fallback.
-For host tables with a fixed list of bindings, leave `capacity` zero.
+Inside a Ruby `# @rbs!` block, put `# @kikyo compare_by_identity` above
+the alias. The generated lookup scans reference keys using pointer equality.
+Missing keys return nil for optional values. A missing required key aborts.
+See [hash.rbs](../runtime_sig/hash.rbs) for the supported operations.
 
 Bound methods can also be Hash keys. Equality uses the method tag and
 receiver identity. Array adapters in method sets use the identity of the
@@ -171,7 +133,7 @@ Pass the compiled program to its constructor. `store(value, type)` returns
 a C expression referencing storage in a struct pointed to by `state`.
 Emit `definitions` at file scope, `fields` inside the struct, and `setup`
 when initializing each instance. `bind` supplies an existing address for
-a shared object. Arrays, reference tuples and lookup views preserve identity.
+a shared object. Arrays, reference tuples and identity hashes preserve identity.
 Identity hashes must already use Ruby's `compare_by_identity`. The serializer
 reads static tables from the corresponding loaded Ruby constants. For arrays
 of bound methods, register each instance receiver with `bind` before `store`.

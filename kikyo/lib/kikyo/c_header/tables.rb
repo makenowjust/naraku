@@ -23,8 +23,7 @@ module Kikyo
         included = @requirements.included_arrays
         keys = [*tables.map(&:key), *uniqs.map(&:elem)].map { Types.storage(it) }.uniq
         hashed = closure(keys)
-        writable = @requirements.writable_tables
-        compared = closure([*@requirements.compared_arrays, *included.map(&:elem), *writable.map(&:elem)])
+        compared = closure([*@requirements.compared_arrays, *included.map(&:elem)])
         @types.each do |type|
           next if Types.scalar?(type)
 
@@ -33,7 +32,6 @@ module Kikyo
 
           equal_function(out, type) if hashed.include?(type) || compared.include?(type)
         end
-        writable.each { indexed_write(out, it) }
         keys.each { key_functions(out, it) }
         cached = @requirements.cached_maps
         tables.each do |type|
@@ -70,25 +68,6 @@ module Kikyo
         end
         types.each { visit.call(it) }
         found
-      end
-
-      # Host tables have a fixed list of receivers. Arena tables intern
-      # receivers on their first write, reserving the last index for holes.
-      def indexed_write(out, type)
-        elem = type.elem
-        out.line("static inline void #{array_fn(type, :set)}(#{c_value(type)} a, size_t index, #{c_value(elem)} item) {")
-        out.line('  if (!a->writable || a->writable != a->indices || a->pages || index >= a->len) abort();')
-        out.line('  for (size_t i = 0; i < a->count; ++i) {')
-        out.line("    if (#{stem(elem)}_equal(a->items[i], item)) {")
-        out.line("      if (i > #{type.index_type.max}) abort();")
-        out.line("      a->writable[index] = (#{c_value(type.index_type)})i;")
-        out.line('      return;')
-        out.line('    }')
-        out.line('  }')
-        out.line("  if (a->count >= a->capacity || a->count >= #{type.index_type.max}) abort();")
-        out.line('  a->items[a->count] = item;')
-        out.line("  a->writable[index] = (#{c_value(type.index_type)})a->count++;")
-        out.line('}')
       end
 
       def stem(type) = c_stem(type)

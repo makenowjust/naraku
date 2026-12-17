@@ -22,7 +22,7 @@ module Kikyo
           when Types::ArrayTarget then next visit.call(type.array)
           when Types::Sequence, Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array, Types::Set then visit.call(type.elem)
-          when Types::Lookup then type.dependencies.each { visit.call(it) }
+          when Types::CompareByIdentity then type.dependencies.each { visit.call(it) }
           when Types::Map then [type.key, type.value].each { visit.call(it) }
           when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
           when Types::Optional
@@ -123,7 +123,7 @@ module Kikyo
         when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
         when Types::Array, Types::Set then referenced_classes(type.elem)
-        when Types::Lookup then type.dependencies.flat_map { referenced_classes(it) }
+        when Types::CompareByIdentity then type.dependencies.flat_map { referenced_classes(it) }
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
         when Types::Union then type.variants.flat_map { referenced_classes(it) }
         when Types::Optional then referenced_classes(type.inner)
@@ -154,40 +154,14 @@ module Kikyo
         when Types::Optional
           out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
-        when Types::Lookup::Identity
+        when Types::CompareByIdentity
           fields = [[:keys, "#{c_value(type.key)}*", []], [:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]]
-          struct(out, c_type(type), fields, type.elem)
-        when Types::Lookup::Indexed
-          fields = [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []],
-                    [:items, :pointer, []], [:len, Types::USIZE, []],
-                    [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]]
-          if type.handler_table?
-            fields << [:writable, "#{c_value(type.index_type)}*", ['Writable alias of indices for a flat table, or NULL.']]
-            fields << [:capacity, Types::USIZE, ['Maximum number of runtime bindings, or zero for closed tables.']]
-          end
           struct(out, c_type(type), fields, type.elem)
         when Types::Array
           out.doc(["An array of `#{c_value(type.elem)}` in an arena of the #{ctx}."])
           struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
         when Types::Map, Types::Set then table_types(out, type)
         end
-      end
-
-      def lookup_function(out, type)
-        out.line
-        key = type.is_a?(Types::Lookup::Identity) ? c_value(type.key) : 'size_t'
-        out.line("static inline #{c_value(type.elem)} #{array_fn(type, :get)}(#{c_value(type)} a, #{key} k) {")
-        if type.is_a?(Types::Lookup::Identity)
-          out.line('  for (size_t i = 0; i < a->len; ++i) if (a->keys[i] == k) return a->items[i];')
-        else
-          out.line('  if (k < a->len) {')
-          out.line('    if (a->pages) k = 256u * a->pages[k >> 8] + (k & 255u);')
-          out.line('    if (a->indices[k] < a->count) return a->items[a->indices[k]];')
-          out.line('  }')
-          out.line('  if (a->fallback) return *a->fallback;')
-        end
-        out.line(Checks.required_value?(type.elem) ? '  abort();' : "  return #{c_nil(type.elem)};")
-        out.line('}')
       end
 
       def union_type(out, type)

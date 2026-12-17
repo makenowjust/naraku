@@ -12,7 +12,7 @@ module Kikyo
       FROZEN_COPIES = [IR::Uniq, IR::Flatten, IR::CArrayField].freeze
 
       attr_reader :operations, :local_types, :min_max, :bit_lengths, :flattened, :uniq_arrays, :included_arrays,
-                  :compared_arrays, :writable_tables, :new_identity_maps, :cached_maps, :cleared
+                  :compared_arrays, :new_identity_maps, :cached_maps, :cleared
 
       def initialize(functions, escapes)
         @operations = Hash.new { |h, type| h[type] = Set.new }
@@ -23,7 +23,6 @@ module Kikyo
         @uniq_arrays = Set.new
         @included_arrays = Set.new
         @compared_arrays = Set.new
-        @writable_tables = Set.new
         @new_identity_maps = Set.new
         @cached_maps = Set.new
         @cleared = Set.new
@@ -61,14 +60,13 @@ module Kikyo
         when IR::Compare
           @compared_arrays << ir.left.type if ir.op != :equal? && ir.left.type.is_a?(Types::Array)
         when IR::Uniq then @uniq_arrays << Types.storage(ir.type)
-        when IR::IndexedWrite then @writable_tables << ir.array.type
         when IR::Lookup
           @needs_abort = true
           @operations[ir.array.type] << :lookup if ir.array.type.is_a?(Types::Map)
         when IR::ArrayCache then @needs_abort = true
         when IR::MapFetch then @operations[ir.array.type] << :fetch
         when IR::MapHas then @operations[ir.map.type] << :has_key
-        when IR::NewMap then @new_identity_maps << ir.type if ir.type.is_a?(Types::Lookup::Identity)
+        when IR::NewMap then @new_identity_maps << ir.type if ir.type.is_a?(Types::CompareByIdentity)
         when IR::MapCache then @cached_maps << ir.map.type
         end
       end

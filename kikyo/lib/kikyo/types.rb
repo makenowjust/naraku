@@ -138,40 +138,24 @@ module Kikyo
       def elem = I64
     end
 
-    # Both layouts keep the Ruby collection for method resolution.
-    module Lookup
-      Indexed = Data.define(:ruby_type, :index_type) do
-        include Lookup
-
-        def layout = :indexed
-        def elem = ruby_type.elem
-        def dependencies = [elem]
-        def handler_table? = elem.is_a?(Union) && elem.methods?
-        def to_s = "#{ruby_type} (indexed #{index_type})"
-      end
-
-      Identity = Data.define(:ruby_type) do
-        include Lookup
-
-        def layout = :compare_by_identity
-        def key = ruby_type.key
-        def value = ruby_type.value
-        def elem = value
-        def dependencies = [key, value]
-        def to_s = "#{ruby_type} (#{layout})"
-      end
+    CompareByIdentity = Data.define(:ruby_type) do
+      def key = ruby_type.key
+      def value = ruby_type.value
+      def elem = value
+      def dependencies = [key, value]
+      def to_s = "#{ruby_type} (compare_by_identity)"
     end
 
     def self.ruby_type(type)
       case type
-      when Lookup then type.ruby_type
+      when CompareByIdentity then type.ruby_type
       else thawed(type)
       end
     end
 
     def self.layout(type)
       case type
-      when Lookup then type.layout
+      when CompareByIdentity then :compare_by_identity
       when Bits then :bits
       else :default
       end
@@ -184,7 +168,7 @@ module Kikyo
     def self.variables(type)
       case type
       when Variable then [type.name]
-      when Lookup then variables(type.ruby_type)
+      when CompareByIdentity then variables(type.ruby_type)
       when Array, Set then variables(type.elem)
       when Optional then variables(type.inner)
       when Map then variables(type.key) | variables(type.value)
@@ -195,7 +179,7 @@ module Kikyo
     def self.substitute(type, bindings)
       case type
       when Variable then bindings.fetch(type.name)
-      when Lookup then type.with(ruby_type: substitute(type.ruby_type, bindings))
+      when CompareByIdentity then type.with(ruby_type: substitute(type.ruby_type, bindings))
       when Array then Array.new(substitute(type.elem, bindings))
       when Set then Set.new(substitute(type.elem, bindings))
       when Optional then Optional.new(substitute(type.inner, bindings))
@@ -259,7 +243,7 @@ module Kikyo
       end
     end
 
-    POINTERS = [Lookup, Array, ArrayTarget, Str, Map, Set, Instance, MethodTarget].freeze
+    POINTERS = [CompareByIdentity, Array, ArrayTarget, Str, Map, Set, Instance, MethodTarget].freeze
 
     def self.optional_of?(type)
       return true if type == BOOL

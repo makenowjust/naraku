@@ -55,7 +55,7 @@ module Kikyo
       end
 
       def cache_into(lvalue, ir)
-        return identity_cache_into(lvalue, ir) if ir.map.type.is_a?(Types::Lookup::Identity)
+        return identity_cache_into(lvalue, ir) if ir.map.type.is_a?(Types::CompareByIdentity)
 
         map = stable(value(ir.map), ir.map.type, 'map')
         key = stable(value(ir.key), ir.key.type, 'key')

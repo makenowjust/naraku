@@ -8,7 +8,7 @@ require_relative '../lib/kikyo'
 
 class BuiltinsTest < Minitest::Test
   RECEIVERS = { Array: 'Array[u32]', Hash: 'Hash[u32, String]', Set: 'Set[u32]', String: 'String', Integer: 'i64',
-                indexed: 'rows', compare_by_identity: 'table', bits: 'flags' }.freeze
+                compare_by_identity: 'table', bits: 'flags' }.freeze
 
   def test_method_ensure
     translation = compile(<<~RUBY)
@@ -130,8 +130,6 @@ class BuiltinsTest < Minitest::Test
       # @rbs!
       #   # @kikyo bits: 130
       #   type flags = Integer
-      #   # @kikyo indexed: u16
-      #   type rows = Array[u32]
       #   # @kikyo compare_by_identity
       #   type table = Hash[Array[u32], String]
 
@@ -171,13 +169,10 @@ class BuiltinsTest < Minitest::Test
     assert_includes error.message, 'duplicate lowering for Array#[]'
   end
 
-  def test_array_overloads_by_layout_and_arity
+  def test_array_overloads_by_arity
     array = Kikyo::Types::Array.new(Kikyo::Types::I64)
-    indexed = Kikyo::Types::Lookup::Indexed.new(array, Kikyo::Types::INTS.fetch(:u8))
     assert_equal :element, Kikyo::Builtins.lookup(array, :[], 1).operation
     assert_equal :slice, Kikyo::Builtins.lookup(array, :[], 2).operation
-    assert_equal :lookup, Kikyo::Builtins.lookup(indexed, :[], 1).operation
-    assert_nil Kikyo::Builtins.lookup(indexed, :[], 2)
     error = assert_raises(Kikyo::Error) { compile("#: (Array[u8] a) -> u8\ndef self.read(a) = a[]") }
     assert_includes error.message, '[] takes 1 or 2 arguments'
     error = assert_raises(Kikyo::Error) { compile("#: (Array[u8] a) -> Array[u8]\ndef self.read(a) = a.slice!(0)") }
@@ -278,7 +273,6 @@ class BuiltinsTest < Minitest::Test
       # @rbs!
       #   # @kikyo compare_by_identity
       #   type entries = Hash[Array[u32], u32?]
-      #   # @kikyo indexed: u16
       #   type shared_rows = Array[Array[u32]]
 
       #: (entries table, Array[u32] key) -> u32?
@@ -292,8 +286,8 @@ class BuiltinsTest < Minitest::Test
     first = [1]
     second = [1]
     lookup = translation.functions.find { it.decl.name == :lookup }.decl.params.first.last
-    indexed = translation.functions.find { it.decl.name == :row }.decl.params.first.last
-    rows = graph.store([first, second] * 256, indexed)
+    row_type = translation.functions.find { it.decl.name == :row }.decl.params.first.last
+    rows = graph.store([first, second] * 256, row_type)
     hash = {}.compare_by_identity
     hash[first] = 12
     hash[second] = 34
@@ -305,7 +299,6 @@ class BuiltinsTest < Minitest::Test
       #{graph.setup.join("\n")}
       demo_u32_array_t *one = demo_row(#{rows}, 0);
       demo_u32_array_t *two = demo_row(#{rows}, 1);
-      assert((#{rows})->pages != NULL);
       assert(one != two && one == demo_row(#{rows}, 256) && two == demo_row(#{rows}, 511));
       one->items[0] = 9;
       assert(demo_lookup(#{table}, one) == 12 && demo_lookup(#{table}, two) == 34);
@@ -316,7 +309,7 @@ class BuiltinsTest < Minitest::Test
       assert(demo_lookup(#{table}, one) == UINT64_MAX);
     C
     assert_raises(ArgumentError) { graph.store({}, lookup) }
-    assert_raises(ArgumentError) { graph.store([[1 << 32]], indexed) }
+    assert_raises(ArgumentError) { graph.store([[1 << 32]], row_type) }
   end
 
   def test_tuple_storage_preserves_identity
@@ -350,38 +343,6 @@ class BuiltinsTest < Minitest::Test
       assert(demo_row(#{rows}, 0)->last == 42);
       assert(demo_row(#{rows}, 1)->last == 7);
     C
-  end
-
-  def test_indexed_array_fallback
-    translation = compile(<<~RUBY)
-      # @rbs!
-      #   # @kikyo indexed: u8
-      #   type byte_rows = Array[u32]
-
-      #: (byte_rows rows, usize i) -> u32
-      def self.read(rows, i) = rows[i]
-    RUBY
-    type = translation.functions.first.decl.params.first.last
-    graph = Kikyo::CCode::ObjectGraph.new(translation.program)
-    rows = graph.store(Kikyo::CCode::ObjectGraph::Indexed.new([2, 3, 2], 42), type)
-    values = ([2] * 256) + ([3] * 256) + ([2] * 256)
-    paged = graph.store(Kikyo::CCode::ObjectGraph::Indexed.new(values, 42), type)
-    distinct = graph.store(values.first(512), type)
-    partial = graph.store(values + [3], type)
-    run_c(translation, <<~C)
-      #{graph.definitions.join("\n")}
-      struct storage { #{graph.fields.join("\n")} } a;
-      struct storage *state = &a;
-      #{graph.setup.join("\n")}
-      assert(demo_read(#{rows}, 0) == 2 && demo_read(#{rows}, 1) == 3);
-      assert(demo_read(#{rows}, 3) == 42 && demo_read(#{rows}, SIZE_MAX) == 42);
-      assert((#{distinct})->pages == NULL && (#{partial})->pages == NULL);
-      assert((#{paged})->pages != NULL);
-      for (size_t i = 0; i < 768; ++i)
-        assert(demo_read(#{paged}, i) == (i / 256 == 1 ? 3 : 2));
-      assert(demo_read(#{paged}, 768) == 42 && demo_read(#{paged}, SIZE_MAX) == 42);
-    C
-    assert_raises(ArgumentError) { graph.store((0..256).to_a, type) }
   end
 
   def test_reference_tuple_cache_and_shape
@@ -428,13 +389,11 @@ class BuiltinsTest < Minitest::Test
     sig = <<~RBS
       module BuiltinsTest
         class Device
-          %a{kikyo:indexed u8}
-          type slots = Array[handler]
           %a{kikyo:method_set}
           type handler = Method
           @value: u32
           @cache: Hash[handler?, handler?]
-          @slots: slots
+          @slots: Array[handler?]
           %a{kikyo:method handler}
           def read: () -> u32
           def reader: () -> handler
@@ -470,25 +429,23 @@ class BuiltinsTest < Minitest::Test
       demo_device_handler_optional_to_device_handler_optional_map_t cache = {0};
       demo_device_t a = {.cache = &cache}, b = {0};
       demo_device_handler_t handlers[] = {demo_device_reader(&a), demo_device_reader(&b)};
-      uint8_t indices[2] = {0};
-      demo_device_handler_u8_indexed_array_t slots = {
-        .indices = indices, .writable = indices, .len = 2, .items = handlers, .count = 2
-      };
+      demo_device_handler_t items[2] = {0};
+      demo_device_handler_optional_array_t slots = {.items = items, .len = 2, .cap = 2};
       a.slots = &slots;
       demo_device_install(&ctx, &ctx.arenas[0], &a, 0, handlers[0]);
       demo_device_install(&ctx, &ctx.arenas[0], &a, 1, handlers[1]);
       demo_device_install(&ctx, &ctx.arenas[0], &a, 1, demo_device_reader(&b));
-      assert(indices[0] == 0 && indices[1] == 1 && cache.len == 2);
+      assert(demo_device_handler_equal(items[0], handlers[0]) && demo_device_handler_equal(items[1], handlers[1]) && cache.len == 2);
       demo_device_install(&ctx, &ctx.arenas[0], &a, 1, (demo_device_handler_t){0});
-      assert(indices[1] == 0 && cache.len == 3);
+      assert(demo_device_handler_equal(items[1], handlers[0]) && cache.len == 3);
       demo_device_handler_t none = {0};
       demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[1]);
       demo_device_handler_t cached = demo_device_intern(&ctx, &ctx.arenas[0], &a, none, handlers[0]);
       assert(demo_device_handler_equal(cached, handlers[1]) && cache.len == 3);
       demo_device_reset(&ctx, &ctx.arenas[0], &a);
-      assert(a.slots->count == 1 && a.slots->indices[0] == 0 && a.slots->indices[1] == UINT8_MAX);
+      assert(a.slots->len == 4 && demo_device_handler_equal(a.slots->items[0], handlers[0]) && !a.slots->items[1].tag);
       demo_device_install(&ctx, &ctx.arenas[0], &a, 1, handlers[1]);
-      assert(a.slots->count == 2 && a.slots->indices[1] == 1);
+      assert(demo_device_handler_equal(a.slots->items[1], handlers[1]));
       demo_context_free(&ctx);
     C
   end

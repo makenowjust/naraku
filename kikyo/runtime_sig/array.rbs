@@ -1,14 +1,11 @@
 class Array[Elem]
   %a{lower length}
-  %a{lower indexed length}
   def size: () -> usize
 
   %a{lower length}
-  %a{lower indexed length}
   def length: () -> usize
 
   %a{lower empty}
-  %a{lower indexed empty}
   def empty?: () -> bool
 
   %a{lower first}
@@ -59,7 +56,7 @@ class Array[Elem]
   %a{lower clear}
   def clear: () -> Array[Elem]
 
-  def []: %a{lower element} %a{lower indexed lookup} (usize) -> Elem
+  def []: %a{lower element} (usize) -> Elem
         | %a{lower slice} (usize, usize) -> Array[Elem]
 
   %a{lower remove_slice}

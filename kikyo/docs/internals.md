@@ -78,14 +78,13 @@ For a method with multiple arities, put the lowering on each overload.
 For example, [Array#[]](../runtime_sig/array.rbs) selects an element or a slice.
 
 ```rbs
-def []: %a{lower element} %a{lower indexed lookup} (usize) -> Elem
+def []: %a{lower element} (usize) -> Elem
       | %a{lower slice} (usize, usize) -> Array[Elem]
 ```
 
 Kikyo chooses a signature by Ruby class, method name, storage layout and
-argument count. An indexed array supports only the first overload. A second
-signature with the same four keys is an error. The argument types check the
-selected call and do not participate in overload selection.
+argument count. A second signature with the same four keys is an error.
+Kikyo checks argument types after selecting the overload.
 
 For an ordinary array, `items[start, count]` passes through four steps.
 

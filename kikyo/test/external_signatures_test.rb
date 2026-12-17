@@ -777,28 +777,10 @@ class ExternalSignaturesTest < Minitest::Test
     compile(rb, sig.sub('samples buffer', 'Array[u32] buffer')).verify!
   end
 
-  def test_incompatible_collection_layouts
-    sig = <<~RBS
-      class X
-        %a{kikyo:indexed u8}
-        type rows = Array[u32]
-        %a{kikyo:indexed u16}
-        type other = Array[u32]
-        def convert: (rows a) -> other
-      end
-    RBS
-    rb = 'class X; def convert(a) = a; end'
-    error = assert_raises(Kikyo::Error) { compile(rb, sig) }
-    assert_includes error.message, 'Array[u32] (indexed u8) for Array[u32] (indexed u16)'
-    compile(rb, sig.sub('u16', 'u8')).verify!
-    assert_raises(Kikyo::Error) { compile(rb.sub('= a', '= a.push(1)'), sig.sub('u16', 'u8')) }
-    assert_raises(Kikyo::Error) { compile(rb.sub('= a', '= a.clear'), sig.sub('u16', 'u8')) }
-  end
-
   def test_invalid_collection_layouts
     [
       ['bounded', 'Hash[u32, u32]'],
-      ['indexed u32', 'Array[u32]'],
+      ['indexed u8', 'Array[u32]'],
       ['indexed u8', 'String'],
       ['bounded', 'Array[u32]'],
       ['compare_by_identity', 'Hash[u32, String]'],

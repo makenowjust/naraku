@@ -8,6 +8,7 @@ module Kikyo
       # Keep the same parallel arrays as an identity lookup from ObjectGraph.
       # Read-only projects do not need allocation helpers.
       def identity_hash_functions(out)
+        all_types.grep(Types::CompareByIdentity).each { identity_get(out, it) }
         @requirements.new_identity_maps.each do |type|
           out.line("static inline #{c_value(type)} #{array_fn(type, :new)}(#{context_param}, #{arena_param}) {")
           out.line("  #{c_value(type)} map = #{runtime.function(:alloc)}(#{ctx}, arena, sizeof(*map));")
@@ -15,7 +16,15 @@ module Kikyo
           out.line('  return map;')
           out.line('}')
         end
-        @requirements.cached_maps.grep(Types::Lookup::Identity).each { identity_put(out, it) }
+        @requirements.cached_maps.grep(Types::CompareByIdentity).each { identity_put(out, it) }
+      end
+
+      def identity_get(out, type)
+        args = "#{c_value(type)} map, #{c_value(type.key)} key"
+        out.line("static inline #{c_value(type.elem)} #{array_fn(type, :get)}(#{args}) {")
+        out.line('  for (size_t i = 0; i < map->len; ++i) if (map->keys[i] == key) return map->items[i];')
+        out.line(Checks.required_value?(type.elem) ? '  abort();' : "  return #{c_nil(type.elem)};")
+        out.line('}')
       end
 
       def identity_put(out, type)

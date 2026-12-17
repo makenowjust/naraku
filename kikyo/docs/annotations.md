@@ -81,7 +81,7 @@ the alias. The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 | Constant | `%a{kikyo:static}` | [Shared storage](language.md#constants) |
 | Constant | `%a{kikyo:extern}` | [Host storage](c-api.md#external-constants) |
 | Tuple alias | `%a{kikyo:reference}` | [Shared tuples](language.md#fields-and-tuples) |
-| Collection alias | `%a{kikyo:indexed u8}`, `%a{kikyo:compare_by_identity}` | [Collection layouts](runtime.md#collection-layouts) |
+| Hash alias | `%a{kikyo:compare_by_identity}` | [Collection layouts](runtime.md#collection-layouts) |
 
 ## C headers
 

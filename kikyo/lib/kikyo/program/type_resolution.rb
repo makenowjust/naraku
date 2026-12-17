@@ -54,13 +54,7 @@ module Kikyo
 
         args = type.args.map { resolve_type(it, ns, file, line, variables:) }
         case [type.name.to_s, args.size]
-        in ['Array', 1]
-          array = Types::Array.new(args.first)
-
-          index = directives['indexed']
-          return Types::Lookup::Indexed.new(array, Types::INTS.fetch(index.to_sym)) if index
-
-          array
+        in ['Array', 1] then Types::Array.new(args.first)
         in ['Float', 0] then Types::FLOAT
         in ['String', 0] then Types::STRING
         in ['Hash', 2]
@@ -68,7 +62,7 @@ module Kikyo
           if directives.key?('compare_by_identity')
             raise Error.new(file.path, line, "identity keys must be references: #{map.key}") unless Types.reference?(map.key)
 
-            return Types::Lookup::Identity.new(map)
+            return Types::CompareByIdentity.new(map)
           end
           @hashed << [map, file, line]
           map

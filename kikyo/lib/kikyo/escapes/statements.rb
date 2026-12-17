@@ -66,11 +66,6 @@ module Kikyo
           place(ir, nodes)
           value(ir.value)
           write(ir, nodes)
-        when IR::IndexedWrite
-          nodes = value(ir.array)
-          value(ir.index)
-          value(ir.value)
-          write(ir, nodes)
         when IR::MapPut then put(ir, ir.map, ir.key, ir.value)
         when IR::SetAdd then add(ir, ir.set, :items, ir.item)
         when IR::SetMerge

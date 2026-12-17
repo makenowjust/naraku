@@ -9,7 +9,7 @@ module Kikyo
         when RBS::Types::ClassInstance
           case decl.type.name.to_s
           when 'Method' then %w[method_set]
-          when 'Array' then %w[indexed]
+          when 'Array' then []
           when 'Hash' then %w[compare_by_identity]
           else %w[bits]
           end
@@ -80,9 +80,6 @@ module Kikyo
           raise Error.new(file.path, line, 'method_set must appear alone') unless directives.one?
 
           @method_sets[[ns, decl.name.name]] = []
-        end
-        if directives.key?('indexed') && !%w[u8 u16].include?(directives['indexed'])
-          raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices')
         end
 
         ns.aliases[decl.name.name] = if directives.key?('reference')

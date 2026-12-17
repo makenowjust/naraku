@@ -49,7 +49,7 @@ module Kikyo
         raise "missing lowering at #{member.location}" if annotations.empty?
 
         annotations.each do |annotation|
-          match = /\Alower (?:(indexed|compare_by_identity|bits) )?([a-z_]+)\z/.match(annotation.string)
+          match = /\Alower (?:(compare_by_identity|bits) )?([a-z_]+)\z/.match(annotation.string)
           raise "expected %a{lower [layout] operation} at #{member.location}" unless match
 
           layout = (match[1] || 'default').to_sym

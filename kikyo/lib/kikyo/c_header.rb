@@ -62,7 +62,6 @@ module Kikyo
       exception_codes(out)
       types(out)
       array_functions(out)
-      all_types.grep(Types::Lookup).each { lookup_function(out, it) }
       identity_hash_functions(out)
       constants.write_externals(out)
       constants.write_strings(out)
@@ -77,7 +76,7 @@ module Kikyo
     private
 
     def needs_abort?
-      return true if all_types.any?(Types::Lookup) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
+      return true if all_types.any?(Types::CompareByIdentity) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
 
       @requirements.needs_abort?
     end
