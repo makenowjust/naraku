@@ -5,6 +5,10 @@ module Kikyo
     module ArrayCalls
       private
 
+      def sparse_array?(type)
+        !@program.project.assume_array_bounds && type.is_a?(Types::Array) && type.elem.is_a?(Types::Optional)
+      end
+
       def checked_array(receiver, node)
         if receiver.is_a?(IR::FieldRef) && receiver.type.is_a?(Types::Optional) && receiver.type.inner.is_a?(Types::Array)
           return IR::CheckedUnwrap.new(receiver, node)

@@ -78,7 +78,7 @@ module Kikyo
             return IR::FixedElement.new(receiver.base, receiver.field, args.first, type, node)
           end
 
-          IR::Element.new(receiver, args.first, :index, node)
+          IR::Element.new(receiver, args.first, sparse_array?(receiver.type) ? :sparse : :index, node)
         when :slice, :remove_slice then IR::Slice.new(receiver, *args, op, node)
         when :identity then IR::Compare.new(:equal?, receiver, args.fetch(0), node)
         when :first, :last then IR::Element.new(receiver, nil, op, node)

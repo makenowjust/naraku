@@ -27,6 +27,7 @@ module CompilerTranslation
   )
   PROJECT = Kikyo::Project.new(
     root: 'Naraku::Compiler', prefix: 'ink', include_dirs: [File.expand_path('../../include', __dir__)],
+    assume_array_bounds: true,
     runtime: COMPILER_RUNTIME, bindings: BINDINGS, guard: 'NARAKU_INTERNAL_COMPILER_GENERATED_H', import_headers: false,
     description: 'The parts of the compiler translated to C from the Ruby of lib/naraku/compiler.'
   )

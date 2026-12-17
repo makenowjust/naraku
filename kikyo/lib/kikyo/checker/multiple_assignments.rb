@@ -75,7 +75,7 @@ module Kikyo
 
       # An out-of-range subscript would supply nil where a source array is required.
       def required_array(ir)
-        ir.is_a?(IR::Element) && ir.which == :index ? ir.with(which: :required) : ir
+        ir.is_a?(IR::Element) && %i[index sparse].include?(ir.which) ? ir.with(which: :required) : ir
       end
 
       def tuple_store(node, offset, length, rhs)

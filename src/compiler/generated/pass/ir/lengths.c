@@ -161,14 +161,11 @@ void ink_lengths_init(
 }
 
 ink_lengths_block_distance_t ink_lengths_distance(ink_lengths_t* self, size_t block) {
-  return (ink_lengths_block_distance_t){
-    .min = ink_usize_optional_array_get(self->min_dists, block),
-    .max = ink_usize_optional_array_get(self->max_dists, block),
-  };
+  return (ink_lengths_block_distance_t){.min = self->min_dists->items[block], .max = self->max_dists->items[block]};
 }
 
 ink_usize_optional_t ink_lengths_depth(ink_lengths_t* self, size_t block) {
-  return ink_usize_optional_array_get(self->depths, block);
+  return self->depths->items[block];
 }
 
 ink_lengths_length_t
@@ -340,16 +337,8 @@ ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
   uint8_t rank = 0;
   for (size_t i = 0; i < chain->len; i++) {
     size_t block = chain->items[i];
-    size_t value = block;
-    ink_usize_optional_array_set(
-      compiler,
-      arena,
-      self->min_dists,
-      value,
-      (ink_usize_optional_t){.present = true, .value = min}
-    );
-    size_t value_2 = block;
-    ink_usize_optional_array_set(compiler, arena, self->max_dists, value_2, max);
+    self->min_dists->items[block] = (ink_usize_optional_t){.present = true, .value = min};
+    self->max_dists->items[block] = max;
     ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
@@ -358,23 +347,23 @@ ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
       ink_usize_optional_t b = length.max;
       INK_ASSERT(min <= SIZE_MAX - a);
       min += a;
-      ink_usize_optional_t value_3 = (ink_usize_optional_t){.present = false};
+      ink_usize_optional_t value = (ink_usize_optional_t){.present = false};
       if (max.present && b.present) {
         INK_ASSERT(max.value <= SIZE_MAX - b.value);
-        value_3 = (ink_usize_optional_t){.present = true, .value = max.value + b.value};
+        value = (ink_usize_optional_t){.present = true, .value = max.value + b.value};
       } else {
-        value_3 = (ink_usize_optional_t){.present = false};
+        value = (ink_usize_optional_t){.present = false};
       }
-      max = value_3;
+      max = value;
       ink_usize_optional_t bytes = ink_lengths_reach_length(compiler, arena, self, op);
-      ink_usize_optional_t value_4 = (ink_usize_optional_t){.present = false};
+      ink_usize_optional_t value_2 = (ink_usize_optional_t){.present = false};
       if (reach.present && bytes.present) {
         INK_ASSERT(reach.value <= SIZE_MAX - bytes.value);
-        value_4 = (ink_usize_optional_t){.present = true, .value = reach.value + bytes.value};
+        value_2 = (ink_usize_optional_t){.present = true, .value = reach.value + bytes.value};
       } else {
-        value_4 = (ink_usize_optional_t){.present = false};
+        value_2 = (ink_usize_optional_t){.present = false};
       }
-      reach = value_4;
+      reach = value_2;
       if (op.tag == INK_IR_OP_ASSERT) {
         rank = ink_max_u8(rank, ink_lengths_rank_of(op.as.assert.assertion));
       }
@@ -434,8 +423,7 @@ static ink_lengths_length_t ink_lengths_fold_length(
     ink_usize_optional_array_new_filled(compiler, scratch, n + 1, (ink_usize_optional_t){.present = false});
   INK_ASSERT(n <= SIZE_MAX - 1);
   ink_usize_array_t* maxs = ink_usize_array_new_filled(compiler, scratch, n + 1, 0);
-  size_t value = n;
-  ink_usize_optional_array_set(compiler, scratch, mins, value, (ink_usize_optional_t){.present = true, .value = 0});
+  mins->items[n] = (ink_usize_optional_t){.present = true, .value = 0};
   for (size_t k = 0; k < n; k++) {
     INK_ASSERT(n >= 1);
     INK_ASSERT(n - 1 >= k);
@@ -453,7 +441,7 @@ static ink_lengths_length_t ink_lengths_fold_length(
         continue;
       }
       INK_ASSERT(i <= SIZE_MAX - len);
-      ink_usize_optional_t rest = ink_usize_optional_array_get(mins, i + len);
+      ink_usize_optional_t rest = mins->items[i + len];
       if (!rest.present) {
         continue;
       }
@@ -474,17 +462,10 @@ static ink_lengths_length_t ink_lengths_fold_length(
     if (!found) {
       continue;
     }
-    size_t value_2 = i;
-    ink_usize_optional_array_set(
-      compiler,
-      scratch,
-      mins,
-      value_2,
-      (ink_usize_optional_t){.present = true, .value = least}
-    );
+    mins->items[i] = (ink_usize_optional_t){.present = true, .value = least};
     maxs->items[i] = most;
   }
-  ink_usize_optional_t first = ink_usize_optional_array_get(mins, 0);
+  ink_usize_optional_t first = mins->items[0];
   if (first.present) {
     returned = (ink_lengths_length_t){
       .min = first.value,
@@ -493,13 +474,13 @@ static ink_lengths_length_t ink_lengths_fold_length(
     goto leave;
   }
   INK_ASSERT(n <= SIZE_MAX - NK_MAX_FOLD_LEN);
-  size_t value_3 = ink_lengths_min_len(self);
-  INK_ASSERT(value_3 == 0 || (n + NK_MAX_FOLD_LEN - 1) / NK_MAX_FOLD_LEN <= SIZE_MAX / value_3);
-  size_t value_4 = ink_lengths_max_len(self);
-  INK_ASSERT(value_4 == 0 || n <= SIZE_MAX / value_4);
+  size_t value = ink_lengths_min_len(self);
+  INK_ASSERT(value == 0 || (n + NK_MAX_FOLD_LEN - 1) / NK_MAX_FOLD_LEN <= SIZE_MAX / value);
+  size_t value_2 = ink_lengths_max_len(self);
+  INK_ASSERT(value_2 == 0 || n <= SIZE_MAX / value_2);
   returned = (ink_lengths_length_t){
-    .min = (n + NK_MAX_FOLD_LEN - 1) / NK_MAX_FOLD_LEN * value_3,
-    .max = (ink_usize_optional_t){.present = true, .value = n * value_4},
+    .min = (n + NK_MAX_FOLD_LEN - 1) / NK_MAX_FOLD_LEN * value,
+    .max = (ink_usize_optional_t){.present = true, .value = n * value_2},
   };
 leave:
   ink_arena_release(scratch, scratch_mark);
@@ -616,7 +597,7 @@ ink_lengths_depths(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
     self->ir->blocks.len,
     (ink_usize_optional_t){.present = false}
   );
-  ink_usize_optional_array_set(compiler, arena, depths, 0, (ink_usize_optional_t){.present = true, .value = 0});
+  depths->items[0] = (ink_usize_optional_t){.present = true, .value = 0};
   ink_usize_array_t* queue = NULL;
   queue = ink_usize_array_new(compiler, scratch);
   ink_usize_array_reserve(compiler, scratch, queue, 2);
@@ -626,7 +607,7 @@ ink_lengths_depths(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
     size_t block = queue->items[k];
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
-    ink_usize_optional_t entry = ink_usize_optional_array_get(depths, block);
+    ink_usize_optional_t entry = depths->items[block];
     if (!entry.present) {
       continue;
     }
@@ -645,17 +626,10 @@ ink_lengths_depths(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
       size_t succ = self->succs.items[j];
       INK_ASSERT(j <= SIZE_MAX - 1);
       j += 1;
-      if (ink_usize_optional_array_get(depths, succ).present) {
+      if (depths->items[succ].present) {
         continue;
       }
-      size_t value = succ;
-      ink_usize_optional_array_set(
-        compiler,
-        arena,
-        depths,
-        value,
-        (ink_usize_optional_t){.present = true, .value = depth}
-      );
+      depths->items[succ] = (ink_usize_optional_t){.present = true, .value = depth};
       ink_usize_array_push(compiler, scratch, queue, succ);
     }
   }
@@ -687,7 +661,7 @@ ink_lengths_predecessor_starts(ink_compiler_t* compiler, ink_arena_t* arena, ink
   INK_ASSERT(n <= SIZE_MAX - 1);
   ink_usize_array_t* starts = ink_usize_array_new_filled(compiler, arena, n + 1, 0);
   for (size_t i = 0; i < n; i++) {
-    if (!ink_usize_optional_array_get(self->depths, i).present) {
+    if (!self->depths->items[i].present) {
       continue;
     }
     size_t first = self->succ_starts.items[i];
@@ -720,7 +694,7 @@ static void ink_lengths_fill_predecessors(ink_compiler_t* compiler, ink_arena_t*
   size_t n = self->ir->blocks.len;
   ink_usize_array_t* filled = ink_usize_array_new_filled(compiler, scratch, n, 0);
   for (size_t i = 0; i < n; i++) {
-    if (!ink_usize_optional_array_get(self->depths, i).present) {
+    if (!self->depths->items[i].present) {
       continue;
     }
     size_t first = self->succ_starts.items[i];
@@ -745,7 +719,7 @@ static ink_lengths_length_array_t*
 ink_lengths_weights(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self) {
   ink_lengths_length_array_t* array = ink_lengths_length_array_new_sized(compiler, arena, self->depths->len);
   for (size_t i = 0; i < array->len; i++) {
-    ink_usize_optional_t depth = ink_usize_optional_array_get(self->depths, i);
+    ink_usize_optional_t depth = self->depths->items[i];
     if (depth.present) {
       ink_lengths_length_t weight = ink_lengths_weight(compiler, arena, self, i, depth.value);
       array->items[i] = weight;
@@ -833,7 +807,7 @@ static ink_bool_array_t* ink_lengths_reaching_match(ink_compiler_t* compiler, in
   ink_bool_array_t* reaches = ink_bool_array_new_filled(compiler, arena, self->ir->blocks.len, false);
   ink_usize_array_t* queue = ink_usize_array_new(compiler, scratch);
   for (size_t block = 0, count = self->ir->blocks.len; block < count; block++) {
-    if (!(ink_usize_optional_array_get(self->depths, block).present && ink_lengths_match(self, block))) {
+    if (!(self->depths->items[block].present && ink_lengths_match(self, block))) {
       continue;
     }
     reaches->items[block] = true;
@@ -882,11 +856,10 @@ ink_lengths_shortest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t
     ink_lengths_heap_item_t heap_item = ink_lengths_heap_pop(heap);
     size_t d = heap_item.dist;
     size_t block = heap_item.block;
-    if (ink_usize_optional_array_get(dist, block).present) {
+    if (dist->items[block].present) {
       continue;
     }
-    size_t value = block;
-    ink_usize_optional_array_set(compiler, arena, dist, value, (ink_usize_optional_t){.present = true, .value = d});
+    dist->items[block] = (ink_usize_optional_t){.present = true, .value = d};
     INK_ASSERT(d <= SIZE_MAX - self->weights.items[block].min);
     size_t out = d + self->weights.items[block].min;
     size_t first = self->succ_starts.items[block];
@@ -896,7 +869,7 @@ ink_lengths_shortest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t
       INK_ASSERT(first <= SIZE_MAX - e);
       size_t j = first + e;
       size_t succ = self->succs.items[j];
-      if (!ink_usize_optional_array_get(dist, succ).present) {
+      if (!dist->items[succ].present) {
         ink_lengths_heap_push(compiler, scratch, heap, (ink_lengths_heap_item_t){.dist = out, .block = succ});
       }
     }
@@ -1006,7 +979,7 @@ ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t*
   for (size_t i = 0; i < topological_order->len; i++) {
     size_t block = topological_order->items[i];
     if (block == 0) {
-      ink_usize_optional_array_set(compiler, arena, dist, 0, (ink_usize_optional_t){.present = true, .value = 0});
+      dist->items[0] = (ink_usize_optional_t){.present = true, .value = 0};
       continue;
     }
     size_t max = 0;
@@ -1022,7 +995,7 @@ ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t*
       if (!self->reaches.items[pred]) {
         continue;
       }
-      ink_usize_optional_t d = ink_usize_optional_array_get(dist, pred);
+      ink_usize_optional_t d = dist->items[pred];
       ink_usize_optional_t w = self->weights.items[pred].max;
       if (d.present && w.present && self->pred_bounded.items[j]) {
         INK_ASSERT(d.value <= SIZE_MAX - w.value);
@@ -1032,14 +1005,13 @@ ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t*
         bounded = false;
       }
     }
-    size_t value = block;
-    ink_usize_optional_t value_2 = (ink_usize_optional_t){.present = false};
+    ink_usize_optional_t value = (ink_usize_optional_t){.present = false};
     if (found && bounded) {
-      value_2 = (ink_usize_optional_t){.present = true, .value = max};
+      value = (ink_usize_optional_t){.present = true, .value = max};
     } else {
-      value_2 = (ink_usize_optional_t){.present = false};
+      value = (ink_usize_optional_t){.present = false};
     }
-    ink_usize_optional_array_set(compiler, arena, dist, value, value_2);
+    dist->items[block] = value;
   }
   returned = dist;
   ink_arena_release(scratch, scratch_mark);
@@ -1265,7 +1237,7 @@ static ink_lengths_length_t ink_lengths_match_lengths(ink_lengths_t* self) {
   size_t max = 0;
   bool bounded = true;
   for (size_t block = 0, count = self->ir->blocks.len; block < count; block++) {
-    ink_usize_optional_t dist = ink_usize_optional_array_get(self->min_dists, block);
+    ink_usize_optional_t dist = self->min_dists->items[block];
     if (!(dist.present && self->reaches.items[block] && ink_lengths_match(self, block))) {
       continue;
     }
@@ -1275,7 +1247,7 @@ static ink_lengths_length_t ink_lengths_match_lengths(ink_lengths_t* self) {
       min = least;
     }
     found = true;
-    ink_usize_optional_t most = ink_usize_optional_array_get(self->max_dists, block);
+    ink_usize_optional_t most = self->max_dists->items[block];
     ink_usize_optional_t b = self->weights.items[block].max;
     if (most.present && b.present) {
       INK_ASSERT(most.value <= SIZE_MAX - b.value);
@@ -1318,7 +1290,7 @@ static uint8_t ink_lengths_end_rank(ink_compiler_t* compiler, ink_arena_t* arena
   ink_usize_array_t* queue = ink_usize_array_new(compiler, scratch);
   ink_bool_array_t* queued = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
   for (size_t block = 0, count = self->ir->blocks.len; block < count; block++) {
-    if (!ink_usize_optional_array_get(self->depths, block).present) {
+    if (!self->depths->items[block].present) {
       continue;
     }
     ink_usize_array_push(compiler, scratch, queue, block);
@@ -1366,7 +1338,7 @@ static uint8_t ink_lengths_block_end_rank(ink_lengths_t* self, size_t block) {
   if (ink_lengths_match(self, block)) {
     rank = 0;
   }
-  ink_usize_optional_t entry = ink_usize_optional_array_get(self->depths, block);
+  ink_usize_optional_t entry = self->depths->items[block];
   if (!entry.present) {
     return rank;
   }

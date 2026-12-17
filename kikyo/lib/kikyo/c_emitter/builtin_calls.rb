@@ -97,7 +97,7 @@ module Kikyo
       def element(ir)
         return text("#{ir.array.const.c}(#{value(ir.index).flat})") if ir.array.is_a?(IR::ConstRef) && ir.array.type.is_a?(Types::FrozenArray)
 
-        return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if Kikyo::Checks.optional_read?(ir)
+        return Call.new(array_fn(ir.array.type, :get), [value(ir.array), value(ir.index)]) if ir.sparse?
 
         check = Kikyo::Checks.for(ir)
         if check.is_a?(Kikyo::Checks::Index) && check.failure == :throw

@@ -5983,28 +5983,6 @@ static inline void ink_usize_optional_array_push(
   array->items[array->len++] = item;
 }
 
-static inline ink_usize_optional_t ink_usize_optional_array_get(const ink_usize_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : (ink_usize_optional_t){.present = false};
-}
-
-static inline ink_usize_optional_t ink_usize_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_usize_optional_array_t* a,
-  size_t i,
-  ink_usize_optional_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_usize_optional_t));
-    a->items = (ink_usize_optional_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = (ink_usize_optional_t){.present = false};
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -6416,28 +6394,6 @@ static inline void ink_u32_optional_array_push(
   array->items[array->len++] = item;
 }
 
-static inline uint64_t ink_u32_optional_array_get(const ink_u32_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : UINT64_MAX;
-}
-
-static inline uint64_t ink_u32_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_optional_array_t* a,
-  size_t i,
-  uint64_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(uint64_t));
-    a->items = (uint64_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = UINT64_MAX;
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -6538,28 +6494,6 @@ static inline void ink_u32_array_optional_array_push(
     array->items = (ink_u32_array_t**)items;
   }
   array->items[array->len++] = item;
-}
-
-static inline ink_u32_array_t* ink_u32_array_optional_array_get(const ink_u32_array_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : NULL;
-}
-
-static inline ink_u32_array_t* ink_u32_array_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_array_optional_array_t* a,
-  size_t i,
-  ink_u32_array_t* item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_u32_array_t*));
-    a->items = (ink_u32_array_t**)items;
-  }
-  while (a->len < i) a->items[a->len++] = NULL;
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
 }
 
 /**
@@ -6904,28 +6838,6 @@ static inline void ink_memo_locations_location_optional_array_push(
   array->items[array->len++] = item;
 }
 
-static inline ink_memo_locations_location_optional_t ink_memo_locations_location_optional_array_get(const ink_memo_locations_location_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : (ink_memo_locations_location_optional_t){.present = false};
-}
-
-static inline ink_memo_locations_location_optional_t ink_memo_locations_location_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_location_optional_array_t* a,
-  size_t i,
-  ink_memo_locations_location_optional_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_memo_locations_location_optional_t));
-    a->items = (ink_memo_locations_location_optional_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = (ink_memo_locations_location_optional_t){.present = false};
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -7069,24 +6981,6 @@ static inline void ink_lowering_label_optional_array_push(
   array->items[array->len++] = item;
 }
 
-static inline ink_lowering_label_optional_t ink_lowering_label_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lowering_label_optional_array_t* a,
-  size_t i,
-  ink_lowering_label_optional_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_lowering_label_optional_t));
-    a->items = (ink_lowering_label_optional_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = (ink_lowering_label_optional_t){.present = false};
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -7190,28 +7084,6 @@ static inline void ink_lowering_char_loop_optional_array_push(
   array->items[array->len++] = item;
 }
 
-static inline ink_lowering_char_loop_optional_t ink_lowering_char_loop_optional_array_get(const ink_lowering_char_loop_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : (ink_lowering_char_loop_optional_t){.present = false};
-}
-
-static inline ink_lowering_char_loop_optional_t ink_lowering_char_loop_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lowering_char_loop_optional_array_t* a,
-  size_t i,
-  ink_lowering_char_loop_optional_t item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_lowering_char_loop_optional_t));
-    a->items = (ink_lowering_char_loop_optional_t*)items;
-  }
-  while (a->len < i) a->items[a->len++] = (ink_lowering_char_loop_optional_t){.present = false};
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
-}
-
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
@@ -7296,28 +7168,6 @@ static inline void ink_u8_array_optional_array_push(
     array->items = (ink_u8_array_t**)items;
   }
   array->items[array->len++] = item;
-}
-
-static inline ink_u8_array_t* ink_u8_array_optional_array_get(const ink_u8_array_optional_array_t* a, size_t i) {
-  return i < a->len ? a->items[i] : NULL;
-}
-
-static inline ink_u8_array_t* ink_u8_array_optional_array_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u8_array_optional_array_t* a,
-  size_t i,
-  ink_u8_array_t* item
-) {
-  if (i == SIZE_MAX) ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  if (i >= a->cap) {
-    void* items = a->items;
-    ink_compiler_grow(compiler, arena, &items, &a->cap, i + 1, sizeof(ink_u8_array_t*));
-    a->items = (ink_u8_array_t**)items;
-  }
-  while (a->len < i) a->items[a->len++] = NULL;
-  if (i == a->len) ++a->len;
-  return a->items[i] = item;
 }
 
 /**

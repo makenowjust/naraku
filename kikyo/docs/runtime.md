@@ -134,5 +134,8 @@ Use ordinary `Array[T]` for growable output.
 The standard runtime allocates items in the arena.
 `<<` and `concat` grow the backing storage as needed.
 `clear` resets the length and retains capacity for subsequent writes.
-For `Array[T?]` with nonnegative indices, missing entries read as `nil` and indexed writes fill gaps with `nil`.
+By default, reads from `Array[T?]` at nonnegative indices beyond the end return `nil` and indexed writes fill gaps with `nil`.
+Use `Project.new(assume_array_bounds: true, ...)` only if ordinary indexed reads and assignments always access existing array elements.
+Kikyo then emits direct accesses even for optional elements, and RubyChecks reports out-of-bounds indices.
+An invalid index in the generated C can cause an out-of-bounds memory access.
 Use in-range indices for arrays with required elements.

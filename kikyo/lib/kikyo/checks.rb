@@ -16,7 +16,6 @@ module Kikyo
     Shift = Data.define(:count, :width, :result)
 
     def self.required_value?(type) = !type.is_a?(Types::Optional)
-    def self.optional_read?(ir) = ir.which == :index && !required_value?(ir.type)
     def self.slice_failure(remove) = remove ? :abort : :assert
 
     def self.for(ir)
@@ -45,7 +44,7 @@ module Kikyo
     def self.element(ir)
       return NonEmpty.new(ir.array) if %i[first last].include?(ir.which)
       return if ir.array.is_a?(IR::ConstRef) && ir.array.const.is_a?(Program::StaticTable) && ir.array.const.key
-      return if optional_read?(ir)
+      return if ir.sparse?
 
       failure = { required: :throw, checked: :abort, index: :assume }.fetch(ir.which)
       Index.new(ir.array, ir.index, failure)

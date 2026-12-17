@@ -45,6 +45,7 @@ module Kikyo
       include Builtin
 
       def type = array.type.elem
+      def sparse? = which == :sparse
     end
     Lookup = Builtin.define(:array, :index)
     MapFetch = Builtin.define(:array, :index, :fallback)

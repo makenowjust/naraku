@@ -109,8 +109,7 @@ module Kikyo
           host = host_call(map, node)
           return [IR::Perform.new(host, node)] if host
 
-          sparse = map.type.is_a?(Types::Array) && map.type.elem.is_a?(Types::Optional)
-          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || sparse
+          return instance_index_write(map, args, node) if map.type.is_a?(Types::Instance) || sparse_array?(map.type)
           return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
 
           target = index_target(node.receiver, args[0...1], node)

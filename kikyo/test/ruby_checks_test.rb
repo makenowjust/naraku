@@ -121,6 +121,32 @@ class RubyChecksTest < Minitest::Test
     end
   end
 
+  def test_assumed_bounds_still_allow_nil_elements
+    project = Kikyo::Project.new(prefix: 't', assume_array_bounds: true)
+    translation = compile(<<~RUBY, project:)
+      #: (Array[usize?] a, usize i) -> usize?
+      def read(a, i) = a[i]
+
+      #: (Array[usize?] a, usize i) -> void
+      def write(a, i)
+        a[i] = 0
+      end
+    RUBY
+    source = translation.source('sample.rb', header: 't.h')
+    refute_includes source, 'optional_array_get'
+    refute_includes source, 'optional_array_set'
+    Checks.with(translation) do
+      sample = CheckedSample.new
+      a = [nil]
+      assert_nil sample.read(a, 0)
+      sample.write(a, 0)
+      assert_equal 0, sample.read(a, 0)
+      assert_raises(Error) { sample.read(a, 1) }
+      assert_raises(Error) { sample.write(a, 1) }
+      assert_equal [0], a
+    end
+  end
+
   def test_required_and_optional_lookups
     translation = compile(<<~RUBY)
       #: (Hash[u32, u32] h) -> u32
