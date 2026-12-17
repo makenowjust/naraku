@@ -109,6 +109,8 @@ static VALUE c_internal_onepass_program_body(VALUE arg) {
     .ranges = NUM2SIZET(field(ruby_counts, "ranges")),
     .peeks = NUM2SIZET(field(ruby_counts, "peeks")),
     .warnings = NUM2SIZET(field(ruby_counts, "warnings")),
+    .groups = NUM2SIZET(field(ruby_counts, "groups")),
+    .waiting = NUM2SIZET(field(ruby_counts, "waiting")),
   };
   VALUE ruby_facts = field(walked, "facts");
   ink_onepass_facts_t facts = {

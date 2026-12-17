@@ -21,72 +21,124 @@ nk_program_t** naraku_internal_program_slot(VALUE program) {
   return slot;
 }
 
+struct settings_data {
+  nk_match_settings_t settings;
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  VALUE clock;
+  VALUE interrupt_check;
+  int state;
+  uint64_t now;
+  bool given;
+  bool has_limits;
+  bool has_options;
+  bool interrupted;
+};
+
+typedef struct {
+  nk_match_state_t state;
+  VALUE program;
+  settings_data_t settings;
+} match_state_data_t;
+
+static void match_state_data_mark(void* ptr) {
+  match_state_data_t* data = ptr;
+  rb_gc_mark(data->program);
+  rb_gc_mark(data->settings.clock);
+  rb_gc_mark(data->settings.interrupt_check);
+}
+
+static void match_state_data_free(void* ptr) {
+  match_state_data_t* data = (match_state_data_t*)ptr;
+  nk_match_state_destroy(&data->state);
+  xfree(data);
+}
+
+static const rb_data_type_t match_state_type = {
+  .wrap_struct_name = "Naraku::C::MatchState",
+  .function = {.dmark = match_state_data_mark, .dfree = match_state_data_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE c_cMatchState;
+
+static match_state_data_t* match_state_get(VALUE obj) {
+  return (match_state_data_t*)rb_check_typeddata(obj, &match_state_type);
+}
+
 static VALUE call_clock(VALUE arg) {
-  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)arg;
+  settings_data_t* data = (settings_data_t*)arg;
   data->now = NUM2ULL(rb_funcall(data->clock, rb_intern("call"), 0));
   return Qnil;
 }
 
 static VALUE call_interrupt_check(VALUE arg) {
-  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)arg;
+  settings_data_t* data = (settings_data_t*)arg;
   data->interrupted = RTEST(rb_funcall(data->interrupt_check, rb_intern("call"), 0));
   return Qnil;
 }
 
-static bool call_protected(naraku_c_settings_data_t* data, VALUE (*call)(VALUE)) {
-  int tag = 0;
-  rb_protect(call, (VALUE)data, &tag);
-  if (tag != 0) {
-    data->raised = rb_errinfo();
-    rb_set_errinfo(Qnil);
-    return false;
-  }
-  return true;
+static bool call_protected(settings_data_t* data, VALUE (*call)(VALUE)) {
+  rb_protect(call, (VALUE)data, &data->state);
+  return data->state == 0;
 }
 
-// After an exception, the time is 0 and then the largest one, so that the
+// After a non-local jump, the time is 0 and then the largest one, so that the
 // matching stops at its timeout soon.
 static uint64_t clock_of_settings(void* user_data) {
-  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)user_data;
-  if (!NIL_P(data->raised)) {
+  settings_data_t* data = (settings_data_t*)user_data;
+  if (data->state != 0) {
     return UINT64_MAX;
   }
   return call_protected(data, call_clock) ? data->now : 0;
 }
 
 static bool interrupt_check_of_settings(void* user_data) {
-  naraku_c_settings_data_t* data = (naraku_c_settings_data_t*)user_data;
-  if (!NIL_P(data->raised)) {
+  settings_data_t* data = (settings_data_t*)user_data;
+  if (data->state != 0) {
     return true;
   }
   return !call_protected(data, call_interrupt_check) || data->interrupted;
 }
 
-static const nk_match_settings_t* settings_get(VALUE value, naraku_c_settings_data_t* data) {
-  data->settings = (nk_match_settings_t){0};
-  data->clock = Qnil;
-  data->interrupt_check = Qnil;
-  data->raised = Qnil;
+// Points nothing into `data`, so that `data` may be moved before
+// `settings_bind`.
+static void settings_read(VALUE value, settings_data_t* data) {
+  *data = (settings_data_t){.clock = Qnil, .interrupt_check = Qnil};
   if (NIL_P(value)) {
-    return NULL;
+    return;
   }
+  data->given = true;
   VALUE hash = naraku_c_struct(value, 4);
   VALUE limits = NARAKU_C_FIELD(hash, "match_limits");
   if (!NIL_P(limits)) {
     data->limits = naraku_c_match_limits_get(limits);
-    data->settings.match_limits = &data->limits;
+    data->has_limits = true;
   }
   VALUE options = NARAKU_C_FIELD(hash, "match_options");
   if (!NIL_P(options)) {
     data->options = naraku_c_match_options_get(options);
-    data->settings.match_options = &data->options;
+    data->has_options = true;
   }
   data->clock = NARAKU_C_FIELD(hash, "clock");
+  data->interrupt_check = NARAKU_C_FIELD(hash, "interrupt_check");
+}
+
+static const nk_match_settings_t* settings_bind(settings_data_t* data) {
+  if (!data->given) {
+    return NULL;
+  }
+  data->settings = (nk_match_settings_t){0};
+  if (data->has_limits) {
+    data->settings.match_limits = &data->limits;
+  }
+  if (data->has_options) {
+    data->settings.match_options = &data->options;
+  }
   if (!NIL_P(data->clock)) {
     data->settings.clock = clock_of_settings;
     data->settings.clock_data = data;
   }
-  data->interrupt_check = NARAKU_C_FIELD(hash, "interrupt_check");
   if (!NIL_P(data->interrupt_check)) {
     data->settings.interrupt_check = interrupt_check_of_settings;
     data->settings.interrupt_data = data;
@@ -585,6 +637,31 @@ static ink_opcode_t opcode_from_symbol(VALUE op) {
 // The match states
 // ----------------------------------------------------------------------------
 
+VALUE naraku_c_match_state_new(
+  VALUE program,
+  VALUE settings,
+  const nk_program_t** out_program,
+  const nk_match_settings_t** out_settings
+) {
+  settings_data_t read;
+  settings_read(settings, &read);
+  *out_program = naraku_c_program_get(program);
+  match_state_data_t* data;
+  VALUE state = TypedData_Make_Struct(c_cMatchState, match_state_data_t, &match_state_type, data);
+  data->program = program;
+  data->settings = read;
+  *out_settings = settings_bind(&data->settings);
+  return state;
+}
+
+nk_match_state_t* naraku_c_match_state_get(VALUE obj) {
+  return &match_state_get(obj)->state;
+}
+
+size_t naraku_c_match_capture_count(VALUE state) {
+  return 2 * (nk_program_num_captures(naraku_c_program_get(match_state_get(state)->program)) + 1);
+}
+
 static ink_memo_mode_t memo_mode_get(VALUE mode) {
   int m = NUM2INT(mode);
   if (m != INK_MEMO_AUTO && m != INK_MEMO_ALWAYS && m != INK_MEMO_NEVER) {
@@ -614,16 +691,15 @@ static VALUE written_value(size_t value) {
 
 void naraku_c_matching_begin(
   naraku_c_matching_t* m,
-  VALUE program,
-  VALUE settings,
   VALUE state,
   VALUE encoding_cache,
   VALUE str,
   bool captures_needed
 ) {
-  m->settings = settings_get(settings, &m->settings_data);
-  m->prog = naraku_c_program_get(program);
-  m->state = naraku_c_match_state_get(state);
+  match_state_data_t* data = match_state_get(state);
+  const nk_program_t* prog = naraku_c_program_get(data->program);
+  m->settings = &data->settings;
+  m->state = &data->state;
   m->cache = naraku_c_encoding_cache_or_null(encoding_cache);
   m->str = NARAKU_BYTES_PTR(str);
   m->len = NARAKU_BYTES_LEN(str);
@@ -632,7 +708,7 @@ void naraku_c_matching_begin(
     m->n = 0;
     return;
   }
-  m->n = 2 * (nk_program_num_captures(m->prog) + 1);
+  m->n = 2 * (nk_program_num_captures(prog) + 1);
   size_t* captures = ALLOC_N(size_t, m->n);
   for (size_t i = 0; i < m->n; i++) {
     captures[i] = NOT_WRITTEN;
@@ -640,26 +716,29 @@ void naraku_c_matching_begin(
   m->match = (nk_match_t){.captures = captures, .tried_at = NOT_WRITTEN};
 }
 
-static void matching_check_error(naraku_c_settings_data_t* data, nk_error_t err) {
-  VALUE raised = data->raised;
-  if (!NIL_P(raised)) {
-    data->raised = Qnil;
-    rb_exc_raise(raised);
+static void matching_check_error(settings_data_t* data, nk_error_t err) {
+  if (data->state != 0) {
+    int tag = data->state;
+    data->state = 0;
+    rb_jump_tag(tag);
   }
   naraku_c_check_error(err);
 }
 
 VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err) {
   if (m->n == 0) {
-    matching_check_error(&m->settings_data, err);
+    matching_check_error(m->settings, err);
     return NK_RBOOL(m->matched);
+  }
+  if (m->settings->state != 0 || err != NK_SUCCESS) {
+    xfree(m->match.captures);
+    matching_check_error(m->settings, err);
   }
   VALUE values = rb_ary_new_capa((long)m->n);
   for (size_t i = 0; i < m->n; i++) {
     rb_ary_push(values, written_value(m->match.captures[i]));
   }
   xfree(m->match.captures);
-  matching_check_error(&m->settings_data, err);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
   SET(h, "tried_at", written_value(m->match.tried_at));
@@ -699,6 +778,8 @@ void Init_naraku_engine(void) {
   /* :nodoc: */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
+  c_cMatchState = rb_define_class_under(mC, "MatchState", rb_cObject);
+  rb_undef_alloc_func(c_cMatchState);
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 
   DEFINE_CONSTANT(INK_NFA_UNBOUNDED_BEFORE_MATCH);

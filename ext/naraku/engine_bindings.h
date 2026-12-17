@@ -92,8 +92,6 @@ static VALUE c_internal_program_upgrade(VALUE self, VALUE prog, VALUE cache) {
 
 static VALUE c_internal_search_again(
   VALUE self,
-  VALUE program,
-  VALUE settings,
   VALUE state,
   VALUE encoding_cache,
   VALUE str,
@@ -105,9 +103,8 @@ static VALUE c_internal_search_again(
   size_t begin = NUM2SIZET(begin_of_matching);
   naraku_c_matching_t m;
   naraku_c_encoding_cache_get(encoding_cache);
-  naraku_c_matching_begin(&m, program, settings, state, encoding_cache, str, true);
-  nk_error_t err =
-    ink_search_again(m.prog, m.settings, m.state, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
+  naraku_c_matching_begin(&m, state, encoding_cache, str, true);
+  nk_error_t err = ink_search_again(m.state, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
   MATCHING_GC_GUARD();
   return naraku_c_matching_end(&m, err);
 }
@@ -286,5 +283,5 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mEngine, "program_new", c_internal_program_new, 3);
   rb_define_module_function(mEngine, "program_t", c_internal_program_t, 1);
   rb_define_module_function(mEngine, "program_upgrade", c_internal_program_upgrade, 2);
-  rb_define_module_function(mEngine, "search_again", c_internal_search_again, 7);
+  rb_define_module_function(mEngine, "search_again", c_internal_search_again, 5);
 }

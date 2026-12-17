@@ -7,8 +7,6 @@ VALUE naraku_c_encoding_cache_new_owner(void);
 nk_encoding_cache_t** naraku_c_encoding_cache_slot(VALUE obj);
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
-nk_match_state_t* naraku_c_match_state_get(VALUE obj);
-
 VALUE naraku_c_node_new_owner(void);
 nk_node_t** naraku_c_node_slot(VALUE obj);
 nk_node_t* naraku_c_node_get(VALUE obj);

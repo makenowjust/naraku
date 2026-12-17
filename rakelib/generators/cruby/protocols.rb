@@ -8,7 +8,9 @@ module Generators
       def binding_for(fn)
         params = fn.params.map(&:name)
         types = fn.params.map { it.type.name }
-        if types.include?('nk_match_settings_t')
+        if fn.name == 'nk_match_state_init'
+          [method(:match_state_init), params - ['state']]
+        elsif params.include?('out_matched')
           [method(:search), params - %w[len match out_matched]]
         elsif types.last&.end_with?('_callbacks_t')
           [method(:parse), params - [params.fetch(1)]]
@@ -113,15 +115,23 @@ module Generators
         lines.line(fn.return_type.name == 'size_t' ? 'return SIZET2NUM(boundary);' : 'return NK_RBOOL(boundary);')
       end
 
+      def match_state_init(_fn, lines)
+        lines.line('const nk_program_t* prog;')
+        lines.line('const nk_match_settings_t* bound;')
+        lines.line('VALUE state = naraku_c_match_state_new(program, settings, &prog, &bound);')
+        lines.line('nk_match_state_init(naraku_c_match_state_get(state), prog, bound);')
+        lines.line('return state;')
+      end
+
       def search(fn, lines)
         params = fn.params.map(&:name)
         lines.line('StringValue(str);')
         args = {
-          'program' => 'm.prog', 'settings' => 'm.settings', 'state' => 'm.state', 'encoding_cache' => 'm.cache',
+          'state' => 'm.state', 'encoding_cache' => 'm.cache',
           'str' => 'm.str', 'len' => 'm.len', 'match' => '&m.match', 'out_matched' => '&m.matched'
         }
         if params.include?('previous')
-          lines.line('size_t n = 2 * (nk_program_num_captures(naraku_c_program_get(program)) + 1);')
+          lines.line('size_t n = naraku_c_match_capture_count(state);')
           lines.line('VALUE buf;')
           lines.line('size_t* captures = ALLOCV_N(size_t, buf, n);')
           lines.line('nk_match_t prev = {.captures = captures, .tried_at = naraku_c_match_get(previous, n, captures)};')
@@ -145,7 +155,7 @@ module Generators
         end
         lines.line('naraku_c_matching_t m;')
         lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'
-        lines.line("naraku_c_matching_begin(&m, program, settings, state, encoding_cache, str, #{params.include?('match')});")
+        lines.line("naraku_c_matching_begin(&m, state, encoding_cache, str, #{params.include?('match')});")
         call(lines, fn, 'err', args)
         lines.line('ALLOCV_END(buf);') if params.include?('previous')
         lines.line('MATCHING_GC_GUARD();')

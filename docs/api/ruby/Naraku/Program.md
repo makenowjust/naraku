@@ -155,7 +155,7 @@ search_next(string, previous) -> [ranges, tried_at] or nil
 The match after `previous`, the last result of `search` or
 `search_next` on `string`, as `gsub`, `scan` and `split` take them.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures), [`nk_search_next`](../../c/naraku/engine.md#nk_search_next) (through [`Naraku::C.search_next`](C.md#search_next)).
+Defined in `lib/naraku/program.rb`. Calls [`nk_search_next`](../../c/naraku/engine.md#nk_search_next) (through [`Naraku::C.search_next`](C.md#search_next)).
 
 ### `#size`
 

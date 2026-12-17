@@ -117,23 +117,18 @@ void naraku_c_forget_parse_result(naraku_c_parse_result_data_t* data);
 naraku_c_parse_result_data_t* naraku_c_parse_result_data(VALUE obj);
 const nk_parse_result_t* naraku_c_parse_result_get(VALUE result);
 
-// `raised` is the exception that the clock or the interrupt check raised in a
-// matching, which stops it.
-typedef struct {
-  nk_match_settings_t settings;
-  nk_match_limits_t limits;
-  nk_match_options_t options;
-  VALUE clock;
-  VALUE interrupt_check;
-  VALUE raised;
-  uint64_t now;
-  bool interrupted;
-} naraku_c_settings_data_t;
+typedef struct settings_data settings_data_t;
+nk_match_state_t* naraku_c_match_state_get(VALUE obj);
+VALUE naraku_c_match_state_new(
+  VALUE program,
+  VALUE settings,
+  const nk_program_t** out_program,
+  const nk_match_settings_t** out_settings
+);
+size_t naraku_c_match_capture_count(VALUE state);
 
 typedef struct {
-  const nk_program_t* prog;
-  naraku_c_settings_data_t settings_data;
-  const nk_match_settings_t* settings;
+  settings_data_t* settings;
   nk_match_state_t* state;
   nk_encoding_cache_t* cache;
   const uint8_t* str;
@@ -145,8 +140,6 @@ typedef struct {
 
 #define MATCHING_GC_GUARD()      \
   do {                           \
-    RB_GC_GUARD(program);        \
-    RB_GC_GUARD(settings);       \
     RB_GC_GUARD(state);          \
     RB_GC_GUARD(encoding_cache); \
     RB_GC_GUARD(str);            \
@@ -154,8 +147,6 @@ typedef struct {
 
 void naraku_c_matching_begin(
   naraku_c_matching_t* m,
-  VALUE program,
-  VALUE settings,
   VALUE state,
   VALUE encoding_cache,
   VALUE str,

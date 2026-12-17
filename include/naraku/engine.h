@@ -69,10 +69,8 @@ typedef struct nk_program nk_program_t;
 
 /**
  * Where a matching, or a series of matchings that `nk_search_next` goes on with,
- * works, by one program in one string. It is zeroed (as by `= {0}`) before the
- * first, and is not moved until `nk_match_state_destroy` after the last.
- * @kikyo init: !zero
- * @kikyo destroy: nk_match_state_destroy
+ * works, by one program in one string. Initialize it with `nk_match_state_init`
+ * before the first matching and do not move it until `nk_match_state_destroy`.
  */
 typedef struct {
 #if defined(__GNUC__) || defined(__clang__)
@@ -299,7 +297,19 @@ const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program);
 NARAKU_EXPORTED_FUNCTION
 const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 
-/** Frees what the matchings have allocated in the state, but not the state. */
+/**
+ * Initializes a fresh or destroyed state for `program`. Pass NULL for `settings`
+ * to use the program's limits and options without a clock or interrupt check.
+ * Keep the program, settings and callback data alive until `nk_match_state_destroy`.
+ * Keep the settings and any limits and options they point to unchanged and alive until then.
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
+
+/**
+ * Frees what the matchings have allocated in the state, but not the state.
+ * @kikyo skip: called by the MatchState finalizer
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_match_state_destroy(nk_match_state_t* state);
 
@@ -319,8 +329,6 @@ bool nk_match_state_upgraded(const nk_match_state_t* state);
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -336,8 +344,6 @@ nk_error_t nk_search(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_in_span(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -355,8 +361,6 @@ nk_error_t nk_search_in_span(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_exists(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -366,15 +370,13 @@ nk_error_t nk_search_exists(
 );
 
 /**
- * Searches for the match after `previous`, which `state` found with `program` and
- * `settings` in the string unchanged since then, as `String#scan` takes the
- * matches; `previous` may be `match`. It builds what it needs into
+ * Searches for the match after `previous`, which `state` found in the same
+ * unchanged string, as `String#scan` takes the matches.
+ * `previous` may be `match`. It builds what it needs into
  * `encoding_cache`, which may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_next(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -392,8 +394,6 @@ nk_error_t nk_search_next(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_backward(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -410,8 +410,6 @@ nk_error_t nk_search_backward(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_backward_in_span(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -429,8 +427,6 @@ nk_error_t nk_search_backward_in_span(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_at(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,

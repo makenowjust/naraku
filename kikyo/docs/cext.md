@@ -189,11 +189,11 @@ For caller-provided storage, declare initialization and cleanup separately.
 ```c
 /**
  * @kikyo init: !zero
- * @kikyo destroy: nk_match_state_destroy
+ * @kikyo destroy: example_buffer_destroy
  */
 ```
 
-Ruby's `MatchState.allocate` provides zeroed storage at a stable address on the heap, equivalent to `nk_match_state_t state = {0};` in C.
+Ruby's `Buffer.allocate` provides zeroed storage at a stable address on the heap, equivalent to `example_buffer_t buffer = {0};` in C.
 The `!` distinguishes the reserved initializer from a C identifier.
 Omit `destroy` if the struct has no internal resources to release.
 Explicit destruction makes the object unusable.

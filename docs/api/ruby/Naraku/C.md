@@ -1112,7 +1112,7 @@ search_backward(state, encoding_cache, str, start)
 ### `.search_backward_in_span`
 
 ```ruby
-search_backward_in_span(program, settings, state, encoding_cache, str, start, last_start)
+search_backward_in_span(state, encoding_cache, str, start, last_start)
 ```
 
 [`nk_search_backward_in_span`](../../c/naraku/engine.md#nk_search_backward_in_span)
@@ -1128,7 +1128,7 @@ search_exists(state, encoding_cache, str, start)
 ### `.search_in_span`
 
 ```ruby
-search_in_span(program, settings, state, encoding_cache, str, start, last_start)
+search_in_span(state, encoding_cache, str, start, last_start)
 ```
 
 [`nk_search_in_span`](../../c/naraku/engine.md#nk_search_in_span)

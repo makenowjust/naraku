@@ -114,7 +114,7 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo opaque` | Treat a complete struct as a handle. This alone generates no allocator. |
 | `@kikyo free: nk_program_free` | Generate a single-owner TypedData class with explicit release and GC cleanup. |
 | `@kikyo init: !zero` | Generate a Ruby allocator for a complete struct with zero-initialized storage. |
-| `@kikyo destroy: nk_match_state_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
+| `@kikyo destroy: example_buffer_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
 | `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
 | `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |
 | `@kikyo owned: out_pattern, out_onepass_program` | Transfer trailing pointer outputs to Ruby owners. A NULL output becomes nil. |
