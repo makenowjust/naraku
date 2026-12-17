@@ -124,7 +124,7 @@ module Kikyo
       end
 
       def lookup(value, type)
-        if type.identity?
+        if type.is_a?(Types::Lookup::Identity)
           raise ArgumentError, 'expected a compare_by_identity hash' unless value.is_a?(Hash) && value.compare_by_identity?
 
           return "#{items(value.keys, type.key)}, #{items(value.values, type.elem)}, #{value.size}, #{value.size}"

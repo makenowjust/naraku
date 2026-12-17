@@ -15,7 +15,7 @@ module Kikyo
           out.line('  return map;')
           out.line('}')
         end
-        @requirements.cached_maps.grep(Types::Lookup).each { identity_put(out, it) }
+        @requirements.cached_maps.grep(Types::Lookup::Identity).each { identity_put(out, it) }
       end
 
       def identity_put(out, type)

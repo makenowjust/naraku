@@ -22,7 +22,7 @@ module Kikyo
           when Types::ArrayTarget then next visit.call(type.array)
           when Types::Sequence, Types::Tuple, Types::Record then type.types.each { visit.call(it) }
           when Types::Array, Types::Set then visit.call(type.elem)
-          when Types::Lookup then [type.key, type.elem].compact.each { visit.call(it) }
+          when Types::Lookup then type.dependencies.each { visit.call(it) }
           when Types::Map then [type.key, type.value].each { visit.call(it) }
           when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
           when Types::Optional
@@ -123,7 +123,7 @@ module Kikyo
         when Types::Instance, Types::MethodTarget then [type.klass]
         when Types::Tuple, Types::Record then type.types.flat_map { referenced_classes(it) }
         when Types::Array, Types::Set then referenced_classes(type.elem)
-        when Types::Lookup then [type.key, type.elem].compact.flat_map { referenced_classes(it) }
+        when Types::Lookup then type.dependencies.flat_map { referenced_classes(it) }
         when Types::Map then referenced_classes(type.key) | referenced_classes(type.value)
         when Types::Union then type.variants.flat_map { referenced_classes(it) }
         when Types::Optional then referenced_classes(type.inner)
@@ -154,18 +154,13 @@ module Kikyo
         when Types::Optional
           out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
-        when Types::Lookup
-          fields = if type.identity?
-                     [[:keys, "#{c_value(type.key)}*", []]]
-                   else
-                     [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []]]
-                   end
-          fields.push([:items, :pointer, []], [:len, Types::USIZE, []])
-          fields << if type.identity?
-                      [:cap, Types::USIZE, []]
-                    else
-                      [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]
-                    end
+        when Types::Lookup::Identity
+          fields = [[:keys, "#{c_value(type.key)}*", []], [:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]]
+          struct(out, c_type(type), fields, type.elem)
+        when Types::Lookup::Indexed
+          fields = [[:indices, "const #{c_value(type.index_type)}*", []], [:count, Types::USIZE, []], [:fallback, :pointer, []],
+                    [:items, :pointer, []], [:len, Types::USIZE, []],
+                    [:pages, 'const uint8_t*', ['Optional page numbers for groups of 256 indices.']]]
           if type.handler_table?
             fields << [:writable, "#{c_value(type.index_type)}*", ['Writable alias of indices for a flat table, or NULL.']]
             fields << [:capacity, Types::USIZE, ['Maximum number of runtime bindings, or zero for closed tables.']]
@@ -180,9 +175,9 @@ module Kikyo
 
       def lookup_function(out, type)
         out.line
-        key = type.identity? ? c_value(type.key) : 'size_t'
+        key = type.is_a?(Types::Lookup::Identity) ? c_value(type.key) : 'size_t'
         out.line("static inline #{c_value(type.elem)} #{array_fn(type, :get)}(#{c_value(type)} a, #{key} k) {")
-        if type.identity?
+        if type.is_a?(Types::Lookup::Identity)
           out.line('  for (size_t i = 0; i < a->len; ++i) if (a->keys[i] == k) return a->items[i];')
         else
           out.line('  if (k < a->len) {')

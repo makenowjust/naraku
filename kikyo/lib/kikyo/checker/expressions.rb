@@ -190,7 +190,7 @@ module Kikyo
 
           return IR::ArrayCache.new(map, field, value(node.value, field.type.inner), node)
         end
-        if map.type.is_a?(Types::Lookup) && map.type.identity?
+        if map.type.is_a?(Types::Lookup::Identity)
           elem = map.type.elem
           raise error(node, 'identity hash ||= requires non-null, non-boolean values') if elem == Types::BOOL || elem.is_a?(Types::Optional)
 

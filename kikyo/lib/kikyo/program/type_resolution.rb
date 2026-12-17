@@ -58,7 +58,7 @@ module Kikyo
           array = Types::Array.new(args.first)
 
           index = directives['indexed']
-          return Types::Lookup.new(array, Types::INTS.fetch(index.to_sym)) if index
+          return Types::Lookup::Indexed.new(array, Types::INTS.fetch(index.to_sym)) if index
 
           array
         in ['Float', 0] then Types::FLOAT
@@ -68,7 +68,7 @@ module Kikyo
           if directives.key?('compare_by_identity')
             raise Error.new(file.path, line, "identity keys must be references: #{map.key}") unless Types.reference?(map.key)
 
-            return Types::Lookup.new(map, nil)
+            return Types::Lookup::Identity.new(map)
           end
           @hashed << [map, file, line]
           map

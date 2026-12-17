@@ -66,7 +66,7 @@ module Kikyo
         return unless node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one?
 
         item = node.receiver.elements.first
-        if expected.is_a?(Types::Lookup) && expected.handler_table? && item.is_a?(Prism::NilNode)
+        if expected.is_a?(Types::Lookup::Indexed) && expected.handler_table? && item.is_a?(Prism::NilNode)
           return IR::NewArray.new(expected, value(count, Types::USIZE), node)
         end
         return unless expected.is_a?(Types::Array)
@@ -75,7 +75,7 @@ module Kikyo
       end
 
       def identity_literal(node, expected)
-        unless expected.is_a?(Types::Lookup) && expected.identity? && node.receiver.elements.empty? && !node.arguments
+        unless expected.is_a?(Types::Lookup::Identity) && node.receiver.elements.empty? && !node.arguments
           raise error(node, '{}.compare_by_identity needs an identity hash type')
         end
 

@@ -13,7 +13,7 @@ module Kikyo
         used = @requirements.operations
         @requirements.min_max.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
         @requirements.bit_lengths.sort_by(&:name).each { bit_length_function(out, it) }
-        all_types.grep(Types::Lookup).each { |type| handler_table_new(out, type) if used[type].include?(:capacity) }
+        all_types.grep(Types::Lookup::Indexed).each { |type| handler_table_new(out, type) if used[type].include?(:capacity) }
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
           array_push(out, type)

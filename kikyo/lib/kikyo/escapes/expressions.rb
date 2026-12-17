@@ -66,7 +66,7 @@ module Kikyo
 
       def element_value(ir)
         value(ir.index)
-        key = ir.is_a?(IR::Lookup) && (ir.array.type.is_a?(Types::Map) || ir.array.type.identity?) ? :values : :items
+        key = ir.is_a?(IR::Lookup) && Types.ruby_type(ir.array.type).is_a?(Types::Map) ? :values : :items
         part(value(ir.array), key)
       end
 

@@ -170,7 +170,7 @@ module Kikyo
       end
     end
     MapCache = Data.define(:map, :key, :value, :node) do
-      def type = map.type.is_a?(Types::Lookup) ? map.type.elem : map.type.value
+      def type = map.type.value
     end
     # `struct.merge(name: value, ...)` of a struct of the C API.
     With = Data.define(:base, :values, :node) do

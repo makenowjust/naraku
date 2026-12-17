@@ -68,7 +68,7 @@ module Kikyo
         when IR::ArrayCache then @needs_abort = true
         when IR::MapFetch then @operations[ir.array.type] << :fetch
         when IR::MapHas then @operations[ir.map.type] << :has_key
-        when IR::NewMap then @new_identity_maps << ir.type if ir.type.is_a?(Types::Lookup)
+        when IR::NewMap then @new_identity_maps << ir.type if ir.type.is_a?(Types::Lookup::Identity)
         when IR::MapCache then @cached_maps << ir.map.type
         end
       end

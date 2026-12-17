@@ -161,7 +161,7 @@ class BuiltinsTest < Minitest::Test
 
   def test_array_overloads_by_layout_and_arity
     array = Kikyo::Types::Array.new(Kikyo::Types::I64)
-    indexed = Kikyo::Types::Lookup.new(array, Kikyo::Types::INTS.fetch(:u8))
+    indexed = Kikyo::Types::Lookup::Indexed.new(array, Kikyo::Types::INTS.fetch(:u8))
     assert_equal :element, Kikyo::Builtins.lookup(array, :[], 1).operation
     assert_equal :slice, Kikyo::Builtins.lookup(array, :[], 2).operation
     assert_equal :lookup, Kikyo::Builtins.lookup(indexed, :[], 1).operation

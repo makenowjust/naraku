@@ -139,13 +139,28 @@ module Kikyo
       def elem = I64
     end
 
-    Lookup = Data.define(:ruby_type, :index_type) do
-      def identity? = ruby_type.is_a?(Map)
-      def handler_table? = !identity? && elem.is_a?(Union) && elem.methods?
-      def key = identity? ? ruby_type.key : nil
-      def elem = identity? ? ruby_type.value : ruby_type.elem
-      def layout = identity? ? :compare_by_identity : :indexed
-      def to_s = "#{ruby_type} (#{identity? ? layout : "indexed #{index_type}"})"
+    # Both layouts keep the Ruby collection for method resolution.
+    module Lookup
+      Indexed = Data.define(:ruby_type, :index_type) do
+        include Lookup
+
+        def layout = :indexed
+        def elem = ruby_type.elem
+        def dependencies = [elem]
+        def handler_table? = elem.is_a?(Union) && elem.methods?
+        def to_s = "#{ruby_type} (indexed #{index_type})"
+      end
+
+      Identity = Data.define(:ruby_type) do
+        include Lookup
+
+        def layout = :compare_by_identity
+        def key = ruby_type.key
+        def value = ruby_type.value
+        def elem = value
+        def dependencies = [key, value]
+        def to_s = "#{ruby_type} (#{layout})"
+      end
     end
 
     def self.ruby_type(type)

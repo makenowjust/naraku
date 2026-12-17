@@ -109,7 +109,7 @@ module Kikyo
           host = host_call(map, node)
           return [IR::Perform.new(host, node)] if host
 
-          if map.type.is_a?(Types::Lookup) && map.type.handler_table?
+          if map.type.is_a?(Types::Lookup::Indexed) && map.type.handler_table?
             return [IR::IndexedWrite.new(map, value(args.first, Types::USIZE), value(args.last, map.type.elem), node)]
           end
 
