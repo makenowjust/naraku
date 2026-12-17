@@ -18,13 +18,16 @@ module Optcarrot
     class << self
       private
 
-      def load_image(conf)
-        unless conf.frames.is_a?(Integer) && conf.frames.between?(0, 0xffff_ffff) &&
-               !conf.sprite_limit && !conf.load_cpu && !conf.load_ppu &&
-               conf.audio_sample_rate == 44_100 && conf.audio_bit_depth == 16
-          raise NotImplementedError, 'Unsupported native NES configuration'
-        end
+      def validate_config!(conf)
+        raise NotImplementedError, 'Native requires --frames in 0..4294967295' unless conf.frames.is_a?(Integer) && conf.frames.between?(0, 0xffff_ffff)
+        raise NotImplementedError, 'Native does not support --sprite-limit' if conf.sprite_limit
+        raise NotImplementedError, 'Native does not support --load-cpu' if conf.load_cpu
+        raise NotImplementedError, 'Native does not support --load-ppu' if conf.load_ppu
+        raise NotImplementedError, 'Native requires --audio-sample-rate 44100' unless conf.audio_sample_rate == 44_100
+        raise NotImplementedError, 'Native requires --audio-bit-depth 16' unless conf.audio_bit_depth == 16
+      end
 
+      def read_rom(conf)
         path = conf.romfile
         File.extname(path) == '.zip' ? ROM.zip_extract(path) : File.binread(path)
       end

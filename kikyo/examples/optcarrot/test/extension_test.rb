@@ -84,7 +84,14 @@ class ExtensionTest < OptcarrotTest
   end
 
   def test_unsupported_options
-    assert_raises(NotImplementedError) { Optcarrot::Native.new(['--headless', '--sprite-limit', ROM]) }
+    [
+      %w[--sprite-limit], %w[--load-cpu cpu.rb], %w[--load-ppu ppu.rb],
+      %w[--audio-sample-rate 48000], %w[--audio-bit-depth 8], %w[--frames 4294967296]
+    ].each do |options|
+      conf = Optcarrot::Config.new(['--headless', *options, 'missing.nes'])
+      error = assert_raises(NotImplementedError) { Optcarrot::Native.config_new(conf) }
+      assert_includes error.message, options.first.delete_prefix('--')
+    end
   end
 
   def test_custom_drivers_and_audio_failure

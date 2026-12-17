@@ -16,7 +16,7 @@ bool oc_config_print_p95fps(oc_config_t* conf) { return false; }
 _Noreturn void oc_config_fatal(oc_config_t* conf, oc_u8_array_t* message) { abort(); }
 
 oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
-  oc_rom_ref_t rom = oc_load_image(conf->context, conf, cpu, ppu, conf->image);
+  oc_rom_ref_t rom = oc_rom_from_image(conf->context, conf, cpu, ppu, conf->image);
   conf->image = NULL;
   return rom;
 }

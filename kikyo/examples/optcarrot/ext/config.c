@@ -24,10 +24,11 @@ oc_config_t *native_config(VALUE value) {
 }
 
 VALUE native_config_new(VALUE klass, VALUE object) {
+  rb_funcall(klass, rb_intern("validate_config!"), 1, object);
   oc_config_t *conf;
   VALUE value = TypedData_Make_Struct(rb_cObject, oc_config_t, &config_type, conf);
   conf->object = object;
-  conf->image = rb_funcall(klass, rb_intern("load_image"), 1, object);
+  conf->image = rb_funcall(klass, rb_intern("read_rom"), 1, object);
   Check_Type(conf->image, T_STRING);
   rb_obj_freeze(conf->image);
   if (!oc_supported((const uint8_t *)RSTRING_PTR(conf->image), RSTRING_LEN(conf->image)))
@@ -54,5 +55,5 @@ _Noreturn void oc_config_fatal(oc_config_t *conf, oc_u8_array_t *message) {
 }
 
 oc_rom_ref_t oc_rom_load(oc_config_t *conf, oc_cpu_t *cpu, oc_ppu_t *ppu) {
-  return oc_load_image(conf->context, conf, cpu, ppu, (const uint8_t *)RSTRING_PTR(conf->image));
+  return oc_rom_from_image(conf->context, conf, cpu, ppu, (const uint8_t *)RSTRING_PTR(conf->image));
 }

@@ -132,6 +132,10 @@ and draw the FPS counter. Headless frames update timing in C without
 calling Ruby methods or building output arrays.
 
 The extension uses the same trusted iNES format as the standalone runner.
+The extension accepts frame counts from 0 (unlimited) through 4,294,967,295.
+It requires 44,100 Hz, 16-bit audio and the default disabled sprite limit.
+CPU and PPU code is generated at build time. Runtime optimization flags
+do not change it, and loading generated Ruby files is unsupported.
 Unsupported ROMs and settings raise `NotImplementedError`.
 ZIP archives use the upstream extractor before native initialization.
 
@@ -340,7 +344,7 @@ Both targets use 44,100 Hz, 16-bit audio. The standalone caller controls
 the frame count. The extension keeps the Ruby-facing drivers and FPS history.
 
 [The iNES loader](src/rom.c) checks format, size and mapper support before
-initialization. The host-specific `ROM.load` calls `oc_load_image`, which passes a mutable copy of the image to the
+initialization. The host-specific `ROM.load` calls `oc_rom_from_image`, which passes a mutable copy of the image to the
 translated `ROM#initialize`. The upstream code calls `ROM#parse_header`,
 extracts banks with `slice!`, maps the first and last PRG banks and calls
 `PPU#nametables=` and `PPU#set_chr_mem`. The original `@prg_ref` is now a
