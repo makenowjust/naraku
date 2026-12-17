@@ -67,9 +67,12 @@ oc_drivers_t oc_driver_load(oc_config_t *conf) {
 oc_audio_spec_t oc_audio_spec(oc_audio_t *audio) {
   VALUE spec = rb_funcall(audio->object, rb_intern("spec"), 0);
   Check_Type(spec, T_ARRAY);
-  unsigned rate = NUM2UINT(rb_ary_entry(spec, 0)), bits = NUM2UINT(rb_ary_entry(spec, 1));
-  if (rate != 44100 || bits != 16) rb_raise(rb_eNotImpError, "Unsupported audio driver format");
-  return (oc_audio_spec_t){rate, bits};
+  // Drivers can negotiate a different format from the requested one.
+  int64_t rate = NUM2LL(rb_ary_entry(spec, 0)), bits = NUM2LL(rb_ary_entry(spec, 1));
+  if (rate < 11050 || rate > UINT32_MAX || (bits != 8 && bits != 16))
+    rb_raise(rb_eNotImpError, "Unsupported audio driver format");
+  audio->samples_per_frame = rate / 60;
+  return (oc_audio_spec_t){(uint32_t)rate, (uint32_t)bits};
 }
 
 oc_i32_array_t *oc_video_palette(oc_video_t *video) {
@@ -102,7 +105,7 @@ double oc_video_tick(oc_video_t *video, oc_i32_array_t *pixels) {
 }
 
 void oc_audio_tick(oc_audio_t *audio, oc_i32_array_t *samples) {
-  if (samples->len != 735) rb_raise(rb_eRuntimeError, "Unexpected native audio size");
+  if (samples->len != audio->samples_per_frame) rb_raise(rb_eRuntimeError, "Unexpected native audio size");
   if (CLASS_OF(audio->object) != rb_path2class("Optcarrot::Audio"))
     rb_funcall(audio->object, rb_intern("tick"), 1, output(samples, Qnil));
   oc_config_t *conf = audio->config;

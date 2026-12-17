@@ -15,6 +15,7 @@ struct oc_input_t {
 struct oc_audio_t {
   VALUE object;
   oc_config_t *config;
+  size_t samples_per_frame;
 };
 
 // The generated NES handle marks this TypedData through its constructor argument.
@@ -24,7 +25,7 @@ struct oc_config_t {
   oc_video_t video;
   oc_audio_t audio;
   oc_input_t input;
-  bool print_history, print_p95, verbose, started;
+  bool sprite_limit, print_history, print_p95, verbose, started;
 };
 
 VALUE native_config_new(VALUE klass, VALUE object);

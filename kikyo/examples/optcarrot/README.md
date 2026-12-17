@@ -133,7 +133,11 @@ calling Ruby methods or building output arrays.
 
 The extension uses the same trusted iNES format as the standalone runner.
 The extension accepts frame counts from 0 (unlimited) through 4,294,967,295.
-It requires 44,100 Hz, 16-bit audio and the default disabled sprite limit.
+Use `--sprite-limit` to limit each scanline to eight sprites instead of 32.
+The extension accepts `--audio-bit-depth 8` or `16` and an integer
+`--audio-sample-rate` of at least 11,050 Hz that fits in a `u32`.
+The audio driver determines the actual format. Each frame contains
+the negotiated sample rate divided by 60, rounded down.
 CPU and PPU code is generated at build time. Runtime optimization flags
 do not change it, and loading generated Ruby files is unsupported.
 Unsupported ROMs and settings raise `NotImplementedError`.
@@ -158,6 +162,8 @@ bundle exec rake test:standalone TESTOPTS='--name=/bank_switching/'
 - [APU](test/apu_test.rb) checks oscillator clocks, DMC DMA and mixer samples.
 - [Extension](test/extension_test.rb) checks the public API, CLI output,
   custom drivers, unsupported options and disposal on native and Ruby errors.
+  It compares video and audio against upstream at 11,050, 48,000 and 96,000 Hz
+  and checks both sprite limits using a ROM with nine sprites on one scanline.
   A TracePoint checks for Ruby method calls during headless frames.
 - [Standalone](test/standalone_test.rb) checks initialization, the full
   180-frame trace, the benchmark and rejection of invalid ROMs.
@@ -340,7 +346,7 @@ CPU, APU, PPU and Pads in the NES arena and connects them in Ruby
 source order. The CPU and NES share the same APU and PPU. `NativeNES`
 checks these references after loading.
 
-Both targets use 44,100 Hz, 16-bit audio. The standalone caller controls
+The standalone runner uses 44,100 Hz, 16-bit audio and 32 sprites per scanline. The standalone caller controls
 the frame count. The extension keeps the Ruby-facing drivers and FPS history.
 
 [The iNES loader](src/rom.c) checks format, size and mapper support before

@@ -27,8 +27,7 @@ module Optcarrot
     def load_ppu: () -> false
     %a{pure}
     def opt_ppu: () -> false
-    %a{pure}
-    def sprite_limit: () -> false
+    def sprite_limit: () -> bool
     def print_fps_history: () -> bool
     def print_p95fps: () -> bool
 
@@ -735,7 +734,7 @@ module Optcarrot
       @amp: u64
       @rate: u32
       @freq: u32
-      @timer: i32
+      @timer: i64
       @active: bool
       @fixed: u32
       @length_counter: nil

@@ -7,10 +7,13 @@ require_relative '../lib/optcarrot/native'
 require 'optcarrot/driver/misc'
 
 class ExtensionTest < OptcarrotTest
-  def with_drivers(&)
+  def with_drivers(audio_spec: nil, &)
     drivers = nil
     trace = TracePoint.new(:return) do |event|
-      drivers = event.return_value if event.self.equal?(Optcarrot::Driver) && event.method_id == :load
+      next unless event.self.equal?(Optcarrot::Driver) && event.method_id == :load
+
+      drivers = event.return_value
+      drivers[1].define_singleton_method(:spec) { audio_spec } if audio_spec
     end
     result = trace.enable(&)
     [result, *drivers]
@@ -85,12 +88,78 @@ class ExtensionTest < OptcarrotTest
 
   def test_unsupported_options
     [
-      %w[--sprite-limit], %w[--load-cpu cpu.rb], %w[--load-ppu ppu.rb],
-      %w[--audio-sample-rate 48000], %w[--audio-bit-depth 8], %w[--frames 4294967296]
+      %w[--load-cpu cpu.rb], %w[--load-ppu ppu.rb],
+      %w[--audio-sample-rate 11049], %w[--audio-sample-rate 4294967296], %w[--audio-bit-depth 24], %w[--frames 4294967296]
     ].each do |options|
       conf = Optcarrot::Config.new(['--headless', *options, 'missing.nes'])
       error = assert_raises(NotImplementedError) { Optcarrot::Native.config_new(conf) }
       assert_includes error.message, options.first.delete_prefix('--')
+    end
+  end
+
+  def capture_frames(klass, path, frames, *options)
+    nes, video, audio = with_drivers { klass.new(['--headless', '--frames', frames.to_s, *options, path]) }
+    pixels = []
+    sound = []
+    video.define_singleton_method(:tick) do |frame|
+      pixels << frame.pack('S*')
+      60
+    end
+    audio.define_singleton_method(:tick) { |samples| sound << samples.dup }
+    nes.run
+    [pixels, sound]
+  end
+
+  def test_audio_formats
+    [[11_050, 8], [48_000, 16], [96_000, 8]].each do |rate, bits|
+      options = ['--audio-sample-rate', rate.to_s, '--audio-bit-depth', bits.to_s]
+      expected_video, expected_audio = capture_frames(UPSTREAM, ROM, 45, *options)
+      video, audio = capture_frames(Optcarrot::Native, ROM, 45, *options)
+      assert_equal 45, audio.size
+      assert(audio.any? { |samples| samples.any?(&:nonzero?) })
+      audio.each_with_index do |samples, i|
+        assert_equal rate / 60, samples.size
+        assert_equal expected_audio[i], samples, "#{rate} Hz, #{bits} bits, frame #{i}"
+        assert expected_video[i] == video[i], "video mismatch at frame #{i}"
+      end
+    end
+  end
+
+  def test_audio_driver_selects_format
+    build = -> { Optcarrot::Native.new(['--headless', '--frames', '2', ROM]) }
+    nes, _, audio = with_drivers(audio_spec: [48_000, 8], &build)
+    sizes = []
+    audio.define_singleton_method(:tick) { |samples| sizes << samples.size }
+    nes.run
+    assert_equal [800, 800], sizes
+    assert_raises(NotImplementedError) { with_drivers(audio_spec: [-1, 16], &build) }
+    assert_raises(NotImplementedError) { with_drivers(audio_spec: [48_000, 24], &build) }
+  end
+
+  def test_sprite_limit
+    # Wait for two vertical blanks, set sprite color 1 and put nine opaque
+    # sprites on the same scanline. The ninth disappears with the limit on.
+    program = [0x2c, 2, 0x20, 0x10, 0xfb] * 2
+    write = ->(reg, value) { program.push(0xa9, value, 0x8d, reg, 0x20) }
+    write.call(6, 0x3f)
+    write.call(6, 0x11)
+    write.call(7, 0x16)
+    write.call(3, 0)
+    9.times { |i| [40, 0, 0, 16 + (i * 8)].each { write.call(4, it) } }
+    write.call(1, 0x14)
+    program.push(0x4c, program.size, 0x80)
+    prg = program.pack('C*').ljust(16_384, "\0")
+    prg[0x3ffc, 2] = [0x8000].pack('v')
+    chr = ("\xff".b * 8).ljust(8192, "\0")
+    Tempfile.create(['sprites', '.nes']) do |file|
+      File.binwrite(file.path, "NES\x1a\x01\x01".b.ljust(16, "\0") + prg + chr)
+      frames = [[], ['--sprite-limit']].map do |options|
+        expected = capture_frames(UPSTREAM, file.path, 5, *options).first
+        actual = capture_frames(Optcarrot::Native, file.path, 5, *options).first
+        assert expected == actual, "sprite mismatch for #{options.inspect}"
+        actual.last
+      end
+      refute frames.first == frames.last
     end
   end
 

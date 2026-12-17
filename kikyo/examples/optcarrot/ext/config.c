@@ -34,6 +34,7 @@ VALUE native_config_new(VALUE klass, VALUE object) {
   if (!oc_supported((const uint8_t *)RSTRING_PTR(conf->image), RSTRING_LEN(conf->image)))
     rb_raise(rb_eNotImpError, "Unsupported NES ROM");
 
+  conf->sprite_limit = RTEST(rb_funcall(object, rb_intern("sprite_limit"), 0));
   // NES#step reads these flags on every frame. Config is fixed for one run.
   conf->print_history = RTEST(rb_funcall(object, rb_intern("print_fps_history"), 0));
   conf->print_p95 = RTEST(rb_funcall(object, rb_intern("print_p95fps"), 0));
@@ -45,6 +46,7 @@ oc_config_t *oc_config_new(oc_config_t *conf) { return conf; }
 uint32_t oc_config_frames(oc_config_t *conf) {
   return NUM2UINT(rb_funcall(conf->object, rb_intern("frames"), 0));
 }
+bool oc_config_sprite_limit(oc_config_t *conf) { return conf->sprite_limit; }
 bool oc_config_print_fps_history(oc_config_t *conf) { return conf->print_history; }
 bool oc_config_print_p95fps(oc_config_t *conf) { return conf->print_p95; }
 

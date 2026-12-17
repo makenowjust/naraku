@@ -11,6 +11,7 @@ struct oc_video_t {
 
 oc_config_t* oc_config_new(oc_config_t* conf) { return conf; }
 uint32_t oc_config_frames(oc_config_t* conf) { return 0; }
+bool oc_config_sprite_limit(oc_config_t* conf) { return false; }
 bool oc_config_print_fps_history(oc_config_t* conf) { return false; }
 bool oc_config_print_p95fps(oc_config_t* conf) { return false; }
 _Noreturn void oc_config_fatal(oc_config_t* conf, oc_u8_array_t* message) { abort(); }
