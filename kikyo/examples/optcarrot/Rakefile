@@ -99,7 +99,7 @@ module OptcarrotExample
   desc 'Build both Optcarrot targets'
   task build: %w[build:extension build:standalone]
 
-  { extension: %w[extension], standalone: %w[nes cpu ppu apu standalone] }.each do |target, suites|
+  { extension: %w[extension], standalone: %w[nes cpu ppu apu standalone ruby_checks] }.each do |target, suites|
     Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
       test.description = "Test the Optcarrot #{target} build"
       test.test_files = suites.map { File.join(ROOT, "test/#{it}_test.rb") }

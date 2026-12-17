@@ -29,6 +29,7 @@ emits their C code. The two modules are `Kikyo::Checker::Assignments` and
 | `c_header.rb` | Write shared C types, constants, helper functions and prototypes. |
 | `c_emitter.rb` | Write the C function definitions for each source file. |
 | `c_code.rb` | Represent C expressions and format lines of C. |
+| `checks.rb` | Describe the preconditions of typed operations shared by C generation and Ruby tests. |
 | `ruby_checks.rb` | Instrument the Ruby methods with runtime checks for tests. |
 
 `types.rb` and `ir.rb` define the shared types and nodes. The C writers share naming rules in
@@ -112,3 +113,37 @@ These signatures describe the Kikyo subset. Block forms, statement-only
 operations and results that depend on integer ranges still have dedicated checks
 in [checker/](../lib/kikyo/checker/). The `%a{lower ...}` annotation belongs in the
 built-in RBS files. See [translation directives](annotations.md#translation-directives) for application code.
+
+## Checking runtime assumptions
+
+Load the original Ruby classes before installing checks. Pass the same
+translation that generated the C files, including any external signatures,
+generated methods and project-specific changes to method resolution.
+
+```ruby
+require 'kikyo/ruby_checks'
+
+Kikyo::RubyChecks.with(translation) do
+  # Exercise the Ruby implementation here.
+end
+```
+
+The block temporarily redefines methods on their original owners. It
+restores the definitions and removes added methods on exit, even if a check
+raises `Kikyo::RubyChecks::CheckError`. Run these tests in isolation from
+other threads using the same classes. The path-based form
+`Kikyo::RubyChecks.with(paths, project: project)` translates the files again.
+
+[Checks.for](../lib/kikyo/checks.rb) identifies the precondition and its
+operands. For example, a slice read allows a short result. A slice write
+requires room for the entire slice and an array source of matching length.
+[CEmitter](../lib/kikyo/c_emitter/checks.rb) tests the start before
+subtracting it from the unsigned size. The [Ruby rewriter](../lib/kikyo/ruby_checks/rewriter.rb)
+wraps the receiver to check the arguments before the write, evaluating each
+expression once. C can assume bounds for ordinary array reads while the
+Ruby tests check them. Ruby instrumentation does not check C-only properties
+such as the capacity of a host-supplied buffer.
+
+When adding a precondition, include a call that exercises it in
+[ruby_checks_test.rb](../test/ruby_checks_test.rb). Test the boundary and
+an invalid input in both backends where the generated C rejects the input.

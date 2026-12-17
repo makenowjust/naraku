@@ -65,7 +65,11 @@ bundle exec rake benchmark RUNS=3
 ```
 
 The tests compare video, audio, CPU clocks and RAM against upstream Ruby
-frame by frame. The [benchmark](rakelib/benchmark.rake) reports median FPS
+frame by frame. A [RubyChecks test](test/ruby_checks_test.rb) also runs the
+translated Ruby methods with runtime checks for three frames and compares
+RAM and video output with the original emulator.
+
+The [benchmark](rakelib/benchmark.rake) reports median FPS
 for both native builds and upstream Ruby, including available JITs.
 Each Ruby runtime runs twice per round, once with the default settings
 and once with Optcarrot's `--opt` optimizations enabled.
