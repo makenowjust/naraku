@@ -177,13 +177,13 @@ module EngineTimeoutTest
   end
 
   def test_prefilters_of_the_scans
-    internal = Naraku::Internal
-    literal = [internal::PREFILTER_LITERAL, false]
-    table = [internal::PREFILTER_NONE, true]
-    expected = [literal, literal, [internal::PREFILTER_LITERALS, false], [internal::PREFILTER_SETS, false], table, table]
+    runtime = Naraku::Compiler::Runtime
+    literal = [runtime::PREFILTER_LITERAL, false]
+    table = [runtime::PREFILTER_NONE, true]
+    expected = [literal, literal, [runtime::PREFILTER_LITERALS, false], [runtime::PREFILTER_SETS, false], table, table]
     actual = SCANNED.map do |source, _|
       kind, _, _, _, _, _, flags = lower(source)[-2]
-      [kind, flags.anybits?(internal::PREFILTER_HEAD)]
+      [kind, flags.anybits?(runtime::PREFILTER_HEAD)]
     end
     assert_equal expected, actual
     args = lower('needle')

@@ -3,14 +3,14 @@
 // choice restores them. Each depth of the calls has a frame of registers.
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_memo.h>
-#include <naraku/internal/engine_prefilter.h>
-#include <naraku/internal/engine_read.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/memo.h>
+#include <naraku/internal/engine/prefilter.h>
+#include <naraku/internal/engine/read.h>
+#include <naraku/internal/engine/state.h>
 #include <naraku/scheme.h>
 
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/insns.h>
 
 #include <string.h>
 

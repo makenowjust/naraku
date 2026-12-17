@@ -8,15 +8,16 @@ module Naraku
     class InlinedCalls # :nodoc:
       MAX_ADDED_NODES = 16_384 #: usize
 
-      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
 
-      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups) -> void
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups) -> void
       def initialize(nodes, groups)
         @nodes = nodes
         @groups = groups
       end
 
+      # @kikyo cext
       #: () -> Array[bool]
       def find
         nodes = @nodes

@@ -7,11 +7,11 @@
 // where the match began.
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_prefilter.h>
-#include <naraku/internal/engine_read.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/prefilter.h>
+#include <naraku/internal/engine/read.h>
+#include <naraku/internal/engine/state.h>
 #include <naraku/scheme.h>
 
 #include <stdlib.h>

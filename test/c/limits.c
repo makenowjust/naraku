@@ -4,7 +4,7 @@
 #include "test_support.h"
 
 #include <naraku/encoding.h>
-#include <naraku/internal/compile.h>
+#include <naraku/internal/compiler/compile.h>
 #include <naraku/internal/syntax.h>
 #include <naraku/limits.h>
 #include <naraku/syntax.h>

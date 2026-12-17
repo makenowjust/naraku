@@ -303,11 +303,17 @@ typedef enum nk_warning {
   NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
 } nk_warning_t;
 
-/** Returns the message of `err`. */
+/**
+ * Returns the message of `err`.
+ * @kikyo return: cstring, nullable
+ */
 NARAKU_EXPORTED_FUNCTION
 const uint8_t* nk_error_message(nk_error_t err);
 
-/** Returns the message of `warning`. */
+/**
+ * Returns the message of `warning`.
+ * @kikyo return: cstring, nullable
+ */
 NARAKU_EXPORTED_FUNCTION
 const uint8_t* nk_warning_message(nk_warning_t warning);
 

@@ -758,12 +758,12 @@ nk_case_map_t nk_encoding_case_map(
   nk_case_map_state_t* state,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 );
 ```
 
-Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode
+Maps the case of `src[0..n)` into `out_bytes[0..cap)` with the charset of mode
 `m`, writing whole characters only; call it again with the rest of the input
 and the same `state` (or NULL for a text mapped in one call) to continue.
 `src` must extend to the end of the text, as the conditions of
@@ -840,12 +840,12 @@ nk_normalize_t nk_encoding_normalize(
   nk_normalization_form_t form,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 );
 ```
 
-Normalizes `src[0..n)` to `form` into `dst[0..cap)`, writing whole pieces
+Normalizes `src[0..n)` to `form` into `out_bytes[0..cap)`, writing whole pieces
 only; call it again with the rest of the input to continue. `src` must extend
 to the end of the text. The encodings not of Unicode codes but US-ASCII and
 GB18030 normalize only in the consistent mode, through Unicode. Nothing is

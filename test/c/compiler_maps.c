@@ -1,7 +1,7 @@
 #include "test_support.h"
 
 #include <naraku/error.h>
-#include <naraku/internal/compiler.h>
+#include <naraku/internal/compiler/generated.h>
 
 #include <string.h>
 
@@ -95,7 +95,7 @@ static void test_arena_limit(const void* arg) {
 static size_t all_arenas_size(const ink_compiler_t* compiler) {
   size_t size = 0;
   for (size_t i = 0; i < 2; i++) {
-    size += compiler->arenas[i].size + compiler->caller_arenas[i].size + compiler->stage_arenas[i].size;
+    size += compiler->arenas[i].size + compiler->caller_arenas[i].size + compiler->callee_arenas[i].size;
   }
   return size;
 }
@@ -111,13 +111,13 @@ enum { LIMIT_OF_ALL_ARENAS = 1 << 15 };
 static void arenas_limit_body(ink_compiler_t* compiler, void* context) {
   (void)context;
   fill_arenas(compiler);
-  ink_compiler_begin_stage(compiler);
+  ink_compiler_begin_arena_boundary(compiler);
   fill_arenas(compiler);
-  ink_compiler_copy_stage(compiler);
+  ink_compiler_prepare_arena_boundary_copy(compiler);
   fill_arenas(compiler);
   for (size_t i = 0; i < 2; i++) {
     CHECK(
-      compiler->arenas[i].size > 0 && compiler->caller_arenas[i].size > 0 && compiler->stage_arenas[i].size > 0,
+      compiler->arenas[i].size > 0 && compiler->caller_arenas[i].size > 0 && compiler->callee_arenas[i].size > 0,
       "the arenas %zu in use",
       i
     );
@@ -135,7 +135,7 @@ static void test_arena_limit_of_all_arenas(const void* arg) {
   nk_error_t err = ink_compiler_run(&compiler, arenas_limit_body, NULL);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of all the arenas");
   CHECK(all_arenas_size(&compiler) <= LIMIT, "%zu bytes in all the arenas", all_arenas_size(&compiler));
-  ink_compiler_end_stage(&compiler);
+  ink_compiler_end_arena_boundary(&compiler);
   ink_compiler_free(&compiler);
 }
 

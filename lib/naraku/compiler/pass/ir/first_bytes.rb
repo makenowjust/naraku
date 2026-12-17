@@ -11,16 +11,16 @@ module Naraku
     # that does not begin at the boundary of a unit means nothing.
     class FirstBytes # :nodoc:
       # @rbs!
-      #   %a{kikyo:bits: 257}
+      #   # @kikyo bits: 257
       #   type byte_set = Integer
       #
-      #   %a{kikyo:fields: fold_str fold}
+      #   # @kikyo fields: fold_str fold
       #   type folded_str = [usize, usize]
       #
-      #   %a{kikyo:fields: block op}
+      #   # @kikyo fields: block op
       #   type op_place = [usize, usize]
       #
-      #   %a{kikyo:fields: block op code read}
+      #   # @kikyo fields: block op code read
       #   type unit_place = [usize, usize, u32, usize]
 
       ALL_BYTES = (1 << 256) - 1 #: byte_set

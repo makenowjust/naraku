@@ -1,46 +1,16 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'stringio'
 
+require_relative '../../rakelib/generators/internal_bindings'
 require_relative '../../rakelib/generators/ruby_api_doc'
 require_relative '../../rakelib/translated_files'
-require_relative '../../kikyo/lib/kikyo'
+require_relative '../../rakelib/kikyo/project'
 
 class CModuleTest < Minitest::Test
   ApiDoc = Generators::ApiDoc
   MODEL = Generators::RubyApiDoc.read
-
-  UNBOUND_FUNCTIONS = {
-    'an inline version for callers in C, which means nothing in Ruby (its answers are those of the function that it ' \
-    'inlines, checked by the tests in C)' => %w[
-      nk_scheme_utf_8_next_inline nk_scheme_utf_8_length_inline nk_scheme_next_inline nk_scheme_length_inline
-      nk_scheme_char_head_inline nk_encoding_grapheme_next_inline
-    ],
-    'a part of an inline version for callers in C: the function that `nk_scheme_length_inline` calls for the characters ' \
-    'that it does not decide, and the inline part of `nk_encoding_grapheme_next_inline` (their answers are those of ' \
-    '`nk_scheme_next` and `nk_encoding_grapheme_next`, checked by the tests in C)' => %w[
-      nk_scheme_length nk_encoding_grapheme_next_simple
-    ],
-    'a default value, which the API in Ruby gives by its own default arguments' => %w[
-      nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
-      nk_match_options_default nk_pattern_options_default
-    ],
-    'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
-      nk_node_get_resolved_capture_nums
-    ],
-    'called by the bindings of the functions that give the result, which copy it into Ruby objects' => %w[
-      nk_ranges_free nk_strings_free nk_fold_classes_free
-    ],
-    'called when the GC frees `Naraku::C::Node`, which owns the tree of `nk_parse_result_root`' => %w[
-      nk_node_free
-    ],
-    'called when the GC frees `Naraku::C::MatchState`, which `Naraku::C.match_state_init` makes' => %w[
-      nk_match_state_destroy
-    ],
-    'not bound yet: the API in Ruby does not use it' => %w[
-      nk_prism_encoding_starts_constant nk_prism_error_message nk_search_in_span nk_search_backward_in_span
-    ],
-  }.freeze
 
   UNBOUND_VARIABLES = {
     'a table for the inline versions of the functions' => %w[
@@ -82,6 +52,26 @@ class CModuleTest < Minitest::Test
 
   def readers = c.class_methods.map(&:name).select { it.end_with?('_t') }
 
+  def test_generated_bindings_match_the_headers
+    { adapters: 'h', bindings: 'c', limits: 'c' }.each do |name, extension|
+      out = StringIO.new
+      Generators::CRuby.public_send(name, out)
+      assert_equal File.read(File.expand_path("../../ext/naraku/#{name}.#{extension}", __dir__)), out.string
+    end
+  end
+
+  def test_generated_internal_bindings_match_the_headers
+    %w[compiler engine internal].each do |name|
+      out = StringIO.new
+      Generators::InternalBindings.emit(out, name)
+      callbacks = out.string.scan(/rb_define_module_function\(\s*m(?:Compiler|Engine|Runtime|Internal),\s*"\w+",\s*(c_internal_\w+)/).flatten
+      definitions = out.string.scan(/^static VALUE\s+(c_internal_\w+)\(/).flatten
+      refute_empty callbacks
+      assert_empty callbacks - definitions
+      assert_equal File.read(File.expand_path("../../ext/naraku/#{name}_bindings.h", __dir__)), out.string
+    end
+  end
+
   def test_functions_are_functions_of_the_c_api
     refute_empty functions
     assert_empty(functions.reject { declarations[:function].include?("nk_#{it}") })
@@ -111,14 +101,23 @@ class CModuleTest < Minitest::Test
     end
   end
 
+  def test_all_public_enumerators_are_bound
+    constants = c.constants.map(&:name)
+    Generators::CRuby.mapping.headers.enums.each_value do |enum|
+      assert_empty enum.enumerators.keys.map { it.delete_prefix('NK_') } - constants, enum.name
+    end
+  end
+
   def test_functions_of_the_c_api_are_bound_or_listed
-    unbound = UNBOUND_FUNCTIONS.values.flatten
+    headers = Generators::CRuby.mapping.headers
+    unbound = headers.functions.keys.select { headers.annotations(it).key?('skip') }
+    assert_equal functions.sort, Generators::CRuby.entries.map { it[1] }.sort
     assert_equal unbound.uniq, unbound
     bound = functions.map { "nk_#{it}" }
     assert_empty unbound & bound, 'the functions that are bound and listed as not bound'
     assert_empty unbound - declarations[:function], 'the listed functions that are not of the C API'
     assert_empty declarations[:function] - bound - unbound,
-                 'the functions of the C API that Naraku::C does not have: bind them, or list them in UNBOUND_FUNCTIONS with the reason'
+                 'the functions of the C API that Naraku::C does not have: bind them or use @kikyo skip with the reason'
   end
 
   def test_variables_of_the_c_api_are_constants_or_listed
@@ -135,7 +134,15 @@ class CModuleTest < Minitest::Test
 
   def internal = MODEL.namespaces.fetch('Naraku::Internal')
 
-  def internal_names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+  def compiler_internal = MODEL.namespaces.fetch('Naraku::Internal::Compiler')
+  def engine_internal = MODEL.namespaces.fetch('Naraku::Internal::Engine')
+  def runtime = MODEL.namespaces.fetch('Naraku::Compiler::Runtime')
+
+  def c_methods(mod) = mod.definitions.values.select { it.kind == :class_method && it.origin == :c }.map(&:name)
+
+  def internal_names
+    [compiler_internal, engine_internal, runtime].flat_map { c_methods(it) }
+  end
 
   def internal_functions = internal_names.reject { it.end_with?('_t') }
 
@@ -143,19 +150,34 @@ class CModuleTest < Minitest::Test
 
   def test_internal_functions_are_functions_of_the_internal_headers
     assert internal.hidden
+    assert_empty c_methods(internal)
+    assert compiler_internal.hidden
+    assert engine_internal.hidden
+    assert runtime.hidden
+    assert_equal internal_names.uniq, internal_names
     refute_empty internal_functions
     functions = CModuleTest.declarations('internal')[:function]
     assert_empty(internal_functions.reject { functions.include?("ink_#{it}") })
     assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
   end
 
+  def self.translation
+    Dir.chdir(File.expand_path('../..', __dir__)) { Generators::CompilerC.translate(CompilerTranslation::FILES) }
+  end
+
+  def test_compiler_bindings_are_only_exposed_to_ruby_callers
+    translation = CModuleTest.translation
+    refute_includes translation.program.c_modules.map(&:name), compiler_internal.path
+    exports = translation.cext_exports.map { it.c_name.delete_prefix('ink_') }
+    refute_empty exports
+    assert_empty (exports + Generators::InternalBindings::COMPILER_CALLS.keys) - c_methods(compiler_internal)
+    assert_includes translation.program.c_modules.map(&:name), runtime.path
+  end
+
   def self.compiler_calls
-    @compiler_calls ||= begin
-      _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { Kikyo.translate(CompilerTranslation::FILES) }
-      calls = {}
-      Kikyo::IR.walk(functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
-      calls.values
-    end
+    calls = {}
+    Kikyo::IR.walk(translation.functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
+    calls.values
   end
 
   def self.params_of(entry)
@@ -166,9 +188,10 @@ class CModuleTest < Minitest::Test
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls
     refute_empty calls
+    assert_equal calls.map(&:name).grep(/^ink_/).sort, c_methods(runtime).map { "ink_#{it}" }.sort
     calls.each do |signature|
       name = signature.name
-      namespace, prefix = name.start_with?('ink_') ? [internal, 'ink_'] : [c, 'nk_']
+      namespace, prefix = name.start_with?('ink_') ? [runtime, 'ink_'] : [c, 'nk_']
       entry = namespace.definitions.values.find { it.kind == :class_method && it.name == name.delete_prefix(prefix) }
       refute_nil entry, "the function of #{name} in Ruby"
       assert_equal signature.inputs.size, entry.arity, "the arguments of #{name}"

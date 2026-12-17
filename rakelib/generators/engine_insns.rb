@@ -13,8 +13,8 @@ module Generators
       out.puts "// #{NOTICE}"
       out.puts '// The instructions of the virtual machine of the matching (tools/lib/engine_insns.rb).'
       out.puts
-      out.puts '#ifndef NARAKU_INTERNAL_INSNS_H'
-      out.puts '#define NARAKU_INTERNAL_INSNS_H'
+      out.puts '#ifndef NARAKU_INTERNAL_ENGINE_INSNS_H'
+      out.puts '#define NARAKU_INTERNAL_ENGINE_INSNS_H'
       out.puts
       out.puts '// The kinds of the operands.'
       out.puts 'typedef enum {'
@@ -64,7 +64,7 @@ module Generators
         out.puts "#{line}#{' \\' if i < EngineInsns::INSNS.size - 1}"
       end
       out.puts
-      out.puts '#endif  // NARAKU_INTERNAL_INSNS_H'
+      out.puts '#endif  // NARAKU_INTERNAL_ENGINE_INSNS_H'
     end
 
     # Within 72 columns after `indent`.

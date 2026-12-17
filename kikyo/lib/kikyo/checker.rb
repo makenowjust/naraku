@@ -1,55 +1,112 @@
 # frozen_string_literal: true
 
-require_relative 'c_code'
-require_relative 'call_graph'
-require_relative 'declarations'
-require_relative 'exception_classes'
-require_relative 'expressions'
-require_relative 'narrowings'
-require_relative 'noarena'
+require_relative 'builtins'
+require_relative 'c_copies'
 require_relative 'ir'
-require_relative 'library_blocks'
-require_relative 'multiple_assignments'
-require_relative 'stages'
-require_relative 'written_structs'
+require_relative 'program'
+
+require_relative 'checker/arena_boundaries'
+require_relative 'checker/array_calls'
+require_relative 'checker/assignments'
+require_relative 'checker/branches'
+require_relative 'checker/builtin_calls'
+require_relative 'checker/c_api_checks'
+require_relative 'checker/c_functions'
+require_relative 'checker/call_graph'
+require_relative 'checker/call_patterns'
+require_relative 'checker/calls'
+require_relative 'checker/default_arguments'
+require_relative 'checker/dispatch'
+require_relative 'checker/exception_classes'
+require_relative 'checker/expressions'
+require_relative 'checker/library_blocks'
+require_relative 'checker/loops'
+require_relative 'checker/multiple_assignments'
+require_relative 'checker/narrowings'
+require_relative 'checker/no_arena'
+require_relative 'checker/operator_calls'
+require_relative 'checker/operators'
+require_relative 'checker/statements'
+require_relative 'checker/written_structs'
 
 module Kikyo
   # Checks the bodies of the methods against the subset and the types, and makes their `IR`.
   class Checker
-    include Expressions
-    include Narrowings
-    include LibraryBlocks
-    include MultipleAssignments
+    include CCode::TypeNames
+    include ArenaBoundaries
+    include ArrayCalls
+    include Assignments
+    include Branches
+    include BuiltinCalls
+    include CApiChecks
+    include CFunctions
+    include CallPatterns
+    include Calls
+    include DefaultArguments
+    include Dispatch
     include ExceptionClasses
-    include Stages
+    include Expressions
+    include LibraryBlocks
+    include Loops
+    include MultipleAssignments
+    include Narrowings
     include NoArena
+    include OperatorCalls
+    include Operators
+    include Statements
     include WrittenStructs
-
-    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
-    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
 
     def initialize(program)
       @program = program
+      @project = program.project
     end
 
     def check_all
-      functions = @program.methods.flat_map { check(it) }
-      CallGraph.mark(functions)
-      noarena_methods(functions)
+      @default_methods = {}
+      @default_targets = {}
+      @dispatchers = {}
+      @super_methods = {}
+      @pending_methods = @program.methods
+      functions = []
+      @pending_methods.each { functions.concat(check(it)) }
+      functions.concat(@dispatchers.values)
+      @project.arenas.each do |name, selector|
+        function = functions.find { it.decl.to_s == name }
+        raise ArgumentError, "unknown method #{name}" unless function
+
+        method = function.decl
+        unless method.instance? && method.params.empty? && method.return_type == Types::VOID && !method.no_arena && !method.arena_boundary
+          raise ArgumentError, "a bound arena requires a zero-argument void instance method: #{name}"
+        end
+
+        IR.walk(function.body) do |ir|
+          if ir.is_a?(IR::Call) || ir.is_a?(IR::CCall) || (ir.is_a?(IR::NewInstance) && ir.init) || ir.is_a?(IR::CArrayField)
+            raise ArgumentError, "a bound arena requires a leaf method: #{name}"
+          end
+        end
+        method.arena_selector = selector
+        method.fallible = true
+      end
+      CallGraph.mark(functions, allow_recursion: @project.allow_recursion)
+      no_arena_methods(functions)
       functions.each do |function|
         function.decl.pointer_params = function.params.map { pointer_param?(function, it) }
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
         c_errors_rescued(function)
       end
-      stages_called_from_c(functions)
+      check_arena_boundary_callers(functions)
       functions
     end
 
     # A method that ends with `rescue` of exception classes has a function of its statements before `rescue`, too.
     def check(method)
+      target = @default_targets[method]
+      return [default_function(method, target)] if target
+
       node = method.node.body
       @ns = method.namespace
+      return rescued_classes(method, node) if node.is_a?(Prism::BeginNode) && !node.begin_keyword_loc && node.ensure_clause && !node.rescue_clause
       return rescued_classes(method, node) if rescued?(node) && !rescues_c_error?(node.rescue_clause)
 
       [function_of(method, node)]
@@ -62,7 +119,7 @@ module Kikyo
       params = method.params.map { |name, type| declare(name, type) }
       @params = params
       body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
-      body = stage_statements(body, params)
+      body = arena_boundary_statements(body, params)
       written_structs(body)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
@@ -94,12 +151,16 @@ module Kikyo
 
     # Rescues.
 
+    def rescue_handler(clause, return_type)
+      handler = method_body(clause.statements, return_type)
+      handler += [IR::Return.new(nil, clause)] if return_type == Types::VOID && !IR.ends_method?(handler)
+      handler
+    end
+
     # A method body that ends with `rescue` is a `begin` without the keyword.
     def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
 
     def rescues_c_error?(clause) = clause.exceptions.any? { c_error_class?(it) }
-
-    def ends_method?(stmts) = ENDS.any? { stmts.last.is_a?(it) }
 
     # A block that is a C function of its own returns its value to the runtime, which has no error to return.
     def blocks_cannot_fail(function)
@@ -112,7 +173,7 @@ module Kikyo
             when IR::Call then inner.callee.fallible || inner.callee.throws
             when IR::CCall then inner.fallible?
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
-                 IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
+                 IR::ArrayCache, IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
               true
             else false
             end
@@ -127,7 +188,7 @@ module Kikyo
     # Local variables.
 
     def declare(name, type, scope = @scopes.last)
-      local = IR::Local.new(name, type, CCode.local_name(name))
+      local = IR::Local.new(name, type, @project.local_name(name))
       scope[name] = local
       @locals << local
       local
@@ -161,7 +222,9 @@ module Kikyo
       first, *rest = stmts
       checked = check.call(first, rest.empty?)
       guard = checked.size == 1 && checked[0].is_a?(IR::If) && checked[0].else_body.empty? &&
-              !checked[0].then_body.empty? && JUMPS.any? { checked[0].then_body.last.is_a?(it) }
+              !checked[0].then_body.empty? && IR::JUMPS.include?(checked[0].then_body.last.class)
+      return checked if guard && Evaluator::Conditions.known(checked[0].cond) == true
+
       facts = guard ? false_facts_of(checked[0].cond) : []
       checked + narrowed(facts) { statement_list(rest, &check) }
     end
@@ -183,6 +246,14 @@ module Kikyo
     def returning(node, type)
       case node
       when Prism::ReturnNode then statement(node)
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode
+        writes = variable_writes(node)
+        writes << IR::Return.new(coerce(assigned_value(writes.last), type, node), node)
+      when Prism::CallOperatorWriteNode
+        writes = attribute_operator_write(node)
+        target = writes.last.target
+        stored = IR::InstanceField.new(target.instance, target.field, node)
+        writes << IR::Return.new(coerce(stored, type, node), node)
       when Prism::IfNode
         return [IR::Return.new(value(node, type), node)] if ternary?(node)
 
@@ -222,416 +293,6 @@ module Kikyo
       raise error(node, "a branch without else has no value (nil is not of #{type})") unless type.is_a?(Types::Optional)
 
       [IR::Return.new(IR::NilLit.new(type, node), node)]
-    end
-
-    # Statements.
-
-    def statement(node)
-      case node
-      when Prism::LocalVariableWriteNode then local_writes(node)
-      when Prism::LocalVariableOperatorWriteNode
-        local = lookup_local(node.name, node.depth, node)
-        rhs = operator_value(IR::LocalRef.new(local, node), node)
-        assigned(local, node)
-        [IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)]
-      when Prism::InstanceVariableWriteNode
-        field = field_of(node.name, node)
-        [IR::Assign.new(IR::FieldTarget.new(field, node), value(node.value, field.type), node)]
-      when Prism::InstanceVariableOperatorWriteNode
-        field = field_of(node.name, node)
-        [IR::Assign.new(IR::FieldTarget.new(field, node), operator_value(IR::FieldRef.new(field, node), node), node)]
-      when Prism::IndexOperatorWriteNode
-        target = index_target(node.receiver, node.arguments&.arguments || [], node)
-        [IR::Assign.new(target, operator_value(element_of_target(target, node), node), node)]
-      when Prism::IndexOrWriteNode then [map_cache(node)]
-      when Prism::MultiWriteNode
-        return [multi_write(node)] if node.value.is_a?(Prism::ArrayNode)
-
-        api = node.value.is_a?(Prism::CallNode) && c_api_of(node.value.receiver)
-        api ? c_results(node, api) : tuple_write(node)
-      when Prism::IfNode then [if_statement(node)]
-      when Prism::UnlessNode
-        raise error(node, 'unless with else is out of the subset') if node.else_clause
-
-        cond = condition(node.predicate)
-        [IR::If.new(IR::Not.new(cond, node), narrowed(false_facts_of(cond)) { body(node.statements) }, [], node)]
-      when Prism::CaseNode then [case_statement(node)]
-      when Prism::WhileNode, Prism::UntilNode then [while_statement(node)]
-      when Prism::BreakNode, Prism::NextNode
-        raise error(node, "#{node.type == :break_node ? 'break' : 'next'} out of a loop") if @loops.zero?
-        raise error(node, 'break and next of the block of map or Array.new are out of the subset') if @loops == @loop_floor
-        raise error(node, 'break and next take no value') if node.arguments
-
-        [node.is_a?(Prism::BreakNode) ? IR::Break.new(node) : IR::Next.new(node)]
-      when Prism::ReturnNode then [return_statement(node)]
-      when Prism::CallNode then call_statement(node)
-      when Prism::ParenthesesNode then body(node.body)
-      else raise error(node, "a statement out of the subset: #{node.type}")
-      end
-    end
-
-    def local_writes(node)
-      return [local_write(node)] unless node.value.is_a?(Prism::LocalVariableWriteNode)
-
-      inner = local_writes(node.value)
-      [*inner, local_write(node, IR::LocalRef.new(inner.last.target.local, node.value))]
-    end
-
-    def local_write(node, assigned = nil)
-      annotated = @file.trailing_type(node)
-      existing = (@scopes[-1 - node.depth] || {})[node.name]
-      if existing
-        raise error(node, "the type of #{node.name} is given where it is first written") if annotated
-
-        rhs = assigned ? coerce(assigned, existing.type, node.value) : value(node.value, existing.type)
-        assigned(existing, node)
-        return IR::Assign.new(IR::LocalTarget.new(existing, node), rhs, node)
-      end
-
-      if annotated
-        type = @program.resolve_type(annotated, @ns, @file, node.location.start_line)
-        rhs = assigned ? coerce(assigned, type, node.value) : value(node.value, type)
-      else
-        rhs = assigned || expression(node.value)
-        type = rhs.type
-        raise error(node, "the type of #{node.name} is not known: #: TYPE") if type.is_a?(Types::Literal) || type == Types::VOID
-      end
-      local = declare(node.name, type, @scopes[-1 - node.depth])
-      IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)
-    end
-
-    def element_of_target(target, node)
-      case target
-      when IR::ElementTarget then IR::Element.new(target.array, target.index, :index, node)
-      when IR::MemberTarget then IR::Member.new(target.base, target.field, node)
-      end
-    end
-
-    def field_of(name, node)
-      raise error(node, "an instance variable is of an instance method: #{name}") unless @method.instance?
-
-      @ns.fields[name.to_s.delete_prefix('@').to_sym] or raise error(node, "#{name} is not declared: # @rbs #{name}: TYPE")
-    end
-
-    def index_target(receiver_node, args, node)
-      raise error(node, 'an index of the subset is one value') unless args.size == 1
-
-      receiver = expression(receiver_node)
-      case receiver.type
-      when Types::Array then IR::ElementTarget.new(mutable(receiver, :[]=, node), value(args[0], Types::USIZE), node)
-      when Types::Tuple
-        raise error(node, 'a range of the C API is a Range of Ruby, whose ends are not written') if receiver.type == CApi::Mapping::RANGE
-
-        IR::MemberTarget.new(place(receiver, node), tuple_field(receiver.type, args[0]), node)
-      else raise error(node, "an assignment by index to #{receiver.type}")
-      end
-    end
-
-    # A tuple or a Struct is a value in C, so a field is written only in its place, not in a copy in a local,
-    # but in a local of a Struct of its own in a method of `%a{kikyo:noarena}` (`written_structs`).
-    def place(base, node)
-      case base
-      when IR::Element, IR::FieldRef then base
-      when IR::Member then place(base.base, node) && base
-      when IR::LocalRef
-        unless @method.noarena && base.type.is_a?(Types::Record)
-          raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
-        end
-
-        raise error(node, "the fields of the parameter #{base.local.name} are written") if @params.include?(base.local)
-
-        @written_structs << base.local unless @written_structs.include?(base.local)
-        base
-      else raise error(node, 'a field is written in an element of an array or an instance variable, not in a copy')
-      end
-    end
-
-    def tuple_field(type, index_node)
-      unless index_node.is_a?(Prism::IntegerNode) && index_node.value.between?(0, type.fields.size - 1)
-        raise error(index_node, "an index of the tuple #{type} is a literal from 0 to #{type.fields.size - 1}")
-      end
-
-      type.fields[index_node.value]
-    end
-
-    def if_statement(node)
-      cond = condition(node.predicate)
-      then_body = narrowed(facts_of(cond)) { body(node.statements) }
-      else_body =
-        narrowed(false_facts_of(cond)) do
-          case node.subsequent
-          when nil then []
-          when Prism::ElseNode then body(node.subsequent.statements)
-          else [if_statement(node.subsequent)]
-          end
-        end
-      IR::If.new(cond, then_body, else_body, node)
-    end
-
-    def ternary?(node) = node.is_a?(Prism::IfNode) && node.if_keyword_loc.nil?
-
-    def case_statement(node)
-      subject, arms = case_arms(node) { body(it) }
-      else_body = node.else_clause ? body(node.else_clause.statements) : []
-      IR::Case.new(subject, arms, else_body, node)
-    end
-
-    def case_arms(node)
-      raise error(node, 'a case of the subset has a subject') unless node.predicate
-
-      subject = expression(node.predicate)
-      return class_arms(node, subject) { yield it } if union_of(subject.type)
-      unless subject.type.is_a?(Types::Enum) || subject.type.is_a?(Types::Int)
-        raise error(node, "a case of the subset is of an enum, an integer or a union: #{subject.type}")
-      end
-
-      seen = []
-      arms = node.conditions.map do |when_node|
-        raise error(when_node, 'a case of the subset has when') unless when_node.is_a?(Prism::WhenNode)
-
-        values = when_node.conditions.map { value(it, subject.type) }
-        values.each do |v|
-          key = if v.respond_to?(:symbol) then v.symbol
-                elsif v.is_a?(IR::ConstRef) then v.const.value
-                else v.value
-                end
-          raise error(when_node, "#{key} is in two arms") if seen.include?(key)
-
-          seen << key
-        end
-        [values, yield(when_node.statements)]
-      end
-      [subject, arms]
-    end
-
-    def exhaustive?(subject, arms) = IR.exhaustive?(subject, arms)
-
-    def while_statement(node)
-      raise error(node, 'begin ... end while is out of the subset') if node.begin_modifier?
-
-      cond = condition(node.predicate)
-      cond = IR::Not.new(cond, node) if node.is_a?(Prism::UntilNode)
-      IR::While.new(cond, in_loop { narrowed(facts_of(cond)) { body(node.statements) } }, node)
-    end
-
-    def in_loop
-      @loops += 1
-      yield
-    ensure
-      @loops -= 1
-    end
-
-    def return_statement(node)
-      args = node.arguments&.arguments || []
-      if @method.return_type == Types::VOID
-        raise error(node, "#{@method.name} returns no value") unless args.empty?
-
-        return IR::Return.new(nil, node)
-      end
-      raise error(node, "#{@method.name} returns a value") unless args.size == 1
-
-      IR::Return.new(value(args[0], @method.return_type), node)
-    end
-
-    def instance_field_write(instance, node)
-      klass = instance.type.klass
-      field = klass.fields[node.name.to_s.delete_suffix('=').to_sym]
-      raise error(node, "#{klass.name}##{node.name} is not a writer of an attribute") unless field&.writer
-
-      target = IR::InstanceFieldTarget.new(instance, field, node)
-      IR::Assign.new(target, value(node.arguments.arguments[0], field.type), node)
-    end
-
-    def call_statement(node)
-      return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
-      return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
-      return [clear_statement(node)] if node.name == :clear && node.receiver
-      return [loop_statement(node)] if node.block
-
-      if node.name == :[]= && node.receiver
-        args = node.arguments.arguments
-        raise error(node, 'an index of the subset is one value') unless args.size == 2
-
-        map = expression(node.receiver)
-        return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
-
-        target = index_target(node.receiver, args[0...1], node)
-        return [IR::Assign.new(target, value(args[1], target.type), node)]
-      end
-      set_op = operation_of_set(node)
-      return [set_op] if set_op
-
-      if node.attribute_write? && node.receiver
-        base = expression(node.receiver)
-        return [instance_field_write(base, node)] if base.type.is_a?(Types::Instance)
-        raise error(node, "an attribute is written to a Struct, not #{base.type}") unless base.type.is_a?(Types::Record)
-        raise error(node, "#{base.type} is a Data, whose fields are not written") if base.type.immutable?
-
-        field = node.name.to_s.delete_suffix('=').to_sym
-        raise error(node, "#{base.type} has no member #{field}") unless base.type.fields.include?(field)
-
-        target = IR::MemberTarget.new(place(base, node), field, node)
-        return [IR::Assign.new(target, value(node.arguments.arguments[0], target.type), node)]
-      end
-      if %i[<< push].include?(node.name) && node.receiver
-        array = expression(node.receiver)
-        if node.name == :<< && array.type == Types::STRING
-          args = node.arguments&.arguments || []
-          raise error(node, '<< of a String of the subset adds one String') unless args.size == 1
-
-          return [IR::Append.new(array, value(args[0], Types::STRING), node)]
-        end
-        if array.type.is_a?(Types::Array)
-          args = node.arguments&.arguments || []
-          raise error(node, "#{node.name} of the subset adds one value") unless args.size == 1
-
-          return [IR::Push.new(mutable(array, node.name, node), value(args[0], array.type.elem), node)]
-        end
-      end
-
-      call = expression(node)
-      return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
-      raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call) || call.is_a?(IR::CCall)
-
-      [IR::Perform.new(call, node)]
-    end
-
-    def operation_of_set(node)
-      return nil unless %i[<< add merge].include?(node.name) && node.receiver && !node.block
-
-      set = expression(node.receiver)
-      return nil unless set.type.is_a?(Types::Set)
-
-      args = node.arguments&.arguments || []
-      raise error(node, "#{node.name} of a set takes one value") unless args.size == 1
-      return IR::SetMerge.new(set, value(args[0], Types::Array.new(set.type.elem)), node) if node.name == :merge
-
-      IR::SetAdd.new(set, value(args[0], set.type.elem), node)
-    end
-
-    def sort_in_place(node)
-      raise error(node, 'sort_by! takes no arguments') if node.arguments
-      raise error(node, '&. is out of the subset') if node.safe_navigation?
-
-      array = expression(node.receiver)
-      raise error(node, "sort_by! of #{array.type}") unless array.type.is_a?(Types::Array)
-
-      IR::SortInPlace.new(mutable(array, :sort_by!, node), sort_block(node, array.type.elem), node)
-    end
-
-    def clear_statement(node)
-      raise error(node, 'clear takes no arguments') if node.arguments || node.block
-      raise error(node, '&. is out of the subset') if node.safe_navigation?
-
-      target = expression(node.receiver)
-      raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }
-      unless target.is_a?(IR::LocalRef) || target.is_a?(IR::FieldRef)
-        raise error(node, 'clear of an expression (the subset clears a local or an instance variable)')
-      end
-
-      IR::Clear.new(mutable(target, :clear, node), node)
-    end
-
-    def raise_statement(node)
-      args = node.arguments&.arguments || []
-      error_node = args[0]
-      if error_node.is_a?(Prism::CallNode) && error_node.name == :new && constant_name(error_node.receiver) == %w[PatternError]
-        values = error_node.arguments&.arguments || []
-        raise error(node, 'PatternError.new takes the code, the offset and the length') unless values.size == 3
-
-        return IR::RaisePattern.new(value(values[0], @program.c_api.error_type), value(values[1], Types::USIZE),
-                                    value(values[2], Types::USIZE), node)
-      end
-      if error_node.is_a?(Prism::CallNode) && error_node.name == :from_code && error_node.receiver &&
-         c_error_class?(error_node.receiver)
-        values = error_node.arguments&.arguments || []
-        raise error(node, 'Naraku::C::Error.from_code takes the code') unless values.size == 1
-
-        return IR::RaiseCError.new(value(values[0], @program.c_api.error_type), node)
-      end
-      raise_exception_class(node, args) || IR::RaiseInternal.new(node)
-    end
-
-    def loop_statement(node)
-      block = node.block
-      raise error(node, 'a block of the subset is a literal block') unless block.is_a?(Prism::BlockNode)
-
-      case node.name
-      when :loop
-        raise error(node, 'loop takes no arguments') if node.receiver || node.arguments
-
-        IR::Loop.new(in_block(block) { |_| body(block.body) }, node)
-      when :each, :each_with_index, :each_key, :each_value then each_loop(node, block)
-      when :times
-        count = value(node.receiver, Types::USIZE)
-        in_block(block) do |params|
-          raise error(node, 'times gives one index') if params.size > 1
-
-          index = params[0]&.then { declare_param(it, Types::USIZE) }
-          IR::Times.new(count, index, body(block.body), node)
-        end
-      else raise error(node, "a call with a block out of the subset: #{node.name} (the blocks are of each, each_with_index, times and loop)")
-      end
-    end
-
-    def each_loop(node, block)
-      array = expression(node.receiver)
-      return each_entry(node, block, array) if array.type.is_a?(Types::Map) && node.name != :each_with_index
-      raise error(node, "#{node.name} of #{array.type}") unless array.type.is_a?(Types::Array) && node.name != :each_key
-
-      in_block(block) do |params|
-        index_param = node.name == :each_with_index ? params.pop : nil
-        locals = element_locals(node, params, array.type.elem)
-        index = index_param && declare_param(index_param, Types::USIZE)
-        IR::Each.new(array, locals, index, body(block.body), node)
-      end
-    end
-
-    def each_entry(node, block, map)
-      in_block(block) do |params|
-        params = params.first if params.size == 1 && params.first.is_a?(::Array)
-        params = [*params, nil] if node.name == :each_key && params.size <= 1
-        params = [nil, *params] if node.name == :each_value && params.size <= 1
-        raise error(node, 'the block of each of a Hash takes the key and the value: |key, value|') unless params.size == 2
-
-        locals = params.zip([map.type.key, map.type.value]).map { |name, type| name && declare_param(name, type) }
-        IR::Each.new(map, locals, nil, body(block.body), node)
-      end
-    end
-
-    def in_block(block)
-      @scopes.push({})
-      @loops += 1
-      yield block_params(block)
-    ensure
-      @loops -= 1
-      @scopes.pop
-    end
-
-    def block_params(block)
-      case (params = block.parameters)
-      when nil then []
-      when Prism::ItParametersNode then [:it]
-      when Prism::NumberedParametersNode then raise error(block, 'the numbered parameters are out of the subset (use it)')
-      when Prism::BlockParametersNode
-        list = params.parameters
-        return [] unless list
-
-        list.requireds.map do |param|
-          case param
-          when Prism::RequiredParameterNode then param.name.start_with?('_') ? nil : param.name
-          when Prism::MultiTargetNode
-            param.lefts.map { it.is_a?(Prism::RequiredParameterNode) && !it.name.start_with?('_') ? it.name : nil }
-          else raise error(block, "a parameter of a block out of the subset: #{param.type}")
-          end
-        end
-      end
-    end
-
-    def declare_param(name, type)
-      return nil if name.nil?
-
-      declare(name, type).tap { it.c_name = @it_name if name == :it }
     end
   end
 end

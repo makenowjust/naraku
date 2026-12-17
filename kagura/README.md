@@ -15,7 +15,8 @@ It gives the expected results of two kinds of tests:
 $ rake test:kagura # run the tests of Kagura
 ```
 
-The differential test is one of the tests in Ruby. To run it only:
+The differential test is one of the tests in Ruby.
+To run it only:
 
 ```console
 $ rake test:ruby TESTOPTS="-n /KaguraDiff/"

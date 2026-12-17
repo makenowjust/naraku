@@ -32,10 +32,10 @@ module EngineFastCompileTest
 
   # The kind and the flags of the prefilter.
   FIRST_BYTES_PREFILTERS = {
-    'abc' => [Naraku::Internal::PREFILTER_LITERAL, 0],
-    'foo|bar|baz' => [Naraku::Internal::PREFILTER_NONE, Naraku::Internal::PREFILTER_HEAD],
-    '\d{4}-\d\d' => [Naraku::Internal::PREFILTER_NONE, Naraku::Internal::PREFILTER_HEAD],
-    'a*' => [Naraku::Internal::PREFILTER_NONE, 0],
+    'abc' => [Naraku::Compiler::Runtime::PREFILTER_LITERAL, 0],
+    'foo|bar|baz' => [Naraku::Compiler::Runtime::PREFILTER_NONE, Naraku::Compiler::Runtime::PREFILTER_HEAD],
+    '\d{4}-\d\d' => [Naraku::Compiler::Runtime::PREFILTER_NONE, Naraku::Compiler::Runtime::PREFILTER_HEAD],
+    'a*' => [Naraku::Compiler::Runtime::PREFILTER_NONE, 0],
   }.freeze
 
   def test_first_bytes_and_their_prefilter
@@ -116,8 +116,8 @@ class EngineFastCompilePlacesTest < Minitest::Test
   def test_places_laid_out
     PLACES.each do |source, expected|
       result = Naraku.parse(source.b, ENC)
-      nodes = Naraku::Internal.parse_result_flat_nodes(result.c_result)
-      exprs = Naraku::Internal.parse_result_flat_class_exprs(result.c_result)
+      nodes = Naraku::Internal::Compiler.parse_result_flat_nodes(result.c_result)
+      exprs = Naraku::Internal::Compiler.parse_result_flat_class_exprs(result.c_result)
       pipeline = Naraku::Compiler::Pipeline
       pipeline.check(nodes, exprs, ENC.c_encoding, NARAKU_ENCODING_CACHE, false)
       settings = settings(source, result)

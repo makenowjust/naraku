@@ -7,16 +7,16 @@ module Naraku
     # and the warnings of the classes in that encoding.
     class PatternChecks # :nodoc:
       # @rbs!
-      #   %a{kikyo:fields: warning offset length}
+      #   # @kikyo fields: warning offset length
       #   type warning = [C::warning_t, usize, usize]
 
-      # @rbs @nodes: Array[Internal::flat_node_t]
-      # @rbs @exprs: Array[Internal::flat_class_expr_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
+      # @rbs @exprs: Array[Runtime::flat_class_expr_t]
       # @rbs @groups: Array[usize]
       # @rbs @names: Names
       # @rbs @char_sets: CharSets
 
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, Array[usize] groups, Names names,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Array[usize] groups, Names names,
       #   CharSets sets) -> void
       def initialize(nodes, exprs, groups, names, sets)
         @nodes = nodes
@@ -86,7 +86,7 @@ module Naraku
         end
       end
 
-      #: (Internal::flat_node_t node) -> bool
+      #: (Runtime::flat_node_t node) -> bool
       def reaches_keep?(node)
         return true if node[:type] == C::NODE_TYPE_KEEP
 
@@ -119,12 +119,12 @@ module Naraku
           case node[:type]
           when C::NODE_TYPE_CHAR_PROP
             expr = @exprs[node[:expr]]
-            @names.prop(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS),
-                        node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
+            @names.prop(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS),
+                        node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_STRING_ESCAPES))
           when C::NODE_TYPE_CHAR_NAME
             expr = @exprs[node[:expr]]
-            @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES))
-          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(i, node[:flags].anybits?(Internal::FLAT_NODE_FLAG_CLASS_SETS))
+            @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_STRING_ESCAPES))
+          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(i, node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS))
           end
         end
       end

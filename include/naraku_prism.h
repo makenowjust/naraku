@@ -20,7 +20,10 @@
 extern "C" {
 #endif
 
-/** An encoding for prism: the scheme of the encoding of Naraku of the same name. */
+/**
+ * An encoding for prism: the scheme of the encoding of Naraku of the same name.
+ * @kikyo opaque
+ */
 typedef struct {
   nk_scheme_t scheme;
   /** NULL for Unicode. */
@@ -103,6 +106,7 @@ nk_prism_fragments_result_t nk_prism_parse_regexp_fragments(
 /**
  * Returns the message of an error that `nk_prism_parse_regexp` returns, or NULL
  * for `NK_SUCCESS`.
+ * @kikyo return: cstring, nullable
  */
 NARAKU_EXPORTED_FUNCTION
 const uint8_t* nk_prism_error_message(nk_error_t err);

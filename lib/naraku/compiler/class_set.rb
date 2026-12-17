@@ -10,7 +10,7 @@ module Naraku
       #   # `:ranges` are the codes as written, and `:strings` the keys.
       #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement
 
-      # In pre-order as `Internal::flat_node_t`.
+      # In pre-order as `Runtime::flat_node_t`.
       Node = Struct.new(
         :kind, #: kind
         :subtree_end, #: usize
@@ -40,7 +40,7 @@ module Naraku
       # has it.
       attr_reader :sequences #: Array[Array[u32]]
 
-      #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, usize i, Names names,
+      #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, usize i, Names names,
       #   CharSets char_sets, CaseFolds folds) -> ClassSet
       def self.of_node(nodes, exprs, i, names, char_sets, folds)
         reader = Reader.new(nodes, exprs, i, names, char_sets, folds)
@@ -233,10 +233,10 @@ module Naraku
 
       class Reader
         # @rbs!
-        #   %a{kikyo:fields: expr_end node}
+        #   # @kikyo fields: expr_end node
         #   type operation = [usize, usize]
 
-        # @rbs @exprs: Array[Internal::flat_class_expr_t]
+        # @rbs @exprs: Array[Runtime::flat_class_expr_t]
         # @rbs @names: Names
         # @rbs @char_sets: CharSets
         # @rbs @folds: CaseFolds
@@ -254,7 +254,7 @@ module Naraku
 
         attr_reader :ignore_case #: bool
 
-        #: (Array[Internal::flat_node_t] nodes, Array[Internal::flat_class_expr_t] exprs, usize i, Names names,
+        #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, usize i, Names names,
         #   CharSets char_sets, CaseFolds folds) -> void
         def initialize(nodes, exprs, i, names, char_sets, folds)
           node = nodes[i]
@@ -264,8 +264,8 @@ module Naraku
           @folds = folds
           @mode = node[:charset_mode]
           @case_fold = node[:case_fold]
-          @string_escapes = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_STRING_ESCAPES)
-          @ignore_case = node[:flags].anybits?(Internal::FLAT_NODE_FLAG_IGNORE_CASE)
+          @string_escapes = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_STRING_ESCAPES)
+          @ignore_case = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
           @nodes = []
           @keys = []
           @key_indices = {}
@@ -294,7 +294,7 @@ module Naraku
               operations << [expr[:subtree_end], operation(expr)]
               e += 1
             when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
-              if expr[:flags].anybits?(Internal::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE)
+              if expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE)
                 item(e)
               else
                 complement = add_node(:complement, [], [], expr[:span_offset], expr[:span_length])
@@ -318,7 +318,7 @@ module Naraku
           end
         end
 
-        #: (Internal::flat_class_expr_t expr) -> usize
+        #: (Runtime::flat_class_expr_t expr) -> usize
         def operation(expr)
           case expr[:type]
           when C::CLASS_EXPR_COMPLEMENT then add_node(:complement, [], [], expr[:span_offset], expr[:span_length])

@@ -11,14 +11,15 @@ AllCops:
     - 'ext/**/*.rb'
     - 'test/**/*'
     - 'kagura/**/*'
-    - 'kikyo/**/*'
+    - 'kikyo/**/*.{rb,rake}'
+    - 'kikyo/**/Rakefile'
+    - 'kikyo/**/bin/*'
   Exclude:
     - 'build/**/*'
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
     - 'tools/**/*.{md,rbs}'
     - 'kagura/**/*.md'
-    - 'kikyo/**/*.{md,rbs,h}'
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/builds/*/**/*'
@@ -80,6 +81,10 @@ Naming/ClassAndModuleCamelCase:
   Exclude:
     - 'test/ruby/encoding/*'
 
+Naming/FileName:
+  Exclude:
+    - 'kikyo/examples/optcarrot/Rakefile'
+
 Naming/MethodParameterName:
   Enabled: false
 
@@ -106,3 +111,13 @@ Style/TrailingCommaInArrayLiteral:
 
 Style/TrailingCommaInHashLiteral:
   EnforcedStyleForMultiline: comma
+
+# Preserve upstream register names and the integer operations Kikyo can lower.
+Naming/VariableNumber:
+  Exclude:
+    - kikyo/examples/optcarrot/lib/overlay/background.rb
+    - kikyo/examples/optcarrot/tools/register_map.rb
+    - kikyo/examples/optcarrot/tools/host.rb
+Style/BitwisePredicate:
+  Exclude:
+    - kikyo/examples/optcarrot/lib/support/*.rb

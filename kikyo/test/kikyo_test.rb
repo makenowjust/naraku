@@ -26,6 +26,19 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (uint32_t)((int64_t)x - 1);'
   end
 
+  def test_sequence_map
+    _, c = translate(<<~RUBY)
+      #: () -> Array[u32]
+      def names = (0..0xffff).map { |i| i >> 12 & 7 }
+
+      #: () -> Array[u32]
+      def addresses = 0x2001.step(0x3fff, 8).map { |i| i }
+    RUBY
+    assert_includes c, '65536'
+    assert_includes c, '1024'
+    assert_includes c, '8193 + (int64_t)'
+  end
+
   def test_loops
     _, c = translate(<<~RUBY)
       #: (Array[code_range] ranges) -> u32
@@ -138,7 +151,7 @@ class KikyoTest < Minitest::Test
       #define INK_SORT_ITEM ink_code_range_t
       #define INK_SORT_CONTEXT const void*
       #define INK_SORT_COMPARE ink_sample_first_after_block
-      #include <naraku/internal/compiler_sort.h>
+      #include <naraku/internal/compiler_runtime/sort.h>
     C
     assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
     assert_includes c, <<~C
@@ -670,7 +683,7 @@ class KikyoTest < Minitest::Test
   def test_enums_of_the_enums_of_the_c_api
     declarations = <<~RUBY
       # @rbs!
-      #   %a{kikyo:c_enum: ink_opcode_t}
+      #   # @kikyo c_enum: ink_opcode_t
       #   type op = :match | :jump | :push
     RUBY
     header, c = translate(<<~RUBY, declarations:)
@@ -689,7 +702,7 @@ class KikyoTest < Minitest::Test
     end
     assert_includes error.message, ':pop of Naraku::Compiler::Sample::op has no enumerator INK_OP_POP of ink_opcode_t'
 
-    fixture = "\n# @rbs %a{kikyo:c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx}\nmodule Fixture\nend\n"
+    fixture = "\n# @kikyo c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx\nmodule Fixture\nend\n"
     _, c = translate(<<~RUBY, declarations: declarations + fixture)
       #: (op x) -> usize
       def units(x) = Fixture.units(Fixture.inverse(x)) + Fixture.units(:jump)
@@ -720,16 +733,16 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (ink_sample_op_t)3;'
     assert_includes c, 'if (op == (ink_sample_op_t)3) {'
 
-    header, c = translate(body, declarations: "# @rbs!\n#   %a{kikyo:c_enum: ink_opcode_t}\n#   type op = :match | :jump\n")
+    header, c = translate(body, declarations: "# @rbs!\n#   # @kikyo c_enum: ink_opcode_t\n#   type op = :match | :jump\n")
     none = Integer(c[/return \(ink_opcode_t\)(\d+);/, 1])
     assert_operator none, :>, 0
     assert_includes header, "ink_opcode_t ink_sample_op_of(size_t n);\n"
     assert_includes c, "if (op == (ink_opcode_t)#{none}) {"
 
-    fixture = "\n# @rbs %a{kikyo:c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx}\nmodule Fixture\nend\n"
+    fixture = "\n# @kikyo c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx\nmodule Fixture\nend\n"
     error = assert_raises(Kikyo::Error) do
       translate("#: () -> wide\ndef wide = :first\n",
-                declarations: "# @rbs!\n#   %a{kikyo:c_enum: fx_wide_t}\n#   type wide = :first | :last\n#{fixture}")
+                declarations: "# @rbs!\n#   # @kikyo c_enum: fx_wide_t\n#   type wide = :first | :last\n#{fixture}")
     end
     assert_includes error.message, 'fx_wide_t has no value for nil above its enumerators within int'
   end
@@ -791,8 +804,16 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_returning_the_array_after_push
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] items, u32 item) -> Array[u32]
+      def append(items, item) = items << item
+    RUBY
+    assert_includes c, "ink_u32_array_push(compiler, arena, items, item);\n  return items;"
+  end
+
   def test_a_struct_pushed_in_place
-    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{kikyo:fields: low high}\n#   type span = [usize, usize]\n")
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   # @kikyo fields: low high\n#   type span = [usize, usize]\n")
       #: (Array[span] spans, usize low) -> void
       def add(spans, low)
         spans << [low, spans.size]
@@ -987,9 +1008,9 @@ class KikyoTest < Minitest::Test
       assert_includes error.message, message, body
     end
     {
-      "class Odd < ArgumentError; end\n" => 'of StandardError or of an exception class before it',
+      "class Odd < ArgumentError; end\n" => 'unknown superclass ArgumentError',
       "class Late < Later; end\nclass Later < StandardError; end\n" =>
-        'of StandardError or of an exception class before it',
+        'unknown superclass Later',
       "class Full < StandardError\n  X = 1\nend\n" => 'the exception class Naraku::Compiler::Sample::Full has no body',
     }.each do |declarations, message|
       error = assert_raises(Kikyo::Error, declarations) { translate("#: () -> u32\ndef f = 0\n", declarations:) }
@@ -1038,6 +1059,122 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_chained_array_write
+    _, c = translate(<<~RUBY)
+      #: (i64 x) -> i64
+      def half(x) = x / 2
+
+      #: (Array[i64] a, usize i, i64 x) -> i64
+      def write(a, i, x)
+        result = a[i] = half(x)
+        result
+      end
+    RUBY
+    assert_includes c, '-1 - ((-1 - (int64_t)x) >> 1)'
+    assert_equal 1, c.scan('ink_sample_half(x)').size
+    assert_includes c, 'items->items[index] = assigned;'
+  end
+
+  def test_nested_field_assignment_in_a_ternary
+    _, c = translate(<<~RUBY)
+      class Clock
+        # @rbs @target: u32
+        # @rbs @irq: u32
+
+        #: (bool masked) -> u32
+        def schedule(masked)
+          @irq = masked ? 100 : @target = 0
+        end
+      end
+    RUBY
+    assert_match(/if .*masked.*self->irq = 100;.*else.*self->target = 0;.*self->irq = self->target;.*return self->irq;/m, c)
+  end
+
+  def test_signed_shifts_and_xor
+    _, c = translate(<<~RUBY)
+      #: (i32 x) -> i64
+      def scale(x) = x << 15
+
+      #: (i64 x) -> i64
+      def unscale(x) = x >> 15
+
+      #: (i64 x, u32 y) -> i64
+      def flip(x, y) = x ^ y
+
+      #: (i32 x, u32 y) -> i64
+      def combine(x, y) = x | y
+    RUBY
+    assert_includes c, '(int64_t)x * (INT64_C(1) << 15)'
+    assert_includes c, '-1 - ((-1 - (int64_t)x) >> 15)'
+    assert_includes c, '(int64_t)x ^ (int64_t)y'
+    assert_includes c, '(int64_t)x | (int64_t)y'
+  end
+
+  def test_arithmetic_orders_calls_to_the_same_receiver
+    _, c = translate(<<~RUBY)
+      #: () -> u8
+      def read = 1
+
+      #: () -> u32
+      def word = read + 256 * read
+    RUBY
+    assert_equal 2, c.scan('ink_sample_read()').size
+    assert_match(/uint8_t value = ink_sample_read\(\);.*return .*value.*ink_sample_read\(\)/m, c)
+  end
+
+  def test_post_test_loops
+    _, c = translate(<<~RUBY)
+      #: (u32 x) -> u32
+      def count(x)
+        begin
+          x += 1
+          n = x
+          next if x == 1
+        end while n < 3
+        begin
+          x += 1
+        end until x[0] == 1
+        x
+      end
+    RUBY
+    assert_includes c, 'do {'
+    assert_includes c, 'continue;'
+    assert_includes c, '} while (n < 3);'
+    assert_equal 2, c.scan('} while (').length
+    assert_match(/uint32_t n = 0;.*do \{/m, c)
+  end
+
+  def test_post_test_condition_with_temporaries
+    _, c = translate(<<~RUBY)
+      #: (u32 x, i64 bit) -> u32
+      def scan(x, bit)
+        begin
+          x += 1
+          next if x == 1
+        end while x[bit] == 1
+        x
+      end
+    RUBY
+    assert_match(/for \(bool first = true;; first = false\).*if \(!first\).*uint64_t word.*break;.*continue;/m, c)
+  end
+
+  def test_multiple_assignment_infers_new_locals_after_checking_all_values
+    _, c = translate(<<~RUBY)
+      #: (u32 n, bool flag) -> u32
+      def choose(n, flag)
+        old, enabled, n = n, flag, 0
+        enabled ? old : n
+      end
+    RUBY
+    assert_includes c, 'uint32_t old = 0;'
+    assert_includes c, 'bool enabled = false;'
+    assert_includes c, 'return enabled ? old : n;'
+    error = assert_raises(Kikyo::Error) do
+      translate("#: (u32 n) -> u32\ndef read(n)\n  x, y = n, x\n  y\nend")
+    end
+    assert_match(/read before it is written/, error.message)
+  end
+
   def test_a_multiple_assignment_saves_its_array_and_index_before_the_values
     _, c = translate(<<~RUBY)
       #: (Array[u32] a, usize i) -> void
@@ -1084,6 +1221,64 @@ class KikyoTest < Minitest::Test
     assert_includes c, '  return b ? x : 0;'
   end
 
+  def test_explicit_writer_method
+    _, c = translate(<<~RUBY)
+      class Clock
+        # @rbs @limit: u32
+
+        #: (u32 time) -> void
+        def limit=(time)
+          @limit = time if time < @limit
+        end
+      end
+
+      #: (Clock clock) -> void
+      def stop(clock)
+        clock.limit = 0
+      end
+    RUBY
+    assert_includes c, 'ink_sample_clock_set_limit(clock, 0);'
+  end
+
+  def test_field_with_an_array_of_instances
+    header, c = translate(<<~RUBY)
+      class Bank
+        # @rbs @items: Array[Item]
+
+        #: (usize index) -> u32
+        def read(index) = @items[index].code
+      end
+
+      class Item
+        attr_reader :code #: u32
+      end
+    RUBY
+    assert_includes header, 'typedef struct ink_sample_item_t ink_sample_item_t;'
+    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes c, 'self->items->items[index]->code'
+  end
+
+  def test_nested_arrays_of_tuples_with_instance_references
+    header, = translate(<<~RUBY)
+      class Table
+        # @rbs!
+        #   # @kikyo fields: offset entries
+        #   type row = [u32, Array[Item]?]
+
+        # @rbs @banks: Array[Array[row]]
+
+        #: (usize bank, usize i) -> row
+        def read(bank, i) = @banks[bank][i]
+      end
+
+      class Item
+        attr_reader :code #: u32
+      end
+    RUBY
+    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes header, 'ink_sample_table_row_array_array_t* banks;'
+  end
+
   def test_instances_of_the_translated_classes
     header, c = translate(<<~RUBY)
       class Counter
@@ -1123,7 +1318,7 @@ class KikyoTest < Minitest::Test
       end
     RUBY
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
     TYPES
     assert_includes header, "typedef struct {\n  uint64_t words[3];\n} ink_sample_bits_t;"
@@ -1145,7 +1340,7 @@ class KikyoTest < Minitest::Test
       def table(a, b) = Internal.peek_table(a, a | b)
     RUBY
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
     TYPES
     assert_includes c, <<~C
@@ -1164,7 +1359,7 @@ class KikyoTest < Minitest::Test
       def check(set, code) = set.anybits?(1 << code) && set.nobits?(1 << 2) && set.allbits?(1 << 3)
     RUBY
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
     TYPES
     assert_includes header, "static inline bool ink_sample_bits_has_bit(ink_sample_bits_t bits, size_t index) {\n  " \
@@ -1174,7 +1369,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_optional_sets_of_bits
-    types = "# @rbs!\n#   %a{kikyo:bits: 130}\n#   type bits = Integer\n"
+    types = "# @rbs!\n#   # @kikyo bits: 130\n#   type bits = Integer\n"
     _, c = translate(<<~RUBY, declarations: types)
       FULL = (1 << 130) - 1 #: bits
 
@@ -1199,7 +1394,7 @@ class KikyoTest < Minitest::Test
     error = assert_raises(Kikyo::Error) { translate("#: (bits set) -> bits\ndef flip(set) = ~set\n", declarations: types) }
     assert_match(/~/, error.message)
     error = assert_raises(Kikyo::Error) do
-      translate("#: () -> bits?\ndef none = nil\n", declarations: "# @rbs!\n#   %a{kikyo:bits: 128}\n#   type bits = Integer\n")
+      translate("#: () -> bits?\ndef none = nil\n", declarations: "# @rbs!\n#   # @kikyo bits: 128\n#   type bits = Integer\n")
     end
     assert_includes error.message, 'a type out of the subset: bits? (nil of Naraku::Compiler::Sample::bits)'
   end
@@ -1210,10 +1405,10 @@ class KikyoTest < Minitest::Test
       def count(counts, a, b) = counts[[a, b]] ||= 1
     RUBY
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
       #
-      #   %a{kikyo:fields: first second}
+      #   # @kikyo fields: first second
       #   type pair = [bits, bits]
     TYPES
     assert_includes header, <<~C
@@ -1226,6 +1421,19 @@ class KikyoTest < Minitest::Test
     C
     assert_includes header, 'return ink_sample_bits_equal(left.first, right.first) && ink_sample_bits_equal(left.second, right.second);'
     assert_equal 1, header.scan('static inline bool ink_sample_bits_equal(').size
+  end
+
+  def test_integer_table_constants
+    header, c = translate(<<~RUBY)
+      SCALE = 12 #: u32
+      TICKS = [1, 3, 5].map { |n| n * SCALE } #: Array[u32]
+
+      #: (usize index) -> u32
+      def ticks(index) = TICKS[index]
+    RUBY
+    assert_includes header, 'static const uint32_t items[]'
+    assert_includes header, 'UINT32_C(12), UINT32_C(36), UINT32_C(60)'
+    assert_includes c, 'return INK_SAMPLE_TICKS(index);'
   end
 
   def test_computed_constants_and_strings
@@ -1270,7 +1478,7 @@ class KikyoTest < Minitest::Test
       def sorted?(literals) = literals.sort == literals && literals[0] == [1, 2]
     RUBY
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
     TYPES
     assert_includes header, 'static inline size_t ink_sample_bits_count(ink_sample_bits_t bits) {'
@@ -1425,6 +1633,60 @@ class KikyoTest < Minitest::Test
     assert_match(/Counter#count= is not a writer of an attribute/, error.message)
   end
 
+  def test_disabled_debug_branch_in_generated_code
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if false
+          @logger.debug("debug only")
+        else
+          codes << 42
+        end
+      end
+    RUBY
+    refute_includes c, 'logger'
+    assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
+  end
+
+  def test_known_boolean_guard
+    _, c = translate(<<~RUBY)
+      #: () -> bool
+      def enabled? = true
+
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if enabled?
+          codes << 42
+        else
+          unknown_debug
+        end
+      end
+    RUBY
+    refute_includes c, 'unknown_debug'
+    assert_includes c, 'ink_sample_enabled()'
+  end
+
+  def test_disabled_branch_from_literal_getter
+    source = <<~RUBY
+      #: () -> u32
+      def level = 0
+
+      #: (Array[u32] codes) -> void
+      def record(codes)
+        if level >= 2
+          debug_only
+        else
+          codes << 42
+        end
+      end
+    RUBY
+    _, c = translate(source)
+    refute_includes c, 'debug_only'
+    assert_includes c, 'ink_u32_array_push(compiler, arena, codes, 42);'
+    error = assert_raises(Kikyo::Error) { translate(source.sub('level = 0', 'level = 2')) }
+    assert_includes error.message, 'unknown method debug_only'
+  end
+
   def test_an_elsif_whose_condition_needs_statements
     _, c = translate(<<~RUBY)
       #: (Array[u32] codes, u32 code) -> void
@@ -1542,8 +1804,8 @@ class KikyoTest < Minitest::Test
     assert_includes c, "  size_t value_2 = ink_sample_weight(&item_2);\n"
     assert_includes c, "  size_t value_4 = ink_sample_weight(first);\n"
     assert_includes c, <<~C.gsub(/^/, '  ')
-      ink_sample_item_t item_3 = (ink_sample_item_t){.kind = INK_SAMPLE_KIND_SMALL, .size = 0};
       size_t value_5 = value_3 + value_4;
+      ink_sample_item_t item_3 = (ink_sample_item_t){.kind = INK_SAMPLE_KIND_SMALL, .size = 0};
       size_t value_6 = ink_sample_weight(&item_3);
     C
     assert_includes c, "ink_sample_item_t ink_sample_other(ink_sample_item_t item) {\n"
@@ -1642,7 +1904,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_values_or_nil
-    header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   %a{kikyo:fields: low high}\n#   type span = [u32, u32]\n")
+    header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   # @kikyo fields: low high\n#   type span = [u32, u32]\n")
       #: (u32? limit, Array[u32] codes) -> span?
       def span_below(limit, codes)
         return nil if limit.nil? || codes.empty?
@@ -1669,14 +1931,14 @@ class KikyoTest < Minitest::Test
     assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
                        ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit},\n  };\n"
     assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
-    assert_includes c, 'return index != SIZE_MAX ? index : 0;'
-    assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
+    assert_includes c, 'return index.present ? index.value : 0;'
+    assert_includes c, "ink_usize_optional_t ink_sample_some_index(size_t index) {\n  return (ink_usize_optional_t){.present = true, .value = index};\n}"
     assert_includes c, 'return (upper == UINT64_MAX || (uint32_t)upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && ' \
                        's.as.leaf.code % 2 != 0;'
   end
 
   def test_arrays_of_values_or_nil_strings_of_no_bytes_and_tuples_into_instance_variables
-    header, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{kikyo:fields: low high}\n#   type span = [usize, usize?]\n")
+    header, c = translate(<<~RUBY, declarations: "# @rbs!\n#   # @kikyo fields: low high\n#   type span = [usize, usize?]\n")
       class Bounds
         attr_reader :low #: usize
         attr_reader :high #: usize?
@@ -1701,7 +1963,7 @@ class KikyoTest < Minitest::Test
         count
       end
     RUBY
-    assert_includes header, "typedef struct {\n  size_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
+    assert_includes header, "typedef struct {\n  ink_usize_optional_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
     assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
     assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    value = bytes;\n  } else {\n    " \
                        "value = ink_u8_array_new(compiler, arena);\n"
@@ -1815,7 +2077,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_a_compound_literal_too_long_for_its_line
-    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{kikyo:fields: low high}\n#   type span = [usize, usize?]\n")
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   # @kikyo fields: low high\n#   type span = [usize, usize?]\n")
       #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
       def add(spans, lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last)
         spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
@@ -1841,7 +2103,7 @@ class KikyoTest < Minitest::Test
     end
   end
 
-  STAGES = <<~RUBY
+  ARENA_BOUNDARIES = <<~RUBY
     Leaf = Data.define(
       :strs #: Array[String]
     )
@@ -1851,7 +2113,7 @@ class KikyoTest < Minitest::Test
     )
 
     # @rbs!
-    #   %a{kikyo:fields: strs count}
+    #   # @kikyo fields: strs count
     #   type counted = [Array[String], u32]
     #
     #   type shape = Leaf | Mark
@@ -1877,8 +2139,8 @@ class KikyoTest < Minitest::Test
     end
   RUBY
 
-  def test_stages_in_arenas_of_their_own
-    header, c = translate(<<~RUBY, declarations: STAGES)
+  def test_arena_boundaries_in_arenas_of_their_own
+    header, c = translate(<<~RUBY, declarations: ARENA_BOUNDARIES)
       #: (Array[u32] codes, u32 n) -> u32
       def compile(codes, n)
         table = build(codes)
@@ -1886,24 +2148,26 @@ class KikyoTest < Minitest::Test
         made.count + n
       end
 
-      #: %a{kikyo:stage} (Array[u32] codes) -> Table
+      # @kikyo arena_boundary
+      #: (Array[u32] codes) -> Table
       def build(codes) = Table.new
 
-      #: %a{kikyo:stage} (Table table) -> Made
+      # @kikyo arena_boundary
+      #: (Table table) -> Made
       def made_of(table) = Made.new([table.strs, 1], Leaf.new(table.strs), 0)
     RUBY
     assert_includes c, <<~C
       uint32_t ink_sample_compile(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* codes, uint32_t n) {
-        ink_compiler_begin_stage(compiler);
+        ink_compiler_begin_arena_boundary(compiler);
         ink_sample_table_t* table = ink_sample_build(compiler, arena, codes);
-        ink_compiler_copy_stage(compiler);
+        ink_compiler_prepare_arena_boundary_copy(compiler);
         table = ink_sample_table_copy(compiler, arena, table);
-        ink_compiler_end_stage(compiler);
-        ink_compiler_begin_stage(compiler);
+        ink_compiler_end_arena_boundary(compiler);
+        ink_compiler_begin_arena_boundary(compiler);
         ink_sample_made_t made = ink_sample_made_of(table);
-        ink_compiler_copy_stage(compiler);
+        ink_compiler_prepare_arena_boundary_copy(compiler);
         made = ink_sample_made_copy(compiler, arena, made);
-        ink_compiler_end_stage(compiler);
+        ink_compiler_end_arena_boundary(compiler);
     C
     assert_includes header, <<~C
       static inline void ink_u8_array_array_copy_into(
@@ -1916,7 +2180,7 @@ class KikyoTest < Minitest::Test
         if (value->len == 0) {
           return;
         }
-        copy->items = (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
+        copy->items = (ink_u8_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_u8_array_t*));
         copy->len = value->len;
         copy->cap = value->len;
         for (size_t i = 0; i < value->len; i++) {
@@ -1986,46 +2250,61 @@ class KikyoTest < Minitest::Test
     refute_includes header, 'ink_sample_mark_copy'
   end
 
-  def test_errors_of_stages
-    stage = "\n#: %a{kikyo:stage} (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
+  def test_errors_of_arena_boundaries
+    boundary = "\n# @kikyo arena_boundary\n#: (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
     {
       "#: (Array[u32] codes) -> usize\ndef f(codes)\n  doubled = double(codes)\n  codes.size + doubled.size\nend\n" =>
-        [4, 'codes is read after the stage double, which frees the arena of the variables of its caller'],
+        [4, 'codes is read after double released its arena at the boundary'],
       "#: (Array[u32] codes) -> usize\ndef f(codes) = double(codes).size\n" =>
-        [2, 'double is a stage: it is called as a statement of the body of its caller'],
+        [2, 'call double at the top level of the method body because it crosses an arena boundary'],
       "#: (Array[u32] codes) -> usize\ndef f(codes)\n  double(codes)\n  0\nend\n" =>
-        [3, 'the value of the stage double is assigned to a local'],
+        [3, 'assign the result of double to a local at the arena boundary'],
       "#: (Array[u32] codes) -> usize\ndef g(codes) = f(codes)\n#: (Array[u32] codes) -> usize\ndef f(codes)\n  " \
       "doubled = double(codes)\n  doubled.size\nend\n" =>
-        [2, 'Naraku::Compiler::Sample.f calls a stage, which frees the arena of its caller'],
+        [2, 'Naraku::Compiler::Sample.f crosses an arena boundary and can only be called from C'],
       "class Counter\n  #: (Array[u32] codes) -> usize\n  def f(codes)\n    doubled = Sample.double(codes)\n    " \
       "doubled.size\n  end\nend\n" =>
-        [4, 'f calls a stage: it is a method of a module or a singleton method'],
+        [4, 'instance method f cannot cross an arena boundary because it releases self'],
       "#: %a{fast} (Array[u32] codes) -> Array[Array[u32]]\ndef g(codes) = [codes, codes]\n" =>
         [2, 'an annotation out of the subset of a method: %a{fast}'],
       "class Node\n  attr_reader :next_node #: Node?\n\n  #: () -> void\n  def initialize\n    @next_node = nil\n  " \
-      "end\nend\n\n#: %a{kikyo:stage} () -> Node\ndef make = Node.new\n" =>
-        [11, 'the result of the stage make has Naraku::Compiler::Sample::Node, which has itself in it'],
+      "end\nend\n\n# @kikyo arena_boundary\n#: () -> Node\ndef make = Node.new\n" =>
+        [12, 'make cannot copy recursive type Naraku::Compiler::Sample::Node across an arena boundary'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(body + stage) }
+      error = assert_raises(Kikyo::Error, body) { translate(body + boundary) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
   end
 
-  def test_noarena_methods_without_the_compiler_and_an_arena
+  def test_clear_of_an_array_parameter_needs_no_arena
     _, c = translate(<<~RUBY)
-      #: %a{kikyo:noarena} (Array[code_range] ranges, u32 code) -> bool
+      # @kikyo no_arena
+      #: (Array[u32] codes) -> void
+      def reset(codes)
+        codes.clear
+      end
+    RUBY
+    assert_includes c, 'codes->len = 0;'
+    refute_includes c, 'ink_u32_array_clear('
+  end
+
+  def test_no_arena_methods_without_the_compiler_and_an_arena
+    _, c = translate(<<~RUBY)
+      # @kikyo no_arena
+      #: (Array[code_range] ranges, u32 code) -> bool
       def covers?(ranges, code)
         found = false
         ranges.each { |first, last| found = true if first <= code && code <= last }
         found
       end
 
-      #: %a{kikyo:noarena} (u32 code) -> code_range
+      # @kikyo no_arena
+      #: (u32 code) -> code_range
       def pair(code) = [code, code]
 
-      #: %a{kikyo:noarena} (C::case_fold_t case_fold) -> bool
+      # @kikyo no_arena
+      #: (C::case_fold_t case_fold) -> bool
       def valid?(case_fold) = C.case_fold_valid(case_fold)
 
       #: (Array[code_range] ranges, u32 code, C::case_fold_t case_fold) -> Array[code_range]
@@ -2042,19 +2321,22 @@ class KikyoTest < Minitest::Test
                        "ink_code_range_array_push(compiler, arena, found, ink_sample_pair(code));\n"
   end
 
-  def test_noarena_methods_that_raise_take_only_the_compiler
+  def test_no_arena_methods_that_raise_take_only_the_compiler
     header, c = translate(<<~RUBY, declarations: "class Unsupported < StandardError; end\n")
-      #: %a{kikyo:noarena} (u32 x) -> u32
+      # @kikyo no_arena
+      #: (u32 x) -> u32
       def checked(x)
         raise Unsupported if x.zero?
 
         x
       end
 
-      #: %a{kikyo:noarena} (u32 x) -> u32
+      # @kikyo no_arena
+      #: (u32 x) -> u32
       def twice(x) = checked(x) + checked(x)
 
-      #: %a{kikyo:noarena} (u32 x) -> u32
+      # @kikyo no_arena
+      #: (u32 x) -> u32
       def or_zero(x)
         twice(x)
       rescue Unsupported
@@ -2079,7 +2361,10 @@ class KikyoTest < Minitest::Test
         return x;
       }
     C
-    assert_includes c, 'int64_t value = (int64_t)ink_sample_checked(compiler, x) + ink_sample_checked(compiler, x);'
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      uint32_t value = ink_sample_checked(compiler, x);
+      int64_t value_2 = (int64_t)value + ink_sample_checked(compiler, x);
+    C
     assert_includes c, <<~C
       static uint32_t ink_sample_or_zero_body(ink_compiler_t* compiler, uint32_t x) {
         return ink_sample_twice(compiler, x);
@@ -2109,9 +2394,10 @@ class KikyoTest < Minitest::Test
     C
   end
 
-  def test_noarena_methods_with_views_of_fields
+  def test_no_arena_methods_with_views_of_fields
     header, c = translate(<<~RUBY)
-      #: %a{kikyo:noarena} (Array[Internal::flat_node_t] nodes, usize i) -> u8
+      # @kikyo no_arena
+      #: (Array[Internal::flat_node_t] nodes, usize i) -> u8
       def first_byte(nodes, i)
         buf = nodes[i][:buf]
         buf.bytesize.zero? ? 0 : buf.getbyte(0)
@@ -2120,16 +2406,18 @@ class KikyoTest < Minitest::Test
     assert_includes header, "uint8_t ink_sample_first_byte(ink_flat_node_array_t* nodes, size_t i);\n"
     assert_includes c, "  ink_u8_array_t buf_view;\n"
     error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
-      #: %a{kikyo:noarena} (Internal::flat_node_t node) -> String
+      # @kikyo no_arena
+      #: (Internal::flat_node_t node) -> String
       def buf(node) = node[:buf]
     RUBY
-    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 1}: buf is %a{kikyo:noarena}, but keeps the view `node[:buf]` in an arena"
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 2}: buf is @kikyo no_arena, but keeps the view `node[:buf]` in an arena"
   end
 
-  def test_noarena_methods_that_write_fields_of_their_own_structs
+  def test_no_arena_methods_that_write_fields_of_their_own_structs
     declarations = "Counts = Struct.new(\n  :ones, #: u32\n  :others #: u32\n)\n"
     _, c = translate(<<~RUBY, declarations:)
-      #: %a{kikyo:noarena} (Array[u32] codes) -> Counts
+      # @kikyo no_arena
+      #: (Array[u32] codes) -> Counts
       def counts(codes)
         counts = Counts.new(0, 0)
         codes.each do |code|
@@ -2144,15 +2432,15 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes c, "ink_sample_counts_t ink_sample_counts(ink_u32_array_t* codes) {\n"
     assert_includes c, 'counts.ones = (uint32_t)((int64_t)counts.ones + 1);'
-    first_line = FIRST_LINE + declarations.lines.size + 1
-    noarena = "#: %a{kikyo:noarena} (Counts given) -> u32\n"
+    first_line = FIRST_LINE + declarations.lines.size + 2
+    no_arena = "# @kikyo no_arena\n#: (Counts given) -> u32\n"
     {
       "def f(given)\n  given.ones = 1\n  0\nend\n" => [3, 'the fields of the parameter given are written'],
       "def f(given)\n  counts = given\n  counts.ones = 1\n  0\nend\n" => [3, 'counts, whose fields are written, is set to other than a new'],
       "def f(given)\n  counts = Counts.new(0, 0)\n  counts.ones = 1\n  other = counts\n  other.others\nend\n" =>
         [5, 'counts, whose fields are written, is read as a whole'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      error = assert_raises(Kikyo::Error, body) { translate(no_arena + body, declarations:) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
@@ -2167,51 +2455,51 @@ class KikyoTest < Minitest::Test
     assert_includes error.message, 'a field is written in an element of an array or an instance variable, not in a copy'
   end
 
-  def test_errors_of_noarena_methods
+  def test_errors_of_no_arena_methods
     declarations = "class Counter\n  attr_reader :count #: u32\n\n  #: () -> void\n  def initialize\n    @count = 0\n  end\nend\n\n" \
                    "class Unsupported < StandardError; end\n"
-    first_line = FIRST_LINE + declarations.lines.size + 1
-    noarena = "#: %a{kikyo:noarena} (Array[u32] codes, u32 x) -> u32\n"
+    first_line = FIRST_LINE + declarations.lines.size + 2
+    no_arena = "# @kikyo no_arena\n#: (Array[u32] codes, u32 x) -> u32\n"
     {
-      "def f(codes, x)\n  codes << x\n  x\nend\n" => [3, 'f is %a{kikyo:noarena}, but `codes << x` grows an array in an arena'],
-      "def f(codes, x)\n  ys = [x] #: Array[u32]\n  ys.size\nend\n" => [3, 'f is %a{kikyo:noarena}, but `[x]` makes an array in an arena'],
-      "def f(codes, x) = codes.dup.size\n" => [2, 'f is %a{kikyo:noarena}, but `codes.dup` copies an array into an arena'],
-      "def f(codes, x) = codes.map { it + 1 }.size\n" => [2, 'f is %a{kikyo:noarena}, but `codes.map { it + 1 }` makes an array in an arena'],
-      "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is %a{kikyo:noarena}, but `Set.new` makes a Set in an arena'],
+      "def f(codes, x)\n  codes << x\n  x\nend\n" => [3, 'f is @kikyo no_arena, but `codes << x` grows an array in an arena'],
+      "def f(codes, x)\n  ys = [x] #: Array[u32]\n  ys.size\nend\n" => [3, 'f is @kikyo no_arena, but `[x]` makes an array in an arena'],
+      "def f(codes, x) = codes.dup.size\n" => [2, 'f is @kikyo no_arena, but `codes.dup` copies an array into an arena'],
+      "def f(codes, x) = codes.map { it + 1 }.size\n" => [2, 'f is @kikyo no_arena, but `codes.map { it + 1 }` makes an array in an arena'],
+      "def f(codes, x)\n  seen = Set.new #: Set[u32]\n  seen.size\nend\n" => [3, 'f is @kikyo no_arena, but `Set.new` makes a Set in an arena'],
       "def f(codes, x) = Counter.new.count\n" =>
-        [2, 'f is %a{kikyo:noarena}, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
-      "def f(codes, x)\n  codes.clear\n  x\nend\n" => [3, 'f is %a{kikyo:noarena}, but `codes.clear` puts the items of a collection back into its arena'],
+        [2, 'f is @kikyo no_arena, but `Counter.new` makes an instance of Naraku::Compiler::Sample::Counter in an arena'],
       "def f(codes, x) = g(codes, x)\n#: (Array[u32] codes, u32 x) -> u32\ndef g(codes, x)\n  codes << x\n  x\nend\n" =>
-        [2, 'f is %a{kikyo:noarena}, but `g(codes, x)` calls g, which takes an arena'],
+        [2, 'f is @kikyo no_arena, but `g(codes, x)` calls g, which takes an arena'],
       "def f(codes, x)\n  codes << x\n  raise Unsupported if x.zero?\n\n  x\nrescue Unsupported\n  0\nend\n" =>
-        [3, 'f is %a{kikyo:noarena}, but `codes << x` grows an array in an arena'],
+        [3, 'f is @kikyo no_arena, but `codes << x` grows an array in an arena'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(noarena + body, declarations:) }
+      error = assert_raises(Kikyo::Error, body) { translate(no_arena + body, declarations:) }
       assert error.message.start_with?("#{PATH}:#{first_line + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
 
     error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
-      #: %a{kikyo:noarena} (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
+      # @kikyo no_arena
+      #: (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
       def unfolded(enc, case_fold, codes)
         total = 0 #: usize
         C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
         total
       end
     RUBY
-    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 3}: unfolded is %a{kikyo:noarena}, but " \
+    assert_includes error.message, "#{PATH}:#{FIRST_LINE + 4}: unfolded is @kikyo no_arena, but " \
                                    '`C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes)` puts the results of ' \
                                    'nk_encoding_unfold_prefixes in an arena'
 
     error = assert_raises(Kikyo::Error) do
-      translate("#: %a(kikyo:c: ink_{T}_array_new_capacity) %a{kikyo:noarena} [T] (usize capacity) -> Array[T]\n" \
+      translate("# @kikyo c: ink_{T}_array_new_capacity\n# @kikyo no_arena\n#: [T] (usize capacity) -> Array[T]\n" \
                 "def with_capacity(capacity) = []\n")
     end
-    assert_includes error.message, 'with_capacity of %a(kikyo:c: ink_{T}_array_new_capacity) is not %a{kikyo:noarena}'
+    assert_includes error.message, 'with_capacity of @kikyo c: ink_{T}_array_new_capacity cannot use @kikyo no_arena'
   end
 
   def test_two_types_of_a_name_in_c
-    declarations = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{kikyo:fields: first last}\n#   type range = [u32, u32]\n"
+    declarations = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   # @kikyo fields: first last\n#   type range = [u32, u32]\n"
     error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", declarations:) }
     assert_includes error.message, 'are ink_sample_range_t in C'
   end
@@ -2348,21 +2636,19 @@ class KikyoTest < Minitest::Test
 
   def test_errors_at_the_lines_of_the_ruby
     {
+      "T = [256] #: Array[u8]\n" => [1, 'constant array element 256 is out of u8'],
+      "T = [1] #: Array[u8]\n#: () -> Array[u8]\ndef f = T\n" => [3, 'a constant array can only be indexed'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.map { it + 1 }\nend\n" => [3, 'a call with a block out of the subset: map'],
       "def f(a) = a\n" => [1, 'the method f needs its type'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  x = 0\nend\n" => [3, 'the type of x is not known'],
       "#: (string s) -> void\ndef f(s) = nil\n" => [2, 'unknown type: string'],
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = [1, *a]\n" => [2, 'a splat is out of the subset'],
-      "#: () -> Hash[u32, u32]\ndef f = { 1 => 2 }\n" => [2, 'a hash literal of the subset is empty'],
       "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
       "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
-      "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
-      "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x, u64 y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 and u64 have no common type'],
       "#: (u32 x, u64 y) -> bool\ndef f(x, y) = y == x + 1\n" => [2, 'i64 and u64 have no common type'],
-      "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],
       "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'a hash literal needs its type from where it goes (u32)'],
@@ -2436,7 +2722,6 @@ class KikyoTest < Minitest::Test
         [2, 'Naraku::C::Error.from_code takes the code'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
-      "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
@@ -2449,7 +2734,7 @@ class KikyoTest < Minitest::Test
       #: (Array[u32] a, usize i) -> u32
       def pick(a, i) = a[i] - 1
     RUBY
-    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2466,7 +2751,7 @@ class KikyoTest < Minitest::Test
       #: (u64 a, u64 b) -> u64
       def share(a, b) = a / b
     RUBY
-    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2481,7 +2766,7 @@ class KikyoTest < Minitest::Test
       #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
       def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
     RUBY
-    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2536,14 +2821,13 @@ class KikyoTest < Minitest::Test
     RUBY
     max = (1 << 64) - 1
     assert_equal max - 1, sample.some(max - 1)
-    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.some(max) }
-    assert_equal "#{PATH}:#{FIRST_LINE + 1}: #{max} is out of 0..#{max - 1}", error.message
+    assert_equal max, sample.some(max)
   end
 
   def test_ruby_checks_of_shifts
     types = <<~TYPES
       # @rbs!
-      #   %a{kikyo:bits: 130}
+      #   # @kikyo bits: 130
       #   type bits = Integer
     TYPES
     sample = checked_sample(<<~RUBY, declarations: types)
@@ -2594,7 +2878,7 @@ class KikyoTest < Minitest::Test
 
   def checked_sample(body, declarations: '')
     source = module_source(body, declarations:)
-    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     functions.each { rewriter.add(it) }
     sample = Object.new
@@ -2609,7 +2893,7 @@ class KikyoTest < Minitest::Test
       module Naraku
         class Compiler
           # @rbs!
-          #   %a{kikyo:fields: first last}
+          #   # @kikyo fields: first last
           #   type code_range = [u32, u32]
 
           module Sample #{"\n#{indent.call(declarations)}" unless declarations.empty?}
@@ -2624,8 +2908,8 @@ class KikyoTest < Minitest::Test
 
   def translate(body, declarations: '')
     source = module_source(body, declarations:)
-    program, functions = Kikyo.translate([PATH], sources: { PATH => source })
-    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
-    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end
 end

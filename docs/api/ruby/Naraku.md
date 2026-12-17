@@ -2,7 +2,7 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/compiler.c`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
+A module, defined in `lib/naraku/compiler.rb`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
 
 Naraku, the regular expression engine.
 

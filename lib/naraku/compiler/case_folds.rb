@@ -6,7 +6,7 @@ module Naraku
     # tables made from it kept for the next nodes.
     class CaseFolds # :nodoc:
       # @rbs!
-      #   %a{kikyo:fields: case_fold mode}
+      #   # @kikyo fields: case_fold mode
       #   type table_key = [C::case_fold_t, C::charset_mode_t]
 
       # @rbs @enc: C::Encoding
@@ -34,7 +34,7 @@ module Naraku
       # cache's, not copied.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
-      def fold_members(case_fold, mode) = Internal.encoding_fold_members_cached(@enc, mode, case_fold, @encoding_cache)
+      def fold_members(case_fold, mode) = Runtime.encoding_fold_members_cached(@enc, mode, case_fold, @encoding_cache)
 
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
       def simple_classes(case_fold, mode) = fold_classes(case_fold.merge(kind: C::CASE_FOLD_SIMPLE), mode)

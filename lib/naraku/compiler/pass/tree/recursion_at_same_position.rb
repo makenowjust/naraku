@@ -26,18 +26,18 @@ module Naraku
       )
 
       # @rbs!
-      #   %a{kikyo:fields: index dir reading}
+      #   # @kikyo fields: index dir reading
       #   type visit = [usize, direction, Reading]
       #
-      #   %a{kikyo:fields: key next}
+      #   # @kikyo fields: key next
       #   type cursor = [usize, usize]
 
-      # @rbs @nodes: Array[Internal::flat_node_t]
+      # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
       # @rbs @nullable: Nullable
       # @rbs @may_read: Array[bool]
 
-      #: (Array[Internal::flat_node_t] nodes, Array[usize] groups, Nullable nullable) -> void
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups, Nullable nullable) -> void
       def initialize(nodes, groups, nullable)
         @nodes = nodes
         @groups = groups
@@ -47,6 +47,7 @@ module Naraku
 
       # The first call in the pattern of a recursion.
       #
+      # @kikyo cext
       #: () -> usize?
       def find
         edges = entered_edges
@@ -110,7 +111,7 @@ module Naraku
         may_read
       end
 
-      #: (Internal::flat_node_t node) -> bool
+      #: (Runtime::flat_node_t node) -> bool
       def repeats?(node)
         upper = FlatNodes.upper_bound(node)
         upper.nil? || upper.positive?

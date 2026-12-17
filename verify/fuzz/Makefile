@@ -24,7 +24,7 @@ ECHO = $(ECHO1:0=@ echo)
 ALL_TARGETS := $(sort $(basename $(notdir $(wildcard targets/*.c))))
 TARGETS ?= $(ALL_TARGETS)
 
-HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h) $(ROOT)/src/encoding/scheme/common.h
+HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/include/naraku/internal/*/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h) $(ROOT)/src/encoding/scheme/common.h
 # src/compiler/compiler.c includes these, which are not compiled alone.
 COMPILER_PARTS := $(wildcard $(ROOT)/src/compiler/generated/*.c $(ROOT)/src/compiler/generated/*/*.c $(ROOT)/src/compiler/generated/*/*/*.c) $(ROOT)/src/compiler/runtime.c
 LIB_SOURCES := $(filter-out $(COMPILER_PARTS),$(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c))

@@ -14,9 +14,9 @@
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/engine_memo.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_read.h>
+#include <naraku/internal/engine/memo.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/read.h>
 
 #include <string.h>
 

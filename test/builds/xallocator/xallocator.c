@@ -1,6 +1,6 @@
 #include <naraku/encoding.h>
-#include <naraku/internal/compile.h>
-#include <naraku/internal/engine.h>
+#include <naraku/internal/compiler/compile.h>
+#include <naraku/internal/engine/engine.h>
 #include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"

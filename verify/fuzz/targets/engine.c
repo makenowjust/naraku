@@ -7,7 +7,7 @@
 
 #include "fuzz_support.h"
 
-#include <naraku/internal/engine.h>
+#include <naraku/internal/engine/engine.h>
 
 #include <stdlib.h>
 #include <string.h>

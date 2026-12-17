@@ -2,10 +2,14 @@
 
 require_relative 'ir'
 require_relative 'types'
-require_relative 'clears'
-require_relative 'embedded_fields'
-require_relative 'summaries'
-require_relative 'views'
+
+require_relative 'escapes/clears'
+require_relative 'escapes/embedded_fields'
+require_relative 'escapes/expressions'
+require_relative 'escapes/node'
+require_relative 'escapes/statements'
+require_relative 'escapes/summaries'
+require_relative 'escapes/views'
 
 module Kikyo
   # The arena of each allocation of a function: the objects that may be
@@ -13,46 +17,90 @@ module Kikyo
   # releases at its exit. A call passes `arena` if a class of the objects that
   # the callee gives out escapes in the caller, and `scratch` otherwise.
   class Escapes
+    include Expressions
+    include Statements
     include Summaries
     include Views
-
-    # A class of objects. Only its root (`find`) has `parts`. `dirty` is
-    # whether one of them may be allocated or grown in `arena`.
-    class Node
-      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view, :frozen, :stored
-      attr_reader :parts
-
-      def initialize(dirty: false, constant: false)
-        @parts = {}
-        @dirty = dirty
-        @constant = constant
-      end
-
-      def find
-        node = self
-        node = node.parent while node.parent
-        node
-      end
-    end
 
     # The classes that a function reaches from its ports, by their indices.
     Summary = Data.define(:parts, :dirty, :written, :view, :frozen, :self_port, :params, :result)
 
+    Result = Data.define(:by_decl, :embedded)
+
+    def self.of(functions) = analyze(functions).by_decl
+
     # Each function is analyzed after the methods that it calls.
-    def self.of(functions)
+    def self.analyze(functions)
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
+      recursive = []
+      callers = {}.compare_by_identity
+      children = {}.compare_by_identity
       visit = lambda do |function|
-        next if analyses.key?(function.decl)
+        if analyses.key?(function.decl)
+          recursive << function.decl if analyses[function.decl].nil?
+          next
+        end
 
-        callees(function).each { visit.call(by_decl.fetch(it)) }
+        analyses[function.decl] = nil
+
+        callees(function).each do |callee|
+          (children[function.decl] ||= []) << callee
+          (callers[callee] ||= []) << function.decl
+          visit.call(by_decl.fetch(callee))
+        end
         analyses[function.decl] = new(function, analyses)
       end
       functions.each { visit.call(it) }
+      unless recursive.empty?
+        # A shared leaf cannot reach a recursive caller. Keep independent
+        # entry points that also use that leaf out of the recursion check.
+        check_recursive_program(recursive.dup, callers, by_decl, analyses, roots: true)
+        check_recursive_program(recursive, children, by_decl, analyses)
+      end
       Clears.new(functions, analyses).check
       embedded = EmbeddedFields.new(functions, analyses)
       analyses.each_value { embedded.escape_owners(it) }
-      analyses
+      Result.new(analyses, embedded)
+    end
+
+    # Recursive calls lack a complete escape summary. Growth of existing arrays
+    # must use the caller's persistent arena throughout the recursive graph.
+    def self.check_recursive_program(queue, links, by_decl, analyses, roots: false)
+      seen = {}.compare_by_identity
+      until queue.empty?
+        decl = queue.pop
+        next if seen[decl]
+
+        seen[decl] = true
+        queue.concat(links.fetch(decl, []))
+      end
+      seen.each_key do |decl|
+        next if decl.arena_selector
+
+        function = by_decl.fetch(decl)
+        # Void callers may enter recursion on self or a persistent field
+        # with scalar arguments. Calls outside this graph have full summaries.
+        sequence = roots && decl.return_type == Types::VOID
+        IR.walk(function.body) do |ir|
+          sequence = false if ir.is_a?(IR::NewInstance) && seen[ir.init]
+          next unless ir.is_a?(IR::Call) && seen[ir.callee]
+
+          receiver = ir.receiver
+          receiver = receiver.value if receiver.is_a?(IR::Variant)
+          sequence &&= (receiver.nil? || receiver.is_a?(IR::FieldRef) || (receiver.is_a?(IR::LocalRef) && function.params.include?(receiver.local))) &&
+                       ir.args.none? { Types.arena?(it.type) && !it.is_a?(IR::FieldRef) } && !Types.arena?(ir.type)
+        end
+        analyses.fetch(decl).use_persistent_arena! if decl.fallible
+        unsupported = (decl.requires_escape_analysis && !sequence) || decl.arena_boundary
+        IR.walk(function.body) do |ir|
+          unsupported ||= ir.is_a?(IR::CArrayField) && ir.view?
+          unsupported ||= ir.is_a?(IR::CCall) && ir.function.outputs.any? { %i[view list].include?(it.kind) }
+        end
+        next unless unsupported
+
+        raise Error.at(decl.file.path, decl.node, "recursive programs cannot use arenas except for array growth, or borrow C arrays (#{decl})")
+      end
     end
 
     # The key of an instance variable among the parts of a class of objects.
@@ -62,7 +110,7 @@ module Kikyo
       callees = []
       IR.walk(function.body) do |ir|
         case ir
-        when IR::Call then callees << ir.callee
+        when IR::Call then callees << ir.callee unless ir.callee.external
         when IR::NewInstance then callees << ir.init if ir.init
         end
       end
@@ -79,7 +127,7 @@ module Kikyo
       @made = {}.compare_by_identity
       @bound = {}.compare_by_identity
       @loops = []
-      @stages = false
+      @arena_boundaries = false
       decl = function.decl
       @self = decl.instance? ? Node.new : nil
       @ports = function.params.map { tracked?(it.type) ? Node.new : nil }
@@ -98,15 +146,22 @@ module Kikyo
     # Whether an object that `ir` makes may be in another object or be reachable after the function returns.
     def kept?(ir) = (@places[ir] || []).any? { it.find.escapes || it.find.stored }
 
+    def use_persistent_arena!
+      @persistent = true
+      @scratch = false
+    end
+
     def arena_of(ir)
+      return 'arena' if @persistent
+
       nodes = @places[ir] or return 'arena'
       nodes.any? { it.find.escapes } ? 'arena' : 'scratch'
     end
 
     def scratch? = @scratch
 
-    # A stage replaces the arenas of the compiler, and so its `scratch`.
-    def stages? = @stages
+    # An arena boundary replaces the arenas of the compiler, and so its `scratch`.
+    def arena_boundaries? = @arena_boundaries
 
     def escapes?(local) = @bound.fetch(local, []).any? { it.find.escapes }
 
@@ -233,373 +288,5 @@ module Kikyo
     end
 
     def roots(nodes) = nodes.map { it.find.object_id }.uniq.sort
-
-    def run(stmts)
-      stmts.each do |stmt|
-        break if @env.nil?
-
-        statement(stmt)
-      end
-    end
-
-    def branches(bodies)
-      before = @env
-      after = bodies.map do |body|
-        @env = before.dup
-        run(body)
-        @env
-      end
-      @env = join(*after)
-    end
-
-    # Runs a loop until the locals at its head reach a fixed point.
-    def loop_of(exits: true)
-      frame = { breaks: [], nexts: [] }
-      @loops << frame
-      head = @env
-      loop do
-        frame[:breaks].clear
-        frame[:nexts].clear
-        @env = head.dup
-        yield
-        joined = join(head, @env, *frame[:nexts])
-        break if same?(joined, head)
-
-        head = joined
-      end
-      @loops.pop
-      @env = join(*(exits ? [head] : []), *frame[:breaks])
-    end
-
-    def statement(ir)
-      case ir
-      when IR::Assign then assign(ir.target, value(ir.value))
-      when IR::MultiAssign
-        receivers = ir.targets.map { target_receiver(it) }
-        values = ir.values.map { value(it) }
-        ir.targets.zip(values, receivers) { |target, nodes, receiver| assign(target, nodes, receiver) }
-      when IR::Push then write(ir, add(ir, ir.array, :items, ir.value))
-      when IR::Append
-        nodes = value(ir.string)
-        place(ir, nodes)
-        value(ir.value)
-        write(ir, nodes)
-      when IR::MapPut then put(ir, ir.map, ir.key, ir.value)
-      when IR::SetAdd then add(ir, ir.set, :items, ir.item)
-      when IR::SetMerge
-        set = value(ir.set)
-        place(ir, set)
-        store(set, :items, part(value(ir.array), :items))
-      when IR::Drop then write(ir, value(ir.array))
-      when IR::Clear
-        nodes = value(ir.target)
-        write(ir, nodes)
-        @clears << [ir, nodes, @env.dup]
-      when IR::SortInPlace
-        write(ir, value(ir.array))
-        block(ir.block, ir.array)
-      when IR::Perform then value(ir.call)
-      when IR::Stage
-        @stages = true
-        stage_writes(ir, ir.call.callee, ir.call.args.map { value(it) })
-        # The result is copied into `arena`, and nothing from before the stage
-        # is read after it.
-        assign(ir.target, [made(ir)]) if ir.target
-      when IR::If
-        value(ir.cond)
-        branches([ir.then_body, ir.else_body])
-      when IR::Case
-        value(ir.subject)
-        ir.arms.flat_map(&:first).each { value(it) }
-        branches([*ir.arms.map(&:last), ir.else_body])
-      when IR::While
-        loop_of do
-          value(ir.cond)
-          run(ir.body)
-        end
-      when IR::Loop then loop_of(exits: false) { run(ir.body) }
-      when IR::Each
-        elements = elements(ir.array, ir.params)
-        loop_of do
-          elements.each { |local, nodes| bind(local, nodes) }
-          run(ir.body)
-        end
-      when IR::Times
-        value(ir.count)
-        loop_of { run(ir.body) }
-      when IR::Break, IR::Next
-        @loops.last[ir.is_a?(IR::Break) ? :breaks : :nexts] << @env
-        @env = nil
-      when IR::Return
-        @results.concat(value(ir.value)) if ir.value
-        @env = nil
-      when IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException
-        parts(ir)
-        @env = nil
-      when IR::RescueCall
-        before = @env
-        statement(ir.stmt)
-        after = @env
-        @env = join(before, after)
-        run(ir.handler)
-        @env = after
-      when IR::CResults
-        nodes = expression(ir.call)
-        ir.targets.compact.each { assign(it, nodes) }
-      when IR::RescueClasses
-        before = @env
-        result = value(ir.call)
-        @results.concat(result) if ir.target == :result
-        ir.clauses.each do |clause|
-          @env = before.dup
-          run(clause.handler)
-        end
-        @env = nil
-      # An expression whose value is not used (`h[k] ||= v`).
-      else value(ir)
-      end
-    end
-
-    def add(ir, container, key, item)
-      nodes = value(container)
-      place(ir, nodes)
-      store(nodes, key, value(item))
-      nodes
-    end
-
-    def put(ir, map, key, item)
-      nodes = value(map)
-      place(ir, nodes)
-      store(nodes, :keys, value(key))
-      store(nodes, :values, value(item))
-      nodes
-    end
-
-    def target_receiver(target)
-      case target
-      when IR::FieldTarget then [@self]
-      when IR::InstanceFieldTarget then value(target.instance)
-      when IR::MemberTarget then value(target.base)
-      when IR::ElementTarget
-        array = value(target.array)
-        value(target.index)
-        array
-      end
-    end
-
-    def assign(target, nodes, receiver = target_receiver(target))
-      case target
-      when IR::LocalTarget then bind(target.local, nodes)
-      when IR::FieldTarget then store(receiver, Escapes.field_key(@function.decl.namespace, target.field.name), nodes)
-      when IR::InstanceFieldTarget then store(receiver, Escapes.field_key(target.instance.type.klass, target.field.name), nodes)
-      when IR::ElementTarget
-        write(target, receiver)
-        store(receiver, :items, nodes)
-      when IR::MemberTarget then store(receiver, target.field, nodes)
-      else raise ArgumentError, "unknown target #{target.class}"
-      end
-    end
-
-    def elements(array, params)
-      nodes = value(array)
-      if array.type.is_a?(Types::Map)
-        return params.zip(%i[keys values]).filter_map { |local, key| [local, part(nodes, key)] if local }
-      end
-
-      element = part(nodes, :items)
-      return params[0] ? [[params[0], element]] : [] if params.size == 1
-
-      params.zip(array.type.elem.fields).filter_map { |local, field| [local, part(element, field)] if local }
-    end
-
-    def value(ir)
-      return [] if ir.nil?
-
-      nodes = expression(ir)
-      tracked?(ir.type) ? nodes.map(&:find).uniq : []
-    end
-
-    # A view of a field shares the items of C of its base, so the base is kept
-    # wherever the view is: its type is followed with those of the arena.
-    def tracked?(type)
-      case type
-      when Types::Opaque, Types::PointerArray then true
-      when Types::Tuple, Types::Record then Types.arena?(type) || type.types.any? { tracked?(it) }
-      when Types::Optional then tracked?(type.inner)
-      when Types::Union then type.variants.any? { tracked?(it) }
-      else Types.arena?(type)
-      end
-    end
-
-    def expression(ir)
-      case ir
-      when IR::LocalRef then @env.fetch(ir.local, [])
-      when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))
-      when IR::Element
-        value(ir.index)
-        part(value(ir.array), :items)
-      when IR::InstanceField then part(value(ir.instance), Escapes.field_key(ir.instance.type.klass, ir.field.name))
-      when IR::Member then part(value(ir.base), ir.field)
-      when IR::Pop
-        array = value(ir.array)
-        write(ir, array)
-        part(array, :items)
-      when IR::Some, IR::Unwrap, IR::Narrowed, IR::ToUnion, IR::Variant then value(ir.value)
-      when IR::ByteView
-        value(ir.start)
-        value(ir.length)
-        value(ir.string)
-      when IR::Choice
-        value(ir.cond)
-        value(ir.then_value) | value(ir.else_value)
-      when IR::CaseValue
-        value(ir.subject)
-        ir.arms.reduce(value(ir.else_value)) do |nodes, (values, arm)|
-          values.each { value(it) }
-          nodes | value(arm)
-        end
-      when IR::Compose
-        node = made(ir, dirty: false)
-        ir.values.zip(ir.type.fields) { |field, name| store([node], name, value(field)) }
-        [node]
-      when IR::Call then call(ir, ir.callee, ir.receiver ? value(ir.receiver) : [@self].compact, ir.args)
-      when IR::NewArray, IR::NewMap then allocate(ir)
-      when IR::CArrayField
-        base = value(ir.base)
-        nodes = [made(ir)]
-        allocate_all(ir, nodes, ir.type)
-        if ir.view?
-          nodes[0].view = "the field #{ir.field}"
-          part(nodes, :base).each { |slot| base.each { unify(slot, it) } }
-        end
-        nodes
-      when IR::CStruct then value(ir.object)
-      when IR::FilledArray
-        value(ir.size)
-        nodes = allocate(ir)
-        store(nodes, :items, value(ir.value))
-        nodes
-      when IR::DupArray, IR::Uniq then allocate(ir, ir.array)
-      when IR::MapArray, IR::BlockArray
-        nodes = allocate(ir)
-        value(ir.size) if ir.is_a?(IR::BlockArray)
-        elements = ir.is_a?(IR::MapArray) ? elements(ir.array, ir.params) : []
-        loop_of do
-          elements.each { |local, items| bind(local, items) }
-          run(ir.body)
-          store(nodes, :items, value(ir.value)) if @env
-        end
-        nodes
-      when IR::Freeze
-        nodes = value(ir.array)
-        nodes.each { it.find.frozen = true }
-        nodes
-      when IR::Flatten
-        nodes = allocate(ir)
-        store(nodes, :items, part(part(value(ir.array), :items), :items))
-        nodes
-      when IR::SortedCopy
-        nodes = allocate(ir, ir.array)
-        block(ir.block, ir.array)
-        nodes
-      when IR::BsearchIndex
-        block(ir.block, ir.array)
-        value(ir.fallback)
-        []
-      when IR::Slice
-        value(ir.start)
-        value(ir.length)
-        allocate(ir, ir.array)
-      when IR::Concat
-        nodes = allocate(ir, ir.left)
-        store(nodes, :items, part(value(ir.right), :items))
-        nodes
-      when IR::ArrayLiteral
-        nodes = allocate(ir)
-        ir.elements.each { store(nodes, :items, value(it)) }
-        nodes
-      when IR::NewInstance
-        nodes = allocate(ir)
-        call(ir, ir.init, nodes, ir.args) if ir.init
-        nodes
-      when IR::MapCache then part(put(ir, ir.map, ir.key, ir.value), :values)
-      when IR::PushValue
-        nodes = add(ir, ir.array, :items, ir.value)
-        write(ir, nodes)
-        nodes
-      when IR::Items
-        ir.elements.each { value(it) }
-        []
-      when IR::Quantified
-        elements(ir.array, ir.params).each { |local, nodes| bind(local, nodes) }
-        value(ir.cond)
-        []
-      when IR::CCall
-        ir.args.each { value(it) }
-        # One class for all the objects of the results.
-        nodes = [made(ir)]
-        nodes[0].view = ir.function if ir.function.outputs.any? { %i[view list].include?(it.kind) }
-        ir.results.each { allocate_all(ir, nodes, it) }
-        ir.results.any? { tracked?(it) } ? nodes : []
-      when IR::ConstRef
-        node = made(ir, dirty: false)
-        node.constant = true
-        [node]
-      when IR::NilLit then []
-      when IR::With
-        nodes = value(ir.base)
-        fields = ir.values
-        fields.each { |name, field| store(nodes, name, value(field)) }
-        nodes
-      else
-        raise ArgumentError, "unknown expression #{ir.class}" if Types.arena?(ir.type)
-
-        parts(ir)
-        []
-      end
-    end
-
-    def parts(ir) = ir.to_h.each_value { visit(it) }
-
-    def visit(ir)
-      case ir
-      when ::Array then ir.each { visit(it) }
-      when IR::SortKey then visit(ir.values)
-      when Data then value(ir) if ir.class.name.start_with?('Kikyo::IR::') && ir.respond_to?(:type)
-      end
-    end
-
-    def block(block, array)
-      elements(array, block.params).each { |local, nodes| bind(local, nodes) }
-      visit(block.body)
-    end
-
-    def allocate_all(ir, nodes, type)
-      return unless Types.arena?(type)
-
-      case type
-      when Types::Optional then return allocate_all(ir, nodes, type.inner)
-      when Types::Tuple, Types::Record
-        type.fields.zip(type.types) { |field, inner| allocate_all(ir, part(nodes, field), inner) }
-        return
-      end
-      place(ir, nodes)
-      case type
-      when Types::Array, Types::Set then allocate_all(ir, part(nodes, :items), type.elem)
-      when Types::Map
-        allocate_all(ir, part(nodes, :keys), type.key)
-        allocate_all(ir, part(nodes, :values), type.value)
-      end
-    end
-
-    def allocate(ir, source = nil)
-      nodes = [made(ir)]
-      place(ir, nodes)
-      return nodes unless source && Types.arena?(source.type)
-
-      sources = value(source)
-      (ir.type.is_a?(Types::Map) ? %i[keys values] : %i[items]).each { store(nodes, it, part(sources, it)) }
-      nodes
-    end
   end
 end

@@ -2,13 +2,13 @@
 // the Pike VM, or by the DFA.
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_memo.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_prefilter.h>
-#include <naraku/internal/engine_state.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/memo.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/prefilter.h>
+#include <naraku/internal/engine/state.h>
 
-#include <naraku/internal/insns.h>
+#include <naraku/internal/engine/insns.h>
 
 #include <stddef.h>
 #include <string.h>
@@ -1122,15 +1122,27 @@ nk_error_t nk_search_exists(
 
 nk_error_t ink_search_again(
   nk_match_state_t* state,
-  nk_encoding_cache_t* cache,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin_of_matching,
   nk_match_t* match,
-  bool* matched
+  bool* out_matched
 ) {
-  return search_by_program(SEARCH_AGAIN, state, cache, str, len, start, len, begin_of_matching, NULL, match, matched);
+  return search_by_program(
+    SEARCH_AGAIN,
+    state,
+    encoding_cache,
+    str,
+    len,
+    start,
+    len,
+    begin_of_matching,
+    NULL,
+    match,
+    out_matched
+  );
 }
 
 nk_error_t nk_search_next(

@@ -1,0 +1,901 @@
+module Optcarrot
+  FOREVER_CLOCK: u32
+  RP2A03_CC: u32
+
+  %a{kikyo:fields video audio input}
+  type drivers = [Video, Audio, Input]
+  %a{kikyo:fields rate bits}
+  type audio_spec = [u32, u32]
+
+  %a{kikyo:extern}
+  class Driver
+    def self.load: (Config conf) -> drivers
+  end
+
+  %a{kikyo:extern}
+  class Config
+    def self.new: (Config conf) -> Config
+    %a{pure}
+    def stackprof_mode: () -> false
+    def frames: () -> u32
+    def fatal: (String message) -> void
+    %a{pure}
+    def load_cpu: () -> false
+    %a{pure}
+    def opt_cpu: () -> false
+    %a{pure}
+    def load_ppu: () -> false
+    %a{pure}
+    def opt_ppu: () -> false
+    def sprite_limit: () -> bool
+    def print_fps_history: () -> bool
+    def print_p95fps: () -> bool
+
+    # The entry point logs after the native frame completes.
+    %a{pure}
+    def loglevel: () -> 0
+  end
+
+  %a{kikyo:extern}
+  class Input
+    def tick: (u64 frame, Pads pads) -> void
+  end
+
+  %a{kikyo:extern}
+  class Video
+    def palette: () -> Array[i32]
+    def tick: (Array[i32] pixels) -> Float
+  end
+
+  %a{kikyo:extern}
+  class Audio
+    def spec: () -> audio_spec
+    def tick: (Array[i32] samples) -> void
+  end
+
+  class NES
+    %a{kikyo:cext}
+    def run: () -> void
+    %a{kikyo:extern}
+    def dispose: () -> void
+    %a{kikyo:cext}
+    def initialize: (Config conf) -> void
+    @frame_target: u32?
+    def reset: () -> void
+    @cpu: CPU
+    @ppu: PPU
+    @apu: APU
+    @rom: ROM
+    @pads: Pads
+    @frame: u64
+    @input: Input
+    @video: Video
+    @audio: Audio
+    @conf: Config
+    @fps: Float
+    @fps_history: Array[Float]
+    def save_fps_history?: () -> bool
+    def step: () -> void
+  end
+
+  class ROM
+    %a{kikyo:extern}
+    def self.load: (Config conf, CPU cpu, PPU ppu) -> ROM
+    %a{kikyo:fields prg chr wrk}
+    type bank_counts = [u32, u32, u32]
+    @mapper: u32
+    def parse_header: (Array[u8] buf) -> bank_counts
+    @conf: Config
+    @ppu: PPU
+    @basename: String
+    @mirroring: PPU::mirroring
+    @prg_banks: Array[Array[u8]]
+    @chr_banks: Array[Array[u8]]
+    @chr_ref: Array[u8]
+    @chr_ram: bool
+    @wrk_readable: bool
+    @wrk_writable: bool
+    @wrk: Array[u8]?
+    def initialize: (Config conf, CPU cpu, PPU ppu, String basename, Array[u8] buf) -> void
+    def init: () -> void
+    @battery: bool
+    %a{kikyo:extern}
+    def load_battery: () -> void
+    @cpu: CPU
+    def reset: () -> void
+    @prg_ref: Array[u8?]
+    def vsync: () -> void
+  end
+
+  class MMC3 < ROM
+    type revision = :A | :B | :C
+    @persistant: bool
+    @prg_bank_swap: bool
+    @chr_bank_swap: bool
+    @chr_bank_mapping: Array[u32?]
+    @clock: u32
+    @hold: u32
+    @reg_select: u32
+    @count: u32
+    @latch: u32
+    @reload: bool
+    @enabled: bool
+    def init: (revision rev) -> void
+    %a{kikyo:local poke_a000 CPU::write_handler?}
+    def reset: () -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_6000: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_6000: (u32 addr, u32 data) -> void
+    def update_prg: (u32 addr, i64 bank) -> void
+    def update_chr: (u32 addr, u32 bank) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_8000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_8001: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_a000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_a001: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_c000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_c001: (u32 _addr, u32 _data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_e000: (u32 _addr, u32 _data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_e001: (u32 _addr, u32 _data) -> void
+    def vsync: () -> void
+    def a12_signaled: (u32 cycle) -> void
+  end
+
+  class MMC1 < ROM
+    type prg_mode = :conseq | :fix_first | :fix_last
+    type chr_mode = :conseq | :noconseq
+    %a{kikyo:static}
+    NMT_MODE: Array[PPU::mirroring]
+    %a{kikyo:static}
+    PRG_MODE: Array[prg_mode]
+    %a{kikyo:static}
+    CHR_MODE: Array[chr_mode]
+    @nmt_mode: PPU::mirroring?
+    @prg_mode: prg_mode?
+    @chr_mode: chr_mode?
+    @prg_bank: u32
+    @chr_bank_0: u32
+    @chr_bank_1: u32
+    @shift: u32
+    @shift_count: u32
+    def init: () -> void
+    def reset: () -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_6000: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_6000: (u32 addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_prg: (u32 addr, u32 val) -> void
+    def update_nmt: (PPU::mirroring nmt_mode) -> void
+    def update_prg: (prg_mode prg_mode, u32 prg_bank, u32 chr_bank_0) -> void
+    def update_chr: (chr_mode chr_mode, u32 chr_bank_0, u32 chr_bank_1) -> void
+  end
+
+  class UxROM < ROM
+    def reset: () -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_8000: (u32 _addr, u32 data) -> void
+  end
+
+  class CNROM < ROM
+    def reset: () -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_8000: (u32 _addr, u32 data) -> void
+  end
+
+  class Pads
+    @conf: Config
+    def initialize: (Config conf, CPU cpu, APU apu) -> void
+    @apu: APU
+    def reset: () -> void
+    @cpu: CPU
+    @pads: Array[Pad]
+    def keydown: (u32 pad, u32 btn) -> u32
+    def keyup: (u32 pad, u32 btn) -> u32
+    %a{kikyo:method CPU::read_handler}
+    def peek_401x: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_4016: (u32, u32 data) -> void
+  end
+
+  class Pad
+    def initialize: () -> void
+    def reset: () -> void
+    def peek: () -> u32
+    def poke: (u32 data) -> void
+    attr_accessor buttons: u32
+    @stream: i64
+    @strobe: bool
+    def poll_state: () -> u32
+  end
+
+  class CPU
+    @conf: Config
+    def initialize: (Config conf) -> void
+    def reset: () -> void
+    attr_accessor ppu: PPU
+    RESET_VECTOR: u32
+    def boot: () -> void
+    attr_reader clk_total: u64
+    def odd_clock?: () -> bool
+    def steal_clocks: (u32 clk) -> void
+    def sprite_dma: (u32 addr, Array[u32] sp_ram) -> void
+    def update: () -> u32
+    attr_reader clk: u32
+    attr_accessor apu: APU
+    def do_clock: () -> void
+    @clk_frame: u32
+    @clk_target: u32
+    @clk_nmi: u32
+    @clk_irq: i64
+    def vsync: () -> void
+    @irq_flags: u32
+    @jammed: bool
+    IRQ_FRAME: u32
+    IRQ_DMC: u32
+    IRQ_EXT: u32
+    def do_irq: (u32 line, u32 clk) -> void
+    def clear_irq: (u32 line) -> u32
+    def dmc_dma: (u32 addr) -> u32
+    IRQ_VECTOR: u32
+    NMI_VECTOR: u32
+    attr_reader _pc: u32
+    @_sp: u32
+    @_p_i: u32
+    @_p_d: u32
+    @_a: u32
+    @_x: u32
+    @_y: u32
+    @_p_nz: u32
+    @_p_c: u32
+    @_p_v: u32
+    @opcode: u32?
+    @addr: u32
+    @data: i32
+    attr_accessor ppu_sync: bool
+    attr_reader ram: Array[u32]
+    %a{kikyo:method_set}
+    type read_handler = Method | Array[u32] | Array[u8?]
+    %a{kikyo:method_set}
+    type write_handler = Method
+
+    @fetch: Array[read_handler?]
+    @store: Array[write_handler?]
+    @peeks: Hash[read_handler, read_handler]
+    @pokes: Hash[write_handler?, write_handler?]
+    @poke_nop: write_handler
+    def add_mappings: (Enumerator::ArithmeticSequence addr, read_handler peek, write_handler? poke) -> void
+    CLK_1: u32
+    CLK_2: u32
+    CLK_3: u32
+    CLK_4: u32
+    CLK_5: u32
+    CLK_6: u32
+    CLK_7: u32
+    CLK_8: u32
+
+    def fetch: (u32 addr) -> u32
+    def zpg: (bool read, bool write) -> void
+    def zpg_reg: (u32 indexed, bool read, bool write) -> void
+    def store_zpg: () -> void
+    %a{kikyo:local tmp u32}
+    def branch: (bool cond) -> void
+    def _cmp: () -> void
+    def _cpx: () -> void
+    def _cpy: () -> void
+    def imm: (bool, bool) -> void
+    def zpg_x: (bool, bool) -> void
+    def zpg_y: (bool, bool) -> void
+    def store: (u32 addr, u32 value) -> void
+    def peek16: (u32 addr) -> u32
+    def store_mem: () -> void
+    def push8: (u32 data) -> void
+    def push16: (u32 data) -> void
+    def pull8: () -> u32
+    def pull16: () -> u32
+    def abs: (bool, bool) -> void
+    def abs_x: (bool, bool) -> void
+    def abs_y: (bool, bool) -> void
+    %a{kikyo:local addr u32}
+    %a{kikyo:local i u32}
+    def abs_reg: (u32 indexed, bool read, bool write) -> void
+    %a{kikyo:local addr u32}
+    def ind_x: (bool read, bool write) -> void
+    %a{kikyo:local indexed u32}
+    def ind_y: (bool read, bool write) -> void
+    def read_write: (bool, bool) -> void
+    %a{kikyo:local data u32}
+    def _jsr: () -> void
+    def _lda: () -> void
+    def _ldx: () -> void
+    def _ldy: () -> void
+    def _tax: () -> void
+    def _tay: () -> void
+    def _txa: () -> void
+    def _tya: () -> void
+    def _and: () -> void
+    def _ora: () -> void
+    def _eor: () -> void
+    def _asl: () -> void
+    def _lsr: () -> void
+    def _inc: () -> void
+    def _inx: () -> void
+    def _iny: () -> void
+    def _sec: () -> void
+    def _clc: () -> void
+    def _clv: () -> void
+    def _cld: () -> void
+    def _sed: () -> void
+    def _pha: () -> void
+    def _pla: () -> void
+    def _tsx: () -> void
+    def _txs: () -> void
+    def _anc: () -> void
+    def _ane: () -> void
+    def _jmp_a: () -> void
+    def _jmp_i: () -> void
+    def _rts: () -> void
+    def _dex: () -> void
+    def _dey: () -> void
+    def _dec: () -> void
+    %a{kikyo:local tmp u32}
+    def _adc: () -> void
+    %a{kikyo:local tmp u32}
+    def _sbc: () -> void
+    def _bit: () -> void
+    def flags_pack: () -> u32
+    def flags_unpack: (u32 f) -> void
+    def do_nmi: (u32 clk) -> void
+    def next_interrupt_clock: (u32 clk) -> u32
+    def do_isr: (u32 vector) -> void
+    def fetch_irq_isr_vector: () -> u32
+    %a{kikyo:local data u32}
+    def _brk: () -> void
+    def _asr: () -> void
+    def _isb: () -> void
+    def _las: () -> void
+    def _lax: () -> void
+    def _lxa: () -> void
+    def _nop: () -> void
+    def _php: () -> void
+    def _plp: () -> void
+    def _rla: () -> void
+    def _rra: () -> void
+    def _sax: () -> void
+    def _sei: () -> void
+    def _sha: () -> void
+    def _shs: () -> void
+    def _shx: () -> void
+    def _shy: () -> void
+    def _slo: () -> void
+    def _sre: () -> void
+    def _cli: () -> void
+    def _jam: () -> void
+    def _arr: () -> void
+    def _dcp: () -> void
+    def _rti: () -> void
+    def _sbx: () -> void
+    def _sta: () -> void
+    def _stx: () -> void
+    def _sty: () -> void
+    def _bne: () -> void
+    def _beq: () -> void
+    def _bmi: () -> void
+    def _bpl: () -> void
+    def _bcs: () -> void
+    def _bcc: () -> void
+    def _bvs: () -> void
+    def _bvc: () -> void
+    def _rol: () -> void
+    def _ror: () -> void
+
+    %a{kikyo:method read_handler}
+    def peek_ram: (u32 addr) -> u32
+    %a{kikyo:method write_handler}
+    def poke_ram: (u32 addr, u32 data) -> void
+
+    %a{kikyo:method write_handler}
+    def self.poke_nop: (u32, u32) -> void
+    %a{kikyo:method read_handler}
+    def peek_nop: (u32 addr) -> u32
+
+    %a{kikyo:method read_handler}
+    def peek_jam_1: (u32 _addr) -> u32
+    %a{kikyo:method read_handler}
+    def peek_jam_2: (u32 _addr) -> u32
+
+    def current_clock: () -> u32
+
+    def next_frame_clock: () -> u32
+    def next_frame_clock=: (u32 clk) -> void
+
+    def run: () -> void
+  end
+
+  class PPU
+    type mirroring = :horizontal | :vertical | :four_screen | :first | :second
+    %a{kikyo:static}
+    NMT_TABLE: Hash[mirroring, Array[u32]]
+    def nametables=: (mirroring mode) -> void
+    def set_chr_mem: (Array[u8] mem, bool writable) -> void
+    @nmt_mem: Array[Array[u32]]
+    def initialize: (Config conf, CPU cpu, Array[i32] palette) -> void
+    @run: bool
+    @conf: Config
+    type reset_key = :mapping
+    def reset: (Hash[reset_key, bool] opt) -> void
+    @chr_mem_writable: bool
+    @a12_monitor: MMC3?
+    def monitor_a12_rising_edge: (MMC3 monitor) -> void
+    @palette_ram: Array[u32]
+    @palette: Array[i32]
+    @output_color: Array[i32]
+    attr_reader output_pixels: Array[i32]
+    @cpu: CPU
+    RP2C02_CC: u32
+    RP2C02_HACTIVE: u32
+    RP2C02_HBLANK: u32
+    RP2C02_HSYNC: u32
+    RP2C02_VINT: u32
+    RP2C02_VACTIVE: u32
+    RP2C02_VSLEEP: u32
+    RP2C02_VDUMMY: u32
+    RP2C02_VBLANK: u32
+    RP2C02_VSYNC: u32
+    RP2C02_HVSYNCBOOT: u32
+    RP2C02_HVSYNC_0: u32
+    RP2C02_HVSYNC_1: u32
+    HCLOCK_VBLANK_0: u32
+    SCANLINE_HDUMMY: i64
+    HCLOCK_BOOT: u32
+    RP2C02_HVINT: u32
+    SCANLINE_VBLANK: u32
+    @vram_addr_inc: u32
+    @io_latch: u32
+    @io_buffer: u32
+    @bg_pattern_base_15: u32
+    @scroll_toggle: bool
+    @coloring: u32
+    @emphasis: u32
+    def update: (u32 data_setup) -> void
+    def sync: (u32 elapsed) -> void
+    def update_output_color: () -> void
+    def io_latch_mask: (u32 data) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_2000: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_2001: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_4014: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_4014: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_2004: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_2004: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
+    def peek_2002: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_2003: (u32, u32) -> void
+    %a{kikyo:local xfine u32}
+    %a{kikyo:method CPU::write_handler}
+    def poke_2005: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_2006: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_2007: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_3000: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
+    def peek_2xxx: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
+    def poke_2xxx: (u32, u32) -> void
+    def active?: () -> bool
+    def update_vram_addr: () -> void
+    def update_scroll_address_line: () -> void
+    @hclk_target: u32
+    @vblank: bool
+    @vblanking: bool
+    @odd_frame: bool
+    @need_nmi: bool
+    %a{kikyo:fields vertical target frame}
+    type frame_timing = [u32, u32, u32]
+    DUMMY_FRAME: frame_timing
+    BOOT_FRAME: frame_timing
+    def vsync: () -> void
+    def setup_frame: () -> void
+    HCLOCK_DUMMY: u32
+    HCLOCK_VBLANK_1: u32
+    HCLOCK_VBLANK_2: u32
+
+    def boot: () -> void
+    def vblank_0: () -> void
+    def vblank_1: () -> void
+    def vblank_2: () -> void
+
+    @sp_ram: Array[u32]
+    @sp_buffer: Array[u32]
+    @sp_zero_hit: bool
+    @sp_base: u32
+    @pattern_end: u32
+    @regs_oam: u32
+    @vclk: u32
+    @any_show: bool
+    @scanline: i64
+    @sp_height: u32
+    @sp_limit: u32
+    @sp_latch: u32
+    @sp_addr: u32
+    @sp_phase: u32?
+    @sp_index: u32
+    @sp_buffered: u32
+    @sp_zero_in_line: bool
+    @sp_overflow: bool
+    @a12_state: bool?
+    @bg_show: bool
+    @bg_show_edge: bool
+    @sp_show: bool
+    @sp_show_edge: bool
+    @sp_active: bool
+    @sp_enabled: bool
+    @sp_visible: bool
+    @bg_enabled: bool
+    @scroll_latch: u32
+    @scroll_xfine: u32
+    @scroll_addr_0_4: u32
+    @scroll_addr_5_14: u32
+    @name_io_addr: u32
+    @io_addr: u32
+    @io_pattern: u32
+    @bg_pattern: u32
+    @bg_pattern_base: u32
+    @chr_mem: Array[u8]
+    %a{kikyo:fields a b c d e f g h}
+    type tile = [u8, u8, u8, u8, u8, u8, u8, u8]
+    %a{kikyo:static}
+    TILE_LUT: Array[Array[tile]]
+    @bg_pixels: Array[u8]
+    %a{kikyo:static}
+    SP_PIXEL_POSITIONS: Array[Array[u8]]
+    %a{kikyo:reference}
+    %a{kikyo:fields behind zero color}
+    type sprite = [bool, bool, u8]
+    @sp_map: Array[sprite?]
+    @sp_map_buffer: Array[sprite]
+    @hclk: u32
+    %a{kikyo:reference}
+    %a{kikyo:fields address tiles shift}
+    type attribute = [u32, Array[tile], u32]
+    %a{kikyo:fields index fixed}
+    type name_update = [u16, u16]
+    %a{kikyo:reference}
+    %a{kikyo:fields names attributes}
+    type updates = [Array[name_update]?, Array[attribute]?]
+    @nmt_ref: Array[Array[u32]]
+    %a{kikyo:compare_by_identity}
+    type update_table = Hash[Array[u32], Array[updates]]
+    @lut_update: update_table
+    @name_lut: Array[u16]
+    @attr_lut: Array[attribute]
+    %a{kikyo:fields address shift}
+    type attribute_key = [u32, u32]
+    %a{kikyo:local entries Hash[attribute_key, attribute]}
+    %a{kikyo:local key attribute_key}
+    def setup_lut: () -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_2007: (u32) -> u32
+    @bg_pattern_lut: Array[tile]
+    @bg_pattern_lut_fetched: Array[tile]
+
+    def batch_render_eight_pixels: () -> void
+    def update_enabled_flags: () -> void
+    def update_enabled_flags_edge: () -> void
+    def open_name: () -> void
+    def open_pattern: (u32 exp) -> void
+    def fetch_attr: () -> void
+    def scroll_clock_x: () -> void
+    def scroll_clock_y: () -> void
+    def scroll_reset_x: () -> void
+
+    def update_address_line: () -> void
+    def fetch_name: () -> void
+    def open_attr: () -> void
+    def fetch_bg_pattern_0: () -> void
+    def fetch_bg_pattern_1: () -> void
+    def preload_tiles: () -> void
+    def load_tiles: () -> void
+
+    %a{kikyo:local addr u32}
+    def open_sprite: (u32 buffer_idx) -> u32
+    %a{kikyo:local x u32}
+    def load_sprite: (u32 pat0, u32 pat1, u32 buffer_idx) -> void
+    %a{kikyo:local buffer_idx u32}
+    def load_extended_sprites: () -> void
+
+    def evaluate_sprites_even: () -> void
+    def evaluate_sprites_odd: () -> void
+    def evaluate_sprites_odd_phase_1: () -> void
+    def evaluate_sprites_odd_phase_2: () -> void
+    def evaluate_sprites_odd_phase_3: () -> void
+    def evaluate_sprites_odd_phase_4: () -> void
+    def evaluate_sprites_odd_phase_5: () -> void
+    def evaluate_sprites_odd_phase_6: () -> void
+    def evaluate_sprites_odd_phase_7: () -> void
+    def evaluate_sprites_odd_phase_8: () -> void
+    def evaluate_sprites_odd_phase_9: () -> void
+
+    %a{kikyo:local pixel u32}
+    def render_pixel: () -> void
+
+    %a{kikyo:local line u32}
+    def run: () -> void
+  end
+
+  class APU
+    @conf: Config
+    def initialize: (Config conf, CPU cpu, u32 rate, u32 bits) -> void
+    @cycles_ratecounter: u32
+    CLK_M2_MUL: u32
+    CLK_NTSC: u32
+    CLK_NTSC_DIV: u32
+    %a{kikyo:local multiplier u32}
+    def reset_mapping: () -> void
+    def reset: (bool mapping) -> void
+    @buffer: Array[i32]
+    attr_reader output: Array[i32]
+    @oscillator_clocks: Array[u32]
+    %a{kikyo:static}
+    OSCILLATOR_CLOCKS: Array[Array[u32]]
+    @mixer: Mixer
+    @cpu: CPU
+    @dmc_clock: u32
+    @frame_irq_clock: u32
+    @fixed_clock: u16
+    @settings_rate: u32
+    @rate_clock: u32
+    @frame_divider: u32
+    @frame_counter: i64
+    @rate_counter: i64
+    @pulse_0: Pulse
+    @pulse_1: Pulse
+    @triangle: Triangle
+    @noise: Noise
+    def clock_oscillators: (bool two_clocks) -> void
+
+    class Envelope
+      def reset: () -> void
+      @reset: bool
+      @volume_base: u32
+      @volume: u32
+      attr_reader output: u32
+      @constant: bool
+      attr_reader looping: bool
+      def reset_clock: () -> void
+      @count: u32
+      def write: (u32 data) -> void
+      def clock: () -> void
+      def update_output: () -> void
+    end
+
+    class LengthCounter
+      def reset: () -> void
+      attr_reader count: u32
+      @enabled: bool
+      LUT: Array[u32]
+      def clock: () -> bool
+      def enable: (bool enabled) -> bool
+      def write: (u32 data, bool frame_counter_delta) -> void
+    end
+
+    @dmc: DMC
+    def update_latency: () -> void
+    def update_delta: () -> bool
+    %a{kikyo:method CPU::write_handler}
+    def poke_4017: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
+    def poke_4015: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
+    def peek_40xx: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
+    def peek_4015: (u32 _addr) -> u32
+    def update: (u32 target) -> void
+    def clock_frame_counter: () -> void
+    def clock_dmc: (u32 target) -> void
+    FRAME_CLOCKS: Array[u32]
+    @frame_irq_repeat: u32
+    def clock_frame_irq: (u32 target) -> void
+    def clock_dma: (u32 clk) -> void
+    def do_clock: () -> u32
+    CHANNEL_OUTPUT_MUL: u32
+    CHANNEL_OUTPUT_DECAY: u32
+
+    def proceed: (i64 target) -> void
+
+    def flush_sound: () -> void
+
+    def vsync: () -> void
+
+    class Oscillator
+      def initialize: (APU apu) -> void
+      def update_settings: (u32 r, u32 f) -> void
+      def reset: () -> void
+      @amp: u64
+      @rate: u32
+      @freq: u32
+      @timer: i64
+      @active: bool
+      @fixed: u32
+      @length_counter: nil
+      @apu: APU
+      @envelope: nil
+      @wave_length: nil
+      %a{kikyo:method CPU::write_handler}
+      def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_2: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_3: (u32, u32) -> void
+      def active?: () -> bool
+    end
+
+    class Pulse < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
+      def reset: () -> void
+      @form: Array[u32]
+      %a{kikyo:static}
+      WAVE_FORM: Array[Array[u32]]
+      def clock_envelope: () -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_1: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_3: (u32, u32) -> void
+      @envelope: Envelope
+      MIN_FREQ: u32
+      MAX_FREQ: u32
+      @wave_length: u16
+      @valid_freq: bool
+      @sweep_shift: u32
+      @sweep_increase: i32
+      @sweep_count: u32
+      @sweep_rate: u32
+      @sweep_reload: bool
+      def clock_sweep: (i32 complement) -> void
+      def update_freq: () -> void
+      def active?: () -> bool
+      @step: u32
+      %a{kikyo:local v u32}
+      %a{kikyo:local sum u64}
+      %a{kikyo:local count u32}
+      def sample: () -> u32
+    end
+
+    class Triangle < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
+      def reset: () -> void
+      WAVE_FORM: Array[u32]
+      %a{kikyo:method CPU::write_handler}
+      def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_3: (u32, u32) -> void
+      MIN_FREQ: u32
+      type state = :counting | :reload
+      @status: state
+      @wave_length: u16
+      @linear_counter: u32
+      @linear_counter_start: bool
+      @linear_counter_load: u32
+      def clock_linear_counter: () -> void
+      def clock_length_counter: () -> void
+      def update_freq: () -> void
+      def active?: () -> bool
+      @step: u32
+      %a{kikyo:local v u32}
+      %a{kikyo:local sum u64}
+      def sample: () -> u32
+    end
+
+    class Noise < Oscillator
+      @length_counter: LengthCounter
+      def enable: (bool enabled) -> void
+      def status: () -> bool
+      def initialize: (APU _apu) -> void
+      def reset: () -> void
+      @shifter: Array[u32]
+      %a{kikyo:static}
+      NEXT_BITS_1: Array[u32]
+      %a{kikyo:static}
+      NEXT_BITS_6: Array[u32]
+      def clock_envelope: () -> void
+      LUT: Array[u32]
+      %a{kikyo:method CPU::write_handler}
+      def poke_2: (u32, u32) -> void
+      @envelope: Envelope
+      def clock_length_counter: () -> void
+      @bits: u32
+      %a{kikyo:local v u32}
+      %a{kikyo:local sum u64}
+      def sample: () -> u32
+    end
+
+    class DMC
+      def initialize: (CPU cpu, APU apu) -> void
+      def reset: () -> void
+      @apu: APU
+      %a{kikyo:method CPU::write_handler}
+      def poke_1: (u32, u32) -> void
+      @cpu: CPU
+      @out_shifter: u32
+      @out_active: bool
+      @out_buffer: u32
+      @out_dac: u32
+      @dma_buffered: bool
+      @dma_buffer: u32
+      @dma_address: u32
+      @dma_length_counter: u32
+      @regs_address: u32
+      @regs_length_counter: u32
+      @loop: bool
+      @irq_enable: bool
+      attr_reader freq: u32
+      def clock_dac: () -> bool
+      def clock_dma: () -> void
+      def do_dma: () -> void
+      def enable: (bool enabled) -> void
+      def update: () -> void
+      def status: () -> bool
+      LUT: Array[u32]
+      %a{kikyo:method CPU::write_handler}
+      def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_2: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
+      def poke_3: (u32, u32) -> void
+      @cur_sample: i64
+      @lin_sample: i64
+      def sample: () -> u32
+    end
+
+    class Mixer
+      def initialize: (Pulse pulse_0, Pulse pulse_1, Triangle triangle, Noise noise, DMC dmc) -> void
+      def reset: () -> void
+      @pulse_0: Pulse
+      @pulse_1: Pulse
+      @triangle: Triangle
+      @noise: Noise
+      @dmc: DMC
+      @acc: i64
+      @prev: i64
+      @next: i32
+      VOL: u64
+      P_F: u64
+      P_0: u64
+      P_1: u64
+      P_2: u64
+      TND_F: u64
+      TND_0: u64
+      TND_1: u64
+      TND_2: u64
+
+      %a{kikyo:local dac0 u64}
+      %a{kikyo:local dac1 u64}
+      %a{kikyo:local sample i32}
+      def sample: () -> i32
+    end
+  end
+end

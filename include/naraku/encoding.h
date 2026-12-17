@@ -34,6 +34,7 @@ struct ink_case_map_table;
 /**
  * An encoding: a scheme and its two charsets. No field is `NULL`, except
  * `case_map_table`.
+ * @kikyo opaque
  */
 typedef struct nk_encoding {
   nk_scheme_t scheme;
@@ -265,17 +266,24 @@ typedef struct {
   size_t cap;
 } nk_ranges_t;
 
-/** Frees the ranges if the caller owns them. */
+/**
+ * Frees the ranges if the caller owns them.
+ * @kikyo skip: cleanup after copying
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_ranges_free(nk_ranges_t* ranges);
 
 /**
  * The cache of an encoding's data built on demand. A cache may be shared by all
  * the encodings and modes.
+ * @kikyo free: nk_encoding_cache_free
  */
 typedef struct nk_encoding_cache nk_encoding_cache_t;
 
-/** Creates an empty cache, or returns NULL if the allocation fails. */
+/**
+ * Creates an empty cache, or returns NULL if the allocation fails.
+ * @kikyo owned: return
+ */
 NARAKU_EXPORTED_FUNCTION
 nk_encoding_cache_t* nk_encoding_cache_new(void);
 
@@ -289,6 +297,8 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache);
  * of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`,
  * or allocated for the caller if `cache` is NULL, and contain only valid codes,
  * except that a range of the four-byte codes of GB18030 may cover invalid codes.
+ * @kikyo cleanup: out_ranges, nk_ranges_free
+ * @kikyo nullable: cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges(
@@ -317,7 +327,10 @@ typedef struct {
   size_t cap;
 } nk_strings_t;
 
-/** Frees the strings if the caller owns them. */
+/**
+ * Frees the strings if the caller owns them.
+ * @kikyo skip: cleanup after copying
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_strings_free(nk_strings_t* strings);
 
@@ -337,6 +350,8 @@ nk_encoding_string_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_s
  * `cache`, or allocated for the caller if `cache` is NULL, for a
  * `NK_PROP_DERIVED` one. They are without duplicates, in the order of the parts
  * of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the codes.
+ * @kikyo cleanup: out_strings, nk_strings_free
+ * @kikyo nullable: cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings(
@@ -423,7 +438,10 @@ typedef struct {
   nk_case_fold_locale_t locale;
 } nk_case_fold_t;
 
-/** The default case folding: full, without the rules of a locale. */
+/**
+ * The default case folding: full, without the rules of a locale.
+ * @kikyo skip: Ruby default arguments
+ */
 static inline nk_case_fold_t nk_case_fold_default(void) {
   nk_case_fold_t case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE};
   return case_fold;
@@ -441,6 +459,7 @@ static inline bool nk_case_fold_valid(nk_case_fold_t case_fold) {
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
  * and returns their number, or 0 for an invalid `case_fold`. A folding to
  * several codes is used only when all of them are in the charset.
+ * @kikyo fixed: out_codes, NK_MAX_FOLD_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold(
@@ -456,6 +475,8 @@ size_t nk_encoding_fold(
  * `codes[0..len)` to `out_codes` (`NK_MAX_UNFOLD_LEN` codes), and returns
  * their number, or 0 for an invalid `case_fold` or `len` out of
  * 1..`NK_MAX_FOLD_LEN`.
+ * @kikyo fixed: out_codes, NK_MAX_UNFOLD_LEN
+ * @kikyo buffer: codes, NK_MAX_FOLD_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(
@@ -481,6 +502,8 @@ typedef struct {
  * codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_PREFIXES`
  * prefixes), and returns their number, or 0 for an invalid `case_fold` or `len`
  * out of 1..`NK_MAX_FOLD_LEN`.
+ * @kikyo fixed: out_prefixes, NK_MAX_UNFOLD_PREFIXES
+ * @kikyo buffer: codes, NK_MAX_FOLD_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold_prefixes(
@@ -504,13 +527,18 @@ typedef struct {
   size_t cap;
 } nk_fold_classes_t;
 
-/** Frees the classes if the caller owns them. */
+/**
+ * Frees the classes if the caller owns them.
+ * @kikyo skip: cleanup after copying
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_fold_classes_free(nk_fold_classes_t* classes);
 
 /**
  * Builds the classes of case folding into `cache`, or allocates them for the
  * caller if `cache` is NULL, and writes them to `out_classes`.
+ * @kikyo cleanup: out_classes, nk_fold_classes_free
+ * @kikyo nullable: cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_fold_classes(
@@ -525,6 +553,7 @@ nk_error_t nk_encoding_fold_classes(
  * Writes to `out_folded` whether some other code folds to a sequence
  * containing `code`, by the classes built into `cache`, or without a cache if
  * `cache` is NULL.
+ * @kikyo nullable: cache
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_folded_from_others(
@@ -589,11 +618,13 @@ typedef struct {
 #define NK_CASE_MAP_STATE_INIT {0}
 
 /**
- * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode
+ * Maps the case of `src[0..n)` into `out_bytes[0..cap)` with the charset of mode
  * `m`, writing whole characters only; call it again with the rest of the input
  * and the same `state` (or NULL for a text mapped in one call) to continue.
  * `src` must extend to the end of the text, as the conditions of
  * SpecialCasing.txt look at the characters after.
+ * @kikyo inout: state
+ * @kikyo nullable: state
  */
 NARAKU_EXPORTED_FUNCTION
 nk_case_map_t nk_encoding_case_map(
@@ -604,7 +635,7 @@ nk_case_map_t nk_encoding_case_map(
   nk_case_map_state_t* state,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 );
 
@@ -619,6 +650,7 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_case_map_op_t op,
  * Maps the case of one code, as a text of the code alone, to `out_codes`
  * (`NK_MAX_CASE_MAP_LEN` codes) and returns their number, or 0 for an invalid
  * locale.
+ * @kikyo fixed: out_codes, NK_MAX_CASE_MAP_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_code(
@@ -659,7 +691,7 @@ typedef struct {
 } nk_normalize_t;
 
 /**
- * Normalizes `src[0..n)` to `form` into `dst[0..cap)`, writing whole pieces
+ * Normalizes `src[0..n)` to `form` into `out_bytes[0..cap)`, writing whole pieces
  * only; call it again with the rest of the input to continue. `src` must extend
  * to the end of the text. The encodings not of Unicode codes but US-ASCII and
  * GB18030 normalize only in the consistent mode, through Unicode. Nothing is
@@ -672,7 +704,7 @@ nk_normalize_t nk_encoding_normalize(
   nk_normalization_form_t form,
   const uint8_t* src,
   size_t n,
-  uint8_t* dst,
+  uint8_t* out_bytes,
   size_t cap
 );
 
@@ -734,6 +766,8 @@ typedef struct {
  * the text) to the next boundary. The boundaries are those of UAX #29, except
  * that the compat mode of an encoding not of Unicode codes takes CR LF or one
  * character, as Ruby's `(?>\r\n|(?m:.))`.
+ * @kikyo inout: state
+ * @kikyo nullable: state
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_grapheme_next(
@@ -751,6 +785,7 @@ size_t nk_encoding_grapheme_count(const nk_encoding_t* enc, nk_charset_mode_t m,
 /**
  * `nk_encoding_grapheme_next` when the scheme decides the cluster without the
  * tables of the charset, or 0 otherwise.
+ * @kikyo skip: C fast path
  */
 NARAKU_INLINE size_t nk_encoding_grapheme_next_simple(
   const nk_encoding_t* enc,
@@ -787,7 +822,10 @@ NARAKU_INLINE size_t nk_encoding_grapheme_next_simple(
   return 0;
 }
 
-/** `nk_encoding_grapheme_next`, inline for the loops of a host. */
+/**
+ * `nk_encoding_grapheme_next`, inline for the loops of a host.
+ * @kikyo skip: C fast path
+ */
 NARAKU_INLINE size_t nk_encoding_grapheme_next_inline(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -803,6 +841,7 @@ NARAKU_INLINE size_t nk_encoding_grapheme_next_inline(
  * A cache of the boundaries of the grapheme clusters of a text, valid only for
  * the same `(enc, m, p, n)`, in the storage `bits` that the caller owns. The
  * fields are internal.
+ * @kikyo opaque
  */
 typedef struct {
   uint64_t* bits;

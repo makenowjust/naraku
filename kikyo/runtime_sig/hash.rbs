@@ -1,0 +1,23 @@
+class Hash[Key, Value]
+  %a{lower length}
+  %a{lower compare_by_identity length}
+  def size: () -> usize
+
+  %a{lower length}
+  %a{lower compare_by_identity length}
+  def length: () -> usize
+
+  %a{lower empty}
+  %a{lower compare_by_identity empty}
+  def empty?: () -> bool
+
+  %a{lower has_key}
+  def key?: (Key) -> bool
+
+  %a{lower fetch}
+  def fetch: (Key, Value) -> Value
+
+  %a{lower lookup}
+  %a{lower compare_by_identity lookup}
+  def []: (Key) -> Value
+end

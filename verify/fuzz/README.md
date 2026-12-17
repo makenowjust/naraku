@@ -22,7 +22,8 @@ Options:
 - `CLANG`: the clang with libFuzzer (Homebrew's LLVM by default, as Apple's clang has no libFuzzer)
 - `CC`: the compiler of the replay and the seeds
 
-libFuzzer writes an input that fails a check to `build/fuzz/artifacts/<target>/`. To replay it:
+libFuzzer writes an input that fails a check to `build/fuzz/artifacts/<target>/`.
+To replay it:
 
 ```console
 $ build/fuzz/libfuzzer/bin/<target> build/fuzz/artifacts/<target>/crash-...

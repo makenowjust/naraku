@@ -44,6 +44,82 @@ class CTest < Minitest::Test
     encoding_grapheme_next_boundary: ['a', 0, nil], encoding_grapheme_prev_boundary: ['a', 1, nil]
   }.freeze
 
+  def test_returned_values_are_frozen_without_freezing_arguments
+    input = +'a'
+    fold = CASE_FOLD.dup
+    assert_predicate C.encoding_fold(UTF_8, C::CHARSET_COMPAT, fold, 65), :frozen?
+    refute_predicate fold, :frozen?
+    info = C.scheme_info(C::SCHEME_UTF_8)
+    assert_predicate info, :frozen?
+    assert_predicate info.fetch(:single_byte_chars), :frozen?
+    output = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, input, 8)
+    assert_predicate output, :frozen?
+    assert output.all?(&:frozen?)
+    refute_predicate input, :frozen?
+    error, result = C.parse(input, UTF_8, OPTIONS)
+    assert_predicate error, :frozen?
+    refute_predicate result, :frozen?
+    assert_predicate C.parse_result_limits(result), :frozen?
+    C.parse_result_free(result)
+  end
+
+  def test_nested_c_sequences_and_state_are_frozen_copies
+    pattern = new_pattern('(?<a>x)(?<a>y)', C.encoding_cache_new)
+    names = C.pattern_group_names(pattern)
+    assert_predicate names, :frozen?
+    assert_predicate names.first, :frozen?
+    assert names.first.all?(&:frozen?)
+    entries = C.parse_result_capture_entries(parse('(?<a>x)'))
+    assert_predicate entries, :frozen?
+    assert_predicate entries.first, :frozen?
+    assert_predicate entries.first.fetch(:name), :frozen?
+    assert_predicate entries.first.fetch(:capture_nums), :frozen?
+    state = C::GRAPHEME_STATE_INIT.dup
+    result = C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, state, 'a')
+    assert_predicate result, :frozen?
+    assert_predicate result.last, :frozen?
+    refute_same state, result.last
+    refute_predicate state, :frozen?
+    assert_equal C::GRAPHEME_STATE_INIT, state
+  end
+
+  def test_numeric_conversion_can_release_the_cache
+    cache = C.encoding_cache_new
+    code = Object.new
+    code.define_singleton_method(:to_int) do
+      C.encoding_cache_free(cache)
+      65
+    end
+    assert_raises(ArgumentError) { C.encoding_folded_from_others(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, code) }
+  end
+
+  def test_prism_helpers
+    enc = C::PrismEncoding::UTF_8
+    assert C.prism_encoding_starts_constant(enc, 65, 0)
+    refute C.prism_encoding_starts_constant(enc, 97, 0)
+    assert_nil C.prism_error_message(C::SUCCESS)
+    assert_raises(TypeError) { C.prism_encoding_starts_constant(UTF_8, 65, 0) }
+  end
+
+  def test_search_in_span
+    program = new_program('a', nil)
+    text = +'xax'
+    %i[search_in_span search_backward_in_span].each do |method|
+      start = method == :search_in_span ? 0 : 3
+      state = C.match_state_init(program, nil)
+      result = C.public_send(method, state, nil, text, start, 1)
+      assert result.last
+      assert_equal [1, 2], result.first[:captures]
+      assert_predicate result, :frozen?
+      assert_predicate result.first, :frozen?
+      assert_predicate result.first[:captures], :frozen?
+      refute_predicate state, :frozen?
+      refute C.public_send(method, state, nil, text, start, start).last
+      assert_raises(ArgumentError) { C.public_send(method, state, nil, text, start, 4) }
+    end
+    refute_predicate text, :frozen?
+  end
+
   def parse(pattern = 'a', encoding: UTF_8, options: OPTIONS)
     error, result = C.parse(pattern, encoding, options)
     assert_equal({ error: C::SUCCESS, offset: 0, length: 0 }, error)
@@ -900,7 +976,7 @@ class CTest < Minitest::Test
       assert_equal NO_ERROR, error
       parsed_error, parsed = C.program_new(pattern, enc, cache)
       assert_equal NO_ERROR, parsed_error
-      assert_equal Naraku::Internal.program_t(program), Naraku::Internal.program_t(parsed)
+      assert_equal Naraku::Internal::Engine.program_t(program), Naraku::Internal::Engine.program_t(parsed)
     end
     C.pattern_free(pattern)
     assert_raises(ArgumentError) { C.pattern_release_parse_result(pattern) }
@@ -950,6 +1026,44 @@ class CTest < Minitest::Test
     assert C.program_linear_time(new_program('(a|ab)*c', cache))
     refute C.program_linear_time(new_program('(a*)\1', cache))
     assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
+  end
+
+  def test_internal_program_owner
+    cache = C.encoding_cache_new
+    program = new_program('abc', cache)
+    before = Naraku::Internal::Engine.program_t(program)
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_new(UTF_8, {}, program) }
+    assert_equal before, Naraku::Internal::Engine.program_t(program)
+    assert_raises(TypeError) { Naraku::Internal::Engine.program_new(UTF_8, {}, nil) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(C::Program.allocate) }
+  end
+
+  def test_onepass_conversion_failure_leaves_program_uninitialized
+    onepass = Naraku::Compiler::Onepass
+    parts = onepass::Parts.new(**onepass::Parts.members.to_h { [it, []] })
+    parts.insns << { words: [nil, 0] }
+    counts = onepass::Counts.new(**onepass::Counts.members.to_h { [it, it == :units ? 1 : 0] })
+    walked = onepass::Walked.new(counts, onepass::Facts.new(0, false))
+    options = {
+      optimize: true, fast_compile: true, max_linear_memo_keys_per_char: 0, match_limits: nil,
+      match_options: nil, no_backtrack: false, must_be_memoizable: false
+    }
+    program = C::Program.allocate
+    parsed = parse
+    assert_raises(TypeError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    parts.insns.clear
+    assert_raises(ArgumentError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(program) }
+  end
+
+  def test_internal_program_upgrade
+    cache = C.encoding_cache_new
+    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    assert Naraku::Internal::Engine.program_t(program).fetch(:fast_compile)
+    2.times { assert_nil Naraku::Internal::Engine.program_upgrade(program, cache) }
+    assert Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
+    C.program_free(program)
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.program_upgrade(program, cache) }
   end
 
   def test_match_state_upgraded_and_program_release_fast_compile
@@ -1017,9 +1131,23 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.match_state_init(program, nil) }
   end
 
+  def test_match_state_checks_program_after_settings_conversion
+    program = new_program('abc', nil)
+    timeout = Object.new
+    timeout.define_singleton_method(:to_int) do
+      C.program_free(program)
+      1
+    end
+    settings = match_settings(match_limits: PATTERN_OPTIONS[:match_limits].merge(match_timeout_ns: timeout))
+    assert_raises(ArgumentError) { C.match_state_init(program, settings) }
+    GC.start
+  end
+
   def test_search_next_after_gc
     subject = "x#{'ab' * 100_000}"
-    state = match_state(new_program('x|(a|b)*\1', nil), match_settings(interrupt_check: -> { true }))
+    settings = match_settings(interrupt_check: -> { true })
+    state = match_state(new_program('x|(a|b)*\1', nil), settings)
+    settings.clear
     match, matched = C.search(state, nil, subject, 0)
     assert matched
     GC.start
@@ -1135,6 +1263,20 @@ class CTest < Minitest::Test
   end
 
   # ---- The light parser
+
+  def test_search_again
+    cache = C.encoding_cache_new
+    program = new_program('\Ga', cache)
+    state = C.match_state_init(program, nil)
+    str = 'aa'
+    assert C.search(state, cache, str, 0).last
+    refute Naraku::Internal::Engine.search_again(state, cache, str, 1, 0).last
+    match, matched = Naraku::Internal::Engine.search_again(state, cache, str, 1, 1)
+    assert matched
+    assert_equal [1, 2], match[:captures]
+    assert_raises(TypeError) { Naraku::Internal::Engine.search_again(state, nil, str, 1, 1) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.search_again(state, cache, str, 3, 1) }
+  end
 
   def test_parse_light
     events = []
@@ -1287,16 +1429,6 @@ class CTest < Minitest::Test
       assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS.merge(name => :call)) }
     end
     assert_raises(TypeError) { C::PrismEncoding.allocate }
-  end
-
-  # ---- `Naraku::Internal`, the functions of the internal headers
-
-  def test_internal_unicode_is_upper_or_titlecase
-    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x41, C::UNICODE_VERSION)
-    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C5, C::UNICODE_VERSION)
-    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x61, C::UNICODE_VERSION)
-    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, 0x100000)
-    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, C::UNICODE_OLDEST_VERSION)
   end
 
   # ---- The number of the arguments

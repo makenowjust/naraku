@@ -3,13 +3,14 @@
 require_relative '../../test/ruby/test_helper'
 require_relative '../../test/ruby/pattern_generator'
 require_relative '../../rakelib/translated_files'
+require_relative '../../rakelib/kikyo/project'
 require_relative '../lib/kikyo/ruby_checks'
 
 class TranslatedCompilerTest < Minitest::Test
   def self.run_suite(reporter, options = {})
     return super if filter_runnable_methods(options).empty?
 
-    Kikyo::RubyChecks.with(CompilerTranslation::FILES) { super }
+    Kikyo::RubyChecks.with(CompilerTranslation::FILES, project: CompilerTranslation::PROJECT, root: File.expand_path('../..', __dir__)) { super }
   end
 
   CodeRanges = Naraku::Compiler::CodeRanges
@@ -30,7 +31,8 @@ class TranslatedCompilerTest < Minitest::Test
   Automaton = Naraku::Compiler::Automaton
   MemoLocations = Naraku::Compiler::MemoLocations
   Prefilter = Naraku::Compiler::Prefilter
-  C = Naraku::Internal
+  C = Naraku::Internal::Compiler
+  Runtime = Naraku::Compiler::Runtime
   MAX_CODE = CodeRanges::MAX_CODE
   KINDS = %i[union intersection difference symmetric_difference].freeze
   CASE_FOLD_KINDS = %i[full simple].freeze
@@ -257,9 +259,24 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  def test_peek_table
+    first = (1 << 256) | (1 << 63) | 1
+    rest = (1 << 256) | (1 << 64)
+    table = Runtime.peek_table(first, rest)
+    assert_predicate table, :frozen?
+    assert_equal Encoding::BINARY, table.encoding
+    assert_equal Array.new(257) { |i| first[i] | (rest[i] << 1) }, table.bytes
+  end
+
   def test_ranges_at_the_ends
     sets = [[0..0], [MAX_CODE..MAX_CODE], [0..MAX_CODE], [0..0, MAX_CODE..MAX_CODE], []]
     sets.product(sets).each { |a, b| check_binary(a, b) }
+  end
+
+  def test_code_ranges_conversion_errors
+    assert_raises(ArgumentError) { C.code_ranges_union([1..2], [3...5]) }
+    assert_raises(RangeError) { C.code_ranges_include([1..2], -1) }
+    assert_equal [1..5], C.code_ranges_union([1..2], [3..5])
   end
 
   def test_random_code_ranges
@@ -684,6 +701,15 @@ class TranslatedCompilerTest < Minitest::Test
 
   AUTOMATON_LIMITS = [0, 3, 16, 64].freeze
 
+  def test_compact_automata_with_shared_gotos
+    states = [[:goto, 0, 1, 0], [:split, 0, 2, 3], [:goto, 0, 3, 0], [:goto, 0, 4, 0], [:code, 97, 0, 0]]
+    automaton = Automaton.allocate
+    assert_equal [[[:split, 0, 1, 1], [:code, 97, 0, 0]], 0], automaton.send(:compact, states, 0)
+
+    states[3] = [:goto, 0, 2, 0]
+    assert_raises(Automaton::Unsupported) { automaton.send(:compact, states, 0) }
+  end
+
   def test_automata
     random = Random.new(20_261_211)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -802,6 +828,59 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator within[false], :>, 100
   end
 
+  def test_ir_part_limit
+    ir = IR.new(13)
+    ir.num_atomics = IR::MAX_PARTS - 1
+    assert_equal IR::MAX_PARTS - 1, ir.new_atomic
+    error = assert_raises(Naraku::Compiler::PatternError) { ir.new_atomic }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 13], [error.code, error.offset, error.length]
+
+    calls = [[:num_atomics=, IR::MAX_PARTS - 1], [:new_atomic]]
+    assert_equal replay_ir(calls), C.ir_init(calls)
+    error = assert_raises(Naraku::Compiler::PatternError) { C.ir_init(calls + [[:new_atomic]]) }
+    assert_equal Naraku::C::ERR_PROGRAM_TOO_LARGE, error.code
+  end
+
+  def test_tree_lowering_unit_limit
+    enc = Naraku::Encoding::UTF_8
+    result = Naraku.parse('a'.b, enc)
+    nodes = C.parse_result_flat_nodes(result.c_result)
+    exprs = C.parse_result_flat_class_exprs(result.c_result)
+    # Simulate a nearly full instruction array without allocating it.
+    args = [nodes, exprs, FlatNodes.groups_of(nodes), enc.c_encoding, NARAKU_ENCODING_CACHE, 1]
+    lowering = Naraku::Compiler::TreeLowering.new(*args)
+    lowering.instance_variable_set(:@num_units, IR::MAX_PARTS + 1)
+    error = assert_raises(Naraku::Compiler::PatternError) { lowering.lower(0) }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 1], [error.code, error.offset, error.length]
+
+    [IR::MAX_PARTS, IR::MAX_PARTS + 1].each do |count|
+      lowering = Naraku::Compiler::TreeLowering.new(*args)
+      lowering.define_singleton_method(:emit_stubs) do
+        super()
+        @num_units = count
+      end
+      if count == IR::MAX_PARTS
+        lowering.lower(0)
+        assert_equal count, lowering.num_units
+      else
+        error = assert_raises(Naraku::Compiler::PatternError) { lowering.lower(0) }
+        assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 1], [error.code, error.offset, error.length]
+      end
+    end
+  end
+
+  def test_ir_index_limit
+    ir = IR.new(17)
+    last = 0xFFFF_FFFF
+    ir.check_index(last)
+    error = assert_raises(Naraku::Compiler::PatternError) { ir.check_index(last + 1) }
+    assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 17], [error.code, error.offset, error.length]
+
+    calls = [[:new_region, IR::PatternRegion.new, nil, 0], [:new_region, IR::LoopRegion.new(nil), last, 0]]
+    assert_equal replay_ir(calls), C.ir_init(calls)
+    assert_raises(RangeError) { C.ir_init([[:current_region=, last + 1]]) }
+  end
+
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
     assert_raises(ArgumentError) { replay_ir(calls) }
@@ -812,8 +891,8 @@ class TranslatedCompilerTest < Minitest::Test
   def test_alphabets_of_the_inputs
     calls = record_alphabets { compile_inputs }
     refute_empty calls
-    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_PEEK } })
-    assert(calls.any? { |_, _, states| states.any? { it[:op] == C::NFA_END_STRING_LOOSE } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == Runtime::NFA_PEEK } })
+    assert(calls.any? { |_, _, states| states.any? { it[:op] == Runtime::NFA_END_STRING_LOOSE } })
     assert(calls.any? { |_, _, _, builtin_sets| !builtin_sets.empty? })
     calls.each { check_alphabet(*it) }
   end
@@ -834,10 +913,10 @@ class TranslatedCompilerTest < Minitest::Test
 
   def test_alphabets_at_the_limits
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
-    check_alphabet([], [table], [nfa_state(C::NFA_PEEK, 0), nfa_state(C::NFA_END_STRING_LOOSE, 0)])
+    check_alphabet([], [table], [nfa_state(Runtime::NFA_PEEK, 0), nfa_state(Runtime::NFA_END_STRING_LOOSE, 0)])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
-                   [nfa_state(C::NFA_SET, 0), nfa_state(C::NFA_SET, 1), nfa_state(C::NFA_CODE, MAX_CODE)])
-    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [nfa_state(C::NFA_WORD_BOUNDARY, 0), nfa_state(C::NFA_BEGIN_LINE, 0)])
+                   [nfa_state(Runtime::NFA_SET, 0), nfa_state(Runtime::NFA_SET, 1), nfa_state(Runtime::NFA_CODE, MAX_CODE)])
+    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [nfa_state(Runtime::NFA_WORD_BOUNDARY, 0), nfa_state(Runtime::NFA_BEGIN_LINE, 0)])
   end
 
   def test_case_folds_of_the_encodings
@@ -854,6 +933,39 @@ class TranslatedCompilerTest < Minitest::Test
       end
       assert_equal [expected, true], C.case_folds_init(enc.c_encoding, NARAKU_ENCODING_CACHE, CASE_FOLD_KEYS, queries), enc.name
     end
+  end
+
+  def test_cext_queries
+    enc = Naraku::Encoding::UTF_8
+    parsed = Naraku.parse('[a]'.b, enc).c_result
+    assert_raises(TypeError) { C.names_prop(enc.c_encoding, nil) }
+    assert_raises(ArgumentError) { C.names_char_name(enc.c_encoding, []) }
+    assert_raises(ArgumentError) { C.char_sets_word(enc.c_encoding, NARAKU_ENCODING_CACHE, parsed, []) }
+    nodes = C.parse_result_flat_nodes(parsed)
+    assert_predicate nodes, :frozen?
+    assert_predicate nodes.first, :frozen?
+    assert_predicate nodes.first.fetch(:capture_nums), :frozen?
+    assert_predicate nodes.first.fetch(:name), :frozen?
+    refute nodes.first.key?(:capture_nums_len)
+    exprs = C.parse_result_flat_class_exprs(parsed)
+    assert_predicate exprs, :frozen?
+    assert_predicate exprs.first, :frozen?
+  end
+
+  def test_cached_alphabet_arrays
+    enc = Naraku::Encoding::UTF_8.c_encoding
+    cache = Naraku::C.encoding_cache_new
+    key = [1, 2]
+    classes = (0...1024).to_a
+    assert_equal [], Runtime.encoding_cached_alphabet(enc, cache, key)
+    assert_nil Runtime.encoding_cache_alphabet(enc, cache, key, classes)
+    copy = Runtime.encoding_cached_alphabet(enc, cache, key)
+    assert_equal classes, copy
+    assert_predicate copy, :frozen?
+    assert_raises(TypeError) { Runtime.encoding_cached_alphabet(enc, cache, nil) }
+    assert_raises(TypeError) { Runtime.encoding_cache_alphabet(enc, cache, key, [nil]) }
+  ensure
+    Naraku::C.encoding_cache_free(cache)
   end
 
   def test_names_of_the_encodings
@@ -1040,7 +1152,7 @@ class TranslatedCompilerTest < Minitest::Test
     nodes = C.parse_result_flat_nodes(result.c_result)
     exprs = C.parse_result_flat_class_exprs(result.c_result)
     begin
-      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize)
+      ir = Pipeline.build(nodes, exprs, enc.c_encoding, NARAKU_ENCODING_CACHE, result.num_capture_groups, optimize, bytes.bytesize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
         C.pipeline_build(result.c_result, enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
@@ -1193,7 +1305,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def replay_ir(calls)
-    ir = IR.new
+    ir = IR.new(0)
     results = calls.map do |name, *args|
       value = ir.public_send(name, *args)
       IR_VOID_METHODS.include?(name) ? nil : value
@@ -1210,11 +1322,11 @@ class TranslatedCompilerTest < Minitest::Test
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
-  def alphabet_codes(count) = Array.new(count) { nfa_state(C::NFA_CODE, 0x100 + it) }
+  def alphabet_codes(count) = Array.new(count) { nfa_state(Runtime::NFA_CODE, 0x100 + it) }
 
   def alphabet_nested_sets(count) = Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] }
 
-  def alphabet_set_states(count) = Array.new(count) { nfa_state(C::NFA_SET, it) }
+  def alphabet_set_states(count) = Array.new(count) { nfa_state(Runtime::NFA_SET, it) }
 
   def nfa_state(op, arg) = { op:, arg:, next: 0 }
 
@@ -1224,7 +1336,7 @@ class TranslatedCompilerTest < Minitest::Test
   # other makes, and those without the cache.
   def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
     alphabet = lambda do |builtins, cache|
-      ir = IR.new
+      ir = IR.new(0)
       ir.sets.concat(sets)
       ir.strs.concat(strs)
       ir.builtin_sets.concat(builtins)
@@ -1242,7 +1354,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_first_bytes(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     blocks = ir.blocks.size
     [false, FirstBytes.units?(enc.c_encoding)].uniq.each do |units|
@@ -1265,7 +1377,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_lengths(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     lengths = Lengths.new(ir, enc.c_encoding)
     blocks = ir.blocks.size
@@ -1295,7 +1407,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_automaton(calls, contents, enc, max_states)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     ir.shortest_match_contents.concat(contents.map(&:dup))
     automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
@@ -1314,10 +1426,10 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(C::ABSENCE_DFA) }
+  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Runtime::ABSENCE_DFA) }
 
   def check_memo_locations(calls)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     memo = MemoLocations.new(ir)
     locations = memo.locations
@@ -1341,7 +1453,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_prefilter(calls, enc)
-    ir = IR.new
+    ir = IR.new(0)
     calls.each { |name, *args| ir.public_send(name, *args) }
     first_units = FirstBytes.units?(enc.c_encoding) ? FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, true) : nil
     fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, false), first_units)

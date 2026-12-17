@@ -1,6 +1,6 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/compiler_runtime.h>
+#include <naraku/internal/compiler_runtime/runtime.h>
 #include <naraku/internal/error_messages.h>
 
 #include <stdint.h>
@@ -16,11 +16,11 @@ INK_NON_PARSER_ERROR_MESSAGES(CHECK_NOT_EXCEPTION)
 
 #define ARENAS_IN(field) (sizeof(((ink_compiler_t*)0)->field) / sizeof(ink_arena_t))
 typedef char all_arenas_check_t
-  [ARENAS_IN(arenas) == 2 && ARENAS_IN(caller_arenas) == 2 && ARENAS_IN(stage_arenas) == ALL_ARENAS - 4 ? 1 : -1];
+  [ARENAS_IN(arenas) == 2 && ARENAS_IN(caller_arenas) == 2 && ARENAS_IN(callee_arenas) == ALL_ARENAS - 4 ? 1 : -1];
 #undef ARENAS_IN
 
 static ink_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
-  return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
+  return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->callee_arenas[i - 4];
 }
 
 static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
@@ -67,7 +67,7 @@ void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
   for (size_t i = 0; i < ALL_ARENAS; i++) {
     init_arena(compiler, arena_at(compiler, i), size_limit);
   }
-  compiler->stage = INK_COMPILER_NO_STAGE;
+  compiler->arena_boundary = INK_COMPILER_NO_ARENA_BOUNDARY;
   compiler->size_limit = size_limit;
   drop_copies(compiler);
   compiler->rescue = NULL;
@@ -83,7 +83,7 @@ void ink_compiler_free(ink_compiler_t* compiler) {
     ink_arena_free(arena_at(compiler, i));
   }
   ink_arena_spare_free(&compiler->spare);
-  compiler->stage = INK_COMPILER_NO_STAGE;
+  compiler->arena_boundary = INK_COMPILER_NO_ARENA_BOUNDARY;
   drop_copies(compiler);
 }
 
@@ -114,32 +114,32 @@ void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code) {
   __builtin_unreachable();
 }
 
-void ink_compiler_begin_stage(ink_compiler_t* compiler) {
-  INK_ASSERT(compiler->stage == INK_COMPILER_NO_STAGE);
+void ink_compiler_begin_arena_boundary(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->arena_boundary == INK_COMPILER_NO_ARENA_BOUNDARY);
   for (size_t i = 0; i < 2; i++) {
     compiler->caller_arenas[i] = compiler->arenas[i];
     init_arena(compiler, &compiler->arenas[i], 0);
   }
-  compiler->stage = INK_COMPILER_RUNNING_STAGE;
+  compiler->arena_boundary = INK_COMPILER_ARENA_BOUNDARY_RUNNING;
 }
 
-void ink_compiler_copy_stage(ink_compiler_t* compiler) {
-  INK_ASSERT(compiler->stage == INK_COMPILER_RUNNING_STAGE);
+void ink_compiler_prepare_arena_boundary_copy(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->arena_boundary == INK_COMPILER_ARENA_BOUNDARY_RUNNING);
   for (size_t i = 0; i < 2; i++) {
-    compiler->stage_arenas[i] = compiler->arenas[i];
+    compiler->callee_arenas[i] = compiler->arenas[i];
     init_arena(compiler, &compiler->arenas[i], 0);
   }
-  compiler->stage = INK_COMPILER_COPYING_STAGE;
+  compiler->arena_boundary = INK_COMPILER_ARENA_BOUNDARY_COPYING;
   drop_copies(compiler);
 }
 
-void ink_compiler_end_stage(ink_compiler_t* compiler) {
-  INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
+void ink_compiler_end_arena_boundary(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->arena_boundary == INK_COMPILER_ARENA_BOUNDARY_COPYING);
   for (size_t i = 0; i < 2; i++) {
-    ink_arena_free(&compiler->stage_arenas[i]);
+    ink_arena_free(&compiler->callee_arenas[i]);
     ink_arena_free(&compiler->caller_arenas[i]);
   }
-  compiler->stage = INK_COMPILER_NO_STAGE;
+  compiler->arena_boundary = INK_COMPILER_NO_ARENA_BOUNDARY;
   drop_copies(compiler);
 }
 
@@ -291,7 +291,7 @@ static void grow_copies(ink_compiler_t* compiler) {
     ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   size_t new_len = compiler->copies_len * 2;
-  ink_arena_t* arena = &compiler->stage_arenas[0];
+  ink_arena_t* arena = &compiler->callee_arenas[0];
   limit_arena(compiler, arena, new_len * sizeof(ink_compiler_copied_t));
   void* entries;
   check(compiler, ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries));
@@ -321,7 +321,7 @@ void* ink_compiler_copy(
   if (object == NULL) {
     return NULL;
   }
-  INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
+  INK_ASSERT(compiler->arena_boundary == INK_COMPILER_ARENA_BOUNDARY_COPYING);
   ink_compiler_copied_t* entry = NULL;
   bool found;
   if (compiler->copies_len > 0) {

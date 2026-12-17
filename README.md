@@ -46,19 +46,24 @@ $ rake data
 $ rake generate
 ```
 
-The generators read the UCD and some mapping tables, which are not in the repository:
-`rake data` downloads the missing ones into `data/`, so it is needed only the first time.
+The generators read the UCD and some mapping tables, which are not in the repository: `rake data` downloads the missing ones into `data/`, so it is needed only the first time.
+
+[Kikyo](kikyo/README.md) translates the compiler using the [project settings](rakelib/kikyo/project.rb).
+After changing translated Ruby, Kikyo or the C headers, run `rake generate` and `rake lint:generated`.
+Use `rake kikyo:report` to inspect Ruby and C signatures in `build/kikyo.md`.
+For debugging, `FORCE=1 LINE_DIRECTIVES=1 rake generate` emits C with `#line` directives pointing to the Ruby source.
 
 ### Test
 
 ```console
-$ rake test        # all the tests below
-$ rake test:c      # tests in C, without Ruby
-$ rake test:ruby   # tests in Ruby, with the CRuby extension
-$ rake test:kagura # the spec's test cases on Kagura, a plain matcher in Ruby
-$ rake test:kikyo  # tests of Kikyo, the translator of the compiler to C
-$ rake test:tools  # tests of the Rake tasks and the generators
-$ rake test:builds # tests of building the sources as Ruby and Prism do
+$ rake test                 # all the tests below
+$ rake test:c               # tests in C, without Ruby
+$ rake test:ruby            # tests in Ruby, with the CRuby extension
+$ rake test:kagura          # the spec's test cases on Kagura, a plain matcher in Ruby
+$ rake test:kikyo           # tests of Kikyo, the translator of the compiler to C
+$ rake test:kikyo:optcarrot # tests of the Optcarrot extension and standalone executable
+$ rake test:tools           # tests of the Rake tasks and the generators
+$ rake test:builds          # tests of building the sources as Ruby and Prism do
 ```
 
 Options:
@@ -78,10 +83,10 @@ $ rake verify:fuzz # fuzz with libFuzzer
 
 ## License
 
-BSD License. See [LICENSE](LICENSE).
+BSD License.
+See [LICENSE](LICENSE).
 
 - Some code is derived from Oniguruma, Onigmo and Ruby (also BSD).
-- Third-party data are under their own terms:
-  the mapping tables, and the files generated from them and the UCD.
+- Third-party data are under their own terms: the mapping tables, and the files generated from them and the UCD.
 
 See [COPYRIGHT](COPYRIGHT) for details.

@@ -7,16 +7,16 @@ module Naraku
     module Alphabet # :nodoc:
       # @rbs!
       #   # `ranges` are pairs of a first code and a class, up to the next first code.
-      #   %a{kikyo:fields: num_classes invalid end final_newline ranges}
+      #   # @kikyo fields: num_classes invalid end final_newline ranges
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #
-      #   %a{kikyo:fields: first klass}
+      #   # @kikyo fields: first klass
       #   type class_range = [u32, u32]
       #
-      #   %a{kikyo:fields: in_sets code}
+      #   # @kikyo fields: in_sets code
       #   type class_key = [Array[bool], usize]
       #
-      #   %a{kikyo:bits: 64}
+      #   # @kikyo bits: 64
       #   type builtin_bits = Integer
 
       # The transitions of a state of the DFA are an array by the classes.
@@ -33,7 +33,7 @@ module Naraku
       # encoding cache, by their keys, and parted by the other sets and the
       # codes.
       #
-      #: (IR ir, Array[Internal::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
+      #: (IR ir, Array[Runtime::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
       def of(ir, states, enc, encoding_cache)
         sets = [] #: Array[Array[C::range]]
         builtin_sets = [] #: Array[Array[C::range]]
@@ -43,9 +43,9 @@ module Naraku
         loose = false
         states.each do |state|
           arg = state[:arg]
-          case state[:op] & Internal::NFA_OP_MASK
-          when Internal::NFA_CODE then codes << arg
-          when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY
+          case state[:op] & Runtime::NFA_OP_MASK
+          when Runtime::NFA_CODE then codes << arg
+          when Runtime::NFA_SET, Runtime::NFA_WORD_BOUNDARY, Runtime::NFA_NOT_WORD_BOUNDARY
             key = ir.builtin_key(arg)
             if key.nil?
               sets << ir.sets[arg]
@@ -53,9 +53,9 @@ module Naraku
               keys << key
               builtin_sets << ir.sets[arg]
             end
-          when Internal::NFA_PEEK then sets << peek_set(ir.strs[arg])
-          when Internal::NFA_BEGIN_LINE, Internal::NFA_END_LINE then lines = true
-          when Internal::NFA_END_STRING_LOOSE then lines = loose = true
+          when Runtime::NFA_PEEK then sets << peek_set(ir.strs[arg])
+          when Runtime::NFA_BEGIN_LINE, Runtime::NFA_END_LINE then lines = true
+          when Runtime::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
         sets << [NEWLINE..NEWLINE] if lines
@@ -165,8 +165,8 @@ module Naraku
       #
       #: (Array[u32] intervals, Array[usize] parts, usize num_parts, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
       def parted(intervals, parts, num_parts, sets, limit)
-        runs = runs_of_parts(parts, num_parts)
-        return nil if runs[0] > limit
+        runs = runs_of_parts(parts, num_parts, limit)
+        return nil if runs.nil?
 
         partitions = [runs] #: Array[Array[usize]]
         sets.each { partitions << runs_of_set(intervals, it) }
@@ -189,14 +189,16 @@ module Naraku
       # The runs of the parts: the number of the classes, and then the first
       # interval and the class of each run, numbered from 0 in their order.
       #
-      #: (Array[usize] parts, usize num_parts) -> Array[usize]
-      def runs_of_parts(parts, num_parts)
-        ids = Array.new(num_parts, nil) #: Array[usize?]
+      #: (Array[usize] parts, usize num_parts, usize limit) -> Array[usize]?
+      def runs_of_parts(parts, num_parts, limit)
+        ids = Array.new(num_parts, nil) #: Array[u16?]
         runs = [0] #: Array[usize]
         parts.each_with_index do |part, i|
           found = ids[part]
           id = runs[0]
           if found.nil?
+            return nil if id >= limit
+
             ids[part] = id
             runs[0] += 1
           else
@@ -246,12 +248,12 @@ module Naraku
       #: (Array[usize] a, Array[usize] b, usize limit) -> Array[usize]?
       def merged_runs(a, b, limit)
         firsts = [] #: Array[usize]
-        a_classes = [] #: Array[usize]
-        b_classes = [] #: Array[usize]
+        a_classes = [] #: Array[u16]
+        b_classes = [] #: Array[u16]
         x = 1 #: usize
         y = 1 #: usize
-        a_class = 0 #: usize
-        b_class = 0 #: usize
+        a_class = 0 #: u16
+        b_class = 0 #: u16
         while x < a.size || y < b.size
           first = x < a.size ? a[x] : b[y]
           first = b[y] if x < a.size && y < b.size && b[y] < first
@@ -275,21 +277,22 @@ module Naraku
           order[starts[klass]] = r
           starts[klass] += 1
         end
-        seen = Array.new(b[0], 0) #: Array[usize]
-        ids = Array.new(b[0], 0) #: Array[usize]
-        classes = Array.new(firsts.size, 0) #: Array[usize]
-        count = 0 #: usize
+        seen = Array.new(b[0], nil) #: Array[u16?]
+        ids = Array.new(b[0], 0) #: Array[u16]
+        classes = Array.new(firsts.size, 0) #: Array[u16]
+        count = 0 #: u16
         order.each do |r|
           a_class = a_classes[r]
           b_class = b_classes[r]
-          if seen[b_class] != a_class + 1
-            seen[b_class] = a_class + 1
+          if seen[b_class] != a_class
+            return nil if count >= limit
+
+            seen[b_class] = a_class
             ids[b_class] = count
             count += 1
           end
           classes[r] = ids[b_class]
         end
-        return nil if count > limit
 
         runs = [count] #: Array[usize]
         firsts.each_with_index do |first, r|
@@ -304,8 +307,8 @@ module Naraku
       #: (Array[usize] runs, usize num_intervals) -> Array[u32]
       def numbered(runs, num_intervals)
         classes = Array.new(num_intervals, 0) #: Array[u32]
-        ids = Array.new(runs[0], nil) #: Array[u32?]
-        next_id = 0 #: u32
+        ids = Array.new(runs[0], nil) #: Array[u16?]
+        next_id = 0 #: u16
         r = 1 #: usize
         while r < runs.size
           found = ids[runs[r + 1]]
@@ -333,11 +336,11 @@ module Naraku
       #: (Array[Array[C::range]] sets, Array[u32] keys, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[u32]
       def builtin_classes(sets, keys, enc, encoding_cache)
         keys = keys.sort
-        cached = Internal.encoding_cached_alphabet(enc, encoding_cache, keys)
+        cached = Runtime.encoding_cached_alphabet(enc, encoding_cache, keys)
         return cached unless cached.empty?
 
         base = swept(sets)
-        Internal.encoding_cache_alphabet(enc, encoding_cache, keys, base)
+        Runtime.encoding_cache_alphabet(enc, encoding_cache, keys, base)
         base
       end
 

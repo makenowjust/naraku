@@ -8,30 +8,30 @@ module Naraku
     # block may be fewer bytes than any matching reads.
     class Lengths # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   %a{kikyo:fields: min max}
+      #   # @kikyo fields: min max
       #   type length = [usize, usize?]
       #
       #   # The least is `nil` if the block is not reached, and the most if it
       #   # is unbounded or does not reach a match.
-      #   %a{kikyo:fields: min max}
+      #   # @kikyo fields: min max
       #   type block_distance = [usize?, usize?]
       #
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
-      #   %a{kikyo:fields: fold_str fold}
+      #   # @kikyo fields: fold_str fold
       #   type folded_str = [usize, usize]
       #
       #   # `bytes` is empty where the encoding has no character of the code.
-      #   %a{kikyo:fields: len bytes}
+      #   # @kikyo fields: len bytes
       #   type fold_option = [usize, String]
       #
-      #   %a{kikyo:fields: len min max}
+      #   # @kikyo fields: len min max
       #   type fold_way = [usize, usize, usize]
       #
-      #   %a{kikyo:fields: dist block}
+      #   # @kikyo fields: dist block
       #   type heap_item = [usize, usize]
       #
-      #   %a{kikyo:fields: node at}
+      #   # @kikyo fields: node at
       #   type frame = [usize, usize]
 
       # The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.
@@ -49,7 +49,7 @@ module Naraku
       # @rbs @succ_starts: Array[usize]
       # @rbs @succs: Array[usize]
       # @rbs @succ_bounded: Array[bool]
-      # @rbs @depths: Array[usize?]
+      # @rbs @depths: Array[u32?]
       # @rbs @weights: Array[length]
       # @rbs @pred_starts: Array[usize]
       # @rbs @preds: Array[usize]
@@ -109,7 +109,7 @@ module Naraku
 
       # The number of the positive lookarounds around the beginning of a block.
       #
-      #: (usize block) -> usize?
+      #: (usize block) -> u32?
       def depth(block) = @depths[block]
 
       #: (IR::op op) -> length
@@ -289,9 +289,9 @@ module Naraku
         @succ_bounded << bounded
       end
 
-      #: () -> Array[usize?]
+      #: () -> Array[u32?]
       def depths
-        depths = Array.new(@ir.blocks.size, nil) #: Array[usize?]
+        depths = Array.new(@ir.blocks.size, nil) #: Array[u32?]
         depths[0] = 0
         queue = [0] #: Array[usize]
         k = 0 #: usize
@@ -601,7 +601,7 @@ module Naraku
         order.size == queue.size ? most : nil
       end
 
-      #: (IR::term? term) -> usize?
+      #: (IR::term? term) -> u32?
       def look_body(term)
         case term
         when IR::NegLook, IR::ShortestMatch then term.body
@@ -808,13 +808,12 @@ module Naraku
         order
       end
 
-      # 0 for the nodes out of the order.
-      #
       #: (Array[usize] order, Array[usize] starts, Array[usize] preds, Array[usize] index) -> Array[usize]
       def dominator_tree(order, starts, preds, index)
-        idom = Array.new(starts.size - 1, 0) #: Array[usize]
-        known = Array.new(starts.size - 1, false)
-        known[0] = true
+        # The sink has no successors, so it cannot be an immediate dominator.
+        sink = starts.size - 2
+        idom = Array.new(sink + 1, sink) #: Array[usize]
+        idom[0] = 0
         changed = true
         while changed
           changed = false
@@ -822,20 +821,19 @@ module Naraku
             b = order[order.size - 1 - k]
             next if b.zero?
 
-            dom = nil #: usize?
+            dom = nil #: u32?
             first = starts[b]
             (starts[b + 1] - first).times do |e|
               pred = preds[first + e]
-              next unless known[pred]
+              next if idom[pred] == sink
 
               found = dom
               dom = found ? intersect(found, pred, idom, index) : pred
             end
             next unless dom
-            next if known[b] && idom[b] == dom
+            next if idom[b] == dom
 
             idom[b] = dom
-            known[b] = true
             changed = true
           end
         end

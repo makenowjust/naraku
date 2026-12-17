@@ -21,6 +21,7 @@ extern "C" {
 //
 // ============================================================================
 
+/** @kikyo free: nk_node_free */
 typedef struct nk_node nk_node_t;
 typedef struct nk_literal_node nk_literal_node_t;
 typedef struct nk_char_class_node nk_char_class_node_t;
@@ -513,6 +514,9 @@ typedef struct {
   uintptr_t stack_base;
 } nk_parser_options_t;
 
+/**
+ * @kikyo skip: Ruby default arguments
+ */
 static inline nk_parser_options_t nk_parser_options_default(void) {
   return (nk_parser_options_t){
     .extended_mode = false,
@@ -572,11 +576,16 @@ nk_error_t nk_parse(
  * Makes a new tree of the result at each call, which the caller frees with
  * `nk_node_free` before the result. `NK_ERR_INVALID_PARSE_RESULT` after an
  * error in parsing.
+ * @kikyo owned: out_root
+ * @kikyo keep: out_root, result
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parse_result_root(const nk_parse_result_t* result, nk_node_t** out_root);
 
-/** Releases a tree of `nk_parse_result_root`, which may be NULL. */
+/**
+ * Releases a tree of `nk_parse_result_root`, which may be NULL.
+ * @kikyo skip: released by the Ruby GC
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_node_free(nk_node_t* root);
 
@@ -603,7 +612,10 @@ bool nk_parse_result_has_named_captures(const nk_parse_result_t* result);
 NARAKU_EXPORTED_FUNCTION
 const nk_capture_entry_t* nk_parse_result_capture_entries(const nk_parse_result_t* result, size_t* out_len);
 
-/** Copies resolved capture numbers for a resolved reference node into `out_capture_nums`. */
+/**
+ * Copies resolved capture numbers for a resolved reference node into `out_capture_nums`.
+ * @kikyo skip: used by the node reader
+ */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parse_result_t* result, const nk_node_t* node, uint32_t* out_capture_nums);

@@ -4,8 +4,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/error.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/internal/onigmo_encodings.h>
 #include <naraku/scheme.h>

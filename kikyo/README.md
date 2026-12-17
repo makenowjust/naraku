@@ -1,107 +1,58 @@
 # Kikyo
 
-Kikyo is a translator from Ruby to C for parts of the compiler of Naraku (`lib/naraku/compiler`).
+Kikyo translates a typed subset of Ruby to C99.
+Describe the types in inline RBS comments or separate RBS files.
+The same translation can produce a standalone C library and wrappers for a CRuby extension.
 
-## Usage
+## Quick start
 
-After a change to a translated file (`rakelib/translated_files.rb`), to Kikyo, or to a header in `include/naraku`:
+From the repository root, run `bundle install` and make sure Clang is on your path.
+Save the following as `translate.rb` and run `bundle exec ruby -Ikikyo/lib translate.rb`.
 
-```console
-$ rake generate       # write the C again
-$ rake lint:generated # check that the C is up to date
-$ rake test:kikyo     # run the tests of Kikyo
+```ruby
+require 'kikyo'
+
+ruby = <<~RUBY
+  module Demo
+    # @kikyo cext
+    #: (u32 x, u32 y) -> u32
+    def self.maximum(x, y) = x > y ? x : y
+  end
+RUBY
+
+project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
+translation = project.translate(['demo.rb'], sources: { 'demo.rb' => ruby })
+translation.verify!
+File.write('demo.h', translation.header('demo.h'))
+File.write('demo.c', translation.source('demo.rb', header: 'demo.h'))
 ```
 
-To debug the C, write it with `#line` directives to the Ruby:
+Kikyo checks the generated C with Clang and writes a header and source file.
+The header declares the function you can call from C.
 
-```console
-$ FORCE=1 LINE_DIRECTIVES=1 rake generate
+```c
+uint32_t demo_maximum(uint32_t x, uint32_t y);
 ```
 
-Set `CLANG` to the path of the `clang` command that Kikyo uses to read the headers (`clang` by default).
+Compile the source with `cc -std=c99 -I. -c demo.c`.
+The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](docs/cext.md#exporting-translated-methods).
 
-## Translatable Ruby
+## Examples
 
-Kikyo translates a typed subset of Ruby, and reports anything outside it as an error at its line.
+- [Optcarrot](examples/optcarrot/README.md) uses external signatures to translate an NES emulator into a standalone executable and a CRuby extension.
+- [Naraku](../README.md#generate) uses Kikyo to compile parts of its regular expression compiler and generate Ruby bindings for its C API.
 
-### Annotations
+## Documentation
 
-The types are written as RBS inline annotations.
+- [Project configuration](docs/project.md) covers source selection, external RBS and code generation.
+- [Ruby language support](docs/language.md) describes types, supported constructs and restrictions.
+- [Annotation reference](docs/annotations.md) covers inline comments, external RBS and C headers.
+- [Runtime and memory management](docs/runtime.md) explains arenas, allocation and collection layouts.
+- [Calling C](docs/c-api.md) covers header imports and external implementations.
+- [CRuby extensions](docs/cext.md) explains how to call generated C from Ruby and Ruby from C.
 
-| Where | Annotation |
-|-------|------------|
-| Method | `#: (u32 code, Array[C::range] ranges) -> bool` before `def`, or `def name #: T` without parameters |
-| Local variable | `x = 0 #: usize` at the first assignment, when the value does not give the type |
-| Constant | `MAX_CODE = 0xFFFF_FFFF #: u32` |
-| Struct, Data | `#: T` after each member of `Struct.new` or `Data.define` (`:kind, #: kind`) |
-| Instance variable | `# @rbs @nodes: Array[Node]`, or `attr_reader :x #: T` |
-| Type alias | `type NAME = TYPE` in a `# @rbs!` block |
-| Not translated | `# @rbs skip` before a method, constant or class |
-| C of a method | `#: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]`: Kikyo calls the function with the arguments of its prototype in the headers, and does not translate the body; `{T}` names a function that Kikyo writes for the type `T` |
-| Method of no arena | `#: %a{kikyo:noarena} (u32 code, Array[C::range] ranges) -> bool`: the method takes no arena in C, and Kikyo reports what in its body would take one |
-| Module of C | `# @rbs %a{kikyo:c_header: naraku.h, c_prefix: nk}` before an empty `module C`: Kikyo reads the header, and `C.f`, `C::X`, `C::x_t` and `C::Encoding` are `nk_f`, `NK_X`, `nk_x_t` and `nk_encoding_t` of it |
+## Development
 
-A method, constant or class of `# @rbs skip` is Ruby only, and a translated method that uses it is an error.
-
-The available types are:
-
-- `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
-- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `%a{kikyo:c_enum: X_t}` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
-- a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `%a{kikyo:fields: prop mode}`;
-- a union of Data classes, `type term = Goto | Split`;
-- a set of `N` bits, `%a{kikyo:bits: N} type byte_set = Integer`;
-- `T?`, except for `bool`, the sets of the C API, `u64` and `i64`; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `%a{kikyo:c_enum: X_t}`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
-- the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::range`).
-
-In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `%a{kikyo:bits: N}` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.
-
-### Restrictions
-
-- No method calls itself, directly or through other methods.
-- Parameters are positional and required, and methods take no block.
-- Of the methods that build an array from a block, only `map` and `Array.new(n) { ... }` are available; build another array with `each` and `<<`.
-  Their block may have statements before the item, but no `break` or `next` of its own.
-- `freeze` of an array is of an expression that makes a new one (`dup`, `map`, `Array.new`, a literal, ...), and nothing changes the frozen array.
-- The block of `sort_by`, `sort_by!` or `bsearch_index` is a single expression that cannot fail and assigns nothing.
-- The key of `sort_by` and `sort_by!` is an integer or an array literal of integers.
-- The result must not depend on the order in which `sort_by` and `sort_by!` put the items of equal keys.
-- `bsearch_index` is written `a.bsearch_index { ... } || v`.
-- A Hash is read only with `h[k] ||= v`, so its values cannot be `bool`, as `false` would be taken as missing.
-- A field of a union is read only where its class is known: in a `when` of a `case` on its classes, or where `is_a?` is true.
-- `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
-- A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
-- `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
-- `<<` is of an unsigned integer, and shifts less than its width and no bit out of it.
-- A comparison of `i64` and `u64` is outside the subset.
-- An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
-- `byteslice` is allowed only as an argument of a call of the C API.
-- `raise` raises only `PatternError.new(code, offset, length)`, `C::Error.from_code(code)` or an exception class of the translated files (`class Unsupported < StandardError; end`).
-- `rescue` is allowed only at the end of a method, and rescues exception classes or `C::Error`.
-- `rescue C::Error` covers only the first statement of the body that calls a function of the C API that returns `nk_error_t`, and the other statements must not raise `C::Error`.
-- `a.clear` is allowed only on a collection that nothing else may still hold.
-- A method annotated `#: %a{kikyo:stage} (Tree tree) -> IR` is a stage of the compilation.
-  It is called as a statement of the body of a module or singleton method that no translated method calls, and after the call, the caller reads none of the objects that it had before the call.
-- A method annotated `%a{kikyo:noarena}` makes no Array, String, Hash, Set or instance of a class, grows or clears none, runs no stage, keeps no Array of a field of the C API, and calls no method or function of the C API that does; it may make a Struct or a Data, read the items of a field of the C API, `raise` and `rescue`, and call another method of `%a{kikyo:noarena}`.
-- A field of a Struct is written in an element of an array or in an instance variable, or, in a method of `%a{kikyo:noarena}`, in a local that is set only to a new Struct and is read only by its fields or returned.
-
-## Generated C
-
-A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
-A method that does none of these takes neither, and a method of `%a{kikyo:noarena}` takes only the compiler if it may raise.
-An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
-A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
-
-Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
-
-An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and no stage gives it out; reading the variable gives its address.
-A method takes a Struct or a Data that it does not assign as a `const` pointer.
-A push of a Struct or a Data made of reads and arithmetic makes room in the array first and writes the item in its slot.
-`map`, `Array.new(n) { ... }` and `flatten` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
-`ink_{T}_array_new_capacity(compiler, arena, n)` makes an empty array with room for `n` items.
-A set of bits given to an array of `uint64_t` of the C API is passed as its words.
-A field `const T* f` of a struct of the C API, followed by `size_t f_len`, is read as an Array (a String of `uint8_t`) that shares the items.
-Such an Array is a struct of the function, unless another object or the caller may keep it; then it is allocated as that object is, and its base (the value of the C API that it is read from) is kept as long as it.
-
-Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
-
-The build compiles the generated sources with the runtime (`src/compiler/runtime.c`) as one translation unit, `src/compiler/compiler.c`, which `rake generate` writes.
+Run `bundle exec rake test:kikyo` from the repository root.
+Run `bundle exec rake test:kikyo:optcarrot` to test the [Optcarrot example](examples/optcarrot/).
+See [Developing Kikyo](docs/internals.md) for the source layout and a walkthrough of how an array slice becomes a C call.

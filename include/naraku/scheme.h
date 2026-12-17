@@ -126,7 +126,10 @@ typedef struct {
   uint8_t missing;
 } nk_char_t;
 
-/** Reads the character at `p`. `n` must be at least 1. */
+/**
+ * Reads the character at `p`. `n` must be at least 1.
+ * @kikyo nonempty: p
+ */
 NARAKU_EXPORTED_FUNCTION
 nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n);
 
@@ -142,7 +145,10 @@ NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_first_bytes[256];
 /** The kinds of the second bytes of Shift_JIS: 2 for a valid one, 0 for the others. */
 NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_second_bytes[256];
 
-/** `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops. */
+/**
+ * `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops.
+ * @kikyo skip: C fast path
+ */
 NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   nk_char_t r = {b0, 1, NK_CHAR_VALID, 0};
@@ -206,6 +212,7 @@ NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) 
  * `nk_scheme_length` of `NK_SCHEME_UTF_8`, inline for hot loops. The caller
  * should branch on the result: a select lets the compiler turn the branches
  * here into selects that wait for the loads.
+ * @kikyo skip: C fast path
  */
 NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
@@ -247,7 +254,10 @@ NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
   return 0;
 }
 
-/** `nk_scheme_next`, inline for hot loops. */
+/**
+ * `nk_scheme_next`, inline for hot loops.
+ * @kikyo skip: C fast path
+ */
 NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
   if (
     s == NK_SCHEME_SINGLE_BYTE ||
@@ -352,11 +362,15 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
  * The length of the character at `p` without its code: the length of a valid
  * character, 0 for an invalid one, or minus the number of the missing bytes
  * for an incomplete one. `n` must be at least 1.
+ * @kikyo skip: C fast path
  */
 NARAKU_EXPORTED_FUNCTION
 int nk_scheme_length(nk_scheme_t s, const uint8_t* p, size_t n);
 
-/** `nk_scheme_length` inline for hot loops. `s` should be a constant at the call. */
+/**
+ * `nk_scheme_length` inline for hot loops. `s` should be a constant at the call.
+ * @kikyo skip: C fast path
+ */
 NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
   if (s == NK_SCHEME_SINGLE_BYTE) {
     return 1;
@@ -532,6 +546,7 @@ size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t ind
 /**
  * Returns the length of the maximal invalid subpart at `p` for `String#scrub`,
  * or `0` if the character at `p` is valid. `n` must be at least 1.
+ * @kikyo nonempty: p
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
@@ -546,11 +561,15 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
  * Returns the start of the sequence that covers the byte at `pos` (`n` when
  * `pos == n`), where a sequence is what its first byte declares even if broken.
  * For broken bytes, it may not agree with the forward scan.
+ * @kikyo position: pos, p
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos);
 
-/** `nk_scheme_char_head`, inline for hot loops. `s` should be a constant at the call. */
+/**
+ * `nk_scheme_char_head`, inline for hot loops. `s` should be a constant at the call.
+ * @kikyo skip: C fast path
+ */
 NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
   if (pos >= n) {
     return n;
@@ -612,6 +631,7 @@ NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p,
 /**
  * A cache of the heads of characters for `nk_scheme_char_head_cached`, valid
  * only for the same `(s, p, n)`. The caller owns the storage of `bits`.
+ * @kikyo opaque
  */
 typedef struct {
   uint64_t* bits;
@@ -654,6 +674,8 @@ typedef struct {
 /**
  * Encodes `code` into `out_bytes` of `cap` bytes. With `out_bytes` NULL, it
  * only returns the length in `written`.
+ * @kikyo nullable: out_bytes
+ * @kikyo capacity: cap, NK_SCHEME_MAX_CHAR_LEN
  */
 NARAKU_EXPORTED_FUNCTION
 nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* out_bytes, size_t cap);

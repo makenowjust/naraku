@@ -6,10 +6,10 @@ module Naraku
     # and the compiler resolves in the encoding it compiles for.
     class Names # :nodoc:
       # @rbs!
-      #   %a{kikyo:fields: kind number}
+      #   # @kikyo fields: kind number
       #   type prop_name = [C::prop_name_kind_t, u32]
       #
-      #   %a{kikyo:fields: kind codes}
+      #   # @kikyo fields: kind codes
       #   type char_name = [C::char_name_kind_t, Array[u32]]
 
       # @rbs @enc: C::Encoding
@@ -22,6 +22,7 @@ module Naraku
       # A property of strings is named only under both `(*string_escapes)` and
       # `(*class_sets)`.
       #
+      # @kikyo cext
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool class_sets, bool string_escapes) -> prop_name
       def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
         found = C.encoding_prop_name_lookup(@enc, mode, name)
@@ -36,6 +37,7 @@ module Naraku
 
       # A named character sequence is named only under `(*string_escapes)`.
       #
+      # @kikyo cext
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> char_name
       def char_name(name, name_offset, name_length, mode, string_escapes)
         found = C.encoding_char_name_lookup(@enc, mode, name)
@@ -46,6 +48,7 @@ module Naraku
         raise PatternError.new(char_name_error_in_pattern(e.code), name_offset, name_length)
       end
 
+      # @kikyo cext
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> u32
       def range_end(name, name_offset, name_length, mode, string_escapes)
         kind, codes = char_name(name, name_offset, name_length, mode, string_escapes)

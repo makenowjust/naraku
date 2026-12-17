@@ -2,7 +2,7 @@
 
 # Naraku::C::EncodingCache
 
-A class, defined in `ext/naraku/encoding.c`.
+A class, defined in `ext/naraku/bindings.c`.
 
 [`nk_encoding_cache_t`](../../../c/naraku/encoding.md#nk_encoding_cache_t)
 

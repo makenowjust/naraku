@@ -24,7 +24,7 @@ module Generators
     def header_names(headers)
       raise ArgumentError, "unknown headers: #{headers}" unless %w[public internal].include?(headers)
 
-      patterns = headers == 'internal' ? ['*.h', 'naraku/*.h', 'naraku/internal/*.h'] : ['*.h', 'naraku/*.h']
+      patterns = headers == 'internal' ? ['*.h', 'naraku/*.h', 'naraku/internal/**/*.h'] : ['*.h', 'naraku/*.h']
       patterns.flat_map { Dir[File.join(INCLUDE_DIR, it)] }.map { it.delete_prefix("#{INCLUDE_DIR}/") }
     end
 
@@ -40,6 +40,7 @@ module Generators
     def comment_text(raw)
       lines = raw.sub(%r{\A/\*\*<?}, '').sub(%r{\*/\z}, '').lines.map(&:rstrip)
       lines = lines.map { it.sub(%r{\A\s*///\s?}, '').sub(/\A\s*\*( |\z)/, '').sub(/\A\s+\z/, '') }
+      lines.reject! { it.strip.start_with?('@kikyo ') }
       lines.shift while lines.first&.strip&.empty?
       lines.pop while lines.last&.strip&.empty?
       lines[0] = lines[0].lstrip unless lines.empty?
@@ -59,7 +60,8 @@ module Generators
 
     def comment_at(source, offset)
       range = comment_range_at(source, offset)
-      range && comment_text(source[range])
+      text = range && comment_text(source[range])
+      text unless text&.empty?
     end
 
     def location(node)

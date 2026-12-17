@@ -15,27 +15,27 @@ module Naraku
       #
       #   # The argument of SPLIT is `READING_LOOP` at the head of a loop whose
       #   # iterations read, and 0 otherwise.
-      #   %a{kikyo:fields: op arg next alt}
+      #   # @kikyo fields: op arg next alt
       #   type state = [op, usize, usize, usize]
       #
-      #   %a{kikyo:fields: folded_len code}
+      #   # @kikyo fields: folded_len code
       #   type fold_way = [usize, u32]
       #
-      #   %a{kikyo:fields: states root}
+      #   # @kikyo fields: states root
       #   type rooted = [Array[state], usize]
       #
-      #   %a{kikyo:fields: states start search_start reverse_states reverse_start reverse_search_start alphabet}
-      #   type nfa = [Array[Internal::nfa_state_t], u32, u32, Array[Internal::nfa_state_t], u32, u32, Alphabet::classes?]
+      #   # @kikyo fields: states start search_start reverse_states reverse_start reverse_search_start alphabet
+      #   type nfa = [Array[Runtime::nfa_state_t], u32, u32, Array[Runtime::nfa_state_t], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
-      #   %a{kikyo:fields: flags search reverse}
-      #   type absence = [Internal::absence_flag_t, u32, u32]
+      #   # @kikyo fields: flags search reverse
+      #   type absence = [Runtime::absence_flag_t, u32, u32]
       #
-      #   %a{kikyo:fields: absences forward_states backward_states alphabet}
-      #   type absences = [Array[absence], Array[Internal::nfa_state_t], Array[Internal::nfa_state_t], Alphabet::classes?]
+      #   # @kikyo fields: absences forward_states backward_states alphabet
+      #   type absences = [Array[absence], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
       #
-      #   %a{kikyo:fields: search reversed}
+      #   # @kikyo fields: search reversed
       #   type absence_automata = [rooted, rooted]
       #
       #   # The iterations of the counted repetitions around a block, 0 for
@@ -43,25 +43,25 @@ module Naraku
       #   # iterations in it. `next_head` is the head after them, unless the
       #   # count stays at the lower bound, and `body_state` the state of
       #   # `body` in them.
-      #   %a{kikyo:fields: parent repeat count depth exit_state body next_head body_state}
-      #   type context = [usize, usize, usize, usize, usize, usize, usize?, usize?]
+      #   # @kikyo fields: parent repeat count depth exit_state body next_head body_state
+      #   type context = [usize, usize, usize, usize, usize, usize, u32?, u32?]
       #
-      #   %a{kikyo:fields: block ctx}
+      #   # @kikyo fields: block ctx
       #   type block_key = [usize, usize]
       #
-      #   %a{kikyo:fields: repeat ctx count}
+      #   # @kikyo fields: repeat ctx count
       #   type head_key = [usize, usize, usize]
       #
-      #   %a{kikyo:fields: at block ctx}
+      #   # @kikyo fields: at block ctx
       #   type pending_block = [usize, usize, usize]
       #
-      #   %a{kikyo:fields: state fresh}
-      #   type copy_key = [usize, usize?]
+      #   # @kikyo fields: state fresh
+      #   type copy_key = [usize, u32]
       #
-      #   %a{kikyo:fields: state fresh at}
-      #   type pending_copy = [usize, usize?, usize]
+      #   # @kikyo fields: state fresh at
+      #   type pending_copy = [usize, u32?, u32]
       #
-      #   %a{kikyo:fields: starts preds}
+      #   # @kikyo fields: starts preds
       #   type predecessors = [Array[usize], Array[usize]]
 
       NEWLINE = 0x0A #: u32
@@ -81,7 +81,7 @@ module Naraku
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @max_states: usize
       # @rbs @too_large: bool
-      # @rbs @absence: usize?
+      # @rbs @absence: u32?
       # @rbs @backward: bool
       # @rbs @states: Array[state]
       # @rbs @skipped_states: usize
@@ -93,9 +93,9 @@ module Naraku
       # @rbs @loop_heads: Array[usize]
       # @rbs @loop_contexts: Array[usize]
       # @rbs @loop_entries: Array[bool]
-      # @rbs @repeat_regions: Array[usize?]
-      # @rbs @copies: Hash[copy_key, usize]
-      # @rbs @plain_copies: Array[usize?]
+      # @rbs @repeat_regions: Array[u32?]
+      # @rbs @copies: Hash[copy_key, u32]
+      # @rbs @plain_copies: Array[u32?]
       # @rbs @pending_copies: Array[pending_copy]
       # @rbs @copied: Array[state]
       # @rbs @visits: Array[usize]
@@ -154,7 +154,7 @@ module Naraku
         absences = [] #: Array[absence]
         successors = @ir.blocks.map { @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
-          flags = (backward ? Internal::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Internal::ABSENCE_REUSABLE : 0) #: Internal::absence_flag_t
+          flags = (backward ? Runtime::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Runtime::ABSENCE_REUSABLE : 0) #: Runtime::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
             absences << [flags, 0, 0]
@@ -164,13 +164,13 @@ module Naraku
           search, reversed = automata
           search_start = append(backward ? backward_states : forward_states, search)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
+          absences << [flags | Runtime::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states, []), @enc, @encoding_cache) unless forward_states.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
-            absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]
+            absences[i] = [flags & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE), 0, 0]
           end
           forward_states = []
           backward_states = []
@@ -333,12 +333,12 @@ module Naraku
       # The argument of SPLIT is its other state. `marks` flags the first
       # states.
       #
-      #: (Array[state] states, Array[bool] marks) -> Array[Internal::nfa_state_t]
+      #: (Array[state] states, Array[bool] marks) -> Array[Runtime::nfa_state_t]
       def nfa_states(states, marks)
-        out = Runtime.array_with_capacity(states.size) #: Array[Internal::nfa_state_t]
+        out = Intrinsics.array_with_capacity(states.size) #: Array[Runtime::nfa_state_t]
         states.each_with_index do |(op, arg, nxt, alt), i|
           value = nfa_op(op) #: u32
-          value |= Internal::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]
+          value |= Runtime::NFA_UNBOUNDED_BEFORE_MATCH if i < marks.size && marks[i]
           out << { op: value, arg: op == :split ? alt : arg, next: nxt }
         end
         out
@@ -398,24 +398,24 @@ module Naraku
         marks
       end
 
-      #: (op op) -> Internal::nfa_op_t
+      #: (op op) -> Runtime::nfa_op_t
       def nfa_op(op)
         case op
-        when :code then Internal::NFA_CODE
-        when :set then Internal::NFA_SET
-        when :split then Internal::NFA_SPLIT
-        when :begin_line then Internal::NFA_BEGIN_LINE
-        when :end_line then Internal::NFA_END_LINE
-        when :begin_string then Internal::NFA_BEGIN_STRING
-        when :end_string then Internal::NFA_END_STRING
-        when :end_string_loose then Internal::NFA_END_STRING_LOOSE
-        when :begin_matching then Internal::NFA_BEGIN_MATCHING
-        when :word_boundary then Internal::NFA_WORD_BOUNDARY
-        when :not_word_boundary then Internal::NFA_NOT_WORD_BOUNDARY
-        when :peek then Internal::NFA_PEEK
-        when :save then Internal::NFA_SAVE
-        when :match then Internal::NFA_MATCH
-        when :fail then Internal::NFA_FAIL
+        when :code then Runtime::NFA_CODE
+        when :set then Runtime::NFA_SET
+        when :split then Runtime::NFA_SPLIT
+        when :begin_line then Runtime::NFA_BEGIN_LINE
+        when :end_line then Runtime::NFA_END_LINE
+        when :begin_string then Runtime::NFA_BEGIN_STRING
+        when :end_string then Runtime::NFA_END_STRING
+        when :end_string_loose then Runtime::NFA_END_STRING_LOOSE
+        when :begin_matching then Runtime::NFA_BEGIN_MATCHING
+        when :word_boundary then Runtime::NFA_WORD_BOUNDARY
+        when :not_word_boundary then Runtime::NFA_NOT_WORD_BOUNDARY
+        when :peek then Runtime::NFA_PEEK
+        when :save then Runtime::NFA_SAVE
+        when :match then Runtime::NFA_MATCH
+        when :fail then Runtime::NFA_FAIL
         else raise 'a state that the NFA does not have'
         end
       end
@@ -529,7 +529,7 @@ module Naraku
 
       # A region is made after those around it.
       #
-      #: (usize? region, usize outer) -> bool
+      #: (u32? region, usize outer) -> bool
       def inside?(region, outer)
         while region
           return region == outer if region <= outer
@@ -637,7 +637,7 @@ module Naraku
       def emit_fold(fold_str, fold, nxt)
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
-        at = Array.new(codes.size + 1, nil) #: Array[usize?]
+        at = Array.new(codes.size + 1, nil) #: Array[u32?]
         at[codes.size] = nxt
         codes.size.times do |k|
           i = codes.size - 1 - k
@@ -829,7 +829,7 @@ module Naraku
         end
       end
 
-      #: (usize s, usize? fresh) -> usize
+      #: (usize s, u32? fresh) -> u32
       def copy(s, fresh)
         return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
 
@@ -841,7 +841,7 @@ module Naraku
         at
       end
 
-      #: (usize s, usize? fresh) -> usize
+      #: (usize s, u32? fresh) -> u32
       def new_copy(s, fresh)
         raise TooLarge if @copied.size >= @max_states
 
@@ -854,65 +854,52 @@ module Naraku
       #
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
-        index = Array.new(states.size, nil) #: Array[usize?]
-        targets = Array.new(states.size, states.size + 1) #: Array[usize]
-        path = [] #: Array[usize]
-        order = [] #: Array[usize]
-        start = target(states, targets, path, root)
-        keep(index, order, start)
-        # The successors of the kept states, after their GOTOs.
-        afters = Array.new(states.size, 0) #: Array[usize]
-        others = Array.new(states.size, 0) #: Array[usize]
+        index = Array.new(states.size, nil) #: Array[u32?]
+        path = [] #: Array[u32]
+        order = [] #: Array[u32]
+        keep(states, index, order, path, root)
         done = 0 #: usize
         while done < order.size
-          i = order[done]
+          op, _arg, nxt, alt = states[order[done]]
           done += 1
-          op, _arg, nxt, alt = states[i]
           count = successor_count(op)
-          after = count >= 1 ? target(states, targets, path, nxt) : 0
-          other = count == 2 ? target(states, targets, path, alt) : 0
-          keep(index, order, after) if count >= 1
-          keep(index, order, other) if count == 2
-          afters[done - 1] = after
-          others[done - 1] = other
+          keep(states, index, order, path, nxt) if count >= 1
+          keep(states, index, order, path, alt) if count == 2
         end
-        out = Array.new(order.size, [:fail, 0, 0, 0]) #: Array[state]
-        order.each_with_index do |i, k|
-          op, arg, = states[i]
+        # Leave room for the split and set appended by add_search.
+        out = Intrinsics.array_with_capacity(order.size + 2) #: Array[state]
+        order.each do |i|
+          op, arg, nxt, alt = states[i]
           count = successor_count(op)
-          after = count >= 1 ? renumbered(index, afters[k]) : 0
-          other = count == 2 ? renumbered(index, others[k]) : 0
-          out[k] = [op, arg, after, other]
+          after = count >= 1 ? renumbered(index, nxt) : 0
+          other = count == 2 ? renumbered(index, alt) : 0
+          out << [op, arg, after, other]
         end
-        [out, renumbered(index, start)]
+        [out, renumbered(index, root)]
       end
 
-      #: (Array[usize?] index, Array[usize] order, usize i) -> void
-      def keep(index, order, i)
-        return if index[i]
-
-        index[i] = order.size
-        order << i
-      end
-
-      # The state after the GOTOs from `i`; a way back to a GOTO on the path is
-      # a loop.
+      # Give every GOTO on the path the same new index as its destination.
+      # No new index can equal states.size, which marks a GOTO on the current path.
       #
-      #: (Array[state] states, Array[usize] targets, Array[usize] path, usize i) -> usize
-      def target(states, targets, path, i)
-        while states[i][0] == :goto && targets[i] > states.size
-          targets[i] = states.size
+      #: (Array[state] states, Array[u32?] index, Array[u32] order, Array[u32] path, usize i) -> void
+      def keep(states, index, order, path, i)
+        while index[i].nil? && states[i][0] == :goto
+          index[i] = states.size
           path << i
           i = states[i][2]
         end
-        i = targets[i] if states[i][0] == :goto
-        raise Unsupported, 'a loop of no state' if i == states.size
+        at = index[i]
+        raise Unsupported, 'a loop of no state' if !at.nil? && at == states.size
 
-        targets[path.pop] = i until path.empty?
-        i
+        if at.nil?
+          at = order.size
+          index[i] = at
+          order << i
+        end
+        index[path.pop] = at until path.empty?
       end
 
-      #: (Array[usize?] index, usize i) -> usize
+      #: (Array[u32?] index, usize i) -> usize
       def renumbered(index, i)
         at = index[i]
         raise 'a state that compact drops' if at.nil?

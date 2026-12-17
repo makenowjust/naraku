@@ -1,6 +1,6 @@
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
 
 #include <string.h>
 

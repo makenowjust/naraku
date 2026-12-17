@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require 'open3'
+require 'rake/testtask'
+require_relative 'rakelib/config'
+
+module OptcarrotExample
+  extend Rake::DSL
+
+  UPSTREAM_COMMIT = 'c215378a27b2dce8d8e5d98a3ed75e0354c5a840'
+  UPSTREAM_SOURCE = File.join(UPSTREAM, 'lib/optcarrot.rb')
+
+  desc "Clone or verify Optcarrot at #{UPSTREAM_COMMIT[0, 7]}"
+  task :upstream do
+    unless File.exist?(UPSTREAM)
+      mkdir_p BUILD
+      sh 'git', 'clone', '--no-checkout', 'https://github.com/mame/optcarrot.git', UPSTREAM
+      sh 'git', '-C', UPSTREAM, 'checkout', '--detach', UPSTREAM_COMMIT
+    end
+
+    abort "Incomplete Optcarrot checkout at #{UPSTREAM}" unless File.exist?(File.join(UPSTREAM, '.git')) && File.file?(UPSTREAM_SOURCE)
+
+    head, status = Open3.capture2('git', '-C', UPSTREAM, 'rev-parse', 'HEAD')
+    unless status.success? && head.chomp == UPSTREAM_COMMIT
+      abort "Expected Optcarrot #{UPSTREAM_COMMIT} at #{UPSTREAM}, found #{head.chomp}. The existing checkout was left unchanged."
+    end
+  end
+
+  # Keep the revision check off file prerequisites so it does not invalidate generated C.
+  file UPSTREAM_SOURCE do
+    Rake::Task[:upstream].invoke
+  end
+
+  # Share one translation across both targets without loading upstream when listing tasks.
+  def self.translation
+    require_relative 'rakelib/translate'
+    @translation ||= translate.verify!
+  end
+
+  INPUTS = FileList[
+    __FILE__, UPSTREAM_SOURCE, "#{UPSTREAM}/lib/optcarrot/**/*.rb",
+    "#{ROOT}/../../lib/**/*.rb", "#{ROOT}/../../runtime/**/*.*", "#{ROOT}/../../runtime_sig/**/*.rbs",
+    "#{ROOT}/rakelib/*.rb", "#{ROOT}/sig/**/*.rbs", "#{ROOT}/src/*"
+  ].to_a.freeze
+  GENERATED = [EXTENSION, STANDALONE].to_h do |dir|
+    [dir, %w[optcarrot.c optcarrot.h].map { File.join(dir, it) }]
+  end.freeze
+
+  GENERATED.each do |dir, paths|
+    directory dir
+    extra = dir == STANDALONE ? %w[drivers.c nes.c nes.h].map { File.join(ROOT, 'standalone', it) } : []
+    paths.each do |path|
+      file path => INPUTS + extra + [dir] do
+        write_translation(translation, dir)
+      end
+    end
+  end
+
+  BINDINGS = File.join(EXTENSION, 'bindings.h')
+  file BINDINGS => INPUTS + [EXTENSION] do
+    File.open(BINDINGS, 'w') do |out|
+      translation.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+    end
+  end
+
+  EXTENSION_SOURCES = %w[extension.c config.h config.c drivers.c].freeze
+  { EXTENSION => (EXTENSION_SOURCES + ['extconf.rb']).map { "ext/#{it}" }, STANDALONE => %w[standalone/main.c] }.each do |dir, paths|
+    paths.each do |path|
+      file File.join(dir, File.basename(path)) => [File.join(ROOT, path), dir] do |task|
+        cp task.source, task.name
+      end
+    end
+  end
+
+  MAKEFILE = File.join(EXTENSION, 'Makefile')
+  file MAKEFILE => File.join(EXTENSION, 'extconf.rb') do
+    Dir.chdir(EXTENSION) { ruby 'extconf.rb' }
+  end
+
+  EXTENSION_FILES = EXTENSION_SOURCES.map { File.join(EXTENSION, it) }.freeze
+  desc 'Build the Optcarrot CRuby extension'
+  task 'build:extension' => [:upstream, *GENERATED.fetch(EXTENSION), BINDINGS, *EXTENSION_FILES, MAKEFILE] do
+    Dir.chdir(EXTENSION) { sh 'make' }
+  end
+
+  CC = [ENV.fetch('CC', 'cc'), '-std=c11', '-O3', '-DNDEBUG', '-I.'].freeze
+  STANDALONE_OBJECT = File.join(STANDALONE, 'optcarrot.o')
+  file STANDALONE_OBJECT => GENERATED.fetch(STANDALONE) do
+    Dir.chdir(STANDALONE) { sh(*CC, '-c', 'optcarrot.c') }
+  end
+
+  file RUNNER => [STANDALONE_OBJECT, File.join(STANDALONE, 'main.c')] do
+    Dir.chdir(STANDALONE) { sh(*CC, 'optcarrot.o', 'main.c', '-o', 'optcarrot') }
+  end
+
+  desc 'Build the standalone Optcarrot executable'
+  task 'build:standalone' => [:upstream, RUNNER]
+
+  desc 'Build both Optcarrot targets'
+  task build: %w[build:extension build:standalone]
+
+  NATIVE_NES_SOURCE = File.join(STANDALONE, 'native_nes.c')
+  file NATIVE_NES_SOURCE => ['test/support/native_nes.c.erb', 'test/support/native_nes.rb', __FILE__, STANDALONE] do |task|
+    require 'erb'
+    require_relative 'test/support/native_nes'
+
+    template = ERB.new(File.read(task.source), trim_mode: '-')
+    source = template.result_with_hash(
+      cpu: NativeNES::CPU.map { "cpu->#{it}" },
+      apu: NativeNES::APU.map { "nes->apu->#{it.gsub('.', '->')}" },
+      ppu: NativeNES::PPU.map { "nes->ppu->#{it}" }
+    )
+    File.write(task.name, source)
+  end
+
+  file NATIVE_NES => [STANDALONE_OBJECT, NATIVE_NES_SOURCE] do
+    Dir.chdir(STANDALONE) { sh(*CC, 'optcarrot.o', 'native_nes.c', '-o', 'native_nes') }
+  end
+
+  Rake::TestTask.new(test: [:build, NATIVE_NES]) do |test|
+    test.description = 'Build and test both Optcarrot targets'
+    test.pattern = 'test/**/*_test.rb'
+    test.ruby_opts << '--yjit' if defined?(RubyVM::YJIT)
+    test.warning = false
+  end
+
+  task default: :test
+end

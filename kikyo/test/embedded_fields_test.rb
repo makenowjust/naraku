@@ -7,9 +7,10 @@ require_relative 'c_modules'
 class EmbeddedFieldsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
-  RUNTIME = <<~RUBY
-    module Runtime
-      #: %a(kikyo:c: ink_{T}_array_new_capacity) [T] (usize capacity) -> Array[T]
+  INTRINSICS = <<~RUBY
+    module Intrinsics
+      # @kikyo c: ink_{T}_array_new_capacity
+      #: [T] (usize capacity) -> Array[T]
       def self.array_with_capacity(capacity) = []
     end
   RUBY
@@ -32,6 +33,8 @@ class EmbeddedFieldsTest < Minitest::Test
         ink_u32_array_t pair;
       } ink_holder_t;
     C
+    assert_includes header, '*array = (ink_u32_array_t){NULL, 0, 0};'
+    assert_includes header, '*result = (ink_usize_array_t){NULL, 0, 0};'
     assert_includes c, <<~C
       void ink_holder_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_holder_t* self, uint32_t n) {
         self->items = (ink_u32_array_t){NULL, 0, 0};
@@ -125,13 +128,13 @@ class EmbeddedFieldsTest < Minitest::Test
   end
 
   def test_arrays_with_capacity_in_the_struct_and_behind_a_pointer
-    header, c = translate(<<~RUBY, declarations: RUNTIME + holder(<<~DECL))
+    header, c = translate(<<~RUBY, declarations: INTRINSICS + holder(<<~DECL))
       #: (u32 n) -> Array[u32]
-      def f(n) = Runtime.array_with_capacity(n)
+      def f(n) = Intrinsics.array_with_capacity(n)
     RUBY
       #: (u32 n) -> void
       def initialize(n)
-        @items = Runtime.array_with_capacity(n)
+        @items = Intrinsics.array_with_capacity(n)
         @index = {}
         @counts = []
         @pair = []
@@ -176,9 +179,9 @@ class EmbeddedFieldsTest < Minitest::Test
       declarations = body
       body = "#: () -> u32\ndef g = 0\n"
     end
-    program, functions = Kikyo.translate([PATH], sources: { PATH => source(body, declarations || '') })
-    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
-    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source(body, declarations || '') })
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end
 
   def source(body, declarations)

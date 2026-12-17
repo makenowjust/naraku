@@ -4,10 +4,10 @@
 // reference counts.
 
 #include <naraku/internal/allocator.h>
-#include <naraku/internal/engine.h>
-#include <naraku/internal/engine_nfa.h>
-#include <naraku/internal/engine_prefilter.h>
-#include <naraku/internal/engine_read.h>
+#include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/nfa.h>
+#include <naraku/internal/engine/prefilter.h>
+#include <naraku/internal/engine/read.h>
 #include <naraku/scheme.h>
 
 #include <string.h>

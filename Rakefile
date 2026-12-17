@@ -230,8 +230,8 @@ task :clean do
   sh 'make clean'
 end
 
-desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of Kikyo, the tests of the tools and the tests of the builds'
-task test: %w[test:c test:ruby test:kagura test:kikyo test:tools test:builds]
+desc 'Run all tests for C, Ruby, Kagura, Kikyo, Optcarrot, tools and builds'
+task test: %w[test:c test:ruby test:kagura test:kikyo test:kikyo:optcarrot test:tools test:builds]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -268,6 +268,13 @@ namespace :test do
   desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the CRuby extension'
   task kikyo: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
+  end
+
+  namespace :kikyo do
+    desc 'Build and test the Optcarrot example with the CRuby extension and standalone executable'
+    task :optcarrot do
+      Dir.chdir('kikyo/examples/optcarrot') { ruby '-S', 'rake', 'test' }
+    end
   end
 
   desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'

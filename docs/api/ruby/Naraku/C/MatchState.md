@@ -2,7 +2,7 @@
 
 # Naraku::C::MatchState
 
-A class, defined in `ext/naraku/engine.c`.
+A class, defined in `ext/naraku/bindings.c`.
 
 [`nk_match_state_t`](../../../c/naraku/engine.md#nk_match_state_t)
 

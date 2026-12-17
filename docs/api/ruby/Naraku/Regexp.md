@@ -65,7 +65,7 @@ of its groups, the one of the largest number that the [`Naraku::Match`](Match.md
 `match` sets, or the largest one. Raises `IndexError` for a name of no
 group.
 
-Defined in `lib/naraku/regexp.rb`. Calls [`nk_pattern_group_names`](../../c/naraku/engine.md#nk_pattern_group_names), [`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number) (through [`Naraku::C.pattern_group_number`](C.md#pattern_group_number)).
+Defined in `lib/naraku/regexp.rb`. Calls [`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number) (through [`Naraku::C.pattern_group_number`](C.md#pattern_group_number)).
 
 ### `#linear_time?`
 

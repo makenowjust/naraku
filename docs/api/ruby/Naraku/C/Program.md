@@ -2,7 +2,7 @@
 
 # Naraku::C::Program
 
-A class, defined in `ext/naraku/engine.c`.
+A class, defined in `ext/naraku/bindings.c`.
 
 [`nk_program_t`](../../../c/naraku/engine.md#nk_program_t)
 

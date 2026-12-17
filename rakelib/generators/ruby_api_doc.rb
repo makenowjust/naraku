@@ -13,7 +13,7 @@ module Generators
   module RubyApiDoc
     NOTICE = GeneratedFiles.notice(__FILE__)
     ROOT = GeneratedFiles::ROOT
-    C_SOURCES = 'ext/naraku/*.c'
+    C_SOURCES = 'ext/naraku/{*.c,*_bindings.h}'
     RUBY_SOURCES = 'lib/**/*.rb'
     HEADERS = 'include/**/*.h'
     C_API = 'Naraku::C'
@@ -696,7 +696,8 @@ module Generators
             refuse_description(path, call.file, call.line_offset)
             namespace.nodoc ||= RubyApiDoc.c_nodoc?(@sources.fetch(call.file), call.line_offset)
             # A module around the module of the C API is defined on the way to it.
-            refuse_definition(call, path, path) unless @model.c_api&.start_with?("#{path}::")
+            reopened = namespace.files.first.end_with?('.rb') && namespace.kind == kind
+            refuse_definition(call, path, path) unless reopened || @model.c_api&.start_with?("#{path}::")
             function = call.declared && function_around(call)
             (function ? @locals[function] : @variables)[call.variable] = path if call.variable
           end
@@ -841,6 +842,9 @@ module Generators
 
     def read(c_sources: files(C_SOURCES), ruby_sources: files(RUBY_SOURCES), headers: files(HEADERS), c_api: C_API)
       model = Model.new(c_api)
+      # Compiler is loaded before the extension reopens it to define Runtime.
+      preloaded, ruby_sources = ruby_sources.partition { |file, _| file == 'lib/naraku/compiler.rb' }
+      preloaded.each { |file, source| RubyReader.new(model, file, source).read }
       CReader.new(model, c_sources, headers).read
       ruby_sources.each { |file, source| RubyReader.new(model, file, source).read }
       model.finish
@@ -853,7 +857,8 @@ module Generators
         [GeneratedFiles.source_path(File.join(__dir__, 'api_doc.rb'))]
     end
 
-    def namespace_paths = model.public_namespaces.map(&:path)
+    # Bindings may be regenerated between building the rules and writing the pages.
+    def namespace_paths = read.public_namespaces.map(&:path)
 
     # ---- The C API
 

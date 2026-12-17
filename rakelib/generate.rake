@@ -63,8 +63,8 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    kikyo = [*ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.rb'),
-             *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
+    kikyo = [*ruby_files('rakelib/generators/cruby/*.rb', 'kikyo/lib/**/*.rb', 'kikyo/runtime_sig/**/*.rbs', 'kikyo/runtime/*.erb', 'rakelib/kikyo/*.rb'),
+             'include/naraku.h', 'include/naraku_prism.h', *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler/generated.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
@@ -77,6 +77,18 @@ module GeneratedRules
     ruby_api_doc_line = generated_line("/#{RUBY_API_DOC_DIR}/**")
 
     rules = {
+      **%w[compiler engine internal].to_h do |name|
+        ["ext/naraku/#{name}_bindings.h", {
+          generator: g::InternalBindings.method(:emit), args: [name],
+          inputs: [*kikyo, 'include/naraku/internal/compiler/generated.h', 'rakelib/generators/cruby.rb',
+                   *ruby_files('rakelib/generators/internal_bindings/*.rb'),
+                   *(name == 'compiler' ? [*translated, 'rakelib/generators/compiler_c.rb', 'rakelib/translated_files.rb'] : [])], group: 'cruby'
+        }]
+      end,
+      'ext/naraku/adapters.h' => { generator: g::CRuby.method(:adapters), args: [], inputs: kikyo, group: 'cruby' },
+      **%i[bindings limits].to_h do |name|
+        ["ext/naraku/#{name}.c", { generator: g::CRuby.method(name), args: [], inputs: kikyo, group: 'cruby' }]
+      end,
       'include/naraku/prop_names.h' => {
         generator: g::UnicodeTables.method(:prop_names_header), args: [UNICODE_VERSION], inputs: unicode
       },
@@ -130,13 +142,13 @@ module GeneratedRules
         generator: g::UnicodeTables.method(:upper_or_title), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
         inputs: unicode_versions, gitattributes: charset_line
       },
-      'include/naraku/internal/insns.h' => {
+      'include/naraku/internal/engine/insns.h' => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
       CompilerTranslation::HEADER => {
         generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'
       },
-      **(translated - [CompilerTranslation::RUNTIME]).to_h do |path|
+      **CompilerTranslation::SOURCES.to_h do |path|
         [CompilerTranslation.source(path),
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
            inputs: [*kikyo, *translated], group: 'compiler', gitattributes: compiler_line }]
@@ -304,7 +316,7 @@ def generate_api_doc
     GeneratedRules.load_generators
     page = Generators::ApiDoc.method(:page)
     index = Generators::ApiDoc.method(:index)
-    names = [*GeneratedRules.api_doc_headers, *FileList['include/naraku/internal/*.h'].sort.map { it.delete_prefix('include/') }]
+    names = [*GeneratedRules.api_doc_headers, *FileList['include/naraku/internal/**/*.h'].sort.map { it.delete_prefix('include/') }]
     pages = names.map { [page, [it, 'internal'], "#{it.delete_suffix('.h')}.md"] }
     jobs = [*pages, [index, ['internal'], 'README.md']].map do |generator, args, out|
       GeneratedFiles::Job.new(target: "build/doc-internal/#{out}", generator:, args:, inputs: [], group: 'api doc')
