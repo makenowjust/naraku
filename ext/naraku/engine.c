@@ -108,6 +108,9 @@ typedef struct {
   VALUE interrupt_check;
   int state;
   uint64_t now;
+  bool given;
+  bool has_limits;
+  bool has_options;
   bool interrupted;
 } settings_data_t;
 
@@ -115,7 +118,6 @@ typedef struct {
   nk_match_state_t state;
   VALUE program;
   settings_data_t settings;
-  bool initialized;
 } match_state_data_t;
 
 static void match_state_data_mark(void* ptr) {
@@ -127,9 +129,7 @@ static void match_state_data_mark(void* ptr) {
 
 static void match_state_data_free(void* ptr) {
   match_state_data_t* data = (match_state_data_t*)ptr;
-  if (data->initialized) {
-    nk_match_state_destroy(&data->state);
-  }
+  nk_match_state_destroy(&data->state);
   xfree(data);
 }
 
@@ -139,17 +139,10 @@ static const rb_data_type_t match_state_type = {
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
-static VALUE match_state_alloc(VALUE klass) {
-  match_state_data_t* data;
-  return TypedData_Make_Struct(klass, match_state_data_t, &match_state_type, data);
-}
+static VALUE c_cMatchState;
 
 static match_state_data_t* match_state_get(VALUE obj) {
-  match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(obj, &match_state_type);
-  if (!data->initialized) {
-    rb_raise(rb_eArgError, "the match state is not initialized");
-  }
-  return data;
+  return (match_state_data_t*)rb_check_typeddata(obj, &match_state_type);
 }
 
 static VALUE call_clock(VALUE arg) {
@@ -187,31 +180,44 @@ static bool interrupt_check_of_settings(void* user_data) {
   return !call_protected(data, call_interrupt_check) || data->interrupted;
 }
 
-static const nk_match_settings_t* settings_get(VALUE value, settings_data_t* data) {
-  data->settings = (nk_match_settings_t){0};
-  data->clock = Qnil;
-  data->interrupt_check = Qnil;
-  data->state = 0;
+// Points nothing into `data`, so that `data` may be moved before
+// `settings_bind`.
+static void settings_read(VALUE value, settings_data_t* data) {
+  *data = (settings_data_t){.clock = Qnil, .interrupt_check = Qnil};
   if (NIL_P(value)) {
-    return NULL;
+    return;
   }
+  data->given = true;
   VALUE hash = naraku_c_struct(value, 4);
   VALUE limits = NARAKU_C_FIELD(hash, "match_limits");
   if (!NIL_P(limits)) {
     data->limits = naraku_c_match_limits_get(limits);
-    data->settings.match_limits = &data->limits;
+    data->has_limits = true;
   }
   VALUE options = NARAKU_C_FIELD(hash, "match_options");
   if (!NIL_P(options)) {
     data->options = naraku_c_match_options_get(options);
-    data->settings.match_options = &data->options;
+    data->has_options = true;
   }
   data->clock = NARAKU_C_FIELD(hash, "clock");
+  data->interrupt_check = NARAKU_C_FIELD(hash, "interrupt_check");
+}
+
+static const nk_match_settings_t* settings_bind(settings_data_t* data) {
+  if (!data->given) {
+    return NULL;
+  }
+  data->settings = (nk_match_settings_t){0};
+  if (data->has_limits) {
+    data->settings.match_limits = &data->limits;
+  }
+  if (data->has_options) {
+    data->settings.match_options = &data->options;
+  }
   if (!NIL_P(data->clock)) {
     data->settings.clock = clock_of_settings;
     data->settings.clock_data = data;
   }
-  data->interrupt_check = NARAKU_C_FIELD(hash, "interrupt_check");
   if (!NIL_P(data->interrupt_check)) {
     data->settings.interrupt_check = interrupt_check_of_settings;
     data->settings.interrupt_data = data;
@@ -1024,28 +1030,16 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 // The match states
 // ----------------------------------------------------------------------------
 
-static VALUE c_match_state_init(VALUE self, VALUE state, VALUE program, VALUE settings) {
-  match_state_data_t* data = rb_check_typeddata(state, &match_state_type);
-  if (data->initialized) {
-    rb_raise(rb_eArgError, "the match state is already initialized");
-  }
-  const nk_match_settings_t* options = settings_get(settings, &data->settings);
-  nk_match_state_init(&data->state, program_get(program), options);
+static VALUE c_match_state_init(VALUE self, VALUE program, VALUE settings) {
+  const nk_program_t* prog = program_get(program);
+  settings_data_t read;
+  settings_read(settings, &read);
+  match_state_data_t* data;
+  VALUE state = TypedData_Make_Struct(c_cMatchState, match_state_data_t, &match_state_type, data);
   data->program = program;
-  data->initialized = true;
+  data->settings = read;
+  nk_match_state_init(&data->state, prog, settings_bind(&data->settings));
   return state;
-}
-
-static VALUE c_match_state_destroy(VALUE self, VALUE state) {
-  match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(state, &match_state_type);
-  if (data->initialized) {
-    nk_match_state_destroy(&data->state);
-    data->initialized = false;
-    data->program = Qnil;
-    data->settings.clock = Qnil;
-    data->settings.interrupt_check = Qnil;
-  }
-  return Qnil;
 }
 
 static VALUE c_match_state_upgraded(VALUE self, VALUE state) {
@@ -1264,8 +1258,8 @@ void Init_naraku_engine(void) {
   c_cProgram = rb_define_class_under(mC, "Program", rb_cObject);
   rb_define_alloc_func(c_cProgram, program_alloc);
 
-  VALUE cMatchState = rb_define_class_under(mC, "MatchState", rb_cObject);
-  rb_define_alloc_func(cMatchState, match_state_alloc);
+  c_cMatchState = rb_define_class_under(mC, "MatchState", rb_cObject);
+  rb_undef_alloc_func(c_cMatchState);
 
   rb_define_module_function(mC, "pattern_new", c_pattern_new, 4);
   rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
@@ -1289,8 +1283,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "program_size", c_program_size, 1);
   rb_define_module_function(mC, "program_match_limits", c_program_match_limits, 1);
   rb_define_module_function(mC, "program_match_options", c_program_match_options, 1);
-  rb_define_module_function(mC, "match_state_init", c_match_state_init, 3);
-  rb_define_module_function(mC, "match_state_destroy", c_match_state_destroy, 1);
+  rb_define_module_function(mC, "match_state_init", c_match_state_init, 2);
   rb_define_module_function(mC, "match_state_upgraded", c_match_state_upgraded, 1);
   rb_define_module_function(mC, "search", c_search, 4);
   rb_define_module_function(mC, "search_exists", c_search_exists, 4);

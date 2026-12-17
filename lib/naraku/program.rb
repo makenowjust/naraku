@@ -338,8 +338,7 @@ module Naraku
     end
 
     def new_state
-      C.match_state_destroy(@state) if @state
-      @state = C.match_state_init(C::MatchState.allocate, @program, settings)
+      @state = C.match_state_init(@program, settings)
       Internal.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
       Internal.match_state_set_engine(@state, @engine) if @engine
       @state

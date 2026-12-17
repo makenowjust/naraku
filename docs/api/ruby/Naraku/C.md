@@ -677,18 +677,10 @@ match_at(state, encoding_cache, str, pos)
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
 
-### `.match_state_destroy`
-
-```ruby
-match_state_destroy(state)
-```
-
-[`nk_match_state_destroy`](../../c/naraku/engine.md#nk_match_state_destroy)
-
 ### `.match_state_init`
 
 ```ruby
-match_state_init(state, program, settings)
+match_state_init(program, settings)
 ```
 
 [`nk_match_state_init`](../../c/naraku/engine.md#nk_match_state_init)

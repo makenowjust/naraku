@@ -34,6 +34,9 @@ class CModuleTest < Minitest::Test
     'called when the GC frees `Naraku::C::Node`, which owns the tree of `nk_parse_result_root`' => %w[
       nk_node_free
     ],
+    'called when the GC frees `Naraku::C::MatchState`, which `Naraku::C.match_state_init` makes' => %w[
+      nk_match_state_destroy
+    ],
     'not bound yet: the API in Ruby does not use it' => %w[
       nk_prism_encoding_starts_constant nk_prism_error_message nk_search_in_span nk_search_backward_in_span
     ],

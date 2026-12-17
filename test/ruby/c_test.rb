@@ -324,7 +324,6 @@ class CTest < Minitest::Test
     match, matched = C.search(state, nil, 'xa', 0)
     assert_equal [true, [1, 2, 1, 2]], [matched, match[:captures]]
     refute C.search_next(state, nil, 'xa', match).last
-    C.match_state_destroy(state)
     assert C.search_exists(match_state(program), nil, 'xa', 0)
     assert C.search_backward(match_state(program), nil, 'xa', 2).last
     assert C.match_at(match_state(program), nil, 'xa', 1).last
@@ -969,8 +968,6 @@ class CTest < Minitest::Test
     refute C.match_state_upgraded(other)
     C.program_free(program)
     assert_raises(ArgumentError) { C.program_release_fast_compile(program) }
-    C.match_state_destroy(state)
-    assert_raises(ArgumentError) { C.match_state_upgraded(state) }
   end
 
   def test_program_complete_and_stateless
@@ -998,7 +995,7 @@ class CTest < Minitest::Test
   end
 
   def match_state(program, settings = nil)
-    C.match_state_init(C::MatchState.allocate, program, settings)
+    C.match_state_init(program, settings)
   end
 
   def match_settings(**fields)
@@ -1007,16 +1004,17 @@ class CTest < Minitest::Test
 
   def test_match_state_lifetime
     program = new_program('abc', nil)
-    state = C::MatchState.allocate
-    assert_raises(ArgumentError) { C.search(state, nil, 'abc', 0) }
-    assert_same state, C.match_state_init(state, program, nil)
-    assert_raises(ArgumentError) { C.match_state_init(state, program, nil) }
-    C.match_state_destroy(state)
-    C.match_state_init(state, program, nil)
+    assert_raises(TypeError) { C::MatchState.allocate }
+    assert_raises(TypeError) { C::MatchState.new }
+    state = C.match_state_init(program, nil)
+    assert_instance_of C::MatchState, state
     assert C.search(state, nil, 'abc', 0).last
+    refute_same state, C.match_state_init(program, nil)
+    assert_raises(TypeError) { C.match_state_init(state, nil) }
+    assert_raises(ArgumentError) { C.match_state_init(program, { match_limits: nil }) }
     C.program_free(program)
     assert_raises(ArgumentError) { C.search_exists(state, nil, 'abc', 0) }
-    C.match_state_destroy(state)
+    assert_raises(ArgumentError) { C.match_state_init(program, nil) }
   end
 
   def test_search_next_after_gc
@@ -1116,8 +1114,6 @@ class CTest < Minitest::Test
     end
     assert_equal([[0, 1, 0, 1], [1, 2, 1, 2], [2, 2, C::UNSET, C::UNSET], [3, 3, C::UNSET, C::UNSET]], matches.map { it[:captures] })
     assert_raises(ArgumentError) { C.search_next(state, cache, 'aab', { captures: [0, 1], tried_at: 0 }) }
-    assert_nil C.match_state_destroy(state)
-    assert_raises(ArgumentError) { C.search(state, cache, 'aab', 0) }
     assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.match_at(match_state(program), cache, 'aab', 1)
     assert_equal [1, 2], C.search(match_state(program), cache, 'aab', 1).first[:captures].first(2), '\G at the start'
     assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true],
@@ -1136,9 +1132,6 @@ class CTest < Minitest::Test
     assert_equal false, exists.call(program, 'xxb', 0)
     assert_equal false, exists.call(program, '', 0)
     assert_equal false, exists.call(new_program('\Ga', cache), 'ba', 0)
-    state = match_state(program)
-    C.match_state_destroy(state)
-    assert_raises(ArgumentError) { C.search_exists(state, cache, 'a', 0) }
   end
 
   # ---- The light parser
