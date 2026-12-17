@@ -4,7 +4,8 @@ require 'open3'
 require_relative 'translate'
 
 root = OptcarrotExample::UPSTREAM
-ruby = [RbConfig.ruby, '--disable=yjit,zjit']
+native = OptcarrotExample::WRAPPER
+ruby = [RbConfig.ruby, '--disable=yjit,zjit', '-Ilib']
 # An empty --opt-cpu= selects generated code with all CPU optimizations disabled.
 matched = ["--opt-cpu=#{OptcarrotExample::CPU_OPTIONS.join(',')}", "--opt-ppu=#{OptcarrotExample::PPU_OPTIONS.join(',')}"]
 modes = {}
@@ -22,7 +23,7 @@ modes = {}
   modes["#{name} --opt"] = [*command, 'bin/optcarrot', '--opt']
   modes["#{name} matched"] = [*command, 'bin/optcarrot', *matched]
 end
-modes['extension'] = [*ruby, "-I#{OptcarrotExample::ROOT}/lib", "#{OptcarrotExample::ROOT}/bin/optcarrot"]
+modes['extension'] = [*ruby, '-r', native, 'bin/optcarrot']
 runner = OptcarrotExample::RUNNER
 modes['standalone'] = [runner] if File.executable?(runner)
 results = modes.transform_values { [] }

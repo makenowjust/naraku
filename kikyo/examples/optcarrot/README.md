@@ -31,7 +31,6 @@ Running `bundle exec rake` builds and tests both targets.
 | [rakelib](rakelib) | Build paths, Ruby-to-C translation and benchmark scripts |
 | [sig](sig) | External RBS for the emulator and host bindings |
 | [lib](lib) | Ruby entry point |
-| [bin](bin) | Command-line entry point |
 | [src](src) | Shared C implementation of the ROM loader, driver interface and allocator |
 | [ext](ext) | CRuby binding settings, build configuration and driver adapter |
 | [standalone](standalone) | C entry point for the headless runner |
@@ -93,15 +92,13 @@ They produce identical `optcarrot.c` and `optcarrot.h`. The shared API lives in
 [nes.h](src/nes.h) and [rom.h](src/rom.h). [Rakefile](Rakefile) generates
 `bindings.h` from the two `%a{kikyo:cext}` annotations on `NES#initialize`
 and `NES#run`. [The extension](ext/extension.c) wraps the generated bindings in two module
-functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot.rb)
+functions on `Optcarrot::Native`. The [Ruby wrapper](lib/optcarrot_kikyo.rb)
 defines `Optcarrot::NES` and preserves the original `FPS` constant.
 
-- `Native.nes_new(conf)` allocates the NES and its context.
-  The C configuration refers to the context and arena owned by this handle.
+- `Native.nes_new(conf, image)` allocates the NES and its context.
   The translated initializer consumes the ROM bytes during construction.
-  Each handle keeps its own drivers even when two handles share a Ruby Config.
   The TypedData handle releases its arenas on collection.
-- `Native.nes_run(@native_nes)` connects the Ruby drivers while the
+- `Native.nes_run(@nes, @drivers)` connects the Ruby drivers while the
   generated binding calls `oc_nes_run`. An `rb_ensure` disconnects them
   even if a Ruby callback raises. The extension never needs the Ruby
   `NES` instance. CPU, PPU, APU, ROM and Pads stay in C.
@@ -111,29 +108,16 @@ bundle exec rake build:extension
 bundle exec rake test:extension
 ```
 
-The [CLI](bin/optcarrot) loads `optcarrot` from this example's `lib`.
-Only that directory is added to the Ruby load path. The extension needs
-the upstream checkout at build time. You can run it with the local
-`bin/optcarrot`, `lib/optcarrot.rb`, the built extension in its original
-relative location and a ROM.
-
-[The build](rakelib/drivers.rb) uses `Kikyo::CRuby::Dynamic` to compile
-the option parser, palette, driver classes, ZIP extractor and CPU/PPU
-code printers into `ruby_drivers.h`. The generated functions use the CRuby
-API for Ruby objects and dynamic dispatch. Driver selection initializes
-compiled features on demand. External libraries such as FFI and zlib
-are still loaded through Ruby when needed. For `--dump-cpu` and
-`--dump-ppu`, the build extracts method templates from the upstream files
-and embeds them as data. The CPU clock lookup uses the known clock
-constants. The generated emulation loop uses the separate typed C build.
+Run the original benchmark entry point with the native methods loaded.
 
 ```sh
-bundle exec ruby -Ilib bin/optcarrot --benchmark ../../../build/optcarrot-upstream/examples/Lan_Master.nes
+bundle exec ruby -I../../../build/optcarrot-upstream/lib -r./lib/optcarrot_kikyo \
+  ../../../build/optcarrot-upstream/bin/optcarrot --benchmark ../../../build/optcarrot-upstream/examples/Lan_Master.nes
 ```
 
-The CLI calls `Optcarrot::NES.new.run`. Each instance supports
-one run. The Ruby wrapper builds the configuration and delegates to
-the two native methods. Kikyo translates the original `NES#run`, including
+The original CLI calls `Optcarrot::NES.new.run`. Each instance supports
+one run. The Ruby wrapper prepares the configuration,
+ROM and drivers. Kikyo translates the original `NES#run`, including
 reset, the frame loop and the method-level `ensure`. The signature fixes
 `stackprof_mode` to false, so StackProf is disabled.
 
@@ -141,20 +125,18 @@ The [C adapter](ext/extension.c) implements the `dispose` extern by
 passing the checksum to `NES::Drivers`, which prints the requested statistics
 and closes the drivers. The translated ensure calls it on success and on
 Kikyo errors. A Ruby driver exception unwinds past the C runtime, so
-the extension also ensures disposal if the translated cleanup was skipped.
+the Ruby wrapper also ensures disposal if the translated cleanup was skipped.
 Custom input drivers receive an object with `keydown` and `keyup`.
 Custom video and audio drivers receive frozen arrays. Default headless
 frames update timing in C without calling Ruby methods or building output arrays.
 
 The extension uses the same trusted iNES format as the standalone runner.
 Unsupported ROMs and settings raise `NotImplementedError`.
-ZIP archives use the compiled upstream extractor during initialization.
+ZIP archives use the upstream extractor before native initialization.
 
 ## Tests and benchmarks
 
-`test:reference` runs the NES, CPU, PPU and APU differential tests with
-upstream Ruby on the load path. `test:extension` runs those tests and
-then tests the local entry point in a separate process.
+`test:extension` runs the NES, CPU, PPU, APU and extension suites.
 `test:standalone` runs the standalone suite. Use `TESTOPTS` for Minitest
 arguments. To run a single test, use
 
@@ -248,8 +230,8 @@ The RBS signatures mark the driver classes, `ROM.load` and `ROM#load_battery` wi
 [the layouts](src/drivers.h) and [the functions](src/drivers.c).
 Each method receives all its arguments. The fixed configuration getters
 use literal return types and `%a{pure}`, so the generated C code can omit
-the calls and the unreachable Ruby branches. The Ruby entry point handles configuration validation, file input and
-reporting through `NES::Drivers`.
+the calls and the unreachable Ruby branches. No handwritten Ruby support
+classes or source overlays are needed.
 
 Kikyo compiles `NES#step`, `NES#save_fps_history?` and the empty NROM
 `ROM#vsync` directly. The generated step preserves the upstream call order, frame

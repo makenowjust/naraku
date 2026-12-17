@@ -41,8 +41,6 @@ bindings = File.join(extension, 'bindings.h')
 file bindings => inputs + [extension] do
   result = compile.call
   File.open(bindings, 'w') do |out|
-    out.puts "#define OC_VERSION #{Optcarrot::VERSION.dump}"
-    out.puts "#define OC_NES_FPS #{Optcarrot::NES::FPS}"
     result.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
   end
 end
@@ -55,19 +53,13 @@ end
   end
 end
 
-drivers = File.join(extension, 'ruby_drivers.h')
-file drivers => inputs + [File.join(root, 'rakelib/drivers.rb'), extension] do
-  require_relative 'rakelib/drivers'
-  File.open(drivers, 'w') { OptcarrotExample.write_drivers(it) }
-end
-
 makefile = File.join(extension, 'Makefile')
 file makefile => File.join(extension, 'extconf.rb') do
   Dir.chdir(extension) { ruby 'extconf.rb' }
 end
 
 desc 'Build the Optcarrot CRuby extension'
-task 'build:extension' => [*generated[extension], bindings, drivers, File.join(extension, 'extension.c'), makefile] do
+task 'build:extension' => [*generated[extension], bindings, File.join(extension, 'extension.c'), makefile] do
   Dir.chdir(extension) { sh 'make' }
 end
 
@@ -83,13 +75,9 @@ task 'build:standalone' => example::RUNNER
 desc 'Build both Optcarrot targets'
 task build: %w[build:extension build:standalone]
 
-# The reference and native entry points both define Optcarrot::NES.
-# Load them in separate Ruby processes.
-{ reference: %w[nes cpu ppu apu], extension: %w[extension], standalone: %w[standalone] }.each do |target, suites|
-  prerequisite = { reference: 'build:extension', extension: 'test:reference', standalone: 'build:standalone' }
-  Rake::TestTask.new("test:#{target}" => prerequisite.fetch(target)) do |test|
-    test.libs = [target == :extension ? File.join(root, 'lib') : File.join(example::UPSTREAM, 'lib')]
-    test.description = target == :reference ? 'Compare native execution with upstream Optcarrot' : "Test the Optcarrot #{target} build"
+{ extension: %w[nes cpu ppu apu extension], standalone: %w[standalone] }.each do |target, suites|
+  Rake::TestTask.new("test:#{target}" => "build:#{target}") do |test|
+    test.description = "Test the Optcarrot #{target} build"
     test.test_files = suites.map { File.join(root, "test/#{it}_test.rb") }
     test.warning = false
   end

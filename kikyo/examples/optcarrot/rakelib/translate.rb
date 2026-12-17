@@ -2,6 +2,7 @@
 
 require_relative '../../../lib/kikyo'
 require_relative 'paths'
+require File.join(OptcarrotExample::UPSTREAM, 'lib/optcarrot')
 
 module OptcarrotExample
   CPU_OPTIONS = [].freeze
@@ -15,8 +16,6 @@ module OptcarrotExample
   end
 
   def self.compile
-    require File.join(UPSTREAM, 'lib/optcarrot')
-
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1 mapper/mmc3].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
     # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch

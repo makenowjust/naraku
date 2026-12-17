@@ -19,7 +19,7 @@ oc_config_t *oc_configure(oc_context_t *ctx, oc_arena_t *arena, const uint8_t *i
   s->video = (oc_video_t){&s->palette, NULL};
   s->audio = (oc_audio_t){{44100, 16}, NULL};
   s->input = (oc_input_t){NULL};
-  s->config = (oc_config_t){.drivers = {&s->video, &s->audio, &s->input}, .context = ctx, .arena = arena, .image = image};
+  s->config = (oc_config_t){.drivers = {&s->video, &s->audio, &s->input}, .context = ctx, .image = image};
   return &s->config;
 }
 

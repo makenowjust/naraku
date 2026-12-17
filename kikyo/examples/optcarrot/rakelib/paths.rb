@@ -7,4 +7,5 @@ module OptcarrotExample
   EXTENSION = File.join(BUILD, 'kikyo-optcarrot')
   STANDALONE = File.join(BUILD, 'kikyo-optcarrot-standalone')
   RUNNER = File.join(STANDALONE, 'optcarrot')
+  WRAPPER = File.join(ROOT, 'lib/optcarrot_kikyo')
 end

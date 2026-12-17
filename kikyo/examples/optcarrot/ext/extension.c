@@ -8,7 +8,6 @@ static VALUE get(VALUE self, const char* name) {
 
 static oc_config_t *config_from_ruby(oc_context_t *, oc_arena_t *, VALUE);
 #include "bindings.h"
-#include "ruby_drivers.h"
 
 static oc_nes_t *nes_ptr(VALUE handle) {
   return &c_oc_nes_get(handle)->instance;
@@ -120,33 +119,30 @@ static void dispose_drivers(driver_port_t *port, oc_nes_t *nes) {
     for (size_t i = 0; i < pixels->len; ++i) sum += (uint8_t)pixels->items[i];
     checksum = UINT2NUM(sum & 0xffff);
   }
-  VALUE drivers = run->drivers;
-  run->drivers = Qnil;
-  rb_funcall(drivers, rb_intern("dispose"), 1, checksum);
+  rb_funcall(run->drivers, rb_intern("dispose"), 1, checksum);
 }
 
-static oc_config_t *config_from_ruby(oc_context_t *ctx, oc_arena_t *arena, VALUE conf) {
-  VALUE image = rb_funcall(rb_path2class("Optcarrot::NES"), rb_intern("load_image"), 1, conf);
+static oc_config_t *config_from_ruby(oc_context_t *ctx, oc_arena_t *arena, VALUE args) {
+  VALUE conf = rb_ary_entry(args, 0);
+  VALUE image = rb_ary_entry(args, 1);
   uint32_t frames = NUM2UINT(get(conf, "@frames"));
-  bool history = RTEST(get(conf, "@print_fps_history"));
-  bool p95 = RTEST(get(conf, "@print_p95fps"));
   Check_Type(image, T_STRING);
   if (!oc_supported((const uint8_t*)RSTRING_PTR(image), RSTRING_LEN(image)))
     rb_raise(rb_eNotImpError, "Unsupported NES ROM");
 
-  // The generated initializer consumes the image before control returns to Ruby.
-  // Keep Ruby API calls above this point so GC cannot move the borrowed bytes.
   oc_config_t *config = oc_configure(ctx, arena, (const uint8_t*)RSTRING_PTR(image));
   config->frames = frames;
-  config->print_fps_history = history;
-  config->print_p95fps = p95;
+  config->print_fps_history = RTEST(get(conf, "@print_fps_history"));
+  config->print_p95fps = RTEST(get(conf, "@print_p95fps"));
   return config;
 }
 
-static VALUE nes_new(VALUE self, VALUE conf) {
-  VALUE handle = c_nes_new(self, conf);
-  VALUE drivers = rb_class_new_instance(1, &conf, rb_path2class("Optcarrot::NES::Drivers"));
-  rb_ivar_set(handle, rb_intern("@drivers"), drivers);
+static VALUE nes_new(VALUE self, VALUE conf, VALUE image) {
+  // The translated initializer takes one Config. Its handle roots that argument.
+  VALUE args = rb_ary_new_from_args(2, conf, image);
+  VALUE handle = c_nes_new(self, args);
+  nes_ptr(handle)->conf->image = NULL;
+  rb_ary_clear(args);
   return handle;
 }
 
@@ -156,37 +152,27 @@ static VALUE run_with_drivers(VALUE data) {
 }
 
 static VALUE disconnect_drivers(VALUE data) {
-  ruby_drivers_t *run = (ruby_drivers_t *)data;
-  oc_nes_t *nes = nes_ptr(run->handle);
+  oc_nes_t *nes = (oc_nes_t *)data;
   nes->input->port = nes->video->port = nes->audio->port = NULL;
-  // Ruby exceptions can bypass the translated ensure.
-  if (!NIL_P(run->drivers)) rb_funcall(run->drivers, rb_intern("dispose"), 1, Qnil);
   return Qnil;
 }
 
-static VALUE nes_run(VALUE self, VALUE handle) {
+static VALUE nes_run(VALUE self, VALUE handle, VALUE drivers) {
   oc_nes_t *nes = nes_ptr(handle);
-  VALUE drivers = get(handle, "@drivers");
-  if (NIL_P(drivers)) rb_raise(rb_eRuntimeError, "NES already started");
-  rb_ivar_set(handle, rb_intern("@drivers"), Qnil);
+  if (nes->input->port) rb_raise(rb_eRuntimeError, "recursive native call");
   ruby_drivers_t run = {
     .base = {.input = input_tick, .video = video_tick, .audio = audio_tick, .dispose = dispose_drivers},
     .drivers = drivers, .handle = handle
   };
   nes->input->port = nes->video->port = nes->audio->port = &run.base;
-  VALUE result = rb_ensure(run_with_drivers, (VALUE)&run, disconnect_drivers, (VALUE)&run);
+  VALUE result = rb_ensure(run_with_drivers, (VALUE)&run, disconnect_drivers, (VALUE)nes);
   RB_GC_GUARD(drivers);
   RB_GC_GUARD(handle);
   return result;
 }
 
 void Init_optcarrot_native(void) {
-  VALUE optcarrot = rb_define_module("Optcarrot");
-  rb_define_const(optcarrot, "VERSION", rb_str_new_cstr(OC_VERSION));
-  VALUE nes = rb_define_class_under(optcarrot, "NES", rb_cObject);
-  rb_define_const(nes, "FPS", INT2NUM(OC_NES_FPS));
-  ky_init();
-  VALUE mod = rb_define_module_under(optcarrot, "Native");
-  rb_define_module_function(mod, "nes_new", nes_new, 1);
-  rb_define_module_function(mod, "nes_run", nes_run, 1);
+  VALUE mod = rb_define_module_under(rb_path2class("Optcarrot"), "Native");
+  rb_define_module_function(mod, "nes_new", nes_new, 2);
+  rb_define_module_function(mod, "nes_run", nes_run, 2);
 }

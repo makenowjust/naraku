@@ -10,4 +10,4 @@ $srcs = %w[optcarrot.c extension.c]
 # rubocop:enable Style/GlobalVars
 
 create_makefile('optcarrot_native')
-File.open('Makefile', 'a') { it.puts "\nextension.o: ruby_drivers.h bindings.h optcarrot.h\noptcarrot.o: optcarrot.h" }
+File.open('Makefile', 'a') { it.puts "\nextension.o: bindings.h optcarrot.h\noptcarrot.o: optcarrot.h" }
