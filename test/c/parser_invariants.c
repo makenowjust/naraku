@@ -898,6 +898,162 @@ static void test_parse_error(const void* arg) {
   CHECK(result == NULL, "no result of the options");
 }
 
+typedef struct {
+  nk_error_t error;
+  size_t fragment_index;
+  size_t offset;
+  size_t length;
+} placed_error_t;
+
+#define MAX_PLACED_ERRORS 16
+#define MAX_PIECES 24
+
+typedef struct {
+  size_t len;
+  placed_error_t errors[MAX_PLACED_ERRORS];
+} placed_errors_t;
+
+static void record_placed_error(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length) {
+  placed_errors_t* r = data;
+  if (r->len < MAX_PLACED_ERRORS) {
+    r->errors[r->len] = (placed_error_t){error, fragment_index, offset, length};
+  }
+  r->len++;
+}
+
+typedef enum {
+  FRAGMENTS_ADJACENT,
+  FRAGMENTS_APART,
+  FRAGMENTS_DESCENDING,
+  FRAGMENT_LAYOUTS_LEN,
+} fragment_layout_t;
+
+// A piece that begins with `|` is a fragment after an interpolation.
+static void check_fragment_errors(
+  const char* const* pieces,
+  size_t pieces_len,
+  const placed_error_t* expected,
+  size_t expected_len
+) {
+  size_t size = 1;
+  for (size_t i = 0; i < pieces_len; i++) {
+    size += strlen(pieces[i]) + 1;
+  }
+  for (int layout = 0; layout < FRAGMENT_LAYOUTS_LEN; layout++) {
+    uint8_t* buf = malloc(size);
+    if (!CHECK(buf != NULL, "the buffer")) {
+      return;
+    }
+    memset(buf, '#', size);
+    nk_fragment_t fragments[MAX_PIECES];
+    size_t pos = layout == FRAGMENTS_DESCENDING ? size : 0;
+    for (size_t i = 0; i < pieces_len; i++) {
+      const char* piece = pieces[i];
+      bool after_interpolation = piece[0] == '|';
+      if (after_interpolation) {
+        piece++;
+      }
+      size_t len = strlen(piece);
+      if (layout == FRAGMENTS_DESCENDING) {
+        pos -= len + 1;
+      } else if (layout == FRAGMENTS_APART && after_interpolation) {
+        pos++;
+      }
+      memcpy(buf + pos, piece, len);
+      fragments[i] = (nk_fragment_t){.bytes = buf + pos, .bytes_len = len, .after_interpolation = after_interpolation};
+      if (layout != FRAGMENTS_DESCENDING) {
+        pos += len;
+      }
+    }
+
+    placed_errors_t errors = {0};
+    nk_parse_fragments_callbacks_t callbacks = {.data = &errors, .error = record_placed_error};
+    nk_parse_fragments_result_t result = nk_parse_fragments(
+      fragments,
+      pieces_len,
+      &nk_encoding_utf_8,
+      nk_parser_options_default(),
+      false,
+      false,
+      &callbacks
+    );
+    CHECK_EQ(errors.len, expected_len, "%s...: layout %d: the errors", pieces[0], layout);
+    for (size_t i = 0; i < errors.len && i < expected_len; i++) {
+      const placed_error_t* e = &errors.errors[i];
+      const placed_error_t* x = &expected[i];
+      CHECK(
+        e->error == x->error && e->fragment_index == x->fragment_index && e->offset == x->offset &&
+          e->length == x->length,
+        "%s...: layout %d: error %zu is %d at %zu+%zu, %zu long, not %d at %zu+%zu, %zu long",
+        pieces[0],
+        layout,
+        i,
+        (int)e->error,
+        e->fragment_index,
+        e->offset,
+        e->length,
+        (int)x->error,
+        x->fragment_index,
+        x->offset,
+        x->length
+      );
+    }
+    placed_error_t first = expected_len > 0 ? expected[0] : (placed_error_t){0};
+    CHECK(
+      result.error == first.error && result.error_fragment_index == first.fragment_index &&
+        result.error_offset == first.offset && result.error_length == first.length,
+      "%s...: layout %d: the first error is %d at %zu+%zu, %zu long",
+      pieces[0],
+      layout,
+      (int)result.error,
+      result.error_fragment_index,
+      result.error_offset,
+      result.error_length
+    );
+    free(buf);
+  }
+}
+
+static void test_fragment_errors(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* pieces[8];
+    size_t pieces_len;
+    placed_error_t errors[3];
+    size_t errors_len;
+  } cases[] = {
+    {{"a", "", "|", "|\\xZZ"}, 4, {{NK_ERR_INCOMPLETE_HEX_ESCAPE, 3, 0, 2}}, 1},
+    {{"\\xZZ", "", "|\\xZZ", ""},
+     4,
+     {{NK_ERR_INCOMPLETE_HEX_ESCAPE, 0, 0, 2}, {NK_ERR_INCOMPLETE_HEX_ESCAPE, 2, 0, 2}},
+     2},
+    {{"\\xZZ", "|", "|", "|\\xZZ\\xZZ", "|"},
+     5,
+     {{NK_ERR_INCOMPLETE_HEX_ESCAPE, 0, 0, 2},
+      {NK_ERR_INCOMPLETE_HEX_ESCAPE, 3, 0, 2},
+      {NK_ERR_INCOMPLETE_HEX_ESCAPE, 3, 4, 2}},
+     3},
+    {{"a\\x", "|41"}, 2, {{NK_ERR_INCOMPLETE_HEX_ESCAPE, 0, 1, 2}}, 1},
+    {{"\\x", "", "|41"}, 3, {{NK_ERR_INCOMPLETE_HEX_ESCAPE, 0, 0, 2}}, 1},
+    {{"a", "|\\"}, 2, {{NK_ERR_INCOMPLETE_ESCAPE, 1, 0, 1}}, 1},
+    {{"\\", "|", "|a"}, 3, {{NK_ERR_INCOMPLETE_ESCAPE, 0, 0, 1}}, 1},
+    {{"a\\", "", ""}, 3, {{NK_ERR_INCOMPLETE_ESCAPE, 0, 1, 1}}, 1},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_fragment_errors(cases[i].pieces, cases[i].pieces_len, cases[i].errors, cases[i].errors_len);
+  }
+
+  const char* pieces[19];
+  placed_error_t errors[10];
+  for (size_t i = 0; i < 19; i++) {
+    pieces[i] = i % 2 == 0 ? "|\\xZZ" : "|";
+    if (i % 2 == 0) {
+      errors[i / 2] = (placed_error_t){NK_ERR_INCOMPLETE_HEX_ESCAPE, i, 0, 2};
+    }
+  }
+  check_fragment_errors(pieces, 19, errors, 10);
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
   add("parser/light_parser", test_light_parser, NULL);
@@ -906,4 +1062,5 @@ void parser_invariants_register(test_add_fn_t add) {
   add("parser/longest_names", test_longest_names, NULL);
   add("parser/parse_result", test_parse_result, NULL);
   add("parser/parse_error", test_parse_error, NULL);
+  add("parser/fragment_errors", test_fragment_errors, NULL);
 }

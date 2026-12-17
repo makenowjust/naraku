@@ -1571,35 +1571,37 @@ nk_parse_light_result_t nk_parse_light(
 
 typedef struct {
   const nk_fragment_t* fragments;
+  const size_t* fragment_offsets;  // where each fragment begins among the fragments joined
   size_t fragments_len;
   const nk_parse_fragments_callbacks_t* callbacks;
 } fragment_errors_t;
 
-static void place_in_fragments(
-  const nk_fragment_t* fragments,
-  size_t fragments_len,
-  size_t offset,
-  size_t* out_fragment_index,
-  size_t* out_offset
-) {
-  size_t i = 0;
-  while (i + 1 < fragments_len) {
-    size_t len = fragments[i].bytes_len;
-    if (offset < len) {
-      break;
-    }
-    offset -= len;
-    i++;
+static void
+place_in_fragments(const fragment_errors_t* errors, size_t offset, size_t* out_fragment_index, size_t* out_offset) {
+  if (errors->fragments_len == 0) {
+    *out_fragment_index = 0;
+    *out_offset = offset;
+    return;
   }
-  *out_fragment_index = i;
-  *out_offset = offset;
+  size_t lo = 0;
+  size_t hi = errors->fragments_len - 1;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (offset < errors->fragment_offsets[mid] + errors->fragments[mid].bytes_len) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  *out_fragment_index = lo;
+  *out_offset = offset - errors->fragment_offsets[lo];
 }
 
 static void report_fragment_error(void* data, nk_error_t error, size_t offset, size_t length) {
   const fragment_errors_t* errors = data;
   size_t fragment_index;
   size_t fragment_offset;
-  place_in_fragments(errors->fragments, errors->fragments_len, offset, &fragment_index, &fragment_offset);
+  place_in_fragments(errors, offset, &fragment_index, &fragment_offset);
   errors->callbacks->error(errors->callbacks->data, error, fragment_index, fragment_offset, length);
 }
 
@@ -1690,6 +1692,15 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
                      ? NK_ERR_MEMORY_ALLOCATION_FAILED
                      : ink_arena_alloc(&arena, parts_len * sizeof(ink_part_t), (void**)&parts);
   }
+  size_t inline_fragment_offsets[8];
+  size_t* fragment_offsets = inline_fragment_offsets;
+  if (
+    result.error == NK_SUCCESS && fragments_len > sizeof(inline_fragment_offsets) / sizeof(inline_fragment_offsets[0])
+  ) {
+    result.error = fragments_len > SIZE_MAX / sizeof(size_t)
+                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                     : ink_arena_alloc(&arena, fragments_len * sizeof(size_t), (void**)&fragment_offsets);
+  }
   uint8_t* joined = NULL;
   if (result.error == NK_SUCCESS && joins) {
     result.error = ink_arena_alloc(&arena, len + 1, (void**)&joined);
@@ -1703,13 +1714,16 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   static const uint8_t no_bytes[1] = {0};
   const uint8_t* p = joins ? joined : first_bytes != NULL ? first_bytes : no_bytes;
   size_t k = 0;
-  parts[0] = (ink_part_t){.bytes = p, .bytes_end = p};
+  size_t offset = 0;
+  parts[0] = (ink_part_t){.bytes = p, .bytes_end = p, .offset = 0};
   for (size_t i = 0; i < fragments_len; i++) {
     if (fragments[i].after_interpolation) {
       p = parts[k].bytes_end;
-      parts[++k] = (ink_part_t){.bytes = p, .bytes_end = p};
+      parts[++k] = (ink_part_t){.bytes = p, .bytes_end = p, .offset = offset};
     }
+    fragment_offsets[i] = offset;
     size_t fragment_len = fragments[i].bytes_len;
+    offset += fragment_len;
     if (fragment_len == 0) {
       continue;
     }
@@ -1717,31 +1731,31 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
       memcpy((uint8_t*)parts[k].bytes_end, fragments[i].bytes, fragment_len);
       parts[k].bytes_end += fragment_len;
     } else {
-      parts[k] = (ink_part_t){.bytes = fragments[i].bytes, .bytes_end = fragments[i].bytes + fragment_len};
+      parts[k].bytes = fragments[i].bytes;
+      parts[k].bytes_end = fragments[i].bytes + fragment_len;
     }
   }
 
   const ink_parts_t fragment_parts = {.parts = parts, .len = parts_len};
-  fragment_errors_t errors = {.fragments = fragments, .fragments_len = fragments_len, .callbacks = callbacks};
+  fragment_errors_t errors = {
+    .fragments = fragments,
+    .fragment_offsets = fragment_offsets,
+    .fragments_len = fragments_len,
+    .callbacks = callbacks,
+  };
   const nk_parse_light_callbacks_t light_callbacks = {
     .data = &errors,
     .error = callbacks != NULL && callbacks->error != NULL ? report_fragment_error : NULL,
   };
   nk_parse_light_result_t light =
     ink_parse_light_by_scheme(NULL, 0, scheme, options, fixed_encoding, no_encoding, &fragment_parts, &light_callbacks);
-  ink_arena_free(&arena);
 
   result.error = light.error;
   if (light.error != NK_SUCCESS) {
-    place_in_fragments(
-      fragments,
-      fragments_len,
-      light.error_offset,
-      &result.error_fragment_index,
-      &result.error_offset
-    );
+    place_in_fragments(&errors, light.error_offset, &result.error_fragment_index, &result.error_offset);
     result.error_length = light.error_length;
   }
+  ink_arena_free(&arena);
   return result;
 }
 
