@@ -60,8 +60,8 @@ typedef struct {
 ```
 
 Where a matching, or a series of matchings that `nk_search_next` goes on with,
-works, by one program in one string. It is zeroed (as by `= {0}`) before the
-first, and is not moved until `nk_match_state_destroy` after the last.
+works, by one program in one string. Initialize it with `nk_match_state_init`
+before the first matching and do not move it until `nk_match_state_destroy`.
 
 ## `nk_match_settings_t`
 
@@ -355,6 +355,17 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 Returns the options of the matchings of the program, those of the pattern
 options unless the execution settings write them. They live as long as the program.
 
+## `nk_match_state_init`
+
+```c
+void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
+```
+
+Initializes a fresh or destroyed state for `program`. Pass NULL for `settings`
+to use the program's limits and options without a clock or interrupt check.
+Keep the program, settings and callback data alive until `nk_match_state_destroy`.
+Keep the settings and any limits and options they point to unchanged and alive until then.
+
 ## `nk_match_state_destroy`
 
 ```c
@@ -376,8 +387,6 @@ matching had replaced the fast compile first.
 
 ```c
 nk_error_t nk_search(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -398,8 +407,6 @@ own that it frees.
 
 ```c
 nk_error_t nk_search_in_span(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -418,8 +425,6 @@ Searches as `nk_search` does, but tries only the positions from `start` to
 
 ```c
 nk_error_t nk_search_exists(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -437,8 +442,6 @@ does. It builds what it needs into `encoding_cache`, which may be NULL, as
 
 ```c
 nk_error_t nk_search_next(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -449,17 +452,15 @@ nk_error_t nk_search_next(
 );
 ```
 
-Searches for the match after `previous`, which `state` found with `program` and
-`settings` in the string unchanged since then, as `String#scan` takes the
-matches; `previous` may be `match`. It builds what it needs into
+Searches for the match after `previous`, which `state` found in the same
+unchanged string, as `String#scan` takes the matches.
+`previous` may be `match`. It builds what it needs into
 `encoding_cache`, which may be NULL, as `nk_search` does.
 
 ## `nk_search_backward`
 
 ```c
 nk_error_t nk_search_backward(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -479,8 +480,6 @@ be NULL, as `nk_search` does.
 
 ```c
 nk_error_t nk_search_backward_in_span(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -500,8 +499,6 @@ they need.
 
 ```c
 nk_error_t nk_match_at(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,

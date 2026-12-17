@@ -97,6 +97,67 @@ module EngineTimeoutTest
     end
   end
 
+  def test_settings_changed_after_a_search
+    %i[backtrack pike].each do |engine|
+      string = "x#{'a' * 100_000}"
+      prog = program('x|[a-z]*\\d', engine)
+      previous = prog.search(string, 0)
+      prog.interrupt_after = 1
+      assert_stops(INTERRUPTED, engine, 'search_next') { prog.search_next(string, previous) }
+      prog.interrupt_after = nil
+      prog.search(string, 0)
+      prog.clock_step = CLOCK_STEP
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
+      assert_stops(TIMEOUT, engine, 'search_again') { prog.search_again(string, 1, 1) }
+    end
+  end
+
+  def test_settings_changed_during_a_search
+    %i[backtrack pike].each do |engine|
+      string = 'a' * 100_000
+      prog = program('\A[a-z]*\d', engine)
+      calls = 0
+      prog.define_singleton_method(:interrupt?) do
+        calls += 1
+        if calls == 1
+          self.interrupt_after = nil
+          self.clock_step = nil
+          GC.start
+        end
+        false
+      end
+      prog.interrupt_after = 1
+      prog.clock_step = CLOCK_STEP
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
+      assert_nil prog.search(string, 0)
+      assert_operator calls, :>, 1
+      previous_calls = calls
+      assert_nil prog.search_again(string, 0, 0)
+      assert_equal previous_calls, calls
+    end
+  end
+
+  def test_search_in_a_callback_of_a_search
+    %i[backtrack pike].each do |engine|
+      string = "#{'a' * 100_000}1"
+      prog = program('\A[a-z]*\d', engine)
+      inner = nil
+      calls = 0
+      prog.define_singleton_method(:interrupt?) do
+        calls += 1
+        if calls == 1
+          inner = search('b2', 0)
+          GC.start
+        end
+        false
+      end
+      prog.interrupt_after = 1
+      assert_equal [[0, 100_001], 0], prog.search(string, 0)
+      assert_equal [[0, 2], 0], inner
+      assert_operator calls, :>, 1
+    end
+  end
+
   def test_interrupt_of_the_scans
     SCANNED.each do |source, _, filler|
       string = filler * (3 * SCAN_BYTES)

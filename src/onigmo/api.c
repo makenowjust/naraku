@@ -1350,19 +1350,20 @@ static OnigPosition run_matching(
   nk_match_limits_t limits;
   nk_match_settings_t settings = {0};
   settings_of(reg, &limits, &settings);
-  nk_match_state_t state = {0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, reg->program, &settings);
   nk_match_t match = {.captures = captures};
   bool matched = false;
   nk_error_t err;
   switch (kind) {
     case MATCHING_FORWARD:
-      err = nk_search_in_span(reg->program, &settings, &state, NULL, str, len, start, range, &match, &matched);
+      err = nk_search_in_span(&state, NULL, str, len, start, range, &match, &matched);
       break;
     case MATCHING_BACKWARD:
-      err = nk_search_backward_in_span(reg->program, &settings, &state, NULL, str, len, start, range, &match, &matched);
+      err = nk_search_backward_in_span(&state, NULL, str, len, start, range, &match, &matched);
       break;
     default:
-      err = nk_match_at(reg->program, &settings, &state, NULL, str, len, start, &match, &matched);
+      err = nk_match_at(&state, NULL, str, len, start, &match, &matched);
       break;
   }
   nk_match_state_destroy(&state);

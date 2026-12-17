@@ -366,7 +366,6 @@ typedef struct {
   size_t ctop;
   size_t ttop;
   size_t ticks_left;
-  size_t interrupt_points;
   nk_error_t err;
   // With `INK_MEMO_AUTO`, the memo table is used when the visits have counted
   // `memo_countdown` down; it is then 0, so that each visit looks it up.
@@ -433,11 +432,22 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
 }
 
 VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
-  if ((m->err = ink_interrupt_point(&m->st->interrupt_point)) != NK_SUCCESS) {
+  ink_match_state_t* st = m->st;
+  if (m->prog->fast_compile) {
+    ink_program_add_ticks(st->program, INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks);
+  }
+  st->interrupt.ticks = 0;
+  m->ticks_left = INK_INTERRUPT_POINT_TICKS;
+  if ((m->err = ink_interrupt_point(&st->interrupt)) != NK_SUCCESS) {
     return VM_ERROR;
   }
-  m->ticks_left = INK_INTERRUPT_POINT_TICKS;
-  m->interrupt_points++;
+  if (
+    m->prog->fast_compile && st->program->full_compile_ops != NULL &&
+    ink_program_accumulated_ticks(st->program) > st->match_options->upgrade_ticks
+  ) {
+    m->err = INK_ERR_UPGRADE_NEEDED;
+    return VM_ERROR;
+  }
   return VM_STAY;
 }
 
@@ -469,12 +479,15 @@ static inline bool tick(vm_t* m) {
   return --m->ticks_left != 0 || reach_interrupt_point(m) != VM_ERROR;
 }
 
-static inline bool ticks(vm_t* m, size_t n) {
-  if (n >= m->ticks_left) {
-    return reach_interrupt_point(m) != VM_ERROR;
+static inline vm_step_t tick_by(vm_t* m, size_t n) {
+  while (n >= m->ticks_left) {
+    n -= m->ticks_left;
+    if (reach_interrupt_point(m) == VM_ERROR) {
+      return VM_ERROR;
+    }
   }
   m->ticks_left -= n;
-  return true;
+  return VM_STAY;
 }
 
 static void memo_off(vm_t* m) {
@@ -491,7 +504,6 @@ static bool memo_failure_only(const ink_program_body_t* prog, uint32_t m) {
 }
 
 // Unless the key was reached before, the instruction runs again without a visit.
-// A fast compile upgrades instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
   ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
@@ -899,7 +911,7 @@ static size_t* levels_at(const vm_t* m, uint32_t level) {
       size_t next_ = m->pos;                                            \
       size_t read_ = 0;                                                 \
       bool found_ = cap[0] != NK_UNSET && (READ);                       \
-      if (!ticks(m, read_)) {                                           \
+      if (tick_by(m, read_) == VM_ERROR) {                              \
         return VM_ERROR;                                                \
       }                                                                 \
       if (found_) {                                                     \
@@ -1367,7 +1379,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
   size_t pos = m->pos;
   if (m->heads_from != from || pos - 1 - from >= m->heads.bits_cap * 64) {
     size_t words = (pos - 1 - from) / 64 + 1;
-    ink_match_extra_t* extra;
+    ink_match_state_extra_t* extra;
     if ((m->err = ink_match_state_extra(m->st, &extra)) != NK_SUCCESS) {
       return VM_ERROR;
     }
@@ -1452,7 +1464,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   m->trail = st->trail;
   m->trail_cap = st->trail_cap;
   m->err = NK_SUCCESS;
-  m->interrupt_points = 0;
   m->memo_on = false;
   m->memo_counting = false;
   m->memo_countdown = SIZE_MAX;
@@ -1503,7 +1514,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   ink_trail_t* trail = m->trail;
   size_t ctop = 0;
   size_t ttop = 0;
-  size_t ticks_left = INK_INTERRUPT_POINT_TICKS;
+  size_t ticks_left = INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks;
   size_t memo_countdown = m->memo_countdown;
 
 #define SPILL()                         \
@@ -1630,28 +1641,26 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     }                                            \
   } while (0)
 // A position that the prefilter passes over takes a tick too.
-#define TICKS(n)                                 \
-  do {                                           \
-    size_t n_ = (n);                             \
-    while (UNLIKELY(n_ >= ticks_left)) {         \
-      n_ -= ticks_left;                          \
-      ticks_left = 0;                            \
-      vm_step_t step_;                           \
-      CALL_OUT(step_, reach_interrupt_point(m)); \
-    }                                            \
-    ticks_left -= n_;                            \
+#define TICKS(n)                       \
+  do {                                 \
+    size_t n_ = (n);                   \
+    if (UNLIKELY(n_ >= ticks_left)) {  \
+      vm_step_t step_;                 \
+      CALL_OUT(step_, tick_by(m, n_)); \
+    } else {                           \
+      ticks_left -= n_;                \
+    }                                  \
   } while (0)
-#define SAVE_COUNTS()                                                                              \
-  do {                                                                                             \
-    if (m->memo_counting && !m->memo_on) {                                                         \
-      m->st->visits_left = memo_countdown;                                                         \
-    }                                                                                              \
-    if (prog->fast_compile) {                                                                      \
-      ink_program_add_ticks(                                                                       \
-        m->st->program,                                                                            \
-        m->interrupt_points * INK_INTERRUPT_POINT_TICKS + (INK_INTERRUPT_POINT_TICKS - ticks_left) \
-      );                                                                                           \
-    }                                                                                              \
+#define SAVE_COUNTS()                                                    \
+  do {                                                                   \
+    if (m->memo_counting && !m->memo_on) {                               \
+      st->visits_left = memo_countdown;                                  \
+    }                                                                    \
+    uint32_t ticks = (uint32_t)(INK_INTERRUPT_POINT_TICKS - ticks_left); \
+    if (prog->fast_compile) {                                            \
+      ink_program_add_ticks(st->program, ticks - st->interrupt.ticks);   \
+    }                                                                    \
+    st->interrupt.ticks = ticks;                                         \
   } while (0)
 #define NEXT()  \
   do {          \
@@ -2378,7 +2387,7 @@ static bool uses_absences(const ink_program_body_t* prog) {
 }
 
 static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state) {
-  switch (state->memo_table) {
+  switch (state->match_options->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
       state->memo.keeps = true;
       state->memo.off = false;
@@ -2474,7 +2483,7 @@ static nk_error_t search(
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, last_start, &state->interrupt_point, &cursor)) {
+  if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
               ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
               : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);

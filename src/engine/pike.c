@@ -148,7 +148,7 @@ typedef struct {
   size_t fresh;
   size_t num_arrays;
   size_t num_free;
-  size_t work;
+  size_t ticks_left;
   uint32_t stamp[2];
   size_t count[2];
   ink_prefilter_cursor_t cursor;
@@ -169,7 +169,7 @@ static const uint64_t* make_row(pike_t* p, uint32_t c) {
   bool valid = c != prog->alphabet.invalid;
   uint32_t code = prog->class_codes[c];
   memset(row, 0, b->words * sizeof(uint64_t));
-  p->work += b->states;
+  p->ticks_left = b->states >= p->ticks_left ? 0 : p->ticks_left - b->states;
   for (size_t s = 0; s < b->states; s++) {
     const ink_nfa_state_t* st = &p->states[s];
     uint32_t op = st->op & INK_NFA_OP_MASK;
@@ -290,7 +290,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
     bool goes_on = true;
     while (goes_on && marks[s] != stamp) {
       marks[s] = stamp;
-      p->work++;
+      p->ticks_left = p->ticks_left == 0 ? 0 : p->ticks_left - 1;
       const ink_nfa_state_t* st = &p->states[s];
       switch ((ink_nfa_op_t)(st->op & INK_NFA_OP_MASK)) {
         case INK_NFA_CODE:
@@ -318,7 +318,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
                 break;
               }
               memcpy(b->pool + copy * num_slots, b->pool + cap * num_slots, num_slots * sizeof(size_t));
-              p->work += num_slots;
+              p->ticks_left = num_slots >= p->ticks_left ? 0 : p->ticks_left - num_slots;
               if (alts > 0) {
                 b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .owned = owned, .cap = cap};
               } else if (owned) {
@@ -409,7 +409,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
     }
     slots[0] = pos;
     slots[p->num_slots - 1] = pos;
-    p->work += p->num_slots;
+    p->ticks_left = p->num_slots >= p->ticks_left ? 0 : p->ticks_left - p->num_slots;
   }
   return add(p, l, p->prog->nfa.start, pos, cap, true);
 }
@@ -418,7 +418,7 @@ nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
   ink_program_cache_t* cache,
-  ink_interrupt_point_t* interrupt_point,
+  ink_interrupt_state_t* interrupt,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -456,16 +456,16 @@ nk_error_t ink_pike_search(
     .fresh = 0,
     .num_arrays = cow ? pool_arrays(nfa->num_states) : 0,
     .num_free = 0,
-    .work = 0,
+    .ticks_left = INK_INTERRUPT_POINT_PIKE_TICKS - interrupt->ticks,
     .stamp = {0, 0},
     .count = {0, 0},
-    .cursor = {.interrupt_point = interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
+    .cursor = {.interrupt = interrupt, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .range = 0,
   };
   // The next try, `SIZE_MAX` for none; one before `pos` is yet to be found.
   size_t want = start;
   if (!anchored) {
-    if (!ink_prefilter_begin(prog, len, last_start, interrupt_point, &p.cursor)) {
+    if (!ink_prefilter_begin(prog, len, last_start, interrupt, &p.cursor)) {
       return NK_SUCCESS;
     }
     want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
@@ -491,11 +491,11 @@ nk_error_t ink_pike_search(
   clear_list(&p, cur);
   size_t pos = want;
   for (;;) {
-    if (p.work >= INK_INTERRUPT_POINT_PIKE_WORK) {
-      if ((err = ink_interrupt_point(interrupt_point)) != NK_SUCCESS) {
+    if (p.ticks_left == 0) {
+      if ((err = ink_interrupt_point(interrupt)) != NK_SUCCESS) {
         return err;
       }
-      p.work = 0;
+      p.ticks_left = INK_INTERRUPT_POINT_PIKE_TICKS;
     }
     if (!found) {
       if (want < pos) {
@@ -540,7 +540,7 @@ nk_error_t ink_pike_search(
       if ((st->op & INK_NFA_OP_MASK) == INK_NFA_MATCH) {
         if (cow) {
           memcpy(buf->best, buf->pool + t.cap * num_slots, num_slots * sizeof(size_t));
-          p.work += num_slots;
+          p.ticks_left = num_slots >= p.ticks_left ? 0 : p.ticks_left - num_slots;
         }
         best_cap = t.cap;
         best_end = pos;
@@ -587,6 +587,7 @@ nk_error_t ink_pike_search(
     }
     match->captures[1] = best_end;
   }
+  interrupt->ticks = (uint32_t)(INK_INTERRUPT_POINT_PIKE_TICKS - p.ticks_left);
   *matched = found;
   return NK_SUCCESS;
 }
