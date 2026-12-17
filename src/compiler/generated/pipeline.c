@@ -77,13 +77,15 @@ ink_ir_t* ink_pipeline_build(
   ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
   *nullable = (ink_nullable_t){0};
   ink_nullable_init(compiler, scratch, nullable, nodes, groups);
-  ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
-  if (optimize) {
+  ink_bool_array_t* inlined = NULL;
+  if (optimize && ink_flat_nodes_calls(nodes)) {
     ink_inlined_calls_t* inlined_calls =
       (ink_inlined_calls_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_inlined_calls_t));
     *inlined_calls = (ink_inlined_calls_t){0};
     ink_inlined_calls_init(inlined_calls, nodes, groups);
     inlined = ink_inlined_calls_find(compiler, scratch, inlined_calls);
+  } else {
+    inlined = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
   }
   ink_tree_rewrites_t* rewrites =
     (ink_tree_rewrites_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_tree_rewrites_t));

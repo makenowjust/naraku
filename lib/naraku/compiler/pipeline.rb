@@ -55,8 +55,11 @@ module Naraku
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, folds)
         nullable = Nullable.new(nodes, groups)
-        inlined = Array.new(nodes.size, false)
-        inlined = InlinedCalls.new(nodes, groups).find if optimize
+        inlined = if optimize && FlatNodes.calls?(nodes)
+                    InlinedCalls.new(nodes, groups).find
+                  else
+                    Array.new(nodes.size, false)
+                  end
         rewrites = TreeRewrites.new(nodes, groups, enc, char_sets, nullable, inlined)
         builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         builder.build_pattern(num_captures)
