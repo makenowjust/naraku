@@ -13845,7 +13845,7 @@ static inline void ink_ir_block_array_copy_into(
   if (value->len == 0) {
     return;
   }
-  copy->items = (ink_ir_block_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_block_t));
+  copy->items = (ink_ir_block_t*)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_ir_block_t));
   copy->len = value->len;
   copy->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
@@ -13949,7 +13949,7 @@ static inline void ink_u8_array_array_copy_into(
   if (value->len == 0) {
     return;
   }
-  copy->items = (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
+  copy->items = (ink_u8_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_u8_array_t*));
   copy->len = value->len;
   copy->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
@@ -14019,8 +14019,7 @@ static inline void ink_u32_array_array_copy_into(
   if (value->len == 0) {
     return;
   }
-  copy->items =
-    (ink_u32_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u32_array_t*));
+  copy->items = (ink_u32_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_u32_array_t*));
   copy->len = value->len;
   copy->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
@@ -14125,8 +14124,7 @@ static inline void ink_range_array_array_copy_into(
   if (value->len == 0) {
     return;
   }
-  copy->items =
-    (ink_range_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_range_array_t*));
+  copy->items = (ink_range_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_range_array_t*));
   copy->len = value->len;
   copy->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
