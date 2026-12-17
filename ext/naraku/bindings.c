@@ -41,6 +41,71 @@ nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
   return ptr;
 }
 
+static VALUE naraku_c_match_state_class;
+
+typedef struct {
+  nk_match_state_t state;
+  VALUE retained_program;
+  settings_data_t retained_settings;
+  bool destroyed;
+} naraku_c_match_state_data_t;
+
+static void naraku_c_match_state_mark(void* ptr) {
+  naraku_c_match_state_data_t* data = ptr;
+  rb_gc_mark(data->retained_program);
+  naraku_c_settings_mark(&data->retained_settings);
+}
+
+static void naraku_c_match_state_destroy(naraku_c_match_state_data_t* data, void (*destroy)(nk_match_state_t*)) {
+  if (!data->destroyed) {
+    destroy(&data->state);
+    data->destroyed = true;
+  }
+}
+
+static void naraku_c_match_state_free(void* ptr) {
+  naraku_c_match_state_destroy(ptr, nk_match_state_destroy);
+  xfree(ptr);
+}
+
+static size_t naraku_c_match_state_size(const void* ptr) {
+  return sizeof(naraku_c_match_state_data_t);
+}
+
+static const rb_data_type_t naraku_c_match_state_type = {
+  .wrap_struct_name = "Naraku::C::MatchState",
+  .function =
+    {.dmark = naraku_c_match_state_mark, .dfree = naraku_c_match_state_free, .dsize = naraku_c_match_state_size},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE naraku_c_match_state_alloc(VALUE klass) {
+  naraku_c_match_state_data_t* data;
+  VALUE obj = TypedData_Make_Struct(klass, naraku_c_match_state_data_t, &naraku_c_match_state_type, data);
+  data->destroyed = true;
+  return obj;
+}
+
+static naraku_c_match_state_data_t* naraku_c_match_state_data(VALUE obj) {
+  return rb_check_typeddata(obj, &naraku_c_match_state_type);
+}
+
+nk_match_state_t* naraku_c_match_state_get(VALUE obj) {
+  naraku_c_match_state_data_t* data = naraku_c_match_state_data(obj);
+  if (data->destroyed) {
+    rb_raise(rb_eArgError, "destroyed MatchState");
+  }
+  return &data->state;
+}
+
+VALUE naraku_c_match_state_retained_program(VALUE obj) {
+  return naraku_c_match_state_data(obj)->retained_program;
+}
+
+settings_data_t* naraku_c_match_state_retained_settings(VALUE obj) {
+  return &naraku_c_match_state_data(obj)->retained_settings;
+}
+
 static VALUE naraku_c_node_class;
 
 static void naraku_c_node_free(void* ptr) {
@@ -764,11 +829,14 @@ static VALUE c_match_at(VALUE self, VALUE state, VALUE encoding_cache, VALUE str
 }
 
 static VALUE c_match_state_init(VALUE self, VALUE program, VALUE settings) {
-  const nk_program_t* prog;
-  const nk_match_settings_t* bound;
-  VALUE state = naraku_c_match_state_new(program, settings, &prog, &bound);
-  nk_match_state_init(naraku_c_match_state_get(state), prog, bound);
-  return state;
+  VALUE state_obj = naraku_c_match_state_alloc(naraku_c_match_state_class);
+  naraku_c_match_state_data_t* state_data = naraku_c_match_state_data(state_obj);
+  state_data->retained_program = program;
+  const nk_match_settings_t* arg1 = naraku_c_settings_bind(settings, &state_data->retained_settings);
+  const nk_program_t* arg0 = naraku_c_program_get(program);
+  nk_match_state_init(&state_data->state, arg0, arg1);
+  state_data->destroyed = false;
+  return state_obj;
 }
 
 static VALUE c_match_state_upgraded(VALUE self, VALUE state) {
@@ -1757,6 +1825,8 @@ void Init_naraku_bindings(void) {
 
   naraku_c_encoding_cache_class = rb_define_class_under(mC, "EncodingCache", rb_cObject);
   rb_undef_alloc_func(naraku_c_encoding_cache_class);
+  naraku_c_match_state_class = rb_define_class_under(mC, "MatchState", rb_cObject);
+  rb_undef_alloc_func(naraku_c_match_state_class);
   naraku_c_node_class = rb_define_class_under(mC, "Node", rb_cObject);
   rb_undef_alloc_func(naraku_c_node_class);
   naraku_c_pattern_class = rb_define_class_under(mC, "Pattern", rb_cObject);

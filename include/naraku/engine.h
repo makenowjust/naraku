@@ -71,6 +71,8 @@ typedef struct nk_program nk_program_t;
  * Where a matching, or a series of matchings that `nk_search_next` goes on with,
  * works, by one program in one string. Initialize it with `nk_match_state_init`
  * before the first matching and do not move it until `nk_match_state_destroy`.
+ * @kikyo init: nk_match_state_init
+ * @kikyo destroy: nk_match_state_destroy
  */
 typedef struct {
 #if defined(__GNUC__) || defined(__clang__)
@@ -302,6 +304,7 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
  * to use the program's limits and options without a clock or interrupt check.
  * Keep the program, settings and callback data alive until `nk_match_state_destroy`.
  * Keep the settings and any limits and options they point to unchanged and alive until then.
+ * @kikyo retain: program, settings
  */
 NARAKU_EXPORTED_FUNCTION
 void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);

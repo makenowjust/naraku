@@ -9,10 +9,20 @@ module Kikyo
         @objects ||= @mapping.headers.structs.keys.sort.filter_map do |type|
           tags = @mapping.headers.annotations(type)
           if tags['init']
-            StateType.new(type, @mapping.object(type).name, tags['destroy']&.first, tags['init'].first)
+            init = tags['init'].first
+            retained = retained_arguments(init)
+            StateType.new(type, @mapping.object(type).name, tags['destroy']&.first, init, retained)
           elsif tags['free']
             ObjectType.new(type, @mapping.object(type).name, tags['free'].first, tags['size']&.first)
           end
+        end
+      end
+
+      def retained_arguments(init)
+        names = @mapping.headers.annotations(init).fetch('retain', [])
+        names.to_h do |name|
+          param = @mapping.headers.function(init).params.find { it.name == name }
+          [name, @retained_inputs[param.type.name]]
         end
       end
 
@@ -97,12 +107,15 @@ module Kikyo
       end
 
       # Caller-allocated structs stay at a stable address throughout initialization.
-      StateType = Data.define(:type, :name, :release, :initializer) do
+      StateType = Data.define(:type, :name, :release, :initializer, :retained) do
         include Registration
 
         def allocate?(_allocatable) = initializer == '!zero'
 
         def declarations(out, prefix)
+          retained.each do |key, input|
+            out.puts "#{accessor(prefix, key, input)};"
+          end
           out.puts "#{type}* #{prefix}_get(VALUE obj);", ''
         end
 
@@ -113,8 +126,13 @@ module Kikyo
             typedef struct {
               #{type} state;
           C
+          retained.each { |key, input| out.puts "  #{input ? input.storage : 'VALUE'} retained_#{key};" }
           out.puts '  bool destroyed;' if release
           out.puts "} #{prefix}_data_t;", ''
+          mark = marker(out, prefix)
+          free = release ? "#{prefix}_free" : 'RUBY_DEFAULT_FREE'
+          functions = "{.dmark = #{mark}, .dfree = #{free}, .dsize = #{prefix}_size},"
+          separator = "  .function = #{functions}".length > CCode::COLUMNS ? "\n    " : ' '
           destructor(out, prefix) if release
           out.puts <<~C
             static size_t #{prefix}_size(const void* ptr) {
@@ -123,7 +141,7 @@ module Kikyo
 
             static const rb_data_type_t #{prefix}_type = {
               .wrap_struct_name = "#{name}",
-              .function = {.dmark = NULL, .dfree = #{release ? "#{prefix}_free" : 'RUBY_DEFAULT_FREE'}, .dsize = #{prefix}_size},
+              .function =#{separator}#{functions}
               .flags = RUBY_TYPED_FREE_IMMEDIATELY,
             };
 
@@ -145,9 +163,28 @@ module Kikyo
           C
           out.puts '  if (data->destroyed) {', %(    rb_raise(rb_eArgError, "destroyed #{klass}");), '  }' if release
           out.puts '  return &data->state;', '}', ''
+          retained.each do |key, input|
+            out.puts "#{accessor(prefix, key, input)} {", "  return #{'&' if input}#{prefix}_data(obj)->retained_#{key};", '}', ''
+          end
         end
 
         private
+
+        def accessor(prefix, key, input)
+          "#{input ? "#{input.storage}*" : 'VALUE'} #{prefix}_retained_#{key}(VALUE obj)"
+        end
+
+        def marker(out, prefix)
+          marked = retained.select { |_, input| !input || input.mark }
+          return 'NULL' if marked.empty?
+
+          out.puts "static void #{prefix}_mark(void* ptr) {", "  #{prefix}_data_t* data = ptr;"
+          marked.each do |key, input|
+            out.puts input ? "  #{input.mark}(&data->retained_#{key});" : "  rb_gc_mark(data->retained_#{key});"
+          end
+          out.puts '}', ''
+          "#{prefix}_mark"
+        end
 
         def destructor(out, prefix)
           out.puts <<~C

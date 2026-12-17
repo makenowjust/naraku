@@ -1131,9 +1131,23 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.match_state_init(program, nil) }
   end
 
+  def test_match_state_checks_program_after_settings_conversion
+    program = new_program('abc', nil)
+    timeout = Object.new
+    timeout.define_singleton_method(:to_int) do
+      C.program_free(program)
+      1
+    end
+    settings = match_settings(match_limits: PATTERN_OPTIONS[:match_limits].merge(match_timeout_ns: timeout))
+    assert_raises(ArgumentError) { C.match_state_init(program, settings) }
+    GC.start
+  end
+
   def test_search_next_after_gc
     subject = "x#{'ab' * 100_000}"
-    state = match_state(new_program('x|(a|b)*\1', nil), match_settings(interrupt_check: -> { true }))
+    settings = match_settings(interrupt_check: -> { true })
+    state = match_state(new_program('x|(a|b)*\1', nil), settings)
+    settings.clear
     match, matched = C.search(state, nil, subject, 0)
     assert matched
     GC.start

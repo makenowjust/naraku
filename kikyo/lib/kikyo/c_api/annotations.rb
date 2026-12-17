@@ -53,7 +53,7 @@ module Kikyo
         param, arg = values
         type = fn.params.find { it.name == param }&.type
         case key
-        when 'borrowed', 'owned', 'keep'
+        when 'borrowed', 'owned', 'keep', 'retain'
           valid_lifetime?(fn, key, values, type)
         when 'skip' then values.empty? || (values.one? && !param.empty?)
         when 'return' then values == %w[cstring nullable] && fn.return_type.text == 'const uint8_t *'
@@ -109,6 +109,10 @@ module Kikyo
             fn.params.last.name == param && opaque?(type.name)
         when 'owned'
           valid_ownership?(fn, values)
+        when 'retain'
+          state = fn.params.first&.type
+          state && annotations(state.name)['init'] == [fn.name] && !values.empty? && values.uniq == values &&
+            values.all? { |value| fn.params.drop(1).any? { it.name == value && it.type.pointers == 1 } }
         when 'keep'
           values.size == 2 && annotations(fn.name)['owned']&.include?(param) && param.start_with?('out_') &&
             fn.params.any? { it.name == arg && it.type.pointers == 1 && opaque?(it.type.name) && !arg.start_with?('out_') }

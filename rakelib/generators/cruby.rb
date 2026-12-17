@@ -62,7 +62,6 @@ module Generators
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_charset_mode_t' => 'naraku_c_charset_mode',
           'const nk_prism_encoding_t *' => 'naraku_c_prism_encoding_get',
           '_Bool' => 'RTEST', 'bool' => 'RTEST',
-          'const nk_match_state_t *' => 'naraku_c_match_state_get',
           'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
           'nk_char_prop_t' => 'NUM2UINT', 'nk_string_prop_t' => 'NUM2UINT',
           'nk_normalization_form_t' => '(nk_normalization_form_t)NUM2INT',
@@ -87,6 +86,7 @@ module Generators
                             check_error: 'naraku_c_check_error', nonempty: 'naraku_c_check_nonempty', position: 'naraku_c_position',
                             freeze_result: 'naraku_c_freeze_value' }
       ).tap do |emitter|
+        emitter.retained_input('nk_match_settings_t', storage: 'settings_data_t', convert: 'naraku_c_settings_bind', mark: 'naraku_c_settings_mark')
         emitter.record_output('nk_group_name_t', tuple: true)
         emitter.record_output('nk_capture_entry_t', rename: { 'name_bytes' => 'name' }, bytes: { 'name_bytes' => 'naraku_c_capture_name' })
       end

@@ -50,6 +50,8 @@ module Kikyo
         borrow = []
         cleanup = []
         args = params.map.with_index do |param, i|
+          next retained_argument(body, borrow, owner.retained[param.name], param, i) if owner.retained.key?(param.name)
+
           input, = CApi::Signature.input_of([param], 0, @mapping, fn.name)
           convert_input(body, borrow, cleanup, input, i, tags).first
         end
@@ -59,6 +61,20 @@ module Kikyo
         body.concat(cleanup)
         body << 'return state_obj;'
         [params.map(&:name), body]
+      end
+
+      def retained_argument(body, borrow, storage, param, i)
+        field = "state_data->retained_#{param.name}"
+        if storage
+          body << "#{c_type(param.type)} arg#{i} = #{storage.convert}(#{param.name}, &#{field});"
+        else
+          prefix = @owners[param.type.name]
+          raise CApi::Unsupported, "retained argument #{param.name} requires an owner or retained_input for #{param.type.name}" unless prefix
+
+          body << "#{field} = #{param.name};"
+          borrow << "#{c_type(param.type)} arg#{i} = #{prefix}_get(#{param.name});"
+        end
+        "arg#{i}"
       end
 
       def direct(fn, tags)

@@ -12,6 +12,17 @@
 #include <naraku_prism.h>
 #include <naraku/syntax.h>
 
+typedef struct {
+  nk_match_settings_t settings;
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  VALUE clock;
+  VALUE interrupt_check;
+  int state;
+  uint64_t now;
+  bool interrupted;
+} settings_data_t;
+
 #include "adapters.h"
 
 VALUE naraku_c_freeze_value(VALUE value);
@@ -117,14 +128,8 @@ void naraku_c_forget_parse_result(naraku_c_parse_result_data_t* data);
 naraku_c_parse_result_data_t* naraku_c_parse_result_data(VALUE obj);
 const nk_parse_result_t* naraku_c_parse_result_get(VALUE result);
 
-typedef struct settings_data settings_data_t;
-nk_match_state_t* naraku_c_match_state_get(VALUE obj);
-VALUE naraku_c_match_state_new(
-  VALUE program,
-  VALUE settings,
-  const nk_program_t** out_program,
-  const nk_match_settings_t** out_settings
-);
+void naraku_c_settings_mark(settings_data_t* data);
+const nk_match_settings_t* naraku_c_settings_bind(VALUE value, settings_data_t* data);
 size_t naraku_c_match_capture_count(VALUE state);
 
 typedef struct {

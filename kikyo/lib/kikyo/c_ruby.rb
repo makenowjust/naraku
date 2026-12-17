@@ -34,6 +34,7 @@ module Kikyo
       @results = INTEGERS.transform_values(&:last).merge(results)
       @arrays = arrays
       @array_inputs = {}
+      @retained_inputs = {}
       @buffers = buffers
       @records = records
       @views = views
@@ -41,6 +42,14 @@ module Kikyo
       @copies = copies
       @helpers = helpers
       @owners = owners
+    end
+
+    RetainedInput = Data.define(:storage, :convert, :mark)
+
+    # Convert directly into stable storage owned by the initialized object.
+    def retained_input(type, storage:, convert:, mark: nil)
+      @retained_inputs[type] = RetainedInput.new(storage:, convert:, mark:)
+      @objects = nil
     end
 
     # Opt in to copying an Array of values into temporary storage for one call.

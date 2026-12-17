@@ -184,6 +184,8 @@ Incomplete structs and types with `init` or `free` are implicitly opaque.
 With only `opaque`, the host supplies handles through function results, output parameters or constants such as `Naraku::C::Encoding::UTF_8`.
 A host can also provide a custom allocator.
 
+### State initialization
+
 For caller-provided storage, declare initialization and cleanup separately.
 
 ```c
@@ -199,6 +201,34 @@ Omit `destroy` if the struct has no internal resources to release.
 Explicit destruction makes the object unusable.
 GC runs the destructor if needed, then frees the storage.
 Use `free` when C allocates and releases the struct itself.
+
+When a struct needs arguments, name its initializer instead of using `!zero`.
+The initializer must return `void` and take a writable pointer to the struct first.
+Kikyo supplies that pointer and exposes the remaining arguments to Ruby.
+For example, Naraku annotates `nk_match_state_t` with `@kikyo init: nk_match_state_init` and `@kikyo destroy: nk_match_state_destroy`.
+
+```c
+/** @kikyo retain: program, settings */
+void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
+```
+
+Ruby calls `Naraku::C.match_state_init(program, settings)` to create a fully initialized object.
+Direct allocation is disabled.
+If argument conversion raises, GC frees the storage without running the destructor.
+
+Use `retain` for pointer arguments that the state will use after initialization.
+For a Ruby owner such as `program`, Kikyo stores and marks the owner.
+The host must still guard against explicit release of the underlying pointer.
+For a converted value such as `settings`, register the storage and conversion with the emitter before generating bindings.
+
+```ruby
+emitter.retained_input('nk_match_settings_t', storage: 'settings_data_t', convert: 'naraku_c_settings_bind', mark: 'naraku_c_settings_mark')
+```
+
+The converter receives the Ruby argument and a pointer to zero-initialized storage inside the owner.
+It returns the pointer passed to C and can bind pointers to fields in that storage.
+The optional mark function receives the storage pointer and must mark any Ruby objects held there, even during partial initialization.
+Naraku uses it for the clock and interrupt callbacks so that changing the original Hash cannot invalidate a running search.
 
 ## Calling Ruby from translated code
 

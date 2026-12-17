@@ -8,9 +8,7 @@ module Generators
       def binding_for(fn)
         params = fn.params.map(&:name)
         types = fn.params.map { it.type.name }
-        if fn.name == 'nk_match_state_init'
-          [method(:match_state_init), params - ['state']]
-        elsif params.include?('out_matched')
+        if params.include?('out_matched')
           [method(:search), params - %w[len match out_matched]]
         elsif types.last&.end_with?('_callbacks_t')
           [method(:parse), params - [params.fetch(1)]]
@@ -113,14 +111,6 @@ module Generators
         lines.line('RB_GC_GUARD(text);')
         lines.line('RB_GC_GUARD(cache);')
         lines.line(fn.return_type.name == 'size_t' ? 'return SIZET2NUM(boundary);' : 'return NK_RBOOL(boundary);')
-      end
-
-      def match_state_init(_fn, lines)
-        lines.line('const nk_program_t* prog;')
-        lines.line('const nk_match_settings_t* bound;')
-        lines.line('VALUE state = naraku_c_match_state_new(program, settings, &prog, &bound);')
-        lines.line('nk_match_state_init(naraku_c_match_state_get(state), prog, bound);')
-        lines.line('return state;')
       end
 
       def search(fn, lines)

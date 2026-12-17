@@ -844,6 +844,40 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_retained_initializer_arguments
+    Dir.mktmpdir do |dir|
+      header = <<~C
+        typedef struct demo_source demo_source_t;
+        typedef struct { int flag; } demo_options_t;
+        /** @kikyo init: demo_init */
+        typedef struct { int field; } demo_state_t;
+        /** @kikyo retain: source, options */
+        void demo_init(demo_state_t* state, const demo_source_t* source, const demo_options_t* options);
+      C
+      project = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir])
+      read = lambda do |source|
+        File.write(File.join(dir, 'demo.h'), source)
+        project.api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      end
+      %w[state missing source].each do |name|
+        assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('retain: source, options', "retain: source, #{name}")) }
+      end
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('const demo_options_t*', 'int')) }
+      assert_raises(Kikyo::CApi::Headers::Error) { read.call(header.sub('demo_init */', '!zero */')) }
+      emitter = Kikyo::CRuby.new(read.call(header), owners: { 'demo_source_t' => 'source_owner', 'demo_state_t' => 'state_owner' })
+      out = StringIO.new
+      assert_raises(Kikyo::CApi::Unsupported) { emitter.function(out, 'demo_init', wrapper: 'c_init') }
+      emitter.retained_input('demo_options_t', storage: 'options_data_t', convert: 'bind_options', mark: 'mark_options')
+      emitter.objects.fetch(0).definition(out, 'state_owner')
+      assert_equal 2, emitter.function(out, 'demo_init', wrapper: 'c_init')
+      assert_includes out.string, 'rb_gc_mark(data->retained_source);'
+      assert_includes out.string, 'mark_options(&data->retained_options);'
+      assert_includes out.string, 'bind_options(options, &state_data->retained_options)'
+      assert_operator out.string.index('bind_options('), :<, out.string.index('source_owner_get(source)')
+      assert_includes out.string, 'demo_init(&state_data->state, arg0, arg1);'
+    end
+  end
+
   def test_cruby_nested_sequences
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'demo.h'), <<~C)
