@@ -7,10 +7,10 @@ source stays unchanged.
 
 One translation produces two ways to run the emulator.
 
-| Target | What it demonstrates |
-| --- | --- |
-| [Standalone executable](standalone/main.c) | A C program runs the emulator headlessly without a Ruby VM. |
-| [CRuby extension](lib/optcarrot/native.rb) | Ruby calls the compiled emulator and supplies Optcarrot's configuration and drivers. |
+- The [standalone executable](standalone/main.c) runs the emulator headlessly
+  without a Ruby VM.
+- The [CRuby extension](lib/optcarrot/native.rb) lets Ruby call the compiled
+  emulator and supply Optcarrot's configuration and drivers.
 
 ## Try it
 
