@@ -7,6 +7,7 @@ module OptcarrotExample
   EXTENSION = File.join(BUILD, 'kikyo-optcarrot')
   STANDALONE = File.join(BUILD, 'kikyo-optcarrot-standalone')
   RUNNER = File.join(STANDALONE, 'optcarrot')
+  NATIVE_NES = File.join(STANDALONE, 'native_nes')
   NATIVE = File.join(ROOT, 'bin/optcarrot-native')
 
   CPU_OPTIONS = [].freeze

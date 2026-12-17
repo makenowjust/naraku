@@ -99,7 +99,25 @@ module OptcarrotExample
   desc 'Build both Optcarrot targets'
   task build: %w[build:extension build:standalone]
 
-  Rake::TestTask.new(test: :build) do |test|
+  NATIVE_NES_SOURCE = File.join(STANDALONE, 'native_nes.c')
+  file NATIVE_NES_SOURCE => ['test/support/native_nes.c.in', 'test/support/native_nes.rb', __FILE__, STANDALONE] do |task|
+    require 'erb'
+    require_relative 'test/support/native_nes'
+
+    template = ERB.new(File.read(task.source), trim_mode: '-')
+    source = template.result_with_hash(
+      cpu: NativeNES::CPU.map { "cpu->#{it}" },
+      apu: NativeNES::APU.map { "nes->apu->#{it.gsub('.', '->')}" },
+      ppu: NativeNES::PPU.map { "nes->ppu->#{it}" }
+    )
+    File.write(task.name, source)
+  end
+
+  file NATIVE_NES => [STANDALONE_OBJECT, NATIVE_NES_SOURCE] do
+    Dir.chdir(STANDALONE) { sh(*CC, 'optcarrot.o', 'native_nes.c', '-o', 'native_nes') }
+  end
+
+  Rake::TestTask.new(test: [:build, NATIVE_NES]) do |test|
     test.description = 'Build and test both Optcarrot targets'
     test.pattern = 'test/**/*_test.rb'
     test.ruby_opts << '--yjit' if defined?(RubyVM::YJIT)

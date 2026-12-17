@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 require 'English'
-require 'erb'
-require 'fileutils'
-require 'tmpdir'
 
 # Test-only access to internal registers. Replay the short CPU programs
 # directly against optcarrot.o without exposing mutable registers to Ruby.
@@ -19,23 +16,8 @@ class NativeNES
            sp_addr sp_index sp_latch sp_overflow sp_buffered sp_zero_in_line bg_enabled sp_enabled sp_active
            scroll_addr_0_4 scroll_addr_5_14 name_io_addr io_addr io_pattern bg_pattern].freeze
 
-  def self.executable
-    @executable ||= begin
-      dir = Dir.mktmpdir('optcarrot-native-nes')
-      Minitest.after_run { FileUtils.remove_entry_secure(dir) }
-      source = File.join(dir, 'native_nes.c')
-      exe = File.join(dir, 'native_nes')
-      template = ERB.new(File.read(File.join(__dir__, 'native_nes.c.in')), trim_mode: '-')
-      File.write(source, template.result_with_hash(cpu: CPU.map { "cpu->#{it}" },
-                                                   apu: APU.map { "nes->apu->#{it.gsub('.', '->')}" },
-                                                   ppu: PPU.map { "nes->ppu->#{it}" }))
-      system(ENV.fetch('CC', 'cc'), "-I#{BUILD}", source, File.join(BUILD, 'optcarrot.o'), '-o', exe, exception: true)
-      exe
-    end
-  end
-
   def self.open(rom)
-    result = IO.popen([executable, rom], 'r+b') { |io| yield new(io) }
+    result = IO.popen([OptcarrotExample::NATIVE_NES, rom], 'r+b') { |io| yield new(io) }
     raise "NativeNES failed: #{$CHILD_STATUS}" unless $CHILD_STATUS.success?
 
     result
