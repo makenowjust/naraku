@@ -6,12 +6,14 @@ require_relative 'ir'
 require_relative 'program'
 
 require_relative 'checker/arena_boundaries'
+require_relative 'checker/array_calls'
 require_relative 'checker/assignments'
 require_relative 'checker/branches'
 require_relative 'checker/builtin_calls'
 require_relative 'checker/c_api_checks'
 require_relative 'checker/c_functions'
 require_relative 'checker/call_graph'
+require_relative 'checker/call_patterns'
 require_relative 'checker/calls'
 require_relative 'checker/default_arguments'
 require_relative 'checker/dispatch'
@@ -22,6 +24,7 @@ require_relative 'checker/loops'
 require_relative 'checker/multiple_assignments'
 require_relative 'checker/narrowings'
 require_relative 'checker/no_arena'
+require_relative 'checker/operator_calls'
 require_relative 'checker/operators'
 require_relative 'checker/statements'
 require_relative 'checker/written_structs'
@@ -31,11 +34,13 @@ module Kikyo
   class Checker
     include CCode::TypeNames
     include ArenaBoundaries
+    include ArrayCalls
     include Assignments
     include Branches
     include BuiltinCalls
     include CApiChecks
     include CFunctions
+    include CallPatterns
     include Calls
     include DefaultArguments
     include Dispatch
@@ -46,6 +51,7 @@ module Kikyo
     include MultipleAssignments
     include Narrowings
     include NoArena
+    include OperatorCalls
     include Operators
     include Statements
     include WrittenStructs

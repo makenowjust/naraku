@@ -92,6 +92,15 @@ class BuiltinsTest < Minitest::Test
     C
   end
 
+  def test_regrouping_preserves_call_restrictions
+    ['rows&.flatten.each_slice(3).to_a', 'rows.flatten&.each_slice(3).to_a'].each do |call|
+      error = assert_raises(Kikyo::Error) do
+        compile("#: (Array[Array[u8]] rows) -> Array[Array[u8]]\ndef self.regroup(rows) = #{call}")
+      end
+      assert_includes error.message, '&. is out of the subset'
+    end
+  end
+
   def test_signed_modulo_and_regrouping
     translation = compile(<<~RUBY)
       #: (i64 x, u32 n) -> i64

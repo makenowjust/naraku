@@ -3,79 +3,18 @@
 module Kikyo
   class Checker
     module Calls
-      INT_BITS_TESTS = %i[anybits? nobits?].freeze
-      QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
-      BLOCK_FUNCTIONS = %i[sort_by sort_by! bsearch_index].freeze
-
       private
-
-      def check_call_shape(node)
-        if node.block && !QUANTIFIERS.key?(node.name) && !BLOCK_FUNCTIONS.include?(node.name) && node.name != :map && !array_new?(node)
-          raise error(node, "a block of #{node.name} out of the subset (blocks are of the statements of loops)")
-        end
-        raise error(node, '&. is out of the subset') if node.safe_navigation?
-      end
-
-      def identity_literal(node, expected)
-        unless expected.is_a?(Types::Lookup) && expected.identity? && node.receiver.elements.empty? && !node.arguments
-          raise error(node, '{}.compare_by_identity needs an identity hash type')
-        end
-
-        IR::NewMap.new(type: expected, node:)
-      end
-
-      def collection_call(node, name, args, expected)
-        if name == :to_a && args.empty? && node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :each_slice
-          each = node.receiver
-          flat = each.receiver
-          width = each.arguments&.arguments
-          if !each.block && width&.one? && width.first.is_a?(Prism::IntegerNode) && width.first.value.positive? &&
-             flat.is_a?(Prism::CallNode) && flat.name == :flatten && flat.receiver && !flat.arguments && !flat.block
-            array = expression(flat.receiver)
-            if array.type.is_a?(Types::Array) && array.type.elem.is_a?(Types::Array) && array.type.elem.elem.is_a?(Types::Int)
-              return IR::Flatten.new(array, Types.thawed(array.type), node, width.first.value)
-            end
-          end
-        end
-        if name == :* && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.one? && args.one?
-          item = node.receiver.elements.first
-          if expected.is_a?(Types::Lookup) && expected.handler_table? && item.is_a?(Prism::NilNode)
-            return IR::NewArray.new(expected, value(args.first, Types::USIZE), node)
-          end
-          return IR::FilledArray.new(Types.thawed(expected), value(args.first, Types::USIZE), value(item, expected.elem), node) if expected.is_a?(Types::Array)
-        end
-        if name == :map && node.receiver.is_a?(Prism::ArrayNode) && node.receiver.elements.all?(Prism::IntegerNode)
-          return map_array(value(node.receiver, Types::Array.new(Types::I64)), args, node, expected)
-        end
-        return sequence_literal(node, expected) if name == :step && expected.is_a?(Types::Sequence)
-        return identity_literal(node, expected) if name == :compare_by_identity && node.receiver.is_a?(Prism::HashNode)
-
-        if name == :map
-          # (0...n).map has the same size and block parameter as Array.new(n).
-          sequence = integer_sequence(node) { |size| return block_array([size], node, expected) }
-          return block_array(args, node, expected, sequence) if sequence
-        end
-        return bound_method(node, args, expected) if name == :method && expected.is_a?(Types::Union) && expected.methods?
-
-        nil
-      end
 
       def call(node, expected)
         check_call_shape(node)
         name = node.name
         args = node.arguments&.arguments || []
-        special = collection_call(node, name, args, expected)
+        special = call_pattern(node, args, expected)
         return special if special
-        return self_call(node, args, expected) if node.receiver.nil?
-        return unary_not(node) if name == :!
-        return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
-        return quantified(items(node.receiver), name, node) if QUANTIFIERS.key?(name) && node.receiver.is_a?(Prism::ArrayNode)
-        if QUANTIFIERS.key?(name) && (sequence = integer_sequence(node))
-          return quantified(compose_sequence(sequence, @program.sequence_type, node.receiver), name, node)
-        end
-        return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
-        return bits_count(node) if name == :count && binary_digits?(node.receiver)
-        return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
+        return self_call(node, args, expected) unless node.receiver
+
+        api = c_api_of(node.receiver)
+        return c_api_call(api, node) if api
         return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
         if name == :freeze
@@ -98,50 +37,16 @@ module Kikyo
         receiver = checked_array(receiver, node) if name == :[]
         host = host_call(receiver, node)
         return host if host
-        return negate(receiver, node) if name == :-@
         return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 
         if (signature = builtin_signature(receiver.type, name, args.size, node))
           return builtin_call(signature, receiver, args, node)
         end
-        return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
-        return between(receiver, args, node) if name == :between? && receiver.type.is_a?(Types::Int)
 
-        if Operators::ARITH_OPS.include?(name)
-          raise error(node, "#{name} takes one value") unless args.size == 1
-
-          return arith(name, receiver, expression(args[0], operand_type(receiver)), node)
-        end
-        if Operators::BITWISE_OPS.include?(name) || (name == :<< && int_like?(receiver))
-          raise error(node, "#{name} takes one value") unless args.size == 1
-
-          return bitwise(name, receiver, expression(args[0]), node)
-        end
-        return int_bits_test(name, receiver, args, node) if INT_BITS_TESTS.include?(name) && int_like?(receiver)
-
-        return comparison_call(name, receiver, args, node) if Operators::COMPARE_OPS.include?(name)
+        operator = operator_call(receiver, name, args, node)
+        return operator if operator
 
         receiver_call(receiver, name, args, node)
-      end
-
-      def comparison_call(name, receiver, args, node)
-        raise error(node, "#{name} takes one value") unless args.size == 1
-
-        if %i[== !=].include?(name) && receiver.is_a?(IR::FieldRef) && receiver.type.is_a?(Types::Enum) &&
-           args.first.is_a?(Prism::SymbolNode) && !receiver.type.symbols.include?(args.first.unescaped.to_sym)
-          return IR::BoolLit.new(name == :!=, node)
-        end
-
-        compare(name, receiver, expression(args[0], operand_type(receiver)), node)
-      end
-
-      def int_like?(ir) = ir.type.is_a?(Types::Int) || ir.type.is_a?(Types::Literal)
-
-      def int_bits_test(name, receiver, args, node)
-        raise error(node, "#{name} takes one value") unless args.size == 1
-
-        bits = bitwise(:&, receiver, expression(args[0]), node)
-        compare(name == :anybits? ? :!= : :==, bits, IR::IntLit.new(0, Types::Literal.new(0), node), node)
       end
 
       def constant_receiver?(receiver)
@@ -191,8 +96,6 @@ module Kikyo
 
           IR::Member.new(receiver, tuple_field(receiver.type, args[0]), node)
         when Types::Int, Types::Literal
-          return bit_length(coerce_int(receiver, node), args, node) if name == :bit_length
-
           raise error(node, "a method of an integer out of the subset: #{name}")
         when Types::Str then string_call(name, node)
         when Types::Union
@@ -262,24 +165,6 @@ module Kikyo
         IR::Call.new(method, receiver, values, node)
       end
 
-      # The type that a symbol operand, or an array literal, takes from the other operand.
-      def operand_type(other)
-        type = other.type
-        return type.inner if type.is_a?(Types::Optional) && type.inner.is_a?(Types::Enum)
-
-        type if type.is_a?(Types::Enum) || type.is_a?(Types::Array)
-      end
-
-      def coerce_int(ir, node)
-        ir.type.is_a?(Types::Literal) ? int_literal(ir.value, Types::I64, node) : ir
-      end
-
-      def unary_not(node)
-        raise error(node, '! takes no arguments') if node.arguments
-
-        IR::Not.new(condition(node.receiver), node)
-      end
-
       def super_call(node)
         raise error(node, 'super with a block is outside the subset') if node.block
 
@@ -311,11 +196,21 @@ module Kikyo
         case node.name
         when :raise, :loop then raise error(node, "#{node.name} is a statement")
         end
-        method = @ns.methods[node.name]
-        raise error(node, "unknown method #{node.name}") unless method
-        raise error(node, "#{node.name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
+        direct_call(@ns, node, args, expected)
+      end
+
+      def direct_call(owner, node, args, expected)
+        name = node.receiver ? "#{owner.name}.#{node.name}" : node.name
+        method = owner.methods[node.name]
+        raise error(node, "unknown method #{name}") unless method
+        raise error(node, "#{name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
         return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
-        raise error(node, "#{method} is called without its receiver from #{@method}") if @method.instance? != method.instance?
+
+        if node.receiver
+          raise error(node, "#{method} is an instance method") if method.instance?
+        elsif @method.instance? != method.instance?
+          raise error(node, "#{method} is called without its receiver from #{@method}")
+        end
 
         method = with_defaults(method, args.size)
         IR::Call.new(method, nil, call_args(method, args, node), node)
@@ -361,14 +256,7 @@ module Kikyo
           return new_instance(target, args, node)
         end
 
-        method = target.methods[node.name]
-        raise error(node, "unknown method #{target.name}.#{node.name}") unless method
-        raise error(node, "#{target.name}.#{node.name} is Ruby only (@kikyo skip)") if method.is_a?(Program::Skipped)
-        return c_function_call(method, args, node, expected) if method.is_a?(Program::CFunctionMethod)
-        raise error(node, "#{method} is an instance method") if method.instance?
-
-        method = with_defaults(method, args.size)
-        IR::Call.new(method, nil, call_args(method, args, node), node)
+        direct_call(target, node, args, expected)
       end
 
       def index_value(index, type)
@@ -378,116 +266,6 @@ module Kikyo
         target = IR::FieldTarget.new(field, index)
         written = IR::AssignedIndex.new(target, value(index.value, field.type), index)
         coerce(written, type, index)
-      end
-
-      def checked_array(receiver, node)
-        if receiver.is_a?(IR::FieldRef) && receiver.type.is_a?(Types::Optional) && receiver.type.inner.is_a?(Types::Array)
-          return IR::CheckedUnwrap.new(receiver, node)
-        end
-
-        receiver
-      end
-
-      def array_call(array, name, args, node)
-        elem = array.type.elem
-        case name
-        when :pack
-          unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
-            raise error(node, "pack of the subset is pack('C*') of an array of u8")
-          end
-
-          IR::DupArray.new(array, Types::STRING, node)
-        when :any?, :all?, :none?
-          if name == :any? && args.empty? && node.block.nil?
-            empty = builtin_call(Builtins.lookup(array.type, :empty?, 0), array, [], node)
-            return IR::Not.new(empty, node)
-          end
-
-          quantified(array, name, node)
-        when :sort_by
-          raise error(node, "#{name} takes no arguments") unless args.empty?
-
-          IR::SortedCopy.new(array, sort_block(node, elem), node)
-        when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
-        when :flatten
-          raise error(node, "#{name} takes no arguments") unless args.empty?
-
-          unless elem.is_a?(Types::Tuple) && elem != @program.project.bindings.range && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
-            raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
-          end
-
-          IR::Flatten.new(array, Types::Array.new(elem.types[0]), node, nil)
-        when :bsearch_index
-          raise error(node, 'bsearch_index gives nil if no element is found (nil is out of the subset): ' \
-                            'write array.bsearch_index { ... } || default')
-        else raise error(node, "a method of an array out of the subset: #{name}")
-        end
-      end
-
-      def negate(operand, node)
-        raise error(node, '-@ takes no arguments') if node.arguments
-        return IR::IntLit.new(-operand.value, Types::Literal.new(-operand.value), node) if operand.type.is_a?(Types::Literal)
-        raise error(node, "- of #{operand.type}") unless operand.type.is_a?(Types::Int)
-
-        operand = coerce(operand, Types::I64, node)
-        range = -range_of(operand).end..-range_of(operand).begin
-        overflow = !Types::I64.include?(range)
-        range = [range.begin, Types::I64.min].max..[range.end, Types::I64.max].min if overflow
-        IR::Negate.new(operand, Types::I64, range, overflow, node)
-      end
-
-      def quantified(array, name, node)
-        block = node.block
-        args = node.arguments&.arguments || []
-        return quantified_kind(array, name, args[0], node) if block.nil? && args.size == 1
-
-        raise error(node, "#{name} of the subset takes a block") unless block.is_a?(Prism::BlockNode)
-
-        @scopes.push({})
-        params = block_params(block)
-        params = [:it] if params.empty?
-        locals = element_locals(node, params, array.type.elem)
-        stmts = statements_of(block.body)
-        raise error(node, "the block of #{name} is one condition") unless stmts.size == 1
-
-        IR::Quantified.new(QUANTIFIERS.fetch(name), array, locals, condition(stmts[0]), node)
-      ensure
-        @scopes.pop if block.is_a?(Prism::BlockNode)
-      end
-
-      # `any?(Klass)` of an array of a union, as `any? { it.is_a?(Klass) }`.
-      def quantified_kind(array, name, klass, node)
-        union = union_of(array.type.elem)
-        raise error(node, "#{name} of the subset takes a block or a class of a union") if union.nil?
-
-        @scopes.push({})
-        local = declare_param(:it, array.type.elem)
-        cond = IR::IsA.new(IR::LocalRef.new(local, node), class_of(klass, union), node)
-        IR::Quantified.new(QUANTIFIERS.fetch(name), array, [local], cond, node)
-      ensure
-        @scopes.pop if union
-      end
-
-      # An operand that may be negative (a difference) is asserted not to be, as a `u64`.
-      def bit_length(operand, args, node)
-        raise error(node, 'bit_length takes no arguments') unless args.empty?
-
-        operand = coerce(operand, Types::INTS.fetch(:u64), node) if range_of(operand).begin.negative?
-        IR::BitLength.new(operand, operand.type, 0..range_of(operand).end.bit_length, node)
-      end
-
-      def min_max(node, args, expected)
-        elements = node.receiver.elements
-        raise error(node, "[a, b].#{node.name} of the subset has two values") unless elements.size == 2 && args.empty?
-
-        left = expression(elements[0], expected)
-        right = expression(elements[1], operand_type(left) || (left.type.is_a?(Types::Int) ? left.type : expected))
-        left = expression(elements[0], right.type) if left.type.is_a?(Types::Literal) && right.type.is_a?(Types::Int)
-        type = common_type(left, right, node)
-        lr = range_of(coerce(left, type, node))
-        rr = range_of(coerce(right, type, node))
-        range = node.name == :max ? [lr.begin, rr.begin].max..[lr.end, rr.end].max : [lr.begin, rr.begin].min..[lr.end, rr.end].min
-        IR::MinMax.new(node.name, coerce(left, type, node), coerce(right, type, node), type, range, node)
       end
 
       def new_instance(klass, args, node)
