@@ -11,8 +11,6 @@ module OptcarrotExample
   def self.translate
     signatures = [File.join(ROOT, 'sig/optcarrot.rbs')]
     upstream = %w[nes cpu ppu apu pad rom mapper/uxrom mapper/cnrom mapper/mmc1 mapper/mmc3].map { File.join(UPSTREAM, "lib/optcarrot/#{it}.rb") }
-    # DMC reads can only reach PRG ($8000..$ffff). Static bus dispatch
-    # also sees handlers that could call back into the APU.
     runtime = Kikyo::Runtime.standard(prefix: 'oc', allocator: File.join(ROOT, 'src/allocator.h.in'))
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, skip_undeclared: true,
                                  include_dirs: [File.join(ROOT, 'src')], signatures:, allow_recursion: true)
