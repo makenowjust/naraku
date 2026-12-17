@@ -85,7 +85,8 @@ module Kikyo
       @signature_store = SignatureStore.new(project, sources)
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @pending_generated = project.generated_methods.dup
-      @method_sources = {}
+      @method_sets = {}
+      @method_bindings = []
       @untyped_methods = {}
       @files.each { read_file(it) }
       raise ArgumentError, "missing class for generated methods: #{@pending_generated.keys.first}" unless @pending_generated.empty?

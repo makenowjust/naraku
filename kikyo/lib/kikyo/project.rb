@@ -73,16 +73,6 @@ module Kikyo
       method_sets[name] = methods.map { it.is_a?(ArrayBinding) ? it.target : Types::MethodTarget.key(it) }.uniq
     end
 
-    MethodSources = Data.define(:from, :call, :argument, :offsets, :extra)
-
-    def infer_methods(name, from:, call:, argument:, offsets: {}, extra: [])
-      raise ArgumentError, "duplicate method set #{name}" if method_sets.key?(name)
-      raise ArgumentError, 'expected a positional argument' unless argument.is_a?(Integer) && argument >= 0
-      raise ArgumentError, 'expected nonnegative array offsets' unless offsets.values.all? { it.is_a?(Integer) && it >= 0 }
-
-      method_sets[name] = MethodSources.new(from, call, argument, offsets, extra)
-    end
-
     # Without a host selector the context owns a resettable arena.
     def bind_arena(method, selector = nil)
       raise ArgumentError, 'a managed arena requires a managed context' unless selector || runtime.managed_context

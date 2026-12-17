@@ -198,7 +198,7 @@ module Kikyo
           decl.members.each { index(file, name, it) } unless entry.directives.key?('skip')
         when RBS::AST::Members::MethodDefinition
           external = @entries[owner]&.directives&.key?('extern')
-          entry = entry_for(file, decl, external ? %w[extern] : %w[skip arena_boundary no_arena cext c local replace extern])
+          entry = entry_for(file, decl, external ? %w[extern] : %w[skip arena_boundary no_arena cext c local replace extern method])
           if entry.directives.key?('extern') && (!entry.locals.empty? || entry.directives.size > 1)
             raise Error.new(file.path, entry.line, 'extern must appear alone')
           end
@@ -216,7 +216,7 @@ module Kikyo
           @members[owner] << entry if entry.directives.key?('extern')
         when RBS::AST::Declarations::TypeAlias, RBS::AST::Members::InstanceVariable,
              RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor
-          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : []
+          allowed = decl.is_a?(RBS::AST::Declarations::TypeAlias) ? Signatures.alias_directives(decl) : %w[method]
           entry = entry_for(file, decl, allowed)
           @members[owner] << entry
           @unused[entry] = true

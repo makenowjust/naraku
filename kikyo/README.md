@@ -213,29 +213,46 @@ or `%a{kikyo:bits 256}`. Use separate annotations for each setting.
 
 ### Bound methods
 
-Use `project.bind_methods('Machine::handler', methods)` to register the
-possible targets of a method reference before compilation. The array
-contains Ruby Method objects. The project uses each receiver's concrete
-class and the method name. All targets must have compatible translated
-public signatures. The alias becomes available as `handler` in that
-namespace. An expression such as `device.method(:read)` or `method(:read)`
-in a position expecting that alias binds the receiver. Both `f.call(x)`
-and `f[x]` invoke it.
+Declare the possible targets of a bound method in the external RBS.
+Mark an alias with `%a{kikyo:method_set}` and annotate each eligible
+method with the alias name.
 
-To derive a set from typed call sites, list the source methods and the
-zero-based argument position passed to the registration method.
+```rbs
+class Bus
+  %a{kikyo:method_set}
+  type reader = Method | Array[u32]
+  %a{kikyo:method_set}
+  type writer = Method
 
-```ruby
-project.infer_methods('Machine::handler', from: { 'Machine' => :reset },
-                      call: :install, argument: 1)
+  %a{kikyo:method writer []=}
+  attr_reader ram: Array[u32]
+
+  %a{kikyo:method reader}
+  def read: (u32) -> u32
+end
+
+class Timer
+  %a{kikyo:method Bus::reader}
+  def count: (u32) -> u32
+end
 ```
 
-Kikyo scans the listed bodies in source order and accepts literal
-`method(:name)`, `@device.method(:name)`, typed array fields and their
-`method(:[]=)` writers. A nil argument contributes no variant. Supply
-additional bound methods via `extra:` and compact array offsets via
-`offsets: { ['Machine', :@rom] => 0x8000 }`. All calls of the given
-name in those bodies must have the selected positional argument.
+The alias may appear after the methods. An instance method also applies
+to subclasses that inherit its implementation. Annotate overrides separately.
+A singleton method can be annotated on its `def self.name` declaration.
+All targets must have compatible translated public signatures.
+
+In a position expecting a method set, `timer.method(:count)` or
+`method(:read)` binds the receiver. Both `f.call(x)` and `f[x]` invoke
+a method. A set including arrays only supports `f[x]` for reads.
+Each `Array[T]` in the union adds a direct, zero-based reader.
+The annotation on `ram` permits `@ram.method(:[]=)` for the writer set.
+The target represents the array type and operation, so any array of
+that type can bind the same operation.
+
+For programmatic registration, `project.bind_methods('Bus::reader', methods)`
+takes Ruby Method objects and uses each receiver's concrete class and
+method name. It defines the alias directly in the named namespace.
 
 At runtime a tag selects the method and a pointer identifies the receiver.
 Two instances of one class share the same code. A single target needs no

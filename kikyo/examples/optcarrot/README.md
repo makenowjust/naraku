@@ -246,10 +246,11 @@ and custom driver results. Verbose
 logging stays in the extension at the end of the audio callback.
 The constant log level disables the Ruby string formatting branch.
 
-[The translation script](rakelib/translate.rb) uses `Project#infer_methods` to find possible bus
-handlers in the typed reset methods. The build examines the source of
-the calls to `CPU#add_mappings`. It emits neither a reset snapshot nor a
-list of registrations to replay. At load time the compiled CPU, APU,
+[The RBS declarations](sig/optcarrot.rbs) define the possible targets of
+`CPU::read_handler` and `CPU::write_handler`. Each eligible method names
+its set with `%a{kikyo:method ...}`. The read alias includes the RAM and
+PRG array types. The annotation on `ram` registers its `[]=` method.
+At load time the compiled CPU, APU,
 PPU, ROM and Pads reset methods install handlers in upstream order.
 Single addresses, ranges and stepped mirrors use the same sequence layout.
 

@@ -46,8 +46,6 @@ class CPUTest < OptcarrotTest
     nes = UPSTREAM.new(['--headless', ROM])
     cpu = nes.cpu
     nes.reset
-    # Upstream's caches retain first registration order, even for the
-    # temporary handlers replaced by the ROM.
     maps = { fetch: cpu.instance_variable_get(:@peeks).keys,
              store: cpu.instance_variable_get(:@pokes).keys.compact + [Optcarrot::CPU.method(:poke_nop)] }
     reads = cpu.instance_variable_get(:@fetch)
@@ -68,18 +66,25 @@ class CPUTest < OptcarrotTest
       native_nes.bus_tags
     end
     native = Optcarrot::CPU.allocate
+    # Tags follow the declarations, independently of the order of CPU#add_mappings calls.
+    header = File.read(File.join(NativeNES::BUILD, 'optcarrot.h'))
     %i[fetch store].each do |field|
-      variants = {}
+      kind = field == :fetch ? 'READ' : 'WRITE'
+      variants = header.scan(/^  OC_CPU_#{kind}_HANDLER_(\w+),/).flatten.each_with_index.to_h
       handlers = maps.fetch(field).to_h do |handler|
         if handler.is_a?(Array) || handler.receiver.equal?(cpu.ram)
-          tag = variants[handler.is_a?(Array) ? handler.size : :writer] ||= variants.size + 1
+          key = if handler.equal?(cpu.ram) then 'ARRAY_U32_AT_0'
+                elsif handler.is_a?(Array) then 'ARRAY_OPTIONAL_U8_AT_0'
+                else 'ARRAY_U32_SET_AT'
+                end
+          tag = variants.fetch(key)
           next [tag, ->(*args) { observed = [handler, args] }]
         end
         receiver = handler.receiver
         next [0, handler] if handler.name == :poke_nop
 
-        key = [receiver.is_a?(Module) ? receiver : receiver.class, handler.name]
-        tag = variants[key] ||= variants.size + 1
+        owner = receiver.is_a?(Module) ? receiver : receiver.class
+        tag = variants.fetch("#{owner.name.gsub('::', '_')}_#{handler.name}".upcase)
         tag |= 0x10000 if receiver.equal?(nes.apu.instance_variable_get('@pulse_1'))
         [tag, receiver.is_a?(Module) ? handler : targets[receiver].method(handler.name)]
       end

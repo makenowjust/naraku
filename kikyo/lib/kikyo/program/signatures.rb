@@ -8,11 +8,12 @@ module Kikyo
         when RBS::Types::Tuple then %w[fields reference]
         when RBS::Types::ClassInstance
           case decl.type.name.to_s
+          when 'Method' then %w[method_set]
           when 'Array' then %w[indexed]
           when 'Hash' then %w[compare_by_identity]
           else %w[bits]
           end
-        when RBS::Types::Union then %w[c_enum]
+        when RBS::Types::Union then %w[c_enum method_set]
         else []
         end
       end
@@ -75,6 +76,11 @@ module Kikyo
         raise Error.new(file.path, line, 'a generic type is out of the subset') unless decl.type_params.empty?
         raise Error.new(file.path, line, "duplicate alias #{decl.name}") if ns.aliases.key?(decl.name.name)
 
+        if directives.key?('method_set')
+          raise Error.new(file.path, line, 'method_set must appear alone') unless directives.one?
+
+          @method_sets[[ns, decl.name.name]] = []
+        end
         if directives.key?('indexed') && !%w[u8 u16].include?(directives['indexed'])
           raise Error.new(file.path, line, 'indexed arrays require u8 or u16 indices')
         end
@@ -117,6 +123,12 @@ module Kikyo
           elsif decl.is_a?(RBS::AST::Declarations::TypeAlias)
             register_alias(ns, entry.file, decl, entry.line, entry.directives, [])
           else
+            if (binding = entry.directives['method'])
+              set, operation = binding.split(/\s+/, 2)
+              raise Error.new(entry.file.path, entry.line, 'expected method SET []=') unless operation == '[]='
+
+              @method_bindings << [ns, set, entry.file, entry.line, decl.type]
+            end
             name = decl.name.to_s.delete_prefix('@').to_sym
             add_field(entry.file, ns, name, decl.type, [], entry.line,
                       reader: !decl.is_a?(RBS::AST::Members::InstanceVariable), writer: decl.is_a?(RBS::AST::Members::AttrAccessor))

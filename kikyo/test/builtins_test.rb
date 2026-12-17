@@ -391,21 +391,19 @@ class BuiltinsTest < Minitest::Test
     end
   end
 
-  class Device
-    def read = @value
-  end
-
   def test_writable_handler_table
     project = Kikyo::Project.new(root: 'BuiltinsTest', prefix: 'demo', signatures: ['demo.rbs'])
-    project.infer_methods('BuiltinsTest::Device::handler', from: { 'BuiltinsTest::Device' => :reset }, call: :install, argument: 1)
     sig = <<~RBS
       module BuiltinsTest
         class Device
           %a{kikyo:indexed u8}
           type slots = Array[handler]
+          %a{kikyo:method_set}
+          type handler = Method
           @value: u32
           @cache: Hash[handler?, handler?]
           @slots: slots
+          %a{kikyo:method handler}
           def read: () -> u32
           def reader: () -> handler
           def reset: () -> void

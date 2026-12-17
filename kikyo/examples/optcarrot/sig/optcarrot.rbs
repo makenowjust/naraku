@@ -124,17 +124,27 @@ module Optcarrot
     def init: (revision rev) -> void
     %a{kikyo:local poke_a000 CPU::write_handler?}
     def reset: () -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_6000: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_6000: (u32 addr, u32 data) -> void
     def update_prg: (u32 addr, i64 bank) -> void
     def update_chr: (u32 addr, u32 bank) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_8000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_8001: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_a000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_a001: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_c000: (u32 _addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_c001: (u32 _addr, u32 _data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_e000: (u32 _addr, u32 _data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_e001: (u32 _addr, u32 _data) -> void
     def vsync: () -> void
     def a12_signaled: (u32 cycle) -> void
@@ -159,8 +169,11 @@ module Optcarrot
     @shift_count: u32
     def init: () -> void
     def reset: () -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_6000: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_6000: (u32 addr, u32 data) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_prg: (u32 addr, u32 val) -> void
     def update_nmt: (PPU::mirroring nmt_mode) -> void
     def update_prg: (prg_mode prg_mode, u32 prg_bank, u32 chr_bank_0) -> void
@@ -169,11 +182,13 @@ module Optcarrot
 
   class UxROM < ROM
     def reset: () -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_8000: (u32 _addr, u32 data) -> void
   end
 
   class CNROM < ROM
     def reset: () -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_8000: (u32 _addr, u32 data) -> void
   end
 
@@ -186,7 +201,9 @@ module Optcarrot
     @pads: Array[Pad]
     def keydown: (u32 pad, u32 btn) -> u32
     def keyup: (u32 pad, u32 btn) -> u32
+    %a{kikyo:method CPU::read_handler}
     def peek_401x: (u32 addr) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_4016: (u32, u32 data) -> void
   end
 
@@ -245,7 +262,13 @@ module Optcarrot
     @addr: u32
     @data: i32
     attr_accessor ppu_sync: bool
+    %a{kikyo:method write_handler []=}
     attr_reader ram: Array[u32]
+    %a{kikyo:method_set}
+    type read_handler = Method | Array[u32] | Array[u8?]
+    %a{kikyo:method_set}
+    type write_handler = Method
+
     %a{kikyo:indexed u8}
     type read_map = Array[read_handler]
     %a{kikyo:indexed u8}
@@ -380,13 +403,19 @@ module Optcarrot
     def _rol: () -> void
     def _ror: () -> void
 
+    %a{kikyo:method read_handler}
     def peek_ram: (u32 addr) -> u32
+    %a{kikyo:method write_handler}
     def poke_ram: (u32 addr, u32 data) -> void
 
+    %a{kikyo:method write_handler}
     def self.poke_nop: (u32, u32) -> void
+    %a{kikyo:method read_handler}
     def peek_nop: (u32 addr) -> u32
 
+    %a{kikyo:method read_handler}
     def peek_jam_1: (u32 _addr) -> u32
+    %a{kikyo:method read_handler}
     def peek_jam_2: (u32 _addr) -> u32
 
     def current_clock: () -> u32
@@ -446,20 +475,34 @@ module Optcarrot
     def sync: (u32 elapsed) -> void
     def update_output_color: () -> void
     def io_latch_mask: (u32 data) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_2000: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_2001: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_4014: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_4014: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_2004: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_2004: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
     def peek_2002: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_2003: (u32, u32) -> void
     %a{kikyo:local xfine u32}
+    %a{kikyo:method CPU::write_handler}
     def poke_2005: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_2006: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_2007: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_3000: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
     def peek_2xxx: (u32) -> u32
+    %a{kikyo:method CPU::write_handler}
     def poke_2xxx: (u32, u32) -> void
     def active?: () -> bool
     def update_vram_addr: () -> void
@@ -553,6 +596,7 @@ module Optcarrot
     %a{kikyo:local entries Hash[attribute_key, attribute]}
     %a{kikyo:local key attribute_key}
     def setup_lut: () -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_2007: (u32) -> u32
     @bg_pattern_lut: Array[tile]
     @bg_pattern_lut_fetched: Array[tile]
@@ -660,9 +704,13 @@ module Optcarrot
     @dmc: DMC
     def update_latency: () -> void
     def update_delta: () -> bool
+    %a{kikyo:method CPU::write_handler}
     def poke_4017: (u32, u32) -> void
+    %a{kikyo:method CPU::write_handler}
     def poke_4015: (u32, u32) -> void
+    %a{kikyo:method CPU::read_handler}
     def peek_40xx: (u32) -> u32
+    %a{kikyo:method CPU::read_handler}
     def peek_4015: (u32 _addr) -> u32
     def update: (u32 target) -> void
     def clock_frame_counter: () -> void
@@ -695,8 +743,11 @@ module Optcarrot
       @apu: APU
       @envelope: nil
       @wave_length: nil
+      %a{kikyo:method CPU::write_handler}
       def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_2: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_3: (u32, u32) -> void
       def active?: () -> bool
     end
@@ -711,8 +762,11 @@ module Optcarrot
       %a{kikyo:static}
       WAVE_FORM: Array[Array[u32]]
       def clock_envelope: () -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_1: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_3: (u32, u32) -> void
       @envelope: Envelope
       MIN_FREQ: u32
@@ -741,7 +795,9 @@ module Optcarrot
       def initialize: (APU _apu) -> void
       def reset: () -> void
       WAVE_FORM: Array[u32]
+      %a{kikyo:method CPU::write_handler}
       def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_3: (u32, u32) -> void
       MIN_FREQ: u32
       type state = :counting | :reload
@@ -773,6 +829,7 @@ module Optcarrot
       NEXT_BITS_6: Array[u32]
       def clock_envelope: () -> void
       LUT: Array[u32]
+      %a{kikyo:method CPU::write_handler}
       def poke_2: (u32, u32) -> void
       @envelope: Envelope
       def clock_length_counter: () -> void
@@ -786,6 +843,7 @@ module Optcarrot
       def initialize: (CPU cpu, APU apu) -> void
       def reset: () -> void
       @apu: APU
+      %a{kikyo:method CPU::write_handler}
       def poke_1: (u32, u32) -> void
       @cpu: CPU
       @out_shifter: u32
@@ -808,8 +866,11 @@ module Optcarrot
       def update: () -> void
       def status: () -> bool
       LUT: Array[u32]
+      %a{kikyo:method CPU::write_handler}
       def poke_0: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_2: (u32, u32) -> void
+      %a{kikyo:method CPU::write_handler}
       def poke_3: (u32, u32) -> void
       @cur_sample: i64
       @lin_sample: i64

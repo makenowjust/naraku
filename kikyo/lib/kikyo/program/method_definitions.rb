@@ -32,7 +32,9 @@ module Kikyo
 
         raise Error.at(file.path, node, '@kikyo cext requires a public translated method') if directives.key?('cext') && (private || c_name)
 
-        @method_sources[[ns.name, name]] = node unless project.method_sets.empty?
+        if (set = directives['method'])
+          @method_bindings << [ns, set, signature.type_file, signature.line, Types::MethodTarget.new(ns, name, kind == :singleton)]
+        end
         ns.methods[name] = nil
         line = signature.line
         type_file = signature.type_file

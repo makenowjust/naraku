@@ -15,13 +15,6 @@ module OptcarrotExample
     project = Kikyo::Project.new(root: 'Optcarrot', prefix: 'oc', runtime:, skip_undeclared: true,
                                  include_dirs: [File.join(ROOT, 'src')], signatures:, allow_recursion: true)
     project.bind_arena('Optcarrot::PPU#setup_lut')
-    from = { 'Optcarrot::CPU' => :reset, 'Optcarrot::APU' => :reset_mapping, 'Optcarrot::PPU' => :reset,
-             'Optcarrot::ROM' => :reset, 'Optcarrot::Pads' => :reset,
-             'Optcarrot::UxROM' => :reset, 'Optcarrot::CNROM' => :reset, 'Optcarrot::MMC1' => :reset,
-             'Optcarrot::MMC3' => :reset }
-    project.infer_methods('Optcarrot::CPU::read_handler', from:, call: :add_mappings, argument: 1)
-    project.infer_methods('Optcarrot::CPU::write_handler', from:, call: :add_mappings, argument: 2,
-                                                           extra: [Optcarrot::CPU.method(:poke_nop)])
     project.add_instance_methods('Optcarrot::CPU') { Optcarrot::CPU::OptimizedCodeBuilder.new(0, CPU_OPTIONS).build }
     project.add_instance_methods('Optcarrot::PPU') { Optcarrot::PPU::OptimizedCodeBuilder.new(0, PPU_OPTIONS).build }
     project.compile(upstream).verify!
