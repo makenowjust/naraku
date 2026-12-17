@@ -3,14 +3,14 @@
 Start with the [quick start](../README.md#quick-start).
 A project groups the source selection, naming rules and runtime shared by a set of Ruby files.
 
-## Compiling files
+## Translating files
 
 ```ruby
 require 'kikyo'
 
 project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
 files = Dir['lib/demo/**/*.rb']
-translation = project.compile(files)
+translation = project.translate(files)
 translation.verify!
 File.write('demo.h', translation.header('demo.h'))
 files.each do |path|
@@ -24,8 +24,9 @@ Add its directory to the C compiler's include path.
 Pass `sources:` to supply Ruby text keyed by file path.
 The root namespace is omitted from C names.
 
-Use `project.translate(files)` to inspect the program and typed functions directly.
-`Kikyo.translate(files)` uses the same interface with a default prefix of `kikyo`.
+`project.check(files)` returns the program and its typed functions as a pair.
+`project.translate(files)` also runs escape analysis and returns a `Kikyo::Translation` for generating C code.
+`Kikyo.check(files)` and `Kikyo.translate(files)` provide the same operations with a default prefix of `kikyo`.
 
 For C dependencies, configure [header imports](c-api.md).
 For allocation and error handling, see [runtime configuration](runtime.md).
@@ -37,7 +38,7 @@ Use a separate RBS file to compile Ruby files without editing them.
 ```ruby
 project = Kikyo::Project.new(prefix: 'demo', signatures: Dir['sig/**/*.rbs'],
                              overlays: Dir['lib/overlay/**/*.rb'], skip_undeclared: true)
-translation = project.compile(['lib/counter.rb'])
+translation = project.translate(['lib/counter.rb'])
 ```
 
 For a Ruby class with a method `def add(n)` that assigns to `next_count`, the following declarations supply its field, constant, method and local types.
@@ -79,7 +80,7 @@ Constants and `super` still use the class that defines the Ruby method.
 Include both classes in the RBS.
 
 To apply this selection only to upstream files, pass their paths as `skip_undeclared: upstream_paths` and compile `upstream_paths + helper_paths`.
-Use the same paths as in the argument to `compile`.
+Use the same paths as in the argument to `translate`.
 Helper files follow the default rules, so an untyped helper method raises an error.
 
 ## Recursion

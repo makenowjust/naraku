@@ -7,7 +7,7 @@ class EvaluatorTest < Minitest::Test
   def compile(body, declarations)
     project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], skip_undeclared: true)
     sources = { 'input.rb' => "class X\n#{body}\nend", 'input.rbs' => "class X\n#{declarations}\nend" }
-    project.compile(['input.rb'], sources:)
+    project.translate(['input.rb'], sources:)
   end
 
   def test_multiple_constants

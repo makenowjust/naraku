@@ -6,7 +6,7 @@ namespace :kikyo do
     require_relative 'generators/cruby'
     require_relative 'translated_files'
 
-    translation = CompilerTranslation::PROJECT.compile(CompilerTranslation::FILES)
+    translation = CompilerTranslation::PROJECT.translate(CompilerTranslation::FILES)
     mkdir_p 'build'
     File.open('build/kikyo.md', 'w') do |out|
       translation.report(out)

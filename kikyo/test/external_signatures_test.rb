@@ -9,7 +9,7 @@ class ExternalSignaturesTest < Minitest::Test
     sources = { 'input.rb' => rb, 'input.rbs' => sig, 'overlay.rb' => replacement }
     project = Kikyo::Project.new(prefix: 't', signatures: ['input.rbs'], skip_undeclared:,
                                  overlays: replacement ? ['overlay.rb'] : [])
-    project.compile(['input.rb'], sources:)
+    project.translate(['input.rb'], sources:)
   end
 
   def test_extern_rejects_modules
@@ -30,22 +30,22 @@ class ExternalSignaturesTest < Minitest::Test
       'input.rbs' => "class Counter\n def count: (u32 n) -> u32\nend",
     }
     options = { prefix: 't', signatures: ['input.rbs'] }
-    error = assert_raises(Kikyo::Error) { Kikyo::Project.new(**options).compile(['input.rb'], sources:) }
+    error = assert_raises(Kikyo::Error) { Kikyo::Project.new(**options).translate(['input.rb'], sources:) }
     assert_includes error.message, 'a recursion'
     project = Kikyo::Project.new(**options, allow_recursion: true)
-    c = project.compile(['input.rb'], sources:).verify!.source('input.rb', header: 't.h')
+    c = project.translate(['input.rb'], sources:).verify!.source('input.rb', header: 't.h')
     assert_equal 2, c.scan('t_counter_count(').size
 
     sources['input.rb'] = sources['input.rb'].sub('class Counter', "class Counter\n def items = [1]")
     sources['input.rbs'] = sources['input.rbs'].sub('class Counter', "class Counter\n def items: () -> Array[u32]")
-    project.compile(['input.rb'], sources:).verify!
+    project.translate(['input.rb'], sources:).verify!
     sources['input.rb'] = sources['input.rb'].sub('items = [1]', 'items = [count(1)]')
-    error = assert_raises(Kikyo::Error) { project.compile(['input.rb'], sources:) }
+    error = assert_raises(Kikyo::Error) { project.translate(['input.rb'], sources:) }
     assert_includes error.message, 'recursive programs cannot use arenas'
 
     sources['input.rb'] = sources['input.rb'].sub('items = [count(1)]', "items = [leaf]\n def leaf = 1").sub('? 0 :', '? leaf :')
     sources['input.rbs'] = sources['input.rbs'].sub('class Counter', "class Counter\n def leaf: () -> u32")
-    project.compile(['input.rb'], sources:).verify!
+    project.translate(['input.rb'], sources:).verify!
   end
 
   def test_void_entry_point_can_allocate_after_recursing_on_self
@@ -66,7 +66,7 @@ class ExternalSignaturesTest < Minitest::Test
         end
       end
     RUBY
-    project.compile(['input.rb'], sources: { 'input.rb' => rb }).verify!
+    project.translate(['input.rb'], sources: { 'input.rb' => rb }).verify!
   end
 
   def test_recursive_array_growth_uses_the_callers_arena
@@ -82,7 +82,7 @@ class ExternalSignaturesTest < Minitest::Test
         end
       end
     RUBY
-    build = project.compile(['input.rb'], sources: { 'input.rb' => rb }).verify!
+    build = project.translate(['input.rb'], sources: { 'input.rb' => rb }).verify!
     c = build.source('input.rb', header: 't.h')
     assert_includes c, 't_u32_array_push(ctx, arena,'
     assert_includes c, 't_counter_count(ctx, arena, self,'
@@ -214,13 +214,13 @@ class ExternalSignaturesTest < Minitest::Test
       RUBY
     }
     paths = %w[upstream.rb support.rb]
-    translation = project.compile(paths, sources:)
+    translation = project.translate(paths, sources:)
     translation.verify!
     assert_includes translation.source('upstream.rb', header: 't.h'), 't_x_helper(self)'
     assert_includes translation.source('support.rb', header: 't.h'), 'uint32_t n = 1;'
 
     sources['support.rb'] = 'class X; def helper = 1; end'
-    error = assert_raises(Kikyo::Error) { project.compile(paths, sources:) }
+    error = assert_raises(Kikyo::Error) { project.translate(paths, sources:) }
     assert_match(/support.rb:1: the method helper needs its type/, error.message)
   end
 

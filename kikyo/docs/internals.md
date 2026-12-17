@@ -7,7 +7,7 @@ The header writer collects the helpers needed across all files, and the emitter 
 
 ## Source layout
 
-`lib/kikyo.rb` defines `Kikyo.translate`, which returns a program and its typed functions.
+`lib/kikyo.rb` defines `Kikyo.check` and `Kikyo.translate`, which delegate to the corresponding project methods.
 Paths under `lib/kikyo/` follow the namespace under `Kikyo`.
 For example, `c_api/headers.rb` defines `Kikyo::CApi::Headers`.
 Each entry point loads the files in its directory and includes the modules that implement its methods.
@@ -117,7 +117,7 @@ end
 The block temporarily redefines methods on their original owners.
 It restores the definitions and removes added methods on exit, even if a check raises `Kikyo::RubyChecks::CheckError`.
 Run these tests in isolation from other threads using the same classes.
-The path-based form `Kikyo::RubyChecks.with(paths, project: project)` translates the files again.
+The path-based form `Kikyo::RubyChecks.with(paths, project: project)` checks the files again.
 
 [Checks.for](../lib/kikyo/checks.rb) identifies the precondition and its operands.
 For example, a slice read allows a short result.

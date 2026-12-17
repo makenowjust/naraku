@@ -58,7 +58,18 @@ class KikyoProjectTest < Minitest::Test
   RUBY
 
   def compile(project, source = SOURCE)
-    project.compile(['demo.rb'], sources: { 'demo.rb' => source })
+    project.translate(['demo.rb'], sources: { 'demo.rb' => source })
+  end
+
+  def test_check_and_translate
+    sources = { 'input.rb' => "module Demo\n  #: () -> u32\n  def self.answer = 42\nend" }
+    program, functions = Kikyo.check(sources.keys, sources:)
+    assert_instance_of Kikyo::Program, program
+    assert_equal([:answer], functions.map { it.decl.name })
+
+    translation = Kikyo.translate(sources.keys, sources:)
+    assert_instance_of Kikyo::Translation, translation
+    assert_equal([:answer], translation.functions.map { it.decl.name })
   end
 
   def test_cext_constructor_keeps_its_arena_across_calls

@@ -2735,7 +2735,7 @@ class KikyoTest < Minitest::Test
       #: (Array[u32] a, usize i) -> u32
       def pick(a, i) = a[i] - 1
     RUBY
-    _, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2752,7 +2752,7 @@ class KikyoTest < Minitest::Test
       #: (u64 a, u64 b) -> u64
       def share(a, b) = a / b
     RUBY
-    _, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2767,7 +2767,7 @@ class KikyoTest < Minitest::Test
       #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
       def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
     RUBY
-    _, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
@@ -2880,7 +2880,7 @@ class KikyoTest < Minitest::Test
 
   def checked_sample(body, declarations: '')
     source = module_source(body, declarations:)
-    _, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
+    _, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     functions.each { rewriter.add(it) }
     sample = Object.new
@@ -2910,7 +2910,7 @@ class KikyoTest < Minitest::Test
 
   def translate(body, declarations: '')
     source = module_source(body, declarations:)
-    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source })
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source })
     header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
     [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end

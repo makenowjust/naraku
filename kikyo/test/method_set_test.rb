@@ -39,7 +39,7 @@ class MethodSetTest < Minitest::Test
         end
       end
     RBS
-    project.compile(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => sig })
+    project.translate(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => sig })
   end
 
   def annotated(set: 'Bus::handler', type: 'Method')
@@ -78,7 +78,7 @@ class MethodSetTest < Minitest::Test
         end
       end
     RBS
-    project.compile(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => sig }).verify!
+    project.translate(['input.rb'], sources: { 'input.rb' => source, 'input.rbs' => sig }).verify!
   end
 
   def test_method_annotations

@@ -222,12 +222,12 @@ class EscapesTest < Minitest::Test
   private
 
   def emit(body)
-    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body, '') })
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source(body, '') })
     Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)
   end
 
   def analyze(body, declarations: '')
-    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body, declarations) })
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source(body, declarations) })
     analyses = Kikyo::Escapes.of(functions)
     @functions = functions.to_h { [analyses[it.decl], it] }.compare_by_identity
     _ = program

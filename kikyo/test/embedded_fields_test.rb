@@ -177,7 +177,7 @@ class EmbeddedFieldsTest < Minitest::Test
       declarations = body
       body = "#: () -> u32\ndef g = 0\n"
     end
-    program, functions = CompilerTranslation::PROJECT.translate([PATH], sources: { PATH => source(body, declarations || '') })
+    program, functions = CompilerTranslation::PROJECT.check([PATH], sources: { PATH => source(body, declarations || '') })
     header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler/generated.h').to_s
     [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler/generated.h').source(PATH)]
   end

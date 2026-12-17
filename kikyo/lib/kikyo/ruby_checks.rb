@@ -62,14 +62,14 @@ module Kikyo
       array
     end
 
-    def translate(input, project, root)
+    def check(input, project, root)
       return [input.program, input.functions] if input.is_a?(Translation)
 
-      Dir.chdir(root) { project.translate(input) }
+      Dir.chdir(root) { project.check(input) }
     end
 
     def install(input, project: Project.new(prefix: 'kikyo'), root: Dir.pwd)
-      program, functions = translate(input, project, root)
+      program, functions = check(input, project, root)
       install_functions(functions, root)
       program
     end
@@ -91,7 +91,7 @@ module Kikyo
     end
 
     def with(input, project: Project.new(prefix: 'kikyo'), root: Dir.pwd)
-      _, functions = translate(input, project, root)
+      _, functions = check(input, project, root)
       saved = []
       install_functions(functions, root) { |method| saved.concat(saved_methods(method)) }
       yield

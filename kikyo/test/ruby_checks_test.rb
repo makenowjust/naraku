@@ -19,7 +19,7 @@ class RubyChecksTest < Minitest::Test
 
   def compile(body, project: Kikyo::Project.new(prefix: 't'))
     source = "class CheckedSample\n#{body}\nend"
-    project.compile(['sample.rb'], sources: { 'sample.rb' => source }).verify!
+    project.translate(['sample.rb'], sources: { 'sample.rb' => source }).verify!
   end
 
   def test_each_check_is_exercised_by_both_writers

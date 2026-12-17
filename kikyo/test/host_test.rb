@@ -57,7 +57,7 @@ class HostTest < Minitest::Test
         end
       RUBY
       project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir])
-      translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source }).verify!
+      translation = project.translate(['demo.rb'], sources: { 'demo.rb' => source }).verify!
       assert_includes translation.source('demo.rb', header: 'demo.h'), 'bridge_set_count('
     end
   end
@@ -97,7 +97,7 @@ class HostTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bridge.write(dir)
       project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir], hosts: [bridge])
-      compile = ->(rb) { project.compile(['demo.rb'], sources: { 'demo.rb' => rb }).verify! }
+      compile = ->(rb) { project.translate(['demo.rb'], sources: { 'demo.rb' => rb }).verify! }
       c = compile.call(source).source('demo.rb', header: 'demo.h')
       %w[reset count set_count at put].each { |name| assert_includes c, "bridge_#{name}(" }
       assert_equal 2, c.scan('bridge_read(').size
@@ -128,7 +128,7 @@ class HostTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bridge.write(dir)
       project = Kikyo::Project.new(prefix: 'demo', root: 'Demo', include_dirs: [dir], hosts: [bridge], signatures: ['demo.rbs'])
-      translation = project.compile(['demo.rb'], sources: { 'demo.rb' => rb, 'demo.rbs' => sig }).verify!
+      translation = project.translate(['demo.rb'], sources: { 'demo.rb' => rb, 'demo.rbs' => sig }).verify!
       assert_includes translation.header('demo.h'), 'extern const bridge_value_t* const DEMO_TABLE;'
       assert_includes translation.source('demo.rb', header: 'demo.h'), 'bridge_count((*DEMO_TABLE))'
     end

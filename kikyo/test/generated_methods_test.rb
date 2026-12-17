@@ -10,7 +10,7 @@ class GeneratedMethodsTest < Minitest::Test
 
   def compile(source = 'class X; end', methods = 'def answer: () -> u32')
     sources = { 'input.rb' => source, 'input.rbs' => "class X\n#{methods}\nend" }
-    @project.compile(['input.rb'], sources:)
+    @project.translate(['input.rb'], sources:)
   end
 
   def test_generated_methods_override_fallbacks_and_add_new_methods
@@ -38,7 +38,7 @@ class GeneratedMethodsTest < Minitest::Test
   def test_inline_signature
     project = Kikyo::Project.new(prefix: 't')
     project.add_instance_methods('X') { "#: () -> u32\ndef answer = 42" }
-    project.compile(['input.rb'], sources: { 'input.rb' => 'class X; end' }).verify!
+    project.translate(['input.rb'], sources: { 'input.rb' => 'class X; end' }).verify!
   end
 
   def test_invalid_source

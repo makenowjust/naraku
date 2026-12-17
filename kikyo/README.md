@@ -21,7 +21,7 @@ ruby = <<~RUBY
 RUBY
 
 project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
-translation = project.compile(['demo.rb'], sources: { 'demo.rb' => ruby })
+translation = project.translate(['demo.rb'], sources: { 'demo.rb' => ruby })
 translation.verify!
 File.write('demo.h', translation.header('demo.h'))
 File.write('demo.c', translation.source('demo.rb', header: 'demo.h'))

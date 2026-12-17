@@ -323,7 +323,7 @@ class BuiltinsTest < Minitest::Test
       end
     RBS
     source = "module Demo\n  def self.row(rows, i) = rows[i]\nend"
-    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
+    translation = project.translate(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
     type = translation.functions.first.decl.params.first.last
     graph = Kikyo::CCode::ObjectGraph.new(translation.program)
     values = Array.new(64) { |i| [i >> 1, 7] }
@@ -366,7 +366,7 @@ class BuiltinsTest < Minitest::Test
         end
       end
     RUBY
-    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
+    translation = project.translate(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig })
     run_c(translation, <<~C)
       static demo_context_t ctx;
       demo_pair_t *pair = demo_build(&ctx, &ctx.arenas[0], 9);
@@ -380,7 +380,7 @@ class BuiltinsTest < Minitest::Test
       demo_context_free(&ctx);
     C
     assert_raises(Kikyo::Error) do
-      project.compile(['demo.rb'], sources: { 'demo.rb' => source.sub('item.object_id', 'item + 1'), 'demo.rbs' => sig })
+      project.translate(['demo.rb'], sources: { 'demo.rb' => source.sub('item.object_id', 'item + 1'), 'demo.rbs' => sig })
     end
   end
 
@@ -423,7 +423,7 @@ class BuiltinsTest < Minitest::Test
         end
       end
     RUBY
-    translation = project.compile(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig }).verify!
+    translation = project.translate(['demo.rb'], sources: { 'demo.rb' => source, 'demo.rbs' => sig }).verify!
     run_c(translation, <<~C)
       demo_context_t ctx = {0};
       demo_device_handler_optional_to_device_handler_optional_map_t cache = {0};
@@ -674,6 +674,6 @@ class BuiltinsTest < Minitest::Test
 
   def compile(body)
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
-    project.compile(['demo.rb'], sources: { 'demo.rb' => "module Demo\n#{body}\nend\n" })
+    project.translate(['demo.rb'], sources: { 'demo.rb' => "module Demo\n#{body}\nend\n" })
   end
 end

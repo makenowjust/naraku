@@ -28,7 +28,7 @@ module Generators
     # Read once in a process for the files generated together.
     def translate(files)
       @translations ||= {}
-      @translations[files] ||= CompilerTranslation::PROJECT.compile(files)
+      @translations[files] ||= CompilerTranslation::PROJECT.translate(files)
     end
   end
 end

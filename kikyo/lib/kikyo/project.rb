@@ -110,12 +110,12 @@ module Kikyo
 
     def local_name(name) = name.to_s == runtime.parameter ? "#{name}_" : Names.local_name(name)
 
-    def translate(paths, sources: {})
+    def check(paths, sources: {})
       program = Program.new(paths, sources:, project: self)
       [program, Checker.new(program).check_all]
     end
 
-    def compile(paths, sources: {}) = Translation.new(*translate(paths, sources:))
+    def translate(paths, sources: {}) = Translation.new(*check(paths, sources:))
 
     # A standalone consumer of C declarations needs no Ruby source or IR.
     def api(header:, prefix:, namespace:)
