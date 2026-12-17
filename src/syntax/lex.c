@@ -127,10 +127,12 @@ static inline nk_error_t peek_raw(ink_parser_t* parser, int8_t* out_width, uint3
 
   nk_char_t r =
     nk_scheme_next(parser->scheme, parser->pattern_bytes, (size_t)(parser->pattern_bytes_end - parser->pattern_bytes));
-  if (r.status == NK_CHAR_INVALID) {
-    return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
-  }
-  if (r.status == NK_CHAR_INCOMPLETE) {
+  if (r.status != NK_CHAR_VALID) {
+    set_error_span(
+      parser,
+      parser->pattern_bytes,
+      invalid_char_end(parser->scheme, parser->pattern_bytes, parser->pattern_bytes_end)
+    );
     return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
   }
 
@@ -1503,7 +1505,7 @@ static nk_error_t find_group_name_terminator(
   while (bytes < parser->pattern_bytes_end) {
     nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
     if (r.status != NK_CHAR_VALID) {
-      set_error_span(parser, bytes, bytes + 1);
+      set_error_span(parser, bytes, invalid_char_end(parser->scheme, bytes, parser->pattern_bytes_end));
       return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
     }
     if (r.code == terminator) {
@@ -1517,7 +1519,7 @@ static nk_error_t find_group_name_terminator(
     if (r.code == '\\' && bytes < parser->pattern_bytes_end) {
       nk_char_t next = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
       if (next.status != NK_CHAR_VALID) {
-        set_error_span(parser, bytes, bytes + 1);
+        set_error_span(parser, bytes, invalid_char_end(parser->scheme, bytes, parser->pattern_bytes_end));
         return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
       }
       bytes += next.len;

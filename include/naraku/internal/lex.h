@@ -203,10 +203,22 @@ static inline void set_error_span_to_current(ink_parser_t* parser, const uint8_t
   set_error_span(parser, error_bytes, parser->pattern_bytes);
 }
 
+static inline const uint8_t* invalid_char_end(nk_scheme_t scheme, const uint8_t* bytes, const uint8_t* end) {
+  size_t len = 1;
+  while (len < (size_t)(end - bytes) && nk_scheme_next(scheme, bytes, len + 1).status == NK_CHAR_INCOMPLETE) {
+    len++;
+  }
+  return bytes + len;
+}
+
 static inline void set_error_span_to_char_at(ink_parser_t* parser, const uint8_t* bytes) {
   const uint8_t* end = parser->parts == NULL ? parser->pattern_bytes_end : ink_parser_parts_end_of(parser, bytes);
   nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(end - bytes));
-  set_error_span(parser, bytes, bytes + (r.status == NK_CHAR_VALID ? r.len : 1));
+  set_error_span(
+    parser,
+    bytes,
+    r.status == NK_CHAR_VALID ? bytes + r.len : invalid_char_end(parser->scheme, bytes, end)
+  );
 }
 
 // An error in recording the warning is returned at the end of parsing.

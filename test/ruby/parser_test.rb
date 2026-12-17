@@ -3387,6 +3387,20 @@ class ParserTest < Minitest::Test
     end
   end
 
+  def test_fragments_have_the_bytes_that_can_begin_a_character_as_an_invalid_byte_sequence
+    invalid = Naraku::ErrorCode::INVALID_BYTE_SEQUENCE_IN_PATTERN
+    assert_equal [[invalid, 0, 1, 2]], fragment_errors(["a\xE3\x81|"])
+    assert_equal [[invalid, 0, 0, 2]], fragment_errors(["\xE3\x81"])
+    assert_equal [[invalid, 0, 0, 2]], fragment_errors(["\xE3\x81", :interpolation, "\x82a"])
+    assert_equal [[invalid, 0, 1, 3]], fragment_errors(["a\xF0\x90\x80", :interpolation, "\x80"])
+    assert_equal [[invalid, 0, 0, 1]], fragment_errors(["\xED\xA0\x80"])
+    assert_equal [[invalid, 0, 0, 1]], fragment_errors(["\xFF"])
+    assert_equal [[invalid, 0, 0, 2]], fragment_errors(["\x8F\xA1|".b], Naraku::Encoding::EUC_JP)
+    assert_equal [[invalid, 0, 0, 1]],
+                 fragment_errors(["\x82".b, :interpolation, "\xA0".b], Naraku::Encoding::WINDOWS_31J)
+    assert_equal [[invalid, 0, 0, 3]], fragment_errors(["\x81\x30\x81".b, :interpolation, '0'], Naraku::Encoding::GB18030)
+  end
+
   # ========================================================================
   #
   # Combined patterns:
