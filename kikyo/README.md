@@ -458,11 +458,43 @@ translation.cext_bindings(out,
                           arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
 ```
 
-The [Ruby wrapper](examples/optcarrot/lib/optcarrot_kikyo.rb) defines
-the public class and calls `Native.nes_new(conf, image)` and
-`Native.nes_run(@nes, @drivers)`. The [extension](examples/optcarrot/ext/extension.c)
-passes the configuration and ROM to the generated constructor binding
-and connects the Ruby drivers for the duration of the run.
+The [Ruby wrapper](examples/optcarrot/lib/optcarrot.rb) defines
+the public class and calls `Native.nes_new(conf)` and
+`Native.nes_run(@native_nes)`. The [extension](examples/optcarrot/ext/extension.c)
+converts the configuration for the generated constructor binding and
+connects the Ruby drivers for the duration of the run.
+
+### Compiling dynamic Ruby code for CRuby
+
+[`Kikyo::CRuby::Dynamic`](lib/kikyo/c_ruby/dynamic.rb) is an experimental
+backend for Ruby-facing extension code. It walks Prism nodes and emits C
+functions that operate on CRuby `VALUE` objects. Method sends use Ruby
+dispatch. Blocks capture their enclosing environments in GC-managed
+arrays. This path needs CRuby and the GVL. Use the typed compiler for
+code that needs to run independently of Ruby.
+
+```ruby
+compiler = Kikyo::CRuby::Dynamic.new
+compiler.add('format', File.read('format.rb'))
+compiler.add('main', File.read('main.rb'))
+compiler.write(out, entry: ['main'])
+```
+
+Include the output after `ruby.h` and call `ky_init()` once when initializing
+the extension. Supply feature names without the `.rb` suffix. A compiled
+`require_relative` selects a C initializer from the supplied files.
+Ordinary `require` still uses Ruby's loader for external dependencies.
+The block passed to `add` can select declarations by namespace and Prism
+node. Selected method bodies are translated in full.
+
+The [Optcarrot example](examples/optcarrot/rakelib/drivers.rb) uses
+`constants:` for build-time values, `file_calls:` for the precomputed
+results of calls taking `__FILE__`, and `lookups:` for finite argument
+tables. These values are serialized from trusted build inputs and
+embedded in the extension. Never supply untrusted Marshal data.
+This backend covers a subset of Ruby exercised by the example. It has
+no general implementation of `eval`, metaprogramming or Ruby control
+flow such as `ensure`. It does not infer static types or use RBS.
 
 ### Runtime
 

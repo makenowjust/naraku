@@ -19,7 +19,7 @@ bool oc_supported(const uint8_t* h, size_t size) {
 oc_rom_ref_t oc_rom_load(oc_config_t* conf, oc_cpu_t* cpu, oc_ppu_t* ppu) {
   // ROM#initialize consumes the bytes with slice!. Keep the caller's image intact.
   oc_context_t *ctx = conf->context;
-  oc_arena_t *arena = &ctx->arenas[0];
+  oc_arena_t *arena = conf->arena;
   oc_arena_t *scratch = oc_context_scratch(ctx, arena);
   oc_arena_mark_t mark = oc_arena_mark(scratch);
   const uint8_t *image = conf->image;
