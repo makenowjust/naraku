@@ -10,43 +10,11 @@ module Kikyo
 
       private
 
-      def c_api_types(function)
-        found = []
-        IR.walk(function.body) do |ir|
-          case ir
-          when IR::CCall then found.concat(ir.results)
-          when IR::CArrayField then found << ir.type
-          end
-        end
-        found
-      end
-
       def c_api_array_functions(out, type, used)
         array_at(out, type) if used.include?(:at)
         array_from(out, type) if used.include?(:from)
         array_view(out, type) if used.include?(:view)
         array_of_strings(out, type) if used.include?(:of_strings)
-      end
-
-      def field_array_functions(ir, used, escapes)
-        return used[Types.storage(ir.type)] << :from unless ir.view?
-
-        used[Types.storage(ir.type)] << :view if escapes.kept?(ir)
-      end
-
-      def c_api_functions(ir, used)
-        used[Types.storage(Types::STRING)] << :at if ir.args.any?(IR::ByteView)
-        ir.function.outputs.each do |output|
-          type = Types.storage(output.type)
-          case output.kind
-          when :capped then used[type] << :capacity
-          when :fixed then used[type] << :from
-          when :view, :list then used[type] << :view
-          when :strings
-            used[type] << :of_strings
-            used[type.elem] << :from
-          end
-        end
       end
 
       def array_at(out, type)

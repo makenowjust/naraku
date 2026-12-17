@@ -11,29 +11,7 @@ module Kikyo
     module SizedArrays
       include CCode
 
-      # The new arrays that `freeze` copies into one object after they are made.
-      FROZEN_COPIES = [IR::Uniq, IR::Flatten, IR::CArrayField].freeze
-
       private
-
-      # The functions that each of `ir` and the expressions in it uses.
-      def sized_functions(ir, used, frozen)
-        case ir
-        when IR::Freeze
-          frozen[ir.array] = true
-          name =
-            case ir.array
-            when IR::NewArray then nil
-            when IR::ArrayLiteral, IR::MapArray, IR::BlockArray then :new_frozen
-            when IR::Slice then :frozen_slice
-            when IR::Concat then :frozen_concat
-            when IR::FilledArray then :frozen_new_filled
-            else :frozen_dup
-            end
-          used[Types.storage(ir.type)] << name if name
-        when IR::MapArray, IR::BlockArray then used[Types.storage(ir.type)] << :sized unless frozen[ir]
-        end
-      end
 
       def sized_array_functions(out, type, used)
         array_sized(out, type) if used.include?(:sized)

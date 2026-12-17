@@ -10,44 +10,9 @@ module Kikyo
       private
 
       def array_functions(out)
-        used = Hash.new { |h, k| h[k] = [] }
-        min_max = []
-        bit_lengths = []
-        flattened = []
-        frozen = {}.compare_by_identity
-        @functions.each do |function|
-          IR.walk(function.body) do |ir|
-            sized_functions(ir, used, frozen)
-            next if frozen[ir] && SizedArrays::FROZEN_COPIES.none? { ir.is_a?(it) }
-
-            case ir
-            when IR::NewArray then used[Types.storage(ir.type)] << (ir.capacity ? :capacity : :empty)
-            when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
-            when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
-            when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
-            when IR::Rotate then used[Types.storage(ir.array.type)] << :rotate
-            when IR::Push then push_functions(ir, used)
-            when IR::ArrayMutation
-              used[Types.storage(ir.array.type)] << ir.operation
-            when IR::Element
-              used[Types.storage(ir.array.type)] << :get if ir.which == :index && ir.array.type.elem.is_a?(Types::Optional)
-            when IR::Append then used[Types.storage(ir.string.type)] << :append
-            # `include?` of elements compared by a function is written after that function.
-            when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
-            when IR::MinMax then min_max << [ir.op, ir.type]
-            when IR::BitLength then bit_lengths << ir.type
-            when IR::Concat then used[Types.storage(ir.type)] << :concat
-            when IR::Slice then used[Types.storage(ir.type)] << ir.operation
-            when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
-            when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
-            when IR::Flatten then flattened << Types.storage(ir.array.type)
-            when IR::CCall then c_api_functions(ir, used)
-            when IR::CArrayField then field_array_functions(ir, used, @escapes.fetch(function.decl))
-            end
-          end
-        end
-        min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
-        bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
+        used = @requirements.operations
+        @requirements.min_max.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
+        @requirements.bit_lengths.sort_by(&:name).each { bit_length_function(out, it) }
         all_types.grep(Types::Lookup).each { |type| handler_table_new(out, type) if used[type].include?(:capacity) }
         all_types.grep(Types::Array).each do |type|
           array_new(out, type)
@@ -71,7 +36,7 @@ module Kikyo
           c_api_array_functions(out, type, used[type])
           sized_array_functions(out, type, used[type])
         end
-        flattened.uniq.each { array_flatten(out, it) }
+        @requirements.flattened.each { array_flatten(out, it) }
       end
 
       def array_rotate(out, type)
@@ -285,12 +250,6 @@ module Kikyo
           out.line('array->items[array->len++] = item;')
         end
         out.line('}')
-      end
-
-      def push_functions(ir, used)
-        functions = used[Types.storage(ir.array.type)]
-        functions << :room if IR.push_in_place?(ir)
-        functions << :room_for if IR.push_chain(ir)
       end
 
       def array_room_functions(out, type, functions)

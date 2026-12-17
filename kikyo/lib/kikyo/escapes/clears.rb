@@ -10,24 +10,6 @@ module Kikyo
     # object. The objects in the items are put back too for a local, but not
     # for an instance variable, as a caller may have them in a local.
     class Clears
-      def self.types(functions)
-        found = []
-        add = lambda do |type|
-          type = type.inner if type.is_a?(Types::Optional)
-          case type
-          when Types::Tuple, Types::Record then type.types.each { add.call(it) }
-          when Types::Array, Types::Str, Types::Map, Types::Set
-            type = Types.storage(type)
-            next if found.include?(type)
-
-            found << type
-            type.is_a?(Types::Map) ? [type.key, type.value].each { add.call(it) } : add.call(type.elem)
-          end
-        end
-        functions.each { |function| IR.walk(function.body) { add.call(it.target.type) if it.is_a?(IR::Clear) } }
-        found
-      end
-
       def initialize(functions, analyses)
         @functions = functions
         @analyses = analyses

@@ -11,20 +11,20 @@ module Kikyo
     class Tables
       include CCode
 
-      def initialize(project, types, functions)
+      def initialize(project, types, requirements)
         @project = project
         @types = types
-        @functions = functions
+        @requirements = requirements
       end
 
       def write(out)
         tables = @types.select { it.is_a?(Types::Map) || it.is_a?(Types::Set) }
-        uniqs = uniq_arrays
-        included = included_arrays
+        uniqs = @requirements.uniq_arrays
+        included = @requirements.included_arrays
         keys = [*tables.map(&:key), *uniqs.map(&:elem)].map { Types.storage(it) }.uniq
         hashed = closure(keys)
-        writable = writable_tables
-        compared = closure([*compared_arrays, *included.map(&:elem), *writable.map(&:elem)])
+        writable = @requirements.writable_tables
+        compared = closure([*@requirements.compared_arrays, *included.map(&:elem), *writable.map(&:elem)])
         @types.each do |type|
           next if Types.scalar?(type)
 
@@ -35,56 +35,26 @@ module Kikyo
         end
         writable.each { indexed_write(out, it) }
         keys.each { key_functions(out, it) }
-        used = used_functions
-        cached = cached_maps
-        reads = map_reads
+        cached = @requirements.cached_maps
         tables.each do |type|
           table_new(out, type)
           table_index(out, type)
-          map_get(out, type) if reads.include?([type, IR::Lookup])
-          map_fetch(out, type) if reads.include?([type, IR::MapFetch])
+          map_get(out, type) if @requirements.operations[type].include?(:lookup)
+          map_fetch(out, type) if @requirements.operations[type].include?(:fetch)
           if type.is_a?(Types::Map)
             map_find(out, type) if cached.include?(type)
             map_put(out, type, with_hash: cached.include?(type))
           else
             set_add(out, type)
           end
-          table_include(out, type) if used.include?(type)
+          table_include(out, type) if @requirements.operations[type].include?(:has_key)
         end
         uniqs.each { array_uniq(out, it) }
         included.each { array_include(out, it) }
-        Escapes::Clears.types(@functions).each { it.is_a?(Types::Array) ? array_clear(out, it) : table_clear(out, it) }
+        @requirements.cleared.each { it.is_a?(Types::Array) ? array_clear(out, it) : table_clear(out, it) }
       end
 
       private
-
-      def included_arrays
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) do |ir|
-            found << Types.storage(ir.array.type) if ir.is_a?(IR::Contains) && !Types.scalar?(ir.array.type.elem)
-          end
-        end
-        found.uniq
-      end
-
-      def compared_arrays
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) do |ir|
-            found << ir.left.type if ir.is_a?(IR::Compare) && ir.op != :equal? && ir.left.type.is_a?(Types::Array)
-          end
-        end
-        found.uniq
-      end
-
-      def uniq_arrays
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) { found << Types.storage(it.type) if it.is_a?(IR::Uniq) }
-        end
-        found.uniq
-      end
 
       def closure(types)
         found = []
@@ -100,14 +70,6 @@ module Kikyo
         end
         types.each { visit.call(it) }
         found
-      end
-
-      def writable_tables
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) { found << it.array.type if it.is_a?(IR::IndexedWrite) }
-        end
-        found.uniq
       end
 
       # Host tables have a fixed list of receivers. Arena tables intern
@@ -127,30 +89,6 @@ module Kikyo
         out.line('  a->items[a->count] = item;')
         out.line("  a->writable[index] = (#{c_value(type.index_type)})a->count++;")
         out.line('}')
-      end
-
-      def map_reads
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) { found << [it.array.type, it.class] if (it.is_a?(IR::Lookup) || it.is_a?(IR::MapFetch)) && it.array.type.is_a?(Types::Map) }
-        end
-        found
-      end
-
-      def cached_maps
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) { found << it.map.type if it.is_a?(IR::MapCache) }
-        end
-        found
-      end
-
-      def used_functions
-        found = []
-        @functions.each do |function|
-          IR.walk(function.body) { found << it.map.type if it.is_a?(IR::MapHas) }
-        end
-        found
       end
 
       def stem(type) = c_stem(type)

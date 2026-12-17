@@ -49,11 +49,7 @@ module Kikyo
           method.params.each { visit.call(it[1]) }
           visit.call(method.return_type)
         end
-        @functions.each do |function|
-          function.locals.each { visit.call(it.type) }
-          IR.walk(function.body) { visit.call(it.type) if it.is_a?(IR::ArrayLiteral) || it.is_a?(IR::Compose) }
-          c_api_types(function).each { visit.call(it) }
-        end
+        @requirements.local_types.each { visit.call(it) }
         @all_types = found
       end
 

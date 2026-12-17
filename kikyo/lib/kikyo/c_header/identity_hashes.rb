@@ -8,22 +8,14 @@ module Kikyo
       # Keep the same parallel arrays as an identity lookup from ObjectGraph.
       # Read-only projects do not need allocation helpers.
       def identity_hash_functions(out)
-        created = []
-        written = []
-        @functions.each do |function|
-          IR.walk(function.body) do |ir|
-            created << ir.type if ir.is_a?(IR::NewMap) && ir.type.is_a?(Types::Lookup)
-            written << ir.map.type if ir.is_a?(IR::MapCache) && ir.map.type.is_a?(Types::Lookup)
-          end
-        end
-        created.uniq.each do |type|
+        @requirements.new_identity_maps.each do |type|
           out.line("static inline #{c_value(type)} #{array_fn(type, :new)}(#{context_param}, #{arena_param}) {")
           out.line("  #{c_value(type)} map = #{runtime.function(:alloc)}(#{ctx}, arena, sizeof(*map));")
           out.line("  *map = (#{c_type(type)}){0};")
           out.line('  return map;')
           out.line('}')
         end
-        written.uniq.each { identity_put(out, it) }
+        @requirements.cached_maps.grep(Types::Lookup).each { identity_put(out, it) }
       end
 
       def identity_put(out, type)

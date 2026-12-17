@@ -11,6 +11,7 @@ require_relative 'c_header/arrays'
 require_relative 'c_header/bits'
 require_relative 'c_header/constants'
 require_relative 'c_header/identity_hashes'
+require_relative 'c_header/requirements'
 require_relative 'c_header/sized_arrays'
 require_relative 'c_header/tables'
 require_relative 'c_header/type_definitions'
@@ -33,7 +34,7 @@ module Kikyo
       @functions = functions
       @path = path
       @guard = @project.guard || "#{@project.prefix}_#{File.basename(path)}".upcase.gsub(/[^A-Z0-9_]/, '_')
-      @escapes = analysis.by_decl
+      @requirements = Requirements.new(functions, analysis.by_decl)
       @embedded = analysis.embedded
     end
 
@@ -64,7 +65,7 @@ module Kikyo
       identity_hash_functions(out)
       constants.write_externals(out)
       constants.write_strings(out)
-      Tables.new(@project, all_types, @functions).write(out)
+      Tables.new(@project, all_types, @requirements).write(out)
       CCopies.new(@project, @functions, @embedded).write(out)
       prototypes(out)
       out.line
@@ -77,10 +78,7 @@ module Kikyo
     def needs_abort?
       return true if all_types.any?(Types::Lookup) || all_types.grep(Types::Union).any? { it.variants.any?(Types::ArrayTarget) }
 
-      @functions.each do |function|
-        IR.walk(function.body) { return true if it.is_a?(IR::Lookup) || it.is_a?(IR::ArrayCache) }
-      end
-      false
+      @requirements.needs_abort?
     end
 
     def needs_runtime?
