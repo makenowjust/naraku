@@ -549,4 +549,13 @@ static inline bool ink_prefilter_begin(
   return true;
 }
 
+// Whether a match may begin at no position after `at`, where the prefilter let
+// a search try first.
+static inline bool
+ink_prefilter_only_try(const ink_program_body_t* prog, const ink_prefilter_cursor_t* cur, size_t at, size_t begin) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  return at >= cur->last || pf->kind == INK_PREFILTER_BEGIN_STRING ||
+         (pf->kind == INK_PREFILTER_BEGIN_MATCHING && at >= begin) || (pf->flags & INK_PREFILTER_ONCE) != 0;
+}
+
 #endif

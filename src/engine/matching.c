@@ -408,6 +408,7 @@ NARAKU_INLINE nk_error_t dfa_search(
       return cursor.err;
     }
     start = first;
+    anchored = match != NULL && ink_prefilter_only_try(prog, &cursor, first, begin_of_matching);
   }
   nk_error_t err = ink_dfa_search(
     prog,
