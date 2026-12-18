@@ -1579,22 +1579,6 @@ static DFA_NOINLINE nk_error_t read_back_from_needle(const ink_program_body_t* p
   return needle == SIZE_MAX ? NK_SUCCESS : before_needle(prog, x, tried, needle, next);
 }
 
-static DFA_NOINLINE nk_error_t begin_reading_back(
-  const ink_program_body_t* prog,
-  ink_program_cache_t* cache,
-  search_t* x,
-  back_t* back,
-  size_t* start
-) {
-  if (cache->dfas[INK_DFA_REVERSE].frozen) {
-    return NK_SUCCESS;
-  }
-  *back = (back_t){.dfa = &cache->dfas[INK_DFA_REVERSE], .needle = SIZE_MAX};
-  x->back = back;
-  nk_error_t err = may_read_back(x, *start) ? read_back_from_needle(prog, x, start) : NK_SUCCESS;
-  return err == NK_SUCCESS && *start == SIZE_MAX ? x->cursor->err : err;
-}
-
 nk_error_t ink_dfa_from_end(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
@@ -1625,7 +1609,7 @@ nk_error_t ink_dfa_from_end(
   return err;
 }
 
-nk_error_t ink_dfa_search(
+NARAKU_INLINE nk_error_t search_by_dfa(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -1640,7 +1624,8 @@ nk_error_t ink_dfa_search(
   bool give_up_on_overread,
   size_t* begin,
   size_t* end,
-  ink_dfa_result_t* result
+  ink_dfa_result_t* result,
+  bool reads_back
 ) {
   *result = INK_DFA_GAVE_UP;
   search_t x;
@@ -1653,10 +1638,17 @@ nk_error_t ink_dfa_search(
   }
   give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
   back_t back;
-  if (prog->search_before_needle && cursor != NULL) {
-    if ((err = begin_reading_back(prog, cache, &x, &back, &start)) != NK_SUCCESS || start == SIZE_MAX) {
-      *result = err == NK_SUCCESS ? INK_DFA_NO_MATCH : INK_DFA_GAVE_UP;
-      return err;
+  if (reads_back && !cache->dfas[INK_DFA_REVERSE].frozen) {
+    back.dfa = &cache->dfas[INK_DFA_REVERSE];
+    back.needle = SIZE_MAX;
+    x.back = &back;
+    if (may_read_back(&x, start)) {
+      err = read_back_from_needle(prog, &x, &start);
+      err = err == NK_SUCCESS && start == SIZE_MAX ? cursor->err : err;
+      if (err != NK_SUCCESS || start == SIZE_MAX) {
+        *result = err == NK_SUCCESS ? INK_DFA_NO_MATCH : INK_DFA_GAVE_UP;
+        return err;
+      }
     }
   }
   bool fits;
@@ -1714,6 +1706,80 @@ nk_error_t ink_dfa_search(
   }
   *result = INK_DFA_MATCH;
   return NK_SUCCESS;
+}
+
+nk_error_t ink_dfa_search(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  ink_prefilter_cursor_t* cursor,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool anchored,
+  bool exists,
+  bool give_up_on_overread,
+  size_t* begin,
+  size_t* end,
+  ink_dfa_result_t* result
+) {
+  return search_by_dfa(
+    prog,
+    cache,
+    state,
+    cursor,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    anchored,
+    exists,
+    give_up_on_overread,
+    begin,
+    end,
+    result,
+    false
+  );
+}
+
+nk_error_t ink_dfa_search_before_needle(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  ink_prefilter_cursor_t* cursor,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool anchored,
+  bool exists,
+  bool give_up_on_overread,
+  size_t* begin,
+  size_t* end,
+  ink_dfa_result_t* result
+) {
+  return search_by_dfa(
+    prog,
+    cache,
+    state,
+    cursor,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    anchored,
+    exists,
+    give_up_on_overread,
+    begin,
+    end,
+    result,
+    true
+  );
 }
 
 static nk_error_t first_of(

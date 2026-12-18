@@ -1337,22 +1337,28 @@ nk_error_t ink_program_body_finish(
     }
   }
   const ink_prefilter_t* pf = &prog->prefilter;
-  prog->literal_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
-                         ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                         prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
-                         pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
-                         pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
-  prog->grapheme_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
-                          ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                          prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
-                          pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
-  prog->search_from_end = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP &&
-                          pf->kind != INK_PREFILTER_BEGIN_STRING && pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH &&
-                          pf->max_to_end == INK_PREFILTER_NO_BOUND && ends_at_end(&prog->reverse_nfa);
-  prog->search_before_needle =
-    !prog->search_from_end && dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP &&
+  bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
+                 ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                 prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
+                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
+                 pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
+  bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
+                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
+                  pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
+  bool reads_back = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  bool from_end = reads_back && pf->kind != INK_PREFILTER_BEGIN_STRING &&
+                  pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH && pf->max_to_end == INK_PREFILTER_NO_BOUND &&
+                  ends_at_end(&prog->reverse_nfa);
+  bool before_needle =
+    reads_back &&
     (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
     pf->max_distance == INK_PREFILTER_NO_BOUND;
+  prog->search_method = literal         ? INK_SEARCH_LITERAL
+                        : grapheme      ? INK_SEARCH_GRAPHEME
+                        : from_end      ? INK_SEARCH_FROM_END
+                        : before_needle ? INK_SEARCH_BEFORE_NEEDLE
+                                        : INK_SEARCH_BY_ENGINES;
   return NK_SUCCESS;
 }
 

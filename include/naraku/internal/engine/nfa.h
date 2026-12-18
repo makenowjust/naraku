@@ -253,6 +253,25 @@ nk_error_t ink_dfa_search(
   ink_dfa_result_t* result
 );
 
+/** `ink_dfa_search` for a program of `INK_SEARCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
+nk_error_t ink_dfa_search_before_needle(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  ink_prefilter_cursor_t* cursor,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool anchored,
+  bool exists,
+  bool give_up_on_overread,
+  size_t* begin,
+  size_t* end,
+  ink_dfa_result_t* result
+);
+
 /** Gives up in a scheme where the head of a character is not found from the bytes near it. */
 nk_error_t ink_dfa_first(
   const ink_program_body_t* prog,

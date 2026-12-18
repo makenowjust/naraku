@@ -526,6 +526,13 @@ static inline size_t ink_prefilter_next_try(
   return pos > cur->last ? SIZE_MAX : pos;
 }
 
+// The last position where a match may begin in a string of `len` bytes that
+// fits one.
+static inline size_t ink_prefilter_last(const ink_program_body_t* prog, size_t len, size_t last_start) {
+  size_t last = len - prog->prefilter.min_len;
+  return last < last_start ? last : last_start;
+}
+
 // False if no match fits in the string.
 static inline bool ink_prefilter_begin(
   const ink_program_body_t* prog,
@@ -541,7 +548,7 @@ static inline bool ink_prefilter_begin(
   if (len < pf->min_len) {
     return false;
   }
-  cur->last = len - pf->min_len < last_start ? len - pf->min_len : last_start;
+  cur->last = ink_prefilter_last(prog, len, last_start);
   cur->low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
   cur->needle_from = SIZE_MAX;
   cur->needle_at = SIZE_MAX;

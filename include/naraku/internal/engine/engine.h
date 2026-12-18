@@ -204,6 +204,26 @@ typedef enum {
   INK_SEARCH_NEXT_SKIP,
 } ink_search_next_t;
 
+/**
+ * How a search from a position finds the leftmost match, decided with the
+ * program. Those after `INK_SEARCH_BEFORE_NEEDLE` do not begin with the
+ * engines.
+ */
+typedef enum {
+  INK_SEARCH_BY_ENGINES,
+  /**
+   * A search by the DFA reads back from the needle with the reverse DFA from
+   * all its states, for where a match may begin before the needle.
+   */
+  INK_SEARCH_BEFORE_NEEDLE,
+  /** The program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
+  INK_SEARCH_LITERAL,
+  /** The program is `\X` alone, which a search matches where it begins. */
+  INK_SEARCH_GRAPHEME,
+  /** Every match ends at the end of the string, so that a search by the DFA reads back from there first. */
+  INK_SEARCH_FROM_END,
+} ink_search_method_t;
+
 /** Conditions at the positions where a match may begin; one that a match does not meet makes a search miss it. */
 typedef struct {
   ink_prefilter_kind_t kind;
@@ -473,10 +493,8 @@ struct ink_program_body {
   bool nfa_unbounded_before_match;
   bool auto_dfa_search;
   bool auto_dfa_match;
-  /** Whether the program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
-  bool literal_search;
-  /** Whether the program is `\X` alone, which a search matches where it begins. */
-  bool grapheme_search;
+  /** An `ink_search_method_t`. */
+  uint8_t search_method;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**
@@ -508,13 +526,6 @@ struct ink_program_body {
   uint8_t search_next;
   /** Whether more than `INK_PREFILTER_WEAK_BYTES` bytes each let a search try where they are. */
   bool prefilter_weak;
-  /**
-   * Whether a search by the DFA reads back from the needle with the reverse
-   * DFA from all its states, for where a match may begin before the needle.
-   */
-  bool search_before_needle;
-  /** Whether every match ends at the end of the string, so that a search by the DFA reads back from there first. */
-  bool search_from_end;
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
