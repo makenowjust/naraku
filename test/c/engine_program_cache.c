@@ -452,35 +452,118 @@ static void test_alphabet_at_the_most_classes(const void* arg) {
   CHECK_EQ(num_classes_of_codes(1022), 0u, "above the most classes");
 }
 
-static void test_stops_skipping(const void* arg) {
+static size_t fill_block(uint8_t* str, size_t candidates, size_t gap) {
+  for (size_t k = 0; k < candidates; k++) {
+    memcpy(str + 3 * k, "abx", 3);
+  }
+  memset(str + 3 * candidates, 'x', gap);
+  memcpy(str + 3 * candidates + gap, "abbc", 4);
+  return 3 * candidates + gap + 4;
+}
+
+static nk_error_t search_by_dfa(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t* captures,
+  bool* matched,
+  uint32_t* used
+) {
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_state_t state;
+  nk_match_state_init(&state, program, settings);
+  ink_match_state_set_engine(&state, INK_ENGINE_DFA);
+  nk_error_t err = nk_search(&state, NULL, str, len, from, &match, matched);
+  *used = ink_match_state_engines_used(&state);
+  nk_match_state_destroy(&state);
+  return err;
+}
+
+static void test_pauses_and_resumes_skipping(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("ab+c");
   if (program == NULL) {
     return;
   }
-  uint8_t str[3 * 100 + 4];
-  for (size_t i = 0; i < 100; i++) {
-    memcpy(str + 3 * i, "abx", 3);
+  static const size_t gaps[] = {0, 1000, 100000, 0, 300000, 70000, 5};
+  size_t num_gaps = sizeof(gaps) / sizeof(gaps[0]);
+  size_t ends[sizeof(gaps) / sizeof(gaps[0])];
+  size_t size = 0;
+  for (size_t i = 0; i < num_gaps; i++) {
+    size += 3 * 100 + gaps[i] + 4;
   }
-  memcpy(str + 300, "abbc", 4);
-  for (int round = 0; round < 3; round++) {
+  uint8_t* str = malloc(size);
+  if (CHECK(str != NULL, "the string")) {
+    size_t len = 0;
+    for (size_t i = 0; i < num_gaps; i++) {
+      len += fill_block(str + len, 100, gaps[i]);
+      ends[i] = len;
+    }
+    size_t from = 0;
+    for (size_t i = 0; i <= num_gaps; i++) {
+      size_t captures[2];
+      bool matched = false;
+      uint32_t used = 0;
+      CHECK_EQ(
+        search_by_dfa(program, NULL, str, len, from, captures, &matched, &used),
+        NK_SUCCESS,
+        "the search %zu",
+        i
+      );
+      CHECK_EQ(used, DFA_ONLY, "by the DFA in the search %zu", i);
+      if (i == num_gaps) {
+        CHECK(!matched, "no match after the last block");
+      } else if (CHECK(matched, "the match of the block %zu", i)) {
+        CHECK(captures[0] == ends[i] - 4 && captures[1] == ends[i], "the range of the match of the block %zu", i);
+        from = captures[1];
+      }
+    }
+  }
+  free(str);
+  nk_program_free(program);
+}
+
+static bool count_interrupts(void* user_data) {
+  (*(size_t*)user_data)++;
+  return false;
+}
+
+static void check_skips_over_the_gap(const nk_program_t* program, const uint8_t* str, size_t len, const char* how) {
+  size_t interrupts = 0;
+  nk_match_settings_t settings = {.interrupt_check = count_interrupts, .interrupt_data = &interrupts};
+  size_t captures[2];
+  bool matched = false;
+  uint32_t used = 0;
+  nk_error_t err = search_by_dfa(program, &settings, str, len, 0, captures, &matched, &used);
+  CHECK(err == NK_SUCCESS && matched, "the match %s", how);
+  CHECK(captures[0] == len - 4 && captures[1] == len, "the range of the match %s", how);
+  CHECK_EQ(used, DFA_ONLY, "by the DFA %s", how);
+  CHECK(interrupts <= 1, "the prefilter passes over the gap %s: %zu interrupt points", how, interrupts);
+}
+
+static void test_skips_again_after_dense_candidates(const void* arg) {
+  (void)arg;
+  nk_program_t* program = compile("ab+c");
+  if (program == NULL) {
+    return;
+  }
+  size_t gap = (size_t)2 << 20;
+  uint8_t* str = malloc(3 * 100 + gap + 4);
+  if (CHECK(str != NULL, "the string")) {
+    size_t len = fill_block(str, 100, gap);
+    check_skips_over_the_gap(program, str, len, "after the dense candidates");
+    len = fill_block(str, 100, 0);
     size_t captures[2];
-    nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
-    ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-    nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
-    uint32_t used = ink_match_state_engines_used(&state);
-    nk_match_state_destroy(&state);
-    CHECK(err == NK_SUCCESS && matched && captures[0] == 300 && captures[1] == 304, "the match of the round %d", round);
-    CHECK_EQ(used, DFA_ONLY, "by the DFA in the round %d", round);
-    CHECK(
-      program->cache != NULL && !program->cache->dfas[INK_DFA_FORWARD].skips,
-      "the skips were short in the round %d",
-      round
-    );
+    uint32_t used = 0;
+    nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+    CHECK(err == NK_SUCCESS && matched && captures[1] == len, "the match after the dense candidates alone");
+    len = fill_block(str, 10, gap);
+    check_skips_over_the_gap(program, str, len, "in the search after the dense candidates alone");
   }
+  free(str);
   nk_program_free(program);
 }
 
@@ -811,7 +894,8 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/pike_rows_within_the_limit", test_pike_rows_within_the_limit, NULL);
   add("engine_program_cache/early_drops", test_early_drops, NULL);
   add("engine_program_cache/limits_of_the_pattern", test_limits_of_the_pattern, NULL);
-  add("engine_program_cache/stops_skipping", test_stops_skipping, NULL);
+  add("engine_program_cache/pauses_and_resumes_skipping", test_pauses_and_resumes_skipping, NULL);
+  add("engine_program_cache/skips_again_after_dense_candidates", test_skips_again_after_dense_candidates, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);
