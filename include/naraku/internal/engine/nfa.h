@@ -214,7 +214,7 @@ nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
-  const ink_prefilter_cursor_t* cursor,
+  ink_prefilter_cursor_t* cursor,
   const uint8_t* str,
   size_t len,
   size_t start,
