@@ -725,7 +725,8 @@ typedef struct {
 
 The result of `nk_encoding_case_map`.
 
-- `error`: `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at `read`.
+- `error`: `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at
+  `read`. US-ASCII in the compat mode keeps a byte from 0x80 as it is, as Ruby does.
 - `no_room`: The next character does not fit: not an error; grow the output and call again.
 
 ## `nk_case_map_state_t`

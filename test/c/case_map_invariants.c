@@ -180,7 +180,9 @@ void test_check_case_map_text(
     return;
   }
 
-  size_t valid_n = nk_scheme_scan(s, src, n).first_invalid;
+  bool bytes_kept = s == NK_SCHEME_US_ASCII && m == NK_CHARSET_COMPAT;
+  nk_scheme_t code_scheme = bytes_kept ? NK_SCHEME_SINGLE_BYTE : s;
+  size_t valid_n = bytes_kept ? n : nk_scheme_scan(s, src, n).first_invalid;
   test_buf_reserve(&whole, bound + 1);
   nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, whole.bytes, bound);
   if (!CHECK(
@@ -300,9 +302,9 @@ void test_check_case_map_text(
   }
 
   if (locale == NK_CASE_MAP_LOCALE_NONE) {
-    size_t len = text_codes(s, src, valid_n, NULL, 0);
+    size_t len = text_codes(code_scheme, src, valid_n, NULL, 0);
     codes = test_xmalloc((len + 1) * sizeof(uint32_t));
-    text_codes(s, src, valid_n, codes, len);
+    text_codes(code_scheme, src, valid_n, codes, len);
     if (has_contextual(unit, codes, len)) {
       goto done;
     }
@@ -324,7 +326,7 @@ void test_check_case_map_text(
       changed = changed || !(out_n == 1 && out[0] == codes[i]);
       for (size_t k = 0; k < out_n; k++) {
         uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
-        size_t blen = test_encode(s, out[k], buf, sizeof(buf));
+        size_t blen = test_encode(code_scheme, out[k], buf, sizeof(buf));
         test_buf_append(&expected, buf, blen);
       }
     }

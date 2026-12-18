@@ -184,6 +184,17 @@ case_map Shift_JIS upcase 618281 => 418281
 fold Shift_JIS 8260 case_fold=simple => 8281
 case_map ASCII-8BIT upcase e961 => e941
 case_map US-ASCII upcase 'a' => 'A'
+# US-ASCII keeps a byte from 0x80 as it is in the compat mode, as Ruby does,
+# while the consistent mode reads it as an invalid character.
+case_map US-ASCII upcase 61e9 => 41e9 modified=true
+case_map US-ASCII upcase e9 => e9 modified=false
+case_map US-ASCII downcase 41e9 => 61e9
+case_map US-ASCII capitalize e941 => e961
+case_map US-ASCII swapcase 61e941 => 41e961
+case_map US-ASCII fold 41e9 => 61e9
+case_map US-ASCII upcase 61e9 locale=ascii => 41e9
+case_map US-ASCII upcase 61e9 mode=consistent => 'A' read=1 error=invalid_byte_sequence modified=true
+case_map US-ASCII capitalize e941 mode=consistent => - read=0 error=invalid_byte_sequence
 # The consistent charset of US-ASCII and ASCII-8BIT (the Unicode charset
 # limited to 0x00..0x7F): the bytes 0x80..0xFF of ASCII-8BIT stay, and a
 # mapping to a code above 0x7F falls back as in a mapped charset (the Turkic
