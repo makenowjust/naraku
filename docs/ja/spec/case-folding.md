@@ -125,7 +125,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 - 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字列 (`ss`、`SS` など) も読みます。
   否定の集合は文字列を読みません。
   範囲、プロパティ、POSIXブラケットに含まれる文字も同じです。
-- 集合が文字列のitemの文字列を含むとき ([文字クラス](./classes.md#文字列のitem-string_escapes))、広げた集合は、case foldingした結果がその文字列をcase foldingした結果と等しい文字と列も含みます (`[\q{ss}]` は `ß` と `SS` を読みます)。
+- 集合が文字列のitemの文字列を含むとき ([文字クラス](./classes.md#文字列のitem-string_escapes))、広げた集合は、case foldingした結果がその文字列をcase foldingした結果と等しい文字と文字列も含みます (`[\q{ss}]` は `ß` と `SS` を読みます)。
 - 1文字だけのクラスも文字の並びにならず、クラスのままです。
 - 1文字を先に試し、そのあと、短い文字列から試します。
 
