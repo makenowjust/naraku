@@ -105,10 +105,10 @@ typedef enum nk_error {
   NK_ERR_QUANTIFIED_ASSERTION = 352,
 
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = 360,
-  NK_ERR_UNDEFINED_GROUP_OPTION = 362,
+  NK_ERR_UNDEFINED_INLINE_FLAG = 362,
   NK_ERR_UNTERMINATED_GROUP = 363,
-  /** An option that is not boolean is negated (e.g., `(?-d)`). */
-  NK_ERR_NON_BOOLEAN_GROUP_OPTION = 366,
+  /** A flag that is not boolean is negated (e.g., `(?-d)`). */
+  NK_ERR_NON_BOOLEAN_INLINE_FLAG = 366,
   /** The condition of a conditional group is not a number or a name. */
   NK_ERR_INVALID_CONDITION = 367,
   NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES = 368,
@@ -289,7 +289,7 @@ typedef enum nk_warning {
   /** E.g., `[!--]`. */
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   /** E.g., `(?i--m)`. */
-  NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
+  NK_WARN_REDUNDANT_INLINE_FLAG_MINUS,
   /** E.g., `(?:a+)?` as `a*`. */
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   /** Ignored. */

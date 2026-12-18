@@ -2040,7 +2040,7 @@ static inline bool is_ascii_letter(uint32_t code) {
   return ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
 }
 
-static nk_error_t skip_group_option_in_error(ink_parser_t* parser, int8_t width, nk_error_t err) {
+static nk_error_t skip_inline_flag_in_error(ink_parser_t* parser, int8_t width, nk_error_t err) {
   set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
   err = recover_from_error(parser, err);
   if (err == NK_SUCCESS) {
@@ -3139,7 +3139,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
               default:
                 if (!is_ascii_letter(code)) {
                   set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                  return NK_ERR_UNDEFINED_GROUP_OPTION;
+                  return NK_ERR_UNDEFINED_INLINE_FLAG;
                 }
                 NARAKU_FALLTHROUGH;
               case 'i':
@@ -3151,12 +3151,12 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
               case '-':
               case ':':
               {
-                out_token->data.option.extended_mode = parser->extended_mode;
-                out_token->data.option.ignore_case = parser->ignore_case;
-                out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
-                out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
-                out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
-                out_token->data.option.has_flags = false;
+                out_token->data.flags.extended_mode = parser->extended_mode;
+                out_token->data.flags.ignore_case = parser->ignore_case;
+                out_token->data.flags.dot_allows_newline = parser->dot_allows_newline;
+                out_token->data.flags.char_type_is_ascii_only = parser->char_type_is_ascii_only;
+                out_token->data.flags.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+                out_token->data.flags.has_flags = false;
 
                 bool is_positive = true;
 
@@ -3169,62 +3169,62 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                   }
 
                   if (code != '-' && code != ':' && code != ')') {
-                    out_token->data.option.has_flags = true;
+                    out_token->data.flags.has_flags = true;
                   }
                   switch (code) {
                     case 'i':
                       parser->pattern_bytes += width;
-                      out_token->data.option.ignore_case = is_positive;
+                      out_token->data.flags.ignore_case = is_positive;
                       break;
                     case 'm':
                       parser->pattern_bytes += width;
-                      out_token->data.option.dot_allows_newline = is_positive;
+                      out_token->data.flags.dot_allows_newline = is_positive;
                       break;
                     case 'x':
                       parser->pattern_bytes += width;
-                      out_token->data.option.extended_mode = is_positive;
+                      out_token->data.flags.extended_mode = is_positive;
                       break;
                     case 'd':
                       if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        err = skip_inline_flag_in_error(parser, width, NK_ERR_NON_BOOLEAN_INLINE_FLAG);
                         if (err != NK_SUCCESS) {
                           return err;
                         }
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.char_type_is_ascii_only = true;
-                      out_token->data.option.posix_char_class_is_ascii_only = false;
+                      out_token->data.flags.char_type_is_ascii_only = true;
+                      out_token->data.flags.posix_char_class_is_ascii_only = false;
                       break;
                     case 'a':
                       if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        err = skip_inline_flag_in_error(parser, width, NK_ERR_NON_BOOLEAN_INLINE_FLAG);
                         if (err != NK_SUCCESS) {
                           return err;
                         }
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.char_type_is_ascii_only = true;
-                      out_token->data.option.posix_char_class_is_ascii_only = true;
+                      out_token->data.flags.char_type_is_ascii_only = true;
+                      out_token->data.flags.posix_char_class_is_ascii_only = true;
                       break;
                     case 'u':
                       if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        err = skip_inline_flag_in_error(parser, width, NK_ERR_NON_BOOLEAN_INLINE_FLAG);
                         if (err != NK_SUCCESS) {
                           return err;
                         }
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.char_type_is_ascii_only = false;
-                      out_token->data.option.posix_char_class_is_ascii_only = false;
+                      out_token->data.flags.char_type_is_ascii_only = false;
+                      out_token->data.flags.posix_char_class_is_ascii_only = false;
                       break;
                     case '-':
                       if (!is_positive) {
                         report_warning(
                           parser,
-                          NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
+                          NK_WARN_REDUNDANT_INLINE_FLAG_MINUS,
                           parser->pattern_bytes,
                           parser->pattern_bytes + width
                         );
@@ -3236,18 +3236,18 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                       break;
                     case ':':
                       parser->pattern_bytes += width;
-                      out_token->type = TK_OPTION_GROUP_OPEN;
+                      out_token->type = TK_FLAG_GROUP_OPEN;
                       return NK_SUCCESS;
                     case ')':
                       parser->pattern_bytes += width;
-                      out_token->type = TK_OPTION;
+                      out_token->type = TK_INLINE_FLAGS;
                       return NK_SUCCESS;
                     default:
                       if (!is_ascii_letter(code)) {
                         set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_UNDEFINED_GROUP_OPTION;
+                        return NK_ERR_UNDEFINED_INLINE_FLAG;
                       }
-                      err = skip_group_option_in_error(parser, width, NK_ERR_UNDEFINED_GROUP_OPTION);
+                      err = skip_inline_flag_in_error(parser, width, NK_ERR_UNDEFINED_INLINE_FLAG);
                       if (err != NK_SUCCESS) {
                         return err;
                       }

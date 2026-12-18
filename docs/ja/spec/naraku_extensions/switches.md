@@ -10,7 +10,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 
 ## Narakuの挙動
 
-パターンかグループの先頭の `(*名前)` は、その部分式の全体で機能を切り替えます ([オプション](../options.md))。
+パターンかグループの先頭の `(*名前)` は、その部分式の全体で機能を切り替えます ([フラグとスイッチ](../flags-and-switches.md))。
 デフォルトに戻すのは `(*名前=off)` です。
 
 - `(*class_sets)`: 文字クラスを文字と文字列の集合として扱います ([文字クラス](../classes.md))。

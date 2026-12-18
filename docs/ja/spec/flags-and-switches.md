@@ -1,4 +1,4 @@
-# オプション
+# フラグとスイッチ
 
 このファイルはマッチングの設定を切り替える構文を説明します。
 フラグ、インラインのフラグ、スイッチ `(*名前)`、資源の制限のスイッチ、実装の設定 `(**名前)`、`x` フラグの空白とコメントです。
@@ -19,7 +19,7 @@
 Rubyの正規表現リテラルの `/.../u` などはエンコーディングのフラグで、インラインのフラグ `u` とは別のものです ([エンコーディング](./encoding.md#パターンのエンコーディング))。
 `a`、`u`、`d` はどれか1つを選ぶもので、同じ場所に並べると、最後のものが効きます。
 
-> **テストケース**: `option_char_types`
+> **テストケース**: `flag_char_types`
 >
 > * `/(?a)\w/ =~ "é"` => NO MATCH
 > * `/(?u)\w/ =~ "é"` => MATCH `[(0, 2)]`
@@ -37,10 +37,10 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 `a(?i)b|c` は `a(?i:b|c)` と同じです。
 
 `-` のあとには `i`、`m`、`x` だけを書けます。
-ほかのフラグを切ろうとすると、エラー `NON_BOOLEAN_GROUP_OPTION` です。
-フラグでない文字はエラー `UNDEFINED_GROUP_OPTION` です。
+ほかのフラグを切ろうとすると、エラー `NON_BOOLEAN_INLINE_FLAG` です。
+フラグでない文字はエラー `UNDEFINED_INLINE_FLAG` です。
 
-> **テストケース**: `option_inline`
+> **テストケース**: `flag_inline`
 >
 > * `/(?i)a/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/(?i:a)b/ =~ "Ab"` => MATCH `[(0, 2)]`
@@ -53,8 +53,8 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/a(?i)b|c/ =~ "C"` => NO MATCH
 > * `/(?i-i)a/ =~ "A"` => NO MATCH
 > * `/(?m)./ =~ "\n"` => MATCH `[(0, 1)]`
-> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_GROUP_OPTION`
-> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_GROUP_OPTION`
+> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_INLINE_FLAG`
+> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_INLINE_FLAG`
 
 ## スイッチ
 
@@ -282,7 +282,7 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 `(?#...)` は `x` フラグによらずコメントです。
 `)` で終わり、入れ子にはなりません。
 
-> **テストケース**: `option_extended`
+> **テストケース**: `flag_extended`
 >
 > * `/a b/x =~ "ab"` => MATCH `[(0, 2)]`
 > * `/a\ b/x =~ "a b"` => MATCH `[(0, 3)]`

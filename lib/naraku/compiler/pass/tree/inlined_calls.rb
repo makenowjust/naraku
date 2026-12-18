@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # The calls that the builder expands in place: those that do not recurse,
     # in a pattern without a level, which reads the groups at a depth of calls.
-    # The expansion keeps the captures after it and the options of the group.
+    # The expansion keeps the captures after it and the flags and switches of the group.
     class InlinedCalls # :nodoc:
       MAX_ADDED_NODES = 16_384 #: usize
 

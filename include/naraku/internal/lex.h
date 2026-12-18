@@ -26,8 +26,8 @@ typedef enum {
   TK_CALL,
   TK_ASSERTION,
   TK_GROUP_OPEN,
-  TK_OPTION_GROUP_OPEN,
-  TK_OPTION,
+  TK_FLAG_GROUP_OPEN,
+  TK_INLINE_FLAGS,
   TK_SWITCH,
   TK_NAMED_GROUP_OPEN,
   TK_LOOKAROUND_OPEN,
@@ -125,7 +125,7 @@ typedef struct {
       bool char_type_is_ascii_only;
       bool posix_char_class_is_ascii_only;
       bool has_flags;
-    } option;
+    } flags;
     struct {
       switch_kind_t kind;
       bool is_on;

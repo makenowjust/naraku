@@ -88,7 +88,7 @@ itemには次のものを書けます。
 並びの前がそのほかのitem (文字、文字列、文字タイプ、POSIXブラケット、プロパティ) のときは、`-` は範囲の形で、始まりが入れ子のクラスなので、エラー `INVALID_CHAR_CLASS_RANGE` です (`[x[ab]-c]`、`[\w[ab]-c]`)。
 入れ子のクラスが `-` の右にある形 (`[a-[bc]]`) も、同じくエラーです。
 
-`(*strict_class_ranges)` のもとでは、入れ子のクラスのすぐあとの `-` も範囲の形で、エラー `INVALID_CHAR_CLASS_RANGE` です ([オプション](./options.md#スイッチ))。
+`(*strict_class_ranges)` のもとでは、入れ子のクラスのすぐあとの `-` も範囲の形で、エラー `INVALID_CHAR_CLASS_RANGE` です ([フラグとスイッチ](./flags-and-switches.md#スイッチ))。
 `[[ab]-]` のように、`-` が範囲の形にならない位置 (末尾など) にあるときは、スイッチのもとでも文字の `-` です。
 
 `(*class_sets)` のもとでも同じ規則です。
@@ -379,7 +379,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 
 ## 文字列のitem (`(*string_escapes)`)
 
-`(*string_escapes)` のもとでは、文字クラスに文字列のitemを書けます ([オプション](./options.md#スイッチ))。
+`(*string_escapes)` のもとでは、文字クラスに文字列のitemを書けます ([フラグとスイッチ](./flags-and-switches.md#スイッチ))。
 `(*class_sets)` がなくても書けます。
 文字列のitemは次のものです。
 
@@ -510,7 +510,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 
 ## 文字の列を含む集合 (`(*class_sets)`)
 
-`(*class_sets)` のもとでは、文字クラスを文字と文字の列の集合として扱います ([オプション](./options.md))。
+`(*class_sets)` のもとでは、文字クラスを文字と文字の列の集合として扱います ([フラグとスイッチ](./flags-and-switches.md))。
 
 - `(*string_escapes)` のもとで、文字列のプロパティ (`\p{RGI_Emoji}` など) を書けます。
   文字クラスの外にも書けます。

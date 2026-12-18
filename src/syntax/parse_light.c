@@ -633,12 +633,12 @@ static inline void parser_state_save(const ink_parser_t* parser, parser_state_t*
   out_state->case_fold = parser->case_fold;
 }
 
-static inline void parser_state_apply_option(ink_parser_t* parser, const token_t* tok) {
-  parser->extended_mode = tok->data.option.extended_mode;
-  parser->ignore_case = tok->data.option.ignore_case;
-  parser->dot_allows_newline = tok->data.option.dot_allows_newline;
-  parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
+static inline void parser_state_apply_flags(ink_parser_t* parser, const token_t* tok) {
+  parser->extended_mode = tok->data.flags.extended_mode;
+  parser->ignore_case = tok->data.flags.ignore_case;
+  parser->dot_allows_newline = tok->data.flags.dot_allows_newline;
+  parser->char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
+  parser->posix_char_class_is_ascii_only = tok->data.flags.posix_char_class_is_ascii_only;
 }
 
 static inline void parser_state_restore(ink_parser_t* parser, const parser_state_t* state) {
@@ -886,12 +886,12 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       }
       break;
     }
-    case TK_OPTION_GROUP_OPEN:
+    case TK_FLAG_GROUP_OPEN:
     {
-      bool has_flags = tok->data.option.has_flags;
+      bool has_flags = tok->data.flags.has_flags;
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
-      parser_state_apply_option(parser, tok);
+      parser_state_apply_flags(parser, tok);
       nk_error_t err = light_parse_group_alt_body(light, tok, out_shape);
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
@@ -902,7 +902,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       }
       break;
     }
-    case TK_OPTION:
+    case TK_INLINE_FLAGS:
     {
       // The rest of the enclosing group is nested in the option.
       nk_error_t err = enter_parse_depth(parser);
@@ -913,7 +913,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
 
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
-      parser_state_apply_option(parser, tok);
+      parser_state_apply_flags(parser, tok);
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {

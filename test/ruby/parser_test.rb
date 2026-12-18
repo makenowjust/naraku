@@ -1011,7 +1011,7 @@ class ParserTest < Minitest::Test
     assert_pattern { back_ref => { span_offset: 0, span_length: 2 } }
     assert_equal [['unknown escape sequence', 0, 2]], places_of(collect_parse_warnings("\\k\\\na"))
     assert_parse_error("*\\\n", 'nothing to repeat', offset: 0, length: 1)
-    assert_parse_error("(?i\\\nz)", 'undefined group option', offset: 5, length: 1)
+    assert_parse_error("(?i\\\nz)", 'undefined inline flag', offset: 5, length: 1)
   end
 
   def test_line_continuation_in_shift_jis
@@ -1806,7 +1806,7 @@ class ParserTest < Minitest::Test
     assert_equal 'a', result.child.buf
   end
 
-  def test_group_inline_options
+  def test_inline_flags_of_group
     result = parse('(?i:a)a')
     assert_equal :concat, result.type
     assert_equal 2, result.children.length
@@ -1832,10 +1832,10 @@ class ParserTest < Minitest::Test
     assert_equal [:group, false], [group.type, group.has_flags?]
   end
 
-  def test_group_inline_option_v_and_capital_i_are_removed
-    assert_parse_error('(?v:a)', 'undefined group option', offset: 2, length: 1)
-    assert_parse_error('(?I:a)', 'undefined group option', offset: 2, length: 1)
-    assert_parse_error('(?i-v:a)', 'undefined group option', offset: 4, length: 1)
+  def test_inline_flags_v_and_capital_i_are_removed
+    assert_parse_error('(?v:a)', 'undefined inline flag', offset: 2, length: 1)
+    assert_parse_error('(?I:a)', 'undefined inline flag', offset: 2, length: 1)
+    assert_parse_error('(?i-v:a)', 'undefined inline flag', offset: 4, length: 1)
   end
 
   def case_fold_of(pattern, **) = parse(pattern, **).case_fold
@@ -1869,10 +1869,10 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::CaseFold.new(kind: :simple), case_fold_of('(*case_fold_locale=none)a', case_fold: simple_turkic)
   end
 
-  def test_case_fold_letters_are_not_group_options
+  def test_case_fold_letters_are_not_inline_flags
     %w[S F A T L D].each do |letter|
-      assert_parse_error("(?i#{letter}:a)", 'undefined group option', offset: 3, length: 1)
-      assert_parse_error("(?-#{letter}:a)", 'undefined group option', offset: 3, length: 1)
+      assert_parse_error("(?i#{letter}:a)", 'undefined inline flag', offset: 3, length: 1)
+      assert_parse_error("(?-#{letter}:a)", 'undefined inline flag', offset: 3, length: 1)
     end
   end
 
@@ -1984,7 +1984,7 @@ class ParserTest < Minitest::Test
     assert_equal true, conditional.no_child.class_sets?
   end
 
-  def test_switch_before_standalone_option
+  def test_switch_before_inline_flags
     result = parse('(*class_sets)(?i)[a]')
     assert_equal true, result.child.class_sets?
     assert_equal true, result.child.ignore_case?
@@ -2401,20 +2401,20 @@ class ParserTest < Minitest::Test
     end
   end
 
-  def test_undefined_group_option
-    assert_parse_error('(?z)', 'undefined group option', offset: 2, length: 1)
+  def test_undefined_inline_flag
+    assert_parse_error('(?z)', 'undefined inline flag', offset: 2, length: 1)
   end
 
-  def test_non_boolean_group_option_in_negative_mode
-    assert_parse_error('(?-a:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-d:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-u:a)', 'group option is not boolean', offset: 3, length: 1)
+  def test_non_boolean_inline_flag_after_minus
+    assert_parse_error('(?-a:a)', "inline flag after '-' is not boolean", offset: 3, length: 1)
+    assert_parse_error('(?-d:a)', "inline flag after '-' is not boolean", offset: 3, length: 1)
+    assert_parse_error('(?-u:a)', "inline flag after '-' is not boolean", offset: 3, length: 1)
   end
 
-  def test_warning_for_redundant_minus_in_group_options
+  def test_warning_for_redundant_minus_in_inline_flags
     warnings = collect_parse_warnings('(?--i)')
     assert_equal 1, warnings.length
-    assert_equal "redundant '-' in group options", message_of(warnings[0])
+    assert_equal "redundant '-' in inline flags", message_of(warnings[0])
     assert_equal 3, warnings[0].offset
     assert_equal 1, warnings[0].length
   end
@@ -3222,12 +3222,12 @@ class ParserTest < Minitest::Test
     assert_equal [['nothing to repeat', '*']], light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
-  def test_light_parser_reads_on_after_errors_in_options
+  def test_light_parser_reads_on_after_errors_in_flags_and_switches
     assert_equal [['undefined switch', 'foo'], ['invalid switch value', 'on']], light_errors('(*foo)(*class_sets=on)')
-    assert_equal [['undefined group option', 'z'], ['group option is not boolean', 'a'],
-                  ['undefined group option', 'q'], ['group option is not boolean', 'u']],
+    assert_equal [['undefined inline flag', 'z'], ["inline flag after '-' is not boolean", 'a'],
+                  ['undefined inline flag', 'q'], ["inline flag after '-' is not boolean", 'u']],
                  light_errors('(?iz-a:b)(?q)(?-u)')
-    assert_equal [['undefined group option', '+']], light_errors('(?i+a)')
+    assert_equal [['undefined inline flag', '+']], light_errors('(?i+a)')
   end
 
   def test_light_parser_reads_on_after_errors_in_posix_brackets
