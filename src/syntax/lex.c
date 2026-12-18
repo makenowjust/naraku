@@ -3155,7 +3155,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                 out_token->data.flags.ignore_case = parser->ignore_case;
                 out_token->data.flags.dot_allows_newline = parser->dot_allows_newline;
                 out_token->data.flags.char_type_is_ascii_only = parser->char_type_is_ascii_only;
-                out_token->data.flags.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+                out_token->data.flags.posix_bracket_is_ascii_only = parser->posix_bracket_is_ascii_only;
                 out_token->data.flags.has_flags = false;
 
                 bool is_positive = true;
@@ -3194,7 +3194,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                       }
                       parser->pattern_bytes += width;
                       out_token->data.flags.char_type_is_ascii_only = true;
-                      out_token->data.flags.posix_char_class_is_ascii_only = false;
+                      out_token->data.flags.posix_bracket_is_ascii_only = false;
                       break;
                     case 'a':
                       if (!is_positive) {
@@ -3206,7 +3206,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                       }
                       parser->pattern_bytes += width;
                       out_token->data.flags.char_type_is_ascii_only = true;
-                      out_token->data.flags.posix_char_class_is_ascii_only = true;
+                      out_token->data.flags.posix_bracket_is_ascii_only = true;
                       break;
                     case 'u':
                       if (!is_positive) {
@@ -3218,7 +3218,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                       }
                       parser->pattern_bytes += width;
                       out_token->data.flags.char_type_is_ascii_only = false;
-                      out_token->data.flags.posix_char_class_is_ascii_only = false;
+                      out_token->data.flags.posix_bracket_is_ascii_only = false;
                       break;
                     case '-':
                       if (!is_positive) {
@@ -3689,7 +3689,7 @@ static const uint8_t* find_posix_bracket_end(ink_parser_t* parser, int8_t delimi
   return NULL;
 }
 
-static nk_error_t lex_posix_char_class_name(
+static nk_error_t lex_posix_bracket_name(
   ink_parser_t* parser,
   bool* out_is_closed,
   ink_pbuf_t* out_name_buf,
@@ -3791,38 +3791,38 @@ static nk_error_t lex_posix_char_class_name(
 
 typedef struct poxis_char_class_entry {
   const uint8_t* name;
-  nk_posix_char_class_t char_class;
-} posix_char_class_entry_t;
+  nk_posix_bracket_t char_class;
+} posix_bracket_entry_t;
 
-static const posix_char_class_entry_t posix_char_class_entries[] = {
-  {(const uint8_t*)"alnum", NK_POSIX_CHAR_CLASS_ALNUM},
-  {(const uint8_t*)"alpha", NK_POSIX_CHAR_CLASS_ALPHA},
-  {(const uint8_t*)"blank", NK_POSIX_CHAR_CLASS_BLANK},
-  {(const uint8_t*)"cntrl", NK_POSIX_CHAR_CLASS_CNTRL},
-  {(const uint8_t*)"digit", NK_POSIX_CHAR_CLASS_DIGIT},
-  {(const uint8_t*)"graph", NK_POSIX_CHAR_CLASS_GRAPH},
-  {(const uint8_t*)"lower", NK_POSIX_CHAR_CLASS_LOWER},
-  {(const uint8_t*)"print", NK_POSIX_CHAR_CLASS_PRINT},
-  {(const uint8_t*)"punct", NK_POSIX_CHAR_CLASS_PUNCT},
-  {(const uint8_t*)"space", NK_POSIX_CHAR_CLASS_SPACE},
-  {(const uint8_t*)"upper", NK_POSIX_CHAR_CLASS_UPPER},
-  {(const uint8_t*)"xdigit", NK_POSIX_CHAR_CLASS_XDIGIT},
-  {(const uint8_t*)"ascii", NK_POSIX_CHAR_CLASS_ASCII},
-  {(const uint8_t*)"word", NK_POSIX_CHAR_CLASS_WORD},
+static const posix_bracket_entry_t posix_bracket_entries[] = {
+  {(const uint8_t*)"alnum", NK_POSIX_BRACKET_ALNUM},
+  {(const uint8_t*)"alpha", NK_POSIX_BRACKET_ALPHA},
+  {(const uint8_t*)"blank", NK_POSIX_BRACKET_BLANK},
+  {(const uint8_t*)"cntrl", NK_POSIX_BRACKET_CNTRL},
+  {(const uint8_t*)"digit", NK_POSIX_BRACKET_DIGIT},
+  {(const uint8_t*)"graph", NK_POSIX_BRACKET_GRAPH},
+  {(const uint8_t*)"lower", NK_POSIX_BRACKET_LOWER},
+  {(const uint8_t*)"print", NK_POSIX_BRACKET_PRINT},
+  {(const uint8_t*)"punct", NK_POSIX_BRACKET_PUNCT},
+  {(const uint8_t*)"space", NK_POSIX_BRACKET_SPACE},
+  {(const uint8_t*)"upper", NK_POSIX_BRACKET_UPPER},
+  {(const uint8_t*)"xdigit", NK_POSIX_BRACKET_XDIGIT},
+  {(const uint8_t*)"ascii", NK_POSIX_BRACKET_ASCII},
+  {(const uint8_t*)"word", NK_POSIX_BRACKET_WORD},
 };
 
-static nk_error_t name_to_posix_char_class(
+static nk_error_t name_to_posix_bracket(
   nk_scheme_t scheme,
   const uint8_t* name_bytes,
   const uint8_t* name_bytes_end,
-  nk_posix_char_class_t* out_char_class
+  nk_posix_bracket_t* out_char_class
 ) {
   if (name_bytes >= name_bytes_end) {
-    return NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME;
+    return NK_ERR_EMPTY_POSIX_BRACKET_NAME;
   }
 
-  for (size_t i = 0; i < sizeof(posix_char_class_entries) / sizeof(posix_char_class_entry_t); i++) {
-    const posix_char_class_entry_t* entry = &posix_char_class_entries[i];
+  for (size_t i = 0; i < sizeof(posix_bracket_entries) / sizeof(posix_bracket_entry_t); i++) {
+    const posix_bracket_entry_t* entry = &posix_bracket_entries[i];
     const uint8_t* entry_name_bytes = entry->name;
     const uint8_t* name_bytes_for_check = name_bytes;
     while (*entry_name_bytes != '\0' && name_bytes_for_check < name_bytes_end) {
@@ -3848,7 +3848,7 @@ static nk_error_t name_to_posix_char_class(
     }
   }
 
-  return NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME;
+  return NK_ERR_INVALID_POSIX_BRACKET_NAME;
 }
 
 // Nothing is consumed.
@@ -4082,36 +4082,36 @@ static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_toke
         bool is_closed = false;
         ink_pbuf_t name_buf;
         const uint8_t* name_bytes_end_for_error_report;
-        nk_error_t err = lex_posix_char_class_name(parser, &is_closed, &name_buf, &name_bytes_end_for_error_report);
+        nk_error_t err = lex_posix_bracket_name(parser, &is_closed, &name_buf, &name_bytes_end_for_error_report);
         if (err != NK_SUCCESS) {
           return err;
         }
 
         if (is_closed) {
-          nk_posix_char_class_t char_class;
-          nk_error_t err = name_to_posix_char_class(
+          nk_posix_bracket_t char_class;
+          nk_error_t err = name_to_posix_bracket(
             parser->scheme,
             name_buf.bytes,
             ink_bytes_end(name_buf.bytes, name_buf.bytes_len),
             &char_class
           );
-          if (err == NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME) {
+          if (err == NK_ERR_EMPTY_POSIX_BRACKET_NAME) {
             set_error_span_to_current(parser, out_token->span_bytes);
           } else if (err != NK_SUCCESS) {
             parser->error_bytes = name_bytes_for_error_report;
             parser->error_bytes_end = name_bytes_end_for_error_report;
           }
-          if (err == NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME || err == NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME) {
+          if (err == NK_ERR_EMPTY_POSIX_BRACKET_NAME || err == NK_ERR_INVALID_POSIX_BRACKET_NAME) {
             err = recover_from_error(parser, err);
-            char_class = NK_POSIX_CHAR_CLASS_ALNUM;  // any, for the class given up
+            char_class = NK_POSIX_BRACKET_ALNUM;  // any, for the class given up
           }
           if (err != NK_SUCCESS) {
             return err;
           }
 
-          out_token->type = TK_POSIX_CHAR_CLASS;
-          out_token->data.posix_char_class.is_positive = is_positive;
-          out_token->data.posix_char_class.char_class = char_class;
+          out_token->type = TK_POSIX_BRACKET;
+          out_token->data.posix_bracket.is_positive = is_positive;
+          out_token->data.posix_bracket.char_class = char_class;
           return NK_SUCCESS;
         }
 
@@ -4127,9 +4127,9 @@ static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_toke
             return err;
           }
           parser->pattern_bytes = bracket_end;
-          out_token->type = TK_POSIX_CHAR_CLASS;  // any, for the bracket given up
-          out_token->data.posix_char_class.is_positive = true;
-          out_token->data.posix_char_class.char_class = NK_POSIX_CHAR_CLASS_ALNUM;
+          out_token->type = TK_POSIX_BRACKET;  // any, for the bracket given up
+          out_token->data.posix_bracket.is_positive = true;
+          out_token->data.posix_bracket.char_class = NK_POSIX_BRACKET_ALNUM;
           return NK_SUCCESS;
         }
       }

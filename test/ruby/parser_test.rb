@@ -91,7 +91,7 @@ class ParserTest < Minitest::Test
       [:range, expr.begin_name || expr.begin_code.chr(Encoding::UTF_8),
        expr.end_name || expr.end_code.chr(Encoding::UTF_8)]
     when :char_type then [:char_type, expr.char_type, expr.positive?]
-    when :posix_class then [:posix_class, expr.posix_class, expr.positive?]
+    when :posix_bracket then [:posix_bracket, expr.posix_bracket, expr.positive?]
     when :char_prop then [:char_prop, expr.name, expr.positive?]
     when :char_name then [:char_name, expr.name]
     when :complement then [:complement, class_sexp(expr.child)]
@@ -259,7 +259,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_assertion_ascii_word_boundary
-    result = parse('\b', posix_char_class_is_ascii_only: true)
+    result = parse('\b', posix_bracket_is_ascii_only: true)
     assert_equal :assertion, result.type
     assert_equal :word_boundary, result.assertion_type
     assert_equal true, result.ascii_only?
@@ -268,7 +268,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_assertion_non_ascii_word_boundary
-    result = parse('\B', posix_char_class_is_ascii_only: true)
+    result = parse('\B', posix_bracket_is_ascii_only: true)
     assert_equal :assertion, result.type
     assert_equal :non_word_boundary, result.assertion_type
     assert_equal true, result.ascii_only?
@@ -954,7 +954,7 @@ class ParserTest < Minitest::Test
     assert_pattern { result => { name: 'LATIN SMALL LETTER A', name_offset: 3, name_length: 22 } }
     expr = parse("[\\N{LATIN SMALL LETTER A}-\\N{LATIN SMALL\\\n LETTER Z}]", character_names: true).expr
     assert_pattern { expr => Naraku::ClassExpr::Range[end_name: 'LATIN SMALL LETTER Z', end_name_offset: 29, end_name_length: 22] }
-    assert_equal [:posix_class, :alpha, true], class_sexp(parse("[[:al\\\npha:]]"))
+    assert_equal [:posix_bracket, :alpha, true], class_sexp(parse("[[:al\\\npha:]]"))
     assert_parse_error("(?<\\\n1>x)", 'invalid group name', offset: 3, length: 3)
   end
 
@@ -2789,11 +2789,11 @@ class ParserTest < Minitest::Test
   end
 
   def test_char_class_posix
-    assert_equal [:posix_class, :digit, true], class_sexp(parse('[[:digit:]]'))
-    assert_equal [:posix_class, :digit, false], class_sexp(parse('[[:^digit:]]'))
-    assert_equal [:posix_class, :ascii, true], class_sexp(parse('[[:ascii:]]'))
-    assert_equal [:posix_class, :ascii, false], class_sexp(parse('[[:^ascii:]]'))
-    assert_equal [:posix_class, :word, true], class_sexp(parse('[[:word:]]'))
+    assert_equal [:posix_bracket, :digit, true], class_sexp(parse('[[:digit:]]'))
+    assert_equal [:posix_bracket, :digit, false], class_sexp(parse('[[:^digit:]]'))
+    assert_equal [:posix_bracket, :ascii, true], class_sexp(parse('[[:ascii:]]'))
+    assert_equal [:posix_bracket, :ascii, false], class_sexp(parse('[[:^ascii:]]'))
+    assert_equal [:posix_bracket, :word, true], class_sexp(parse('[[:word:]]'))
   end
 
   def test_char_class_posix_collating_element_and_equivalence_class
@@ -2815,12 +2815,12 @@ class ParserTest < Minitest::Test
     assert_parse_error('[a-\\d]', 'invalid character class range', offset: 3, length: 2)
     assert_parse_error('[a-\\p{Lu}]', 'invalid character class range', offset: 3, length: 6)
     assert_parse_error('[[:digit:', 'unterminated character class', offset: 1, length: 1)
-    assert_parse_error('[[:^:]]', 'empty POSIX character class name', offset: 1, length: 5)
-    assert_parse_error('[[:foo:]]', 'invalid POSIX character class name', offset: 3, length: 3)
-    assert_parse_error('[[:^foo:]]', 'invalid POSIX character class name', offset: 4, length: 3)
-    assert_parse_error('[[:digitx:]]', 'invalid POSIX character class name', offset: 3, length: 6)
-    assert_parse_error('[[:Alpha:]]', 'invalid POSIX character class name', offset: 3, length: 5)
-    assert_parse_error('[[:^ALPHA:]]', 'invalid POSIX character class name', offset: 4, length: 5)
+    assert_parse_error('[[:^:]]', 'empty POSIX bracket name', offset: 1, length: 5)
+    assert_parse_error('[[:foo:]]', 'invalid POSIX bracket name', offset: 3, length: 3)
+    assert_parse_error('[[:^foo:]]', 'invalid POSIX bracket name', offset: 4, length: 3)
+    assert_parse_error('[[:digitx:]]', 'invalid POSIX bracket name', offset: 3, length: 6)
+    assert_parse_error('[[:Alpha:]]', 'invalid POSIX bracket name', offset: 3, length: 5)
+    assert_parse_error('[[:^ALPHA:]]', 'invalid POSIX bracket name', offset: 4, length: 5)
   end
 
   def test_char_class_warnings
@@ -3231,7 +3231,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_light_parser_reads_on_after_errors_in_posix_brackets
-    assert_equal [['invalid POSIX character class name', 'foo'], ['empty POSIX character class name', '[::]'],
+    assert_equal [['invalid POSIX bracket name', 'foo'], ['empty POSIX bracket name', '[::]'],
                   ['unsupported POSIX bracket expression', '[.a.]']],
                  light_errors('[[:foo:][::][[.a.]]]')
   end

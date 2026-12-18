@@ -91,7 +91,7 @@ module Naraku
       #: (usize e, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def named(e, positive, mode)
         expr = @exprs[e]
-        number = expr[:type] == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr[:char_type]) : posix_class_prop(expr[:posix_class])
+        number = expr[:type] == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr[:char_type]) : posix_bracket_prop(expr[:posix_bracket])
         of_prop(number, expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY), positive, mode)
       end
 
@@ -307,23 +307,23 @@ module Naraku
         end
       end
 
-      #: (C::posix_char_class_t posix_class) -> C::char_prop_t
-      def posix_class_prop(posix_class)
-        case posix_class
-        when C::POSIX_CHAR_CLASS_ALNUM then C::CHAR_PROP_ALNUM
-        when C::POSIX_CHAR_CLASS_ALPHA then C::CHAR_PROP_ALPHA
-        when C::POSIX_CHAR_CLASS_BLANK then C::CHAR_PROP_BLANK
-        when C::POSIX_CHAR_CLASS_CNTRL then C::CHAR_PROP_CNTRL
-        when C::POSIX_CHAR_CLASS_DIGIT then C::CHAR_PROP_DIGIT
-        when C::POSIX_CHAR_CLASS_GRAPH then C::CHAR_PROP_GRAPH
-        when C::POSIX_CHAR_CLASS_LOWER then C::CHAR_PROP_LOWER
-        when C::POSIX_CHAR_CLASS_PRINT then C::CHAR_PROP_PRINT
-        when C::POSIX_CHAR_CLASS_PUNCT then C::CHAR_PROP_XPOSIXPUNCT
-        when C::POSIX_CHAR_CLASS_SPACE then C::CHAR_PROP_SPACE
-        when C::POSIX_CHAR_CLASS_UPPER then C::CHAR_PROP_UPPER
-        when C::POSIX_CHAR_CLASS_XDIGIT then C::CHAR_PROP_XDIGIT
-        when C::POSIX_CHAR_CLASS_ASCII then C::CHAR_PROP_ASCII
-        when C::POSIX_CHAR_CLASS_WORD then C::CHAR_PROP_WORD
+      #: (C::posix_bracket_t posix_bracket) -> C::char_prop_t
+      def posix_bracket_prop(posix_bracket)
+        case posix_bracket
+        when C::POSIX_BRACKET_ALNUM then C::CHAR_PROP_ALNUM
+        when C::POSIX_BRACKET_ALPHA then C::CHAR_PROP_ALPHA
+        when C::POSIX_BRACKET_BLANK then C::CHAR_PROP_BLANK
+        when C::POSIX_BRACKET_CNTRL then C::CHAR_PROP_CNTRL
+        when C::POSIX_BRACKET_DIGIT then C::CHAR_PROP_DIGIT
+        when C::POSIX_BRACKET_GRAPH then C::CHAR_PROP_GRAPH
+        when C::POSIX_BRACKET_LOWER then C::CHAR_PROP_LOWER
+        when C::POSIX_BRACKET_PRINT then C::CHAR_PROP_PRINT
+        when C::POSIX_BRACKET_PUNCT then C::CHAR_PROP_XPOSIXPUNCT
+        when C::POSIX_BRACKET_SPACE then C::CHAR_PROP_SPACE
+        when C::POSIX_BRACKET_UPPER then C::CHAR_PROP_UPPER
+        when C::POSIX_BRACKET_XDIGIT then C::CHAR_PROP_XDIGIT
+        when C::POSIX_BRACKET_ASCII then C::CHAR_PROP_ASCII
+        when C::POSIX_BRACKET_WORD then C::CHAR_PROP_WORD
         end
       end
 
@@ -632,8 +632,8 @@ module Naraku
           return [] if !ascii_items && expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY)
 
           named(e, positive || expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
-        when C::CLASS_EXPR_POSIX_CLASS
-          return [] if !ascii_items && (expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY) || expr[:posix_class] == C::POSIX_CHAR_CLASS_ASCII)
+        when C::CLASS_EXPR_POSIX_BRACKET
+          return [] if !ascii_items && (expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY) || expr[:posix_bracket] == C::POSIX_BRACKET_ASCII)
 
           named(e, positive || expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
         when C::CLASS_EXPR_CHAR_PROP

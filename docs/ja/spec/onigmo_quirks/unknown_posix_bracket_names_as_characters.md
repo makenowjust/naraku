@@ -22,7 +22,7 @@ Regexp.new('[[:alpha:b:]]')                        # => RegexpError (invalid POS
 
 ## Narakuの挙動
 
-名前は最初の `:]` の前までで、知らない名前は、長さや `:` によらずエラー `INVALID_POSIX_CHAR_CLASS_NAME` です ([文字クラス](../classes.md#posixブラケット)、テストケース `posix_bracket_unknown_name`)。
+名前は最初の `:]` の前までで、知らない名前は、長さや `:` によらずエラー `INVALID_POSIX_BRACKET_NAME` です ([文字クラス](../classes.md#posixブラケット)、テストケース `posix_bracket_unknown_name`)。
 
 ## 理由
 

@@ -195,10 +195,10 @@ static void fill_class_expr(const builder_t* builder, size_t index) {
       expr->data.char_type.is_ascii_only = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
       expr->data.char_type.char_type = flat->char_type;
       break;
-    case NK_CLASS_EXPR_POSIX_CLASS:
-      expr->data.posix_class.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
-      expr->data.posix_class.is_ascii_only = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
-      expr->data.posix_class.posix_class = flat->posix_class;
+    case NK_CLASS_EXPR_POSIX_BRACKET:
+      expr->data.posix_bracket.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);
+      expr->data.posix_bracket.is_ascii_only = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY);
+      expr->data.posix_bracket.posix_bracket = flat->posix_bracket;
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
       expr->data.char_prop.is_positive = ink_flat_class_expr_has(flat, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE);

@@ -30,10 +30,10 @@ module Kagura
       member == is_positive
     end
 
-    def posix_class?(code, posix_class, is_ascii_only, is_positive, mode)
+    def posix_bracket?(code, posix_bracket, is_ascii_only, is_positive, mode)
       return false if code.nil?
 
-      member = has?(code, PROPS.fetch(posix_class), mode) && (!is_ascii_only || ascii?(code, mode))
+      member = has?(code, PROPS.fetch(posix_bracket), mode) && (!is_ascii_only || ascii?(code, mode))
       member == is_positive
     end
 

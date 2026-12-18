@@ -281,7 +281,7 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
     .ignore_case = RTEST(NARAKU_C_FIELD(hash, "ignore_case")),
     .dot_allows_newline = RTEST(NARAKU_C_FIELD(hash, "dot_allows_newline")),
     .char_type_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "char_type_is_ascii_only")),
-    .posix_char_class_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "posix_char_class_is_ascii_only")),
+    .posix_bracket_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "posix_bracket_is_ascii_only")),
     .class_sets = RTEST(NARAKU_C_FIELD(hash, "class_sets")),
     .string_escapes = RTEST(NARAKU_C_FIELD(hash, "string_escapes")),
     .unicode_consistent = RTEST(NARAKU_C_FIELD(hash, "unicode_consistent")),
@@ -1595,8 +1595,8 @@ void Init_naraku_bindings(void) {
   rb_define_const(mC, "ERR_COMPLEMENT_OF_STRINGS", ULL2NUM(NK_ERR_COMPLEMENT_OF_STRINGS));
   rb_define_const(mC, "ERR_CLASS_SETS_REQUIRED", ULL2NUM(NK_ERR_CLASS_SETS_REQUIRED));
   rb_define_const(mC, "ERR_STRING_ESCAPES_REQUIRED", ULL2NUM(NK_ERR_STRING_ESCAPES_REQUIRED));
-  rb_define_const(mC, "ERR_EMPTY_POSIX_CHAR_CLASS_NAME", ULL2NUM(NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME));
-  rb_define_const(mC, "ERR_INVALID_POSIX_CHAR_CLASS_NAME", ULL2NUM(NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME));
+  rb_define_const(mC, "ERR_EMPTY_POSIX_BRACKET_NAME", ULL2NUM(NK_ERR_EMPTY_POSIX_BRACKET_NAME));
+  rb_define_const(mC, "ERR_INVALID_POSIX_BRACKET_NAME", ULL2NUM(NK_ERR_INVALID_POSIX_BRACKET_NAME));
   rb_define_const(mC, "ERR_UNSUPPORTED_POSIX_BRACKET", ULL2NUM(NK_ERR_UNSUPPORTED_POSIX_BRACKET));
   rb_define_const(mC, "ERR_UNTERMINATED_SWITCH", ULL2NUM(NK_ERR_UNTERMINATED_SWITCH));
   rb_define_const(mC, "ERR_UNDEFINED_SWITCH", ULL2NUM(NK_ERR_UNDEFINED_SWITCH));
@@ -1755,24 +1755,24 @@ void Init_naraku_bindings(void) {
   rb_define_const(mC, "CHAR_TYPE_DIGIT", ULL2NUM(NK_CHAR_TYPE_DIGIT));
   rb_define_const(mC, "CHAR_TYPE_SPACE", ULL2NUM(NK_CHAR_TYPE_SPACE));
   rb_define_const(mC, "CHAR_TYPE_HEX_DIGIT", ULL2NUM(NK_CHAR_TYPE_HEX_DIGIT));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_ALNUM", ULL2NUM(NK_POSIX_CHAR_CLASS_ALNUM));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_ALPHA", ULL2NUM(NK_POSIX_CHAR_CLASS_ALPHA));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_BLANK", ULL2NUM(NK_POSIX_CHAR_CLASS_BLANK));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_CNTRL", ULL2NUM(NK_POSIX_CHAR_CLASS_CNTRL));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_DIGIT", ULL2NUM(NK_POSIX_CHAR_CLASS_DIGIT));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_GRAPH", ULL2NUM(NK_POSIX_CHAR_CLASS_GRAPH));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_LOWER", ULL2NUM(NK_POSIX_CHAR_CLASS_LOWER));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_PRINT", ULL2NUM(NK_POSIX_CHAR_CLASS_PRINT));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_PUNCT", ULL2NUM(NK_POSIX_CHAR_CLASS_PUNCT));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_SPACE", ULL2NUM(NK_POSIX_CHAR_CLASS_SPACE));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_UPPER", ULL2NUM(NK_POSIX_CHAR_CLASS_UPPER));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_XDIGIT", ULL2NUM(NK_POSIX_CHAR_CLASS_XDIGIT));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_ASCII", ULL2NUM(NK_POSIX_CHAR_CLASS_ASCII));
-  rb_define_const(mC, "POSIX_CHAR_CLASS_WORD", ULL2NUM(NK_POSIX_CHAR_CLASS_WORD));
+  rb_define_const(mC, "POSIX_BRACKET_ALNUM", ULL2NUM(NK_POSIX_BRACKET_ALNUM));
+  rb_define_const(mC, "POSIX_BRACKET_ALPHA", ULL2NUM(NK_POSIX_BRACKET_ALPHA));
+  rb_define_const(mC, "POSIX_BRACKET_BLANK", ULL2NUM(NK_POSIX_BRACKET_BLANK));
+  rb_define_const(mC, "POSIX_BRACKET_CNTRL", ULL2NUM(NK_POSIX_BRACKET_CNTRL));
+  rb_define_const(mC, "POSIX_BRACKET_DIGIT", ULL2NUM(NK_POSIX_BRACKET_DIGIT));
+  rb_define_const(mC, "POSIX_BRACKET_GRAPH", ULL2NUM(NK_POSIX_BRACKET_GRAPH));
+  rb_define_const(mC, "POSIX_BRACKET_LOWER", ULL2NUM(NK_POSIX_BRACKET_LOWER));
+  rb_define_const(mC, "POSIX_BRACKET_PRINT", ULL2NUM(NK_POSIX_BRACKET_PRINT));
+  rb_define_const(mC, "POSIX_BRACKET_PUNCT", ULL2NUM(NK_POSIX_BRACKET_PUNCT));
+  rb_define_const(mC, "POSIX_BRACKET_SPACE", ULL2NUM(NK_POSIX_BRACKET_SPACE));
+  rb_define_const(mC, "POSIX_BRACKET_UPPER", ULL2NUM(NK_POSIX_BRACKET_UPPER));
+  rb_define_const(mC, "POSIX_BRACKET_XDIGIT", ULL2NUM(NK_POSIX_BRACKET_XDIGIT));
+  rb_define_const(mC, "POSIX_BRACKET_ASCII", ULL2NUM(NK_POSIX_BRACKET_ASCII));
+  rb_define_const(mC, "POSIX_BRACKET_WORD", ULL2NUM(NK_POSIX_BRACKET_WORD));
   rb_define_const(mC, "CLASS_EXPR_CODE", ULL2NUM(NK_CLASS_EXPR_CODE));
   rb_define_const(mC, "CLASS_EXPR_RANGE", ULL2NUM(NK_CLASS_EXPR_RANGE));
   rb_define_const(mC, "CLASS_EXPR_CHAR_TYPE", ULL2NUM(NK_CLASS_EXPR_CHAR_TYPE));
-  rb_define_const(mC, "CLASS_EXPR_POSIX_CLASS", ULL2NUM(NK_CLASS_EXPR_POSIX_CLASS));
+  rb_define_const(mC, "CLASS_EXPR_POSIX_BRACKET", ULL2NUM(NK_CLASS_EXPR_POSIX_BRACKET));
   rb_define_const(mC, "CLASS_EXPR_CHAR_PROP", ULL2NUM(NK_CLASS_EXPR_CHAR_PROP));
   rb_define_const(mC, "CLASS_EXPR_CHAR_NAME", ULL2NUM(NK_CLASS_EXPR_CHAR_NAME));
   rb_define_const(mC, "CLASS_EXPR_STRING", ULL2NUM(NK_CLASS_EXPR_STRING));

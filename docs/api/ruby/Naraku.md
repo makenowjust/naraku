@@ -47,7 +47,7 @@ Defined in `lib/naraku/error.rb`.
 ```ruby
 parse(pattern, enc,
       extended_mode: false, ignore_case: false, dot_allows_newline: false,
-      char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
+      char_type_is_ascii_only: true, posix_bracket_is_ascii_only: false,
       case_fold: Naraku::CaseFold::DEFAULT,
       class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
       grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,

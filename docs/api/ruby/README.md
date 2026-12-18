@@ -37,7 +37,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ClassExpr::Complement](Naraku/ClassExpr/Complement.md) | 0 | 0 | 3 | 3 |
 | [Naraku::ClassExpr::Difference](Naraku/ClassExpr/Difference.md) | 0 | 0 | 3 | 2 |
 | [Naraku::ClassExpr::Intersection](Naraku/ClassExpr/Intersection.md) | 0 | 0 | 3 | 2 |
-| [Naraku::ClassExpr::PosixClass](Naraku/ClassExpr/PosixClass.md) | 0 | 0 | 5 | 4 |
+| [Naraku::ClassExpr::PosixBracket](Naraku/ClassExpr/PosixBracket.md) | 0 | 0 | 5 | 4 |
 | [Naraku::ClassExpr::Range](Naraku/ClassExpr/Range.md) | 0 | 0 | 10 | 10 |
 | [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md) | 0 | 0 | 3 | 2 |
 | [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 2 |
@@ -99,7 +99,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ClassExpr::Complement](Naraku/ClassExpr/Complement.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::Difference](Naraku/ClassExpr/Difference.md): `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::Intersection](Naraku/ClassExpr/Intersection.md): `#span_length`, `#span_offset`
-- [Naraku::ClassExpr::PosixClass](Naraku/ClassExpr/PosixClass.md): `#ascii_only?`, `#positive?`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::PosixBracket](Naraku/ClassExpr/PosixBracket.md): `#ascii_only?`, `#positive?`, `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::Range](Naraku/ClassExpr/Range.md): `#begin_code`, `#begin_name`, `#begin_name_length`, `#begin_name_offset`, `#end_code`, `#end_name`, `#end_name_length`, `#end_name_offset`, `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md): `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md): `#span_length`, `#span_offset`

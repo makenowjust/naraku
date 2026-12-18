@@ -155,8 +155,8 @@ typedef enum nk_error {
   /** A named character sequence or a property of strings without `(*string_escapes)`. */
   NK_ERR_STRING_ESCAPES_REQUIRED = 428,
 
-  NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
-  NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
+  NK_ERR_EMPTY_POSIX_BRACKET_NAME = 430,
+  NK_ERR_INVALID_POSIX_BRACKET_NAME = 431,
   /** A collating element or an equivalence class. */
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
 

@@ -92,7 +92,7 @@ module SpecCases
       'i' => { ignore_case: true },
       'm' => { dot_allows_newline: true },
       'x' => { extended_mode: true },
-      'a' => { char_type_is_ascii_only: true, posix_char_class_is_ascii_only: true },
+      'a' => { char_type_is_ascii_only: true, posix_bracket_is_ascii_only: true },
     }.freeze
 
     # As in Ruby, `n` does not fix the encoding, and makes a pattern of no

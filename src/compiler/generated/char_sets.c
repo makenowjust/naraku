@@ -48,7 +48,7 @@ static ink_range_array_t* ink_char_sets_prop_ranges(
   nk_charset_mode_t mode
 );
 static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type);
-static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class);
+static uint32_t ink_char_sets_posix_bracket_prop(nk_posix_bracket_t posix_bracket);
 static uint32_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -292,7 +292,7 @@ ink_range_array_t* ink_char_sets_named(
   if (expr->type == NK_CLASS_EXPR_CHAR_TYPE) {
     number = ink_char_sets_char_type_prop(expr->char_type);
   } else {
-    number = ink_char_sets_posix_class_prop(expr->posix_class);
+    number = ink_char_sets_posix_bracket_prop(expr->posix_bracket);
   }
   return ink_char_sets_of_prop(
     compiler,
@@ -821,35 +821,35 @@ static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type) {
   }
 }
 
-static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class) {
-  switch (posix_class) {
-    case NK_POSIX_CHAR_CLASS_ALNUM:
+static uint32_t ink_char_sets_posix_bracket_prop(nk_posix_bracket_t posix_bracket) {
+  switch (posix_bracket) {
+    case NK_POSIX_BRACKET_ALNUM:
       return NK_CHAR_PROP_ALNUM;
-    case NK_POSIX_CHAR_CLASS_ALPHA:
+    case NK_POSIX_BRACKET_ALPHA:
       return NK_CHAR_PROP_ALPHA;
-    case NK_POSIX_CHAR_CLASS_BLANK:
+    case NK_POSIX_BRACKET_BLANK:
       return NK_CHAR_PROP_BLANK;
-    case NK_POSIX_CHAR_CLASS_CNTRL:
+    case NK_POSIX_BRACKET_CNTRL:
       return NK_CHAR_PROP_CNTRL;
-    case NK_POSIX_CHAR_CLASS_DIGIT:
+    case NK_POSIX_BRACKET_DIGIT:
       return NK_CHAR_PROP_DIGIT;
-    case NK_POSIX_CHAR_CLASS_GRAPH:
+    case NK_POSIX_BRACKET_GRAPH:
       return NK_CHAR_PROP_GRAPH;
-    case NK_POSIX_CHAR_CLASS_LOWER:
+    case NK_POSIX_BRACKET_LOWER:
       return NK_CHAR_PROP_LOWER;
-    case NK_POSIX_CHAR_CLASS_PRINT:
+    case NK_POSIX_BRACKET_PRINT:
       return NK_CHAR_PROP_PRINT;
-    case NK_POSIX_CHAR_CLASS_PUNCT:
+    case NK_POSIX_BRACKET_PUNCT:
       return NK_CHAR_PROP_XPOSIXPUNCT;
-    case NK_POSIX_CHAR_CLASS_SPACE:
+    case NK_POSIX_BRACKET_SPACE:
       return NK_CHAR_PROP_SPACE;
-    case NK_POSIX_CHAR_CLASS_UPPER:
+    case NK_POSIX_BRACKET_UPPER:
       return NK_CHAR_PROP_UPPER;
-    case NK_POSIX_CHAR_CLASS_XDIGIT:
+    case NK_POSIX_BRACKET_XDIGIT:
       return NK_CHAR_PROP_XDIGIT;
-    case NK_POSIX_CHAR_CLASS_ASCII:
+    case NK_POSIX_BRACKET_ASCII:
       return NK_CHAR_PROP_ASCII;
-    case NK_POSIX_CHAR_CLASS_WORD:
+    case NK_POSIX_BRACKET_WORD:
     default:
       return NK_CHAR_PROP_WORD;
   }
@@ -1583,10 +1583,10 @@ static ink_range_array_t* ink_char_sets_of_item(
         mode
       );
       goto leave;
-    case NK_CLASS_EXPR_POSIX_CLASS:
+    case NK_CLASS_EXPR_POSIX_BRACKET:
       if (
         !ascii_items &&
-        ((expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY) != 0 || expr->posix_class == NK_POSIX_CHAR_CLASS_ASCII)
+        ((expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY) != 0 || expr->posix_bracket == NK_POSIX_BRACKET_ASCII)
       ) {
         returned = ink_range_array_new(compiler, arena);
         goto leave;

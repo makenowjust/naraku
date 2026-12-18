@@ -639,7 +639,7 @@ static void ink_class_set_reader_expression(
         break;
       }
       case NK_CLASS_EXPR_CHAR_TYPE:
-      case NK_CLASS_EXPR_POSIX_CLASS:
+      case NK_CLASS_EXPR_POSIX_BRACKET:
       case NK_CLASS_EXPR_CHAR_PROP:
       {
         if ((expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0) {
@@ -788,7 +788,7 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
       break;
     }
     case NK_CLASS_EXPR_CHAR_TYPE:
-    case NK_CLASS_EXPR_POSIX_CLASS:
+    case NK_CLASS_EXPR_POSIX_BRACKET:
     {
       ink_range_array_t* named = ink_char_sets_named(compiler, arena, self->char_sets, e, true, self->mode);
       ink_usize_array_t* array_4 = ink_usize_array_new(compiler, arena);

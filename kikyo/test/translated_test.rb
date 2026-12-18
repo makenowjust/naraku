@@ -57,7 +57,7 @@ class TranslatedCompilerTest < Minitest::Test
                  'KEYCAP DIGIT ONE', 'HIRAGANA LETTER A', 'NOT A NAME', 'LATIN SMALL LETTER SHARP S'].freeze
   CLASS_PROPS = %w[Alpha Lu Ll Greek Latin Hiragana ASCII Word Digit Space XDigit Punct Any Assigned Emoji RGI_Emoji
                    Basic_Emoji Unknown_Property].freeze
-  POSIX_CLASSES = %w[alnum alpha blank cntrl digit graph lower print punct space upper xdigit ascii word].freeze
+  POSIX_BRACKETES = %w[alnum alpha blank cntrl digit graph lower print punct space upper xdigit ascii word].freeze
 
   # The parse results of C of the flat nodes that the compiler in Ruby reads.
   PARSED = {}.compare_by_identity
@@ -1110,7 +1110,7 @@ class TranslatedCompilerTest < Minitest::Test
     when 0, 1 then code.call
     when 2 then "#{random.rand(4).zero? ? name.call : code.call}-#{code.call}"
     when 3 then %w[\w \W \d \D \s \S \h \H].sample(random:)
-    when 4 then "[:#{'^' if random.rand(2).zero?}#{POSIX_CLASSES.sample(random:)}:]"
+    when 4 then "[:#{'^' if random.rand(2).zero?}#{POSIX_BRACKETES.sample(random:)}:]"
     when 5 then "\\#{%w[p P].sample(random:)}{#{'^' if random.rand(4).zero?}#{CLASS_PROPS.sample(random:)}}"
     when 6 then name.call
     when 7
@@ -1203,7 +1203,7 @@ class TranslatedCompilerTest < Minitest::Test
     { ignore_case: random.rand(2).zero?, case_fold: Naraku::CaseFold.new(kind:, locale:),
       class_sets: random.rand(3).zero?, string_escapes: random.rand(3) != 0, character_names: random.rand(4) != 0,
       unicode_consistent: random.rand(2).zero?, char_type_is_ascii_only: random.rand(2).zero?,
-      posix_char_class_is_ascii_only: random.rand(2).zero? }
+      posix_bracket_is_ascii_only: random.rand(2).zero? }
   end
 
   def folding_queries(enc)

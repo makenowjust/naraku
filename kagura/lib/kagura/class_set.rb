@@ -57,7 +57,7 @@ module Kagura
     end
 
     def negated_item?(expr)
-      %i[char_type posix_class char_prop string_prop].include?(expr.type) && !expr.positive?
+      %i[char_type posix_bracket char_prop string_prop].include?(expr.type) && !expr.positive?
     end
 
     def complement_of(child, written)
@@ -99,9 +99,9 @@ module Kagura
         chars_of(k).any? do |c|
           @sets.char_type?(c, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
         end
-      when :posix_class
+      when :posix_bracket
         chars_of(k).any? do |c|
-          @sets.posix_class?(c, expr.posix_class, expr.ascii_only?, expr.positive?, @mode)
+          @sets.posix_bracket?(c, expr.posix_bracket, expr.ascii_only?, expr.positive?, @mode)
         end
       when :char_prop then chars_of(k).any? { @sets.has?(it, expr.char_prop, @mode) == expr.positive? }
       when :string then k == key(expr.codes)

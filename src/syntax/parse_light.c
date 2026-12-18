@@ -384,7 +384,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       read_char_prop(light, tok);
       return NK_SUCCESS;
     case TK_CHAR_TYPE:
-    case TK_POSIX_CHAR_CLASS:
+    case TK_POSIX_BRACKET:
       return NK_SUCCESS;
     default:
       return NK_ERR_PARSER_BUG;
@@ -602,7 +602,7 @@ typedef struct {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
   nk_case_fold_t case_fold;
   bool class_sets;
   bool string_escapes;
@@ -629,7 +629,7 @@ static inline void parser_state_save(const ink_parser_t* parser, parser_state_t*
   out_state->possessive_intervals = parser->possessive_intervals;
   out_state->strict_class_ranges = parser->strict_class_ranges;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
-  out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+  out_state->posix_bracket_is_ascii_only = parser->posix_bracket_is_ascii_only;
   out_state->case_fold = parser->case_fold;
 }
 
@@ -638,7 +638,7 @@ static inline void parser_state_apply_flags(ink_parser_t* parser, const token_t*
   parser->ignore_case = tok->data.flags.ignore_case;
   parser->dot_allows_newline = tok->data.flags.dot_allows_newline;
   parser->char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = tok->data.flags.posix_char_class_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = tok->data.flags.posix_bracket_is_ascii_only;
 }
 
 static inline void parser_state_restore(ink_parser_t* parser, const parser_state_t* state) {
@@ -655,7 +655,7 @@ static inline void parser_state_restore(ink_parser_t* parser, const parser_state
   parser->possessive_intervals = state->possessive_intervals;
   parser->strict_class_ranges = state->strict_class_ranges;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = state->posix_bracket_is_ascii_only;
   parser->case_fold = state->case_fold;
 }
 

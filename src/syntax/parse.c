@@ -145,7 +145,7 @@ static nk_error_t push_class_expr(
         .subtree_end = index + 1 - start,
         .code = 0,
         .char_type = NK_CHAR_TYPE_WORD,
-        .posix_class = NK_POSIX_CHAR_CLASS_ALNUM,
+        .posix_bracket = NK_POSIX_BRACKET_ALNUM,
         .flags = INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE,
         .name = NULL,
         .name_len = 0,
@@ -450,11 +450,11 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
         tok->data.char_prop.name_bytes_end
       );
       break;
-    case TK_POSIX_CHAR_CLASS:
-      expr->type = NK_CLASS_EXPR_POSIX_CLASS;
-      expr->posix_class = (nk_posix_char_class_value_t)tok->data.posix_char_class.char_class;
-      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.posix_char_class.is_positive);
-      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->posix_char_class_is_ascii_only);
+    case TK_POSIX_BRACKET:
+      expr->type = NK_CLASS_EXPR_POSIX_BRACKET;
+      expr->posix_bracket = (nk_posix_bracket_value_t)tok->data.posix_bracket.char_class;
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.posix_bracket.is_positive);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->posix_bracket_is_ascii_only);
       break;
     default:
       return NK_ERR_PARSER_BUG;
@@ -846,7 +846,7 @@ typedef struct {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
   nk_case_fold_t case_fold;
   bool class_sets;
   bool string_escapes;
@@ -873,7 +873,7 @@ static inline void parser_state_save(ink_parser_t* parser, parser_state_t* out_s
   out_state->possessive_intervals = parser->possessive_intervals;
   out_state->strict_class_ranges = parser->strict_class_ranges;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
-  out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+  out_state->posix_bracket_is_ascii_only = parser->posix_bracket_is_ascii_only;
   out_state->case_fold = parser->case_fold;
 }
 
@@ -882,7 +882,7 @@ static inline void parser_state_apply_flags(ink_parser_t* parser, const token_t*
   parser->ignore_case = tok->data.flags.ignore_case;
   parser->dot_allows_newline = tok->data.flags.dot_allows_newline;
   parser->char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = tok->data.flags.posix_char_class_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = tok->data.flags.posix_bracket_is_ascii_only;
 }
 
 static inline void parser_state_restore(ink_parser_t* parser, const parser_state_t* state) {
@@ -899,7 +899,7 @@ static inline void parser_state_restore(ink_parser_t* parser, const parser_state
   parser->possessive_intervals = state->possessive_intervals;
   parser->strict_class_ranges = state->strict_class_ranges;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = state->posix_bracket_is_ascii_only;
   parser->case_fold = state->case_fold;
 }
 
@@ -1100,7 +1100,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         assertion,
         INK_FLAT_NODE_FLAG_IS_ASCII_ONLY,
         (type == NK_ASSERTION_TYPE_WORD_BOUNDARY || type == NK_ASSERTION_TYPE_NON_WORD_BOUNDARY) &&
-          parser->posix_char_class_is_ascii_only
+          parser->posix_bracket_is_ascii_only
       );
       *out_index = index;
       break;

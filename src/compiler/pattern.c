@@ -124,7 +124,7 @@ static bool class_set_complements(const ink_flat_node_array_t* nodes, const ink_
     }
     for (size_t e = node->expr; e < exprs->items[node->expr].subtree_end; e++) {
       const ink_flat_class_expr_t* expr = &exprs->items[e];
-      bool named = expr->type == NK_CLASS_EXPR_CHAR_TYPE || expr->type == NK_CLASS_EXPR_POSIX_CLASS ||
+      bool named = expr->type == NK_CLASS_EXPR_CHAR_TYPE || expr->type == NK_CLASS_EXPR_POSIX_BRACKET ||
                    expr->type == NK_CLASS_EXPR_CHAR_PROP;
       if (
         expr->type == NK_CLASS_EXPR_COMPLEMENT ||

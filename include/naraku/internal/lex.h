@@ -46,7 +46,7 @@ typedef enum {
   TK_CHAR_CLASS_INTERSECTION,
   TK_CHAR_CLASS_DIFFERENCE,
   TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE,
-  TK_POSIX_CHAR_CLASS,
+  TK_POSIX_BRACKET,
   TK_STRING_DISJUNCTION_OPEN,
 
   TK_STRING_DISJUNCTION_ALT,
@@ -123,7 +123,7 @@ typedef struct {
       bool ignore_case;
       bool dot_allows_newline;
       bool char_type_is_ascii_only;
-      bool posix_char_class_is_ascii_only;
+      bool posix_bracket_is_ascii_only;
       bool has_flags;
     } flags;
     struct {
@@ -150,8 +150,8 @@ typedef struct {
     } literal_hyphen;
     struct {
       bool is_positive;
-      nk_posix_char_class_t char_class;
-    } posix_char_class;
+      nk_posix_bracket_t char_class;
+    } posix_bracket;
   } data;
 } token_t;
 

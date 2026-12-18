@@ -65,8 +65,8 @@
   X(NK_ERR_COMPLEMENT_OF_STRINGS, "negated character class may contain strings")                             \
   X(NK_ERR_CLASS_SETS_REQUIRED, "strings without (*class_sets)")                                             \
   X(NK_ERR_STRING_ESCAPES_REQUIRED, "strings without (*string_escapes)")                                     \
-  X(NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME, "empty POSIX character class name")                                  \
-  X(NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME, "invalid POSIX character class name")                              \
+  X(NK_ERR_EMPTY_POSIX_BRACKET_NAME, "empty POSIX bracket name")                                             \
+  X(NK_ERR_INVALID_POSIX_BRACKET_NAME, "invalid POSIX bracket name")                                         \
   X(NK_ERR_UNSUPPORTED_POSIX_BRACKET, "unsupported POSIX bracket expression")                                \
   X(NK_ERR_UNTERMINATED_SWITCH, "unterminated switch")                                                       \
   X(NK_ERR_UNDEFINED_SWITCH, "undefined switch")                                                             \

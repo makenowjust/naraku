@@ -354,16 +354,16 @@ module Naraku
       # A Symbol of `nk_char_type_t`.
     end
 
-    # A POSIX bracket (`NK_CLASS_EXPR_POSIX_CLASS`).
-    PosixClass = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :posix_class)
+    # A POSIX bracket (`NK_CLASS_EXPR_POSIX_BRACKET`).
+    PosixBracket = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :posix_bracket)
 
-    class PosixClass
+    class PosixBracket
       include ClassExpr
 
       ##
-      # :attr_reader: posix_class
+      # :attr_reader: posix_bracket
       #
-      # A Symbol of `nk_posix_char_class_t`.
+      # A Symbol of `nk_posix_bracket_t`.
     end
 
     # A property (`NK_CLASS_EXPR_CHAR_PROP`), with its name as it is written.
@@ -455,7 +455,7 @@ module Naraku
     end
 
     TYPES = {
-      Code => :code, Range => :range, CharType => :char_type, PosixClass => :posix_class,
+      Code => :code, Range => :range, CharType => :char_type, PosixBracket => :posix_bracket,
       CharProp => :char_prop, CharName => :char_name, String => :string, Union => :union,
       Intersection => :intersection, Difference => :difference, SymmetricDifference => :symmetric_difference, Complement => :complement
     }.compare_by_identity.freeze

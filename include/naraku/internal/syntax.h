@@ -53,7 +53,7 @@ typedef uint8_t nk_ref_target_kind_value_t;
 typedef uint8_t nk_call_target_kind_value_t;
 typedef uint8_t nk_class_expr_type_value_t;
 typedef uint8_t nk_char_type_value_t;
-typedef uint8_t nk_posix_char_class_value_t;
+typedef uint8_t nk_posix_bracket_value_t;
 
 typedef enum {
   INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING = 1 << 0,
@@ -132,7 +132,7 @@ typedef struct {
   uint32_t code;
   nk_class_expr_type_value_t type;
   nk_char_type_value_t char_type;
-  nk_posix_char_class_value_t posix_class;
+  nk_posix_bracket_value_t posix_bracket;
   ink_flat_class_expr_flag_set_t flags;
 } ink_flat_class_expr_t;
 
@@ -184,7 +184,7 @@ typedef struct ink_parser {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
 
   bool class_sets;
   bool string_escapes;

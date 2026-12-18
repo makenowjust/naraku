@@ -36,7 +36,7 @@ nk_error_t ink_parser_init(
   out_parser->ignore_case = options.ignore_case;
   out_parser->dot_allows_newline = options.dot_allows_newline;
   out_parser->char_type_is_ascii_only = options.char_type_is_ascii_only;
-  out_parser->posix_char_class_is_ascii_only = options.posix_char_class_is_ascii_only;
+  out_parser->posix_bracket_is_ascii_only = options.posix_bracket_is_ascii_only;
   out_parser->case_fold = options.case_fold;
   out_parser->class_sets = options.class_sets;
   out_parser->string_escapes = options.string_escapes;
