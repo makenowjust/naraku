@@ -95,6 +95,28 @@
  */
 #define INK_LENGTHS_STRONGEST UINT8_C(2)
 
+#define INK_LENGTHS_PLAIN_EDGE UINT8_C(0)
+
+#define INK_LENGTHS_UNBOUNDED_EDGE UINT8_C(1)
+
+/**
+ * An edge of a repetition with a count that the lengths leave out: back to
+ * its head, and to its exit before its least count.
+ */
+#define INK_LENGTHS_SKIPPED_EDGE UINT8_C(2)
+
+/**
+ * From the end of an iteration of a repetition with a count to its exit,
+ * with the rest of its iterations.
+ */
+#define INK_LENGTHS_ITERATIONS_EDGE UINT8_C(3)
+
+/**
+ * The products of the counts and the lengths stop there, so that they
+ * do not overflow.
+ */
+#define INK_LENGTHS_MAX_COUNTED_LENGTH ((size_t)0xFFFFFFFF)
+
 #define INK_AUTOMATON_NEWLINE UINT32_C(0x0A)
 
 /**
@@ -1902,7 +1924,8 @@ typedef struct {
 
 /**
  * The least is `nil` if the block is not reached, and the most if it
- * is unbounded or does not reach a match.
+ * is unbounded, in the iterations of a repetition, or does not reach a
+ * match.
  */
 typedef struct {
   ink_usize_optional_t min;
@@ -3878,12 +3901,13 @@ typedef struct {
   ink_lengths_folded_str_to_lengths_length_map_t fold_lengths;
   ink_usize_array_t succ_starts;
   ink_usize_array_t succs;
-  ink_bool_array_t succ_bounded;
+  ink_u8_array_t succ_kinds;
+  ink_bool_array_t counted;
   ink_u32_optional_array_t* depths;
   ink_lengths_length_array_t weights;
   ink_usize_array_t pred_starts;
   ink_usize_array_t preds;
-  ink_bool_array_t pred_bounded;
+  ink_u8_array_t pred_kinds;
   ink_bool_array_t reaches;
   ink_usize_optional_array_t* min_dists;
   ink_usize_optional_array_t* max_dists;
@@ -6155,6 +6179,34 @@ static inline ink_usize_optional_array_t* ink_usize_optional_array_new_filled(
   ink_usize_optional_array_t* result =
     (ink_usize_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_optional_array_t));
   ink_usize_optional_array_fill(compiler, arena, result, len, item);
+  return result;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void ink_usize_optional_array_init_sized(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_optional_array_t* result,
+  size_t len
+) {
+  *result = (ink_usize_optional_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items =
+      (ink_usize_optional_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_usize_optional_t));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_usize_optional_array_t*
+ink_usize_optional_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_usize_optional_array_t* result =
+    (ink_usize_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_optional_array_t));
+  ink_usize_optional_array_init_sized(compiler, arena, result, len);
   return result;
 }
 
@@ -13470,8 +13522,8 @@ static inline void ink_bool_array_clear(ink_compiler_t* compiler, ink_bool_array
 /**
  * Empties `array` and retains capacity if the arena declines the storage.
  */
-static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
-  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t))) {
+static inline void ink_u8_array_clear(ink_compiler_t* compiler, ink_u8_array_t* array) {
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint8_t))) {
     array->items = NULL;
     array->cap = 0;
   }
@@ -13481,8 +13533,8 @@ static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_
 /**
  * Empties `array` and retains capacity if the arena declines the storage.
  */
-static inline void ink_u8_array_clear(ink_compiler_t* compiler, ink_u8_array_t* array) {
-  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint8_t))) {
+static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
+  if (ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t))) {
     array->items = NULL;
     array->cap = 0;
   }

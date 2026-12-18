@@ -12,7 +12,8 @@ module Naraku
       #   type length = [usize, usize?]
       #
       #   # The least is `nil` if the block is not reached, and the most if it
-      #   # is unbounded or does not reach a match.
+      #   # is unbounded, in the iterations of a repetition, or does not reach a
+      #   # match.
       #   # @kikyo fields: min max
       #   type block_distance = [usize?, usize?]
       #
@@ -37,6 +38,19 @@ module Naraku
       # The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.
       STRONGEST = 2 #: u8
 
+      PLAIN_EDGE = 0 #: u8
+      UNBOUNDED_EDGE = 1 #: u8
+      # An edge of a repetition with a count that the lengths leave out: back to
+      # its head, and to its exit before its least count.
+      SKIPPED_EDGE = 2 #: u8
+      # From the end of an iteration of a repetition with a count to its exit,
+      # with the rest of its iterations.
+      ITERATIONS_EDGE = 3 #: u8
+
+      # The products of the counts and the lengths stop there, so that they
+      # do not overflow.
+      MAX_COUNTED_LENGTH = 0xFFFF_FFFF #: usize
+
       attr_reader :min #: usize
       attr_reader :max #: usize?
       attr_reader :end_anchor #: end_anchor
@@ -48,12 +62,13 @@ module Naraku
       # @rbs @fold_lengths: Hash[folded_str, length]
       # @rbs @succ_starts: Array[usize]
       # @rbs @succs: Array[usize]
-      # @rbs @succ_bounded: Array[bool]
+      # @rbs @succ_kinds: Array[u8]
+      # @rbs @counted: Array[bool]
       # @rbs @depths: Array[u32?]
       # @rbs @weights: Array[length]
       # @rbs @pred_starts: Array[usize]
       # @rbs @preds: Array[usize]
-      # @rbs @pred_bounded: Array[bool]
+      # @rbs @pred_kinds: Array[u8]
       # @rbs @reaches: Array[bool]
       # @rbs @min_dists: Array[usize?]
       # @rbs @max_dists: Array[usize?]
@@ -71,11 +86,11 @@ module Naraku
         end
 
         # The edges from each block, and those to it, are those of the ranges
-        # of the starts; the most of an edge is 0 if it is bounded, and
-        # otherwise unbounded, and the least is 0.
+        # of the starts.
         @succ_starts = Array.new(ir.blocks.size + 1, 0)
         @succs = []
-        @succ_bounded = []
+        @succ_kinds = []
+        @counted = counted_repeats
         ir.blocks.each_with_index do |b, i|
           add_successors(b.term)
           @succ_starts[i + 1] = @succs.size
@@ -84,7 +99,7 @@ module Naraku
         @weights = weights
         @pred_starts = predecessor_starts
         @preds = Array.new(@pred_starts.last, 0)
-        @pred_bounded = Array.new(@pred_starts.last, false)
+        @pred_kinds = Array.new(@pred_starts.last, PLAIN_EDGE)
         fill_predecessors
         @reaches = reaching_match
         @min_dists = shortest
@@ -95,11 +110,12 @@ module Naraku
         @reach = longest_reach
         @succ_starts.clear
         @succs.clear
-        @succ_bounded.clear
+        @succ_kinds.clear
+        @counted.clear
         @weights.clear
         @pred_starts.clear
         @preds.clear
-        @pred_bounded.clear
+        @pred_kinds.clear
         @reaches.clear
         @ranks.clear
       end
@@ -261,32 +277,52 @@ module Naraku
         ways
       end
 
+      #: () -> Array[bool]
+      def counted_repeats
+        n = @ir.repeats.size
+        empty_heads = Array.new(n, false)
+        ends = Array.new(n, 0) #: Array[usize]
+        @ir.blocks.each do |b|
+          term = b.term
+          case term
+          when IR::Repeat then empty_heads[term.repeat] = b.ops.empty?
+          when IR::RepeatEnd then ends[term.repeat] += 1
+          end
+        end
+        Array.new(n) do |k|
+          _, max, = @ir.repeats[k]
+          empty_heads[k] && ends[k] == 1 && (max.nil? || max.positive?)
+        end
+      end
+
       # Without the subroutines, the contents of the negative lookarounds and
       # the shortest matches of the absence operators.
       #
       #: (IR::term? term) -> void
       def add_successors(term)
         case term
-        when IR::Goto then add_edge(term.block, true)
-        when IR::Split then term.blocks.each { add_edge(it, true) }
+        when IR::Goto then add_edge(term.block, PLAIN_EDGE)
+        when IR::Split then term.blocks.each { add_edge(it, PLAIN_EDGE) }
         when IR::Repeat
-          add_edge(term.body, true)
-          add_edge(term.exit, true)
+          add_edge(term.body, PLAIN_EDGE)
+          min, = @ir.repeats[term.repeat]
+          add_edge(term.exit, @counted[term.repeat] && min.positive? ? SKIPPED_EDGE : PLAIN_EDGE)
         when IR::RepeatEnd
-          add_edge(term.head, true)
-          add_edge(term.exit, true)
+          counted = @counted[term.repeat]
+          add_edge(term.head, counted ? SKIPPED_EDGE : PLAIN_EDGE)
+          add_edge(term.exit, counted ? ITERATIONS_EDGE : PLAIN_EDGE)
         when IR::IfSet, IR::IfSetLevel
-          add_edge(term.yes, true)
-          add_edge(term.no, true)
-        when IR::NegLook, IR::ShortestMatch then add_edge(term.after, true)
-        when IR::Call then add_edge(term.after, false)
+          add_edge(term.yes, PLAIN_EDGE)
+          add_edge(term.no, PLAIN_EDGE)
+        when IR::NegLook, IR::ShortestMatch then add_edge(term.after, PLAIN_EDGE)
+        when IR::Call then add_edge(term.after, UNBOUNDED_EDGE)
         end
       end
 
-      #: (usize block, bool bounded) -> void
-      def add_edge(block, bounded)
+      #: (usize block, u8 kind) -> void
+      def add_edge(block, kind)
         @succs << block
-        @succ_bounded << bounded
+        @succ_kinds << kind
       end
 
       #: () -> Array[u32?]
@@ -357,7 +393,7 @@ module Naraku
             succ = @succs[j]
             at = @pred_starts[succ] + filled[succ]
             @preds[at] = i
-            @pred_bounded[at] = @succ_bounded[j]
+            @pred_kinds[at] = @succ_kinds[j]
             filled[succ] += 1
           end
         end
@@ -452,10 +488,56 @@ module Naraku
           (@succ_starts[block + 1] - first).times do |e|
             j = first + e
             succ = @succs[j]
-            heap_push(heap, [out, succ]) unless dist[succ]
+            next if dist[succ]
+
+            case @succ_kinds[j]
+            when SKIPPED_EDGE then next
+            when ITERATIONS_EDGE then heap_push(heap, [least_iterations(block, out, dist), succ])
+            else heap_push(heap, [out, succ])
+            end
           end
         end
         dist
+      end
+
+      # The least after the iterations of the repetition that ends at the
+      # block, with `out` after one of them.
+      #
+      #: (usize block, usize out, Array[usize?] dist) -> usize
+      def least_iterations(block, out, dist)
+        term = @ir.blocks[block].term
+        return out unless term.is_a?(IR::RepeatEnd)
+
+        start = dist[term.head]
+        return out if start.nil? || out >= MAX_COUNTED_LENGTH
+
+        min, = @ir.repeats[term.repeat]
+        more = min.zero? ? 0 : min - 1 #: usize
+        iteration = out - start
+        return out if more.zero? || iteration.zero?
+        return MAX_COUNTED_LENGTH if more > (MAX_COUNTED_LENGTH - out) / iteration
+
+        out + (more * iteration)
+      end
+
+      # The most after the iterations of the repetition that ends at the block,
+      # with `out` after one of them.
+      #
+      #: (usize block, usize out, Array[usize?] dist) -> usize?
+      def most_iterations(block, out, dist)
+        term = @ir.blocks[block].term
+        return nil unless term.is_a?(IR::RepeatEnd)
+
+        start = dist[term.head]
+        _, max, = @ir.repeats[term.repeat]
+        return nil if start.nil? || max.nil? || out >= MAX_COUNTED_LENGTH
+
+        more = max - 1 #: usize
+        iteration = out - start
+        return out if more.zero? || iteration.zero?
+        return nil if more > (MAX_COUNTED_LENGTH - out) / iteration
+
+        out + (more * iteration)
       end
 
       #: (heap_item a, heap_item b) -> bool
@@ -493,14 +575,17 @@ module Naraku
       end
 
       # A block that a loop reaches is left out of the topological order, and
-      # has no bound.
+      # has no bound, and so does a block in the iterations of a repetition
+      # with a count, whose first iteration `firsts` bounds.
       #
       #: () -> Array[usize?]
       def longest
-        dist = Array.new(@ir.blocks.size, nil) #: Array[usize?]
+        n = @ir.blocks.size
+        firsts = Array.new(n, nil) #: Array[usize?]
+        iterated = Array.new(n, false)
         topological_order.each do |block|
           if block.zero?
-            dist[0] = 0
+            firsts[0] = 0
             next
           end
           max = 0 #: usize
@@ -510,20 +595,45 @@ module Naraku
           (@pred_starts[block + 1] - first).times do |e|
             j = first + e
             pred = @preds[j]
-            next unless @reaches[pred]
+            kind = @pred_kinds[j]
+            next if !@reaches[pred] || kind == SKIPPED_EDGE
 
-            d = dist[pred]
+            iterated[block] = true if iterated_edge?(pred, block, kind, iterated)
+            d = firsts[pred]
             w = @weights[pred][1]
-            if d && w && @pred_bounded[j]
-              max = [max, d + w].max
+            most = d && w && kind != UNBOUNDED_EDGE ? d + w : nil #: usize?
+            most = most_iterations(pred, most, firsts) if most && kind == ITERATIONS_EDGE
+            if most
+              max = [max, most].max
               found = true
             else
               bounded = false
             end
           end
-          dist[block] = found && bounded ? max : nil
+          firsts[block] = found && bounded ? max : nil
         end
-        dist
+        Array.new(n) { |block| iterated[block] || counted_head?(block) ? nil : firsts[block] }
+      end
+
+      # Whether the edge goes into the iterations of a repetition with a count,
+      # or stays in those of one, where `iterated` has those before the block.
+      #
+      #: (usize pred, usize block, u8 kind, Array[bool] iterated) -> bool
+      def iterated_edge?(pred, block, kind, iterated)
+        term = @ir.blocks[pred].term
+        case term
+        when IR::Repeat
+          return block == term.body || iterated[pred] if @counted[term.repeat]
+        when IR::RepeatEnd
+          return iterated[term.head] if kind == ITERATIONS_EDGE
+        end
+        iterated[pred]
+      end
+
+      #: (usize block) -> bool
+      def counted_head?(block)
+        term = @ir.blocks[block].term
+        term.is_a?(IR::Repeat) && @counted[term.repeat]
       end
 
       #: () -> Array[usize]
@@ -536,7 +646,7 @@ module Naraku
           (@succ_starts[block + 1] - first).times do |e|
             j = first + e
             succ = @succs[j]
-            ins[succ] += 1 if @reaches[succ]
+            ins[succ] += 1 if @reaches[succ] && @succ_kinds[j] != SKIPPED_EDGE
           end
         end
         order = [] #: Array[usize]
@@ -549,7 +659,7 @@ module Naraku
           (@succ_starts[block + 1] - first).times do |e|
             j = first + e
             succ = @succs[j]
-            next unless @reaches[succ]
+            next unless @reaches[succ] && @succ_kinds[j] != SKIPPED_EDGE
 
             ins[succ] -= 1
             order << succ if ins[succ].zero?
