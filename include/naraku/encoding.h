@@ -600,7 +600,10 @@ typedef enum {
 typedef struct {
   size_t read;
   size_t written;
-  /** `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at `read`. */
+  /**
+   * `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at
+   * `read`. US-ASCII in the compat mode keeps a byte from 0x80 as it is, as Ruby does.
+   */
   nk_error_t error;
   /** The next character does not fit: not an error; grow the output and call again. */
   bool no_room;

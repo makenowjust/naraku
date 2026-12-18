@@ -971,7 +971,6 @@ static uint8_t case_map_option(nk_case_map_locale_t locale) {
 }
 
 static nk_case_map_t case_map_bytes(
-  const nk_encoding_t* enc,
   const ink_case_map_table_t* case_maps,
   nk_case_map_op_t op,
   nk_case_map_locale_t locale,
@@ -983,17 +982,12 @@ static nk_case_map_t case_map_bytes(
 ) {
   nk_case_map_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
   uint8_t option = case_map_option(locale);
-  bool ascii_only_scheme = enc->scheme == NK_SCHEME_US_ASCII;
   const uint16_t* table = case_maps->bytes[op == NK_CASE_MAP_CAPITALIZE ? NK_CASE_MAP_DOWNCASE : op][option];
 
   size_t i = 0;
   size_t w = 0;
   bool modified = false;
   if (op == NK_CASE_MAP_CAPITALIZE && (state->bits & STATE_STARTED) == 0 && n > 0) {
-    if (ascii_only_scheme && src[0] >= 0x80) {
-      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
-      return result;
-    }
     uint16_t v = case_maps->bytes[NK_CASE_MAP_CAPITALIZE][option][src[0]];
     size_t len = v > 0xFF ? 2 : 1;
     if (len > cap) {
@@ -1011,10 +1005,6 @@ static nk_case_map_t case_map_bytes(
 
   for (; i < n; i++) {
     uint8_t b = src[i];
-    if (ascii_only_scheme && b >= 0x80) {
-      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
-      break;
-    }
     uint16_t v = table[b];
     if (v <= 0xFF) {
       if (w >= cap) {
@@ -1389,10 +1379,11 @@ static nk_case_map_t case_map_any(
     state = &local;
   }
 
+  // US-ASCII keeps a byte from 0x80 as it is in the compat mode, as Ruby does.
   if (
     table != NULL && table->bytes != NULL && (enc->scheme == NK_SCHEME_SINGLE_BYTE || enc->scheme == NK_SCHEME_US_ASCII)
   ) {
-    return case_map_bytes(enc, table, op, locale, state, src, n, dst, cap);
+    return case_map_bytes(table, op, locale, state, src, n, dst, cap);
   }
 
   bool unicode = cs->kind == INK_CHARSET_KIND_UNICODE;
