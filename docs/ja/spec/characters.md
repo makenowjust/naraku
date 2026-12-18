@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/characters.md
+translation_sha256: 72364bde0de00ae4eee15348f8c8839445c1879eb48b3138a2575160b39020c8
+---
 # 文字
 
 このファイルは1つの文字や文字の列を読む構文を説明します。
@@ -112,7 +116,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 ### 未知のエスケープ
 
 `\` のあとにASCIIの英字か数字が続き、エスケープとして意味が定義されていないものは、デフォルトではその文字自身にマッチします (パーサは警告を返します)。
-`(*strict_escapes)` のもとではエラー `UNKNOWN_ESCAPE` です ([オプション](./options.md))。
+`(*strict_escapes)` のもとではエラー `UNKNOWN_ESCAPE` です ([フラグとスイッチ](./flags-and-switches.md))。
 英字や数字を将来のエスケープのために空けておくためです。
 
 > **テストケース**: `esc_unknown`
@@ -201,7 +205,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 複数バイトの文字は、エスケープしたバイトを並べて書けます。
 区切った文字はそのエンコーディングで正しい文字になっていなければなりません。
 正しくない文字はエラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
-ただし、US-ASCIIのパターンが0x80以上のバイトを書くと、パターンはASCII-8BITのパターンに切り換わり、そのバイトはASCII-8BITの文字です ([ASCII-8BITへの切り換え](./encoding.md#ascii-8bitへの切り換え))。
+ただし、US-ASCIIのパターンが0x80以上のバイトを書くと、パターンはASCII-8BITのパターンに昇格し、そのバイトはASCII-8BITの文字です ([ASCII-8BITへの昇格](./encoding.md#ascii-8bitへの昇格))。
 文字の途中で連なりが終わっている場合は、エラー `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` です。
 そのため、エスケープしたバイトと、パターンにそのまま書いた文字を混ぜて、1つの文字を書くことはできません。
 量指定子は、連なりの最後の文字に付きます (`\xE3\x81\x82+` は `あ+`)。
@@ -235,7 +239,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 文字クラスの中では、それぞれの文字が1つのitemで、範囲の端になるのは `-` に隣り合う文字だけです (`[\u{61 62}-z]` は `a` と `b-z`)。
 `\x{...}` も同じです。
 
-`(*string_escapes)` のもとでは、複数の文字を並べた `\u{...}` と `\x{...}` は、その文字を並べた文字列を表します ([オプション](./options.md#スイッチ))。
+`(*string_escapes)` のもとでは、複数の文字を並べた `\u{...}` と `\x{...}` は、その文字を並べた文字列を表します ([フラグとスイッチ](./flags-and-switches.md#スイッチ))。
 文字クラスの外では、量指定子は文字列の全体に付きます (`\u{61 62}+` は `(?:ab)+`)。
 文字クラスの中では文字列の1つのitemです ([文字クラス](./classes.md#文字列のitem-string_escapes))。
 括弧の中の文字が1つなら、スイッチのもとでも1つの文字です (`\u{ 61 }` は `a`)。
@@ -257,9 +261,9 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 
 サロゲート (U+D800〜U+DFFF) はエラー `INVALID_CODE_POINT`、U+10FFFFより大きい値はエラー `CODE_POINT_OUT_OF_RANGE` です。
 `\u{...}` の括弧の中が空ならエラー `EMPTY_CODE_ESCAPE_BRACE`、16進数の数字と区切り以外の文字はエラー `INVALID_CODE_ESCAPE`、閉じていなければエラー `UNTERMINATED_CODE_ESCAPE` です。
-US-ASCIIとASCII-8BITのパターンがASCIIの外の文字をUnicodeのエスケープで書くと、パターンはUTF-8のパターンに切り換わり、エンコーディングはUTF-8に固定されます ([UTF-8への切り換え](./encoding.md#utf-8への切り換え))。
+US-ASCIIとASCII-8BITのパターンがASCIIの外の文字をUnicodeのエスケープで書くと、パターンはUTF-8のパターンに昇格し、エンコーディングはUTF-8に固定されます ([UTF-8への昇格](./encoding.md#utf-8への昇格))。
 Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディングによらずUTF-8の文字列になるのと同じです。
-パターンがほかにもASCIIの外の文字を書くとき (ASCIIの外のバイト、バイトのエスケープ、`\x{...}`) と、フラグ `n` のときは切り換わらず、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+パターンがほかにもASCIIの外の文字を書くとき (ASCIIの外のバイト、バイトのエスケープ、`\x{...}`) と、フラグ `n` のときは昇格せず、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `esc_unicode`
 >

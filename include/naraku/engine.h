@@ -126,7 +126,7 @@ typedef struct {
  *
  * With `out_onepass_program` not NULL, a pattern that the onepass compile
  * takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
- * or ASCII-8BIT if an escape switched the pattern to it; for another pattern,
+ * or ASCII-8BIT if an escape promoted the pattern to it; for another pattern,
  * `*out_onepass_program` is NULL on success.
  * @kikyo owned: out_pattern, out_onepass_program
  * @kikyo nullable: encoding_cache
@@ -158,7 +158,7 @@ void nk_pattern_release_parse_result(nk_pattern_t* pattern);
 /**
  * Returns the encoding of the pattern: US-ASCII if it is not fixed, and UTF-8
  * or ASCII-8BIT for a pattern that a Unicode escape or an escape of a byte
- * switched to it, as Ruby shows them.
+ * promoted to it, as Ruby shows them.
  */
 NARAKU_EXPORTED_FUNCTION
 const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);

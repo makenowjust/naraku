@@ -87,10 +87,10 @@ module Kagura
 
     def fixed_encoding? = @fixed_encoding
 
-    def match_at(string, enc, pos, begin_of_matching: pos, timeout: nil)
+    def match_at(string, enc, pos, end_of_previous_match: pos, timeout: nil)
       timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
-      state = State.start(string, pattern.enc, @num_capture_groups, begin_of_matching)
+      state = State.start(string, pattern.enc, @num_capture_groups, end_of_previous_match)
       match_from(Matcher.new(pattern, Deadline.after(timeout_ns)), state, pos)
     end
 
@@ -114,7 +114,7 @@ module Kagura
       while (match = search_in(pattern, state, start, :forward, Deadline.after(timeout_ns)))
         yield match unless match.range == previous
         previous = match.range
-        state = state.with(begin_of_matching: match.end)
+        state = state.with(end_of_previous_match: match.end)
         if match.end == match.tried_at
           break if match.end == state.size
 
@@ -135,11 +135,11 @@ module Kagura
       parse_in(enc, pattern, parser_options)
       [enc, fixed_encoding]
     rescue Naraku::ParseError => e
-      switched = !fixed_encoding && !no_encoding && switched_encoding(pattern, enc, e.code, parser_options)
-      raise unless switched
+      promoted = !fixed_encoding && !no_encoding && promoted_encoding(pattern, enc, e.code, parser_options)
+      raise unless promoted
 
-      parse_in(switched, pattern, parser_options)
-      [switched, true]
+      parse_in(promoted, pattern, parser_options)
+      [promoted, true]
     end
 
     def parse_in(enc, pattern, parser_options)
@@ -149,7 +149,7 @@ module Kagura
       @parsed = @result.tree
     end
 
-    def switched_encoding(pattern, enc, code, parser_options)
+    def promoted_encoding(pattern, enc, code, parser_options)
       return nil unless pattern.bytes.all? { it < 0x80 }
 
       codes = errors_in_us_ascii(pattern, parser_options)

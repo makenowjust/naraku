@@ -384,7 +384,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       read_char_prop(light, tok);
       return NK_SUCCESS;
     case TK_CHAR_TYPE:
-    case TK_POSIX_CHAR_CLASS:
+    case TK_POSIX_BRACKET:
       return NK_SUCCESS;
     default:
       return NK_ERR_PARSER_BUG;
@@ -602,7 +602,7 @@ typedef struct {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
   nk_case_fold_t case_fold;
   bool class_sets;
   bool string_escapes;
@@ -629,16 +629,16 @@ static inline void parser_state_save(const ink_parser_t* parser, parser_state_t*
   out_state->possessive_intervals = parser->possessive_intervals;
   out_state->strict_class_ranges = parser->strict_class_ranges;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
-  out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+  out_state->posix_bracket_is_ascii_only = parser->posix_bracket_is_ascii_only;
   out_state->case_fold = parser->case_fold;
 }
 
-static inline void parser_state_apply_option(ink_parser_t* parser, const token_t* tok) {
-  parser->extended_mode = tok->data.option.extended_mode;
-  parser->ignore_case = tok->data.option.ignore_case;
-  parser->dot_allows_newline = tok->data.option.dot_allows_newline;
-  parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
+static inline void parser_state_apply_flags(ink_parser_t* parser, const token_t* tok) {
+  parser->extended_mode = tok->data.flags.extended_mode;
+  parser->ignore_case = tok->data.flags.ignore_case;
+  parser->dot_allows_newline = tok->data.flags.dot_allows_newline;
+  parser->char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = tok->data.flags.posix_bracket_is_ascii_only;
 }
 
 static inline void parser_state_restore(ink_parser_t* parser, const parser_state_t* state) {
@@ -655,7 +655,7 @@ static inline void parser_state_restore(ink_parser_t* parser, const parser_state
   parser->possessive_intervals = state->possessive_intervals;
   parser->strict_class_ranges = state->strict_class_ranges;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
+  parser->posix_bracket_is_ascii_only = state->posix_bracket_is_ascii_only;
   parser->case_fold = state->case_fold;
 }
 
@@ -886,12 +886,12 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       }
       break;
     }
-    case TK_OPTION_GROUP_OPEN:
+    case TK_FLAG_GROUP_OPEN:
     {
-      bool has_flags = tok->data.option.has_flags;
+      bool has_flags = tok->data.flags.has_flags;
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
-      parser_state_apply_option(parser, tok);
+      parser_state_apply_flags(parser, tok);
       nk_error_t err = light_parse_group_alt_body(light, tok, out_shape);
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
@@ -902,7 +902,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       }
       break;
     }
-    case TK_OPTION:
+    case TK_INLINE_FLAGS:
     {
       // The rest of the enclosing group is nested in the option.
       nk_error_t err = enter_parse_depth(parser);
@@ -913,7 +913,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
 
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
-      parser_state_apply_option(parser, tok);
+      parser_state_apply_flags(parser, tok);
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
@@ -1364,7 +1364,7 @@ nk_error_t ink_parse_light(ink_parser_t* parser) {
 // As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
 // pattern writes other characters out of ASCII, and a regexp literal of an
 // escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
-nk_error_t ink_switched_encoding(
+nk_error_t ink_promoted_encoding(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
@@ -1477,17 +1477,17 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   result.error = parse_light_with(&light, parts, recovers_errors);
 
   if (!fixed_encoding && !no_encoding && result.error != NK_SUCCESS) {
-    nk_parse_light_encoding_t switched;
+    nk_parse_light_encoding_t promoted;
     nk_error_t err =
-      ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, parts, &switched);
+      ink_promoted_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, parts, &promoted);
     if (err != NK_SUCCESS) {
       result.error = err;
-    } else if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
+    } else if (promoted != NK_PARSE_LIGHT_ENCODING_GIVEN) {
       ink_parser_free(&parser);
-      result.encoding = switched;
+      result.encoding = promoted;
       light = (light_parser_t){.parser = &parser};
-      nk_scheme_t switched_scheme = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
-      result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, switched_scheme, options, &parser);
+      nk_scheme_t promoted_scheme = promoted == NK_PARSE_LIGHT_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
+      result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, promoted_scheme, options, &parser);
       if (result.error != NK_SUCCESS) {
         return result;
       }

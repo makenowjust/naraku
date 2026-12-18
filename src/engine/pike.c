@@ -140,7 +140,7 @@ typedef struct {
   ink_pike_classes_t* classes;
   const uint8_t* str;
   size_t len;
-  size_t begin_of_matching;
+  size_t end_of_previous_match;
   nk_scheme_t s;
   bool ascii;
   bool cow;
@@ -260,8 +260,8 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
       return pos == len;
     case INK_NFA_END_STRING_LOOSE:
       return pos == len || (ink_read_char(p->s, p->ascii, str, len, pos, &clen) == INK_NEWLINE && pos + clen == len);
-    case INK_NFA_BEGIN_MATCHING:
-      return pos == p->begin_of_matching;
+    case INK_NFA_END_PREVIOUS_MATCH:
+      return pos == p->end_of_previous_match;
     case INK_NFA_WORD_BOUNDARY:
       return ink_word_boundary(&p->prog->sets[st->arg], p->s, p->ascii, str, len, pos);
     case INK_NFA_NOT_WORD_BOUNDARY:
@@ -377,9 +377,9 @@ static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, boo
 static size_t next_try(pike_t* p, size_t pos) {
   const ink_program_body_t* prog = p->prog;
   if (prog->search_next == INK_SEARCH_NEXT_SKIP) {
-    return ink_prefilter_next(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
+    return ink_prefilter_next(prog, p->s, p->ascii, p->str, p->len, pos, p->end_of_previous_match, &p->cursor);
   }
-  return ink_prefilter_next_try(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
+  return ink_prefilter_next_try(prog, p->s, p->ascii, p->str, p->len, pos, p->end_of_previous_match, &p->cursor);
 }
 
 // A pattern that begins with `.*` rules out the positions before the next
@@ -424,7 +424,7 @@ nk_error_t ink_pike_search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool anchored,
   nk_match_t* match,
   bool* matched
@@ -448,7 +448,7 @@ nk_error_t ink_pike_search(
     .classes = &cache->classes,
     .str = str,
     .len = len,
-    .begin_of_matching = begin_of_matching,
+    .end_of_previous_match = end_of_previous_match,
     .s = s,
     .ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .cow = cow,
@@ -468,7 +468,7 @@ nk_error_t ink_pike_search(
     if (!ink_prefilter_begin(prog, len, last_start, interrupt, &p.cursor)) {
       return NK_SUCCESS;
     }
-    want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
+    want = ink_prefilter_next(prog, s, p.ascii, str, len, start, end_of_previous_match, &p.cursor);
     if (want == SIZE_MAX) {
       return p.cursor.err;
     }

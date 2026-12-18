@@ -10,7 +10,7 @@
 // below them or goes to the end of the lookaround.
 //
 // A search again on the same string keeps the records, unless the program
-// reads where the matching began.
+// reads the end of the previous match.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>

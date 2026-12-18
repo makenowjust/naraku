@@ -139,9 +139,9 @@ module Generators
           lines.line("size_t offset = #{conversion};")
           args[key] = 'offset'
         end
-        if params.include?('begin_of_matching')
-          lines.line('size_t begin = NUM2SIZET(begin_of_matching);')
-          args['begin_of_matching'] = 'begin'
+        if params.include?('end_of_previous_match')
+          lines.line('size_t begin = NUM2SIZET(end_of_previous_match);')
+          args['end_of_previous_match'] = 'begin'
         end
         lines.line('naraku_c_matching_t m;')
         lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'

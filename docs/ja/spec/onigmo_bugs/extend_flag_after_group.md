@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/extend_flag_after_group.md
+translation_sha256: 50838df5086047e5a523ca2b5414e3b76cb4c4bb219a3a5561284c34e4cc6d50
+---
 # グループの中の `(?x)` のあとも、`#` からがコメントになる
 
 ## 現在のOnigmo/Rubyの挙動
@@ -16,7 +20,7 @@ Onigmoは、`(?x)` をそれを囲むグループの終わりまでとして読�
 
 ## Narakuの挙動
 
-インラインのフラグは、それを囲むグループの終わりまでです ([オプション](../options.md#インラインのフラグ)、テストケース `option_extended`)。
+インラインのフラグは、それを囲むグループの終わりまでです ([フラグとスイッチ](../flags-and-switches.md#インラインのフラグ)、テストケース `flag_extended`)。
 グループを閉じたあとは、空白も `#` も文字として読みます。
 
 ## 理由

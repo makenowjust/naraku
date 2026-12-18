@@ -1,4 +1,8 @@
-# オプション
+---
+translation: ../../en/spec/flags-and-switches.md
+translation_sha256: c202bb50fb9dc2683be3e0a7a67ed6298f6b4669919edd2827c04f0ee1c67cef
+---
+# フラグとスイッチ
 
 このファイルはマッチングの設定を切り替える構文を説明します。
 フラグ、インラインのフラグ、スイッチ `(*名前)`、資源の制限のスイッチ、実装の設定 `(**名前)`、`x` フラグの空白とコメントです。
@@ -19,7 +23,7 @@
 Rubyの正規表現リテラルの `/.../u` などはエンコーディングのフラグで、インラインのフラグ `u` とは別のものです ([エンコーディング](./encoding.md#パターンのエンコーディング))。
 `a`、`u`、`d` はどれか1つを選ぶもので、同じ場所に並べると、最後のものが効きます。
 
-> **テストケース**: `option_char_types`
+> **テストケース**: `flag_char_types`
 >
 > * `/(?a)\w/ =~ "é"` => NO MATCH
 > * `/(?u)\w/ =~ "é"` => MATCH `[(0, 2)]`
@@ -37,10 +41,10 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 `a(?i)b|c` は `a(?i:b|c)` と同じです。
 
 `-` のあとには `i`、`m`、`x` だけを書けます。
-ほかのフラグを切ろうとすると、エラー `NON_BOOLEAN_GROUP_OPTION` です。
-フラグでない文字はエラー `UNDEFINED_GROUP_OPTION` です。
+ほかのフラグを切ろうとすると、エラー `NON_BOOLEAN_INLINE_FLAG` です。
+フラグでない文字はエラー `UNDEFINED_INLINE_FLAG` です。
 
-> **テストケース**: `option_inline`
+> **テストケース**: `flag_inline`
 >
 > * `/(?i)a/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/(?i:a)b/ =~ "Ab"` => MATCH `[(0, 2)]`
@@ -53,8 +57,8 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/a(?i)b|c/ =~ "C"` => NO MATCH
 > * `/(?i-i)a/ =~ "A"` => NO MATCH
 > * `/(?m)./ =~ "\n"` => MATCH `[(0, 1)]`
-> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_GROUP_OPTION`
-> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_GROUP_OPTION`
+> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_INLINE_FLAG`
+> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_INLINE_FLAG`
 
 ## スイッチ
 
@@ -64,14 +68,14 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 | スイッチ | 機能 |
 |---|---|
-| `(*class_sets)` | 文字クラスを文字と文字の列の集合として扱う ([文字クラス](./classes.md#文字の列を含む集合-class_sets)) |
+| `(*class_sets)` | 文字クラスを文字と文字列の集合として扱う ([文字クラス](./classes.md#文字列を含む集合-class_sets)) |
 | `(*string_escapes)` | 複数の文字を書いたエスケープを文字列として読み、文字クラスに文字列のitemを書けるようにする ([文字](./characters.md#unicodeのエスケープ)、[文字クラス](./classes.md#文字列のitem-string_escapes)) |
 | `(*unicode_consistent)` | Unicodeでないエンコーディングで、Unicodeへの対応から作ったcharsetを使う ([エンコーディング](./encoding.md)) |
 | `(*strict_escapes)` | 英数字の未知のエスケープをエラーにする ([文字](./characters.md#未知のエスケープ)) |
 | `(*grapheme_cluster_boundaries)` | `\y` を書記素クラスタの境界に、`\Y` を境界でない位置にマッチさせる ([アサーション](./assertions.md#書記素クラスタの境界)) |
 | `(*strict_assertion_quantifiers)` | アンカーと先読み・後読みに付けた量指定子をエラーにする ([繰り返し](./quantifiers.md#繰り返せないもの)) |
 | `(*character_names)` | `\N{名前}` を文字の名前で文字を表すものとして読む ([文字](./characters.md#文字の名前)) |
-| `(*possessive_intervals)` | 区間 (`{n,m}` の形) のあとの `+` を所有的の印として読む ([繰り返し](./quantifiers.md#量指定子)) |
+| `(*possessive_intervals)` | 区間 (`{n,m}` の形) のあとの `+` をpossessiveの印として読む ([繰り返し](./quantifiers.md#量指定子)) |
 | `(*strict_class_ranges)` | 文字クラスの入れ子のクラスのすぐあとの `-` を範囲の形として読み、エラーにする ([文字クラス](./classes.md#範囲と入れ子のクラス)) |
 | `(*case_fold=値)` | `i` のcase foldingの種類を選ぶ。`full` (完全。デフォルト) か `simple` (単純) ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 | `(*case_fold_locale=値)` | `i` のcase foldingのロケールを選ぶ。`none` (デフォルト)、`tr`、`az`、`lt`、`ascii` のどれか ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
@@ -277,12 +281,12 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 
 `x` フラグのもとでは、パターンの空白 (空白、`\t`、`\n`、`\v`、`\f`、`\r`) を無視し、`#` から行の終わりまでをコメントとして無視します。
 文字クラスの中の空白と `#` は無視しません。
-空白は `\ ` とエスケープすれば読めます。
+空白 (0x20) は `\ ` とエスケープすれば読めます。
 
 `(?#...)` は `x` フラグによらずコメントです。
 `)` で終わり、入れ子にはなりません。
 
-> **テストケース**: `option_extended`
+> **テストケース**: `flag_extended`
 >
 > * `/a b/x =~ "ab"` => MATCH `[(0, 2)]`
 > * `/a\ b/x =~ "a b"` => MATCH `[(0, 3)]`

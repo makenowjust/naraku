@@ -5,16 +5,16 @@ module Kagura
   # invalid sequence is one character of the code `nil`, as long as the
   # minimal unit the encoding reads.
   State = Data.define(
-    :string, :enc, :chars_after, :chars_before, :begin_of_matching,
+    :string, :enc, :chars_after, :chars_before, :end_of_previous_match,
     :pos, :keep, :captures, :depth, :level_captures
   ) do
-    def self.start(string, enc, num_captures, begin_of_matching)
+    def self.start(string, enc, num_captures, end_of_previous_match)
       bytes = string.b.freeze
       chars_after, chars_before = read_chars(bytes, enc)
       new(
-        string: bytes, enc:, chars_after:, chars_before:, begin_of_matching:,
-        pos: begin_of_matching,
-        keep: begin_of_matching,
+        string: bytes, enc:, chars_after:, chars_before:, end_of_previous_match:,
+        pos: end_of_previous_match,
+        keep: end_of_previous_match,
         captures: Array.new(num_captures + 1).freeze,
         depth: 0,
         level_captures: {}.freeze

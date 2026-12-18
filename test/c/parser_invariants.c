@@ -203,7 +203,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.string_escapes = (bits & 16384) != 0;
   options.strict_class_ranges = (bits & 32768) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
-  options.posix_char_class_is_ascii_only = (bits & 32) != 0;
+  options.posix_bracket_is_ascii_only = (bits & 32) != 0;
   options.case_fold.kind = (bits & 64) != 0 ? NK_CASE_FOLD_FULL : NK_CASE_FOLD_SIMPLE;
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;
@@ -389,7 +389,7 @@ static void record_fragment_error(void* data, nk_error_t error, size_t fragment_
 }
 
 // A pattern in one fragment has the errors of the light parser that the
-// fragments report, while the encoding does not switch.
+// fragments report, while the encoding is not promoted.
 static void check_one_fragment(
   const nk_encoding_t* enc,
   const uint8_t* pattern,

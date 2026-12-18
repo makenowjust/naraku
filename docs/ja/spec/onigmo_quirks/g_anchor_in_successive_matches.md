@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/g_anchor_in_successive_matches.md
+translation_sha256: 26356b457ff0e6d423b6c2b5e2666bfff9f13f3f585ab084fdd8e5afd401e6e7
+---
 # 連続するマッチで、`\G` が各回の検索の開始位置にマッチする
 
 ## 現在のOnigmo/Rubyの挙動

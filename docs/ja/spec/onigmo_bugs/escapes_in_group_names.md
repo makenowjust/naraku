@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/escapes_in_group_names.md
+translation_sha256: e0a99ac093506a9d2f81fd40332da02eb6866eba385a31249233446ee6919c3c
+---
 # グループの名前の中のエスケープが、書き方で違う名前になる
 
 ## 現在のOnigmo/Rubyの挙動

@@ -33,7 +33,7 @@
 #define CTX_WORD (UINT32_C(1) << 3)
 #define CTX_PEEK (CTX_WORD << INK_DFA_MAX_LOOKS)
 #define CTX_UNBOUNDED_BEFORE_MATCH (UINT32_C(1) << 30)
-#define CTX_BEGIN_MATCHING (UINT32_C(1) << 31)
+#define CTX_END_PREVIOUS_MATCH (UINT32_C(1) << 31)
 
 // A search that drops the states too soon too often gives up.
 #define BYTES_PER_STATE 10
@@ -92,7 +92,7 @@ static void free_states(ink_dfa_t* d) {
 }
 
 static size_t initials_per_root(const ink_dfa_t* d) {
-  return ((size_t)d->num_classes + 1) << ((d->key_mask & CTX_BEGIN_MATCHING) != 0);
+  return ((size_t)d->num_classes + 1) << ((d->key_mask & CTX_END_PREVIOUS_MATCH) != 0);
 }
 
 static void reset(ink_dfa_t* d) {
@@ -273,8 +273,8 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
       case INK_NFA_END_STRING_LOOSE:
         uses |= reverse ? CTX_END | CTX_FINAL : 0;
         break;
-      case INK_NFA_BEGIN_MATCHING:
-        uses |= reverse ? 0 : CTX_BEGIN_MATCHING;
+      case INK_NFA_END_PREVIOUS_MATCH:
+        uses |= reverse ? 0 : CTX_END_PREVIOUS_MATCH;
         break;
       case INK_NFA_WORD_BOUNDARY:
       case INK_NFA_NOT_WORD_BOUNDARY:
@@ -476,7 +476,7 @@ typedef struct {
   bool sync;
   ink_match_state_t* state;
   size_t states_left;
-  size_t begin_of_matching;
+  size_t end_of_previous_match;
   size_t last_start;
   /** NULL if the search never skips. */
   ink_prefilter_cursor_t* cursor;
@@ -636,8 +636,8 @@ static bool holds(const ink_dfa_t* d, const ink_nfa_state_t* st, uint32_t before
       return (after & CTX_END) != 0;
     case INK_NFA_END_STRING_LOOSE:
       return (after & (CTX_END | CTX_FINAL)) != 0;
-    case INK_NFA_BEGIN_MATCHING:
-      return (before & CTX_BEGIN_MATCHING) != 0;
+    case INK_NFA_END_PREVIOUS_MATCH:
+      return (before & CTX_END_PREVIOUS_MATCH) != 0;
     case INK_NFA_WORD_BOUNDARY:
     case INK_NFA_NOT_WORD_BOUNDARY:
     {
@@ -665,7 +665,7 @@ static inline void begin_reading(
   nk_scheme_t s,
   uint32_t flags,
   ink_match_state_t* state,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   ink_prefilter_cursor_t* cursor
 ) {
   x->str = str;
@@ -675,7 +675,7 @@ static inline void begin_reading(
   x->sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   x->state = state;
   x->states_left = INK_INTERRUPT_POINT_DFA_BYTES;
-  x->begin_of_matching = begin_of_matching;
+  x->end_of_previous_match = end_of_previous_match;
   x->last_start = SIZE_MAX;
   x->cursor = cursor;
   x->range = 0;
@@ -836,7 +836,7 @@ initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uin
 }
 
 static nk_error_t make_initials(ink_dfa_t* d, const uint32_t* roots, size_t num_roots, bool* fits) {
-  bool matching = (d->key_mask & CTX_BEGIN_MATCHING) != 0;
+  bool matching = (d->key_mask & CTX_END_PREVIOUS_MATCH) != 0;
   size_t per_root = initials_per_root(d);
   *fits = num_roots <= SIZE_MAX / sizeof(uint32_t) / (per_root + 1) &&
           within_limit(d, num_roots * (per_root + 1) * sizeof(uint32_t));
@@ -856,7 +856,7 @@ static nk_error_t make_initials(ink_dfa_t* d, const uint32_t* roots, size_t num_
       size_t context = matching ? i >> 1 : i;
       uint32_t ctx = context < d->num_classes ? d->class_bits[context] & d->key_mask : 0;
       if (matching && (i & 1) != 0) {
-        ctx |= CTX_BEGIN_MATCHING;
+        ctx |= CTX_END_PREVIOUS_MATCH;
       }
       size_t at;
       uint32_t index;
@@ -884,7 +884,7 @@ static void
 initial_read(const ink_dfa_t* d, const uint32_t* initials, uint32_t context, bool matching, uint32_t* out, bool* fits) {
   *out = UNKNOWN;
   if (initials != NULL) {
-    size_t i = (d->key_mask & CTX_BEGIN_MATCHING) != 0 ? (size_t)context << 1 | matching : context;
+    size_t i = (d->key_mask & CTX_END_PREVIOUS_MATCH) != 0 ? (size_t)context << 1 | matching : context;
     *out = initials[i];
   }
   *fits = *out != UNKNOWN;
@@ -963,7 +963,7 @@ static void stop_skipping(ink_dfa_t* d) {
 }
 
 NARAKU_INLINE size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
-  return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, x->cursor);
+  return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->end_of_previous_match, x->cursor);
 }
 
 static inline size_t next_interrupt_point(const search_t* x, size_t pos) {
@@ -987,7 +987,7 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t len = x->len;
   *end = SIZE_MAX;
   // The states that keep the character before need its head found near it.
-  uint32_t before_bits = d->key_mask & ~(CTX_END | CTX_BEGIN_MATCHING);
+  uint32_t before_bits = d->key_mask & ~(CTX_END | CTX_END_PREVIOUS_MATCH);
   if (before_bits != 0 && !x->sync) {
     *fits = false;
     return NK_SUCCESS;
@@ -999,16 +999,16 @@ NARAKU_INLINE nk_error_t forward_by(
   if (stateless) {
     initials = initials_of(d, root);
     uint32_t context = d->num_classes;
-    if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
+    if ((d->key_mask & ~CTX_END_PREVIOUS_MATCH) != 0) {
       context = start == 0 ? prog->alphabet.end : class_before(d, x, start);
     }
-    initial_read(d, initials, context, start == x->begin_of_matching, &cur, fits);
+    initial_read(d, initials, context, start == x->end_of_previous_match, &cur, fits);
   } else {
-    if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
+    if ((d->key_mask & ~CTX_END_PREVIOUS_MATCH) != 0) {
       ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
     }
-    if (start == x->begin_of_matching) {
-      ctx |= CTX_BEGIN_MATCHING & d->key_mask;
+    if (start == x->end_of_previous_match) {
+      ctx |= CTX_END_PREVIOUS_MATCH & d->key_mask;
     }
     err = initial(d, x, 0, ctx, root, &cur, fits);
   }
@@ -1316,7 +1316,7 @@ nk_error_t ink_dfa_search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool anchored,
   bool exists,
   bool give_up_on_overread,
@@ -1326,7 +1326,7 @@ nk_error_t ink_dfa_search(
 ) {
   *result = INK_DFA_GAVE_UP;
   search_t x;
-  begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, state, begin_of_matching, cursor);
+  begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, state, end_of_previous_match, cursor);
   ink_dfa_t* fwd = &cache->dfas[INK_DFA_FORWARD];
   bool usable;
   nk_error_t err = begin_search(fwd, &x, prog, false, &usable);
@@ -1475,7 +1475,7 @@ nk_error_t ink_dfa_complete(
   bool reverse,
   const uint32_t* roots,
   size_t num_roots,
-  bool begin_matching,
+  bool at_end_of_previous_match,
   bool* fits
 ) {
   ink_match_state_t state = {.stack_limit = SIZE_MAX};
@@ -1490,7 +1490,7 @@ nk_error_t ink_dfa_complete(
     return err;
   }
   uint32_t ctx_bits = d->key_mask;
-  uint32_t matching = begin_matching ? CTX_BEGIN_MATCHING & ctx_bits : 0;
+  uint32_t matching = at_end_of_previous_match ? CTX_END_PREVIOUS_MATCH & ctx_bits : 0;
   for (uint32_t c = 0; c <= d->num_classes && err == NK_SUCCESS && *fits; c++) {
     uint32_t ctx = c < d->num_classes ? d->class_bits[c] & ctx_bits : 0;
     for (size_t r = 0; r < num_roots && err == NK_SUCCESS && *fits; r++) {

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/absence_sees_shortened_end.md
+translation_sha256: e2dd657e55110e4c71ee5b10b9e0ba0dee071e789af6c5845b32a63ce93dcb6c
+---
 # 非包含演算子の中のアンカーが範囲の終わりを文字列の終わりとして見る
 
 ## 現在のOnigmo/Rubyの挙動

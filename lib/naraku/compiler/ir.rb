@@ -13,7 +13,7 @@ module Naraku
       MAX_PARTS = 1 << 24 #: usize
 
       # @rbs!
-      #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
+      #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :end_previous_match
       #
       #   # @kikyo fields: min max checks_empty
       #   type repetition = [u32, u32?, bool]
@@ -34,7 +34,7 @@ module Naraku
       #   type builtin_set = [usize, u32]
 
       # @kikyo skip
-      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze #: Array[assertion]
+      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose end_previous_match].freeze #: Array[assertion]
 
       # ----------------------------------------------------------------------
       # Operations
@@ -691,7 +691,7 @@ module Naraku
         when Goto then "goto B#{term.block}"
         when Split then "split #{term.blocks.map { "B#{it}" }.join(', ')}"
         when Repeat
-          "repeat #{term.repeat} #{term.greedy ? 'greedy' : 'lazy'} body B#{term.body} exit B#{term.exit}"
+          "repeat #{term.repeat} #{term.greedy ? 'greedy' : 'reluctant'} body B#{term.body} exit B#{term.exit}"
         when RepeatEnd then "repeat_end #{term.repeat} head B#{term.head} exit B#{term.exit}"
         when NegLook then "neg_look #{term.look} body B#{term.body} after B#{term.after}"
         when ShortestMatch then "shortest_match #{term.shortest_match} body B#{term.body} after B#{term.after}"

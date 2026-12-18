@@ -124,7 +124,7 @@ static bool class_set_complements(const ink_flat_node_array_t* nodes, const ink_
     }
     for (size_t e = node->expr; e < exprs->items[node->expr].subtree_end; e++) {
       const ink_flat_class_expr_t* expr = &exprs->items[e];
-      bool named = expr->type == NK_CLASS_EXPR_CHAR_TYPE || expr->type == NK_CLASS_EXPR_POSIX_CLASS ||
+      bool named = expr->type == NK_CLASS_EXPR_CHAR_TYPE || expr->type == NK_CLASS_EXPR_POSIX_BRACKET ||
                    expr->type == NK_CLASS_EXPR_CHAR_PROP;
       if (
         expr->type == NK_CLASS_EXPR_COMPLEMENT ||
@@ -428,7 +428,7 @@ static nk_error_t onepass_pattern(
 }
 
 // Parses and checks the source of `pattern` into it, in `*inout_enc`, which
-// becomes the encoding that an escape switched the pattern to.
+// becomes the encoding that an escape promoted the pattern to.
 static nk_error_t parse_and_check(
   nk_pattern_t* pattern,
   const nk_encoding_t** inout_enc,
@@ -444,16 +444,16 @@ static nk_error_t parse_and_check(
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
   nk_error_t err = nk_parse(source, pattern->source_len, enc, options.parser_options, &error, &pattern->result);
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
-    nk_parse_light_encoding_t switched;
-    nk_error_t switch_err =
-      ink_switched_encoding(source, source_end, enc->scheme, err, options.parser_options, NULL, &switched);
-    if (switch_err != NK_SUCCESS) {
-      return switch_err;
+    nk_parse_light_encoding_t promoted;
+    nk_error_t promote_err =
+      ink_promoted_encoding(source, source_end, enc->scheme, err, options.parser_options, NULL, &promoted);
+    if (promote_err != NK_SUCCESS) {
+      return promote_err;
     }
-    if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
+    if (promoted != NK_PARSE_LIGHT_ENCODING_GIVEN) {
       nk_parse_result_free(pattern->result);
       pattern->result = NULL;
-      enc = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? &nk_encoding_utf_8 : &nk_encoding_ascii_8bit;
+      enc = promoted == NK_PARSE_LIGHT_ENCODING_UTF_8 ? &nk_encoding_utf_8 : &nk_encoding_ascii_8bit;
       *inout_enc = enc;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};

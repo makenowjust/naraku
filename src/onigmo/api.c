@@ -811,18 +811,18 @@ static int pattern_options_of(const OnigRegexType* reg, nk_pattern_options_t* ou
   switch (option & RANGE_OPTIONS) {
     case RANGE_OPTIONS:
       parser->char_type_is_ascii_only = true;
-      parser->posix_char_class_is_ascii_only = false;
+      parser->posix_bracket_is_ascii_only = false;
       break;
     case ONIG_OPTION_ASCII_RANGE:
       parser->char_type_is_ascii_only = true;
-      parser->posix_char_class_is_ascii_only = true;
+      parser->posix_bracket_is_ascii_only = true;
       break;
     default:
       if (option & ONIG_OPTION_ASCII_RANGE) {
         return ONIG_NO_SUPPORT_CONFIG;
       }
       parser->char_type_is_ascii_only = false;
-      parser->posix_char_class_is_ascii_only = false;
+      parser->posix_bracket_is_ascii_only = false;
       break;
   }
   parser->ignore_case = (option & ONIG_OPTION_IGNORECASE) != 0;

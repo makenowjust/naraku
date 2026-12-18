@@ -163,7 +163,7 @@ typedef struct {
 typedef enum {
   INK_PREFILTER_NONE,
   INK_PREFILTER_BEGIN_STRING,
-  INK_PREFILTER_BEGIN_MATCHING,
+  INK_PREFILTER_END_PREVIOUS_MATCH,
   INK_PREFILTER_LITERAL,
   /** The bytes in a row are in the sets of `str` in turn, each a bitmap of 32 bytes. */
   INK_PREFILTER_SETS,
@@ -240,7 +240,7 @@ typedef enum {
   INK_NFA_BEGIN_STRING,
   INK_NFA_END_STRING,
   INK_NFA_END_STRING_LOOSE,
-  INK_NFA_BEGIN_MATCHING,
+  INK_NFA_END_PREVIOUS_MATCH,
   /** `arg` is the set of the word characters. */
   INK_NFA_WORD_BOUNDARY,
   INK_NFA_NOT_WORD_BOUNDARY,
@@ -830,7 +830,7 @@ bool ink_program_has_dfa(const ink_program_body_t* prog);
 const char* ink_nfa_op_name(size_t op);
 
 /**
- * `nk_search` with `\G` at `begin_of_matching`, on the unchanged string of the
+ * `nk_search` with `\G` at `end_of_previous_match`, on the unchanged string of the
  * last search by `state`, which may keep the memo table.
  */
 nk_error_t ink_search_again(
@@ -839,19 +839,19 @@ nk_error_t ink_search_again(
   const uint8_t* str,
   size_t len,
   size_t start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   nk_match_t* match,
   bool* out_matched
 );
 
-/** `nk_match_at` with `\G` at `begin_of_matching`. */
+/** `nk_match_at` with `\G` at `end_of_previous_match`. */
 nk_error_t ink_match_at(
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   nk_match_t* match,
   bool* matched
 );

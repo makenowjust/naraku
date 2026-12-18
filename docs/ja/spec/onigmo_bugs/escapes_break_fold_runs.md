@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/escapes_break_fold_runs.md
+translation_sha256: 3dd9215f9288c24d948844cf0ca20a110a02f61be7830f30951c23de21347cb5
+---
 # エスケープで書いた文字が、`i` の文字の並びを切る
 
 ## 現在のOnigmo/Rubyの挙動

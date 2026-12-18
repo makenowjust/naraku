@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/fullwidth_digits_in_interval.md
+translation_sha256: 097d7830bf735cb5491daf5ee8f8ed22044b01ccf452901fcedd7d05f7ee6393
+---
 # 区間の全角の数字が別の数として読まれる
 
 ## 現在のOnigmo/Rubyの挙動

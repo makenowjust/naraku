@@ -10,7 +10,7 @@ class CTest < Minitest::Test
   CASE_FOLD = { kind: C::CASE_FOLD_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
   OPTIONS = {
     extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
-    posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
+    posix_bracket_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
     strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
     character_names: false, possessive_intervals: false, strict_class_ranges: false, case_fold: CASE_FOLD,
     limits: {

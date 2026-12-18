@@ -212,8 +212,8 @@ module CompatRules
     charsets: %w[shift_jis windows_31j],
     rule: 'Every non-ASCII character (the single-byte katakana 0xA1..0xDF and every double-byte character, ' \
           'including the ones without a Unicode mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, ' \
-          'and has no other POSIX class (alpha, alnum, digit, upper, lower, punct, space, blank, xdigit, cntrl, ascii).',
-    meaning: 'Onigmo does not know the characters of Shift_JIS; it decides the POSIX classes of non-ASCII by the byte length only.',
+          'and has no other POSIX bracket (alpha, alnum, digit, upper, lower, punct, space, blank, xdigit, cntrl, ascii).',
+    meaning: 'Onigmo does not know the characters of Shift_JIS; it decides the POSIX brackets of non-ASCII by the byte length only.',
     source: 'enc/shift_jis.h: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) ' \
             'and FALSE for the others when code >= 128.',
     props: lambda { |cs, members, _by_const|
@@ -250,8 +250,8 @@ module CompatRules
     id: 'euc-jp-multibyte-word-graph-print-only',
     charsets: %w[euc_jp],
     rule: 'Every non-ASCII character (SS2, double-byte and SS3 characters, including the ones without a Unicode ' \
-          'mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, and has no other POSIX class.',
-    meaning: 'As shift-jis-multibyte-word-graph-print-only: Onigmo decides the POSIX classes of non-ASCII by the byte length only.',
+          'mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, and has no other POSIX bracket.',
+    meaning: 'As shift-jis-multibyte-word-graph-print-only: Onigmo decides the POSIX brackets of non-ASCII by the byte length only.',
     source: 'enc/euc_jp.c: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) ' \
             'when code_to_mbclen(code) > 1.',
     props: lambda { |cs, members, _by_const|

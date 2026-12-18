@@ -503,7 +503,7 @@ static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op) {
     case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
       return true;
     case INK_IR_OP_ASSERT:
-      return op.as.assert.assertion == INK_IR_ASSERTION_BEGIN_MATCHING;
+      return op.as.assert.assertion == INK_IR_ASSERTION_END_PREVIOUS_MATCH;
     default:
       return false;
   }
@@ -555,7 +555,7 @@ static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata
   bool found = false;
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_state_t item = states->items[i];
-    if (item.op == INK_AUTOMATON_OP_BEGIN_MATCHING) {
+    if (item.op == INK_AUTOMATON_OP_END_PREVIOUS_MATCH) {
       found = true;
       break;
     }
@@ -784,7 +784,7 @@ static ink_automaton_rooted_t ink_automaton_reverse_of_body(
   bool found = false;
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_state_t item = states->items[i];
-    if (item.op == INK_AUTOMATON_OP_BEGIN_MATCHING) {
+    if (item.op == INK_AUTOMATON_OP_END_PREVIOUS_MATCH) {
       found = true;
       break;
     }
@@ -1022,8 +1022,8 @@ static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* 
       return INK_NFA_END_STRING;
     case INK_AUTOMATON_OP_END_STRING_LOOSE:
       return INK_NFA_END_STRING_LOOSE;
-    case INK_AUTOMATON_OP_BEGIN_MATCHING:
-      return INK_NFA_BEGIN_MATCHING;
+    case INK_AUTOMATON_OP_END_PREVIOUS_MATCH:
+      return INK_NFA_END_PREVIOUS_MATCH;
     case INK_AUTOMATON_OP_WORD_BOUNDARY:
       return INK_NFA_WORD_BOUNDARY;
     case INK_AUTOMATON_OP_NOT_WORD_BOUNDARY:
@@ -1450,9 +1450,9 @@ static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertio
       return INK_AUTOMATON_OP_END_STRING;
     case INK_IR_ASSERTION_END_STRING_LOOSE:
       return INK_AUTOMATON_OP_END_STRING_LOOSE;
-    case INK_IR_ASSERTION_BEGIN_MATCHING:
+    case INK_IR_ASSERTION_END_PREVIOUS_MATCH:
     default:
-      return INK_AUTOMATON_OP_BEGIN_MATCHING;
+      return INK_AUTOMATON_OP_END_PREVIOUS_MATCH;
   }
 }
 
@@ -2345,7 +2345,7 @@ static bool ink_automaton_check(ink_automaton_op_t op) {
     case INK_AUTOMATON_OP_BEGIN_STRING:
     case INK_AUTOMATON_OP_END_STRING:
     case INK_AUTOMATON_OP_END_STRING_LOOSE:
-    case INK_AUTOMATON_OP_BEGIN_MATCHING:
+    case INK_AUTOMATON_OP_END_PREVIOUS_MATCH:
     case INK_AUTOMATON_OP_WORD_BOUNDARY:
     case INK_AUTOMATON_OP_NOT_WORD_BOUNDARY:
     case INK_AUTOMATON_OP_PEEK:

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/collating_and_equivalence_brackets.md
+translation_sha256: e49a1d703d3b73aab4584dab2a95bb10763ef6c3c8c6dc40d803dcc018ce17eb
+---
 # 入れ子の文字クラスとして読まれる `[.a.]` と `[=a=]`
 
 ## 現在のOnigmo/Rubyの挙動

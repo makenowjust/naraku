@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/keep_skips_next_match.md
+translation_sha256: e8953091a5baf2a264c15db92a788116210938ad6f35aeb15245c8bbdeb314e9
+---
 # `\K` で範囲が空になったマッチのあと、次のマッチを読み飛ばす
 
 ## 現在のOnigmo/Rubyの挙動

@@ -88,7 +88,7 @@ module Naraku
   module Parsing # :nodoc:
     OPTIONS = {
       extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
-      posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
+      posix_bracket_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
       strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false, character_names: false,
       possessive_intervals: false, strict_class_ranges: false, case_fold: CaseFold::DEFAULT, limits: PatternLimits::DEFAULT
     }.freeze
@@ -112,7 +112,7 @@ module Naraku
 
     # `target_kind` is of an enumeration by the node.
     ENUMERATIONS = {
-      char_type: names_of('CHAR_TYPE_'), posix_class: names_of('POSIX_CHAR_CLASS_'),
+      char_type: names_of('CHAR_TYPE_'), posix_bracket: names_of('POSIX_BRACKET_'),
       assertion_type: names_of('ASSERTION_TYPE_'), quantifier_type: names_of('QUANTIFIER_TYPE_'),
       charset_mode: { C::CHARSET_COMPAT => :compat, C::CHARSET_CONSISTENT => :consistent }.freeze
     }.freeze
@@ -241,7 +241,7 @@ module Naraku
   # :call-seq:
   #   parse(pattern, enc,
   #         extended_mode: false, ignore_case: false, dot_allows_newline: false,
-  #         char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
+  #         char_type_is_ascii_only: true, posix_bracket_is_ascii_only: false,
   #         case_fold: Naraku::CaseFold::DEFAULT,
   #         class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
   #         grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,

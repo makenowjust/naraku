@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/switches.md
+translation_sha256: e52fcc87fe004d63730cf62988aefea822d7ee20b90f38eef86d7694744c94f4
+---
 # 機能のスイッチ `(*名前)`
 
 ## 現在のOnigmo/Rubyの挙動
@@ -10,7 +14,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 
 ## Narakuの挙動
 
-パターンかグループの先頭の `(*名前)` は、その部分式の全体で機能を切り替えます ([オプション](../options.md))。
+パターンかグループの先頭の `(*名前)` は、その部分式の全体で機能を切り替えます ([フラグとスイッチ](../flags-and-switches.md))。
 デフォルトに戻すのは `(*名前=off)` です。
 
 - `(*class_sets)`: 文字クラスを文字と文字列の集合として扱います ([文字クラス](../classes.md))。
@@ -20,7 +24,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 - `(*grapheme_cluster_boundaries)`: `\y` と `\Y` を書記素クラスタの境界のアサーションにします ([`grapheme_boundary_escapes`](./grapheme_boundary_escapes.md))。
 - `(*strict_assertion_quantifiers)`: アンカーと先読み・後読みに付けた量指定子をエラーにします ([`quantified_assertion`](../onigmo_quirks/quantified_assertion.md))。
 - `(*character_names)`: `\N{名前}` を文字の名前にします ([`character_names`](./character_names.md))。
-- `(*possessive_intervals)`: 区間 (`{n,m}` の形) のあとの `+` を所有的の印にします ([`possessive_interval`](../onigmo_quirks/possessive_interval.md))。
+- `(*possessive_intervals)`: 区間 (`{n,m}` の形) のあとの `+` をpossessiveの印にします ([`possessive_interval`](../onigmo_quirks/possessive_interval.md))。
 - `(*strict_class_ranges)`: 文字クラスの入れ子のクラスのすぐあとの `-` をエラーにします ([`range_with_nested_class`](../onigmo_bugs/range_with_nested_class.md))。
 
 値を選ぶスイッチは `(*名前=値)` と書きます。

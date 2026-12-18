@@ -1522,7 +1522,7 @@ module Naraku
         when C::ASSERTION_TYPE_BEGIN_OF_STRING then emit_op(:begin_string, 0, 0, 0)
         when C::ASSERTION_TYPE_END_OF_STRING_STRICT then emit_op(:end_string, 0, 0, 0)
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then emit_op(:end_string_loose, 0, 0, 0)
-        when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then emit_op(:begin_matching, 0, 0, 0)
+        when C::ASSERTION_TYPE_END_OF_PREVIOUS_MATCH then emit_op(:end_previous_match, 0, 0, 0)
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
           word = set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
           emit_op(node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? :word_boundary : :not_word_boundary, word, 0, 0)
@@ -1849,7 +1849,7 @@ module Naraku
       #: (usize head, Loop loop, usize repeat) -> usize
       def enter_repeat_head(head, loop, repeat)
         place(head)
-        emit(loop.greedy ? :repeat_greedy : :repeat_lazy, repeat, Lowering::NO_MEMO, 0)
+        emit(loop.greedy ? :repeat_greedy : :repeat_reluctant, repeat, Lowering::NO_MEMO, 0)
         @repeat_exit_points[repeat] = loop.exit
         emit(:loop_enter, repeat, 0, 0)
         @pending << loop.exit

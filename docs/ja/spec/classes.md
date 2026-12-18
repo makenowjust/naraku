@@ -1,10 +1,14 @@
+---
+translation: ../../en/spec/classes.md
+translation_sha256: a2f56272e2b5acb53c1529944a96a6fe548dddda4843e1a1aa3ce236bbd0b6d0
+---
 # 文字クラス
 
 このファイルは文字の集合の1文字を読む構文を説明します。
 文字クラス (`[...]`)、文字タイプ (`\w` など)、POSIXブラケット (`[:alpha:]` など)、プロパティ (`\p{...}`) です。
-`(*string_escapes)` のもとの文字列のitemと、`(*class_sets)` のもとで文字クラスを文字の列を含む集合として扱う規則も、ここで説明します。
+`(*string_escapes)` のもとの文字列のitemと、`(*class_sets)` のもとで文字クラスを文字列を含む集合として扱う規則も、ここで説明します。
 
-`i` フラグのもとで、集合がどの文字や列にマッチするかは、[大文字・小文字を区別しないマッチ](./case-folding.md)で説明します。
+`i` フラグのもとで、集合がどの文字や文字列にマッチするかは、[大文字・小文字を区別しないマッチ](./case-folding.md)で説明します。
 このファイルの説明は、`i` フラグがないときのものです。
 
 文字の集合を読む部分は、いまの位置の1文字が集合に含まれていれば、その1文字を読みます。
@@ -88,7 +92,7 @@ itemには次のものを書けます。
 並びの前がそのほかのitem (文字、文字列、文字タイプ、POSIXブラケット、プロパティ) のときは、`-` は範囲の形で、始まりが入れ子のクラスなので、エラー `INVALID_CHAR_CLASS_RANGE` です (`[x[ab]-c]`、`[\w[ab]-c]`)。
 入れ子のクラスが `-` の右にある形 (`[a-[bc]]`) も、同じくエラーです。
 
-`(*strict_class_ranges)` のもとでは、入れ子のクラスのすぐあとの `-` も範囲の形で、エラー `INVALID_CHAR_CLASS_RANGE` です ([オプション](./options.md#スイッチ))。
+`(*strict_class_ranges)` のもとでは、入れ子のクラスのすぐあとの `-` も範囲の形で、エラー `INVALID_CHAR_CLASS_RANGE` です ([フラグとスイッチ](./flags-and-switches.md#スイッチ))。
 `[[ab]-]` のように、`-` が範囲の形にならない位置 (末尾など) にあるときは、スイッチのもとでも文字の `-` です。
 
 `(*class_sets)` のもとでも同じ規則です。
@@ -238,28 +242,28 @@ itemには次のものを書けます。
 | `xdigit` | 16進数の数字 |
 
 名前は、`[:` (否定なら `[:^`) のあとから、最初の `:]` の前までです。
-このテーブルにない名前は、長さによらずエラー `INVALID_POSIX_CHAR_CLASS_NAME` です。
+このテーブルにない名前は、長さによらずエラー `INVALID_POSIX_BRACKET_NAME` です。
 `[[:a:b:]]` の名前は `a:b` で、エラーです。
 
 > **テストケース**: `posix_bracket_unknown_name`
 >
-> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
-> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
-> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
-> * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:^a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:^a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
 >
 > Onigmoは、21文字以上の知らない名前や、`:` を含む知らない名前の `[:...:]` を、文字の並びとして読みました ([`unknown_posix_bracket_names_as_characters`](./onigmo_quirks/unknown_posix_bracket_names_as_characters.md))。
 
-名前が空の `[::]` と `[:^:]` は、エラー `EMPTY_POSIX_CHAR_CLASS_NAME` です。
+名前が空の `[::]` と `[:^:]` は、エラー `EMPTY_POSIX_BRACKET_NAME` です。
 
 > **テストケース**: `posix_bracket_empty_name`
 >
-> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_CHAR_CLASS_NAME`
-> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_CHAR_CLASS_NAME`
+> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
+> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
 
 名前の中のエスケープは、名前の外と同じく文字を表し、その文字が名前に入ります ([文字](./characters.md#エスケープシーケンス))。
 `[:\x61lpha:]` は `[:alpha:]` です。
@@ -270,7 +274,7 @@ itemには次のものを書けます。
 > * `/[[:\x61lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:^\x61lpha:]]/ =~ "a1"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:\u0061lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
-> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
 >
 > Onigmoは、名前の中のエスケープを文字として読まず、エラーにしました ([`escapes_in_posix_bracket_names`](./onigmo_quirks/escapes_in_posix_bracket_names.md))。
 
@@ -379,7 +383,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 
 ## 文字列のitem (`(*string_escapes)`)
 
-`(*string_escapes)` のもとでは、文字クラスに文字列のitemを書けます ([オプション](./options.md#スイッチ))。
+`(*string_escapes)` のもとでは、文字クラスに文字列のitemを書けます ([フラグとスイッチ](./flags-and-switches.md#スイッチ))。
 `(*class_sets)` がなくても書けます。
 文字列のitemは次のものです。
 
@@ -390,7 +394,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 文字列のitemを含む文字クラスは、いまの位置から、集合の文字か文字列のどれかを読みます。
 `(*class_sets)` のないところでは、1文字を先に試し、そのあと短い文字列から試します。
 `i` フラグのもとのデフォルトの規則と同じ順です ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト))。
-`(*class_sets)` のもとでは、長い文字列から試します ([文字の列を含む集合](#文字の列を含む集合-class_sets))。
+`(*class_sets)` のもとでは、長い文字列から試します ([文字列を含む集合](#文字列を含む集合-class_sets))。
 どちらもアトミックではないので、続きが失敗すれば、ほかの長さに戻ります。
 
 > **テストケース**: `string_escapes_class`
@@ -475,12 +479,12 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 否定する集合が文字列を含むときは、警告を返します (`[^\u{61 62}]`、`[^\q{ab|c}]`、入れ子の `[a[^\u{61 62}]]`)。
 空の文字列も文字列です (`[^\q{}]`)。
 書かれた文字と文字列の上で集合演算をした集合が、文字列を含むかで決めます。
-`i` フラグのもとでcase foldingで広げた列 ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト)) は数えません。
+`i` フラグのもとでcase foldingで広げた文字列 ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト)) は数えません。
 重なったitemの警告と同じく、パターンだけで決まるエラーがあるときは返しません ([重なったitemの警告](#重なったitemの警告))。
-`(*class_sets)` のもとでは、文字列を含む集合の否定はエラー `COMPLEMENT_OF_STRINGS` です ([文字の列を含む集合](#文字の列を含む集合-class_sets))。
+`(*class_sets)` のもとでは、文字列を含む集合の否定はエラー `COMPLEMENT_OF_STRINGS` です ([文字列を含む集合](#文字列を含む集合-class_sets))。
 
 集合演算 (`&&` と、`(*class_sets)` のもとの `--` と `~~`) は、文字列も集合の要素として扱います (`[\q{ab|c}&&\q{ab}]` は `ab`)。
-`i` フラグのもとでは、文字列のitemもほかの列と同じ規則で広げます ([大文字・小文字を区別しないマッチ](./case-folding.md#文字クラス))。
+`i` フラグのもとでは、文字列のitemもほかの文字列と同じ規則で広げます ([大文字・小文字を区別しないマッチ](./case-folding.md#文字クラス))。
 
 > **テストケース**: `string_escapes_operators`
 >
@@ -508,9 +512,9 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 >
 > `[\q{ab]` の `]` は `\q{...}` の中の文字なので、`\q{` が閉じていません。
 
-## 文字の列を含む集合 (`(*class_sets)`)
+## 文字列を含む集合 (`(*class_sets)`)
 
-`(*class_sets)` のもとでは、文字クラスを文字と文字の列の集合として扱います ([オプション](./options.md))。
+`(*class_sets)` のもとでは、文字クラスを文字と文字列の集合として扱います ([フラグとスイッチ](./flags-and-switches.md))。
 
 - `(*string_escapes)` のもとで、文字列のプロパティ (`\p{RGI_Emoji}` など) を書けます。
   文字クラスの外にも書けます。
@@ -520,12 +524,12 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
   違う演算子を混ぜる (`[a--b&&c]`) とエラー `MIXED_CHAR_CLASS_OPERATORS` で、入れ子の文字クラスで区切ります (`[a&&[b--c]]`)。
   同じ演算子を続けたものは、左から順に計算します (`[abc--b--c]` は `a`)。
   空の側はエラー `EMPTY_CHAR_CLASS_OPERAND` です。
-- 文字の列を含む集合の補集合 (`[^...]`、`\P{...}`) は、エラー `COMPLEMENT_OF_STRINGS` です。
+- 文字列を含む集合の補集合 (`[^...]`、`\P{...}`) は、エラー `COMPLEMENT_OF_STRINGS` です。
 
-文字の列を含む集合は、いまの位置から集合の列のどれかを読みます。
-長い列 (文字の数) を先に試し、そのあと1文字を試します。
+文字列を含む集合は、いまの位置から集合の文字列のどれかを読みます。
+長い文字列 (文字の数) を先に試し、そのあと1文字を試します。
 空の文字列 ([文字列の選択](#文字列の選択-q)) は最後に試します。
-アトミックではないので、続きが失敗すれば、短い列に戻ります。
+アトミックではないので、続きが失敗すれば、短い文字列に戻ります。
 
 文字列のプロパティには、文字クラスの中でも外でも、`(*string_escapes)` と `(*class_sets)` の両方が要ります。
 `(*string_escapes)` のないところではエラー `STRING_ESCAPES_REQUIRED` です。
@@ -545,7 +549,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 >
-> 3つ目は、家族の絵文字の全体を読んだあと `\u{200D}` が読めないので、短い列に戻り、先頭の `👨` を読みます。
+> 3つ目は、家族の絵文字の全体を読んだあと `\u{200D}` が読めないので、短い文字列に戻り、先頭の `👨` を読みます。
 > `(*string_escapes)` と `(*class_sets)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md)、[`switches`](./naraku_extensions/switches.md))。
 
 > **テストケース**: `class_sets_operators`

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/execution_settings.md
+translation_sha256: 58d63d76df1d8ab8f65aee8957c617808b63e96eb55f69749374c602e3dd2553
+---
 # 資源の制限のスイッチ `(*名前=値)` と実装の設定 `(**名前)`
 
 ## 現在のOnigmo/Rubyの挙動
@@ -13,7 +17,7 @@ Regexp.new('(**foo)a')        # => RegexpError (target of repeat operator is not
 
 ## Narakuの挙動
 
-パターン全体の先頭には2つの形の設定を書けます ([オプション](../options.md#資源の制限のスイッチ))。
+パターン全体の先頭には2つの形の設定を書けます ([フラグとスイッチ](../flags-and-switches.md#資源の制限のスイッチ))。
 
 - `(*名前=値)`: 資源の制限のスイッチです。
   仕様のスイッチなので、どのエンジンも従います。
@@ -41,7 +45,7 @@ Rubyでパターンを埋め込むと (`/x#{re}/`)、埋め込んだパターン
 値のない設定に `=値` を書いたときも、同じエラーです。
 
 設定の値は、コンパイルのときの値を最初の値とし、パターンに書いた順に設定を重ねたものです (テストケース `limit_switch_lowers`、`limit_switch_host_limit`、`limit_switch_timeout`、`limit_switch_position`、`limit_switch_value`、`limit_switch_timeout_value`)。
-マッチングのときの値があれば、マッチングの上限とマッチングの仕方の設定は、パターンによらずその値を使います。
+マッチングのときの値があれば、マッチングの上限とマッチングのオプションは、パターンによらずその値を使います。
 
 ### 設定の一覧
 
@@ -79,7 +83,7 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
 | `(**max_match_stack_size=値)` | バイト数 (`SIZE_MAX` まで) | マッチングのスタックの大きさの上限 (超えるとエラー `MATCH_STACK_LIMIT_EXCEEDED`) | 小さいほう | `NK_DEFAULT_MAX_MATCH_STACK_SIZE` |
 | `(**max_memo_table_size=値)` | バイト数 (`SIZE_MAX` まで) | メモ化テーブルの大きさの上限で、非包含演算子のテーブルも含めます | 小さいほう | `NK_DEFAULT_MAX_MEMO_TABLE_SIZE` |
 
-メモ化テーブルが上限を超えたときにどうなるかは、`(**memo_table=値)` で決まります ([マッチングの仕方の設定](#マッチングの仕方の設定))。
+メモ化テーブルが上限を超えたときにどうなるかは、`(**memo_table=値)` で決まります ([マッチングのオプション](#マッチングのオプション))。
 
 #### キャッシュの上限
 
@@ -100,13 +104,13 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
 `(**no_backtrack)` と `(**must_be_memoizable)` を両方書くと、エラー `CONFLICTING_EXECUTION_SETTINGS` です。
 メモ化はバックトラックの上で行うので、2つの設定は両立しません。
 
-#### マッチングの仕方の設定
+#### マッチングのオプション
 
 | 書き方 | 値 | 意味 | 重ね方 | デフォルト |
 |---|---|---|---|---|
 | `(**memo_table=値)` | `auto`、`keep_all`、`evict`、`none` のどれか | メモ化テーブルの使い方 | 後に書いた値 | `NK_DEFAULT_MEMO_TABLE_STRATEGY` |
-| `(**upgrade_len=値)` | バイト数 (`SIZE_MAX` まで) | 手間を省いた形でマッチングする文字列の長さの上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_LEN` |
-| `(**upgrade_ticks=値)` | 整数 (`SIZE_MAX` まで) | 手間を省いた形で行うマッチングの手間の合計の上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_TICKS` |
+| `(**upgrade_len=値)` | バイト数 (`SIZE_MAX` まで) | fast compileでマッチングする文字列の長さの上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_LEN` |
+| `(**upgrade_ticks=値)` | 整数 (`SIZE_MAX` まで) | fast compileで行うマッチングのtickの合計の上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_TICKS` |
 
 メモ化テーブルは、マッチングが十分な回数バックトラックしてから使います。
 `(**memo_table=値)` の値の意味は次のとおりです。
@@ -118,9 +122,9 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
   やめたあと、十分な回数バックトラックしてから、空のメモ化テーブルでまた使い始めます。この回数は、やめるたびに倍になります。
 - `none`: メモ化テーブルを使いません。
 
-`(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、コンパイルの手間をどこまで省くかを決めます。
-エンジンはパターンをまず手間を省いてコンパイルし、長い文字列のマッチングや手間のかかるマッチングになったときに、すべてをコンパイルし直せます。
-どちらかが0なら、始めからすべてをコンパイルします。
+`(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、fast compileからfull compileへupgradeするときを決めます。
+エンジンはパターンをまずfast compileでコンパイルし、長い文字列のマッチングやtickの多いマッチングになったときに、full compileへupgradeできます。
+どちらかが0なら、始めからfull compileでコンパイルします。
 どちらの設定も、マッチの結果を変えません。
 
 ## 理由

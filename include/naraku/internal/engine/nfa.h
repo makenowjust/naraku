@@ -96,7 +96,7 @@ nk_error_t ink_pike_search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool anchored,
   nk_match_t* match,
   bool* matched
@@ -158,7 +158,7 @@ nk_error_t ink_dfa_complete(
   bool reverse,
   const uint32_t* roots,
   size_t num_roots,
-  bool begin_matching,
+  bool at_end_of_previous_match,
   bool* fits
 );
 
@@ -200,8 +200,8 @@ typedef enum {
 // `\G` after where the search begins; reading backward in a scheme where the
 // head of a character is not found from the bytes near it.
 static inline bool
-ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t begin_of_matching) {
-  return prog->alphabet.num_classes > 0 && !(prog->reads_begin && begin_of_matching > start) &&
+ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t end_of_previous_match) {
+  return prog->alphabet.num_classes > 0 && !(prog->reads_begin && end_of_previous_match > start) &&
          (anchored || (prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0));
 }
 
@@ -219,7 +219,7 @@ nk_error_t ink_dfa_search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool anchored,
   bool exists,
   bool give_up_on_overread,

@@ -109,23 +109,22 @@ typedef enum {
   NK_CHAR_TYPE_HEX_DIGIT,
 } nk_char_type_t;
 
-/** Enumeration of POSIX character classes. */
 typedef enum {
-  NK_POSIX_CHAR_CLASS_ALNUM = 0,
-  NK_POSIX_CHAR_CLASS_ALPHA,
-  NK_POSIX_CHAR_CLASS_BLANK,
-  NK_POSIX_CHAR_CLASS_CNTRL,
-  NK_POSIX_CHAR_CLASS_DIGIT,
-  NK_POSIX_CHAR_CLASS_GRAPH,
-  NK_POSIX_CHAR_CLASS_LOWER,
-  NK_POSIX_CHAR_CLASS_PRINT,
-  NK_POSIX_CHAR_CLASS_PUNCT,
-  NK_POSIX_CHAR_CLASS_SPACE,
-  NK_POSIX_CHAR_CLASS_UPPER,
-  NK_POSIX_CHAR_CLASS_XDIGIT,
-  NK_POSIX_CHAR_CLASS_ASCII,
-  NK_POSIX_CHAR_CLASS_WORD,
-} nk_posix_char_class_t;
+  NK_POSIX_BRACKET_ALNUM = 0,
+  NK_POSIX_BRACKET_ALPHA,
+  NK_POSIX_BRACKET_BLANK,
+  NK_POSIX_BRACKET_CNTRL,
+  NK_POSIX_BRACKET_DIGIT,
+  NK_POSIX_BRACKET_GRAPH,
+  NK_POSIX_BRACKET_LOWER,
+  NK_POSIX_BRACKET_PRINT,
+  NK_POSIX_BRACKET_PUNCT,
+  NK_POSIX_BRACKET_SPACE,
+  NK_POSIX_BRACKET_UPPER,
+  NK_POSIX_BRACKET_XDIGIT,
+  NK_POSIX_BRACKET_ASCII,
+  NK_POSIX_BRACKET_WORD,
+} nk_posix_bracket_t;
 
 /**
  * Structure representing a name of `\N{...}` under `(*character_names)`, as it
@@ -146,7 +145,7 @@ typedef enum {
   NK_CLASS_EXPR_CODE = 0,
   NK_CLASS_EXPR_RANGE,
   NK_CLASS_EXPR_CHAR_TYPE,
-  NK_CLASS_EXPR_POSIX_CLASS,
+  NK_CLASS_EXPR_POSIX_BRACKET,
   NK_CLASS_EXPR_CHAR_PROP,
   NK_CLASS_EXPR_CHAR_NAME,
   // Under `(*string_escapes)`, of its characters as children: none or two or more.
@@ -187,8 +186,8 @@ struct nk_class_expr {
     struct {
       bool is_positive;
       bool is_ascii_only;
-      nk_posix_char_class_t posix_class;
-    } posix_class;
+      nk_posix_bracket_t posix_bracket;
+    } posix_bracket;
     struct {
       bool is_positive;
       const uint8_t* name_bytes;  // without `^`
@@ -317,9 +316,9 @@ typedef enum {
   NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,
   NK_ASSERTION_TYPE_END_OF_LINE,
   NK_ASSERTION_TYPE_BEGIN_OF_STRING,
-  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,  // `\z`
-  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,   // `\Z`
-  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,     // `\G`
+  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,   // `\z`
+  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,    // `\Z`
+  NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH,  // `\G`
   NK_ASSERTION_TYPE_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y`
@@ -494,7 +493,7 @@ typedef struct {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
 
   // The switches, as if the pattern began with them.
   bool class_sets;
@@ -523,7 +522,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .ignore_case = false,
     .dot_allows_newline = false,
     .char_type_is_ascii_only = true,
-    .posix_char_class_is_ascii_only = false,
+    .posix_bracket_is_ascii_only = false,
     .class_sets = false,
     .string_escapes = false,
     .unicode_consistent = false,

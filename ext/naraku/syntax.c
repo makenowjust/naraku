@@ -153,10 +153,10 @@ static VALUE class_expr_to_h(const naraku_c_parse_result_data_t* data, const nk_
       SET(h, "is_ascii_only", NK_RBOOL(expr->data.char_type.is_ascii_only));
       SET(h, "char_type", INT2FIX(expr->data.char_type.char_type));
       break;
-    case NK_CLASS_EXPR_POSIX_CLASS:
-      SET(h, "is_positive", NK_RBOOL(expr->data.posix_class.is_positive));
-      SET(h, "is_ascii_only", NK_RBOOL(expr->data.posix_class.is_ascii_only));
-      SET(h, "posix_class", INT2FIX(expr->data.posix_class.posix_class));
+    case NK_CLASS_EXPR_POSIX_BRACKET:
+      SET(h, "is_positive", NK_RBOOL(expr->data.posix_bracket.is_positive));
+      SET(h, "is_ascii_only", NK_RBOOL(expr->data.posix_bracket.is_ascii_only));
+      SET(h, "posix_bracket", INT2FIX(expr->data.posix_bracket.posix_bracket));
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));

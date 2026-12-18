@@ -1,4 +1,8 @@
-# US-ASCIIのパターンのASCIIの外のバイトのエスケープが、経路でエンコーディングを固定しない
+---
+translation: ../../../en/spec/onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md
+translation_sha256: 0c2fbc571e5759e2d948d841096f0e508c4ca3c675a43d064fc297c23db9d200
+---
+# US-ASCIIのパターンのASCIIの外のバイトのエスケープが、経路によってエンコーディングを固定しない
 
 ## 現在のOnigmo/Rubyの挙動
 
@@ -28,7 +32,7 @@ US-ASCIIのソースのリテラルが固定されるのは、パーサが正規
 
 ## Narakuの挙動
 
-US-ASCIIのパターンが0x80以上のバイトをバイトのエスケープで書くと、パターンはASCII-8BITのパターンに切り換わり、エンコーディングはASCII-8BITに固定されます ([エンコーディング](../encoding.md#ascii-8bitへの切り換え)、テストケース `byte_escape_switches_to_ascii_8bit`)。
+US-ASCIIのパターンが0x80以上のバイトをバイトのエスケープで書くと、パターンはASCII-8BITのパターンに昇格し、エンコーディングはASCII-8BITに固定されます ([エンコーディング](../encoding.md#ascii-8bitへの昇格)、テストケース `byte_escape_promotes_to_ascii_8bit`)。
 リテラルでも、式展開で入ったものでも、`Regexp.new` に渡したUS-ASCIIの文字列でも同じです。
 
 ## 理由

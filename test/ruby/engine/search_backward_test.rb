@@ -33,7 +33,7 @@ module EngineSearchBackwardTest
     assert_nil search('d', 'abca', 4)
   end
 
-  def test_begin_of_matching
+  def test_end_of_previous_match
     assert_equal [[1, 2]], search('\Ga', 'aab', 1)
     assert_nil search('\Ga', 'aab', 2)
     assert_equal [[1, 2]], search('a\G', 'aab', 2)
@@ -106,7 +106,7 @@ module EngineSearchBackwardTest
     assert_backward [2999, 3001], '(?:a|b)b$', string, 3000
   end
 
-  def test_begin_of_matching_by_each_engine
+  def test_end_of_previous_match_by_each_engine
     assert_backward [1, 2], '\Ga', 'aab', 1
     assert_backward nil, '\Ga', 'aab', 2
     assert_backward [1, 2], 'a\G', 'aab', 2

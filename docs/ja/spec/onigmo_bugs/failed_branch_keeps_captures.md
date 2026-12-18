@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/failed_branch_keeps_captures.md
+translation_sha256: c872913c6561d245df026a5142c639865dffdb61ed8c9c1d0bb585fcdbd8c546
+---
 # 失敗した枝で設定したキャプチャが残る
 
 ## 現在のOnigmo/Rubyの挙動

@@ -10,7 +10,7 @@ module CompatRules
     rule: 'Every multibyte character (mapped or not) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, and has no ' \
           'other property; a non-ASCII single byte (0x80 of GBK and CP949) has no property. The case folding of ' \
           'regular expressions and the case mapping of strings are only among ASCII.',
-    meaning: 'Onigmo does not know the characters of these encodings: it decides the POSIX classes of non-ASCII by ' \
+    meaning: 'Onigmo does not know the characters of these encodings: it decides the POSIX brackets of non-ASCII by ' \
              'the byte length only, and has only the ASCII case folding and case mapping.',
     source: 'enc/euc_kr.c, cp949.c, gbk.c, gb18030.c, big5.c, euc_tw.c: is_code_ctype is onigenc_mb2_is_code_ctype ' \
             '(or onigenc_mb4_is_code_ctype: word, graph and print when code_to_mbclen(code) > 1); mbc_case_fold is ' \

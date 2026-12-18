@@ -90,7 +90,7 @@ static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
   "begin_string",
   "end_string",
   "end_string_loose",
-  "begin_matching",
+  "end_previous_match",
   "word_boundary",
   "not_word_boundary",
   "peek",
@@ -234,7 +234,7 @@ static bool nfa_valid(const ink_program_body_t* prog, const ink_nfa_t* nfa) {
       case INK_NFA_BEGIN_STRING:
       case INK_NFA_END_STRING:
       case INK_NFA_END_STRING_LOOSE:
-      case INK_NFA_BEGIN_MATCHING:
+      case INK_NFA_END_PREVIOUS_MATCH:
         arg_valid = st->arg == 0;
         break;
       default:
@@ -342,7 +342,7 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
   switch (pf->kind) {
     case INK_PREFILTER_NONE:
     case INK_PREFILTER_BEGIN_STRING:
-    case INK_PREFILTER_BEGIN_MATCHING:
+    case INK_PREFILTER_END_PREVIOUS_MATCH:
       return !loop && pf->str == 0 && pf->offset == 0 && pf->offset2 == 0 && pf->min_distance == 0 &&
              pf->max_distance == 0;
     case INK_PREFILTER_LITERAL:
@@ -517,7 +517,7 @@ static bool program_valid(const ink_program_body_t* prog, uint64_t* starts, uint
       return false;
     }
     // A repetition moves to its body, the second unit after it.
-    if ((op == INK_OP_REPEAT_GREEDY || op == INK_OP_REPEAT_LAZY) && !label_valid(prog, starts, (uint32_t)pc + 2)) {
+    if ((op == INK_OP_REPEAT_GREEDY || op == INK_OP_REPEAT_RELUCTANT) && !label_valid(prog, starts, (uint32_t)pc + 2)) {
       return false;
     }
   }
@@ -1265,7 +1265,7 @@ nk_error_t ink_program_body_finish(
       case INK_OP_JUMP_IF_SET_LEVEL:
         prog->has_levels = true;
         break;
-      case INK_OP_BEGIN_MATCHING:
+      case INK_OP_END_PREVIOUS_MATCH:
         prog->reads_begin = true;
         break;
       default:

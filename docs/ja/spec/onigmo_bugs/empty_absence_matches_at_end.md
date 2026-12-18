@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/empty_absence_matches_at_end.md
+translation_sha256: e80d21958519cb8f93ac38b1ebcbc9e3f5cefe3099872da9f6e4bfcb42b4dacb
+---
 # 中身が空の文字列にマッチしうる非包含演算子が、文字列の終わりでだけマッチする
 
 ## 現在のOnigmo/Rubyの挙動

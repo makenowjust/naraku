@@ -1,9 +1,13 @@
+---
+translation: ../../../en/spec/onigmo_bugs/unfixed_pattern_on_ascii_string.md
+translation_sha256: 9c93e6a93f60fa335ef9b1f5dee85d0ab510d7cd75340e828d6749868b29a887
+---
 # エンコーディングが固定されていないパターンの結果が、文字列がASCIIの文字だけかで変わる
 
 ## 現在のOnigmo/Rubyの挙動
 
 エンコーディングが固定されていないパターン (エンコーディングがUS-ASCII) は、ASCIIの文字だけの文字列にはUS-ASCIIでマッチし、そうでない文字列には文字列のエンコーディングでマッチします。
-US-ASCIIには `ß` や `ﬁ` がないので、`i` のもとで `ss` や `fi` の列が生じません。
+US-ASCIIには `ß` や `ﬁ` がないので、`i` のもとで文字列 `ss` や `fi` が生じません。
 文字列の関係のない場所によって、同じ部分のマッチが変わります。
 
 ```ruby

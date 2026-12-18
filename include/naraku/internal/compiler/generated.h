@@ -714,7 +714,7 @@ typedef enum {
   INK_IR_ASSERTION_BEGIN_STRING,
   INK_IR_ASSERTION_END_STRING,
   INK_IR_ASSERTION_END_STRING_LOOSE,
-  INK_IR_ASSERTION_BEGIN_MATCHING,
+  INK_IR_ASSERTION_END_PREVIOUS_MATCH,
 } ink_ir_assertion_t;
 
 typedef struct {
@@ -2026,7 +2026,7 @@ typedef enum {
   INK_AUTOMATON_OP_BEGIN_STRING,
   INK_AUTOMATON_OP_END_STRING,
   INK_AUTOMATON_OP_END_STRING_LOOSE,
-  INK_AUTOMATON_OP_BEGIN_MATCHING,
+  INK_AUTOMATON_OP_END_PREVIOUS_MATCH,
   INK_AUTOMATON_OP_WORD_BOUNDARY,
   INK_AUTOMATON_OP_NOT_WORD_BOUNDARY,
   INK_AUTOMATON_OP_PEEK,
@@ -3741,7 +3741,7 @@ typedef struct {
 /**
  * The calls that the builder expands in place: those that do not recurse,
  * in a pattern without a level, which reads the groups at a depth of calls.
- * The expansion keeps the captures after it and the options of the group.
+ * The expansion keeps the captures after it and the flags and switches of the group.
  */
 typedef struct {
   ink_flat_node_array_t* nodes;

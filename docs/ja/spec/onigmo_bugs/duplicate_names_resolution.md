@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/duplicate_names_resolution.md
+translation_sha256: 301f8d85edb9572ddd0a3966222f50ebb38c0af0d71caeee396a74616c79e8c0
+---
 # 条件分岐が、同じ名前のグループの左端だけを見る
 
 ## 現在のOnigmo/Rubyの挙動

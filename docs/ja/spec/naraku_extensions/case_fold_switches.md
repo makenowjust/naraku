@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/case_fold_switches.md
+translation_sha256: 01311d1f500e2b5e07a253588e46d2bfc45afd508b9ed727041614cc4808ab95
+---
 # case foldingの種類とロケールを選ぶスイッチ `(*case_fold=値)`、`(*case_fold_locale=値)`
 
 ## 現在のOnigmo/Rubyの挙動
@@ -16,7 +20,7 @@ Regexp.new('(*case_fold=simple)ss')   # => RegexpError (target of repeat operato
 - `(*case_fold=値)`: `full` は完全なもの (デフォルト)、`simple` は単純なもの。
 - `(*case_fold_locale=値)`: `none` はロケールなし (デフォルト)、`tr` と `az` はトルコ語とアゼルバイジャン語、`lt` はリトアニア語、`ascii` は `A-Z` と `a-z` だけを対応させるもの。
 
-ほかのスイッチと同じく、パターンかグループの先頭に書き、その全体に効きます ([オプション](../options.md#スイッチ))。
+ほかのスイッチと同じく、パターンかグループの先頭に書き、その全体に効きます ([フラグとスイッチ](../flags-and-switches.md#スイッチ))。
 値がないときと、上に挙げた値でないときは、エラー `INVALID_SWITCH_VALUE` です。
 
 ## 理由

@@ -382,7 +382,7 @@ static inline size_t ink_prefilter_next(
     case INK_PREFILTER_BEGIN_STRING:
       limit = 0;
       break;
-    case INK_PREFILTER_BEGIN_MATCHING:
+    case INK_PREFILTER_END_PREVIOUS_MATCH:
       // A search from after `begin` fails; one from before it is not cut.
       limit = begin;
       break;
@@ -555,7 +555,7 @@ static inline bool
 ink_prefilter_only_try(const ink_program_body_t* prog, const ink_prefilter_cursor_t* cur, size_t at, size_t begin) {
   const ink_prefilter_t* pf = &prog->prefilter;
   return at >= cur->last || pf->kind == INK_PREFILTER_BEGIN_STRING ||
-         (pf->kind == INK_PREFILTER_BEGIN_MATCHING && at >= begin) || (pf->flags & INK_PREFILTER_ONCE) != 0;
+         (pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH && at >= begin) || (pf->flags & INK_PREFILTER_ONCE) != 0;
 }
 
 #endif

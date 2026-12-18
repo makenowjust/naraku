@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/unicode_escape_in_utf16.md
+translation_sha256: 2414325aa97d8fbc956a5567858313fa7f78f91113a390d229e1907cf9595e3f
+---
 # UTF-16LEのパターンの `\uHHHH` が、その文字にマッチしない
 
 ## 現在のOnigmo/Rubyの挙動

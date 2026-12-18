@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/fixed_by_what_is_read.md
+translation_sha256: de717917816996fb64051544702059686e9d030b72bd068ecb7932df878d5020
+---
 # パターンのエンコーディングが、書き方で固定される
 
 ## 現在のOnigmo/Rubyの挙動

@@ -82,10 +82,10 @@ module Kagura
         return false if !ascii_items && expr.ascii_only?
 
         @sets.char_type?(code, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
-      when :posix_class
-        return false if !ascii_items && (expr.ascii_only? || expr.posix_class == :ascii)
+      when :posix_bracket
+        return false if !ascii_items && (expr.ascii_only? || expr.posix_bracket == :ascii)
 
-        @sets.posix_class?(code, expr.posix_class, expr.ascii_only?, expr.positive?, @mode)
+        @sets.posix_bracket?(code, expr.posix_bracket, expr.ascii_only?, expr.positive?, @mode)
       when :char_prop
         return false if !ascii_items && expr.char_prop == CharSets::ASCII
 

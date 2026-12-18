@@ -28,7 +28,7 @@ module EnginePrefilterTest
     '(?:foo|bar)+baz' => 'literal 3.. head min=6',
     '(?:a|.)b' => 'literal 1..4 head min=2',
     '\Aab' => 'begin_string min=2',
-    '(?=a)\Gab' => 'begin_matching min=2',
+    '(?=a)\Gab' => 'end_previous_match min=2',
     '(?i)needle' => 'sets 0 min=6',
     '[Nn]eedle' => 'literals 0 min=6',
     'a[bc]d' => 'sets 0 min=3',

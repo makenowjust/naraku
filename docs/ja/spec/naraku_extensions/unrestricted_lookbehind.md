@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/unrestricted_lookbehind.md
+translation_sha256: 19620a90742b562169a3ec6873869cd7acb5ec44a8e21ec4bcb2963225fe7739
+---
 # 長さに制限のない後読み
 
 ## 現在のOnigmo/Rubyの挙動

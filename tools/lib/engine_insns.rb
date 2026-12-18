@@ -108,7 +108,7 @@ module EngineInsns
     insn(:begin_string, {}, 'At the beginning of the string (`\A`).'),
     insn(:end_string, {}, 'At the end of the string (`\z`).'),
     insn(:end_string_loose, {}, 'At the end of the string, or before a newline that ends it (`\Z`).'),
-    insn(:begin_matching, {}, 'Where the matching began (`\G`).'),
+    insn(:end_previous_match, {}, 'At the end of the previous match (`\G`).'),
     insn(:peek, { peek: :peek },
          'Where the bit 0 of the entry of the byte at the current position (256 at the end of the string) in ' \
          '`peek` is set.'),
@@ -154,7 +154,7 @@ module EngineInsns
 
     # Repetitions, laid out as
     #
-    #   head:  REPEAT_GREEDY or REPEAT_LAZY  repeat, memo
+    #   head:  REPEAT_GREEDY or REPEAT_RELUCTANT  repeat, memo
     #          LOOP_ENTER repeat
     #   body:  ... (the contents)
     #          REPEAT_END repeat, head
@@ -167,7 +167,7 @@ module EngineInsns
          'At the upper bound, moves to the exit of `repeat`. Otherwise, pushes a choice of the exit if the lower ' \
          'bound is reached, enters an iteration as LOOP_ENTER does, and moves to the body (the second instruction ' \
          'after).'),
-    insn(:repeat_lazy, { repeat: :repeat, memo: :memo },
+    insn(:repeat_reluctant, { repeat: :repeat, memo: :memo },
          'Under the lower bound, moves to the next instruction (LOOP_ENTER). At the upper bound, moves to the exit ' \
          'of `repeat`. Otherwise, pushes a choice of the next instruction, and moves to the exit.'),
     insn(:loop_enter, { repeat: :repeat },

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/word_boundary_not_ascii.md
+translation_sha256: 45b2d7445911d64960094e58a936e932083ac93316418884f5a78c18c007c448
+---
 # デフォルトの `\b` が、ASCIIの外の文字を単語の文字とみなす
 
 ## 現在のOnigmo/Rubyの挙動

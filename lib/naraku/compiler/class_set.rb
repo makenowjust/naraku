@@ -293,7 +293,7 @@ module Naraku
                  C::CLASS_EXPR_SYMMETRIC_DIFFERENCE
               operations << [expr[:subtree_end], operation(expr)]
               e += 1
-            when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
+            when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_BRACKET, C::CLASS_EXPR_CHAR_PROP
               if expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE)
                 item(e)
               else
@@ -335,7 +335,7 @@ module Naraku
           case expr[:type]
           when C::CLASS_EXPR_CODE then add_node(:ranges, [expr[:code]..expr[:code]], [], 0, 0)
           when C::CLASS_EXPR_RANGE then add_node(:ranges, @char_sets.range(e, @mode, @string_escapes), [], 0, 0)
-          when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS
+          when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_BRACKET
             add_node(:ranges, @char_sets.named(e, true, @mode), [], 0, 0)
           when C::CLASS_EXPR_CHAR_PROP
             prop_kind, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], @mode, true, @string_escapes)

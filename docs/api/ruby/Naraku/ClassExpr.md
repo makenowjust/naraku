@@ -17,7 +17,7 @@ the span of the brackets. The offsets and the lengths are in bytes.
 - [`Naraku::ClassExpr::Complement`](ClassExpr/Complement.md)
 - [`Naraku::ClassExpr::Difference`](ClassExpr/Difference.md)
 - [`Naraku::ClassExpr::Intersection`](ClassExpr/Intersection.md)
-- [`Naraku::ClassExpr::PosixClass`](ClassExpr/PosixClass.md)
+- [`Naraku::ClassExpr::PosixBracket`](ClassExpr/PosixBracket.md)
 - [`Naraku::ClassExpr::Range`](ClassExpr/Range.md)
 - [`Naraku::ClassExpr::String`](ClassExpr/String.md)
 - [`Naraku::ClassExpr::SymmetricDifference`](ClassExpr/SymmetricDifference.md)

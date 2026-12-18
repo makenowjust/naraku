@@ -57,7 +57,7 @@ static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) 
     rb_hash_aset(record0_hash, ID2SYM(rb_intern("code")), UINT2NUM(record0.code));
     rb_hash_aset(record0_hash, ID2SYM(rb_intern("type")), INT2FIX(record0.type));
     rb_hash_aset(record0_hash, ID2SYM(rb_intern("char_type")), INT2FIX(record0.char_type));
-    rb_hash_aset(record0_hash, ID2SYM(rb_intern("posix_class")), INT2FIX(record0.posix_class));
+    rb_hash_aset(record0_hash, ID2SYM(rb_intern("posix_bracket")), INT2FIX(record0.posix_bracket));
     rb_hash_aset(record0_hash, ID2SYM(rb_intern("flags")), INT2FIX(record0.flags));
     rb_ary_push(output0_array, rb_obj_freeze(record0_hash));
   }

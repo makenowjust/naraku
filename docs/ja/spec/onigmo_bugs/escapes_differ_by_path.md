@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/escapes_differ_by_path.md
+translation_sha256: f23a19c48e0e263b2de110ac5df83185c1df75203f52492401b96345ff7171b2
+---
 # エスケープの意味が、正規表現リテラルと `Regexp.new` で違う
 
 ## 現在のOnigmo/Rubyの挙動

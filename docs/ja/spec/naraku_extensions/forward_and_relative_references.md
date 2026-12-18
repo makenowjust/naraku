@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/forward_and_relative_references.md
+translation_sha256: dbec05c22dfa5e1b51646b559cc3a77b96cd90c54cec7fc9bf5f3946dd0abe62
+---
 # 右のグループを名前と相対の番号で指す後方参照と、相対の番号の条件分岐
 
 ## 現在のOnigmo/Rubyの挙動

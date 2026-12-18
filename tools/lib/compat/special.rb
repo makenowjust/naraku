@@ -339,7 +339,7 @@ module CompatRules
     rule: 'Every multibyte character (mapped or not) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, and has no ' \
           'other property. The case folding of regular expressions and the case mapping of strings are only among ' \
           'ASCII. (The same rule as cjk-multibyte-word-graph-print-only.)',
-    meaning: 'Onigmo does not know the characters of Emacs-Mule: it decides the POSIX classes of non-ASCII by the ' \
+    meaning: 'Onigmo does not know the characters of Emacs-Mule: it decides the POSIX brackets of non-ASCII by the ' \
              'byte length only, and has only the ASCII case folding and case mapping. Its replicas ' \
              '(stateless-ISO-2022-JP and stateless-ISO-2022-JP-KDDI) share it.',
     source: 'enc/emacs_mule.c: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) when ' \

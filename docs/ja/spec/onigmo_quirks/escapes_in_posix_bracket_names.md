@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/escapes_in_posix_bracket_names.md
+translation_sha256: 3abe3e5db635a40d4e75b5f959476873fb029c530d2d4740b77eaef352de612f
+---
 # POSIXブラケットの名前の中のエスケープ
 
 ## 現在のOnigmo/Rubyの挙動

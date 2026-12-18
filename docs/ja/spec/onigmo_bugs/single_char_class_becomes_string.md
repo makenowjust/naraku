@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/single_char_class_becomes_string.md
+translation_sha256: d66297e79cc185f15e4ed1d0f4b52ce5916d6a2e0f2256ce3983ca99d436899d
+---
 # `i` のもとで、1文字だけのクラスが、文字の並びになる
 
 ## 現在のOnigmo/Rubyの挙動
@@ -18,7 +22,7 @@
 
 ## 理由
 
-文字クラスは文字列の1文字 (`i` のもとでは、集合の文字のcase foldingが複数の文字のとき、その列) を読む構文です。
+文字クラスは文字列の1文字 (`i` のもとでは、集合の文字のcase foldingが複数の文字のとき、その文字列) を読む構文です。
 最適化で文字に置き換えた結果、意味が変わるのはバグです。
 
 TruffleRuby 40.1.0は、Narakuと同じく、`[s]s` が `ß` を読みません。

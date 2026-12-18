@@ -18,7 +18,7 @@ module CompatRules
     id: 'punct-property-is-posix-punct',
     charsets: %w[ascii iso_8859_1],
     rule: '`\p{Punct}` is the same set as `[[:punct:]]` (XPosixPunct: punctuation and symbols such as `$+<=>^`|~`).',
-    meaning: 'In non-Unicode encodings, Onigmo has only the POSIX classes, and the name `Punct` names the POSIX class. ' \
+    meaning: 'In non-Unicode encodings, Onigmo has only the POSIX brackets, and the name `Punct` names the POSIX bracket. ' \
              'In Unicode encodings, `\p{Punct}` is General_Category=Punctuation.',
     source: 'regenc.c: onigenc_minimum_property_name_to_ctype maps "Punct" to ONIGENC_CTYPE_PUNCT, ' \
             'whose bit in the ctype tables is the POSIX punct.',

@@ -343,7 +343,7 @@ module Kagura
       when :end_of_string_loose
         char = char_at(state, pos, :forward)
         pos == state.size || (!char.nil? && char[0] == NEWLINE && char[1] == state.size)
-      when :begin_of_matching then pos == state.begin_of_matching
+      when :end_of_previous_match then pos == state.end_of_previous_match
       when :word_boundary then word_before?(node, state, pos) != word_after?(node, state, pos)
       when :non_word_boundary then word_before?(node, state, pos) == word_after?(node, state, pos)
       when :grapheme_boundary then grapheme_boundary?(node, state, pos)

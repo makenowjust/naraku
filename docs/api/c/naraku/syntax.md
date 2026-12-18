@@ -281,43 +281,43 @@ Enumeration of character types.
 - `NK_CHAR_TYPE_SPACE` = 2
 - `NK_CHAR_TYPE_HEX_DIGIT` = 3
 
-## `nk_posix_char_class_t`
+## `nk_posix_bracket_t`
 
 ```c
 typedef enum {
-  NK_POSIX_CHAR_CLASS_ALNUM = 0,
-  NK_POSIX_CHAR_CLASS_ALPHA,
-  NK_POSIX_CHAR_CLASS_BLANK,
-  NK_POSIX_CHAR_CLASS_CNTRL,
-  NK_POSIX_CHAR_CLASS_DIGIT,
-  NK_POSIX_CHAR_CLASS_GRAPH,
-  NK_POSIX_CHAR_CLASS_LOWER,
-  NK_POSIX_CHAR_CLASS_PRINT,
-  NK_POSIX_CHAR_CLASS_PUNCT,
-  NK_POSIX_CHAR_CLASS_SPACE,
-  NK_POSIX_CHAR_CLASS_UPPER,
-  NK_POSIX_CHAR_CLASS_XDIGIT,
-  NK_POSIX_CHAR_CLASS_ASCII,
-  NK_POSIX_CHAR_CLASS_WORD,
-} nk_posix_char_class_t;
+  NK_POSIX_BRACKET_ALNUM = 0,
+  NK_POSIX_BRACKET_ALPHA,
+  NK_POSIX_BRACKET_BLANK,
+  NK_POSIX_BRACKET_CNTRL,
+  NK_POSIX_BRACKET_DIGIT,
+  NK_POSIX_BRACKET_GRAPH,
+  NK_POSIX_BRACKET_LOWER,
+  NK_POSIX_BRACKET_PRINT,
+  NK_POSIX_BRACKET_PUNCT,
+  NK_POSIX_BRACKET_SPACE,
+  NK_POSIX_BRACKET_UPPER,
+  NK_POSIX_BRACKET_XDIGIT,
+  NK_POSIX_BRACKET_ASCII,
+  NK_POSIX_BRACKET_WORD,
+} nk_posix_bracket_t;
 ```
 
-Enumeration of POSIX character classes.
+(No description.)
 
-- `NK_POSIX_CHAR_CLASS_ALNUM` = 0
-- `NK_POSIX_CHAR_CLASS_ALPHA` = 1
-- `NK_POSIX_CHAR_CLASS_BLANK` = 2
-- `NK_POSIX_CHAR_CLASS_CNTRL` = 3
-- `NK_POSIX_CHAR_CLASS_DIGIT` = 4
-- `NK_POSIX_CHAR_CLASS_GRAPH` = 5
-- `NK_POSIX_CHAR_CLASS_LOWER` = 6
-- `NK_POSIX_CHAR_CLASS_PRINT` = 7
-- `NK_POSIX_CHAR_CLASS_PUNCT` = 8
-- `NK_POSIX_CHAR_CLASS_SPACE` = 9
-- `NK_POSIX_CHAR_CLASS_UPPER` = 10
-- `NK_POSIX_CHAR_CLASS_XDIGIT` = 11
-- `NK_POSIX_CHAR_CLASS_ASCII` = 12
-- `NK_POSIX_CHAR_CLASS_WORD` = 13
+- `NK_POSIX_BRACKET_ALNUM` = 0
+- `NK_POSIX_BRACKET_ALPHA` = 1
+- `NK_POSIX_BRACKET_BLANK` = 2
+- `NK_POSIX_BRACKET_CNTRL` = 3
+- `NK_POSIX_BRACKET_DIGIT` = 4
+- `NK_POSIX_BRACKET_GRAPH` = 5
+- `NK_POSIX_BRACKET_LOWER` = 6
+- `NK_POSIX_BRACKET_PRINT` = 7
+- `NK_POSIX_BRACKET_PUNCT` = 8
+- `NK_POSIX_BRACKET_SPACE` = 9
+- `NK_POSIX_BRACKET_UPPER` = 10
+- `NK_POSIX_BRACKET_XDIGIT` = 11
+- `NK_POSIX_BRACKET_ASCII` = 12
+- `NK_POSIX_BRACKET_WORD` = 13
 
 ## `nk_char_name_ref_t`
 
@@ -340,7 +340,7 @@ typedef enum {
   NK_CLASS_EXPR_CODE = 0,
   NK_CLASS_EXPR_RANGE,
   NK_CLASS_EXPR_CHAR_TYPE,
-  NK_CLASS_EXPR_POSIX_CLASS,
+  NK_CLASS_EXPR_POSIX_BRACKET,
   NK_CLASS_EXPR_CHAR_PROP,
   NK_CLASS_EXPR_CHAR_NAME,
   NK_CLASS_EXPR_STRING,
@@ -358,7 +358,7 @@ leaves are the items, and the inner nodes are the operations.
 - `NK_CLASS_EXPR_CODE` = 0
 - `NK_CLASS_EXPR_RANGE` = 1
 - `NK_CLASS_EXPR_CHAR_TYPE` = 2
-- `NK_CLASS_EXPR_POSIX_CLASS` = 3
+- `NK_CLASS_EXPR_POSIX_BRACKET` = 3
 - `NK_CLASS_EXPR_CHAR_PROP` = 4
 - `NK_CLASS_EXPR_CHAR_NAME` = 5
 - `NK_CLASS_EXPR_STRING` = 6
@@ -401,8 +401,8 @@ struct nk_class_expr {
     struct {
       bool is_positive;
       bool is_ascii_only;
-      nk_posix_char_class_t posix_class;
-    } posix_class;
+      nk_posix_bracket_t posix_bracket;
+    } posix_bracket;
     struct {
       bool is_positive;
       const uint8_t* name_bytes;
@@ -602,7 +602,7 @@ typedef enum {
   NK_ASSERTION_TYPE_BEGIN_OF_STRING,
   NK_ASSERTION_TYPE_END_OF_STRING_STRICT,
   NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,
-  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,
+  NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH,
   NK_ASSERTION_TYPE_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,
@@ -621,7 +621,7 @@ Enumeration of assertion types.
 - `NK_ASSERTION_TYPE_BEGIN_OF_STRING` = 2
 - `NK_ASSERTION_TYPE_END_OF_STRING_STRICT` = 3
 - `NK_ASSERTION_TYPE_END_OF_STRING_LOOSE` = 4
-- `NK_ASSERTION_TYPE_BEGIN_OF_MATCHING` = 5
+- `NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH` = 5
 - `NK_ASSERTION_TYPE_WORD_BOUNDARY` = 6
 - `NK_ASSERTION_TYPE_NON_WORD_BOUNDARY` = 7
 - `NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY` = 8
@@ -861,7 +861,7 @@ typedef struct {
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
+  bool posix_bracket_is_ascii_only;
   bool class_sets;
   bool string_escapes;
   bool unicode_consistent;
@@ -1179,6 +1179,7 @@ options or a class.
 - `nk_conditional_node_t`
 - `nk_concat_node_t`
 - `nk_alt_node_t`
+- `nk_posix_bracket_t`
 - `nk_class_expr_t`
 - `struct nk_call_node`
 - `nk_parser_options_default`

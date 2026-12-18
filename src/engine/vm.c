@@ -330,7 +330,7 @@ typedef struct {
   const uint8_t* str;
   size_t len;
   size_t start;
-  size_t begin_of_matching;
+  size_t end_of_previous_match;
   ink_prefilter_cursor_t* cursor;
   size_t* matched_at;
   run_result_t* result;
@@ -1441,7 +1441,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   const uint8_t* str,
   size_t len,
   size_t start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   ink_prefilter_cursor_t* cursor,
   size_t skipped,
   size_t* matched_at,
@@ -1458,7 +1458,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   m->str = str;
   m->len = len;
   m->start = start;
-  m->begin_of_matching = begin_of_matching;
+  m->end_of_previous_match = end_of_previous_match;
   m->cursor = cursor;
   m->matched_at = matched_at;
   m->result = result;
@@ -1982,8 +1982,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  INSN(BEGIN_MATCHING) {
-    if (pos != m->begin_of_matching) {
+  INSN(END_PREVIOUS_MATCH) {
+    if (pos != m->end_of_previous_match) {
       goto fail;
     }
     NEXT();
@@ -2157,15 +2157,15 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  INSN(REPEAT_LAZY) {
-    uint32_t k = ARG(REPEAT_LAZY, REPEAT);
+  INSN(REPEAT_RELUCTANT) {
+    uint32_t k = ARG(REPEAT_RELUCTANT, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (FRAME(counts)[k] < rep->min) {
       NEXT();
     }
     if (FRAME(counts)[k] < rep->max) {
-      MEMO_VISIT(ARG(REPEAT_LAZY, MEMO));
-      PUSH_CHOICE(AFTER(REPEAT_LAZY), pos);
+      MEMO_VISIT(ARG(REPEAT_RELUCTANT, MEMO));
+      PUSH_CHOICE(AFTER(REPEAT_RELUCTANT), pos);
     }
     TICK();
     pc = insns + rep->exit;
@@ -2262,7 +2262,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     ) {
       size_t from = pos;
       pos = next == INK_SEARCH_NEXT_PREFILTER
-              ? ink_prefilter_next(prog, m->s, ascii, str, len, pos, m->begin_of_matching, m->cursor)
+              ? ink_prefilter_next(prog, m->s, ascii, str, len, pos, m->end_of_previous_match, m->cursor)
               : ink_prefilter_next_table(prog, m->s, ascii, str, len, pos, m->cursor);
       if (pos == SIZE_MAX) {
         TICKS(len - from);
@@ -2463,7 +2463,7 @@ static nk_error_t match_at(
   const uint8_t* str,
   size_t len,
   size_t pos,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
   bool* matched
@@ -2472,14 +2472,14 @@ static nk_error_t match_at(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, len, pos, begin_of_matching, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
+  ink_memo_begin_search(state, prog, len, pos, end_of_previous_match, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
   if (uses_absences(prog)) {
     err = ink_absences_begin_search(state, prog, len, pos, again);
   }
   run_result_t result;
   size_t at;
   if (err == NK_SUCCESS) {
-    err = run(prog, state, cache, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
+    err = run(prog, state, cache, &prog->layout, str, len, pos, end_of_previous_match, NULL, 0, &at, &result);
   }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
@@ -2497,7 +2497,7 @@ static nk_error_t search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
   bool* matched
@@ -2506,15 +2506,15 @@ static nk_error_t search(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, len, start, begin_of_matching, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
+  ink_memo_begin_search(state, prog, len, start, end_of_previous_match, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
   if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
-              ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
-              : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
+              ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, end_of_previous_match, &cursor)
+              : ink_prefilter_next(prog, s, ascii, str, len, start, end_of_previous_match, &cursor);
   }
   run_result_t result = RUN_NO_MATCH;
   size_t at;
@@ -2531,7 +2531,7 @@ static nk_error_t search(
         str,
         len,
         first,
-        begin_of_matching,
+        end_of_previous_match,
         &cursor,
         first - start,
         &at,
@@ -2559,14 +2559,14 @@ nk_error_t ink_vm_match_at(
   const uint8_t* str,
   size_t len,
   size_t pos,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
   bool* matched
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = match_at(prog, state, cache, str, len, pos, begin_of_matching, again, match, matched);
+  nk_error_t err = match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }
@@ -2579,14 +2579,15 @@ nk_error_t ink_vm_search(
   size_t len,
   size_t start,
   size_t last_start,
-  size_t begin_of_matching,
+  size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
   bool* matched
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = search(prog, state, cache, str, len, start, last_start, begin_of_matching, again, match, matched);
+  nk_error_t err =
+    search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }

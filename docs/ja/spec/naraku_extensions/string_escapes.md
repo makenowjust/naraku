@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/string_escapes.md
+translation_sha256: 93082ee52fcf850d863e45a7ffca4e28b8a7594716047ded13510cc0a92b6cc2
+---
 # 文字列を書くエスケープのスイッチ `(*string_escapes)`
 
 ## 現在のOnigmo/Rubyの挙動

@@ -139,8 +139,8 @@ typedef enum {
   // END_STRING_LOOSE: At the end of the string, or before a newline that
   // ends it (`\Z`).
   INK_OP_END_STRING_LOOSE = 24,
-  // BEGIN_MATCHING: Where the matching began (`\G`).
-  INK_OP_BEGIN_MATCHING = 25,
+  // END_PREVIOUS_MATCH: At the end of the previous match (`\G`).
+  INK_OP_END_PREVIOUS_MATCH = 25,
   // PEEK peek (peek): Where the bit 0 of the entry of the byte at the
   // current position (256 at the end of the string) in `peek` is set.
   INK_OP_PEEK = 26,
@@ -210,11 +210,11 @@ typedef enum {
   // lower bound is reached, enters an iteration as LOOP_ENTER does, and
   // moves to the body (the second instruction after).
   INK_OP_REPEAT_GREEDY = 46,
-  // REPEAT_LAZY repeat (repeat), memo (memo): Under the lower bound, moves
-  // to the next instruction (LOOP_ENTER). At the upper bound, moves to the
-  // exit of `repeat`. Otherwise, pushes a choice of the next instruction,
-  // and moves to the exit.
-  INK_OP_REPEAT_LAZY = 47,
+  // REPEAT_RELUCTANT repeat (repeat), memo (memo): Under the lower bound,
+  // moves to the next instruction (LOOP_ENTER). At the upper bound, moves to
+  // the exit of `repeat`. Otherwise, pushes a choice of the next
+  // instruction, and moves to the exit.
+  INK_OP_REPEAT_RELUCTANT = 47,
   // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
   // begins, for the check of an empty iteration (if the repetition checks
   // its iterations).
@@ -356,8 +356,8 @@ typedef enum {
 #define INK_ARG_REPEAT_INIT_REPEAT INK_SLOT_B
 #define INK_ARG_REPEAT_GREEDY_REPEAT INK_SLOT_B
 #define INK_ARG_REPEAT_GREEDY_MEMO INK_SLOT_A
-#define INK_ARG_REPEAT_LAZY_REPEAT INK_SLOT_B
-#define INK_ARG_REPEAT_LAZY_MEMO INK_SLOT_A
+#define INK_ARG_REPEAT_RELUCTANT_REPEAT INK_SLOT_B
+#define INK_ARG_REPEAT_RELUCTANT_MEMO INK_SLOT_A
 #define INK_ARG_LOOP_ENTER_REPEAT INK_SLOT_B
 #define INK_ARG_REPEAT_END_REPEAT INK_SLOT_B
 #define INK_ARG_REPEAT_END_HEAD INK_SLOT_A
@@ -406,7 +406,7 @@ typedef enum {
   X(BEGIN_STRING, begin_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(END_STRING, end_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(END_STRING_LOOSE, end_string_loose, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
-  X(BEGIN_MATCHING, begin_matching, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(END_PREVIOUS_MATCH, end_previous_match, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(PEEK, peek, 1, 1, INK_OPERAND_PEEK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(WORD_BOUNDARY, word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(NOT_WORD_BOUNDARY, not_word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
@@ -428,7 +428,7 @@ typedef enum {
   X(JUMP_IF_SET_LEVEL, jump_if_set_level, 3, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LEVEL, INK_OPERAND_LABEL, INK_SLOT_B, INK_SLOT_C, INK_SLOT_A) \
   X(REPEAT_INIT, repeat_init, 1, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(REPEAT_GREEDY, repeat_greedy, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
-  X(REPEAT_LAZY, repeat_lazy, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
+  X(REPEAT_RELUCTANT, repeat_reluctant, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(LOOP_ENTER, loop_enter, 1, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(REPEAT_END, repeat_end, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(ATOMIC_BEGIN, atomic_begin, 1, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \

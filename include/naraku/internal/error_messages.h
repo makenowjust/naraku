@@ -42,9 +42,9 @@
   X(NK_ERR_NOTHING_TO_REPEAT, "nothing to repeat")                                                           \
   X(NK_ERR_QUANTIFIED_ASSERTION, "an anchor or a look-around cannot be repeated")                            \
   X(NK_ERR_UNMATCHED_CLOSE_PARENTHESIS, "unmatched close parenthesis")                                       \
-  X(NK_ERR_UNDEFINED_GROUP_OPTION, "undefined group option")                                                 \
+  X(NK_ERR_UNDEFINED_INLINE_FLAG, "undefined inline flag")                                                   \
   X(NK_ERR_UNTERMINATED_GROUP, "unterminated group")                                                         \
-  X(NK_ERR_NON_BOOLEAN_GROUP_OPTION, "group option is not boolean")                                          \
+  X(NK_ERR_NON_BOOLEAN_INLINE_FLAG, "inline flag after '-' is not boolean")                                  \
   X(NK_ERR_INVALID_CONDITION, "invalid condition of conditional group")                                      \
   X(NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES, "too many branches in conditional group")                          \
   X(NK_ERR_INVALID_GROUP_NAME, "invalid group name")                                                         \
@@ -65,8 +65,8 @@
   X(NK_ERR_COMPLEMENT_OF_STRINGS, "negated character class may contain strings")                             \
   X(NK_ERR_CLASS_SETS_REQUIRED, "strings without (*class_sets)")                                             \
   X(NK_ERR_STRING_ESCAPES_REQUIRED, "strings without (*string_escapes)")                                     \
-  X(NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME, "empty POSIX character class name")                                  \
-  X(NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME, "invalid POSIX character class name")                              \
+  X(NK_ERR_EMPTY_POSIX_BRACKET_NAME, "empty POSIX bracket name")                                             \
+  X(NK_ERR_INVALID_POSIX_BRACKET_NAME, "invalid POSIX bracket name")                                         \
   X(NK_ERR_UNSUPPORTED_POSIX_BRACKET, "unsupported POSIX bracket expression")                                \
   X(NK_ERR_UNTERMINATED_SWITCH, "unterminated switch")                                                       \
   X(NK_ERR_UNDEFINED_SWITCH, "undefined switch")                                                             \
@@ -123,8 +123,8 @@
   X(NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS, "literal `]` in character class")                           \
   X(NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS, "literal `-` at beginning of character class")        \
   X(NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, "literal `-` at end of character class")                    \
-  X(NK_WARN_REDUNDANT_GROUP_OPTION_MINUS, "redundant '-' in group options")                                  \
-  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")                                 \
+  X(NK_WARN_REDUNDANT_INLINE_FLAG_MINUS, "redundant '-' in inline flags")                                    \
+  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested quantifier")                                      \
   X(NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "unknown implementation setting ignored")                        \
   X(NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, "character class has duplicated range")                          \
   X(NK_WARN_NEGATED_CLASS_IGNORES_STRINGS, "strings in negated character class ignored")

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/absence_capture_leaks.md
+translation_sha256: dbcea7ce5027080a8cf1cfb145db33444831e0491ec1ae45cd754657e9929a33
+---
 # 非包含演算子の中のキャプチャがマッチの範囲の外を指して残る
 
 ## 現在のOnigmo/Rubyの挙動

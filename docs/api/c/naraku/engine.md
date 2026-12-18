@@ -143,7 +143,7 @@ may change, are those of `nk_program_new`.
 
 With `out_onepass_program` not NULL, a pattern that the onepass compile
 takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
-or ASCII-8BIT if an escape switched the pattern to it; for another pattern,
+or ASCII-8BIT if an escape promoted the pattern to it; for another pattern,
 `*out_onepass_program` is NULL on success.
 
 ## `nk_pattern_free`
@@ -172,7 +172,7 @@ const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);
 
 Returns the encoding of the pattern: US-ASCII if it is not fixed, and UTF-8
 or ASCII-8BIT for a pattern that a Unicode escape or an escape of a byte
-switched to it, as Ruby shows them.
+promoted to it, as Ruby shows them.
 
 ## `nk_pattern_fixed_encoding`
 

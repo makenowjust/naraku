@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/code_escapes.md
+translation_sha256: beae944c9f3cdfddddf437a4e2d17eae80adce84e25388150e1ca6b29dd98755
+---
 # エンコーディングでの文字のコードで文字を書く `\x{H...}`
 
 ## 現在のOnigmo/Rubyの挙動

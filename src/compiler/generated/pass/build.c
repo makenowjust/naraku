@@ -932,13 +932,13 @@ static void ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* a
         (ink_ir_op_t){.tag = INK_IR_OP_ASSERT, .as.assert.assertion = INK_IR_ASSERTION_END_STRING_LOOSE}
       );
       break;
-    case NK_ASSERTION_TYPE_BEGIN_OF_MATCHING:
+    case NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH:
       ink_ir_add_op(
         compiler,
         arena,
         self->ir,
         self->block,
-        (ink_ir_op_t){.tag = INK_IR_OP_ASSERT, .as.assert.assertion = INK_IR_ASSERTION_BEGIN_MATCHING}
+        (ink_ir_op_t){.tag = INK_IR_OP_ASSERT, .as.assert.assertion = INK_IR_ASSERTION_END_PREVIOUS_MATCH}
       );
       break;
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
