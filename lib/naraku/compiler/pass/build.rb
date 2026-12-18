@@ -748,6 +748,8 @@ module Naraku
       #
       #: (usize i) -> void
       def build_quantifier(i)
+        return if @optimize && @rewrites.vacant?(i)
+
         index = i
         min = @nodes[i][:lower_bound]
         index, min = @rewrites.reduce_nested(i) if @optimize
