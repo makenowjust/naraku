@@ -628,38 +628,53 @@ bool ink_has_avx2(void) {
 TARGET_SSSE3 size_t
 ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
   size_t m = teddy->num_masks;
-  __m128i lo[INK_TEDDY_MAX_MASKS];
-  __m128i hi[INK_TEDDY_MAX_MASKS];
-  for (size_t j = 0; j < m; j++) {
-    lo[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
-    hi[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
+  if (from >= len || len - from < m) {
+    return SIZE_MAX;
   }
   const __m128i nibble = _mm_set1_epi8(0x0F);
   const __m128i zero = _mm_setzero_si128();
+  uint8_t copy[16 + INK_TEDDY_MAX_MASKS - 1];
+  const uint8_t* bytes = str;
+  size_t last = 0;
+  uint32_t lanes_in = 0xFFFF;
+  if (len < 15 + m) {
+    memset(copy, 0, sizeof(copy));
+    memcpy(copy, str, len);
+    bytes = copy;
+    lanes_in = (UINT32_C(2) << (len - m)) - 1;
+  } else {
+    last = len - 15 - m;
+  }
   size_t at = from;
-  while (at < len && len - at >= 15 + m) {
+  for (;;) {
+    size_t block = at < last ? at : last;
     __m128i res = _mm_set1_epi8((char)0xFF);
     for (size_t j = 0; j < m; j++) {
-      __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(str + at + j));
-      __m128i l = _mm_shuffle_epi8(lo[j], _mm_and_si128(x, nibble));
-      __m128i h = _mm_shuffle_epi8(hi[j], _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
+      __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(bytes + block + j));
+      __m128i lo = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
+      __m128i hi = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
+      __m128i l = _mm_shuffle_epi8(lo, _mm_and_si128(x, nibble));
+      __m128i h = _mm_shuffle_epi8(hi, _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
       res = _mm_and_si128(res, _mm_and_si128(l, h));
     }
-    uint32_t mask = ~(uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(res, zero)) & 0xFFFF;
+    uint32_t mask =
+      ~(uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(res, zero)) & lanes_in & (UINT32_C(0xFFFF) << (at - block));
     if (mask != 0) {
       uint8_t lanes[16];
       _mm_storeu_si128((__m128i*)(void*)lanes, res);
       while (mask != 0) {
         unsigned i = ctz32(mask);
         mask &= mask - 1;
-        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
-          return at + i;
+        if (teddy_verify(teddy, lits, str, len, block + i, lanes[i])) {
+          return block + i;
         }
       }
     }
-    at += 16;
+    if (block == last) {
+      return SIZE_MAX;
+    }
+    at = block + 16;
   }
-  return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
 TARGET_SSSE3 size_t ink_teddy_rfind_ssse3(
@@ -804,37 +819,49 @@ TARGET_AVX2 size_t ink_teddy_rfind_avx2(
 static size_t
 teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
   size_t m = teddy->num_masks;
-  uint8x16_t lo[INK_TEDDY_MAX_MASKS];
-  uint8x16_t hi[INK_TEDDY_MAX_MASKS];
-  for (size_t j = 0; j < m; j++) {
-    lo[j] = vld1q_u8(teddy->lo[j]);
-    hi[j] = vld1q_u8(teddy->hi[j]);
+  if (from >= len || len - from < m) {
+    return SIZE_MAX;
   }
   const uint8x16_t nibble = vdupq_n_u8(0x0F);
+  uint8_t copy[16 + INK_TEDDY_MAX_MASKS - 1];
+  const uint8_t* bytes = str;
+  size_t last = 0;
+  uint64_t lanes_in = UINT64_MAX;
+  if (len < 15 + m) {
+    memset(copy, 0, sizeof(copy));
+    memcpy(copy, str, len);
+    bytes = copy;
+    lanes_in = (UINT64_C(1) << (4 * (len - m + 1))) - 1;
+  } else {
+    last = len - 15 - m;
+  }
   size_t at = from;
-  while (at < len && len - at >= 15 + m) {
+  for (;;) {
+    size_t block = at < last ? at : last;
     uint8x16_t res = vdupq_n_u8(0xFF);
     for (size_t j = 0; j < m; j++) {
-      uint8x16_t x = vld1q_u8(str + at + j);
-      uint8x16_t l = vqtbl1q_u8(lo[j], vandq_u8(x, nibble));
-      uint8x16_t h = vqtbl1q_u8(hi[j], vshrq_n_u8(x, 4));
+      uint8x16_t x = vld1q_u8(bytes + block + j);
+      uint8x16_t l = vqtbl1q_u8(vld1q_u8(teddy->lo[j]), vandq_u8(x, nibble));
+      uint8x16_t h = vqtbl1q_u8(vld1q_u8(teddy->hi[j]), vshrq_n_u8(x, 4));
       res = vandq_u8(res, vandq_u8(l, h));
     }
-    uint64_t mask = neon_mask(vtstq_u8(res, res));
+    uint64_t mask = neon_mask(vtstq_u8(res, res)) & lanes_in & (UINT64_MAX << (4 * (at - block)));
     if (mask != 0) {
       uint8_t lanes[16];
       vst1q_u8(lanes, res);
       while (mask != 0) {
         unsigned i = ctz64(mask) >> 2;
         mask &= ~(UINT64_C(0xF) << (4 * i));
-        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
-          return at + i;
+        if (teddy_verify(teddy, lits, str, len, block + i, lanes[i])) {
+          return block + i;
         }
       }
     }
-    at += 16;
+    if (block == last) {
+      return SIZE_MAX;
+    }
+    at = block + 16;
   }
-  return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
 static size_t teddy_rfind_neon(
@@ -889,16 +916,21 @@ static size_t teddy_rfind_neon(
 #define TEDDY_PROBE 8
 
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
-  if (from < len) {
-    size_t until = len - from > TEDDY_PROBE ? from + TEDDY_PROBE : len;
-    size_t found = teddy_find_scalar_until(teddy, lits, str, len, from, until);
-    if (found != SIZE_MAX || until == len) {
+#if defined(SIMD_SSSE3) || defined(SIMD_NEON)
+  size_t m = teddy->num_masks;
+  if (from >= len || len - from < TEDDY_PROBE + m || (len < 15 + m && teddy->single_bytes)) {
+    return ink_teddy_find_scalar(teddy, lits, str, len, from);
+  }
+  if (len - from >= TEDDY_PROBE + 31 + m) {
+    size_t found = teddy_find_scalar_until(teddy, lits, str, len, from, from + TEDDY_PROBE);
+    if (found != SIZE_MAX) {
       return found;
     }
-    from = until;
+    from += TEDDY_PROBE;
   }
+#endif
 #if defined(SIMD_SSSE3)
-  if (ink_has_avx2()) {
+  if (ink_has_avx2() && len - from >= 31 + m) {
     return ink_teddy_find_avx2(teddy, lits, str, len, from);
   }
   if (ink_has_ssse3()) {
