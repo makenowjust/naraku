@@ -104,3 +104,108 @@ leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
+
+ink_usize_array_t* ink_flat_nodes_groups_around(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_usize_array_t* returned = NULL;
+  ink_usize_array_t* around = ink_usize_array_new_filled(compiler, arena, nodes->len, 0);
+  ink_usize_array_t* open = NULL;
+  open = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, open, 2);
+  ink_usize_array_push(compiler, scratch, open, 0);
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    while (open->len > 1 && i >= nodes->items[groups->items[open->items[open->len - 1]]].subtree_end) {
+      INK_ASSERT(open->len > 0);
+      open->len--;
+    }
+    around->items[i] = open->items[open->len - 1];
+    if (node->type == NK_NODE_TYPE_CAPTURE) {
+      ink_usize_array_push(compiler, scratch, open, node->capture_num);
+    }
+  }
+  returned = around;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+ink_bool_array_t* ink_flat_nodes_keeps_reachable(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* returned = NULL;
+  bool found = false;
+  for (size_t j = 0; j < nodes->len; j++) {
+    const ink_flat_node_t* item = &nodes->items[j];
+    if (item->type == NK_NODE_TYPE_KEEP) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    returned = NULL;
+    goto leave;
+  }
+  ink_usize_array_t* around = ink_flat_nodes_groups_around(compiler, scratch, nodes, groups);
+  // The groups that reach a group, as they have it or a call to it.
+  ink_usize_array_array_t* reaching = ink_usize_array_array_new(compiler, scratch);
+  for (size_t j = 0, count = groups->len; j < count; j++) {
+    ink_usize_array_t* array = ink_usize_array_new(compiler, scratch);
+    ink_usize_array_array_push(compiler, scratch, reaching, array);
+  }
+  ink_bool_array_t* reached = ink_bool_array_new_filled(compiler, scratch, groups->len, false);
+  ink_usize_array_t* pending = ink_usize_array_new(compiler, scratch);
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_KEEP && !reached->items[around->items[i]]) {
+      reached->items[around->items[i]] = true;
+      ink_usize_array_push(compiler, scratch, pending, around->items[i]);
+    }
+    if (node->type == NK_NODE_TYPE_CALL || node->type == NK_NODE_TYPE_CAPTURE) {
+      ink_usize_array_push(compiler, scratch, reaching->items[node->capture_num], around->items[i]);
+    }
+  }
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last = pending->items[pending->len - 1];
+    pending->len--;
+    ink_usize_array_t* array_2 = reaching->items[last];
+    for (size_t j = 0; j < array_2->len; j++) {
+      size_t group = array_2->items[j];
+      if (reached->items[group]) {
+        continue;
+      }
+      reached->items[group] = true;
+      ink_usize_array_push(compiler, scratch, pending, group);
+    }
+  }
+  ink_bool_array_t* reachable = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
+  for (size_t k = 0, count_2 = nodes->len; k < count_2; k++) {
+    INK_ASSERT(nodes->len >= 1);
+    INK_ASSERT(nodes->len - 1 >= k);
+    size_t i = nodes->len - 1 - k;
+    const ink_flat_node_t* node = &nodes->items[i];
+    reachable->items[i] = node->type == NK_NODE_TYPE_KEEP ||
+                          (node->type == NK_NODE_TYPE_CALL && reached->items[node->capture_num]);
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    size_t child = i + 1;
+    while (child < node->subtree_end && !reachable->items[i]) {
+      reachable->items[i] = reachable->items[child];
+      child = nodes->items[child].subtree_end;
+    }
+  }
+  returned = reachable;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}

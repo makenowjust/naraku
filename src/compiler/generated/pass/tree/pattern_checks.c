@@ -3,14 +3,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
-static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_t num);
 static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
-static bool ink_pattern_checks_reaches_keep(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_pattern_checks_t* self,
-  const ink_flat_node_t* node
-);
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type);
 static void ink_pattern_checks_check_recursion(
   ink_compiler_t* compiler,
@@ -93,50 +86,30 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
   return returned;
 }
 
-static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_t num) {
-  return num == 0 ? 0 : self->groups->items[num];
-}
-
 /**
  * `\K` in a lookaround, or in a group that a call in it reaches, is an
  * error, so that a match does not begin after its end or before the search.
  */
 static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* reachable = ink_flat_nodes_keeps_reachable(compiler, scratch, self->nodes, self->groups);
+  if (reachable == NULL) {
+    goto leave;
+  }
   size_t lookaround_end = 0;
   for (size_t i = 0; i < self->nodes->len; i++) {
     const ink_flat_node_t* node = &self->nodes->items[i];
     if (i < lookaround_end) {
-      bool reaches_keep = ink_pattern_checks_reaches_keep(compiler, arena, self, node);
-      if (reaches_keep) {
+      if (reachable->items[i] && (node->type == NK_NODE_TYPE_KEEP || node->type == NK_NODE_TYPE_CALL)) {
         ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node->span_offset, node->span_length);
       }
     } else if (node->type == NK_NODE_TYPE_ASSERTION && ink_pattern_checks_lookaround(node->assertion_type)) {
       lookaround_end = node->subtree_end;
     }
   }
-}
-
-static bool ink_pattern_checks_reaches_keep(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_pattern_checks_t* self,
-  const ink_flat_node_t* node
-) {
-  if (node->type == NK_NODE_TYPE_KEEP) {
-    return true;
-  }
-  bool both = node->type == NK_NODE_TYPE_CALL;
-  if (both) {
-    bool keep_reachable = ink_flat_nodes_keep_reachable(
-      compiler,
-      arena,
-      self->nodes,
-      self->groups,
-      ink_pattern_checks_call_target(self, node->capture_num)
-    );
-    both = keep_reachable;
-  }
-  return both;
+leave:
+  ink_arena_release(scratch, scratch_mark);
 }
 
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type) {

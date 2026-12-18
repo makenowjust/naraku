@@ -5,12 +5,11 @@
 
 static ink_bool_array_t*
 ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_arena_t* arena, ink_inlined_calls_t* self);
-static void ink_inlined_calls_mark_reached(
+static ink_usize_array_t* ink_inlined_calls_components(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_inlined_calls_t* self,
-  uint32_t num,
-  ink_bool_array_t* reached
+  ink_usize_array_array_t* outgoing,
+  ink_usize_array_array_t* incoming
 );
 static size_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,
@@ -32,7 +31,7 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
   ink_bool_array_t* returned = NULL;
   ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
-  if (ink_flat_nodes_reads_levels(self->nodes)) {
+  if (!ink_flat_nodes_calls(nodes) || ink_flat_nodes_reads_levels(nodes)) {
     returned = inlined;
     goto leave;
   }
@@ -55,6 +54,10 @@ ink_bool_array_t* ink_inlined_calls_find(ink_compiler_t* compiler, ink_arena_t* 
   ink_bool_array_t* counted = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   for (size_t i = 0; i < nodes->len; i++) {
     const ink_flat_node_t* node = &nodes->items[i];
+    if (added > INK_INLINED_CALLS_MAX_ADDED_NODES) {
+      returned = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
+      goto leave;
+    }
     if (node->type != NK_NODE_TYPE_CALL || inlined->items[i] || counted->items[node->capture_num]) {
       continue;
     }
@@ -80,28 +83,40 @@ leave:
   return returned;
 }
 
+/**
+ * A group reaches the groups in it and those that the calls in it call,
+ * and a call recurses if the group that it calls reaches the nearest
+ * group around the call.
+ */
 static ink_bool_array_t*
 ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_arena_t* arena, ink_inlined_calls_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
   ink_flat_node_array_t* nodes = self->nodes;
-  ink_bool_array_t* recursive = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
-  ink_bool_array_t* searched = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
-  ink_bool_array_t* reached = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
-  for (size_t j = 0; j < nodes->len; j++) {
-    const ink_flat_node_t* node = &nodes->items[j];
-    if (node->type != NK_NODE_TYPE_CALL || searched->items[node->capture_num]) {
+  ink_usize_array_t* around = ink_flat_nodes_groups_around(compiler, scratch, nodes, self->groups);
+  ink_usize_array_array_t* outgoing = ink_usize_array_array_new(compiler, scratch);
+  ink_usize_array_array_t* incoming = ink_usize_array_array_new(compiler, scratch);
+  for (size_t j = 0, count = self->groups->len; j < count; j++) {
+    ink_usize_array_t* array = ink_usize_array_new(compiler, scratch);
+    ink_usize_array_array_push(compiler, scratch, outgoing, array);
+    ink_usize_array_t* array_2 = ink_usize_array_new(compiler, scratch);
+    ink_usize_array_array_push(compiler, scratch, incoming, array_2);
+  }
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type != NK_NODE_TYPE_CALL && node->type != NK_NODE_TYPE_CAPTURE) {
       continue;
     }
-    searched->items[node->capture_num] = true;
-    ink_inlined_calls_mark_reached(compiler, arena, self, node->capture_num, reached);
-    for (size_t i = 0; i < nodes->len; i++) {
-      const ink_flat_node_t* other = &nodes->items[i];
-      if (other->type == NK_NODE_TYPE_CALL && other->capture_num == node->capture_num && reached->items[i]) {
-        recursive->items[i] = true;
-      }
-      reached->items[i] = false;
+    ink_usize_array_push(compiler, scratch, outgoing->items[around->items[i]], node->capture_num);
+    ink_usize_array_push(compiler, scratch, incoming->items[node->capture_num], around->items[i]);
+  }
+  ink_usize_array_t* component = ink_inlined_calls_components(compiler, scratch, outgoing, incoming);
+  ink_bool_array_t* recursive = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type == NK_NODE_TYPE_CALL && component->items[around->items[i]] == component->items[node->capture_num]) {
+      recursive->items[i] = true;
     }
   }
   returned = recursive;
@@ -110,43 +125,76 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_arena_t* arena, 
 }
 
 /**
- * `reached` is all false before.
+ * Kosaraju's algorithm.
  */
-static void ink_inlined_calls_mark_reached(
+static ink_usize_array_t* ink_inlined_calls_components(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_inlined_calls_t* self,
-  uint32_t num,
-  ink_bool_array_t* reached
+  ink_usize_array_array_t* outgoing,
+  ink_usize_array_array_t* incoming
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_flat_node_array_t* nodes = self->nodes;
-  ink_u32_array_t* pending = NULL;
-  pending = ink_u32_array_new(compiler, scratch);
-  ink_u32_array_reserve(compiler, scratch, pending, 2);
-  ink_u32_array_push(compiler, scratch, pending, num);
-  while (pending->len != 0) {
-    INK_ASSERT(pending->len > 0);
-    uint32_t last = pending->items[pending->len - 1];
-    pending->len--;
-    size_t group = self->groups->items[last];
-    size_t i = group;
-    while (i < nodes->items[group].subtree_end) {
-      // A node reached before is so with all its descendants.
-      if (reached->items[i]) {
-        i = nodes->items[i].subtree_end;
+  ink_usize_array_t* returned = NULL;
+  size_t num_groups = outgoing->len;
+  ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
+  ink_bool_array_t* visited = ink_bool_array_new_filled(compiler, scratch, num_groups, false);
+  ink_usize_array_t* next_edges = ink_usize_array_new_filled(compiler, scratch, num_groups, 0);
+  ink_usize_array_t* stack = ink_usize_array_new(compiler, scratch);
+  for (size_t root = 0; root < num_groups; root++) {
+    if (visited->items[root]) {
+      continue;
+    }
+    visited->items[root] = true;
+    ink_usize_array_push(compiler, scratch, stack, root);
+    while (stack->len != 0) {
+      size_t group = stack->items[stack->len - 1];
+      size_t k = next_edges->items[group];
+      if (k == outgoing->items[group]->len) {
+        ink_usize_array_push(compiler, scratch, order, group);
+        INK_ASSERT(stack->len > 0);
+        stack->len--;
         continue;
       }
-      reached->items[i] = true;
-      if (nodes->items[i].type == NK_NODE_TYPE_CALL) {
-        ink_u32_array_push(compiler, scratch, pending, nodes->items[i].capture_num);
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      next_edges->items[group] = k + 1;
+      size_t target = outgoing->items[group]->items[k];
+      if (visited->items[target]) {
+        continue;
       }
-      INK_ASSERT(i <= SIZE_MAX - 1);
-      i += 1;
+      visited->items[target] = true;
+      ink_usize_array_push(compiler, scratch, stack, target);
     }
   }
+  ink_usize_array_t* component = ink_usize_array_new_filled(compiler, arena, num_groups, num_groups);
+  for (size_t j = 0, count = order->len; j < count; j++) {
+    INK_ASSERT(order->len >= 1);
+    INK_ASSERT(order->len - 1 >= j);
+    size_t root = order->items[order->len - 1 - j];
+    if (component->items[root] != num_groups) {
+      continue;
+    }
+    component->items[root] = root;
+    ink_usize_array_push(compiler, scratch, stack, root);
+    while (stack->len != 0) {
+      INK_ASSERT(stack->len > 0);
+      size_t last = stack->items[stack->len - 1];
+      stack->len--;
+      size_t group = last;
+      ink_usize_array_t* array = incoming->items[group];
+      for (size_t i = 0; i < array->len; i++) {
+        size_t source = array->items[i];
+        if (component->items[source] != num_groups) {
+          continue;
+        }
+        component->items[source] = root;
+        ink_usize_array_push(compiler, scratch, stack, source);
+      }
+    }
+  }
+  returned = component;
   ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 /**

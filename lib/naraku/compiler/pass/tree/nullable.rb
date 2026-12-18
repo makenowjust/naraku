@@ -19,9 +19,7 @@ module Naraku
         @nullable_groups = Array.new(groups.size, false)
         @reads_groups = false
         @nullable_nodes = nodes_nullable
-        return unless @reads_groups
-
-        @nullable_nodes = nodes_nullable while add_groups
+        add_groups if @reads_groups
       end
 
       #: (usize index) -> bool
@@ -29,16 +27,64 @@ module Naraku
 
       private
 
-      #: () -> bool
+      # Each node becomes nullable once, so that it takes a time linear in the
+      # nodes and the references.
+      #
+      #: () -> void
       def add_groups
-        added = false
-        @groups.each_with_index do |index, num|
-          next if @nullable_groups[num] || index == @nodes.size || !@nullable_nodes[index]
-
-          @nullable_groups[num] = true
-          added = true
+        nodes = @nodes
+        nullable = @nullable_nodes
+        parents = Array.new(nodes.size, nodes.size) #: Array[usize]
+        # The children that are still to become nullable to make the node so;
+        # more than the children for a node that they do not.
+        left = Array.new(nodes.size, 0) #: Array[usize]
+        readers = [] #: Array[Array[usize]]
+        @groups.size.times { readers << [] }
+        nodes.each_with_index do |node, i|
+          count = 0 #: usize
+          child = i + 1
+          while child < node[:subtree_end]
+            parents[child] = i
+            count += 1 unless nullable[child]
+            child = nodes[child][:subtree_end]
+          end
+          left[i] =
+            case node[:type]
+            when C::NODE_TYPE_QUANTIFIER, C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then count
+            when C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_ALT then 1
+            else nodes.size
+            end
+          readers[node[:capture_num]] << i if node[:type] == C::NODE_TYPE_CALL
+          node[:capture_nums].each { readers[it] << i } if node[:type] == C::NODE_TYPE_BACK_REF
         end
-        added
+        pending = [] #: Array[usize]
+        @groups.each_with_index { |index, num| add_group(num, readers, pending) if index < nodes.size && nullable[index] }
+        until pending.empty?
+          i = pending.pop
+          add_group(0, readers, pending) if i.zero?
+          add_group(nodes[i][:capture_num], readers, pending) if nodes[i][:type] == C::NODE_TYPE_CAPTURE
+          parent = parents[i]
+          next if parent == nodes.size || nullable[parent]
+
+          left[parent] -= 1
+          next unless left[parent].zero?
+
+          nullable[parent] = true
+          pending << parent
+        end
+      end
+
+      #: (usize num, Array[Array[usize]] readers, Array[usize] pending) -> void
+      def add_group(num, readers, pending)
+        return if @nullable_groups[num]
+
+        @nullable_groups[num] = true
+        readers[num].each do |reader|
+          next if @nullable_nodes[reader]
+
+          @nullable_nodes[reader] = true
+          pending << reader
+        end
       end
 
       # From the last node, so that the children of a node come before it.

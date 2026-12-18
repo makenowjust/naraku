@@ -63,6 +63,63 @@ module Naraku
         end
         false
       end
+
+      # The number of the nearest group around each node; 0, of the whole
+      # pattern, for a node in no group.
+      #
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups) -> Array[usize]
+      def groups_around(nodes, groups)
+        around = Array.new(nodes.size, 0) #: Array[usize]
+        open = [0] #: Array[usize]
+        nodes.each_with_index do |node, i|
+          open.pop while open.size > 1 && i >= nodes[groups[open.last]][:subtree_end]
+          around[i] = open.last
+          open << node[:capture_num] if node[:type] == C::NODE_TYPE_CAPTURE
+        end
+        around
+      end
+
+      # Whether the matching of each node may reach a `\K`, following the
+      # calls; nil in a pattern without one.
+      #
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups) -> Array[bool]?
+      def keeps_reachable(nodes, groups)
+        return nil unless nodes.any? { it[:type] == C::NODE_TYPE_KEEP }
+
+        around = groups_around(nodes, groups)
+        # The groups that reach a group, as they have it or a call to it.
+        reaching = [] #: Array[Array[usize]]
+        groups.size.times { reaching << [] }
+        reached = Array.new(groups.size, false)
+        pending = [] #: Array[usize]
+        nodes.each_with_index do |node, i|
+          if node[:type] == C::NODE_TYPE_KEEP && !reached[around[i]]
+            reached[around[i]] = true
+            pending << around[i]
+          end
+          reaching[node[:capture_num]] << around[i] if node[:type] == C::NODE_TYPE_CALL || node[:type] == C::NODE_TYPE_CAPTURE # rubocop:disable Style/MultipleComparison
+        end
+        until pending.empty?
+          reaching[pending.pop].each do |group|
+            next if reached[group]
+
+            reached[group] = true
+            pending << group
+          end
+        end
+        reachable = Array.new(nodes.size, false)
+        nodes.size.times do |k|
+          i = nodes.size - 1 - k
+          node = nodes[i]
+          reachable[i] = node[:type] == C::NODE_TYPE_KEEP || (node[:type] == C::NODE_TYPE_CALL && reached[node[:capture_num]])
+          child = i + 1
+          while child < node[:subtree_end] && !reachable[i]
+            reachable[i] = reachable[child]
+            child = nodes[child][:subtree_end]
+          end
+        end
+        reachable
+      end
     end
   end
 end

@@ -111,6 +111,9 @@ static void test_pattern_errors(const void* arg) {
   const error_case_t cases[] = {
     {"ab)", NK_ERR_UNMATCHED_CLOSE_PARENTHESIS, 2, 1},
     {"(?=\\g<1>)(a\\K)", NK_ERR_KEEP_IN_LOOKAROUND, 3, 5},
+    {"(?=\\g<b>)(?<a>\\K)(?<b>x\\g<a>)", NK_ERR_KEEP_IN_LOOKAROUND, 3, 5},
+    {"(?=\\g<a>)(?<a>(?<k>y\\K))", NK_ERR_KEEP_IN_LOOKAROUND, 3, 5},
+    {"(?<a>(?=x\\g<a>)\\K)", NK_ERR_KEEP_IN_LOOKAROUND, 9, 5},
     {"(a|\\g<1>)", NK_ERR_RECURSION_AT_SAME_POSITION, 3, 5},
     {"[\\p{NoSuchName}aa]", NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN, 4, 10},
     {"(**must_be_memoizable)(a|\\g<1>b)", NK_ERR_RECURSION_AT_SAME_POSITION, 25, 5},
