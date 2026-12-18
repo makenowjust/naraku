@@ -3794,6 +3794,7 @@ typedef struct {
   ink_u32_array_t reduced_mins;
   ink_usize_array_t expanded_sizes;
   ink_bool_array_t vacant;
+  ink_bool_array_t dropped;
 } ink_tree_rewrites_t;
 
 /**
@@ -15118,6 +15119,13 @@ void ink_tree_rewrites_init(
   ink_nullable_t* nullable,
   ink_bool_array_t* inlined
 );
+
+/**
+ * Whether the node is a repetition `x*` next to another one of the same
+ * `x` without an upper bound and of the same kind, which together match
+ * as the other one alone: `.*.*` is `.*`.
+ */
+bool ink_tree_rewrites_dropped(ink_tree_rewrites_t* self, size_t index);
 
 /**
  * A lookahead of one ASCII character other than NUL, in an encoding

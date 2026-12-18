@@ -29,6 +29,7 @@ module Naraku
       # @rbs @reduced_mins: Array[u32]
       # @rbs @expanded_sizes: Array[usize]
       # @rbs @vacant: Array[bool]
+      # @rbs @dropped: Array[bool]
 
       #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups, C::Encoding enc, CharSets char_sets, Nullable nullable,
       #   Array[bool] inlined) -> void
@@ -49,7 +50,16 @@ module Naraku
           inlined[i] ? expand_call(i, inlined) : expand(i, inlined)
         end
         @vacant = vacant_nodes
+        @dropped = Array.new(n, false)
+        n.times { drop_merged_repetitions(it) if nodes[it][:type] == C::NODE_TYPE_CONCAT }
       end
+
+      # Whether the node is a repetition `x*` next to another one of the same
+      # `x` without an upper bound and of the same kind, which together match
+      # as the other one alone: `.*.*` is `.*`.
+      #
+      #: (usize index) -> bool
+      def dropped?(index) = @dropped[index]
 
       # A lookahead of one ASCII character other than NUL, in an encoding
       # compatible with ASCII, is a look at the byte: a byte out of ASCII begins
@@ -250,6 +260,74 @@ module Naraku
 
         @reduced[index] = @reduced[inner]
         @reduced_mins[index] = max.nil? && min == 1 ? 1 : 0
+      end
+
+      #: (usize concat) -> void
+      def drop_merged_repetitions(concat)
+        nodes = @nodes
+        none = nodes.size
+        last = none
+        child = concat + 1
+        while child < nodes[concat][:subtree_end]
+          first = edge_repetition(child, false)
+          drop_one_of(last, first) if last != none && first != none
+          last = edge_repetition(child, true)
+          child = nodes[child][:subtree_end]
+        end
+      end
+
+      # The repetition that the node reads first, or last, through the groups
+      # and the concatenations; `@nodes.size` if none.
+      #
+      #: (usize index, bool last) -> usize
+      def edge_repetition(index, last)
+        nodes = @nodes
+        i = index
+        while nodes[i][:subtree_end] > i + 1 && (nodes[i][:type] == C::NODE_TYPE_GROUP || nodes[i][:type] == C::NODE_TYPE_CONCAT) # rubocop:disable Style/MultipleComparison
+          stop = last && nodes[i][:type] == C::NODE_TYPE_CONCAT ? nodes[i][:subtree_end] : 0
+          child = i + 1
+          child = nodes[child][:subtree_end] while nodes[child][:subtree_end] < stop
+          i = child
+        end
+        nodes[i][:type] == C::NODE_TYPE_QUANTIFIER ? i : nodes.size
+      end
+
+      #: (usize a, usize b) -> void
+      def drop_one_of(a, b)
+        nodes = @nodes
+        kind = nodes[a][:quantifier_type]
+        return if kind == C::QUANTIFIER_TYPE_POSSESSIVE || nodes[b][:quantifier_type] != kind
+        return unless FlatNodes.upper_bound(nodes[a]).nil? && FlatNodes.upper_bound(nodes[b]).nil?
+        return unless @reduced[a] == a && @reduced[b] == b && same_char?(a + 1, b + 1)
+
+        if nodes[b][:lower_bound].zero?
+          @dropped[b] = true
+        elsif nodes[a][:lower_bound].zero?
+          @dropped[a] = true
+        end
+      end
+
+      #: (usize a, usize b) -> bool
+      def same_char?(a, b)
+        return false if @nodes[leaf_of(a)][:type] != @nodes[leaf_of(b)][:type]
+
+        set_a = one_char_set(a)
+        set_b = one_char_set(b)
+        return false if set_a.nil? || set_b.nil?
+
+        x = CodeRanges.normalize(set_a)
+        y = CodeRanges.normalize(set_b)
+        return false if x.size != y.size
+
+        x.size.times { |k| return false if x[k].first != y[k].first || x[k].last != y[k].last }
+        true
+      end
+
+      #: (usize index) -> usize
+      def leaf_of(index)
+        i = index
+        i += 1 while @nodes[i][:type] == C::NODE_TYPE_GROUP && @nodes[i][:subtree_end] > i + 1
+        i
       end
 
       #: (usize child, u32 min, u32? max) -> u32
