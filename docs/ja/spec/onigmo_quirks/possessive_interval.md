@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/possessive_interval.md
+translation_sha256: 9d6585ff1840c9bd97fa5c994b56c669db74373f6a002b5bc2d3199d6e1cf6f8
+---
 # 区間のあとの `+` がpossessiveでなく繰り返しの繰り返しになる
 
 ## 現在のOnigmo/Rubyの挙動

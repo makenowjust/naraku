@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/case_fold_switches.md
+translation_sha256: 01311d1f500e2b5e07a253588e46d2bfc45afd508b9ed727041614cc4808ab95
+---
 # case foldingの種類とロケールを選ぶスイッチ `(*case_fold=値)`、`(*case_fold_locale=値)`
 
 ## 現在のOnigmo/Rubyの挙動

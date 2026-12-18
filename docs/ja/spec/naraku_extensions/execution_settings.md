@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/execution_settings.md
+translation_sha256: 58d63d76df1d8ab8f65aee8957c617808b63e96eb55f69749374c602e3dd2553
+---
 # 資源の制限のスイッチ `(*名前=値)` と実装の設定 `(**名前)`
 
 ## 現在のOnigmo/Rubyの挙動

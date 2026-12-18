@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/classes.md
+translation_sha256: a2f56272e2b5acb53c1529944a96a6fe548dddda4843e1a1aa3ce236bbd0b6d0
+---
 # 文字クラス
 
 このファイルは文字の集合の1文字を読む構文を説明します。

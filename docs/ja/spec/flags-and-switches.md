@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/flags-and-switches.md
+translation_sha256: c202bb50fb9dc2683be3e0a7a67ed6298f6b4669919edd2827c04f0ee1c67cef
+---
 # フラグとスイッチ
 
 このファイルはマッチングの設定を切り替える構文を説明します。

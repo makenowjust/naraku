@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/empty_class_operand.md
+translation_sha256: c6f81c03fde5016fe1d6cf2c5aaade5dd9ed7022fa8cc1e4fa9ff96bf61204df
+---
 # 文字クラスの `&&` の空の側
 
 ## 現在のOnigmo/Rubyの挙動

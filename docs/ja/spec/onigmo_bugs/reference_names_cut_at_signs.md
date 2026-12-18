@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/reference_names_cut_at_signs.md
+translation_sha256: 1f46ee469a952986ab6de61d3036af5ca316667668c832dea7dd6e6a452cf59b
+---
 # 後方参照と条件分岐が、名前を最初の `+` か `-` で切る
 
 ## 現在のOnigmo/Rubyの挙動

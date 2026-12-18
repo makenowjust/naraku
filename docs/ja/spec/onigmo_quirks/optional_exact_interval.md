@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/optional_exact_interval.md
+translation_sha256: a6bb351e4df6c8e9300b8872749976fccb7e3240848c7e81ec470e462bc1f8fe
+---
 # `{n}?` がreluctantでなく、省略できることを表す
 
 ## 現在のOnigmo/Rubyの挙動

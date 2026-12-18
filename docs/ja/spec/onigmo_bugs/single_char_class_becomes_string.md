@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/single_char_class_becomes_string.md
+translation_sha256: d66297e79cc185f15e4ed1d0f4b52ce5916d6a2e0f2256ce3983ca99d436899d
+---
 # `i` のもとで、1文字だけのクラスが、文字の並びになる
 
 ## 現在のOnigmo/Rubyの挙動

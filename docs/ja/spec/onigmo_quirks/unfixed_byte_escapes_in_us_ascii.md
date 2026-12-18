@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md
+translation_sha256: 0c2fbc571e5759e2d948d841096f0e508c4ca3c675a43d064fc297c23db9d200
+---
 # US-ASCIIのパターンのASCIIの外のバイトのエスケープが、経路によってエンコーディングを固定しない
 
 ## 現在のOnigmo/Rubyの挙動

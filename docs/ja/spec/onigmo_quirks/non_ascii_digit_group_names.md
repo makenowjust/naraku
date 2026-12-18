@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/non_ascii_digit_group_names.md
+translation_sha256: e050a3cbeb89eb2ec263fd039a8f8ff86f06f03b5b1d3076e515f6425680996f
+---
 # ASCIIの外の数字で始まるグループ名を書けない
 
 ## 現在のOnigmo/Rubyの挙動

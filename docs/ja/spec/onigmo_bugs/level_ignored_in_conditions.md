@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/level_ignored_in_conditions.md
+translation_sha256: 3bf2c7d880a8ce22faf2089ce45eb0ef127cfccfb4721cc3474b71cf79ee6e87
+---
 # 条件分岐のレベルが読み捨てられる
 
 ## 現在のOnigmo/Rubyの挙動

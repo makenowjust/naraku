@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/README.md
+translation_sha256: 9f8dd8ffa9eda3504cbd721872984df8b841856e965a1197035a3b87d931ff68
+---
 # Narakuの正規表現の仕様
 
 ## 目次

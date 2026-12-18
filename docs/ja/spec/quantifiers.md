@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/quantifiers.md
+translation_sha256: f374b109f39d5c79bbc0852497e68ab81ea9cce31a5cbce2ab07b85a319de53b
+---
 # 繰り返し
 
 このファイルは量指定子 (`*`、`+`、`?`、`{n,m}`) による繰り返しを説明します。

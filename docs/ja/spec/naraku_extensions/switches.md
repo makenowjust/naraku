@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/switches.md
+translation_sha256: e52fcc87fe004d63730cf62988aefea822d7ee20b90f38eef86d7694744c94f4
+---
 # 機能のスイッチ `(*名前)`
 
 ## 現在のOnigmo/Rubyの挙動

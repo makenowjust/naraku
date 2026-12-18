@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/absence_range_contains_x.md
+translation_sha256: bd0021da203b464afc7ca7335782fb6c2438175dbec96eb28fcc6b0f78041615
+---
 # 非包含演算子が、`X` のマッチを含む範囲を読む
 
 ## 現在のOnigmo/Rubyの挙動

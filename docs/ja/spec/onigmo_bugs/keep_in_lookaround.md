@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/keep_in_lookaround.md
+translation_sha256: 489a9aa8d55643a4ebdeecf2a944ef1e6dacc867daefbc8ef2e7af0397a11e6e
+---
 # 先読み・後読みの中の `\K` が、マッチの開始を動かす
 
 ## 現在のOnigmo/Rubyの挙動

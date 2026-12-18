@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/terminating_recursion.md
+translation_sha256: 15f436f82f24733e2e3edfa0151f4b49ca259b9889b1bf0e325ebf9d6f9c48ad
+---
 # マッチングが終わる再帰
 
 ## 現在のOnigmo/Rubyの挙動

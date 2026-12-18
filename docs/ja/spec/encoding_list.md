@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/encoding_list.md
+translation_sha256: f81cdd66986dc65093fc04f73e2237114c6e8741e6ee0b6090e87e615243b8d0
+---
 # エンコーディングの一覧
 
 このファイルは、パターンと文字列のエンコーディングに使えるエンコーディングを挙げます。

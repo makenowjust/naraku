@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/invalid_bytes.md
+translation_sha256: 46524a00207474579292245f4b5d5d5db37b2e0665b24189b85ff47589edaee0
+---
 # 正しくないバイト列の文字列とパターン
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/case-folding.md
+translation_sha256: 8ec3c69619906af53ec0c245e20dd883c9a4fa895c1fccb096be76237e6ef768
+---
 # 大文字・小文字を区別しないマッチ
 
 このファイルは `i` フラグのもとのマッチを説明します。

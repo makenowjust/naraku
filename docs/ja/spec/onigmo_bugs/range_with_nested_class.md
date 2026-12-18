@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/range_with_nested_class.md
+translation_sha256: 4e9e5b3167ce5b5a52fe0557512c03b32038201e768d0fac8f03b94f38e171e1
+---
 # 範囲の端に入れ子のクラスを書くと、黙って別の集合になる
 
 ## 現在のOnigmo/Rubyの挙動

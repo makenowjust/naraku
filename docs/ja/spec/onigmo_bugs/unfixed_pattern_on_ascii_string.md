@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/unfixed_pattern_on_ascii_string.md
+translation_sha256: 9c93e6a93f60fa335ef9b1f5dee85d0ab510d7cd75340e828d6749868b29a887
+---
 # エンコーディングが固定されていないパターンの結果が、文字列がASCIIの文字だけかで変わる
 
 ## 現在のOnigmo/Rubyの挙動

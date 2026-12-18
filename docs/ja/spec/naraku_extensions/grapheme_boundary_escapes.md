@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/grapheme_boundary_escapes.md
+translation_sha256: 7502491c7b4994eb03a0ca800bcc32489b262ea857e5a57bc248592e0dcff6e0
+---
 # 書記素クラスタの境界 `\y` と `\Y`
 
 ## 現在のOnigmo/Rubyの挙動

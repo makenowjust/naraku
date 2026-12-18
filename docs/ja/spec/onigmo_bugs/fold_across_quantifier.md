@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/fold_across_quantifier.md
+translation_sha256: fc4f9dcdab95ce1f66a568ab4988b7cdf171f8dbeed2d57b12a02cd11d6972b4
+---
 # `i` のもとで、文字の繰り返しが、文字の並びとして別の文字に読まれる
 
 ## 現在のOnigmo/Rubyの挙動

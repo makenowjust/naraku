@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/assertions.md
+translation_sha256: ff9dcad8aebce608f65f51cfdb5bfbb5dbb3e499a2fabc43f2ad6783dc1e67b4
+---
 # アサーション
 
 このファイルは、文字を読まずにいまの位置について確かめる構文を説明します。

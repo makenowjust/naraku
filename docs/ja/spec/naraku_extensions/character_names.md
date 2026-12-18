@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/character_names.md
+translation_sha256: 188bdc9a256c84e9739328203e379aad9394ff330bd9d88af6f38d98ec633534
+---
 # 文字の名前で文字を書く `\N{名前}`
 
 ## 現在のOnigmo/Rubyの挙動

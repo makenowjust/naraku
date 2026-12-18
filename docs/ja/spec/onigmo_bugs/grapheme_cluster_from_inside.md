@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/grapheme_cluster_from_inside.md
+translation_sha256: 565e07f4c0197da8d9016ffa6ea45eacfb4a33a04e3ab0529306e2c15e44b219
+---
 # 書記素クラスタの途中から、`\X` が別のクラスタを読む
 
 ## 現在のOnigmo/Rubyの挙動

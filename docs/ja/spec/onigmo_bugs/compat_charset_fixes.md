@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/compat_charset_fixes.md
+translation_sha256: 701d4ab41ed7ca79ebfaa40fab533f82a5be54873fdccabf2c5658ad111099f3
+---
 # Unicodeでないエンコーディングの文字の性質の誤り
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/unknown_posix_bracket_names_as_characters.md
+translation_sha256: c11000c25b53c247ffce9e788f034ed0158ddb43ec35d9d8e48b5eb4b61e4d01
+---
 # 文字の並びとして読まれる知らない名前のPOSIXブラケット
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/escaped_backslash_as_byte.md
+translation_sha256: 3c4d6420a36843508a88057b28c1ae4255e46286f8dd5db20d9511d8c7207e4a
+---
 # バイトのエスケープの連なりの中の `\\` がバイトになる
 
 ## 現在のOnigmo/Rubyの挙動

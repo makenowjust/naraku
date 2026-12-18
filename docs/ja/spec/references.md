@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/references.md
+translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c27226613
+---
 # 参照
 
 このファイルはキャプチャのグループを参照する構文を説明します。

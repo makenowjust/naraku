@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/empty_loop_check.md
+translation_sha256: 69c2d8d17cb0547d178ae7acefc5372d9424e76af512f76b7bf2bbdfebf7f17b
+---
 # 空のループの検査で、マッチングが止まらず、同じ結果になるはずの書き換えで結果が変わる
 
 ## 現在のOnigmo/Rubyの挙動

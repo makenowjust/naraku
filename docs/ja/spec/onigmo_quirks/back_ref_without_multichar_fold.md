@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/back_ref_without_multichar_fold.md
+translation_sha256: cf0be322a1c2395ee1a396c2c354c96d570264002ea16dbb1f665aabb7b26db1
+---
 # `i` のもとの後方参照が、1文字を複数の文字に写すcase foldingを使わない
 
 ## 現在のOnigmo/Rubyの挙動

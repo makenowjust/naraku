@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/naraku_extensions/property_names.md
+translation_sha256: 300543f7f6dfcb33ce045da67c0562c98462e8692cc700cecff13406316ce743
+---
 # プロパティの名前に、どのプロパティでも `名前=値` の形と、空白 (0x20) 以外の空白を書ける
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/conditional_branch_misparse.md
+translation_sha256: 5e69b0573678ca47e131a054f0d6e65e94382efb92931f0f272d469e24559339
+---
 # 条件分岐の枝のグループの中の `|` が、条件分岐の区切りとして読まれる
 
 ## 現在のOnigmo/Rubyの挙動

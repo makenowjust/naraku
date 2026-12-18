@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/newline_in_unicode_escape.md
+translation_sha256: 61033acd0536fa80da9a8af9f5d1462ce20a5ca8cc077fe75087d264a0f0be97
+---
 # `\u{...}` の区切りに改行を使える
 
 ## 現在のOnigmo/Rubyの挙動

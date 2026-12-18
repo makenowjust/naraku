@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/quantified_assertion.md
+translation_sha256: ec669be23deb96ce05c87eeb0ff5efa3422773ccb35210ff39a17562e080354a
+---
 # アンカーと先読み・後読みを繰り返せる
 
 ## 現在のOnigmo/Rubyの挙動

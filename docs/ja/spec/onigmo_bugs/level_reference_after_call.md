@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/level_reference_after_call.md
+translation_sha256: 71f6c09b6fe949e0ed9b1a1bbfce89a1539614b52ba6b4957a617dde7b80b5b1
+---
 # 部分式の呼び出しのあとで、レベル付きの後方参照が、同じ深さの値を読めない
 
 ## 現在のOnigmo/Rubyの挙動

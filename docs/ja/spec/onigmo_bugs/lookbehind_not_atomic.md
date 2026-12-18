@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/lookbehind_not_atomic.md
+translation_sha256: 1329bddc9a0a1415b6506e48df870c0eb269a80c135c658aaeac2068b7e19a17
+---
 # 後読みがアトミックでなく、固定長の後読みが前向きに読まれる
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_quirks/group_names_like_numbers.md
+translation_sha256: e80d78196b947c2bd5f4eb885651e0b6249582140082d51046b0a9c18a8ebbf9
+---
 # `+` と数字で始まるグループ名を書ける
 
 ## 現在のOnigmo/Rubyの挙動

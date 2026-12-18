@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/characters.md
+translation_sha256: 72364bde0de00ae4eee15348f8c8839445c1879eb48b3138a2575160b39020c8
+---
 # 文字
 
 このファイルは1つの文字や文字の列を読む構文を説明します。

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/duplicate_range_warning_missed.md
+translation_sha256: 50855075b797c7b275877568672f8f29cfb37d51980365a0a520aedb7122b83d
+---
 # 重なったitemの警告が、書き方によって出ない
 
 ## 現在のOnigmo/Rubyの挙動

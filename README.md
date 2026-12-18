@@ -32,7 +32,7 @@ match['host'] # => [12, 19]
 
 ## Documents
 
-- [Specification](docs/ja/spec/README.md) (in Japanese)
+- [Specification](docs/en/spec/README.md) (translated from [the Japanese](docs/ja/spec/README.md), on which it is based)
 - [API](docs/api/README.md) of C and the Ruby extension
 
 ## Development

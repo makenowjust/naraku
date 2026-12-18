@@ -1,3 +1,7 @@
+---
+translation: ../../en/spec/matching.md
+translation_sha256: 41e4e8bb31f466d852880bccffd51a85f06d65231b3a56434e8f3b4ac19eac30
+---
 # マッチングの規則
 
 このファイルはマッチングの結果を決める全体の手順を説明します。
