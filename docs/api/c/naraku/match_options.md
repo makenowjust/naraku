@@ -16,7 +16,8 @@ typedef enum {
 The strategies of the memo table of a matching. A matching uses it only after
 it has backtracked enough times.
 
-- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and `EVICT` otherwise.
+- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and otherwise `EVICT`, but a search stops using
+  the memo table when its visits hit too seldom or a record does not fit.
 - `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Exceeding `max_memo_table_size` is an error.
 - `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: Exceeding `max_memo_table_size` drops the records of the oldest positions.
 - `NK_MEMO_TABLE_STRATEGY_NONE` = 3

@@ -431,6 +431,24 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
   return VM_STAY;
 }
 
+VM_COLD static void memo_off(vm_t* m) {
+  ink_match_state_t* st = m->st;
+  m->memo_on = false;
+  ink_memo_stop(st);
+  if (st->extra->memo.given_up) {
+    m->memo_counting = true;
+    m->memo_countdown = st->visits_left;
+  } else {
+    m->memo_countdown = SIZE_MAX;
+  }
+}
+
+static bool memo_pays_off(const ink_match_state_t* st) {
+  const ink_memo_table_t* memo = &st->extra->memo;
+  size_t visits = st->visits - memo->visits_from;
+  return visits < INK_MEMO_GIVE_UP_VISITS || memo->hits >= visits / INK_MEMO_GIVE_UP_RATIO;
+}
+
 VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
   ink_match_state_t* st = m->st;
   if (m->prog->fast_compile) {
@@ -440,6 +458,10 @@ VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
   m->ticks_left = INK_INTERRUPT_POINT_TICKS;
   if ((m->err = ink_interrupt_point(&st->interrupt)) != NK_SUCCESS) {
     return VM_ERROR;
+  }
+  if (m->memo_on && st->memo.gives_up && !memo_pays_off(st)) {
+    ink_memo_give_up(st);
+    memo_off(m);
   }
   if (
     m->prog->fast_compile && st->program->full_compile_ops != NULL &&
@@ -490,12 +512,6 @@ static inline vm_step_t tick_by(vm_t* m, size_t n) {
   return VM_STAY;
 }
 
-static void memo_off(vm_t* m) {
-  m->memo_on = false;
-  m->memo_countdown = SIZE_MAX;
-  ink_memo_stop(m->st);
-}
-
 // If so, the keys of the location wait for no choice.
 static bool memo_failure_only(const ink_program_body_t* prog, uint32_t m) {
   uint32_t atomics;
@@ -512,6 +528,10 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
     return VM_ERROR;
   }
   if (!m->memo_on) {
+    if (st->extra != NULL && st->extra->memo.given_up && !ink_memo_retry(st)) {
+      m->memo_countdown = SIZE_MAX;
+      return VM_NEXT;
+    }
     bool on;
     if ((m->err = ink_memo_start(st, prog, m->len, &on)) != NK_SUCCESS) {
       return VM_ERROR;
@@ -527,13 +547,14 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
   if (mm == INK_NO_MEMO) {
     return VM_NEXT;
   }
-  size_t pos = m->pos;
   st->visits++;
+  size_t pos = m->pos;
   uint64_t* w = ink_memo_plain_words(&st->extra->memo, prog, mm, pos);
   if (w != NULL) {
     size_t k = prog->memo_plain_keys[mm];
     uint64_t b = UINT64_C(1) << (pos & 63);
     if ((w[k] & b) != 0) {
+      st->extra->memo.hits++;
       m->memo_countdown = 0;
       return VM_FAIL;
     }
@@ -561,6 +582,7 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
   )) {
     case INK_MEMO_HIT:
     {
+      st->extra->memo.hits++;
       m->memo_countdown = 0;
       const ink_memo_location_t* loc = &prog->memo_locations[mm];
       uint32_t count;
@@ -1474,7 +1496,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one.
     if (
-      st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start))
+      st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start) &&
+                                           (st->extra == NULL || !st->extra->memo.given_up))
     ) {
       bool on;
       nk_error_t err = ink_memo_start(st, prog, len, &on);
@@ -1753,6 +1776,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
                 vm_step_t step;
                 CALL_OUT(step, loop_set_visit(m, mm, end));
                 if (step == VM_FAIL) {
+                  st->extra->memo.hits++;
                   failed = true;
                   break;
                 }
@@ -2391,19 +2415,23 @@ static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state)
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
       state->memo.keeps = true;
       state->memo.off = false;
+      state->memo.gives_up = false;
       break;
     case NK_MEMO_TABLE_STRATEGY_EVICT:
       state->memo.keeps = false;
       state->memo.off = false;
+      state->memo.gives_up = false;
       break;
     case NK_MEMO_TABLE_STRATEGY_NONE:
       state->memo.keeps = false;
       state->memo.off = true;
+      state->memo.gives_up = false;
       break;
     case NK_MEMO_TABLE_STRATEGY_AUTO:
     default:
       state->memo.keeps = prog->memo_linear;
       state->memo.off = false;
+      state->memo.gives_up = !prog->memo_linear && state->memo.mode == INK_MEMO_AUTO;
       break;
   }
 }

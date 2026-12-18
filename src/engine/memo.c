@@ -20,12 +20,7 @@
 
 #include <string.h>
 
-void ink_memo_clear(ink_match_state_t* state) {
-  state->memo.active = false;
-  state->memo.top = 0;
-  if (state->extra == NULL) {
-    return;
-  }
+static void memo_clear_records(ink_match_state_t* state) {
   ink_memo_table_t* memo = &state->extra->memo;
   size_t bytes = memo->chunk_words * sizeof(uint64_t);
   for (size_t c = memo->lo; c < memo->hi; c++) {
@@ -43,9 +38,52 @@ void ink_memo_clear(ink_match_state_t* state) {
     memo->slots_used = 0;
   }
   memo->values_len = 0;
+  memo->hits = 0;
+  memo->given_up = false;
   // The tables of the absence operators share its limit.
   memo->bytes = memo->chunks_cap * sizeof(uint64_t*) + memo->slots_cap * sizeof(ink_memo_slot_t) +
                 memo->values_cap * sizeof(size_t) + memo->scratch_cap * sizeof(size_t) + state->extra->absences.bytes;
+}
+
+void ink_memo_clear(ink_match_state_t* state) {
+  state->memo.active = false;
+  state->memo.top = 0;
+  if (state->extra == NULL) {
+    return;
+  }
+  memo_clear_records(state);
+  state->extra->memo.visits_from = 0;
+  state->extra->memo.retry_after = 0;
+}
+
+void ink_memo_give_up(ink_match_state_t* state) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  memo->given_up = true;
+  if (memo->retry_after == 0) {
+    memo->retry_after = INK_MEMO_GIVE_UP_VISITS;
+  } else if (memo->retry_after <= SIZE_MAX / 2) {
+    memo->retry_after *= 2;
+  }
+  state->visits_left = memo->retry_after;
+}
+
+bool ink_memo_retry(ink_match_state_t* state) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  size_t top = state->memo.top;
+  if (
+    top > memo->stack_cap &&
+    ink_match_state_reserve(state, (void**)&memo->stack, &memo->stack_cap, top, sizeof(ink_memo_entry_t)) != NK_SUCCESS
+  ) {
+    return false;
+  }
+  for (size_t i = 0; i < top; i++) {
+    memo->stack[i].height = 0;
+    memo->stack[i].location = INK_NO_MEMO;
+    memo->stack[i].atomic = INK_NO_MEMO;
+  }
+  memo_clear_records(state);
+  memo->visits_from = state->visits;
+  return true;
 }
 
 void ink_memo_free(ink_memo_table_t* memo) {
@@ -77,7 +115,6 @@ void ink_memo_stop(ink_match_state_t* state) {
   NARAKU_XFREE_SIZED(memo->stack, memo->stack_cap * sizeof(ink_memo_entry_t));
   memo->stack = NULL;
   memo->stack_cap = 0;
-  state->memo.top = 0;
 }
 
 nk_error_t ink_memo_start(ink_match_state_t* state, const ink_program_body_t* prog, size_t len, bool* on) {
@@ -265,9 +302,13 @@ static bool memo_fits(const ink_match_state_t* state, size_t extra) {
   return extra <= state->memo.limit && memo->bytes <= state->memo.limit - extra;
 }
 
-static ink_memo_result_t memo_full(const ink_match_state_t* state, nk_error_t* err) {
+static ink_memo_result_t memo_full(ink_match_state_t* state, nk_error_t* err) {
   if (state->memo.keeps) {
     *err = NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED;
+    return INK_MEMO_OFF;
+  }
+  if (state->memo.gives_up) {
+    ink_memo_give_up(state);
     return INK_MEMO_OFF;
   }
   return INK_MEMO_SKIP;
@@ -498,6 +539,10 @@ ink_memo_result_t ink_memo_settle(
   }
   while (state->memo.top > height) {
     const ink_memo_entry_t* entry = &memo->stack[state->memo.top - 1];
+    if (entry->location == INK_NO_MEMO) {
+      state->memo.top--;
+      continue;
+    }
     const ink_memo_location_t* loc = &prog->memo_locations[entry->location];
     bool in_slot = prog->memo_location_groups[entry->location] != 0;
     uint32_t value;
