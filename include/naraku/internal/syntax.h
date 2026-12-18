@@ -436,10 +436,10 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
 
 /**
  * The encoding that a pattern whose encoding is neither fixed nor none
- * switches to after `error` of reading it in `scheme`, or
+ * is promoted to after `error` of reading it in `scheme`, or
  * `NK_PARSE_LIGHT_ENCODING_GIVEN`.
  */
-nk_error_t ink_switched_encoding(
+nk_error_t ink_promoted_encoding(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,

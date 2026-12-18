@@ -89,22 +89,22 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 > 固定されたパターンは、ほかのエンコーディングの文字列には、ASCIIの文字だけのときにマッチします。
 > 名前がASCIIの文字だけなら、エンコーディングは固定されません。
 
-### UTF-8への切り換え
+### UTF-8への昇格
 
-Unicodeでないエンコーディングのパターンが、ASCIIの外の文字をUnicodeのエスケープ (`\uHHHH`、`\u{H...}`) で書くと、パターンはUTF-8のパターンに切り換わり、エンコーディングはUTF-8に固定されます。
+Unicodeでないエンコーディングのパターンが、ASCIIの外の文字をUnicodeのエスケープ (`\uHHHH`、`\u{H...}`) で書くと、パターンはUTF-8のパターンに昇格し、エンコーディングはUTF-8に固定されます。
 Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディングによらずUTF-8の文字列になるのと同じです。
 このため、固定されたエンコーディングが、渡されたパターンのエンコーディングと異なることがあります。
 
-切り換わるのは、次のすべてに当たるときです。
+昇格するのは、次のすべてに当たるときです。
 
 - エンコーディングが固定されていない。
   `Regexp::NOENCODING` (フラグ `n`) もない。
 - パターンのバイトがすべてASCIIである。
 - バイトのエスケープと `\x{...}` が、ASCIIの外の文字を書いていない。
 
-切り換わらないときは、パターンを元のエンコーディングで読み、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+昇格しないときは、パターンを元のエンコーディングで読み、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
-> **テストケース**: `unicode_escape_switches_to_utf8`
+> **テストケース**: `unicode_escape_promotes_to_utf8`
 >
 > * `/\u3042/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => MATCH `[(0, 3)]`
 > * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
@@ -114,29 +114,29 @@ Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディン�
 > * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 > * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 >
-> 1つ目と2つ目は、EUC-JPのパターンがUTF-8に切り換わるので、UTF-8の文字列にマッチし、EUC-JPの `あ` にはマッチングできません。
-> 最後の2つは、パターンがほかにもASCIIの外の文字を書くので切り換わりません。
+> 1つ目と2つ目は、EUC-JPのパターンがUTF-8に昇格するので、UTF-8の文字列にマッチし、EUC-JPの `あ` にはマッチングできません。
+> 最後の2つは、パターンがほかにもASCIIの外の文字を書くので昇格しません。
 
-### ASCII-8BITへの切り換え
+### ASCII-8BITへの昇格
 
-US-ASCIIのパターンが、0x80以上のバイトをバイトのエスケープ (`\x80`、`\200`、`\M-a` など) で書くと、パターンはASCII-8BITのパターンに切り換わり、エンコーディングはASCII-8BITに固定されます ([文字](./characters.md#バイトのエスケープ))。
+US-ASCIIのパターンが、0x80以上のバイトをバイトのエスケープ (`\x80`、`\200`、`\M-a` など) で書くと、パターンはASCII-8BITのパターンに昇格し、エンコーディングはASCII-8BITに固定されます ([文字](./characters.md#バイトのエスケープ))。
 Rubyの正規表現リテラル `/\x80/` が、US-ASCIIのソースではASCII-8BITの正規表現になるのと同じです。
 このため、固定されたエンコーディングが、渡されたパターンのエンコーディングと異なることがあります。
 
-切り換わるのは、次のすべてに当たるときです。
+昇格するのは、次のすべてに当たるときです。
 
 - パターンのエンコーディングがUS-ASCIIである。
 - エンコーディングが固定されていない。
 - バイトのエスケープが、0x80以上のバイトを書いている。
 
-切り換わったパターンは、全体をASCII-8BITで読みます。
-US-ASCIIではエラー `CODE_POINT_OUT_OF_RANGE` の `\x{80}` も、切り換わったパターンではバイト0x80です。
-`\x{...}` はバイトのエスケープではないので、`\x{80}` だけでは切り換わりません。
-ASCIIの外の文字を書くUnicodeのエスケープが同じパターンにあるときは、バイトのエスケープがASCIIの外の文字を書くのでUTF-8には切り換わらず ([UTF-8への切り換え](#utf-8への切り換え))、ASCII-8BITに切り換わったパターンでエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+昇格したパターンは、全体をASCII-8BITで読みます。
+US-ASCIIではエラー `CODE_POINT_OUT_OF_RANGE` の `\x{80}` も、昇格したパターンではバイト0x80です。
+`\x{...}` はバイトのエスケープではないので、`\x{80}` だけでは昇格しません。
+ASCIIの外の文字を書くUnicodeのエスケープが同じパターンにあるときは、バイトのエスケープがASCIIの外の文字を書くのでUTF-8には昇格せず ([UTF-8への昇格](#utf-8への昇格))、ASCII-8BITに昇格したパターンでエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
-切り換わらないときは、パターンをUS-ASCIIで読み、0x80以上のバイトはUS-ASCIIの文字にならないので、エラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
+昇格しないときは、パターンをUS-ASCIIで読み、0x80以上のバイトはUS-ASCIIの文字にならないので、エラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
 
-> **テストケース**: `byte_escape_switches_to_ascii_8bit`
+> **テストケース**: `byte_escape_promotes_to_ascii_8bit`
 >
 > * `/\x80/ =~ "\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/[\200-\377]/ =~ "\xFF"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
@@ -151,7 +151,7 @@ ASCIIの外の文字を書くUnicodeのエスケープが同じパターンに�
 > 4つ目と5つ目は、ASCII-8BITに固定されたパターンが、ASCIIの文字だけの文字列にはマッチし、UTF-8の `あ` にはマッチングできないことを示します。
 > いまのRubyでは、`Regexp.new` に渡したUS-ASCIIのパターンはUS-ASCIIのままで固定されず、バイトのエスケープは文字列のエンコーディングで読まれていました ([`unfixed_byte_escapes_in_us_ascii`](./onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md))。
 > 6つ目の `\x{...}` はNarakuの拡張です ([`code_escapes`](./naraku_extensions/code_escapes.md))。
-> 最後は、UTF-8のパターンでは切り換わらず、`\x80` がUTF-8の文字にならないのでエラーです。
+> 最後は、UTF-8のパターンでは昇格せず、`\x80` がUTF-8の文字にならないのでエラーです。
 
 ## 文字列のエンコーディング
 
@@ -263,8 +263,8 @@ UTF-16LEの `\n` はU+000Aの1文字 (0x0A 0x00) です。
 
 Unicodeのエスケープは、Unicodeのエンコーディング (UTF-8、UTF-16、UTF-32など) では、すべての文字を書けます ([文字](./characters.md#unicodeのエスケープ))。
 ほかのエンコーディングでは、ASCIIの文字 (U+007Fまで) を書けます。
-ASCIIの外の文字を書くと、パターンはUTF-8のパターンに切り換わります ([UTF-8への切り換え](#utf-8への切り換え))。
-切り換わらないときはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+ASCIIの外の文字を書くと、パターンはUTF-8のパターンに昇格します ([UTF-8への昇格](#utf-8への昇格))。
+昇格しないときはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `enc_unicode_escapes`
 >

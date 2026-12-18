@@ -389,7 +389,7 @@ static void record_fragment_error(void* data, nk_error_t error, size_t fragment_
 }
 
 // A pattern in one fragment has the errors of the light parser that the
-// fragments report, while the encoding does not switch.
+// fragments report, while the encoding is not promoted.
 static void check_one_fragment(
   const nk_encoding_t* enc,
   const uint8_t* pattern,

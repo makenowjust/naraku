@@ -30,7 +30,7 @@ class KaguraEncodingsTest < Minitest::Test
     assert_predicate compile('a'.encode('UTF-16LE'), UTF_16LE), :fixed_encoding?
   end
 
-  def test_byte_escape_switches_to_ascii_8bit
+  def test_byte_escape_promotes_to_ascii_8bit
     regexp = compile('\x80', US_ASCII)
     assert_same Naraku::Encoding::ASCII_8BIT, regexp.enc
     assert_predicate regexp, :fixed_encoding?

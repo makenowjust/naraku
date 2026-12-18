@@ -135,11 +135,11 @@ module Kagura
       parse_in(enc, pattern, parser_options)
       [enc, fixed_encoding]
     rescue Naraku::ParseError => e
-      switched = !fixed_encoding && !no_encoding && switched_encoding(pattern, enc, e.code, parser_options)
-      raise unless switched
+      promoted = !fixed_encoding && !no_encoding && promoted_encoding(pattern, enc, e.code, parser_options)
+      raise unless promoted
 
-      parse_in(switched, pattern, parser_options)
-      [switched, true]
+      parse_in(promoted, pattern, parser_options)
+      [promoted, true]
     end
 
     def parse_in(enc, pattern, parser_options)
@@ -149,7 +149,7 @@ module Kagura
       @parsed = @result.tree
     end
 
-    def switched_encoding(pattern, enc, code, parser_options)
+    def promoted_encoding(pattern, enc, code, parser_options)
       return nil unless pattern.bytes.all? { it < 0x80 }
 
       codes = errors_in_us_ascii(pattern, parser_options)

@@ -1364,7 +1364,7 @@ nk_error_t ink_parse_light(ink_parser_t* parser) {
 // As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
 // pattern writes other characters out of ASCII, and a regexp literal of an
 // escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
-nk_error_t ink_switched_encoding(
+nk_error_t ink_promoted_encoding(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
@@ -1477,17 +1477,17 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   result.error = parse_light_with(&light, parts, recovers_errors);
 
   if (!fixed_encoding && !no_encoding && result.error != NK_SUCCESS) {
-    nk_parse_light_encoding_t switched;
+    nk_parse_light_encoding_t promoted;
     nk_error_t err =
-      ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, parts, &switched);
+      ink_promoted_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, parts, &promoted);
     if (err != NK_SUCCESS) {
       result.error = err;
-    } else if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
+    } else if (promoted != NK_PARSE_LIGHT_ENCODING_GIVEN) {
       ink_parser_free(&parser);
-      result.encoding = switched;
+      result.encoding = promoted;
       light = (light_parser_t){.parser = &parser};
-      nk_scheme_t switched_scheme = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
-      result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, switched_scheme, options, &parser);
+      nk_scheme_t promoted_scheme = promoted == NK_PARSE_LIGHT_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
+      result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, promoted_scheme, options, &parser);
       if (result.error != NK_SUCCESS) {
         return result;
       }
