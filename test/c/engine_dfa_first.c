@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The NFA of `abc|b`, and from the state 6, a lazy loop over the characters before it.
+// The NFA of `abc|b`, and from the state 6, a reluctant loop over the characters before it.
 static const ink_nfa_state_t FORWARD[] = {
   {.op = INK_NFA_SPLIT, .arg = 4, .next = 1},
   {.op = INK_NFA_CODE, .arg = 'a', .next = 2},

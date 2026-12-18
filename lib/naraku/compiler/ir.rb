@@ -691,7 +691,7 @@ module Naraku
         when Goto then "goto B#{term.block}"
         when Split then "split #{term.blocks.map { "B#{it}" }.join(', ')}"
         when Repeat
-          "repeat #{term.repeat} #{term.greedy ? 'greedy' : 'lazy'} body B#{term.body} exit B#{term.exit}"
+          "repeat #{term.repeat} #{term.greedy ? 'greedy' : 'reluctant'} body B#{term.body} exit B#{term.exit}"
         when RepeatEnd then "repeat_end #{term.repeat} head B#{term.head} exit B#{term.exit}"
         when NegLook then "neg_look #{term.look} body B#{term.body} after B#{term.after}"
         when ShortestMatch then "shortest_match #{term.shortest_match} body B#{term.body} after B#{term.after}"

@@ -1030,7 +1030,7 @@ static void ink_lowering_emit_term(
         compiler,
         arena,
         self,
-        term.as.repeat.greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_LAZY,
+        term.as.repeat.greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_RELUCTANT,
         (uint32_t)term.as.repeat.repeat,
         INK_LOWERING_NO_MEMO,
         0
@@ -1540,7 +1540,7 @@ static size_t ink_lowering_memo_operand(uint32_t code) {
   if (code == ink_insn_code(INK_OP_MEMO)) {
     return 0;
   }
-  if (code == ink_insn_code(INK_OP_REPEAT_GREEDY) || code == ink_insn_code(INK_OP_REPEAT_LAZY)) {
+  if (code == ink_insn_code(INK_OP_REPEAT_GREEDY) || code == ink_insn_code(INK_OP_REPEAT_RELUCTANT)) {
     return 1;
   }
   return 2;

@@ -1849,7 +1849,7 @@ module Naraku
       #: (usize head, Loop loop, usize repeat) -> usize
       def enter_repeat_head(head, loop, repeat)
         place(head)
-        emit(loop.greedy ? :repeat_greedy : :repeat_lazy, repeat, Lowering::NO_MEMO, 0)
+        emit(loop.greedy ? :repeat_greedy : :repeat_reluctant, repeat, Lowering::NO_MEMO, 0)
         @repeat_exit_points[repeat] = loop.exit
         emit(:loop_enter, repeat, 0, 0)
         @pending << loop.exit

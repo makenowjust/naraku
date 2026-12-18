@@ -4264,7 +4264,7 @@ static size_t ink_tree_lowering_enter_repeat_head(
     compiler,
     arena,
     self,
-    loop->greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_LAZY,
+    loop->greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_RELUCTANT,
     (uint32_t)repeat,
     INK_LOWERING_NO_MEMO,
     0

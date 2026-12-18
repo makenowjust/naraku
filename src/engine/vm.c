@@ -2133,15 +2133,15 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  INSN(REPEAT_LAZY) {
-    uint32_t k = ARG(REPEAT_LAZY, REPEAT);
+  INSN(REPEAT_RELUCTANT) {
+    uint32_t k = ARG(REPEAT_RELUCTANT, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (FRAME(counts)[k] < rep->min) {
       NEXT();
     }
     if (FRAME(counts)[k] < rep->max) {
-      MEMO_VISIT(ARG(REPEAT_LAZY, MEMO));
-      PUSH_CHOICE(AFTER(REPEAT_LAZY), pos);
+      MEMO_VISIT(ARG(REPEAT_RELUCTANT, MEMO));
+      PUSH_CHOICE(AFTER(REPEAT_RELUCTANT), pos);
     }
     TICK();
     pc = insns + rep->exit;

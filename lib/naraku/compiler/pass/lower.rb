@@ -15,7 +15,7 @@ module Naraku
       #               | :capture_end | :capture_end_back | :keep | :back_ref | :back_ref_back | :back_ref_fold
       #               | :back_ref_fold_back | :jump_if_set | :back_ref_level | :back_ref_level_back
       #               | :back_ref_level_fold | :back_ref_level_fold_back | :jump_if_set_level | :repeat_init
-      #               | :repeat_greedy | :repeat_lazy | :loop_enter | :repeat_end | :atomic_begin | :atomic_end
+      #               | :repeat_greedy | :repeat_reluctant | :loop_enter | :repeat_end | :atomic_begin | :atomic_end
       #               | :look_begin | :look_end | :neg_look_begin | :neg_look_end | :shortest_match_begin
       #               | :shortest_match_from | :shortest_match_end | :before_shortest_match
       #               | :loop_before_shortest_match | :call | :return
@@ -514,7 +514,7 @@ module Naraku
         when IR::Split then split(term.blocks, block)
         when IR::Repeat
           memo_location
-          emit(term.greedy ? :repeat_greedy : :repeat_lazy, term.repeat, NO_MEMO, 0)
+          emit(term.greedy ? :repeat_greedy : :repeat_reluctant, term.repeat, NO_MEMO, 0)
           @exit_labels[term.repeat] = label(term.exit)
           emit(:loop_enter, term.repeat, 0, 0)
           raise 'the body of a repetition is not after its head' unless placed_next?(term.body)
@@ -768,7 +768,7 @@ module Naraku
       #: (u32 code) -> usize
       def memo_operand(code)
         return 0 if code == Runtime.insn_code(:memo)
-        return 1 if code == Runtime.insn_code(:repeat_greedy) || code == Runtime.insn_code(:repeat_lazy)
+        return 1 if code == Runtime.insn_code(:repeat_greedy) || code == Runtime.insn_code(:repeat_reluctant)
 
         2
       end

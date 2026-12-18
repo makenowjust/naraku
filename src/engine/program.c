@@ -517,7 +517,7 @@ static bool program_valid(const ink_program_body_t* prog, uint64_t* starts, uint
       return false;
     }
     // A repetition moves to its body, the second unit after it.
-    if ((op == INK_OP_REPEAT_GREEDY || op == INK_OP_REPEAT_LAZY) && !label_valid(prog, starts, (uint32_t)pc + 2)) {
+    if ((op == INK_OP_REPEAT_GREEDY || op == INK_OP_REPEAT_RELUCTANT) && !label_valid(prog, starts, (uint32_t)pc + 2)) {
       return false;
     }
   }

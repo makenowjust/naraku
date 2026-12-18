@@ -357,7 +357,7 @@ module EngineMemoTest
     '(?=ab|a)c' => [%i[memo], %i[memo]],
     '(?!ab|a)c' => [%i[memo], %i[memo]],
     '\A(?:ab|cd)*e' => [%i[loop_peek], %i[repeat_greedy memo]],
-    '\A(?:ab|cd)*?e' => [%i[memo], %i[repeat_lazy memo]],
+    '\A(?:ab|cd)*?e' => [%i[memo], %i[repeat_reluctant memo]],
     '\A(?:ab|cd)+e' => [%i[loop_peek], %i[repeat_greedy memo]],
     '\A(?:ab|cd)[a-z]*e' => [%i[loop_set], %i[repeat_greedy]],
     '\A(?:a|ab)?b' => [%i[memo], %i[repeat_greedy memo memo]],
