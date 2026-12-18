@@ -567,6 +567,58 @@ static void test_skips_again_after_dense_candidates(const void* arg) {
   nk_program_free(program);
 }
 
+static void test_pauses_double_while_skips_are_short(const void* arg) {
+  (void)arg;
+  static const size_t pauses[] = {0, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 4096};
+  size_t shorts = 0;
+  for (size_t i = 0; i < sizeof(pauses) / sizeof(pauses[0]); i++) {
+    shorts = ink_dfa_short_skips(shorts, i + 5);
+    CHECK_EQ(ink_dfa_pause(shorts), pauses[i], "the pause after the short skip %zu", i);
+  }
+  shorts = ink_dfa_short_skips(shorts, 16);
+  CHECK_EQ(ink_dfa_pause(shorts), 0, "no pause after a long skip");
+  shorts = ink_dfa_short_skips(shorts, 0);
+  CHECK_EQ(ink_dfa_pause(shorts), 0, "no pause after a short skip after the long one");
+  shorts = ink_dfa_short_skips(shorts, 15);
+  CHECK_EQ(ink_dfa_pause(shorts), 16, "the pause after two short skips after the long one");
+}
+
+static void test_skips_by_no_weak_prefilter(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    const char* str;
+    bool weak;
+  } cases[] = {
+    {"[A-Za-z]{8,13}", "it is extraordinary", true},
+    {"\\p{L}{8,13}", "it is extraordinary", true},
+    {"\\w+\\s+Holmes", "said Sherlock Holmes", false},
+    {"(?:[A-Z][a-z]+\\s*){3}", "to Mr Sherlock Holmes", false},
+    {"[a-q][^u-z]{3}x", "the box of a fox", false},
+    {"Holmes[.,]", "said Sherlock Holmes.", false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].source);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK_EQ(ink_program_body(program)->prefilter_weak, cases[i].weak, "the prefilter of %s", cases[i].source);
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    size_t captures[2];
+    bool matched = false;
+    uint32_t used = 0;
+    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched, &used);
+    CHECK(err == NK_SUCCESS && matched, "the match of %s", cases[i].source);
+    CHECK_EQ(used, DFA_ONLY, "%s by the DFA", cases[i].source);
+    CHECK(
+      program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].skips == !cases[i].weak,
+      "the DFA of %s skips by the prefilter",
+      cases[i].source
+    );
+    nk_program_free(program);
+  }
+}
+
 static void test_made_when_a_matching_needs_it(const void* arg) {
   (void)arg;
   static const struct {
@@ -896,6 +948,8 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/limits_of_the_pattern", test_limits_of_the_pattern, NULL);
   add("engine_program_cache/pauses_and_resumes_skipping", test_pauses_and_resumes_skipping, NULL);
   add("engine_program_cache/skips_again_after_dense_candidates", test_skips_again_after_dense_candidates, NULL);
+  add("engine_program_cache/pauses_double_while_skips_are_short", test_pauses_double_while_skips_are_short, NULL);
+  add("engine_program_cache/skips_by_no_weak_prefilter", test_skips_by_no_weak_prefilter, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);

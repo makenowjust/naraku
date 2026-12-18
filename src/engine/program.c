@@ -374,6 +374,36 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_byte(sets + 32 * pf->offset2) >= 0;
 }
 
+// The bytes that each let a search try where they are: those of the head for a
+// search by it alone, and the literals or the set of one byte.
+static bool prefilter_weak(const ink_program_body_t* prog) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  if (prog->search_next == INK_SEARCH_NEXT_TABLE) {
+    return prog->prefilter_num_bytes > INK_PREFILTER_WEAK_BYTES;
+  }
+  if (prog->search_next != INK_SEARCH_NEXT_PREFILTER) {
+    return false;
+  }
+  const uint8_t* s =
+    pf->kind == INK_PREFILTER_LITERALS || pf->kind == INK_PREFILTER_SETS ? ink_str_bytes(prog, pf->str) : NULL;
+  size_t len = s == NULL ? 0 : prog->strs[pf->str].len;
+  bool bytes[256] = {false};
+  size_t num_bytes = 0;
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    for (size_t i = 0; i < len; i += 1 + (size_t)s[i]) {
+      if (s[i] == 1 && !bytes[s[i + 1]]) {
+        bytes[s[i + 1]] = true;
+        num_bytes++;
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_SETS && len == 32) {
+    for (size_t b = 0; b < 256; b++) {
+      num_bytes += (s[b >> 3] >> (b & 7)) & 1;
+    }
+  }
+  return num_bytes > INK_PREFILTER_WEAK_BYTES;
+}
+
 // A program of another scheme has these in its block.
 struct ink_scheme_bytes {
   bool heads[256];
@@ -437,6 +467,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   } else {
     prog->search_next = INK_SEARCH_NEXT_PREFILTER;
   }
+  prog->prefilter_weak = prefilter_weak(prog);
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;

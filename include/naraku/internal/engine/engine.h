@@ -173,6 +173,8 @@ typedef enum {
 
 #define INK_PREFILTER_MAX_SETS 255
 
+#define INK_PREFILTER_WEAK_BYTES 32
+
 #define INK_PREFILTER_NO_BOUND UINT32_MAX
 
 typedef enum {
@@ -502,6 +504,8 @@ struct ink_program_body {
   /** Whether the newline is its byte, which is no other byte of a character. */
   bool newline_byte;
   uint8_t search_next;
+  /** Whether more than `INK_PREFILTER_WEAK_BYTES` bytes each let a search try where they are. */
+  bool prefilter_weak;
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;

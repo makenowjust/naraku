@@ -207,6 +207,8 @@ struct ink_match_state {
   bool memo_from_start;
   bool upgraded;
   uint8_t in_frame;
+  /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
+  uint8_t dfa_short_skips;
 };
 
 typedef union {

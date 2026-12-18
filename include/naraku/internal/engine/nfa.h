@@ -148,6 +148,31 @@ typedef struct {
   bool frozen;
 } ink_dfa_t;
 
+#define INK_DFA_SHORT_SKIP 16
+#define INK_DFA_SHORT_SKIPS_TO_PAUSE 2
+#define INK_DFA_MIN_PAUSE 16
+#define INK_DFA_MAX_PAUSE 4096
+
+/** The skips by the prefilter shorter than `INK_DFA_SHORT_SKIP` in a row, `shorts` before one of `skipped` bytes. */
+static inline size_t ink_dfa_short_skips(size_t shorts, size_t skipped) {
+  return skipped < INK_DFA_SHORT_SKIP ? shorts + 1 : 0;
+}
+
+/**
+ * The bytes that a search reads before it skips by the prefilter again, after
+ * `shorts` short skips in a row: the McClellan DFA of Hyperscan pauses its
+ * acceleration after a short skip, but for a fixed length.
+ */
+static inline size_t ink_dfa_pause(size_t shorts) {
+  if (shorts < INK_DFA_SHORT_SKIPS_TO_PAUSE) {
+    return 0;
+  }
+  size_t doublings = shorts - INK_DFA_SHORT_SKIPS_TO_PAUSE;
+  return doublings < 32 && ((size_t)INK_DFA_MIN_PAUSE << doublings) < INK_DFA_MAX_PAUSE
+           ? (size_t)INK_DFA_MIN_PAUSE << doublings
+           : INK_DFA_MAX_PAUSE;
+}
+
 void ink_dfa_free(ink_dfa_t* dfa);
 
 nk_error_t ink_dfa_complete(
