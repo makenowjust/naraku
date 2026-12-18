@@ -64,7 +64,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 | スイッチ | 機能 |
 |---|---|
-| `(*class_sets)` | 文字クラスを文字と文字の列の集合として扱う ([文字クラス](./classes.md#文字の列を含む集合-class_sets)) |
+| `(*class_sets)` | 文字クラスを文字と文字列の集合として扱う ([文字クラス](./classes.md#文字列を含む集合-class_sets)) |
 | `(*string_escapes)` | 複数の文字を書いたエスケープを文字列として読み、文字クラスに文字列のitemを書けるようにする ([文字](./characters.md#unicodeのエスケープ)、[文字クラス](./classes.md#文字列のitem-string_escapes)) |
 | `(*unicode_consistent)` | Unicodeでないエンコーディングで、Unicodeへの対応から作ったcharsetを使う ([エンコーディング](./encoding.md)) |
 | `(*strict_escapes)` | 英数字の未知のエスケープをエラーにする ([文字](./characters.md#未知のエスケープ)) |

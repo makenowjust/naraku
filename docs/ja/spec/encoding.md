@@ -52,7 +52,7 @@
 パターンのエラーのほとんどは、パターンだけで、パターンのエンコーディングで決まります。
 次のエラーは、マッチングのエンコーディングで変わりうるので、マッチングのエンコーディングごとに決まります。
 
-- `(*class_sets)` のもとの、文字の列を含む集合の補集合 (`COMPLEMENT_OF_STRINGS`)。
+- `(*class_sets)` のもとの、文字列を含む集合の補集合 (`COMPLEMENT_OF_STRINGS`)。
   `i` フラグで閉じた集合は、charsetで変わります。
 - エンジンが実装の設定 ([実装の設定](./flags-and-switches.md#実装の設定)) と、パターンから作るものの大きさの上限で返すエラー。
 
@@ -71,11 +71,11 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` (string_enc=Windows-31J) => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS`
 >
-> 1つ目は、パターンがUTF-8の文字列にUTF-8でマッチするので、`ss` が `ß` の小文字の列として `[[:lower:]]` に読まれます。
+> 1つ目は、パターンがUTF-8の文字列にUTF-8でマッチするので、`ss` が `ß` の小文字の文字列として `[[:lower:]]` に読まれます。
 > いまのRubyでは、ASCIIの文字だけの文字列には、パターンがUS-ASCIIでマッチしていたので、文字列の中身でマッチの結果が変わりました ([`unfixed_pattern_on_ascii_string`](./onigmo_bugs/unfixed_pattern_on_ascii_string.md))。
 > 3つ目から5つ目は、いまのRubyでは `\p{...}` とコメントがあるとパターンのエンコーディングが固定されていました ([`fixed_by_what_is_read`](./onigmo_quirks/fixed_by_what_is_read.md))。
 > 最後の2つは、UTF-8では `[:alpha:]` を `i` で閉じると `ß` の `ss` を含むので、補集合がエラーになります。
-> Windows-31Jでは文字の列を含まないので、エラーになりません。
+> Windows-31Jでは文字列を含まないので、エラーになりません。
 
 > **テストケース**: `group_names_fix_encoding`
 >

@@ -122,12 +122,12 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
   この補集合は、ほかのitemと同じく、いちばん外側のクラスで広げます。
 - ASCIIとして定義されたitem (デフォルトの `\w`、`[:ascii:]`、`\p{ASCII}`、`a` フラグのもとのPOSIXブラケット) は、ASCIIの文字とASCIIの外の文字の間では広げません。
   集合演算と組み合わせたときは、これらのitemを空の集合として同じ集合演算をした結果にも入る文字だけを、ASCIIの文字とASCIIの外の文字の間で広げます。
-- 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字の列 (`ss`、`SS` など) も読みます。
-  否定の集合は列を読みません。
+- 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字列 (`ss`、`SS` など) も読みます。
+  否定の集合は文字列を読みません。
   範囲、プロパティ、POSIXブラケットに含まれる文字も同じです。
 - 集合が文字列のitemの文字列を含むとき ([文字クラス](./classes.md#文字列のitem-string_escapes))、広げた集合は、case foldingした結果がその文字列をcase foldingした結果と等しい文字と列も含みます (`[\q{ss}]` は `ß` と `SS` を読みます)。
 - 1文字だけのクラスも文字の並びにならず、クラスのままです。
-- 1文字を先に試し、そのあと、短い列から試します。
+- 1文字を先に試し、そのあと、短い文字列から試します。
 
 > **テストケース**: `fold_class_default`
 >
@@ -176,13 +176,13 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 
 ### `(*class_sets)` のもと
 
-`(*class_sets)` のもとでは、itemごとにcase foldingで閉じてから、集合演算をします ([文字クラス](./classes.md#文字の列を含む集合-class_sets))。
+`(*class_sets)` のもとでは、itemごとにcase foldingで閉じてから、集合演算をします ([文字クラス](./classes.md#文字列を含む集合-class_sets))。
 
-- 閉じたitemは、case foldingした結果が、itemの文字か列のどれかをcase foldingした結果と等しい、すべての文字と列を含みます。
+- 閉じたitemは、case foldingした結果が、itemの文字か文字列のどれかをcase foldingした結果と等しい、すべての文字と文字列を含みます。
 - ASCIIとして定義されたitemも、例外なくほかのitemと同じに閉じます。
 - 否定は閉じた集合の補集合です。
-  閉じた集合が文字の列を含むときは、エラー `COMPLEMENT_OF_STRINGS` です。
-- 長い列から試し、そのあと1文字を試します ([文字クラス](./classes.md#文字の列を含む集合-class_sets))。
+  閉じた集合が文字列を含むときは、エラー `COMPLEMENT_OF_STRINGS` です。
+- 長い文字列から試し、そのあと1文字を試します ([文字クラス](./classes.md#文字列を含む集合-class_sets))。
 
 > **テストケース**: `fold_class_sets`
 >
@@ -195,6 +195,6 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 >
-> `[^a-z]` は、閉じた `a-z` が列を含まないので、補集合を取れます。
+> `[^a-z]` は、閉じた `a-z` が文字列を含まないので、補集合を取れます。
 > `\P{Lu}` は、閉じた `\p{Lu}` が `ẞ` の `ss` を含むので、補集合はエラーです。
-> `\A[[:alpha:]]+s\z` は `ss` の列を先に試し、続きが失敗すると1文字に戻ります。
+> `\A[[:alpha:]]+s\z` は 文字列 `ss` を先に試し、続きが失敗すると1文字に戻ります。
