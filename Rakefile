@@ -7,6 +7,7 @@ require 'rake/file_utils'
 require 'rbconfig'
 require 'shellwords'
 
+require_relative 'rakelib/doc_translations'
 require_relative 'rakelib/memory_watchdog'
 require_relative 'tools/lib/unicode/version'
 
@@ -319,6 +320,25 @@ namespace :lint do
     Bundler.with_unbundled_env do
       sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")
     end
+  end
+end
+
+desc 'Check that docs/ja and docs/en are translations of each other: the pairs, their hashes, the test cases and the links'
+task :translations do
+  failures = DocTranslations.check(__dir__)
+  next puts "The #{DocTranslations::LANGUAGES.map { "docs/#{it}" }.join(' and ')} are in sync." if failures.empty?
+
+  abort [*failures, '', "#{failures.size} differences in the translations.", DocTranslations::NOTICE].join("\n")
+end
+
+namespace :translations do
+  desc 'Record in a pair of docs/ja and docs/en the hash of each other, once someone has compared them (paths of docs/ja or docs/en)'
+  task :stamp, [:path] do |_, args|
+    paths = [args[:path], *args.extras].compact
+    abort 'Give the paths: rake "translations:stamp[docs/ja/spec/a.md,docs/ja/spec/b.md]"' if paths.empty?
+    paths.each { |path| DocTranslations.stamp(__dir__, path).each { puts "Stamped #{it}" } }
+  rescue DocTranslations::Error => e
+    abort e.message
   end
 end
 
