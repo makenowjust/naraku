@@ -10,7 +10,7 @@ module Naraku
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
       #               | :any | :any_but_newline | :grapheme_cluster | :str_fold | :str_back | :set_back | :any_back
       #               | :any_but_newline_back | :grapheme_cluster_back | :str_fold_back | :begin_line | :end_line
-      #               | :begin_string | :end_string | :end_string_loose | :begin_matching | :peek | :word_boundary
+      #               | :begin_string | :end_string | :end_string_loose | :end_previous_match | :peek | :word_boundary
       #               | :not_word_boundary | :grapheme_boundary | :not_grapheme_boundary | :capture_begin
       #               | :capture_end | :capture_end_back | :keep | :back_ref | :back_ref_back | :back_ref_fold
       #               | :back_ref_fold_back | :jump_if_set | :back_ref_level | :back_ref_level_back
@@ -491,7 +491,7 @@ module Naraku
         when :begin_string then :begin_string
         when :end_string then :end_string
         when :end_string_loose then :end_string_loose
-        when :begin_matching then :begin_matching
+        when :end_previous_match then :end_previous_match
         end
       end
 

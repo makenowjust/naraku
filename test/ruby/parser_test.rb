@@ -314,10 +314,10 @@ class ParserTest < Minitest::Test
     assert_equal :end_of_string_loose, result.assertion_type
   end
 
-  def test_assertion_begin_of_matching
+  def test_assertion_end_of_previous_match
     result = parse('\G')
     assert_equal :assertion, result.type
-    assert_equal :begin_of_matching, result.assertion_type
+    assert_equal :end_of_previous_match, result.assertion_type
   end
 
   # ========================================================================

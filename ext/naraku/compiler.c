@@ -697,7 +697,7 @@ static const struct {
   {"begin_string", INK_IR_ASSERTION_BEGIN_STRING},
   {"end_string", INK_IR_ASSERTION_END_STRING},
   {"end_string_loose", INK_IR_ASSERTION_END_STRING_LOOSE},
-  {"begin_matching", INK_IR_ASSERTION_BEGIN_MATCHING},
+  {"end_previous_match", INK_IR_ASSERTION_END_PREVIOUS_MATCH},
 };
 
 #define IR_LEN(array) (sizeof(array) / sizeof((array)[0]))

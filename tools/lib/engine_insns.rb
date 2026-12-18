@@ -108,7 +108,7 @@ module EngineInsns
     insn(:begin_string, {}, 'At the beginning of the string (`\A`).'),
     insn(:end_string, {}, 'At the end of the string (`\z`).'),
     insn(:end_string_loose, {}, 'At the end of the string, or before a newline that ends it (`\Z`).'),
-    insn(:begin_matching, {}, 'Where the matching began (`\G`).'),
+    insn(:end_previous_match, {}, 'At the end of the previous match (`\G`).'),
     insn(:peek, { peek: :peek },
          'Where the bit 0 of the entry of the byte at the current position (256 at the end of the string) in ' \
          '`peek` is set.'),

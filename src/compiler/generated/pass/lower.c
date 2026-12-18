@@ -976,9 +976,9 @@ static ink_opcode_t ink_lowering_assertion_opcode(ink_ir_assertion_t assertion) 
       return INK_OP_END_STRING;
     case INK_IR_ASSERTION_END_STRING_LOOSE:
       return INK_OP_END_STRING_LOOSE;
-    case INK_IR_ASSERTION_BEGIN_MATCHING:
+    case INK_IR_ASSERTION_END_PREVIOUS_MATCH:
     default:
-      return INK_OP_BEGIN_MATCHING;
+      return INK_OP_END_PREVIOUS_MATCH;
   }
 }
 

@@ -139,8 +139,8 @@ typedef enum {
   // END_STRING_LOOSE: At the end of the string, or before a newline that
   // ends it (`\Z`).
   INK_OP_END_STRING_LOOSE = 24,
-  // BEGIN_MATCHING: Where the matching began (`\G`).
-  INK_OP_BEGIN_MATCHING = 25,
+  // END_PREVIOUS_MATCH: At the end of the previous match (`\G`).
+  INK_OP_END_PREVIOUS_MATCH = 25,
   // PEEK peek (peek): Where the bit 0 of the entry of the byte at the
   // current position (256 at the end of the string) in `peek` is set.
   INK_OP_PEEK = 26,
@@ -406,7 +406,7 @@ typedef enum {
   X(BEGIN_STRING, begin_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(END_STRING, end_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(END_STRING_LOOSE, end_string_loose, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
-  X(BEGIN_MATCHING, begin_matching, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(END_PREVIOUS_MATCH, end_previous_match, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(PEEK, peek, 1, 1, INK_OPERAND_PEEK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(WORD_BOUNDARY, word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(NOT_WORD_BOUNDARY, not_word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \

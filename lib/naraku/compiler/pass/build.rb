@@ -449,7 +449,7 @@ module Naraku
         when C::ASSERTION_TYPE_BEGIN_OF_STRING then @ir.add_op(@block, IR::Assert.new(:begin_string))
         when C::ASSERTION_TYPE_END_OF_STRING_STRICT then @ir.add_op(@block, IR::Assert.new(:end_string))
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
-        when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then @ir.add_op(@block, IR::Assert.new(:begin_matching))
+        when C::ASSERTION_TYPE_END_OF_PREVIOUS_MATCH then @ir.add_op(@block, IR::Assert.new(:end_previous_match))
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
           word = @ir.set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
           op = node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op

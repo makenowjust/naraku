@@ -39,7 +39,7 @@ class KaguraMatchesTest < Minitest::Test
     assert_equal [[0, 0], [1, 4], [5, 10], [11, 14]], ranges('(?<=\A|,)[^,]*+', ',cat,tiger,dog')
   end
 
-  def test_begin_of_matching
+  def test_end_of_previous_match
     assert_equal [[0, 0]], ranges('\G', 'abc')
     assert_equal [[0, 1], [1, 2], [2, 2]], ranges('\Ga?', 'aab')
     assert_equal [[0, 3], [3, 3]], ranges('\Ga*', 'aaa')

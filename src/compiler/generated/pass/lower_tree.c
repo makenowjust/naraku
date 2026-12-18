@@ -3376,8 +3376,8 @@ static uint64_t ink_tree_lowering_build_assertion(
     case NK_ASSERTION_TYPE_END_OF_STRING_LOOSE:
       ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_END_STRING_LOOSE, 0, 0, 0);
       break;
-    case NK_ASSERTION_TYPE_BEGIN_OF_MATCHING:
-      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_BEGIN_MATCHING, 0, 0, 0);
+    case NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH:
+      ink_tree_lowering_emit_op(compiler, arena, self, INK_OP_END_PREVIOUS_MATCH, 0, 0, 0);
       break;
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:

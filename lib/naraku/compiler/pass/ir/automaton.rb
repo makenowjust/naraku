@@ -10,7 +10,7 @@ module Naraku
       # @rbs!
       #   # GOTO, LOOP_ENTER and LOOP_END are only while the automaton is made.
       #   type op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose
-      #           | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
+      #           | :end_previous_match | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
       #           | :loop_enter | :loop_end
       #
       #   # The argument of SPLIT is `READING_LOOP` at the head of a loop whose
@@ -217,7 +217,7 @@ module Naraku
         when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
              IR::BackRefLevelFold, IR::BackRefLevelFoldBack
           true
-        when IR::Assert then op.assertion == :begin_matching
+        when IR::Assert then op.assertion == :end_previous_match
         else false
         end
       end
@@ -240,7 +240,7 @@ module Naraku
         check_constructions(entry)
         states, start = forward(entry)
         states, start = unfold_loops(states, start)
-        raise Unsupported, 'where the matching began' if states.any? { it[0] == :begin_matching }
+        raise Unsupported, 'the end of the previous match' if states.any? { it[0] == :end_previous_match }
 
         reversed = reverse(states, start)
         any = @ir.set([0..CodeRanges::MAX_CODE])
@@ -315,7 +315,7 @@ module Naraku
 
       #: (Array[state] states, usize start) -> rooted
       def reverse_of(states, start)
-        return [[], 0] if states.any? { it[0] == :begin_matching }
+        return [[], 0] if states.any? { it[0] == :end_previous_match }
 
         reverse(states, start)
       rescue Unsupported
@@ -409,7 +409,7 @@ module Naraku
         when :begin_string then Runtime::NFA_BEGIN_STRING
         when :end_string then Runtime::NFA_END_STRING
         when :end_string_loose then Runtime::NFA_END_STRING_LOOSE
-        when :begin_matching then Runtime::NFA_BEGIN_MATCHING
+        when :end_previous_match then Runtime::NFA_END_PREVIOUS_MATCH
         when :word_boundary then Runtime::NFA_WORD_BOUNDARY
         when :not_word_boundary then Runtime::NFA_NOT_WORD_BOUNDARY
         when :peek then Runtime::NFA_PEEK
@@ -601,7 +601,7 @@ module Naraku
         when :begin_string then :begin_string
         when :end_string then :end_string
         when :end_string_loose then :end_string_loose
-        when :begin_matching then :begin_matching
+        when :end_previous_match then :end_previous_match
         end
       end
 
@@ -975,7 +975,7 @@ module Naraku
       #: (op op) -> bool
       def check?(op)
         case op
-        when :code, :set, :begin_line, :end_line, :begin_string, :end_string, :end_string_loose, :begin_matching,
+        when :code, :set, :begin_line, :end_line, :begin_string, :end_string, :end_string_loose, :end_previous_match,
              :word_boundary, :not_word_boundary, :peek
           true
         else false

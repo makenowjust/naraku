@@ -96,11 +96,11 @@ static VALUE c_internal_search_again(
   VALUE encoding_cache,
   VALUE str,
   VALUE start,
-  VALUE begin_of_matching
+  VALUE end_of_previous_match
 ) {
   StringValue(str);
   size_t offset = naraku_c_position(str, start);
-  size_t begin = NUM2SIZET(begin_of_matching);
+  size_t begin = NUM2SIZET(end_of_previous_match);
   naraku_c_matching_t m;
   naraku_c_encoding_cache_get(encoding_cache);
   naraku_c_matching_begin(&m, state, encoding_cache, str, true);
@@ -225,7 +225,7 @@ static void register_engine_bindings(void) {
   rb_define_const(mRuntime, "NFA_BEGIN_STRING", ULL2NUM(INK_NFA_BEGIN_STRING));
   rb_define_const(mRuntime, "NFA_END_STRING", ULL2NUM(INK_NFA_END_STRING));
   rb_define_const(mRuntime, "NFA_END_STRING_LOOSE", ULL2NUM(INK_NFA_END_STRING_LOOSE));
-  rb_define_const(mRuntime, "NFA_BEGIN_MATCHING", ULL2NUM(INK_NFA_BEGIN_MATCHING));
+  rb_define_const(mRuntime, "NFA_END_PREVIOUS_MATCH", ULL2NUM(INK_NFA_END_PREVIOUS_MATCH));
   rb_define_const(mRuntime, "NFA_WORD_BOUNDARY", ULL2NUM(INK_NFA_WORD_BOUNDARY));
   rb_define_const(mRuntime, "NFA_NOT_WORD_BOUNDARY", ULL2NUM(INK_NFA_NOT_WORD_BOUNDARY));
   rb_define_const(mRuntime, "NFA_PEEK", ULL2NUM(INK_NFA_PEEK));
@@ -235,7 +235,7 @@ static void register_engine_bindings(void) {
   rb_define_const(mRuntime, "NFA_OP_COUNT", ULL2NUM(INK_NFA_OP_COUNT));
   rb_define_const(mRuntime, "PREFILTER_NONE", ULL2NUM(INK_PREFILTER_NONE));
   rb_define_const(mRuntime, "PREFILTER_BEGIN_STRING", ULL2NUM(INK_PREFILTER_BEGIN_STRING));
-  rb_define_const(mRuntime, "PREFILTER_BEGIN_MATCHING", ULL2NUM(INK_PREFILTER_BEGIN_MATCHING));
+  rb_define_const(mRuntime, "PREFILTER_END_PREVIOUS_MATCH", ULL2NUM(INK_PREFILTER_END_PREVIOUS_MATCH));
   rb_define_const(mRuntime, "PREFILTER_LITERAL", ULL2NUM(INK_PREFILTER_LITERAL));
   rb_define_const(mRuntime, "PREFILTER_SETS", ULL2NUM(INK_PREFILTER_SETS));
   rb_define_const(mRuntime, "PREFILTER_LITERALS", ULL2NUM(INK_PREFILTER_LITERALS));

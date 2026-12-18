@@ -13,7 +13,7 @@ module Naraku
       MAX_PARTS = 1 << 24 #: usize
 
       # @rbs!
-      #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
+      #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :end_previous_match
       #
       #   # @kikyo fields: min max checks_empty
       #   type repetition = [u32, u32?, bool]
@@ -34,7 +34,7 @@ module Naraku
       #   type builtin_set = [usize, u32]
 
       # @kikyo skip
-      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze #: Array[assertion]
+      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose end_previous_match].freeze #: Array[assertion]
 
       # ----------------------------------------------------------------------
       # Operations

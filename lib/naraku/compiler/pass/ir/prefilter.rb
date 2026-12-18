@@ -681,7 +681,7 @@ module Naraku
           to_end = max_to_end
           reach = bound(@lengths.reach)
           return [Runtime::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
-          return [Runtime::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_matching)
+          return [Runtime::PREFILTER_END_PREVIOUS_MATCH, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:end_previous_match)
 
           flags = 0 #: Runtime::prefilter_flag_t
           flags |= Runtime::PREFILTER_LINE_HEAD if starts_with?(:begin_line)

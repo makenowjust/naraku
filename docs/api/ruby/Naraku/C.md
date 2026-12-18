@@ -93,9 +93,9 @@ A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/nara
 ### `ASSERTION_TYPE_*` (14 constants)
 
 - `ASSERTION_TYPE_BEGIN_OF_LINE`: [`NK_ASSERTION_TYPE_BEGIN_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_BEGIN_OF_MATCHING`: [`NK_ASSERTION_TYPE_BEGIN_OF_MATCHING`](../../c/naraku/syntax.md#nk_assertion_type_t)
 - `ASSERTION_TYPE_BEGIN_OF_STRING`: [`NK_ASSERTION_TYPE_BEGIN_OF_STRING`](../../c/naraku/syntax.md#nk_assertion_type_t)
 - `ASSERTION_TYPE_END_OF_LINE`: [`NK_ASSERTION_TYPE_END_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`: [`NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`](../../c/naraku/syntax.md#nk_assertion_type_t)
 - `ASSERTION_TYPE_END_OF_STRING_LOOSE`: [`NK_ASSERTION_TYPE_END_OF_STRING_LOOSE`](../../c/naraku/syntax.md#nk_assertion_type_t)
 - `ASSERTION_TYPE_END_OF_STRING_STRICT`: [`NK_ASSERTION_TYPE_END_OF_STRING_STRICT`](../../c/naraku/syntax.md#nk_assertion_type_t)
 - `ASSERTION_TYPE_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)

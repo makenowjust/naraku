@@ -1310,10 +1310,10 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
     };
     goto leave;
   }
-  bool starts_with_2 = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_MATCHING);
+  bool starts_with_2 = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_END_PREVIOUS_MATCH);
   if (starts_with_2) {
     returned = (ink_prefilter_fields_t){
-      .kind = INK_PREFILTER_BEGIN_MATCHING,
+      .kind = INK_PREFILTER_END_PREVIOUS_MATCH,
       .str = 0,
       .offset = 0,
       .offset2 = 0,

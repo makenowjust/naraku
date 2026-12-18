@@ -557,7 +557,7 @@ static void test_failed_upgrade(const void* arg) {
   nk_program_free(program);
 }
 
-#define CTX_BEGIN_MATCHING (UINT32_C(1) << 31)
+#define CTX_END_PREVIOUS_MATCH (UINT32_C(1) << 31)
 
 static uint32_t initial_by_states(const ink_dfa_t* d, uint32_t ctx, uint32_t root) {
   for (size_t i = 1; i < d->num_states; i++) {
@@ -585,7 +585,7 @@ static void test_initial_states(const void* arg) {
       if (d->num_states <= 1) {
         continue;
       }
-      bool matching = (d->key_mask & CTX_BEGIN_MATCHING) != 0;
+      bool matching = (d->key_mask & CTX_END_PREVIOUS_MATCH) != 0;
       size_t contexts = (size_t)d->num_classes + 1;
       CHECK(d->num_initial_roots > 0, "/%s/: the roots of the DFA %zu", CASES[i].pattern, r);
       const uint32_t* rows = d->initial_rows;
@@ -593,7 +593,7 @@ static void test_initial_states(const void* arg) {
         for (size_t c = 0; c < contexts; c++) {
           for (uint32_t m = 0; m <= (uint32_t)matching; m++) {
             uint32_t ctx =
-              (c < d->num_classes ? d->class_bits[c] & d->key_mask : 0) | (m != 0 ? CTX_BEGIN_MATCHING : 0);
+              (c < d->num_classes ? d->class_bits[c] & d->key_mask : 0) | (m != 0 ? CTX_END_PREVIOUS_MATCH : 0);
             uint32_t row = *rows++;
             CHECK_EQ(
               row,

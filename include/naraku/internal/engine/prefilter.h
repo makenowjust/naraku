@@ -382,7 +382,7 @@ static inline size_t ink_prefilter_next(
     case INK_PREFILTER_BEGIN_STRING:
       limit = 0;
       break;
-    case INK_PREFILTER_BEGIN_MATCHING:
+    case INK_PREFILTER_END_PREVIOUS_MATCH:
       // A search from after `begin` fails; one from before it is not cut.
       limit = begin;
       break;

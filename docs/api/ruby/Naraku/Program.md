@@ -117,10 +117,10 @@ Defined in `lib/naraku/program.rb`. Calls [`nk_search`](../../c/naraku/engine.md
 ### `#search_again`
 
 ```ruby
-search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+search_again(string, start, end_of_previous_match) -> [ranges, tried_at] or nil
 ```
 
-`search` with `\G` at `begin_of_matching`, on the same string as the
+`search` with `\G` at `end_of_previous_match`, on the same string as the
 last search, keeping the records of its memo table.
 
 Defined in `lib/naraku/program.rb`.

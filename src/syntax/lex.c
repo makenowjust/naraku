@@ -3327,7 +3327,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
             return NK_SUCCESS;
           case 'G':
             out_token->type = TK_ASSERTION;
-            out_token->data.assertion.type = NK_ASSERTION_TYPE_BEGIN_OF_MATCHING;
+            out_token->data.assertion.type = NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH;
             return NK_SUCCESS;
 
           case 'k':

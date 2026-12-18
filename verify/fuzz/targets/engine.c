@@ -104,7 +104,7 @@ static bool prefilter_allows(
       return true;
     case INK_PREFILTER_BEGIN_STRING:
       return pos == 0;
-    case INK_PREFILTER_BEGIN_MATCHING:
+    case INK_PREFILTER_END_PREVIOUS_MATCH:
       return pos == begin;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_SETS:
@@ -205,7 +205,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     prefilter.flags = INK_PREFILTER_HEAD;
     prefilter.head = 2;
   } else if (prefilter_kind == 3) {
-    prefilter.kind = (seed0 & 1) != 0 ? INK_PREFILTER_BEGIN_MATCHING : INK_PREFILTER_BEGIN_STRING;
+    prefilter.kind = (seed0 & 1) != 0 ? INK_PREFILTER_END_PREVIOUS_MATCH : INK_PREFILTER_BEGIN_STRING;
   }
   if (prefilter_kind != 3) {
     fuzz_prefilter(&prefilter, seed0);
