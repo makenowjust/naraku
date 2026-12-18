@@ -583,19 +583,20 @@ static void test_pauses_double_while_skips_are_short(const void* arg) {
   CHECK_EQ(ink_dfa_pause(shorts), 16, "the pause after two short skips after the long one");
 }
 
-static void test_skips_by_no_weak_prefilter(const void* arg) {
+static void test_skips_by_the_prefilter(const void* arg) {
   (void)arg;
   static const struct {
     const char* source;
     const char* str;
     bool weak;
+    bool skips;
   } cases[] = {
-    {"[A-Za-z]{8,13}", "it is extraordinary", true},
-    {"\\p{L}{8,13}", "it is extraordinary", true},
-    {"\\w+\\s+Holmes", "said Sherlock Holmes", false},
-    {"(?:[A-Z][a-z]+\\s*){3}", "to Mr Sherlock Holmes", false},
-    {"[a-q][^u-z]{3}x", "the box of a fox", false},
-    {"Holmes[.,]", "said Sherlock Holmes.", false},
+    {"[A-Za-z]{8,13}", "it is extraordinary", true, false},
+    {"\\p{L}{8,13}", "it is extraordinary", true, false},
+    {"\\w+\\s+Holmes", "said Sherlock Holmes", true, true},
+    {"(?:[A-Z][a-z]+\\s*){3}", "to Mr Sherlock Holmes", false, true},
+    {"[a-q][^u-z]{3}x", "the box of a fox", false, true},
+    {"Holmes[.,]", "said Sherlock Holmes.", false, true},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_program_t* program = compile(cases[i].source);
@@ -611,7 +612,7 @@ static void test_skips_by_no_weak_prefilter(const void* arg) {
     CHECK(err == NK_SUCCESS && matched, "the match of %s", cases[i].source);
     CHECK_EQ(used, DFA_ONLY, "%s by the DFA", cases[i].source);
     CHECK(
-      program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].skips == !cases[i].weak,
+      program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].skips == cases[i].skips,
       "the DFA of %s skips by the prefilter",
       cases[i].source
     );
@@ -978,7 +979,7 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/pauses_and_resumes_skipping", test_pauses_and_resumes_skipping, NULL);
   add("engine_program_cache/skips_again_after_dense_candidates", test_skips_again_after_dense_candidates, NULL);
   add("engine_program_cache/pauses_double_while_skips_are_short", test_pauses_double_while_skips_are_short, NULL);
-  add("engine_program_cache/skips_by_no_weak_prefilter", test_skips_by_no_weak_prefilter, NULL);
+  add("engine_program_cache/skips_by_the_prefilter", test_skips_by_the_prefilter, NULL);
   add("engine_program_cache/reads_characters_of_two_bytes", test_reads_characters_of_two_bytes, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);

@@ -256,9 +256,12 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   d->initial_row = UNKNOWN;
   d->all_row = UNKNOWN;
   // The prefilter skips from the state of the search alone if it rules out
-  // more than the boundaries of the characters.
+  // more than the boundaries of the characters. A weak one does not pay for
+  // the skips, unless the search reads back from the needles over the bytes
+  // before them.
   const ink_prefilter_t* pf = &prog->prefilter;
-  d->skips = !reverse && prog->search_next != INK_SEARCH_NEXT_SKIP && !prog->prefilter_weak &&
+  d->skips = !reverse && prog->search_next != INK_SEARCH_NEXT_SKIP &&
+             (!prog->prefilter_weak || prog->search_method == INK_SEARCH_BEFORE_NEEDLE) &&
              (pf->kind != INK_PREFILTER_NONE || (pf->flags & (INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD)) != 0);
   d->shift = d->skips ? 3 : 2;
   while ((UINT32_C(1) << d->shift) < num_classes) {

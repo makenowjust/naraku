@@ -378,7 +378,7 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
 // search by it alone, and the literals or the set of one byte.
 static bool prefilter_weak(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  if (prog->search_next == INK_SEARCH_NEXT_TABLE) {
+  if (prog->search_next == INK_SEARCH_NEXT_TABLE || prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
     return prog->prefilter_num_bytes > INK_PREFILTER_WEAK_BYTES;
   }
   if (prog->search_next != INK_SEARCH_NEXT_PREFILTER) {
