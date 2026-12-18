@@ -64,6 +64,8 @@ module EnginePrefilterTest
     '[a-q](?:a(?!bcd)){20}x' => 'literal 21 head min=22',
     '([a-q])(?:\1[b-y]){20}x' => 'literal 21.. head min=22',
     '[a-q](?:[b-y]{20,30}){2,3}\z' => 'literals 0 min=41 end=91',
+    '.{0,2}(Tom|Sawyer)' => 'literals 0..8 head min=3',
+    '([A-Za-z]awyer|[A-Za-z]inn)\s' => 'literals 1 head min=5',
   }.freeze
   FLAGS = %i[head line_head next_line once loop_before_needle head_by_units].freeze
 
@@ -185,6 +187,10 @@ module EnginePrefilterTest
     [UTF_8, '[a-zあ]+@ex', ['あa@ex', "\xE3\x81a@ex"]],
     [Naraku::Encoding::SHIFT_JIS, '[a-z]+foo', ["\x82abfoo", "\x82a\x82bfoo", "\x82abc xfoo", "#{"\x82a" * 10}bfoo"]],
     [Naraku::Encoding::SHIFT_JIS, '\w+@example\.com', ["\x82a@example.com", "\x82ab@example.com x@example.com"]],
+    # Literals after operations of many bytes.
+    [UTF_8, '.{0,2}(Tom|Sawyer)', ['xxxTom', "\nTom ab Sawyer", 'あTom', "\x80\x80Sawyer", 'To Sawye']],
+    [UTF_8, '([A-Za-z]awyer|[A-Za-z]inn)\s', ['Sawyer Finn ', "awyer inn Xinn\n", "\xE3inn "]],
+    [UTF_8, '.{1,2}(あい|うえ)', ['xあい', 'あいうえ', "\xE3うえ", 'うえ']],
   ].freeze
 
   # A search by the DFA reads back from the needle, or from the end of the

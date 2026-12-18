@@ -423,20 +423,40 @@ module Naraku
 
         MAX_LITERAL_STATES = 4096 #: usize
 
+        # A set of more bytes is passed over before a literal.
+        MAX_SPELLED_BYTES = 10 #: usize
+
         # @rbs @ir: IR
         # @rbs @byte_sets: ByteSets
+        # @rbs @lengths: Lengths?
         # @rbs @stack: Array[literal_place]
         # @rbs @literals: Array[Array[u8]]
         # @rbs @spelled: Array[Array[u8]]
+        # @rbs @max: usize
+        # @rbs @far: bool
+        # @rbs @noted: bool
 
-        #: (IR ir, ByteSets byte_sets) -> void
-        def initialize(ir, byte_sets)
+        # With `lengths`, the operations of many bytes before a literal are
+        # passed over, and `min` and `max` are the distances of the literals.
+        #
+        #: (IR ir, ByteSets byte_sets, Lengths? lengths) -> void
+        def initialize(ir, byte_sets, lengths)
           @ir = ir
           @byte_sets = byte_sets
+          @lengths = lengths
           @stack = [[0, 0, []]]
           @literals = []
           @spelled = []
+          @min = 0
+          @max = 0
+          @far = false
+          @noted = false
         end
+
+        attr_reader :min #: usize
+
+        #: () -> usize?
+        def max = @far ? nil : @max
 
         # The literals that every match begins with; nil if a path may read no
         # known byte first. Only the beginnings of the blocks where the paths
@@ -508,6 +528,17 @@ module Naraku
         #: (usize block, usize i, Array[u8] prefix, usize budget) -> void
         def paths(block, i, prefix, budget)
           ops = @ir.blocks[block].ops
+          lengths = @lengths
+          distance = [0, 0] #: Lengths::length
+          if lengths && prefix.empty?
+            min, max = lengths.distance(block)
+            depth = lengths.depth(block)
+            if min.nil? || depth.nil? || !depth.zero?
+              @literals << prefix
+              return
+            end
+            distance = [min, max]
+          end
           while i < ops.size
             op = ops[i]
             if op.is_a?(IR::LookBegin)
@@ -520,7 +551,11 @@ module Naraku
               i = j + 1
             elsif Prefilter.zero_width?(op)
               i += 1
+            elsif lengths && prefix.empty? && wide?(op)
+              distance = add_length(distance, op, lengths)
+              i += 1
             else
+              note_distance(distance) if lengths && prefix.empty?
               sets, all = @byte_sets.of(op, MAX_LITERAL_LEN + 1 - prefix.size)
               complete = spell(prefix, sets, budget)
               unless complete && all
@@ -537,6 +572,32 @@ module Naraku
             end
           end
           paths_after(@ir.blocks[block].term, prefix, budget)
+        end
+
+        #: (IR::op op) -> bool
+        def wide?(op)
+          return false if Prefilter.zero_width?(op)
+
+          sets, = @byte_sets.of(op, 1)
+          sets.empty? || sets[0].to_s(2).count('1') > MAX_SPELLED_BYTES
+        end
+
+        #: (Lengths::length distance, IR::op op, Lengths lengths) -> Lengths::length
+        def add_length(distance, op, lengths)
+          return distance if Prefilter.zero_width?(op)
+
+          min, max = distance
+          len_min, len_max = lengths.op_length(op)
+          [min + len_min, max.nil? || len_max.nil? ? nil : max + len_max]
+        end
+
+        #: (Lengths::length distance) -> void
+        def note_distance(distance)
+          min, max = distance
+          @min = min if !@noted || min < @min
+          @far = true if max.nil?
+          @max = max if !max.nil? && (!@noted || max > @max)
+          @noted = true
         end
 
         #: (IR::term? term, Array[u8] prefix, usize budget) -> void
@@ -604,9 +665,9 @@ module Naraku
       end
 
       # Not `Prefilter`, whose names in C would be those of the engine.
-      class Reader
+      class Reader # rubocop:disable Metrics/ClassLength
         # @rbs!
-        #   type needle_kind = :literal | :sets
+        #   type needle_kind = :literal | :sets | :literals
         #
         #   # @kikyo fields: kind str offset offset2 min_distance max_distance
         #   type needle_fields = [u32, u32, u32, u32, u32, u32]
@@ -659,6 +720,7 @@ module Naraku
         # @rbs @referenced: Set[u32]?
         # @rbs @best: Needle?
         # @rbs @best_value: u64
+        # @rbs @inner_literals: Array[Array[u8]]
 
         #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> void
         def initialize(ir, enc, first_bytes, first_units)
@@ -673,6 +735,7 @@ module Naraku
           @referenced = nil
           @best = nil
           @best_value = 0
+          @inner_literals = []
         end
 
         #: () -> fields
@@ -696,13 +759,14 @@ module Naraku
                     reach]
           end
 
+          needle = inner_needle if needle.nil?
           head = 0 #: usize
           unless at_position?(needle)
             table = head_table
             needle = single_byte if needle.nil?
             if table && !at_position?(needle)
               flags |= Runtime::PREFILTER_HEAD
-              flags |= Runtime::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
+              flags |= Runtime::PREFILTER_LOOP_BEFORE_NEEDLE if needle && needle.kind != :literals && loop_before_needle?(needle)
               head = @ir.str(table)
             end
             units = @first_units
@@ -1057,6 +1121,7 @@ module Naraku
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
           return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == :sets
+          return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == :literals
 
           bytes = needle.sets.map { it.bit_length - 1 } #: Array[u8]
           ranks = bytes.map { rank(it) }
@@ -1122,7 +1187,7 @@ module Naraku
             return nil if max.nil? || max.zero?
           end
 
-          literals = Literals.new(@ir, @byte_sets).find
+          literals = Literals.new(@ir, @byte_sets, nil).find
           return nil if literals.nil? || literals.size < 2
 
           unless best.nil?
@@ -1138,6 +1203,30 @@ module Naraku
           return nil if literals.all? { it.size == 1 } && few_first_bytes?
 
           literals
+        end
+
+        # The literals that every match has at a distance, after operations of
+        # many bytes, if no row of the required blocks gives a needle.
+        #
+        #: () -> Needle?
+        def inner_needle
+          finder = Literals.new(@ir, @byte_sets, @lengths)
+          literals = finder.find
+          max = finder.max
+          return nil if literals.nil? || (!max.nil? && max.zero?)
+
+          weakest = literal_value(literals[0])
+          literals.each { weakest = [weakest, literal_value(it)].min }
+          penalty = 2 * log2(literals.size)
+          return nil if weakest <= penalty || (max.nil? && weakest - penalty < MIN_UNBOUNDED_VALUE)
+
+          if literals.size == 1
+            sets = [] #: Array[byte_set]
+            literals[0].each { sets << (1 << it) } # rubocop:disable Style/MapIntoArray
+            return Needle.new(:literal, sets, finder.min, max)
+          end
+          @inner_literals = literals
+          Needle.new(:literals, [], finder.min, max)
         end
 
         #: (Array[u8] literal) -> u64

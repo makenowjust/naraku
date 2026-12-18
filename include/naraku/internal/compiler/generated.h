@@ -144,6 +144,11 @@
 
 #define INK_PREFILTER_LITERALS_MAX_LITERAL_STATES ((size_t)4096)
 
+/**
+ * A set of more bytes is passed over before a literal.
+ */
+#define INK_PREFILTER_LITERALS_MAX_SPELLED_BYTES ((size_t)10)
+
 #define INK_PREFILTER_READER_MAX_SETS ((size_t)32)
 
 #define INK_PREFILTER_READER_FRACTION_BITS ((size_t)30)
@@ -2354,6 +2359,7 @@ typedef struct {
 typedef enum {
   INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
   INK_PREFILTER_READER_NEEDLE_KIND_SETS,
+  INK_PREFILTER_READER_NEEDLE_KIND_LITERALS,
 } ink_prefilter_reader_needle_kind_t;
 
 typedef struct {
@@ -3971,11 +3977,16 @@ typedef struct {
 } ink_prefilter_rows_t;
 
 typedef struct {
+  size_t min;
   ink_ir_t* ir;
   ink_prefilter_byte_sets_t* byte_sets;
+  ink_lengths_t* lengths;
   ink_prefilter_literals_literal_place_array_t stack;
   ink_u8_array_array_t literals;
   ink_u8_array_array_t spelled;
+  size_t max;
+  bool far;
+  bool noted;
 } ink_prefilter_literals_t;
 
 /**
@@ -3993,6 +4004,7 @@ typedef struct {
   ink_u32_set_t* referenced;
   ink_prefilter_reader_needle_optional_t best;
   uint64_t best_value;
+  ink_u8_array_array_t* inner_literals;
 } ink_prefilter_reader_t;
 
 /**
@@ -15580,13 +15592,20 @@ void ink_prefilter_rows_init(
 ink_prefilter_rows_row_array_t*
 ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self, size_t block);
 
+/**
+ * With `lengths`, the operations of many bytes before a literal are
+ * passed over, and `min` and `max` are the distances of the literals.
+ */
 void ink_prefilter_literals_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_ir_t* ir,
-  ink_prefilter_byte_sets_t* byte_sets
+  ink_prefilter_byte_sets_t* byte_sets,
+  ink_lengths_t* lengths
 );
+
+ink_usize_optional_t ink_prefilter_literals_max(ink_prefilter_literals_t* self);
 
 /**
  * The literals that every match begins with; nil if a path may read no
