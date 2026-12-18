@@ -105,8 +105,8 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
 | 書き方 | 値 | 意味 | 重ね方 | デフォルト |
 |---|---|---|---|---|
 | `(**memo_table=値)` | `auto`、`keep_all`、`evict`、`none` のどれか | メモ化テーブルの使い方 | 後に書いた値 | `NK_DEFAULT_MEMO_TABLE_STRATEGY` |
-| `(**upgrade_len=値)` | バイト数 (`SIZE_MAX` まで) | 手間を省いた形でマッチングする文字列の長さの上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_LEN` |
-| `(**upgrade_ticks=値)` | 整数 (`SIZE_MAX` まで) | 手間を省いた形で行うマッチングの手間の合計の上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_TICKS` |
+| `(**upgrade_len=値)` | バイト数 (`SIZE_MAX` まで) | fast compileでマッチングする文字列の長さの上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_LEN` |
+| `(**upgrade_ticks=値)` | 整数 (`SIZE_MAX` まで) | fast compileで行うマッチングのtickの合計の上限 | 後に書いた値 | `NK_DEFAULT_UPGRADE_TICKS` |
 
 メモ化テーブルは、マッチングが十分な回数バックトラックしてから使います。
 `(**memo_table=値)` の値の意味は次のとおりです。
@@ -116,9 +116,9 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
 - `auto`: `Regexp.linear_time?` が真のパターンでは `keep_all`、ほかのパターンでは `evict` です。
 - `none`: メモ化テーブルを使いません。
 
-`(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、コンパイルの手間をどこまで省くかを決めます。
-エンジンはパターンをまず手間を省いてコンパイルし、長い文字列のマッチングや手間のかかるマッチングになったときに、すべてをコンパイルし直せます。
-どちらかが0なら、始めからすべてをコンパイルします。
+`(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、fast compileからfull compileへupgradeするときを決めます。
+エンジンはパターンをまずfast compileでコンパイルし、長い文字列のマッチングやtickの多いマッチングになったときに、full compileへupgradeできます。
+どちらかが0なら、始めからfull compileでコンパイルします。
 どちらの設定も、マッチの結果を変えません。
 
 ## 理由
