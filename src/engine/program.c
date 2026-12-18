@@ -677,8 +677,12 @@ static bool memo_locations_valid(ink_program_body_t* prog, const uint64_t* start
     if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
-    // For the countdown, the iterations left count as many as the upper bound.
-    size_t counted = remaining != NULL ? (size_t)prog->repeats[remaining->index].max : words;
+    // Counted as many as a larger upper bound, the iterations left would delay
+    // the memo table by backtracking in proportion to the bound.
+    size_t counted = words;
+    if (remaining != NULL && prog->repeats[remaining->index].max <= INK_MEMO_COUNTDOWN_FOLD_ABOVE) {
+      counted = (size_t)prog->repeats[remaining->index].max;
+    }
     size_t location_keys = stride * (empty + 1);
     location_keys = location_keys > SIZE_MAX / counted ? SIZE_MAX : location_keys * counted;
     countdown_keys = location_keys > SIZE_MAX - countdown_keys ? SIZE_MAX : countdown_keys + location_keys;
