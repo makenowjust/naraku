@@ -745,6 +745,8 @@ module Naraku
 
       #: (usize i) -> Facts
       def quantifier_facts(i)
+        return empty_facts if @rewrites.vacant?(i)
+
         index, min = @rewrites.reduce_nested(i)
         node = @nodes[index]
         max = FlatNodes.upper_bound(node)
@@ -1737,6 +1739,8 @@ module Naraku
 
       #: (usize i, usize nxt, bool forward, bool back) -> u32?
       def build_quantifier(i, nxt, forward, back)
+        return nxt if @rewrites.vacant?(i)
+
         index, min = @rewrites.reduce_nested(i)
         node = @nodes[index]
         max = FlatNodes.upper_bound(node)

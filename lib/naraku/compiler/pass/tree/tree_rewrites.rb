@@ -28,6 +28,7 @@ module Naraku
       # @rbs @reduced: Array[usize]
       # @rbs @reduced_mins: Array[u32]
       # @rbs @expanded_sizes: Array[usize]
+      # @rbs @vacant: Array[bool]
 
       #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups, C::Encoding enc, CharSets char_sets, Nullable nullable,
       #   Array[bool] inlined) -> void
@@ -47,6 +48,7 @@ module Naraku
 
           inlined[i] ? expand_call(i, inlined) : expand(i, inlined)
         end
+        @vacant = vacant_nodes
       end
 
       # A lookahead of one ASCII character other than NUL, in an encoding
@@ -106,6 +108,13 @@ module Naraku
       #: (usize index) -> repetition
       def reduce_nested(index) = [@reduced[index], @reduced_mins[index]]
 
+      # Whether the matching of a node reads nothing and changes nothing: an
+      # empty string, `x{0}`, and the groups, choices and repetitions of such
+      # contents.
+      #
+      #: (usize index) -> bool
+      def vacant?(index) = @vacant[index]
+
       #: (usize child, u32 min) -> bool
       def unrolled?(child, min)
         !@nullable.nullable?(child) && min.positive? && min * @expanded_sizes[child] <= UNROLL_LIMIT
@@ -124,6 +133,42 @@ module Naraku
       end
 
       private
+
+      # From the last node, so that the children of a node come before it.
+      #
+      #: () -> Array[bool]
+      def vacant_nodes
+        vacant = Array.new(@nodes.size, false)
+        @nodes.size.times do |k|
+          i = @nodes.size - 1 - k
+          vacant[i] = vacant_node?(vacant, i)
+        end
+        vacant
+      end
+
+      #: (Array[bool] vacant, usize index) -> bool
+      def vacant_node?(vacant, index)
+        node = @nodes[index]
+        case node[:type]
+        when C::NODE_TYPE_LITERAL then node[:buf].empty?
+        when C::NODE_TYPE_QUANTIFIER
+          max = FlatNodes.upper_bound(node)
+          (!max.nil? && max.zero?) || all_vacant?(vacant, index)
+        when C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then all_vacant?(vacant, index)
+        else false
+        end
+      end
+
+      #: (Array[bool] vacant, usize index) -> bool
+      def all_vacant?(vacant, index)
+        child = index + 1
+        while child < @nodes[index][:subtree_end]
+          return false unless vacant[child]
+
+          child = @nodes[child][:subtree_end]
+        end
+        true
+      end
 
       #: (usize index, Array[bool] inlined) -> void
       def expand_call(index, inlined)

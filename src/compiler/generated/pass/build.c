@@ -1744,6 +1744,9 @@ static void ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t*
  * nothing more.
  */
 static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
+  if (self->optimize && ink_tree_rewrites_vacant(self->rewrites, i)) {
+    return;
+  }
   size_t index = i;
   uint32_t min = self->nodes->items[i].lower_bound;
   if (self->optimize) {

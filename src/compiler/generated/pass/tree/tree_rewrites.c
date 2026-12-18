@@ -3,6 +3,16 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
+static ink_bool_array_t*
+ink_tree_rewrites_vacant_nodes(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self);
+static bool ink_tree_rewrites_vacant_node(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  ink_bool_array_t* vacant,
+  size_t index
+);
+static bool ink_tree_rewrites_all_vacant(ink_tree_rewrites_t* self, ink_bool_array_t* vacant, size_t index);
 static void ink_tree_rewrites_expand_call(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -55,6 +65,8 @@ void ink_tree_rewrites_init(
       ink_tree_rewrites_expand(compiler, arena, self, i, inlined);
     }
   }
+  ink_bool_array_t* vacant_nodes = ink_tree_rewrites_vacant_nodes(compiler, arena, self);
+  self->vacant = *vacant_nodes;
 }
 
 ink_u8_array_t*
@@ -219,6 +231,10 @@ ink_tree_rewrites_repetition_t ink_tree_rewrites_reduce_nested(ink_tree_rewrites
   return (ink_tree_rewrites_repetition_t){.node = self->reduced.items[index], .min = self->reduced_mins.items[index]};
 }
 
+bool ink_tree_rewrites_vacant(ink_tree_rewrites_t* self, size_t index) {
+  return self->vacant.items[index];
+}
+
 bool ink_tree_rewrites_unrolled(ink_tree_rewrites_t* self, size_t child, uint32_t min) {
   bool both = !ink_nullable_nullable(self->nullable, child) && min > 0;
   if (both) {
@@ -253,6 +269,76 @@ uint8_t ink_tree_rewrites_rest_kind(ink_tree_rewrites_t* self, size_t child, uin
     return INK_TREE_REWRITES_OPTIONALS;
   }
   return INK_TREE_REWRITES_COUNTED;
+}
+
+/**
+ * From the last node, so that the children of a node come before it.
+ */
+static ink_bool_array_t*
+ink_tree_rewrites_vacant_nodes(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self) {
+  ink_bool_array_t* vacant = ink_bool_array_new_filled(compiler, arena, self->nodes->len, false);
+  for (size_t k = 0, count = self->nodes->len; k < count; k++) {
+    INK_ASSERT(self->nodes->len >= 1);
+    INK_ASSERT(self->nodes->len - 1 >= k);
+    size_t i = self->nodes->len - 1 - k;
+    bool vacant_node = ink_tree_rewrites_vacant_node(compiler, arena, self, vacant, i);
+    vacant->items[i] = vacant_node;
+  }
+  return vacant;
+}
+
+static bool ink_tree_rewrites_vacant_node(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_rewrites_t* self,
+  ink_bool_array_t* vacant,
+  size_t index
+) {
+  (void)compiler;
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
+  ink_u8_array_t buf_view;
+  const ink_flat_node_t* node = &self->nodes->items[index];
+  switch (node->type) {
+    case NK_NODE_TYPE_LITERAL:
+    {
+      buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
+      ink_u8_array_t* buf = &buf_view;
+      returned = buf->len == 0;
+      goto leave;
+    }
+    case NK_NODE_TYPE_QUANTIFIER:
+    {
+      uint64_t max = ink_flat_nodes_upper_bound(node);
+      returned = (max != UINT64_MAX && (uint32_t)max == 0) || ink_tree_rewrites_all_vacant(self, vacant, index);
+      goto leave;
+    }
+    case NK_NODE_TYPE_GROUP:
+    case NK_NODE_TYPE_ATOMIC:
+    case NK_NODE_TYPE_CONCAT:
+    case NK_NODE_TYPE_ALT:
+      returned = ink_tree_rewrites_all_vacant(self, vacant, index);
+      goto leave;
+    default:
+      returned = false;
+      goto leave;
+  }
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+static bool ink_tree_rewrites_all_vacant(ink_tree_rewrites_t* self, ink_bool_array_t* vacant, size_t index) {
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t child = index + 1;
+  while (child < self->nodes->items[index].subtree_end) {
+    if (!vacant->items[child]) {
+      return false;
+    }
+    child = self->nodes->items[child].subtree_end;
+  }
+  return true;
 }
 
 static void ink_tree_rewrites_expand_call(

@@ -60,6 +60,42 @@ module EngineTreeLoweringTest
     end
   end
 
+  def test_repetitions_of_vacant_contents_take_no_instructions
+    enc = Naraku::Encoding::UTF_8
+    ['a{0}', '(?:)', '(?:a{0}|)', '(?:(?<x>a){0})', '(?>(?:){0,2}|\\b{0})'].each do |head|
+      [true, false].each do |fast_compile|
+        counts = ['b', "#{head}{10}b", "#{head}#{'{10}' * 8}b"].map do |source|
+          num_insns(source.b, Naraku.parse(source.b, enc), enc, fast_compile:)
+        end
+        assert_equal [counts[0]] * 3, counts, "#{head} (fast_compile: #{fast_compile})"
+      end
+    end
+  end
+
+  def test_matches_of_vacant_repetitions
+    enc = Naraku::Encoding::UTF_8
+    {
+      ["a{0}#{'{10}' * 8}b", 'ab'] => [[1, 2], [nil]],
+      ['(?:a{0}|){3}b', 'b'] => [[0, 1], [nil]],
+      ['(?>a{0}){2}+b', 'b'] => [[0, 1], [nil]],
+      ['(?<x>a|b){0}{5}\\g<x>\\k<x>', 'abb'] => [[1, 3], [nil, [1, 2]]],
+      ['(?<x>a){0}{2}\\k<x>', 'a'] => :none,
+      ['(?<x>a){0}{2}(?(<x>)b|c)', 'c'] => [[0, 1], [nil, nil]],
+      ['(?:(?<x>a){0}){2}(?<y>b)\\g<x>', 'ba'] => [[0, 2], [nil, [1, 2], [0, 1]]],
+    }.each do |(source, string), expected|
+      [true, false].each do |fast_compile|
+        regexp = new_regexp(source.b, enc, fast_compile:)
+        match = regexp.search(string.b, enc)
+        assert_equal expected, match ? [match.range, match.captures] : :none, "#{source} (fast_compile: #{fast_compile})"
+      end
+    end
+  end
+
+  def test_groups_in_vacant_repetitions
+    regexp = new_regexp('(?:(?<x>a){0}){2}(?<y>b)(?:(?<x>c){0})*'.b, Naraku::Encoding::UTF_8)
+    assert_equal({ 'x' => [1, 3], 'y' => [2] }, regexp.names)
+  end
+
   private
 
   def random_pattern_counts(generator)

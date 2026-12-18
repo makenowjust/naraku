@@ -1558,6 +1558,9 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
 
 static ink_tree_lowering_facts_t ink_tree_lowering_quantifier_facts(ink_tree_lowering_t* self, size_t i) {
   ink_tree_lowering_facts_t facts = (ink_tree_lowering_facts_t){0};
+  if (ink_tree_rewrites_vacant(self->rewrites, i)) {
+    return ink_tree_lowering_empty_facts();
+  }
   ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
   size_t index = repetition.node;
   uint32_t min = repetition.min;
@@ -3865,6 +3868,10 @@ static uint64_t ink_tree_lowering_build_quantifier(
   bool forward,
   bool back
 ) {
+  if (ink_tree_rewrites_vacant(self->rewrites, i)) {
+    INK_ASSERT(nxt <= UINT32_MAX);
+    return (uint32_t)nxt;
+  }
   ink_tree_rewrites_repetition_t repetition = ink_tree_rewrites_reduce_nested(self->rewrites, i);
   size_t index = repetition.node;
   uint32_t min = repetition.min;

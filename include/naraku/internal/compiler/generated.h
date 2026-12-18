@@ -3787,6 +3787,7 @@ typedef struct {
   ink_usize_array_t reduced;
   ink_u32_array_t reduced_mins;
   ink_usize_array_t expanded_sizes;
+  ink_bool_array_t vacant;
 } ink_tree_rewrites_t;
 
 /**
@@ -15127,6 +15128,13 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
  * same groups, so the second way fails where the first one failed.
  */
 ink_tree_rewrites_repetition_t ink_tree_rewrites_reduce_nested(ink_tree_rewrites_t* self, size_t index);
+
+/**
+ * Whether the matching of a node reads nothing and changes nothing: an
+ * empty string, `x{0}`, and the groups, choices and repetitions of such
+ * contents.
+ */
+bool ink_tree_rewrites_vacant(ink_tree_rewrites_t* self, size_t index);
 
 bool ink_tree_rewrites_unrolled(ink_tree_rewrites_t* self, size_t child, uint32_t min);
 
