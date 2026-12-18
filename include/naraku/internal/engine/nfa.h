@@ -134,8 +134,6 @@ typedef struct {
   uint32_t num_peek_tables;
   uint32_t key_mask;
   bool skips;
-  uint32_t skip_count;
-  size_t skipped;
   uint32_t start_ctx;
   uint32_t start_row;
   uint32_t initial_ctx;
