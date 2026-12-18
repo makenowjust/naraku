@@ -616,6 +616,57 @@ static nk_error_t search(
   return ink_vm_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
 }
 
+// A search by the DFA from the end of the string, or by `search` if it gives up.
+static MATCHING_NOINLINE nk_error_t search_from_end(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  ink_prefilter_cursor_t cursor;
+  size_t begin;
+  ink_dfa_result_t result = INK_DFA_GAVE_UP;
+  nk_error_t err = NK_SUCCESS;
+  if (ink_dfa_reads(prog, false, start, end_of_previous_match)) {
+    state->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
+    if (!ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
+      return NK_SUCCESS;
+    }
+    err = ink_dfa_from_end(prog, cache, state, str, len, start, cursor.last, &begin, &result);
+  }
+  if (err != NK_SUCCESS || result == INK_DFA_NO_MATCH) {
+    return err;
+  }
+  if (result == INK_DFA_GAVE_UP) {
+    return search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+  }
+  if (match == NULL) {
+    *matched = true;
+    return NK_SUCCESS;
+  }
+  if (prog->nfa_saves) {
+    if (!by_vm(prog, state)) {
+      return pike_search(prog, state, cache, str, len, begin, begin, end_of_previous_match, true, match, matched);
+    }
+    return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+  }
+  match->captures[0] = begin;
+  match->captures[1] = len;
+  for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {
+    match->captures[i] = NK_UNSET;
+  }
+  match->tried_at = begin;
+  *matched = true;
+  return NK_SUCCESS;
+}
+
 // The boundaries are read forward from a byte that begins a character wherever
 // it is, and the marks every `BACK_PIECE` bytes keep each byte read a few times.
 #define BACK_PIECE 4096
@@ -996,6 +1047,20 @@ NARAKU_INLINE nk_error_t search_by_body(
     err = match_from(body, state, cache, str, len, start, end_of_previous_match, false, match, matched);
   } else if (kind == SEARCH_BACKWARD) {
     err = search_backward(body, state, cache, str, len, start, last_start, match, matched);
+  } else if (body->search_from_end && !by_pike(body, state) && by_dfa(body, state, false)) {
+    err = search_from_end(
+      body,
+      state,
+      cache,
+      str,
+      len,
+      start,
+      last_start,
+      end_of_previous_match,
+      kind == SEARCH_AGAIN,
+      match,
+      matched
+    );
   } else {
     err = search(
       body,

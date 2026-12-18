@@ -1226,6 +1226,31 @@ ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_progra
   return prog;
 }
 
+// Whether the reverse NFA checks `\z` before it reads on every path.
+static bool ends_at_end(const ink_nfa_t* nfa) {
+  uint32_t stack[64];
+  size_t top = 0;
+  stack[top++] = nfa->start;
+  while (top > 0) {
+    const ink_nfa_state_t* st = &nfa->states[stack[--top]];
+    switch (st->op & INK_NFA_OP_MASK) {
+      case INK_NFA_END_STRING:
+      case INK_NFA_FAIL:
+        break;
+      case INK_NFA_SPLIT:
+        if (top + 2 > sizeof(stack) / sizeof(stack[0])) {
+          return false;
+        }
+        stack[top++] = st->next;
+        stack[top++] = st->arg;
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
 nk_error_t ink_program_body_finish(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
@@ -1313,6 +1338,13 @@ nk_error_t ink_program_body_finish(
                           ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
                           prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
                           pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
+  prog->search_from_end = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP &&
+                          pf->kind != INK_PREFILTER_BEGIN_STRING && pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH &&
+                          pf->max_to_end == INK_PREFILTER_NO_BOUND && ends_at_end(&prog->reverse_nfa);
+  prog->search_before_needle =
+    !prog->search_from_end && dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP &&
+    (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
+    pf->max_distance == INK_PREFILTER_NO_BOUND;
   return NK_SUCCESS;
 }
 

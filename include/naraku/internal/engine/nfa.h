@@ -146,6 +146,8 @@ typedef struct {
   size_t bytes;
   size_t drops;
   bool frozen;
+  uint32_t all_ctx;
+  uint32_t all_row;
 } ink_dfa_t;
 
 #define INK_DFA_SHORT_SKIP 16
@@ -263,6 +265,23 @@ nk_error_t ink_dfa_first(
   size_t pos,
   size_t bound,
   size_t* found,
+  ink_dfa_result_t* result
+);
+
+/**
+ * For a program whose matches end at the end of the string, `*begin` is the
+ * first position from `start` up to `last_start` where a match begins, as
+ * `ink_dfa_search` gives it.
+ */
+nk_error_t ink_dfa_from_end(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t* begin,
   ink_dfa_result_t* result
 );
 

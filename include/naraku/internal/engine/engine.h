@@ -506,6 +506,13 @@ struct ink_program_body {
   uint8_t search_next;
   /** Whether more than `INK_PREFILTER_WEAK_BYTES` bytes each let a search try where they are. */
   bool prefilter_weak;
+  /**
+   * Whether a search by the DFA reads back from the needle with the reverse
+   * DFA from all its states, for where a match may begin before the needle.
+   */
+  bool search_before_needle;
+  /** Whether every match ends at the end of the string, so that a search by the DFA reads back from there first. */
+  bool search_from_end;
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;

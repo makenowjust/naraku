@@ -187,6 +187,27 @@ module EnginePrefilterTest
     [Naraku::Encoding::SHIFT_JIS, '\w+@example\.com', ["\x82a@example.com", "\x82ab@example.com x@example.com"]],
   ].freeze
 
+  # A search by the DFA reads back from the needle, or from the end of the
+  # string, for where a match may begin.
+  READ_BACK_CASES = [
+    [UTF_8, '\w+\s+Holmes', ['Mr. Holmes and Sherlock Holmes', 'Sherlock-Holmes a  Holmes', 'Holmes Holmes Holmes',
+                             "x\nHolmes", "\x80 Holmes", "ab\xE3\x81 Holmes", 'é Holmes', "#{'ab ' * 30}Holmes"]],
+    [UTF_8, '\w+\s+Holmes\s+\w+', ['Sherlock Holmes was', 'a Holmes. b Holmes c', 'Holmes Holmes Holmes']],
+    [UTF_8, '\b\w+\s+Holmes\s+\w+\b', ['Sherlock Holmes was', 'aHolmes Holmes x', '-a Holmes b-', 'あ Holmes い']],
+    [UTF_8, '(?:a.L..|b)L', %w[abLxxL xbLabLxxL abLxL bLbL]],
+    [UTF_8, '(?:a.L..|b)L\w*', %w[abLxxLy xbLabLxxL]],
+    [UTF_8, '(.*?,){3}z', ['a,b,c,z', "a,b,\nc,d,e,z", ',,,,z', ",,z\n,,,z", 'z,,,z']],
+    [UTF_8, 'a\w*bc', ['abcbc a-bc axbc', 'bcbc abc', 'a-bc']],
+    [UTF_8, '[a-z]+ing\b', ['sing a song of singing', 'ing ringing-ing', "\xE3ing ping"]],
+    [UTF_8, '(?<=a)\w+X', ['abX bX aX', 'baaXX']],
+    [UTF_8, '\w+(?=X)Xy', ['abXy Xy aXXy']],
+    [UTF_8, '[ -~]*ABC\z', ["xABC\nab ABC", "ABC\n", 'ABCABC', "a\nABC", "\x80ABC"]],
+    [UTF_8, '(?:a|b\w*)\z', ["a\nb", 'xb', 'ba', '']],
+    [UTF_8, '\w+\s+Holmes', ["#{'word ' * 300}Holmes", 'Holmes ' * 200, '-Holmes' * 200, "#{'a' * 2000} Holmes"]],
+    [UTF_8, '[ -~]*ABC\z', ["#{'x' * 2000}ABC", "#{"a\n" * 500}ABC", "#{'ABC' * 500}x"]],
+    [UTF_8, '(.*?,){13}z', ["#{'a,' * 500}z", "#{"a,z\n" * 300}#{',' * 13}z"]],
+  ].freeze
+
   # `l` and `d` are the rarest bytes of `needle`.
   LONG_CASES = [
     [UTF_8, 'needle', [
@@ -209,7 +230,7 @@ module EnginePrefilterTest
   end
 
   def test_searches
-    CASES.each do |enc, pattern, strings|
+    [*CASES, *READ_BACK_CASES].each do |enc, pattern, strings|
       regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
       strings.each do |string|
         bytes = string.b
@@ -219,6 +240,24 @@ module EnginePrefilterTest
         end
         expected, actual = regexps.map { it.matches(bytes, enc).map(&:to_a) }
         assert_equal expected, actual, "the matches of /#{pattern}/ in #{bytes.inspect} (#{enc.name})"
+      end
+    end
+  end
+
+  def test_searches_by_the_dfa_reading_back
+    READ_BACK_CASES.each do |enc, pattern, strings|
+      vm = new_regexp(pattern.b, enc)
+      vm.engine = :backtrack
+      dfa = new_regexp(pattern.b, enc)
+      strings.each do |string|
+        bytes = string.b
+        [vm, dfa].each { it.program_for(bytes, enc).upgrade }
+        [0, 1, 2, bytes.bytesize / 2, bytes.bytesize].uniq.select { it <= bytes.bytesize }.each do |start|
+          expected, actual = [vm, dfa].map { it.search(bytes, enc, start)&.to_a }
+          assert_equal [expected], [actual], "/#{pattern}/ =~ #{bytes.inspect[0, 80]} at #{start} (#{enc.name})"
+        end
+        expected, actual = [vm, dfa].map { it.matches(bytes, enc).map(&:to_a) }
+        assert_equal expected, actual, "the matches of /#{pattern}/ in #{bytes.inspect[0, 80]} (#{enc.name})"
       end
     end
   end

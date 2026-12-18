@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/matching.md
-translation_sha256: 25d57eb7179834ab4a3c31fefc27e5cfc1e6bab9a53769f2d45ad2f4d72a7632
+translation_sha256: 535924e3b5e0ad1c8e8c7aeb49385875d1ace399347c0dcc72e868f491c7b300
 ---
 # Rules of matching
 
@@ -164,10 +164,12 @@ While the character boundaries are tried in order, the end of the previous match
 > * `/b|ab/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/a\Kb|ab/ =~ "ab"` => MATCH `[(1, 2)]`
 > * `/b\G/ =~ "ab"` => NO MATCH
+> * `/(?:a.L..|b)L/ =~ "abLxxL"` => MATCH `[(0, 6)]`
 >
 > In the first, the candidate `ab` succeeds at position 0, so `b` at position 1 is not tried.
 > In the second, the candidate `a\Kb` started from position 0 succeeds first, so the range is `(1, 2)`.
 > The third does not match, because position 1 after reading `b` is not the start position of the search (position 0).
+> In the fourth, `bL` from position 1 also succeeds, but the candidate from position 0 reads up to the second `L` and succeeds first.
 
 A backward search (`String#rindex` and so on) tries the positions from the start position toward the head of the string.
 The matching from each position reads forward, as in the forward search.
