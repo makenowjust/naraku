@@ -26,10 +26,11 @@ static ink_lengths_fold_way_array_t* ink_lengths_fold_ways(
   size_t fold,
   size_t i
 );
+static ink_bool_array_t* ink_lengths_counted_repeats(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static void
 ink_lengths_add_successors(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, ink_ir_term_t term);
 static void
-ink_lengths_add_edge(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t block, bool bounded);
+ink_lengths_add_edge(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t block, uint8_t kind);
 static ink_u32_optional_array_t* ink_lengths_depths(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static size_t ink_lengths_depth_after(size_t depth, ink_ir_op_t op);
 static ink_usize_array_t*
@@ -45,6 +46,10 @@ static bool ink_lengths_match(ink_lengths_t* self, size_t block);
 static ink_bool_array_t* ink_lengths_reaching_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static ink_usize_optional_array_t*
 ink_lengths_shortest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
+static size_t
+ink_lengths_least_iterations(ink_lengths_t* self, size_t block, size_t out, ink_usize_optional_array_t* dist);
+static ink_usize_optional_t
+ink_lengths_most_iterations(ink_lengths_t* self, size_t block, size_t out, ink_usize_optional_array_t* dist);
 static bool ink_lengths_later(ink_lengths_heap_item_t a, ink_lengths_heap_item_t b);
 static void ink_lengths_heap_push(
   ink_compiler_t* compiler,
@@ -55,6 +60,9 @@ static void ink_lengths_heap_push(
 static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_t* heap);
 static ink_usize_optional_array_t*
 ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
+static bool
+ink_lengths_iterated_edge(ink_lengths_t* self, size_t pred, size_t block, uint8_t kind, ink_bool_array_t* iterated);
+static bool ink_lengths_counted_head(ink_lengths_t* self, size_t block);
 static ink_usize_array_t*
 ink_lengths_topological_order(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static ink_usize_optional_t
@@ -117,12 +125,13 @@ void ink_lengths_init(
     return;
   }
   // The edges from each block, and those to it, are those of the ranges
-  // of the starts; the most of an edge is 0 if it is bounded, and
-  // otherwise unbounded, and the least is 0.
+  // of the starts.
   INK_ASSERT(ir->blocks.len <= SIZE_MAX - 1);
   ink_usize_array_fill(compiler, arena, &self->succ_starts, ir->blocks.len + 1, 0);
   self->succs = (ink_usize_array_t){NULL, 0, 0};
-  self->succ_bounded = (ink_bool_array_t){NULL, 0, 0};
+  self->succ_kinds = (ink_u8_array_t){NULL, 0, 0};
+  ink_bool_array_t* counted_repeats = ink_lengths_counted_repeats(compiler, arena, self);
+  self->counted = *counted_repeats;
   for (size_t i = 0; i < ir->blocks.len; i++) {
     ink_ir_block_t b = ir->blocks.items[i];
     ink_lengths_add_successors(compiler, arena, self, b.term);
@@ -135,7 +144,13 @@ void ink_lengths_init(
   ink_usize_array_t* predecessor_starts = ink_lengths_predecessor_starts(compiler, arena, self);
   self->pred_starts = *predecessor_starts;
   ink_usize_array_fill(compiler, arena, &self->preds, self->pred_starts.items[self->pred_starts.len - 1], 0);
-  ink_bool_array_fill(compiler, arena, &self->pred_bounded, self->pred_starts.items[self->pred_starts.len - 1], false);
+  ink_u8_array_fill(
+    compiler,
+    arena,
+    &self->pred_kinds,
+    self->pred_starts.items[self->pred_starts.len - 1],
+    INK_LENGTHS_PLAIN_EDGE
+  );
   ink_lengths_fill_predecessors(compiler, arena, self);
   ink_bool_array_t* reaching_match = ink_lengths_reaching_match(compiler, arena, self);
   self->reaches = *reaching_match;
@@ -150,11 +165,12 @@ void ink_lengths_init(
   self->reach = ink_lengths_longest_reach(compiler, arena, self);
   ink_usize_array_clear(compiler, &self->succ_starts);
   ink_usize_array_clear(compiler, &self->succs);
-  ink_bool_array_clear(compiler, &self->succ_bounded);
+  ink_u8_array_clear(compiler, &self->succ_kinds);
+  ink_bool_array_clear(compiler, &self->counted);
   ink_lengths_length_array_clear(compiler, &self->weights);
   ink_usize_array_clear(compiler, &self->pred_starts);
   ink_usize_array_clear(compiler, &self->preds);
-  ink_bool_array_clear(compiler, &self->pred_bounded);
+  ink_u8_array_clear(compiler, &self->pred_kinds);
   ink_bool_array_clear(compiler, &self->reaches);
   ink_u8_array_clear(compiler, self->ranks);
 }
@@ -529,6 +545,40 @@ leave:
   return returned;
 }
 
+static ink_bool_array_t*
+ink_lengths_counted_repeats(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* returned = NULL;
+  size_t n = self->ir->repeats.len;
+  ink_bool_array_t* empty_heads = ink_bool_array_new_filled(compiler, scratch, n, false);
+  ink_usize_array_t* ends = ink_usize_array_new_filled(compiler, scratch, n, 0);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
+    ink_ir_term_t term = b.term;
+    switch (term.tag) {
+      case INK_IR_TERM_REPEAT:
+        empty_heads->items[term.as.repeat.repeat] = b.ops->len == 0;
+        break;
+      case INK_IR_TERM_REPEAT_END:
+        INK_ASSERT(ends->items[term.as.repeat_end.repeat] <= SIZE_MAX - 1);
+        ends->items[term.as.repeat_end.repeat] = ends->items[term.as.repeat_end.repeat] + 1;
+        break;
+      default:
+        break;
+    }
+  }
+  ink_bool_array_t* array = ink_bool_array_new_sized(compiler, arena, n);
+  for (size_t k = 0; k < array->len; k++) {
+    ink_ir_repetition_t repetition = self->ir->repeats.items[k];
+    uint64_t max = repetition.max;
+    array->items[k] = empty_heads->items[k] && ends->items[k] == 1 && (max == UINT64_MAX || (uint32_t)max > 0);
+  }
+  returned = array;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
 /**
  * Without the subroutines, the contents of the negative lookarounds and
  * the shortest matches of the absence operators.
@@ -537,41 +587,66 @@ static void
 ink_lengths_add_successors(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, ink_ir_term_t term) {
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      ink_lengths_add_edge(compiler, arena, self, term.as.goto_.block, true);
+      ink_lengths_add_edge(compiler, arena, self, term.as.goto_.block, INK_LENGTHS_PLAIN_EDGE);
       break;
     case INK_IR_TERM_SPLIT:
     {
       ink_usize_array_t* blocks = term.as.split.blocks;
       for (size_t i = 0; i < blocks->len; i++) {
         size_t item = blocks->items[i];
-        ink_lengths_add_edge(compiler, arena, self, item, true);
+        ink_lengths_add_edge(compiler, arena, self, item, INK_LENGTHS_PLAIN_EDGE);
       }
       break;
     }
     case INK_IR_TERM_REPEAT:
-      ink_lengths_add_edge(compiler, arena, self, term.as.repeat.body, true);
-      ink_lengths_add_edge(compiler, arena, self, term.as.repeat.exit, true);
+    {
+      ink_lengths_add_edge(compiler, arena, self, term.as.repeat.body, INK_LENGTHS_PLAIN_EDGE);
+      ink_ir_repetition_t repetition = self->ir->repeats.items[term.as.repeat.repeat];
+      uint32_t min = repetition.min;
+      uint8_t value = 0;
+      if (self->counted.items[term.as.repeat.repeat] && min > 0) {
+        value = INK_LENGTHS_SKIPPED_EDGE;
+      } else {
+        value = INK_LENGTHS_PLAIN_EDGE;
+      }
+      ink_lengths_add_edge(compiler, arena, self, term.as.repeat.exit, value);
       break;
+    }
     case INK_IR_TERM_REPEAT_END:
-      ink_lengths_add_edge(compiler, arena, self, term.as.repeat_end.head, true);
-      ink_lengths_add_edge(compiler, arena, self, term.as.repeat_end.exit, true);
+    {
+      bool counted = self->counted.items[term.as.repeat_end.repeat];
+      ink_lengths_add_edge(
+        compiler,
+        arena,
+        self,
+        term.as.repeat_end.head,
+        counted ? INK_LENGTHS_SKIPPED_EDGE : INK_LENGTHS_PLAIN_EDGE
+      );
+      ink_lengths_add_edge(
+        compiler,
+        arena,
+        self,
+        term.as.repeat_end.exit,
+        counted ? INK_LENGTHS_ITERATIONS_EDGE : INK_LENGTHS_PLAIN_EDGE
+      );
       break;
+    }
     case INK_IR_TERM_IF_SET:
-      ink_lengths_add_edge(compiler, arena, self, term.as.if_set.yes, true);
-      ink_lengths_add_edge(compiler, arena, self, term.as.if_set.no, true);
+      ink_lengths_add_edge(compiler, arena, self, term.as.if_set.yes, INK_LENGTHS_PLAIN_EDGE);
+      ink_lengths_add_edge(compiler, arena, self, term.as.if_set.no, INK_LENGTHS_PLAIN_EDGE);
       break;
     case INK_IR_TERM_IF_SET_LEVEL:
-      ink_lengths_add_edge(compiler, arena, self, term.as.if_set_level.yes, true);
-      ink_lengths_add_edge(compiler, arena, self, term.as.if_set_level.no, true);
+      ink_lengths_add_edge(compiler, arena, self, term.as.if_set_level.yes, INK_LENGTHS_PLAIN_EDGE);
+      ink_lengths_add_edge(compiler, arena, self, term.as.if_set_level.no, INK_LENGTHS_PLAIN_EDGE);
       break;
     case INK_IR_TERM_NEG_LOOK:
-      ink_lengths_add_edge(compiler, arena, self, term.as.neg_look.after, true);
+      ink_lengths_add_edge(compiler, arena, self, term.as.neg_look.after, INK_LENGTHS_PLAIN_EDGE);
       break;
     case INK_IR_TERM_SHORTEST_MATCH:
-      ink_lengths_add_edge(compiler, arena, self, term.as.shortest_match.after, true);
+      ink_lengths_add_edge(compiler, arena, self, term.as.shortest_match.after, INK_LENGTHS_PLAIN_EDGE);
       break;
     case INK_IR_TERM_CALL:
-      ink_lengths_add_edge(compiler, arena, self, term.as.call.after, false);
+      ink_lengths_add_edge(compiler, arena, self, term.as.call.after, INK_LENGTHS_UNBOUNDED_EDGE);
       break;
     default:
       break;
@@ -579,9 +654,9 @@ ink_lengths_add_successors(ink_compiler_t* compiler, ink_arena_t* arena, ink_len
 }
 
 static void
-ink_lengths_add_edge(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t block, bool bounded) {
+ink_lengths_add_edge(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t block, uint8_t kind) {
   ink_usize_array_push(compiler, arena, &self->succs, block);
-  ink_bool_array_push(compiler, arena, &self->succ_bounded, bounded);
+  ink_u8_array_push(compiler, arena, &self->succ_kinds, kind);
 }
 
 static ink_u32_optional_array_t* ink_lengths_depths(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self) {
@@ -702,7 +777,7 @@ static void ink_lengths_fill_predecessors(ink_compiler_t* compiler, ink_arena_t*
       INK_ASSERT(self->pred_starts.items[succ] <= SIZE_MAX - filled->items[succ]);
       size_t at = self->pred_starts.items[succ] + filled->items[succ];
       self->preds.items[at] = i;
-      self->pred_bounded.items[at] = self->succ_bounded.items[j];
+      self->pred_kinds.items[at] = self->succ_kinds.items[j];
       INK_ASSERT(filled->items[succ] <= SIZE_MAX - 1);
       filled->items[succ] = filled->items[succ] + 1;
     }
@@ -864,14 +939,100 @@ ink_lengths_shortest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t
       INK_ASSERT(first <= SIZE_MAX - e);
       size_t j = first + e;
       size_t succ = self->succs.items[j];
-      if (!dist->items[succ].present) {
-        ink_lengths_heap_push(compiler, scratch, heap, (ink_lengths_heap_item_t){.dist = out, .block = succ});
+      if (dist->items[succ].present) {
+        continue;
+      }
+      switch (self->succ_kinds.items[j]) {
+        case INK_LENGTHS_SKIPPED_EDGE:
+          continue;
+        case INK_LENGTHS_ITERATIONS_EDGE:
+          ink_lengths_heap_push(
+            compiler,
+            scratch,
+            heap,
+            (ink_lengths_heap_item_t){.dist = ink_lengths_least_iterations(self, block, out, dist), .block = succ}
+          );
+          break;
+        default:
+          ink_lengths_heap_push(compiler, scratch, heap, (ink_lengths_heap_item_t){.dist = out, .block = succ});
+          break;
       }
     }
   }
   returned = dist;
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+/**
+ * The least after the iterations of the repetition that ends at the
+ * block, with `out` after one of them.
+ */
+static size_t
+ink_lengths_least_iterations(ink_lengths_t* self, size_t block, size_t out, ink_usize_optional_array_t* dist) {
+  ink_ir_term_t term = self->ir->blocks.items[block].term;
+  if (term.tag != INK_IR_TERM_REPEAT_END) {
+    return out;
+  }
+  ink_usize_optional_t start = dist->items[term.as.repeat_end.head];
+  if (!start.present || out >= INK_LENGTHS_MAX_COUNTED_LENGTH) {
+    return out;
+  }
+  ink_ir_repetition_t repetition = self->ir->repeats.items[term.as.repeat_end.repeat];
+  uint32_t min = repetition.min;
+  size_t more = 0;
+  if (min == 0) {
+    more = 0;
+  } else {
+    INK_ASSERT((int64_t)min - 1 >= 0);
+    more = (size_t)((int64_t)min - 1);
+  }
+  INK_ASSERT(out >= start.value);
+  size_t iteration = out - start.value;
+  if (more == 0 || iteration == 0) {
+    return out;
+  }
+  INK_ASSERT(INK_LENGTHS_MAX_COUNTED_LENGTH >= out);
+  INK_ASSERT(iteration != 0);
+  if (more > (INK_LENGTHS_MAX_COUNTED_LENGTH - out) / iteration) {
+    return INK_LENGTHS_MAX_COUNTED_LENGTH;
+  }
+  INK_ASSERT(iteration == 0 || more <= SIZE_MAX / iteration);
+  INK_ASSERT(out <= SIZE_MAX - more * iteration);
+  return out + more * iteration;
+}
+
+/**
+ * The most after the iterations of the repetition that ends at the block,
+ * with `out` after one of them.
+ */
+static ink_usize_optional_t
+ink_lengths_most_iterations(ink_lengths_t* self, size_t block, size_t out, ink_usize_optional_array_t* dist) {
+  ink_ir_term_t term = self->ir->blocks.items[block].term;
+  if (term.tag != INK_IR_TERM_REPEAT_END) {
+    return (ink_usize_optional_t){.present = false};
+  }
+  ink_usize_optional_t start = dist->items[term.as.repeat_end.head];
+  ink_ir_repetition_t repetition = self->ir->repeats.items[term.as.repeat_end.repeat];
+  uint64_t max = repetition.max;
+  if (!start.present || max == UINT64_MAX || out >= INK_LENGTHS_MAX_COUNTED_LENGTH) {
+    return (ink_usize_optional_t){.present = false};
+  }
+  INK_ASSERT((int64_t)(uint32_t)max - 1 >= 0);
+  size_t more = (size_t)((int64_t)(uint32_t)max - 1);
+  INK_ASSERT(out >= start.value);
+  size_t iteration = out - start.value;
+  if (more == 0 || iteration == 0) {
+    return (ink_usize_optional_t){.present = true, .value = out};
+  }
+  INK_ASSERT(INK_LENGTHS_MAX_COUNTED_LENGTH >= out);
+  INK_ASSERT(iteration != 0);
+  if (more > (INK_LENGTHS_MAX_COUNTED_LENGTH - out) / iteration) {
+    return (ink_usize_optional_t){.present = false};
+  }
+  INK_ASSERT(iteration == 0 || more <= SIZE_MAX / iteration);
+  INK_ASSERT(out <= SIZE_MAX - more * iteration);
+  return (ink_usize_optional_t){.present = true, .value = out + more * iteration};
 }
 
 static bool ink_lengths_later(ink_lengths_heap_item_t a, ink_lengths_heap_item_t b) {
@@ -957,24 +1118,23 @@ static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_
 
 /**
  * A block that a loop reaches is left out of the topological order, and
- * has no bound.
+ * has no bound, and so does a block in the iterations of a repetition
+ * with a count, whose first iteration `firsts` bounds.
  */
 static ink_usize_optional_array_t*
 ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_optional_array_t* returned = NULL;
-  ink_usize_optional_array_t* dist = ink_usize_optional_array_new_filled(
-    compiler,
-    arena,
-    self->ir->blocks.len,
-    (ink_usize_optional_t){.present = false}
-  );
+  size_t n = self->ir->blocks.len;
+  ink_usize_optional_array_t* firsts =
+    ink_usize_optional_array_new_filled(compiler, scratch, n, (ink_usize_optional_t){.present = false});
+  ink_bool_array_t* iterated = ink_bool_array_new_filled(compiler, scratch, n, false);
   ink_usize_array_t* topological_order = ink_lengths_topological_order(compiler, scratch, self);
   for (size_t i = 0; i < topological_order->len; i++) {
     size_t block = topological_order->items[i];
     if (block == 0) {
-      dist->items[0] = (ink_usize_optional_t){.present = true, .value = 0};
+      firsts->items[0] = (ink_usize_optional_t){.present = true, .value = 0};
       continue;
     }
     size_t max = 0;
@@ -987,14 +1147,27 @@ ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t*
       INK_ASSERT(first <= SIZE_MAX - e);
       size_t j = first + e;
       size_t pred = self->preds.items[j];
-      if (!self->reaches.items[pred]) {
+      uint8_t kind = self->pred_kinds.items[j];
+      if (!self->reaches.items[pred] || kind == INK_LENGTHS_SKIPPED_EDGE) {
         continue;
       }
-      ink_usize_optional_t d = dist->items[pred];
+      if (ink_lengths_iterated_edge(self, pred, block, kind, iterated)) {
+        iterated->items[block] = true;
+      }
+      ink_usize_optional_t d = firsts->items[pred];
       ink_usize_optional_t w = self->weights.items[pred].max;
-      if (d.present && w.present && self->pred_bounded.items[j]) {
+      ink_usize_optional_t most = (ink_usize_optional_t){.present = false};
+      if (d.present && w.present && kind != INK_LENGTHS_UNBOUNDED_EDGE) {
         INK_ASSERT(d.value <= SIZE_MAX - w.value);
-        max = ink_max_usize(max, d.value + w.value);
+        most = (ink_usize_optional_t){.present = true, .value = d.value + w.value};
+      } else {
+        most = (ink_usize_optional_t){.present = false};
+      }
+      if (most.present && kind == INK_LENGTHS_ITERATIONS_EDGE) {
+        most = ink_lengths_most_iterations(self, pred, most.value, firsts);
+      }
+      if (most.present) {
+        max = ink_max_usize(max, most.value);
         found = true;
       } else {
         bounded = false;
@@ -1006,11 +1179,50 @@ ink_lengths_longest(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t*
     } else {
       value = (ink_usize_optional_t){.present = false};
     }
-    dist->items[block] = value;
+    firsts->items[block] = value;
   }
-  returned = dist;
+  ink_usize_optional_array_t* array = ink_usize_optional_array_new_sized(compiler, arena, n);
+  for (size_t block = 0; block < array->len; block++) {
+    ink_usize_optional_t value_2 = (ink_usize_optional_t){.present = false};
+    if (iterated->items[block] || ink_lengths_counted_head(self, block)) {
+      value_2 = (ink_usize_optional_t){.present = false};
+    } else {
+      value_2 = firsts->items[block];
+    }
+    array->items[block] = value_2;
+  }
+  returned = array;
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+/**
+ * Whether the edge goes into the iterations of a repetition with a count,
+ * or stays in those of one, where `iterated` has those before the block.
+ */
+static bool
+ink_lengths_iterated_edge(ink_lengths_t* self, size_t pred, size_t block, uint8_t kind, ink_bool_array_t* iterated) {
+  ink_ir_term_t term = self->ir->blocks.items[pred].term;
+  switch (term.tag) {
+    case INK_IR_TERM_REPEAT:
+      if (self->counted.items[term.as.repeat.repeat]) {
+        return block == term.as.repeat.body || iterated->items[pred];
+      }
+      break;
+    case INK_IR_TERM_REPEAT_END:
+      if (kind == INK_LENGTHS_ITERATIONS_EDGE) {
+        return iterated->items[term.as.repeat_end.head];
+      }
+      break;
+    default:
+      break;
+  }
+  return iterated->items[pred];
+}
+
+static bool ink_lengths_counted_head(ink_lengths_t* self, size_t block) {
+  ink_ir_term_t term = self->ir->blocks.items[block].term;
+  return term.tag == INK_IR_TERM_REPEAT && self->counted.items[term.as.repeat.repeat];
 }
 
 static ink_usize_array_t*
@@ -1030,7 +1242,7 @@ ink_lengths_topological_order(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       INK_ASSERT(first <= SIZE_MAX - e);
       size_t j = first + e;
       size_t succ = self->succs.items[j];
-      if (self->reaches.items[succ]) {
+      if (self->reaches.items[succ] && self->succ_kinds.items[j] != INK_LENGTHS_SKIPPED_EDGE) {
         INK_ASSERT(ins->items[succ] <= SIZE_MAX - 1);
         ins->items[succ] = ins->items[succ] + 1;
       }
@@ -1054,7 +1266,7 @@ ink_lengths_topological_order(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       INK_ASSERT(first <= SIZE_MAX - e);
       size_t j = first + e;
       size_t succ = self->succs.items[j];
-      if (!self->reaches.items[succ]) {
+      if (!(self->reaches.items[succ] && self->succ_kinds.items[j] != INK_LENGTHS_SKIPPED_EDGE)) {
         continue;
       }
       INK_ASSERT(ins->items[succ] >= 1);
