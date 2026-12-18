@@ -1199,6 +1199,50 @@ NARAKU_INLINE nk_error_t forward_by(
           cur = d->start_row;
         }
       }
+    } else if (clen >= 2 && pos < stop && str[pos] >= 0x80 && x->s == NK_SCHEME_UTF_8) {
+      if (give_up_on_overread && give_up_at < stop) {
+        stop = give_up_at;
+      }
+      while (pos < stop && str[pos] >= 0x80) {
+        uint32_t code;
+        size_t n;
+        if (pos + 1 < stop && str[pos] >= 0xC2 && str[pos] <= 0xDF && (str[pos + 1] & 0xC0) == 0x80) {
+          code = (uint32_t)(str[pos] & 0x1F) << 6 | (uint32_t)(str[pos + 1] & 0x3F);
+          n = 2;
+        } else {
+          nk_char_t ch = nk_scheme_utf_8_next_inline(str + pos, stop - pos);
+          if (ch.status != NK_CHAR_VALID) {
+            break;
+          }
+          code = ch.code;
+          n = ch.len;
+        }
+        uint32_t u = trans[cur + class_of_code(prog, x, code)];
+        if ((u & (breaks | T_MATCHED)) != 0) {
+          if ((u & breaks) != 0 && (u & ~flags) == DEAD) {
+            *end = (u & T_MATCHED) != 0 ? pos : *end;
+            return NK_SUCCESS;
+          }
+          if ((u & breaks) != 0) {
+            break;
+          }
+          *end = pos;
+          if (first) {
+            return NK_SUCCESS;
+          }
+          if (give_up_on_overread) {
+            give_up_at = (d->states[u >> d->shift].ctx & CTX_UNBOUNDED_BEFORE_MATCH) != 0
+                           ? pos + n + OVERREAD_FACTOR * (pos - start + 1)
+                           : SIZE_MAX;
+            stop = fast_end < stop_at ? fast_end : stop_at;
+            if (give_up_at < stop) {
+              stop = give_up_at;
+            }
+          }
+        }
+        cur = u & ~flags;
+        pos += n;
+      }
     }
   }
 }

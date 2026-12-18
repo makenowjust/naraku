@@ -619,6 +619,35 @@ static void test_skips_by_no_weak_prefilter(const void* arg) {
   }
 }
 
+static void test_reads_characters_of_two_bytes(const void* arg) {
+  (void)arg;
+  nk_program_t* program = compile("\\p{Cyrillic}+\\d");
+  if (program == NULL) {
+    return;
+  }
+  static const struct {
+    const char* str;
+    size_t begin;
+    size_t end;
+  } cases[] = {
+    {"ab \320\264\320\276\320\2741 x", 3, 10},
+    {"\320\264\320\276 \320\274\320\2762", 5, 10},
+    {"\320\264\320x \320\2749\303\251", 5, 8},
+    {"\303\251\320\274\320\276\320\274\320\276\320\274\320\276\320\274\320\2760", 2, 19},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    size_t captures[2];
+    bool matched = false;
+    uint32_t used = 0;
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched, &used);
+    CHECK(err == NK_SUCCESS && matched, "the match in the string %zu", i);
+    CHECK(captures[0] == cases[i].begin && captures[1] == cases[i].end, "the range of the match in the string %zu", i);
+    CHECK_EQ(used, DFA_ONLY, "by the DFA in the string %zu", i);
+  }
+  nk_program_free(program);
+}
+
 static void test_made_when_a_matching_needs_it(const void* arg) {
   (void)arg;
   static const struct {
@@ -950,6 +979,7 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/skips_again_after_dense_candidates", test_skips_again_after_dense_candidates, NULL);
   add("engine_program_cache/pauses_double_while_skips_are_short", test_pauses_double_while_skips_are_short, NULL);
   add("engine_program_cache/skips_by_no_weak_prefilter", test_skips_by_no_weak_prefilter, NULL);
+  add("engine_program_cache/reads_characters_of_two_bytes", test_reads_characters_of_two_bytes, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);
