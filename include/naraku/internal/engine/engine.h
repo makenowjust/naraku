@@ -389,6 +389,8 @@ typedef struct {
 
 #define INK_MEMO_MAX_KEYS UINT32_MAX
 
+#define INK_MEMO_COUNTDOWN_FOLD_ABOVE 16
+
 /** The registers of the virtual machine for a program. */
 typedef struct {
   size_t caps;
@@ -457,8 +459,9 @@ struct ink_program_body {
   size_t memo_keys;
   size_t memo_all_keys;
   /**
-   * `memo_all_keys`, with a dependency on the iterations left counted as one on
-   * the number of the iterations; the memo places of a fast compile.
+   * `memo_all_keys`, with a dependency on the iterations left of an upper bound
+   * up to `INK_MEMO_COUNTDOWN_FOLD_ABOVE` counted as one on the number of the
+   * iterations; the memo places of a fast compile.
    */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */

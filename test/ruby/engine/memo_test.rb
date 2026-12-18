@@ -283,12 +283,11 @@ module EngineMemoTest
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
   end
 
-  # `:auto` may run until the timeout first.
   def test_iterations_left
     VARIANTS.each_value do |optimize|
       regexp = new_regexp('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
       assert_predicate regexp, :linear_time?
-      assert_equal :no_match, search(regexp, 'a' * 20_000, :always)
+      assert_equal :no_match, search(regexp, 'a' * 20_000, :auto)
     end
   end
 
@@ -303,7 +302,7 @@ module EngineMemoTest
       end
       regexp = new_regexp("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, limits: Naraku::PatternLimits.new(max_interval_bound: largest))
       assert_predicate regexp, :linear_time?
-      assert_equal :no_match, search(regexp, 'a' * 2000, :always)
+      assert_equal :no_match, search(regexp, 'a' * 2000, :auto)
     end
   end
 
@@ -330,12 +329,22 @@ module EngineMemoTest
 
   def test_keys_of_the_countdown
     {
-      '\A(?:a|a){0,1000}b' => [1001, 2001], '\A(?:a|ab){2,1000}c' => [1999, 2001],
-      "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [486, 486]
+      '\A(?:a|a){0,16}b' => [17, 33], '\A(?:a|a){0,17}b' => [6, 11], '\A(?:a|a){0,1000}b' => [11, 21],
+      '\A(?:a|ab){2,1000}c' => [23, 23], "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [78, 78]
     }.each do |source, keys|
       VARIANTS.each_value.zip(keys) do |optimize, expected|
         assert_equal expected, new_regexp(source.b, ENC, optimize:).program.memo_countdown_keys, source
       end
+    end
+  end
+
+  def test_countdown_of_large_upper_bounds
+    source = "#{'(?:a|a){0,100000}' * 200}[bc]?\\z"
+    VARIANTS.each_value do |optimize|
+      regexp = new_regexp(source.b, ENC, optimize:)
+      program = regexp.program(ENC).upgrade
+      program.interrupt_after = 64
+      assert_equal [[81, 81], [nil]], search(regexp, "#{'a' * 80}!", :auto)
     end
   end
 
