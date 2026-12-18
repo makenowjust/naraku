@@ -1311,12 +1311,13 @@ nk_error_t ink_program_body_finish(
     prog->nfa_saves = prog->nfa_saves || (op & INK_NFA_OP_MASK) == INK_NFA_SAVE;
     prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
-  // Not by the DFA: a search tried once or once a line, a search in a scheme
-  // not read backward, and a matching that records groups, which the virtual
-  // machine would find again.
+  // Not by the DFA: a search tried once, a search in a scheme not read
+  // backward, and a matching that records groups, which the virtual machine
+  // would find again.
   bool dfa = prog->alphabet.num_classes > 0;
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
-  prog->auto_dfa_search = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
+  prog->auto_dfa_search = dfa && backward && (dot_star & INK_PREFILTER_ONCE) == 0;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
@@ -1354,11 +1355,12 @@ nk_error_t ink_program_body_finish(
     reads_back &&
     (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
     pf->max_distance == INK_PREFILTER_NO_BOUND;
-  prog->search_method = literal         ? INK_SEARCH_LITERAL
-                        : grapheme      ? INK_SEARCH_GRAPHEME
-                        : from_end      ? INK_SEARCH_FROM_END
-                        : before_needle ? INK_SEARCH_BEFORE_NEEDLE
-                                        : INK_SEARCH_BY_ENGINES;
+  prog->search_method = literal                                            ? INK_SEARCH_LITERAL
+                        : grapheme                                         ? INK_SEARCH_GRAPHEME
+                        : from_end                                         ? INK_SEARCH_FROM_END
+                        : dfa && (dot_star & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES
+                        : before_needle                                    ? INK_SEARCH_BEFORE_NEEDLE
+                                                                           : INK_SEARCH_BY_ENGINES;
   return NK_SUCCESS;
 }
 

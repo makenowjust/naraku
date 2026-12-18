@@ -277,6 +277,20 @@ module EngineExecutionSettingsTest
     end
   end
 
+  def test_searches_of_patterns_beginning_with_a_dot_star
+    {
+      '.*.*=.*' => ["ab\nx=y\nz=\nw", [[3, 6], [7, 9]], %i[dfa]],
+      '.*=' => ["ab\ncd", [], %i[dfa]],
+      '(?m).*=' => ["ab\nx=y", [[0, 5]], %i[backtrack]],
+      '(?m).*=y' => ["ab\nx=", [], %i[backtrack]],
+    }.each do |source, (string, ranges, engines)|
+      regexp = new_regexp(source.b, ENC)
+      regexp.program(ENC).upgrade
+      assert_equal ranges, regexp.matches(string, ENC).map(&:range), source
+      assert_equal engines, regexp.program(ENC).engines_used, source
+    end
+  end
+
   def test_searches_of_a_string_alone
     regexp = new_regexp('needle'.b, ENC)
     regexp.program(ENC).upgrade

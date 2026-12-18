@@ -566,6 +566,43 @@ static nk_error_t grapheme_search(
   return NK_SUCCESS;
 }
 
+// `*done` is false if the DFA gave up at `*pos`, a position tried, after no
+// match from the positions before it.
+static nk_error_t line_tries(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t* pos,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched,
+  bool* done
+) {
+  ink_prefilter_cursor_t cursor;
+  *done = true;
+  *matched = false;
+  if (!ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
+    return NK_SUCCESS;
+  }
+  bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  while (*pos <= cursor.last) {
+    nk_error_t err =
+      dfa_search(prog, state, cache, str, len, *pos, *pos, end_of_previous_match, true, again, match, matched, done);
+    if (err != NK_SUCCESS || !*done || *matched) {
+      return err;
+    }
+    *pos = ink_next_line(prog, &cursor, prog->enc->scheme, ascii, str, len, *pos);
+    if (*pos == SIZE_MAX) {
+      return cursor.err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
 // Keeps the records of the memo table if `again`; tells only whether a match
 // exists if `match` is NULL.
 static nk_error_t search(
@@ -612,11 +649,41 @@ static nk_error_t search(
   return ink_vm_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
 }
 
+static MATCHING_NOINLINE nk_error_t search_by_lines(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  if (by_pike(prog, state) || !by_dfa(prog, state, false)) {
+    return search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+  }
+  bool done;
+  nk_error_t err =
+    line_tries(prog, state, cache, str, len, &start, last_start, end_of_previous_match, again, match, matched, &done);
+  if (done) {
+    return err;
+  }
+  if (!by_vm(prog, state)) {
+    return pike_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, false, match, matched);
+  }
+  state->engines_used |= ENGINE_BIT(INK_ENGINE_BACKTRACK);
+  return ink_vm_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+}
+
 // The engines search a rest of the string shorter than this faster than the DFA
 // reads it back from its end.
 #define MIN_FROM_END_LEN 32
 
-// A search by the DFA from the end of the string, or by `search` if it gives up.
+// A search by the DFA from the end of the string, or by the engines if it gives
+// up.
 static MATCHING_NOINLINE nk_error_t search_from_end(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -645,7 +712,19 @@ static MATCHING_NOINLINE nk_error_t search_from_end(
     return err;
   }
   if (result == INK_DFA_GAVE_UP) {
-    return search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+    return ((prog->prefilter.flags & INK_PREFILTER_NEXT_LINE) != 0 ? search_by_lines : search)(
+      prog,
+      state,
+      cache,
+      str,
+      len,
+      start,
+      last_start,
+      end_of_previous_match,
+      again,
+      match,
+      matched
+    );
   }
   if (match == NULL) {
     *matched = true;
@@ -1043,11 +1122,14 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
     return err;
   }
   if (method == INK_SEARCH_FROM_END && len - start < MIN_FROM_END_LEN) {
-    method = INK_SEARCH_BY_ENGINES;
+    method = (body->prefilter.flags & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES : INK_SEARCH_BY_ENGINES;
   }
   if (method == INK_SEARCH_FROM_END && !by_pike(body, state) && by_dfa(body, state, false)) {
     err =
       search_from_end(body, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+  } else if (method == INK_SEARCH_LINE_TRIES) {
+    err =
+      search_by_lines(body, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   } else {
     err = search(body, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   }

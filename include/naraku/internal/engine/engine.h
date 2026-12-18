@@ -216,6 +216,8 @@ typedef enum {
    * all its states, for where a match may begin before the needle.
    */
   INK_SEARCH_BEFORE_NEEDLE,
+  /** The program is tried once a line, and a search by the DFA tries it from each line forward. */
+  INK_SEARCH_LINE_TRIES,
   /** The program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
   INK_SEARCH_LITERAL,
   /** The program is `\X` alone, which a search matches where it begins. */
