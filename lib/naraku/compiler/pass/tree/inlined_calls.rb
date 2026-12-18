@@ -22,7 +22,7 @@ module Naraku
       def find
         nodes = @nodes
         inlined = Array.new(nodes.size, false)
-        return inlined if FlatNodes.reads_levels?(@nodes)
+        return inlined if !FlatNodes.calls?(nodes) || FlatNodes.reads_levels?(nodes)
 
         recursive = recursive_calls
         nodes.each_with_index { |node, i| inlined[i] = true if node[:type] == C::NODE_TYPE_CALL && !recursive[i] }
@@ -32,6 +32,7 @@ module Naraku
         added = expanded_size(0, inlined, sizes) - nodes[0][:subtree_end]
         counted = Array.new(@groups.size, false)
         nodes.each_with_index do |node, i|
+          return Array.new(nodes.size, false) if added > MAX_ADDED_NODES
           next if node[:type] != C::NODE_TYPE_CALL || inlined[i] || counted[node[:capture_num]]
 
           counted[node[:capture_num]] = true
@@ -43,45 +44,82 @@ module Naraku
 
       private
 
+      # A group reaches the groups in it and those that the calls in it call,
+      # and a call recurses if the group that it calls reaches the nearest
+      # group around the call.
+      #
       #: () -> Array[bool]
       def recursive_calls
         nodes = @nodes
-        recursive = Array.new(nodes.size, false)
-        searched = Array.new(@groups.size, false)
-        reached = Array.new(nodes.size, false)
-        nodes.each do |node|
-          next if node[:type] != C::NODE_TYPE_CALL || searched[node[:capture_num]]
+        around = FlatNodes.groups_around(nodes, @groups)
+        outgoing = [] #: Array[Array[usize]]
+        incoming = [] #: Array[Array[usize]]
+        @groups.size.times do
+          outgoing << []
+          incoming << []
+        end
+        nodes.each_with_index do |node, i|
+          next if node[:type] != C::NODE_TYPE_CALL && node[:type] != C::NODE_TYPE_CAPTURE
 
-          searched[node[:capture_num]] = true
-          mark_reached(node[:capture_num], reached)
-          nodes.each_with_index do |other, i|
-            recursive[i] = true if other[:type] == C::NODE_TYPE_CALL && other[:capture_num] == node[:capture_num] && reached[i]
-            reached[i] = false
-          end
+          outgoing[around[i]] << node[:capture_num]
+          incoming[node[:capture_num]] << around[i]
+        end
+        component = components(outgoing, incoming)
+        recursive = Array.new(nodes.size, false)
+        nodes.each_with_index do |node, i|
+          recursive[i] = true if node[:type] == C::NODE_TYPE_CALL && component[around[i]] == component[node[:capture_num]]
         end
         recursive
       end
 
-      # `reached` is all false before.
+      # Kosaraju's algorithm.
       #
-      #: (u32 num, Array[bool] reached) -> void
-      def mark_reached(num, reached)
-        nodes = @nodes
-        pending = [num] #: Array[u32]
-        until pending.empty?
-          group = @groups[pending.pop]
-          i = group
-          while i < nodes[group][:subtree_end]
-            # A node reached before is so with all its descendants.
-            if reached[i]
-              i = nodes[i][:subtree_end]
+      #: (Array[Array[usize]] outgoing, Array[Array[usize]] incoming) -> Array[usize]
+      def components(outgoing, incoming)
+        num_groups = outgoing.size
+        order = [] #: Array[usize]
+        visited = Array.new(num_groups, false)
+        next_edges = Array.new(num_groups, 0) #: Array[usize]
+        stack = [] #: Array[usize]
+        num_groups.times do |root|
+          next if visited[root]
+
+          visited[root] = true
+          stack << root
+          until stack.empty?
+            group = stack.last
+            k = next_edges[group]
+            if k == outgoing[group].size
+              order << group
+              stack.pop
               next
             end
-            reached[i] = true
-            pending << nodes[i][:capture_num] if nodes[i][:type] == C::NODE_TYPE_CALL
-            i += 1
+            next_edges[group] = k + 1
+            target = outgoing[group][k]
+            next if visited[target]
+
+            visited[target] = true
+            stack << target
           end
         end
+        component = Array.new(num_groups, num_groups)
+        order.size.times do |j|
+          root = order[order.size - 1 - j]
+          next if component[root] != num_groups
+
+          component[root] = root
+          stack << root
+          until stack.empty?
+            group = stack.pop
+            incoming[group].each do |source|
+              next if component[source] != num_groups
+
+              component[source] = root
+              stack << source
+            end
+          end
+        end
+        component
       end
 
       # Capped just above what adds `MAX_ADDED_NODES`; `sizes` is 0 for the

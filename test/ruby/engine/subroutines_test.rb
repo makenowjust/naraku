@@ -62,7 +62,48 @@ class EngineSubroutineBuildTest < Minitest::Test
     end
   end
 
+  def test_inlined_calls
+    {
+      '(?<a>x)\\g<a>(?<b>y\\g<b>?)\\g<b>' => [true, false, true],
+      '(?<a>x\\g<b>?)(?<b>y\\g<a>)\\g<a>' => [false, false, true],
+      '(?<a>(?<c>z\\g<a>?)\\g<c>)' => [false, false],
+      '(?<a>(?<c>z)\\g<c>)\\g<a>' => [true, true],
+      'a\\g<0>?' => [false],
+    }.each { |source, expected| assert_equal expected, inlined_calls(source), source }
+  end
+
+  # The expansion doubles for each group, and adds more than `MAX_ADDED_NODES` from 12 groups.
+  def test_inlined_calls_up_to_the_added_nodes
+    [[11, true], [12, false]].each do |n, expected|
+      source = (1..n).reduce(+'(?<g0>x)') { |s, i| s << "(?<g#{i}>\\g<g#{i - 1}>\\g<g#{i - 1}>)" }
+      assert_equal [expected], inlined_calls(source).uniq, "n: #{n}"
+    end
+  end
+
+  def test_nullable_groups_through_calls_and_references
+    {
+      '(?<a>\\g<b>)(?<b>\\g<c>)(?<c>(?:\\g<d>|y)z?)(?<d>)' => [true, true, true, true],
+      '(?<a>\\g<b>x)(?<b>\\g<a>?)' => [false, true],
+      '(?<a>x)(?<a>)(?<b>\\k<a>)' => [false, true, true],
+      '(?<a>(?(<b>)x|\\g<b>))(?<b>)' => [true, true],
+      '(?<a>\\g<a>)' => [false],
+    }.each do |source, expected|
+      nodes = flat_nodes(source)
+      groups = Naraku::Compiler::FlatNodes.groups_of(nodes)
+      nullable = Naraku::Compiler::Nullable.new(nodes, groups)
+      assert_equal expected, groups.drop(1).map { nullable.nullable?(it) }, source
+    end
+  end
+
   private
+
+  def flat_nodes(source) = Naraku::Internal::Compiler.parse_result_flat_nodes(Naraku.parse(source.b, ENC).c_result)
+
+  def inlined_calls(source)
+    nodes = flat_nodes(source)
+    inlined = Naraku::Compiler::InlinedCalls.new(nodes, Naraku::Compiler::FlatNodes.groups_of(nodes)).find
+    nodes.each_index.select { nodes[it][:type] == Naraku::C::NODE_TYPE_CALL }.map { inlined[it] }
+  end
 
   def build(source, optimize)
     Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE, optimize:).build

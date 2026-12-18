@@ -68,29 +68,24 @@ module Naraku
 
       private
 
-      #: (u32 num) -> usize
-      def call_target(num) = num.zero? ? 0 : @groups[num]
-
       # `\K` in a lookaround, or in a group that a call in it reaches, is an
       # error, so that a match does not begin after its end or before the search.
       #
       #: () -> void
       def check_keeps
+        reachable = FlatNodes.keeps_reachable(@nodes, @groups)
+        return if reachable.nil?
+
         lookaround_end = 0 #: usize
         @nodes.each_with_index do |node, i|
           if i < lookaround_end
-            raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length]) if reaches_keep?(node)
+            if reachable[i] && (node[:type] == C::NODE_TYPE_KEEP || node[:type] == C::NODE_TYPE_CALL) # rubocop:disable Style/MultipleComparison
+              raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length])
+            end
           elsif node[:type] == C::NODE_TYPE_ASSERTION && lookaround?(node[:assertion_type])
             lookaround_end = node[:subtree_end]
           end
         end
-      end
-
-      #: (Runtime::flat_node_t node) -> bool
-      def reaches_keep?(node)
-        return true if node[:type] == C::NODE_TYPE_KEEP
-
-        node[:type] == C::NODE_TYPE_CALL && FlatNodes.keep_reachable?(@nodes, @groups, call_target(node[:capture_num]))
       end
 
       #: (C::assertion_type_t type) -> bool

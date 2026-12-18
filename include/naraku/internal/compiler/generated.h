@@ -3711,7 +3711,7 @@ typedef struct {
   ink_flat_node_array_t* nodes;
   ink_usize_array_t* groups;
   ink_bool_array_t nullable_groups;
-  ink_bool_array_t* nullable_nodes;
+  ink_bool_array_t nullable_nodes;
   bool reads_groups;
 } ink_nullable_t;
 
@@ -14728,6 +14728,28 @@ bool ink_flat_nodes_keep_reachable(
   ink_flat_node_array_t* nodes,
   ink_usize_array_t* groups,
   size_t index
+);
+
+/**
+ * The number of the nearest group around each node; 0, of the whole
+ * pattern, for a node in no group.
+ */
+ink_usize_array_t* ink_flat_nodes_groups_around(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups
+);
+
+/**
+ * Whether the matching of each node may reach a `\K`, following the
+ * calls; nil in a pattern without one.
+ */
+ink_bool_array_t* ink_flat_nodes_keeps_reachable(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups
 );
 
 void ink_tree_reads_init(

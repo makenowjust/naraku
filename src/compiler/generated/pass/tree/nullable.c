@@ -3,7 +3,15 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
-static bool ink_nullable_add_groups(ink_nullable_t* self);
+static void ink_nullable_add_groups(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self);
+static void ink_nullable_add_group(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_nullable_t* self,
+  size_t num,
+  ink_usize_array_array_t* readers,
+  ink_usize_array_t* pending
+);
 static ink_bool_array_t*
 ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self);
 static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index);
@@ -22,30 +30,131 @@ void ink_nullable_init(
   // The least fixed point, from no groups.
   ink_bool_array_fill(compiler, arena, &self->nullable_groups, groups->len, false);
   self->reads_groups = false;
-  self->nullable_nodes = ink_nullable_nodes_nullable(compiler, arena, self);
-  if (!self->reads_groups) {
-    return;
-  }
-  while (ink_nullable_add_groups(self)) {
-    self->nullable_nodes = ink_nullable_nodes_nullable(compiler, arena, self);
+  ink_bool_array_t* nodes_nullable = ink_nullable_nodes_nullable(compiler, arena, self);
+  self->nullable_nodes = *nodes_nullable;
+  if (self->reads_groups) {
+    ink_nullable_add_groups(compiler, arena, self);
   }
 }
 
 bool ink_nullable_nullable(ink_nullable_t* self, size_t index) {
-  return self->nullable_nodes->items[index];
+  return self->nullable_nodes.items[index];
 }
 
-static bool ink_nullable_add_groups(ink_nullable_t* self) {
-  bool added = false;
+/**
+ * Each node becomes nullable once, so that it takes a time linear in the
+ * nodes and the references.
+ */
+static void ink_nullable_add_groups(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u32_array_t capture_nums_view;
+  ink_flat_node_array_t* nodes = self->nodes;
+  ink_bool_array_t* nullable = &self->nullable_nodes;
+  ink_usize_array_t* parents = ink_usize_array_new_filled(compiler, scratch, nodes->len, nodes->len);
+  // The children that are still to become nullable to make the node so;
+  // more than the children for a node that they do not.
+  ink_usize_array_t* left = ink_usize_array_new_filled(compiler, scratch, nodes->len, 0);
+  ink_usize_array_array_t* readers = ink_usize_array_array_new(compiler, scratch);
+  for (size_t j = 0, count_2 = self->groups->len; j < count_2; j++) {
+    ink_usize_array_t* array = ink_usize_array_new(compiler, scratch);
+    ink_usize_array_array_push(compiler, scratch, readers, array);
+  }
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    size_t count = 0;
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    size_t child = i + 1;
+    while (child < node->subtree_end) {
+      parents->items[child] = i;
+      if (!nullable->items[child]) {
+        INK_ASSERT(count <= SIZE_MAX - 1);
+        count += 1;
+      }
+      child = nodes->items[child].subtree_end;
+    }
+    switch (node->type) {
+      case NK_NODE_TYPE_QUANTIFIER:
+      case NK_NODE_TYPE_CAPTURE:
+      case NK_NODE_TYPE_GROUP:
+      case NK_NODE_TYPE_ATOMIC:
+      case NK_NODE_TYPE_CONCAT:
+        left->items[i] = count;
+        break;
+      case NK_NODE_TYPE_CONDITIONAL:
+      case NK_NODE_TYPE_ALT:
+        left->items[i] = 1;
+        break;
+      default:
+        left->items[i] = nodes->len;
+        break;
+    }
+    if (node->type == NK_NODE_TYPE_CALL) {
+      ink_usize_array_push(compiler, scratch, readers->items[node->capture_num], i);
+    }
+    if (node->type == NK_NODE_TYPE_BACK_REF) {
+      capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
+      ink_u32_array_t* capture_nums = &capture_nums_view;
+      for (size_t j = 0; j < capture_nums->len; j++) {
+        uint32_t item = capture_nums->items[j];
+        ink_usize_array_push(compiler, scratch, readers->items[item], i);
+      }
+    }
+  }
+  ink_usize_array_t* pending = ink_usize_array_new(compiler, scratch);
   for (size_t num = 0; num < self->groups->len; num++) {
     size_t index = self->groups->items[num];
-    if (self->nullable_groups.items[num] || index == self->nodes->len || !self->nullable_nodes->items[index]) {
+    if (index < nodes->len && nullable->items[index]) {
+      ink_nullable_add_group(compiler, scratch, self, num, readers, pending);
+    }
+  }
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last = pending->items[pending->len - 1];
+    pending->len--;
+    size_t i = last;
+    if (i == 0) {
+      ink_nullable_add_group(compiler, scratch, self, 0, readers, pending);
+    }
+    if (nodes->items[i].type == NK_NODE_TYPE_CAPTURE) {
+      ink_nullable_add_group(compiler, scratch, self, nodes->items[i].capture_num, readers, pending);
+    }
+    size_t parent = parents->items[i];
+    if (parent == nodes->len || nullable->items[parent]) {
       continue;
     }
-    self->nullable_groups.items[num] = true;
-    added = true;
+    INK_ASSERT(left->items[parent] >= 1);
+    left->items[parent] = left->items[parent] - 1;
+    if (!(left->items[parent] == 0)) {
+      continue;
+    }
+    nullable->items[parent] = true;
+    ink_usize_array_push(compiler, scratch, pending, parent);
   }
-  return added;
+  ink_arena_release(scratch, scratch_mark);
+}
+
+static void ink_nullable_add_group(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_nullable_t* self,
+  size_t num,
+  ink_usize_array_array_t* readers,
+  ink_usize_array_t* pending
+) {
+  if (self->nullable_groups.items[num]) {
+    return;
+  }
+  self->nullable_groups.items[num] = true;
+  ink_usize_array_t* array = readers->items[num];
+  for (size_t i = 0; i < array->len; i++) {
+    size_t reader = array->items[i];
+    if (self->nullable_nodes.items[reader]) {
+      continue;
+    }
+    self->nullable_nodes.items[reader] = true;
+    ink_usize_array_push(compiler, arena, pending, reader);
+  }
 }
 
 /**
