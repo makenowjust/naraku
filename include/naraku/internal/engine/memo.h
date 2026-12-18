@@ -11,6 +11,11 @@
 
 #define INK_MEMO_CHUNK_SHIFT 6
 
+/** From this many visits of a memo table on, a search that gives it up does so at an interrupt point once fewer than
+ * 1 in `INK_MEMO_GIVE_UP_RATIO` have hit, and tries a new one after as many visits, twice as many each time. */
+#define INK_MEMO_GIVE_UP_VISITS ((size_t)16384)
+#define INK_MEMO_GIVE_UP_RATIO ((size_t)64)
+
 typedef enum {
   /** The key is recorded now, or waits. */
   INK_MEMO_NEW,
@@ -27,6 +32,14 @@ void ink_memo_free(ink_memo_table_t* memo);
 void ink_memo_clear(ink_match_state_t* state);
 
 void ink_memo_stop(ink_match_state_t* state);
+
+void ink_memo_give_up(ink_match_state_t* state);
+
+/**
+ * Empties the memo table given up for a new start, under entries never recorded in place of those dropped at the
+ * stop, whose heights the groups open across the start hold. Returns false if they do not fit.
+ */
+bool ink_memo_retry(ink_match_state_t* state);
 
 void ink_memo_free_chunks_below(ink_memo_table_t* memo, size_t pos);
 
