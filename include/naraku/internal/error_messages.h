@@ -124,7 +124,7 @@
   X(NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS, "literal `-` at beginning of character class")        \
   X(NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, "literal `-` at end of character class")                    \
   X(NK_WARN_REDUNDANT_INLINE_FLAG_MINUS, "redundant '-' in inline flags")                                    \
-  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")                                 \
+  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested quantifier")                                      \
   X(NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "unknown implementation setting ignored")                        \
   X(NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, "character class has duplicated range")                          \
   X(NK_WARN_NEGATED_CLASS_IGNORES_STRINGS, "strings in negated character class ignored")

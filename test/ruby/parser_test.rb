@@ -1529,7 +1529,7 @@ class ParserTest < Minitest::Test
       '(?:a?)*+' => [6, 2],
     }.each do |pattern, (offset, length)|
       warnings = collect_parse_warnings(pattern)
-      assert_equal [['redundant nested repeat operator', offset, length]], places_of(warnings), pattern
+      assert_equal [['redundant nested quantifier', offset, length]], places_of(warnings), pattern
     end
     assert_equal 2, collect_parse_warnings('a?**').length
 
