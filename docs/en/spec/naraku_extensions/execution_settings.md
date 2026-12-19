@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/naraku_extensions/execution_settings.md
-translation_sha256: 77d30b1703f93fbc109f1ee263a2f125d6a874a459a9325bb6d96358a3947548
+translation_sha256: 96fa9d7dc8fd2229ef36d62342587090cb17ebc17ae177835e4256cae32936af
 ---
 # Resource limit switches `(*name=value)` and implementation settings `(**name)`
 
@@ -118,6 +118,8 @@ The values of `(**memo_table=value)` mean the following.
 - `keep_all`: When the memo table exceeds `max_memo_table_size`, it is error `MATCH_MEMO_LIMIT_EXCEEDED`.
 - `evict`: When the memo table exceeds `max_memo_table_size`, the records of the oldest position are discarded, and the matching continues.
 - `auto`: `keep_all` for a pattern for which `Regexp.linear_time?` is true, and `evict` for the other patterns.
+  However, for the other patterns, the memo table stops being used for a while when its hit rate is very low, or when its records no longer fit in `max_memo_table_size`.
+  After it stops, it is used again, empty, once the matching has backtracked enough times. This number doubles each time it stops.
 - `none`: The memo table is not used.
 
 `(**upgrade_len=value)` and `(**upgrade_ticks=value)` decide when to upgrade from the fast compile to the full compile.
