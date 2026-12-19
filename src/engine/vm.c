@@ -68,11 +68,9 @@ bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout) {
   return layout->total <= SIZE_MAX / sizeof(size_t);
 }
 
-// The beginnings are unset so that the keys of the memo table tell them from
-// those entered at a position; the heights are above the bottom choice so that
-// no atomic group or lookaround takes it away.
-static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
-  frame[layout->ret] = 0;
+#define SMALL_REGS 8
+
+static void init_few_regs(const ink_program_body_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
   for (size_t i = 0; i <= prog->num_captures; i++) {
     frame[layout->starts + i] = NK_UNSET;
   }
@@ -80,6 +78,47 @@ static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* l
     frame[layout->counts + i] = 0;
     frame[layout->loop_pos + i] = NK_UNSET;
     frame[layout->loop_trail + i] = 0;
+  }
+  if (prog->has_levels) {
+    for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
+      frame[layout->levels + i] = NK_UNSET;
+    }
+  }
+}
+
+static void init_many_regs(const ink_program_body_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
+  size_t groups = prog->num_captures + 1;
+  size_t reps = prog->num_repeats;
+  size_t* starts = frame + layout->starts;
+  for (size_t i = 0; i < groups; i++) {
+    starts[i] = NK_UNSET;
+  }
+  size_t* counts = frame + layout->counts;
+  size_t* loop_pos = frame + layout->loop_pos;
+  size_t* loop_trail = frame + layout->loop_trail;
+  for (size_t i = 0; i < reps; i++) {
+    counts[i] = 0;
+    loop_pos[i] = NK_UNSET;
+    loop_trail[i] = 0;
+  }
+  if (prog->has_levels) {
+    size_t* levels = frame + layout->levels;
+    for (size_t i = 0; i < 2 * groups; i++) {
+      levels[i] = NK_UNSET;
+    }
+  }
+}
+
+// The beginnings are unset so that the keys of the memo table tell them from
+// those entered at a position; the heights are above the bottom choice so that
+// no atomic group or lookaround takes it away. The levels are read only by the
+// instructions that `has_levels` tells of.
+static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
+  frame[layout->ret] = 0;
+  if (prog->num_captures + prog->num_repeats <= SMALL_REGS) {
+    init_few_regs(prog, layout, frame);
+  } else {
+    init_many_regs(prog, layout, frame);
   }
   for (size_t i = 0; i < prog->num_atomics; i++) {
     frame[layout->atomics + 2 * i] = 1;
@@ -96,9 +135,6 @@ static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* l
     regs[SHORTEST_FROM] = 0;
     regs[SHORTEST_NEAREST] = NK_UNSET;
     regs[SHORTEST_HEIGHT] = 1;
-  }
-  for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
-    frame[layout->levels + i] = NK_UNSET;
   }
 }
 
@@ -1517,11 +1553,23 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     m->memo_countdown = st->visits_left;
   }
 
-  for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
-    m->caps[i] = NK_UNSET;
-  }
-  for (size_t i = 0; i <= prog->num_captures; i++) {
-    REGS(marks)[i] = 0;
+  if (prog->num_captures + prog->num_repeats <= SMALL_REGS) {
+    for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
+      m->caps[i] = NK_UNSET;
+    }
+    for (size_t i = 0; i <= prog->num_captures; i++) {
+      REGS(marks)[i] = 0;
+    }
+  } else {
+    size_t groups = prog->num_captures + 1;
+    size_t* caps_regs = m->caps;
+    size_t* marks = REGS(marks);
+    for (size_t i = 0; i < 2 * groups; i++) {
+      caps_regs[i] = NK_UNSET;
+    }
+    for (size_t i = 0; i < groups; i++) {
+      marks[i] = 0;
+    }
   }
   REGS(run)[0] = 0;
   REGS(run)[1] = 0;
