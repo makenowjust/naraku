@@ -2175,10 +2175,21 @@ static void test_iterator(const void* arg) {
     {"\\Ga", "aaab", {0, 1}, false, 2, {{0, 1}, {1, 2}}},
     {"\\G", "ab", {1, 2}, false, 1, {{1, 1}}},
     {"a", "aa", {2, 1}, false, 0, {{0}}},
+    {"a", "aaxa", {0, 4}, true, 3, {{0, 1}, {1, 2}, {3, 4}}},
+    {"x*", "\xE3\x81\x82\xE3\x81\x84", {0, 6}, false, 3, {{0, 0}, {3, 3}, {6, 6}}},
+    {"x*", "\xE3\x81\x82\xE3\x81\x84", {0, 6}, true, 3, {{0, 0}, {3, 3}, {6, 6}}},
+    {"a?", "ab", {0, 2}, false, 3, {{0, 1}, {1, 1}, {2, 2}}},
+    {"a?", "ab", {0, 2}, true, 3, {{0, 1}, {1, 1}, {2, 2}}},
+    {"a\\K|", "aa", {0, 2}, false, 2, {{1, 1}, {2, 2}}},
+    {"a\\K|", "aa", {0, 2}, true, 2, {{1, 1}, {2, 2}}},
+    {"\\Ga", "aaab", {0, 4}, true, 3, {{0, 1}, {1, 2}, {2, 3}}},
+    {"\\G", "ab", {1, 2}, true, 1, {{1, 1}}},
   };
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    const iter_case_t* c = &cases[i];
-    nk_program_t* program = compile(c->source, nk_pattern_options_default(), cache);
+  for (size_t i = 0; i < 2 * sizeof(cases) / sizeof(cases[0]); i++) {
+    const iter_case_t* c = &cases[i / 2];
+    nk_pattern_options_t options = nk_pattern_options_default();
+    options.match_options.upgrade_len = i % 2 == 0 ? SIZE_MAX : 0;
+    nk_program_t* program = compile(c->source, options, cache);
     if (program == NULL) {
       continue;
     }

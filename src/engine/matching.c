@@ -1688,32 +1688,49 @@ nk_error_t ENTRY(backward)(
   );
 }
 
-nk_error_t ENTRY(again)(
-  ink_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  size_t end_of_previous_match,
-  size_t previous_begin,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  return search_by_program(
-    SEARCH_AGAIN,
-    state,
-    encoding_cache,
-    str,
-    len,
-    start,
-    last_start,
-    end_of_previous_match,
-    previous_begin,
-    match,
-    out_matched
-  );
+NARAKU_INLINE nk_error_t iter_next(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+  nk_error_t err;
+  if (iter->previous.begin == NK_UNSET) {
+    err = ENTRY(forward)(&iter->state, iter->encoding_cache, iter->str, iter->len, iter->starts, match, out_matched);
+  } else {
+    *out_matched = false;
+    size_t end = iter->previous.end;
+    size_t start = end;
+    if (end == iter->previous_tried_at) {
+      if (end >= iter->len) {
+        return NK_SUCCESS;
+      }
+      start += nk_scheme_next(iter->scheme, iter->str + end, iter->len - end).len;
+    }
+    if (start > iter->starts.end) {
+      return NK_SUCCESS;
+    }
+    err = search_by_program(
+      SEARCH_AGAIN,
+      &iter->state,
+      iter->encoding_cache,
+      iter->str,
+      iter->len,
+      start,
+      iter->starts.end,
+      end,
+      iter->previous.begin,
+      match,
+      out_matched
+    );
+  }
+  if (err == NK_SUCCESS && *out_matched) {
+    iter->previous = match->captures[0];
+    iter->previous_tried_at = match->tried_at;
+  }
+  return err;
 }
+
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+  return iter_next(iter, match, out_matched);
+}
+#endif
 
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
 
@@ -1823,76 +1840,10 @@ void nk_match_iter_init(
 
 nk_error_t nk_match_iter_next(nk_match_iter_t* match_iter, nk_match_t* match, bool* out_matched) {
   ink_match_iter_state_t* iter = iter_of(match_iter);
-  nk_error_t err;
-  if (iter->previous.begin == NK_UNSET) {
-    if (iter->whole_match_only) {
-      err = ink_forward_whole_match(
-        &iter->state,
-        iter->encoding_cache,
-        iter->str,
-        iter->len,
-        iter->starts,
-        match,
-        out_matched
-      );
-    } else {
-      err = ink_forward_with_groups(
-        &iter->state,
-        iter->encoding_cache,
-        iter->str,
-        iter->len,
-        iter->starts,
-        match,
-        out_matched
-      );
-    }
-  } else {
-    *out_matched = false;
-    size_t end = iter->previous.end;
-    size_t start = end;
-    if (end == iter->previous_tried_at) {
-      if (end >= iter->len) {
-        return NK_SUCCESS;
-      }
-      start += nk_scheme_next(iter->scheme, iter->str + end, iter->len - end).len;
-    }
-    size_t last_start = iter->starts.end;
-    if (start > last_start) {
-      return NK_SUCCESS;
-    }
-    if (iter->whole_match_only) {
-      err = ink_again_whole_match(
-        &iter->state,
-        iter->encoding_cache,
-        iter->str,
-        iter->len,
-        start,
-        last_start,
-        end,
-        iter->previous.begin,
-        match,
-        out_matched
-      );
-    } else {
-      err = ink_again_with_groups(
-        &iter->state,
-        iter->encoding_cache,
-        iter->str,
-        iter->len,
-        start,
-        last_start,
-        end,
-        iter->previous.begin,
-        match,
-        out_matched
-      );
-    }
+  if (iter->whole_match_only) {
+    return ink_iter_next_whole_match(iter, match, out_matched);
   }
-  if (err == NK_SUCCESS && *out_matched) {
-    iter->previous = match->captures[0];
-    iter->previous_tried_at = match->tried_at;
-  }
-  return err;
+  return iter_next(iter, match, out_matched);
 }
 
 void nk_match_iter_destroy(nk_match_iter_t* iter) {
@@ -1913,7 +1864,8 @@ nk_error_t ink_search_again(
   nk_match_t* match,
   bool* out_matched
 ) {
-  return ink_again_with_groups(
+  return search_by_program(
+    SEARCH_AGAIN,
     state,
     encoding_cache,
     str,

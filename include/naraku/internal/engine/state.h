@@ -355,20 +355,6 @@ nk_error_t ink_backward_with_groups(
   nk_match_t* match,
   bool* out_matched
 );
-/** Skips a match whose beginning is `previous_begin`, unless that is `NK_UNSET`, and whose end is
- * `end_of_previous_match`. */
-nk_error_t ink_again_with_groups(
-  ink_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  size_t end_of_previous_match,
-  size_t previous_begin,
-  nk_match_t* match,
-  bool* out_matched
-);
 nk_error_t ink_forward_whole_match(
   ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
@@ -387,17 +373,6 @@ nk_error_t ink_backward_whole_match(
   nk_match_t* match,
   bool* out_matched
 );
-nk_error_t ink_again_whole_match(
-  ink_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  size_t end_of_previous_match,
-  size_t previous_begin,
-  nk_match_t* match,
-  bool* out_matched
-);
+nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched);
 
 #endif
