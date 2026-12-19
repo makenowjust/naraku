@@ -1104,6 +1104,68 @@ static bool back_may_begin(const back_cursor_t* c, size_t pos) {
          ink_line_head_at(prog, c->s, c->ascii, c->str, c->len, pos);
 }
 
+// The last boundary at or before `from` and not before `low` where the table of
+// the prefilter lets a match begin, or SIZE_MAX if there is none.
+static nk_error_t back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out) {
+  const ink_program_body_t* prog = c->prog;
+  const uint8_t* table = prog->prefilter_table;
+  const uint8_t* str = c->str;
+  bool line_head = (prog->prefilter.flags & INK_PREFILTER_LINE_HEAD) != 0;
+  *out = SIZE_MAX;
+  size_t y = from;
+  if (y >= c->len) {
+    if (table[INK_PEEK_SIZE - 1] != 0 && (!line_head || ink_line_head_at(prog, c->s, c->ascii, str, c->len, c->len))) {
+      *out = c->len;
+      return NK_SUCCESS;
+    }
+    if (c->len <= low) {
+      return NK_SUCCESS;
+    }
+    y = c->len - 1;
+  }
+  for (;;) {
+    size_t floor = ink_scan_begin_back(&c->cur, y);
+    if (floor < low) {
+      floor = low;
+    }
+    size_t z = y;
+    while (z > floor && table[str[z]] == 0) {
+      z--;
+    }
+    nk_error_t err = back_count(c, z, y);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    uint8_t entry = table[str[z]];
+    if (entry == 0) {
+      if (z == low) {
+        return NK_SUCCESS;
+      }
+      y = z;
+      continue;
+    }
+    size_t head = z;
+    if (entry != 1 && (err = back_head(c, z, &head)) != NK_SUCCESS) {
+      return err;
+    }
+    if (head == z) {
+      if (!line_head || ink_line_head_at(prog, c->s, c->ascii, str, c->len, z)) {
+        *out = z;
+        return NK_SUCCESS;
+      }
+      if (z == low) {
+        return NK_SUCCESS;
+      }
+      y = z - 1;
+    } else {
+      if (head < low) {
+        return NK_SUCCESS;
+      }
+      y = head;
+    }
+  }
+}
+
 static bool back_has_needle(const ink_program_body_t* prog) {
   ink_prefilter_kind_t kind = prog->prefilter.kind;
   return kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS;
@@ -1221,6 +1283,9 @@ static nk_error_t back_tries(
     return err;
   }
   bool needle = back_has_needle(program);
+  bool once = pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH;
+  bool by_table = !needle && !once;
+  size_t from = pos;
   size_t dfa_after = back_dfa_after(program, state);
   size_t tries_made = 0;
   while (pos >= low) {
@@ -1237,6 +1302,11 @@ static nk_error_t back_tries(
         }
         continue;
       }
+    } else if (by_table) {
+      err = back_candidate(c, from, low, &pos);
+      if (err != NK_SUCCESS || pos == SIZE_MAX) {
+        return err;
+      }
     }
     if (tries_made >= dfa_after) {
       dfa_after = SIZE_MAX;
@@ -1248,10 +1318,11 @@ static nk_error_t back_tries(
       }
       if (at != pos) {
         pos = at;
+        from = at;
         continue;
       }
     }
-    if (back_may_begin(c, pos)) {
+    if (by_table || back_may_begin(c, pos)) {
       bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
       if (
         again && state->extra != NULL && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach
@@ -1264,8 +1335,15 @@ static nk_error_t back_tries(
         return err;
       }
     }
-    if (pos == 0 || pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH) {
+    if (pos == 0 || once) {
       break;
+    }
+    if (by_table) {
+      if (pos == low) {
+        break;
+      }
+      from = pos - 1;
+      continue;
     }
     err = back_prev(c, pos, &pos);
     if (err != NK_SUCCESS) {

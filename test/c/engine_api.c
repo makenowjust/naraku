@@ -1724,6 +1724,186 @@ static void test_match_backward(const void* arg) {
 
 typedef struct {
   const char* source;
+  const nk_encoding_t* enc;
+  const char* str;
+  size_t len;
+  nk_span_t starts;
+  size_t begin;
+  size_t end;
+} table_case_t;
+
+static void check_backward_by_table(const table_case_t* c, bool fast, nk_encoding_cache_t* cache) {
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.fixed_encoding = true;
+  options.match_options.upgrade_len = fast ? SIZE_MAX : 0;
+  options.match_options.upgrade_ticks = fast ? SIZE_MAX : 0;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  const uint8_t* source = (const uint8_t*)c->source;
+  nk_error_t err = nk_pattern_new(source, strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
+  if (err == NK_SUCCESS) {
+    err = first_program(pattern, c->enc, cache, &program);
+  }
+  nk_pattern_free(pattern);
+  if (!CHECK_EQ(err, NK_SUCCESS, "the pattern /%s/", c->source)) {
+    return;
+  }
+  const ink_program_body_t* body = ink_program_body(program);
+  ink_prefilter_kind_t kind = body->prefilter.kind;
+  CHECK(
+    body->fast_compile == fast && kind != INK_PREFILTER_LITERAL && kind != INK_PREFILTER_SETS &&
+      kind != INK_PREFILTER_LITERALS,
+    "/%s/ (fast compile %d) without a needle",
+    c->source,
+    fast
+  );
+  const ink_engine_t engines[] = {INK_ENGINE_AUTO, INK_ENGINE_BACKTRACK};
+  for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
+    for (int whole = 0; whole < 2; whole++) {
+      nk_span_t captures[2];
+      nk_match_t match = {.captures = captures, .tried_at = 0};
+      bool matched = c->begin == NO_MATCH;
+      ink_match_state_t state;
+      ink_match_state_init(&state, program, NULL);
+      ink_match_state_set_engine(&state, engines[e]);
+      err = ink_match_backward_by_state(
+        &state,
+        cache,
+        (const uint8_t*)c->str,
+        c->len,
+        c->starts,
+        whole != 0,
+        &match,
+        &matched
+      );
+      ink_match_state_destroy(&state);
+      CHECK_EQ(err, NK_SUCCESS, "/%s/ from %zu to %zu", c->source, c->starts.begin, c->starts.end);
+      if (c->begin == NO_MATCH) {
+        CHECK(
+          !matched,
+          "/%s/ from %zu to %zu (fast compile %d, engine %zu, whole match %d): no match",
+          c->source,
+          c->starts.begin,
+          c->starts.end,
+          fast,
+          e,
+          whole
+        );
+      } else {
+        CHECK(
+          matched && captures[0].begin == c->begin && captures[0].end == c->end,
+          "/%s/ from %zu to %zu (fast compile %d, engine %zu, whole match %d): (%zu, %zu)",
+          c->source,
+          c->starts.begin,
+          c->starts.end,
+          fast,
+          e,
+          whole,
+          c->begin,
+          c->end
+        );
+      }
+    }
+  }
+  nk_program_free(program);
+}
+
+static void test_match_backward_by_table(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  // `1あ2é😀x` in UTF-8.
+  static const char utf_8[] =
+    "1\xE3\x81\x82"
+    "2\xC3\xA9\xF0\x9F\x98\x80x";
+  // `ソソx\` in Shift_JIS, where the second byte of `ソ` is that of `\`.
+  static const char sjis[] = "\x83\x5C\x83\x5Cx\\";
+  const table_case_t cases[] = {
+    {"[^a-z]+", &nk_encoding_utf_8, utf_8, 12, {0, 12}, 7, 11},
+    {"[^a-z]+", &nk_encoding_utf_8, utf_8, 12, {0, 6}, 5, 11},
+    {"[^a-z]+", &nk_encoding_utf_8, utf_8, 12, {0, 3}, 1, 11},
+    {"[^a-z]+", &nk_encoding_utf_8, utf_8, 12, {2, 3}, NO_MATCH, NO_MATCH},
+    {"[^a-z]+",
+     &nk_encoding_utf_8,
+     "ab\xC3\xA9"
+     "cd",
+     6,
+     {0, 6},
+     2,
+     4},
+    {"[^a-z]+",
+     &nk_encoding_utf_8,
+     "ab\xC3\xA9"
+     "cd",
+     6,
+     {0, 3},
+     2,
+     4},
+    {"[^a-z]", &nk_encoding_utf_8, "abcd", 4, {0, 4}, NO_MATCH, NO_MATCH},
+    {"[^a-z]", &nk_encoding_utf_8, "abcd", 4, {1, 4}, NO_MATCH, NO_MATCH},
+    {"[^a-z]$", &nk_encoding_utf_8, "1ab", 3, {0, 3}, NO_MATCH, NO_MATCH},
+    {"[ -@\xE3\x81\x82]", &nk_encoding_utf_8, "1\xE3\x81x\x80\x80", 6, {0, 6}, 0, 1},
+    {"[ -@\xE3\x81\x82]",
+     &nk_encoding_utf_8,
+     "1\xE3\x81"
+     "2xy",
+     6,
+     {0, 6},
+     3,
+     4},
+    {"^[^a-z]", &nk_encoding_utf_8, "12\n3x", 5, {0, 5}, 3, 4},
+    {"^[^a-z]", &nk_encoding_utf_8, "12\n3x", 5, {0, 2}, 0, 1},
+    {"\\A[^a-z]", &nk_encoding_utf_8, "12", 2, {0, 2}, 0, 1},
+    {"[^a-z]",
+     &nk_encoding_iso_8859_1,
+     "\xE9"
+     "ab",
+     3,
+     {0, 3},
+     0,
+     1},
+    {"[^a-z]", &nk_encoding_iso_8859_1, "1\xE9\xE9xy", 5, {0, 4}, 2, 3},
+    {"[^a-z]", &nk_encoding_shift_jis, sjis, 6, {0, 6}, 5, 6},
+    {"[^a-z]", &nk_encoding_shift_jis, sjis, 6, {0, 4}, 2, 4},
+    {"[^a-z]", &nk_encoding_shift_jis, sjis, 6, {0, 1}, 0, 2},
+    {"[^a-z]", &nk_encoding_shift_jis, "1\x83\x5Cxy", 5, {0, 5}, 1, 3},
+    {"[^\\\\a-z]", &nk_encoding_shift_jis, "1\\\\\\x", 5, {0, 5}, 0, 1},
+    {"[^a-z]",
+     &nk_encoding_euc_jp,
+     "a\xA4\xA2"
+     "b",
+     4,
+     {0, 4},
+     1,
+     3},
+    {"[^a-z]",
+     &nk_encoding_euc_jp,
+     "a\xA4\xA2"
+     "b",
+     4,
+     {0, 2},
+     1,
+     3},
+    {"[^a-z]",
+     &nk_encoding_euc_jp,
+     "\x8F\xA1\xA1"
+     "a",
+     4,
+     {0, 3},
+     0,
+     3},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_backward_by_table(&cases[i], true, cache);
+    check_backward_by_table(&cases[i], false, cache);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+typedef struct {
+  const char* source;
   const char* str;
   nk_span_t starts;
   size_t begin;
@@ -2177,6 +2357,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/matching_encodings", test_matching_encodings, NULL);
   add("engine_api/group_names", test_group_names, NULL);
   add("engine_api/match_backward", test_match_backward, NULL);
+  add("engine_api/match_backward_by_table", test_match_backward_by_table, NULL);
   add("engine_api/match_in_span", test_match_in_span, NULL);
   add("engine_api/match_backward_in_span", test_match_backward_in_span, NULL);
   add("engine_api/starts", test_starts, NULL);
