@@ -649,6 +649,132 @@ static void test_reads_characters_of_two_bytes(const void* arg) {
   nk_program_free(program);
 }
 
+static void test_reads_utf_8_by_bytes(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    const char* str;
+    size_t begin;
+    size_t end;
+    bool bytes;
+  } cases[] = {
+    {"\\p{Han}+\\p{Hiragana}", "ab cd", NONE, NONE, false},
+    {"\\p{Han}+\\p{Hiragana}",
+     "x\346\274\242\345\255\227\346\274\242\345\255\227\346\274\242\345\255\227\346\274\242\345\255\227x\346\274\242"
+     "\345\255\227\346\274\242\345\255\227\346\274\242\345\255\227\346\274\242\345\255\227\343\201\213y",
+     26,
+     53,
+     true},
+    {"(?u)\\b\\w{10}\\b",
+     "\321\201\320\273\320\276\320\262\320\276 \321\201\320\273\320\276\320\262\320\276 "
+     "\321\201\320\273\320\276\320\262\320\276 \321\201\320\273\320\276\320\262\320\276 "
+     "\321\201\320\273\320\276\320\262\320\276 \321\201\320\273\320\276\320\262\320\276 "
+     "\321\201\320\273\320\276\320\262\320\276 \321\201\320\273\320\276\320\262\320\276 "
+     "\321\201\320\273\320\276\320\262\320\276\321\201\320\273\320\276\320\262\320\276",
+     88,
+     108,
+     true},
+    {"[^a\\p{Greek}]+b",
+     "\303\251a\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\360\237"
+     "\230\200b",
+     3,
+     32,
+     true},
+    {"[^a]+b",
+     "\303\251a\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\360\237"
+     "\230\200b",
+     3,
+     32,
+     false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].source);
+    if (program == NULL) {
+      continue;
+    }
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    size_t len = strlen(cases[i].str);
+    for (int round = 0; round < 2; round++) {
+      size_t captures[2] = {NONE, NONE};
+      bool matched = false;
+      uint32_t used = 0;
+      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+      CHECK(err == NK_SUCCESS && matched == (cases[i].begin != NONE), "/%s/ %zu: the match", cases[i].source, i);
+      CHECK(captures[0] == cases[i].begin && captures[1] == cases[i].end, "/%s/ %zu: the range", cases[i].source, i);
+      CHECK_EQ(used, DFA_ONLY, "/%s/ %zu: by the DFA", cases[i].source, i);
+    }
+    if (CHECK(program->cache != NULL, "/%s/ %zu: the cache", cases[i].source, i)) {
+      const ink_dfa_t* forward = &program->cache->dfas[INK_DFA_FORWARD];
+      const ink_dfa_t* reverse = &program->cache->dfas[INK_DFA_REVERSE];
+      CHECK_EQ(forward->utf_8 != NULL, cases[i].bytes, "/%s/ %zu: the forward DFA by bytes", cases[i].source, i);
+      CHECK_EQ(forward->num_partials > 0, cases[i].bytes, "/%s/ %zu: the forward partials", cases[i].source, i);
+      CHECK_EQ(reverse->utf_8 != NULL, cases[i].bytes, "/%s/ %zu: the reverse DFA by bytes", cases[i].source, i);
+      CHECK(within_limits(program->cache), "/%s/ %zu: within the limits", cases[i].source, i);
+    }
+    if (CHECK(nk_program_complete(program), "/%s/ %zu: completed", cases[i].source, i)) {
+      CHECK(
+        program->cache->dfas[INK_DFA_FORWARD].utf_8 == NULL,
+        "/%s/ %zu: completed by characters",
+        cases[i].source,
+        i
+      );
+      size_t captures[2] = {NONE, NONE};
+      bool matched = false;
+      uint32_t used = 0;
+      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+      CHECK(
+        err == NK_SUCCESS && matched == (cases[i].begin != NONE) && captures[0] == cases[i].begin &&
+          captures[1] == cases[i].end,
+        "/%s/ %zu: the match after completed",
+        cases[i].source,
+        i
+      );
+    }
+    nk_program_free(program);
+  }
+}
+
+static void test_reads_a_character_cut_at_the_end(const void* arg) {
+  (void)arg;
+  static const char* const sources[] = {"[^a]+", "[^a\\p{Greek}]+"};
+  static const char* const heads[] = {
+    "\303\251",
+    "\343\201\202",
+    "\360\237\230\200",
+    "\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202\343\201\202"
+  };
+  static const char* const cuts[] = {"\303", "\343", "\343\201", "\360", "\360\237", "\360\237\230"};
+  for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+    nk_program_t* program = compile(sources[i]);
+    if (program == NULL) {
+      continue;
+    }
+    for (size_t h = 0; h < sizeof(heads) / sizeof(heads[0]); h++) {
+      for (size_t c = 0; c < sizeof(cuts) / sizeof(cuts[0]); c++) {
+        size_t head_len = strlen(heads[h]);
+        size_t len = head_len + strlen(cuts[c]);
+        uint8_t* str = malloc(len);
+        if (!CHECK(str != NULL, "the string")) {
+          continue;
+        }
+        memcpy(str, heads[h], head_len);
+        memcpy(str + head_len, cuts[c], len - head_len);
+        for (int round = 0; round < 2; round++) {
+          size_t captures[2] = {NONE, NONE};
+          bool matched = false;
+          uint32_t used = 0;
+          nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+          CHECK(err == NK_SUCCESS && matched, "/%s/ %zu %zu: the match", sources[i], h, c);
+          CHECK(captures[0] == 0 && captures[1] == len, "/%s/ %zu %zu: the range", sources[i], h, c);
+          CHECK_EQ(used, DFA_ONLY, "/%s/ %zu %zu: by the DFA", sources[i], h, c);
+        }
+        free(str);
+      }
+    }
+    nk_program_free(program);
+  }
+}
+
 static void test_made_when_a_matching_needs_it(const void* arg) {
   (void)arg;
   static const struct {
@@ -981,6 +1107,8 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/pauses_double_while_skips_are_short", test_pauses_double_while_skips_are_short, NULL);
   add("engine_program_cache/skips_by_the_prefilter", test_skips_by_the_prefilter, NULL);
   add("engine_program_cache/reads_characters_of_two_bytes", test_reads_characters_of_two_bytes, NULL);
+  add("engine_program_cache/reads_utf_8_by_bytes", test_reads_utf_8_by_bytes, NULL);
+  add("engine_program_cache/reads_a_character_cut_at_the_end", test_reads_a_character_cut_at_the_end, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);

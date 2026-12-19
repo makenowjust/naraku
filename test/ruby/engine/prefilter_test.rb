@@ -222,6 +222,8 @@ module EnginePrefilterTest
     [UTF_8, '\w+\s+Holmes', ["#{'word ' * 300}Holmes", 'Holmes ' * 200, '-Holmes' * 200, "#{'a' * 2000} Holmes"]],
     [UTF_8, '[ -~]*ABC\z', ["#{'x' * 2000}ABC", "#{"a\n" * 500}ABC", "#{'ABC' * 500}x"]],
     [UTF_8, '(.*?,){13}z', ["#{'a,' * 500}z", "#{"a,z\n" * 300}#{',' * 13}z"]],
+    [UTF_8, '(?u)\w+\s+ホームズ', ["#{'слово ' * 50}ホームズ", "#{'漢字 ' * 60}ホームズ", "#{'é' * 300} ホームズ",
+                                   "#{"\xE3\x81" * 40}a ホームズ", "#{'😀a ' * 40}ホームズ", "#{'a' * 100}\xF0\x9F\x98 ホームズ"]],
   ].freeze
 
   # `l` and `d` are the rarest bytes of `needle`.

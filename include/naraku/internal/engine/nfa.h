@@ -110,12 +110,26 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
+typedef struct ink_dfa_utf_8 ink_dfa_utf_8_t;
+
 typedef struct {
   const ink_program_body_t* prog;
   bool reverse;
   bool usable;
+  /** Whether the DFA reads UTF-8 by the characters and may read it by the bytes later. */
+  bool may_read_bytes;
+  /** Twice how the DFA reads (by the characters for good, watching for the switch to the bytes, or by the bytes), plus
+   * 1 if it skips by the prefilter. */
+  uint8_t loops;
   uint32_t num_classes;
   uint32_t shift;
+  /** The classes, then the classes of the bytes from 0x80 once the DFA reads UTF-8 by its bytes. */
+  uint32_t num_cols;
+  uint32_t close_multibytes;
+  uint32_t num_partials;
+  /** NULL until the DFA reads UTF-8 by its bytes. */
+  ink_dfa_utf_8_t* utf_8;
+  size_t last_multibyte;
   size_t num_nfa_states;
   ink_dfa_state_t* states;
   size_t num_states;
