@@ -360,7 +360,7 @@ static inline size_t ink_prefilter_next_table(
   }
 }
 
-static inline size_t ink_prefilter_next(
+NARAKU_INLINE size_t ink_prefilter_next(
   const ink_program_body_t* prog,
   nk_scheme_t s,
   bool ascii,

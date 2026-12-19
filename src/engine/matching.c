@@ -386,6 +386,17 @@ static inline bool dfa_reads(
   return ink_dfa_reads(prog, anchored, start, end_of_previous_match);
 }
 
+static inline bool first_at_start(
+  const ink_program_body_t* prog,
+  const ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t start
+) {
+  return prog->search_next == INK_SEARCH_NEXT_TABLE && start < len && start >= cur->low && start <= cur->last &&
+         prog->prefilter_table[str[start]] != 0;
+}
+
 // `*done` is false if the DFA gave up. With `again`, it gives up where it would
 // read too far after a match, for the virtual machine to keep its memo table.
 NARAKU_INLINE nk_error_t dfa_search(
@@ -415,8 +426,12 @@ NARAKU_INLINE nk_error_t dfa_search(
   if (!anchored) {
     size_t first = SIZE_MAX;
     if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
-      bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-      first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, start, end_of_previous_match, &cursor);
+      if (first_at_start(prog, &cursor, str, len, start)) {
+        first = start;
+      } else {
+        bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+        first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, start, end_of_previous_match, &cursor);
+      }
     }
     if (first == SIZE_MAX) {
       *done = true;
@@ -605,7 +620,7 @@ static nk_error_t line_tries(
 
 // Keeps the records of the memo table if `again`; tells only whether a match
 // exists if `match` is NULL.
-static nk_error_t search(
+NARAKU_INLINE nk_error_t search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -1230,6 +1245,14 @@ NARAKU_INLINE nk_error_t search_by_program(
   state->interrupt.reached = 0;
   *matched = false;
   const ink_program_body_t* body = ink_program_body(prog);
+  if (
+    (kind == SEARCH_FORWARD || kind == SEARCH_AGAIN) && body->search_method == INK_SEARCH_LITERAL &&
+    state->engine == INK_ENGINE_AUTO && !body->fast_compile && start <= len &&
+    (kind == SEARCH_AGAIN || len >= body->prefilter.min_len)
+  ) {
+    state->engines_used = 0;
+    return literal_search(body, state, str, len, start, last_start, match, matched);
+  }
   if (body->fast_compile && upgrades(state, len)) {
     nk_error_t err = upgrade(prog, state, cache, &body);
     if (err != NK_SUCCESS) {

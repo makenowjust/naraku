@@ -1318,7 +1318,7 @@ NARAKU_INLINE nk_error_t forward_by(
   }
 }
 
-static nk_error_t
+NARAKU_INLINE nk_error_t
 forward_reading(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, false, false, false);
 }
@@ -1328,9 +1328,15 @@ forward_pausing(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool fir
   return forward_by(d, x, start, root, first, end, fits, false, false, true);
 }
 
-static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+NARAKU_INLINE nk_error_t
+forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return d->skips ? forward_pausing(d, x, start, root, first, end, fits)
                   : forward_reading(d, x, start, root, first, end, fits);
+}
+
+static DFA_NOINLINE nk_error_t
+forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+  return forward(d, x, start, root, false, end, fits);
 }
 
 static nk_error_t
@@ -1471,7 +1477,7 @@ NARAKU_INLINE nk_error_t backward_by(
   }
 }
 
-static nk_error_t backward(
+NARAKU_INLINE nk_error_t backward(
   ink_dfa_t* d,
   search_t* x,
   size_t start,
@@ -1716,7 +1722,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
       err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);
     } else {
       err = fwd->frozen ? forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits)
-                        : forward(fwd, &x, start, prog->nfa.start, false, end, &fits);
+                        : forward_at_first(fwd, &x, start, prog->nfa.start, end, &fits);
     }
     if (err != NK_SUCCESS || x.overread) {
       return err;
