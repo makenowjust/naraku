@@ -67,6 +67,15 @@ static inline nk_pattern_options_t nk_pattern_options_default(void) {
  */
 typedef struct nk_program nk_program_t;
 
+/**
+ * The head of every program, which `nk_program_release_fast_compile` reads and
+ * whose fields the caller does not touch.
+ * @kikyo opaque
+ */
+typedef struct {
+  bool fast_compile_body_held;
+} nk_program_head_t;
+
 /** The settings of a matching, where NULL is as a zeroed one. */
 typedef struct {
   /** NULL for those of the program. */
@@ -253,12 +262,29 @@ NARAKU_EXPORTED_FUNCTION
 void nk_program_free(nk_program_t* program);
 
 /**
+ * `nk_program_release_fast_compile` where the program holds the body of the
+ * fast compile.
+ * @kikyo skip: called by nk_program_release_fast_compile
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_program_release_fast_compile_body(nk_program_t* program);
+
+/**
  * Frees the body of the fast compile that an upgrade has replaced, and does
  * nothing if there is none. The caller ensures that no matching begun before the
  * upgrade is still running.
  */
-NARAKU_EXPORTED_FUNCTION
-void nk_program_release_fast_compile(nk_program_t* program);
+static inline void nk_program_release_fast_compile(nk_program_t* program) {
+  const nk_program_head_t* head = (const nk_program_head_t*)(const void*)program;
+#if defined(__GNUC__) || defined(__clang__)
+  bool held = __atomic_load_n(&head->fast_compile_body_held, __ATOMIC_RELAXED);
+#else
+  bool held = *(const volatile bool*)&head->fast_compile_body_held;
+#endif
+  if (held) {
+    nk_program_release_fast_compile_body(program);
+  }
+}
 
 /**
  * Upgrades a fast compile and frees its body, makes every cache that the

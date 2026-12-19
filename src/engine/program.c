@@ -1668,6 +1668,14 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_ops = compiler;
 }
 
+static void set_fast_compile_body_held(nk_program_t* prog, bool held) {
+#if defined(__GNUC__) || defined(__clang__)
+  __atomic_store_n(&prog->head.fast_compile_body_held, held, __ATOMIC_RELAXED);
+#else
+  *(volatile bool*)&prog->head.fast_compile_body_held = held;
+#endif
+}
+
 nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out) {
   ink_program_body_t* body = prog->body;
   *out = body;
@@ -1687,6 +1695,7 @@ nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* ca
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
   program->body = made;
   program->fast_compile_body = body;
+  set_fast_compile_body_held(program, true);
   if (!ink_program_body_uses_cache(made)) {
     program->stateless_status = INK_STATELESS_STATUS_NO_CACHE_NEEDED;
   }
@@ -1703,9 +1712,10 @@ void nk_program_free(nk_program_t* program) {
   }
 }
 
-void nk_program_release_fast_compile(nk_program_t* program) {
+void nk_program_release_fast_compile_body(nk_program_t* program) {
   body_free(program->fast_compile_body);
   program->fast_compile_body = NULL;
+  set_fast_compile_body_held(program, false);
 }
 
 size_t nk_program_num_captures(const nk_program_t* program) {

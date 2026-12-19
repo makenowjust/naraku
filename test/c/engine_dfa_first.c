@@ -110,7 +110,7 @@ static ink_dfa_result_t first_in(
     found,
     &result
   );
-  ink_dfa_work_free(&state.dfa_work);
+  ink_dfa_scratch_free(&state.dfa_scratch);
   CHECK_EQ(err, NK_SUCCESS, "the DFA from %zu (reverse %d, root %u)", pos, (int)reverse, root);
   return result;
 }

@@ -560,6 +560,8 @@ typedef enum {
 } ink_stateless_status_t;
 
 struct nk_program {
+  /** Written atomically, as `nk_program_release_fast_compile` reads it in any thread. */
+  nk_program_head_t head;
   const nk_encoding_t* enc;
   size_t num_captures;
   size_t max_dfa_cache_size;

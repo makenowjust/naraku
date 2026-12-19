@@ -167,10 +167,10 @@ static size_t scratch_bytes(size_t n) {
   return sizeof(ink_dfa_scratch_t) + (6 * n + 1) * sizeof(uint32_t);
 }
 
-void ink_dfa_work_free(ink_dfa_work_t* w) {
-  if (w->scratch != NULL) {
-    NARAKU_XFREE_SIZED(w->scratch, scratch_bytes(w->scratch->num_nfa_states));
-    w->scratch = NULL;
+void ink_dfa_scratch_free(ink_dfa_scratch_t** scratch) {
+  if (*scratch != NULL) {
+    NARAKU_XFREE_SIZED(*scratch, scratch_bytes((*scratch)->num_nfa_states));
+    *scratch = NULL;
   }
 }
 
@@ -179,9 +179,8 @@ static bool within_limit(const ink_dfa_t* d, size_t more) {
 }
 
 static nk_error_t reserve_work(ink_match_state_t* state, size_t n, bool* fits) {
-  ink_dfa_work_t* w = &state->dfa_work;
   *fits = true;
-  if (w->scratch != NULL && w->scratch->num_nfa_states >= n) {
+  if (state->dfa_scratch != NULL && state->dfa_scratch->num_nfa_states >= n) {
     return NK_SUCCESS;
   }
   if (
@@ -195,7 +194,7 @@ static nk_error_t reserve_work(ink_match_state_t* state, size_t n, bool* fits) {
   if (s == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_dfa_work_free(w);
+  ink_dfa_scratch_free(&state->dfa_scratch);
   uint32_t* block = (uint32_t*)(void*)(s + 1);
   s->marks = block;
   s->list = block + n;
@@ -205,7 +204,7 @@ static nk_error_t reserve_work(ink_match_state_t* state, size_t n, bool* fits) {
   s->num_nfa_states = n;
   s->stamp = 0;
   memset(s->marks, 0, n * sizeof(uint32_t));
-  w->scratch = s;
+  state->dfa_scratch = s;
   return NK_SUCCESS;
 }
 
@@ -691,7 +690,7 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t* saved = x->state->dfa_work.scratch->saved;
+  uint32_t* saved = x->state->dfa_scratch->saved;
   memcpy(saved, d->pool + st.at, st.len * sizeof(uint32_t));
   if ((err = ink_interrupt_point(&x->state->interrupt)) != NK_SUCCESS) {
     return err;
@@ -706,7 +705,7 @@ static nk_error_t end_tries(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
     return err;
   }
   uint32_t loop = nfa_of(d)->search_start;
-  uint32_t* list = x->state->dfa_work.scratch->saved;
+  uint32_t* list = x->state->dfa_scratch->saved;
   size_t n = 0;
   for (size_t i = 0; i < st.len; i++) {
     uint32_t s = d->pool[st.at + i];
@@ -1002,7 +1001,7 @@ static DFA_NOINLINE nk_error_t read_utf_8_by(ink_dfa_t* d, search_t* x, ink_dfa_
     free_utf_8(u);
     return err;
   }
-  uint32_t* saved = x->state->dfa_work.scratch->saved;
+  uint32_t* saved = x->state->dfa_scratch->saved;
   memcpy(saved, d->pool + st.at, st.len * sizeof(uint32_t));
   if (u != NULL) {
     size_t held = held_bytes(d);
@@ -1218,7 +1217,7 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  ink_dfa_scratch_t* w = x->state->dfa_work.scratch;
+  ink_dfa_scratch_t* w = x->state->dfa_scratch;
   const ink_program_body_t* prog = d->prog;
   const ink_nfa_t* nfa = nfa_of(d);
   const ink_nfa_state_t* states = nfa->states;
@@ -1375,7 +1374,7 @@ NARAKU_INLINE nk_error_t all_initial(ink_dfa_t* d, search_t* x, size_t read, uin
     return err;
   }
   const ink_nfa_t* nfa = nfa_of(d);
-  uint32_t* list = x->state->dfa_work.scratch->list;
+  uint32_t* list = x->state->dfa_scratch->list;
   size_t n = 0;
   size_t own = nfa->search_start != nfa->start ? nfa->search_start : nfa->num_states;
   for (uint32_t s = 0; s < own; s++) {
@@ -1988,13 +1987,12 @@ static forward_loop_t* const FORWARD_LOOPS[] = {
   forward_pausing_bytes,
 };
 
+#define PAUSING_CHARS (LOOP_CHARS << 1 | 1)
+
 NARAKU_INLINE nk_error_t
-forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   uint8_t loops = d->loops;
-  if (loops == (LOOP_CHARS << 1 | 1)) {
-    return forward_pausing(d, x, start, root, first, end, fits);
-  }
-  if (loops < (LOOP_CHARS << 1 | 1)) {
+  if (loops < PAUSING_CHARS) {
     return forward_reading(d, x, start, root, first, end, fits);
   }
   if (loops == LOOP_WATCH << 1) {
@@ -2003,10 +2001,28 @@ forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size
   return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, first, end, fits);
 }
 
-static DFA_NOINLINE nk_error_t
-forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  return forward(d, x, start, root, false, end, fits);
+NARAKU_INLINE nk_error_t
+forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+  if (d->loops == PAUSING_CHARS) {
+    return forward_pausing(d, x, start, root, first, end, fits);
+  }
+  return forward_not_pausing_chars(d, x, start, root, first, end, fits);
 }
+
+static DFA_NOINLINE nk_error_t
+forward_at_first_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+  return forward_not_pausing_chars(d, x, start, root, false, end, fits);
+}
+
+NARAKU_INLINE nk_error_t
+forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+  if (d->loops == PAUSING_CHARS) {
+    return forward_pausing(d, x, start, root, false, end, fits);
+  }
+  return forward_at_first_not_pausing_chars(d, x, start, root, end, fits);
+}
+
+#undef PAUSING_CHARS
 
 static nk_error_t
 forward_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
@@ -2521,7 +2537,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   // A match at the first position is the leftmost one, and is found without
   // the backward search. Once none is there, the first positions are no
   // longer tried, so that a search does not read the string twice each time.
-  if (!anchored && !exists && !state->dfa_work.no_match_at_first) {
+  if (!anchored && !exists && !state->dfa_no_match_at_first) {
     if (give_up_on_overread) {
       err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);
     } else {
@@ -2536,7 +2552,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
       *result = INK_DFA_MATCH;
       return NK_SUCCESS;
     }
-    state->dfa_work.no_match_at_first = true;
+    state->dfa_no_match_at_first = true;
   }
   uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
   if (!anchored && last_start < len) {
@@ -2777,7 +2793,7 @@ nk_error_t ink_dfa_complete(
   if (err == NK_SUCCESS && *fits) {
     err = make_initials(d, roots, num_roots, fits);
   }
-  ink_dfa_work_free(&state.dfa_work);
+  ink_dfa_scratch_free(&state.dfa_scratch);
   if (err != NK_SUCCESS || !*fits) {
     size_t held = held_bytes(d);
     free_states(d);

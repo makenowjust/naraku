@@ -20,7 +20,7 @@
 
 #include <string.h>
 
-static void memo_clear_records(ink_match_state_t* state) {
+NARAKU_INLINE void memo_clear_records(ink_match_state_t* state) {
   ink_memo_table_t* memo = &state->extra->memo;
   size_t bytes = memo->chunk_words * sizeof(uint64_t);
   for (size_t c = memo->lo; c < memo->hi; c++) {

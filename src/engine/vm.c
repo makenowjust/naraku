@@ -1499,6 +1499,7 @@ VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   size_t end_of_previous_match,
   ink_prefilter_cursor_t* cursor,
   size_t skipped,
+  bool regs_ready,
   size_t* matched_at,
   run_result_t* result
 ) {
@@ -1522,9 +1523,6 @@ VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   m->back_bytes_aligned = (scheme_flags & (NK_SCHEME_FLAG_SELF_SYNC | NK_SCHEME_FLAG_FIXED_WIDTH)) != 0;
   m->back_linear = (scheme_flags & NK_SCHEME_FLAG_BACK_LINEAR) != 0;
   m->ascii_self_sync = m->ascii && (scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
-  m->heads.bits = NULL;
-  m->heads.bits_cap = 0;
-  m->heads.filled_to = 0;
   m->heads_from = SIZE_MAX;
   m->insns = prog->insns;
   m->bottom = (uint32_t)prog->num_insns + (cursor != NULL ? 0 : 1);
@@ -1547,7 +1545,6 @@ VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   m->visit_memo = INK_NO_MEMO;
   m->grapheme_ready[0] = false;
   m->grapheme_ready[1] = false;
-  m->graphemes = NULL;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one.
     if (
@@ -1572,9 +1569,12 @@ VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     m->memo_countdown = st->visits_left;
   }
 
+  // The marks are not undone, as `m->mark` begins anew.
   if (prog->num_captures + prog->num_repeats <= SMALL_REGS) {
-    for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
-      m->caps[i] = NK_UNSET;
+    if (!regs_ready) {
+      for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
+        m->caps[i] = NK_UNSET;
+      }
     }
     for (size_t i = 0; i <= prog->num_captures; i++) {
       REGS(marks)[i] = 0;
@@ -1583,16 +1583,29 @@ VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     size_t groups = prog->num_captures + 1;
     size_t* caps_regs = m->caps;
     size_t* marks = REGS(marks);
-    for (size_t i = 0; i < 2 * groups; i++) {
-      caps_regs[i] = NK_UNSET;
+    if (!regs_ready) {
+      for (size_t i = 0; i < 2 * groups; i++) {
+        caps_regs[i] = NK_UNSET;
+      }
     }
     for (size_t i = 0; i < groups; i++) {
       marks[i] = 0;
     }
   }
-  REGS(run)[0] = 0;
-  REGS(run)[1] = 0;
-  init_frame(prog, layout, m->fp);
+  if (!regs_ready) {
+    REGS(run)[0] = 0;
+    REGS(run)[1] = 0;
+    // No repetition, atomic group, lookaround or shortest match has a register
+    // in a frame whose levels follow its starts.
+    if (layout->levels == layout->counts && !prog->has_levels) {
+      m->fp[layout->ret] = 0;
+      for (size_t i = 0; i <= prog->num_captures; i++) {
+        m->fp[layout->starts + i] = NK_UNSET;
+      }
+    } else {
+      init_frame(prog, layout, m->fp);
+    }
+  }
 
   const ink_insn_t* insns = m->insns;
   const ink_insn_t* pc = insns;
@@ -2480,6 +2493,7 @@ VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   size_t end_of_previous_match,
   ink_prefilter_cursor_t* cursor,
   size_t skipped,
+  bool regs_ready,
   size_t* matched_at,
   run_result_t* result
 );
@@ -2522,8 +2536,15 @@ static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state)
   }
 }
 
-static nk_error_t prepare(const ink_program_body_t* prog, ink_match_state_t* state) {
-  begin_memo(prog, state);
+// Whether a matching by the program reads or counts in the memo table.
+static bool uses_memo(const ink_program_body_t* prog) {
+  return prog->memo_all_keys > 0 || prog->fast_compile;
+}
+
+NARAKU_INLINE nk_error_t prepare(const ink_program_body_t* prog, ink_match_state_t* state) {
+  if (uses_memo(prog)) {
+    begin_memo(prog, state);
+  }
   if (state->regs_cap < prog->layout.total) {
     return ink_match_state_reserve(state, (void**)&state->regs, &state->regs_cap, prog->layout.total, sizeof(size_t));
   }
@@ -2554,27 +2575,47 @@ static nk_error_t match_at(
   size_t pos,
   size_t end_of_previous_match,
   bool again,
+  bool regs_ready,
   nk_match_t* match,
   bool* matched
 ) {
-  nk_error_t err = prepare(prog, state);
+  nk_error_t err = regs_ready ? NK_SUCCESS : prepare(prog, state);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, len, pos, end_of_previous_match, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
+  bool memo = uses_memo(prog);
+  if (memo) {
+    ink_memo_begin_search(state, prog, len, pos, end_of_previous_match, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
+  }
   if (uses_absences(prog)) {
     err = ink_absences_begin_search(state, prog, len, pos, again);
   }
   run_result_t result;
   size_t at;
   if (err == NK_SUCCESS) {
-    err = ink_vm_run(prog, state, cache, &prog->layout, str, len, pos, end_of_previous_match, NULL, 0, &at, &result);
+    err = ink_vm_run(
+      prog,
+      state,
+      cache,
+      &prog->layout,
+      str,
+      len,
+      pos,
+      end_of_previous_match,
+      NULL,
+      0,
+      regs_ready,
+      &at,
+      &result
+    );
   }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;
   }
-  ink_memo_end_search(state, err, *matched);
+  if (memo) {
+    ink_memo_end_search(state, err, *matched);
+  }
   return err;
 }
 
@@ -2595,7 +2636,17 @@ static nk_error_t search(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, len, start, end_of_previous_match, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
+  bool memo = uses_memo(prog);
+  if (memo) {
+    ink_memo_begin_search(
+      state,
+      prog,
+      len,
+      start,
+      end_of_previous_match,
+      again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH
+    );
+  }
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
@@ -2623,6 +2674,7 @@ static nk_error_t search(
         end_of_previous_match,
         &cursor,
         first - start,
+        false,
         &at,
         &result
       );
@@ -2637,7 +2689,9 @@ static nk_error_t search(
     fill_match(prog, state, at, match);
     *matched = true;
   }
-  ink_memo_end_search(state, err, *matched);
+  if (memo) {
+    ink_memo_end_search(state, err, *matched);
+  }
   return err;
 }
 
@@ -2659,9 +2713,29 @@ nk_error_t ink_vm_match_at(
 ) {
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
-  nk_error_t err = match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
+  nk_error_t err = match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, false, match, matched);
   ink_match_state_end_stacks(state);
   return err;
+}
+
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+nk_error_t ink_vm_find_at_in_stacks(
+#else
+nk_error_t ink_vm_match_at_in_stacks(
+#endif
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  bool again,
+  bool regs_ready,
+  nk_match_t* match,
+  bool* matched
+) {
+  return match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, regs_ready, match, matched);
 }
 
 #if INK_SEARCH_WHOLE_MATCH_ONLY
