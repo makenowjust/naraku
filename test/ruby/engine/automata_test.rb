@@ -147,6 +147,21 @@ module EngineAutomataTest
     end
   end
 
+  def test_by_the_characters_of_utf8
+    ['(?m:.){3}', '[^a]+'].each do |pattern|
+      vm = new_regexp(pattern.b, UTF_8)
+      vm.program(UTF_8).upgrade
+      vm.engine = :backtrack
+      regexp = new_regexp(pattern.b, UTF_8)
+      regexp.engine = :dfa
+      %w[é 漢 😀].each do |char|
+        INVALID_UTF_8.each do |invalid|
+          ["#{char}#{invalid}#{char}", "#{char}#{invalid}"].each { compare(vm, regexp, UTF_8, pattern, it.b, :dfa) }
+        end
+      end
+    end
+  end
+
   def test_by_the_bytes_of_utf8_in_a_small_dfa
     text = [0xC0, 0x100, 0x391, 0x410, 0x531, 0x5D0, 0x627, 0x905, 0xE01, 0x10A0, 0x1E00, 0x3041, 0x4E00, 0xAC00,
             0x1D400, 0x1F600, 0x20000].map { |base| [*base...(base + 24)].pack('U*') }.join(' 1 ') * 2

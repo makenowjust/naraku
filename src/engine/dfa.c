@@ -1860,24 +1860,37 @@ NARAKU_INLINE nk_error_t forward_by(
       if (give_up_on_overread && give_up_at < stop) {
         stop = give_up_at;
       }
-      while (pos < stop && str[pos] >= 0x80) {
+      uint32_t row = cur;
+      size_t range = x->range;
+      while (pos < stop) {
         uint32_t code;
         size_t n;
-        if (pos + 1 < stop && str[pos] >= 0xC2 && str[pos] <= 0xDF && (str[pos + 1] & 0xC0) == 0x80) {
-          code = (uint32_t)(str[pos] & 0x1F) << 6 | (uint32_t)(str[pos + 1] & 0x3F);
+        uint8_t b0 = str[pos];
+        if (pos + 1 < stop && b0 >= 0xC2 && b0 <= 0xDF && (str[pos + 1] & 0xC0) == 0x80) {
+          code = (uint32_t)(b0 & 0x1F) << 6 | (uint32_t)(str[pos + 1] & 0x3F);
           n = 2;
+        } else if (
+          pos + 2 < stop && (b0 & 0xF0) == 0xE0 && (str[pos + 1] & 0xC0) == 0x80 && (str[pos + 2] & 0xC0) == 0x80 &&
+          (b0 != 0xE0 || str[pos + 1] >= 0xA0) && (b0 != 0xED || str[pos + 1] <= 0x9F)
+        ) {
+          code = (uint32_t)(b0 & 0x0F) << 12 | (uint32_t)(str[pos + 1] & 0x3F) << 6 | (uint32_t)(str[pos + 2] & 0x3F);
+          n = 3;
+        } else if (
+          pos + 3 < stop && b0 >= 0xF0 && b0 <= 0xF4 && (str[pos + 1] & 0xC0) == 0x80 &&
+          (str[pos + 2] & 0xC0) == 0x80 && (str[pos + 3] & 0xC0) == 0x80 && (b0 != 0xF0 || str[pos + 1] >= 0x90) &&
+          (b0 != 0xF4 || str[pos + 1] <= 0x8F)
+        ) {
+          code = (uint32_t)(b0 & 0x07) << 18 | (uint32_t)(str[pos + 1] & 0x3F) << 12 |
+                 (uint32_t)(str[pos + 2] & 0x3F) << 6 | (uint32_t)(str[pos + 3] & 0x3F);
+          n = 4;
         } else {
-          nk_char_t ch = nk_scheme_utf_8_next_inline(str + pos, stop - pos);
-          if (ch.status != NK_CHAR_VALID) {
-            break;
-          }
-          code = ch.code;
-          n = ch.len;
+          break;
         }
-        uint32_t u = trans[cur + class_of_code(prog, x, code)];
+        uint32_t u = trans[row + ink_class_of_code(prog, code, &range)];
         if ((u & (breaks | T_MATCHED)) != 0) {
           if ((u & breaks) != 0 && (u & ~flags) == DEAD) {
             *end = (u & T_MATCHED) != 0 ? pos : *end;
+            x->range = range;
             return NK_SUCCESS;
           }
           if ((u & breaks) != 0) {
@@ -1885,6 +1898,7 @@ NARAKU_INLINE nk_error_t forward_by(
           }
           *end = pos;
           if (first) {
+            x->range = range;
             return NK_SUCCESS;
           }
           if (give_up_on_overread) {
@@ -1897,9 +1911,11 @@ NARAKU_INLINE nk_error_t forward_by(
             }
           }
         }
-        cur = u & ~flags;
+        row = u & ~flags;
         pos += n;
       }
+      cur = row;
+      x->range = range;
     }
   }
 }
