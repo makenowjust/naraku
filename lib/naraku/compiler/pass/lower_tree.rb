@@ -25,7 +25,7 @@ module Naraku
       )
 
       ReadSet = Data.define(
-        :ranges #: Array[C::range]
+        :ranges #: Array[C::code_range]
       )
 
       ReadStr = Data.define(
@@ -35,7 +35,7 @@ module Naraku
       ReadNothing = Data.define
 
       ReadFolded = Data.define(
-        :ranges, #: Array[C::range]
+        :ranges, #: Array[C::code_range]
         :rest, #: Array[u32]
         :node #: usize
       )
@@ -192,7 +192,7 @@ module Naraku
       # @rbs @terms: Array[u8]
       # @rbs @ops: Array[u8]
       # @rbs @changed: bool
-      # @rbs @ranges: Array[Array[C::range]]
+      # @rbs @ranges: Array[Array[C::code_range]]
       # @rbs @sequences: Array[Array[Array[u32]]]
       # @rbs @strings: Array[String]
       # @rbs @literal_parts: Array[Array[Array[u32]]]
@@ -557,7 +557,7 @@ module Naraku
         Facts.new(facts.own, facts.pass, facts.sure, facts.term, add_ops(facts.ops, ops))
       end
 
-      #: (Array[C::range] ranges) -> Facts
+      #: (Array[C::code_range] ranges) -> Facts
       def facts_of_set(ranges) = read_facts(@facts_bits.set(ranges))
 
       #: (usize i) -> Facts
@@ -805,7 +805,7 @@ module Naraku
         while k < @children.size
           set = @rewrites.one_char_set(@children[k])
           run_end = k + 1
-          union = [] #: Array[C::range]
+          union = [] #: Array[C::code_range]
           unless set.nil?
             set.each { union << it }
             while run_end < @children.size
@@ -823,7 +823,7 @@ module Naraku
         ways
       end
 
-      #: (usize i, Array[C::range] ranges, Array[Array[u32]] sequences, bool shorter_first, bool forward) -> Array[task]
+      #: (usize i, Array[C::code_range] ranges, Array[Array[u32]] sequences, bool shorter_first, bool forward) -> Array[task]
       def sequence_ways(i, ranges, sequences, shorter_first, forward)
         nonempty = [] #: Array[Array[u32]]
         sequences.each { nonempty << it unless it.empty? }
@@ -1192,7 +1192,7 @@ module Naraku
 
       # The set of `ranges`; that of all the codes has no ranges of its own.
       #
-      #: (Array[C::range] ranges) -> usize
+      #: (Array[C::code_range] ranges) -> usize
       def set(ranges)
         shared = ranges.size == 1 && ranges[0].first.zero? && ranges[0].last == CodeRanges::MAX_CODE
         start = @num_ranges
@@ -1309,7 +1309,7 @@ module Naraku
         end
       end
 
-      #: (Array[C::range] ranges, bool forward) -> void
+      #: (Array[C::code_range] ranges, bool forward) -> void
       def read_set(ranges, forward)
         emit_op(forward ? :set : :set_back, set(ranges), 0, 0)
       end

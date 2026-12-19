@@ -121,7 +121,7 @@ nk_error_t nk_encoding_prop_name_lookup(
   return NK_SUCCESS;
 }
 
-bool ink_ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
+bool ink_code_ranges_contain(const nk_code_ranges_t* ranges, uint32_t code) {
   size_t left = 0;
   size_t right = ranges->len;
   while (left < right) {

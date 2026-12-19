@@ -70,7 +70,7 @@ typedef struct {
 
 typedef struct {
   nk_char_prop_t char_prop;
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
 } ink_charset_prop_t;
 
 #define INK_CHARSET_FOLD_FULL_ONLY (1U << 0)
@@ -264,12 +264,12 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 //
 // ============================================================================
 
-bool ink_ranges_contain(const nk_ranges_t* ranges, uint32_t code);
+bool ink_code_ranges_contain(const nk_code_ranges_t* ranges, uint32_t code);
 
 bool ink_name_to_ascii(nk_scheme_t scheme, const uint8_t* name, size_t n, uint8_t* out, size_t cap, size_t* out_len);
 
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
-nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges);
+nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_code_ranges_t* out_ranges);
 size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_unicode_unfold(
   nk_case_fold_t case_fold,
@@ -438,7 +438,7 @@ bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
-  nk_range_t** out_ranges,
+  nk_code_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 );
@@ -453,7 +453,7 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
-  nk_range_t** out_ranges,
+  nk_code_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 );

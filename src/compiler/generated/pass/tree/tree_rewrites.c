@@ -118,12 +118,12 @@ ink_tree_rewrites_byte_peek(ink_compiler_t* compiler, ink_arena_t* arena, ink_tr
     goto leave;
   }
   INK_ASSERT(look <= SIZE_MAX - 1);
-  ink_range_array_t* ranges = ink_tree_rewrites_one_char_set(compiler, arena, self, look + 1);
+  ink_code_range_array_t* ranges = ink_tree_rewrites_one_char_set(compiler, arena, self, look + 1);
   bool either = ranges == NULL;
   if (!either) {
     bool found = false;
     for (size_t i = 0; i < ranges->len; i++) {
-      nk_range_t item = ranges->items[i];
+      nk_code_range_t item = ranges->items[i];
       if (item.first == 0 || item.last > 0x7F) {
         found = true;
         break;
@@ -137,7 +137,7 @@ ink_tree_rewrites_byte_peek(ink_compiler_t* compiler, ink_arena_t* arena, ink_tr
   }
   ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, positive ? 0 : 1);
   for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t range = ranges->items[i];
+    nk_code_range_t range = ranges->items[i];
     INK_ASSERT((int64_t)range.last - range.first + 1 >= 0);
     for (size_t item = 0, count = (size_t)((int64_t)range.last - range.first + 1); item < count; item++) {
       INK_ASSERT(range.first <= SIZE_MAX - item);
@@ -155,11 +155,11 @@ bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self) {
   return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
-ink_range_array_t*
+ink_code_range_array_t*
 ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
+  ink_code_range_array_t* returned = NULL;
   ink_u8_array_t buf_view;
   ink_u8_array_t buf_view_3;
   ink_flat_node_array_t* nodes = self->nodes;
@@ -184,7 +184,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
       buf_view = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
       ink_u8_array_t* buf = &buf_view;
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, buf->items, buf->len);
-      ink_range_array_t* value = NULL;
+      ink_code_range_array_t* value = NULL;
       bool both = char_.status == NK_CHAR_VALID;
       if (both) {
         buf_view_3 = (ink_u8_array_t){.items = (uint8_t*)node->buf, .len = node->buf_len, .cap = node->buf_len};
@@ -192,10 +192,10 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
         both = char_.len == buf_2->len;
       }
       if (both) {
-        ink_range_array_t* array = NULL;
-        array = ink_range_array_new(compiler, arena);
-        ink_range_array_reserve(compiler, arena, array, 2);
-        ink_range_array_push(compiler, arena, array, (nk_range_t){.first = char_.code, .last = char_.code});
+        ink_code_range_array_t* array = NULL;
+        array = ink_code_range_array_new(compiler, arena);
+        ink_code_range_array_reserve(compiler, arena, array, 2);
+        ink_code_range_array_push(compiler, arena, array, (nk_code_range_t){.first = char_.code, .last = char_.code});
         value = array;
       } else {
         value = NULL;
@@ -205,23 +205,33 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     }
     case NK_NODE_TYPE_DOT:
     {
-      ink_range_array_t* value_2 = NULL;
+      ink_code_range_array_t* value_2 = NULL;
       if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
-        ink_range_array_t* array_2 = NULL;
-        array_2 = ink_range_array_new(compiler, arena);
-        ink_range_array_reserve(compiler, arena, array_2, 2);
-        ink_range_array_push(compiler, arena, array_2, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+        ink_code_range_array_t* array_2 = NULL;
+        array_2 = ink_code_range_array_new(compiler, arena);
+        ink_code_range_array_reserve(compiler, arena, array_2, 2);
+        ink_code_range_array_push(
+          compiler,
+          arena,
+          array_2,
+          (nk_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
+        );
         value_2 = array_2;
       } else {
-        ink_range_array_t* array_3 = NULL;
-        array_3 = ink_range_array_new(compiler, arena);
-        ink_range_array_reserve(compiler, arena, array_3, 2);
-        ink_range_array_push(compiler, arena, array_3, (nk_range_t){.first = 0, .last = INK_TREE_REWRITES_NEWLINE - 1});
-        ink_range_array_push(
+        ink_code_range_array_t* array_3 = NULL;
+        array_3 = ink_code_range_array_new(compiler, arena);
+        ink_code_range_array_reserve(compiler, arena, array_3, 2);
+        ink_code_range_array_push(
           compiler,
           arena,
           array_3,
-          (nk_range_t){.first = INK_TREE_REWRITES_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
+          (nk_code_range_t){.first = 0, .last = INK_TREE_REWRITES_NEWLINE - 1}
+        );
+        ink_code_range_array_push(
+          compiler,
+          arena,
+          array_3,
+          (nk_code_range_t){.first = INK_TREE_REWRITES_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
         );
         value_2 = array_3;
       }
@@ -230,7 +240,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
     }
     case NK_NODE_TYPE_CHAR_TYPE:
     {
-      ink_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
+      ink_code_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
       returned = of_node;
       goto leave;
     }
@@ -246,7 +256,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
         returned = NULL;
         goto leave;
       }
-      ink_range_array_t* of_node_2 = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
+      ink_code_range_array_t* of_node_2 = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
       returned = of_node_2;
       goto leave;
     }
@@ -613,14 +623,14 @@ static bool ink_tree_rewrites_same_char(
     returned = false;
     goto leave;
   }
-  ink_range_array_t* set_a = ink_tree_rewrites_one_char_set(compiler, arena, self, a);
-  ink_range_array_t* set_b = ink_tree_rewrites_one_char_set(compiler, arena, self, b);
+  ink_code_range_array_t* set_a = ink_tree_rewrites_one_char_set(compiler, arena, self, a);
+  ink_code_range_array_t* set_b = ink_tree_rewrites_one_char_set(compiler, arena, self, b);
   if (set_a == NULL || set_b == NULL) {
     returned = false;
     goto leave;
   }
-  ink_range_array_t* x = ink_code_ranges_normalize(compiler, scratch, set_a);
-  ink_range_array_t* y = ink_code_ranges_normalize(compiler, scratch, set_b);
+  ink_code_range_array_t* x = ink_code_ranges_normalize(compiler, scratch, set_a);
+  ink_code_range_array_t* y = ink_code_ranges_normalize(compiler, scratch, set_b);
   if (x->len != y->len) {
     returned = false;
     goto leave;

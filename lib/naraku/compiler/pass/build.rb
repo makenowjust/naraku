@@ -14,7 +14,7 @@ module Naraku
       )
 
       ReadSet = Data.define(
-        :ranges #: Array[C::range]
+        :ranges #: Array[C::code_range]
       )
 
       ReadStr = Data.define(
@@ -24,7 +24,7 @@ module Naraku
       ReadNothing = Data.define
 
       ReadFolded = Data.define(
-        :ranges, #: Array[C::range]
+        :ranges, #: Array[C::code_range]
         :rest, #: Array[u32]
         :node #: usize
       )
@@ -110,7 +110,7 @@ module Naraku
       # @rbs @inlined: Array[bool]
       # @rbs @called: Array[bool]
       # @rbs @in_subroutine: bool
-      # @rbs @class_set_singles: Array[Array[C::range]]
+      # @rbs @class_set_singles: Array[Array[C::code_range]]
       # @rbs @class_set_sequences: Array[Array[Array[u32]]]
       # @rbs @ir: IR
       # @rbs @region: u32?
@@ -345,7 +345,7 @@ module Naraku
         add_read(@block, IR::Str.new(str), IR::StrBack.new(str))
       end
 
-      #: (Array[C::range] ranges) -> void
+      #: (Array[C::code_range] ranges) -> void
       def read_set(ranges)
         set = @ir.set(ranges)
         add_read(@block, IR::CharSet.new(set), IR::CharSetBack.new(set))
@@ -378,7 +378,7 @@ module Naraku
         end
       end
 
-      #: (usize i, Array[C::range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
+      #: (usize i, Array[C::code_range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
       def read_sequences(i, ranges, sequences, shorter_first)
         if sequences.empty?
           read_set(ranges)
@@ -519,9 +519,9 @@ module Naraku
         ways = [] #: Array[task]
         k = 0 #: usize
         while k < children.size
-          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[C::range]?
+          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[C::code_range]?
           run_end = k + 1
-          union = [] #: Array[C::range]
+          union = [] #: Array[C::code_range]
           unless set.nil?
             set.each { union << it }
             while run_end < children.size

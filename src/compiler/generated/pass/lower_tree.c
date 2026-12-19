@@ -14,7 +14,8 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
 static ink_tree_lowering_facts_t ink_tree_lowering_empty_facts(void);
 static ink_tree_lowering_facts_t ink_tree_lowering_read_facts(ink_first_bytes_byte_set_t own);
 static ink_tree_lowering_facts_t ink_tree_lowering_with_ops(const ink_tree_lowering_facts_t* facts, uint8_t ops);
-static ink_tree_lowering_facts_t ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_range_array_t* ranges);
+static ink_tree_lowering_facts_t
+ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_code_range_array_t* ranges);
 static ink_tree_lowering_facts_t ink_tree_lowering_copy_facts(ink_tree_lowering_t* self, size_t i);
 static ink_tree_lowering_facts_t ink_tree_lowering_child_facts(ink_tree_lowering_t* self, size_t i);
 static ink_tree_lowering_facts_t ink_tree_lowering_call_facts(ink_tree_lowering_t* self, size_t root);
@@ -81,7 +82,7 @@ static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
   size_t i,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   ink_u32_array_array_t* sequences,
   bool shorter_first,
   bool forward
@@ -180,7 +181,7 @@ static size_t ink_tree_lowering_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_range_array_t* ranges
+  ink_code_range_array_t* ranges
 );
 static bool ink_tree_lowering_same_set(ink_tree_lowering_t* self, size_t index, size_t start, bool shared);
 static bool ink_tree_lowering_same_ranges(ink_tree_lowering_t* self, size_t at, size_t start, size_t len);
@@ -215,7 +216,7 @@ static void ink_tree_lowering_read_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   bool forward
 );
 static void ink_tree_lowering_read_fold_str(
@@ -497,8 +498,8 @@ void ink_tree_lowering_init(
   ink_u8_array_fill(compiler, arena, &self->terms, n, INK_TREE_LOWERING_PURE);
   ink_u8_array_fill(compiler, arena, &self->ops, n, 0);
   self->changed = false;
-  ink_range_array_t* array = ink_range_array_new(compiler, arena);
-  ink_range_array_array_fill(compiler, arena, &self->ranges, n, array);
+  ink_code_range_array_t* array = ink_code_range_array_new(compiler, arena);
+  ink_code_range_array_array_fill(compiler, arena, &self->ranges, n, array);
   ink_u32_array_array_t* array_2 = ink_u32_array_array_new(compiler, arena);
   ink_u32_array_array_array_fill(compiler, arena, &self->sequences, n, array_2);
   ink_u8_array_t* array_3 = ink_u8_array_new(compiler, arena);
@@ -997,7 +998,7 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
     }
     case NK_NODE_TYPE_CHAR_TYPE:
     {
-      ink_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
+      ink_code_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
       self->ranges.items[i] = of_node;
       returned = ink_tree_lowering_facts_of_set(self, self->ranges.items[i]);
       goto leave;
@@ -1106,7 +1107,8 @@ static ink_tree_lowering_facts_t ink_tree_lowering_with_ops(const ink_tree_lower
   };
 }
 
-static ink_tree_lowering_facts_t ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_range_array_t* ranges) {
+static ink_tree_lowering_facts_t
+ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_code_range_array_t* ranges) {
   return ink_tree_lowering_read_facts(ink_first_byte_sets_set(self->facts_bits, ranges));
 }
 
@@ -1181,7 +1183,7 @@ ink_tree_lowering_newline_facts(ink_compiler_t* compiler, ink_arena_t* arena, in
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
   ink_u8_array_t* crlf = ink_tree_reads_crlf(compiler, scratch, self->reads);
-  ink_range_array_t* newlines = ink_tree_reads_newlines(compiler, scratch, self->reads);
+  ink_code_range_array_t* newlines = ink_tree_reads_newlines(compiler, scratch, self->reads);
   ink_first_bytes_byte_set_t str = ink_first_byte_sets_str(compiler, arena, self->facts_bits, crlf);
   returned = (ink_tree_lowering_facts_t){
     .own = ink_first_bytes_byte_set_or(str, ink_first_byte_sets_set(self->facts_bits, newlines)),
@@ -1295,12 +1297,12 @@ ink_tree_lowering_class_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   if (!ink_tree_lowering_class_sets(self, i)) {
     if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
       ink_char_sets_char_set_t char_set = ink_char_sets_ignore_case(compiler, arena, self->char_sets, i);
-      ink_range_array_t* ranges = char_set.singles;
+      ink_code_range_array_t* ranges = char_set.singles;
       ink_u32_array_array_t* sequences = char_set.sequences;
       self->ranges.items[i] = ranges;
       self->sequences.items[i] = sequences;
     } else {
-      ink_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
+      ink_code_range_array_t* of_node = ink_char_sets_of_node(compiler, arena, self->char_sets, i);
       self->ranges.items[i] = of_node;
       ink_u32_array_array_t* strings = ink_char_sets_strings(compiler, arena, self->char_sets, i);
       self->sequences.items[i] = strings;
@@ -1332,7 +1334,7 @@ static ink_tree_lowering_facts_t ink_tree_lowering_ways_facts(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
   if (ways->len == 0) {
-    ink_range_array_t* array = ink_range_array_new(compiler, scratch);
+    ink_code_range_array_t* array = ink_code_range_array_new(compiler, scratch);
     returned = ink_tree_lowering_facts_of_set(self, array);
     goto leave;
   }
@@ -1656,24 +1658,25 @@ ink_tree_lowering_alt_ways(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
   ink_tree_lowering_task_array_t* ways = ink_tree_lowering_task_array_new(compiler, arena);
   size_t k = 0;
   while (k < self->children.len) {
-    ink_range_array_t* set = ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, self->children.items[k]);
+    ink_code_range_array_t* set =
+      ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, self->children.items[k]);
     INK_ASSERT(k <= SIZE_MAX - 1);
     size_t run_end = k + 1;
-    ink_range_array_t* union_ = ink_range_array_new(compiler, scratch);
+    ink_code_range_array_t* union_ = ink_code_range_array_new(compiler, scratch);
     if (set != NULL) {
       for (size_t j = 0; j < set->len; j++) {
-        nk_range_t item = set->items[j];
-        ink_range_array_push(compiler, scratch, union_, item);
+        nk_code_range_t item = set->items[j];
+        ink_code_range_array_push(compiler, scratch, union_, item);
       }
       while (run_end < self->children.len) {
-        ink_range_array_t* next_set =
+        ink_code_range_array_t* next_set =
           ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, self->children.items[run_end]);
         if (next_set == NULL) {
           break;
         }
         for (size_t j = 0; j < next_set->len; j++) {
-          nk_range_t item = next_set->items[j];
-          ink_range_array_push(compiler, scratch, union_, item);
+          nk_code_range_t item = next_set->items[j];
+          ink_code_range_array_push(compiler, scratch, union_, item);
         }
         INK_ASSERT(run_end <= SIZE_MAX - 1);
         run_end += 1;
@@ -1684,7 +1687,7 @@ ink_tree_lowering_alt_ways(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
     if (run_end == k + 1) {
       value = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_BUILD, .as.build.node = self->children.items[k]};
     } else {
-      ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, union_);
+      ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, union_);
       value = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_READ_SET, .as.read_set.ranges = normalize};
     }
     ink_tree_lowering_task_array_push(compiler, arena, ways, value);
@@ -1702,7 +1705,7 @@ static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
   size_t i,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   ink_u32_array_array_t* sequences,
   bool shorter_first,
   bool forward
@@ -1728,12 +1731,12 @@ static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
         INK_ASSERT(k <= SIZE_MAX - 1);
         ink_u32_array_t* rest = ink_tree_reads_folded_rest(compiler, arena, folded, k + 1, forward);
         if (chars->len != 0) {
-          ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, chars->len);
+          ink_code_range_array_t* mapped = ink_code_range_array_new_sized(compiler, scratch, chars->len);
           for (size_t m = 0; m < mapped->len; m++) {
             uint32_t item = chars->items[m];
-            mapped->items[m] = (nk_range_t){.first = item, .last = item};
+            mapped->items[m] = (nk_code_range_t){.first = item, .last = item};
           }
-          ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
+          ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
           ink_tree_lowering_task_array_push(
             compiler,
             scratch,
@@ -1892,10 +1895,10 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
           returned = UINT64_MAX;
           goto leave;
         }
-        ink_range_array_t* array = NULL;
-        array = ink_range_array_new(compiler, scratch);
-        ink_range_array_reserve(compiler, scratch, array, 2);
-        ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = char_.code, .last = char_.code});
+        ink_code_range_array_t* array = NULL;
+        array = ink_code_range_array_new(compiler, scratch);
+        ink_code_range_array_reserve(compiler, scratch, array, 2);
+        ink_code_range_array_push(compiler, scratch, array, (nk_code_range_t){.first = char_.code, .last = char_.code});
         size_t set_2 = ink_tree_lowering_set(compiler, arena, self, array);
         size_t value_2 = set_2;
         INK_ASSERT(value_2 <= UINT32_MAX);
@@ -1928,25 +1931,35 @@ ink_tree_lowering_lone_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       case NK_NODE_TYPE_DOT:
       {
         if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
-          ink_range_array_t* array_2 = NULL;
-          array_2 = ink_range_array_new(compiler, scratch);
-          ink_range_array_reserve(compiler, scratch, array_2, 2);
-          ink_range_array_push(compiler, scratch, array_2, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+          ink_code_range_array_t* array_2 = NULL;
+          array_2 = ink_code_range_array_new(compiler, scratch);
+          ink_code_range_array_reserve(compiler, scratch, array_2, 2);
+          ink_code_range_array_push(
+            compiler,
+            scratch,
+            array_2,
+            (nk_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
+          );
           size_t set_5 = ink_tree_lowering_set(compiler, arena, self, array_2);
           size_t value_6 = set_5;
           INK_ASSERT(value_6 <= UINT32_MAX);
           returned = (uint32_t)value_6;
           goto leave;
         }
-        ink_range_array_t* array_3 = NULL;
-        array_3 = ink_range_array_new(compiler, scratch);
-        ink_range_array_reserve(compiler, scratch, array_3, 2);
-        ink_range_array_push(compiler, scratch, array_3, (nk_range_t){.first = 0, .last = INK_LOWERING_NEWLINE - 1});
-        ink_range_array_push(
+        ink_code_range_array_t* array_3 = NULL;
+        array_3 = ink_code_range_array_new(compiler, scratch);
+        ink_code_range_array_reserve(compiler, scratch, array_3, 2);
+        ink_code_range_array_push(
           compiler,
           scratch,
           array_3,
-          (nk_range_t){.first = INK_LOWERING_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
+          (nk_code_range_t){.first = 0, .last = INK_LOWERING_NEWLINE - 1}
+        );
+        ink_code_range_array_push(
+          compiler,
+          scratch,
+          array_3,
+          (nk_code_range_t){.first = INK_LOWERING_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
         );
         size_t set_6 = ink_tree_lowering_set(compiler, arena, self, array_3);
         size_t value_7 = set_6;
@@ -2505,14 +2518,14 @@ static size_t ink_tree_lowering_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_range_array_t* ranges
+  ink_code_range_array_t* ranges
 ) {
   size_t index = 0;
   bool shared = ranges->len == 1 && ranges->items[0].first == 0 && ranges->items[0].last == INK_CODE_RANGES_MAX_CODE;
   size_t start = self->num_ranges;
   if (!shared) {
     for (size_t i = 0; i < ranges->len; i++) {
-      nk_range_t range = ranges->items[i];
+      nk_code_range_t range = ranges->items[i];
       ink_u32_array_push(compiler, arena, self->parts.ranges, range.first);
       ink_u32_array_push(compiler, arena, self->parts.ranges, range.last);
       INK_ASSERT(self->num_ranges <= SIZE_MAX - 2);
@@ -2740,7 +2753,7 @@ static void ink_tree_lowering_read_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   bool forward
 ) {
   size_t set = ink_tree_lowering_set(compiler, arena, self, ranges);
@@ -3129,7 +3142,7 @@ static uint64_t ink_tree_lowering_build_newline(
     array,
     (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_READ_STR, .as.read_str.bytes = crlf}
   );
-  ink_range_array_t* newlines = ink_tree_reads_newlines(compiler, arena, self->reads);
+  ink_code_range_array_t* newlines = ink_tree_reads_newlines(compiler, arena, self->reads);
   ink_tree_lowering_task_array_push(
     compiler,
     scratch,
@@ -3382,7 +3395,7 @@ static uint64_t ink_tree_lowering_build_assertion(
     case NK_ASSERTION_TYPE_WORD_BOUNDARY:
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
     {
-      ink_range_array_t* word_2 = ink_char_sets_word(
+      ink_code_range_array_t* word_2 = ink_char_sets_word(
         compiler,
         arena,
         self->char_sets,

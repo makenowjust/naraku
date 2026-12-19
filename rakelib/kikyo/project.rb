@@ -3,16 +3,16 @@
 require_relative '../../kikyo/lib/kikyo'
 
 module CompilerTranslation
-  RANGE = Kikyo::Types::Tuple.new(name: 'Naraku::C::range', c: 'nk_range_t', stem: 'ink_range', fields: %i[first last],
-                                  types: [Kikyo::Types::INTS.fetch(:u32)] * 2, doc: [])
+  CODE_RANGE = Kikyo::Types::Tuple.new(name: 'Naraku::C::code_range', c: 'nk_code_range_t', stem: 'ink_code_range',
+                                       fields: %i[first last], types: [Kikyo::Types::INTS.fetch(:u32)] * 2, doc: [])
   CODES = Kikyo::Types::Array.new(Kikyo::Types::INTS.fetch(:u32))
   BINDINGS = Kikyo::CApi::Bindings.new(
-    range: RANGE,
+    range: CODE_RANGE,
     types: {
-      'nk_range_t' => RANGE, 'nk_ranges_t' => Kikyo::Types::Array.new(RANGE),
+      'nk_code_range_t' => CODE_RANGE, 'nk_code_ranges_t' => Kikyo::Types::Array.new(CODE_RANGE),
       'nk_fold_classes_t' => CODES, 'nk_strings_t' => Kikyo::Types::Array.new(CODES)
     },
-    lists: { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' },
+    lists: { 'nk_code_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' },
     strings: 'nk_strings_t',
     array_field_lengths: { 'nk_char_name_t' => %w[codes codes_len], 'nk_group_name_t' => %w[group_nums num_groups] },
     error: Kikyo::Types::Simple.new(:'Naraku::C::Error', 'nk_error_t'),

@@ -506,7 +506,7 @@ size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, u
   return 1;
 }
 
-nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges) {
+nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_code_ranges_t* out_ranges) {
   if (char_prop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }

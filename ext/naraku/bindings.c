@@ -697,8 +697,8 @@ static VALUE c_encoding_prop_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
   return converted;
 }
 
-static VALUE release_nk_ranges_free(VALUE ptr) {
-  nk_ranges_free((nk_ranges_t*)ptr);
+static VALUE release_nk_code_ranges_free(VALUE ptr) {
+  nk_code_ranges_free((nk_code_ranges_t*)ptr);
   return Qnil;
 }
 
@@ -707,9 +707,9 @@ static VALUE c_encoding_prop_ranges(VALUE self, VALUE enc, VALUE m, VALUE char_p
   nk_char_prop_t arg2 = NUM2UINT(char_prop);
   const nk_encoding_t* arg0 = naraku_encoding_get(enc);
   nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
-  nk_ranges_t output0 = {0};
+  nk_code_ranges_t output0 = {0};
   naraku_c_check_error(nk_encoding_prop_ranges(arg0, arg1, arg2, arg3, &output0));
-  VALUE copy = rb_ensure(naraku_c_ranges_new, (VALUE)&output0, release_nk_ranges_free, (VALUE)&output0);
+  VALUE copy = rb_ensure(naraku_c_code_ranges_new, (VALUE)&output0, release_nk_code_ranges_free, (VALUE)&output0);
   VALUE converted = naraku_c_freeze_value(copy);
   RB_GC_GUARD(enc);
   RB_GC_GUARD(cache);

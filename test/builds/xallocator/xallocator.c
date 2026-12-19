@@ -166,21 +166,21 @@ static nk_error_t derive_ranges(void) {
       fprintf(stderr, "unknown property: %s\n", queries[i].name);
       abort();
     }
-    nk_ranges_t ranges;
+    nk_code_ranges_t ranges;
     err = nk_encoding_prop_ranges(queries[i].enc, NK_CHARSET_CONSISTENT, prop.char_prop, cache, &ranges);
     if (err == NK_SUCCESS && ranges.len == 0) {
       fprintf(stderr, "no ranges: %s\n", queries[i].name);
       abort();
     }
     if (err == NK_SUCCESS) {
-      nk_ranges_t own;
+      nk_code_ranges_t own;
       err = nk_encoding_prop_ranges(queries[i].enc, NK_CHARSET_CONSISTENT, prop.char_prop, NULL, &own);
       check(
         err != NK_SUCCESS ||
-          (own.len == ranges.len && memcmp(own.ranges, ranges.ranges, own.len * sizeof(nk_range_t)) == 0),
+          (own.len == ranges.len && memcmp(own.ranges, ranges.ranges, own.len * sizeof(nk_code_range_t)) == 0),
         "the ranges without a cache"
       );
-      nk_ranges_free(&own);
+      nk_code_ranges_free(&own);
     }
   }
   nk_encoding_cache_free(cache);

@@ -494,7 +494,7 @@ static void op_same_prop(case_call_t* call) {
 }
 
 typedef struct {
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
   nk_encoding_cache_t* cache;
 } prop_ranges_t;
 
@@ -514,7 +514,7 @@ static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* 
   return true;
 }
 
-static bool covers(const nk_ranges_t* r, uint32_t code) {
+static bool covers(const nk_code_ranges_t* r, uint32_t code) {
   for (size_t i = 0; i < r->len; i++) {
     if (r->ranges[i].first <= code && code <= r->ranges[i].last) {
       return true;

@@ -319,7 +319,7 @@ module Kikyo
 
       def range_literal(node, expected)
         unless expected && expected == @program.project.bindings.range
-          raise error(node, "a range literal of the subset is a range of the C API, C::range (not #{expected || 'unknown'})")
+          raise error(node, "a range literal of the subset is a range of the C API, C::code_range (not #{expected || 'unknown'})")
         end
         raise error(node, 'a range of the C API has its last: first..last (not first...last)') if node.exclude_end?
         raise error(node, 'a range of the C API has both ends: first..last') unless node.left && node.right

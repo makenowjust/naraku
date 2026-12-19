@@ -40,7 +40,7 @@ static ink_lengths_length_array_t*
 ink_lengths_weights(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static ink_lengths_length_t
 ink_lengths_weight(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t block, size_t depth);
-static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_range_array_t* ranges);
+static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_code_range_array_t* ranges);
 static size_t ink_lengths_utf_8_length(uint32_t code);
 static bool ink_lengths_match(ink_lengths_t* self, size_t block);
 static ink_bool_array_t* ink_lengths_reaching_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
@@ -831,7 +831,7 @@ ink_lengths_weight(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
 /**
  * The code 0 is also an invalid byte sequence.
  */
-static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_range_array_t* ranges) {
+static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_code_range_array_t* ranges) {
   if (ranges->len == 0 || ranges->items[0].first == 0) {
     return (ink_lengths_length_t){
       .min = ink_lengths_min_len(self),

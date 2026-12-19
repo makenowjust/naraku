@@ -441,19 +441,19 @@ typedef struct {
 } ink_char_sets_prop_key_t;
 
 /**
- * An array of `nk_range_t` in an arena of the compiler.
+ * An array of `nk_code_range_t` in an arena of the compiler.
  */
 typedef struct {
-  nk_range_t* items;
+  nk_code_range_t* items;
   size_t len;
   size_t cap;
-} ink_range_array_t;
+} ink_code_range_array_t;
 
 /**
  * The sequences are the shorter first.
  */
 typedef struct {
-  ink_range_array_t* singles;
+  ink_code_range_array_t* singles;
   ink_u32_array_array_t* sequences;
 } ink_char_sets_char_set_t;
 
@@ -472,7 +472,7 @@ typedef struct {
  */
 typedef struct {
   uint32_t key;
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
 } ink_char_sets_builtin_t;
 
 /**
@@ -493,63 +493,63 @@ typedef struct {
 } ink_char_sets_builtin_array_t;
 
 /**
- * An entry of `ink_char_sets_prop_key_to_range_array_map_t`.
+ * An entry of `ink_char_sets_prop_key_to_code_range_array_map_t`.
  */
 typedef struct {
   ink_char_sets_prop_key_t key;
-  ink_range_array_t* value;
-} ink_char_sets_prop_key_to_range_array_map_entry_t;
+  ink_code_range_array_t* value;
+} ink_char_sets_prop_key_to_code_range_array_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_char_sets_prop_key_t` to `ink_range_array_t*`, in an
- * arena of the compiler: its entries in the order of insertion, and their hash
+ * A Hash of Ruby from `ink_char_sets_prop_key_t` to `ink_code_range_array_t*`, in
+ * an arena of the compiler: its entries in the order of insertion, and their hash
  * table.
  */
 typedef struct {
-  ink_char_sets_prop_key_to_range_array_map_entry_t* entries;
+  ink_char_sets_prop_key_to_code_range_array_map_entry_t* entries;
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_char_sets_prop_key_to_range_array_map_t;
+} ink_char_sets_prop_key_to_code_range_array_map_t;
 
 /**
- * An entry of `ink_char_sets_builtin_key_to_range_array_map_t`.
+ * An entry of `ink_char_sets_builtin_key_to_code_range_array_map_t`.
  */
 typedef struct {
   ink_char_sets_builtin_key_t key;
-  ink_range_array_t* value;
-} ink_char_sets_builtin_key_to_range_array_map_entry_t;
+  ink_code_range_array_t* value;
+} ink_char_sets_builtin_key_to_code_range_array_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_char_sets_builtin_key_t` to `ink_range_array_t*`, in an
- * arena of the compiler: its entries in the order of insertion, and their hash
- * table.
+ * A Hash of Ruby from `ink_char_sets_builtin_key_t` to `ink_code_range_array_t*`,
+ * in an arena of the compiler: its entries in the order of insertion, and their
+ * hash table.
  */
 typedef struct {
-  ink_char_sets_builtin_key_to_range_array_map_entry_t* entries;
+  ink_char_sets_builtin_key_to_code_range_array_map_entry_t* entries;
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_char_sets_builtin_key_to_range_array_map_t;
+} ink_char_sets_builtin_key_to_code_range_array_map_t;
 
 /**
- * An entry of `ink_usize_to_range_array_map_t`.
+ * An entry of `ink_usize_to_code_range_array_map_t`.
  */
 typedef struct {
   size_t key;
-  ink_range_array_t* value;
-} ink_usize_to_range_array_map_entry_t;
+  ink_code_range_array_t* value;
+} ink_usize_to_code_range_array_map_entry_t;
 
 /**
- * A Hash of Ruby from `size_t` to `ink_range_array_t*`, in an arena of the
+ * A Hash of Ruby from `size_t` to `ink_code_range_array_t*`, in an arena of the
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_range_array_map_entry_t* entries;
+  ink_usize_to_code_range_array_map_entry_t* entries;
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_usize_to_range_array_map_t;
+} ink_usize_to_code_range_array_map_t;
 
 /**
  * An entry of `ink_usize_to_char_sets_char_set_map_t`.
@@ -589,7 +589,7 @@ typedef enum {
 typedef struct {
   ink_class_set_kind_t kind;
   size_t subtree_end;
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
   ink_usize_array_t* keys;
   size_t span_offset;
   size_t span_length;
@@ -1194,13 +1194,13 @@ typedef struct {
 } ink_ir_fold_array_t;
 
 /**
- * An array of `ink_range_array_t*` in an arena of the compiler.
+ * An array of `ink_code_range_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_range_array_t** items;
+  ink_code_range_array_t** items;
   size_t len;
   size_t cap;
-} ink_range_array_array_t;
+} ink_code_range_array_array_t;
 
 /**
  * An array of `ink_ir_repetition_t` in an arena of the compiler.
@@ -1277,30 +1277,30 @@ typedef struct {
 } ink_ir_fold_to_usize_map_t;
 
 /**
- * An entry of `ink_range_array_to_usize_map_t`.
+ * An entry of `ink_code_range_array_to_usize_map_t`.
  */
 typedef struct {
-  ink_range_array_t* key;
+  ink_code_range_array_t* key;
   size_t value;
-} ink_range_array_to_usize_map_entry_t;
+} ink_code_range_array_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_range_array_t*` to `size_t`, in an arena of the
+ * A Hash of Ruby from `ink_code_range_array_t*` to `size_t`, in an arena of the
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_range_array_to_usize_map_entry_t* entries;
+  ink_code_range_array_to_usize_map_entry_t* entries;
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_range_array_to_usize_map_t;
+} ink_code_range_array_to_usize_map_t;
 
 typedef struct {
   size_t node;
 } ink_builder_build_t;
 
 typedef struct {
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
 } ink_builder_read_set_t;
 
 typedef struct {
@@ -1308,7 +1308,7 @@ typedef struct {
 } ink_builder_read_str_t;
 
 typedef struct {
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
   ink_u32_array_t* rest;
   size_t node;
 } ink_builder_read_folded_t;
@@ -2863,7 +2863,7 @@ typedef struct {
 } ink_tree_lowering_build_t;
 
 typedef struct {
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
 } ink_tree_lowering_read_set_t;
 
 typedef struct {
@@ -2871,7 +2871,7 @@ typedef struct {
 } ink_tree_lowering_read_str_t;
 
 typedef struct {
-  ink_range_array_t* ranges;
+  ink_code_range_array_t* ranges;
   ink_u32_array_t* rest;
   size_t node;
 } ink_tree_lowering_read_folded_t;
@@ -3718,9 +3718,9 @@ typedef struct {
   nk_encoding_cache_t* encoding_cache;
   ink_names_t* names;
   ink_case_folds_t* folds;
-  ink_char_sets_prop_key_to_range_array_map_t props;
-  ink_char_sets_builtin_key_to_range_array_map_t builtin_sets;
-  ink_usize_to_range_array_map_t written;
+  ink_char_sets_prop_key_to_code_range_array_map_t props;
+  ink_char_sets_builtin_key_to_code_range_array_map_t builtin_sets;
+  ink_usize_to_code_range_array_map_t written;
   ink_usize_to_char_sets_char_set_map_t ignored_case;
 } ink_char_sets_t;
 
@@ -3730,7 +3730,7 @@ typedef struct {
  * operations, which work on the case foldings (the keys).
  */
 typedef struct {
-  ink_range_array_t* singles;
+  ink_code_range_array_t* singles;
   // Of two codes or more, the longer first, then the empty one if the set
   // has it.
   ink_u32_array_array_t* sequences;
@@ -3837,7 +3837,7 @@ typedef struct {
   ink_u8_array_array_t strs;
   ink_u32_array_array_t fold_strs;
   ink_ir_fold_array_t folds;
-  ink_range_array_array_t sets;
+  ink_code_range_array_array_t sets;
   ink_u32_array_array_t group_lists;
   ink_ir_repetition_array_t repeats;
   ink_bool_array_t repeat_sets_groups;
@@ -3853,7 +3853,7 @@ typedef struct {
   ink_u8_array_to_usize_map_t str_index;
   ink_u32_array_to_usize_map_t fold_str_index;
   ink_ir_fold_to_usize_map_t fold_index;
-  ink_range_array_to_usize_map_t set_index;
+  ink_code_range_array_to_usize_map_t set_index;
   ink_u32_array_to_usize_map_t group_list_index;
   size_t pattern_length;
 } ink_ir_t;
@@ -3876,7 +3876,7 @@ typedef struct {
   ink_bool_array_t* inlined;
   ink_bool_array_t called;
   bool in_subroutine;
-  ink_range_array_array_t class_set_singles;
+  ink_code_range_array_array_t class_set_singles;
   ink_u32_array_array_array_t class_set_sequences;
   ink_ir_t* ir;
   uint64_t region;
@@ -4141,7 +4141,7 @@ typedef struct {
   ink_u8_array_t terms;
   ink_u8_array_t ops;
   bool changed;
-  ink_range_array_array_t ranges;
+  ink_code_range_array_array_t ranges;
   ink_u32_array_array_array_t sequences;
   ink_u8_array_array_t strings;
   ink_u32_array_array_array_t literal_parts;
@@ -5200,21 +5200,26 @@ static inline ink_bool_array_t* ink_bool_array_new_sized(ink_compiler_t* compile
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_range_array_t* ink_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_range_array_t* array = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
-  *array = (ink_range_array_t){NULL, 0, 0};
+static inline ink_code_range_array_t* ink_code_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_code_range_array_t* array =
+    (ink_code_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_t));
+  *array = (ink_code_range_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void
-ink_range_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* array, nk_range_t item) {
+static inline void ink_code_range_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* array,
+  nk_code_range_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_range_t));
-    array->items = (nk_range_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_code_range_t));
+    array->items = (nk_code_range_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -5222,24 +5227,25 @@ ink_range_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_arr
 /**
  * Makes room for one more item at the end of `array`.
  */
-static inline void ink_range_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* array) {
+static inline void
+ink_code_range_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* array) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_range_t));
-    array->items = (nk_range_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_code_range_t));
+    array->items = (nk_code_range_t*)items;
   }
 }
 
 /**
  * Makes a copy of `array` (`array.dup`).
  */
-static inline ink_range_array_t*
-ink_range_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* array) {
-  ink_range_array_t* result = ink_range_array_new(compiler, arena);
+static inline ink_code_range_array_t*
+ink_code_range_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_code_range_array_t* array) {
+  ink_code_range_array_t* result = ink_code_range_array_new(compiler, arena);
   if (array->len > 0) {
     result->items =
-      (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, array->len, sizeof(nk_range_t));
-    memcpy(result->items, array->items, array->len * sizeof(nk_range_t));
+      (nk_code_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, array->len, sizeof(nk_code_range_t));
+    memcpy(result->items, array->items, array->len * sizeof(nk_code_range_t));
     result->len = array->len;
   }
   return result;
@@ -5248,24 +5254,25 @@ ink_range_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_rang
 /**
  * Makes a new array of the items of `left` and then those of `right` (`left + right`).
  */
-static inline ink_range_array_t* ink_range_array_concat(
+static inline ink_code_range_array_t* ink_code_range_array_concat(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  const ink_range_array_t* left,
-  const ink_range_array_t* right
+  const ink_code_range_array_t* left,
+  const ink_code_range_array_t* right
 ) {
-  ink_range_array_t* result = ink_range_array_new(compiler, arena);
+  ink_code_range_array_t* result = ink_code_range_array_new(compiler, arena);
   if (right->len > SIZE_MAX - left->len) {
     ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   size_t len = left->len + right->len;
   if (len > 0) {
-    result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
+    result->items =
+      (nk_code_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_code_range_t));
     if (left->len > 0) {
-      memcpy(result->items, left->items, left->len * sizeof(nk_range_t));
+      memcpy(result->items, left->items, left->len * sizeof(nk_code_range_t));
     }
     if (right->len > 0) {
-      memcpy(result->items + left->len, right->items, right->len * sizeof(nk_range_t));
+      memcpy(result->items + left->len, right->items, right->len * sizeof(nk_code_range_t));
     }
   }
   result->len = len;
@@ -5276,23 +5283,25 @@ static inline ink_range_array_t* ink_range_array_concat(
  * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
 static inline void
-ink_range_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* result, size_t cap) {
-  result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(nk_range_t));
+ink_code_range_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* result, size_t cap) {
+  result->items =
+    (nk_code_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(nk_code_range_t));
 }
 
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline void ink_range_array_fill(
+static inline void ink_code_range_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_t* result,
+  ink_code_range_array_t* result,
   size_t len,
-  nk_range_t item
+  nk_code_range_t item
 ) {
-  *result = (ink_range_array_t){NULL, 0, 0};
+  *result = (ink_code_range_array_t){NULL, 0, 0};
   if (len > 0) {
-    result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
+    result->items =
+      (nk_code_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_code_range_t));
   }
   for (size_t i = 0; i < len; i++) {
     result->items[i] = item;
@@ -5303,20 +5312,21 @@ static inline void ink_range_array_fill(
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_range_array_t*
-ink_range_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, nk_range_t item) {
-  ink_range_array_t* result = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
-  ink_range_array_fill(compiler, arena, result, len, item);
+static inline ink_code_range_array_t*
+ink_code_range_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, nk_code_range_t item) {
+  ink_code_range_array_t* result =
+    (ink_code_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_t));
+  ink_code_range_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
 /**
  * Makes an array that shares the `len` items at `items`, which are not written.
  */
-static inline ink_range_array_t*
-ink_range_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const nk_range_t* items, size_t len) {
-  ink_range_array_t* result = ink_range_array_new(compiler, arena);
-  result->items = (nk_range_t*)items;
+static inline ink_code_range_array_t*
+ink_code_range_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const nk_code_range_t* items, size_t len) {
+  ink_code_range_array_t* result = ink_code_range_array_new(compiler, arena);
+  result->items = (nk_code_range_t*)items;
   result->len = len;
   result->cap = len;
   return result;
@@ -5325,11 +5335,16 @@ ink_range_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const nk_rang
 /**
  * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
  */
-static inline void
-ink_range_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* result, size_t len) {
-  *result = (ink_range_array_t){NULL, 0, 0};
+static inline void ink_code_range_array_init_sized(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* result,
+  size_t len
+) {
+  *result = (ink_code_range_array_t){NULL, 0, 0};
   if (len > 0) {
-    result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
+    result->items =
+      (nk_code_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_code_range_t));
   }
   result->len = len;
 }
@@ -5337,34 +5352,43 @@ ink_range_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_ran
 /**
  * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
  */
-static inline ink_range_array_t* ink_range_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
-  ink_range_array_t* result = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
-  ink_range_array_init_sized(compiler, arena, result, len);
+static inline ink_code_range_array_t*
+ink_code_range_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_code_range_array_t* result =
+    (ink_code_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_t));
+  ink_code_range_array_init_sized(compiler, arena, result, len);
   return result;
 }
 
 /**
  * Makes a frozen array of `len` items, which the caller writes, in one object with them.
  */
-static inline ink_range_array_t* ink_range_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+static inline ink_code_range_array_t*
+ink_code_range_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
   if (len == 0) {
-    return ink_range_array_new(compiler, arena);
+    return ink_code_range_array_new(compiler, arena);
   }
   void* items;
-  ink_range_array_t* result = (ink_range_array_t*)
-    ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_range_array_t), len, sizeof(nk_range_t), &items);
-  *result = (ink_range_array_t){(nk_range_t*)items, len, len};
+  ink_code_range_array_t* result = (ink_code_range_array_t*)ink_compiler_alloc_with_items(
+    compiler,
+    arena,
+    sizeof(ink_code_range_array_t),
+    len,
+    sizeof(nk_code_range_t),
+    &items
+  );
+  *result = (ink_code_range_array_t){(nk_code_range_t*)items, len, len};
   return result;
 }
 
 /**
  * Makes a frozen copy of `array` (`array.dup.freeze`).
  */
-static inline ink_range_array_t*
-ink_range_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* array) {
-  ink_range_array_t* result = ink_range_array_new_frozen(compiler, arena, array->len);
+static inline ink_code_range_array_t*
+ink_code_range_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_code_range_array_t* array) {
+  ink_code_range_array_t* result = ink_code_range_array_new_frozen(compiler, arena, array->len);
   if (array->len > 0) {
-    memcpy(result->items, array->items, array->len * sizeof(nk_range_t));
+    memcpy(result->items, array->items, array->len * sizeof(nk_code_range_t));
   }
   return result;
 }
@@ -5588,26 +5612,27 @@ ink_ir_fold_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_fold
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_range_array_array_t* ink_range_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_range_array_array_t* array =
-    (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
-  *array = (ink_range_array_array_t){NULL, 0, 0};
+static inline ink_code_range_array_array_t*
+ink_code_range_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_code_range_array_array_t* array =
+    (ink_code_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_array_t));
+  *array = (ink_code_range_array_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_range_array_array_push(
+static inline void ink_code_range_array_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* array,
-  ink_range_array_t* item
+  ink_code_range_array_array_t* array,
+  ink_code_range_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_range_array_t*));
-    array->items = (ink_range_array_t**)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_code_range_array_t*));
+    array->items = (ink_code_range_array_t**)items;
   }
   array->items[array->len++] = item;
 }
@@ -5615,17 +5640,17 @@ static inline void ink_range_array_array_push(
 /**
  * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline void ink_range_array_array_fill(
+static inline void ink_code_range_array_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* result,
+  ink_code_range_array_array_t* result,
   size_t len,
-  ink_range_array_t* item
+  ink_code_range_array_t* item
 ) {
-  *result = (ink_range_array_array_t){NULL, 0, 0};
+  *result = (ink_code_range_array_array_t){NULL, 0, 0};
   if (len > 0) {
-    result->items =
-      (ink_range_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_range_array_t*));
+    result->items = (ink_code_range_array_t**)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_code_range_array_t*));
   }
   for (size_t i = 0; i < len; i++) {
     result->items[i] = item;
@@ -5636,27 +5661,31 @@ static inline void ink_range_array_array_fill(
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_range_array_array_t*
-ink_range_array_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, ink_range_array_t* item) {
-  ink_range_array_array_t* result =
-    (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
-  ink_range_array_array_fill(compiler, arena, result, len, item);
+static inline ink_code_range_array_array_t* ink_code_range_array_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_code_range_array_t* item
+) {
+  ink_code_range_array_array_t* result =
+    (ink_code_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_array_t));
+  ink_code_range_array_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
 /**
  * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
  */
-static inline void ink_range_array_array_init_sized(
+static inline void ink_code_range_array_array_init_sized(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* result,
+  ink_code_range_array_array_t* result,
   size_t len
 ) {
-  *result = (ink_range_array_array_t){NULL, 0, 0};
+  *result = (ink_code_range_array_array_t){NULL, 0, 0};
   if (len > 0) {
-    result->items =
-      (ink_range_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_range_array_t*));
+    result->items = (ink_code_range_array_t**)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_code_range_array_t*));
   }
   result->len = len;
 }
@@ -5664,11 +5693,11 @@ static inline void ink_range_array_array_init_sized(
 /**
  * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
  */
-static inline ink_range_array_array_t*
-ink_range_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
-  ink_range_array_array_t* result =
-    (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
-  ink_range_array_array_init_sized(compiler, arena, result, len);
+static inline ink_code_range_array_array_t*
+ink_code_range_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_code_range_array_array_t* result =
+    (ink_code_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_array_t));
+  ink_code_range_array_array_init_sized(compiler, arena, result, len);
   return result;
 }
 
@@ -9156,7 +9185,7 @@ static inline bool ink_char_sets_prop_key_equal(ink_char_sets_prop_key_t left, i
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_range_hash(uint64_t hash, nk_range_t value) {
+static inline uint64_t ink_code_range_hash(uint64_t hash, nk_code_range_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.first);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.last);
   return hash;
@@ -9165,17 +9194,17 @@ static inline uint64_t ink_range_hash(uint64_t hash, nk_range_t value) {
 /**
  * Whether `left` and `right` are equal, by their contents (`left == right`).
  */
-static inline bool ink_range_equal(nk_range_t left, nk_range_t right) {
+static inline bool ink_code_range_equal(nk_code_range_t left, nk_code_range_t right) {
   return left.first == right.first && left.last == right.last;
 }
 
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_range_array_hash(uint64_t hash, const ink_range_array_t* value) {
+static inline uint64_t ink_code_range_array_hash(uint64_t hash, const ink_code_range_array_t* value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
   for (size_t i = 0; i < value->len; i++) {
-    hash = ink_range_hash(hash, value->items[i]);
+    hash = ink_code_range_hash(hash, value->items[i]);
   }
   return hash;
 }
@@ -9183,12 +9212,12 @@ static inline uint64_t ink_range_array_hash(uint64_t hash, const ink_range_array
 /**
  * Whether `left` and `right` are equal, by their contents (`left == right`).
  */
-static inline bool ink_range_array_equal(const ink_range_array_t* left, const ink_range_array_t* right) {
+static inline bool ink_code_range_array_equal(const ink_code_range_array_t* left, const ink_code_range_array_t* right) {
   if (left->len != right->len) {
     return false;
   }
   for (size_t i = 0; i < left->len; i++) {
-    if (!ink_range_equal(left->items[i], right->items[i])) {
+    if (!ink_code_range_equal(left->items[i], right->items[i])) {
       return false;
     }
   }
@@ -9981,20 +10010,20 @@ static inline void ink_ir_fold_table_add(
 /**
  * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_range_array_key_hash(ink_range_array_t* key) {
-  return ink_range_array_hash(0, key);
+static inline uint64_t ink_code_range_array_key_hash(ink_code_range_array_t* key) {
+  return ink_code_range_array_hash(0, key);
 }
 
 /**
  * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
  * or `len` if none is of `key`.
  */
-static inline size_t ink_range_array_table_find(
+static inline size_t ink_code_range_array_table_find(
   const ink_compiler_slots_t* slots,
   const void* entries,
   size_t len,
   size_t entry_size,
-  ink_range_array_t* key,
+  ink_code_range_array_t* key,
   uint64_t hash
 ) {
   if (slots->len == 0) {
@@ -10009,8 +10038,8 @@ static inline size_t ink_range_array_table_find(
       return len;
     }
     const unsigned char* entry = data + (slot - 1) * entry_size;
-    ink_range_array_t* entry_key = *(ink_range_array_t* const*)entry;
-    if (ink_range_array_equal(entry_key, key)) {
+    ink_code_range_array_t* entry_key = *(ink_code_range_array_t* const*)entry;
+    if (ink_code_range_array_equal(entry_key, key)) {
       return slot - 1;
     }
   }
@@ -10019,7 +10048,7 @@ static inline size_t ink_range_array_table_find(
 /**
  * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline void ink_range_array_table_add(
+static inline void ink_code_range_array_table_add(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_compiler_slots_t* slots,
@@ -10032,8 +10061,8 @@ static inline void ink_range_array_table_add(
     const unsigned char* data = entries;
     for (size_t i = 0; i + 1 < len; i++) {
       const unsigned char* entry = data + i * entry_size;
-      ink_range_array_t* entry_key = *(ink_range_array_t* const*)entry;
-      ink_compiler_slots_put(slots, ink_range_array_key_hash(entry_key), i);
+      ink_code_range_array_t* entry_key = *(ink_code_range_array_t* const*)entry;
+      ink_compiler_slots_put(slots, ink_code_range_array_key_hash(entry_key), i);
     }
   }
   ink_compiler_slots_put(slots, hash, len - 1);
@@ -11126,26 +11155,26 @@ static inline void ink_tree_reads_trie_edge_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_char_sets_prop_key_to_range_array_map_t*
-ink_char_sets_prop_key_to_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_char_sets_prop_key_to_range_array_map_t* table = (ink_char_sets_prop_key_to_range_array_map_t*)
-    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_prop_key_to_range_array_map_t));
-  *table = (ink_char_sets_prop_key_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_char_sets_prop_key_to_code_range_array_map_t*
+ink_char_sets_prop_key_to_code_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_char_sets_prop_key_to_code_range_array_map_t* table = (ink_char_sets_prop_key_to_code_range_array_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_prop_key_to_code_range_array_map_t));
+  *table = (ink_char_sets_prop_key_to_code_range_array_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_char_sets_prop_key_to_range_array_map_index(
-  const ink_char_sets_prop_key_to_range_array_map_t* table,
+static inline size_t ink_char_sets_prop_key_to_code_range_array_map_index(
+  const ink_char_sets_prop_key_to_code_range_array_map_t* table,
   ink_char_sets_prop_key_t key
 ) {
   return ink_char_sets_prop_key_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
     key,
     ink_char_sets_prop_key_key_hash(key)
   );
@@ -11155,8 +11184,8 @@ static inline size_t ink_char_sets_prop_key_to_range_array_map_index(
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_char_sets_prop_key_to_range_array_map_find(
-  const ink_char_sets_prop_key_to_range_array_map_t* map,
+static inline size_t ink_char_sets_prop_key_to_code_range_array_map_find(
+  const ink_char_sets_prop_key_to_code_range_array_map_t* map,
   ink_char_sets_prop_key_t key,
   uint64_t* hash
 ) {
@@ -11165,7 +11194,7 @@ static inline size_t ink_char_sets_prop_key_to_range_array_map_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
     key,
     *hash
   );
@@ -11174,19 +11203,19 @@ static inline size_t ink_char_sets_prop_key_to_range_array_map_find(
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_char_sets_prop_key_to_range_array_map_put_with_hash(
+static inline void ink_char_sets_prop_key_to_code_range_array_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_char_sets_prop_key_to_range_array_map_t* map,
+  ink_char_sets_prop_key_to_code_range_array_map_t* map,
   ink_char_sets_prop_key_t key,
   uint64_t hash,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
   size_t index = ink_char_sets_prop_key_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
     key,
     hash
   );
@@ -11202,18 +11231,18 @@ static inline void ink_char_sets_prop_key_to_range_array_map_put_with_hash(
       &entries,
       &map->cap,
       map->len + 1,
-      sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t)
+      sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t)
     );
-    map->entries = (ink_char_sets_prop_key_to_range_array_map_entry_t*)entries;
+    map->entries = (ink_char_sets_prop_key_to_code_range_array_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_char_sets_prop_key_to_range_array_map_entry_t){key, value};
+  map->entries[map->len++] = (ink_char_sets_prop_key_to_code_range_array_map_entry_t){key, value};
   ink_char_sets_prop_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
     hash
   );
 }
@@ -11221,14 +11250,14 @@ static inline void ink_char_sets_prop_key_to_range_array_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_char_sets_prop_key_to_range_array_map_put(
+static inline void ink_char_sets_prop_key_to_code_range_array_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_char_sets_prop_key_to_range_array_map_t* map,
+  ink_char_sets_prop_key_to_code_range_array_map_t* map,
   ink_char_sets_prop_key_t key,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
-  ink_char_sets_prop_key_to_range_array_map_put_with_hash(
+  ink_char_sets_prop_key_to_code_range_array_map_put_with_hash(
     compiler,
     arena,
     map,
@@ -11241,26 +11270,26 @@ static inline void ink_char_sets_prop_key_to_range_array_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_char_sets_builtin_key_to_range_array_map_t*
-ink_char_sets_builtin_key_to_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_char_sets_builtin_key_to_range_array_map_t* table = (ink_char_sets_builtin_key_to_range_array_map_t*)
-    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_builtin_key_to_range_array_map_t));
-  *table = (ink_char_sets_builtin_key_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_char_sets_builtin_key_to_code_range_array_map_t*
+ink_char_sets_builtin_key_to_code_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_char_sets_builtin_key_to_code_range_array_map_t* table = (ink_char_sets_builtin_key_to_code_range_array_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_builtin_key_to_code_range_array_map_t));
+  *table = (ink_char_sets_builtin_key_to_code_range_array_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_char_sets_builtin_key_to_range_array_map_index(
-  const ink_char_sets_builtin_key_to_range_array_map_t* table,
+static inline size_t ink_char_sets_builtin_key_to_code_range_array_map_index(
+  const ink_char_sets_builtin_key_to_code_range_array_map_t* table,
   ink_char_sets_builtin_key_t key
 ) {
   return ink_char_sets_builtin_key_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_builtin_key_to_code_range_array_map_entry_t),
     key,
     ink_char_sets_builtin_key_key_hash(key)
   );
@@ -11270,8 +11299,8 @@ static inline size_t ink_char_sets_builtin_key_to_range_array_map_index(
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_char_sets_builtin_key_to_range_array_map_find(
-  const ink_char_sets_builtin_key_to_range_array_map_t* map,
+static inline size_t ink_char_sets_builtin_key_to_code_range_array_map_find(
+  const ink_char_sets_builtin_key_to_code_range_array_map_t* map,
   ink_char_sets_builtin_key_t key,
   uint64_t* hash
 ) {
@@ -11280,7 +11309,7 @@ static inline size_t ink_char_sets_builtin_key_to_range_array_map_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_builtin_key_to_code_range_array_map_entry_t),
     key,
     *hash
   );
@@ -11289,19 +11318,19 @@ static inline size_t ink_char_sets_builtin_key_to_range_array_map_find(
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
+static inline void ink_char_sets_builtin_key_to_code_range_array_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_char_sets_builtin_key_to_range_array_map_t* map,
+  ink_char_sets_builtin_key_to_code_range_array_map_t* map,
   ink_char_sets_builtin_key_t key,
   uint64_t hash,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
   size_t index = ink_char_sets_builtin_key_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_builtin_key_to_code_range_array_map_entry_t),
     key,
     hash
   );
@@ -11317,18 +11346,18 @@ static inline void ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
       &entries,
       &map->cap,
       map->len + 1,
-      sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t)
+      sizeof(ink_char_sets_builtin_key_to_code_range_array_map_entry_t)
     );
-    map->entries = (ink_char_sets_builtin_key_to_range_array_map_entry_t*)entries;
+    map->entries = (ink_char_sets_builtin_key_to_code_range_array_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_char_sets_builtin_key_to_range_array_map_entry_t){key, value};
+  map->entries[map->len++] = (ink_char_sets_builtin_key_to_code_range_array_map_entry_t){key, value};
   ink_char_sets_builtin_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_char_sets_builtin_key_to_range_array_map_entry_t),
+    sizeof(ink_char_sets_builtin_key_to_code_range_array_map_entry_t),
     hash
   );
 }
@@ -11336,14 +11365,14 @@ static inline void ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_char_sets_builtin_key_to_range_array_map_put(
+static inline void ink_char_sets_builtin_key_to_code_range_array_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_char_sets_builtin_key_to_range_array_map_t* map,
+  ink_char_sets_builtin_key_to_code_range_array_map_t* map,
   ink_char_sets_builtin_key_t key,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
-  ink_char_sets_builtin_key_to_range_array_map_put_with_hash(
+  ink_char_sets_builtin_key_to_code_range_array_map_put_with_hash(
     compiler,
     arena,
     map,
@@ -11356,23 +11385,24 @@ static inline void ink_char_sets_builtin_key_to_range_array_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_usize_to_range_array_map_t*
-ink_usize_to_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_usize_to_range_array_map_t* table =
-    (ink_usize_to_range_array_map_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_range_array_map_t));
-  *table = (ink_usize_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_usize_to_code_range_array_map_t*
+ink_usize_to_code_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_usize_to_code_range_array_map_t* table = (ink_usize_to_code_range_array_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_code_range_array_map_t));
+  *table = (ink_usize_to_code_range_array_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_usize_to_range_array_map_index(const ink_usize_to_range_array_map_t* table, size_t key) {
+static inline size_t
+ink_usize_to_code_range_array_map_index(const ink_usize_to_code_range_array_map_t* table, size_t key) {
   return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_usize_to_range_array_map_entry_t),
+    sizeof(ink_usize_to_code_range_array_map_entry_t),
     key,
     ink_usize_key_hash(key)
   );
@@ -11383,13 +11413,13 @@ static inline size_t ink_usize_to_range_array_map_index(const ink_usize_to_range
  * in `hash`.
  */
 static inline size_t
-ink_usize_to_range_array_map_find(const ink_usize_to_range_array_map_t* map, size_t key, uint64_t* hash) {
+ink_usize_to_code_range_array_map_find(const ink_usize_to_code_range_array_map_t* map, size_t key, uint64_t* hash) {
   *hash = ink_usize_key_hash(key);
   return ink_usize_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_usize_to_range_array_map_entry_t),
+    sizeof(ink_usize_to_code_range_array_map_entry_t),
     key,
     *hash
   );
@@ -11398,33 +11428,46 @@ ink_usize_to_range_array_map_find(const ink_usize_to_range_array_map_t* map, siz
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_usize_to_range_array_map_put_with_hash(
+static inline void ink_usize_to_code_range_array_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_usize_to_range_array_map_t* map,
+  ink_usize_to_code_range_array_map_t* map,
   size_t key,
   uint64_t hash,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
-  size_t index =
-    ink_usize_table_find(&map->slots, map->entries, map->len, sizeof(ink_usize_to_range_array_map_entry_t), key, hash);
+  size_t index = ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_code_range_array_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
   }
   if (map->len == map->cap) {
     void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_range_array_map_entry_t));
-    map->entries = (ink_usize_to_range_array_map_entry_t*)entries;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_usize_to_code_range_array_map_entry_t)
+    );
+    map->entries = (ink_usize_to_code_range_array_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_usize_to_range_array_map_entry_t){key, value};
+  map->entries[map->len++] = (ink_usize_to_code_range_array_map_entry_t){key, value};
   ink_usize_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_usize_to_range_array_map_entry_t),
+    sizeof(ink_usize_to_code_range_array_map_entry_t),
     hash
   );
 }
@@ -11432,14 +11475,14 @@ static inline void ink_usize_to_range_array_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_usize_to_range_array_map_put(
+static inline void ink_usize_to_code_range_array_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_usize_to_range_array_map_t* map,
+  ink_usize_to_code_range_array_map_t* map,
   size_t key,
-  ink_range_array_t* value
+  ink_code_range_array_t* value
 ) {
-  ink_usize_to_range_array_map_put_with_hash(compiler, arena, map, key, ink_usize_key_hash(key), value);
+  ink_usize_to_code_range_array_map_put_with_hash(compiler, arena, map, key, ink_usize_key_hash(key), value);
 }
 
 /**
@@ -11819,11 +11862,11 @@ static inline void ink_ir_fold_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_range_array_to_usize_map_t*
-ink_range_array_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_range_array_to_usize_map_t* table =
-    (ink_range_array_to_usize_map_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_to_usize_map_t));
-  *table = (ink_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_code_range_array_to_usize_map_t*
+ink_code_range_array_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_code_range_array_to_usize_map_t* table = (ink_code_range_array_to_usize_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_to_usize_map_t));
+  *table = (ink_code_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
@@ -11831,14 +11874,14 @@ ink_range_array_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t
-ink_range_array_to_usize_map_index(const ink_range_array_to_usize_map_t* table, ink_range_array_t* key) {
-  return ink_range_array_table_find(
+ink_code_range_array_to_usize_map_index(const ink_code_range_array_to_usize_map_t* table, ink_code_range_array_t* key) {
+  return ink_code_range_array_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_range_array_to_usize_map_entry_t),
+    sizeof(ink_code_range_array_to_usize_map_entry_t),
     key,
-    ink_range_array_key_hash(key)
+    ink_code_range_array_key_hash(key)
   );
 }
 
@@ -11846,14 +11889,17 @@ ink_range_array_to_usize_map_index(const ink_range_array_to_usize_map_t* table, 
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t
-ink_range_array_to_usize_map_find(const ink_range_array_to_usize_map_t* map, ink_range_array_t* key, uint64_t* hash) {
-  *hash = ink_range_array_key_hash(key);
-  return ink_range_array_table_find(
+static inline size_t ink_code_range_array_to_usize_map_find(
+  const ink_code_range_array_to_usize_map_t* map,
+  ink_code_range_array_t* key,
+  uint64_t* hash
+) {
+  *hash = ink_code_range_array_key_hash(key);
+  return ink_code_range_array_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_range_array_to_usize_map_entry_t),
+    sizeof(ink_code_range_array_to_usize_map_entry_t),
     key,
     *hash
   );
@@ -11862,19 +11908,19 @@ ink_range_array_to_usize_map_find(const ink_range_array_to_usize_map_t* map, ink
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_range_array_to_usize_map_put_with_hash(
+static inline void ink_code_range_array_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_to_usize_map_t* map,
-  ink_range_array_t* key,
+  ink_code_range_array_to_usize_map_t* map,
+  ink_code_range_array_t* key,
   uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_range_array_table_find(
+  size_t index = ink_code_range_array_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_range_array_to_usize_map_entry_t),
+    sizeof(ink_code_range_array_to_usize_map_entry_t),
     key,
     hash
   );
@@ -11884,17 +11930,24 @@ static inline void ink_range_array_to_usize_map_put_with_hash(
   }
   if (map->len == map->cap) {
     void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_range_array_to_usize_map_entry_t));
-    map->entries = (ink_range_array_to_usize_map_entry_t*)entries;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_code_range_array_to_usize_map_entry_t)
+    );
+    map->entries = (ink_code_range_array_to_usize_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_range_array_to_usize_map_entry_t){key, value};
-  ink_range_array_table_add(
+  map->entries[map->len++] = (ink_code_range_array_to_usize_map_entry_t){key, value};
+  ink_code_range_array_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_range_array_to_usize_map_entry_t),
+    sizeof(ink_code_range_array_to_usize_map_entry_t),
     hash
   );
 }
@@ -11902,14 +11955,14 @@ static inline void ink_range_array_to_usize_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_range_array_to_usize_map_put(
+static inline void ink_code_range_array_to_usize_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_to_usize_map_t* map,
-  ink_range_array_t* key,
+  ink_code_range_array_to_usize_map_t* map,
+  ink_code_range_array_t* key,
   size_t value
 ) {
-  ink_range_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_range_array_key_hash(key), value);
+  ink_code_range_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_code_range_array_key_hash(key), value);
 }
 
 /**
@@ -13534,22 +13587,39 @@ ink_usize_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usi
 /**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
-static inline ink_range_array_array_t*
-ink_range_array_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_array_t* array) {
-  ink_range_array_array_t* result = ink_range_array_array_new(compiler, arena);
+static inline ink_code_range_array_array_t* ink_code_range_array_array_uniq(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_code_range_array_array_t* array
+) {
+  ink_code_range_array_array_t* result = ink_code_range_array_array_new(compiler, arena);
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_compiler_frame_t frame;
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    uint64_t hash = ink_range_array_key_hash(array->items[i]);
-    size_t found =
-      ink_range_array_table_find(&slots, result->items, result->len, sizeof(ink_range_array_t*), array->items[i], hash);
+    uint64_t hash = ink_code_range_array_key_hash(array->items[i]);
+    size_t found = ink_code_range_array_table_find(
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_code_range_array_t*),
+      array->items[i],
+      hash
+    );
     if (found < result->len) {
       continue;
     }
-    ink_range_array_array_push(compiler, arena, result, array->items[i]);
-    ink_range_array_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(ink_range_array_t*), hash);
+    ink_code_range_array_array_push(compiler, arena, result, array->items[i]);
+    ink_code_range_array_table_add(
+      compiler,
+      scratch,
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_code_range_array_t*),
+      hash
+    );
   }
   ink_compiler_leave(compiler, &frame);
   return result;
@@ -14303,17 +14373,17 @@ ink_ir_fold_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_i
  * Copies the items of the array `value` into `copy` in `arena`, with the objects
  * that they point to.
  */
-static inline void ink_range_array_copy_into(
+static inline void ink_code_range_array_copy_into(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_t* copy,
-  const ink_range_array_t* value
+  ink_code_range_array_t* copy,
+  const ink_code_range_array_t* value
 ) {
-  *copy = (ink_range_array_t){NULL, 0, 0};
+  *copy = (ink_code_range_array_t){NULL, 0, 0};
   if (value->len == 0) {
     return;
   }
-  copy->items = (nk_range_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(nk_range_t));
+  copy->items = (nk_code_range_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(nk_code_range_t));
   copy->len = value->len;
   copy->cap = value->len;
 }
@@ -14321,15 +14391,15 @@ static inline void ink_range_array_copy_into(
 /**
  * Copies the array `value` into `arena`, once.
  */
-static inline ink_range_array_t*
-ink_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* value) {
+static inline ink_code_range_array_t*
+ink_code_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_code_range_array_t* value) {
   bool fresh;
-  ink_range_array_t* copy =
-    (ink_range_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_t), &fresh);
+  ink_code_range_array_t* copy =
+    (ink_code_range_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_t), &fresh);
   if (!fresh) {
     return copy;
   }
-  ink_range_array_copy_into(compiler, arena, copy, value);
+  ink_code_range_array_copy_into(compiler, arena, copy, value);
   return copy;
 }
 
@@ -14337,36 +14407,40 @@ ink_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ran
  * Copies the items of the array `value` into `copy` in `arena`, with the objects
  * that they point to.
  */
-static inline void ink_range_array_array_copy_into(
+static inline void ink_code_range_array_array_copy_into(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* copy,
-  const ink_range_array_array_t* value
+  ink_code_range_array_array_t* copy,
+  const ink_code_range_array_array_t* value
 ) {
-  *copy = (ink_range_array_array_t){NULL, 0, 0};
+  *copy = (ink_code_range_array_array_t){NULL, 0, 0};
   if (value->len == 0) {
     return;
   }
-  copy->items = (ink_range_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_range_array_t*));
+  copy->items =
+    (ink_code_range_array_t**)ink_compiler_alloc(compiler, arena, value->len * sizeof(ink_code_range_array_t*));
   copy->len = value->len;
   copy->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
-    copy->items[i] = ink_range_array_copy(compiler, arena, value->items[i]);
+    copy->items[i] = ink_code_range_array_copy(compiler, arena, value->items[i]);
   }
 }
 
 /**
  * Copies the array `value` into `arena`, once.
  */
-static inline ink_range_array_array_t*
-ink_range_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_array_t* value) {
+static inline ink_code_range_array_array_t* ink_code_range_array_array_copy(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_code_range_array_array_t* value
+) {
   bool fresh;
-  ink_range_array_array_t* copy =
-    (ink_range_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_array_t), &fresh);
+  ink_code_range_array_array_t* copy = (ink_code_range_array_array_t*)
+    ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_array_t), &fresh);
   if (!fresh) {
     return copy;
   }
-  ink_range_array_array_copy_into(compiler, arena, copy, value);
+  ink_code_range_array_array_copy_into(compiler, arena, copy, value);
   return copy;
 }
 
@@ -14673,21 +14747,21 @@ ink_ir_fold_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, cons
  * Copies the entries of the Hash `value` into `copy` in `arena`, with the objects
  * that they point to.
  */
-static inline void ink_range_array_to_usize_map_copy_into(
+static inline void ink_code_range_array_to_usize_map_copy_into(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_to_usize_map_t* copy,
-  const ink_range_array_to_usize_map_t* value
+  ink_code_range_array_to_usize_map_t* copy,
+  const ink_code_range_array_to_usize_map_t* value
 ) {
-  *copy = (ink_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  *copy = (ink_code_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   if (value->len > 0) {
-    copy->entries = (ink_range_array_to_usize_map_entry_t*)
-      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_range_array_to_usize_map_entry_t));
+    copy->entries = (ink_code_range_array_to_usize_map_entry_t*)
+      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_code_range_array_to_usize_map_entry_t));
     copy->len = value->len;
     copy->cap = value->len;
   }
   for (size_t i = 0; i < copy->len; i++) {
-    copy->entries[i].key = ink_range_array_copy(compiler, arena, value->entries[i].key);
+    copy->entries[i].key = ink_code_range_array_copy(compiler, arena, value->entries[i].key);
   }
   if (value->slots.len > 0) {
     void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
@@ -14698,18 +14772,18 @@ static inline void ink_range_array_to_usize_map_copy_into(
 /**
  * Copies the Hash `value` into `arena`, once.
  */
-static inline ink_range_array_to_usize_map_t* ink_range_array_to_usize_map_copy(
+static inline ink_code_range_array_to_usize_map_t* ink_code_range_array_to_usize_map_copy(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  const ink_range_array_to_usize_map_t* value
+  const ink_code_range_array_to_usize_map_t* value
 ) {
   bool fresh;
-  ink_range_array_to_usize_map_t* copy = (ink_range_array_to_usize_map_t*)
-    ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_to_usize_map_t), &fresh);
+  ink_code_range_array_to_usize_map_t* copy = (ink_code_range_array_to_usize_map_t*)
+    ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_to_usize_map_t), &fresh);
   if (!fresh) {
     return copy;
   }
-  ink_range_array_to_usize_map_copy_into(compiler, arena, copy, value);
+  ink_code_range_array_to_usize_map_copy_into(compiler, arena, copy, value);
   return copy;
 }
 
@@ -14728,7 +14802,7 @@ static inline ink_ir_t* ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena
   ink_u8_array_array_copy_into(compiler, arena, &instance->strs, &value->strs);
   ink_u32_array_array_copy_into(compiler, arena, &instance->fold_strs, &value->fold_strs);
   ink_ir_fold_array_copy_into(compiler, arena, &instance->folds, &value->folds);
-  ink_range_array_array_copy_into(compiler, arena, &instance->sets, &value->sets);
+  ink_code_range_array_array_copy_into(compiler, arena, &instance->sets, &value->sets);
   ink_u32_array_array_copy_into(compiler, arena, &instance->group_lists, &value->group_lists);
   ink_ir_repetition_array_copy_into(compiler, arena, &instance->repeats, &value->repeats);
   ink_bool_array_copy_into(compiler, arena, &instance->repeat_sets_groups, &value->repeat_sets_groups);
@@ -14743,44 +14817,58 @@ static inline ink_ir_t* ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena
   ink_u8_array_to_usize_map_copy_into(compiler, arena, &instance->str_index, &value->str_index);
   ink_u32_array_to_usize_map_copy_into(compiler, arena, &instance->fold_str_index, &value->fold_str_index);
   ink_ir_fold_to_usize_map_copy_into(compiler, arena, &instance->fold_index, &value->fold_index);
-  ink_range_array_to_usize_map_copy_into(compiler, arena, &instance->set_index, &value->set_index);
+  ink_code_range_array_to_usize_map_copy_into(compiler, arena, &instance->set_index, &value->set_index);
   ink_u32_array_to_usize_map_copy_into(compiler, arena, &instance->group_list_index, &value->group_list_index);
   return instance;
 }
 
-ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* ranges);
+ink_code_range_array_t*
+ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* ranges);
 
-ink_range_array_t*
-ink_code_ranges_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b);
+ink_code_range_array_t* ink_code_ranges_union(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+);
 
-ink_range_array_t* ink_code_ranges_complement(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a);
+ink_code_range_array_t*
+ink_code_ranges_complement(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* a);
 
-ink_range_array_t*
-ink_code_ranges_intersection(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b);
+ink_code_range_array_t* ink_code_ranges_intersection(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+);
 
-ink_range_array_t*
-ink_code_ranges_difference(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b);
+ink_code_range_array_t* ink_code_ranges_difference(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+);
 
-bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code);
+bool ink_code_ranges_include(ink_code_range_array_t* a, uint32_t code);
 
 /**
  * The union of the sets, or nil if two of them have a code in common.
  */
-ink_range_array_t*
-ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+ink_code_range_array_t*
+ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets);
 
 /**
  * Whether no two of the sets have a code in common.
  */
-bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets);
 
-bool ink_code_ranges_intersect(ink_range_array_t* a, ink_range_array_t* b);
+bool ink_code_ranges_intersect(ink_code_range_array_t* a, ink_code_range_array_t* b);
 
-ink_range_array_t* ink_code_ranges_disjoint_merge(
+ink_code_range_array_t* ink_code_ranges_disjoint_merge(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_t* a,
-  ink_range_array_t* b
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
 );
 
 void ink_case_folds_init(
@@ -15021,7 +15109,7 @@ ink_tree_reads_char_name_bytes(ink_compiler_t* compiler, ink_arena_t* arena, ink
 
 ink_u8_array_t* ink_tree_reads_crlf(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_reads_t* self);
 
-ink_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_reads_t* self);
+ink_code_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_reads_t* self);
 
 ink_u32_array_array_t* ink_tree_reads_folded_firsts(
   ink_compiler_t* compiler,
@@ -15081,7 +15169,7 @@ void ink_char_sets_init(
   ink_case_folds_t* folds
 );
 
-ink_range_array_t* ink_char_sets_prop(
+ink_code_range_array_t* ink_char_sets_prop(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_t* self,
@@ -15097,7 +15185,7 @@ ink_u32_array_array_t* ink_char_sets_string_prop(
   nk_charset_mode_t mode
 );
 
-ink_range_array_t* ink_char_sets_word(
+ink_code_range_array_t* ink_char_sets_word(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_t* self,
@@ -15105,7 +15193,7 @@ ink_range_array_t* ink_char_sets_word(
   bool ascii_only
 );
 
-ink_range_array_t* ink_char_sets_named(
+ink_code_range_array_t* ink_char_sets_named(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_t* self,
@@ -15114,7 +15202,7 @@ ink_range_array_t* ink_char_sets_named(
   nk_charset_mode_t mode
 );
 
-ink_range_array_t* ink_char_sets_range(
+ink_code_range_array_t* ink_char_sets_range(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_t* self,
@@ -15126,7 +15214,8 @@ ink_range_array_t* ink_char_sets_range(
 /**
  * Without `i` and `(*class_sets)`; a class also reads its `strings`.
  */
-ink_range_array_t* ink_char_sets_of_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i);
+ink_code_range_array_t*
+ink_char_sets_of_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i);
 
 /**
  * The strings that the set operations leave, the shorter first; they take
@@ -15294,7 +15383,7 @@ ink_tree_rewrites_byte_peek(ink_compiler_t* compiler, ink_arena_t* arena, ink_tr
 
 bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self);
 
-ink_range_array_t*
+ink_code_range_array_t*
 ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index);
 
 /**
@@ -15363,13 +15452,13 @@ size_t ink_ir_fold(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self,
 
 ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold);
 
-size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges);
+size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_code_range_array_t* ranges);
 
 void ink_ir_note_builtin(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* self,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   uint32_t key
 );
 
@@ -15442,12 +15531,12 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
  * A character out of ASCII, or an invalid one, begins with a byte from
  * 0x80, so only the codes below 0x80 are told apart.
  */
-ink_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* table);
+ink_code_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* table);
 
 ink_u32_array_t* ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes
 );
 
@@ -15457,7 +15546,7 @@ ink_u32_array_t* ink_alphabet_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* intervals,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit
 );
@@ -15474,7 +15563,7 @@ ink_u32_array_t* ink_alphabet_parted(
   ink_u32_array_t* intervals,
   ink_usize_array_t* parts,
   size_t num_parts,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   size_t limit
 );
 
@@ -15494,7 +15583,7 @@ ink_usize_array_t* ink_alphabet_runs_of_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* intervals,
-  ink_range_array_t* ranges
+  ink_code_range_array_t* ranges
 );
 
 /**
@@ -15522,7 +15611,7 @@ ink_alphabet_numbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_ar
 ink_u32_array_t* ink_alphabet_builtin_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* keys,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
@@ -15532,13 +15621,13 @@ ink_u32_array_t* ink_alphabet_builtin_classes(
  * The classes of up to `MAX_BUILTINS` sets as `builtin_classes`, by
  * going through the bounds of their ranges in order.
  */
-ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets);
 
 /**
  * The `i`th of the firsts and the ends of `ranges`, but the end of a range
  * to the last code.
  */
-uint64_t ink_alphabet_bound(ink_range_array_t* ranges, size_t i);
+uint64_t ink_alphabet_bound(ink_code_range_array_t* ranges, size_t i);
 
 /**
  * The classes of `base` (`builtin_classes`), parted by `sets` and
@@ -15548,7 +15637,7 @@ ink_u32_array_t* ink_alphabet_refined(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* base,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit,
   ink_u32_array_t* intervals
@@ -15583,7 +15672,7 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
 /**
  * An invalid byte sequence is read as the code 0.
  */
-ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, ink_range_array_t* ranges);
+ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, ink_code_range_array_t* ranges);
 
 /**
  * `code` has the first `read` bytes of a unit, fewer than a unit.

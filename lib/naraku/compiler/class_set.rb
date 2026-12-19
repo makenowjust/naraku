@@ -14,7 +14,7 @@ module Naraku
       Node = Struct.new(
         :kind, #: kind
         :subtree_end, #: usize
-        :ranges, #: Array[C::range]
+        :ranges, #: Array[C::code_range]
         :keys, #: Array[usize]
         :span_offset, #: usize
         :span_length #: usize
@@ -34,7 +34,7 @@ module Naraku
       # @rbs @strings_of_keys: Array[Array[usize]]
       # @rbs @ranges_nodes: Array[usize]
 
-      attr_reader :singles #: Array[C::range]
+      attr_reader :singles #: Array[C::code_range]
 
       # Of two codes or more, the longer first, then the empty one if the set
       # has it.
@@ -156,12 +156,12 @@ module Naraku
         end
       end
 
-      #: (Array[u32] chars, Array[C::range] ranges) -> bool
+      #: (Array[u32] chars, Array[C::code_range] ranges) -> bool
       def chars_in?(chars, ranges) = chars.any? { CodeRanges.include?(ranges, it) }
 
-      #: () -> Array[C::range]
+      #: () -> Array[C::code_range]
       def singles_of_nodes
-        results = Array.new(@nodes.size, []) #: Array[Array[C::range]]
+        results = Array.new(@nodes.size, []) #: Array[Array[C::code_range]]
         i = @nodes.size
         while i.positive?
           i -= 1
@@ -177,7 +177,7 @@ module Naraku
         results[0]
       end
 
-      #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
+      #: (usize i, Array[Array[C::code_range]] results) -> Array[C::code_range]
       def combine(i, results)
         kind = @nodes[i].kind
         return union_of_children(i, results) if kind == :union
@@ -200,9 +200,9 @@ module Naraku
       # All the children at once, as one by one would copy those before each.
       # The ranges of a child may be the encoding's, so they are not added to.
       #
-      #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
+      #: (usize i, Array[Array[C::code_range]] results) -> Array[C::code_range]
       def union_of_children(i, results)
-        union = [] #: Array[C::range]
+        union = [] #: Array[C::code_range]
         child = i + 1
         while child < @nodes[i].subtree_end
           results[child].each { union << it }
@@ -211,18 +211,18 @@ module Naraku
         CodeRanges.normalize(union)
       end
 
-      #: (Array[usize] keys) -> Array[C::range]
+      #: (Array[usize] keys) -> Array[C::code_range]
       def chars_of_keys(keys)
-        ranges = [] #: Array[C::range]
+        ranges = [] #: Array[C::code_range]
         keys.each do |k|
           @keys[k].chars.each { ranges << (it..it) }
         end
         CodeRanges.normalize(ranges)
       end
 
-      #: (Array[C::range] ranges) -> Array[C::range]
+      #: (Array[C::code_range] ranges) -> Array[C::code_range]
       def close(ranges)
-        added = [] #: Array[C::range]
+        added = [] #: Array[C::code_range]
         @fold_classes.each do |codes|
           next unless chars_in?(codes, ranges)
 
@@ -374,7 +374,7 @@ module Naraku
           add_node(:strings, [], keys.uniq, 0, 0)
         end
 
-        #: (kind kind, Array[C::range] ranges, Array[usize] keys, usize span_offset, usize span_length) -> usize
+        #: (kind kind, Array[C::code_range] ranges, Array[usize] keys, usize span_offset, usize span_length) -> usize
         def add_node(kind, ranges, keys, span_offset, span_length)
           @nodes << Node.new(kind, @nodes.size + 1, ranges, keys, span_offset, span_length)
           @nodes.size - 1

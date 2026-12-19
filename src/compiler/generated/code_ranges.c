@@ -7,36 +7,38 @@
  * Compares two items by the key of the block of `sort_by` in `normalize`.
  */
 static inline int
-ink_code_ranges_normalize_block(const nk_range_t* left, const nk_range_t* right, const void* context) {
+ink_code_ranges_normalize_block(const nk_code_range_t* left, const nk_code_range_t* right, const void* context) {
   (void)context;
-  nk_range_t item_left = *left;
-  nk_range_t item_right = *right;
+  nk_code_range_t item_left = *left;
+  nk_code_range_t item_right = *right;
   uint32_t key_left = item_left.first;
   uint32_t key_right = item_right.first;
   return (key_left > key_right) - (key_left < key_right);
 }
 
 #define INK_SORT_NAME ink_code_ranges_normalize_block_sort
-#define INK_SORT_ITEM nk_range_t
+#define INK_SORT_ITEM nk_code_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_normalize_block
 #include <naraku/internal/compiler_runtime/sort.h>
 
-ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* ranges) {
+ink_code_range_array_t*
+ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* ranges) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
-  ink_range_array_t* merged = ink_range_array_new(compiler, arena);
-  ink_range_array_t* sorted = NULL;
-  sorted = ink_range_array_dup(compiler, scratch, ranges);
+  ink_code_range_array_t* returned = NULL;
+  ink_code_range_array_t* merged = ink_code_range_array_new(compiler, arena);
+  ink_code_range_array_t* sorted = NULL;
+  sorted = ink_code_range_array_dup(compiler, scratch, ranges);
   ink_code_ranges_normalize_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
   for (size_t i = 0; i < sorted->len; i++) {
-    nk_range_t range = sorted->items[i];
+    nk_code_range_t range = sorted->items[i];
     if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
-      ink_range_array_push(compiler, arena, merged, range);
+      ink_code_range_array_push(compiler, arena, merged, range);
     } else if (range.last > merged->items[merged->len - 1].last) {
       INK_ASSERT(merged->len >= 1);
-      merged->items[merged->len - 1] = (nk_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
+      merged->items[merged->len - 1] =
+        (nk_code_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
     }
   }
   returned = merged;
@@ -44,29 +46,34 @@ ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena
   return returned;
 }
 
-ink_range_array_t*
-ink_code_ranges_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b) {
+ink_code_range_array_t* ink_code_ranges_union(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
-  ink_range_array_t* joined = ink_range_array_concat(compiler, scratch, a, b);
+  ink_code_range_array_t* returned = NULL;
+  ink_code_range_array_t* joined = ink_code_range_array_concat(compiler, scratch, a, b);
   returned = ink_code_ranges_normalize(compiler, arena, joined);
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
 
-ink_range_array_t* ink_code_ranges_complement(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a) {
-  ink_range_array_t* result = ink_range_array_new(compiler, arena);
+ink_code_range_array_t*
+ink_code_ranges_complement(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* a) {
+  ink_code_range_array_t* result = ink_code_range_array_new(compiler, arena);
   int64_t next_code = 0;
   for (size_t i = 0; i < a->len; i++) {
-    nk_range_t range = a->items[i];
+    nk_code_range_t range = a->items[i];
     if (range.first > next_code) {
       INK_ASSERT(next_code >= 0);
       INK_ASSERT(next_code <= UINT32_MAX);
       INK_ASSERT((int64_t)range.first - 1 >= 0);
-      ink_range_array_room(compiler, arena, result);
+      ink_code_range_array_room(compiler, arena, result);
       result->items[result->len] =
-        (nk_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)range.first - 1)};
+        (nk_code_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)range.first - 1)};
       result->len++;
     }
     next_code = (int64_t)range.last + 1;
@@ -74,24 +81,28 @@ ink_range_array_t* ink_code_ranges_complement(ink_compiler_t* compiler, ink_aren
   if (next_code <= INK_CODE_RANGES_MAX_CODE) {
     INK_ASSERT(next_code >= 0);
     INK_ASSERT(next_code <= UINT32_MAX);
-    ink_range_array_room(compiler, arena, result);
-    result->items[result->len] = (nk_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE};
+    ink_code_range_array_room(compiler, arena, result);
+    result->items[result->len] = (nk_code_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE};
     result->len++;
   }
   return result;
 }
 
-ink_range_array_t*
-ink_code_ranges_intersection(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b) {
-  ink_range_array_t* result = ink_range_array_new(compiler, arena);
+ink_code_range_array_t* ink_code_ranges_intersection(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+) {
+  ink_code_range_array_t* result = ink_code_range_array_new(compiler, arena);
   size_t j = 0;
   size_t i = j;
   while (i < a->len && j < b->len) {
     uint32_t first = ink_max_u32(a->items[i].first, b->items[j].first);
     uint32_t last = ink_min_u32(a->items[i].last, b->items[j].last);
     if (first <= last) {
-      ink_range_array_room(compiler, arena, result);
-      result->items[result->len] = (nk_range_t){.first = first, .last = last};
+      ink_code_range_array_room(compiler, arena, result);
+      result->items[result->len] = (nk_code_range_t){.first = first, .last = last};
       result->len++;
     }
     if (a->items[i].last < b->items[j].last) {
@@ -105,12 +116,16 @@ ink_code_ranges_intersection(ink_compiler_t* compiler, ink_arena_t* arena, ink_r
   return result;
 }
 
-ink_range_array_t*
-ink_code_ranges_difference(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* a, ink_range_array_t* b) {
+ink_code_range_array_t* ink_code_ranges_difference(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
+) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
-  ink_range_array_t* complement = ink_code_ranges_complement(compiler, scratch, b);
+  ink_code_range_array_t* returned = NULL;
+  ink_code_range_array_t* complement = ink_code_ranges_complement(compiler, scratch, b);
   returned = ink_code_ranges_intersection(compiler, arena, a, complement);
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -127,10 +142,10 @@ typedef struct {
  * Whether an item satisfies the condition of the block of `bsearch_index` in `include?`.
  */
 static inline bool
-ink_code_ranges_include_block(const nk_range_t* element, const ink_code_ranges_include_block_context_t* context) {
+ink_code_ranges_include_block(const nk_code_range_t* element, const ink_code_ranges_include_block_context_t* context) {
   const ink_code_ranges_include_block_context_t* captured = context;
   uint32_t code = captured->code;
-  nk_range_t item = *element;
+  nk_code_range_t item = *element;
   return item.last >= code;
 }
 
@@ -138,7 +153,7 @@ ink_code_ranges_include_block(const nk_range_t* element, const ink_code_ranges_i
  * The index of the first of `items` that satisfies the block, or `len` if none does.
  */
 static inline size_t ink_code_ranges_include_block_index(
-  const nk_range_t* items,
+  const nk_code_range_t* items,
   size_t len,
   const ink_code_ranges_include_block_context_t* context
 ) {
@@ -155,7 +170,7 @@ static inline size_t ink_code_ranges_include_block_index(
   return low;
 }
 
-bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
+bool ink_code_ranges_include(ink_code_range_array_t* a, uint32_t code) {
   ink_code_ranges_include_block_context_t context = {.code = code};
   size_t i = ink_code_ranges_include_block_index(a->items, a->len, &context);
   return i < a->len && a->items[i].first <= code;
@@ -165,28 +180,28 @@ bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
  * Compares two items by the key of the block of `sort_by` in `disjoint_union`.
  */
 static inline int
-ink_code_ranges_disjoint_union_block(const nk_range_t* left, const nk_range_t* right, const void* context) {
+ink_code_ranges_disjoint_union_block(const nk_code_range_t* left, const nk_code_range_t* right, const void* context) {
   (void)context;
-  nk_range_t item_left = *left;
-  nk_range_t item_right = *right;
+  nk_code_range_t item_left = *left;
+  nk_code_range_t item_right = *right;
   uint32_t key_left = item_left.first;
   uint32_t key_right = item_right.first;
   return (key_left > key_right) - (key_left < key_right);
 }
 
 #define INK_SORT_NAME ink_code_ranges_disjoint_union_block_sort
-#define INK_SORT_ITEM nk_range_t
+#define INK_SORT_ITEM nk_code_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_disjoint_union_block
 #include <naraku/internal/compiler_runtime/sort.h>
 
-ink_range_array_t*
-ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets) {
+ink_code_range_array_t*
+ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
+  ink_code_range_array_t* returned = NULL;
   if (sets->len == 0) {
-    ink_range_array_t* array = ink_range_array_new(compiler, arena);
+    ink_code_range_array_t* array = ink_code_range_array_new(compiler, arena);
     returned = array;
     goto leave;
   }
@@ -194,12 +209,12 @@ ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink
     returned = sets->items[0];
     goto leave;
   }
-  ink_range_array_t* union_ = ink_range_array_new(compiler, scratch);
-  ink_range_array_t* sorted = ink_range_array_new(compiler, scratch);
+  ink_code_range_array_t* union_ = ink_code_range_array_new(compiler, scratch);
+  ink_code_range_array_t* sorted = ink_code_range_array_new(compiler, scratch);
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* set = sets->items[i];
+    ink_code_range_array_t* set = sets->items[i];
     if (set->len > INK_CODE_RANGES_SORTED_SET) {
-      ink_range_array_t* merged = ink_code_ranges_disjoint_merge(compiler, scratch, union_, set);
+      ink_code_range_array_t* merged = ink_code_ranges_disjoint_merge(compiler, scratch, union_, set);
       if (merged == NULL) {
         returned = NULL;
         goto leave;
@@ -207,8 +222,8 @@ ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink
       union_ = merged;
     } else {
       for (size_t j = 0; j < set->len; j++) {
-        nk_range_t item = set->items[j];
-        ink_range_array_push(compiler, scratch, sorted, item);
+        nk_code_range_t item = set->items[j];
+        ink_code_range_array_push(compiler, scratch, sorted, item);
       }
     }
   }
@@ -222,43 +237,45 @@ leave:
 /**
  * Compares two items by the key of the block of `sort_by` in `disjoint?`.
  */
-static inline int ink_code_ranges_disjoint_block(const nk_range_t* left, const nk_range_t* right, const void* context) {
+static inline int
+ink_code_ranges_disjoint_block(const nk_code_range_t* left, const nk_code_range_t* right, const void* context) {
   (void)context;
-  nk_range_t item_left = *left;
-  nk_range_t item_right = *right;
+  nk_code_range_t item_left = *left;
+  nk_code_range_t item_right = *right;
   uint32_t key_left = item_left.first;
   uint32_t key_right = item_right.first;
   return (key_left > key_right) - (key_left < key_right);
 }
 
 #define INK_SORT_NAME ink_code_ranges_disjoint_block_sort
-#define INK_SORT_ITEM nk_range_t
+#define INK_SORT_ITEM nk_code_range_t
 #define INK_SORT_CONTEXT const void*
 #define INK_SORT_COMPARE ink_code_ranges_disjoint_block
 #include <naraku/internal/compiler_runtime/sort.h>
 
-bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets) {
+bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
   size_t size = 0;
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* item = sets->items[i];
+    ink_code_range_array_t* item = sets->items[i];
     if (item->len <= INK_CODE_RANGES_SORTED_SET) {
       INK_ASSERT(size <= SIZE_MAX - item->len);
       size += item->len;
     }
   }
-  ink_range_array_t* sorted = ink_range_array_new_filled(compiler, scratch, size, (nk_range_t){.first = 0, .last = 0});
-  ink_range_array_array_t* large = ink_range_array_array_new(compiler, scratch);
+  ink_code_range_array_t* sorted =
+    ink_code_range_array_new_filled(compiler, scratch, size, (nk_code_range_t){.first = 0, .last = 0});
+  ink_code_range_array_array_t* large = ink_code_range_array_array_new(compiler, scratch);
   size_t at = 0;
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* set = sets->items[i];
+    ink_code_range_array_t* set = sets->items[i];
     if (set->len > INK_CODE_RANGES_SORTED_SET) {
-      ink_range_array_array_push(compiler, scratch, large, set);
+      ink_code_range_array_array_push(compiler, scratch, large, set);
     } else {
       for (size_t j = 0; j < set->len; j++) {
-        nk_range_t range = set->items[j];
+        nk_code_range_t range = set->items[j];
         sorted->items[at] = range;
         INK_ASSERT(at <= SIZE_MAX - 1);
         at += 1;
@@ -277,7 +294,7 @@ bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_
     k += 1;
   }
   for (size_t l = 0; l < large->len; l++) {
-    ink_range_array_t* set = large->items[l];
+    ink_code_range_array_t* set = large->items[l];
     if (ink_code_ranges_intersect(set, sorted)) {
       returned = false;
       goto leave;
@@ -302,17 +319,19 @@ leave:
  * The values that the block of `bsearch_index` in `intersect?` reads.
  */
 typedef struct {
-  nk_range_t range;
+  nk_code_range_t range;
 } ink_code_ranges_intersect_block_context_t;
 
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `intersect?`.
  */
-static inline bool
-ink_code_ranges_intersect_block(const nk_range_t* element, const ink_code_ranges_intersect_block_context_t* context) {
+static inline bool ink_code_ranges_intersect_block(
+  const nk_code_range_t* element,
+  const ink_code_ranges_intersect_block_context_t* context
+) {
   const ink_code_ranges_intersect_block_context_t* captured = context;
-  nk_range_t range = captured->range;
-  nk_range_t item = *element;
+  nk_code_range_t range = captured->range;
+  nk_code_range_t item = *element;
   return item.last >= range.first;
 }
 
@@ -320,7 +339,7 @@ ink_code_ranges_intersect_block(const nk_range_t* element, const ink_code_ranges
  * The index of the first of `items` that satisfies the block, or `len` if none does.
  */
 static inline size_t ink_code_ranges_intersect_block_index(
-  const nk_range_t* items,
+  const nk_code_range_t* items,
   size_t len,
   const ink_code_ranges_intersect_block_context_t* context
 ) {
@@ -337,21 +356,21 @@ static inline size_t ink_code_ranges_intersect_block_index(
   return low;
 }
 
-bool ink_code_ranges_intersect(ink_range_array_t* a, ink_range_array_t* b) {
-  ink_range_array_t* small = NULL;
+bool ink_code_ranges_intersect(ink_code_range_array_t* a, ink_code_range_array_t* b) {
+  ink_code_range_array_t* small = NULL;
   if (a->len <= b->len) {
     small = a;
   } else {
     small = b;
   }
-  ink_range_array_t* large = NULL;
+  ink_code_range_array_t* large = NULL;
   if (a->len <= b->len) {
     large = b;
   } else {
     large = a;
   }
   for (size_t j = 0; j < small->len; j++) {
-    nk_range_t range = small->items[j];
+    nk_code_range_t range = small->items[j];
     ink_code_ranges_intersect_block_context_t context = {.range = range};
     size_t i = ink_code_ranges_intersect_block_index(large->items, large->len, &context);
     if (i < large->len && large->items[i].first <= range.last) {
@@ -361,18 +380,18 @@ bool ink_code_ranges_intersect(ink_range_array_t* a, ink_range_array_t* b) {
   return false;
 }
 
-ink_range_array_t* ink_code_ranges_disjoint_merge(
+ink_code_range_array_t* ink_code_ranges_disjoint_merge(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_t* a,
-  ink_range_array_t* b
+  ink_code_range_array_t* a,
+  ink_code_range_array_t* b
 ) {
-  ink_range_array_t* merged = ink_range_array_new(compiler, arena);
+  ink_code_range_array_t* merged = ink_code_range_array_new(compiler, arena);
   size_t j = 0;
   size_t i = j;
   while (i < a->len || j < b->len) {
     bool from_a = j == b->len || (i < a->len && a->items[i].first < b->items[j].first);
-    nk_range_t range = (nk_range_t){0};
+    nk_code_range_t range = (nk_code_range_t){0};
     if (from_a) {
       range = a->items[i];
     } else {
@@ -386,12 +405,13 @@ ink_range_array_t* ink_code_ranges_disjoint_merge(
       j += 1;
     }
     if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
-      ink_range_array_push(compiler, arena, merged, range);
+      ink_code_range_array_push(compiler, arena, merged, range);
     } else if (range.first <= merged->items[merged->len - 1].last) {
       return NULL;
     } else if (range.last > merged->items[merged->len - 1].last) {
       INK_ASSERT(merged->len >= 1);
-      merged->items[merged->len - 1] = (nk_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
+      merged->items[merged->len - 1] =
+        (nk_code_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
     }
   }
   return merged;

@@ -559,7 +559,7 @@ void ink_prefilter_byte_sets_append_set(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* ranges = self->ir->sets.items[set];
+  ink_code_range_array_t* ranges = self->ir->sets.items[set];
   if (ranges->len == 0 || ranges->items[0].first == 0) {
     goto leave;
   }
@@ -573,7 +573,7 @@ void ink_prefilter_byte_sets_append_set(
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t range = ranges->items[i];
+    nk_code_range_t range = ranges->items[i];
     uint32_t code = range.first;
     while (code <= range.last) {
       bytes = ink_first_bytes_byte_set_or(bytes, ink_first_bytes_byte_set_bit(code));

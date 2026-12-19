@@ -200,10 +200,10 @@ ink_u8_array_t* ink_tree_reads_crlf(ink_compiler_t* compiler, ink_arena_t* arena
   return returned;
 }
 
-ink_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_reads_t* self) {
+ink_code_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_reads_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* returned = NULL;
+  ink_code_range_array_t* returned = NULL;
   ink_u32_array_t* codes = NULL;
   codes = ink_u32_array_new(compiler, scratch);
   ink_u32_array_reserve(compiler, scratch, codes, 4);
@@ -216,10 +216,10 @@ ink_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_arena_t
     ink_u32_array_push(compiler, scratch, codes, 0x2028);
     ink_u32_array_push(compiler, scratch, codes, 0x2029);
   }
-  ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, codes->len);
+  ink_code_range_array_t* mapped = ink_code_range_array_new_sized(compiler, scratch, codes->len);
   for (size_t i = 0; i < mapped->len; i++) {
     uint32_t item = codes->items[i];
-    mapped->items[i] = (nk_range_t){.first = item, .last = item};
+    mapped->items[i] = (nk_code_range_t){.first = item, .last = item};
   }
   returned = ink_code_ranges_normalize(compiler, arena, mapped);
   ink_arena_release(scratch, scratch_mark);

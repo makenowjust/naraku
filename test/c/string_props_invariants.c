@@ -364,7 +364,7 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
       name,
       p
     );
-    nk_ranges_t ranges;
+    nk_code_ranges_t ranges;
     CHECK(
       cache != NULL && nk_encoding_prop_ranges(enc, m, p, cache, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the ranges of the property of characters %u",

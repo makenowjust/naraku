@@ -5,17 +5,17 @@
 
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
-static ink_range_array_t*
+static ink_code_range_array_t*
 make_ranges(ink_compiler_t* compiler, ink_arena_t* arena, const uint32_t* codes, size_t count) {
-  ink_range_array_t* ranges = ink_range_array_new(compiler, arena);
+  ink_code_range_array_t* ranges = ink_code_range_array_new(compiler, arena);
   for (size_t i = 0; i < count; i++) {
-    nk_range_t range = {codes[2 * i], codes[2 * i + 1]};
-    ink_range_array_push(compiler, arena, ranges, range);
+    nk_code_range_t range = {codes[2 * i], codes[2 * i + 1]};
+    ink_code_range_array_push(compiler, arena, ranges, range);
   }
   return ranges;
 }
 
-static void check_ranges(const ink_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
+static void check_ranges(const ink_code_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
   if (!CHECK_EQ(ranges->len, count, "%s: the number of ranges", what)) {
     return;
   }
@@ -40,7 +40,8 @@ static void complement_body(ink_compiler_t* compiler, void* context) {
 
   static const uint32_t to_the_end[] = {0, 5, 10, MAX_CODE};
   static const uint32_t between[] = {6, 9};
-  ink_range_array_t* result = ink_code_ranges_complement(compiler, arena, make_ranges(compiler, arena, to_the_end, 2));
+  ink_code_range_array_t* result =
+    ink_code_ranges_complement(compiler, arena, make_ranges(compiler, arena, to_the_end, 2));
   check_ranges(result, between, 1, "the complement of ranges up to the largest code");
 
   static const uint32_t all[] = {0, MAX_CODE};
@@ -76,8 +77,8 @@ static void operations_body(ink_compiler_t* compiler, void* context) {
 
   static const uint32_t a_codes[] = {0, 10, 20, 30};
   static const uint32_t b_codes[] = {5, 19, 31, MAX_CODE};
-  ink_range_array_t* a = make_ranges(compiler, arena, a_codes, 2);
-  ink_range_array_t* b = make_ranges(compiler, arena, b_codes, 2);
+  ink_code_range_array_t* a = make_ranges(compiler, arena, a_codes, 2);
+  ink_code_range_array_t* b = make_ranges(compiler, arena, b_codes, 2);
 
   static const uint32_t union_codes[] = {0, MAX_CODE};
   check_ranges(ink_code_ranges_union(compiler, arena, a, b), union_codes, 1, "union");
@@ -120,7 +121,7 @@ static void add_node(
   class_set_parts_t* parts,
   ink_class_set_kind_t kind,
   size_t subtree_end,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   size_t key,
   size_t span_offset
 ) {
@@ -129,7 +130,7 @@ static void add_node(
     ink_usize_array_push(compiler, arena, keys, key);
   }
   if (ranges == NULL) {
-    ranges = ink_range_array_new(compiler, arena);
+    ranges = ink_code_range_array_new(compiler, arena);
   }
   ink_class_set_node_t node = {kind, subtree_end, ranges, keys, span_offset, 3};
   ink_class_set_node_array_push(compiler, arena, parts->nodes, node);
@@ -150,8 +151,8 @@ static void class_sets_body(ink_compiler_t* compiler, void* context) {
   static const uint32_t ends[] = {'a', 'a', 'z', 'z'};
   class_set_parts_t parts = new_parts(compiler, arena);
   add_key_ab(compiler, arena, &parts);
-  ink_range_array_t* letter_ranges = make_ranges(compiler, arena, letters, 1);
-  ink_range_array_t* middle_ranges = make_ranges(compiler, arena, middle, 1);
+  ink_code_range_array_t* letter_ranges = make_ranges(compiler, arena, letters, 1);
+  ink_code_range_array_t* middle_ranges = make_ranges(compiler, arena, middle, 1);
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_UNION, 5, NULL, 0, 0);
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_DIFFERENCE, 4, NULL, 0, 0);
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_RANGES, 3, letter_ranges, 0, 0);
@@ -192,18 +193,18 @@ static void test_class_sets(const void* arg) {
 }
 
 typedef struct {
-  ink_range_array_t* ranges;
-  ink_range_array_t* result;
+  ink_code_range_array_t* ranges;
+  ink_code_range_array_t* result;
 } ranges_t;
 
 static void spread_ranges_body(ink_compiler_t* compiler, void* context) {
   ranges_t* ranges = context;
   ink_arena_t* arena = &compiler->arenas[0];
   enum { COUNT = 2000 };
-  ranges->ranges = ink_range_array_new(compiler, arena);
+  ranges->ranges = ink_code_range_array_new(compiler, arena);
   for (uint32_t i = COUNT; i > 0; i--) {
-    nk_range_t range = {2 * i, 2 * i};
-    ink_range_array_push(compiler, arena, ranges->ranges, range);
+    nk_code_range_t range = {2 * i, 2 * i};
+    ink_code_range_array_push(compiler, arena, ranges->ranges, range);
   }
   ranges->result = ink_code_ranges_normalize(compiler, arena, ranges->ranges);
   if (CHECK_EQ(ranges->result->len, COUNT, "the ranges that do not touch")) {

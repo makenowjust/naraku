@@ -580,7 +580,7 @@ class KikyoTest < Minitest::Test
         found << 0
       end
 
-      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> Array[C::range]
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> Array[C::code_range]
       def ranges(enc, cache, prop) = C.encoding_prop_ranges(enc, C::CHARSET_COMPAT, prop, cache)
 
       #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
@@ -616,20 +616,20 @@ class KikyoTest < Minitest::Test
         }
         if (prop.kind == NK_PROP_NAME_STRING) {
     C
-    refute_includes header, '} nk_range_t;'
-    assert_includes header, "typedef struct {\n  nk_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_range_array_t;"
+    refute_includes header, '} nk_code_range_t;'
+    assert_includes header, "typedef struct {\n  nk_code_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_code_range_array_t;"
     assert_includes c, <<~C
-      nk_ranges_t ranges = {0};
+      nk_code_ranges_t ranges = {0};
         err = nk_encoding_prop_ranges(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
-        encoding_prop_ranges = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
+        encoding_prop_ranges = ink_code_range_array_view(compiler, arena, ranges.ranges, ranges.len);
         return encoding_prop_ranges;
     C
     assert_includes c, 'encoding_string_prop_strings = ink_u32_array_array_of_strings(compiler, arena, strings);'
     assert_includes header, 'ink_u32_array_t* string = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i]);'
-    assert_includes c, "ink_range_array_t* ranges = ink_sample_ranges(compiler, scratch, enc, cache, prop);\n  returned = ranges->len;\n"
+    assert_includes c, "ink_code_range_array_t* ranges = ink_sample_ranges(compiler, scratch, enc, cache, prop);\n  returned = ranges->len;\n"
     assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
@@ -786,20 +786,20 @@ class KikyoTest < Minitest::Test
 
   def test_ranges_of_the_c_api_made
     header, c = translate(<<~RUBY)
-      #: (Array[C::range] ranges, u32 code) -> Array[C::range]
+      #: (Array[C::code_range] ranges, u32 code) -> Array[C::code_range]
       def added(ranges, code)
-        result = [code..code] #: Array[C::range]
+        result = [code..code] #: Array[C::code_range]
         ranges.each { result << (it.first..(it.last + 1)) }
         result
       end
     RUBY
-    refute_includes header, '} nk_range_t;'
-    assert_includes c, 'ink_range_array_push(compiler, arena, result, (nk_range_t){.first = code, .last = code});'
+    refute_includes header, '} nk_code_range_t;'
+    assert_includes c, 'ink_code_range_array_push(compiler, arena, result, (nk_code_range_t){.first = code, .last = code});'
     assert_includes c, <<~C
-      nk_range_t item = ranges->items[i];
+      nk_code_range_t item = ranges->items[i];
           INK_ASSERT((int64_t)item.last + 1 <= UINT32_MAX);
-          ink_range_array_room(compiler, arena, result);
-          result->items[result->len] = (nk_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)};
+          ink_code_range_array_room(compiler, arena, result);
+          result->items[result->len] = (nk_code_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)};
           result->len++;
     C
   end
@@ -2690,15 +2690,15 @@ class KikyoTest < Minitest::Test
       "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
         [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],
-      "#: (Array[C::range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
+      "#: (Array[C::code_range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
         [3, 'a range of the C API is a Range of Ruby: its ends are read by first and last'],
-      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [[a, b]]\n" => [2, 'a range of the C API is a Range of Ruby: first..last makes one'],
-      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [a...b]\n" =>
+      "#: (u32 a, u32 b) -> Array[C::code_range]\ndef f(a, b) = [[a, b]]\n" => [2, 'a range of the C API is a Range of Ruby: first..last makes one'],
+      "#: (u32 a, u32 b) -> Array[C::code_range]\ndef f(a, b) = [a...b]\n" =>
         [2, 'a range of the C API has its last: first..last (not first...last)'],
-      "#: (u32 a) -> Array[C::range]\ndef f(a) = [a..]\n" => [2, 'a range of the C API has both ends: first..last'],
+      "#: (u32 a) -> Array[C::code_range]\ndef f(a) = [a..]\n" => [2, 'a range of the C API has both ends: first..last'],
       "#: (u32 a, u32 b) -> u32\ndef f(a, b)\n  r = a..b\n  r.first\nend\n" =>
-        [3, 'a range literal of the subset is a range of the C API, C::range (not unknown)'],
-      "#: (Array[C::range] ranges) -> void\ndef f(ranges)\n  ranges[0][1] = 0\nend\n" =>
+        [3, 'a range literal of the subset is a range of the C API, C::code_range (not unknown)'],
+      "#: (Array[C::code_range] ranges) -> void\ndef f(ranges)\n  ranges[0][1] = 0\nend\n" =>
         [3, 'a range of the C API is a Range of Ruby, whose ends are not written'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error\n  0\nend\n" =>
         [4, 'f rescues Naraku::C::Error, but no statement of its body calls a function of the C API that returns an error code'],

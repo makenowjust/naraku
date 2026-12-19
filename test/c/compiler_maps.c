@@ -49,15 +49,18 @@ static void map_body(ink_compiler_t* compiler, void* context) {
   (void)context;
   ink_arena_t* arena = &compiler->arenas[0];
   enum { COUNT = 64 };
-  ink_range_array_t* values[2] = {ink_range_array_new(compiler, arena), ink_range_array_new(compiler, arena)};
-  ink_usize_to_range_array_map_t* map = ink_usize_to_range_array_map_new(compiler, arena);
+  ink_code_range_array_t* values[2] = {
+    ink_code_range_array_new(compiler, arena),
+    ink_code_range_array_new(compiler, arena)
+  };
+  ink_usize_to_code_range_array_map_t* map = ink_usize_to_code_range_array_map_new(compiler, arena);
   for (size_t round = 0; round < 2; round++) {
     for (size_t i = 0; i < COUNT; i++) {
       size_t key = round == 0 ? scrambled(i, COUNT) : COUNT - 1 - i;
       if (round == 1 && key % 2 != 0) {
         continue;
       }
-      ink_usize_to_range_array_map_put(compiler, arena, map, key, values[round]);
+      ink_usize_to_code_range_array_map_put(compiler, arena, map, key, values[round]);
     }
   }
   CHECK_EQ(map->len, COUNT, "the keys set twice are in the map once");
@@ -65,7 +68,7 @@ static void map_body(ink_compiler_t* compiler, void* context) {
     size_t key = scrambled(i, COUNT);
     CHECK_EQ(map->entries[i].key, key, "the key %zu in the order of the first puts", i);
     CHECK(map->entries[i].value == values[key % 2 == 0 ? 1 : 0], "the last value of the key %u", (unsigned)key);
-    CHECK_EQ(ink_usize_to_range_array_map_index(map, key), i, "the index of the key %u", (unsigned)key);
+    CHECK_EQ(ink_usize_to_code_range_array_map_index(map, key), i, "the index of the key %u", (unsigned)key);
   }
 }
 

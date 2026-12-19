@@ -454,7 +454,7 @@ module Naraku
       attr_reader :strs #: Array[String]
       attr_reader :fold_strs #: Array[Array[u32]]
       attr_reader :folds #: Array[fold]
-      attr_reader :sets #: Array[Array[C::range]]
+      attr_reader :sets #: Array[Array[C::code_range]]
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
       attr_reader :repeat_sets_groups #: Array[bool]
@@ -471,7 +471,7 @@ module Naraku
       # @rbs @str_index: Hash[String, usize]
       # @rbs @fold_str_index: Hash[Array[u32], usize]
       # @rbs @fold_index: Hash[fold, usize]
-      # @rbs @set_index: Hash[Array[C::range], usize]
+      # @rbs @set_index: Hash[Array[C::code_range], usize]
       # @rbs @group_list_index: Hash[Array[u32], usize]
 
       # @rbs @pattern_length: usize
@@ -610,13 +610,13 @@ module Naraku
         [charset_mode, { kind:, locale: }]
       end
 
-      #: (Array[C::range] ranges) -> usize
+      #: (Array[C::code_range] ranges) -> usize
       def set(ranges)
         key = ranges.dup.freeze
         @set_index[key] ||= part_index((@sets << key).size)
       end
 
-      #: (Array[C::range] ranges, u32 key) -> void
+      #: (Array[C::code_range] ranges, u32 key) -> void
       def note_builtin(ranges, key)
         return if @builtin_sets.any? { it[1] == key }
 

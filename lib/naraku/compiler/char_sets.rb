@@ -11,7 +11,7 @@ module Naraku
       #
       #   # The sequences are the shorter first.
       #   # @kikyo fields: singles sequences
-      #   type char_set = [Array[C::range], Array[Array[u32]]]
+      #   type char_set = [Array[C::code_range], Array[Array[u32]]]
       #
       #   # `expr` is the set without the outermost complement.
       #   # @kikyo fields: complement expr positive
@@ -20,7 +20,7 @@ module Naraku
       #   # The ranges of the built-in class `key` (`CharSets.builtin_key`),
       #   # or their complement.
       #   # @kikyo fields: key ranges
-      #   type builtin = [u32, Array[C::range]]
+      #   type builtin = [u32, Array[C::code_range]]
       #
       #   # `key` is of `CharSets.builtin_key`.
       #   # @kikyo fields: key positive
@@ -32,9 +32,9 @@ module Naraku
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
-      # @rbs @props: Hash[prop_key, Array[C::range]]
-      # @rbs @builtin_sets: Hash[builtin_key, Array[C::range]]
-      # @rbs @written: Hash[usize, Array[C::range]]
+      # @rbs @props: Hash[prop_key, Array[C::code_range]]
+      # @rbs @builtin_sets: Hash[builtin_key, Array[C::code_range]]
+      # @rbs @written: Hash[usize, Array[C::code_range]]
       # @rbs @ignored_case: Hash[usize, char_set]
 
       # In the counts of `widen`, the members of a class in the set, and
@@ -75,7 +75,7 @@ module Naraku
       end
 
       # @kikyo cext
-      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
+      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::code_range]
       def prop(prop, mode)
         @props[[prop, mode]] ||= prop_ranges(prop, mode)
       end
@@ -84,11 +84,11 @@ module Naraku
       def string_prop(prop, mode) = C.encoding_string_prop_strings(@enc, mode, prop, @encoding_cache)
 
       # @kikyo cext
-      #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::range]
+      #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::code_range]
       def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
 
       # @kikyo cext
-      #: (usize e, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      #: (usize e, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
       def named(e, positive, mode)
         expr = @exprs[e]
         number = expr[:type] == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr[:char_type]) : posix_bracket_prop(expr[:posix_bracket])
@@ -96,7 +96,7 @@ module Naraku
       end
 
       # @kikyo cext
-      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
+      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::code_range]
       def range(e, mode, string_escapes)
         first = range_end(e + 1, mode, string_escapes)
         last = range_end(@exprs[e + 1][:subtree_end], mode, string_escapes)
@@ -109,7 +109,7 @@ module Naraku
       # Without `i` and `(*class_sets)`; a class also reads its `strings`.
       #
       # @kikyo cext
-      #: (usize i) -> Array[C::range]
+      #: (usize i) -> Array[C::code_range]
       def of_node(i)
         node = @nodes[i]
         case node[:type]
@@ -167,7 +167,7 @@ module Naraku
         return found unless operation?(@exprs[e][:type])
 
         stop = @exprs[e][:subtree_end]
-        results = Array.new(stop - e, []) #: Array[Array[C::range]]
+        results = Array.new(stop - e, []) #: Array[Array[C::code_range]]
         k = e
         while k < stop
           expr = @exprs[k]
@@ -263,7 +263,7 @@ module Naraku
           folded_strings << folded
         end
         sequences = by_length(folded_strings + sequences(written, case_fold, mode))
-        singles = [] #: Array[C::range]
+        singles = [] #: Array[C::code_range]
         sequences.each do |codes|
           next if codes.empty?
 
@@ -272,29 +272,29 @@ module Naraku
         [CodeRanges.union(widened, singles), sequences]
       end
 
-      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
+      #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::code_range]
       def written_set(e, mode, string_escapes) = @written[e] ||= of_expr(e, mode, string_escapes, true, false)
 
-      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
       def of_prop(prop, ascii_only, positive, mode)
         key = CharSets.builtin_key(prop, mode, ascii_only)
         builtin(key, @builtin_sets[[key, positive]] ||= builtin_set(prop, ascii_only, positive, mode))
       end
 
-      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
+      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
       def builtin_set(prop, ascii_only, positive, mode)
         ranges = prop(prop, mode)
         ranges = CodeRanges.intersection(ranges, prop(C::CHAR_PROP_ASCII, mode)) if ascii_only
         positive ? ranges : CodeRanges.complement(ranges)
       end
 
-      #: (u32 key, Array[C::range] ranges) -> Array[C::range]
+      #: (u32 key, Array[C::code_range] ranges) -> Array[C::code_range]
       def builtin(key, ranges)
         @builtins << [key, ranges]
         ranges
       end
 
-      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
+      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::code_range]
       def prop_ranges(prop, mode) = C.encoding_prop_ranges(@enc, mode, prop, @encoding_cache)
 
       #: (C::char_type_t char_type) -> C::char_prop_t
@@ -350,7 +350,7 @@ module Naraku
       # Only the classes that have a member in `written` are read, each once;
       # a class takes four elements or more, so `offset / 4` tells them apart.
       #
-      #: (Array[C::range] written, Array[C::range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::range]
+      #: (Array[C::code_range] written, Array[C::code_range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::code_range]
       def widen(written, not_ascii_items, case_fold, mode)
         return widen_by_codes(written, not_ascii_items, case_fold, mode) if small_set?(written)
 
@@ -377,7 +377,7 @@ module Naraku
             counts[k] |= ASCII_MEMBER if a < ascii.size && ascii[a].first <= code
           end
         end
-        added = [] #: Array[C::range]
+        added = [] #: Array[C::code_range]
         touched.each do |offset|
           count = counts[offset / 4]
           folded = offset + 1
@@ -397,11 +397,11 @@ module Naraku
         CodeRanges.union(written, added)
       end
 
-      #: (Array[C::range] written, Array[C::range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::range]
+      #: (Array[C::code_range] written, Array[C::code_range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::code_range]
       def widen_by_codes(written, not_ascii_items, case_fold, mode)
         ascii = prop(C::CHAR_PROP_ASCII, mode)
         simple = case_fold.merge(kind: C::CASE_FOLD_SIMPLE)
-        added = [] #: Array[C::range]
+        added = [] #: Array[C::code_range]
         written.each do |range|
           k = 0 #: u32
           while k <= range.last - range.first
@@ -421,7 +421,7 @@ module Naraku
         CodeRanges.union(written, added)
       end
 
-      #: (Array[C::range] written) -> bool
+      #: (Array[C::code_range] written) -> bool
       def small_set?(written)
         count = 0 #: u32
         written.each do |range|
@@ -432,7 +432,7 @@ module Naraku
         true
       end
 
-      #: (Array[C::range] written, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
+      #: (Array[C::code_range] written, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
       def sequences(written, case_fold, mode)
         result = [] #: Array[Array[u32]]
         return result if case_fold[:kind] == C::CASE_FOLD_SIMPLE
@@ -565,12 +565,12 @@ module Naraku
 
       # Without `ascii_items`, the items defined as ASCII are empty.
       #
-      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::code_range]
       def of_expr(e, mode, string_escapes, ascii_items, positive)
         return of_item(e, mode, string_escapes, ascii_items, positive) unless combined?(@exprs[e][:type])
 
         stop = @exprs[e][:subtree_end]
-        results = Array.new(stop - e, []) #: Array[Array[C::range]]
+        results = Array.new(stop - e, []) #: Array[Array[C::code_range]]
         i = e
         while i < stop
           expr = @exprs[i]
@@ -595,7 +595,7 @@ module Naraku
       # The union is of all the children at once, as one by one would copy
       # those before each.
       #
-      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
+      #: (usize i, usize e, Array[Array[C::code_range]] results) -> Array[C::code_range]
       def combine(i, e, results)
         union = @exprs[i][:type] == C::CLASS_EXPR_UNION
         size = 0 #: usize
@@ -604,7 +604,7 @@ module Naraku
           size += results[child - e].size
           child = @exprs[child][:subtree_end]
         end
-        result = union ? Array.new(size, 0..0) : [0..CodeRanges::MAX_CODE] #: Array[C::range]
+        result = union ? Array.new(size, 0..0) : [0..CodeRanges::MAX_CODE] #: Array[C::code_range]
         k = 0 #: usize
         child = i + 1
         while child < @exprs[i][:subtree_end]
@@ -622,7 +622,7 @@ module Naraku
         union ? CodeRanges.normalize(result) : result
       end
 
-      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::range]
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[C::code_range]
       def of_item(e, mode, string_escapes, ascii_items, positive)
         expr = @exprs[e]
         case expr[:type]
@@ -652,7 +652,7 @@ module Naraku
         end
       end
 
-      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool class_sets) -> Array[C::range]
+      #: (usize e, C::charset_mode_t mode, bool string_escapes, bool class_sets) -> Array[C::code_range]
       def written_item(e, mode, string_escapes, class_sets)
         expr = @exprs[e]
         return of_item(e, mode, string_escapes, true, false) unless expr[:type] == C::CLASS_EXPR_CHAR_PROP
@@ -667,7 +667,7 @@ module Naraku
 
       # Each child that has characters of those before it is added to `found`.
       #
-      #: (usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      #: (usize i, usize e, Array[Array[C::code_range]] results, Array[usize] found) -> Array[C::code_range]
       def checked_union(i, e, results, found)
         union = CodeRanges.disjoint_union(children_sets(i, e, results))
         return union unless union.nil?
@@ -675,7 +675,7 @@ module Naraku
         overlapping(i, e, results, found)
       end
 
-      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[Array[C::range]]
+      #: (usize i, usize e, Array[Array[C::code_range]] results) -> Array[Array[C::code_range]]
       def children_sets(i, e, results)
         count = 0 #: usize
         child = i + 1
@@ -694,9 +694,9 @@ module Naraku
       # The union of the children of the union `i`; each child that has
       # characters of those before it is added to `found`.
       #
-      #: (usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      #: (usize i, usize e, Array[Array[C::code_range]] results, Array[usize] found) -> Array[C::code_range]
       def overlapping(i, e, results, found)
-        before = [] #: Array[C::range]
+        before = [] #: Array[C::code_range]
         child = i + 1
         while child < @exprs[i][:subtree_end]
           ranges = results[child - e]
@@ -707,7 +707,7 @@ module Naraku
         before
       end
 
-      #: (usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
+      #: (usize i, usize e, Array[Array[C::code_range]] results) -> Array[C::code_range]
       def operation_of(i, e, results)
         type = @exprs[i][:type]
         result = results[i + 1 - e]

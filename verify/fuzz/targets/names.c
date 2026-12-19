@@ -25,7 +25,7 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
     if (!CHECK(cache != NULL, "encoding_cache_new")) {
       return;
     }
-    nk_ranges_t ranges;
+    nk_code_ranges_t ranges;
     nk_error_t err = nk_encoding_prop_ranges(enc, m, prop.char_prop, cache, &ranges);
     CHECK(
       (err == NK_SUCCESS) == (kind == NK_PROP_STATIC),

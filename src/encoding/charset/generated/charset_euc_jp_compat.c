@@ -5,88 +5,88 @@
 
 #include <naraku/internal/charset.h>
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_ALPHA[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_ALPHA[] = {
   {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_BLANK[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_BLANK[] = {
   {0x9, 0x9}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_CNTRL[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_CNTRL[] = {
   {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_DIGIT[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_DIGIT[] = {
   {0x30, 0x39},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_GRAPH[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_GRAPH[] = {
   {0x21, 0x7E}, {0x8EA1, 0x8FFEFE},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_LOWER[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_LOWER[] = {
   {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_PRINT[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_PRINT[] = {
   {0x20, 0x7E}, {0x8EA1, 0x8FFEFE},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_XPOSIXPUNCT[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_XPOSIXPUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SPACE[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SPACE[] = {
   {0x9, 0xD}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_UPPER[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_UPPER[] = {
   {0x41, 0x5A},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_XDIGIT[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_XDIGIT[] = {
   {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_WORD[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_WORD[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
   {0x8EA1, 0x8FFEFE},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_ALNUM[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_ALNUM[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_ASCII[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_ASCII[] = {
   {0x0, 0x7F},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_PUNCT[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_PUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_LATIN[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_LATIN[] = {
   {0x41, 0x5A}, {0x61, 0x7A}, {0xA3C1, 0xA3DA}, {0xA3E1, 0xA3FA},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_GREEK[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_GREEK[] = {
   {0xA6A1, 0xA6B8}, {0xA6C1, 0xA6D8},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_CYRILLIC[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_CYRILLIC[] = {
   {0xA7A1, 0xA7C1}, {0xA7D1, 0xA7F1},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_HIRAGANA[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_HIRAGANA[] = {
   {0xA4A1, 0xA4F3},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_KATAKANA[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_KATAKANA[] = {
   {0x8EA6, 0x8EAF}, {0x8EB1, 0x8EDD}, {0xA5A1, 0xA5F6},
 };
 
-static const nk_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_HAN[] = {
+static const nk_code_range_t CHARSET_EUC_JP_COMPAT_SCRIPT_HAN[] = {
   {0xA1B8, 0xA1B8}, {0xB0A1, 0xCFD3}, {0xD0A1, 0xF4A6}, {0x8FB0A1, 0x8FEDF3},
 };
 

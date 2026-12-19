@@ -18,9 +18,9 @@ module Naraku
       module_function
 
       # @kikyo cext
-      #: (Array[C::range] ranges) -> Array[C::range]
+      #: (Array[C::code_range] ranges) -> Array[C::code_range]
       def normalize(ranges)
-        merged = [] #: Array[C::range]
+        merged = [] #: Array[C::code_range]
         ranges.sort_by(&:first).each do |range|
           if merged.empty? || range.first > merged.last.last + 1
             merged << range
@@ -32,13 +32,13 @@ module Naraku
       end
 
       # @kikyo cext
-      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def union(a, b) = normalize(a + b)
 
       # @kikyo cext
-      #: (Array[C::range] a) -> Array[C::range]
+      #: (Array[C::code_range] a) -> Array[C::code_range]
       def complement(a)
-        result = [] #: Array[C::range]
+        result = [] #: Array[C::code_range]
         next_code = 0 #: i64
         a.each do |range|
           result << (next_code..(range.first - 1)) if range.first > next_code
@@ -49,9 +49,9 @@ module Naraku
       end
 
       # @kikyo cext
-      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def intersection(a, b)
-        result = [] #: Array[C::range]
+        result = [] #: Array[C::code_range]
         i = j = 0 #: usize
         while i < a.size && j < b.size
           first = [a[i].first, b[j].first].max
@@ -63,11 +63,11 @@ module Naraku
       end
 
       # @kikyo cext
-      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def difference(a, b) = intersection(a, complement(b))
 
       # @kikyo cext
-      #: (Array[C::range] a, u32 code) -> bool
+      #: (Array[C::code_range] a, u32 code) -> bool
       def include?(a, code)
         i = a.bsearch_index { it.last >= code } || a.size
         i < a.size && a[i].first <= code
@@ -75,13 +75,13 @@ module Naraku
 
       # The union of the sets, or nil if two of them have a code in common.
       #
-      #: (Array[Array[C::range]] sets) -> Array[C::range]?
+      #: (Array[Array[C::code_range]] sets) -> Array[C::code_range]?
       def disjoint_union(sets)
         return [] if sets.empty?
         return sets[0] if sets.size == 1
 
-        union = [] #: Array[C::range]
-        sorted = [] #: Array[C::range]
+        union = [] #: Array[C::code_range]
+        sorted = [] #: Array[C::code_range]
         sets.each do |set|
           if set.size > SORTED_SET
             merged = disjoint_merge(union, set)
@@ -98,12 +98,12 @@ module Naraku
 
       # Whether no two of the sets have a code in common.
       #
-      #: (Array[Array[C::range]] sets) -> bool
+      #: (Array[Array[C::code_range]] sets) -> bool
       def disjoint?(sets)
         size = 0 #: usize
         sets.each { size += it.size unless it.size > SORTED_SET }
-        sorted = Array.new(size, 0..0) #: Array[C::range]
-        large = [] #: Array[Array[C::range]]
+        sorted = Array.new(size, 0..0) #: Array[C::code_range]
+        large = [] #: Array[Array[C::code_range]]
         at = 0 #: usize
         sets.each do |set|
           if set.size > SORTED_SET
@@ -135,7 +135,7 @@ module Naraku
         true
       end
 
-      #: (Array[C::range] a, Array[C::range] b) -> bool
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> bool
       def intersect?(a, b)
         small = a.size <= b.size ? a : b
         large = a.size <= b.size ? b : a
@@ -146,9 +146,9 @@ module Naraku
         false
       end
 
-      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]?
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]?
       def disjoint_merge(a, b)
-        merged = [] #: Array[C::range]
+        merged = [] #: Array[C::code_range]
         i = j = 0 #: usize
         while i < a.size || j < b.size
           from_a = j == b.size || (i < a.size && a[i].first < b[j].first)

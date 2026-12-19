@@ -98,8 +98,8 @@ static VALUE c_encoding_t(VALUE self, VALUE enc) {
 // Character properties
 // ----------------------------------------------------------------------------
 
-VALUE naraku_c_ranges_new(VALUE arg) {
-  const nk_ranges_t* ranges = (const nk_ranges_t*)arg;
+VALUE naraku_c_code_ranges_new(VALUE arg) {
+  const nk_code_ranges_t* ranges = (const nk_code_ranges_t*)arg;
   VALUE ary = rb_ary_new_capa((long)ranges->len);
   for (size_t i = 0; i < ranges->len; i++) {
     rb_ary_push(

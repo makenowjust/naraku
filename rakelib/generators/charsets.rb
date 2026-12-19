@@ -206,7 +206,7 @@ module Generators
 
       def write_props(out)
         @table.props.each do |prop|
-          out.puts "static const nk_range_t #{@prefix}_#{prop.constant_name}[] = {"
+          out.puts "static const nk_code_range_t #{@prefix}_#{prop.constant_name}[] = {"
           prop.ranges.each_slice(4) do |slice|
             out.puts "  #{slice.map { |a, b| "{#{hex(a)}, #{hex(b)}}," }.join(' ')}"
           end

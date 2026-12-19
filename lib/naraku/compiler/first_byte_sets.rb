@@ -51,7 +51,7 @@ module Naraku
 
       # An invalid byte sequence is read as the code 0.
       #
-      #: (Array[C::range] ranges) -> FirstBytes::byte_set
+      #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def set(ranges)
         return unit_set(ranges) if @units
 
@@ -91,7 +91,7 @@ module Naraku
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
-      #: (Array[C::range] ranges) -> FirstBytes::byte_set
+      #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def utf_8_first_bytes(ranges)
         bits = 0 #: FirstBytes::byte_set
         low = 0 #: u32
@@ -135,7 +135,7 @@ module Naraku
 
       # Any character out of ASCII begins with a byte out of it.
       #
-      #: (Array[C::range] ranges) -> FirstBytes::byte_set
+      #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def ascii_first_bytes(ranges)
         bits = 0 #: FirstBytes::byte_set
         ranges.each { |range| bits |= byte_range(range.first, [range.last, 0x7F].min) if range.first <= 0x7F }
@@ -144,7 +144,7 @@ module Naraku
 
       # Any unit that is not a character is from 0xD800.
       #
-      #: (Array[C::range] ranges) -> FirstBytes::byte_set
+      #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def unit_set(ranges)
         bits = 0 #: FirstBytes::byte_set
         ranges.each { |range| bits |= byte_range([range.first, 0xFF].min, [range.last, 0xFF].min) }

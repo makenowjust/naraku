@@ -159,7 +159,7 @@ static ink_fold_t fold_of(const ink_ir_fold_t* fold) {
   return (ink_fold_t){.mode = fold->charset_mode, .case_fold = {.kind = fold->kind, .locale = fold->locale}};
 }
 
-static bool set_shared(const ink_range_array_t* ranges) {
+static bool set_shared(const ink_code_range_array_t* ranges) {
   return ranges->len == 1 && ranges->items[0].first == 0 && ranges->items[0].last == UINT32_MAX;
 }
 
@@ -326,7 +326,7 @@ static nk_error_t lowered_parts(
   ink_program_body_put_folds(prog, layout, kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout->ranges_at);
   for (size_t i = 0; l->parts == NULL && i < ir->sets.len; i++) {
-    const ink_range_array_t* set = ir->sets.items[i];
+    const ink_code_range_array_t* set = ir->sets.items[i];
     bool shared = set_shared(set);
     for (size_t k = 0; !shared && k < set->len; k++) {
       ranges[2 * k] = set->items[k].first;

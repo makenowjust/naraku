@@ -5,63 +5,63 @@
 
 #include <naraku/internal/charset.h>
 
-static const nk_range_t CHARSET_ASCII_ALPHA[] = {
+static const nk_code_range_t CHARSET_ASCII_ALPHA[] = {
   {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_ASCII_BLANK[] = {
+static const nk_code_range_t CHARSET_ASCII_BLANK[] = {
   {0x9, 0x9}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_ASCII_CNTRL[] = {
+static const nk_code_range_t CHARSET_ASCII_CNTRL[] = {
   {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const nk_range_t CHARSET_ASCII_DIGIT[] = {
+static const nk_code_range_t CHARSET_ASCII_DIGIT[] = {
   {0x30, 0x39},
 };
 
-static const nk_range_t CHARSET_ASCII_GRAPH[] = {
+static const nk_code_range_t CHARSET_ASCII_GRAPH[] = {
   {0x21, 0x7E},
 };
 
-static const nk_range_t CHARSET_ASCII_LOWER[] = {
+static const nk_code_range_t CHARSET_ASCII_LOWER[] = {
   {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_ASCII_PRINT[] = {
+static const nk_code_range_t CHARSET_ASCII_PRINT[] = {
   {0x20, 0x7E},
 };
 
-static const nk_range_t CHARSET_ASCII_XPOSIXPUNCT[] = {
+static const nk_code_range_t CHARSET_ASCII_XPOSIXPUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const nk_range_t CHARSET_ASCII_SPACE[] = {
+static const nk_code_range_t CHARSET_ASCII_SPACE[] = {
   {0x9, 0xD}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_ASCII_UPPER[] = {
+static const nk_code_range_t CHARSET_ASCII_UPPER[] = {
   {0x41, 0x5A},
 };
 
-static const nk_range_t CHARSET_ASCII_XDIGIT[] = {
+static const nk_code_range_t CHARSET_ASCII_XDIGIT[] = {
   {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const nk_range_t CHARSET_ASCII_WORD[] = {
+static const nk_code_range_t CHARSET_ASCII_WORD[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_ASCII_ALNUM[] = {
+static const nk_code_range_t CHARSET_ASCII_ALNUM[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_ASCII_ASCII[] = {
+static const nk_code_range_t CHARSET_ASCII_ASCII[] = {
   {0x0, 0x7F},
 };
 
-static const nk_range_t CHARSET_ASCII_PUNCT[] = {
+static const nk_code_range_t CHARSET_ASCII_PUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 

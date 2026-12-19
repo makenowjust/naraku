@@ -5,88 +5,88 @@
 
 #include <naraku/internal/charset.h>
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_ALPHA[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_ALPHA[] = {
   {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_BLANK[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_BLANK[] = {
   {0x9, 0x9}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_CNTRL[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_CNTRL[] = {
   {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_DIGIT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_DIGIT[] = {
   {0x30, 0x39},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_GRAPH[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_GRAPH[] = {
   {0x21, 0x7E}, {0xA1, 0xFCFC},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_LOWER[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_LOWER[] = {
   {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_PRINT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_PRINT[] = {
   {0x20, 0x7E}, {0xA1, 0xFCFC},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_XPOSIXPUNCT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_XPOSIXPUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SPACE[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SPACE[] = {
   {0x9, 0xD}, {0x20, 0x20},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_UPPER[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_UPPER[] = {
   {0x41, 0x5A},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_XDIGIT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_XDIGIT[] = {
   {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_WORD[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_WORD[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
   {0xA1, 0xFCFC},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_ALNUM[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_ALNUM[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_ASCII[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_ASCII[] = {
   {0x0, 0x7F},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_PUNCT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_PUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_LATIN[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_LATIN[] = {
   {0x41, 0x5A}, {0x61, 0x7A}, {0x8260, 0x8279}, {0x8281, 0x829A},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_GREEK[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_GREEK[] = {
   {0x839F, 0x83B6}, {0x83BF, 0x83D6},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_CYRILLIC[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_CYRILLIC[] = {
   {0x8440, 0x8460}, {0x8470, 0x8491},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_HIRAGANA[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_HIRAGANA[] = {
   {0x829F, 0x82F1},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_KATAKANA[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_KATAKANA[] = {
   {0xA6, 0xAF}, {0xB1, 0xDD}, {0x8340, 0x8396},
 };
 
-static const nk_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_HAN[] = {
+static const nk_code_range_t CHARSET_WINDOWS_31J_COMPAT_SCRIPT_HAN[] = {
   {0x8157, 0x8157}, {0x889F, 0x9872}, {0x989F, 0xEAA4}, {0xED40, 0xEEEC},
   {0xFA5C, 0xFC4B},
 };
