@@ -47,6 +47,17 @@ typedef struct nk_program nk_program_t;
 
 A pattern compiled for an encoding.
 
+## `nk_program_head_t`
+
+```c
+typedef struct {
+  bool fast_compile_body_held;
+} nk_program_head_t;
+```
+
+The head of every program, which `nk_program_release_fast_compile` reads and
+whose fields the caller does not touch.
+
 ## `nk_match_settings_t`
 
 ```c
@@ -291,10 +302,19 @@ void nk_program_free(nk_program_t* program);
 
 Frees the program.
 
+## `nk_program_release_fast_compile_body`
+
+```c
+void nk_program_release_fast_compile_body(nk_program_t* program);
+```
+
+`nk_program_release_fast_compile` where the program holds the body of the
+fast compile.
+
 ## `nk_program_release_fast_compile`
 
 ```c
-void nk_program_release_fast_compile(nk_program_t* program);
+static inline void nk_program_release_fast_compile(nk_program_t* program);
 ```
 
 Frees the body of the fast compile that an upgrade has replaced, and does
