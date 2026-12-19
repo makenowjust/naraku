@@ -21,7 +21,7 @@ The two modules are `Kikyo::Checker::Assignments` and `Kikyo::CEmitter::Assignme
 | `builtins.rb` | Load receiver methods and their lowering operations from `runtime_sig/*.rbs`. |
 | `program.rb` | Read Ruby declarations and RBS annotations and resolve types. |
 | `c_api.rb` | Read C headers with Clang and map C types and function signatures to Ruby. |
-| `c_ruby.rb` | Generate CRuby functions, value conversions and object lifetime management. |
+| `c_ext.rb` | Generate the functions of a C extension, value conversions and object lifetime management. |
 | `evaluator.rb` | Evaluate supported constant expressions without executing arbitrary Ruby code. |
 | `checker.rb` | Check method bodies, build typed IR and check the call graph. |
 | `escapes.rb` | Determine allocation lifetimes and which fields can be embedded in a struct. |

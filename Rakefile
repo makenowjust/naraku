@@ -26,14 +26,14 @@ TEST_LIBRARY = 'build/test-c/plain/libnaraku.a'
 
 # Not through /bin/sh: macOS drops the DYLD_* variables when running a protected
 # binary such as /bin/sh.
-def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
+def run_cext_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   with_memory_watchdog do |watchdog|
     next run_watched(watchdog, env, *command, label: "the tests of #{dir}") if count <= 1
 
-    log_dir = 'build/test-cruby'
+    log_dir = 'build/test-cext'
     queue = File.join(log_dir, 'queue')
     rm_rf queue
     mkdir_p queue
@@ -97,7 +97,7 @@ def asan_no_stack_flag
   `#{RbConfig::CONFIG['CC']} --version`.include?('clang') ? '-mllvm -asan-stack=0' : '--param asan-stack=0'
 end
 
-def run_cruby_tests_with_asan
+def run_cext_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
   sh 'make clean'
   # With the internal assertions, as the tests in C.
@@ -118,7 +118,7 @@ def run_cruby_tests_with_asan
   # the local variables of the extension would live in the heap, where the GC
   # of Ruby does not look.
   options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0' }
-  run_cruby_tests('build/ext-asan', options.merge(asan_preload_env))
+  run_cext_tests('build/ext-asan', options.merge(asan_preload_env))
 ensure
   # Do not leave the ASan objects for the normal build.
   sh 'make clean'
@@ -210,7 +210,7 @@ task :build do
 end
 
 namespace :build do
-  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby, with the assertions'
+  desc 'Build the C extension (ext/naraku), the entry point of the tests in Ruby, with the assertions'
   task :ext do
     sh "make #{TEST_LIBRARY}"
     library = File.expand_path(TEST_LIBRARY)
@@ -249,36 +249,36 @@ namespace :test do
     task(:filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
   end
 
-  desc 'Run the tests in Ruby (test/ruby) with the CRuby extension'
+  desc 'Run the tests in Ruby (test/ruby) with the C extension'
   task ruby: %w[build:ext data:mappings] do
-    run_cruby_tests('build/ext')
+    run_cext_tests('build/ext')
   end
 
   namespace :ruby do
     desc 'Run the tests in Ruby with libnaraku.a and the extension built with ASan'
     task asan: 'data:mappings' do
-      run_cruby_tests_with_asan
+      run_cext_tests_with_asan
     end
   end
 
-  desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
+  desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the C extension'
   task kagura: 'build:ext' do
-    run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
+    run_cext_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
 
-  desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the CRuby extension'
+  desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the C extension'
   task kikyo: 'build:ext' do
-    run_cruby_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
+    run_cext_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
   end
 
   namespace :kikyo do
-    desc 'Build and test the Optcarrot example with the CRuby extension and standalone executable'
+    desc 'Build and test the Optcarrot example with the C extension and standalone executable'
     task :optcarrot do
       Dir.chdir('kikyo/examples/optcarrot') { ruby '-S', 'rake', 'test' }
     end
   end
 
-  desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'
+  desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the C extension'
   task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
 
   desc 'Run the tests of the builds (test/builds): the sources for prism and of each encoding alone, ' \

@@ -1,4 +1,4 @@
-# CRuby extensions
+# C extensions
 
 Choose the binding according to which side initiates the call.
 
@@ -128,7 +128,7 @@ Use `project.api` to read the C declarations without translating any Ruby files.
 For example, with [Naraku's project settings](../../rakelib/kikyo/project.rb), the public API spans two headers.
 
 ```ruby
-require 'kikyo/c_ruby'
+require 'kikyo/c_ext'
 
 api = project.api(header: %w[naraku.h naraku_prism.h], prefix: 'nk', namespace: 'Naraku::C')
 ```
@@ -232,7 +232,7 @@ Naraku uses it for the clock and interrupt callbacks so that changing the origin
 
 ## Calling Ruby from translated code
 
-`Kikyo::CRuby::Host` reads one RBS module and generates a header and C implementation.
+`Kikyo::CExt::Host` reads one RBS module and generates a header and C implementation.
 The header is a normal Kikyo C import.
 Compile the C implementation into the extension with the CRuby headers.
 
@@ -255,7 +255,7 @@ end
 ```ruby
 require 'kikyo'
 
-bridge = Kikyo::CRuby::Host.new('bridge.rbs', prefix: 'bridge')
+bridge = Kikyo::CExt::Host.new('bridge.rbs', prefix: 'bridge')
 bridge.write('build') # bridge.h and bridge.c
 project = Kikyo::Project.new(prefix: 'demo', include_dirs: ['build'], hosts: [bridge])
 ```

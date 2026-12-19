@@ -19,7 +19,7 @@ module Generators
 
       def engine(out, methods, compiler_methods)
         # Program descriptions use the stricter unsigned conversion for every field.
-        records = Kikyo::CRuby.new(InternalBindings.mapping, inputs: {
+        records = Kikyo::CExt.new(InternalBindings.mapping, inputs: {
           'uint32_t' => 'u32_of', 'ink_prefilter_kind_t' => '(ink_prefilter_kind_t)u32_of',
           'ink_prefilter_flag_t' => '(ink_prefilter_flag_t)u32_of'
         })

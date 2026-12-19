@@ -6,7 +6,7 @@ The type annotations live in [a separate RBS file](sig/optcarrot.rbs), so the up
 One translation produces two ways to run the emulator.
 
 - The [standalone executable](standalone/main.c) runs the emulator headlessly without a Ruby VM.
-- The [CRuby extension](lib/optcarrot/native.rb) lets Ruby call the compiled emulator and supply Optcarrot's configuration and drivers.
+- The [C extension](lib/optcarrot/native.rb) lets Ruby call the compiled emulator and supply Optcarrot's configuration and drivers.
 
 ## Try it
 

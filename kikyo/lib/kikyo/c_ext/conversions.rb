@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Kikyo
-  class CRuby
+  class CExt
     module Conversions
       # A shared converter for a borrowed span, also usable from custom adapters.
       def array_converter(out, name, function)

@@ -43,7 +43,7 @@ module Generators
     def headers = mapping.headers
 
     def emitter
-      @emitter ||= Kikyo::CRuby.new(
+      @emitter ||= Kikyo::CExt.new(
         mapping,
         inputs: {
           'bool' => 'RTEST', '_Bool' => 'RTEST',
@@ -102,7 +102,7 @@ module Generators
         out.puts unless methods.empty?
       end
       methods.sort.each do |method, arity|
-        out.puts Kikyo::CRuby.registration(mod, method, "c_internal_#{method}", arity)
+        out.puts Kikyo::CExt.registration(mod, method, "c_internal_#{method}", arity)
       end
     end
 

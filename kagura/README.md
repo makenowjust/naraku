@@ -30,7 +30,7 @@ Options of the differential test:
 
 ### API
 
-Kagura runs on the CRuby extension of Naraku.
+Kagura runs on the C extension of Naraku.
 To run a script that uses Kagura, build the extension and add it, `lib` and `kagura/lib` to the load path:
 
 ```console

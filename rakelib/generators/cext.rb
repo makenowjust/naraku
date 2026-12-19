@@ -5,7 +5,7 @@ require 'stringio'
 require_relative '../generated_files'
 require_relative 'cext/protocols'
 require_relative '../kikyo/project'
-require_relative '../../kikyo/lib/kikyo/c_ruby'
+require_relative '../../kikyo/lib/kikyo/c_ext'
 
 module Generators
   module CExt
@@ -22,7 +22,7 @@ module Generators
     def limits(out)
       preamble(out)
       out.puts '#include <naraku/limits.h>', ''
-      emitter = Kikyo::CRuby.new(mapping)
+      emitter = Kikyo::CExt.new(mapping)
       defaults = {}
       %w[pattern_limits match_limits].each do |name|
         fields = emitter.record(out, "nk_#{name}_t", prefix: "naraku_c_#{name}", check: 'naraku_c_struct', field: 'NARAKU_C_FIELD')
@@ -51,7 +51,7 @@ module Generators
     end
 
     def emitter
-      @emitter ||= Kikyo::CRuby.new(
+      @emitter ||= Kikyo::CExt.new(
         mapping,
         inputs: {
           'nk_pattern_options_t' => 'naraku_c_pattern_options_get', 'nk_parser_options_t' => 'naraku_c_parser_options_get',
@@ -120,7 +120,7 @@ module Generators
     end
 
     def report(out)
-      out.puts '', '# CRuby bindings', '', '| C function | Ruby method | Conversion |', '| --- | --- | --- |'
+      out.puts '', '# Bindings of the C extension', '', '| C function | Ruby method | Conversion |', '| --- | --- | --- |'
       selected = entries.to_h { |name, *binding| [name, binding] }
       mapping.headers.functions.keys.sort.each do |name|
         if (skip = mapping.headers.annotations(name)['skip'])
@@ -166,7 +166,7 @@ module Generators
       emitter.enum_constants(out, 'mC', prefix: 'NK_')
       out.puts
       emitter.objects.each { it.register(out, owners.fetch(it.type), 'mC', allocatable: it.type == 'nk_program_t') }
-      methods.each { |name, arity| out.puts Kikyo::CRuby.registration('mC', name, "c_#{name}", arity) }
+      methods.each { |name, arity| out.puts Kikyo::CExt.registration('mC', name, "c_#{name}", arity) }
       out.puts '}'
     end
   end

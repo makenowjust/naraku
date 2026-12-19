@@ -5,7 +5,7 @@ require_relative '../error'
 require_relative '../types'
 
 module Kikyo
-  class CRuby
+  class CExt
     # Bridge borrowed Ruby objects into an ordinary Kikyo C module. Direct
     # field access and Ruby dispatch are separate operations in the signature.
     class Host

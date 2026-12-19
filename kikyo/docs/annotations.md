@@ -55,7 +55,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo no_arena` | Check that the method needs no arena. |
-| `@kikyo cext` | Export a translated method as a CRuby module function. Constructors require a managed runtime context. |
+| `@kikyo cext` | Export a translated method as a module function of the C extension. Constructors require a managed runtime context. |
 | `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
@@ -122,4 +122,4 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo owned: out_pattern, out_onepass_program` | Transfer trailing pointer outputs to Ruby owners. A NULL output becomes nil. |
 | `@kikyo keep: out_root, result` | Keep the parent handle reachable from the owned result. The host must still check for explicit release. |
 | `@kikyo borrowed: out_enc, static` | Convert a borrowed pointer to an existing object with static lifetime. |
-| `@kikyo skip: REASON` | Exclude a function from the CRuby extension. It remains available to translated code. |
+| `@kikyo skip: REASON` | Exclude a function from the C extension. It remains available to translated code. |
