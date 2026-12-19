@@ -1235,6 +1235,49 @@ static nk_error_t search_backward(
   return err;
 }
 
+static MATCHING_NOINLINE nk_error_t literal_search_backward(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* matched
+) {
+  size_t upto;
+  size_t low;
+  if (!back_range(prog, len, start, last_start, &upto, &low)) {
+    return NK_SUCCESS;
+  }
+  back_cursor_t c;
+  back_begin(&c, prog, state, NULL, str, len, last_start);
+  nk_error_t err = NK_SUCCESS;
+  for (;;) {
+    size_t at = ink_needle_find_back(prog, &c.cur, str, len, upto);
+    err = c.cur.err;
+    if (err != NK_SUCCESS || at == SIZE_MAX || at < low) {
+      break;
+    }
+    size_t head;
+    err = back_head(&c, at, &head);
+    if (err != NK_SUCCESS) {
+      break;
+    }
+    if (head == at) {
+      if (match != NULL) {
+        match->captures[0] = (nk_span_t){at, at + prog->strs[prog->prefilter.str].len};
+        match->tried_at = at;
+      }
+      *matched = true;
+      break;
+    }
+    upto = head;
+  }
+  back_end(&c);
+  return err;
+}
+
 typedef enum {
   SEARCH_FORWARD,
   SEARCH_AGAIN,
@@ -1333,6 +1376,9 @@ NARAKU_INLINE nk_error_t search_by_body(
       matched
     );
   }
+  if (kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
+    return literal_search_backward(body, state, str, len, start, last_start, match, matched);
+  }
   ink_program_cache_t* cache;
   bool own;
   nk_error_t err = cache_for(prog, body, &cache, &own);
@@ -1390,6 +1436,13 @@ NARAKU_INLINE nk_error_t search_by_program(
   ) {
     state->engines_used = 0;
     return literal_search(body, state, str, len, start, last_start, match, matched);
+  }
+  if (
+    kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO &&
+    !body->fast_compile && len >= body->prefilter.min_len
+  ) {
+    state->engines_used = 0;
+    return literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
   if (body->fast_compile && upgrades(state, len)) {
     nk_error_t err = ink_program_upgrade(prog, cache, &body);

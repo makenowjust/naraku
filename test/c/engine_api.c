@@ -1667,6 +1667,14 @@ static void test_match_backward(const void* arg) {
     {"x*", &nk_encoding_euc_jp, "\x8F\xA1\xA1\x61", 4, 2, 0, 0},
     {"(.)\\1", &nk_encoding_euc_jp, "\xA4\xA2\xA4\xA2", 4, 4, 0, 4},
     {"\\d", &nk_encoding_euc_jp, "1\xA4\xA2\x8F\xA1\xA1\xA4\xA2x", 9, 9, 0, 1},
+    {"\\\\", &nk_encoding_shift_jis, "\\\x83\x5C", 3, 3, 0, 1},
+    {"\\\\", &nk_encoding_shift_jis, "\x83\x5Cx\\", 4, 4, 3, 4},
+    {"\\\\", &nk_encoding_shift_jis, "\x83\x5Cx\\", 4, 2, NO_MATCH, NO_MATCH},
+    {"\x82", &nk_encoding_iso_8859_1, "\x82\x82x", 3, 3, 1, 2},
+    {"ab", &nk_encoding_utf_8, "abxab", 5, 2, 0, 2},
+    {"\xC3\xA9", &nk_encoding_utf_8, "\xC3\xA9\xC3\xA9", 4, 1, 0, 2},
+    {"\xA4\xA2", &nk_encoding_euc_jp, "\xA4\xA2\xA4\xA2\xA4", 5, 5, 2, 4},
+    {"\xA2\xA4", &nk_encoding_euc_jp, "\xA4\xA2\xA4\xA2", 4, 4, NO_MATCH, NO_MATCH},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     check_backward(&cases[i], cases[i].str, cases[i].len, cache);
@@ -2065,7 +2073,7 @@ static void test_extra_when_needed(const void* arg) {
     {"(?~abc)", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcx", 0, 0, 4, ENGINE_BIT(INK_ENGINE_BACKTRACK), true},
     {"(a|b)*c", false, INK_ENGINE_PIKE, BY_SEARCH, "xabc", 0, 1, 4, ENGINE_BIT(INK_ENGINE_PIKE), false},
     {"\\X", false, INK_ENGINE_AUTO, BY_SEARCH, "a\xCC\x81z", 0, 0, 3, 0, true},
-    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, ENGINE_BIT(INK_ENGINE_DFA), false},
+    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, 0, false},
     {"(.)\\1", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "aabcd", 5, 0, 2, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
