@@ -41,7 +41,7 @@ static VALUE c_internal_program_has_dfa(VALUE self, VALUE prog) {
 
 static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
   ink_memo_mode_t arg1 = memo_mode_get(mode);
-  nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  ink_match_state_t* arg0 = naraku_internal_match_state_get(state);
   ink_match_state_set_memo_mode(arg0, arg1);
   VALUE converted = Qnil;
   RB_GC_GUARD(state);
@@ -50,7 +50,7 @@ static VALUE c_internal_match_state_set_memo_mode(VALUE self, VALUE state, VALUE
 
 static VALUE c_internal_match_state_set_engine(VALUE self, VALUE state, VALUE engine) {
   ink_engine_t arg1 = engine_get(engine);
-  nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  ink_match_state_t* arg0 = naraku_internal_match_state_get(state);
   ink_match_state_set_engine(arg0, arg1);
   VALUE converted = Qnil;
   RB_GC_GUARD(state);
@@ -58,21 +58,21 @@ static VALUE c_internal_match_state_set_engine(VALUE self, VALUE state, VALUE en
 }
 
 static VALUE c_internal_match_state_memo_visits(VALUE self, VALUE state) {
-  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  const ink_match_state_t* arg0 = naraku_internal_match_state_get(state);
   VALUE converted = SIZET2NUM(ink_match_state_memo_visits(arg0));
   RB_GC_GUARD(state);
   return converted;
 }
 
 static VALUE c_internal_match_state_absence_reads(VALUE self, VALUE state) {
-  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  const ink_match_state_t* arg0 = naraku_internal_match_state_get(state);
   VALUE converted = SIZET2NUM(ink_match_state_absence_reads(arg0));
   RB_GC_GUARD(state);
   return converted;
 }
 
 static VALUE c_internal_match_state_engines_used(VALUE self, VALUE state) {
-  const nk_match_state_t* arg0 = naraku_c_match_state_get(state);
+  const ink_match_state_t* arg0 = naraku_internal_match_state_get(state);
   VALUE converted = UINT2NUM(ink_match_state_engines_used(arg0));
   RB_GC_GUARD(state);
   return converted;
@@ -82,12 +82,75 @@ static VALUE c_internal_program_upgrade(VALUE self, VALUE prog, VALUE cache) {
   const nk_program_t* arg0 = naraku_c_program_get(prog);
   nk_encoding_cache_t* arg1 = naraku_c_encoding_cache_get(cache);
   const ink_program_body_t* ignored0 = {0};
-  bool ignored1 = {0};
-  naraku_c_check_error(ink_program_upgrade(arg0, arg1, &ignored0, &ignored1));
+  naraku_c_check_error(ink_program_upgrade(arg0, arg1, &ignored0));
   VALUE converted = Qnil;
   RB_GC_GUARD(prog);
   RB_GC_GUARD(cache);
   return converted;
+}
+
+static VALUE c_internal_match_by_state(
+  VALUE self,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  VALUE starts,
+  VALUE whole_match_only,
+  VALUE match
+) {
+  StringValue(str);
+  nk_span_t span = naraku_c_span_get(starts);
+  ink_match_state_t* st = naraku_internal_match_state_get(state);
+  size_t n = RTEST(match) ? naraku_internal_match_state_capture_count(state) : 0;
+  naraku_c_matching_t m;
+  naraku_c_matching_begin(&m, naraku_internal_match_state_settings(state), encoding_cache, str, n);
+  nk_error_t err = ink_match_by_state(
+    st,
+    m.cache,
+    m.str,
+    m.len,
+    span,
+    RTEST(whole_match_only),
+    m.n == 0 ? NULL : &m.match,
+    &m.matched
+  );
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(encoding_cache);
+  RB_GC_GUARD(str);
+  RB_GC_GUARD(starts);
+  return naraku_c_matching_end(&m, err);
+}
+
+static VALUE c_internal_match_backward_by_state(
+  VALUE self,
+  VALUE state,
+  VALUE encoding_cache,
+  VALUE str,
+  VALUE starts,
+  VALUE whole_match_only,
+  VALUE match
+) {
+  StringValue(str);
+  nk_span_t span = naraku_c_span_get(starts);
+  ink_match_state_t* st = naraku_internal_match_state_get(state);
+  size_t n = RTEST(match) ? naraku_internal_match_state_capture_count(state) : 0;
+  naraku_c_matching_t m;
+  naraku_c_matching_begin(&m, naraku_internal_match_state_settings(state), encoding_cache, str, n);
+  nk_error_t err = ink_match_backward_by_state(
+    st,
+    m.cache,
+    m.str,
+    m.len,
+    span,
+    RTEST(whole_match_only),
+    m.n == 0 ? NULL : &m.match,
+    &m.matched
+  );
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(encoding_cache);
+  RB_GC_GUARD(str);
+  RB_GC_GUARD(starts);
+  return naraku_c_matching_end(&m, err);
 }
 
 static VALUE c_internal_search_again(
@@ -101,11 +164,15 @@ static VALUE c_internal_search_again(
   StringValue(str);
   size_t offset = naraku_c_position(str, start);
   size_t begin = NUM2SIZET(end_of_previous_match);
-  naraku_c_matching_t m;
   naraku_c_encoding_cache_get(encoding_cache);
-  naraku_c_matching_begin(&m, state, encoding_cache, str, naraku_c_match_capture_count(state));
-  nk_error_t err = ink_search_again(m.state, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
-  MATCHING_GC_GUARD();
+  ink_match_state_t* st = naraku_internal_match_state_get(state);
+  size_t n = naraku_internal_match_state_capture_count(state);
+  naraku_c_matching_t m;
+  naraku_c_matching_begin(&m, naraku_internal_match_state_settings(state), encoding_cache, str, n);
+  nk_error_t err = ink_search_again(st, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(encoding_cache);
+  RB_GC_GUARD(str);
   return naraku_c_matching_end(&m, err);
 }
 
@@ -274,6 +341,8 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mEngine, "insn_count", c_internal_insn_count, 0);
   rb_define_module_function(mEngine, "insn_name", c_internal_insn_name, 1);
   rb_define_module_function(mEngine, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mEngine, "match_backward_by_state", c_internal_match_backward_by_state, 6);
+  rb_define_module_function(mEngine, "match_by_state", c_internal_match_by_state, 6);
   rb_define_module_function(mEngine, "match_state_absence_reads", c_internal_match_state_absence_reads, 1);
   rb_define_module_function(mEngine, "match_state_engines_used", c_internal_match_state_engines_used, 1);
   rb_define_module_function(mEngine, "match_state_memo_visits", c_internal_match_state_memo_visits, 1);

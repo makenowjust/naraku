@@ -15,13 +15,13 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 316 | 101 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 316 | 91 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
-| [Naraku::C::MatchState](Naraku/C/MatchState.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::MatchIter](Naraku/C/MatchIter.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::ParseResult](Naraku/C/ParseResult.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Pattern](Naraku/C/Pattern.md) | 0 | 0 | 0 | 0 |

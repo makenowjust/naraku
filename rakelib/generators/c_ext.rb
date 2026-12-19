@@ -56,7 +56,7 @@ module Generators
         inputs: {
           'nk_pattern_options_t' => 'naraku_c_pattern_options_get', 'nk_parser_options_t' => 'naraku_c_parser_options_get',
           'nk_match_limits_t' => 'naraku_c_match_limits_get', 'nk_pattern_limits_t' => 'naraku_c_pattern_limits_get',
-          'nk_match_options_t' => 'naraku_c_match_options_get', 'uintptr_t' => '(uintptr_t)NUM2ULL',
+          'nk_match_options_t' => 'naraku_c_match_options_get', 'nk_span_t' => 'naraku_c_span_get', 'uintptr_t' => '(uintptr_t)NUM2ULL',
           'nk_case_fold_t' => 'naraku_c_case_fold_get', 'nk_scheme_t' => 'naraku_c_scheme', 'uint8_t' => 'naraku_c_byte',
           'nk_error_t' => '(nk_error_t)NUM2INT', 'nk_warning_t' => '(nk_warning_t)NUM2INT',
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_charset_mode_t' => 'naraku_c_charset_mode',
@@ -141,7 +141,7 @@ module Generators
     def bindings(out)
       preamble(out)
       emitter.objects.each { it.definition(out, owners.fetch(it.type)) }
-      %w[case_map_state grapheme_state match_options].each do |name|
+      %w[case_map_state grapheme_state match_options span].each do |name|
         emitter.record(out, "nk_#{name}_t", prefix: "naraku_c_#{name}", check: 'naraku_c_struct', field: 'NARAKU_C_FIELD')
         out.puts
       end

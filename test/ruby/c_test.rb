@@ -101,24 +101,30 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.prism_encoding_starts_constant(UTF_8, 65, 0) }
   end
 
-  def test_search_in_span
+  def test_match_in_span
     program = new_program('a', nil)
     text = +'xax'
-    %i[search_in_span search_backward_in_span find_in_span find_backward_in_span].each do |method|
-      start = method.end_with?('backward_in_span') ? 3 : 0
-      state = C.match_state_init(program, nil)
-      result = C.public_send(method, state, nil, text, start, 1)
-      assert result.last
-      assert_equal [1, 2], result.first[:captures]
-      assert_predicate result, :frozen?
-      assert_predicate result.first, :frozen?
-      assert_predicate result.first[:captures], :frozen?
-      refute_predicate state, :frozen?
-      refute C.public_send(method, state, nil, text, start, start).last
-      assert_raises(ArgumentError) { C.public_send(method, state, nil, text, start, 4) }
+    starts = { match: [span(0, 1), span(0, 0), span(0, 4)], match_backward: [span(1, 3), span(3, 3), span(1, 4)] }
+    starts.each do |method, (found, none, beyond)|
+      [false, true].each do |whole_match_only|
+        result = C.public_send(method, program, nil, nil, text, found, whole_match_only, true)
+        assert result.last
+        assert_equal [span(1, 2)], result.first[:captures]
+        assert_predicate result, :frozen?
+        assert_predicate result.first, :frozen?
+        assert_predicate result.first[:captures], :frozen?
+        refute C.public_send(method, program, nil, nil, text, none, whole_match_only, true).last
+        assert_equal [span(1, 2)], C.public_send(method, program, nil, nil, text, beyond, whole_match_only, true).first[:captures]
+      end
     end
     refute_predicate text, :frozen?
   end
+
+  def span(first, last) = { begin: first, end: last }
+
+  def spans(*positions) = positions.each_slice(2).map { span(*it) }
+
+  def all(str) = span(0, str.bytesize)
 
   def parse(pattern = 'a', encoding: UTF_8, options: OPTIONS)
     error, result = C.parse(pattern, encoding, options)
@@ -396,13 +402,14 @@ class CTest < Minitest::Test
     assert_equal NO_ERROR, error
     C.program_free(program)
     program = new_program('(a)', nil)
-    state = match_state(program)
-    match, matched = C.search(state, nil, 'xa', 0)
-    assert_equal [true, [1, 2, 1, 2]], [matched, match[:captures]]
-    refute C.search_next(state, nil, 'xa', match).last
-    assert C.search_exists(match_state(program), nil, 'xa', 0)
-    assert C.search_backward(match_state(program), nil, 'xa', 2).last
-    assert C.match_at(match_state(program), nil, 'xa', 1).last
+    match, matched = C.match(program, nil, nil, 'xa', all('xa'), false, true)
+    assert_equal [true, spans(1, 2, 1, 2)], [matched, match[:captures]]
+    iter = C.match_iter_init(program, nil, nil, 'xa', all('xa'), false)
+    assert C.match_iter_next(iter).last
+    refute C.match_iter_next(iter).last
+    assert_equal [nil, true], C.match(program, nil, nil, 'xa', all('xa'), false, false)
+    assert C.match_backward(program, nil, nil, 'xa', all('xa'), false, true).last
+    assert C.match(program, nil, nil, 'xa', span(1, 1), false, true).last
   end
 
   def test_char_name
@@ -1015,9 +1022,9 @@ class CTest < Minitest::Test
     assert_equal [['b', [1, 3]], ['a', [2]]], C.pattern_group_names(pattern)
     assert_equal 3, C.pattern_group_number(pattern, 'b', nil)
     assert_equal 0, C.pattern_group_number(pattern, 'c', nil)
-    unset = [C::UNSET, C::UNSET]
-    assert_equal 1, C.pattern_group_number(pattern, 'b', { captures: [0, 2, 0, 1, 1, 2, *unset], tried_at: 0 })
-    assert_raises(ArgumentError) { C.pattern_group_number(pattern, 'b', { captures: [0, 2], tried_at: 0 }) }
+    unset = C::UNSET
+    assert_equal 1, C.pattern_group_number(pattern, 'b', { captures: spans(0, 2, 0, 1, 1, 2, unset, unset), tried_at: 0 })
+    assert_raises(ArgumentError) { C.pattern_group_number(pattern, 'b', { captures: spans(0, 2), tried_at: 0 }) }
     assert_equal [], C.pattern_group_names(new_pattern('(a)', cache))
   end
 
@@ -1066,22 +1073,19 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::Internal::Engine.program_upgrade(program, cache) }
   end
 
-  def test_match_state_upgraded_and_program_release_fast_compile
+  def test_upgrade_and_program_release_fast_compile
     cache = C.encoding_cache_new
     program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
-    state = match_state(program)
-    refute C.match_state_upgraded(state)
-    match, = C.search(state, cache, 'xabcabc', 0)
-    assert_equal [1, 4], match[:captures]
-    assert C.match_state_upgraded(state)
-    assert_equal [4, 7], C.search_next(state, cache, 'xabcabc', match).first[:captures]
-    assert C.match_state_upgraded(state)
+    refute Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
+    iter = C.match_iter_init(program, nil, cache, 'xabcabc', all('xabcabc'), false)
+    assert_equal spans(1, 4), C.match_iter_next(iter).first[:captures]
+    assert Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
+    assert_equal spans(4, 7), C.match_iter_next(iter).first[:captures]
     assert_nil C.program_release_fast_compile(program)
-    other = match_state(program)
-    assert_equal [1, 4], C.search(other, cache, 'xabc', 0).first[:captures]
-    refute C.match_state_upgraded(other)
+    assert_equal spans(1, 4), C.match(program, nil, cache, 'xabc', all('xabc'), false, true).first[:captures]
     C.program_free(program)
     assert_raises(ArgumentError) { C.program_release_fast_compile(program) }
+    assert_raises(ArgumentError) { C.match_iter_next(iter) }
   end
 
   def test_program_complete_and_stateless
@@ -1094,7 +1098,7 @@ class CTest < Minitest::Test
     assert C.program_stateless(program)
     assert_operator C.program_size(program), :>, size
     size = C.program_size(program)
-    assert_equal [2, 6, 4, 5], C.search(match_state(program), cache, 'xxabcd', 0).first[:captures]
+    assert_equal spans(2, 6, 4, 5), C.match(program, nil, cache, 'xxabcd', all('xxabcd'), false, true).first[:captures]
     assert_equal size, C.program_size(program)
     fast = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
     assert C.program_complete(fast)
@@ -1108,73 +1112,84 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.program_stateless(program) }
   end
 
-  def match_state(program, settings = nil)
-    C.match_state_init(program, settings)
-  end
+  def search(program, settings, cache, str, start = 0) = C.match(program, settings, cache, str, span(start, str.bytesize), false, true)
+
+  def match_at(program, settings, cache, str, pos) = C.match(program, settings, cache, str, span(pos, pos), false, true)
 
   def match_settings(**fields)
     { match_limits: nil, match_options: nil, clock: nil, interrupt_check: nil, **fields }
   end
 
-  def test_match_state_lifetime
+  def test_match_iter_lifetime
     program = new_program('abc', nil)
-    assert_raises(TypeError) { C::MatchState.allocate }
-    assert_raises(TypeError) { C::MatchState.new }
-    state = C.match_state_init(program, nil)
-    assert_instance_of C::MatchState, state
-    assert C.search(state, nil, 'abc', 0).last
-    refute_same state, C.match_state_init(program, nil)
-    assert_raises(TypeError) { C.match_state_init(state, nil) }
-    assert_raises(ArgumentError) { C.match_state_init(program, { match_limits: nil }) }
+    assert_raises(TypeError) { C::MatchIter.allocate }
+    assert_raises(TypeError) { C::MatchIter.new }
+    iter = C.match_iter_init(program, nil, nil, 'abc', all('abc'), false)
+    assert_instance_of C::MatchIter, iter
+    assert C.match_iter_next(iter).last
+    refute_same iter, C.match_iter_init(program, nil, nil, 'abc', all('abc'), false)
+    assert_raises(TypeError) { C.match_iter_init(iter, nil, nil, 'abc', all('abc'), false) }
+    assert_raises(ArgumentError) { C.match_iter_init(program, { match_limits: nil }, nil, 'abc', all('abc'), false) }
     C.program_free(program)
-    assert_raises(ArgumentError) { C.search_exists(state, nil, 'abc', 0) }
-    assert_raises(ArgumentError) { C.match_state_init(program, nil) }
+    assert_raises(ArgumentError) { C.match_iter_next(iter) }
+    assert_raises(ArgumentError) { C.match_iter_init(program, nil, nil, 'abc', all('abc'), false) }
+    cache = C.encoding_cache_new
+    iter = C.match_iter_init(new_program('abc', cache), nil, cache, 'abc', all('abc'), false)
+    C.encoding_cache_free(cache)
+    assert_raises(ArgumentError) { C.match_iter_next(iter) }
   end
 
-  def test_match_state_checks_program_after_settings_conversion
-    program = new_program('abc', nil)
+  def test_match_iter_keeps_the_string
+    text = +'abcabc'
+    iter = C.match_iter_init(new_program('abc', nil), nil, nil, text, all(text), false)
+    text.replace('x' * 100)
+    GC.start
+    assert_equal [spans(0, 3), spans(3, 6)], Array.new(2) { C.match_iter_next(iter).first[:captures] }
+    refute C.match_iter_next(iter).last
+    refute_predicate text, :frozen?
+  end
+
+  def test_matchings_check_program_after_settings_conversion
     timeout = Object.new
+    program = nil
     timeout.define_singleton_method(:to_int) do
       C.program_free(program)
       1
     end
     settings = match_settings(match_limits: PATTERN_OPTIONS[:match_limits].merge(match_timeout_ns: timeout))
-    assert_raises(ArgumentError) { C.match_state_init(program, settings) }
+    program = new_program('abc', nil)
+    assert_raises(ArgumentError) { C.match_iter_init(program, settings, nil, 'abc', all('abc'), false) }
+    program = new_program('abc', nil)
+    assert_raises(ArgumentError) { search(program, settings, nil, 'abc') }
     GC.start
   end
 
-  def test_search_next_after_gc
+  def test_match_iter_next_after_gc
     subject = "x#{'ab' * 100_000}"
     settings = match_settings(interrupt_check: -> { true })
-    state = match_state(new_program('x|(a|b)*\1', nil), settings)
+    iter = C.match_iter_init(new_program('x|(a|b)*\1', nil), settings, nil, subject, all(subject), false)
     settings.clear
-    match, matched = C.search(state, nil, subject, 0)
+    _, matched = C.match_iter_next(iter)
     assert matched
     GC.start
-    assert_c_error(C::ERR_MATCH_INTERRUPTED) { C.search_next(state, nil, subject, match) }
+    assert_c_error(C::ERR_MATCH_INTERRUPTED) { C.match_iter_next(iter) }
   end
 
   def test_match_settings
     cache = C.encoding_cache_new
     program = new_program('(a|b)*\1', cache)
     stack = ->(size) { match_settings(match_limits: PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: size)) }
-    assert C.match_at(match_state(program, match_settings), cache, 'a' * 1000, 0).last
-    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) do
-      C.match_at(match_state(program, stack.call(8192)), cache, 'a' * 1000, 0)
-    end
-    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(match_state(program, stack.call(1)), cache, 'aa', 0) }
+    assert match_at(program, match_settings, cache, 'a' * 1000, 0).last
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { match_at(program, stack.call(8192), cache, 'a' * 1000, 0) }
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { match_at(program, stack.call(1), cache, 'aa', 0) }
     no_backtrack = new_program('(**no_backtrack)(a{200})', cache)
-    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) do
-      C.match_at(match_state(no_backtrack, stack.call(8192)), cache, 'a' * 200, 0)
-    end
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { match_at(no_backtrack, stack.call(8192), cache, 'a' * 200, 0) }
     now = 0
     clock = match_settings(match_limits: PATTERN_OPTIONS[:match_limits].merge(match_timeout_ns: 1), clock: -> { now += 2 })
-    assert_c_error(C::ERR_MATCH_TIMEOUT) { C.search(match_state(program, clock), cache, 'ab' * 100_000, 0) }
+    assert_c_error(C::ERR_MATCH_TIMEOUT) { search(program, clock, cache, 'ab' * 100_000) }
     interrupt = match_settings(interrupt_check: -> { true })
-    assert_c_error(C::ERR_MATCH_INTERRUPTED) do
-      C.search(match_state(program, interrupt), cache, 'ab' * 100_000, 0)
-    end
-    assert_raises(ArgumentError) { C.search(match_state(program, {}), cache, 'a', 0) }
+    assert_c_error(C::ERR_MATCH_INTERRUPTED) { search(program, interrupt, cache, 'ab' * 100_000) }
+    assert_raises(ArgumentError) { search(program, {}, cache, 'a') }
   end
 
   def test_match_callbacks
@@ -1185,23 +1200,23 @@ class CTest < Minitest::Test
 
     calls = 0
     settings = match_settings(interrupt_check: -> { throw :done, (calls += 1) })
-    assert_equal 1, catch(:done) { C.search(match_state(program, settings), cache, subject, 0) }
+    assert_equal 1, catch(:done) { search(program, settings, cache, subject) }
     assert_equal 1, calls
 
     calls = 0
     settings = match_settings(match_limits: timeout_limits, clock: -> { throw :done, (calls += 1) })
-    assert_equal 1, catch(:done) { C.search(match_state(program, settings), cache, subject, 0) }
+    assert_equal 1, catch(:done) { search(program, settings, cache, subject) }
     assert_equal 1, calls
 
     calls = 0
     settings = match_settings(interrupt_check: -> { throw :done, (calls += 1) })
-    assert_equal 1, catch(:done) { C.search_exists(match_state(program, settings), cache, subject, 0) }
+    assert_equal 1, catch(:done) { C.match(program, settings, cache, subject, all(subject), false, false) }
     assert_equal 1, calls
 
     calls = 0
     return_from_callback = lambda do
       settings = match_settings(interrupt_check: proc { return (calls += 1) })
-      C.search(match_state(program, settings), cache, subject, 0)
+      search(program, settings, cache, subject)
     end
     assert_equal 1, return_from_callback.call
     assert_equal 1, calls
@@ -1209,7 +1224,7 @@ class CTest < Minitest::Test
     calls = 0
     thread = Thread.new do
       settings = match_settings(interrupt_check: -> { Thread.current.kill if (calls += 1) == 1 })
-      C.search(match_state(program, settings), cache, subject, 0)
+      search(program, settings, cache, subject)
       :not_reached
     end
     assert_nil thread.value
@@ -1220,69 +1235,65 @@ class CTest < Minitest::Test
     settings = match_settings(match_limits: timeout_limits,
                               clock: -> { raise IndexError, "clock #{clocks += 1}" },
                               interrupt_check: -> { (checks += 1) && false })
-    error = assert_raises(IndexError) { C.search(match_state(program, settings), cache, subject, 0) }
+    error = assert_raises(IndexError) { search(program, settings, cache, subject) }
     assert_equal 'clock 1', error.message
     assert_equal [1, 1], [clocks, checks]
   end
 
-  def test_search
+  def test_match
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)
-    state = match_state(program)
-    assert_instance_of C::MatchState, state
-    match, matched = C.search(state, cache, 'aab', 0)
+    match, matched = C.match(program, nil, cache, 'aab', all('aab'), false, true)
     assert matched
-    assert_equal({ captures: [0, 1, 0, 1], tried_at: 0 }, match)
-    matches = [match]
+    assert_equal({ captures: spans(0, 1, 0, 1), tried_at: 0 }, match)
+    iter = C.match_iter_init(program, nil, cache, 'aab', all('aab'), false)
+    matches = []
     loop do
-      match, matched = C.search_next(state, cache, 'aab', match)
+      match, matched = C.match_iter_next(iter)
       break unless matched
 
       matches << match
     end
-    assert_equal([[0, 1, 0, 1], [1, 2, 1, 2], [2, 2, C::UNSET, C::UNSET], [3, 3, C::UNSET, C::UNSET]], matches.map { it[:captures] })
-    assert_raises(ArgumentError) { C.search_next(state, cache, 'aab', { captures: [0, 1], tried_at: 0 }) }
-    assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.match_at(match_state(program), cache, 'aab', 1)
-    assert_equal [1, 2], C.search(match_state(program), cache, 'aab', 1).first[:captures].first(2), '\G at the start'
-    assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true],
-                 C.search_backward(match_state(program), cache, 'aab', 1)
-    assert_equal [{ captures: [2, 2, C::UNSET, C::UNSET], tried_at: 2 }, true],
-                 C.search_backward(match_state(program), cache, 'aab', 2)
+    unset = C::UNSET
+    assert_equal([spans(0, 1, 0, 1), spans(1, 2, 1, 2), spans(2, 2, unset, unset), spans(3, 3, unset, unset)], matches.map { it[:captures] })
+    assert_equal [{ captures: spans(1, 2, 1, 2), tried_at: 1 }, true], C.match(program, nil, cache, 'aab', span(1, 1), false, true)
+    assert_equal span(1, 2), C.match(program, nil, cache, 'aab', span(1, 3), false, true).first[:captures].first, '\G at the start'
+    assert_equal [{ captures: spans(1, 2, 1, 2), tried_at: 1 }, true], C.match_backward(program, nil, cache, 'aab', span(0, 1), false, true)
+    assert_equal [{ captures: spans(2, 2, unset, unset), tried_at: 2 }, true],
+                 C.match_backward(program, nil, cache, 'aab', span(0, 2), false, true)
   end
 
-  def test_find
+  def test_whole_match_only
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)
-    state = match_state(program)
-    match, matched = C.find(state, cache, 'aab', 0)
+    match, matched = C.match(program, nil, cache, 'aab', all('aab'), true, true)
     assert matched
-    assert_equal({ captures: [0, 1], tried_at: 0 }, match)
-    matches = [match]
+    assert_equal({ captures: [span(0, 1), nil], tried_at: 0 }, match)
+    iter = C.match_iter_init(program, nil, cache, 'aab', all('aab'), true)
+    matches = []
     loop do
-      match, matched = C.find_next(state, cache, 'aab', match)
+      match, matched = C.match_iter_next(iter)
       break unless matched
 
       matches << match
     end
-    assert_equal([[0, 1], [1, 2], [2, 2], [3, 3]], matches.map { it[:captures] })
-    assert_raises(ArgumentError) { C.find_next(state, cache, 'aab', { captures: [0, 1, 0, 1], tried_at: 0 }) }
-    assert_equal [{ captures: [1, 2], tried_at: 1 }, true], C.find_backward(match_state(program), cache, 'aab', 1)
-    assert_equal [{ captures: [2, 2], tried_at: 2 }, true], C.find_backward(match_state(program), cache, 'aab', 2)
-    assert_equal [{ captures: [1, 2], tried_at: 1 }, true], C.find_in_span(match_state(program), cache, 'aab', 1, 1)
-    assert_equal [{ captures: [2, 2], tried_at: 2 }, true],
-                 C.find_backward_in_span(match_state(program), cache, 'aab', 2, 2)
+    assert_equal([[span(0, 1), nil], [span(1, 2), nil], [span(2, 2), nil], [span(3, 3), nil]], matches.map { it[:captures] })
+    assert_equal [{ captures: [span(1, 2), nil], tried_at: 1 }, true], C.match_backward(program, nil, cache, 'aab', span(0, 1), true, true)
+    assert_equal [{ captures: [span(2, 2), nil], tried_at: 2 }, true], C.match_backward(program, nil, cache, 'aab', span(0, 2), true, true)
+    assert_equal [{ captures: [span(1, 2), nil], tried_at: 1 }, true], C.match(program, nil, cache, 'aab', span(1, 1), true, true)
+    assert_equal [{ captures: [span(2, 2), nil], tried_at: 2 }, true], C.match_backward(program, nil, cache, 'aab', span(2, 2), true, true)
   end
 
-  def test_search_exists
+  def test_match_without_match
     cache = C.encoding_cache_new
     program = new_program('(a)(b)?', cache)
-    exists = ->(prog, str, start) { C.search_exists(match_state(prog), cache, str, start) }
-    assert_equal true, exists.call(program, 'xxab', 0)
-    assert_equal true, exists.call(program, 'xxab', 2)
-    assert_equal false, exists.call(program, 'xxab', 3)
-    assert_equal false, exists.call(program, 'xxb', 0)
-    assert_equal false, exists.call(program, '', 0)
-    assert_equal false, exists.call(new_program('\Ga', cache), 'ba', 0)
+    exists = ->(prog, str, start) { C.match(prog, nil, cache, str, span(start, str.bytesize), false, false) }
+    assert_equal [nil, true], exists.call(program, 'xxab', 0)
+    assert_equal [nil, true], exists.call(program, 'xxab', 2)
+    assert_equal [nil, false], exists.call(program, 'xxab', 3)
+    assert_equal [nil, false], exists.call(program, 'xxb', 0)
+    assert_equal [nil, false], exists.call(program, '', 0)
+    assert_equal [nil, false], exists.call(new_program('\Ga', cache), 'ba', 0)
   end
 
   # ---- The light parser
@@ -1290,13 +1301,13 @@ class CTest < Minitest::Test
   def test_search_again
     cache = C.encoding_cache_new
     program = new_program('\Ga', cache)
-    state = C.match_state_init(program, nil)
+    state = Naraku::Internal::Engine.match_state_init(program, nil)
     str = 'aa'
-    assert C.search(state, cache, str, 0).last
+    assert Naraku::Internal::Engine.match_by_state(state, cache, str, all(str), false, true).last
     refute Naraku::Internal::Engine.search_again(state, cache, str, 1, 0).last
     match, matched = Naraku::Internal::Engine.search_again(state, cache, str, 1, 1)
     assert matched
-    assert_equal [1, 2], match[:captures]
+    assert_equal spans(1, 2), match[:captures]
     assert_raises(TypeError) { Naraku::Internal::Engine.search_again(state, nil, str, 1, 1) }
     assert_raises(ArgumentError) { Naraku::Internal::Engine.search_again(state, cache, str, 3, 1) }
   end

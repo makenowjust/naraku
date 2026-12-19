@@ -11,7 +11,7 @@ A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/nara
 - [`Naraku::C::Error`](C/Error.md)
 - [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
-- [`Naraku::C::MatchState`](C/MatchState.md)
+- [`Naraku::C::MatchIter`](C/MatchIter.md)
 - [`Naraku::C::Node`](C/Node.md)
 - [`Naraku::C::ParseResult`](C/ParseResult.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
@@ -634,46 +634,6 @@ error_message(err)
 
 [`nk_error_message`](../../c/naraku/error.md#nk_error_message)
 
-### `.find`
-
-```ruby
-find(state, encoding_cache, str, start)
-```
-
-[`nk_find`](../../c/naraku/engine.md#nk_find)
-
-### `.find_backward`
-
-```ruby
-find_backward(state, encoding_cache, str, start)
-```
-
-[`nk_find_backward`](../../c/naraku/engine.md#nk_find_backward)
-
-### `.find_backward_in_span`
-
-```ruby
-find_backward_in_span(state, encoding_cache, str, start, last_start)
-```
-
-[`nk_find_backward_in_span`](../../c/naraku/engine.md#nk_find_backward_in_span)
-
-### `.find_in_span`
-
-```ruby
-find_in_span(state, encoding_cache, str, start, last_start)
-```
-
-[`nk_find_in_span`](../../c/naraku/engine.md#nk_find_in_span)
-
-### `.find_next`
-
-```ruby
-find_next(state, encoding_cache, str, previous)
-```
-
-[`nk_find_next`](../../c/naraku/engine.md#nk_find_next)
-
 ### `.grapheme_cache_init`
 
 ```ruby
@@ -706,29 +666,37 @@ head_cache_t(cache)
 
 [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t)
 
-### `.match_at`
+### `.match`
 
 ```ruby
-match_at(state, encoding_cache, str, pos)
+match(program, settings, encoding_cache, str, starts, whole_match_only, match)
 ```
 
-[`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
+[`nk_match`](../../c/naraku/engine.md#nk_match)
 
-### `.match_state_init`
+### `.match_backward`
 
 ```ruby
-match_state_init(program, settings)
+match_backward(program, settings, encoding_cache, str, starts, whole_match_only, match)
 ```
 
-[`nk_match_state_init`](../../c/naraku/engine.md#nk_match_state_init)
+[`nk_match_backward`](../../c/naraku/engine.md#nk_match_backward)
 
-### `.match_state_upgraded`
+### `.match_iter_init`
 
 ```ruby
-match_state_upgraded(state)
+match_iter_init(program, settings, encoding_cache, str, starts, whole_match_only)
 ```
 
-[`nk_match_state_upgraded`](../../c/naraku/engine.md#nk_match_state_upgraded)
+[`nk_match_iter_init`](../../c/naraku/engine.md#nk_match_iter_init)
+
+### `.match_iter_next`
+
+```ruby
+match_iter_next(iter)
+```
+
+[`nk_match_iter_next`](../../c/naraku/engine.md#nk_match_iter_next)
 
 ### `.node_t`
 
@@ -1129,54 +1097,6 @@ scheme_scan(s, p)
 ```
 
 [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)
-
-### `.search`
-
-```ruby
-search(state, encoding_cache, str, start)
-```
-
-[`nk_search`](../../c/naraku/engine.md#nk_search)
-
-### `.search_backward`
-
-```ruby
-search_backward(state, encoding_cache, str, start)
-```
-
-[`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
-
-### `.search_backward_in_span`
-
-```ruby
-search_backward_in_span(state, encoding_cache, str, start, last_start)
-```
-
-[`nk_search_backward_in_span`](../../c/naraku/engine.md#nk_search_backward_in_span)
-
-### `.search_exists`
-
-```ruby
-search_exists(state, encoding_cache, str, start)
-```
-
-[`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
-
-### `.search_in_span`
-
-```ruby
-search_in_span(state, encoding_cache, str, start, last_start)
-```
-
-[`nk_search_in_span`](../../c/naraku/engine.md#nk_search_in_span)
-
-### `.search_next`
-
-```ruby
-search_next(state, encoding_cache, str, previous)
-```
-
-[`nk_search_next`](../../c/naraku/engine.md#nk_search_next)
 
 ### `.warning_message`
 

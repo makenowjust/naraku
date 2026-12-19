@@ -101,9 +101,9 @@ module EngineTimeoutTest
     %i[backtrack pike].each do |engine|
       string = "x#{'a' * 100_000}"
       prog = program('x|[a-z]*\\d', engine)
-      previous = prog.search(string, 0)
+      prog.search(string, 0)
       prog.interrupt_after = 1
-      assert_stops(INTERRUPTED, engine, 'search_next') { prog.search_next(string, previous) }
+      assert_stops(INTERRUPTED, engine, 'the next search') { prog.search_again(string, 1, 1) }
       prog.interrupt_after = nil
       prog.search(string, 0)
       prog.clock_step = CLOCK_STEP

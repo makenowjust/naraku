@@ -7,9 +7,11 @@ VALUE naraku_c_encoding_cache_new_owner(void);
 nk_encoding_cache_t** naraku_c_encoding_cache_slot(VALUE obj);
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
-VALUE naraku_c_match_state_retained_program(VALUE obj);
-settings_data_t* naraku_c_match_state_retained_settings(VALUE obj);
-nk_match_state_t* naraku_c_match_state_get(VALUE obj);
+VALUE naraku_c_match_iter_retained_program(VALUE obj);
+settings_data_t* naraku_c_match_iter_retained_settings(VALUE obj);
+VALUE naraku_c_match_iter_retained_encoding_cache(VALUE obj);
+VALUE naraku_c_match_iter_retained_str(VALUE obj);
+nk_match_iter_t* naraku_c_match_iter_get(VALUE obj);
 
 VALUE naraku_c_node_new_owner(void);
 nk_node_t** naraku_c_node_slot(VALUE obj);

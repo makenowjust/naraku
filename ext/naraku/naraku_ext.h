@@ -130,11 +130,12 @@ const nk_parse_result_t* naraku_c_parse_result_get(VALUE result);
 
 void naraku_c_settings_mark(settings_data_t* data);
 const nk_match_settings_t* naraku_c_settings_bind(VALUE value, settings_data_t* data);
-size_t naraku_c_match_capture_count(VALUE state);
+size_t naraku_c_match_capture_count(VALUE program);
+nk_span_t naraku_c_span_get(VALUE value);
+VALUE naraku_c_span_new(const nk_span_t* value);
 
 typedef struct {
   settings_data_t* settings;
-  nk_match_state_t* state;
   nk_encoding_cache_t* cache;
   const uint8_t* str;
   size_t len;
@@ -143,16 +144,21 @@ typedef struct {
   bool matched;
 } naraku_c_matching_t;
 
-#define MATCHING_GC_GUARD()      \
-  do {                           \
-    RB_GC_GUARD(state);          \
-    RB_GC_GUARD(encoding_cache); \
-    RB_GC_GUARD(str);            \
-  } while (0)
-
-void naraku_c_matching_begin(naraku_c_matching_t* m, VALUE state, VALUE encoding_cache, VALUE str, size_t n);
+// `n` spans for the match, or none for no match.
+void naraku_c_matching_begin(
+  naraku_c_matching_t* m,
+  settings_data_t* settings,
+  VALUE encoding_cache,
+  VALUE str,
+  size_t n
+);
 VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err);
-size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures);
+size_t naraku_c_match_get(VALUE match, size_t n, nk_span_t* captures);
+
+// `Naraku::Internal::Engine::MatchState`; `_get` also takes a `Naraku::C::MatchIter`.
+ink_match_state_t* naraku_internal_match_state_get(VALUE obj);
+settings_data_t* naraku_internal_match_state_settings(VALUE obj);
+size_t naraku_internal_match_state_capture_count(VALUE obj);
 
 // ---- The light parser: the arguments of `Naraku::C.parse_light` but the
 // encoding, and its result.

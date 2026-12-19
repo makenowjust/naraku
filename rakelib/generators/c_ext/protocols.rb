@@ -9,7 +9,7 @@ module Generators
         params = fn.params.map(&:name)
         types = fn.params.map { it.type.name }
         if params.include?('out_matched')
-          [method(:search), params - %w[len match out_matched]]
+          [method(:search), params - (params.include?('starts') ? %w[len out_matched] : %w[len match out_matched])]
         elsif types.last&.end_with?('_callbacks_t')
           [method(:parse), params - [params.fetch(1)]]
         elsif types.intersect?(%w[nk_head_cache_t nk_grapheme_cache_t])
@@ -60,7 +60,7 @@ module Generators
         lines.indented { lines.line('return UINT2NUM(0);') }
         lines.line('}')
         lines.line('VALUE buf;')
-        lines.line('nk_match_t m = {.captures = ALLOCV_N(size_t, buf, n), .tried_at = 0};')
+        lines.line('nk_match_t m = {.captures = ALLOCV_N(nk_span_t, buf, n), .tried_at = 0};')
         lines.line('if (!NIL_P(match)) {')
         lines.indented { lines.line('m.tried_at = naraku_c_match_get(match, n, m.captures);') }
         lines.line('}')
@@ -113,50 +113,50 @@ module Generators
         lines.line(fn.return_type.name == 'size_t' ? 'return SIZET2NUM(boundary);' : 'return NK_RBOOL(boundary);')
       end
 
+      # The owner of a matching (its first argument): the settings, the number of the groups and the lines that get
+      # the owner, which raise for an owner that is released.
+      MATCHING_OWNERS = {
+        'program' => ['&settings_data', 'naraku_c_match_capture_count(program)', ['const nk_program_t* prog = naraku_c_program_get(program);']],
+        'state' => ['naraku_internal_match_state_settings(state)', 'naraku_internal_match_state_capture_count(state)',
+                    ['ink_match_state_t* st = naraku_internal_match_state_get(state);']],
+        'iter' => ['naraku_c_match_iter_retained_settings(iter)', 'naraku_c_match_capture_count(naraku_c_match_iter_retained_program(iter))',
+                   ['nk_match_iter_t* it = naraku_c_match_iter_get(iter);',
+                    'naraku_c_encoding_cache_or_null(naraku_c_match_iter_retained_encoding_cache(iter));']],
+      }.freeze
+
       def search(fn, lines)
         params = fn.params.map(&:name)
-        lines.line('StringValue(str);')
-        args = {
-          'state' => 'm.state', 'encoding_cache' => 'm.cache',
-          'str' => 'm.str', 'len' => 'm.len', 'match' => '&m.match', 'out_matched' => '&m.matched'
-        }
-        slots = if !params.include?('match') then '0'
-                elsif fn.name.start_with?('nk_find') then '2'
-                else 'naraku_c_match_capture_count(state)'
-                end
-        if params.include?('previous')
-          lines.line("size_t n = #{slots};")
-          slots = 'n'
-          lines.line('VALUE buf;')
-          lines.line('size_t* captures = ALLOCV_N(size_t, buf, n);')
-          lines.line('nk_match_t prev = {.captures = captures, .tried_at = naraku_c_match_get(previous, n, captures)};')
-          args['previous'] = '&prev'
-        elsif params.include?('last_start')
-          lines.line('size_t pos = NUM2SIZET(start);')
-          lines.line('size_t last = NUM2SIZET(last_start);')
-          lines.line('if (pos > NARAKU_BYTES_LEN(str) || last > NARAKU_BYTES_LEN(str)) {')
-          lines.indented { lines.line('rb_raise(rb_eArgError, "position out of range");') }
-          lines.line('}')
-          args.merge!('start' => 'pos', 'last_start' => 'last')
-        else
-          key = params.include?('pos') ? 'pos' : 'start'
-          backward = %w[nk_search_backward nk_find_backward].include?(fn.name)
-          conversion = backward ? 'NUM2SIZET(start)' : "naraku_c_position(str, #{key})"
-          lines.line("size_t offset = #{conversion};")
-          args[key] = 'offset'
+        owner = params.first
+        settings, count, gets = MATCHING_OWNERS.fetch(owner)
+        lines.line('StringValue(str);') if params.include?('str')
+        args = { owner => gets.first[/\w+(?= =)/], 'str' => 'm.str', 'len' => 'm.len', 'match' => '&m.match', 'out_matched' => '&m.matched' }
+        if params.include?('starts')
+          lines.line('nk_span_t span = naraku_c_span_get(starts);')
+          args.merge!('starts' => 'span', 'whole_match_only' => 'RTEST(whole_match_only)', 'match' => 'm.n == 0 ? NULL : &m.match')
+          count = "RTEST(match) ? #{count} : 0"
         end
-        if params.include?('end_of_previous_match')
+        if params.include?('start')
+          lines.line('size_t offset = naraku_c_position(str, start);')
           lines.line('size_t begin = NUM2SIZET(end_of_previous_match);')
-          args['end_of_previous_match'] = 'begin'
+          args.merge!('start' => 'offset', 'end_of_previous_match' => 'begin')
         end
-        lines.line('naraku_c_matching_t m;')
+        if owner == 'program'
+          lines.line('settings_data_t settings_data = {0};')
+          lines.line('const nk_match_settings_t* bound = naraku_c_settings_bind(settings, &settings_data);')
+          args['settings'] = 'bound'
+        end
+        args['encoding_cache'] = 'm.cache'
         lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'
-        lines.line("naraku_c_matching_begin(&m, state, encoding_cache, str, #{slots});")
+        gets.each { lines.line(it) }
+        lines.line("size_t n = #{count};")
+        lines.line('naraku_c_matching_t m;')
+        cache = params.include?('encoding_cache') ? 'encoding_cache' : 'Qnil'
+        str = params.include?('str') ? 'str' : 'Qnil'
+        lines.line("naraku_c_matching_begin(&m, #{settings}, #{cache}, #{str}, n);")
         call(lines, fn, 'err', args)
-        lines.line('ALLOCV_END(buf);') if params.include?('previous')
-        lines.line('MATCHING_GC_GUARD();')
+        (params & %w[program settings state iter encoding_cache str starts]).each { lines.line("RB_GC_GUARD(#{it});") }
         result = 'naraku_c_matching_end(&m, err)'
-        result = "naraku_c_freeze_value(#{result})" unless fn.name == 'ink_search_again'
+        result = "naraku_c_freeze_value(#{result})" unless fn.name.start_with?('ink_')
         lines.line("return #{result};")
       end
 

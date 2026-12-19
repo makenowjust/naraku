@@ -50,6 +50,7 @@ module Naraku
       @encoding = enc
       @encoding_cache = encoding_cache
       @state = nil
+      @last = nil
       @clock = MONOTONIC_CLOCK
       @clock_now = 0
       @interrupt_calls = 0
@@ -148,24 +149,30 @@ module Naraku
     # `start`. `ranges` is the begin and end of the whole match and then of
     # each group, `nil` for a group not set.
     def search(string, start)
-      run(C.search(new_state, @encoding_cache, string, start))
+      run(Internal::Engine.match_by_state(new_state, @encoding_cache, string, { begin: start, end: string.bytesize }, false, true))
     end
 
     # :call-seq:
     #   search_exists?(string, start) -> true or false
     #
     # Whether `search` finds a match.
-    def search_exists?(string, start) = C.search_exists(new_state, @encoding_cache, string, start)
+    def search_exists?(string, start)
+      Internal::Engine.match_by_state(new_state, @encoding_cache, string, { begin: start, end: string.bytesize }, false, false).last
+    end
 
     # :call-seq:
-    #   search_next(string, previous) -> [ranges, tried_at] or nil
+    #   each_match(string, start) { |ranges, tried_at| ... }
     #
-    # The match after `previous`, the last result of `search` or
-    # `search_next` on `string`, as `gsub`, `scan` and `split` take them.
-    def search_next(string, previous)
-      ranges, tried_at = previous
-      match = { captures: ranges.map { it || C::UNSET }, tried_at: }
-      run(C.search_next(@state || new_state, @encoding_cache, string, match))
+    # The successive matches of `string` from the byte `start`, as `gsub`,
+    # `scan` and `split` take them.
+    def each_match(string, start)
+      return enum_for(__method__, string, start) unless block_given?
+
+      iter = configure(C.match_iter_init(@program, settings, @encoding_cache, string, { begin: start, end: string.bytesize }, false))
+      @last = iter
+      while (result = run(C.match_iter_next(iter)))
+        yield result
+      end
     end
 
     # :call-seq:
@@ -174,7 +181,7 @@ module Naraku
     # Searches the bytes of `string` from the byte `start` toward its head, as
     # `String#rindex` does, with `\G` at `start`.
     def search_backward(string, start)
-      run(C.search_backward(new_state, @encoding_cache, string, start))
+      run(Internal::Engine.match_backward_by_state(new_state, @encoding_cache, string, { begin: 0, end: start }, false, true))
     end
 
     # :call-seq:
@@ -183,7 +190,8 @@ module Naraku
     # `search` with `\G` at `end_of_previous_match`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, end_of_previous_match)
-      run(Internal::Engine.search_again(@state || new_state, @encoding_cache, string, start, end_of_previous_match))
+      @last = @state ||= new_state
+      run(Internal::Engine.search_again(@state, @encoding_cache, string, start, end_of_previous_match))
     end
 
     # :call-seq:
@@ -191,7 +199,7 @@ module Naraku
     #
     # `search` only from the byte `pos`.
     def match_at(string, pos)
-      run(C.match_at(new_state, @encoding_cache, string, pos))
+      run(Internal::Engine.match_by_state(new_state, @encoding_cache, string, { begin: pos, end: pos }, false, true))
     end
 
     def memo_mode=(mode) # :nodoc:
@@ -232,7 +240,7 @@ module Naraku
     end
 
     def engines_used # :nodoc:
-      used = @state ? Internal::Engine.match_state_engines_used(@state) : 0
+      used = @last ? Internal::Engine.match_state_engines_used(@last) : 0
       %i[backtrack pike dfa].select { used.anybits?(1 << ENGINES.fetch(it)) }
     end
 
@@ -320,11 +328,11 @@ module Naraku
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
-    def memo_visits = @state ? Internal::Engine.match_state_memo_visits(@state) : 0 # :nodoc:
+    def memo_visits = @last ? Internal::Engine.match_state_memo_visits(@last) : 0 # :nodoc:
 
     # The bytes that the DFAs of the absence operators read by the last search
     # and the searches again after it.
-    def absence_reads = @state ? Internal::Engine.match_state_absence_reads(@state) : 0 # :nodoc:
+    def absence_reads = @last ? Internal::Engine.match_state_absence_reads(@last) : 0 # :nodoc:
 
     private
 
@@ -338,10 +346,13 @@ module Naraku
     end
 
     def new_state
-      @state = C.match_state_init(@program, settings)
-      Internal::Engine.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
-      Internal::Engine.match_state_set_engine(@state, @engine) if @engine
-      @state
+      @last = @state = configure(Internal::Engine.match_state_init(@program, settings))
+    end
+
+    def configure(state)
+      Internal::Engine.match_state_set_memo_mode(state, @memo_mode) if @memo_mode
+      Internal::Engine.match_state_set_engine(state, @engine) if @engine
+      state
     end
 
     def run(result)
@@ -349,7 +360,7 @@ module Naraku
       return nil unless matched
 
       captures, tried_at = match.values_at(:captures, :tried_at)
-      [captures.map { it == C::UNSET ? nil : it }, tried_at]
+      [captures.flat_map { it.values_at(:begin, :end) }.map { it == C::UNSET ? nil : it }, tried_at]
     end
 
     def tick
