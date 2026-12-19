@@ -701,6 +701,30 @@ NARAKU_INLINE nk_error_t match_from(
 
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
 
+static inline bool in_ascii_set(const ink_code_set_t* set, uint8_t b) {
+  return b < 0x80 && ((set->ascii[b >> 5] >> (b & 31)) & 1) != 0;
+}
+
+static inline size_t literal_end(const ink_program_body_t* prog, const uint8_t* str, size_t len, size_t at) {
+  if (prog->prefilter.kind == INK_PREFILTER_LITERAL) {
+    return at + prog->strs[prog->prefilter.str].len;
+  }
+  size_t end = at + 1;
+  if (prog->literal_run) {
+    const ink_code_set_t* set = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
+    while (end < len && in_ascii_set(set, str[end])) {
+      end++;
+    }
+  }
+  return end;
+}
+
+static inline size_t
+table_next(const ink_program_body_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
+  at = ink_table_skip(prog, cur, str, len, at);
+  return at >= len ? SIZE_MAX : at;
+}
+
 MATCHING_NOINLINE nk_error_t ink_literal_search(
   const ink_program_body_t* prog,
   ink_interrupt_state_t* interrupt,
@@ -719,7 +743,8 @@ MATCHING_NOINLINE nk_error_t ink_literal_search(
   size_t known = start;
   size_t at = start;
   for (;;) {
-    at = ink_needle_find(prog, &cursor, str, len, at);
+    at = prog->prefilter.kind == INK_PREFILTER_NONE ? table_next(prog, &cursor, str, len, at)
+                                                    : ink_needle_find(prog, &cursor, str, len, at);
     if (at == SIZE_MAX || prog->heads[str[at]]) {
       break;
     }
@@ -736,7 +761,7 @@ MATCHING_NOINLINE nk_error_t ink_literal_search(
     return cursor.err;
   }
   if (match != NULL) {
-    match->captures[0] = (nk_span_t){at, at + prog->strs[prog->prefilter.str].len};
+    match->captures[0] = (nk_span_t){at, literal_end(prog, str, len, at)};
     match->tried_at = at;
   }
   *matched = true;
@@ -1565,6 +1590,19 @@ MATCHING_NOINLINE nk_error_t ink_literal_search_backward(
   back_cursor_t c;
   back_begin(&c, prog, state, NULL, str, len, last_start);
   nk_error_t err = NK_SUCCESS;
+  if (prog->prefilter.kind == INK_PREFILTER_NONE) {
+    size_t at;
+    err = ink_back_candidate(&c, upto, low, &at);
+    if (err == NK_SUCCESS && at != SIZE_MAX && at >= low) {
+      if (match != NULL) {
+        match->captures[0] = (nk_span_t){at, literal_end(prog, str, len, at)};
+        match->tried_at = at;
+      }
+      *matched = true;
+    }
+    back_end(&c);
+    return err;
+  }
   for (;;) {
     size_t at = ink_needle_find_back(prog, &c.cur, str, len, upto);
     err = c.cur.err;
@@ -1578,7 +1616,7 @@ MATCHING_NOINLINE nk_error_t ink_literal_search_backward(
     }
     if (head == at) {
       if (match != NULL) {
-        match->captures[0] = (nk_span_t){at, at + prog->strs[prog->prefilter.str].len};
+        match->captures[0] = (nk_span_t){at, literal_end(prog, str, len, at)};
         match->tried_at = at;
       }
       *matched = true;

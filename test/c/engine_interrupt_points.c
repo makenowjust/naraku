@@ -555,7 +555,7 @@ static void test_interrupt_points_while_the_prefilter_passes_over(const void* ar
 
 static void test_literal_interrupted(const void* arg) {
   (void)arg;
-  static const char* const sources[] = {"q"};
+  static const char* const sources[] = {"q", "\\d+"};
   size_t len = 3 * INK_INTERRUPT_POINT_SCAN_BYTES;
   uint8_t* str = (uint8_t*)malloc(len);
   nk_encoding_cache_t* cache = nk_encoding_cache_new();

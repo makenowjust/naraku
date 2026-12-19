@@ -395,6 +395,76 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_fold(sets + 32 * pf->offset2, &mask) >= 0;
 }
 
+static bool ascii_only(const ink_code_set_t* set) {
+  for (size_t i = 0; i < set->num_ranges; i++) {
+    if (set->ranges[2 * i + 1] >= 0x80) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool bytes_are_ascii_set(const bool* bytes, const ink_code_set_t* set) {
+  for (uint32_t b = 0; b < 256; b++) {
+    if (bytes[b] != (b < 0x80 && ink_set_has(set, b))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_set_t* set) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  if ((prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) == 0) {
+    return false;
+  }
+  if (!ascii_only(set)) {
+    return false;
+  }
+  bool bytes[256] = {false};
+  if (pf->kind == INK_PREFILTER_NONE) {
+    if (
+      prog->search_next != INK_SEARCH_NEXT_TABLE || pf->max_to_end != INK_PREFILTER_NO_BOUND ||
+      prog->prefilter_table[INK_PEEK_SIZE - 1] != 0
+    ) {
+      return false;
+    }
+    for (size_t b = 0; b < 256; b++) {
+      bytes[b] = prog->prefilter_table[b] != 0;
+    }
+    return bytes_are_ascii_set(bytes, set);
+  }
+  if (prog->search_next != INK_SEARCH_NEXT_PREFILTER) {
+    return false;
+  }
+  const uint8_t* s = ink_str_bytes(prog, pf->str);
+  size_t len = prog->strs[pf->str].len;
+  if (pf->kind == INK_PREFILTER_SETS && pf->flags == 0 && len == 32) {
+    for (size_t b = 0; b < 256; b++) {
+      bytes[b] = ((s[b >> 3] >> (b & 7)) & 1) != 0;
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
+      if (s[i] != 1) {
+        return false;
+      }
+      for (size_t b = 0; b < 256; b++) {
+        bytes[b] = bytes[b] || ((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0;
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS && pf->flags == 0) {
+    for (size_t i = 0; i < len; i += 1 + (size_t)s[i]) {
+      if (s[i] != 1) {
+        return false;
+      }
+      bytes[s[i + 1]] = true;
+    }
+  } else {
+    return false;
+  }
+  return bytes_are_ascii_set(bytes, set);
+}
+
 // The bytes that each let a search try where they are: those of the head for a
 // search by it alone, and the literals or the set of one byte.
 static bool prefilter_weak(const ink_program_body_t* prog) {
@@ -1380,6 +1450,22 @@ nk_error_t ink_program_body_finish(
                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
                  pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
                  pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
+  bool set_char = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                  prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0 &&
+                  needle_is_ascii_set(prog, &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)]);
+  prog->literal_run = false;
+  if (
+    prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH &&
+    prog->num_captures == 0 && prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0
+  ) {
+    const ink_code_set_t* first = &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)];
+    const ink_code_set_t* loop = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
+    prog->literal_run = ascii_only(loop) && memcmp(first->ascii, loop->ascii, sizeof(first->ascii)) == 0 &&
+                        needle_is_ascii_set(prog, first);
+    set_char = set_char || prog->literal_run;
+  }
   bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
                   ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
                   prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
@@ -1392,7 +1478,7 @@ nk_error_t ink_program_body_finish(
     reads_back &&
     (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
     pf->max_distance == INK_PREFILTER_NO_BOUND;
-  prog->search_method = literal                                            ? INK_SEARCH_LITERAL
+  prog->search_method = literal || set_char                                ? INK_SEARCH_LITERAL
                         : grapheme                                         ? INK_SEARCH_GRAPHEME
                         : from_end                                         ? INK_SEARCH_FROM_END
                         : dfa && (dot_star & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES

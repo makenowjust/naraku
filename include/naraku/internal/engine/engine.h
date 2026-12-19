@@ -220,7 +220,10 @@ typedef enum {
   INK_SEARCH_BEFORE_NEEDLE,
   /** The program is tried once a line, and a search by the DFA tries it from each line forward. */
   INK_SEARCH_LINE_TRIES,
-  /** The program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
+  /**
+   * The program is a string alone, the needle of the prefilter, or a set of ASCII characters whose bytes the needle
+   * or the table finds, so that a search finds it with no engine.
+   */
   INK_SEARCH_LITERAL,
   /** The program is `\X` alone, which a search matches where it begins. */
   INK_SEARCH_GRAPHEME,
@@ -501,6 +504,8 @@ struct ink_program_body {
   bool auto_dfa_match;
   /** An `ink_search_method_t`. */
   uint8_t search_method;
+  /** With `INK_SEARCH_LITERAL`, a match goes on over the ASCII characters of the set of the loop after its first. */
+  bool literal_run;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**

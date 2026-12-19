@@ -2424,6 +2424,244 @@ static void test_groups_after_the_first_try(const void* arg) {
 
 #undef ENGINE_BIT
 
+typedef struct {
+  const char* source;
+  size_t source_len;
+  const nk_encoding_t* enc;
+  const char* str;
+  size_t len;
+  bool literal;
+  size_t num_matches;
+  size_t ranges[MAX_MATCHES][2];
+  size_t last[2];
+} set_case_t;
+
+static void check_set(const set_case_t* c, bool fast, nk_encoding_cache_t* cache) {
+  nk_program_t* program = compile_in(c->source, c->source_len, c->enc, fast, cache);
+  if (program == NULL) {
+    return;
+  }
+  CHECK_EQ(
+    ink_program_body(program)->search_method == INK_SEARCH_LITERAL,
+    c->literal,
+    "/%s/ (fast compile %d) as a literal",
+    c->source,
+    fast
+  );
+  const uint8_t* str = (const uint8_t*)c->str;
+  nk_span_t captures[1];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = c->num_matches == 0;
+  CHECK_EQ(
+    nk_match(program, NULL, cache, str, c->len, (nk_span_t){0, c->len}, false, &match, &matched),
+    NK_SUCCESS,
+    "nk_match"
+  );
+  CHECK_EQ(matched, c->num_matches > 0, "/%s/ (fast compile %d): a match", c->source, fast);
+  if (matched && c->num_matches > 0) {
+    CHECK(
+      captures[0].begin == c->ranges[0][0] && captures[0].end == c->ranges[0][1],
+      "/%s/ (fast compile %d): the match",
+      c->source,
+      fast
+    );
+  }
+  for (int whole = 0; whole < 2; whole++) {
+    nk_match_iter_t iter;
+    nk_match_iter_init(&iter, program, NULL, cache, str, c->len, (nk_span_t){0, c->len}, whole != 0);
+    nk_error_t err = nk_match_iter_next(&iter, &match, &matched);
+    size_t found = 0;
+    while (err == NK_SUCCESS && matched && found < MAX_MATCHES) {
+      if (found < c->num_matches) {
+        CHECK(
+          captures[0].begin == c->ranges[found][0] && captures[0].end == c->ranges[found][1],
+          "/%s/ (fast compile %d, whole match %d): the match %zu",
+          c->source,
+          fast,
+          whole,
+          found
+        );
+      }
+      found++;
+      err = nk_match_iter_next(&iter, &match, &matched);
+    }
+    nk_match_iter_destroy(&iter);
+    CHECK_EQ(err, NK_SUCCESS, "/%s/: the iterator", c->source);
+    CHECK_EQ(found, c->num_matches, "/%s/ (fast compile %d, whole match %d): the matches", c->source, fast, whole);
+  }
+  matched = c->last[0] == NO_MATCH;
+  CHECK_EQ(
+    nk_match_backward(program, NULL, cache, str, c->len, (nk_span_t){0, c->len}, false, &match, &matched),
+    NK_SUCCESS,
+    "nk_match_backward"
+  );
+  if (c->last[0] == NO_MATCH) {
+    CHECK(!matched, "/%s/ (fast compile %d): no match backward", c->source, fast);
+  } else {
+    CHECK(
+      matched && captures[0].begin == c->last[0] && captures[0].end == c->last[1],
+      "/%s/ (fast compile %d): the match backward",
+      c->source,
+      fast
+    );
+  }
+  nk_program_free(program);
+}
+
+typedef struct {
+  const char* source;
+  const nk_encoding_t* enc;
+  matching_kind_t kind;
+  const char* str;
+  size_t len;
+  size_t pos;
+  size_t begin;
+  size_t end;
+} set_at_case_t;
+
+static void check_set_at(const set_at_case_t* c, bool fast, nk_encoding_cache_t* cache) {
+  nk_program_t* program = compile_in(c->source, strlen(c->source), c->enc, fast, cache);
+  if (program == NULL) {
+    return;
+  }
+  const char* name = matching_kind_names[c->kind];
+  nk_span_t captures[1];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = c->begin == NO_MATCH;
+  nk_error_t err = match_once(c->kind, program, NULL, cache, (const uint8_t*)c->str, c->len, c->pos, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "%s of /%s/", name, c->source);
+  if (c->begin == NO_MATCH) {
+    CHECK(!matched, "%s of /%s/ from %zu (fast compile %d): no match", name, c->source, c->pos, fast);
+  } else {
+    CHECK(
+      matched && captures[0].begin == c->begin && captures[0].end == c->end,
+      "%s of /%s/ from %zu (fast compile %d): (%zu, %zu)",
+      name,
+      c->source,
+      c->pos,
+      fast,
+      c->begin,
+      c->end
+    );
+  }
+  nk_program_free(program);
+}
+
+static void test_ascii_sets_as_literals(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const set_case_t cases[] = {
+    {"[a-c]", 5, &nk_encoding_utf_8, "axbc", 4, true, 3, {{0, 1}, {2, 3}, {3, 4}}, {3, 4}},
+    {"[a-c]+", 6, &nk_encoding_utf_8, "abxbc", 5, true, 2, {{0, 2}, {3, 5}}, {4, 5}},
+    {"\\d+", 3, &nk_encoding_utf_8, "12a345", 6, true, 2, {{0, 2}, {3, 6}}, {5, 6}},
+    {"[a-c]+", 6, &nk_encoding_utf_8, "xyz", 3, true, 0, {{0}}, {NO_MATCH, NO_MATCH}},
+    {"(?i)[a-c]+", 10, &nk_encoding_utf_8, "xAbCx", 5, true, 1, {{1, 4}}, {3, 4}},
+    // The set has U+212A KELVIN SIGN, which folds to `k`.
+    {"(?i)[j-l]+", 10, &nk_encoding_utf_8, "x\xE2\x84\xAAk", 5, false, 1, {{1, 5}}, {4, 5}},
+    {"[a-c\xC3\xA9]+",
+     8,
+     &nk_encoding_utf_8,
+     "x\xC3\xA9"
+     "ab",
+     5,
+     false,
+     1,
+     {{1, 5}},
+     {4, 5}},
+    {"[a-c]+",
+     6,
+     &nk_encoding_utf_8,
+     "\xE3"
+     "ab\xE3\x81\x82"
+     "c",
+     7,
+     true,
+     2,
+     {{1, 3}, {6, 7}},
+     {6, 7}},
+    {"[a-c][ab]*", 10, &nk_encoding_utf_8, "xcabc", 5, false, 2, {{1, 4}, {4, 5}}, {4, 5}},
+    {"[a-c]+?", 7, &nk_encoding_utf_8, "abc", 3, false, 3, {{0, 1}, {1, 2}, {2, 3}}, {2, 3}},
+    {"[a-c]+",
+     6,
+     &nk_encoding_ascii_8bit,
+     "\xE1"
+     "ab",
+     3,
+     true,
+     1,
+     {{1, 3}},
+     {2, 3}},
+    // `ソ` is 0x83 0x5C in Shift_JIS, whose second byte is that of `\`.
+    {"[\\\\x]+", 6, &nk_encoding_shift_jis, "\x83\x5C\\x\x83\x5C", 6, true, 1, {{2, 4}}, {3, 4}},
+    {"\\d+",
+     3,
+     &nk_encoding_euc_jp,
+     "1\xA4\xA2"
+     "23",
+     5,
+     true,
+     2,
+     {{0, 1}, {3, 5}},
+     {4, 5}},
+    // U+0080 is 0x81 0x30 0x81 0x30 in GB18030, whose second and fourth bytes are those of `0`.
+    {"\\d+",
+     3,
+     &nk_encoding_gb18030,
+     "\x81\x30\x81\x30"
+     "7",
+     5,
+     true,
+     1,
+     {{4, 5}},
+     {4, 5}},
+    {"[\0a\0-\0c\0]\0+\0", 12, &nk_encoding_utf_16le, "x\0a\0b\0x\0c\0", 10, false, 2, {{2, 6}, {8, 10}}, {8, 10}},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_set(&cases[i], true, cache);
+    check_set(&cases[i], false, cache);
+  }
+  const set_at_case_t at_cases[] = {
+    {"[a-c]+", &nk_encoding_utf_8, BY_MATCH_AT, "xabcx", 5, 1, 1, 4},
+    {"[a-c]+", &nk_encoding_utf_8, BY_MATCH_AT, "xabcx", 5, 0, NO_MATCH, NO_MATCH},
+    {"[a-c]+", &nk_encoding_utf_8, BY_MATCH_AT, "xabcx", 5, 3, 3, 4},
+    {"[a-c]+", &nk_encoding_utf_8, BY_MATCH_AT, "xabcx", 5, 5, NO_MATCH, NO_MATCH},
+    {"[a-c]", &nk_encoding_utf_8, BY_MATCH_AT, "xabcx", 5, 2, 2, 3},
+    {"\\d+",
+     &nk_encoding_gb18030,
+     BY_MATCH_AT,
+     "\x81\x30\x81\x30"
+     "12",
+     6,
+     4,
+     4,
+     6},
+    {"[\\\\x]+", &nk_encoding_shift_jis, BY_MATCH_AT, "\x83\x5C\\x", 4, 2, 2, 4},
+    {"[a-c]+", &nk_encoding_utf_8, BY_SEARCH, "abxbc", 5, 1, 1, 2},
+    {"[a-c]+", &nk_encoding_utf_8, BY_SEARCH, "abxbc", 5, 2, 3, 5},
+    {"[a-c]+", &nk_encoding_utf_8, BY_SEARCH_BACKWARD, "abxbc", 5, 3, 3, 5},
+    {"[a-c]+", &nk_encoding_utf_8, BY_SEARCH_BACKWARD, "abxbc", 5, 2, 1, 2},
+    {"[\\\\x]+", &nk_encoding_shift_jis, BY_SEARCH_BACKWARD, "\x83\x5C\\x\x83\x5C", 6, 2, 2, 4},
+    {"[\\\\x]+", &nk_encoding_shift_jis, BY_SEARCH_BACKWARD, "\x83\x5C\\x\x83\x5C", 6, 1, NO_MATCH, NO_MATCH},
+    {"\\d+",
+     &nk_encoding_gb18030,
+     BY_SEARCH_BACKWARD,
+     "\x81\x30\x81\x30"
+     "7",
+     5,
+     3,
+     NO_MATCH,
+     NO_MATCH},
+  };
+  for (size_t i = 0; i < sizeof(at_cases) / sizeof(at_cases[0]); i++) {
+    check_set_at(&at_cases[i], true, cache);
+    check_set_at(&at_cases[i], false, cache);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/pattern_errors", test_pattern_errors, NULL);
@@ -2460,4 +2698,5 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/iterator", test_iterator, NULL);
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
+  add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
 }
