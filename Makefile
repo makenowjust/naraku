@@ -20,6 +20,9 @@ build/libnaraku.a build/libnaraku-prism.a build/libnaraku-prism-minimal.a:
 	$(Q) $(AR) $(ARFLAGS) $@ $(filter %.o,$^)
 
 build/static/compiler/compiler.o: $(COMPILER_PARTS)
+build/static/engine/finding.o: src/engine/matching.c
+build/static/engine/pike_find.o: src/engine/pike.c
+build/static/engine/vm_find.o: src/engine/vm.c
 
 build/static/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(ECHO) "compiling $@"
@@ -52,6 +55,9 @@ $(TEST_C_DIR)/libnaraku.a: $(TEST_C_LIB_OBJECTS)
 	$(Q) $(AR) $(ARFLAGS) $@ $(TEST_C_LIB_OBJECTS)
 
 $(TEST_C_DIR)/src/compiler/compiler.o: $(COMPILER_PARTS)
+$(TEST_C_DIR)/src/engine/finding.o: src/engine/matching.c
+$(TEST_C_DIR)/src/engine/pike_find.o: src/engine/pike.c
+$(TEST_C_DIR)/src/engine/vm_find.o: src/engine/vm.c
 
 $(TEST_C_DIR)/src/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(ECHO) "compiling $@"

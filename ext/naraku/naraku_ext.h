@@ -150,13 +150,7 @@ typedef struct {
     RB_GC_GUARD(str);            \
   } while (0)
 
-void naraku_c_matching_begin(
-  naraku_c_matching_t* m,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  bool captures_needed
-);
+void naraku_c_matching_begin(naraku_c_matching_t* m, VALUE state, VALUE encoding_cache, VALUE str, size_t n);
 VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err);
 size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures);
 

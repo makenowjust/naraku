@@ -14,6 +14,21 @@
 
 #include <string.h>
 
+// 1 makes the searches `ink_vm_find_at` and `ink_vm_find`, which set only the whole match.
+#ifndef INK_SEARCH_WHOLE_MATCH_ONLY
+#define INK_SEARCH_WHOLE_MATCH_ONLY 0
+#endif
+
+// For `ink_vm_run`, which is only called directly: under `-fcf-protection`,
+// it has no landing pad for an indirect call.
+#if defined(__CET__) && (defined(__GNUC__) || defined(__clang__))
+#define VM_DIRECT_CALLS_ONLY __attribute__((nocf_check))
+#else
+#define VM_DIRECT_CALLS_ONLY
+#endif
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(NARAKU_VM_SWITCH)
 #define VM_THREADED 1
 // The addresses of the labels are an extension of GCC and Clang.
@@ -342,10 +357,14 @@ static inline bool read_ref_fold_back(
 //
 // ============================================================================
 
+#endif
+
 typedef enum {
   RUN_MATCH,
   RUN_NO_MATCH,
 } run_result_t;
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
 
 #if defined(__GNUC__) || defined(__clang__)
 #define VM_COLD __attribute__((noinline, cold))
@@ -1469,7 +1488,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
 #else
 #define VM_LOOP_ATTRIBUTES
 #endif
-VM_LOOP_ATTRIBUTES static nk_error_t run(
+VM_LOOP_ATTRIBUTES VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   const ink_program_body_t* prog,
   ink_match_state_t* st,
   ink_program_cache_t* cache,
@@ -2448,6 +2467,25 @@ error:
 #undef FRAME
 #undef AFTER
 
+#else
+
+VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
+  const ink_program_body_t* prog,
+  ink_match_state_t* st,
+  ink_program_cache_t* cache,
+  const ink_reg_layout_t* layout,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t end_of_previous_match,
+  ink_prefilter_cursor_t* cursor,
+  size_t skipped,
+  size_t* matched_at,
+  run_result_t* result
+);
+
+#endif
+
 // ============================================================================
 //
 // Searching
@@ -2498,9 +2536,13 @@ static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* 
   }
   match->captures[0] = state->regs[0];
   match->captures[1] = state->regs[1];
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+  (void)prog;
+#else
   if (prog->num_captures > 0) {
     memcpy(match->captures + 2, state->regs + 2, 2 * prog->num_captures * sizeof(size_t));
   }
+#endif
   match->tried_at = at;
 }
 
@@ -2527,7 +2569,7 @@ static nk_error_t match_at(
   run_result_t result;
   size_t at;
   if (err == NK_SUCCESS) {
-    err = run(prog, state, cache, &prog->layout, str, len, pos, end_of_previous_match, NULL, 0, &at, &result);
+    err = ink_vm_run(prog, state, cache, &prog->layout, str, len, pos, end_of_previous_match, NULL, 0, &at, &result);
   }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
@@ -2571,7 +2613,7 @@ static nk_error_t search(
       err = ink_absences_begin_search(state, prog, len, first, again);
     }
     if (err == NK_SUCCESS) {
-      err = run(
+      err = ink_vm_run(
         prog,
         state,
         cache,
@@ -2600,7 +2642,11 @@ static nk_error_t search(
   return err;
 }
 
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+nk_error_t ink_vm_find_at(
+#else
 nk_error_t ink_vm_match_at(
+#endif
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -2619,7 +2665,11 @@ nk_error_t ink_vm_match_at(
   return err;
 }
 
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+nk_error_t ink_vm_find(
+#else
 nk_error_t ink_vm_search(
+#endif
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,

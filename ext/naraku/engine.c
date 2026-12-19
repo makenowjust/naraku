@@ -611,25 +611,19 @@ static VALUE written_value(size_t value) {
   return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
 }
 
-void naraku_c_matching_begin(
-  naraku_c_matching_t* m,
-  VALUE state,
-  VALUE encoding_cache,
-  VALUE str,
-  bool captures_needed
-) {
-  const nk_program_t* prog = naraku_c_program_get(naraku_c_match_state_retained_program(state));
+void naraku_c_matching_begin(naraku_c_matching_t* m, VALUE state, VALUE encoding_cache, VALUE str, size_t n) {
+  // Raises if the program of the state has been freed.
+  naraku_c_program_get(naraku_c_match_state_retained_program(state));
   m->settings = naraku_c_match_state_retained_settings(state);
   m->state = naraku_c_match_state_get(state);
   m->cache = naraku_c_encoding_cache_or_null(encoding_cache);
   m->str = NARAKU_BYTES_PTR(str);
   m->len = NARAKU_BYTES_LEN(str);
   m->matched = false;
-  if (!captures_needed) {
-    m->n = 0;
+  m->n = n;
+  if (n == 0) {
     return;
   }
-  m->n = 2 * (nk_program_num_captures(prog) + 1);
   size_t* captures = ALLOC_N(size_t, m->n);
   for (size_t i = 0; i < m->n; i++) {
     captures[i] = NOT_WRITTEN;

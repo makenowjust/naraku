@@ -637,6 +637,46 @@ error_message(err)
 
 [`nk_error_message`](../../c/naraku/error.md#nk_error_message)
 
+### `.find`
+
+```ruby
+find(state, encoding_cache, str, start)
+```
+
+[`nk_find`](../../c/naraku/engine.md#nk_find)
+
+### `.find_backward`
+
+```ruby
+find_backward(state, encoding_cache, str, start)
+```
+
+[`nk_find_backward`](../../c/naraku/engine.md#nk_find_backward)
+
+### `.find_backward_in_span`
+
+```ruby
+find_backward_in_span(state, encoding_cache, str, start, last_start)
+```
+
+[`nk_find_backward_in_span`](../../c/naraku/engine.md#nk_find_backward_in_span)
+
+### `.find_in_span`
+
+```ruby
+find_in_span(state, encoding_cache, str, start, last_start)
+```
+
+[`nk_find_in_span`](../../c/naraku/engine.md#nk_find_in_span)
+
+### `.find_next`
+
+```ruby
+find_next(state, encoding_cache, str, previous)
+```
+
+[`nk_find_next`](../../c/naraku/engine.md#nk_find_next)
+
 ### `.grapheme_cache_init`
 
 ```ruby

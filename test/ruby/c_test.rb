@@ -104,8 +104,8 @@ class CTest < Minitest::Test
   def test_search_in_span
     program = new_program('a', nil)
     text = +'xax'
-    %i[search_in_span search_backward_in_span].each do |method|
-      start = method == :search_in_span ? 0 : 3
+    %i[search_in_span search_backward_in_span find_in_span find_backward_in_span].each do |method|
+      start = method.end_with?('backward_in_span') ? 3 : 0
       state = C.match_state_init(program, nil)
       result = C.public_send(method, state, nil, text, start, 1)
       assert result.last
@@ -1248,6 +1248,29 @@ class CTest < Minitest::Test
                  C.search_backward(match_state(program), cache, 'aab', 1)
     assert_equal [{ captures: [2, 2, C::UNSET, C::UNSET], tried_at: 2 }, true],
                  C.search_backward(match_state(program), cache, 'aab', 2)
+  end
+
+  def test_find
+    cache = C.encoding_cache_new
+    program = new_program('\G(a)|x*', cache)
+    state = match_state(program)
+    match, matched = C.find(state, cache, 'aab', 0)
+    assert matched
+    assert_equal({ captures: [0, 1], tried_at: 0 }, match)
+    matches = [match]
+    loop do
+      match, matched = C.find_next(state, cache, 'aab', match)
+      break unless matched
+
+      matches << match
+    end
+    assert_equal([[0, 1], [1, 2], [2, 2], [3, 3]], matches.map { it[:captures] })
+    assert_raises(ArgumentError) { C.find_next(state, cache, 'aab', { captures: [0, 1, 0, 1], tried_at: 0 }) }
+    assert_equal [{ captures: [1, 2], tried_at: 1 }, true], C.find_backward(match_state(program), cache, 'aab', 1)
+    assert_equal [{ captures: [2, 2], tried_at: 2 }, true], C.find_backward(match_state(program), cache, 'aab', 2)
+    assert_equal [{ captures: [1, 2], tried_at: 1 }, true], C.find_in_span(match_state(program), cache, 'aab', 1, 1)
+    assert_equal [{ captures: [2, 2], tried_at: 2 }, true],
+                 C.find_backward_in_span(match_state(program), cache, 'aab', 2, 2)
   end
 
   def test_search_exists

@@ -358,6 +358,35 @@ nk_error_t nk_search_in_span(
 );
 
 /**
+ * Searches as `nk_search` does, but sets only `tried_at` and the beginning and
+ * the end of the match, the first two values of `captures`, which may hold only
+ * those two.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_find(
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/** Searches as `nk_search_in_span` does, but sets only the match as `nk_find` does. */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_find_in_span(
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
  * Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
  * does. It builds what it needs into `encoding_cache`, which may be NULL, as
  * `nk_search` does.
@@ -380,6 +409,21 @@ nk_error_t nk_search_exists(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_next(
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  const nk_match_t* previous,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
+ * Searches for the match after `previous` as `nk_search_next` does, but sets
+ * only the match as `nk_find` does; `previous` needs only what `nk_find` sets.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_find_next(
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -413,6 +457,31 @@ nk_error_t nk_search_backward(
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_backward_in_span(
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/** Searches backward as `nk_search_backward` does, but sets only the match as `nk_find` does. */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_find_backward(
+  nk_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/** Searches backward as `nk_search_backward_in_span` does, but sets only the match as `nk_find` does. */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_find_backward_in_span(
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,

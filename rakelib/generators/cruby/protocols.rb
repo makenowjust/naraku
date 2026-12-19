@@ -120,8 +120,13 @@ module Generators
           'state' => 'm.state', 'encoding_cache' => 'm.cache',
           'str' => 'm.str', 'len' => 'm.len', 'match' => '&m.match', 'out_matched' => '&m.matched'
         }
+        slots = if !params.include?('match') then '0'
+                elsif fn.name.start_with?('nk_find') then '2'
+                else 'naraku_c_match_capture_count(state)'
+                end
         if params.include?('previous')
-          lines.line('size_t n = naraku_c_match_capture_count(state);')
+          lines.line("size_t n = #{slots};")
+          slots = 'n'
           lines.line('VALUE buf;')
           lines.line('size_t* captures = ALLOCV_N(size_t, buf, n);')
           lines.line('nk_match_t prev = {.captures = captures, .tried_at = naraku_c_match_get(previous, n, captures)};')
@@ -135,7 +140,8 @@ module Generators
           args.merge!('start' => 'pos', 'last_start' => 'last')
         else
           key = params.include?('pos') ? 'pos' : 'start'
-          conversion = fn.name == 'nk_search_backward' ? 'NUM2SIZET(start)' : "naraku_c_position(str, #{key})"
+          backward = %w[nk_search_backward nk_find_backward].include?(fn.name)
+          conversion = backward ? 'NUM2SIZET(start)' : "naraku_c_position(str, #{key})"
           lines.line("size_t offset = #{conversion};")
           args[key] = 'offset'
         end
@@ -145,7 +151,7 @@ module Generators
         end
         lines.line('naraku_c_matching_t m;')
         lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'
-        lines.line("naraku_c_matching_begin(&m, state, encoding_cache, str, #{params.include?('match')});")
+        lines.line("naraku_c_matching_begin(&m, state, encoding_cache, str, #{slots});")
         call(lines, fn, 'err', args)
         lines.line('ALLOCV_END(buf);') if params.include?('previous')
         lines.line('MATCHING_GC_GUARD();')
