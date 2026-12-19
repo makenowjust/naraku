@@ -173,6 +173,8 @@ typedef enum {
 
 #define INK_PREFILTER_MAX_SETS 255
 
+#define INK_PREFILTER_WEAK_BYTES 32
+
 #define INK_PREFILTER_NO_BOUND UINT32_MAX
 
 typedef enum {
@@ -193,6 +195,8 @@ typedef enum {
    * the string. A search reads it from where it begins.
    */
   INK_PREFILTER_HEAD_BY_UNITS = 1U << 5,
+  /** Each literal of `INK_PREFILTER_LITERALS` is a byte of its length and as many sets, each a bitmap of 32 bytes. */
+  INK_PREFILTER_SET_LITERALS = 1U << 6,
 } ink_prefilter_flag_t;
 
 typedef enum {
@@ -202,6 +206,28 @@ typedef enum {
   INK_SEARCH_NEXT_SKIP,
 } ink_search_next_t;
 
+/**
+ * How a search from a position finds the leftmost match, decided with the
+ * program. Those after `INK_SEARCH_BEFORE_NEEDLE` do not begin with the
+ * engines.
+ */
+typedef enum {
+  INK_SEARCH_BY_ENGINES,
+  /**
+   * A search by the DFA reads back from the needle with the reverse DFA from
+   * all its states, for where a match may begin before the needle.
+   */
+  INK_SEARCH_BEFORE_NEEDLE,
+  /** The program is tried once a line, and a search by the DFA tries it from each line forward. */
+  INK_SEARCH_LINE_TRIES,
+  /** The program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
+  INK_SEARCH_LITERAL,
+  /** The program is `\X` alone, which a search matches where it begins. */
+  INK_SEARCH_GRAPHEME,
+  /** Every match ends at the end of the string, so that a search by the DFA reads back from there first. */
+  INK_SEARCH_FROM_END,
+} ink_search_method_t;
+
 /** Conditions at the positions where a match may begin; one that a match does not meet makes a search miss it. */
 typedef struct {
   ink_prefilter_kind_t kind;
@@ -209,8 +235,8 @@ typedef struct {
   /**
    * For `INK_PREFILTER_LITERAL`, the offsets of the two rarest bytes (the same
    * for a literal of one byte); for `INK_PREFILTER_SETS`, those of the two
-   * rarest sets of one byte, which a search finds first, or the number of the
-   * sets for none.
+   * rarest sets of one byte or of two that differ in a bit, which a search
+   * finds first, or the number of the sets for none.
    */
   uint32_t offset;
   uint32_t offset2;
@@ -471,10 +497,8 @@ struct ink_program_body {
   bool nfa_unbounded_before_match;
   bool auto_dfa_search;
   bool auto_dfa_match;
-  /** Whether the program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
-  bool literal_search;
-  /** Whether the program is `\X` alone, which a search matches where it begins. */
-  bool grapheme_search;
+  /** An `ink_search_method_t`. */
+  uint8_t search_method;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**
@@ -487,6 +511,10 @@ struct ink_program_body {
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
   uint8_t prefilter_pair[2];
+  /** The bits that `prefilter_pair` has set for a set of two bytes that differ in it, or 0. */
+  uint8_t prefilter_pair_mask[2];
+  /** The number of the literals of `INK_PREFILTER_LITERALS` if they are at most 3 of a byte each, or 0. */
+  uint8_t prefilter_num_literal_bytes;
   union {
     /**
      * For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each
@@ -502,6 +530,8 @@ struct ink_program_body {
   /** Whether the newline is its byte, which is no other byte of a character. */
   bool newline_byte;
   uint8_t search_next;
+  /** Whether more than `INK_PREFILTER_WEAK_BYTES` bytes each let a search try where they are. */
+  bool prefilter_weak;
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;

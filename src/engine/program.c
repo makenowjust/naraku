@@ -303,25 +303,43 @@ static void set_classes(ink_program_body_t* prog) {
   }
 }
 
-static int set_byte(const uint8_t* set) {
-  int byte = -1;
+// The byte of a set of one byte, or the greater of two that differ in a bit.
+static int set_fold(const uint8_t* set, uint8_t* mask) {
+  int first = -1;
+  int second = -1;
   for (int b = 0; b < 256; b++) {
     if (((set[b >> 3] >> (b & 7)) & 1) != 0) {
-      if (byte >= 0) {
+      if (first < 0) {
+        first = b;
+      } else if (second < 0) {
+        second = b;
+      } else {
         return -1;
       }
-      byte = b;
     }
   }
-  return byte;
+  if (second < 0) {
+    *mask = 0;
+    return first;
+  }
+  int diff = first ^ second;
+  if ((diff & (diff - 1)) != 0) {
+    return -1;
+  }
+  *mask = (uint8_t)diff;
+  return second;
 }
 
 static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
                                      INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
-                                     INK_PREFILTER_HEAD_BY_UNITS;
+                                     INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS;
   if ((pf->flags & ~flags) != 0) {
+    return false;
+  }
+  bool set_literals = (pf->flags & INK_PREFILTER_SET_LITERALS) != 0;
+  if (set_literals && pf->kind != INK_PREFILTER_LITERALS) {
     return false;
   }
   bool by_units = (pf->flags & INK_PREFILTER_HEAD_BY_UNITS) != 0;
@@ -360,7 +378,9 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
     return pf->offset < len && pf->offset2 < len;
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    return pf->offset == 0 && pf->offset2 == 0 && ink_teddy_valid(ink_str_bytes(prog, pf->str), len);
+    return pf->offset == 0 && pf->offset2 == 0 &&
+           (set_literals ? ink_teddy_valid_sets(ink_str_bytes(prog, pf->str), len)
+                         : ink_teddy_valid(ink_str_bytes(prog, pf->str), len));
   }
   size_t n = len / 32;
   if (len == 0 || len % 32 != 0 || n > INK_PREFILTER_MAX_SETS) {
@@ -370,8 +390,48 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
     return true;
   }
   const uint8_t* sets = ink_str_bytes(prog, pf->str);
-  return pf->offset < n && pf->offset2 < n && set_byte(sets + 32 * pf->offset) >= 0 &&
-         set_byte(sets + 32 * pf->offset2) >= 0;
+  uint8_t mask;
+  return pf->offset < n && pf->offset2 < n && set_fold(sets + 32 * pf->offset, &mask) >= 0 &&
+         set_fold(sets + 32 * pf->offset2, &mask) >= 0;
+}
+
+// The bytes that each let a search try where they are: those of the head for a
+// search by it alone, and the literals or the set of one byte.
+static bool prefilter_weak(const ink_program_body_t* prog) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  if (prog->search_next == INK_SEARCH_NEXT_TABLE || prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
+    return prog->prefilter_num_bytes > INK_PREFILTER_WEAK_BYTES;
+  }
+  if (prog->search_next != INK_SEARCH_NEXT_PREFILTER) {
+    return false;
+  }
+  const uint8_t* s =
+    pf->kind == INK_PREFILTER_LITERALS || pf->kind == INK_PREFILTER_SETS ? ink_str_bytes(prog, pf->str) : NULL;
+  size_t len = s == NULL ? 0 : prog->strs[pf->str].len;
+  bool bytes[256] = {false};
+  size_t num_bytes = 0;
+  if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
+      for (size_t b = 0; s[i] == 1 && b < 256; b++) {
+        if (((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0 && !bytes[b]) {
+          bytes[b] = true;
+          num_bytes++;
+        }
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS) {
+    for (size_t i = 0; i < len; i += 1 + (size_t)s[i]) {
+      if (s[i] == 1 && !bytes[s[i + 1]]) {
+        bytes[s[i + 1]] = true;
+        num_bytes++;
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_SETS && len == 32) {
+    for (size_t b = 0; b < 256; b++) {
+      num_bytes += (s[b >> 3] >> (b & 7)) & 1;
+    }
+  }
+  return num_bytes > INK_PREFILTER_WEAK_BYTES;
 }
 
 // A program of another scheme has these in its block.
@@ -424,8 +484,8 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
-  bool only_head =
-    (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE | INK_PREFILTER_HEAD_BY_UNITS)) == 0;
+  bool only_head = (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
+                                            INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS)) == 0;
   bool needle =
     pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS;
   if ((pf->flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE)) != 0) {
@@ -437,6 +497,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   } else {
     prog->search_next = INK_SEARCH_NEXT_PREFILTER;
   }
+  prog->prefilter_weak = prefilter_weak(prog);
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;
@@ -455,13 +516,25 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
         }
       }
     }
+    prog->prefilter_pair_mask[0] = 0;
+    prog->prefilter_pair_mask[1] = 0;
     if (pf->offset < n) {
-      prog->prefilter_pair[0] = (uint8_t)set_byte(sets + 32 * pf->offset);
-      prog->prefilter_pair[1] = (uint8_t)set_byte(sets + 32 * pf->offset2);
+      prog->prefilter_pair[0] = (uint8_t)set_fold(sets + 32 * pf->offset, &prog->prefilter_pair_mask[0]);
+      prog->prefilter_pair[1] = (uint8_t)set_fold(sets + 32 * pf->offset2, &prog->prefilter_pair_mask[1]);
     }
   }
-  if (pf->kind == INK_PREFILTER_LITERALS) {
+  prog->prefilter_num_literal_bytes = 0;
+  if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    ink_teddy_init_sets(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
+  } else if (pf->kind == INK_PREFILTER_LITERALS) {
     ink_teddy_init(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
+    const uint8_t* literals = ink_str_bytes(prog, pf->str);
+    size_t len = prog->strs[pf->str].len;
+    bool bytes = len <= 6;
+    for (size_t i = 0; bytes && i < len; i += 2) {
+      bytes = literals[i] == 1;
+    }
+    prog->prefilter_num_literal_bytes = bytes ? (uint8_t)(len / 2) : 0;
   }
 }
 
@@ -1195,6 +1268,31 @@ ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_progra
   return prog;
 }
 
+// Whether the reverse NFA checks `\z` before it reads on every path.
+static bool ends_at_end(const ink_nfa_t* nfa) {
+  uint32_t stack[64];
+  size_t top = 0;
+  stack[top++] = nfa->start;
+  while (top > 0) {
+    const ink_nfa_state_t* st = &nfa->states[stack[--top]];
+    switch (st->op & INK_NFA_OP_MASK) {
+      case INK_NFA_END_STRING:
+      case INK_NFA_FAIL:
+        break;
+      case INK_NFA_SPLIT:
+        if (top + 2 > sizeof(stack) / sizeof(stack[0])) {
+          return false;
+        }
+        stack[top++] = st->next;
+        stack[top++] = st->arg;
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
 nk_error_t ink_program_body_finish(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
@@ -1247,12 +1345,13 @@ nk_error_t ink_program_body_finish(
     prog->nfa_saves = prog->nfa_saves || (op & INK_NFA_OP_MASK) == INK_NFA_SAVE;
     prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
-  // Not by the DFA: a search tried once or once a line, a search in a scheme
-  // not read backward, and a matching that records groups, which the virtual
-  // machine would find again.
+  // Not by the DFA: a search tried once, a search in a scheme not read
+  // backward, and a matching that records groups, which the virtual machine
+  // would find again.
   bool dfa = prog->alphabet.num_classes > 0;
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
-  prog->auto_dfa_search = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
+  prog->auto_dfa_search = dfa && ink_dfa_finds_begin(prog) && (dot_star & INK_PREFILTER_ONCE) == 0;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
@@ -1273,15 +1372,29 @@ nk_error_t ink_program_body_finish(
     }
   }
   const ink_prefilter_t* pf = &prog->prefilter;
-  prog->literal_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
-                         ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                         prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
-                         pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
-                         pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
-  prog->grapheme_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
-                          ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                          prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
-                          pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
+  bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
+                 ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                 prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
+                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
+                 pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
+  bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
+                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
+                  pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
+  bool reads_back = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  bool from_end = reads_back && pf->kind != INK_PREFILTER_BEGIN_STRING &&
+                  pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH && pf->max_to_end == INK_PREFILTER_NO_BOUND &&
+                  ends_at_end(&prog->reverse_nfa);
+  bool before_needle =
+    reads_back &&
+    (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
+    pf->max_distance == INK_PREFILTER_NO_BOUND;
+  prog->search_method = literal                                            ? INK_SEARCH_LITERAL
+                        : grapheme                                         ? INK_SEARCH_GRAPHEME
+                        : from_end                                         ? INK_SEARCH_FROM_END
+                        : dfa && (dot_star & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES
+                        : before_needle                                    ? INK_SEARCH_BEFORE_NEEDLE
+                                                                           : INK_SEARCH_BY_ENGINES;
   return NK_SUCCESS;
 }
 

@@ -238,6 +238,8 @@ module Naraku
 
       #: (usize i) -> void
       def build(i)
+        return if @optimize && @rewrites.dropped?(i)
+
         node = @nodes[i]
         case node[:type]
         when C::NODE_TYPE_LITERAL then build_literal(i, node[:buf])

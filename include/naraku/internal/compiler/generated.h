@@ -144,6 +144,19 @@
 
 #define INK_PREFILTER_LITERALS_MAX_LITERAL_STATES ((size_t)4096)
 
+/**
+ * A set of more bytes is passed over before a literal.
+ */
+#define INK_PREFILTER_LITERALS_MAX_SPELLED_BYTES ((size_t)10)
+
+#define INK_PREFILTER_SET_LITERALS_MAX_LEN ((size_t)16)
+
+/**
+ * A literal forks where the characters that fold alike differ in length
+ * only while it is shorter, as Teddy reads as many sets of each.
+ */
+#define INK_PREFILTER_SET_LITERALS_MIN_LEN ((size_t)3)
+
 #define INK_PREFILTER_READER_MAX_SETS ((size_t)32)
 
 #define INK_PREFILTER_READER_FRACTION_BITS ((size_t)30)
@@ -2351,9 +2364,30 @@ typedef struct {
   size_t cap;
 } ink_prefilter_literals_literal_place_array_t;
 
+/**
+ * `fold_at` is the position in the string of case folding of the
+ * operation at `index`.
+ */
+typedef struct {
+  size_t block;
+  size_t index;
+  size_t fold_at;
+  ink_first_bytes_byte_set_array_t* prefix;
+} ink_prefilter_set_literals_set_place_t;
+
+/**
+ * An array of `ink_prefilter_set_literals_set_place_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_set_literals_set_place_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_set_literals_set_place_array_t;
+
 typedef enum {
   INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
   INK_PREFILTER_READER_NEEDLE_KIND_SETS,
+  INK_PREFILTER_READER_NEEDLE_KIND_LITERALS,
 } ink_prefilter_reader_needle_kind_t;
 
 typedef struct {
@@ -3788,6 +3822,7 @@ typedef struct {
   ink_u32_array_t reduced_mins;
   ink_usize_array_t expanded_sizes;
   ink_bool_array_t vacant;
+  ink_bool_array_t dropped;
 } ink_tree_rewrites_t;
 
 /**
@@ -3971,12 +4006,25 @@ typedef struct {
 } ink_prefilter_rows_t;
 
 typedef struct {
+  size_t min;
   ink_ir_t* ir;
   ink_prefilter_byte_sets_t* byte_sets;
+  ink_lengths_t* lengths;
   ink_prefilter_literals_literal_place_array_t stack;
   ink_u8_array_array_t literals;
   ink_u8_array_array_t spelled;
+  size_t max;
+  bool far;
+  bool noted;
 } ink_prefilter_literals_t;
+
+typedef struct {
+  bool folded;
+  ink_ir_t* ir;
+  ink_prefilter_byte_sets_t* byte_sets;
+  ink_prefilter_set_literals_set_place_array_t stack;
+  ink_first_bytes_byte_set_array_array_t literals;
+} ink_prefilter_set_literals_t;
 
 /**
  * Not `Prefilter`, whose names in C would be those of the engine.
@@ -3993,6 +4041,7 @@ typedef struct {
   ink_u32_set_t* referenced;
   ink_prefilter_reader_needle_optional_t best;
   uint64_t best_value;
+  ink_u8_array_array_t* inner_literals;
 } ink_prefilter_reader_t;
 
 /**
@@ -5937,6 +5986,24 @@ static inline void ink_first_bytes_byte_set_array_push(
 }
 
 /**
+ * Makes a copy of `array` (`array.dup`).
+ */
+static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_dup(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_first_bytes_byte_set_array_t* array
+) {
+  ink_first_bytes_byte_set_array_t* result = ink_first_bytes_byte_set_array_new(compiler, arena);
+  if (array->len > 0) {
+    result->items = (ink_first_bytes_byte_set_t*)
+      ink_compiler_alloc_items(compiler, arena, &result->cap, array->len, sizeof(ink_first_bytes_byte_set_t));
+    memcpy(result->items, array->items, array->len * sizeof(ink_first_bytes_byte_set_t));
+    result->len = array->len;
+  }
+  return result;
+}
+
+/**
  * Makes `array[start, length]`, where `start` is at most the length of `array`.
  */
 static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_slice(
@@ -6817,6 +6884,76 @@ static inline void ink_prefilter_literals_literal_place_array_reserve(
 ) {
   result->items = (ink_prefilter_literals_literal_place_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_literals_literal_place_t));
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_prefilter_set_literals_set_place_array_t*
+ink_prefilter_set_literals_set_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_prefilter_set_literals_set_place_array_t* array = (ink_prefilter_set_literals_set_place_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_set_literals_set_place_array_t));
+  *array = (ink_prefilter_set_literals_set_place_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_prefilter_set_literals_set_place_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_set_literals_set_place_array_t* array,
+  ink_prefilter_set_literals_set_place_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_set_literals_set_place_t)
+    );
+    array->items = (ink_prefilter_set_literals_set_place_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_prefilter_set_literals_set_place_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_set_literals_set_place_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_set_literals_set_place_t)
+    );
+    array->items = (ink_prefilter_set_literals_set_place_t*)items;
+  }
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_prefilter_set_literals_set_place_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_set_literals_set_place_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_prefilter_set_literals_set_place_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_set_literals_set_place_t));
 }
 
 /**
@@ -9168,6 +9305,24 @@ static inline uint64_t ink_first_bytes_unit_place_hash(uint64_t hash, ink_first_
 static inline bool
 ink_first_bytes_unit_place_equal(ink_first_bytes_unit_place_t left, ink_first_bytes_unit_place_t right) {
   return left.block == right.block && left.op == right.op && left.code == right.code && left.read == right.read;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_first_bytes_byte_set_array_equal(
+  const ink_first_bytes_byte_set_array_t* left,
+  const ink_first_bytes_byte_set_array_t* right
+) {
+  if (left->len != right->len) {
+    return false;
+  }
+  for (size_t i = 0; i < left->len; i++) {
+    if (!ink_first_bytes_byte_set_equal(left->items[i], right->items[i])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -13477,6 +13632,21 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
+ * Whether `array` has `item`, by its contents (`array.include?(item)`).
+ */
+static inline bool ink_first_bytes_byte_set_array_array_include(
+  const ink_first_bytes_byte_set_array_array_t* array,
+  ink_first_bytes_byte_set_array_t* item
+) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (ink_first_bytes_byte_set_array_equal(array->items[i], item)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Empties `array` and retains capacity if the arena declines the storage.
  */
 static inline void ink_builder_task_array_clear(ink_compiler_t* compiler, ink_builder_task_array_t* array) {
@@ -15108,6 +15278,13 @@ void ink_tree_rewrites_init(
 );
 
 /**
+ * Whether the node is a repetition `x*` next to another one of the same
+ * `x` without an upper bound and of the same kind, which together match
+ * as the other one alone: `.*.*` is `.*`.
+ */
+bool ink_tree_rewrites_dropped(ink_tree_rewrites_t* self, size_t index);
+
+/**
  * A lookahead of one ASCII character other than NUL, in an encoding
  * compatible with ASCII, is a look at the byte: a byte out of ASCII begins
  * a character out of the set, or an invalid one, read as NUL.
@@ -15558,6 +15735,15 @@ void ink_prefilter_byte_sets_append_set(
   size_t set
 );
 
+ink_lengths_fold_option_array_t* ink_prefilter_byte_sets_fold_options(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_byte_sets_t* self,
+  size_t fold_str,
+  size_t fold,
+  size_t i
+);
+
 ink_u8_array_t* ink_prefilter_byte_sets_encode(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -15580,13 +15766,20 @@ void ink_prefilter_rows_init(
 ink_prefilter_rows_row_array_t*
 ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self, size_t block);
 
+/**
+ * With `lengths`, the operations of many bytes before a literal are
+ * passed over, and `min` and `max` are the distances of the literals.
+ */
 void ink_prefilter_literals_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_ir_t* ir,
-  ink_prefilter_byte_sets_t* byte_sets
+  ink_prefilter_byte_sets_t* byte_sets,
+  ink_lengths_t* lengths
 );
+
+ink_usize_optional_t ink_prefilter_literals_max(ink_prefilter_literals_t* self);
 
 /**
  * The literals that every match begins with; nil if a path may read no
@@ -15595,6 +15788,17 @@ void ink_prefilter_literals_init(
  */
 ink_u8_array_array_t*
 ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self);
+
+void ink_prefilter_set_literals_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_set_literals_t* self,
+  ink_ir_t* ir,
+  ink_prefilter_byte_sets_t* byte_sets
+);
+
+ink_first_bytes_byte_set_array_array_t*
+ink_prefilter_set_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_set_literals_t* self);
 
 void ink_prefilter_reader_init(
   ink_compiler_t* compiler,

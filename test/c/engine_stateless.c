@@ -320,6 +320,44 @@ static void test_by_the_dfas(const void* arg) {
   }
 }
 
+static void test_by_the_dfa_with_no_skips(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* pattern;
+    const char* str;
+    size_t begin;
+    size_t end;
+  } cases[] = {
+    {"[A-Za-z]{8,13}", "it is extraordinary", 6, 19},
+    {"\\p{L}{3}\\d", "abcde fgh1 xyz", 6, 10},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].pattern);
+    if (program == NULL || !CHECK(nk_program_complete(program), "/%s/: completed", cases[i].pattern)) {
+      nk_program_free(program);
+      continue;
+    }
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
+    ink_match_state_set_engine(&state, INK_ENGINE_DFA);
+    nk_error_t err = nk_search(&state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+    nk_match_state_destroy(&state);
+    CHECK(err == NK_SUCCESS && matched, "/%s/: the match", cases[i].pattern);
+    CHECK(
+      captures[0] == cases[i].begin && captures[1] == cases[i].end,
+      "/%s/: the range of the match: %zu...%zu",
+      cases[i].pattern,
+      captures[0],
+      captures[1]
+    );
+    nk_program_free(program);
+  }
+}
+
 static void test_absences_by_their_dfas(const void* arg) {
   (void)arg;
   static const char* const sources[] = {"\\A.*(?~a.*b)c", "(?<=c(?~b.*a).*\\z)"};
@@ -720,6 +758,7 @@ static void test_threads(const void* arg) {
 void engine_stateless_register(test_add_fn_t add) {
   add("engine_stateless/matchings_write_nothing", test_matchings_write_nothing, NULL);
   add("engine_stateless/by_the_dfas", test_by_the_dfas, NULL);
+  add("engine_stateless/by_the_dfa_with_no_skips", test_by_the_dfa_with_no_skips, NULL);
   add("engine_stateless/absences_by_their_dfas", test_absences_by_their_dfas, NULL);
   add("engine_stateless/without_caches", test_without_caches, NULL);
   add("engine_stateless/stateless_status", test_stateless_status, NULL);

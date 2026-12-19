@@ -134,8 +134,6 @@ typedef struct {
   uint32_t num_peek_tables;
   uint32_t key_mask;
   bool skips;
-  uint32_t skip_count;
-  size_t skipped;
   uint32_t start_ctx;
   uint32_t start_row;
   uint32_t initial_ctx;
@@ -148,7 +146,34 @@ typedef struct {
   size_t bytes;
   size_t drops;
   bool frozen;
+  uint32_t all_ctx;
+  uint32_t all_row;
 } ink_dfa_t;
+
+#define INK_DFA_SHORT_SKIP 16
+#define INK_DFA_SHORT_SKIPS_TO_PAUSE 2
+#define INK_DFA_MIN_PAUSE 16
+#define INK_DFA_MAX_PAUSE 4096
+
+/** The skips by the prefilter shorter than `INK_DFA_SHORT_SKIP` in a row, `shorts` before one of `skipped` bytes. */
+static inline size_t ink_dfa_short_skips(size_t shorts, size_t skipped) {
+  return skipped < INK_DFA_SHORT_SKIP ? shorts + 1 : 0;
+}
+
+/**
+ * The bytes that a search reads before it skips by the prefilter again, after
+ * `shorts` short skips in a row: the McClellan DFA of Hyperscan pauses its
+ * acceleration after a short skip, but for a fixed length.
+ */
+static inline size_t ink_dfa_pause(size_t shorts) {
+  if (shorts < INK_DFA_SHORT_SKIPS_TO_PAUSE) {
+    return 0;
+  }
+  size_t doublings = shorts - INK_DFA_SHORT_SKIPS_TO_PAUSE;
+  return doublings < 32 && ((size_t)INK_DFA_MIN_PAUSE << doublings) < INK_DFA_MAX_PAUSE
+           ? (size_t)INK_DFA_MIN_PAUSE << doublings
+           : INK_DFA_MAX_PAUSE;
+}
 
 void ink_dfa_free(ink_dfa_t* dfa);
 
@@ -197,12 +222,23 @@ typedef enum {
   INK_DFA_GAVE_UP,
 } ink_dfa_result_t;
 
+// The tries for where a match begins read up to the square of this many bytes.
+#define INK_DFA_MAX_TRIES_REACH 256
+
+// Whether a search by the DFA finds where a match begins: by the reverse DFA, or
+// by the tries from where a match of a bounded length may begin, in a scheme
+// where the head of a character is found from the bytes near it.
+static inline bool ink_dfa_finds_begin(const ink_program_body_t* prog) {
+  return (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0 &&
+         (prog->reverse_nfa.num_states > 0 || prog->prefilter.max_reach <= INK_DFA_MAX_TRIES_REACH);
+}
+
 // `\G` after where the search begins; reading backward in a scheme where the
 // head of a character is not found from the bytes near it.
 static inline bool
 ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t end_of_previous_match) {
   return prog->alphabet.num_classes > 0 && !(prog->reads_begin && end_of_previous_match > start) &&
-         (anchored || (prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0));
+         (anchored || ink_dfa_finds_begin(prog));
 }
 
 /**
@@ -211,6 +247,25 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
  * gives up if it reads on too far after a match.
  */
 nk_error_t ink_dfa_search(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  ink_prefilter_cursor_t* cursor,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool anchored,
+  bool exists,
+  bool give_up_on_overread,
+  size_t* begin,
+  size_t* end,
+  ink_dfa_result_t* result
+);
+
+/** `ink_dfa_search` for a program of `INK_SEARCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
+nk_error_t ink_dfa_search_before_needle(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -240,6 +295,23 @@ nk_error_t ink_dfa_first(
   size_t pos,
   size_t bound,
   size_t* found,
+  ink_dfa_result_t* result
+);
+
+/**
+ * For a program whose matches end at the end of the string, `*begin` is the
+ * first position from `start` up to `last_start` where a match begins, as
+ * `ink_dfa_search` gives it.
+ */
+nk_error_t ink_dfa_from_end(
+  const ink_program_body_t* prog,
+  ink_program_cache_t* cache,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t* begin,
   ink_dfa_result_t* result
 );
 

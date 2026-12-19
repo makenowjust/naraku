@@ -408,6 +408,9 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t buf_view;
+  if (self->optimize && ink_tree_rewrites_dropped(self->rewrites, i)) {
+    goto leave;
+  }
   const ink_flat_node_t* node = &self->nodes->items[i];
   switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
@@ -507,6 +510,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
     default:
       ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
+leave:
   ink_arena_release(scratch, scratch_mark);
 }
 

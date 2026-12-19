@@ -687,6 +687,34 @@ static void test_successive_matches(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static void test_groups_unset_in_the_next_match(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_program_t* program =
+    cache != NULL ? compile("(a)?(b)?(c)?(d)?(e)?(f)?(g)?(h)?(i)?x", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL) {
+    const uint8_t str[] = "abcdefghixx";
+    size_t captures[20];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    nk_match_state_t state;
+    nk_match_state_init(&state, program, NULL);
+    CHECK_EQ(nk_search(&state, cache, str, 11, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK(matched && captures[0] == 0 && captures[1] == 10, "the first match");
+    for (size_t g = 1; g <= 9; g++) {
+      CHECK(matched && captures[2 * g] == g - 1 && captures[2 * g + 1] == g, "the group %zu of the first match", g);
+    }
+    CHECK_EQ(nk_search_next(&state, cache, str, 11, &match, &match, &matched), NK_SUCCESS, "nk_search_next");
+    CHECK(matched && captures[0] == 10 && captures[1] == 11, "the second match");
+    for (size_t g = 1; g <= 9; g++) {
+      CHECK(matched && captures[2 * g] == NK_UNSET, "the group %zu of the second match", g);
+    }
+    nk_match_state_destroy(&state);
+  }
+  nk_program_free(program);
+  nk_encoding_cache_free(cache);
+}
+
 static void test_match_at(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -1891,6 +1919,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/host_settings", test_host_settings, NULL);
   add("engine_api/merged_limits", test_merged_limits, NULL);
   add("engine_api/successive_matches", test_successive_matches, NULL);
+  add("engine_api/groups_unset_in_the_next_match", test_groups_unset_in_the_next_match, NULL);
   add("engine_api/match_at", test_match_at, NULL);
   add("engine_api/stacks_past_the_state", test_stacks_past_the_state, NULL);
   add("engine_api/no_encoding_cache", test_no_encoding_cache, NULL);

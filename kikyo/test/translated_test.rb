@@ -800,7 +800,7 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal encodings, (encodings & calls.map(&:last).uniq)
     fields = calls.map { |ir_calls, enc| check_prefilter(ir_calls, enc) }
     assert_equal (0..5).to_a, fields.map(&:first).uniq.sort
-    assert_equal 0x3F, fields.map { it[6] }.reduce(:|)
+    assert_equal 0x7F, fields.map { it[6] }.reduce(:|)
   end
 
   # Above the most keys, any number above it, as the location is not memoized.
