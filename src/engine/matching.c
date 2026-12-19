@@ -188,42 +188,6 @@ void ink_match_state_destroy(ink_match_state_t* state) {
   }
 }
 
-void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks) {
-  ink_match_state_end_stacks(state);
-  bool fits = sizeof(ink_vm_stacks_t) <= state->stack_limit;
-  if (state->choices == NULL) {
-    state->choices = stacks->choices;
-    state->choices_cap = fits ? INK_STATE_CHOICES : 0;
-    state->in_frame |= INK_IN_FRAME_CHOICES;
-  }
-  if (state->trail == NULL) {
-    state->trail = stacks->trail;
-    state->trail_cap = fits ? INK_STATE_TRAIL : 0;
-    state->in_frame |= INK_IN_FRAME_TRAIL;
-  }
-  if (state->regs == NULL) {
-    state->regs = stacks->regs;
-    state->regs_cap = fits ? INK_STATE_REGS : 0;
-    state->in_frame |= INK_IN_FRAME_REGS;
-  }
-}
-
-void ink_match_state_end_stacks(ink_match_state_t* state) {
-  if ((state->in_frame & INK_IN_FRAME_CHOICES) != 0) {
-    state->choices = NULL;
-    state->choices_cap = 0;
-  }
-  if ((state->in_frame & INK_IN_FRAME_TRAIL) != 0) {
-    state->trail = NULL;
-    state->trail_cap = 0;
-  }
-  if ((state->in_frame & INK_IN_FRAME_REGS) != 0) {
-    state->regs = NULL;
-    state->regs_cap = 0;
-  }
-  state->in_frame = 0;
-}
-
 nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size) {
   if (new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -1835,7 +1799,7 @@ NARAKU_INLINE nk_error_t search_by_program(
 #define ENTRY(name) ink_##name##_with_groups
 #endif
 
-nk_error_t ENTRY(forward)(
+NARAKU_INLINE nk_error_t forward_from(
   ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -1862,6 +1826,18 @@ nk_error_t ENTRY(forward)(
     match,
     out_matched
   );
+}
+
+nk_error_t ENTRY(forward)(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  return forward_from(state, encoding_cache, str, len, starts, match, out_matched);
 }
 
 nk_error_t ENTRY(backward)(
@@ -2007,7 +1983,7 @@ nk_error_t nk_match(
   if (whole_match_only || match == NULL) {
     err = ink_forward_whole_match(&state, encoding_cache, str, len, starts, match, out_matched);
   } else {
-    err = ink_forward_with_groups(&state, encoding_cache, str, len, starts, match, out_matched);
+    err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
   }
   ink_match_state_destroy(&state);
   return err;

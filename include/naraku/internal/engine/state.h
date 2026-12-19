@@ -230,9 +230,42 @@ typedef union {
 nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* cap, size_t size);
 
+static inline void ink_match_state_end_stacks(ink_match_state_t* state) {
+  if ((state->in_frame & INK_IN_FRAME_CHOICES) != 0) {
+    state->choices = NULL;
+    state->choices_cap = 0;
+  }
+  if ((state->in_frame & INK_IN_FRAME_TRAIL) != 0) {
+    state->trail = NULL;
+    state->trail_cap = 0;
+  }
+  if ((state->in_frame & INK_IN_FRAME_REGS) != 0) {
+    state->regs = NULL;
+    state->regs_cap = 0;
+  }
+  state->in_frame = 0;
+}
+
 /** The stacks begin in `stacks` until `ink_match_state_end_stacks`, which the frame outlives. */
-void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks);
-void ink_match_state_end_stacks(ink_match_state_t* state);
+static inline void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks) {
+  ink_match_state_end_stacks(state);
+  bool fits = sizeof(ink_vm_stacks_t) <= state->stack_limit;
+  if (state->choices == NULL) {
+    state->choices = stacks->choices;
+    state->choices_cap = fits ? INK_STATE_CHOICES : 0;
+    state->in_frame |= INK_IN_FRAME_CHOICES;
+  }
+  if (state->trail == NULL) {
+    state->trail = stacks->trail;
+    state->trail_cap = fits ? INK_STATE_TRAIL : 0;
+    state->in_frame |= INK_IN_FRAME_TRAIL;
+  }
+  if (state->regs == NULL) {
+    state->regs = stacks->regs;
+    state->regs_cap = fits ? INK_STATE_REGS : 0;
+    state->in_frame |= INK_IN_FRAME_REGS;
+  }
+}
 
 nk_error_t ink_match_state_make_extra(ink_match_state_t* state);
 
