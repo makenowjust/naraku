@@ -155,7 +155,7 @@ class ViewsTest < Minitest::Test
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32
       def f(enc, cache, prop) = C.encoding_prop_ranges(enc, C::CHARSET_COMPAT, prop, cache)[0].last
     RUBY
-    assert_includes c, 'encoding_prop_ranges = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len);'
+    assert_includes c, 'encoding_prop_ranges = ink_code_range_array_view(compiler, scratch, ranges.ranges, ranges.len);'
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> void
       def f(enc, cache, prop)

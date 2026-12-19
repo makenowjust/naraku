@@ -35,8 +35,8 @@ module Naraku
       #
       #: (IR ir, Array[Runtime::nfa_state_t] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
       def of(ir, states, enc, encoding_cache)
-        sets = [] #: Array[Array[C::range]]
-        builtin_sets = [] #: Array[Array[C::range]]
+        sets = [] #: Array[Array[C::code_range]]
+        builtin_sets = [] #: Array[Array[C::code_range]]
         keys = [] #: Array[u32]
         codes = [] #: Array[u32]
         lines = false
@@ -89,10 +89,10 @@ module Naraku
       # A character out of ASCII, or an invalid one, begins with a byte from
       # 0x80, so only the codes below 0x80 are told apart.
       #
-      #: (String table) -> Array[C::range]
+      #: (String table) -> Array[C::code_range]
       def peek_set(table)
         other = table.getbyte(256).odd?
-        ranges = [] #: Array[C::range]
+        ranges = [] #: Array[C::code_range]
         0x80.times do |code|
           next if table.getbyte(code).odd? == other
 
@@ -105,7 +105,7 @@ module Naraku
         ranges
       end
 
-      #: (Array[Array[C::range]] sets, Array[u32] codes) -> Array[u32]
+      #: (Array[Array[C::code_range]] sets, Array[u32] codes) -> Array[u32]
       def intervals_of(sets, codes)
         size = 1 + codes.size #: usize
         sets.each do |ranges|
@@ -148,7 +148,7 @@ module Naraku
         intervals.bsearch_index { it >= code } || intervals.size
       end
 
-      #: (Array[u32] intervals, Array[Array[C::range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
+      #: (Array[u32] intervals, Array[Array[C::code_range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
       def classes_of(intervals, sets, codes, limit)
         k = 0 #: usize
         parts = intervals.map do |first|
@@ -163,7 +163,7 @@ module Naraku
       # The partitions of halves of the sets are merged, so that the time is
       # of the bounds of the ranges times the logarithm of the number of sets.
       #
-      #: (Array[u32] intervals, Array[usize] parts, usize num_parts, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
+      #: (Array[u32] intervals, Array[usize] parts, usize num_parts, Array[Array[C::code_range]] sets, usize limit) -> Array[u32]?
       def parted(intervals, parts, num_parts, sets, limit)
         runs = runs_of_parts(parts, num_parts, limit)
         return nil if runs.nil?
@@ -212,7 +212,7 @@ module Naraku
         runs
       end
 
-      #: (Array[u32] intervals, Array[C::range] ranges) -> Array[usize]
+      #: (Array[u32] intervals, Array[C::code_range] ranges) -> Array[usize]
       def runs_of_set(intervals, ranges)
         bounds = [] #: Array[usize]
         i = 0 #: usize
@@ -333,7 +333,7 @@ module Naraku
       # The number of the classes of `sets`, 0 if there are too many, and
       # then their ranges.
       #
-      #: (Array[Array[C::range]] sets, Array[u32] keys, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[u32]
+      #: (Array[Array[C::code_range]] sets, Array[u32] keys, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[u32]
       def builtin_classes(sets, keys, enc, encoding_cache)
         keys = keys.sort
         cached = Runtime.encoding_cached_alphabet(enc, encoding_cache, keys)
@@ -347,7 +347,7 @@ module Naraku
       # The classes of up to `MAX_BUILTINS` sets as `builtin_classes`, by
       # going through the bounds of their ranges in order.
       #
-      #: (Array[Array[C::range]] sets) -> Array[u32]
+      #: (Array[Array[C::code_range]] sets) -> Array[u32]
       def swept(sets)
         nexts = Array.new(sets.size, 0) #: Array[usize]
         classes = [] #: Array[builtin_bits]
@@ -385,7 +385,7 @@ module Naraku
       # The `i`th of the firsts and the ends of `ranges`, but the end of a range
       # to the last code.
       #
-      #: (Array[C::range] ranges, usize i) -> u32?
+      #: (Array[C::code_range] ranges, usize i) -> u32?
       def bound(ranges, i)
         return nil if i >= 2 * ranges.size
 
@@ -398,7 +398,7 @@ module Naraku
       # The classes of `base` (`builtin_classes`), parted by `sets` and
       # `codes`, of the intervals that it adds to `intervals`.
       #
-      #: (Array[u32] base, Array[Array[C::range]] sets, Array[u32] codes, usize limit, Array[u32] intervals) -> Array[u32]?
+      #: (Array[u32] base, Array[Array[C::code_range]] sets, Array[u32] codes, usize limit, Array[u32] intervals) -> Array[u32]?
       def refined(base, sets, codes, limit, intervals)
         cuts = intervals_of(sets, codes)
         parts = [] #: Array[usize]

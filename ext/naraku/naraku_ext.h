@@ -30,7 +30,7 @@ const nk_prism_encoding_t* naraku_c_prism_encoding_get(VALUE enc);
 nk_scheme_info_t naraku_c_scheme_info_get(VALUE value);
 nk_case_map_op_t naraku_c_case_map_op(VALUE op);
 size_t naraku_c_folded_codes_get(VALUE codes, uint32_t* out_codes, size_t capacity);
-VALUE naraku_c_ranges_new(VALUE arg);
+VALUE naraku_c_code_ranges_new(VALUE arg);
 VALUE naraku_c_strings_new(VALUE arg);
 VALUE naraku_c_fold_classes_new(VALUE arg);
 

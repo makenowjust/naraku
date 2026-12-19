@@ -283,33 +283,18 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
 
 `nk_scheme_length` inline for hot loops. `s` should be a constant at the call.
 
-## `nk_range_kind_t`
-
-```c
-typedef enum {
-  NK_RANGE_7BIT = 0,
-  NK_RANGE_VALID = 1,
-  NK_RANGE_BROKEN = 2,
-} nk_range_kind_t;
-```
-
-(No description.)
-
-- `NK_RANGE_7BIT` = 0: All bytes are ASCII characters, in an ASCII-compatible scheme.
-- `NK_RANGE_VALID` = 1
-- `NK_RANGE_BROKEN` = 2: There is an invalid or incomplete character.
-
 ## `nk_scan_t`
 
 ```c
 typedef struct {
-  nk_range_kind_t kind;
+  bool ascii;
   size_t first_invalid;
 } nk_scan_t;
 ```
 
 (No description.)
 
+- `ascii`: All bytes are ASCII characters, in an ASCII-compatible scheme.
 - `first_invalid`: Also of an incomplete character; `n` if none.
 
 ## `nk_scheme_scan`
@@ -442,7 +427,6 @@ only returns the length in `written`.
 - `NK_UTF_8_TRANS_FAILURE`
 - `nk_scheme_utf_8_trans`
 - `nk_scheme_utf_8_width`
-- `nk_range_kind_t`
 - `nk_scan_t`
 - `nk_encode_status_t`
 - `nk_encode_t`

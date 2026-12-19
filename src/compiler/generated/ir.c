@@ -17,8 +17,8 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, s
   self->fold_str_index = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   self->folds = (ink_ir_fold_array_t){NULL, 0, 0};
   self->fold_index = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  self->sets = (ink_range_array_array_t){NULL, 0, 0};
-  self->set_index = (ink_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  self->sets = (ink_code_range_array_array_t){NULL, 0, 0};
+  self->set_index = (ink_code_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   self->builtin_sets = (ink_ir_builtin_set_array_t){NULL, 0, 0};
   self->group_lists = (ink_u32_array_array_t){NULL, 0, 0};
   self->group_list_index = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
@@ -248,17 +248,17 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
   };
 }
 
-size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges) {
-  ink_range_array_t* key = ink_range_array_frozen_dup(compiler, arena, ranges);
+size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_code_range_array_t* ranges) {
+  ink_code_range_array_t* key = ink_code_range_array_frozen_dup(compiler, arena, ranges);
   size_t cached = 0;
   uint64_t hash;
-  size_t index = ink_range_array_to_usize_map_find(&self->set_index, key, &hash);
+  size_t index = ink_code_range_array_to_usize_map_find(&self->set_index, key, &hash);
   if (index < self->set_index.len) {
     cached = self->set_index.entries[index].value;
   } else {
-    ink_range_array_array_push(compiler, arena, &self->sets, key);
+    ink_code_range_array_array_push(compiler, arena, &self->sets, key);
     cached = ink_ir_part_index(compiler, arena, self, self->sets.len);
-    ink_range_array_to_usize_map_put_with_hash(compiler, arena, &self->set_index, key, hash, cached);
+    ink_code_range_array_to_usize_map_put_with_hash(compiler, arena, &self->set_index, key, hash, cached);
   }
   return cached;
 }
@@ -267,7 +267,7 @@ void ink_ir_note_builtin(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* self,
-  ink_range_array_t* ranges,
+  ink_code_range_array_t* ranges,
   uint32_t key
 ) {
   bool found = false;
@@ -282,7 +282,7 @@ void ink_ir_note_builtin(
     return;
   }
   size_t set = 0;
-  while (set < self->sets.len && !ink_range_array_equal(self->sets.items[set], ranges)) {
+  while (set < self->sets.len && !ink_code_range_array_equal(self->sets.items[set], ranges)) {
     INK_ASSERT(set <= SIZE_MAX - 1);
     set += 1;
   }

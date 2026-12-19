@@ -57,8 +57,8 @@ invalid_span UTF-16BE d83dde => 3
 invalid_span UTF-16BE 00 => 1
 count UTF-16BE 0041d83dde000042 => 3
 count UTF-32LE 4100000042000000 => 2
-scan UTF-16BE 00413042 => valid 4
-scan UTF-16BE 0041de00 => broken 2
+scan UTF-16BE 00413042 => false 4
+scan UTF-16BE 0041de00 => false 2
 
 # The encodings of UTF-16 and UTF-32 have the Unicode charset (あ, A → a, aß → ASS).
 has UTF-16LE 3042 Hiragana => true

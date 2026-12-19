@@ -5,72 +5,72 @@
 
 #include <naraku/internal/charset.h>
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_ALPHA[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_ALPHA[] = {
   {0x41, 0x5A}, {0x61, 0x7A}, {0xA3, 0xA4}, {0xA6, 0xA7},
   {0xAD, 0xAD}, {0xB3, 0xB4}, {0xB6, 0xB7}, {0xBD, 0xBD},
   {0xC0, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_BLANK[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_BLANK[] = {
   {0x9, 0x9}, {0x20, 0x20}, {0x9A, 0x9A},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_CNTRL[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_CNTRL[] = {
   {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_DIGIT[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_DIGIT[] = {
   {0x30, 0x39},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_GRAPH[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_GRAPH[] = {
   {0x21, 0x7E}, {0x80, 0x99}, {0x9B, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_LOWER[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_LOWER[] = {
   {0x61, 0x7A}, {0xA3, 0xA4}, {0xA6, 0xA7}, {0xAD, 0xAD},
   {0xC0, 0xDF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_PRINT[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_PRINT[] = {
   {0x20, 0x7E}, {0x80, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_XPOSIXPUNCT[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_XPOSIXPUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
   {0x9E, 0x9E},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_SPACE[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_SPACE[] = {
   {0x9, 0xD}, {0x20, 0x20}, {0x9A, 0x9A},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_UPPER[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_UPPER[] = {
   {0x41, 0x5A}, {0xB3, 0xB4}, {0xB6, 0xB7}, {0xBD, 0xBD},
   {0xE0, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_XDIGIT[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_XDIGIT[] = {
   {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_WORD[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_WORD[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
   {0x9D, 0x9D}, {0xA3, 0xA4}, {0xA6, 0xA7}, {0xAD, 0xAD},
   {0xB3, 0xB4}, {0xB6, 0xB7}, {0xBD, 0xBD}, {0xC0, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_ALNUM[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_ALNUM[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A}, {0xA3, 0xA4},
   {0xA6, 0xA7}, {0xAD, 0xAD}, {0xB3, 0xB4}, {0xB6, 0xB7},
   {0xBD, 0xBD}, {0xC0, 0xFF},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_ASCII[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_ASCII[] = {
   {0x0, 0x7F},
 };
 
-static const nk_range_t CHARSET_KOI8_U_COMPAT_PUNCT[] = {
+static const nk_code_range_t CHARSET_KOI8_U_COMPAT_PUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
   {0x9E, 0x9E},
 };

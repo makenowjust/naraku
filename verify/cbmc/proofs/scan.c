@@ -19,11 +19,8 @@ void harness(void) {
   }
 
   PROOF_ASSERT(r.first_invalid == w.first_invalid, "the first invalid offset is the one of the forward scan");
-  if (w.first_invalid < n) {
-    PROOF_ASSERT(r.kind == NK_RANGE_BROKEN, "bytes with an invalid character are broken");
-  } else if (ascii && proof_has_flag(NK_SCHEME_FLAG_ASCII_COMPATIBLE)) {
-    PROOF_ASSERT(r.kind == NK_RANGE_7BIT, "ASCII bytes of an ASCII-compatible scheme are 7-bit");
-  } else {
-    PROOF_ASSERT(r.kind == NK_RANGE_VALID, "the other valid bytes are valid");
-  }
+  PROOF_ASSERT(
+    r.ascii == (ascii && proof_has_flag(NK_SCHEME_FLAG_ASCII_COMPATIBLE)),
+    "the bytes are ASCII only if they are all ASCII in an ASCII-compatible scheme"
+  );
 }

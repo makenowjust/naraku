@@ -60,8 +60,8 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_alphabet_classes_optional_t returned = (ink_alphabet_classes_optional_t){.present = false};
   ink_u32_array_t* classes = NULL;
-  ink_range_array_array_t* sets = ink_range_array_array_new(compiler, scratch);
-  ink_range_array_array_t* builtin_sets = ink_range_array_array_new(compiler, scratch);
+  ink_code_range_array_array_t* sets = ink_code_range_array_array_new(compiler, scratch);
+  ink_code_range_array_array_t* builtin_sets = ink_code_range_array_array_new(compiler, scratch);
   ink_u32_array_t* keys = ink_u32_array_new(compiler, scratch);
   ink_u32_array_t* codes = ink_u32_array_new(compiler, scratch);
   bool lines = false;
@@ -79,17 +79,17 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
       {
         uint64_t key = ink_ir_builtin_key(ir, arg);
         if (key == UINT64_MAX) {
-          ink_range_array_array_push(compiler, scratch, sets, ir->sets.items[arg]);
+          ink_code_range_array_array_push(compiler, scratch, sets, ir->sets.items[arg]);
         } else if (!ink_u32_array_include(keys, (uint32_t)key)) {
           ink_u32_array_push(compiler, scratch, keys, (uint32_t)key);
-          ink_range_array_array_push(compiler, scratch, builtin_sets, ir->sets.items[arg]);
+          ink_code_range_array_array_push(compiler, scratch, builtin_sets, ir->sets.items[arg]);
         }
         break;
       }
       case INK_NFA_PEEK:
       {
-        ink_range_array_t* peek_set = ink_alphabet_peek_set(compiler, arena, ir->strs.items[arg]);
-        ink_range_array_array_push(compiler, scratch, sets, peek_set);
+        ink_code_range_array_t* peek_set = ink_alphabet_peek_set(compiler, arena, ir->strs.items[arg]);
+        ink_code_range_array_array_push(compiler, scratch, sets, peek_set);
         break;
       }
       case INK_NFA_BEGIN_LINE:
@@ -105,25 +105,25 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
     }
   }
   if (lines) {
-    ink_range_array_t* array = NULL;
-    array = ink_range_array_new(compiler, arena);
-    ink_range_array_reserve(compiler, arena, array, 2);
-    ink_range_array_push(
+    ink_code_range_array_t* array = NULL;
+    array = ink_code_range_array_new(compiler, arena);
+    ink_code_range_array_reserve(compiler, arena, array, 2);
+    ink_code_range_array_push(
       compiler,
       arena,
       array,
-      (nk_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
+      (nk_code_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
     );
-    ink_range_array_array_push(compiler, scratch, sets, array);
+    ink_code_range_array_array_push(compiler, scratch, sets, array);
   }
   if (keys->len > INK_ALPHABET_MAX_BUILTINS) {
     for (size_t i = 0; i < builtin_sets->len; i++) {
-      ink_range_array_t* item = builtin_sets->items[i];
-      ink_range_array_array_push(compiler, scratch, sets, item);
+      ink_code_range_array_t* item = builtin_sets->items[i];
+      ink_code_range_array_array_push(compiler, scratch, sets, item);
     }
     ink_u32_array_clear(compiler, keys);
   }
-  sets = ink_range_array_array_uniq(compiler, scratch, sets);
+  sets = ink_code_range_array_array_uniq(compiler, scratch, sets);
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
   ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);
@@ -188,9 +188,9 @@ leave:
   return returned;
 }
 
-ink_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* table) {
+ink_code_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* table) {
   bool other = table->items[256] % 2 != 0;
-  ink_range_array_t* ranges = ink_range_array_new(compiler, arena);
+  ink_code_range_array_t* ranges = ink_code_range_array_new(compiler, arena);
   for (size_t code = 0, count = 0x80; code < count; code++) {
     if ((table->items[code] % 2 != 0) == other) {
       continue;
@@ -199,12 +199,12 @@ ink_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* 
       INK_ASSERT(ranges->len >= 1);
       INK_ASSERT(code <= UINT32_MAX);
       ranges->items[ranges->len - 1] =
-        (nk_range_t){.first = ranges->items[ranges->len - 1].first, .last = (uint32_t)code};
+        (nk_code_range_t){.first = ranges->items[ranges->len - 1].first, .last = (uint32_t)code};
     } else {
       INK_ASSERT(code <= UINT32_MAX);
       INK_ASSERT(code <= UINT32_MAX);
-      ink_range_array_room(compiler, arena, ranges);
-      ranges->items[ranges->len] = (nk_range_t){.first = (uint32_t)code, .last = (uint32_t)code};
+      ink_code_range_array_room(compiler, arena, ranges);
+      ranges->items[ranges->len] = (nk_code_range_t){.first = (uint32_t)code, .last = (uint32_t)code};
       ranges->len++;
     }
   }
@@ -232,7 +232,7 @@ static inline int ink_alphabet_intervals_of_block(const uint32_t* left, const ui
 ink_u32_array_t* ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -242,9 +242,9 @@ ink_u32_array_t* ink_alphabet_intervals_of(
   INK_ASSERT(1 <= SIZE_MAX - codes->len);
   size_t size = 1 + codes->len;
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* ranges = sets->items[i];
+    ink_code_range_array_t* ranges = sets->items[i];
     for (size_t j = 0; j < ranges->len; j++) {
-      nk_range_t item = ranges->items[j];
+      nk_code_range_t item = ranges->items[j];
       INK_ASSERT(size <= SIZE_MAX - (item.last < INK_CODE_RANGES_MAX_CODE ? 2 : 1));
       size += item.last < INK_CODE_RANGES_MAX_CODE ? 2 : 1;
     }
@@ -259,9 +259,9 @@ ink_u32_array_t* ink_alphabet_intervals_of(
   ink_u32_array_t* cuts = ink_u32_array_new_filled(compiler, scratch, size, 0);
   size_t k = 1;
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* ranges = sets->items[i];
+    ink_code_range_array_t* ranges = sets->items[i];
     for (size_t j = 0; j < ranges->len; j++) {
-      nk_range_t range = ranges->items[j];
+      nk_code_range_t range = ranges->items[j];
       cuts->items[k] = range.first;
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
@@ -363,7 +363,7 @@ ink_u32_array_t* ink_alphabet_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* intervals,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit
 ) {
@@ -393,7 +393,7 @@ ink_u32_array_t* ink_alphabet_parted(
   ink_u32_array_t* intervals,
   ink_usize_array_t* parts,
   size_t num_parts,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   size_t limit
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -410,7 +410,7 @@ ink_u32_array_t* ink_alphabet_parted(
   ink_usize_array_array_reserve(compiler, scratch, partitions, 2);
   ink_usize_array_array_push(compiler, scratch, partitions, runs);
   for (size_t i = 0; i < sets->len; i++) {
-    ink_range_array_t* item = sets->items[i];
+    ink_code_range_array_t* item = sets->items[i];
     ink_usize_array_t* runs_of_set = ink_alphabet_runs_of_set(compiler, scratch, intervals, item);
     ink_usize_array_array_push(compiler, scratch, partitions, runs_of_set);
   }
@@ -493,7 +493,7 @@ ink_usize_array_t* ink_alphabet_runs_of_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* intervals,
-  ink_range_array_t* ranges
+  ink_code_range_array_t* ranges
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_compiler_frame_t scratch_frame;
@@ -502,7 +502,7 @@ ink_usize_array_t* ink_alphabet_runs_of_set(
   ink_usize_array_t* bounds = ink_usize_array_new(compiler, scratch);
   size_t i = 0;
   for (size_t j = 0; j < ranges->len; j++) {
-    nk_range_t range = ranges->items[j];
+    nk_code_range_t range = ranges->items[j];
     i = ink_alphabet_index_from(intervals, i, range.first);
     if (bounds->len != 0 && bounds->items[bounds->len - 1] == i) {
       INK_ASSERT(bounds->len > 0);
@@ -708,7 +708,7 @@ static inline int ink_alphabet_builtin_classes_block(const uint32_t* left, const
 ink_u32_array_t* ink_alphabet_builtin_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* keys,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
@@ -743,7 +743,7 @@ leave:
   return returned;
 }
 
-ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets) {
+ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_array_t* sets) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
@@ -759,7 +759,7 @@ ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena
   for (;;) {
     uint64_t upcoming = UINT64_MAX;
     for (size_t s = 0; s < sets->len; s++) {
-      ink_range_array_t* ranges = sets->items[s];
+      ink_code_range_array_t* ranges = sets->items[s];
       uint64_t at = ink_alphabet_bound(ranges, nexts->items[s]);
       while (at != UINT64_MAX && (uint32_t)at == code) {
         inside = ink_alphabet_builtin_bits_xor(inside, ink_alphabet_builtin_bits_bit(s));
@@ -804,12 +804,12 @@ leave:
   return returned;
 }
 
-uint64_t ink_alphabet_bound(ink_range_array_t* ranges, size_t i) {
+uint64_t ink_alphabet_bound(ink_code_range_array_t* ranges, size_t i) {
   INK_ASSERT(ranges->len <= SIZE_MAX / 2);
   if (i >= 2 * ranges->len) {
     return UINT64_MAX;
   }
-  nk_range_t range = ranges->items[i / 2];
+  nk_code_range_t range = ranges->items[i / 2];
   if (i % 2 == 0) {
     return range.first;
   }
@@ -827,7 +827,7 @@ ink_u32_array_t* ink_alphabet_refined(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* base,
-  ink_range_array_array_t* sets,
+  ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit,
   ink_u32_array_t* intervals

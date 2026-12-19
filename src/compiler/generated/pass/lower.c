@@ -1385,10 +1385,15 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       goto leave;
     case INK_IR_OP_ANY:
     {
-      ink_range_array_t* array = NULL;
-      array = ink_range_array_new(compiler, scratch);
-      ink_range_array_reserve(compiler, scratch, array, 2);
-      ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+      ink_code_range_array_t* array = NULL;
+      array = ink_code_range_array_new(compiler, scratch);
+      ink_code_range_array_reserve(compiler, scratch, array, 2);
+      ink_code_range_array_push(
+        compiler,
+        scratch,
+        array,
+        (nk_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
+      );
       size_t set = ink_ir_set(compiler, arena, self->ir, array);
       size_t value = set;
       INK_ASSERT(value <= UINT32_MAX);
@@ -1397,15 +1402,20 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
     }
     case INK_IR_OP_ANY_BUT_NEWLINE:
     {
-      ink_range_array_t* array_2 = NULL;
-      array_2 = ink_range_array_new(compiler, scratch);
-      ink_range_array_reserve(compiler, scratch, array_2, 2);
-      ink_range_array_push(compiler, scratch, array_2, (nk_range_t){.first = 0, .last = INK_LOWERING_NEWLINE - 1});
-      ink_range_array_push(
+      ink_code_range_array_t* array_2 = NULL;
+      array_2 = ink_code_range_array_new(compiler, scratch);
+      ink_code_range_array_reserve(compiler, scratch, array_2, 2);
+      ink_code_range_array_push(
         compiler,
         scratch,
         array_2,
-        (nk_range_t){.first = INK_LOWERING_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
+        (nk_code_range_t){.first = 0, .last = INK_LOWERING_NEWLINE - 1}
+      );
+      ink_code_range_array_push(
+        compiler,
+        scratch,
+        array_2,
+        (nk_code_range_t){.first = INK_LOWERING_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
       );
       size_t set_2 = ink_ir_set(compiler, arena, self->ir, array_2);
       size_t value_2 = set_2;
@@ -1418,10 +1428,15 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       ink_u8_array_t* bytes = self->ir->strs.items[op.as.str.str];
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, bytes->items, bytes->len);
       if (char_.status == NK_CHAR_VALID && char_.len == bytes->len) {
-        ink_range_array_t* array_3 = NULL;
-        array_3 = ink_range_array_new(compiler, scratch);
-        ink_range_array_reserve(compiler, scratch, array_3, 2);
-        ink_range_array_push(compiler, scratch, array_3, (nk_range_t){.first = char_.code, .last = char_.code});
+        ink_code_range_array_t* array_3 = NULL;
+        array_3 = ink_code_range_array_new(compiler, scratch);
+        ink_code_range_array_reserve(compiler, scratch, array_3, 2);
+        ink_code_range_array_push(
+          compiler,
+          scratch,
+          array_3,
+          (nk_code_range_t){.first = char_.code, .last = char_.code}
+        );
         size_t set_3 = ink_ir_set(compiler, arena, self->ir, array_3);
         size_t value_3 = set_3;
         INK_ASSERT(value_3 <= UINT32_MAX);

@@ -48,10 +48,14 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
   return NK_PROP_UNSUPPORTED;
 }
 
-typedef char nk_range_is_two_codes[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
+typedef char nk_code_range_is_two_codes[sizeof(nk_code_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
 
-static nk_error_t
-static_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop, nk_ranges_t* out_ranges) {
+static nk_error_t static_prop_ranges(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_char_prop_t char_prop,
+  nk_code_ranges_t* out_ranges
+) {
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
@@ -86,7 +90,7 @@ typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   nk_char_prop_t char_prop;
-  nk_range_t* ranges;
+  nk_code_range_t* ranges;
   size_t len;
   size_t cap;
 } prop_ranges_cache_entry_t;
@@ -164,7 +168,7 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache) {
     return;
   }
   for (size_t i = 0; i < cache->len; i++) {
-    NARAKU_XFREE_SIZED(cache->entries[i].ranges, cache->entries[i].cap * sizeof(nk_range_t));
+    NARAKU_XFREE_SIZED(cache->entries[i].ranges, cache->entries[i].cap * sizeof(nk_code_range_t));
   }
   NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_ranges_cache_entry_t));
   for (size_t i = 0; i < cache->strings_len; i++) {
@@ -230,7 +234,7 @@ static nk_error_t derive_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
-  nk_range_t** out_ranges,
+  nk_code_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 ) {
@@ -244,9 +248,9 @@ nk_error_t nk_encoding_prop_ranges(
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
   nk_encoding_cache_t* cache,
-  nk_ranges_t* out_ranges
+  nk_code_ranges_t* out_ranges
 ) {
-  *out_ranges = (nk_ranges_t){0};
+  *out_ranges = (nk_code_ranges_t){0};
   if (char_prop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
@@ -256,13 +260,13 @@ nk_error_t nk_encoding_prop_ranges(
     return static_prop_ranges(enc, m, char_prop, out_ranges);
   }
 
-  nk_range_t* ranges;
+  nk_code_range_t* ranges;
   size_t len;
   size_t cap;
   if (cache == NULL) {
     nk_error_t err = derive_prop_ranges(cs, enc->scheme, char_prop, &ranges, &len, &cap);
     if (err == NK_SUCCESS) {
-      *out_ranges = (nk_ranges_t){.len = len, .ranges = ranges, .cap = cap};
+      *out_ranges = (nk_code_ranges_t){.len = len, .ranges = ranges, .cap = cap};
     }
     return err;
   }
@@ -307,9 +311,9 @@ nk_error_t nk_encoding_prop_ranges(
   return NK_SUCCESS;
 }
 
-void nk_ranges_free(nk_ranges_t* ranges) {
+void nk_code_ranges_free(nk_code_ranges_t* ranges) {
   if (ranges->cap > 0) {
-    NARAKU_XFREE_SIZED((nk_range_t*)(uintptr_t)ranges->ranges, ranges->cap * sizeof(nk_range_t));
+    NARAKU_XFREE_SIZED((nk_code_range_t*)(uintptr_t)ranges->ranges, ranges->cap * sizeof(nk_code_range_t));
   }
 }
 
@@ -343,11 +347,11 @@ static NOINLINE bool charset_has(
   if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
     return ink_charset_unicode_limited_has(cs, enc->scheme, code, char_prop);
   }
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
   if (static_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
-  return ink_ranges_contain(&ranges, code);
+  return ink_code_ranges_contain(&ranges, code);
 }
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {

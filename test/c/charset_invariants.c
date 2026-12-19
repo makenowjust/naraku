@@ -104,7 +104,7 @@ static code_coverage_t coverage_of(const charset_unit_t* unit, bool all_codes_of
 }
 
 static code_sample_t
-sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_range_t* extra, size_t extra_count) {
+sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_code_range_t* extra, size_t extra_count) {
   code_sample_t sample;
   if (coverage == CODES_ALL) {
     sample.codes = test_xmalloc(valid->count * sizeof(uint32_t));
@@ -147,7 +147,7 @@ sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_range
   return sample;
 }
 
-static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
+static bool ranges_contain(const nk_code_ranges_t* ranges, uint32_t code) {
   size_t lo = 0;
   size_t hi = ranges->len;
   while (lo < hi) {
@@ -242,7 +242,7 @@ static void check_prop(
   }
   CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: char_prop %u has a name but no property", unit->name, char_prop);
 
-  nk_ranges_t ranges = {0};
+  nk_code_ranges_t ranges = {0};
   nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, cache, &ranges);
   if (kind == NK_PROP_UNSUPPORTED) {
     CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
@@ -265,7 +265,7 @@ static void check_prop(
   }
   if (kind != NK_PROP_STATIC) {
     CHECK(kind == NK_PROP_DERIVED, "%s: char_prop %u: kind %u", unit->name, char_prop, (unsigned)kind);
-    nk_ranges_t again = {0};
+    nk_code_ranges_t again = {0};
     CHECK(
       nk_encoding_prop_ranges(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
         again.ranges == ranges.ranges,
@@ -353,8 +353,8 @@ static void test_props_shared_cache(const void* arg) {
       break;
     }
     for (size_t i = 0; i < sizeof(char_props) / sizeof(char_props[0]); i++) {
-      nk_ranges_t expected;
-      nk_ranges_t got;
+      nk_code_ranges_t expected;
+      nk_code_ranges_t got;
       nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_props[i], own, &expected);
       nk_error_t shared_err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_props[i], shared, &got);
       // A compat charset of a table has no derived properties but those of the
@@ -366,7 +366,7 @@ static void test_props_shared_cache(const void* arg) {
         continue;
       }
       CHECK(
-        got.len == expected.len && memcmp(got.ranges, expected.ranges, got.len * sizeof(nk_range_t)) == 0,
+        got.len == expected.len && memcmp(got.ranges, expected.ranges, got.len * sizeof(nk_code_range_t)) == 0,
         "%s: char_prop %u: %zu ranges from the shared cache, %zu from its own",
         unit->name,
         char_props[i],
@@ -379,9 +379,10 @@ static void test_props_shared_cache(const void* arg) {
   nk_encoding_cache_free(shared);
 }
 
-static void check_sorted_and_apart(const charset_unit_t* unit, nk_char_prop_t char_prop, const nk_ranges_t* ranges) {
+static void
+check_sorted_and_apart(const charset_unit_t* unit, nk_char_prop_t char_prop, const nk_code_ranges_t* ranges) {
   for (size_t i = 0; i < ranges->len; i++) {
-    nk_range_t r = ranges->ranges[i];
+    nk_code_range_t r = ranges->ranges[i];
     CHECK(r.first <= r.last, "%s: char_prop %u: range %zu [%X, %X]", unit->name, char_prop, i, r.first, r.last);
     if (i > 0) {
       uint32_t prev_last = ranges->ranges[i - 1].last;
@@ -407,7 +408,7 @@ static void test_prop_ranges_sorted_and_apart(const void* arg) {
   }
   for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
     nk_prop_kind_t kind = nk_encoding_prop_kind(unit->encoding, unit->mode, char_prop);
-    nk_ranges_t ranges = {0};
+    nk_code_ranges_t ranges = {0};
     nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, cache, &ranges);
     if (kind == NK_PROP_UNSUPPORTED) {
       CHECK(
@@ -464,7 +465,7 @@ static void test_props(const void* arg) {
     }
   }
 
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
   CHECK(
     nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, cache, &ranges) != NK_SUCCESS,
     "%s: a char_prop beyond the last",
@@ -1699,20 +1700,20 @@ static void test_alphabets_cached(const void* arg) {
 static void check_ranges_without_cache(nk_encoding_cache_t* cache, const nk_encoding_t* enc, nk_charset_mode_t m) {
   static const nk_char_prop_t props[] = {NK_CHAR_PROP_ALPHA, NK_CHAR_PROP_WORD, NK_CHAR_PROP_SCRIPT_GREEK};
   for (size_t i = 0; i < sizeof(props) / sizeof(props[0]); i++) {
-    nk_ranges_t cached;
-    nk_ranges_t own;
+    nk_code_ranges_t cached;
+    nk_code_ranges_t own;
     nk_error_t err = nk_encoding_prop_ranges(enc, m, props[i], cache, &cached);
     CHECK_EQ(nk_encoding_prop_ranges(enc, m, props[i], NULL, &own), err, "prop_ranges %u", props[i]);
     bool derived = nk_encoding_prop_kind(enc, m, props[i]) == NK_PROP_DERIVED;
     CHECK(
       err != NK_SUCCESS ||
-        (own.len == cached.len && memcmp(own.ranges, cached.ranges, own.len * sizeof(nk_range_t)) == 0 &&
+        (own.len == cached.len && memcmp(own.ranges, cached.ranges, own.len * sizeof(nk_code_range_t)) == 0 &&
          (own.cap > 0) == derived && cached.cap == 0),
       "prop_ranges %u without a cache",
       props[i]
     );
-    nk_ranges_free(&own);
-    nk_ranges_free(&cached);
+    nk_code_ranges_free(&own);
+    nk_code_ranges_free(&cached);
   }
 }
 

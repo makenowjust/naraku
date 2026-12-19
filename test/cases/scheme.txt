@@ -174,7 +174,7 @@ segments ISO-8859-1 e974e9 => 0 1 2
 # The paths that read a word at a time: 17 ASCII bytes, "あ", 9 ASCII bytes, a
 # broken "\xE3\x81", and "z".
 count UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' => 30
-scan UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' => broken 29
+scan UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' => false 29
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 17 => 17
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 18 => 20
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 29 => 31
@@ -242,24 +242,25 @@ char_head Shift_JIS 41828282 => 0 1 1 3 4
 char_head US-ASCII 618062 => 0 1 2 3
 
 # ---------------------------------------------------------------------------
-# Scanning the whole bytes (as Ruby's coderange): the kind, and the offset of
-# the first invalid character.
+# Scanning the whole bytes (as Ruby's coderange): whether all the bytes are
+# ASCII in an ASCII-compatible scheme, and the offset of the first invalid
+# character.
 # ---------------------------------------------------------------------------
 
-scan UTF-8 - => seven_bit 0
-scan UTF-8 'abc' => seven_bit 3
-scan UTF-8 'aé' => valid 3
-scan UTF-8 61ff62 => broken 1
-scan UTF-8 6162e381 => broken 2
-scan US-ASCII 'abc' => seven_bit 3
-scan US-ASCII 6180 => broken 1
-scan ASCII-8BIT 'abc' => seven_bit 3
-scan ASCII-8BIT 6180 => valid 2
-scan ISO-8859-1 e9 => valid 1
-scan Shift_JIS 82a0 => valid 2
-scan Shift_JIS b1 => valid 1
-scan Shift_JIS 82a082 => broken 2
-scan Shift_JIS 80 => broken 0
+scan UTF-8 - => true 0
+scan UTF-8 'abc' => true 3
+scan UTF-8 'aé' => false 3
+scan UTF-8 61ff62 => false 1
+scan UTF-8 6162e381 => false 2
+scan US-ASCII 'abc' => true 3
+scan US-ASCII 6180 => false 1
+scan ASCII-8BIT 'abc' => true 3
+scan ASCII-8BIT 6180 => false 2
+scan ISO-8859-1 e9 => false 1
+scan Shift_JIS 82a0 => false 2
+scan Shift_JIS b1 => false 1
+scan Shift_JIS 82a082 => false 2
+scan Shift_JIS 80 => false 0
 
 # ---------------------------------------------------------------------------
 # Encoding a code: the status and the bytes (and, without a capacity, the

@@ -8,24 +8,25 @@ What `Naraku::Scheme#scan` tells of a text ([`nk_scan_t`](../../../c/naraku/sche
 
 ## Instance methods
 
+### `#ascii`
+
+```ruby
+ascii
+```
+
+Whether all the bytes are ASCII characters, in an ASCII-compatible
+scheme.
+
+A member, defined in `lib/naraku/scheme.rb`.
+
 ### `#first_invalid`
 
 ```ruby
 first_invalid
 ```
 
-The offset of the first invalid or incomplete character of a `:broken`
-text, in bytes, and the length of the text for the other kinds.
-
-A member, defined in `lib/naraku/scheme.rb`.
-
-### `#kind`
-
-```ruby
-kind
-```
-
-`:seven_bit`, `:valid`, or `:broken`.
+The offset of the first invalid or incomplete character, in bytes, and
+the length of the text if there is none.
 
 A member, defined in `lib/naraku/scheme.rb`.
 

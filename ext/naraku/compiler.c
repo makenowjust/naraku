@@ -93,9 +93,9 @@ static size_t size_from_ruby(VALUE value) {
 
 // Code ranges.
 
-static ink_range_array_t* ranges_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE ary) {
+static ink_code_range_array_t* ranges_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE ary) {
   Check_Type(ary, T_ARRAY);
-  ink_range_array_t* ranges = ink_range_array_new(compiler, arena);
+  ink_code_range_array_t* ranges = ink_code_range_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(ary); i++) {
     VALUE first;
     VALUE last;
@@ -103,13 +103,13 @@ static ink_range_array_t* ranges_from_ruby(ink_compiler_t* compiler, ink_arena_t
     if (!rb_range_values(rb_ary_entry(ary, i), &first, &last, &exclude_end) || exclude_end) {
       rb_raise(rb_eArgError, "a code range is first..last");
     }
-    nk_range_t range = {code_from_ruby(first), code_from_ruby(last)};
-    ink_range_array_push(compiler, arena, ranges, range);
+    nk_code_range_t range = {code_from_ruby(first), code_from_ruby(last)};
+    ink_code_range_array_push(compiler, arena, ranges, range);
   }
   return ranges;
 }
 
-static VALUE ranges_to_ruby(const ink_range_array_t* ranges) {
+static VALUE ranges_to_ruby(const ink_code_range_array_t* ranges) {
   VALUE ary = rb_ary_new_capa((long)ranges->len);
   for (size_t i = 0; i < ranges->len; i++) {
     rb_ary_push(ary, rb_range_new(UINT2NUM(ranges->items[i].first), UINT2NUM(ranges->items[i].last), 0));
@@ -476,7 +476,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   VALUE result = rb_ary_new_capa((long)flat.nodes->len);
   for (size_t i = 0; i < flat.nodes->len; i++) {
     nk_node_type_t type = flat.nodes->items[i].type;
-    ink_range_array_t* set = ink_tree_rewrites_one_char_set(compiler, arena, &rewrites, i);
+    ink_code_range_array_t* set = ink_tree_rewrites_one_char_set(compiler, arena, &rewrites, i);
     VALUE peek = Qnil;
     if (type == NK_NODE_TYPE_ASSERTION) {
       ink_u8_array_t* table = ink_tree_rewrites_byte_peek(compiler, arena, &rewrites, i);
@@ -1141,7 +1141,12 @@ static VALUE alphabet_body(VALUE arg) {
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir, 0);
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
-    ink_range_array_array_push(compiler, arena, &ir.sets, ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i)));
+    ink_code_range_array_array_push(
+      compiler,
+      arena,
+      &ir.sets,
+      ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i))
+    );
   }
   for (long i = 0; i < RARRAY_LEN(strs); i++) {
     ink_u8_array_array_push(compiler, arena, &ir.strs, bytes_from_ruby(compiler, arena, rb_ary_entry(strs, i)));
@@ -1719,23 +1724,23 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
 
   VALUE sets = field(ir, "sets");
   size_t num_sets = array_len(sets);
-  ink_range_array_t* set_arrays = lowered_room(keep, num_sets, sizeof(ink_range_array_t));
-  ink_range_array_t** set_items = lowered_room(keep, num_sets, sizeof(ink_range_array_t*));
+  ink_code_range_array_t* set_arrays = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t));
+  ink_code_range_array_t** set_items = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t*));
   for (size_t i = 0; i < num_sets; i++) {
     VALUE ranges = rb_ary_entry(sets, (long)i);
     size_t n = array_len(ranges);
-    nk_range_t* items = lowered_room(keep, n, sizeof(nk_range_t));
+    nk_code_range_t* items = lowered_room(keep, n, sizeof(nk_code_range_t));
     for (size_t k = 0; k < n; k++) {
       VALUE range = rb_ary_entry(ranges, (long)k);
-      items[k] = (nk_range_t){
+      items[k] = (nk_code_range_t){
         .first = NUM2UINT(rb_funcall(range, rb_intern("first"), 0)),
         .last = NUM2UINT(rb_funcall(range, rb_intern("last"), 0)),
       };
     }
-    set_arrays[i] = (ink_range_array_t){.items = items, .len = n, .cap = n};
+    set_arrays[i] = (ink_code_range_array_t){.items = items, .len = n, .cap = n};
     set_items[i] = &set_arrays[i];
   }
-  out->sets = (ink_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
+  out->sets = (ink_code_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
 
   VALUE repeats = field(ir, "repeats");
   size_t num_repeats = array_len(repeats);

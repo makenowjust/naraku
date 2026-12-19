@@ -357,10 +357,8 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
   CHECK_EQ(nk_scheme_offset_of(s, b, n, count + 1), n, "%s: %s: offset_of beyond the end", name, hex);
   nk_scan_t scan = nk_scheme_scan(s, b, n);
   CHECK_EQ(scan.first_invalid, first_invalid, "%s: %s: scan", name, hex);
-  nk_range_kind_t expected_kind = !valid                                                         ? NK_RANGE_BROKEN
-                                  : all_ascii && (info->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) ? NK_RANGE_7BIT
-                                                                                                 : NK_RANGE_VALID;
-  CHECK_EQ(scan.kind, expected_kind, "%s: %s: scan kind", name, hex);
+  bool expected_ascii = all_ascii && (info->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  CHECK_EQ(scan.ascii, expected_ascii, "%s: %s: scan ascii", name, hex);
 
   size_t* expected = scratch->expected_heads;
   if (valid) {

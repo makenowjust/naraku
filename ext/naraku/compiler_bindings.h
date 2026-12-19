@@ -241,8 +241,8 @@ c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE o
 }
 
 static VALUE c_internal_code_ranges_normalize_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
-  ink_range_array_t* output = ink_code_ranges_normalize(compiler, arena, input0);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* output = ink_code_ranges_normalize(compiler, arena, input0);
   return ranges_to_ruby(output);
 }
 
@@ -252,9 +252,9 @@ static VALUE c_internal_code_ranges_normalize(VALUE self, VALUE value0) {
 }
 
 static VALUE c_internal_code_ranges_union_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
-  ink_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
-  ink_range_array_t* output = ink_code_ranges_union(compiler, arena, input0, input1);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
+  ink_code_range_array_t* output = ink_code_ranges_union(compiler, arena, input0, input1);
   return ranges_to_ruby(output);
 }
 
@@ -264,8 +264,8 @@ static VALUE c_internal_code_ranges_union(VALUE self, VALUE value0, VALUE value1
 }
 
 static VALUE c_internal_code_ranges_complement_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
-  ink_range_array_t* output = ink_code_ranges_complement(compiler, arena, input0);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* output = ink_code_ranges_complement(compiler, arena, input0);
   return ranges_to_ruby(output);
 }
 
@@ -275,9 +275,9 @@ static VALUE c_internal_code_ranges_complement(VALUE self, VALUE value0) {
 }
 
 static VALUE c_internal_code_ranges_intersection_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
-  ink_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
-  ink_range_array_t* output = ink_code_ranges_intersection(compiler, arena, input0, input1);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
+  ink_code_range_array_t* output = ink_code_ranges_intersection(compiler, arena, input0, input1);
   return ranges_to_ruby(output);
 }
 
@@ -287,9 +287,9 @@ static VALUE c_internal_code_ranges_intersection(VALUE self, VALUE value0, VALUE
 }
 
 static VALUE c_internal_code_ranges_difference_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
-  ink_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
-  ink_range_array_t* output = ink_code_ranges_difference(compiler, arena, input0, input1);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* input1 = ranges_from_ruby(compiler, arena, args[1]);
+  ink_code_range_array_t* output = ink_code_ranges_difference(compiler, arena, input0, input1);
   return ranges_to_ruby(output);
 }
 
@@ -299,7 +299,7 @@ static VALUE c_internal_code_ranges_difference(VALUE self, VALUE value0, VALUE v
 }
 
 static VALUE c_internal_code_ranges_include_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
-  ink_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
+  ink_code_range_array_t* input0 = ranges_from_ruby(compiler, arena, args[0]);
   uint32_t input1 = code_from_ruby(args[1]);
   bool output = ink_code_ranges_include(input0, input1);
   return NK_RBOOL(output);
@@ -368,7 +368,7 @@ static VALUE c_internal_char_sets_prop_body(ink_compiler_t* compiler, ink_arena_
   uint32_t input0 = code_from_ruby(rb_ary_entry(args[3], 0));
   nk_charset_mode_t input1 = charset_mode_from_ruby(rb_ary_entry(args[3], 1));
   ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
-  ink_range_array_t* output = ink_char_sets_prop(compiler, arena, instance, input0, input1);
+  ink_code_range_array_t* output = ink_char_sets_prop(compiler, arena, instance, input0, input1);
   return ranges_to_ruby(output);
 }
 
@@ -382,7 +382,7 @@ static VALUE c_internal_char_sets_word_body(ink_compiler_t* compiler, ink_arena_
   nk_charset_mode_t input0 = charset_mode_from_ruby(rb_ary_entry(args[3], 0));
   bool input1 = RTEST(rb_ary_entry(args[3], 1));
   ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
-  ink_range_array_t* output = ink_char_sets_word(compiler, arena, instance, input0, input1);
+  ink_code_range_array_t* output = ink_char_sets_word(compiler, arena, instance, input0, input1);
   return ranges_to_ruby(output);
 }
 
@@ -397,7 +397,7 @@ static VALUE c_internal_char_sets_named_body(ink_compiler_t* compiler, ink_arena
   bool input1 = RTEST(rb_ary_entry(args[3], 1));
   nk_charset_mode_t input2 = charset_mode_from_ruby(rb_ary_entry(args[3], 2));
   ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
-  ink_range_array_t* output = ink_char_sets_named(compiler, arena, instance, input0, input1, input2);
+  ink_code_range_array_t* output = ink_char_sets_named(compiler, arena, instance, input0, input1, input2);
   return ranges_to_ruby(output);
 }
 
@@ -412,7 +412,7 @@ static VALUE c_internal_char_sets_range_body(ink_compiler_t* compiler, ink_arena
   nk_charset_mode_t input1 = charset_mode_from_ruby(rb_ary_entry(args[3], 1));
   bool input2 = RTEST(rb_ary_entry(args[3], 2));
   ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
-  ink_range_array_t* output = ink_char_sets_range(compiler, arena, instance, input0, input1, input2);
+  ink_code_range_array_t* output = ink_char_sets_range(compiler, arena, instance, input0, input1, input2);
   return ranges_to_ruby(output);
 }
 
@@ -425,7 +425,7 @@ static VALUE c_internal_char_sets_of_node_body(ink_compiler_t* compiler, ink_are
   check_char_set_args(args[3], 1);
   size_t input0 = size_from_ruby(rb_ary_entry(args[3], 0));
   ink_char_sets_t* instance = char_sets_from_ruby(compiler, arena, args[0], args[1], args[2]);
-  ink_range_array_t* output = ink_char_sets_of_node(compiler, arena, instance, input0);
+  ink_code_range_array_t* output = ink_char_sets_of_node(compiler, arena, instance, input0);
   return ranges_to_ruby(output);
 }
 

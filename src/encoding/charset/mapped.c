@@ -331,11 +331,11 @@ static bool unicode_has(uint32_t u, nk_char_prop_t char_prop) {
   if (char_prop < INK_CTYPE_CHAR_PROP_COUNT) {
     return ink_charset_unicode_has_ctype(u, char_prop);
   }
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
   if (ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
-  return ink_ranges_contain(&ranges, u);
+  return ink_code_ranges_contain(&ranges, u);
 }
 
 static bool unmapped_has(bool private_use, nk_char_prop_t char_prop) {
@@ -414,7 +414,7 @@ bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop
 
 // Merges the range with the last one when adjacent or overlapping, as the
 // codes between are not valid.
-static nk_error_t push_range(nk_range_t** ranges, size_t* len, size_t* cap, uint32_t from, uint32_t to) {
+static nk_error_t push_range(nk_code_range_t** ranges, size_t* len, size_t* cap, uint32_t from, uint32_t to) {
   if (*len > 0 && (*ranges)[*len - 1].last + 1 >= from) {
     if ((*ranges)[*len - 1].last < to) {
       (*ranges)[*len - 1].last = to;
@@ -423,14 +423,15 @@ static nk_error_t push_range(nk_range_t** ranges, size_t* len, size_t* cap, uint
   }
   if (*len == *cap) {
     size_t grown_cap = *cap * 2;
-    nk_range_t* grown = NARAKU_XREALLOC_SIZED(*ranges, grown_cap * sizeof(nk_range_t), *cap * sizeof(nk_range_t));
+    nk_code_range_t* grown =
+      NARAKU_XREALLOC_SIZED(*ranges, grown_cap * sizeof(nk_code_range_t), *cap * sizeof(nk_code_range_t));
     if (grown == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     *ranges = grown;
     *cap = grown_cap;
   }
-  (*ranges)[*len] = (nk_range_t){from, to};
+  (*ranges)[*len] = (nk_code_range_t){from, to};
   (*len)++;
   return NK_SUCCESS;
 }
@@ -443,7 +444,7 @@ static nk_error_t linear_gap_prop_ranges(
   bool cn,
   uint32_t from,
   uint32_t to,
-  nk_range_t** ranges,
+  nk_code_range_t** ranges,
   size_t* len,
   size_t* cap
 ) {
@@ -492,11 +493,11 @@ static nk_error_t linear_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
   bool cn,
-  nk_range_t** ranges,
+  nk_code_range_t** ranges,
   size_t* len,
   size_t* cap
 ) {
-  nk_ranges_t unicode_ranges = {0};
+  nk_code_ranges_t unicode_ranges = {0};
   bool by_ranges = ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) == NK_SUCCESS;
   uint32_t next = 0;
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
@@ -548,7 +549,7 @@ static nk_error_t linear_prop_ranges(
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
-  nk_range_t** out_ranges,
+  nk_code_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 ) {
@@ -563,7 +564,7 @@ nk_error_t ink_charset_mapped_prop_ranges(
   bool cn = unmapped_has(false, char_prop);
   size_t cap = 16;
   size_t len = 0;
-  nk_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_range_t));
+  nk_code_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_code_range_t));
   if (ranges == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -599,15 +600,16 @@ nk_error_t ink_charset_mapped_prop_ranges(
           ranges[len - 1].last = code;
         } else {
           if (len == cap) {
-            nk_range_t* grown = NARAKU_XREALLOC_SIZED(ranges, cap * 2 * sizeof(nk_range_t), cap * sizeof(nk_range_t));
+            nk_code_range_t* grown =
+              NARAKU_XREALLOC_SIZED(ranges, cap * 2 * sizeof(nk_code_range_t), cap * sizeof(nk_code_range_t));
             if (grown == NULL) {
-              NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
+              NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_code_range_t));
               return NK_ERR_MEMORY_ALLOCATION_FAILED;
             }
             ranges = grown;
             cap *= 2;
           }
-          ranges[len] = (nk_range_t){code, code};
+          ranges[len] = (nk_code_range_t){code, code};
           len++;
         }
       }
@@ -620,7 +622,7 @@ nk_error_t ink_charset_mapped_prop_ranges(
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
     nk_error_t err = linear_prop_ranges(cs, char_prop, cn, &ranges, &len, &cap);
     if (err != NK_SUCCESS) {
-      NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
+      NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_code_range_t));
       return err;
     }
   }
@@ -800,21 +802,21 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
-  nk_range_t** out_ranges,
+  nk_code_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 ) {
   *out_ranges = NULL;
   *out_len = 0;
   *out_cap = 0;
-  nk_ranges_t unicode_ranges;
+  nk_code_ranges_t unicode_ranges;
   if (char_prop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) != NK_SUCCESS) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
   size_t cap = unicode_ranges.len + 2;
   size_t len = 0;
-  nk_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_range_t));
+  nk_code_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_code_range_t));
   if (ranges == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -832,7 +834,7 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
     }
   }
   if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
+    NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_code_range_t));
     return err;
   }
   *out_ranges = ranges;

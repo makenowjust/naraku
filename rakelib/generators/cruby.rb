@@ -80,7 +80,7 @@ module Generators
         records: { 'nk_scheme_info_t' => 'naraku_c_scheme_info_get', 'nk_case_map_state_t' => 'naraku_c_case_map_state_get',
                    'nk_grapheme_state_t' => 'naraku_c_grapheme_state_get' },
         views: { 'const nk_parser_warning_t *' => 'naraku_c_parser_warnings_new' },
-        copies: { 'nk_ranges_t' => 'naraku_c_ranges_new', 'nk_strings_t' => 'naraku_c_strings_new',
+        copies: { 'nk_code_ranges_t' => 'naraku_c_code_ranges_new', 'nk_strings_t' => 'naraku_c_strings_new',
                   'nk_fold_classes_t' => 'naraku_c_fold_classes_new' },
         owners:, helpers: { error_details: { 'nk_parser_error_t' => 'naraku_c_check_pattern_error' },
                             check_error: 'naraku_c_check_error', nonempty: 'naraku_c_check_nonempty', position: 'naraku_c_position',

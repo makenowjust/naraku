@@ -263,7 +263,7 @@ static void op_segments(case_call_t* call) {
   bool ends = nk_scheme_offset_of(s, p, n, count) == n && nk_scheme_offset_of(s, p, n, count + 1) == n;
   case_result_bool(call, "offset_of_end", ends);
   case_expect_by_default(call, "offset_of_end", "true");
-  if (nk_scheme_scan(s, p, n).kind != NK_RANGE_BROKEN) {
+  if (nk_scheme_scan(s, p, n).first_invalid == n) {
     bool agree = nk_scheme_char_head(s, p, n, n) == n;
     for (size_t pos = 0, k = 0; pos < n; pos++) {
       while (k + 1 < count && heads[k + 1] <= pos) {
@@ -304,9 +304,8 @@ static void op_scan(case_call_t* call) {
   if (p == NULL) {
     return;
   }
-  static const char* const kinds[] = {"seven_bit", "valid", "broken"};
   nk_scan_t r = nk_scheme_scan(s, p, n);
-  case_result_word(call, NULL, (unsigned)r.kind < 3 ? kinds[r.kind] : "unknown");
+  case_result_bool(call, NULL, r.ascii);
   case_result_int(call, NULL, r.first_invalid);
 }
 
@@ -494,7 +493,7 @@ static void op_same_prop(case_call_t* call) {
 }
 
 typedef struct {
-  nk_ranges_t ranges;
+  nk_code_ranges_t ranges;
   nk_encoding_cache_t* cache;
 } prop_ranges_t;
 
@@ -514,7 +513,7 @@ static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* 
   return true;
 }
 
-static bool covers(const nk_ranges_t* r, uint32_t code) {
+static bool covers(const nk_code_ranges_t* r, uint32_t code) {
   for (size_t i = 0; i < r->len; i++) {
     if (r->ranges[i].first <= code && code <= r->ranges[i].last) {
       return true;

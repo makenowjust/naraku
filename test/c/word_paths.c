@@ -43,20 +43,20 @@ typedef struct {
   size_t offsets[MAX_LEN + 1];
   size_t count;
   size_t first_invalid;
-  bool seven_bit;
+  bool ascii;
 } walk_t;
 
 static void walk(nk_scheme_t s, const uint8_t* p, size_t n, walk_t* out) {
   out->count = 0;
   out->first_invalid = n;
-  out->seven_bit = true;
+  out->ascii = true;
   for (size_t i = 0; i < n;) {
     nk_char_t r = nk_scheme_next(s, p + i, n - i);
     out->offsets[out->count++] = i;
     if (r.status != NK_CHAR_VALID && out->first_invalid == n) {
       out->first_invalid = i;
     }
-    out->seven_bit = out->seven_bit && p[i] < 0x80;
+    out->ascii = out->ascii && p[i] < 0x80;
     i += r.len;
   }
 }
@@ -66,19 +66,19 @@ static void check_whole(nk_scheme_t s, const uint8_t* bytes, size_t n) {
   walk(s, bytes, n, &w);
   const char* name = test_scheme_name(s);
   const char* hex = test_hex(bytes, n);
-  nk_range_kind_t kind = w.first_invalid < n ? NK_RANGE_BROKEN : w.seven_bit ? NK_RANGE_7BIT : NK_RANGE_VALID;
+  bool ascii = w.first_invalid == n && w.ascii;
   for (size_t offset = 0; offset < 8; offset++) {
     placed_t in = place(bytes, n, offset);
     nk_scan_t scan = nk_scheme_scan(s, in.p, n);
     CHECK(
-      scan.kind == kind && scan.first_invalid == w.first_invalid,
-      "%s: %s at +%zu: scan %u %zu, expected %u %zu",
+      scan.ascii == ascii && scan.first_invalid == w.first_invalid,
+      "%s: %s at +%zu: scan %d %zu, expected %d %zu",
       name,
       hex,
       offset,
-      (unsigned)scan.kind,
+      scan.ascii,
       scan.first_invalid,
-      (unsigned)kind,
+      ascii,
       w.first_invalid
     );
     CHECK_EQ(nk_scheme_count(s, in.p, n), w.count, "%s: %s at +%zu: count", name, hex, offset);

@@ -10,16 +10,12 @@ module Naraku
       C::CHAR_VALID => :valid, C::CHAR_INVALID => :invalid, C::CHAR_INCOMPLETE => :incomplete
     }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 
-    RANGE_KINDS = {
-      C::RANGE_7BIT => :seven_bit, C::RANGE_VALID => :valid, C::RANGE_BROKEN => :broken
-    }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
-
     ENCODE_STATUSES = {
       C::ENCODE_OK => :ok, C::ENCODE_INVALID_CODE => :invalid_code, C::ENCODE_OUT_OF_RANGE => :out_of_range,
       C::ENCODE_NO_ROOM => :no_room
     }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 
-    private_constant :CHAR_STATUSES, :RANGE_KINDS, :ENCODE_STATUSES
+    private_constant :CHAR_STATUSES, :ENCODE_STATUSES
 
     # A character that `Naraku::Scheme#next` reads (`nk_char_t`).
     Char = Data.define(:status, :len, :code, :missing)
@@ -49,19 +45,20 @@ module Naraku
     end
 
     # What `Naraku::Scheme#scan` tells of a text (`nk_scan_t`).
-    Scan = Data.define(:kind, :first_invalid)
+    Scan = Data.define(:ascii, :first_invalid)
 
     class Scan
       ##
-      # :attr_reader: kind
+      # :attr_reader: ascii
       #
-      # `:seven_bit`, `:valid`, or `:broken`.
+      # Whether all the bytes are ASCII characters, in an ASCII-compatible
+      # scheme.
 
       ##
       # :attr_reader: first_invalid
       #
-      # The offset of the first invalid or incomplete character of a `:broken`
-      # text, in bytes, and the length of the text for the other kinds.
+      # The offset of the first invalid or incomplete character, in bytes, and
+      # the length of the text if there is none.
     end
 
     # The result of `Naraku::Scheme#encode` (`nk_encode_t`).
@@ -216,7 +213,7 @@ module Naraku
     # first one that is not is (`nk_scheme_scan`).
     def scan(bytes)
       result = C.scheme_scan(@c_scheme, bytes)
-      Scan.new(kind: RANGE_KINDS[result[:kind]], first_invalid: result[:first_invalid])
+      Scan.new(ascii: result[:ascii], first_invalid: result[:first_invalid])
     end
 
     # The number of the characters of the text `bytes`, an invalid unit

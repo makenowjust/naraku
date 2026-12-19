@@ -83,7 +83,7 @@ module Naraku
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
-      #: (usize index) -> Array[C::range]?
+      #: (usize index) -> Array[C::code_range]?
       def one_char_set(index)
         nodes = @nodes
         i = index

@@ -514,16 +514,9 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
 //
 // ============================================================================
 
-typedef enum {
-  /** All bytes are ASCII characters, in an ASCII-compatible scheme. */
-  NK_RANGE_7BIT = 0,
-  NK_RANGE_VALID = 1,
-  /** There is an invalid or incomplete character. */
-  NK_RANGE_BROKEN = 2,
-} nk_range_kind_t;
-
 typedef struct {
-  nk_range_kind_t kind;
+  /** All bytes are ASCII characters, in an ASCII-compatible scheme. */
+  bool ascii;
   /** Also of an incomplete character; `n` if none. */
   size_t first_invalid;
 } nk_scan_t;

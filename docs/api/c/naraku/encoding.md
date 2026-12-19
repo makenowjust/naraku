@@ -287,35 +287,35 @@ bool nk_encoding_starts_constant(const nk_encoding_t* enc, nk_charset_mode_t m, 
 Returns whether the character `code` begins a constant name of Ruby with the
 charset of mode `m`, as Ruby's `rb_sym_constant_char_p`.
 
-## `nk_range_t`
+## `nk_code_range_t`
 
 ```c
 typedef struct {
   uint32_t first;
   uint32_t last;
-} nk_range_t;
+} nk_code_range_t;
 ```
 
 An inclusive range of codes, `first..last`.
 
-## `nk_ranges_t`
+## `nk_code_ranges_t`
 
 ```c
 typedef struct {
   size_t len;
-  const nk_range_t* ranges;
+  const nk_code_range_t* ranges;
   size_t cap;
-} nk_ranges_t;
+} nk_code_ranges_t;
 ```
 
 Ranges of codes, sorted, neither overlapping nor adjacent.
 
 - `cap`: The number of the ranges allocated for the caller, 0 when the caller does not own them.
 
-## `nk_ranges_free`
+## `nk_code_ranges_free`
 
 ```c
-void nk_ranges_free(nk_ranges_t* ranges);
+void nk_code_ranges_free(nk_code_ranges_t* ranges);
 ```
 
 Frees the ranges if the caller owns them.
@@ -353,7 +353,7 @@ nk_error_t nk_encoding_prop_ranges(
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
   nk_encoding_cache_t* cache,
-  nk_ranges_t* out_ranges
+  nk_code_ranges_t* out_ranges
 );
 ```
 

@@ -5,7 +5,7 @@
 
 #include <naraku/internal/charset.h>
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_ALPHA[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_ALPHA[] = {
   {0x41, 0x5A}, {0x61, 0x7A}, {0x81, 0x81}, {0x83, 0x83},
   {0x88, 0x88}, {0x8A, 0x8A}, {0x8C, 0x90}, {0x98, 0x98},
   {0x9A, 0x9A}, {0x9C, 0x9C}, {0x9F, 0x9F}, {0xAA, 0xAA},
@@ -13,33 +13,33 @@ static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_ALPHA[] = {
   {0xFF, 0xFF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_BLANK[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_BLANK[] = {
   {0x9, 0x9}, {0x20, 0x20}, {0xA0, 0xA0},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_CNTRL[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_CNTRL[] = {
   {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_DIGIT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_DIGIT[] = {
   {0x30, 0x39},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_GRAPH[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_GRAPH[] = {
   {0x21, 0x7E}, {0x80, 0x9F}, {0xA1, 0xFF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_LOWER[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_LOWER[] = {
   {0x61, 0x7A}, {0x83, 0x83}, {0x9C, 0x9C}, {0xB5, 0xB5},
   {0xE0, 0xE0}, {0xE2, 0xE2}, {0xE7, 0xEB}, {0xEE, 0xEF},
   {0xF4, 0xF4}, {0xF9, 0xF9}, {0xFB, 0xFC},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_PRINT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_PRINT[] = {
   {0x20, 0x7E}, {0x80, 0xFF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_XPOSIXPUNCT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_XPOSIXPUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
   {0x82, 0x82}, {0x84, 0x87}, {0x89, 0x89}, {0x8B, 0x8B},
   {0x91, 0x97}, {0x9B, 0x9B}, {0xA1, 0xA1}, {0xA7, 0xA7},
@@ -47,19 +47,19 @@ static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_XPOSIXPUNCT[] = {
   {0xBF, 0xBF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_SPACE[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_SPACE[] = {
   {0x9, 0xD}, {0x20, 0x20}, {0xA0, 0xA0},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_UPPER[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_UPPER[] = {
   {0x41, 0x5A}, {0x8C, 0x8C},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_XDIGIT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_XDIGIT[] = {
   {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_WORD[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_WORD[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
   {0x81, 0x81}, {0x83, 0x83}, {0x88, 0x88}, {0x8A, 0x8A},
   {0x8C, 0x90}, {0x98, 0x98}, {0x9A, 0x9A}, {0x9C, 0x9F},
@@ -67,7 +67,7 @@ static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_WORD[] = {
   {0xF8, 0xFC}, {0xFF, 0xFF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_ALNUM[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_ALNUM[] = {
   {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A}, {0x81, 0x81},
   {0x83, 0x83}, {0x88, 0x88}, {0x8A, 0x8A}, {0x8C, 0x90},
   {0x98, 0x98}, {0x9A, 0x9A}, {0x9C, 0x9C}, {0x9F, 0x9F},
@@ -75,11 +75,11 @@ static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_ALNUM[] = {
   {0xF8, 0xFC}, {0xFF, 0xFF},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_ASCII[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_ASCII[] = {
   {0x0, 0x7F},
 };
 
-static const nk_range_t CHARSET_WINDOWS_1256_COMPAT_PUNCT[] = {
+static const nk_code_range_t CHARSET_WINDOWS_1256_COMPAT_PUNCT[] = {
   {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
   {0x82, 0x82}, {0x84, 0x87}, {0x89, 0x89}, {0x8B, 0x8B},
   {0x91, 0x97}, {0x9B, 0x9B}, {0xA1, 0xA1}, {0xA7, 0xA7},

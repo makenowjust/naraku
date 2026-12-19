@@ -10,7 +10,7 @@ The types are written as RBS inline annotations.
 
 | Where | Annotation |
 |-------|------------|
-| Method | `#: (u32 code, Array[C::range] ranges) -> bool` before `def`, or `def name #: T` without parameters |
+| Method | `#: (u32 code, Array[C::code_range] ranges) -> bool` before `def`, or `def name #: T` without parameters |
 | Local variable | `x = 0 #: usize` at the first assignment, when the value does not give the type |
 | Constant | `MAX_CODE = 0xFFFF_FFFF #: u32` |
 | Struct, Data | `#: T` after each member of `Struct.new` or `Data.define` (`:kind, #: kind`) |
@@ -110,7 +110,7 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo position: pos, p` | Check the position against the byte string. |
 | `@kikyo nullable: cache` | Accept `nil` for this pointer. |
 | `@kikyo return: cstring, nullable` | Copy a NUL-terminated string or return `nil` for NULL. |
-| `@kikyo cleanup: out_ranges, nk_ranges_free` | Use `rb_ensure` to release an output even if conversion raises. |
+| `@kikyo cleanup: out_ranges, nk_code_ranges_free` | Use `rb_ensure` to release an output even if conversion raises. |
 | `@kikyo opaque` | Treat a complete struct as a handle. This alone generates no allocator. |
 | `@kikyo free: nk_program_free` | Generate a single-owner TypedData class with explicit release and GC cleanup. |
 | `@kikyo init: !zero` | Generate a Ruby allocator for a complete struct with zero-initialized storage. |

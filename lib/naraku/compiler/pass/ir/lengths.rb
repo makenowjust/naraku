@@ -424,7 +424,7 @@ module Naraku
 
       # The code 0 is also an invalid byte sequence.
       #
-      #: (Array[C::range] ranges) -> length
+      #: (Array[C::code_range] ranges) -> length
       def char_length_of_set(ranges)
         return [min_len, max_len] if ranges.empty? || ranges[0].first.zero?
 

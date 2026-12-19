@@ -104,7 +104,7 @@ module Naraku
       #: () -> String
       def crlf = encode_all([0x0D, 0x0A])
 
-      #: () -> Array[C::range]
+      #: () -> Array[C::code_range]
       def newlines
         codes = [0x0A, 0x0B, 0x0C, 0x0D] #: Array[u32]
         if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_UNICODE_CODES)

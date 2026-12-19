@@ -697,8 +697,8 @@ static VALUE c_encoding_prop_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
   return converted;
 }
 
-static VALUE release_nk_ranges_free(VALUE ptr) {
-  nk_ranges_free((nk_ranges_t*)ptr);
+static VALUE release_nk_code_ranges_free(VALUE ptr) {
+  nk_code_ranges_free((nk_code_ranges_t*)ptr);
   return Qnil;
 }
 
@@ -707,9 +707,9 @@ static VALUE c_encoding_prop_ranges(VALUE self, VALUE enc, VALUE m, VALUE char_p
   nk_char_prop_t arg2 = NUM2UINT(char_prop);
   const nk_encoding_t* arg0 = naraku_encoding_get(enc);
   nk_encoding_cache_t* arg3 = NIL_P(cache) ? NULL : naraku_c_encoding_cache_get(cache);
-  nk_ranges_t output0 = {0};
+  nk_code_ranges_t output0 = {0};
   naraku_c_check_error(nk_encoding_prop_ranges(arg0, arg1, arg2, arg3, &output0));
-  VALUE copy = rb_ensure(naraku_c_ranges_new, (VALUE)&output0, release_nk_ranges_free, (VALUE)&output0);
+  VALUE copy = rb_ensure(naraku_c_code_ranges_new, (VALUE)&output0, release_nk_code_ranges_free, (VALUE)&output0);
   VALUE converted = naraku_c_freeze_value(copy);
   RB_GC_GUARD(enc);
   RB_GC_GUARD(cache);
@@ -1503,7 +1503,7 @@ static VALUE c_scheme_scan(VALUE self, VALUE s, VALUE p) {
   size_t arg1_len = (size_t)RSTRING_LEN(p);
   nk_scan_t record4 = nk_scheme_scan(arg0, arg1, arg1_len);
   VALUE record4_hash = rb_hash_new();
-  rb_hash_aset(record4_hash, ID2SYM(rb_intern("kind")), INT2NUM(record4.kind));
+  rb_hash_aset(record4_hash, ID2SYM(rb_intern("ascii")), NK_RBOOL(record4.ascii));
   rb_hash_aset(record4_hash, ID2SYM(rb_intern("first_invalid")), SIZET2NUM(record4.first_invalid));
   VALUE converted = rb_obj_freeze(record4_hash);
   RB_GC_GUARD(p);
@@ -1754,9 +1754,6 @@ void Init_naraku_bindings(void) {
   rb_define_const(mC, "CHAR_VALID", ULL2NUM(NK_CHAR_VALID));
   rb_define_const(mC, "CHAR_INVALID", ULL2NUM(NK_CHAR_INVALID));
   rb_define_const(mC, "CHAR_INCOMPLETE", ULL2NUM(NK_CHAR_INCOMPLETE));
-  rb_define_const(mC, "RANGE_7BIT", ULL2NUM(NK_RANGE_7BIT));
-  rb_define_const(mC, "RANGE_VALID", ULL2NUM(NK_RANGE_VALID));
-  rb_define_const(mC, "RANGE_BROKEN", ULL2NUM(NK_RANGE_BROKEN));
   rb_define_const(mC, "ENCODE_OK", ULL2NUM(NK_ENCODE_OK));
   rb_define_const(mC, "ENCODE_INVALID_CODE", ULL2NUM(NK_ENCODE_INVALID_CODE));
   rb_define_const(mC, "ENCODE_OUT_OF_RANGE", ULL2NUM(NK_ENCODE_OUT_OF_RANGE));
