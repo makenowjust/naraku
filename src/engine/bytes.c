@@ -1095,6 +1095,34 @@ size_t ink_needle_find(
     size_t k2 = pf->offset2;
     return needle_find_pair(cur, str, len, at, s_bytes, s->len, false, k1, s_bytes[k1], k2, s_bytes[k2]);
   }
+  if (pf->kind == INK_PREFILTER_LITERALS && prog->prefilter_num_literal_bytes != 0) {
+    while (at < len) {
+      size_t piece = ink_scan_end(cur, at, len);
+      size_t found;
+      switch (prog->prefilter_num_literal_bytes) {
+        case 1:
+        {
+          const uint8_t* p = memchr(str + at, s_bytes[1], piece - at);
+          found = p == NULL ? piece : (size_t)(p - str);
+          break;
+        }
+        case 2:
+          found = ink_find_byte2(str, piece, at, s_bytes[1], s_bytes[3]);
+          break;
+        default:
+          found = ink_find_byte3(str, piece, at, s_bytes[1], s_bytes[3], s_bytes[5]);
+          break;
+      }
+      if (found < piece) {
+        return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
+      }
+      if (!ink_scan_count(cur, at, piece)) {
+        return SIZE_MAX;
+      }
+      at = piece;
+    }
+    return SIZE_MAX;
+  }
   if (pf->kind == INK_PREFILTER_LITERALS) {
     // A piece is searched with the bytes of the longest literal after it, so
     // that a literal that begins in it is found whole.

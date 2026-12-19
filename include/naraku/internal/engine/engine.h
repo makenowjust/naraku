@@ -489,6 +489,8 @@ struct ink_program_body {
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
   uint8_t prefilter_pair[2];
+  /** The number of the literals of `INK_PREFILTER_LITERALS` if they are at most 3 of a byte each, or 0. */
+  uint8_t prefilter_num_literal_bytes;
   union {
     /**
      * For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each

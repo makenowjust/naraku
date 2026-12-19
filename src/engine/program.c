@@ -491,8 +491,16 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
       prog->prefilter_pair[1] = (uint8_t)set_byte(sets + 32 * pf->offset2);
     }
   }
+  prog->prefilter_num_literal_bytes = 0;
   if (pf->kind == INK_PREFILTER_LITERALS) {
     ink_teddy_init(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
+    const uint8_t* literals = ink_str_bytes(prog, pf->str);
+    size_t len = prog->strs[pf->str].len;
+    bool bytes = len <= 6;
+    for (size_t i = 0; bytes && i < len; i += 2) {
+      bytes = literals[i] == 1;
+    }
+    prog->prefilter_num_literal_bytes = bytes ? (uint8_t)(len / 2) : 0;
   }
 }
 
