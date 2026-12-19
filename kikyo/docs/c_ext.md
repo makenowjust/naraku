@@ -205,20 +205,33 @@ Use `free` when C allocates and releases the struct itself.
 When a struct needs arguments, name its initializer instead of using `!zero`.
 The initializer must return `void` and take a writable pointer to the struct first.
 Kikyo supplies that pointer and exposes the remaining arguments to Ruby.
-For example, Naraku annotates `nk_match_state_t` with `@kikyo init: nk_match_state_init` and `@kikyo destroy: nk_match_state_destroy`.
+For example, Naraku annotates `nk_match_iter_t` with `@kikyo init: nk_match_iter_init` and `@kikyo destroy: nk_match_iter_destroy`.
 
 ```c
-/** @kikyo retain: program, settings */
-void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
+/**
+ * @kikyo retain: program, settings, encoding_cache, str
+ * @kikyo nullable: encoding_cache
+ */
+void nk_match_iter_init(
+  nk_match_iter_t* iter,
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only
+);
 ```
 
-Ruby calls `Naraku::C.match_state_init(program, settings)` to create a fully initialized object.
+Ruby calls `Naraku::C.match_iter_init(program, settings, encoding_cache, str, starts, whole_match_only)` to create a fully initialized object.
 Direct allocation is disabled.
 If argument conversion raises, GC frees the storage without running the destructor.
 
 Use `retain` for pointer arguments that the state will use after initialization.
-For a Ruby owner such as `program`, Kikyo stores and marks the owner.
+For a Ruby owner such as `program`, Kikyo stores and marks the owner; a `nullable` owner may be `nil`.
 The host must still guard against explicit release of the underlying pointer.
+For a string such as `str`, Kikyo keeps and marks a frozen copy, whose bytes C reads.
 For a converted value such as `settings`, register the storage and conversion with the emitter before generating bindings.
 
 ```ruby

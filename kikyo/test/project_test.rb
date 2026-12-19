@@ -919,6 +919,33 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
+  def test_retained_strings_and_nullable_owners
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'demo.h'), <<~C)
+        #include <stddef.h>
+        #include <stdint.h>
+        typedef struct demo_source demo_source_t;
+        /** @kikyo init: demo_init */
+        typedef struct { int field; } demo_state_t;
+        /**
+         * @kikyo retain: source, bytes
+         * @kikyo nullable: source
+         */
+        void demo_init(demo_state_t* state, demo_source_t* source, const uint8_t* bytes, size_t len, size_t count);
+      C
+      api = Kikyo::Project.new(prefix: 'demo', include_dirs: [dir]).api(header: 'demo.h', prefix: 'demo', namespace: 'Demo')
+      emitter = Kikyo::CExt.new(api, owners: { 'demo_source_t' => 'source_owner', 'demo_state_t' => 'state_owner' })
+      out = StringIO.new
+      emitter.objects.fetch(0).definition(out, 'state_owner')
+      assert_equal 3, emitter.function(out, 'demo_init', wrapper: 'c_init')
+      assert_includes out.string, 'rb_gc_mark(data->retained_bytes);'
+      assert_includes out.string, 'state_data->retained_bytes = rb_str_new_frozen(bytes);'
+      assert_includes out.string, 'const uint8_t* arg1 = (const uint8_t*)RSTRING_PTR(state_data->retained_bytes);'
+      assert_includes out.string, 'demo_source_t* arg0 = NIL_P(source) ? NULL : source_owner_get(source);'
+      assert_includes out.string, 'demo_init(&state_data->state, arg0, arg1, arg1_len, arg2);'
+    end
+  end
+
   def test_c_ext_nested_sequences
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'demo.h'), <<~C)
