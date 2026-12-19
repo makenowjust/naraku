@@ -20,6 +20,27 @@
 
 #define INITIAL_CAP 64
 
+nk_error_t ink_literal_search(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* matched
+);
+nk_error_t ink_literal_search_backward(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  nk_match_t* match,
+  bool* matched
+);
+
 #if defined(__GNUC__) || defined(__clang__)
 #define MATCHING_NOINLINE __attribute__((noinline))
 #else
@@ -583,7 +604,9 @@ NARAKU_INLINE nk_error_t match_from(
   return vm_match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
 }
 
-static MATCHING_NOINLINE nk_error_t literal_search(
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
+MATCHING_NOINLINE nk_error_t ink_literal_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
@@ -624,6 +647,8 @@ static MATCHING_NOINLINE nk_error_t literal_search(
   *matched = true;
   return NK_SUCCESS;
 }
+
+#endif
 
 static nk_error_t grapheme_search(
   const ink_program_body_t* prog,
@@ -882,6 +907,9 @@ typedef struct {
   uint64_t frame_bits[BACK_FRAME_WORDS];
 } back_cursor_t;
 
+nk_error_t ink_back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos);
+nk_error_t ink_back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out);
+
 static void back_begin(
   back_cursor_t* c,
   const ink_program_body_t* prog,
@@ -926,6 +954,12 @@ static void back_end(back_cursor_t* c) {
   }
 }
 
+static nk_error_t back_count(back_cursor_t* c, size_t from, size_t to) {
+  return ink_scan_count(&c->cur, from, to) ? NK_SUCCESS : c->cur.err;
+}
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
 // `*items` is `frame` until it grows.
 static nk_error_t back_grow(void** items, size_t* cap, const void* frame, size_t n, size_t size) {
   if (n <= *cap) {
@@ -963,10 +997,6 @@ static nk_error_t back_push_mark(back_cursor_t* c, size_t pos) {
     c->marks[c->num_marks++] = pos;
   }
   return err;
-}
-
-static nk_error_t back_count(back_cursor_t* c, size_t from, size_t to) {
-  return ink_scan_count(&c->cur, from, to) ? NK_SUCCESS : c->cur.err;
 }
 
 static nk_error_t back_mark_up_to(back_cursor_t* c, size_t x) {
@@ -1021,7 +1051,7 @@ static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
   return back_count(c, c->lo, pos);
 }
 
-static nk_error_t back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
+MATCHING_NOINLINE nk_error_t ink_back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
   if (c->piece && y >= c->lo && y <= c->hi) {
     size_t i = y - c->lo + 1;
     do {
@@ -1040,6 +1070,8 @@ static nk_error_t back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
   nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, y) : NK_SUCCESS;
   return err == NK_SUCCESS ? back_fill_piece(c, y, out_pos) : err;
 }
+
+#endif
 
 // The last boundary at or before `y`, read forward from a head or the start
 // among the `near` bytes before it; SIZE_MAX if there is none.
@@ -1079,7 +1111,7 @@ static nk_error_t back_head(back_cursor_t* c, size_t y, size_t* out_pos) {
       return back_count(c, head, y);
     }
   }
-  return back_piece_head(c, y, out_pos);
+  return ink_back_piece_head(c, y, out_pos);
 }
 
 // `pos` is a boundary after 0.
@@ -1092,7 +1124,7 @@ static inline nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos
       return back_count(c, head, pos);
     }
   }
-  return back_piece_head(c, y, out_pos);
+  return ink_back_piece_head(c, y, out_pos);
 }
 
 static bool back_may_begin(const back_cursor_t* c, size_t pos) {
@@ -1104,9 +1136,11 @@ static bool back_may_begin(const back_cursor_t* c, size_t pos) {
          ink_line_head_at(prog, c->s, c->ascii, c->str, c->len, pos);
 }
 
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
 // The last boundary at or before `from` and not before `low` where the table of
 // the prefilter lets a match begin, or SIZE_MAX if there is none.
-static nk_error_t back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out) {
+MATCHING_NOINLINE nk_error_t ink_back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out) {
   const ink_program_body_t* prog = c->prog;
   const uint8_t* table = prog->prefilter_table;
   const uint8_t* str = c->str;
@@ -1165,6 +1199,8 @@ static nk_error_t back_candidate(back_cursor_t* c, size_t from, size_t low, size
     }
   }
 }
+
+#endif
 
 static bool back_has_needle(const ink_program_body_t* prog) {
   ink_prefilter_kind_t kind = prog->prefilter.kind;
@@ -1303,7 +1339,7 @@ static nk_error_t back_tries(
         continue;
       }
     } else if (by_table) {
-      err = back_candidate(c, from, low, &pos);
+      err = ink_back_candidate(c, from, low, &pos);
       if (err != NK_SUCCESS || pos == SIZE_MAX) {
         return err;
       }
@@ -1381,7 +1417,9 @@ static nk_error_t search_backward(
   return err;
 }
 
-static MATCHING_NOINLINE nk_error_t literal_search_backward(
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
+MATCHING_NOINLINE nk_error_t ink_literal_search_backward(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
@@ -1423,6 +1461,8 @@ static MATCHING_NOINLINE nk_error_t literal_search_backward(
   back_end(&c);
   return err;
 }
+
+#endif
 
 typedef enum {
   SEARCH_FORWARD,
@@ -1506,7 +1546,7 @@ NARAKU_INLINE nk_error_t search_by_body(
   }
   if ((kind == SEARCH_FORWARD || kind == SEARCH_AGAIN) && body->search_method > INK_SEARCH_BEFORE_NEEDLE) {
     if (body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
-      return literal_search(body, state, str, len, start, last_start, match, matched);
+      return ink_literal_search(body, state, str, len, start, last_start, match, matched);
     }
     return search_by_method(
       prog,
@@ -1523,7 +1563,7 @@ NARAKU_INLINE nk_error_t search_by_body(
     );
   }
   if (kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
-    return literal_search_backward(body, state, str, len, start, last_start, match, matched);
+    return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
   ink_program_cache_t* cache;
   bool own;
@@ -1581,14 +1621,14 @@ NARAKU_INLINE nk_error_t search_by_program(
     (kind == SEARCH_AGAIN || len >= body->prefilter.min_len)
   ) {
     state->engines_used = 0;
-    return literal_search(body, state, str, len, start, last_start, match, matched);
+    return ink_literal_search(body, state, str, len, start, last_start, match, matched);
   }
   if (
     kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO &&
     !body->fast_compile && len >= body->prefilter.min_len
   ) {
     state->engines_used = 0;
-    return literal_search_backward(body, state, str, len, start, last_start, match, matched);
+    return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
   if (body->fast_compile && upgrades(state, len)) {
     nk_error_t err = ink_program_upgrade(prog, cache, &body);

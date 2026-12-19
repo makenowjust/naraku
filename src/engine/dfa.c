@@ -1987,13 +1987,12 @@ static forward_loop_t* const FORWARD_LOOPS[] = {
   forward_pausing_bytes,
 };
 
+#define PAUSING_CHARS (LOOP_CHARS << 1 | 1)
+
 NARAKU_INLINE nk_error_t
-forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   uint8_t loops = d->loops;
-  if (loops == (LOOP_CHARS << 1 | 1)) {
-    return forward_pausing(d, x, start, root, first, end, fits);
-  }
-  if (loops < (LOOP_CHARS << 1 | 1)) {
+  if (loops < PAUSING_CHARS) {
     return forward_reading(d, x, start, root, first, end, fits);
   }
   if (loops == LOOP_WATCH << 1) {
@@ -2002,10 +2001,28 @@ forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size
   return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, first, end, fits);
 }
 
-static DFA_NOINLINE nk_error_t
-forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  return forward(d, x, start, root, false, end, fits);
+NARAKU_INLINE nk_error_t
+forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+  if (d->loops == PAUSING_CHARS) {
+    return forward_pausing(d, x, start, root, first, end, fits);
+  }
+  return forward_not_pausing_chars(d, x, start, root, first, end, fits);
 }
+
+static DFA_NOINLINE nk_error_t
+forward_at_first_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+  return forward_not_pausing_chars(d, x, start, root, false, end, fits);
+}
+
+NARAKU_INLINE nk_error_t
+forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+  if (d->loops == PAUSING_CHARS) {
+    return forward_pausing(d, x, start, root, false, end, fits);
+  }
+  return forward_at_first_not_pausing_chars(d, x, start, root, end, fits);
+}
+
+#undef PAUSING_CHARS
 
 static nk_error_t
 forward_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
