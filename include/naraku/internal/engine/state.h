@@ -257,6 +257,24 @@ nk_error_t ink_vm_match_at(
   bool* matched
 );
 
+/**
+ * `ink_vm_match_at` in the stacks that the caller has begun; `regs_ready` only
+ * if the last try in them was of `prog` and found no match without an error.
+ */
+nk_error_t ink_vm_match_at_in_stacks(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  bool again,
+  bool regs_ready,
+  nk_match_t* match,
+  bool* matched
+);
+
 /** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
@@ -282,6 +300,21 @@ nk_error_t ink_vm_find_at(
   size_t pos,
   size_t end_of_previous_match,
   bool again,
+  nk_match_t* match,
+  bool* matched
+);
+
+/** `ink_vm_match_at_in_stacks` that sets only the whole match and `tried_at`. */
+nk_error_t ink_vm_find_at_in_stacks(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  bool again,
+  bool regs_ready,
   nk_match_t* match,
   bool* matched
 );

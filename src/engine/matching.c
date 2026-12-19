@@ -498,10 +498,58 @@ NARAKU_INLINE nk_error_t dfa_search(
   return NK_SUCCESS;
 }
 
-static nk_error_t match_from(
+typedef struct {
+  ink_vm_stacks_t stacks;
+  bool begun;
+  bool regs_ready;
+} vm_tries_t;
+
+NARAKU_INLINE nk_error_t vm_try_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
+  vm_tries_t* tries,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  state->engines_used |= ENGINE_BIT(INK_ENGINE_BACKTRACK);
+  if (!tries->begun) {
+    ink_match_state_begin_stacks(state, &tries->stacks);
+    tries->begun = true;
+    tries->regs_ready = false;
+  }
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+  nk_error_t err = ink_vm_find_at_in_stacks(
+#else
+  nk_error_t err = ink_vm_match_at_in_stacks(
+#endif
+    prog,
+    state,
+    cache,
+    str,
+    len,
+    pos,
+    end_of_previous_match,
+    again,
+    tries->regs_ready,
+    match,
+    matched
+  );
+  tries->regs_ready = err == NK_SUCCESS && !*matched;
+  return err;
+}
+
+// `tries` is NULL for a single try.
+NARAKU_INLINE nk_error_t match_from(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  vm_tries_t* tries,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -514,6 +562,11 @@ static nk_error_t match_from(
     return pike_search(prog, state, cache, str, len, pos, pos, end_of_previous_match, true, match, matched);
   }
   if (by_dfa(prog, state, true)) {
+    if (tries != NULL && tries->begun) {
+      // The DFA may run the virtual machine in stacks of its own.
+      ink_match_state_end_stacks(state);
+      tries->begun = false;
+    }
     bool done;
     nk_error_t err =
       dfa_search(prog, state, cache, str, len, pos, pos, end_of_previous_match, true, false, match, matched, &done);
@@ -523,6 +576,9 @@ static nk_error_t match_from(
   }
   if (!by_vm(prog, state)) {
     return pike_search(prog, state, cache, str, len, pos, pos, end_of_previous_match, true, match, matched);
+  }
+  if (tries != NULL) {
+    return vm_try_at(prog, state, cache, tries, str, len, pos, end_of_previous_match, again, match, matched);
   }
   return vm_match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
 }
@@ -1147,8 +1203,15 @@ back_range(const ink_program_body_t* prog, size_t len, size_t start, size_t last
   return *x >= *low;
 }
 
-static nk_error_t
-back_tries(back_cursor_t* c, size_t start, size_t x, size_t low, nk_match_t* match, bool* out_matched) {
+static nk_error_t back_tries(
+  back_cursor_t* c,
+  vm_tries_t* tries,
+  size_t start,
+  size_t x,
+  size_t low,
+  nk_match_t* match,
+  bool* out_matched
+) {
   const ink_program_body_t* program = c->prog;
   ink_match_state_t* state = c->state;
   const ink_prefilter_t* pf = &program->prefilter;
@@ -1195,7 +1258,7 @@ back_tries(back_cursor_t* c, size_t start, size_t x, size_t low, nk_match_t* mat
       ) {
         ink_memo_release_from(&state->extra->memo, pos + pf->max_reach);
       }
-      err = match_from(program, state, c->cache, c->str, c->len, pos, start, again, match, out_matched);
+      err = match_from(program, state, c->cache, tries, c->str, c->len, pos, start, again, match, out_matched);
       tries_made++;
       if (err != NK_SUCCESS || *out_matched) {
         return err;
@@ -1230,7 +1293,12 @@ static nk_error_t search_backward(
   }
   back_cursor_t c;
   back_begin(&c, program, state, cache, str, len, last_start);
-  nk_error_t err = back_tries(&c, start, x, low, match, out_matched);
+  vm_tries_t tries;
+  tries.begun = false;
+  nk_error_t err = back_tries(&c, &tries, start, x, low, match, out_matched);
+  if (tries.begun) {
+    ink_match_state_end_stacks(state);
+  }
   back_end(&c);
   return err;
 }
@@ -1386,7 +1454,7 @@ NARAKU_INLINE nk_error_t search_by_body(
     return err;
   }
   if (kind == MATCH_AT) {
-    err = match_from(body, state, cache, str, len, start, end_of_previous_match, false, match, matched);
+    err = match_from(body, state, cache, NULL, str, len, start, end_of_previous_match, false, match, matched);
   } else if (kind == SEARCH_BACKWARD) {
     err = search_backward(body, state, cache, str, len, start, last_start, match, matched);
   } else {
