@@ -140,11 +140,11 @@ typedef struct {
  * error of the memory. The errors of compiling a program, which the encoding
  * may change, are those of `nk_program_new`.
  *
- * With `out_onepass_program` not NULL, a pattern that the onepass compile
- * takes is compiled by it into `*out_onepass_program` for `enc`, or for UTF-8
- * or ASCII-8BIT if an escape promoted the pattern to it; for another pattern,
- * `*out_onepass_program` is NULL on success.
- * @kikyo owned: out_pattern, out_onepass_program
+ * With `out_single_walk_program` not NULL, a pattern that the single-walk
+ * compile takes is compiled by it into `*out_single_walk_program` for `enc`,
+ * or for UTF-8 or ASCII-8BIT if an escape promoted the pattern to it; for
+ * another pattern, `*out_single_walk_program` is NULL on success.
+ * @kikyo owned: out_pattern, out_single_walk_program
  * @kikyo nullable: encoding_cache
  */
 NARAKU_EXPORTED_FUNCTION
@@ -156,7 +156,7 @@ nk_error_t nk_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program
+  nk_program_t** out_single_walk_program
 );
 
 /** Frees the pattern; its programs live on. */

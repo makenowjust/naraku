@@ -256,18 +256,18 @@
 
 #define INK_TREE_LOWERING_MATCH_FRAME ((size_t)0)
 
-#define INK_ONEPASS_ASCII ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, 0, 0, 0}})
+#define INK_SINGLE_WALK_ASCII ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, 0, 0, 0}})
 
 /**
  * The bytes from 0x80, which begin the characters from 0x80 and the
  * invalid bytes; in a set of codes, all the codes from 0x80.
  */
-#define INK_ONEPASS_HIGH ((ink_first_bytes_byte_set_t){{0, 0, UINT64_MAX, UINT64_MAX, 0}})
+#define INK_SINGLE_WALK_HIGH ((ink_first_bytes_byte_set_t){{0, 0, UINT64_MAX, UINT64_MAX, 0}})
 
 /**
  * The end of the chain of the jumps of an alternation.
  */
-#define INK_ONEPASS_NO_JUMP UINT32_C(0xFFFFFFFF)
+#define INK_SINGLE_WALK_NO_JUMP UINT32_C(0xFFFFFFFF)
 
 /**
  * The error code of `raise Automaton::Unsupported`.
@@ -3177,7 +3177,7 @@ typedef struct {
 typedef struct {
   ink_first_bytes_byte_set_t first;
   bool nullable;
-} ink_onepass_facts_t;
+} ink_single_walk_facts_t;
 
 /**
  * How much of the arrays of `Parts` the walk has written.
@@ -3193,7 +3193,7 @@ typedef struct {
   size_t warnings;
   size_t groups;
   size_t waiting;
-} ink_onepass_counts_t;
+} ink_single_walk_counts_t;
 
 /**
  * A node that the walk is in: an alternation has the push of its branch,
@@ -3211,7 +3211,7 @@ typedef struct {
   // The peeks before the node, and before its last child.
   size_t peeks;
   size_t child_peeks;
-} ink_onepass_frame_t;
+} ink_single_walk_frame_t;
 
 /**
  * A union or a complement of a class that the walk is in.
@@ -3219,7 +3219,7 @@ typedef struct {
 typedef struct {
   size_t expr;
   ink_first_bytes_byte_set_t set;
-} ink_onepass_class_frame_t;
+} ink_single_walk_class_frame_t;
 
 /**
  * The way of a `SPLIT_PEEK` or a `LOOP_SET` by the first bytes, and the
@@ -3233,7 +3233,7 @@ typedef struct {
   size_t group;
   // The string of its table, whose bytes are written after the walk.
   size_t str;
-} ink_onepass_peek_t;
+} ink_single_walk_peek_t;
 
 /**
  * The first bytes that follow the peeks of the group, besides those of
@@ -3243,7 +3243,7 @@ typedef struct {
 typedef struct {
   size_t up;
   ink_first_bytes_byte_set_t bits;
-} ink_onepass_group_t;
+} ink_single_walk_group_t;
 
 /**
  * A group of the peeks that wait, and the first of them; in the order of
@@ -3252,7 +3252,7 @@ typedef struct {
 typedef struct {
   size_t peek;
   size_t group;
-} ink_onepass_waiting_t;
+} ink_single_walk_waiting_t;
 
 /**
  * A duplicate of a union, ordered by its expression in the class.
@@ -3261,61 +3261,61 @@ typedef struct {
   size_t expr;
   size_t span_offset;
   size_t span_length;
-} ink_onepass_warning_t;
+} ink_single_walk_warning_t;
 
 /**
- * An array of `ink_onepass_peek_t` in an arena of the compiler.
+ * An array of `ink_single_walk_peek_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_peek_t* items;
+  ink_single_walk_peek_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_peek_array_t;
+} ink_single_walk_peek_array_t;
 
 /**
- * An array of `ink_onepass_warning_t` in an arena of the compiler.
+ * An array of `ink_single_walk_warning_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_warning_t* items;
+  ink_single_walk_warning_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_warning_array_t;
+} ink_single_walk_warning_array_t;
 
 /**
- * An array of `ink_onepass_frame_t` in an arena of the compiler.
+ * An array of `ink_single_walk_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_frame_t* items;
+  ink_single_walk_frame_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_frame_array_t;
+} ink_single_walk_frame_array_t;
 
 /**
- * An array of `ink_onepass_class_frame_t` in an arena of the compiler.
+ * An array of `ink_single_walk_class_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_class_frame_t* items;
+  ink_single_walk_class_frame_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_class_frame_array_t;
+} ink_single_walk_class_frame_array_t;
 
 /**
- * An array of `ink_onepass_group_t` in an arena of the compiler.
+ * An array of `ink_single_walk_group_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_group_t* items;
+  ink_single_walk_group_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_group_array_t;
+} ink_single_walk_group_array_t;
 
 /**
- * An array of `ink_onepass_waiting_t` in an arena of the compiler.
+ * An array of `ink_single_walk_waiting_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_onepass_waiting_t* items;
+  ink_single_walk_waiting_t* items;
   size_t len;
   size_t cap;
-} ink_onepass_waiting_array_t;
+} ink_single_walk_waiting_array_t;
 
 /**
  * The arrays of the walk: those of the program, as it has them, and those of the work.
@@ -3329,13 +3329,13 @@ typedef struct {
   ink_u32_array_t* ranges;
   // Where the ranges of each set end in `ranges`.
   ink_usize_array_t* set_ends;
-  ink_onepass_peek_array_t* peeks;
-  ink_onepass_warning_array_t* warnings;
-  ink_onepass_frame_array_t* frames;
-  ink_onepass_class_frame_array_t* class_frames;
-  ink_onepass_group_array_t* groups;
-  ink_onepass_waiting_array_t* waiting;
-} ink_onepass_parts_t;
+  ink_single_walk_peek_array_t* peeks;
+  ink_single_walk_warning_array_t* warnings;
+  ink_single_walk_frame_array_t* frames;
+  ink_single_walk_class_frame_array_t* class_frames;
+  ink_single_walk_group_array_t* groups;
+  ink_single_walk_waiting_array_t* waiting;
+} ink_single_walk_parts_t;
 
 /**
  * The most items that the walk writes in each array of `Parts`, and
@@ -3354,12 +3354,12 @@ typedef struct {
   size_t class_frames;
   // A group of each peek and of each join, which joins 2 or more.
   size_t groups;
-} ink_onepass_bounds_t;
+} ink_single_walk_bounds_t;
 
 typedef struct {
-  ink_onepass_counts_t counts;
-  ink_onepass_facts_t facts;
-} ink_onepass_walked_t;
+  ink_single_walk_counts_t counts;
+  ink_single_walk_facts_t facts;
+} ink_single_walk_walked_t;
 
 typedef struct {
   bool optimize;
@@ -3528,20 +3528,20 @@ typedef struct {
 } ink_memo_locations_group_word_array_array_t;
 
 /**
- * `ink_onepass_walked_t` or none (`nil` of Ruby): its value if `present`.
+ * `ink_single_walk_walked_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
   bool present;
-  ink_onepass_walked_t value;
-} ink_onepass_walked_optional_t;
+  ink_single_walk_walked_t value;
+} ink_single_walk_walked_optional_t;
 
 /**
- * `ink_onepass_counts_t` or none (`nil` of Ruby): its value if `present`.
+ * `ink_single_walk_counts_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
   bool present;
-  ink_onepass_counts_t value;
-} ink_onepass_counts_optional_t;
+  ink_single_walk_counts_t value;
+} ink_single_walk_counts_optional_t;
 
 /**
  * An array of `ink_recursion_at_same_position_cursor_t` in an arena of the compiler.
@@ -7889,26 +7889,27 @@ ink_tree_lowering_stub_array_room(ink_compiler_t* compiler, ink_arena_t* arena, 
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_peek_array_t* ink_onepass_peek_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_peek_array_t* array =
-    (ink_onepass_peek_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_peek_array_t));
-  *array = (ink_onepass_peek_array_t){NULL, 0, 0};
+static inline ink_single_walk_peek_array_t*
+ink_single_walk_peek_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_peek_array_t* array =
+    (ink_single_walk_peek_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_peek_array_t));
+  *array = (ink_single_walk_peek_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_peek_array_push(
+static inline void ink_single_walk_peek_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_peek_array_t* array,
-  ink_onepass_peek_t item
+  ink_single_walk_peek_array_t* array,
+  ink_single_walk_peek_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_peek_t));
-    array->items = (ink_onepass_peek_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_peek_t));
+    array->items = (ink_single_walk_peek_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -7916,26 +7917,27 @@ static inline void ink_onepass_peek_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_warning_array_t* ink_onepass_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_warning_array_t* array =
-    (ink_onepass_warning_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_warning_array_t));
-  *array = (ink_onepass_warning_array_t){NULL, 0, 0};
+static inline ink_single_walk_warning_array_t*
+ink_single_walk_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_warning_array_t* array =
+    (ink_single_walk_warning_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_warning_array_t));
+  *array = (ink_single_walk_warning_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_warning_array_push(
+static inline void ink_single_walk_warning_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_warning_array_t* array,
-  ink_onepass_warning_t item
+  ink_single_walk_warning_array_t* array,
+  ink_single_walk_warning_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_warning_t));
-    array->items = (ink_onepass_warning_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_warning_t));
+    array->items = (ink_single_walk_warning_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -7943,26 +7945,27 @@ static inline void ink_onepass_warning_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_frame_array_t* ink_onepass_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_frame_array_t* array =
-    (ink_onepass_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_frame_array_t));
-  *array = (ink_onepass_frame_array_t){NULL, 0, 0};
+static inline ink_single_walk_frame_array_t*
+ink_single_walk_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_frame_array_t* array =
+    (ink_single_walk_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_frame_array_t));
+  *array = (ink_single_walk_frame_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_frame_array_push(
+static inline void ink_single_walk_frame_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_frame_array_t* array,
-  ink_onepass_frame_t item
+  ink_single_walk_frame_array_t* array,
+  ink_single_walk_frame_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_frame_t));
-    array->items = (ink_onepass_frame_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_frame_t));
+    array->items = (ink_single_walk_frame_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -7970,27 +7973,27 @@ static inline void ink_onepass_frame_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_class_frame_array_t*
-ink_onepass_class_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_class_frame_array_t* array =
-    (ink_onepass_class_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_class_frame_array_t));
-  *array = (ink_onepass_class_frame_array_t){NULL, 0, 0};
+static inline ink_single_walk_class_frame_array_t*
+ink_single_walk_class_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_class_frame_array_t* array = (ink_single_walk_class_frame_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_class_frame_array_t));
+  *array = (ink_single_walk_class_frame_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_class_frame_array_push(
+static inline void ink_single_walk_class_frame_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_class_frame_array_t* array,
-  ink_onepass_class_frame_t item
+  ink_single_walk_class_frame_array_t* array,
+  ink_single_walk_class_frame_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_class_frame_t));
-    array->items = (ink_onepass_class_frame_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_class_frame_t));
+    array->items = (ink_single_walk_class_frame_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -7998,26 +8001,27 @@ static inline void ink_onepass_class_frame_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_group_array_t* ink_onepass_group_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_group_array_t* array =
-    (ink_onepass_group_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_group_array_t));
-  *array = (ink_onepass_group_array_t){NULL, 0, 0};
+static inline ink_single_walk_group_array_t*
+ink_single_walk_group_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_group_array_t* array =
+    (ink_single_walk_group_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_group_array_t));
+  *array = (ink_single_walk_group_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_group_array_push(
+static inline void ink_single_walk_group_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_group_array_t* array,
-  ink_onepass_group_t item
+  ink_single_walk_group_array_t* array,
+  ink_single_walk_group_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_group_t));
-    array->items = (ink_onepass_group_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_group_t));
+    array->items = (ink_single_walk_group_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -8025,26 +8029,27 @@ static inline void ink_onepass_group_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_onepass_waiting_array_t* ink_onepass_waiting_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_onepass_waiting_array_t* array =
-    (ink_onepass_waiting_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_onepass_waiting_array_t));
-  *array = (ink_onepass_waiting_array_t){NULL, 0, 0};
+static inline ink_single_walk_waiting_array_t*
+ink_single_walk_waiting_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_single_walk_waiting_array_t* array =
+    (ink_single_walk_waiting_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_single_walk_waiting_array_t));
+  *array = (ink_single_walk_waiting_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_onepass_waiting_array_push(
+static inline void ink_single_walk_waiting_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_onepass_waiting_array_t* array,
-  ink_onepass_waiting_t item
+  ink_single_walk_waiting_array_t* array,
+  ink_single_walk_waiting_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_onepass_waiting_t));
-    array->items = (ink_onepass_waiting_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_single_walk_waiting_t));
+    array->items = (ink_single_walk_waiting_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -16117,21 +16122,27 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
  * a type, a warning of each child of a union, and a frame of each union
  * and complement.
  */
-ink_onepass_bounds_t ink_onepass_bounds(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs);
+ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs);
 
-ink_onepass_walked_optional_t
-ink_onepass_walk(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs, const ink_onepass_parts_t* parts);
+ink_single_walk_walked_optional_t ink_single_walk_walk(
+  ink_flat_node_array_t* nodes,
+  ink_flat_class_expr_array_t* exprs,
+  const ink_single_walk_parts_t* parts
+);
 
 /**
  * The match ends the program, and the exits that wait for what follows
  * them may be at the end of the match.
  */
-ink_onepass_walked_t
-ink_onepass_finish(const ink_onepass_parts_t* parts, ink_onepass_counts_t counts, const ink_onepass_facts_t* facts);
+ink_single_walk_walked_t ink_single_walk_finish(
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_counts_t counts,
+  const ink_single_walk_facts_t* facts
+);
 
-ink_onepass_counts_t ink_onepass_emit(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_t ink_single_walk_emit(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   ink_opcode_t op,
   uint32_t a,
   uint32_t b,
@@ -16141,124 +16152,124 @@ ink_onepass_counts_t ink_onepass_emit(
 /**
  * The target of the instruction at the unit `at` is the next unit.
  */
-void ink_onepass_fix_here(const ink_onepass_parts_t* parts, const ink_onepass_counts_t* counts, size_t at);
+void ink_single_walk_fix_here(const ink_single_walk_parts_t* parts, const ink_single_walk_counts_t* counts, size_t at);
 
-void ink_onepass_enter(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+void ink_single_walk_enter(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t d,
   size_t i,
-  const ink_onepass_facts_t* facts,
+  const ink_single_walk_facts_t* facts,
   uint32_t a,
   uint32_t b,
   uint32_t c
 );
 
-ink_onepass_counts_t ink_onepass_open_node(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_t ink_single_walk_open_node(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t d,
   size_t i,
   const ink_flat_node_t* node
 );
 
-ink_onepass_counts_optional_t ink_onepass_open_quantifier(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t d,
   size_t i,
   const ink_flat_node_t* node
 );
 
-ink_onepass_counts_t ink_onepass_before_child(
+ink_single_walk_counts_t ink_single_walk_before_child(
   ink_flat_node_array_t* nodes,
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t d,
   size_t i
 );
 
-ink_onepass_counts_t ink_onepass_child_done(
+ink_single_walk_counts_t ink_single_walk_child_done(
   ink_flat_node_array_t* nodes,
-  const ink_onepass_parts_t* parts,
-  ink_onepass_counts_t counts,
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_counts_t counts,
   size_t d,
   size_t i,
-  const ink_onepass_facts_t* facts
+  const ink_single_walk_facts_t* facts
 );
 
-ink_onepass_walked_optional_t ink_onepass_close(
+ink_single_walk_walked_optional_t ink_single_walk_close(
   ink_flat_node_array_t* nodes,
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t d
 );
 
-ink_onepass_walked_optional_t ink_onepass_close_quantifier(
-  const ink_onepass_parts_t* parts,
-  ink_onepass_counts_t counts,
+ink_single_walk_walked_optional_t ink_single_walk_close_quantifier(
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_counts_t counts,
   size_t d,
   const ink_flat_node_t* node,
-  const ink_onepass_facts_t* body
+  const ink_single_walk_facts_t* body
 );
 
-ink_onepass_walked_optional_t ink_onepass_leaf_of(
+ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
-  const ink_onepass_parts_t* parts,
-  ink_onepass_counts_t counts,
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_counts_t counts,
   size_t i
 );
 
-ink_opcode_t ink_onepass_assertion_op(nk_assertion_type_t type);
+ink_opcode_t ink_single_walk_assertion_op(nk_assertion_type_t type);
 
 /**
  * The first bytes of a character of the byte `byte` first.
  */
-ink_first_bytes_byte_set_t ink_onepass_byte_bits(uint8_t byte);
+ink_first_bytes_byte_set_t ink_single_walk_byte_bits(uint8_t byte);
 
 /**
  * An invalid byte is read as the code 0, so a set of it may begin at any
  * byte from 0x80.
  */
-ink_first_bytes_byte_set_t ink_onepass_first_bytes_of_set(ink_first_bytes_byte_set_t set);
+ink_first_bytes_byte_set_t ink_single_walk_first_bytes_of_set(ink_first_bytes_byte_set_t set);
 
 /**
  * Whether the quantifier `i` is a greedy `*` or `+` of a node that reads
  * a character, also in groups of only it, as a `LOOP_SET`.
  */
-bool ink_onepass_loop_of_set(ink_flat_node_array_t* nodes, size_t i);
+bool ink_single_walk_loop_of_set(ink_flat_node_array_t* nodes, size_t i);
 
-size_t ink_onepass_lone_child(ink_flat_node_array_t* nodes, size_t i);
+size_t ink_single_walk_lone_child(ink_flat_node_array_t* nodes, size_t i);
 
 /**
  * The exit of the loop waits for what follows it.
  */
-ink_onepass_walked_optional_t ink_onepass_char_loop(
+ink_single_walk_walked_optional_t ink_single_walk_char_loop(
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
-  const ink_onepass_parts_t* parts,
-  ink_onepass_counts_t counts,
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_counts_t counts,
   size_t i
 );
 
 /**
  * The set of the codes of the class or the type `i`, those below 0x80 as
  * their bytes and all those from 0x80 as `HIGH`, as the first of the
- * facts; a set of other codes is out of the onepass compile. The
+ * facts; a set of other codes is out of the single-walk compile. The
  * warnings of the unions are in the order of the expressions.
  */
-ink_onepass_walked_optional_t ink_onepass_char_set(
+ink_single_walk_walked_optional_t ink_single_walk_char_set(
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t i
 );
 
-size_t ink_onepass_class_child_done(
+size_t ink_single_walk_class_child_done(
   ink_flat_class_expr_array_t* exprs,
-  const ink_onepass_parts_t* parts,
+  const ink_single_walk_parts_t* parts,
   size_t warnings,
   size_t d,
   size_t child,
@@ -16268,23 +16279,23 @@ size_t ink_onepass_class_child_done(
 /**
  * The warnings from `first` to `last`, by their expressions.
  */
-void ink_onepass_sort_warnings(ink_onepass_warning_array_t* warnings, size_t first, size_t last);
+void ink_single_walk_sort_warnings(ink_single_walk_warning_array_t* warnings, size_t first, size_t last);
 
 /**
  * A range out of order is an error of `Pipeline.check`, which may give
  * another error first.
  */
-ink_first_bytes_byte_set_t ink_onepass_class_item(ink_flat_class_expr_array_t* exprs, size_t e);
+ink_first_bytes_byte_set_t ink_single_walk_class_item(ink_flat_class_expr_array_t* exprs, size_t e);
 
 /**
  * `\d \s \w \h` of ASCII.
  */
-ink_first_bytes_byte_set_t ink_onepass_named_set(const ink_flat_class_expr_t* expr);
+ink_first_bytes_byte_set_t ink_single_walk_named_set(const ink_flat_class_expr_t* expr);
 
 /**
  * Of codes below 0x80.
  */
-ink_first_bytes_byte_set_t ink_onepass_code_range(uint32_t first, uint32_t last);
+ink_first_bytes_byte_set_t ink_single_walk_code_range(uint32_t first, uint32_t last);
 
 /**
  * What `facts` are of follows the waiting exits of the peeks from `first`
@@ -16292,28 +16303,29 @@ ink_first_bytes_byte_set_t ink_onepass_code_range(uint32_t first, uint32_t last)
  * all or none of the peeks from `first` to `last`, and all or none of
  * those from `last`, which it joins each into a group.
  */
-ink_onepass_counts_t ink_onepass_follow(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_t ink_single_walk_follow(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   size_t first,
   size_t last,
-  const ink_onepass_facts_t* facts
+  const ink_single_walk_facts_t* facts
 );
 
 /**
  * The groups that wait from `lo` joined into one at `lo`.
  */
-ink_onepass_counts_t ink_onepass_join(const ink_onepass_parts_t* parts, const ink_onepass_counts_t* counts, size_t lo);
+ink_single_walk_counts_t
+ink_single_walk_join(const ink_single_walk_parts_t* parts, const ink_single_walk_counts_t* counts, size_t lo);
 
-ink_onepass_counts_t ink_onepass_with_waiting(const ink_onepass_counts_t* counts, size_t waiting);
+ink_single_walk_counts_t ink_single_walk_with_waiting(const ink_single_walk_counts_t* counts, size_t waiting);
 
 /**
  * A peek of the first bytes `way`, which waits for the nodes after it,
  * and the string of its table.
  */
-ink_onepass_counts_t ink_onepass_add_peek(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_t ink_single_walk_add_peek(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   ink_first_bytes_byte_set_t way
 );
 
@@ -16321,16 +16333,16 @@ ink_onepass_counts_t ink_onepass_add_peek(
  * The set of the codes `set`, which is not empty, as its ranges in the
  * order of the codes, written from the last by the highest bits.
  */
-ink_onepass_counts_t ink_onepass_put_set(
-  const ink_onepass_parts_t* parts,
-  const ink_onepass_counts_t* counts,
+ink_single_walk_counts_t ink_single_walk_put_set(
+  const ink_single_walk_parts_t* parts,
+  const ink_single_walk_counts_t* counts,
   ink_first_bytes_byte_set_t set
 );
 
 /**
  * The memo places of a fast compile: the heads of the loops.
  */
-size_t ink_onepass_places(ink_insn_array_t* insns, size_t len);
+size_t ink_single_walk_places(ink_insn_array_t* insns, size_t len);
 
 /**
  * In C, `build` frees the arrays of the nodes, and the result is in the arena after it.

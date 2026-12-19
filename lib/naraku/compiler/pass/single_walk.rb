@@ -3,12 +3,12 @@
 module Naraku
   class Compiler
     # The checks of the pattern and its fast compile in one walk of the nodes
-    # (the onepass compile). The walk makes nothing: it writes the
+    # (the single-walk compile). The walk makes nothing: it writes the
     # instructions, the strings and the ranges of the sets in the arrays of
     # the program, of the most items that `bounds` finds, and stops with `nil`
     # at a node or an error that it does not take, which `Pipeline.check` and
     # the fast compile of `Pipeline.lower_tree` take.
-    module Onepass # :nodoc: # rubocop:disable Metrics/ModuleLength
+    module SingleWalk # :nodoc: # rubocop:disable Metrics/ModuleLength
       ASCII = (1 << 128) - 1 #: FirstBytes::byte_set
       # The bytes from 0x80, which begin the characters from 0x80 and the
       # invalid bytes; in a set of codes, all the codes from 0x80.
@@ -612,7 +612,7 @@ module Naraku
 
       # The set of the codes of the class or the type `i`, those below 0x80 as
       # their bytes and all those from 0x80 as `HIGH`, as the first of the
-      # facts; a set of other codes is out of the onepass compile. The
+      # facts; a set of other codes is out of the single-walk compile. The
       # warnings of the unions are in the order of the expressions.
       #
       # @kikyo no_arena

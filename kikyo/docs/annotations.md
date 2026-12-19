@@ -119,7 +119,7 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo destroy: example_buffer_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
 | `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
 | `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |
-| `@kikyo owned: out_pattern, out_onepass_program` | Transfer trailing pointer outputs to Ruby owners. A NULL output becomes nil. |
+| `@kikyo owned: out_pattern, out_single_walk_program` | Transfer trailing pointer outputs to Ruby owners. A NULL output becomes nil. |
 | `@kikyo keep: out_root, result` | Keep the parent handle reachable from the owned result. The host must still check for explicit release. |
 | `@kikyo borrowed: out_enc, static` | Convert a borrowed pointer to an existing object with static lifetime. |
 | `@kikyo skip: REASON` | Exclude a function from the C extension. It remains available to translated code. |

@@ -971,8 +971,9 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
   return set_name_group_numbers(reg);
 }
 
-// The program of the onepass compile, or of `nk_program_new`; the programs of
-// the other encodings parse the source again, so as not to keep the parse result.
+// The program of the single-walk compile, or of `nk_program_new`; the
+// programs of the other encodings parse the source again, so as not to keep
+// the parse result.
 // It is a full compile with a cache per match, so that the matchings of several threads write nothing to it.
 static nk_error_t first_program(
   nk_pattern_t* pattern,

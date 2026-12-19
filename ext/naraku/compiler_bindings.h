@@ -88,8 +88,8 @@ static void compile_options_get(VALUE value, compile_options_t* storage) {
   storage->options = options;
 }
 
-static VALUE c_internal_onepass_program_body(VALUE arg) {
-  onepass_input_t* input = (onepass_input_t*)arg;
+static VALUE c_internal_single_walk_program_body(VALUE arg) {
+  single_walk_input_t* input = (single_walk_input_t*)arg;
   const VALUE* args = input->args;
   VALUE result = args[0];
   VALUE enc = args[1];
@@ -101,7 +101,7 @@ static VALUE c_internal_onepass_program_body(VALUE arg) {
   compile_options_get(options, &storage);
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   VALUE ruby_counts = field(walked, "counts");
-  ink_onepass_counts_t counts = {
+  ink_single_walk_counts_t counts = {
     .units = NUM2SIZET(field(ruby_counts, "units")),
     .strs = NUM2SIZET(field(ruby_counts, "strs")),
     .bytes = NUM2SIZET(field(ruby_counts, "bytes")),
@@ -113,16 +113,16 @@ static VALUE c_internal_onepass_program_body(VALUE arg) {
     .waiting = NUM2SIZET(field(ruby_counts, "waiting")),
   };
   VALUE ruby_facts = field(walked, "facts");
-  ink_onepass_facts_t facts = {
+  ink_single_walk_facts_t facts = {
     .first = byte_set_from_ruby(field(ruby_facts, "first")),
     .nullable = RTEST(field(ruby_facts, "nullable")),
   };
-  ink_onepass_walked_t walk = {.counts = counts, .facts = facts};
+  ink_single_walk_walked_t walk = {.counts = counts, .facts = facts};
   VALUE keep = rb_ary_new();
-  ink_onepass_parts_t data = onepass_parts_from_ruby(input, encoding, parts, counts, keep);
+  ink_single_walk_parts_t data = single_walk_parts_from_ruby(input, encoding, parts, counts, keep);
   const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
   nk_program_t** slot = naraku_internal_program_slot(program);
-  nk_error_t err = ink_onepass_program_of_walk(
+  nk_error_t err = ink_single_walk_program_of_walk(
     parsed,
     encoding,
     &storage.options,
@@ -140,7 +140,7 @@ static VALUE c_internal_onepass_program_body(VALUE arg) {
   return Qnil;
 }
 
-static VALUE c_internal_onepass_program(
+static VALUE c_internal_single_walk_program(
   VALUE self,
   VALUE result,
   VALUE enc,
@@ -150,8 +150,8 @@ static VALUE c_internal_onepass_program(
   VALUE program
 ) {
   const VALUE values[] = {result, enc, options, parts, walked, program};
-  onepass_input_t input = {.args = values};
-  return rb_ensure(c_internal_onepass_program_body, (VALUE)&input, free_onepass_block, (VALUE)&input);
+  single_walk_input_t input = {.args = values};
+  return rb_ensure(c_internal_single_walk_program_body, (VALUE)&input, free_single_walk_block, (VALUE)&input);
 }
 
 static VALUE c_internal_program_of_body(ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args) {
@@ -672,7 +672,6 @@ static void register_compiler_bindings(void) {
   rb_define_module_function(mCompiler, "names_prop", c_internal_names_prop, 2);
   rb_define_module_function(mCompiler, "names_range_end", c_internal_names_range_end, 2);
   rb_define_module_function(mCompiler, "nullable_nullable", c_internal_nullable_nullable, 1);
-  rb_define_module_function(mCompiler, "onepass_program", c_internal_onepass_program, 6);
   rb_define_module_function(mCompiler, "parse_result_flat_class_exprs", c_internal_parse_result_flat_class_exprs, 1);
   rb_define_module_function(mCompiler, "parse_result_flat_nodes", c_internal_parse_result_flat_nodes, 1);
   rb_define_module_function(mCompiler, "pipeline_build", c_internal_pipeline_build, 4);
@@ -687,5 +686,6 @@ static void register_compiler_bindings(void) {
     c_internal_recursion_at_same_position_find,
     1
   );
+  rb_define_module_function(mCompiler, "single_walk_program", c_internal_single_walk_program, 6);
   rb_define_module_function(mCompiler, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
 }
