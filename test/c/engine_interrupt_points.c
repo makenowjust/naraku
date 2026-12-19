@@ -553,6 +553,49 @@ static void test_interrupt_points_while_the_prefilter_passes_over(const void* ar
   nk_program_free(prog);
 }
 
+static void test_literal_interrupted(const void* arg) {
+  (void)arg;
+  static const char* const sources[] = {"q"};
+  size_t len = 3 * INK_INTERRUPT_POINT_SCAN_BYTES;
+  uint8_t* str = (uint8_t*)malloc(len);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (CHECK(str != NULL && cache != NULL, "the string and the encoding cache")) {
+    memset(str, 'z', len);
+    for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+      nk_program_t* prog = compile(sources[i]);
+      if (prog == NULL) {
+        continue;
+      }
+      CHECK(ink_program_body(prog)->search_method == INK_SEARCH_LITERAL, "/%s/ as a literal", sources[i]);
+      interrupt_t interrupt = {.after = 0, .calls = 0};
+      nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
+      bool matched = true;
+      nk_span_t starts = {0, len};
+      CHECK_EQ(
+        nk_match(prog, &settings, cache, str, len, starts, false, NULL, &matched),
+        NK_ERR_MATCH_INTERRUPTED,
+        "/%s/ interrupted",
+        sources[i]
+      );
+      CHECK(!matched, "/%s/: not a match", sources[i]);
+      nk_match_limits_t limits = limits_with_timeout(5);
+      fake_clock_t clock = {.now = 1000, .step = 10, .calls = 0};
+      nk_match_settings_t timed = {.match_limits = &limits, .clock = fake_clock, .clock_data = &clock};
+      matched = true;
+      CHECK_EQ(
+        nk_match(prog, &timed, cache, str, len, starts, false, NULL, &matched),
+        NK_ERR_MATCH_TIMEOUT,
+        "/%s/ past the timeout",
+        sources[i]
+      );
+      CHECK(!matched, "/%s/: not a match past the timeout", sources[i]);
+      nk_program_free(prog);
+    }
+  }
+  nk_encoding_cache_free(cache);
+  free(str);
+}
+
 static void test_errors(const void* arg) {
   (void)arg;
   CHECK_EQ(nk_error_category(NK_ERR_MATCH_TIMEOUT), NK_ERROR_CATEGORY_LIMIT, "the timeout is an exceeded limit");
@@ -595,5 +638,6 @@ void engine_interrupt_points_register(test_add_fn_t add) {
     test_interrupt_points_while_the_prefilter_passes_over,
     NULL
   );
+  add("engine_interrupt_points/literal_interrupted", test_literal_interrupted, NULL);
   add("engine_interrupt_points/errors", test_errors, NULL);
 }

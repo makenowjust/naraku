@@ -22,7 +22,7 @@
 
 nk_error_t ink_literal_search(
   const ink_program_body_t* prog,
-  ink_match_state_t* state,
+  ink_interrupt_state_t* interrupt,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -608,7 +608,7 @@ NARAKU_INLINE nk_error_t match_from(
 
 MATCHING_NOINLINE nk_error_t ink_literal_search(
   const ink_program_body_t* prog,
-  ink_match_state_t* state,
+  ink_interrupt_state_t* interrupt,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -617,7 +617,7 @@ MATCHING_NOINLINE nk_error_t ink_literal_search(
   bool* matched
 ) {
   ink_prefilter_cursor_t cursor = {
-    .interrupt = &state->interrupt,
+    .interrupt = interrupt,
     .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES,
     .err = NK_SUCCESS
   };
@@ -1546,7 +1546,7 @@ NARAKU_INLINE nk_error_t search_by_body(
   }
   if ((kind == SEARCH_FORWARD || kind == SEARCH_AGAIN) && body->search_method > INK_SEARCH_BEFORE_NEEDLE) {
     if (body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
-      return ink_literal_search(body, state, str, len, start, last_start, match, matched);
+      return ink_literal_search(body, &state->interrupt, str, len, start, last_start, match, matched);
     }
     return search_by_method(
       prog,
@@ -1621,7 +1621,7 @@ NARAKU_INLINE nk_error_t search_by_program(
     (kind == SEARCH_AGAIN || len >= body->prefilter.min_len)
   ) {
     state->engines_used = 0;
-    return ink_literal_search(body, state, str, len, start, last_start, match, matched);
+    return ink_literal_search(body, &state->interrupt, str, len, start, last_start, match, matched);
   }
   if (
     kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO &&
@@ -1817,6 +1817,26 @@ nk_error_t nk_match(
   nk_match_t* match,
   bool* out_matched
 ) {
+  const ink_program_body_t* body = ink_program_body(program);
+  if (
+    body->search_method == INK_SEARCH_LITERAL && starts.begin < starts.end && starts.begin < len &&
+    len >= body->prefilter.min_len
+  ) {
+    const nk_match_limits_t* limits =
+      settings != NULL && settings->match_limits != NULL ? settings->match_limits : &program->match_limits;
+    ink_interrupt_state_t interrupt = {.settings = settings, .timeout_ns = limits->match_timeout_ns};
+    *out_matched = false;
+    return ink_literal_search(
+      body,
+      &interrupt,
+      str,
+      len,
+      starts.begin,
+      starts.end < len ? starts.end : len,
+      match,
+      out_matched
+    );
+  }
   ink_match_state_t state;
   ink_match_state_init(&state, program, settings);
   nk_error_t err;
