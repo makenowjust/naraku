@@ -30,7 +30,7 @@ module Kikyo
         c_name = c_function_name(file, node, directives, method_type, kind)
         raise Error.at(file.path, node, "#{name} has type variables, which only a method of @kikyo c: NAME has") unless c_name || method_type.type_params.empty?
 
-        raise Error.at(file.path, node, '@kikyo cext requires a public translated method') if directives.key?('cext') && (private || c_name)
+        raise Error.at(file.path, node, '@kikyo c_ext requires a public translated method') if directives.key?('c_ext') && (private || c_name)
 
         if (set = directives['method'])
           @method_bindings << [ns, set, signature.type_file, signature.line, Types::MethodTarget.new(ns, name, kind == :singleton)]
@@ -48,7 +48,7 @@ module Kikyo
           ns.methods[name] = MethodDecl.new(name:, namespace: ns, owner:, kind:, params:, return_type:, node:, file:, doc:,
                                             private:).tap do |decl|
             decl.source_path = signature.source_path
-            decl.cext = directives.key?('cext')
+            decl.c_ext = directives.key?('c_ext')
             decl.arena_boundary = directives.key?('arena_boundary')
             decl.no_arena = directives.key?('no_arena')
           end

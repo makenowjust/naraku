@@ -63,7 +63,7 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    kikyo = [*ruby_files('rakelib/generators/cext/*.rb', 'kikyo/lib/**/*.rb', 'kikyo/runtime_sig/**/*.rbs', 'kikyo/runtime/*.erb', 'rakelib/kikyo/*.rb'),
+    kikyo = [*ruby_files('rakelib/generators/c_ext/*.rb', 'kikyo/lib/**/*.rb', 'kikyo/runtime_sig/**/*.rbs', 'kikyo/runtime/*.erb', 'rakelib/kikyo/*.rb'),
              'include/naraku.h', 'include/naraku_prism.h', *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler/generated.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
@@ -80,14 +80,14 @@ module GeneratedRules
       **%w[compiler engine internal].to_h do |name|
         ["ext/naraku/#{name}_bindings.h", {
           generator: g::InternalBindings.method(:emit), args: [name],
-          inputs: [*kikyo, 'include/naraku/internal/compiler/generated.h', 'rakelib/generators/cext.rb',
+          inputs: [*kikyo, 'include/naraku/internal/compiler/generated.h', 'rakelib/generators/c_ext.rb',
                    *ruby_files('rakelib/generators/internal_bindings/*.rb'),
-                   *(name == 'compiler' ? [*translated, 'rakelib/generators/compiler_c.rb', 'rakelib/translated_files.rb'] : [])], group: 'cext'
+                   *(name == 'compiler' ? [*translated, 'rakelib/generators/compiler_c.rb', 'rakelib/translated_files.rb'] : [])], group: 'c_ext'
         }]
       end,
-      'ext/naraku/adapters.h' => { generator: g::CExt.method(:adapters), args: [], inputs: kikyo, group: 'cext' },
+      'ext/naraku/adapters.h' => { generator: g::CExt.method(:adapters), args: [], inputs: kikyo, group: 'c_ext' },
       **%i[bindings limits].to_h do |name|
-        ["ext/naraku/#{name}.c", { generator: g::CExt.method(name), args: [], inputs: kikyo, group: 'cext' }]
+        ["ext/naraku/#{name}.c", { generator: g::CExt.method(name), args: [], inputs: kikyo, group: 'c_ext' }]
       end,
       'include/naraku/prop_names.h' => {
         generator: g::UnicodeTables.method(:prop_names_header), args: [UNICODE_VERSION], inputs: unicode

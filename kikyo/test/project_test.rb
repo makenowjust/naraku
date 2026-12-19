@@ -72,33 +72,33 @@ class KikyoProjectTest < Minitest::Test
     assert_equal([:answer], translation.functions.map { it.decl.name })
   end
 
-  def test_cext_constructor_keeps_its_arena_across_calls
+  def test_c_ext_constructor_keeps_its_arena_across_calls
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)
       module Demo
         class Counter
           # @rbs @values: Array[u32]
 
-          # @kikyo cext
+          # @kikyo c_ext
           #: (u32 value) -> void
           def initialize(value)
             @values = [value]
           end
 
-          # @kikyo cext
+          # @kikyo c_ext
           #: (u32 n) -> void
           def append(n)
             @values << n
           end
 
-          # @kikyo cext
+          # @kikyo c_ext
           #: (u32 i) -> u32
           def read(i) = @values[i]
         end
       end
     RUBY
     out = StringIO.new
-    exports = translation.cext_bindings(out, register: 'register_demo')
+    exports = translation.c_ext_bindings(out, register: 'register_demo')
     assert_equal({ 'counter_new' => 1, 'counter_append' => 2, 'counter_read' => 2 }, exports)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'demo.h'), translation.header('demo.h'))
@@ -127,11 +127,11 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
-  def test_cext_exports
+  def test_c_ext_exports
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)
       module Demo
-        # @kikyo cext
+        # @kikyo c_ext
         #: (u32 x) -> u32
         def self.identity(x) = x
 
@@ -140,7 +140,7 @@ class KikyoProjectTest < Minitest::Test
       end
     RUBY
     out = StringIO.new
-    methods = translation.cext_bindings(out, prefix: 'native', register: 'register_demo')
+    methods = translation.c_ext_bindings(out, prefix: 'native', register: 'register_demo')
     assert_equal({ 'identity' => 1 }, methods)
     assert_includes out.string, 'rb_define_module_function(mod, "identity", native_identity, 1)'
     refute_includes out.string, 'hidden'
@@ -154,11 +154,11 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
-  def test_cext_grouped_arguments
+  def test_c_ext_grouped_arguments
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)
       module Demo
-        # @kikyo cext
+        # @kikyo c_ext
         #: (u32 x, u32 y, u32 z) -> Array[u32]
         def self.triple(x, y, z) = [x, y, z]
       end
@@ -166,19 +166,19 @@ class KikyoProjectTest < Minitest::Test
     out = StringIO.new
     arguments = { 'demo_triple' => [:y, { reader: 'read_pair', into: %i[z x] }] }
     results = { 'demo_u32_array_t*' => 'write_array' }
-    methods = translation.cext_bindings(out, arguments:, runner: 'run', arena_results: results)
+    methods = translation.c_ext_bindings(out, arguments:, runner: 'run', arena_results: results)
     assert_equal({ 'triple' => 2 }, methods)
     assert_includes out.string, 'NUM2UINT(args[0])'
     assert_includes out.string, 'args[1], &input2, &input0'
     assert_includes out.string, 'arena, input0, input1, input2)'
     assert_includes out.string, 'arena, output)'
     [%i[x y], %i[x x z], %i[x y unknown]].each do |invalid|
-      error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, arguments: { 'demo_triple' => invalid }) }
+      error = assert_raises(Kikyo::Error) { translation.c_ext_bindings(out, arguments: { 'demo_triple' => invalid }) }
       assert_includes error.message, 'arguments must cover each parameter once'
     end
   end
 
-  def test_cext_instance_method
+  def test_c_ext_instance_method
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
     translation = compile(project, <<~RUBY)
       module Demo
@@ -190,35 +190,35 @@ class KikyoProjectTest < Minitest::Test
             @value = value
           end
 
-          # @kikyo cext
+          # @kikyo c_ext
           #: (u32 n) -> bool
           def matches?(n) = @value == n
         end
       end
     RUBY
     out = StringIO.new
-    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, runner: 'run') }
+    error = assert_raises(Kikyo::Error) { translation.c_ext_bindings(out, runner: 'run') }
     assert_includes error.message, 'no receiver conversion for demo_counter_t'
     receivers = { 'demo_counter_t' => { reader: 'counter_get', arity: 1 } }
-    assert_equal({ 'counter_matches' => 2 }, translation.cext_bindings(out, receivers:, runner: 'run'))
+    assert_equal({ 'counter_matches' => 2 }, translation.c_ext_bindings(out, receivers:, runner: 'run'))
     assert_includes out.string, 'demo_counter_matches(instance, input0)'
     stack = StringIO.new
-    translation.cext_bindings(stack, receivers: { 'demo_counter_t' => { reader: 'load_counter', writer: 'save_counter', arity: 1, by_value: true } })
+    translation.c_ext_bindings(stack, receivers: { 'demo_counter_t' => { reader: 'load_counter', writer: 'save_counter', arity: 1, by_value: true } })
     assert_includes stack.string, 'demo_counter_t instance = load_counter(value0);'
     assert_operator stack.string.index('demo_counter_matches(&instance, input0)'), :<, stack.string.index('save_counter(&instance);')
     assert_operator stack.string.index('save_counter(&instance);'), :<, stack.string.index('return output')
     receivers['demo_counter_t'][:writer] = 'save_counter'
-    error = assert_raises(Kikyo::Error) { translation.cext_bindings(out, receivers:, runner: 'run') }
+    error = assert_raises(Kikyo::Error) { translation.c_ext_bindings(out, receivers:, runner: 'run') }
     assert_includes error.message, 'receiver writer requires by_value'
     assert_operator out.string.index('NUM2UINT(args[1])'), :<, out.string.index('counter_get(')
   end
 
-  def test_cext_exports_require_runtime_and_conversion
+  def test_c_ext_exports_require_runtime_and_conversion
     project = Kikyo::Project.new(root: 'Demo', prefix: 'demo')
-    translation = compile(project, SOURCE.sub('#: (u32 ctx)', "# @kikyo cext\n    #: (u32 ctx)"))
-    error = assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new) }
+    translation = compile(project, SOURCE.sub('#: (u32 ctx)', "# @kikyo c_ext\n    #: (u32 ctx)"))
+    error = assert_raises(Kikyo::Error) { translation.c_ext_bindings(StringIO.new) }
     assert_includes error.message, 'requires a runtime runner'
-    error = assert_raises(Kikyo::Error) { translation.cext_bindings(StringIO.new, runner: 'run') }
+    error = assert_raises(Kikyo::Error) { translation.c_ext_bindings(StringIO.new, runner: 'run') }
     assert_includes error.message, 'no result conversion'
   end
 
@@ -919,7 +919,7 @@ class KikyoProjectTest < Minitest::Test
     end
   end
 
-  def test_cext_nested_sequences
+  def test_c_ext_nested_sequences
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'demo.h'), <<~C)
         #include <stddef.h>

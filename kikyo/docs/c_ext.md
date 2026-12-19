@@ -2,19 +2,19 @@
 
 Choose the binding according to which side initiates the call.
 
-- [Export translated Ruby methods](#exporting-translated-methods) with `@kikyo cext`.
+- [Export translated Ruby methods](#exporting-translated-methods) with `@kikyo c_ext`.
 - [Wrap an existing C API](#wrapping-an-existing-c-api) using its headers.
 - [Call Ruby from translated code](#calling-ruby-from-translated-code) using a host RBS module.
 
 ## Exporting translated methods
 
-Use `# @kikyo cext` on a public translated method to expose it through a separate extension.
+Use `# @kikyo c_ext` on a public translated method to expose it through a separate extension.
 The annotation leaves the generated C library independent of Ruby.
 After the [quick start](../README.md#quick-start), write the wrappers and registration function to a separate file.
 
 ```ruby
 File.open('demo_bindings.h', 'w') do |out|
-  translation.cext_bindings(out, register: 'register_demo')
+  translation.c_ext_bindings(out, register: 'register_demo')
 end
 ```
 
@@ -99,7 +99,7 @@ Both conversions run inside the runner so temporary storage remains valid until 
 
 ## Constructors and persistent instances
 
-Mark `initialize` and each method to export with `cext`.
+Mark `initialize` and each method to export with `c_ext`.
 Kikyo exposes the constructor as `<class>_new`.
 It returns an opaque TypedData handle containing the instance and its runtime context.
 Pass the handle as the first argument of subsequent instance calls.
@@ -113,7 +113,7 @@ Each separate handle owns independent storage.
 The host can use `arena_inputs:` for application-specific configuration, for example in [Optcarrot](../examples/optcarrot/Rakefile).
 
 ```ruby
-translation.cext_bindings(out,
+translation.c_ext_bindings(out,
                           arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
 ```
 
@@ -134,7 +134,7 @@ api = project.api(header: %w[naraku.h naraku_prism.h], prefix: 'nk', namespace: 
 ```
 
 Clang reads the declarations and their documentation comments together.
-[`rakelib/generators/cext.rb`](../../rakelib/generators/cext.rb) generates the `Naraku::C` wrappers and registrations in `ext/naraku/bindings.c`.
+[`rakelib/generators/c_ext.rb`](../../rakelib/generators/c_ext.rb) generates the `Naraku::C` wrappers and registrations in `ext/naraku/bindings.c`.
 Every public function in these headers is included unless explicitly skipped.
 Generation fails if a conversion is missing.
 The Onigmo compatibility API is separate.

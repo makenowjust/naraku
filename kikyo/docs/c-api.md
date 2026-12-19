@@ -14,7 +14,7 @@ end
 
 Kikyo reads the declarations and their documentation comments with Clang.
 The prefix maps `Display.tick` to `display_tick`.
-See [C header directives](annotations.md#c-headers) for conversion rules and [C extensions](cext.md) for exposing functions to Ruby.
+See [C header directives](annotations.md#c-headers) for conversion rules and [C extensions](c_ext.md) for exposing functions to Ruby.
 
 ## External implementations
 

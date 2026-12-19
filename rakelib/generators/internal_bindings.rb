@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cext'
+require_relative 'c_ext'
 require_relative 'internal_bindings/programs'
 require_relative 'compiler_c'
 require_relative '../translated_files'
@@ -139,7 +139,7 @@ module Generators
 
     def compiler(out, methods)
       translation = CompilerC.translate(CompilerTranslation::FILES)
-      exported = translation.cext_bindings(
+      exported = translation.c_ext_bindings(
         out,
         prefix: 'c_internal', runner: 'run_export',
         inputs: {

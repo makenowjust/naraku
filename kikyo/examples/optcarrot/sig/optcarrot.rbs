@@ -54,11 +54,11 @@ module Optcarrot
   end
 
   class NES
-    %a{kikyo:cext}
+    %a{kikyo:c_ext}
     def run: () -> void
     %a{kikyo:extern}
     def dispose: () -> void
-    %a{kikyo:cext}
+    %a{kikyo:c_ext}
     def initialize: (Config conf) -> void
     @frame_target: u32?
     def reset: () -> void

@@ -47,7 +47,7 @@ module Naraku
 
       # The first call in the pattern of a recursion.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: () -> usize?
       def find
         edges = entered_edges

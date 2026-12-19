@@ -23,7 +23,7 @@ Use one `%a{kikyo:local NAME TYPE}` per local on its method.
 The type applies at the first assignment.
 Unknown names, duplicate entries and shadowed names are errors.
 Standard RBS describes the interface.
-Use annotations for compiler settings, e.g. `%a{kikyo:cext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`, `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}` or `%a{kikyo:bits 256}`.
+Use annotations for compiler settings, e.g. `%a{kikyo:c_ext}`, `%a{kikyo:skip}`, `%a{kikyo:c function_name}`, `%a{kikyo:arena_boundary}`, `%a{kikyo:no_arena}`, `%a{kikyo:fields first last}` or `%a{kikyo:bits 256}`.
 Use separate annotations for each setting.
 
 ## Translation directives
@@ -55,7 +55,7 @@ def array_with_capacity(capacity) = []
 | `@kikyo skip` | Omit a method, constant, class or module from translation. |
 | `@kikyo c: NAME` | Call the C function in place of the method body. A placeholder like `{T}` selects a generated function for type `T`. |
 | `@kikyo no_arena` | Check that the method needs no arena. |
-| `@kikyo cext` | Export a translated method as a module function of the C extension. Constructors require a managed runtime context. |
+| `@kikyo c_ext` | Export a translated method as a module function of the C extension. Constructors require a managed runtime context. |
 | `@kikyo arena_boundary` | Run in separate arenas and copy the result back. Earlier arena objects become inaccessible. |
 | `@kikyo c_header: naraku.h, c_prefix: nk` | Import declarations into an empty module. For `module C`, `C.f` maps to `nk_f` and `C::X` to `NK_X`. |
 
@@ -87,7 +87,7 @@ The outer `#` belongs to Ruby and the inner `#` belongs to RBS.
 
 ## C headers
 
-These directives describe conversions for [extension wrappers](cext.md#wrapping-an-existing-c-api).
+These directives describe conversions for [extension wrappers](c_ext.md#wrapping-an-existing-c-api).
 
 Put additional instructions in the declaration's documentation comment, one per line.
 
@@ -115,7 +115,7 @@ size_t demo_fold(uint32_t code, uint32_t* out_codes);
 | `@kikyo free: nk_program_free` | Generate a single-owner TypedData class with explicit release and GC cleanup. |
 | `@kikyo init: !zero` | Generate a Ruby allocator for a complete struct with zero-initialized storage. |
 | `@kikyo init: nk_match_state_init` | Expose a constructor that initializes the first argument in stable storage and returns the Ruby owner. |
-| `@kikyo retain: program, settings` | On an initializer, keep these pointer arguments alive in the new owner. See [state initialization](cext.md#state-initialization). |
+| `@kikyo retain: program, settings` | On an initializer, keep these pointer arguments alive in the new owner. See [state initialization](c_ext.md#state-initialization). |
 | `@kikyo destroy: example_buffer_destroy` | Release internal resources once, explicitly or during GC. Requires `init`. |
 | `@kikyo size: nk_program_size` | Include the native allocation in the object's memory size. |
 | `@kikyo owned: return` | Transfer a returned pointer to a new Ruby owner. |

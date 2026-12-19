@@ -9,7 +9,7 @@ module Kikyo
   class Program
     class SourceFile
       DIRECTIVE = /\A\s*@kikyo\b/
-      FLAGS = %w[method_set skip arena_boundary no_arena cext replace flatten extern static reference compare_by_identity].freeze
+      FLAGS = %w[method_set skip arena_boundary no_arena c_ext replace flatten extern static reference compare_by_identity].freeze
 
       attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -44,7 +44,7 @@ module Kikyo
         return [[], [], {}] if block.nil? || signature?(block)
 
         allowed = case node
-                  when Prism::DefNode then %w[skip arena_boundary no_arena cext c]
+                  when Prism::DefNode then %w[skip arena_boundary no_arena c_ext c]
                   when Prism::ModuleNode then %w[skip c_header c_prefix]
                   when Prism::ClassNode then %w[skip fields]
                   when Prism::ConstantWriteNode then %w[skip static]

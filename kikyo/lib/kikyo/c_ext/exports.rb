@@ -56,7 +56,7 @@ module Kikyo
       private
 
       def fail_at(decl, message)
-        raise Error.at(decl.file.path, decl.node, "@kikyo cext: #{message}")
+        raise Error.at(decl.file.path, decl.node, "@kikyo c_ext: #{message}")
       end
 
       def conversion_key(type)

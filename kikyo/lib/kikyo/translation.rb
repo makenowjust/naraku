@@ -31,11 +31,11 @@ module Kikyo
 
     def source_paths = functions.map { it.decl.source_path }.uniq | program.tables.map(&:path)
 
-    def cext_exports = functions.map(&:decl).select(&:cext)
+    def c_ext_exports = functions.map(&:decl).select(&:c_ext)
 
     # Emit a separate C fragment. The host chooses where to register the methods.
-    def cext_bindings(out, prefix: 'c', register: nil, **)
-      CExt::Exports.new(@project, prefix:, **).write(out, cext_exports, register:)
+    def c_ext_bindings(out, prefix: 'c', register: nil, **)
+      CExt::Exports.new(@project, prefix:, **).write(out, c_ext_exports, register:)
     end
 
     # Check precisely the operations used by this translation, including inline functions and macros.

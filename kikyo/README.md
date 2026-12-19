@@ -14,7 +14,7 @@ require 'kikyo'
 
 ruby = <<~RUBY
   module Demo
-    # @kikyo cext
+    # @kikyo c_ext
     #: (u32 x, u32 y) -> u32
     def self.maximum(x, y) = x > y ? x : y
   end
@@ -35,7 +35,7 @@ uint32_t demo_maximum(uint32_t x, uint32_t y);
 ```
 
 Compile the source with `cc -std=c99 -I. -c demo.c`.
-The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](docs/cext.md#exporting-translated-methods).
+The optional `@kikyo c_ext` annotation also lets you [generate a Ruby wrapper](docs/c_ext.md#exporting-translated-methods).
 
 ## Examples
 
@@ -49,7 +49,7 @@ The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](do
 - [Annotation reference](docs/annotations.md) covers inline comments, external RBS and C headers.
 - [Runtime and memory management](docs/runtime.md) explains arenas, allocation and collection layouts.
 - [Calling C](docs/c-api.md) covers header imports and external implementations.
-- [C extensions](docs/cext.md) explains how to call generated C from Ruby and Ruby from C.
+- [C extensions](docs/c_ext.md) explains how to call generated C from Ruby and Ruby from C.
 
 ## Development
 

@@ -3,7 +3,7 @@
 require 'stringio'
 
 require_relative '../generated_files'
-require_relative 'cext/protocols'
+require_relative 'c_ext/protocols'
 require_relative '../kikyo/project'
 require_relative '../../kikyo/lib/kikyo/c_ext'
 

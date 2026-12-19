@@ -3,7 +3,7 @@
 namespace :kikyo do
   desc 'List Ruby methods, generated C functions and imported C calls in build/kikyo.md'
   task :report do
-    require_relative 'generators/cext'
+    require_relative 'generators/c_ext'
     require_relative 'translated_files'
 
     translation = CompilerTranslation::PROJECT.translate(CompilerTranslation::FILES)

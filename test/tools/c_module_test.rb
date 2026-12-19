@@ -168,7 +168,7 @@ class CModuleTest < Minitest::Test
   def test_compiler_bindings_are_only_exposed_to_ruby_callers
     translation = CModuleTest.translation
     refute_includes translation.program.c_modules.map(&:name), compiler_internal.path
-    exports = translation.cext_exports.map { it.c_name.delete_prefix('ink_') }
+    exports = translation.c_ext_exports.map { it.c_name.delete_prefix('ink_') }
     refute_empty exports
     assert_empty (exports + Generators::InternalBindings::COMPILER_CALLS.keys) - c_methods(compiler_internal)
     assert_includes translation.program.c_modules.map(&:name), runtime.path
