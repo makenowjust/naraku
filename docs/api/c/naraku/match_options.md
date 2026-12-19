@@ -59,7 +59,8 @@ typedef struct {
 The options of the matchings that are not limits, given when the pattern is
 compiled; a matching may be given options of its own instead. 0 for
 `upgrade_len` or `upgrade_ticks` compiles the full compile from the start,
-or, for a matching, upgrades the program at its start.
+or, for a matching, upgrades the program at its start. A fast compile that
+needs no full compile, as that of `a` or `\d+`, never upgrades.
 
 - `upgrade_len`: A matching of a string longer than this upgrades the program from its fast compile to its full compile at the
   start.

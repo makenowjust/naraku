@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/naraku_extensions/execution_settings.md
-translation_sha256: 96fa9d7dc8fd2229ef36d62342587090cb17ebc17ae177835e4256cae32936af
+translation_sha256: b1f146085c63b45a429053a0474dfbfec64bc2e8349e58e9c13db6aa8be624a2
 ---
 # Resource limit switches `(*name=value)` and implementation settings `(**name)`
 
@@ -124,6 +124,7 @@ The values of `(**memo_table=value)` mean the following.
 
 `(**upgrade_len=value)` and `(**upgrade_ticks=value)` decide when to upgrade from the fast compile to the full compile.
 The engine first compiles the pattern with the fast compile, and can upgrade to the full compile when a matching is of a long string or has many ticks.
+However, a pattern such as `a` or `\d+`, which the fast compile matches in linear time and the full compile would match no faster, does not upgrade.
 If either is 0, the engine compiles with the full compile from the start.
 Neither setting changes the match result.
 

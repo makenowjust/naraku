@@ -327,10 +327,11 @@ upgrade is still running.
 bool nk_program_complete(nk_program_t* program);
 ```
 
-Upgrades a fast compile and frees its body, makes every cache that the
-matchings of the program may use, and returns whether the program is
-stateless: not, from the first try on, if the caches would exceed their
-limits. The caller ensures that no other matching is running with the program.
+Upgrades a fast compile that needs its full compile and frees its body, makes
+every cache that the matchings of the program may use, and returns whether
+the program is stateless: not, from the first try on, if the caches would
+exceed their limits. The caller ensures that no other matching is running
+with the program.
 
 ## `nk_program_stateless`
 
@@ -339,7 +340,8 @@ bool nk_program_stateless(const nk_program_t* program);
 ```
 
 Returns whether the matchings write nothing to the program, so that several
-threads may match with it at once.
+threads may match with it at once: from the start for a program that needs
+no cache and no upgrade, as the fast compile of `a` or `\d+`.
 
 ## `nk_program_num_captures`
 

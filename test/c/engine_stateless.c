@@ -133,14 +133,18 @@ static size_t run_case(const nk_program_t* program, const stateless_case_t* c, i
   return wrong;
 }
 
-static size_t run_all(nk_program_t* const* programs) {
+static size_t run_cases(nk_program_t* const* programs, const stateless_case_t* cases, size_t num_cases) {
   size_t wrong = 0;
-  for (size_t i = 0; i < NUM_CASES; i++) {
+  for (size_t i = 0; i < num_cases; i++) {
     for (size_t e = 0; e < NUM_ENGINES; e++) {
-      wrong += programs[i] != NULL ? run_case(programs[i], &CASES[i], ENGINES[e]) : 1;
+      wrong += programs[i] != NULL ? run_case(programs[i], &cases[i], ENGINES[e]) : 1;
     }
   }
   return wrong;
+}
+
+static size_t run_all(nk_program_t* const* programs) {
+  return run_cases(programs, CASES, NUM_CASES);
 }
 
 static void* copy_of(const void* items, size_t bytes) {
@@ -739,15 +743,41 @@ static void test_over_the_limits(const void* arg) {
 
 typedef struct {
   nk_program_t* const* programs;
+  const stateless_case_t* cases;
+  size_t num_cases;
+  bool release;
   size_t wrong;
 } worker_t;
 
 static void* run_worker(void* arg) {
   worker_t* w = (worker_t*)arg;
   for (size_t round = 0; round < ROUNDS; round++) {
-    w->wrong += run_all(w->programs);
+    w->wrong += run_cases(w->programs, w->cases, w->num_cases);
+    for (size_t i = 0; w->release && i < w->num_cases; i++) {
+      if (w->programs[i] != NULL) {
+        nk_program_release_fast_compile(w->programs[i]);
+      }
+    }
   }
   return NULL;
+}
+
+static void
+run_in_threads(nk_program_t* const* programs, const stateless_case_t* cases, size_t num_cases, bool release) {
+  worker_t workers[THREADS];
+  pthread_t threads[THREADS];
+  bool started[THREADS];
+  for (size_t t = 0; t < THREADS; t++) {
+    workers[t] = (worker_t){.programs = programs, .cases = cases, .num_cases = num_cases, .release = release};
+    started[t] = pthread_create(&threads[t], NULL, run_worker, &workers[t]) == 0;
+    CHECK(started[t], "the thread %zu", t);
+  }
+  for (size_t t = 0; t < THREADS; t++) {
+    if (started[t]) {
+      pthread_join(threads[t], NULL);
+      CHECK_EQ(workers[t].wrong, 0, "the wrong matches of the thread %zu", t);
+    }
+  }
 }
 
 static void test_threads(const void* arg) {
@@ -761,23 +791,52 @@ static void test_threads(const void* arg) {
       take_snapshot(programs[i], &snapshots[i]);
     }
   }
-  worker_t workers[THREADS];
-  pthread_t threads[THREADS];
-  bool started[THREADS];
-  for (size_t t = 0; t < THREADS; t++) {
-    workers[t] = (worker_t){.programs = programs, .wrong = 0};
-    started[t] = pthread_create(&threads[t], NULL, run_worker, &workers[t]) == 0;
-    CHECK(started[t], "the thread %zu", t);
-  }
-  for (size_t t = 0; t < THREADS; t++) {
-    if (started[t]) {
-      pthread_join(threads[t], NULL);
-      CHECK_EQ(workers[t].wrong, 0, "the wrong matches of the thread %zu", t);
-    }
-  }
+  run_in_threads(programs, CASES, NUM_CASES, false);
   for (size_t i = 0; i < NUM_CASES; i++) {
     if (programs[i] != NULL) {
       CHECK(same_as_snapshot(programs[i], &snapshots[i]), "/%s/: unchanged", CASES[i].pattern);
+      free_snapshot(&snapshots[i]);
+      nk_program_free(programs[i]);
+    }
+  }
+}
+
+static const stateless_case_t LITERAL_CASES[] = {
+  {"a", "xxax", 2, 3, false},
+  {"a", "xxax", 2, 3, true},
+  {"[a-c]", "xxbx", 2, 3, false},
+  {"[a-c]+", "xabcx", 1, 4, false},
+  {"[a-c]+", "xabcx", 1, 4, true},
+  {"[a-c]+", "xyz", NONE, NONE, false},
+  {"\\d+", "ab123", 2, 5, false},
+  {"(?i)[a-c]+", "xAbCx", 1, 4, false},
+};
+
+#define NUM_LITERAL_CASES (sizeof(LITERAL_CASES) / sizeof(LITERAL_CASES[0]))
+
+// Their fast compiles, which would upgrade on any string or tick, are stateless with no completion.
+static void test_literals_in_threads(const void* arg) {
+  (void)arg;
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = 1;
+  options.match_options.upgrade_ticks = 1;
+  nk_program_t* programs[NUM_LITERAL_CASES];
+  snapshot_t snapshots[NUM_LITERAL_CASES];
+  for (size_t i = 0; i < NUM_LITERAL_CASES; i++) {
+    programs[i] = compile_with(LITERAL_CASES[i].pattern, options);
+    if (programs[i] != NULL) {
+      CHECK(
+        ink_program_body(programs[i])->search_method == INK_SEARCH_LITERAL && nk_program_stateless(programs[i]),
+        "/%s/: a stateless literal",
+        LITERAL_CASES[i].pattern
+      );
+      take_snapshot(programs[i], &snapshots[i]);
+    }
+  }
+  run_in_threads(programs, LITERAL_CASES, NUM_LITERAL_CASES, true);
+  for (size_t i = 0; i < NUM_LITERAL_CASES; i++) {
+    if (programs[i] != NULL) {
+      CHECK(same_as_snapshot(programs[i], &snapshots[i]), "/%s/: unchanged", LITERAL_CASES[i].pattern);
       free_snapshot(&snapshots[i]);
       nk_program_free(programs[i]);
     }
@@ -799,4 +858,5 @@ void engine_stateless_register(test_add_fn_t add) {
   add("engine_stateless/initial_states", test_initial_states, NULL);
   add("engine_stateless/over_the_limits", test_over_the_limits, NULL);
   add("engine_stateless/threads", test_threads, NULL);
+  add("engine_stateless/literals_in_threads", test_literals_in_threads, NULL);
 }

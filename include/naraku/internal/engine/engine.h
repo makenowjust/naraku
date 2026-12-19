@@ -547,6 +547,7 @@ struct ink_program_body {
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
   struct ink_program_body* absences_data;
+  /** A fast compile that its full compile replaces, but not one whose search needs no full compile. */
   bool fast_compile;
   ink_reg_layout_t layout;
   size_t size;

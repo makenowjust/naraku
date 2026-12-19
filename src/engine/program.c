@@ -1363,6 +1363,11 @@ static bool ends_at_end(const ink_nfa_t* nfa) {
   return true;
 }
 
+// Whether the search by the body is linear and would be no faster by a full compile.
+static bool needs_no_full_compile(const ink_program_body_t* prog) {
+  return prog->search_method == INK_SEARCH_LITERAL;
+}
+
 nk_error_t ink_program_body_finish(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
@@ -1399,9 +1404,6 @@ nk_error_t ink_program_body_finish(
   if (!ink_reg_layout(prog, &prog->layout)) {
     body_free(prog);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  if (prog->fast_compile) {
-    prog->memo_countdown_keys = num_places;
   }
   set_prefilter_tables(prog, layout->own_entries ? (uint8_t*)prog + layout->prefilter_table_at : NULL, layout->scheme);
   set_classes(prog);
@@ -1484,6 +1486,10 @@ nk_error_t ink_program_body_finish(
                         : dfa && (dot_star & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES
                         : before_needle                                    ? INK_SEARCH_BEFORE_NEEDLE
                                                                            : INK_SEARCH_BY_ENGINES;
+  prog->fast_compile = prog->fast_compile && !needs_no_full_compile(prog);
+  if (prog->fast_compile) {
+    prog->memo_countdown_keys = num_places;
+  }
   return NK_SUCCESS;
 }
 
@@ -1814,7 +1820,7 @@ bool nk_program_linear_time(const nk_program_t* program) {
   if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
     return false;
   }
-  return full->memo_linear || full->no_backtrack;
+  return full->memo_linear || full->no_backtrack || needs_no_full_compile(full);
 }
 
 size_t nk_program_size(const nk_program_t* program) {
