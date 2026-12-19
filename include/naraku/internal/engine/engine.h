@@ -195,6 +195,8 @@ typedef enum {
    * the string. A search reads it from where it begins.
    */
   INK_PREFILTER_HEAD_BY_UNITS = 1U << 5,
+  /** Each literal of `INK_PREFILTER_LITERALS` is a byte of its length and as many sets, each a bitmap of 32 bytes. */
+  INK_PREFILTER_SET_LITERALS = 1U << 6,
 } ink_prefilter_flag_t;
 
 typedef enum {
@@ -233,8 +235,8 @@ typedef struct {
   /**
    * For `INK_PREFILTER_LITERAL`, the offsets of the two rarest bytes (the same
    * for a literal of one byte); for `INK_PREFILTER_SETS`, those of the two
-   * rarest sets of one byte, which a search finds first, or the number of the
-   * sets for none.
+   * rarest sets of one byte or of two that differ in a bit, which a search
+   * finds first, or the number of the sets for none.
    */
   uint32_t offset;
   uint32_t offset2;
@@ -509,6 +511,8 @@ struct ink_program_body {
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
   uint8_t prefilter_pair[2];
+  /** The bits that `prefilter_pair` has set for a set of two bytes that differ in it, or 0. */
+  uint8_t prefilter_pair_mask[2];
   /** The number of the literals of `INK_PREFILTER_LITERALS` if they are at most 3 of a byte each, or 0. */
   uint8_t prefilter_num_literal_bytes;
   union {

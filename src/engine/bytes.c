@@ -335,6 +335,88 @@ size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uin
   return find_pair(str, from, end, k1, b1, k2, b2);
 }
 
+#if defined(SIMD_SSE2)
+static inline __m128i
+sse2_folded_block(const uint8_t* p, size_t k1, __m128i m1, __m128i v1, size_t k2, __m128i m2, __m128i v2) {
+  __m128i x1 = _mm_or_si128(_mm_loadu_si128((const __m128i*)(const void*)(p + k1)), m1);
+  __m128i x2 = _mm_or_si128(_mm_loadu_si128((const __m128i*)(const void*)(p + k2)), m2);
+  return _mm_and_si128(_mm_cmpeq_epi8(x1, v1), _mm_cmpeq_epi8(x2, v2));
+}
+#elif defined(SIMD_NEON)
+static inline uint8x16_t
+neon_folded_block(const uint8_t* p, size_t k1, uint8x16_t m1, uint8x16_t v1, size_t k2, uint8x16_t m2, uint8x16_t v2) {
+  return vandq_u8(vceqq_u8(vorrq_u8(vld1q_u8(p + k1), m1), v1), vceqq_u8(vorrq_u8(vld1q_u8(p + k2), m2), v2));
+}
+#endif
+
+// The first position `at` in `[from, end)` where `str[at + k1] | m1` is `b1`
+// and `str[at + k2] | m2` is `b2`, or `end`.
+static size_t find_pair_folded(
+  const uint8_t* str,
+  size_t from,
+  size_t end,
+  size_t k1,
+  uint8_t b1,
+  uint8_t m1,
+  size_t k2,
+  uint8_t b2,
+  uint8_t m2
+) {
+  size_t at = from;
+#if defined(SIMD_SSE2)
+  const __m128i v1 = sse2_splat(b1);
+  const __m128i v2 = sse2_splat(b2);
+  const __m128i n1 = sse2_splat(m1);
+  const __m128i n2 = sse2_splat(m2);
+  while (end - at >= 64) {
+    __m128i e0 = sse2_folded_block(str + at, k1, n1, v1, k2, n2, v2);
+    __m128i e1 = sse2_folded_block(str + at + 16, k1, n1, v1, k2, n2, v2);
+    __m128i e2 = sse2_folded_block(str + at + 32, k1, n1, v1, k2, n2, v2);
+    __m128i e3 = sse2_folded_block(str + at + 48, k1, n1, v1, k2, n2, v2);
+    if (_mm_movemask_epi8(_mm_or_si128(_mm_or_si128(e0, e1), _mm_or_si128(e2, e3))) != 0) {
+      uint32_t mask = (uint32_t)_mm_movemask_epi8(e0) | ((uint32_t)_mm_movemask_epi8(e1) << 16);
+      if (mask != 0) {
+        return at + ctz32(mask);
+      }
+      mask = (uint32_t)_mm_movemask_epi8(e2) | ((uint32_t)_mm_movemask_epi8(e3) << 16);
+      return at + 32 + ctz32(mask);
+    }
+    at += 64;
+  }
+  while (end - at >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_folded_block(str + at, k1, n1, v1, k2, n2, v2));
+    if (mask != 0) {
+      return at + ctz32(mask);
+    }
+    at += 16;
+  }
+  if (at < end && end - from >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_folded_block(str + end - 16, k1, n1, v1, k2, n2, v2));
+    return mask != 0 ? end - 16 + ctz32(mask) : end;
+  }
+#elif defined(SIMD_NEON)
+  const uint8x16_t v1 = vdupq_n_u8(b1);
+  const uint8x16_t v2 = vdupq_n_u8(b2);
+  const uint8x16_t n1 = vdupq_n_u8(m1);
+  const uint8x16_t n2 = vdupq_n_u8(m2);
+  while (end - at >= 16) {
+    uint64_t mask = neon_mask(neon_folded_block(str + at, k1, n1, v1, k2, n2, v2));
+    if (mask != 0) {
+      return at + (ctz64(mask) >> 2);
+    }
+    at += 16;
+  }
+  if (at < end && end - from >= 16) {
+    uint64_t mask = neon_mask(neon_folded_block(str + end - 16, k1, n1, v1, k2, n2, v2));
+    return mask != 0 ? end - 16 + (ctz64(mask) >> 2) : end;
+  }
+#endif
+  while (at < end && ((str[at + k1] | m1) != b1 || (str[at + k2] | m2) != b2)) {
+    at++;
+  }
+  return at;
+}
+
 size_t ink_rfind_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
   size_t at = end;
 #if defined(SIMD_SSE2)
@@ -479,6 +561,61 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   }
 }
 
+bool ink_teddy_valid_sets(const uint8_t* lits, size_t len) {
+  size_t n = 0;
+  for (size_t at = 0; at < len; at += 1 + 32 * (size_t)lits[at]) {
+    if (lits[at] == 0 || 32 * (size_t)lits[at] > len - at - 1 || n == INK_TEDDY_MAX_LITERALS) {
+      return false;
+    }
+    n++;
+  }
+  return n >= 1 && len <= UINT16_MAX;
+}
+
+void ink_teddy_init_sets(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
+  memset(teddy, 0, sizeof(*teddy));
+  teddy->sets = true;
+  size_t n = 0;
+  size_t shortest = SIZE_MAX;
+  teddy->single_bytes = true;
+  for (size_t i = 0; i < len; i += 1 + 32 * (size_t)lits[i]) {
+    teddy->offsets[n] = (uint16_t)(i + 1);
+    teddy->lens[n] = lits[i];
+    n++;
+    shortest = lits[i] < shortest ? lits[i] : shortest;
+    teddy->single_bytes = teddy->single_bytes && lits[i] == 1;
+    for (size_t k = 0; k < 32; k++) {
+      teddy->bytes[k] |= lits[i + 1 + k];
+    }
+  }
+  teddy->num_masks = (uint32_t)(shortest < INK_TEDDY_MAX_MASKS ? shortest : INK_TEDDY_MAX_MASKS);
+  for (size_t b = 0; b <= INK_TEDDY_BUCKETS; b++) {
+    teddy->begins[b] = (uint8_t)(b * n / INK_TEDDY_BUCKETS);
+  }
+  for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
+    for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
+      const uint8_t* sets = lits + teddy->offsets[i];
+      for (size_t j = 0; j < teddy->num_masks; j++) {
+        for (size_t c = 0; c < 256; c++) {
+          if (((sets[32 * j + (c >> 3)] >> (c & 7)) & 1) != 0) {
+            teddy->lo[j][c & 15] |= (uint8_t)(1U << b);
+            teddy->hi[j][c >> 4] |= (uint8_t)(1U << b);
+          }
+        }
+      }
+    }
+  }
+}
+
+static inline bool teddy_sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
+  for (const uint8_t* end = p + n; p < end; p++, sets += 32) {
+    if (((sets[*p >> 3] >> (*p & 7)) & 1) == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static inline bool
 teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
   if (teddy->single_bytes) {
@@ -492,6 +629,12 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
       size_t n = teddy->lens[i];
       const uint8_t* lit = lits + teddy->offsets[i];
       if (n > len - at) {
+        continue;
+      }
+      if (teddy->sets) {
+        if (teddy_sets_at(lit, n, str + at)) {
+          return true;
+        }
         continue;
       }
       // The literals are short: a call of memcmp costs more than the loop.
@@ -1079,6 +1222,40 @@ NARAKU_INLINE size_t needle_find_pair(
   return found < end ? found : SIZE_MAX;
 }
 
+static BYTES_NOINLINE size_t needle_find_folded(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  const uint8_t* sets,
+  size_t n,
+  size_t k1,
+  uint8_t b1,
+  uint8_t m1,
+  size_t k2,
+  uint8_t b2,
+  uint8_t m2
+) {
+  if (at > len || len - at < n) {
+    return SIZE_MAX;
+  }
+  size_t end = len - n + 1;
+  while (at < end) {
+    size_t piece = ink_scan_end(cur, at, end);
+    size_t next = k1 == k2 ? ink_find_byte2(str + k1, piece, at, b1, (uint8_t)(b1 ^ m1))
+                           : find_pair_folded(str, at, piece, k1, b1, m1, k2, b2, m2);
+    bool candidate = next < piece;
+    if (!ink_scan_count(cur, at, next + candidate)) {
+      return SIZE_MAX;
+    }
+    if (candidate && sets_at(sets, n, str + next)) {
+      return next;
+    }
+    at = next + candidate;
+  }
+  return SIZE_MAX;
+}
+
 size_t ink_needle_find(
   const ink_program_body_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -1143,6 +1320,22 @@ size_t ink_needle_find(
   // INK_PREFILTER_SETS
   size_t n = s->len / 32;
   const uint8_t* sets = s_bytes;
+  if (pf->offset < n && (prog->prefilter_pair_mask[0] | prog->prefilter_pair_mask[1]) != 0) {
+    return needle_find_folded(
+      cur,
+      str,
+      len,
+      at,
+      sets,
+      n,
+      pf->offset,
+      prog->prefilter_pair[0],
+      prog->prefilter_pair_mask[0],
+      pf->offset2,
+      prog->prefilter_pair[1],
+      prog->prefilter_pair_mask[1]
+    );
+  }
   if (pf->offset < n) {
     return needle_find_pair(
       cur,

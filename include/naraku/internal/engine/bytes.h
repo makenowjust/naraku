@@ -96,6 +96,8 @@ typedef struct {
   uint8_t lens[INK_TEDDY_MAX_LITERALS];
   /** Whether every literal is a byte; `bytes` has them then. */
   bool single_bytes;
+  /** Whether each literal is a byte of its length and as many sets, each a bitmap of 32 bytes. */
+  bool sets;
   uint8_t bytes[32];
 } ink_teddy_t;
 
@@ -103,6 +105,11 @@ bool ink_teddy_valid(const uint8_t* lits, size_t len);
 
 /** `lits` must be valid. */
 void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len);
+
+bool ink_teddy_valid_sets(const uint8_t* lits, size_t len);
+
+/** `lits` must be valid. */
+void ink_teddy_init_sets(ink_teddy_t* teddy, const uint8_t* lits, size_t len);
 
 /** Returns `SIZE_MAX` for none. */
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from);

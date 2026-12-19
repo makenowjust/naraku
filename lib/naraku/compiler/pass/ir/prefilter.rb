@@ -169,6 +169,13 @@ module Naraku
           sets << bytes
         end
 
+        #: (usize fold_str, usize fold, usize i) -> Array[Lengths::fold_option]
+        def fold_options(fold_str, fold, i)
+          return [] if @ir.fold_strs[fold_str][i].zero?
+
+          @lengths.fold_options(fold_str, fold, i)
+        end
+
         #: (u32 code) -> String
         def encode(code)
           result, bytes = C.scheme_encode(C.encoding_t(@enc)[:scheme], code, C::SCHEME_MAX_CHAR_LEN)
@@ -664,6 +671,175 @@ module Naraku
         end
       end
 
+      class SetLiterals
+        # @rbs!
+        #   # `fold_at` is the position in the string of case folding of the
+        #   # operation at `index`.
+        #   # @kikyo fields: block index fold_at prefix
+        #   type set_place = [usize, usize, usize, Array[byte_set]]
+
+        MAX_LEN = 16 #: usize
+
+        # A literal forks where the characters that fold alike differ in length
+        # only while it is shorter, as Teddy reads as many sets of each.
+        MIN_LEN = 3 #: usize
+
+        # @rbs @ir: IR
+        # @rbs @byte_sets: ByteSets
+        # @rbs @stack: Array[set_place]
+        # @rbs @literals: Array[Array[byte_set]]
+
+        #: (IR ir, ByteSets byte_sets) -> void
+        def initialize(ir, byte_sets)
+          @ir = ir
+          @byte_sets = byte_sets
+          @stack = [[0, 0, 0, []]]
+          @literals = []
+          @folded = false
+        end
+
+        attr_reader :folded #: bool
+
+        #: () -> Array[Array[byte_set]]?
+        def find
+          count = 0 #: usize
+          until @stack.empty?
+            return nil if count == Literals::MAX_LITERAL_STATES
+
+            count += 1
+            block, i, fold_at, prefix = @stack.pop
+            paths(block, i, fold_at, prefix)
+            return nil if !@literals.empty? && @literals.last.empty?
+            return nil if @literals.size + @stack.size > Literals::MAX_LITERALS
+          end
+          kept = [] #: Array[Array[byte_set]]
+          @literals.each { kept << it unless kept.include?(it) }
+          kept
+        end
+
+        private
+
+        #: (usize block, usize i, usize fold_at, Array[byte_set] prefix) -> void
+        def paths(block, i, fold_at, prefix)
+          ops = @ir.blocks[block].ops
+          while i < ops.size
+            op = ops[i]
+            if op.is_a?(IR::LookBegin)
+              j = Prefilter.look_end_index(ops, i, ops.size)
+              if j.nil?
+                @literals << prefix
+                return
+              end
+
+              i = j + 1
+            elsif Prefilter.zero_width?(op)
+              i += 1
+            else
+              fold_str = nil #: usize?
+              fold = 0 #: usize
+              case op
+              when IR::StrFold
+                fold_str = op.fold_str
+                fold = op.fold
+              end
+              if fold_str
+                @folded = true
+                after = fold_sets(block, i, fold_at, prefix, fold_str, fold)
+                return if after.nil?
+
+                prefix = after
+              else
+                sets, all = @byte_sets.of(op, MAX_LEN - prefix.size)
+                wide = sets.any? { it.to_s(2).count('1') > Literals::MAX_SPELLED_BYTES }
+                unless wide
+                  prefix = prefix.dup
+                  sets.each { prefix << it }
+                end
+                if wide || !all || prefix.size == MAX_LEN
+                  @literals << prefix
+                  return
+                end
+              end
+              i += 1
+              fold_at = 0
+            end
+          end
+          paths_after(@ir.blocks[block].term, prefix)
+        end
+
+        # The prefix after the rest of the string of case folding, or nil if
+        # the literal ends or forks in it.
+        #
+        #: (usize block, usize i, usize fold_at, Array[byte_set] prefix, usize fold_str, usize fold) -> Array[byte_set]?
+        def fold_sets(block, i, fold_at, prefix, fold_str, fold)
+          codes = @ir.fold_strs[fold_str]
+          at = fold_at
+          result = prefix.dup
+          while at < codes.size
+            options = @byte_sets.fold_options(fold_str, fold, at)
+            if options.empty? || options.any? { it[1].empty? } || result.size == MAX_LEN
+              @literals << result
+              return nil
+            end
+            n, bytes = options[0]
+            alike = options.all? { it[0] == n && it[1].bytesize == bytes.bytesize }
+            unless alike
+              if result.size >= MIN_LEN
+                @literals << result
+                return nil
+              end
+              fork(block, i, at, result, options)
+              return nil
+            end
+            append_options(result, options, bytes.bytesize)
+            at += n
+          end
+          result
+        end
+
+        #: (usize block, usize i, usize at, Array[byte_set] prefix, Array[Lengths::fold_option] options) -> void
+        def fork(block, i, at, prefix, options)
+          options.each_with_index do |(n, bytes), k|
+            first = true
+            k.times { |j| first = false if options[j][0] == n && options[j][1].bytesize == bytes.bytesize }
+            next unless first
+
+            group = [] #: Array[Lengths::fold_option]
+            options.each { group << it if it[0] == n && it[1].bytesize == bytes.bytesize }
+            forked = prefix.dup
+            append_options(forked, group, bytes.bytesize)
+            @stack << [block, i, at + n, forked]
+          end
+        end
+
+        #: (Array[byte_set] prefix, Array[Lengths::fold_option] options, usize size) -> void
+        def append_options(prefix, options, size)
+          size.times do |j|
+            next if prefix.size == MAX_LEN
+
+            set = 0 #: byte_set
+            options.each { set |= 1 << it[1].getbyte(j) }
+            prefix << set
+          end
+        end
+
+        #: (IR::term? term, Array[byte_set] prefix) -> void
+        def paths_after(term, prefix)
+          case term
+          when IR::Goto then @stack << [term.block, 0, 0, prefix]
+          when IR::Split then term.blocks.each { @stack << [it, 0, 0, prefix] }
+          when IR::Repeat
+            if @ir.repeats[term.repeat][0].positive?
+              @stack << [term.body, 0, 0, prefix]
+            else
+              @literals << prefix
+            end
+          when IR::NegLook then @stack << [term.after, 0, 0, prefix]
+          else @literals << prefix unless term.is_a?(IR::Fail)
+          end
+        end
+      end
+
       # Not `Prefilter`, whose names in C would be those of the engine.
       class Reader # rubocop:disable Metrics/ClassLength
         # @rbs!
@@ -753,6 +929,11 @@ module Naraku
           when :next_line then flags |= Runtime::PREFILTER_NEXT_LINE
           end
           needle = best_needle
+          sets_literals = literals_of_sets(needle)
+          if sets_literals
+            return [Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals(sets_literals)), 0, 0, 0, 0,
+                    flags | Runtime::PREFILTER_SET_LITERALS, 0, min_len, to_end, reach]
+          end
           literals = literals_of(needle)
           if literals
             return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
@@ -1140,6 +1321,14 @@ module Naraku
         def sets_fields(sets, min_distance, max_distance)
           str = @ir.str(pack_sets(sets))
           none = sets.size
+          rarest = none
+          sets.size.times do |i|
+            next unless single?(sets[i]) || fold_pair?(sets[i])
+
+            rarest = i if rarest == none || rank_of_set(sets[i]) < rank_of_set(sets[rarest])
+          end
+          return fold_pair_fields(sets, str, rarest, min_distance, max_distance) if rarest < none && fold_pair?(sets[rarest])
+
           first = none
           sets.size.times do |i|
             first = i if single?(sets[i]) && (first == none || byte_rank(sets[i]) < byte_rank(sets[first]))
@@ -1155,8 +1344,71 @@ module Naraku
           [Runtime::PREFILTER_SETS, str, first, second, min_distance, max_distance]
         end
 
+        #: (Array[byte_set] sets, u32 str, usize first, u32 min_distance, u32 max_distance) -> needle_fields
+        def fold_pair_fields(sets, str, first, min_distance, max_distance)
+          second = first
+          sets.size.times do |i|
+            next if i == first || !(single?(sets[i]) || fold_pair?(sets[i]))
+
+            second = i if second == first || rank_of_set(sets[i]) < rank_of_set(sets[second])
+          end
+          [Runtime::PREFILTER_SETS, str, first, second, min_distance, max_distance]
+        end
+
+        #: (byte_set set) -> bool
+        def fold_pair?(set)
+          return false unless set.to_s(2).count('1') == 2
+
+          high = set.bit_length - 1
+          diff = high ^ ((set ^ (1 << high)).bit_length - 1)
+          diff.nobits?(diff - 1)
+        end
+
+        # That of the more common byte.
+        #
+        #: (byte_set set) -> u8
+        def rank_of_set(set)
+          high = set.bit_length - 1
+          return rank(high) if single?(set)
+
+          [rank(high), rank((set ^ (1 << high)).bit_length - 1)].max
+        end
+
         #: (byte_set set) -> u8
         def byte_rank(set) = rank(set.bit_length - 1)
+
+        # Nil without a string of case folding, and for a single literal, which
+        # `best` finds.
+        #
+        #: (Needle? best) -> Array[Array[byte_set]]?
+        def literals_of_sets(best)
+          return nil if @ir.fold_strs.empty? || (!best.nil? && !(best.kind == :sets && zero_distance?(best.min, best.max)))
+
+          finder = SetLiterals.new(@ir, @byte_sets)
+          literals = finder.find
+          return nil if literals.nil? || !finder.folded
+          return nil if !best.nil? && literals.size < 2
+
+          literals
+        end
+
+        #: (Array[Array[byte_set]] literals) -> String
+        def pack_set_literals(literals)
+          size = 0 #: usize
+          literals.each { size += 1 + (32 * it.size) }
+          bytes = Array.new(size, 0) #: Array[u8]
+          k = 0 #: usize
+          literals.each do |sets|
+            bytes[k] = sets.size
+            k += 1
+            packed = pack_sets(sets)
+            packed.bytesize.times do |i|
+              bytes[k] = packed.getbyte(i)
+              k += 1
+            end
+          end
+          bytes.pack('C*')
+        end
 
         #: (Array[byte_set] sets) -> String
         def pack_sets(sets)

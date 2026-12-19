@@ -325,12 +325,35 @@ static bool literal_at(const uint8_t* lits, size_t lits_len, const uint8_t* str,
   return false;
 }
 
-static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len) {
+static bool set_literal_at(const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len, size_t at) {
+  for (size_t i = 0; i < lits_len; i += 1 + 32 * (size_t)lits[i]) {
+    size_t n = lits[i];
+    size_t k = 0;
+    while (k < n && k < len - at && ((lits[i + 1 + 32 * k + (str[at + k] >> 3)] >> (str[at + k] & 7)) & 1) != 0) {
+      k++;
+    }
+    if (k == n) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool
+teddy_literal_at(bool sets, const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len, size_t at) {
+  return sets ? set_literal_at(lits, lits_len, str, len, at) : literal_at(lits, lits_len, str, len, at);
+}
+
+static void check_teddy(bool sets, const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len) {
   ink_teddy_t teddy;
-  ink_teddy_init(&teddy, lits, lits_len);
+  if (sets) {
+    ink_teddy_init_sets(&teddy, lits, lits_len);
+  } else {
+    ink_teddy_init(&teddy, lits, lits_len);
+  }
   size_t expected = SIZE_MAX;
   for (size_t from = len + 1; from-- > 0;) {
-    if (from < len && literal_at(lits, lits_len, str, len, from)) {
+    if (from < len && teddy_literal_at(sets, lits, lits_len, str, len, from)) {
       expected = from;
     }
     size_t found = ink_teddy_find(&teddy, lits, str, len, from);
@@ -354,7 +377,7 @@ static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str
     size_t from = FROMS[f];
     size_t last = SIZE_MAX;
     for (size_t upto = from; upto <= len + 1; upto++) {
-      if (upto < len && literal_at(lits, lits_len, str, len, upto)) {
+      if (upto < len && teddy_literal_at(sets, lits, lits_len, str, len, upto)) {
         last = upto;
       }
       size_t found = ink_teddy_rfind(&teddy, lits, str, len, from, upto);
@@ -401,7 +424,7 @@ static void test_teddy(const void* arg) {
       for (size_t i = 0; i < len; i++) {
         str[i] = NIBBLES[test_rng_below(&rng, alphabet)];
       }
-      check_teddy(lits, lits_len, str, len);
+      check_teddy(false, lits, lits_len, str, len);
       for (size_t i = 0; i < len; i++) {
         str[i] = (uint8_t)test_rng_below(&rng, 256);
       }
@@ -412,7 +435,48 @@ static void test_teddy(const void* arg) {
           memcpy(str + at, lits + i + 1, k);
         }
       }
-      check_teddy(lits, lits_len, str, len);
+      check_teddy(false, lits, lits_len, str, len);
+    }
+    free(str);
+  }
+}
+
+// Each set has one or two of the bytes, as a byte and the other of its case.
+static void test_teddy_sets(const void* arg) {
+  (void)arg;
+  test_rng_t rng = test_rng_new(0x5365747354ULL);
+  size_t rounds = test_by_depth(4, 16, 64);
+  static uint8_t lits[INK_TEDDY_MAX_LITERALS * (1 + 32 * 8)];
+  for (size_t len = 0; len <= MAX_LEN; len++) {
+    uint8_t* str = test_xmalloc(len);
+    for (size_t round = 0; round < rounds; round++) {
+      size_t n = round % 2 == 0 ? test_rng_range(&rng, 1, INK_TEDDY_BUCKETS)
+                                : test_rng_range(&rng, INK_TEDDY_BUCKETS + 1, INK_TEDDY_MAX_LITERALS);
+      size_t shortest = round % 5 == 4 ? 1 : test_rng_range(&rng, 1, INK_TEDDY_MAX_MASKS + 1);
+      size_t longest = round % 5 == 4 ? 1 : shortest + test_rng_below(&rng, 5);
+      uint32_t alphabet = round % 4 < 2 ? 2 : 8;
+      size_t lits_len = 0;
+      for (size_t i = 0; i < n; i++) {
+        size_t k = test_rng_range(&rng, (uint32_t)shortest, (uint32_t)longest);
+        lits[lits_len] = (uint8_t)k;
+        memset(lits + lits_len + 1, 0, 32 * k);
+        for (size_t j = 0; j < k; j++) {
+          uint8_t* set = lits + lits_len + 1 + 32 * j;
+          uint8_t b = NIBBLES[test_rng_below(&rng, alphabet)];
+          set[b >> 3] |= (uint8_t)(1U << (b & 7));
+          if (test_rng_below(&rng, 2) == 0) {
+            uint8_t c = (uint8_t)(b ^ 0x20);
+            set[c >> 3] |= (uint8_t)(1U << (c & 7));
+          }
+        }
+        lits_len += 1 + 32 * k;
+      }
+      CHECK(ink_teddy_valid_sets(lits, lits_len), "literals of sets %s", test_hex(lits, lits_len));
+      for (size_t i = 0; i < len; i++) {
+        uint8_t b = NIBBLES[test_rng_below(&rng, alphabet)];
+        str[i] = test_rng_below(&rng, 2) == 0 ? b : (uint8_t)(b ^ 0x20);
+      }
+      check_teddy(true, lits, lits_len, str, len);
     }
     free(str);
   }
@@ -443,6 +507,14 @@ static void test_teddy_valid(const void* arg) {
   }
   CHECK(ink_teddy_valid(lits, 2 * INK_TEDDY_MAX_LITERALS), "the most literals");
   CHECK(!ink_teddy_valid(lits, 2 * (INK_TEDDY_MAX_LITERALS + 1)), "one more than the most literals");
+  uint8_t sets[2 * (1 + 32)] = {1};
+  sets[33] = 1;
+  CHECK(ink_teddy_valid_sets(sets, 33), "a literal of a set");
+  CHECK(ink_teddy_valid_sets(sets, 66), "two literals of a set each");
+  CHECK(!ink_teddy_valid_sets(sets, 32), "a literal of a set cut short");
+  CHECK(!ink_teddy_valid_sets(sets, 0), "no literal of sets");
+  sets[33] = 0;
+  CHECK(!ink_teddy_valid_sets(sets, 66), "a literal of no set");
 }
 
 void engine_bytes_register(test_add_fn_t add) {
@@ -450,5 +522,6 @@ void engine_bytes_register(test_add_fn_t add) {
   add("engine_bytes/find_pair", test_find_pair, NULL);
   add("engine_bytes/find_pair_adaptive", test_find_pair_adaptive, NULL);
   add("engine_bytes/teddy", test_teddy, NULL);
+  add("engine_bytes/teddy_sets", test_teddy_sets, NULL);
   add("engine_bytes/teddy_valid", test_teddy_valid, NULL);
 }

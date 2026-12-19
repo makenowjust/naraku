@@ -245,6 +245,7 @@ static void register_engine_bindings(void) {
   rb_define_const(mRuntime, "PREFILTER_ONCE", ULL2NUM(INK_PREFILTER_ONCE));
   rb_define_const(mRuntime, "PREFILTER_LOOP_BEFORE_NEEDLE", ULL2NUM(INK_PREFILTER_LOOP_BEFORE_NEEDLE));
   rb_define_const(mRuntime, "PREFILTER_HEAD_BY_UNITS", ULL2NUM(INK_PREFILTER_HEAD_BY_UNITS));
+  rb_define_const(mRuntime, "PREFILTER_SET_LITERALS", ULL2NUM(INK_PREFILTER_SET_LITERALS));
   rb_define_const(mRuntime, "ABSENCE_BACKWARD", ULL2NUM(INK_ABSENCE_BACKWARD));
   rb_define_const(mRuntime, "ABSENCE_DFA", ULL2NUM(INK_ABSENCE_DFA));
   rb_define_const(mRuntime, "ABSENCE_REUSABLE", ULL2NUM(INK_ABSENCE_REUSABLE));

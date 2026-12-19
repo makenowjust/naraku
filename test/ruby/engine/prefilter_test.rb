@@ -22,7 +22,7 @@ module EnginePrefilterTest
     '[ab]...' => 'none head min=4',
     'a|b|c' => 'none head min=1',
     '[abcd]...' => 'literals 0 min=4',
-    '(?i)cat|dog' => 'literals 0 min=3',
+    '(?i)cat|dog' => 'literals 0 set_literals min=3',
     'あい|うえ' => 'literals 0 min=6',
     '^(?:foo|bar)' => 'literals 0 line_head min=3',
     '(?:foo|bar)+baz' => 'literal 3.. head min=6',
@@ -35,7 +35,7 @@ module EnginePrefilterTest
     'need[lL]e' => 'literal 0 min=6',
     '(?i)fork' => 'sets 0 min=4',
     '(?i)é' => 'literal 0 min=2',
-    '(?i)straße' => 'none head min=7',
+    '(?i)straße' => 'literals 0 set_literals min=7',
     '(a|bc)foo' => 'literals 0 min=4',
     '\w+@example\.com' => 'literal 1.. head loop_before_needle min=13',
     '\w*@ex' => 'literal 0.. head loop_before_needle min=3',
@@ -67,7 +67,7 @@ module EnginePrefilterTest
     '.{0,2}(Tom|Sawyer)' => 'literals 0..8 head min=3',
     '([A-Za-z]awyer|[A-Za-z]inn)\s' => 'literals 1 head min=5',
   }.freeze
-  FLAGS = %i[head line_head next_line once loop_before_needle head_by_units].freeze
+  FLAGS = %i[head line_head next_line once loop_before_needle head_by_units set_literals].freeze
 
   # The formats of `pack` for the units of the schemes of 16 and 32-bit units.
   UNITS = {
@@ -105,6 +105,16 @@ module EnginePrefilterTest
     [UTF_8, '(?i)fork', ['FORK', "for\u212A", 'a forK']],
     [UTF_8, "(?i)\u00E9", ["\u00C9 \u00E9", "\xC3"]],
     [UTF_8, "(?i)\u043B\u043E\u043A", ["\u041B\u041E\u041A \u043B\u043E\u043A", "\u041B\u043E\u043A"]],
+    # `Ј` has the bytes of `Ш` and `ш` in turn, and `ᲂ` (U+1C82) folds to `о`.
+    [UTF_8, "(?i)\u0448\u0435\u0440\u043B\u043E\u043A",
+     ["\u0428\u0415\u0420\u041B\u041E\u041A", "\u0408\u0435\u0440\u043B\u043E\u043A \u0448\u0435\u0440\u043B\u1C82\u043A",
+      "#{'-' * 20}\u0448\u0415\u0440\u041B\u043E\u043A"]],
+    [Naraku::Encoding::ASCII_8BIT, '(?i)sherlock holmes', ['a SHERLOCK holmes', "Sherlock Holme#{'-' * 20}sherLOCK HOLMES"]],
+    # `ᲁ` (U+1C81) folds to `д`, in three bytes.
+    [UTF_8, "(?i)\u0434\u0436\u043E\u043D|\u0438\u0440\u0435\u043D",
+     ["\u1C81\u0436\u043E\u043D", "\u0414\u0416\u041E\u041D \u0418\u0440\u0435\u043D", "#{'-' * 30}\u0438\u0420\u0435\u041D"]],
+    [UTF_8, '(?i)sher[a-z]+|hol[a-z]+', ['SHERlock Holmes', "#{'-' * 20}hOLm", 'sher hol', "\u017Fher"]],
+    [UTF_8, '(?i)ss|kk', ['ß', "a \u1E9E", "K\u212A", 'ſS', "#{'-' * 20}Kk"]],
     [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
     [UTF_8, 'a[bc]d', ['abd acd', 'aad']],
     [UTF_8, '\d{4}-\d\d-\d\d', ['on 2026-12-10', 'ab-cd-ef 1234-5x-67 1234-56-78', "#{'-' * 20}2026-12-10", '12-34-56']],
@@ -224,6 +234,8 @@ module EnginePrefilterTest
       "needle#{'l' * 20_000}needle",
     ]],
     [UTF_8, '[ab]...', ["#{'-' * 20_000}a---", 'ab-' * 5000]],
+    [UTF_8, "(?i)\u0448\u0435\u0440\u043B\u043E\u043A", ["#{'\u0448\u0435\u0440' * 5000}\u0428\u0415\u0420\u041B\u041E\u041A"]],
+    [UTF_8, '(?i)sherlock|holmes', ["#{'sher-' * 5000}HOLMES", "#{'-' * 20_000}SherLock"]],
     [UTF_8, '[abcd]...', ["#{'-' * 20_000}d---", 'cd-' * 5000]],
     [UTF_8, '\d{4}-\d\d-\d\d', ["#{'x' * 20_000}2026-12-10", "#{'1-2-' * 5000}1234-56-78", '12-34-5' * 3000]],
   ].freeze
@@ -393,8 +405,19 @@ module EnginePrefilterTest
   end
 
   def test_rarest_sets
-    { '\d{4}-\d\d-\d\d' => [4, 7], '\d{2}-\d' => [2, 2], 'a[bc]d' => [3, 3], '(?i)needle' => [6, 6] }.each do |pattern, offsets|
+    { '\d{4}-\d\d-\d\d' => [4, 7], '\d{2}-\d' => [2, 2], 'a[bc]d' => [1, 2], '(?i)needle' => [4, 3] }.each do |pattern, offsets|
       assert_equal [Naraku::Compiler::Runtime::PREFILTER_SETS, *offsets], sets_offsets(pattern), "/#{pattern}/"
+    end
+  end
+
+  def test_literals_of_sets
+    {
+      '(?i)ss' => %W[ss sS Ss SS s\u017F S\u017F \u017Fs \u017FS \u017F\u017F \u00DF \u1E9E \u{1DF95}],
+      '(?i)k|xy' => %W[k K \u212A xy xY Xy XY],
+      "(?i)\u0434" => %W[\u0434 \u0414 \u1C81],
+      "(?i)\u0448|xy" => %W[\u0448 \u0428 \u0408 \u0468 xy xY Xy XY],
+    }.each do |pattern, strings|
+      assert_equal strings.map(&:b).sort, strings_of_set_literals(pattern), "/#{pattern}/"
     end
   end
 
@@ -435,6 +458,21 @@ module EnginePrefilterTest
   def needle(pattern)
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     [args[-2][0], args[1][args[-2][1]]]
+  end
+
+  def strings_of_set_literals(pattern)
+    args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
+    kind, str, _, _, _, _, flags = args[-2]
+    assert_equal Naraku::Compiler::Runtime::PREFILTER_LITERALS, kind
+    assert flags.anybits?(Naraku::Compiler::Runtime::PREFILTER_SET_LITERALS)
+    bytes = args[1][str].bytes
+    strings = []
+    until bytes.empty?
+      n = bytes.shift
+      sets = bytes.shift(32 * n).each_slice(32).map { |set| (0..255).select { set[it / 8][it % 8] == 1 } }
+      strings.concat(sets.first.product(*sets.drop(1)).map { it.pack('C*') })
+    end
+    strings.sort
   end
 
   def reach_of(pattern)

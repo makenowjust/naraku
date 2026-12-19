@@ -303,25 +303,43 @@ static void set_classes(ink_program_body_t* prog) {
   }
 }
 
-static int set_byte(const uint8_t* set) {
-  int byte = -1;
+// The byte of a set of one byte, or the greater of two that differ in a bit.
+static int set_fold(const uint8_t* set, uint8_t* mask) {
+  int first = -1;
+  int second = -1;
   for (int b = 0; b < 256; b++) {
     if (((set[b >> 3] >> (b & 7)) & 1) != 0) {
-      if (byte >= 0) {
+      if (first < 0) {
+        first = b;
+      } else if (second < 0) {
+        second = b;
+      } else {
         return -1;
       }
-      byte = b;
     }
   }
-  return byte;
+  if (second < 0) {
+    *mask = 0;
+    return first;
+  }
+  int diff = first ^ second;
+  if ((diff & (diff - 1)) != 0) {
+    return -1;
+  }
+  *mask = (uint8_t)diff;
+  return second;
 }
 
 static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
                                      INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
-                                     INK_PREFILTER_HEAD_BY_UNITS;
+                                     INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS;
   if ((pf->flags & ~flags) != 0) {
+    return false;
+  }
+  bool set_literals = (pf->flags & INK_PREFILTER_SET_LITERALS) != 0;
+  if (set_literals && pf->kind != INK_PREFILTER_LITERALS) {
     return false;
   }
   bool by_units = (pf->flags & INK_PREFILTER_HEAD_BY_UNITS) != 0;
@@ -360,7 +378,9 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
     return pf->offset < len && pf->offset2 < len;
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    return pf->offset == 0 && pf->offset2 == 0 && ink_teddy_valid(ink_str_bytes(prog, pf->str), len);
+    return pf->offset == 0 && pf->offset2 == 0 &&
+           (set_literals ? ink_teddy_valid_sets(ink_str_bytes(prog, pf->str), len)
+                         : ink_teddy_valid(ink_str_bytes(prog, pf->str), len));
   }
   size_t n = len / 32;
   if (len == 0 || len % 32 != 0 || n > INK_PREFILTER_MAX_SETS) {
@@ -370,8 +390,9 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
     return true;
   }
   const uint8_t* sets = ink_str_bytes(prog, pf->str);
-  return pf->offset < n && pf->offset2 < n && set_byte(sets + 32 * pf->offset) >= 0 &&
-         set_byte(sets + 32 * pf->offset2) >= 0;
+  uint8_t mask;
+  return pf->offset < n && pf->offset2 < n && set_fold(sets + 32 * pf->offset, &mask) >= 0 &&
+         set_fold(sets + 32 * pf->offset2, &mask) >= 0;
 }
 
 // The bytes that each let a search try where they are: those of the head for a
@@ -389,7 +410,16 @@ static bool prefilter_weak(const ink_program_body_t* prog) {
   size_t len = s == NULL ? 0 : prog->strs[pf->str].len;
   bool bytes[256] = {false};
   size_t num_bytes = 0;
-  if (pf->kind == INK_PREFILTER_LITERALS) {
+  if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
+      for (size_t b = 0; s[i] == 1 && b < 256; b++) {
+        if (((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0 && !bytes[b]) {
+          bytes[b] = true;
+          num_bytes++;
+        }
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS) {
     for (size_t i = 0; i < len; i += 1 + (size_t)s[i]) {
       if (s[i] == 1 && !bytes[s[i + 1]]) {
         bytes[s[i + 1]] = true;
@@ -454,8 +484,8 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
-  bool only_head =
-    (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE | INK_PREFILTER_HEAD_BY_UNITS)) == 0;
+  bool only_head = (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
+                                            INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS)) == 0;
   bool needle =
     pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS;
   if ((pf->flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE)) != 0) {
@@ -486,13 +516,17 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
         }
       }
     }
+    prog->prefilter_pair_mask[0] = 0;
+    prog->prefilter_pair_mask[1] = 0;
     if (pf->offset < n) {
-      prog->prefilter_pair[0] = (uint8_t)set_byte(sets + 32 * pf->offset);
-      prog->prefilter_pair[1] = (uint8_t)set_byte(sets + 32 * pf->offset2);
+      prog->prefilter_pair[0] = (uint8_t)set_fold(sets + 32 * pf->offset, &prog->prefilter_pair_mask[0]);
+      prog->prefilter_pair[1] = (uint8_t)set_fold(sets + 32 * pf->offset2, &prog->prefilter_pair_mask[1]);
     }
   }
   prog->prefilter_num_literal_bytes = 0;
-  if (pf->kind == INK_PREFILTER_LITERALS) {
+  if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    ink_teddy_init_sets(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
+  } else if (pf->kind == INK_PREFILTER_LITERALS) {
     ink_teddy_init(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
     const uint8_t* literals = ink_str_bytes(prog, pf->str);
     size_t len = prog->strs[pf->str].len;
