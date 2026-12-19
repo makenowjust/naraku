@@ -12,11 +12,20 @@
 
 #include <string.h>
 
+// 1 makes the search `ink_pike_find`, which sets only the whole match.
+#ifndef INK_SEARCH_WHOLE_MATCH_ONLY
+#define INK_SEARCH_WHOLE_MATCH_ONLY 0
+#endif
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
 void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
   if (buf->bytes != 0) {
     NARAKU_XFREE_SIZED(buf->marks[0], buf->bytes);
   }
 }
+
+#endif
 
 static void free_table(ink_pike_classes_t* classes) {
   if (classes->bytes != 0) {
@@ -29,10 +38,14 @@ static void free_table(ink_pike_classes_t* classes) {
   classes->bytes = 0;
 }
 
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
 void ink_pike_classes_free(ink_pike_classes_t* classes) {
   free_table(classes);
   classes->prog = NULL;
 }
+
+#endif
 
 static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) / align * align;
@@ -414,7 +427,11 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
   return add(p, l, p->prog->nfa.start, pos, cap, true);
 }
 
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+nk_error_t ink_pike_find(
+#else
 nk_error_t ink_pike_search(
+#endif
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
   ink_program_cache_t* cache,
@@ -434,7 +451,11 @@ nk_error_t ink_pike_search(
   size_t num_groups = 2 * (prog->num_captures + 1);
   // Without groups to record, a thread keeps where it was tried from in
   // place of its slots.
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+  bool cow = prog->nfa_keeps;
+#else
   bool cow = prog->nfa_saves;
+#endif
   size_t num_slots = cow ? num_groups + 1 : 0;
   nk_error_t err = reserve(buf, nfa->num_states, num_slots, stack_limit);
   if (err != NK_SUCCESS) {
@@ -574,6 +595,10 @@ nk_error_t ink_pike_search(
     pos += clen;
   }
   if (found && match != NULL) {
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+    match->captures[0] = cow ? buf->best[0] : best_cap;
+    match->tried_at = cow ? buf->best[num_groups] : best_cap;
+#else
     if (cow) {
       memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
       match->tried_at = buf->best[num_groups];
@@ -585,12 +610,15 @@ nk_error_t ink_pike_search(
       }
       match->tried_at = best_cap;
     }
+#endif
     match->captures[1] = best_end;
   }
   interrupt->ticks = (uint32_t)(INK_INTERRUPT_POINT_PIKE_TICKS - p.ticks_left);
   *matched = found;
   return NK_SUCCESS;
 }
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
 
 nk_error_t ink_pike_complete(ink_pike_classes_t* classes, const ink_program_body_t* prog, bool* fits) {
   *fits = true;
@@ -613,3 +641,5 @@ nk_error_t ink_pike_complete(ink_pike_classes_t* classes, const ink_program_body
   }
   return NK_SUCCESS;
 }
+
+#endif

@@ -271,4 +271,33 @@ nk_error_t ink_vm_search(
   bool* matched
 );
 
+/** `ink_vm_match_at` that sets only the whole match and `tried_at`. */
+nk_error_t ink_vm_find_at(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+);
+
+/** `ink_vm_search` that sets only the whole match and `tried_at`. */
+nk_error_t ink_vm_find(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+);
+
 #endif

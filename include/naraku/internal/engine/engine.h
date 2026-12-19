@@ -494,6 +494,8 @@ struct ink_program_body {
   bool has_levels;
   bool reads_begin;
   bool nfa_saves;
+  /** Whether the NFA sets the beginning of the match, by `\K`. */
+  bool nfa_keeps;
   bool nfa_unbounded_before_match;
   bool auto_dfa_search;
   bool auto_dfa_match;

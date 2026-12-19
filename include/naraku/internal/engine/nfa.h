@@ -102,6 +102,23 @@ nk_error_t ink_pike_search(
   bool* matched
 );
 
+/** `ink_pike_search` that sets only the whole match and `tried_at`. */
+nk_error_t ink_pike_find(
+  const ink_program_body_t* prog,
+  ink_pike_buffers_t* buf,
+  ink_program_cache_t* cache,
+  ink_interrupt_state_t* interrupt,
+  size_t stack_limit,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool anchored,
+  nk_match_t* match,
+  bool* matched
+);
+
 #define INK_DFA_MAX_LOOKS 8
 
 typedef struct {

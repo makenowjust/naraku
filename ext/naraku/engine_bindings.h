@@ -103,7 +103,7 @@ static VALUE c_internal_search_again(
   size_t begin = NUM2SIZET(end_of_previous_match);
   naraku_c_matching_t m;
   naraku_c_encoding_cache_get(encoding_cache);
-  naraku_c_matching_begin(&m, state, encoding_cache, str, true);
+  naraku_c_matching_begin(&m, state, encoding_cache, str, naraku_c_match_capture_count(state));
   nk_error_t err = ink_search_again(m.state, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
   MATCHING_GC_GUARD();
   return naraku_c_matching_end(&m, err);

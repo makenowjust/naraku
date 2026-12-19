@@ -1339,10 +1339,13 @@ nk_error_t ink_program_body_finish(
     set_ascii_bitmap(&prog->sets[i]);
   }
   prog->nfa_saves = false;
+  prog->nfa_keeps = false;
   prog->nfa_unbounded_before_match = false;
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     uint32_t op = prog->nfa.states[i].op;
-    prog->nfa_saves = prog->nfa_saves || (op & INK_NFA_OP_MASK) == INK_NFA_SAVE;
+    bool save = (op & INK_NFA_OP_MASK) == INK_NFA_SAVE;
+    prog->nfa_saves = prog->nfa_saves || save;
+    prog->nfa_keeps = prog->nfa_keeps || (save && prog->nfa.states[i].arg == 0);
     prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
   // Not by the DFA: a search tried once, a search in a scheme not read
