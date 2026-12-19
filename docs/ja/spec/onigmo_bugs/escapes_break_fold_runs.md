@@ -1,6 +1,6 @@
 ---
 translation: ../../../en/spec/onigmo_bugs/escapes_break_fold_runs.md
-translation_sha256: 3dd9215f9288c24d948844cf0ca20a110a02f61be7830f30951c23de21347cb5
+translation_sha256: 883d0e289fcb0d6bae9910451d41f0736fe906cf9fc00a25b10cab2f9321ab82
 ---
 # エスケープで書いた文字が、`i` の文字の並びを切る
 

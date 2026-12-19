@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/case-folding.md
-translation_sha256: d16c0c73f67b8772589645265fbc2e280bdd23966848a75e7841a147c203267c
+translation_sha256: 961b7464321c8455c8c9f0362b214bba8749fa6214c047a4ddee0ee93cdaeb68
 ---
 # Case-insensitive matching
 
@@ -83,7 +83,7 @@ This is because each part of the cut run must end at a character boundary of the
 > * `/(?<!ß)x/i =~ "ßx"` => NO MATCH (onigmo=MATCH `[(2, 3)]`)
 >
 > In Onigmo, `s{2}` was expanded into the run of characters `ss`, and read `ß` ([`fold_across_quantifier`](./onigmo_bugs/fold_across_quantifier.md)).
-> Also, characters written with byte escapes or `\u{...}` cut a run ([`escapes_break_fold_runs`](./onigmo_bugs/escapes_break_fold_runs.md)).
+> Also, characters written with byte escapes or `\u{...}` could cut a run ([`escapes_break_fold_runs`](./onigmo_bugs/escapes_break_fold_runs.md)).
 > A run in a lookbehind is also read by the same rules as outside a lookbehind.
 > A lookbehind of Onigmo went back by the number of characters after case folding (the two characters of `ss` for `ß`) and then read forward, so it could not read `ß`, and the position of what follows was shifted too ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md)).
 > `(?<=ß)x` matched empty without reading `x`, and `(?<!ß)x` missed `ß`.
