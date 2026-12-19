@@ -725,6 +725,15 @@ table_next(const ink_program_body_t* prog, ink_prefilter_cursor_t* cur, const ui
   return at >= len ? SIZE_MAX : at;
 }
 
+// `at` is the head of a character.
+static inline bool literal_at(const ink_program_body_t* prog, const uint8_t* str, size_t len, size_t at) {
+  if (prog->prefilter.kind == INK_PREFILTER_LITERAL) {
+    const ink_str_t* s = &prog->strs[prog->prefilter.str];
+    return len - at >= s->len && memcmp(str + at, ink_str_bytes(prog, prog->prefilter.str), s->len) == 0;
+  }
+  return in_ascii_set(&prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)], str[at]);
+}
+
 MATCHING_NOINLINE nk_error_t ink_literal_search(
   const ink_program_body_t* prog,
   ink_interrupt_state_t* interrupt,
@@ -1996,6 +2005,17 @@ nk_error_t nk_match(
   bool* out_matched
 ) {
   const ink_program_body_t* body = ink_program_body(program);
+  if (
+    body->search_method == INK_SEARCH_LITERAL && starts.begin == starts.end && starts.begin < len &&
+    body->heads[str[starts.begin]]
+  ) {
+    *out_matched = literal_at(body, str, len, starts.begin);
+    if (*out_matched && match != NULL) {
+      match->captures[0] = (nk_span_t){starts.begin, literal_end(body, str, len, starts.begin)};
+      match->tried_at = starts.begin;
+    }
+    return NK_SUCCESS;
+  }
   if (
     body->search_method == INK_SEARCH_LITERAL && starts.begin < starts.end && starts.begin < len &&
     len >= body->prefilter.min_len
