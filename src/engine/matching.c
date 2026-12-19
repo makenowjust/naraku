@@ -1649,15 +1649,10 @@ nk_error_t ink_match_by_state(
   nk_match_t* match,
   bool* out_matched
 ) {
-  return (whole_match_only || match == NULL ? ink_forward_whole_match : ink_forward_with_groups)(
-    state,
-    encoding_cache,
-    str,
-    len,
-    starts,
-    match,
-    out_matched
-  );
+  if (whole_match_only || match == NULL) {
+    return ink_forward_whole_match(state, encoding_cache, str, len, starts, match, out_matched);
+  }
+  return ink_forward_with_groups(state, encoding_cache, str, len, starts, match, out_matched);
 }
 
 nk_error_t ink_match_backward_by_state(
@@ -1670,15 +1665,10 @@ nk_error_t ink_match_backward_by_state(
   nk_match_t* match,
   bool* out_matched
 ) {
-  return (whole_match_only || match == NULL ? ink_backward_whole_match : ink_backward_with_groups)(
-    state,
-    encoding_cache,
-    str,
-    len,
-    starts,
-    match,
-    out_matched
-  );
+  if (whole_match_only || match == NULL) {
+    return ink_backward_whole_match(state, encoding_cache, str, len, starts, match, out_matched);
+  }
+  return ink_backward_with_groups(state, encoding_cache, str, len, starts, match, out_matched);
 }
 
 nk_error_t nk_match(
@@ -1694,7 +1684,12 @@ nk_error_t nk_match(
 ) {
   ink_match_state_t state;
   ink_match_state_init(&state, program, settings);
-  nk_error_t err = ink_match_by_state(&state, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  nk_error_t err;
+  if (whole_match_only || match == NULL) {
+    err = ink_forward_whole_match(&state, encoding_cache, str, len, starts, match, out_matched);
+  } else {
+    err = ink_forward_with_groups(&state, encoding_cache, str, len, starts, match, out_matched);
+  }
   ink_match_state_destroy(&state);
   return err;
 }
@@ -1712,8 +1707,12 @@ nk_error_t nk_match_backward(
 ) {
   ink_match_state_t state;
   ink_match_state_init(&state, program, settings);
-  nk_error_t err =
-    ink_match_backward_by_state(&state, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  nk_error_t err;
+  if (whole_match_only || match == NULL) {
+    err = ink_backward_whole_match(&state, encoding_cache, str, len, starts, match, out_matched);
+  } else {
+    err = ink_backward_with_groups(&state, encoding_cache, str, len, starts, match, out_matched);
+  }
   ink_match_state_destroy(&state);
   return err;
 }
@@ -1737,25 +1736,38 @@ void nk_match_iter_init(
   iter->encoding_cache = encoding_cache;
   iter->str = str;
   iter->len = len;
-  iter->starts = starts;
+  iter->starts = (nk_span_t){starts.begin, starts.end < len ? starts.end : len};
   iter->previous = (nk_span_t){NK_UNSET, NK_UNSET};
   iter->previous_tried_at = NK_UNSET;
   iter->whole_match_only = whole_match_only;
+  iter->scheme = program->enc->scheme;
 }
 
 nk_error_t nk_match_iter_next(nk_match_iter_t* match_iter, nk_match_t* match, bool* out_matched) {
   ink_match_iter_state_t* iter = iter_of(match_iter);
   nk_error_t err;
   if (iter->previous.begin == NK_UNSET) {
-    err = (iter->whole_match_only ? ink_forward_whole_match : ink_forward_with_groups)(
-      &iter->state,
-      iter->encoding_cache,
-      iter->str,
-      iter->len,
-      iter->starts,
-      match,
-      out_matched
-    );
+    if (iter->whole_match_only) {
+      err = ink_forward_whole_match(
+        &iter->state,
+        iter->encoding_cache,
+        iter->str,
+        iter->len,
+        iter->starts,
+        match,
+        out_matched
+      );
+    } else {
+      err = ink_forward_with_groups(
+        &iter->state,
+        iter->encoding_cache,
+        iter->str,
+        iter->len,
+        iter->starts,
+        match,
+        out_matched
+      );
+    }
   } else {
     *out_matched = false;
     size_t end = iter->previous.end;
@@ -1764,24 +1776,39 @@ nk_error_t nk_match_iter_next(nk_match_iter_t* match_iter, nk_match_t* match, bo
       if (end >= iter->len) {
         return NK_SUCCESS;
       }
-      start += nk_scheme_next(iter->state.program->enc->scheme, iter->str + end, iter->len - end).len;
+      start += nk_scheme_next(iter->scheme, iter->str + end, iter->len - end).len;
     }
-    size_t last_start = iter->starts.end < iter->len ? iter->starts.end : iter->len;
+    size_t last_start = iter->starts.end;
     if (start > last_start) {
       return NK_SUCCESS;
     }
-    err = (iter->whole_match_only ? ink_again_whole_match : ink_again_with_groups)(
-      &iter->state,
-      iter->encoding_cache,
-      iter->str,
-      iter->len,
-      start,
-      last_start,
-      end,
-      iter->previous.begin,
-      match,
-      out_matched
-    );
+    if (iter->whole_match_only) {
+      err = ink_again_whole_match(
+        &iter->state,
+        iter->encoding_cache,
+        iter->str,
+        iter->len,
+        start,
+        last_start,
+        end,
+        iter->previous.begin,
+        match,
+        out_matched
+      );
+    } else {
+      err = ink_again_with_groups(
+        &iter->state,
+        iter->encoding_cache,
+        iter->str,
+        iter->len,
+        start,
+        last_start,
+        end,
+        iter->previous.begin,
+        match,
+        out_matched
+      );
+    }
   }
   if (err == NK_SUCCESS && *out_matched) {
     iter->previous = match->captures[0];
