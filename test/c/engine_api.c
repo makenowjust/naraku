@@ -1639,6 +1639,34 @@ static void test_match_backward(const void* arg) {
     {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 5, 0, 3},
     {"\\\\", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, NO_MATCH, NO_MATCH},
     {"x", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, 2, 3},
+    // `x*` matches at the last boundary of the characters at or before the start.
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84", 6, 4, 3, 3},
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84", 6, 2, 0, 0},
+    {"x*", &nk_encoding_utf_8, "x\xF0\x9F\x98\x80y", 6, 4, 1, 1},
+    {"x*", &nk_encoding_utf_8, "x\xC3\xA9y", 4, 2, 1, 1},
+    {"(.)\\1", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x82\xE3\x81\x84\xE3\x81\x84\xE3\x81\x86", 15, 15, 6, 12},
+    {"(.)\\1", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x82\xE3\x81\x84\xE3\x81\x84\xE3\x81\x86", 15, 5, 0, 6},
+    {"(.)\\1", &nk_encoding_utf_8, "x\xF0\x9F\x98\x80\xF0\x9F\x98\x80y", 10, 8, 1, 9},
+    {"\\d", &nk_encoding_utf_8, "1\xE3\x81\x82\xF0\x9F\x98\x80\xC3\xA9x", 11, 11, 0, 1},
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x61", 3, 1, 1, 1},
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x82\x81", 4, 3, 3, 3},
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x82\x80\x80\x80\x80\x80\xE3\x81\x82", 11, 7, 7, 7},
+    {"x*", &nk_encoding_utf_8, "\xE3\x81\x82\x80\x80\x80\x80\x80\xE3\x81\x82", 11, 10, 8, 8},
+    {"x*", &nk_encoding_utf_8, "\x80\x80\x80\x80\x80\x80\x80\x80", 8, 7, 7, 7},
+    {"\\d", &nk_encoding_utf_8, "1\x80\x80\x80\x80\x80\x80\x80\x80\x80\x80x", 12, 12, 0, 1},
+    {"\\d", &nk_encoding_utf_8, "1\xF0\x9F\x98\x80\x80\x80\x80\xE3\x81x", 11, 11, 0, 1},
+    {"x*", &nk_encoding_iso_8859_1, "\xE9\xE9\xE0", 3, 2, 2, 2},
+    {"(.)\\1", &nk_encoding_iso_8859_1, "\xE9\xE9\xE0", 3, 3, 0, 2},
+    {"\\d", &nk_encoding_iso_8859_1, "1\xE9\xE9\xE9", 4, 4, 0, 1},
+    {"x*", &nk_encoding_shift_jis, "\x83\x5C\x83\x5C", 4, 3, 2, 2},
+    {"x*", &nk_encoding_shift_jis, "\x83\x5C\x83\x5C", 4, 1, 0, 0},
+    {"(.)\\1", &nk_encoding_shift_jis, "\x61\x83\x5C\x83\x5C\x62", 6, 6, 1, 5},
+    {"\\d", &nk_encoding_shift_jis, "1\x83\x5C\x83\x5Cx", 6, 6, 0, 1},
+    {"x*", &nk_encoding_euc_jp, "a\xA4\xA2\xA4\xA2", 5, 4, 3, 3},
+    {"x*", &nk_encoding_euc_jp, "a\xA4\xA2\xA4\xA2", 5, 2, 1, 1},
+    {"x*", &nk_encoding_euc_jp, "\x8F\xA1\xA1\x61", 4, 2, 0, 0},
+    {"(.)\\1", &nk_encoding_euc_jp, "\xA4\xA2\xA4\xA2", 4, 4, 0, 4},
+    {"\\d", &nk_encoding_euc_jp, "1\xA4\xA2\x8F\xA1\xA1\xA4\xA2x", 9, 9, 0, 1},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     check_backward(&cases[i], cases[i].str, cases[i].len, cache);
@@ -1660,6 +1688,26 @@ static void test_match_backward(const void* arg) {
     };
     for (size_t i = 0; i < sizeof(long_cases) / sizeof(long_cases[0]); i++) {
       check_backward(&long_cases[i], sjis, len, cache);
+    }
+    free(sjis);
+  }
+
+  // More marks than the search keeps in its frame.
+  len = 20 * 4096;
+  sjis = malloc(len);
+  if (CHECK(sjis != NULL, "the longer string")) {
+    for (size_t i = 0; i < len; i += 2) {
+      sjis[i] = '\x83';
+      sjis[i + 1] = '\x5C';
+    }
+    const backward_case_t longer_cases[] = {
+      {"\\\\", &nk_encoding_shift_jis, NULL, len, len, NO_MATCH, NO_MATCH},
+      {"\x83\x5C", &nk_encoding_shift_jis, NULL, len, len - 3, len - 4, len - 2},
+      {"(?<!\x83\x5C)\x83\x5C", &nk_encoding_shift_jis, NULL, len, len, 0, 2},
+      {"x*", &nk_encoding_shift_jis, NULL, len, len - 1, len - 2, len - 2},
+    };
+    for (size_t i = 0; i < sizeof(longer_cases) / sizeof(longer_cases[0]); i++) {
+      check_backward(&longer_cases[i], sjis, len, cache);
     }
     free(sjis);
   }
@@ -2017,7 +2065,8 @@ static void test_extra_when_needed(const void* arg) {
     {"(?~abc)", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcx", 0, 0, 4, ENGINE_BIT(INK_ENGINE_BACKTRACK), true},
     {"(a|b)*c", false, INK_ENGINE_PIKE, BY_SEARCH, "xabc", 0, 1, 4, ENGINE_BIT(INK_ENGINE_PIKE), false},
     {"\\X", false, INK_ENGINE_AUTO, BY_SEARCH, "a\xCC\x81z", 0, 0, 3, 0, true},
-    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, ENGINE_BIT(INK_ENGINE_DFA), true},
+    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, ENGINE_BIT(INK_ENGINE_DFA), false},
+    {"(.)\\1", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "aabcd", 5, 0, 2, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const extra_case_t* c = &cases[i];

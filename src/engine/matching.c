@@ -144,8 +144,6 @@ static void free_extra(ink_match_state_extra_t* extra) {
     free_if_any(extra->grapheme_bits[m], extra->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
   free_if_any(extra->head_bits, extra->head_bits_cap * sizeof(uint64_t));
-  free_if_any(extra->back_marks, extra->back_marks_cap * sizeof(size_t));
-  free_if_any(extra->back_bits, extra->back_bits_cap * sizeof(uint64_t));
   NARAKU_XFREE_SIZED(extra, sizeof(ink_match_state_extra_t));
 }
 
@@ -784,9 +782,14 @@ static MATCHING_NOINLINE nk_error_t search_from_end(
   return NK_SUCCESS;
 }
 
-// The boundaries are read forward from a byte that begins a character wherever
-// it is, and the marks every `BACK_PIECE` bytes keep each byte read a few times.
+// A head found among the few bytes before a position gives its boundary at
+// once. Otherwise the boundaries are read forward from a byte that begins a
+// character wherever it is, and the marks every `BACK_PIECE` bytes keep each
+// byte read a few times.
 #define BACK_PIECE 4096
+
+#define BACK_FRAME_MARKS 8
+#define BACK_FRAME_WORDS 16
 
 // The reverse DFA reads the string from its end, so a search with the DFA by
 // its choice uses it only after the tries that may have been short.
@@ -796,32 +799,98 @@ typedef struct {
   const ink_program_body_t* prog;
   ink_match_state_t* state;
   ink_program_cache_t* cache;
-  ink_match_state_extra_t* extra;
   const uint8_t* str;
   size_t len;
   size_t last_start;
   nk_scheme_t s;
   bool ascii;
+  // The bytes before a position where its head is looked for, 0 in a scheme
+  // with no byte that is always a head.
+  size_t near;
+  size_t* marks;
+  size_t marks_cap;
   size_t num_marks;
+  // The marks are of the boundaries up to here.
+  size_t marked_to;
+  // The boundaries from the last mark to `hi`, if `piece`.
+  uint64_t* bits;
+  size_t bits_cap;
+  bool piece;
   size_t lo;
+  size_t hi;
   ink_prefilter_cursor_t cur;
   bool needle_known;
   size_t needle_upto;
   size_t needle_at;
+  size_t frame_marks[BACK_FRAME_MARKS];
+  uint64_t frame_bits[BACK_FRAME_WORDS];
 } back_cursor_t;
 
-static nk_error_t back_grow(void** items, size_t* cap, size_t n, size_t size) {
+static void back_begin(
+  back_cursor_t* c,
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t last_start
+) {
+  nk_scheme_t s = prog->enc->scheme;
+  bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  c->prog = prog;
+  c->state = state;
+  c->cache = cache;
+  c->str = str;
+  c->len = len;
+  c->last_start = last_start;
+  c->s = s;
+  c->ascii = ascii;
+  c->near = ascii ? nk_scheme_info(s)->max_len : 0;
+  c->marks = c->frame_marks;
+  c->marks_cap = BACK_FRAME_MARKS;
+  c->num_marks = 0;
+  c->marked_to = 0;
+  c->bits = c->frame_bits;
+  c->bits_cap = BACK_FRAME_WORDS;
+  c->piece = false;
+  c->cur = (ink_prefilter_cursor_t){
+    .interrupt = &state->interrupt,
+    .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES,
+    .err = NK_SUCCESS
+  };
+  c->needle_known = false;
+}
+
+static void back_end(back_cursor_t* c) {
+  if (c->marks != c->frame_marks) {
+    NARAKU_XFREE_SIZED(c->marks, c->marks_cap * sizeof(size_t));
+  }
+  if (c->bits != c->frame_bits) {
+    NARAKU_XFREE_SIZED(c->bits, c->bits_cap * sizeof(uint64_t));
+  }
+}
+
+// `*items` is `frame` until it grows.
+static nk_error_t back_grow(void** items, size_t* cap, const void* frame, size_t n, size_t size) {
   if (n <= *cap) {
     return NK_SUCCESS;
   }
-  size_t new_cap = *cap == 0 ? 16 : *cap;
+  size_t new_cap = *cap;
   while (new_cap < n) {
     if (new_cap > SIZE_MAX / 2 / size) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     new_cap *= 2;
   }
-  void* grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  void* grown;
+  if (*items == frame) {
+    grown = NARAKU_XMALLOC(new_cap * size);
+    if (grown != NULL) {
+      memcpy(grown, *items, *cap * size);
+    }
+  } else {
+    grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  }
   if (grown == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -831,12 +900,11 @@ static nk_error_t back_grow(void** items, size_t* cap, size_t n, size_t size) {
 }
 
 static nk_error_t back_push_mark(back_cursor_t* c, size_t pos) {
-  ink_match_state_extra_t* extra = c->extra;
-  void* marks = extra->back_marks;
-  nk_error_t err = back_grow(&marks, &extra->back_marks_cap, c->num_marks + 1, sizeof(size_t));
-  extra->back_marks = (size_t*)marks;
+  void* marks = c->marks;
+  nk_error_t err = back_grow(&marks, &c->marks_cap, c->frame_marks, c->num_marks + 1, sizeof(size_t));
+  c->marks = (size_t*)marks;
   if (err == NK_SUCCESS) {
-    extra->back_marks[c->num_marks++] = pos;
+    c->marks[c->num_marks++] = pos;
   }
   return err;
 }
@@ -867,21 +935,21 @@ static nk_error_t back_mark_up_to(back_cursor_t* c, size_t x) {
       last = pos;
     }
   }
+  c->marked_to = x;
   return err == NK_SUCCESS ? back_count(c, sync, pos) : err;
 }
 
 static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
-  ink_match_state_extra_t* extra = c->extra;
-  c->lo = extra->back_marks[c->num_marks - 1];
+  c->lo = c->marks[c->num_marks - 1];
   size_t words = (x - c->lo) / 64 + 1;
-  void* bits = extra->back_bits;
-  nk_error_t err = back_grow(&bits, &extra->back_bits_cap, words, sizeof(uint64_t));
-  extra->back_bits = (uint64_t*)bits;
+  void* bits = c->bits;
+  nk_error_t err = back_grow(&bits, &c->bits_cap, c->frame_bits, words, sizeof(uint64_t));
+  c->bits = (uint64_t*)bits;
   if (err != NK_SUCCESS) {
     return err;
   }
-  memset(extra->back_bits, 0, words * sizeof(uint64_t));
-  extra->back_bits[0] = 1;
+  memset(c->bits, 0, words * sizeof(uint64_t));
+  c->bits[0] = 1;
   size_t pos = c->lo;
   while (pos < x) {
     size_t next = ink_char_end(c->s, c->ascii, c->str, c->len, pos);
@@ -889,42 +957,86 @@ static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
       break;
     }
     pos = next;
-    extra->back_bits[(pos - c->lo) / 64] |= UINT64_C(1) << ((pos - c->lo) % 64);
+    c->bits[(pos - c->lo) / 64] |= UINT64_C(1) << ((pos - c->lo) % 64);
   }
+  c->piece = true;
+  c->hi = x;
   *out_pos = pos;
   return back_count(c, c->lo, pos);
 }
 
-static nk_error_t back_start(back_cursor_t* c, size_t x, size_t* out_pos) {
-  c->num_marks = 0;
-  nk_error_t err = back_mark_up_to(c, x);
-  return err == NK_SUCCESS ? back_fill_piece(c, x, out_pos) : err;
-}
-
-static nk_error_t back_jump(back_cursor_t* c, size_t y, size_t* out_pos) {
-  if (y >= c->lo) {
+static nk_error_t back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
+  if (c->piece && y >= c->lo && y <= c->hi) {
     size_t i = y - c->lo + 1;
     do {
       i--;
-    } while ((c->extra->back_bits[i / 64] >> (i % 64) & 1) == 0);
+    } while ((c->bits[i / 64] >> (i % 64) & 1) == 0);
     *out_pos = c->lo + i;
     return back_count(c, *out_pos, y);
   }
-  while (c->num_marks > 0 && c->extra->back_marks[c->num_marks - 1] > y) {
+  c->piece = false;
+  if (y > c->marked_to) {
+    c->num_marks = 0;
+  }
+  while (c->num_marks > 0 && c->marks[c->num_marks - 1] > y) {
     c->num_marks--;
   }
   nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, y) : NK_SUCCESS;
   return err == NK_SUCCESS ? back_fill_piece(c, y, out_pos) : err;
 }
 
-// `pos` is a boundary after 0 in the piece.
-static nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
-  if (pos > c->lo) {
-    return back_jump(c, pos - 1, out_pos);
+// The last boundary at or before `y`, read forward from a head or the start
+// among the `near` bytes before it; SIZE_MAX if there is none.
+static inline size_t back_near_head(const back_cursor_t* c, size_t y) {
+  const bool* heads = c->prog->heads;
+  const uint8_t* str = c->str;
+  if (heads[str[y]]) {
+    return y;
   }
-  c->num_marks--;
-  nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, pos - 1) : NK_SUCCESS;
-  return err == NK_SUCCESS ? back_fill_piece(c, pos - 1, out_pos) : err;
+  size_t lo = y > c->near ? y - c->near : 0;
+  for (size_t h = y; h > lo;) {
+    h--;
+    if (h == 0 || heads[str[h]]) {
+      size_t pos = h;
+      for (;;) {
+        size_t next = ink_char_end(c->s, c->ascii, str, c->len, pos);
+        if (next > y) {
+          return pos;
+        }
+        pos = next;
+      }
+    }
+  }
+  return SIZE_MAX;
+}
+
+// The last boundary at or before `y`.
+static nk_error_t back_head(back_cursor_t* c, size_t y, size_t* out_pos) {
+  if (y >= c->len) {
+    *out_pos = c->len;
+    return NK_SUCCESS;
+  }
+  if (c->near > 0) {
+    size_t head = back_near_head(c, y);
+    if (head != SIZE_MAX) {
+      *out_pos = head;
+      return back_count(c, head, y);
+    }
+  }
+  return back_piece_head(c, y, out_pos);
+}
+
+// `pos` is a boundary after 0.
+static inline nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
+  size_t y = pos - 1;
+  if (c->near > 0) {
+    size_t head = back_near_head(c, y);
+    if (head != SIZE_MAX) {
+      *out_pos = head;
+      return back_count(c, head, pos);
+    }
+  }
+  return back_piece_head(c, y, out_pos);
 }
 
 static bool back_may_begin(const back_cursor_t* c, size_t pos) {
@@ -1007,13 +1119,96 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
     return NK_SUCCESS;
   }
   size_t at;
-  if ((err = back_jump(c, begin, &at)) != NK_SUCCESS) {
+  if ((err = back_head(c, begin, &at)) != NK_SUCCESS) {
     return err;
   }
   if (at != begin) {
-    return back_start(c, *pos, &at);
+    // The marks are read again from before `*pos`.
+    c->num_marks = 0;
+    c->piece = false;
+    return NK_SUCCESS;
   }
   *pos = at;
+  return NK_SUCCESS;
+}
+
+// The last position to try from, `*x`, and the first, `*low`; false if none.
+static bool
+back_range(const ink_program_body_t* prog, size_t len, size_t start, size_t last_start, size_t* x, size_t* low) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  *low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
+  if (*low < last_start) {
+    *low = last_start;
+  }
+  *x = start < len - pf->min_len ? start : len - pf->min_len;
+  if (pf->kind == INK_PREFILTER_BEGIN_STRING) {
+    *x = 0;
+  }
+  return *x >= *low;
+}
+
+static nk_error_t
+back_tries(back_cursor_t* c, size_t start, size_t x, size_t low, nk_match_t* match, bool* out_matched) {
+  const ink_program_body_t* program = c->prog;
+  ink_match_state_t* state = c->state;
+  const ink_prefilter_t* pf = &program->prefilter;
+  size_t pos;
+  nk_error_t err = back_head(c, x, &pos);
+  if (err != NK_SUCCESS || (pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH && pos != start)) {
+    return err;
+  }
+  bool needle = back_has_needle(program);
+  size_t dfa_after = back_dfa_after(program, state);
+  size_t tries_made = 0;
+  while (pos >= low) {
+    if (needle) {
+      size_t target;
+      err = back_needle_target(c, pos, &target);
+      if (err != NK_SUCCESS || target == SIZE_MAX || target < low) {
+        return err;
+      }
+      if (target < pos) {
+        err = back_head(c, target, &pos);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        continue;
+      }
+    }
+    if (tries_made >= dfa_after) {
+      dfa_after = SIZE_MAX;
+      size_t at = pos;
+      bool none = false;
+      err = back_by_dfa(c, &at, &none);
+      if (err != NK_SUCCESS || none) {
+        return err;
+      }
+      if (at != pos) {
+        pos = at;
+        continue;
+      }
+    }
+    if (back_may_begin(c, pos)) {
+      bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
+      if (
+        again && state->extra != NULL && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach
+      ) {
+        ink_memo_release_from(&state->extra->memo, pos + pf->max_reach);
+      }
+      err = match_from(program, state, c->cache, c->str, c->len, pos, start, again, match, out_matched);
+      tries_made++;
+      if (err != NK_SUCCESS || *out_matched) {
+        return err;
+      }
+    }
+    if (pos == 0 || pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH) {
+      break;
+    }
+    err = back_prev(c, pos, &pos);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
   return NK_SUCCESS;
 }
 
@@ -1028,94 +1223,16 @@ static nk_error_t search_backward(
   nk_match_t* match,
   bool* out_matched
 ) {
-  const ink_prefilter_t* pf = &program->prefilter;
-  ink_match_state_extra_t* extra;
-  nk_error_t err = ink_match_state_extra(state, &extra);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  nk_scheme_t s = program->enc->scheme;
-  back_cursor_t c = {
-    .prog = program,
-    .state = state,
-    .cache = cache,
-    .extra = extra,
-    .str = str,
-    .len = len,
-    .last_start = last_start,
-    .s = s,
-    .ascii = (program->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
-    .num_marks = 0,
-    .cur = {.interrupt = &state->interrupt, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
-    .needle_known = false,
-  };
-  size_t low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
-  if (low < last_start) {
-    low = last_start;
-  }
-  size_t x = start < len - pf->min_len ? start : len - pf->min_len;
-  if (pf->kind == INK_PREFILTER_BEGIN_STRING) {
-    x = 0;
-  }
-  if (x < low) {
+  size_t x;
+  size_t low;
+  if (!back_range(program, len, start, last_start, &x, &low)) {
     return NK_SUCCESS;
   }
-  size_t pos;
-  err = back_start(&c, x, &pos);
-  if (err != NK_SUCCESS || (pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH && pos != start)) {
-    return err;
-  }
-  bool needle = back_has_needle(program);
-  size_t dfa_after = back_dfa_after(program, state);
-  size_t tries = 0;
-  while (pos >= low) {
-    if (needle) {
-      size_t target;
-      err = back_needle_target(&c, pos, &target);
-      if (err != NK_SUCCESS || target == SIZE_MAX || target < low) {
-        return err;
-      }
-      if (target < pos) {
-        err = back_jump(&c, target, &pos);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        continue;
-      }
-    }
-    if (tries >= dfa_after) {
-      dfa_after = SIZE_MAX;
-      size_t at = pos;
-      bool none = false;
-      err = back_by_dfa(&c, &at, &none);
-      if (err != NK_SUCCESS || none) {
-        return err;
-      }
-      if (at != pos) {
-        pos = at;
-        continue;
-      }
-    }
-    if (back_may_begin(&c, pos)) {
-      bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
-      if (again && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach) {
-        ink_memo_release_from(&extra->memo, pos + pf->max_reach);
-      }
-      err = match_from(program, state, cache, str, len, pos, start, again, match, out_matched);
-      tries++;
-      if (err != NK_SUCCESS || *out_matched) {
-        return err;
-      }
-    }
-    if (pos == 0 || pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH) {
-      break;
-    }
-    err = back_prev(&c, pos, &pos);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-  return NK_SUCCESS;
+  back_cursor_t c;
+  back_begin(&c, program, state, cache, str, len, last_start);
+  nk_error_t err = back_tries(&c, start, x, low, match, out_matched);
+  back_end(&c);
+  return err;
 }
 
 typedef enum {

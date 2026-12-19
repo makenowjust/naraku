@@ -176,11 +176,6 @@ typedef struct {
   /** For a scheme where finding the head of a character may go back to the start. */
   uint64_t* head_bits;
   size_t head_bits_cap;
-  /** The boundaries of the characters that a backward search has read. */
-  size_t* back_marks;
-  size_t back_marks_cap;
-  uint64_t* back_bits;
-  size_t back_bits_cap;
 } ink_match_state_extra_t;
 
 struct ink_match_state {
