@@ -153,8 +153,8 @@ typedef struct {
   size_t reads;
 } ink_absences_t;
 
-#define INK_STATE_CHOICES 16
-#define INK_STATE_TRAIL 16
+#define INK_STATE_CHOICES 32
+#define INK_STATE_TRAIL 32
 #define INK_STATE_REGS 64
 
 typedef struct {
