@@ -64,6 +64,10 @@ module EngineSearchBackwardTest
     assert_backward [2003, 2006], 'foo|bar|baz', literals, literals.bytesize
     assert_backward [1000, 1003], 'foo|bar|baz', literals, 2002
     assert_backward nil, 'foo|bar|baz', literals, 999
+    wide = "#{'漢字' * 500}xyzé😀#{'ä' * 1000}xyz#{'-' * 10}"
+    assert_backward [5007, 5012], '\p{Word}{1,5}xyz', wide, wide.bytesize
+    assert_backward [2997, 3003], '\p{Word}{1,5}xyz', wide, 4000
+    assert_backward [2997, 3003], '[^-]{1,6}xyz', wide, 3004
     sets = "#{'-' * 100}ace#{'-' * 100}bdf#{'-' * 100}"
     assert_backward [203, 206], '[ab][cd][ef]', sets, sets.bytesize
     assert_backward [100, 103], '[ab][cd][ef]', sets, 202

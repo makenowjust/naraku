@@ -104,7 +104,71 @@ module EngineAutomataTest
     [UTF_8, '(?<d>\d+){0}\g<d>-\g<d>', %w[12-34 1- -2]],
   ].freeze
 
+  INVALID_UTF_8 = [
+    "\x80", "\xBF\x80", "\xC0\xAF", "\xC1\xBF", "\xE0\x80\x80", "\xE0\x9F\xBF", "\xED\xA0\x80", "\xED\xBF\xBF",
+    "\xF0\x80\x80\x80", "\xF0\x8F\xBF\xBF", "\xF4\x90\x80\x80", "\xF5\x80\x80\x80", "\xFF", "\xC3", "\xE3\x81",
+    "\xF0\x9F\x98", "\xE3\xE3\x81\x82", "\xF0\x9F\xC3\xA9", "\xE3\x81\x82\x81", "\xC3\xA9\xA9"
+  ].freeze
+
+  UTF_8_BYTES = [
+    ['[α-ω]+[а-я]*', ['αβγабв', "aαbβ\xCEγ", 'ωяαя']],
+    ['\p{Han}+\p{Hiragana}?', ['漢字かな、字カ𠀀あ', "漢\xE5\xAD字か"]],
+    ['[^\x00-\x7F]+', ["a\u00E9\u3042\u{1F600}b\u07FF\u0800\uFFFF\u{10000}\u{10FFFF}c"]],
+    ['\w+|(?u)\w+', ['héllo wörld 漢字 𠀀a ٣_x', "é\xCC\x81w"]],
+    ['\b\w+\b', ['ab é漢 字-ü 😀x', 'αβ γ']],
+    ['(?u)\b\w+\b', ['ab é漢 字-ü 😀x', 'αβ γ']],
+    ['(?u)\B.\B', ['abc éüö 漢字か', 'x😀y']],
+    ['(?i)straße|σ+', ['STRASSE Straße ΣΣσς strasse', 'ſtraße']],
+    ['(?i)[ǅσ]+ſ', %w[ǄǆΣςſ ǅS σſ σs]],
+    ['.', ['aé漢😀']],
+    ['.+', ["aé\n漢😀", 'ü']],
+    ['😀+|🙂', ['😀😀🙂😀', 'x😁😀']],
+    ['\p{L}{3}', ['abcé漢字か😀ü', 'é字ü']],
+    ['(?:é|ü)$', %W[aé\nü éü]],
+    ["\u07FF|\u0800|\uFFFF|\u{10000}|\u{10FFFF}", ["\u07FF\u0800\uFFFF\u{10000}\u{10FFFF}", "\u07FE\u0801\uFFFE"]],
+    ['[\u{10000}-\u{1FFFF}]+', ["😀\u{10000}\u{1FFFF}\u{20000}"]],
+    ['[^é]+é', %w[漢字é üüüé]],
+    ['ü(?:üüa)?|字(?:字字a)?', ['üüü-', 'üüüa', '字字字-', '字字字a']],
+    ['(?:aüü)?ü$|(?:a😀😀)?😀$', ['-üüü', 'aüüü', '-😀😀😀', 'a😀😀😀']],
+    ['[ab]c|z[ab]', ["#{'漢字' * 20}ac#{'ü' * 20}bc#{'😀' * 9}z", "#{'ü' * 30}zb"]],
+  ].freeze
+
   ENGINES = %i[pike dfa].freeze
+
+  def test_by_the_bytes_of_utf8
+    UTF_8_BYTES.each do |pattern, strings|
+      vm = new_regexp(pattern.b, UTF_8)
+      vm.program(UTF_8).upgrade
+      vm.engine = :backtrack
+      regexp = new_regexp(pattern.b, UTF_8)
+      regexp.engine = :dfa
+      strings = [*strings, strings.first * 4, *INVALID_UTF_8.map { "#{strings.first}#{it}#{strings.first}" }]
+      strings.each { compare(vm, regexp, UTF_8, pattern, it.b, :dfa) }
+    end
+  end
+
+  def test_by_the_bytes_of_utf8_in_a_small_dfa
+    text = [0xC0, 0x100, 0x391, 0x410, 0x531, 0x5D0, 0x627, 0x905, 0xE01, 0x10A0, 0x1E00, 0x3041, 0x4E00, 0xAC00,
+            0x1D400, 0x1F600, 0x20000].map { |base| [*base...(base + 24)].pack('U*') }.join(' 1 ') * 2
+    ['\p{L}+', '(?u)\w+\s\d', '(?:\p{L}|\d){12}', '(?i)[a-zα-ωа-я]+'].each do |pattern|
+      vm = new_regexp(pattern.b, UTF_8)
+      vm.program(UTF_8).upgrade
+      vm.engine = :backtrack
+      [4096, 16_384, 400_000].each do |size|
+        regexp = new_regexp(pattern.b, UTF_8, limits: Naraku::PatternLimits.new(max_dfa_cache_size: size))
+        regexp.engine = :dfa
+        assert_equal vm.matches(text.b, UTF_8).map(&:to_a), regexp.matches(text.b, UTF_8).map(&:to_a),
+                     "the matches of /#{pattern}/ within #{size} bytes"
+      end
+    end
+    random = Random.new(1)
+    text = Array.new(2000) { random.rand(2).zero? ? 'α' : 'β' }.join
+    vm = new_regexp('(?:α|β)*α(?:α|β){8}'.b, UTF_8)
+    vm.engine = :backtrack
+    regexp = new_regexp('(?:α|β)*α(?:α|β){8}'.b, UTF_8, limits: Naraku::PatternLimits.new(max_dfa_cache_size: 16_384))
+    regexp.engine = :dfa
+    assert_equal vm.matches(text.b, UTF_8).map(&:to_a), regexp.matches(text.b, UTF_8).map(&:to_a), 'after the drops'
+  end
 
   def test_by_the_automata
     [*CASES, *JUMPS, *CAPTURES, *CLASSES].each do |enc, pattern, strings|
