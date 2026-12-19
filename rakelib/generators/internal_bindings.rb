@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cruby'
+require_relative 'cext'
 require_relative 'internal_bindings/programs'
 require_relative 'compiler_c'
 require_relative '../translated_files'
@@ -107,7 +107,7 @@ module Generators
     end
 
     def direct(out, methods, names)
-      protocols = CRuby::Protocols.new(headers)
+      protocols = CExt::Protocols.new(headers)
       names.each do |name|
         fn = headers.functions.fetch("ink_#{name}")
         protocol, arguments = protocols.binding_for(fn)
@@ -185,7 +185,7 @@ module Generators
       raise "duplicate binding #{name}" if methods.key?(name)
 
       methods[name] = args.size
-      out.puts CRuby.wrapper_head("c_internal_#{name}", args)
+      out.puts CExt.wrapper_head("c_internal_#{name}", args)
       body.each { out.puts "  #{it}" }
       out.puts '}', ''
     end

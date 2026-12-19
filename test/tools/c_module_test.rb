@@ -55,7 +55,7 @@ class CModuleTest < Minitest::Test
   def test_generated_bindings_match_the_headers
     { adapters: 'h', bindings: 'c', limits: 'c' }.each do |name, extension|
       out = StringIO.new
-      Generators::CRuby.public_send(name, out)
+      Generators::CExt.public_send(name, out)
       assert_equal File.read(File.expand_path("../../ext/naraku/#{name}.#{extension}", __dir__)), out.string
     end
   end
@@ -103,15 +103,15 @@ class CModuleTest < Minitest::Test
 
   def test_all_public_enumerators_are_bound
     constants = c.constants.map(&:name)
-    Generators::CRuby.mapping.headers.enums.each_value do |enum|
+    Generators::CExt.mapping.headers.enums.each_value do |enum|
       assert_empty enum.enumerators.keys.map { it.delete_prefix('NK_') } - constants, enum.name
     end
   end
 
   def test_functions_of_the_c_api_are_bound_or_listed
-    headers = Generators::CRuby.mapping.headers
+    headers = Generators::CExt.mapping.headers
     unbound = headers.functions.keys.select { headers.annotations(it).key?('skip') }
-    assert_equal functions.sort, Generators::CRuby.entries.map { it[1] }.sort
+    assert_equal functions.sort, Generators::CExt.entries.map { it[1] }.sort
     assert_equal unbound.uniq, unbound
     bound = functions.map { "nk_#{it}" }
     assert_empty unbound & bound, 'the functions that are bound and listed as not bound'

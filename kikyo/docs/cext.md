@@ -134,7 +134,7 @@ api = project.api(header: %w[naraku.h naraku_prism.h], prefix: 'nk', namespace: 
 ```
 
 Clang reads the declarations and their documentation comments together.
-[`rakelib/generators/cruby.rb`](../../rakelib/generators/cruby.rb) generates the `Naraku::C` wrappers and registrations in `ext/naraku/bindings.c`.
+[`rakelib/generators/cext.rb`](../../rakelib/generators/cext.rb) generates the `Naraku::C` wrappers and registrations in `ext/naraku/bindings.c`.
 Every public function in these headers is included unless explicitly skipped.
 Generation fails if a conversion is missing.
 The Onigmo compatibility API is separate.
