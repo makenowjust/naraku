@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Kikyo
-  class CRuby
+  class CExt
     class Exports
       # An exported constructor owns one runtime context per Ruby handle.
       module Handles

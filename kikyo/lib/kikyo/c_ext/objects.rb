@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Kikyo
-  class CRuby
+  class CExt
     # Single-owner handles. Allocate the Ruby owner before calling C so an
     # exception while allocating the object cannot leak the returned pointer.
     module Objects

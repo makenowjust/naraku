@@ -70,7 +70,7 @@ module Naraku
       # The bits of a location in the memo table for each position, not exact
       # once above `MAX_KEYS_OF_LOCATION`.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[dep] deps, u32? look, Array[IR::repetition] repeats) -> u64
       def self.keys(deps, look, repeats)
         empty = 0 #: u64

@@ -5,7 +5,7 @@ require 'tmpdir'
 
 require_relative 'c_emitter'
 require_relative 'c_header'
-require_relative 'c_ruby'
+require_relative 'c_ext'
 
 module Kikyo
   # Share analysis across the header, all source files and the mapping report.
@@ -31,11 +31,11 @@ module Kikyo
 
     def source_paths = functions.map { it.decl.source_path }.uniq | program.tables.map(&:path)
 
-    def cext_exports = functions.map(&:decl).select(&:cext)
+    def c_ext_exports = functions.map(&:decl).select(&:c_ext)
 
     # Emit a separate C fragment. The host chooses where to register the methods.
-    def cext_bindings(out, prefix: 'c', register: nil, **)
-      CRuby::Exports.new(@project, prefix:, **).write(out, cext_exports, register:)
+    def c_ext_bindings(out, prefix: 'c', register: nil, **)
+      CExt::Exports.new(@project, prefix:, **).write(out, c_ext_exports, register:)
     end
 
     # Check precisely the operations used by this translation, including inline functions and macros.

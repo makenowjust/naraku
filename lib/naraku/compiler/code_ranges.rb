@@ -17,7 +17,7 @@ module Naraku
 
       module_function
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] ranges) -> Array[C::code_range]
       def normalize(ranges)
         merged = [] #: Array[C::code_range]
@@ -31,11 +31,11 @@ module Naraku
         merged
       end
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def union(a, b) = normalize(a + b)
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] a) -> Array[C::code_range]
       def complement(a)
         result = [] #: Array[C::code_range]
@@ -48,7 +48,7 @@ module Naraku
         result
       end
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def intersection(a, b)
         result = [] #: Array[C::code_range]
@@ -62,11 +62,11 @@ module Naraku
         result
       end
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
       def difference(a, b) = intersection(a, complement(b))
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[C::code_range] a, u32 code) -> bool
       def include?(a, code)
         i = a.bsearch_index { it.last >= code } || a.size

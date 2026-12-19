@@ -129,7 +129,7 @@ class AnnotationsTest < Minitest::Test
       "#: () -> void\ndef f\n  Dumper.new\nend\n" => [3, 'Naraku::Compiler::Dumper is Ruby only (@kikyo skip)'],
       "#: (Dumper d) -> void\ndef f(d) = nil\n" => [2, 'Dumper is Ruby only (@kikyo skip)'],
       "#: (u32 n) -> String\ndef f(n) = Holder.new(n).dump\n" => [2, 'Naraku::Compiler::Holder#dump is Ruby only (@kikyo skip)'],
-      "# @kikyo cext\n# @kikyo c: ink_x\n#: () -> u32\ndef self.g = 0\n" => [4, '@kikyo cext requires'],
+      "# @kikyo c_ext\n# @kikyo c: ink_x\n#: () -> u32\ndef self.g = 0\n" => [4, '@kikyo c_ext requires'],
       "# @kikyo skip\n# @kikyo no_arena\ndef g = 0\n" => [2, '@kikyo skip must appear alone'],
       "# @kikyo\ndef g = 0\n" => [1, 'missing @kikyo directive'],
       "# @kikyo c: ink_x\n# @kikyo arena_boundary\n#: () -> u32\ndef g = 0\n" =>

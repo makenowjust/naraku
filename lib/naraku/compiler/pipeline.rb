@@ -37,7 +37,7 @@ module Naraku
       # the warnings of the classes. Any program of the pattern is compiled
       # after it.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
       def check(nodes, exprs, enc, encoding_cache, warnings)
@@ -54,7 +54,7 @@ module Naraku
       end
 
       # @kikyo arena_boundary
-      # @kikyo cext
+      # @kikyo c_ext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
       #   C::EncodingCache encoding_cache, u32 num_captures, bool optimize, usize pattern_length) -> IR
       def build(nodes, exprs, enc, encoding_cache, num_captures, optimize, pattern_length)

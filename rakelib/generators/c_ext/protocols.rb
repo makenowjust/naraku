@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Generators
-  module CRuby
+  module CExt
     # Calls sharing a conversion across several arguments. Keep callback
     # handling in C and take argument order and record fields from the header.
     class Protocols

@@ -3,7 +3,7 @@
 require_relative 'exports/handles'
 
 module Kikyo
-  class CRuby
+  class CExt
     # Emit wrappers from the checked Ruby declarations, before the signatures
     # lose the distinction between explicit parameters and runtime arguments.
     class Exports
@@ -47,7 +47,7 @@ module Kikyo
         end
         if register
           out.puts "static void #{Names.identifier(register)}(VALUE mod) {"
-          arities.each { |name, arity| out.puts CRuby.registration('mod', name, "#{@prefix}_#{name}", arity) }
+          arities.each { |name, arity| out.puts CExt.registration('mod', name, "#{@prefix}_#{name}", arity) }
           out.puts '}'
         end
         arities
@@ -56,7 +56,7 @@ module Kikyo
       private
 
       def fail_at(decl, message)
-        raise Error.at(decl.file.path, decl.node, "@kikyo cext: #{message}")
+        raise Error.at(decl.file.path, decl.node, "@kikyo c_ext: #{message}")
       end
 
       def conversion_key(type)

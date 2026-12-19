@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'cruby'
+require_relative 'c_ext'
 require_relative 'internal_bindings/programs'
 require_relative 'compiler_c'
 require_relative '../translated_files'
@@ -43,7 +43,7 @@ module Generators
     def headers = mapping.headers
 
     def emitter
-      @emitter ||= Kikyo::CRuby.new(
+      @emitter ||= Kikyo::CExt.new(
         mapping,
         inputs: {
           'bool' => 'RTEST', '_Bool' => 'RTEST',
@@ -102,12 +102,12 @@ module Generators
         out.puts unless methods.empty?
       end
       methods.sort.each do |method, arity|
-        out.puts Kikyo::CRuby.registration(mod, method, "c_internal_#{method}", arity)
+        out.puts Kikyo::CExt.registration(mod, method, "c_internal_#{method}", arity)
       end
     end
 
     def direct(out, methods, names)
-      protocols = CRuby::Protocols.new(headers)
+      protocols = CExt::Protocols.new(headers)
       names.each do |name|
         fn = headers.functions.fetch("ink_#{name}")
         protocol, arguments = protocols.binding_for(fn)
@@ -139,7 +139,7 @@ module Generators
 
     def compiler(out, methods)
       translation = CompilerC.translate(CompilerTranslation::FILES)
-      exported = translation.cext_bindings(
+      exported = translation.c_ext_bindings(
         out,
         prefix: 'c_internal', runner: 'run_export',
         inputs: {
@@ -185,7 +185,7 @@ module Generators
       raise "duplicate binding #{name}" if methods.key?(name)
 
       methods[name] = args.size
-      out.puts CRuby.wrapper_head("c_internal_#{name}", args)
+      out.puts CExt.wrapper_head("c_internal_#{name}", args)
       body.each { out.puts "  #{it}" }
       out.puts '}', ''
     end

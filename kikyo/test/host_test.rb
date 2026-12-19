@@ -6,7 +6,7 @@ require_relative '../lib/kikyo'
 
 class HostTest < Minitest::Test
   def host(members, **)
-    Kikyo::CRuby::Host.new('bridge.rbs', prefix: 'bridge', source: "module Bridge\n#{members}\nend", **)
+    Kikyo::CExt::Host.new('bridge.rbs', prefix: 'bridge', source: "module Bridge\n#{members}\nend", **)
   end
 
   def test_operations

@@ -30,7 +30,7 @@ build/static/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(Q) $(CC) $(DEBUG_FLAGS) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 # The internal assertions are on, also in $(TEST_C_DIR)/libnaraku.a, which the
-# CRuby extension of the tests in Ruby links.
+# C extension of the tests in Ruby links.
 TEST_C_CONFIG ?= plain
 TEST_C_DIR := build/test-c/$(TEST_C_CONFIG)
 TEST_C_ARGS ?=

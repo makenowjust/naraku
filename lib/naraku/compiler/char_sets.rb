@@ -74,7 +74,7 @@ module Naraku
         @builtins = []
       end
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::code_range]
       def prop(prop, mode)
         @props[[prop, mode]] ||= prop_ranges(prop, mode)
@@ -83,11 +83,11 @@ module Naraku
       #: (C::string_prop_t prop, C::charset_mode_t mode) -> Array[Array[u32]]
       def string_prop(prop, mode) = C.encoding_string_prop_strings(@enc, mode, prop, @encoding_cache)
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::code_range]
       def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize e, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
       def named(e, positive, mode)
         expr = @exprs[e]
@@ -95,7 +95,7 @@ module Naraku
         of_prop(number, expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY), positive, mode)
       end
 
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::code_range]
       def range(e, mode, string_escapes)
         first = range_end(e + 1, mode, string_escapes)
@@ -108,7 +108,7 @@ module Naraku
 
       # Without `i` and `(*class_sets)`; a class also reads its `strings`.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize i) -> Array[C::code_range]
       def of_node(i)
         node = @nodes[i]
@@ -122,13 +122,13 @@ module Naraku
       # The strings that the set operations leave, the shorter first; they take
       # a string as an element (`[\q{ab|c}&&\q{ab}]` has `ab`).
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize i) -> Array[Array[u32]]
       def strings(i) = by_length(written_strings(i))
 
       # In the order of the pattern, so that an error is given at the first.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize i, bool class_sets) -> void
       def check_names(i, class_sets)
         node = @nodes[i]
@@ -151,7 +151,7 @@ module Naraku
       # outermost complement, which reads no sequences. A character or a string
       # reads the sequences and the characters of the same case folding.
       #
-      # @kikyo cext
+      # @kikyo c_ext
       #: (usize i) -> char_set
       def ignore_case(i) = @ignored_case[i] ||= ignore_case_of(i)
 

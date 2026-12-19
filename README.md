@@ -9,7 +9,7 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 
 ## Usage
 
-To try the API in Ruby with the CRuby extension:
+To try the API in Ruby with the C extension:
 
 ```console
 $ bundle install
@@ -58,7 +58,7 @@ For debugging, `FORCE=1 LINE_DIRECTIVES=1 rake generate` emits C with `#line` di
 ```console
 $ rake test                 # all the tests below
 $ rake test:c               # tests in C, without Ruby
-$ rake test:ruby            # tests in Ruby, with the CRuby extension
+$ rake test:ruby            # tests in Ruby, with the C extension
 $ rake test:kagura          # the spec's test cases on Kagura, a plain matcher in Ruby
 $ rake test:kikyo           # tests of Kikyo, the translator of the compiler to C
 $ rake test:kikyo:optcarrot # tests of the Optcarrot extension and standalone executable

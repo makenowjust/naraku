@@ -2,15 +2,15 @@
 
 require_relative 'c_api'
 require_relative 'c_code'
-require_relative 'c_ruby/exports'
-require_relative 'c_ruby/host'
-require_relative 'c_ruby/objects'
-require_relative 'c_ruby/functions'
-require_relative 'c_ruby/conversions'
+require_relative 'c_ext/exports'
+require_relative 'c_ext/host'
+require_relative 'c_ext/objects'
+require_relative 'c_ext/functions'
+require_relative 'c_ext/conversions'
 
 module Kikyo
-  # A CRuby binding is opt-in. Only conversions whose ownership is known are emitted.
-  class CRuby
+  # A binding of the C extension is opt-in. Only conversions whose ownership is known are emitted.
+  class CExt
     include Objects
     include Functions
     include Conversions

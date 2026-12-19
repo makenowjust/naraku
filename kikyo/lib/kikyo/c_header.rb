@@ -82,7 +82,7 @@ module Kikyo
     end
 
     def needs_runtime?
-      @functions.any? { it.decl.fallible || it.decl.throws || (it.decl.initializer? && it.decl.cext) } ||
+      @functions.any? { it.decl.fallible || it.decl.throws || (it.decl.initializer? && it.decl.c_ext) } ||
         all_types.any? { Types.reference?(it) } || !@program.exceptions.empty?
     end
 

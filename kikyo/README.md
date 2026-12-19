@@ -2,7 +2,7 @@
 
 Kikyo translates a typed subset of Ruby to C99.
 Describe the types in inline RBS comments or separate RBS files.
-The same translation can produce a standalone C library and wrappers for a CRuby extension.
+The same translation can produce a standalone C library and wrappers for a C extension.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ require 'kikyo'
 
 ruby = <<~RUBY
   module Demo
-    # @kikyo cext
+    # @kikyo c_ext
     #: (u32 x, u32 y) -> u32
     def self.maximum(x, y) = x > y ? x : y
   end
@@ -35,11 +35,11 @@ uint32_t demo_maximum(uint32_t x, uint32_t y);
 ```
 
 Compile the source with `cc -std=c99 -I. -c demo.c`.
-The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](docs/cext.md#exporting-translated-methods).
+The optional `@kikyo c_ext` annotation also lets you [generate a Ruby wrapper](docs/c_ext.md#exporting-translated-methods).
 
 ## Examples
 
-- [Optcarrot](examples/optcarrot/README.md) uses external signatures to translate an NES emulator into a standalone executable and a CRuby extension.
+- [Optcarrot](examples/optcarrot/README.md) uses external signatures to translate an NES emulator into a standalone executable and a C extension.
 - [Naraku](../README.md#generate) uses Kikyo to compile parts of its regular expression compiler and generate Ruby bindings for its C API.
 
 ## Documentation
@@ -49,7 +49,7 @@ The optional `@kikyo cext` annotation also lets you [generate a Ruby wrapper](do
 - [Annotation reference](docs/annotations.md) covers inline comments, external RBS and C headers.
 - [Runtime and memory management](docs/runtime.md) explains arenas, allocation and collection layouts.
 - [Calling C](docs/c-api.md) covers header imports and external implementations.
-- [CRuby extensions](docs/cext.md) explains how to call generated C from Ruby and Ruby from C.
+- [C extensions](docs/c_ext.md) explains how to call generated C from Ruby and Ruby from C.
 
 ## Development
 

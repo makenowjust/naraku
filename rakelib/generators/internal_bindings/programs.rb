@@ -4,7 +4,7 @@ module Generators
   module InternalBindings
     # The program constructors share an output owner supplied by Ruby.
     # Keep conversions that depend on the representation of the IR in C.
-    class Programs < CRuby::Protocols
+    class Programs < CExt::Protocols
       LOWERING_FIELDS = %w[ir repeat_exits num_units num_places prefilter].freeze
       LOWERING_READERS = {
         'ink_usize_array_t' => 'usizes_from_ruby', 'ink_lowering_memoization_t' => 'memo_from_ruby',
@@ -19,7 +19,7 @@ module Generators
 
       def engine(out, methods, compiler_methods)
         # Program descriptions use the stricter unsigned conversion for every field.
-        records = Kikyo::CRuby.new(InternalBindings.mapping, inputs: {
+        records = Kikyo::CExt.new(InternalBindings.mapping, inputs: {
           'uint32_t' => 'u32_of', 'ink_prefilter_kind_t' => '(ink_prefilter_kind_t)u32_of',
           'ink_prefilter_flag_t' => '(ink_prefilter_flag_t)u32_of'
         })

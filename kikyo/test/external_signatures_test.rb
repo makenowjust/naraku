@@ -184,7 +184,7 @@ class ExternalSignaturesTest < Minitest::Test
         type word = u32
         @total: word
         N: word
-        %a{kikyo:cext}
+        %a{kikyo:c_ext}
         %a{kikyo:local x word}
         def sum: (word n) -> word
         %a{kikyo:skip}
@@ -192,7 +192,7 @@ class ExternalSignaturesTest < Minitest::Test
       end
     RBS
     translation = compile(rb, sig)
-    assert_equal [:sum], translation.cext_exports.map(&:name)
+    assert_equal [:sum], translation.c_ext_exports.map(&:name)
     assert_includes translation.source('input.rb', header: 't.h'), 'uint32_t x = 0;'
   end
 

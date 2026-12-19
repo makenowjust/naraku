@@ -59,7 +59,7 @@ module OptcarrotExample
   BINDINGS = File.join(EXTENSION, 'bindings.h')
   file BINDINGS => INPUTS + [EXTENSION] do
     File.open(BINDINGS, 'w') do |out|
-      translation.cext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
+      translation.c_ext_bindings(out, arena_inputs: { 'oc_config_t*' => 'config_from_ruby' })
     end
   end
 
@@ -78,7 +78,7 @@ module OptcarrotExample
   end
 
   EXTENSION_FILES = EXTENSION_SOURCES.map { File.join(EXTENSION, it) }.freeze
-  desc 'Build the Optcarrot CRuby extension'
+  desc 'Build the Optcarrot C extension'
   task 'build:extension' => [:upstream, *GENERATED.fetch(EXTENSION), BINDINGS, *EXTENSION_FILES, MAKEFILE] do
     Dir.chdir(EXTENSION) { sh 'make' }
   end

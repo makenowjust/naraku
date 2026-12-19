@@ -198,7 +198,7 @@ module Kikyo
           decl.members.each { index(file, name, it) } unless entry.directives.key?('skip')
         when RBS::AST::Members::MethodDefinition
           external = @entries[owner]&.directives&.key?('extern')
-          entry = entry_for(file, decl, external ? %w[extern] : %w[skip arena_boundary no_arena cext c local replace extern method])
+          entry = entry_for(file, decl, external ? %w[extern] : %w[skip arena_boundary no_arena c_ext c local replace extern method])
           if entry.directives.key?('extern') && (!entry.locals.empty? || entry.directives.size > 1)
             raise Error.new(file.path, entry.line, 'extern must appear alone')
           end

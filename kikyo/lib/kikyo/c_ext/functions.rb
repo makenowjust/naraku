@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Kikyo
-  class CRuby
+  class CExt
     # A block can supply a custom conversion for a whole argument list.
     module Functions
       def function(out, name, wrapper:, arguments: nil)

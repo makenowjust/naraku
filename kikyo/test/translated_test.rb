@@ -935,7 +935,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def test_cext_queries
+  def test_c_ext_queries
     enc = Naraku::Encoding::UTF_8
     parsed = Naraku.parse('[a]'.b, enc).c_result
     assert_raises(TypeError) { C.names_prop(enc.c_encoding, nil) }
