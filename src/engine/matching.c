@@ -612,6 +612,10 @@ static nk_error_t search(
   return ink_vm_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
 }
 
+// The engines search a rest of the string shorter than this faster than the DFA
+// reads it back from its end.
+#define MIN_FROM_END_LEN 32
+
 // A search by the DFA from the end of the string, or by `search` if it gives up.
 static MATCHING_NOINLINE nk_error_t search_from_end(
   const ink_program_body_t* prog,
@@ -1037,6 +1041,9 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
   nk_error_t err = cache_for(prog, body, &cache, &own);
   if (err != NK_SUCCESS) {
     return err;
+  }
+  if (method == INK_SEARCH_FROM_END && len - start < MIN_FROM_END_LEN) {
+    method = INK_SEARCH_BY_ENGINES;
   }
   if (method == INK_SEARCH_FROM_END && !by_pike(body, state) && by_dfa(body, state, false)) {
     err =
