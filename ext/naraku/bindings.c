@@ -1503,7 +1503,7 @@ static VALUE c_scheme_scan(VALUE self, VALUE s, VALUE p) {
   size_t arg1_len = (size_t)RSTRING_LEN(p);
   nk_scan_t record4 = nk_scheme_scan(arg0, arg1, arg1_len);
   VALUE record4_hash = rb_hash_new();
-  rb_hash_aset(record4_hash, ID2SYM(rb_intern("kind")), INT2NUM(record4.kind));
+  rb_hash_aset(record4_hash, ID2SYM(rb_intern("ascii")), NK_RBOOL(record4.ascii));
   rb_hash_aset(record4_hash, ID2SYM(rb_intern("first_invalid")), SIZET2NUM(record4.first_invalid));
   VALUE converted = rb_obj_freeze(record4_hash);
   RB_GC_GUARD(p);
@@ -1754,9 +1754,6 @@ void Init_naraku_bindings(void) {
   rb_define_const(mC, "CHAR_VALID", ULL2NUM(NK_CHAR_VALID));
   rb_define_const(mC, "CHAR_INVALID", ULL2NUM(NK_CHAR_INVALID));
   rb_define_const(mC, "CHAR_INCOMPLETE", ULL2NUM(NK_CHAR_INCOMPLETE));
-  rb_define_const(mC, "RANGE_7BIT", ULL2NUM(NK_RANGE_7BIT));
-  rb_define_const(mC, "RANGE_VALID", ULL2NUM(NK_RANGE_VALID));
-  rb_define_const(mC, "RANGE_BROKEN", ULL2NUM(NK_RANGE_BROKEN));
   rb_define_const(mC, "ENCODE_OK", ULL2NUM(NK_ENCODE_OK));
   rb_define_const(mC, "ENCODE_INVALID_CODE", ULL2NUM(NK_ENCODE_INVALID_CODE));
   rb_define_const(mC, "ENCODE_OUT_OF_RANGE", ULL2NUM(NK_ENCODE_OUT_OF_RANGE));

@@ -22,7 +22,7 @@ static inline size_t ascii_prefix(const uint8_t* p, size_t n) {
 
 nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n) {
   bool ascii_compatible = (ink_scheme_info_table[s].flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  bool seven_bit = true;
+  bool ascii = ascii_compatible;
   size_t i = 0;
   while (i < n) {
     if (ascii_compatible && p[i] < 0x80) {
@@ -30,15 +30,15 @@ nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n) {
       continue;
     }
 
-    seven_bit = false;
+    ascii = false;
     nk_char_t r = nk_scheme_next(s, p + i, n - i);
     if (r.status != NK_CHAR_VALID) {
-      return (nk_scan_t){.kind = NK_RANGE_BROKEN, .first_invalid = i};
+      return (nk_scan_t){.ascii = false, .first_invalid = i};
     }
     i += r.len;
   }
 
-  return (nk_scan_t){.kind = seven_bit && ascii_compatible ? NK_RANGE_7BIT : NK_RANGE_VALID, .first_invalid = n};
+  return (nk_scan_t){.ascii = ascii, .first_invalid = n};
 }
 
 size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n) {

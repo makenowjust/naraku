@@ -1146,7 +1146,7 @@ nk_error_t nk_encoding_is_normalized(
   if (error != NK_SUCCESS) {
     return error;
   }
-  if (span < n && nk_scheme_scan(enc->scheme, src + span, n - span).kind == NK_RANGE_BROKEN) {
+  if (span < n && nk_scheme_scan(enc->scheme, src + span, n - span).first_invalid < n - span) {
     return NK_ERR_INVALID_BYTE_SEQUENCE;
   }
   *out_normalized = span == n;
