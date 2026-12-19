@@ -47,6 +47,31 @@ module EngineFastCompileTest
     end
   end
 
+  # The offsets of the rarest byte and of the next rarest one, and the length.
+  STRING_PREFILTERS = [
+    ['abc', ENC, [1, 2, 3]],
+    ['é', ENC, [1, 0, 2]],
+    ['テキスト', ENC, [1, 2, 12]],
+    ['(?i)123', ENC, [0, 1, 3]],
+    ['テキスト'.encode(Encoding::Shift_JIS), Naraku::Encoding::SHIFT_JIS, [3, 5, 8]],
+    ['テキスト'.encode(Encoding::EUC_JP), Naraku::Encoding::EUC_JP, [0, 1, 8]],
+    ['abc'.encode(Encoding::UTF_16LE), Naraku::Encoding::UTF_16LE, [1, 3, 6]],
+  ].freeze
+
+  # Indices of the kind, the offsets, the length and the reach in the prefilter.
+  PREFILTER_FIELDS = [0, 2, 3, 8, 10].freeze
+
+  def test_strings_by_the_prefilter_of_the_full_compile
+    STRING_PREFILTERS.each do |source, enc, (offset, offset2, len)|
+      source = source.b
+      result = Naraku.parse(source, enc)
+      full = lower_tree(source, result, enc)[12]
+      assert_equal [Naraku::Compiler::Runtime::PREFILTER_LITERAL, offset, offset2, len, len], full.values_at(*PREFILTER_FIELDS), source
+      assert_equal full, lower_tree(source, result, enc, fast_compile: true)[12], source
+      assert_predicate compile_tree(source, result, enc, fast_compile: true), :stateless?, source
+    end
+  end
+
   def test_settings_that_need_the_full_compile
     source = '(a|b)*c'
     [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
@@ -183,14 +208,14 @@ class EngineUpgradeTest < Minitest::Test
   end
 
   def test_no_upgrade_at_the_upgrade_len
-    regexp = new_regexp('abc')
-    assert_equal [[UPGRADE_LEN - 3, UPGRADE_LEN]], search(regexp, "#{'x' * (UPGRADE_LEN - 3)}abc")
+    regexp = new_regexp('a+b')
+    assert_equal [[UPGRADE_LEN - 2, UPGRADE_LEN]], search(regexp, "#{'x' * (UPGRADE_LEN - 2)}ab")
     refute regexp.program.upgraded?
   end
 
   def test_upgrade_on_long_strings
-    regexp = new_regexp('abc')
-    assert_equal [[UPGRADE_LEN - 2, UPGRADE_LEN + 1]], search(regexp, "#{'x' * (UPGRADE_LEN - 2)}abc")
+    regexp = new_regexp('a+b')
+    assert_equal [[UPGRADE_LEN - 1, UPGRADE_LEN + 1]], search(regexp, "#{'x' * (UPGRADE_LEN - 1)}ab")
     assert regexp.program.upgraded?
     regexp = new_regexp(BLOWING_UP)
     assert_nil search(regexp, 'ab' * ((UPGRADE_LEN / 2) + 1))
@@ -241,47 +266,47 @@ class EngineUpgradeTest < Minitest::Test
   end
 
   def test_upgrade_len
-    regexp = new_regexp('abc', match_options: { upgrade_len: 5 })
-    assert_equal [[2, 5]], search(regexp, 'xxabc')
+    regexp = new_regexp('a+b', match_options: { upgrade_len: 5 })
+    assert_equal [[3, 5]], search(regexp, 'xxxab')
     refute regexp.program.upgraded?
-    assert_equal [[3, 6]], search(regexp, 'xxxabc')
+    assert_equal [[4, 6]], search(regexp, 'xxxxab')
     assert regexp.program.upgraded?
-    regexp = new_regexp('abc')
-    regexp.program.match_options = { upgrade_len: 3 }
-    assert_equal [[0, 3]], search(regexp, 'abc')
+    regexp = new_regexp('a+b')
+    regexp.program.match_options = { upgrade_len: 2 }
+    assert_equal [[0, 2]], search(regexp, 'ab')
     refute regexp.program.upgraded?
-    assert_equal [[1, 4]], search(regexp, 'xabc')
+    assert_equal [[1, 3]], search(regexp, 'xab')
     assert regexp.program.upgraded?
   end
 
-  # The first search of `abc` takes some ticks.
+  # The first search of `a+b` takes some ticks.
   def test_upgrade_ticks
-    regexp = new_regexp('abc', match_options: { upgrade_ticks: 1 })
-    assert_nil search(regexp, 'xxxxab')
+    regexp = new_regexp('a+b', match_options: { upgrade_ticks: 1 })
+    assert_nil search(regexp, 'xxxxaa')
     refute regexp.program.upgraded?
-    assert_nil search(regexp, 'xxxxab')
+    assert_nil search(regexp, 'xxxxaa')
     assert regexp.program.upgraded?
-    regexp = new_regexp('abc')
-    2.times { assert_nil search(regexp, 'xxxxab') }
+    regexp = new_regexp('a+b')
+    2.times { assert_nil search(regexp, 'xxxxaa') }
     refute regexp.program.upgraded?
     regexp.program.match_options = { upgrade_ticks: 1 }
-    assert_nil search(regexp, 'xxxxab')
+    assert_nil search(regexp, 'xxxxaa')
     assert regexp.program.upgraded?
   end
 
   def test_upgrade_options_at_zero
     %i[upgrade_len upgrade_ticks].each do |name|
-      [new_regexp("(**#{name}=0)abc"), new_regexp('abc', match_options: { name => 0 })].each do |regexp|
+      [new_regexp("(**#{name}=0)a+b"), new_regexp('a+b', match_options: { name => 0 })].each do |regexp|
         refute regexp.program.fast_compile?, name
-        assert_equal [[0, 3]], search(regexp, 'abc'), name
+        assert_equal [[0, 2]], search(regexp, 'ab'), name
         refute regexp.program.upgraded?, name
       end
-      regexp = new_regexp("(**#{name}=1)abc", match_options: { name => 0 })
+      regexp = new_regexp("(**#{name}=1)a+b", match_options: { name => 0 })
       assert regexp.program.fast_compile?, name
       assert_equal({ upgrade_len: 4096, upgrade_ticks: 10_000, name => 1 }, regexp.program.match_options.slice(:upgrade_len, :upgrade_ticks))
-      regexp = new_regexp('abc')
+      regexp = new_regexp('a+b')
       regexp.program.match_options = { name => 0 }
-      assert_equal [[0, 3]], search(regexp, 'abc'), name
+      assert_equal [[0, 2]], search(regexp, 'ab'), name
       assert regexp.program.upgraded?, name
     end
   end

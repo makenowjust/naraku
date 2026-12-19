@@ -834,12 +834,12 @@ static void test_no_encoding_cache(const void* arg) {
   nk_program_free(program);
 }
 
-// `abc` has no memo place, and each search ticks at each position it fails
+// `a[bx]c` has no memo place, and each search ticks at each position it fails
 // from; the matching after the ticks past `upgrade_ticks` upgrades the program.
 static void test_upgrade_by_ticks(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  nk_program_t* program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  nk_program_t* program = cache != NULL ? compile("a[bx]c", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL) {
     CHECK(ink_program_body(program)->fast_compile, "a fast compile");
     const uint8_t str[] = "xxxxxxxxxxxxxxxxab";
@@ -909,7 +909,7 @@ static void test_state_after_upgrade(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// Searches `str` for `abc` by `program`, and returns whether the search has
+// Searches `str` for `a[bx]c` by `program`, and returns whether the search has
 // upgraded it.
 static bool search_upgrades(
   nk_program_t* program,
@@ -938,14 +938,14 @@ static void test_upgrade_len(const void* arg) {
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   nk_pattern_options_t options = nk_pattern_options_default();
   options.match_options.upgrade_len = 5;
-  nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+  nk_program_t* program = cache != NULL ? compile("a[bx]c", options, cache) : NULL;
   if (program != NULL) {
     CHECK(!search_upgrades(program, NULL, cache, "xxabc"), "no upgrade at the length 5");
     nk_match_settings_t settings = {0};
     CHECK(search_upgrades(program, &settings, cache, "xxxabc"), "the program's limit with no override");
   }
   nk_program_free(program);
-  program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  program = cache != NULL ? compile("a[bx]c", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL) {
     nk_match_options_t by_matching = nk_match_options_default();
     by_matching.upgrade_len = 3;
@@ -964,7 +964,7 @@ static void test_upgrade_len(const void* arg) {
 static void test_upgrade_at_start(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  static const char* const sources[] = {"(**upgrade_len=0)abc", "(**upgrade_ticks=0)abc"};
+  static const char* const sources[] = {"(**upgrade_len=0)a[bx]c", "(**upgrade_ticks=0)a[bx]c"};
   for (size_t i = 0; i < 2; i++) {
     nk_program_t* program = cache != NULL ? compile(sources[i], nk_pattern_options_default(), cache) : NULL;
     if (program != NULL) {
@@ -975,7 +975,7 @@ static void test_upgrade_at_start(const void* arg) {
   for (size_t i = 0; i < 2; i++) {
     nk_pattern_options_t options = nk_pattern_options_default();
     *(i == 0 ? &options.match_options.upgrade_len : &options.match_options.upgrade_ticks) = 0;
-    nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+    nk_program_t* program = cache != NULL ? compile("a[bx]c", options, cache) : NULL;
     if (program != NULL) {
       CHECK(!ink_program_body(program)->fast_compile, "the full compile by the option %zu", i);
     }
@@ -983,7 +983,7 @@ static void test_upgrade_at_start(const void* arg) {
   }
   nk_pattern_options_t options = nk_pattern_options_default();
   options.match_options.upgrade_ticks = 9;
-  nk_program_t* program = cache != NULL ? compile("(**upgrade_len=7)abc", options, cache) : NULL;
+  nk_program_t* program = cache != NULL ? compile("(**upgrade_len=7)a[bx]c", options, cache) : NULL;
   if (program != NULL) {
     CHECK(ink_program_body(program)->fast_compile, "a fast compile with the setting 7");
     CHECK_EQ(nk_program_match_options(program)->upgrade_len, 7, "upgrade_len of the setting");
@@ -991,7 +991,7 @@ static void test_upgrade_at_start(const void* arg) {
   }
   nk_program_free(program);
   for (size_t i = 0; i < 2; i++) {
-    program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+    program = cache != NULL ? compile("a[bx]c", nk_pattern_options_default(), cache) : NULL;
     if (program != NULL) {
       nk_match_options_t by_matching = nk_match_options_default();
       *(i == 0 ? &by_matching.upgrade_len : &by_matching.upgrade_ticks) = 0;
@@ -1004,19 +1004,19 @@ static void test_upgrade_at_start(const void* arg) {
 }
 
 // `upgrade_ticks` of the program, or of a matching, upgrades the program after
-// the matchings have taken more ticks: the first search of `abc` takes some.
+// the matchings have taken more ticks: the first search of `a[bx]c` takes some.
 static void test_upgrade_ticks(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   nk_pattern_options_t options = nk_pattern_options_default();
   options.match_options.upgrade_ticks = 1;
-  nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+  nk_program_t* program = cache != NULL ? compile("a[bx]c", options, cache) : NULL;
   if (program != NULL) {
     CHECK(!search_upgrades(program, NULL, cache, "xxxxab"), "no upgrade by the first search");
     CHECK(search_upgrades(program, NULL, cache, "xxxxab"), "an upgrade by the second search");
   }
   nk_program_free(program);
-  program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  program = cache != NULL ? compile("a[bx]c", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL) {
     CHECK(!search_upgrades(program, NULL, cache, "xxxxab"), "no upgrade by the first search");
     CHECK(!search_upgrades(program, NULL, cache, "xxxxab"), "no upgrade by the default upgrade_ticks");
@@ -1055,7 +1055,7 @@ static void test_matchings_upgrade(const void* arg) {
   for (matching_kind_t kind = BY_SEARCH; kind <= BY_SEARCH_BACKWARD; kind++) {
     const char* name = matching_kind_names[kind];
     bool backward = kind == BY_SEARCH_BACKWARD;
-    nk_program_t* program = compile("abc", at_start, cache);
+    nk_program_t* program = compile("a[bx]c", at_start, cache);
     if (program != NULL) {
       CHECK(!upgraded(program), "no matching yet");
       CHECK_EQ(match_end(program, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
@@ -1075,7 +1075,7 @@ static void test_matchings_upgrade(const void* arg) {
     }
     nk_program_free(program);
   }
-  nk_program_t* program = compile("abc", at_start, cache);
+  nk_program_t* program = compile("a[bx]c", at_start, cache);
   if (program != NULL) {
     const uint8_t str[] = "xabcabc";
     nk_span_t captures[1];
@@ -2772,6 +2772,64 @@ static size_t literal_wrong(
   return wrong;
 }
 
+static bool same_prefilter(const ink_prefilter_t* a, const ink_prefilter_t* b) {
+  return a->kind == b->kind && a->str == b->str && a->offset == b->offset && a->offset2 == b->offset2 &&
+         a->min_distance == b->min_distance && a->max_distance == b->max_distance && a->flags == b->flags &&
+         a->head == b->head && a->min_len == b->min_len && a->max_to_end == b->max_to_end &&
+         a->max_reach == b->max_reach;
+}
+
+// With `string`, the fast compile has the prefilter of the full compile.
+static void check_stateless_literal(
+  const literal_case_t* c,
+  bool string,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* cache
+) {
+  nk_program_t* full = compile_in(c->source, c->source_len, c->enc, false, cache);
+  nk_program_t* program = compile_in(c->source, c->source_len, c->enc, true, cache);
+  if (full != NULL) {
+    CHECK_EQ(literal_wrong(full, settings, cache, c), 0, "/%s/ by the full compile: the wrong matches", c->source);
+    CHECK(nk_program_linear_time(full), "/%s/ by the full compile: linear", c->source);
+  }
+  if (full != NULL && program != NULL && string) {
+    const ink_program_body_t* by_full = ink_program_body(full);
+    const ink_program_body_t* by_fast = ink_program_body(program);
+    CHECK(
+      by_full->search_method == INK_SEARCH_LITERAL && by_fast->search_method == INK_SEARCH_LITERAL &&
+        same_prefilter(&by_full->prefilter, &by_fast->prefilter),
+      "/%s/: the prefilter and the search of the full compile",
+      c->source
+    );
+  }
+  nk_program_free(full);
+  if (program == NULL) {
+    return;
+  }
+  const ink_program_body_t* body = ink_program_body(program);
+  CHECK(
+    body->search_method == INK_SEARCH_LITERAL && !body->fast_compile && program->full_compile_ops == NULL &&
+      program->tail_size == 0,
+    "/%s/: a fast compile with no full compile to come",
+    c->source
+  );
+  CHECK(nk_program_stateless(program), "/%s/: stateless from the start", c->source);
+  nk_program_t before;
+  memcpy(&before, program, sizeof(before));
+  CHECK_EQ(literal_wrong(program, settings, cache, c), 0, "/%s/: the wrong matches", c->source);
+  const ink_program_body_t* upgraded_body = NULL;
+  CHECK(
+    ink_program_upgrade(program, cache, &upgraded_body) == NK_SUCCESS && upgraded_body == body,
+    "/%s/: no upgrade",
+    c->source
+  );
+  CHECK(nk_program_linear_time(program), "/%s/: linear", c->source);
+  nk_program_release_fast_compile(program);
+  CHECK(nk_program_complete(program), "/%s/: complete", c->source);
+  CHECK(memcmp(&before, program, sizeof(before)) == 0 && program->accumulated_ticks == 0, "/%s/: unchanged", c->source);
+  nk_program_free(program);
+}
+
 // The fast compile of a literal is the last program, stateless from the start.
 static void test_stateless_literals(const void* arg) {
   (void)arg;
@@ -2780,13 +2838,10 @@ static void test_stateless_literals(const void* arg) {
     return;
   }
   const literal_case_t cases[] = {
-    {"a", 1, &nk_encoding_utf_8, "xaxa", 4, {1, 2}, {3, 4}, 3, 4, 2, 0},
     {"[a-c]", 5, &nk_encoding_utf_8, "xbxc", 4, {1, 2}, {3, 4}, 3, 4, 2, 0},
     {"[a-c]+", 6, &nk_encoding_utf_8, "xabxc", 5, {1, 3}, {4, 5}, 1, 3, 2, 0},
     {"\\d+", 3, &nk_encoding_utf_8, "a12b3", 5, {1, 3}, {4, 5}, 1, 3, 2, 0},
     {"(?i)[a-c]+", 10, &nk_encoding_utf_8, "xAbxC", 5, {1, 3}, {4, 5}, 1, 3, 2, 0},
-    // `ソ` is 0x83 0x5C in Shift_JIS, whose second byte is that of `\`.
-    {"\\\\", 2, &nk_encoding_shift_jis, "\x83\x5C\\x\\", 5, {2, 3}, {4, 5}, 2, 3, 2, 0},
     {"[\\\\x]+", 6, &nk_encoding_shift_jis, "\x83\x5C\\x\x83\x5C", 6, {2, 4}, {3, 4}, 2, 4, 1, 0},
     {"\\d+",
      3,
@@ -2801,51 +2856,98 @@ static void test_stateless_literals(const void* arg) {
      2,
      0},
   };
+  const literal_case_t strings[] = {
+    {"a", 1, &nk_encoding_utf_8, "xaxa", 4, {1, 2}, {3, 4}, 3, 4, 2, 0},
+    {"abc", 3, &nk_encoding_utf_8, "xabcxabc", 8, {1, 4}, {5, 8}, 5, 8, 2, 3},
+    // `©` is 0xC2 0xA9, whose second byte is that of `é`.
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, "\xC2\xA9\xC3\xA9x\xC3\xA9", 7, {2, 4}, {5, 7}, 5, 7, 2, 3},
+    {"\xE3\x83\x86\xE3\x82\xAD\xE3\x82\xB9\xE3\x83\x88",
+     12,
+     &nk_encoding_utf_8,
+     "\xE3\x83\x86\xE3\x82\xAD\xE3\x82\xB9\xE3\x83\x86\xE3\x82\xAD\xE3\x82\xB9\xE3\x83\x88",
+     21,
+     {9, 21},
+     {9, 21},
+     9,
+     21,
+     1,
+     20},
+    {"(?i)123", 7, &nk_encoding_utf_8, "12123x123", 9, {2, 5}, {6, 9}, 6, 9, 2, 4},
+    {"(?i)\xE3\x83\x86\xE3\x82\xAD\xE3\x82\xB9\xE3\x83\x88",
+     16,
+     &nk_encoding_utf_8,
+     "x\xE3\x83\x86\xE3\x82\xAD\xE3\x82\xB9\xE3\x83\x88",
+     13,
+     {1, 13},
+     {1, 13},
+     1,
+     13,
+     1,
+     12},
+    // `ソ` is 0x83 0x5C in Shift_JIS, whose second byte is that of `\`.
+    {"\\\\", 2, &nk_encoding_shift_jis, "\x83\x5C\\x\\", 5, {2, 3}, {4, 5}, 2, 3, 2, 0},
+    // `テキスト` in Shift_JIS, after 0x81 0x83, whose second byte begins it.
+    {"\x83\x65\x83\x4C\x83\x58\x83\x67",
+     8,
+     &nk_encoding_shift_jis,
+     "\x81\x83\x65\x83\x4C\x83\x58\x83\x67\x83\x65\x83\x4C\x83\x58\x83\x67",
+     17,
+     {9, 17},
+     {9, 17},
+     9,
+     17,
+     1,
+     16},
+    // `テスト` in EUC-JP, after 0xA4 0xA5, whose second byte begins it.
+    {"\xA5\xC6\xA5\xB9\xA5\xC8",
+     6,
+     &nk_encoding_euc_jp,
+     "\xA4\xA5\xC6\xA5\xB9\xA5\xC8\xA4\xA5\xC6\xA5\xB9\xA5\xC8",
+     14,
+     {8, 14},
+     {8, 14},
+     8,
+     14,
+     1,
+     13},
+    // `abc` in UTF-16LE, after U+6100 U+6200 U+6300, whose second bytes begin it.
+    {"\x61\x00\x62\x00\x63\x00",
+     6,
+     &nk_encoding_utf_16le,
+     "\x00\x61\x00\x62\x00\x63\x00\x00\x61\x00\x62\x00\x63\x00",
+     14,
+     {8, 14},
+     {8, 14},
+     8,
+     14,
+     1,
+     12},
+  };
   nk_match_options_t options = nk_match_options_default();
   options.upgrade_len = 3;
   options.upgrade_ticks = 1;
   nk_match_settings_t settings = {.match_options = &options};
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    const literal_case_t* c = &cases[i];
-    nk_program_t* full = compile_in(c->source, c->source_len, c->enc, false, cache);
-    if (full != NULL) {
-      CHECK_EQ(literal_wrong(full, &settings, cache, c), 0, "/%s/ by the full compile: the wrong matches", c->source);
-      CHECK(nk_program_linear_time(full), "/%s/ by the full compile: linear", c->source);
-      nk_program_free(full);
+    check_stateless_literal(&cases[i], false, &settings, cache);
+  }
+  for (size_t i = 0; i < sizeof(strings) / sizeof(strings[0]); i++) {
+    check_stateless_literal(&strings[i], true, &settings, cache);
+  }
+  // A row of the prefilter of the full compile holds 128 bytes.
+  char long_source[130];
+  memset(long_source, 'a', sizeof(long_source));
+  for (size_t len = 128; len <= 129; len++) {
+    nk_program_t* full = compile_in(long_source, len, &nk_encoding_utf_8, false, cache);
+    nk_program_t* program = compile_in(long_source, len, &nk_encoding_utf_8, true, cache);
+    if (full != NULL && program != NULL) {
+      bool literal = ink_program_body(full)->search_method == INK_SEARCH_LITERAL;
+      CHECK(literal == (len == 128), "`a` %zu times: the search of the full compile", len);
+      CHECK(nk_program_stateless(program) == literal, "`a` %zu times: the fast compile", len);
     }
-    nk_program_t* program = compile_in(c->source, c->source_len, c->enc, true, cache);
-    if (program == NULL) {
-      continue;
-    }
-    const ink_program_body_t* body = ink_program_body(program);
-    CHECK(
-      body->search_method == INK_SEARCH_LITERAL && !body->fast_compile && program->full_compile_ops == NULL &&
-        program->tail_size == 0,
-      "/%s/: a fast compile with no full compile to come",
-      c->source
-    );
-    CHECK(nk_program_stateless(program), "/%s/: stateless from the start", c->source);
-    nk_program_t before;
-    memcpy(&before, program, sizeof(before));
-    CHECK_EQ(literal_wrong(program, &settings, cache, c), 0, "/%s/: the wrong matches", c->source);
-    const ink_program_body_t* upgraded_body = NULL;
-    CHECK(
-      ink_program_upgrade(program, cache, &upgraded_body) == NK_SUCCESS && upgraded_body == body,
-      "/%s/: no upgrade",
-      c->source
-    );
-    CHECK(nk_program_linear_time(program), "/%s/: linear", c->source);
-    nk_program_release_fast_compile(program);
-    CHECK(nk_program_complete(program), "/%s/: complete", c->source);
-    CHECK(
-      memcmp(&before, program, sizeof(before)) == 0 && program->accumulated_ticks == 0,
-      "/%s/: unchanged",
-      c->source
-    );
+    nk_program_free(full);
     nk_program_free(program);
   }
-  // The prefilter of the fast compile of `abc` finds `a` alone.
-  static const char* const upgrading[] = {"abc", "[a-c][ab]*"};
+  static const char* const upgrading[] = {"[a-c][ab]*", "a[bx]c", "(?i)abc", "(?i)\xC3\xA9"};
   for (size_t i = 0; i < sizeof(upgrading) / sizeof(upgrading[0]); i++) {
     nk_program_t* program = compile_in(upgrading[i], strlen(upgrading[i]), &nk_encoding_utf_8, true, cache);
     if (program != NULL) {

@@ -347,7 +347,7 @@ static void test_iterator_retry(const void* arg) {
 
 static void test_backward_upgrade_ticks(const void* arg) {
   (void)arg;
-  nk_program_t* prog = compile("abc");
+  nk_program_t* prog = compile("a[bx]c");
   if (prog == NULL) {
     return;
   }

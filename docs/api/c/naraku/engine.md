@@ -341,7 +341,7 @@ bool nk_program_stateless(const nk_program_t* program);
 
 Returns whether the matchings write nothing to the program, so that several
 threads may match with it at once: from the start for a program that needs
-no cache and no upgrade, as the fast compile of `a` or `\d+`.
+no cache and no upgrade, as the fast compile of `abc` or `\d+`.
 
 ## `nk_program_num_captures`
 

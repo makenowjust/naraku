@@ -17,9 +17,78 @@ module Naraku
       #   # `all` is whether the sets are all that an operation reads.
       #   # @kikyo fields: sets all
       #   type known = [Array[byte_set], bool]
+      #
+      #   # The offsets of the rarest byte of a literal and of the rarest other
+      #   # one, or of the same byte in a literal of one.
+      #   # @kikyo fields: first second
+      #   type pair = [u32, u32]
 
       #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> fields
       def self.of(ir, enc, first_bytes, first_units) = Reader.new(ir, enc, first_bytes, first_units).fields
+
+      # The prefilter that `Reader` makes of a program of the string `str`
+      # alone, whose `len` bytes are at `offset` of `bytes`; nil if a row of
+      # `Rows` would hold only some of them.
+      #
+      # @kikyo no_arena
+      #: (String bytes, usize offset, usize len, u32 str, C::Encoding enc) -> fields?
+      def self.of_string(bytes, offset, len, str, enc)
+        return nil if len.zero? || len > Rows::MAX_ROW_LEN
+
+        first, second = rarest_pair(bytes, offset, len, enc)
+        [Runtime::PREFILTER_LITERAL, str, first, second, 0, 0, 0, 0, len, Runtime::PREFILTER_NO_BOUND, len]
+      end
+
+      # Of the literal of `len` bytes at `offset` of `bytes`.
+      #
+      # @kikyo no_arena
+      #: (String bytes, usize offset, usize len, C::Encoding enc) -> pair
+      def self.rarest_pair(bytes, offset, len, enc)
+        first = 0 #: usize
+        first_rank = rank(bytes.getbyte(offset), enc)
+        i = 1 #: usize
+        while i < len
+          byte_rank = rank(bytes.getbyte(offset + i), enc)
+          if byte_rank < first_rank
+            first = i
+            first_rank = byte_rank
+          end
+          i += 1
+        end
+        second = first
+        second_rank = 0 #: u8
+        i = 0
+        while i < len
+          byte_rank = rank(bytes.getbyte(offset + i), enc)
+          if i != first && (second == first || byte_rank < second_rank)
+            second = i
+            second_rank = byte_rank
+          end
+          i += 1
+        end
+        [first, second]
+      end
+
+      # The space and the letters of English text by their frequency.
+      COMMON = ' etaoinshrdlcumwfgypbvkjxqz' #: String
+
+      # In UTF-8, a byte that begins a character is as common as a lowercase
+      # letter, and the bytes after it are spread over 64.
+      #
+      # @kikyo no_arena
+      #: (u8 byte, C::Encoding enc) -> u8
+      def self.rank(byte, enc)
+        COMMON.bytesize.times { |i| return 255 - i if COMMON.getbyte(i) == byte }
+
+        utf8 = C.encoding_t(enc)[:scheme] == C::SCHEME_UTF_8
+        return utf8 ? 190 : 150 if byte >= 0xC0
+        return utf8 ? 130 : 150 if byte >= 0x80
+        return 200 if byte.between?(0x61, 0x7A)
+        return 100 if byte.between?(0x41, 0x5A) || byte.between?(0x30, 0x39) || byte == 0x0A || byte == 0x2C || byte == 0x2E
+        return 50 if byte.between?(0x21, 0x7E)
+
+        0
+      end
 
       #: (FirstBytes::byte_set first) -> String?
       def self.head_bits(first)
@@ -876,9 +945,6 @@ module Naraku
         # first bytes alone.
         MIN_SETS_VALUE = 4 * ONE #: u64
 
-        # The space and the letters of English text by their frequency.
-        COMMON = ' etaoinshrdlcumwfgypbvkjxqz' #: String
-
         # A search finds up to these first bytes by `memchr` or SIMD instead of
         # the table.
         MAX_SEARCHED_BYTES = 3 #: usize
@@ -1270,7 +1336,7 @@ module Naraku
         def value_of_set(set)
           count = set.to_s(2).count('1')
           if count == 1
-            byte_rank = rank(set.bit_length - 1)
+            byte_rank = Prefilter.rank(set.bit_length - 1, @enc)
             return (4 * ONE) + ((255 - byte_rank) * (ONE / 64))
           end
 
@@ -1305,16 +1371,9 @@ module Naraku
           return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == :literals
 
           bytes = needle.sets.map { it.bit_length - 1 } #: Array[u8]
-          ranks = bytes.map { rank(it) }
-          first = 0 #: usize
-          bytes.size.times { first = it if ranks[it] < ranks[first] }
-          second = first
-          bytes.size.times do |i|
-            next if i == first
-
-            second = i if second == first || ranks[i] < ranks[second]
-          end
-          [Runtime::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), first, second, min_distance, max_distance]
+          literal = bytes.pack('C*')
+          first, second = Prefilter.rarest_pair(literal, 0, literal.bytesize, @enc)
+          [Runtime::PREFILTER_LITERAL, @ir.str(literal), first, second, min_distance, max_distance]
         end
 
         #: (Array[byte_set] sets, u32 min_distance, u32 max_distance) -> needle_fields
@@ -1369,13 +1428,13 @@ module Naraku
         #: (byte_set set) -> u8
         def rank_of_set(set)
           high = set.bit_length - 1
-          return rank(high) if single?(set)
+          return Prefilter.rank(high, @enc) if single?(set)
 
-          [rank(high), rank((set ^ (1 << high)).bit_length - 1)].max
+          [Prefilter.rank(high, @enc), Prefilter.rank((set ^ (1 << high)).bit_length - 1, @enc)].max
         end
 
         #: (byte_set set) -> u8
-        def byte_rank(set) = rank(set.bit_length - 1)
+        def byte_rank(set) = Prefilter.rank(set.bit_length - 1, @enc)
 
         # Nil without a string of case folding, and for a single literal, which
         # `best` finds.
@@ -1629,23 +1688,6 @@ module Naraku
 
           bytes = first & FirstBytes::ALL_BYTES
           bytes.to_s(2).count('1') == 1 ? Needle.new(:literal, [bytes], 0, 0) : nil
-        end
-
-        # In UTF-8, a byte that begins a character is as common as a lowercase
-        # letter, and the bytes after it are spread over 64.
-        #
-        #: (u8 byte) -> u8
-        def rank(byte)
-          COMMON.bytesize.times { |i| return 255 - i if COMMON.getbyte(i) == byte }
-
-          utf8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8
-          return utf8 ? 190 : 150 if byte >= 0xC0
-          return utf8 ? 130 : 150 if byte >= 0x80
-          return 200 if byte.between?(0x61, 0x7A)
-          return 100 if byte.between?(0x41, 0x5A) || byte.between?(0x30, 0x39) || byte == 0x0A || byte == 0x2C || byte == 0x2E
-          return 50 if byte.between?(0x21, 0x7E)
-
-          0
         end
       end
     end

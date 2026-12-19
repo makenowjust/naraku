@@ -128,6 +128,11 @@
 #define INK_AUTOMATON_READING_LOOP ((size_t)1)
 
 /**
+ * The space and the letters of English text by their frequency.
+ */
+#define INK_PREFILTER_COMMON (ink_prefilter_common_string())
+
+/**
  * A set of more bytes is read in the order of the bytes.
  */
 #define INK_PREFILTER_MAX_SPARSE_BYTES ((size_t)8)
@@ -174,11 +179,6 @@
  * first bytes alone.
  */
 #define INK_PREFILTER_READER_MIN_SETS_VALUE UINT64_C(4294967296)
-
-/**
- * The space and the letters of English text by their frequency.
- */
-#define INK_PREFILTER_READER_COMMON (ink_prefilter_reader_common_string())
 
 /**
  * A search finds up to these first bytes by `memchr` or SIMD instead of
@@ -2306,6 +2306,15 @@ typedef struct {
 } ink_prefilter_known_t;
 
 /**
+ * The offsets of the rarest byte of a literal and of the rarest other
+ * one, or of the same byte in a literal of one.
+ */
+typedef struct {
+  uint32_t first;
+  uint32_t second;
+} ink_prefilter_pair_t;
+
+/**
  * `min` and `max` are the bytes from the position to the row.
  */
 typedef struct {
@@ -3455,6 +3464,14 @@ typedef struct {
   bool present;
   ink_automaton_absence_automata_t value;
 } ink_automaton_absence_automata_optional_t;
+
+/**
+ * `ink_prefilter_fields_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_prefilter_fields_t value;
+} ink_prefilter_fields_optional_t;
 
 /**
  * `ink_lengths_length_t` or none (`nil` of Ruby): its value if `present`.
@@ -9045,9 +9062,9 @@ static inline ink_u32_array_t* ink_alphabet_class_range_array_flatten(
 }
 
 /**
- * The String `COMMON` of `Prefilter::Reader`.
+ * The String `COMMON` of `Prefilter`.
  */
-static inline ink_u8_array_t* ink_prefilter_reader_common_string(void) {
+static inline ink_u8_array_t* ink_prefilter_common_string(void) {
   static uint8_t bytes[] = " etaoinshrdlcumwfgypbvkjxqz";
   static ink_u8_array_t string = {.items = bytes, .len = 27, .cap = 27};
   return &string;
@@ -15766,6 +15783,26 @@ ink_prefilter_fields_t ink_prefilter_of(
   ink_first_bytes_t* first_units
 );
 
+/**
+ * The prefilter that `Reader` makes of a program of the string `str`
+ * alone, whose `len` bytes are at `offset` of `bytes`; nil if a row of
+ * `Rows` would hold only some of them.
+ */
+ink_prefilter_fields_optional_t
+ink_prefilter_of_string(ink_u8_array_t* bytes, size_t offset, size_t len, uint32_t str, const nk_encoding_t* enc);
+
+/**
+ * Of the literal of `len` bytes at `offset` of `bytes`.
+ */
+ink_prefilter_pair_t
+ink_prefilter_rarest_pair(ink_u8_array_t* bytes, size_t offset, size_t len, const nk_encoding_t* enc);
+
+/**
+ * In UTF-8, a byte that begins a character is as common as a lowercase
+ * letter, and the bytes after it are spread over 64.
+ */
+uint8_t ink_prefilter_rank(uint8_t byte, const nk_encoding_t* enc);
+
 ink_u8_array_t* ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
 
 ink_prefilter_fields_t ink_prefilter_none(void);
@@ -16054,8 +16091,9 @@ void ink_tree_lowering_lower(
 );
 
 /**
- * The prefilter of the first bytes alone: the first byte if it is one,
- * or else the table of the first bytes, or of the first units.
+ * The prefilter of a program of a string alone, or else of the first
+ * bytes alone: the first byte if it is one, or else the table of the
+ * first bytes, or of the first units.
  */
 ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
   ink_compiler_t* compiler,

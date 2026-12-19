@@ -804,6 +804,7 @@ static void test_threads(const void* arg) {
 static const stateless_case_t LITERAL_CASES[] = {
   {"a", "xxax", 2, 3, false},
   {"a", "xxax", 2, 3, true},
+  {"abc", "xabcx", 1, 4, false},
   {"[a-c]", "xxbx", 2, 3, false},
   {"[a-c]+", "xabcx", 1, 4, false},
   {"[a-c]+", "xabcx", 1, 4, true},

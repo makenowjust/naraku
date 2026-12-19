@@ -312,7 +312,6 @@ static ink_u8_array_t*
 ink_prefilter_reader_bits_table(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
 static ink_prefilter_reader_needle_optional_t
 ink_prefilter_reader_single_byte(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
-static uint8_t ink_prefilter_reader_rank(ink_prefilter_reader_t* self, uint8_t byte);
 
 ink_prefilter_fields_t ink_prefilter_of(
   ink_compiler_t* compiler,
@@ -332,6 +331,96 @@ ink_prefilter_fields_t ink_prefilter_of(
   returned = ink_prefilter_reader_fields(compiler, arena, reader);
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+ink_prefilter_fields_optional_t
+ink_prefilter_of_string(ink_u8_array_t* bytes, size_t offset, size_t len, uint32_t str, const nk_encoding_t* enc) {
+  if (len == 0 || len > INK_PREFILTER_ROWS_MAX_ROW_LEN) {
+    return (ink_prefilter_fields_optional_t){.present = false};
+  }
+  ink_prefilter_pair_t pair = ink_prefilter_rarest_pair(bytes, offset, len, enc);
+  uint32_t first = pair.first;
+  uint32_t second = pair.second;
+  INK_ASSERT(len <= UINT32_MAX);
+  INK_ASSERT(len <= UINT32_MAX);
+  return (ink_prefilter_fields_optional_t){
+    .present = true,
+    .value = (ink_prefilter_fields_t){
+      .kind = INK_PREFILTER_LITERAL,
+      .str = str,
+      .offset = first,
+      .offset2 = second,
+      .min_distance = 0,
+      .max_distance = 0,
+      .flags = 0,
+      .head = 0,
+      .min_len = (uint32_t)len,
+      .max_to_end = INK_PREFILTER_NO_BOUND,
+      .max_reach = (uint32_t)len,
+    },
+  };
+}
+
+ink_prefilter_pair_t
+ink_prefilter_rarest_pair(ink_u8_array_t* bytes, size_t offset, size_t len, const nk_encoding_t* enc) {
+  uint8_t byte_rank = 0;
+  size_t first = 0;
+  uint8_t first_rank = ink_prefilter_rank(bytes->items[offset], enc);
+  size_t i = 1;
+  while (i < len) {
+    INK_ASSERT(offset <= SIZE_MAX - i);
+    byte_rank = ink_prefilter_rank(bytes->items[offset + i], enc);
+    if (byte_rank < first_rank) {
+      first = i;
+      first_rank = byte_rank;
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  size_t second = first;
+  uint8_t second_rank = 0;
+  i = 0;
+  while (i < len) {
+    INK_ASSERT(offset <= SIZE_MAX - i);
+    byte_rank = ink_prefilter_rank(bytes->items[offset + i], enc);
+    if (i != first && (second == first || byte_rank < second_rank)) {
+      second = i;
+      second_rank = byte_rank;
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  INK_ASSERT(first <= UINT32_MAX);
+  INK_ASSERT(second <= UINT32_MAX);
+  return (ink_prefilter_pair_t){.first = (uint32_t)first, .second = (uint32_t)second};
+}
+
+uint8_t ink_prefilter_rank(uint8_t byte, const nk_encoding_t* enc) {
+  for (size_t i = 0, count = INK_PREFILTER_COMMON->len; i < count; i++) {
+    if (INK_PREFILTER_COMMON->items[i] == byte) {
+      INK_ASSERT(255 >= i);
+      return (uint8_t)(255 - i);
+    }
+  }
+  bool utf8 = enc->scheme == NK_SCHEME_UTF_8;
+  if (byte >= 0xC0) {
+    return utf8 ? 190 : 150;
+  }
+  if (byte >= 0x80) {
+    return utf8 ? 130 : 150;
+  }
+  if (0x61 <= byte && byte <= 0x7A) {
+    return 200;
+  }
+  if (
+    (0x41 <= byte && byte <= 0x5A) || (0x30 <= byte && byte <= 0x39) || byte == 0x0A || byte == 0x2C || byte == 0x2E
+  ) {
+    return 100;
+  }
+  if (0x21 <= byte && byte <= 0x7E) {
+    return 50;
+  }
+  return 0;
 }
 
 ink_u8_array_t*
@@ -2719,7 +2808,7 @@ static uint64_t ink_prefilter_reader_value_of_set(ink_prefilter_reader_t* self, 
   if (count == 1) {
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) >= 1);
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) - 1 <= UINT8_MAX);
-    uint8_t byte_rank = ink_prefilter_reader_rank(self, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
+    uint8_t byte_rank = ink_prefilter_rank((uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1), self->enc);
     return 4 * INK_PREFILTER_READER_ONE + (255 - byte_rank) * (INK_PREFILTER_READER_ONE / 64);
   }
   uint64_t value = 0;
@@ -2801,43 +2890,24 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
   }
   ink_first_bytes_byte_set_array_t* sets = needle.value.sets;
   ink_u8_array_t* bytes = ink_u8_array_new_sized(compiler, scratch, sets->len);
-  for (size_t j = 0; j < bytes->len; j++) {
-    ink_first_bytes_byte_set_t item = sets->items[j];
+  for (size_t i = 0; i < bytes->len; i++) {
+    ink_first_bytes_byte_set_t item = sets->items[i];
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(item) >= 1);
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(item) - 1 <= UINT8_MAX);
-    bytes->items[j] = (uint8_t)(ink_first_bytes_byte_set_bit_length(item) - 1);
+    bytes->items[i] = (uint8_t)(ink_first_bytes_byte_set_bit_length(item) - 1);
   }
-  ink_u8_array_t* ranks = ink_u8_array_new_sized(compiler, scratch, bytes->len);
-  for (size_t j = 0; j < ranks->len; j++) {
-    uint8_t item = bytes->items[j];
-    ranks->items[j] = ink_prefilter_reader_rank(self, item);
-  }
-  size_t first = 0;
-  for (size_t item = 0, count = bytes->len; item < count; item++) {
-    if (ranks->items[item] < ranks->items[first]) {
-      first = item;
-    }
-  }
-  size_t second = first;
-  for (size_t i = 0, count_2 = bytes->len; i < count_2; i++) {
-    if (i == first) {
-      continue;
-    }
-    if (second == first || ranks->items[i] < ranks->items[second]) {
-      second = i;
-    }
-  }
-  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, bytes);
-  size_t str_2 = ink_ir_str(compiler, arena, self->ir, copy);
+  ink_u8_array_t* literal = ink_u8_array_dup(compiler, scratch, bytes);
+  ink_prefilter_pair_t pair = ink_prefilter_rarest_pair(literal, 0, literal->len, self->enc);
+  uint32_t first = pair.first;
+  uint32_t second = pair.second;
+  size_t str_2 = ink_ir_str(compiler, arena, self->ir, literal);
   size_t value_2 = str_2;
   INK_ASSERT(value_2 <= UINT32_MAX);
-  INK_ASSERT(first <= UINT32_MAX);
-  INK_ASSERT(second <= UINT32_MAX);
   returned = (ink_prefilter_reader_needle_fields_t){
     .kind = INK_PREFILTER_LITERAL,
     .str = (uint32_t)value_2,
-    .offset = (uint32_t)first,
-    .offset2 = (uint32_t)second,
+    .offset = first,
+    .offset2 = second,
     .min_distance = min_distance,
     .max_distance = max_distance,
   };
@@ -2986,7 +3056,7 @@ static uint8_t ink_prefilter_reader_rank_of_set(ink_prefilter_reader_t* self, in
   size_t high = ink_first_bytes_byte_set_bit_length(set) - 1;
   if (ink_prefilter_reader_single(set)) {
     INK_ASSERT(high <= UINT8_MAX);
-    return ink_prefilter_reader_rank(self, (uint8_t)high);
+    return ink_prefilter_rank((uint8_t)high, self->enc);
   }
   INK_ASSERT(high <= UINT8_MAX);
   INK_ASSERT(
@@ -2996,10 +3066,10 @@ static uint8_t ink_prefilter_reader_rank_of_set(ink_prefilter_reader_t* self, in
     ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_set_xor(set, ink_first_bytes_byte_set_bit(high))) - 1 <= UINT8_MAX
   );
   return ink_max_u8(
-    ink_prefilter_reader_rank(self, (uint8_t)high),
-    ink_prefilter_reader_rank(
-      self,
-      (uint8_t)(ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_set_xor(set, ink_first_bytes_byte_set_bit(high))) - 1)
+    ink_prefilter_rank((uint8_t)high, self->enc),
+    ink_prefilter_rank(
+      (uint8_t)(ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_set_xor(set, ink_first_bytes_byte_set_bit(high))) - 1),
+      self->enc
     )
   );
 }
@@ -3007,7 +3077,7 @@ static uint8_t ink_prefilter_reader_rank_of_set(ink_prefilter_reader_t* self, in
 static uint8_t ink_prefilter_reader_byte_rank(ink_prefilter_reader_t* self, ink_first_bytes_byte_set_t set) {
   INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) >= 1);
   INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) - 1 <= UINT8_MAX);
-  return ink_prefilter_reader_rank(self, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
+  return ink_prefilter_rank((uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1), self->enc);
 }
 
 /**
@@ -3555,36 +3625,4 @@ ink_prefilter_reader_single_byte(ink_compiler_t* compiler, ink_arena_t* arena, i
     value = (ink_prefilter_reader_needle_optional_t){.present = false};
   }
   return value;
-}
-
-/**
- * In UTF-8, a byte that begins a character is as common as a lowercase
- * letter, and the bytes after it are spread over 64.
- */
-static uint8_t ink_prefilter_reader_rank(ink_prefilter_reader_t* self, uint8_t byte) {
-  for (size_t i = 0, count = INK_PREFILTER_READER_COMMON->len; i < count; i++) {
-    if (INK_PREFILTER_READER_COMMON->items[i] == byte) {
-      INK_ASSERT(255 >= i);
-      return (uint8_t)(255 - i);
-    }
-  }
-  bool utf8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (byte >= 0xC0) {
-    return utf8 ? 190 : 150;
-  }
-  if (byte >= 0x80) {
-    return utf8 ? 130 : 150;
-  }
-  if (0x61 <= byte && byte <= 0x7A) {
-    return 200;
-  }
-  if (
-    (0x41 <= byte && byte <= 0x5A) || (0x30 <= byte && byte <= 0x39) || byte == 0x0A || byte == 0x2C || byte == 0x2E
-  ) {
-    return 100;
-  }
-  if (0x21 <= byte && byte <= 0x7E) {
-    return 50;
-  }
-  return 0;
 }

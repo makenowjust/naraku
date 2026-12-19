@@ -42,7 +42,7 @@ typedef enum {
  * compiled; a matching may be given options of its own instead. 0 for
  * `upgrade_len` or `upgrade_ticks` compiles the full compile from the start,
  * or, for a matching, upgrades the program at its start. A fast compile that
- * needs no full compile, as that of `a` or `\d+`, never upgrades.
+ * needs no full compile, as that of `abc` or `\d+`, never upgrades.
  */
 typedef struct {
   nk_memo_table_strategy_t memo_table;
