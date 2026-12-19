@@ -1612,6 +1612,59 @@ nk_error_t ink_dfa_from_end(
   return err;
 }
 
+// Whether `pos` after `start` begins a character that the characters read
+// forward from `start` end at; `*fits` is false where the bytes before it do
+// not tell.
+static bool begins_char(search_t* x, const ink_program_body_t* prog, size_t start, size_t pos, bool* fits) {
+  *fits = true;
+  if (pos == start || (x->ascii && x->str[pos - 1] < 0x80)) {
+    return true;
+  }
+  size_t head = nk_scheme_char_head_inline(x->s, x->str, x->len, pos - 1);
+  size_t clen;
+  (void)class_at(prog, x, head, &clen);
+  *fits = head >= start && head + clen >= pos;
+  return head + clen == pos;
+}
+
+// `*begin` is where the leftmost match, which ends at `end`, begins, found
+// without the reverse NFA.
+static DFA_NOINLINE nk_error_t begin_by_tries(
+  ink_dfa_t* d,
+  search_t* x,
+  const ink_program_body_t* prog,
+  size_t start,
+  size_t end,
+  size_t* begin,
+  ink_dfa_result_t* result
+) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  size_t from = end - start > pf->max_reach ? end - pf->max_reach : start;
+  size_t to = end - start > pf->min_len ? end - pf->min_len : start;
+  x->last_start = SIZE_MAX;
+  for (size_t pos = from; pos <= to; pos++) {
+    bool fits;
+    if (!begins_char(x, prog, start, pos, &fits)) {
+      if (!fits) {
+        return NK_SUCCESS;
+      }
+      continue;
+    }
+    size_t found;
+    nk_error_t err = d->frozen ? forward_stateless(d, x, pos, prog->nfa.start, true, &found, &fits)
+                               : forward(d, x, pos, prog->nfa.start, true, &found, &fits);
+    if (err != NK_SUCCESS || !fits) {
+      return err;
+    }
+    if (found != SIZE_MAX) {
+      *begin = pos;
+      *result = INK_DFA_MATCH;
+      return NK_SUCCESS;
+    }
+  }
+  return NK_SUCCESS;
+}
+
 NARAKU_INLINE nk_error_t search_by_dfa(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
@@ -1696,6 +1749,9 @@ NARAKU_INLINE nk_error_t search_by_dfa(
     *begin = start;
     *result = INK_DFA_MATCH;
     return NK_SUCCESS;
+  }
+  if (prog->reverse_nfa.num_states == 0) {
+    return begin_by_tries(fwd, &x, prog, start, *end, begin, result);
   }
   ink_dfa_t* rev = &cache->dfas[INK_DFA_REVERSE];
   if ((err = begin_search(rev, &x, prog, true, &usable)) != NK_SUCCESS || !usable) {

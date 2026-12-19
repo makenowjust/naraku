@@ -141,6 +141,19 @@ module EngineAutomataTest
     end
   end
 
+  # The limit leaves room for the NFA but not for the reverse NFA.
+  def test_search_by_the_dfa_without_the_reverse_nfa
+    regexp = new_regexp('(**max_nfa_size=720)(?:abcdefghij|cde|bcdx|defghijklm|wx|wxyz|éa)'.b, UTF_8)
+    regexp.program(UTF_8).upgrade
+    {
+      'xxabcdefghijxx' => [2, 12], 'xbcdxdefghijklm' => [1, 5], 'xxcdefghijklm' => [2, 5], 'xdefghijklm' => [1, 11],
+      'wxyz' => [0, 2], 'abcdefghi' => [2, 5], 'ééabcdefghij' => [2, 5], "\xC3abcdefghij" => [1, 11], 'xyz' => nil
+    }.each do |string, range|
+      assert_equal [range], [regexp.search(string.b, UTF_8)&.range], string.b.inspect
+      assert_equal %i[dfa], regexp.program(UTF_8).engines_used, string.b.inspect
+    end
+  end
+
   def test_code_zero_on_invalid_characters
     [
       [UTF_8, '\x00', "\xFF", nil, nil],

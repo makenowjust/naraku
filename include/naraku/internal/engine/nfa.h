@@ -222,12 +222,23 @@ typedef enum {
   INK_DFA_GAVE_UP,
 } ink_dfa_result_t;
 
+// The tries for where a match begins read up to the square of this many bytes.
+#define INK_DFA_MAX_TRIES_REACH 256
+
+// Whether a search by the DFA finds where a match begins: by the reverse DFA, or
+// by the tries from where a match of a bounded length may begin, in a scheme
+// where the head of a character is found from the bytes near it.
+static inline bool ink_dfa_finds_begin(const ink_program_body_t* prog) {
+  return (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0 &&
+         (prog->reverse_nfa.num_states > 0 || prog->prefilter.max_reach <= INK_DFA_MAX_TRIES_REACH);
+}
+
 // `\G` after where the search begins; reading backward in a scheme where the
 // head of a character is not found from the bytes near it.
 static inline bool
 ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t end_of_previous_match) {
   return prog->alphabet.num_classes > 0 && !(prog->reads_begin && end_of_previous_match > start) &&
-         (anchored || (prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0));
+         (anchored || ink_dfa_finds_begin(prog));
 }
 
 /**

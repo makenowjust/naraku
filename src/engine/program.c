@@ -1317,7 +1317,7 @@ nk_error_t ink_program_body_finish(
   bool dfa = prog->alphabet.num_classes > 0;
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
-  prog->auto_dfa_search = dfa && backward && (dot_star & INK_PREFILTER_ONCE) == 0;
+  prog->auto_dfa_search = dfa && ink_dfa_finds_begin(prog) && (dot_star & INK_PREFILTER_ONCE) == 0;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
