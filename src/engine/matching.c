@@ -140,9 +140,6 @@ static void free_extra(ink_match_state_extra_t* extra) {
   if (extra->absences.tables != NULL) {
     ink_absences_free(&extra->absences);
   }
-  if (extra->pike.bytes != 0) {
-    ink_pike_buffers_free(&extra->pike);
-  }
   for (size_t m = 0; m < 2; m++) {
     free_if_any(extra->grapheme_bits[m], extra->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
@@ -159,15 +156,14 @@ static MATCHING_NOINLINE void destroy_owned(ink_match_state_t* state) {
   free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
   free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
   free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
-  if (state->dfa_work.scratch != NULL) {
-    ink_dfa_work_free(&state->dfa_work);
-  }
+  ink_pike_buffers_free(state->pike);
+  ink_dfa_scratch_free(&state->dfa_scratch);
 }
 
 void ink_match_state_destroy(ink_match_state_t* state) {
   if (
     state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
-    state->dfa_work.scratch != NULL
+    state->pike != NULL || state->dfa_scratch != NULL
   ) {
     destroy_owned(state);
   }
@@ -310,18 +306,13 @@ static nk_error_t pike_search(
   bool* matched
 ) {
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
-  ink_match_state_extra_t* extra;
-  nk_error_t err = ink_match_state_extra(state, &extra);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   return ink_pike_find(
 #else
   return ink_pike_search(
 #endif
     prog,
-    &extra->pike,
+    &state->pike,
     cache,
     &state->interrupt,
     state->stack_limit,

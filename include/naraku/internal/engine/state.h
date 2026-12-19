@@ -170,7 +170,6 @@ typedef struct {
 typedef struct {
   ink_memo_table_t memo;
   ink_absences_t absences;
-  ink_pike_buffers_t pike;
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
   nk_grapheme_cache_t graphemes[2];
@@ -201,13 +200,17 @@ struct ink_match_state {
   ink_memo_state_t memo;
   size_t visits_left;
   size_t visits;
-  ink_dfa_work_t dfa_work;
+  /** NULL until the Pike VM first needs it. */
+  ink_pike_buffers_t* pike;
+  /** NULL until a DFA first needs it. */
+  ink_dfa_scratch_t* dfa_scratch;
   ink_engine_t engine;
   uint32_t engines_used;
   bool memo_from_start;
   uint8_t in_frame;
   /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
   uint8_t dfa_short_skips;
+  bool dfa_no_match_at_first;
 };
 
 typedef struct {
