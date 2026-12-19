@@ -28,18 +28,16 @@ static nk_program_t* new_program(const ink_program_desc_t* desc) {
 }
 
 static void check_search(const nk_program_t* prog, size_t begin, const char* name) {
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, NULL);
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (CHECK(cache != NULL, "the encoding cache")) {
-    size_t captures[2];
+    nk_span_t captures[1];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    CHECK_EQ(nk_search(&state, cache, (const uint8_t*)"xxa", 3, 0, &match, &matched), NK_SUCCESS, "%s", name);
-    CHECK(matched && captures[0] == begin, "the match of %s", name);
+    nk_error_t err = nk_match(prog, NULL, cache, (const uint8_t*)"xxa", 3, (nk_span_t){0, 3}, false, &match, &matched);
+    CHECK_EQ(err, NK_SUCCESS, "%s", name);
+    CHECK(matched && captures[0].begin == begin, "the match of %s", name);
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_destroy(&state);
 }
 
 // `a`, with a PEEK of the head of the prefilter before it if `peek`.

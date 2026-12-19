@@ -3,6 +3,7 @@
 #include <naraku/engine.h>
 #include <naraku/internal/compiler/compile.h>
 #include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 
 // ============================================================================
 //
@@ -167,7 +168,7 @@ static VALUE pattern_result(
 size_t naraku_c_pattern_capture_slots(const nk_pattern_t* pattern) {
   size_t names = 0;
   nk_pattern_group_names(pattern, &names);
-  return names == 0 ? 0 : 2 * (nk_pattern_num_captures(pattern) + 1);
+  return names == 0 ? 0 : nk_pattern_num_captures(pattern) + 1;
 }
 
 // ----------------------------------------------------------------------------
@@ -580,8 +581,8 @@ static ink_opcode_t opcode_from_symbol(VALUE op) {
 // The match states
 // ----------------------------------------------------------------------------
 
-size_t naraku_c_match_capture_count(VALUE state) {
-  return 2 * (nk_program_num_captures(naraku_c_program_get(naraku_c_match_state_retained_program(state))) + 1);
+size_t naraku_c_match_capture_count(VALUE program) {
+  return nk_program_num_captures(naraku_c_program_get(program)) + 1;
 }
 
 static ink_memo_mode_t memo_mode_get(VALUE mode) {
@@ -600,6 +601,76 @@ static ink_engine_t engine_get(VALUE engine) {
   return (ink_engine_t)e;
 }
 
+static VALUE internal_match_state_class;
+
+typedef struct {
+  ink_match_state_t state;
+  VALUE program;
+  settings_data_t settings;
+  bool initialized;
+} internal_match_state_t;
+
+static void internal_match_state_mark(void* ptr) {
+  internal_match_state_t* data = ptr;
+  rb_gc_mark(data->program);
+  naraku_c_settings_mark(&data->settings);
+}
+
+static void internal_match_state_free(void* ptr) {
+  internal_match_state_t* data = ptr;
+  if (data->initialized) {
+    ink_match_state_destroy(&data->state);
+  }
+  xfree(data);
+}
+
+static size_t internal_match_state_size(const void* ptr) {
+  return sizeof(internal_match_state_t);
+}
+
+static const rb_data_type_t internal_match_state_type = {
+  .wrap_struct_name = "Naraku::Internal::Engine::MatchState",
+  .function =
+    {.dmark = internal_match_state_mark, .dfree = internal_match_state_free, .dsize = internal_match_state_size},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static internal_match_state_t* internal_match_state_data(VALUE obj) {
+  internal_match_state_t* data = rb_check_typeddata(obj, &internal_match_state_type);
+  if (!data->initialized) {
+    rb_raise(rb_eArgError, "uninitialized MatchState");
+  }
+  return data;
+}
+
+ink_match_state_t* naraku_internal_match_state_get(VALUE obj) {
+  if (rb_typeddata_is_kind_of(obj, &internal_match_state_type)) {
+    return &internal_match_state_data(obj)->state;
+  }
+  nk_match_iter_t* iter = naraku_c_match_iter_get(obj);
+  naraku_c_program_get(naraku_c_match_iter_retained_program(obj));
+  return ink_match_iter_state(iter);
+}
+
+settings_data_t* naraku_internal_match_state_settings(VALUE obj) {
+  return &internal_match_state_data(obj)->settings;
+}
+
+size_t naraku_internal_match_state_capture_count(VALUE obj) {
+  return naraku_c_match_capture_count(internal_match_state_data(obj)->program);
+}
+
+static VALUE c_internal_match_state_init(VALUE self, VALUE program, VALUE settings) {
+  internal_match_state_t* data;
+  VALUE obj =
+    TypedData_Make_Struct(internal_match_state_class, internal_match_state_t, &internal_match_state_type, data);
+  data->program = program;
+  const nk_match_settings_t* bound = naraku_c_settings_bind(settings, &data->settings);
+  ink_match_state_init(&data->state, naraku_c_program_get(program), bound);
+  data->initialized = true;
+  return obj;
+}
+
 // ----------------------------------------------------------------------------
 // The matchings
 // ----------------------------------------------------------------------------
@@ -607,26 +678,25 @@ static ink_engine_t engine_get(VALUE engine) {
 // A value of the match that no matching writes.
 #define NOT_WRITTEN (SIZE_MAX - 1)
 
-static VALUE written_value(size_t value) {
-  return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
-}
-
-void naraku_c_matching_begin(naraku_c_matching_t* m, VALUE state, VALUE encoding_cache, VALUE str, size_t n) {
-  // Raises if the program of the state has been freed.
-  naraku_c_program_get(naraku_c_match_state_retained_program(state));
-  m->settings = naraku_c_match_state_retained_settings(state);
-  m->state = naraku_c_match_state_get(state);
+void naraku_c_matching_begin(
+  naraku_c_matching_t* m,
+  settings_data_t* settings,
+  VALUE encoding_cache,
+  VALUE str,
+  size_t n
+) {
+  m->settings = settings;
   m->cache = naraku_c_encoding_cache_or_null(encoding_cache);
-  m->str = NARAKU_BYTES_PTR(str);
-  m->len = NARAKU_BYTES_LEN(str);
+  m->str = NIL_P(str) ? NULL : NARAKU_BYTES_PTR(str);
+  m->len = NIL_P(str) ? 0 : NARAKU_BYTES_LEN(str);
   m->matched = false;
   m->n = n;
   if (n == 0) {
     return;
   }
-  size_t* captures = ALLOC_N(size_t, m->n);
+  nk_span_t* captures = ALLOC_N(nk_span_t, m->n);
   for (size_t i = 0; i < m->n; i++) {
-    captures[i] = NOT_WRITTEN;
+    captures[i] = (nk_span_t){NOT_WRITTEN, NOT_WRITTEN};
   }
   m->match = (nk_match_t){.captures = captures, .tried_at = NOT_WRITTEN};
 }
@@ -640,10 +710,12 @@ static void matching_check_error(settings_data_t* data, nk_error_t err) {
   naraku_c_check_error(err);
 }
 
+// `[match, matched]`, where `match` is `nil` without the match; a value that the
+// matching did not write is `nil`.
 VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err) {
   if (m->n == 0) {
     matching_check_error(m->settings, err);
-    return NK_RBOOL(m->matched);
+    return rb_assoc_new(Qnil, NK_RBOOL(m->matched));
   }
   if (m->settings->state != 0 || err != NK_SUCCESS) {
     xfree(m->match.captures);
@@ -651,18 +723,19 @@ VALUE naraku_c_matching_end(naraku_c_matching_t* m, nk_error_t err) {
   }
   VALUE values = rb_ary_new_capa((long)m->n);
   for (size_t i = 0; i < m->n; i++) {
-    rb_ary_push(values, written_value(m->match.captures[i]));
+    nk_span_t span = m->match.captures[i];
+    rb_ary_push(values, span.begin == NOT_WRITTEN ? Qnil : naraku_c_span_new(&span));
   }
   xfree(m->match.captures);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
-  SET(h, "tried_at", written_value(m->match.tried_at));
-  return rb_ary_new_from_args(2, h, NK_RBOOL(m->matched));
+  SET(h, "tried_at", m->match.tried_at == NOT_WRITTEN ? Qnil : SIZET2NUM(m->match.tried_at));
+  return rb_assoc_new(h, NK_RBOOL(m->matched));
 }
 
-// Reads `match`, a Hash of the fields of an `nk_match_t` with `n` values of the
+// Reads `match`, a Hash of the fields of an `nk_match_t` with `n` spans of the
 // groups, into `captures`, and returns its `tried_at`.
-size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures) {
+size_t naraku_c_match_get(VALUE match, size_t n, nk_span_t* captures) {
   VALUE hash = naraku_c_struct(match, 2);
   VALUE values = NARAKU_C_FIELD(hash, "captures");
   Check_Type(values, T_ARRAY);
@@ -670,7 +743,7 @@ size_t naraku_c_match_get(VALUE match, size_t n, size_t* captures) {
     rb_raise(rb_eArgError, "not the captures of the program");
   }
   for (size_t i = 0; i < n; i++) {
-    captures[i] = NUM2SIZET(RARRAY_AREF(values, (long)i));
+    captures[i] = naraku_c_span_get(RARRAY_AREF(values, (long)i));
   }
   return NUM2SIZET(NARAKU_C_FIELD(hash, "tried_at"));
 }
@@ -689,6 +762,14 @@ void Init_naraku_engine(void) {
   register_engine_bindings();
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
+  /* :nodoc: */
+  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  /* :nodoc: */
+  VALUE mEngine = rb_define_module_under(mInternal, "Engine");
+  /* :nodoc: */
+  internal_match_state_class = rb_define_class_under(mEngine, "MatchState", rb_cObject);
+  rb_undef_alloc_func(internal_match_state_class);
+  rb_define_module_function(mEngine, "match_state_init", c_internal_match_state_init, 2);
   VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
   /* :nodoc: */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");

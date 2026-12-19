@@ -101,19 +101,19 @@ static void push(series_t* s, const size_t* captures, size_t n) {
 
 static series_t run_series(const nk_program_t* program, ink_engine_t engine, const uint8_t* str, size_t len) {
   size_t n = 2 * (nk_program_num_captures(program) + 1);
-  size_t captures[2 * MAX_CAPTURES];
+  nk_span_t captures[MAX_CAPTURES];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   series_t s = {0};
-  nk_match_state_t state;
-  nk_match_state_init(&state, program, NULL);
-  ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
+  nk_match_iter_t iter;
+  nk_match_iter_init(&iter, program, NULL, NULL, str, len, (nk_span_t){0, len}, false);
+  ink_match_state_set_engine(ink_match_iter_state(&iter), engine);
+  nk_error_t err = nk_match_iter_next(&iter, &match, &matched);
   while (err == NK_SUCCESS && matched && s.len <= n * (len + 1)) {
-    push(&s, captures, n);
-    err = nk_search_next(&state, NULL, str, len, &match, &match, &matched);
+    push(&s, &captures[0].begin, n);
+    err = nk_match_iter_next(&iter, &match, &matched);
   }
-  nk_match_state_destroy(&state);
+  nk_match_iter_destroy(&iter);
   s.err = err;
   return s;
 }

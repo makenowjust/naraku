@@ -30,6 +30,17 @@ Whether the program has a DFA of its NFA.
 
 Defined in `lib/naraku/program.rb`.
 
+### `#each_match`
+
+```ruby
+each_match(string, start) { |ranges, tried_at| ... }
+```
+
+The successive matches of `string` from the byte `start`, as `gsub`,
+`scan` and `split` take them.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_match_iter_init`](../../c/naraku/engine.md#nk_match_iter_init), [`nk_match_iter_next`](../../c/naraku/engine.md#nk_match_iter_next) (through [`Naraku::C.match_iter_init`](C.md#match_iter_init), [`Naraku::C.match_iter_next`](C.md#match_iter_next)).
+
 ### `#encoding`
 
 ```ruby
@@ -59,7 +70,7 @@ match_at(string, pos) -> [ranges, tried_at] or nil
 
 `search` only from the byte `pos`.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_match_at`](../../c/naraku/engine.md#nk_match_at) (through [`Naraku::C.match_at`](C.md#match_at)).
+Defined in `lib/naraku/program.rb`.
 
 ### `#match_limits`
 
@@ -112,7 +123,7 @@ Searches the bytes of `string` from the byte `start`, with `\G` at
 `start`. `ranges` is the begin and end of the whole match and then of
 each group, `nil` for a group not set.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_search`](../../c/naraku/engine.md#nk_search) (through [`Naraku::C.search`](C.md#search)).
+Defined in `lib/naraku/program.rb`.
 
 ### `#search_again`
 
@@ -134,7 +145,7 @@ search_backward(string, start) -> [ranges, tried_at] or nil
 Searches the bytes of `string` from the byte `start` toward its head, as
 `String#rindex` does, with `\G` at `start`.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward) (through [`Naraku::C.search_backward`](C.md#search_backward)).
+Defined in `lib/naraku/program.rb`.
 
 ### `#search_exists?`
 
@@ -144,18 +155,7 @@ search_exists?(string, start) -> true or false
 
 Whether `search` finds a match.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists) (through [`Naraku::C.search_exists`](C.md#search_exists)).
-
-### `#search_next`
-
-```ruby
-search_next(string, previous) -> [ranges, tried_at] or nil
-```
-
-The match after `previous`, the last result of `search` or
-`search_next` on `string`, as `gsub`, `scan` and `split` take them.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_search_next`](../../c/naraku/engine.md#nk_search_next) (through [`Naraku::C.search_next`](C.md#search_next)).
+Defined in `lib/naraku/program.rb`.
 
 ### `#size`
 

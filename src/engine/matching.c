@@ -13,7 +13,7 @@
 #include <stddef.h>
 #include <string.h>
 
-// 1 makes the searches `nk_find` and the like, which set only the whole match.
+// 1 makes the matchings that set only the whole match.
 #ifndef INK_SEARCH_WHOLE_MATCH_ONLY
 #define INK_SEARCH_WHOLE_MATCH_ONLY 0
 #endif
@@ -28,16 +28,18 @@
 
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
 
-typedef char storage_fits[sizeof(ink_match_state_storage_t) == sizeof(nk_match_state_t) ? 1 : -1];
+typedef char storage_fits[sizeof(ink_match_iter_state_t) == sizeof(nk_match_iter_t) ? 1 : -1];
+
+typedef char span_fits[sizeof(nk_span_t) == 2 * sizeof(size_t) ? 1 : -1];
 
 typedef struct {
   char c;
-  ink_match_state_storage_t storage;
+  ink_match_iter_state_t storage;
 } storage_alignment_t;
 
 typedef struct {
   char c;
-  nk_match_state_t storage;
+  nk_match_iter_t storage;
 } public_alignment_t;
 
 typedef char storage_aligned[offsetof(storage_alignment_t, storage) == offsetof(public_alignment_t, storage) ? 1 : -1];
@@ -58,14 +60,9 @@ static void free_stack(const ink_match_state_t* state, void* items, uint8_t bit,
   }
 }
 
-void nk_match_state_init(
-  nk_match_state_t* match_state,
-  const nk_program_t* program,
-  const nk_match_settings_t* settings
-) {
+void ink_match_state_init(ink_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings) {
   const nk_match_limits_t* limits =
     settings != NULL && settings->match_limits != NULL ? settings->match_limits : &program->match_limits;
-  ink_match_state_t* state = ink_match_state_of(match_state);
   memset(state, 0, sizeof(*state));
   state->program = program;
   state->match_options =
@@ -74,10 +71,6 @@ void nk_match_state_init(
   state->interrupt.settings = settings;
   state->interrupt.timeout_ns = limits->match_timeout_ns;
   state->memo.limit = limits->max_memo_table_size;
-}
-
-bool nk_match_state_upgraded(const nk_match_state_t* state) {
-  return ink_match_state_of_const(state)->upgraded;
 }
 
 static size_t stack_bytes(const ink_match_state_t* state) {
@@ -106,25 +99,24 @@ nk_error_t ink_interrupt_point(ink_interrupt_state_t* interrupt) {
   return now > interrupt->deadline ? NK_ERR_MATCH_TIMEOUT : NK_SUCCESS;
 }
 
-void ink_match_state_set_memo_mode(nk_match_state_t* state, ink_memo_mode_t mode) {
-  ink_match_state_of(state)->memo.mode = mode;
+void ink_match_state_set_memo_mode(ink_match_state_t* state, ink_memo_mode_t mode) {
+  state->memo.mode = mode;
 }
 
-size_t ink_match_state_memo_visits(const nk_match_state_t* state) {
-  return ink_match_state_of_const(state)->visits;
+size_t ink_match_state_memo_visits(const ink_match_state_t* state) {
+  return state->visits;
 }
 
-size_t ink_match_state_absence_reads(const nk_match_state_t* state) {
-  const ink_match_state_extra_t* extra = ink_match_state_of_const(state)->extra;
-  return extra != NULL ? extra->absences.reads : 0;
+size_t ink_match_state_absence_reads(const ink_match_state_t* state) {
+  return state->extra != NULL ? state->extra->absences.reads : 0;
 }
 
-void ink_match_state_set_engine(nk_match_state_t* state, ink_engine_t engine) {
-  ink_match_state_of(state)->engine = engine;
+void ink_match_state_set_engine(ink_match_state_t* state, ink_engine_t engine) {
+  state->engine = engine;
 }
 
-uint32_t ink_match_state_engines_used(const nk_match_state_t* state) {
-  return ink_match_state_of_const(state)->engines_used;
+uint32_t ink_match_state_engines_used(const ink_match_state_t* state) {
+  return state->engines_used;
 }
 
 static void free_if_any(void* items, size_t bytes) {
@@ -172,8 +164,7 @@ static MATCHING_NOINLINE void destroy_owned(ink_match_state_t* state) {
   }
 }
 
-void nk_match_state_destroy(nk_match_state_t* match_state) {
-  ink_match_state_t* state = ink_match_state_of(match_state);
+void ink_match_state_destroy(ink_match_state_t* state) {
   if (
     state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
     state->dfa_work.scratch != NULL
@@ -303,18 +294,6 @@ static bool upgrades(const ink_match_state_t* state, size_t len) {
   return options->upgrade_len == 0 || options->upgrade_ticks == 0 || len > options->upgrade_len ||
          state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA || state->memo.mode == INK_MEMO_ALWAYS ||
          ink_program_accumulated_ticks(state->program) > options->upgrade_ticks;
-}
-
-static nk_error_t upgrade(
-  const nk_program_t* prog,
-  ink_match_state_t* state,
-  nk_encoding_cache_t* cache,
-  const ink_program_body_t** out
-) {
-  bool replaced = false;
-  nk_error_t err = ink_program_upgrade(prog, cache, out, &replaced);
-  state->upgraded = state->upgraded || replaced;
-  return err;
 }
 
 static nk_error_t pike_search(
@@ -519,11 +498,10 @@ NARAKU_INLINE nk_error_t dfa_search(
     }
     return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
   }
-  match->captures[0] = begin;
-  match->captures[1] = end;
+  match->captures[0] = (nk_span_t){begin, end};
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
-  for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {
-    match->captures[i] = NK_UNSET;
+  for (size_t i = 1; i <= prog->num_captures; i++) {
+    match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
   }
 #endif
   match->tried_at = begin;
@@ -595,8 +573,7 @@ static MATCHING_NOINLINE nk_error_t literal_search(
     return cursor.err;
   }
   if (match != NULL) {
-    match->captures[0] = at;
-    match->captures[1] = at + prog->strs[prog->prefilter.str].len;
+    match->captures[0] = (nk_span_t){at, at + prog->strs[prog->prefilter.str].len};
     match->tried_at = at;
   }
   *matched = true;
@@ -622,8 +599,8 @@ static nk_error_t grapheme_search(
     if (err != NK_SUCCESS) {
       return err;
     }
-    match->captures[0] = start;
-    match->captures[1] = nk_encoding_grapheme_next_boundary(prog->enc, m, str, len, start, graphemes);
+    match->captures[0] =
+      (nk_span_t){start, nk_encoding_grapheme_next_boundary(prog->enc, m, str, len, start, graphemes)};
     match->tried_at = start;
   }
   *matched = true;
@@ -805,11 +782,10 @@ static MATCHING_NOINLINE nk_error_t search_from_end(
     }
     return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
   }
-  match->captures[0] = begin;
-  match->captures[1] = len;
+  match->captures[0] = (nk_span_t){begin, len};
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
-  for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {
-    match->captures[i] = NK_UNSET;
+  for (size_t i = 1; i <= prog->num_captures; i++) {
+    match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
   }
 #endif
   match->tried_at = begin;
@@ -1282,19 +1258,17 @@ NARAKU_INLINE nk_error_t search_by_body(
 
 NARAKU_INLINE nk_error_t search_by_program(
   search_kind_t kind,
-  nk_match_state_t* match_state,
+  ink_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t last_start,
   size_t end_of_previous_match,
-  const nk_match_t* previous,
+  size_t previous_begin,
   nk_match_t* match,
   bool* matched
 ) {
-  size_t previous_begin = previous != NULL ? previous->captures[0] : 0;
-  ink_match_state_t* state = ink_match_state_of(match_state);
   const nk_program_t* prog = state->program;
   state->interrupt.deadline = 0;
   state->interrupt.ticks = 0;
@@ -1310,7 +1284,7 @@ NARAKU_INLINE nk_error_t search_by_program(
     return literal_search(body, state, str, len, start, last_start, match, matched);
   }
   if (body->fast_compile && upgrades(state, len)) {
-    nk_error_t err = upgrade(prog, state, cache, &body);
+    nk_error_t err = ink_program_upgrade(prog, cache, &body);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1319,7 +1293,7 @@ NARAKU_INLINE nk_error_t search_by_program(
     nk_error_t err =
       search_by_body(kind, prog, body, state, str, len, start, last_start, end_of_previous_match, match, matched);
     if (err == INK_ERR_UPGRADE_NEEDED) {
-      err = upgrade(prog, state, cache, &body);
+      err = ink_program_upgrade(prog, cache, &body);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1328,8 +1302,8 @@ NARAKU_INLINE nk_error_t search_by_program(
     }
     state->memo_from_start = false;
     if (
-      previous == NULL || err != NK_SUCCESS || !*matched || match->captures[0] != previous_begin ||
-      match->captures[1] != end_of_previous_match
+      previous_begin == NK_UNSET || err != NK_SUCCESS || !*matched || match->captures[0].begin != previous_begin ||
+      match->captures[0].end != end_of_previous_match
     ) {
       return err;
     }
@@ -1338,206 +1312,58 @@ NARAKU_INLINE nk_error_t search_by_program(
       return NK_SUCCESS;
     }
     start += nk_scheme_next(prog->enc->scheme, str + start, len - start).len;
+    if (start > last_start) {
+      return NK_SUCCESS;
+    }
   }
 }
 
 #if INK_SEARCH_WHOLE_MATCH_ONLY
-#define SEARCH_ENTRY(suffix) nk_find##suffix
+#define ENTRY(name) ink_##name##_whole_match
 #else
-#define SEARCH_ENTRY(suffix) nk_search##suffix
+#define ENTRY(name) ink_##name##_with_groups
 #endif
 
-nk_error_t SEARCH_ENTRY()(
-  nk_match_state_t* state,
+nk_error_t ENTRY(forward)(
+  ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t start,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  return search_by_program(
-    SEARCH_FORWARD,
-    state,
-    encoding_cache,
-    str,
-    len,
-    start,
-    len,
-    start,
-    NULL,
-    match,
-    out_matched
-  );
-}
-
-nk_error_t SEARCH_ENTRY(_in_span)(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  if (start > last_start) {
-    *out_matched = false;
+  *out_matched = false;
+  if (starts.begin > starts.end || starts.begin > len) {
     return NK_SUCCESS;
   }
+  size_t last_start = starts.end < len ? starts.end : len;
   return search_by_program(
-    SEARCH_FORWARD,
+    starts.begin == last_start ? MATCH_AT : SEARCH_FORWARD,
     state,
     encoding_cache,
     str,
     len,
-    start,
+    starts.begin,
     last_start,
-    start,
-    NULL,
+    starts.begin,
+    NK_UNSET,
     match,
     out_matched
   );
 }
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
-
-nk_error_t nk_search_exists(
-  nk_match_state_t* state,
+nk_error_t ENTRY(backward)(
+  ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t start,
-  bool* out_matched
-) {
-  return search_by_program(SEARCH_FORWARD, state, encoding_cache, str, len, start, len, start, NULL, NULL, out_matched);
-}
-
-nk_error_t ink_search_again(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t end_of_previous_match,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  return search_by_program(
-    SEARCH_AGAIN,
-    state,
-    encoding_cache,
-    str,
-    len,
-    start,
-    len,
-    end_of_previous_match,
-    NULL,
-    match,
-    out_matched
-  );
-}
-
-#endif
-
-nk_error_t SEARCH_ENTRY(_next)(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  const nk_match_t* previous,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  size_t end = previous->captures[1];
-  size_t start = end;
   *out_matched = false;
-  if (end == previous->tried_at) {
-    if (end >= len) {
-      return NK_SUCCESS;
-    }
-    start += nk_scheme_next(ink_match_state_of(state)->program->enc->scheme, str + end, len - end).len;
-  }
-  return search_by_program(
-    SEARCH_AGAIN,
-    state,
-    encoding_cache,
-    str,
-    len,
-    start,
-    len,
-    end,
-    previous,
-    match,
-    out_matched
-  );
-}
-
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
-
-nk_error_t ink_match_at(
-  nk_match_state_t* match_state,
-  nk_encoding_cache_t* cache,
-  const uint8_t* str,
-  size_t len,
-  size_t pos,
-  size_t end_of_previous_match,
-  nk_match_t* match,
-  bool* matched
-) {
-  return search_by_program(
-    MATCH_AT,
-    match_state,
-    cache,
-    str,
-    len,
-    pos,
-    pos,
-    end_of_previous_match,
-    NULL,
-    match,
-    matched
-  );
-}
-
-nk_error_t nk_match_at(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t pos,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  return ink_match_at(state, encoding_cache, str, len, pos, pos, match, out_matched);
-}
-
-#endif
-
-nk_error_t SEARCH_ENTRY(_backward)(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  return search_by_program(SEARCH_BACKWARD, state, encoding_cache, str, len, start, 0, start, NULL, match, out_matched);
-}
-
-nk_error_t SEARCH_ENTRY(_backward_in_span)(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  if (last_start > start) {
-    *out_matched = false;
+  if (starts.begin > starts.end) {
     return NK_SUCCESS;
   }
   return search_by_program(
@@ -1546,11 +1372,238 @@ nk_error_t SEARCH_ENTRY(_backward_in_span)(
     encoding_cache,
     str,
     len,
-    start,
-    last_start,
-    start,
-    NULL,
+    starts.end,
+    starts.begin,
+    starts.end,
+    NK_UNSET,
     match,
     out_matched
   );
 }
+
+nk_error_t ENTRY(again)(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  size_t previous_begin,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  return search_by_program(
+    SEARCH_AGAIN,
+    state,
+    encoding_cache,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    previous_begin,
+    match,
+    out_matched
+  );
+}
+
+#if !INK_SEARCH_WHOLE_MATCH_ONLY
+
+nk_error_t ink_match_by_state(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  return (whole_match_only || match == NULL ? ink_forward_whole_match : ink_forward_with_groups)(
+    state,
+    encoding_cache,
+    str,
+    len,
+    starts,
+    match,
+    out_matched
+  );
+}
+
+nk_error_t ink_match_backward_by_state(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  return (whole_match_only || match == NULL ? ink_backward_whole_match : ink_backward_with_groups)(
+    state,
+    encoding_cache,
+    str,
+    len,
+    starts,
+    match,
+    out_matched
+  );
+}
+
+nk_error_t nk_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  ink_match_state_t state;
+  ink_match_state_init(&state, program, settings);
+  nk_error_t err = ink_match_by_state(&state, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  ink_match_state_destroy(&state);
+  return err;
+}
+
+nk_error_t nk_match_backward(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  ink_match_state_t state;
+  ink_match_state_init(&state, program, settings);
+  nk_error_t err =
+    ink_match_backward_by_state(&state, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  ink_match_state_destroy(&state);
+  return err;
+}
+
+static ink_match_iter_state_t* iter_of(nk_match_iter_t* iter) {
+  return &((ink_match_iter_storage_t*)(void*)iter)->iter;
+}
+
+void nk_match_iter_init(
+  nk_match_iter_t* match_iter,
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only
+) {
+  ink_match_iter_state_t* iter = iter_of(match_iter);
+  ink_match_state_init(&iter->state, program, settings);
+  iter->encoding_cache = encoding_cache;
+  iter->str = str;
+  iter->len = len;
+  iter->starts = starts;
+  iter->previous = (nk_span_t){NK_UNSET, NK_UNSET};
+  iter->previous_tried_at = NK_UNSET;
+  iter->whole_match_only = whole_match_only;
+}
+
+nk_error_t nk_match_iter_next(nk_match_iter_t* match_iter, nk_match_t* match, bool* out_matched) {
+  ink_match_iter_state_t* iter = iter_of(match_iter);
+  nk_error_t err;
+  if (iter->previous.begin == NK_UNSET) {
+    err = (iter->whole_match_only ? ink_forward_whole_match : ink_forward_with_groups)(
+      &iter->state,
+      iter->encoding_cache,
+      iter->str,
+      iter->len,
+      iter->starts,
+      match,
+      out_matched
+    );
+  } else {
+    *out_matched = false;
+    size_t end = iter->previous.end;
+    size_t start = end;
+    if (end == iter->previous_tried_at) {
+      if (end >= iter->len) {
+        return NK_SUCCESS;
+      }
+      start += nk_scheme_next(iter->state.program->enc->scheme, iter->str + end, iter->len - end).len;
+    }
+    size_t last_start = iter->starts.end < iter->len ? iter->starts.end : iter->len;
+    if (start > last_start) {
+      return NK_SUCCESS;
+    }
+    err = (iter->whole_match_only ? ink_again_whole_match : ink_again_with_groups)(
+      &iter->state,
+      iter->encoding_cache,
+      iter->str,
+      iter->len,
+      start,
+      last_start,
+      end,
+      iter->previous.begin,
+      match,
+      out_matched
+    );
+  }
+  if (err == NK_SUCCESS && *out_matched) {
+    iter->previous = match->captures[0];
+    iter->previous_tried_at = match->tried_at;
+  }
+  return err;
+}
+
+void nk_match_iter_destroy(nk_match_iter_t* iter) {
+  ink_match_state_destroy(&iter_of(iter)->state);
+}
+
+ink_match_state_t* ink_match_iter_state(nk_match_iter_t* iter) {
+  return &iter_of(iter)->state;
+}
+
+nk_error_t ink_search_again(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t end_of_previous_match,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  return ink_again_with_groups(
+    state,
+    encoding_cache,
+    str,
+    len,
+    start,
+    len,
+    end_of_previous_match,
+    NK_UNSET,
+    match,
+    out_matched
+  );
+}
+
+nk_error_t ink_match_at(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  nk_match_t* match,
+  bool* matched
+) {
+  return search_by_program(MATCH_AT, state, cache, str, len, pos, pos, end_of_previous_match, NK_UNSET, match, matched);
+}
+
+#endif

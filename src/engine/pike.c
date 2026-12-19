@@ -596,22 +596,22 @@ nk_error_t ink_pike_search(
   }
   if (found && match != NULL) {
 #if INK_SEARCH_WHOLE_MATCH_ONLY
-    match->captures[0] = cow ? buf->best[0] : best_cap;
+    match->captures[0].begin = cow ? buf->best[0] : best_cap;
     match->tried_at = cow ? buf->best[num_groups] : best_cap;
 #else
     if (cow) {
-      memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
+      memcpy(match->captures, buf->best, num_groups / 2 * sizeof(nk_span_t));
       match->tried_at = buf->best[num_groups];
     } else {
       // The groups that the NFA does not record are not set.
-      match->captures[0] = best_cap;
-      for (size_t i = 2; i < num_groups; i++) {
-        match->captures[i] = NK_UNSET;
+      match->captures[0].begin = best_cap;
+      for (size_t i = 1; i < num_groups / 2; i++) {
+        match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
       }
       match->tried_at = best_cap;
     }
 #endif
-    match->captures[1] = best_end;
+    match->captures[0].end = best_end;
   }
   interrupt->ticks = (uint32_t)(INK_INTERRUPT_POINT_PIKE_TICKS - p.ticks_left);
   *matched = found;

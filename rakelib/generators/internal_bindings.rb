@@ -51,7 +51,7 @@ module Generators
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_encoding_cache_t *' => 'naraku_c_encoding_cache_get',
           'nk_charset_mode_t' => 'naraku_c_charset_mode', 'nk_case_fold_t' => 'naraku_c_case_fold_get',
           'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
-          'const nk_match_state_t *' => 'naraku_c_match_state_get', 'nk_match_state_t *' => 'naraku_c_match_state_get',
+          'const ink_match_state_t *' => 'naraku_internal_match_state_get', 'ink_match_state_t *' => 'naraku_internal_match_state_get',
           'const nk_program_t *' => 'naraku_c_program_get', 'const ink_program_body_t *' => 'program_body_get',
           'ink_memo_mode_t' => 'memo_mode_get', 'ink_engine_t' => 'engine_get'
         },
@@ -77,7 +77,8 @@ module Generators
       when 'engine'
         direct(out, runtime, %w[insn_code insn_num_operands insn_units insn_operand_slot])
         direct(out, engine, %w[insn_count program_has_nfa program_has_dfa match_state_set_memo_mode match_state_set_engine
-                               match_state_memo_visits match_state_absence_reads match_state_engines_used program_upgrade search_again])
+                               match_state_memo_visits match_state_absence_reads match_state_engines_used program_upgrade
+                               match_by_state match_backward_by_state search_again])
         instruction_names(out, engine)
         Programs.new(emitter, headers).engine(out, engine, compiler_methods)
       when 'internal'

@@ -38,8 +38,9 @@ class ApiInRubyTest < Minitest::Test
 
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
-                    Naraku::C::MatchState Naraku::C::Node Naraku::C::ParseResult Naraku::C::Pattern Naraku::C::PrismEncoding
-                    Naraku::C::Program Naraku::Compiler::Runtime Naraku::Internal Naraku::Internal::Compiler Naraku::Internal::Engine], IN_C.map(&:name)
+                    Naraku::C::MatchIter Naraku::C::Node Naraku::C::ParseResult Naraku::C::Pattern Naraku::C::PrismEncoding
+                    Naraku::C::Program Naraku::Compiler::Runtime Naraku::Internal Naraku::Internal::Compiler Naraku::Internal::Engine
+                    Naraku::Internal::Engine::MatchState], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     %w[Naraku::Encoding Naraku::Scheme Naraku::Scheme::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
@@ -112,7 +113,8 @@ class ApiInRubyTest < Minitest::Test
     assert_instance_of Naraku::C::HeadCache, Naraku::C::HeadCache.allocate
     assert_instance_of Naraku::C::GraphemeCache, Naraku::C::GraphemeCache.allocate
     assert_raises(TypeError) { Naraku::C::Pattern.allocate }
-    assert_raises(TypeError) { Naraku::C::MatchState.allocate }
+    assert_raises(TypeError) { Naraku::C::MatchIter.allocate }
+    assert_raises(TypeError) { Naraku::Internal::Engine::MatchState.allocate }
     assert_instance_of Naraku::C::Program, Naraku::C::Program.allocate
   end
 

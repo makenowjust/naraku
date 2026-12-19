@@ -1668,17 +1668,9 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_ops = compiler;
 }
 
-nk_error_t ink_program_upgrade(
-  const nk_program_t* prog,
-  nk_encoding_cache_t* cache,
-  const ink_program_body_t** out,
-  bool* out_replaced
-) {
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out) {
   ink_program_body_t* body = prog->body;
   *out = body;
-  if (out_replaced != NULL) {
-    *out_replaced = false;
-  }
   if (!body->fast_compile || prog->full_compile_ops == NULL) {
     return NK_SUCCESS;
   }
@@ -1697,9 +1689,6 @@ nk_error_t ink_program_upgrade(
   program->fast_compile_body = body;
   if (!ink_program_body_uses_cache(made)) {
     program->stateless_status = INK_STATELESS_STATUS_NO_CACHE_NEEDED;
-  }
-  if (out_replaced != NULL) {
-    *out_replaced = true;
   }
   *out = made;
   return NK_SUCCESS;
@@ -1726,7 +1715,7 @@ size_t nk_program_num_captures(const nk_program_t* program) {
 // False if a fast compile cannot upgrade.
 bool nk_program_linear_time(const nk_program_t* program) {
   const ink_program_body_t* full;
-  if (ink_program_upgrade(program, NULL, &full, NULL) != NK_SUCCESS) {
+  if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
     return false;
   }
   return full->memo_linear || full->no_backtrack;

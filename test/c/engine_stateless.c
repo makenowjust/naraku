@@ -77,49 +77,58 @@ static const ink_engine_t ENGINES[] = {INK_ENGINE_AUTO, INK_ENGINE_DFA, INK_ENGI
 
 #define NUM_ENGINES (sizeof(ENGINES) / sizeof(ENGINES[0]))
 
-static void begin_state(nk_match_state_t* state, const nk_program_t* program, ink_engine_t engine, bool memo) {
-  nk_match_state_init(state, program, NULL);
+static void set_engine(ink_match_state_t* state, ink_engine_t engine, bool memo) {
   ink_match_state_set_engine(state, engine);
   if (memo) {
     ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
   }
 }
 
+static void begin_state(ink_match_state_t* state, const nk_program_t* program, ink_engine_t engine, bool memo) {
+  ink_match_state_init(state, program, NULL);
+  set_engine(state, engine, memo);
+}
+
 static size_t run_case(const nk_program_t* program, const stateless_case_t* c, ink_engine_t engine) {
   const uint8_t* str = (const uint8_t*)c->str;
   size_t len = strlen(c->str);
-  size_t captures[6];
+  nk_span_t captures[3];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   bool expected = c->begin != NONE;
   size_t wrong = 0;
-  nk_match_state_t state;
+  nk_span_t all = {0, len};
+  ink_match_state_t state;
   begin_state(&state, program, engine, c->memo);
-  nk_error_t err = nk_search(&state, NULL, str, len, 0, &match, &matched);
-  nk_match_state_destroy(&state);
-  wrong += err != NK_SUCCESS || matched != expected || (matched && (captures[0] != c->begin || captures[1] != c->end));
+  nk_error_t err = ink_match_by_state(&state, NULL, str, len, all, false, &match, &matched);
+  ink_match_state_destroy(&state);
+  wrong += err != NK_SUCCESS || matched != expected ||
+           (matched && (captures[0].begin != c->begin || captures[0].end != c->end));
   begin_state(&state, program, engine, c->memo);
-  err = nk_search_exists(&state, NULL, str, len, 0, &matched);
-  nk_match_state_destroy(&state);
+  err = ink_match_by_state(&state, NULL, str, len, all, false, NULL, &matched);
+  ink_match_state_destroy(&state);
   wrong += err != NK_SUCCESS || matched != expected;
   begin_state(&state, program, engine, c->memo);
-  err = nk_search_backward(&state, NULL, str, len, len, &match, &matched);
-  nk_match_state_destroy(&state);
+  err = ink_match_backward_by_state(&state, NULL, str, len, all, false, &match, &matched);
+  ink_match_state_destroy(&state);
   wrong += err != NK_SUCCESS || matched != expected;
   if (expected) {
     begin_state(&state, program, engine, c->memo);
-    err = nk_match_at(&state, NULL, str, len, c->begin, &match, &matched);
-    nk_match_state_destroy(&state);
-    wrong += err != NK_SUCCESS || !matched || captures[1] != c->end;
+    nk_span_t at = {c->begin, c->begin};
+    err = ink_match_by_state(&state, NULL, str, len, at, false, &match, &matched);
+    ink_match_state_destroy(&state);
+    wrong += err != NK_SUCCESS || !matched || captures[0].end != c->end;
   }
-  begin_state(&state, program, engine, c->memo);
-  err = nk_search(&state, NULL, str, len, 0, &match, &matched);
+  nk_match_iter_t iter;
+  nk_match_iter_init(&iter, program, NULL, NULL, str, len, all, false);
+  set_engine(ink_match_iter_state(&iter), engine, c->memo);
+  err = nk_match_iter_next(&iter, &match, &matched);
   size_t found = 0;
   while (err == NK_SUCCESS && matched && found < len + 2) {
     found++;
-    err = nk_search_next(&state, NULL, str, len, &match, &match, &matched);
+    err = nk_match_iter_next(&iter, &match, &matched);
   }
-  nk_match_state_destroy(&state);
+  nk_match_iter_destroy(&iter);
   wrong += err != NK_SUCCESS || (found > 0) != expected;
   return wrong;
 }
@@ -305,15 +314,24 @@ static void test_by_the_dfas(const void* arg) {
       continue;
     }
     const uint8_t* str = (const uint8_t*)cases[i].str;
-    size_t captures[4];
+    nk_span_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, cases[i].engine);
-    nk_error_t err = nk_search(&state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+    nk_error_t err = ink_match_by_state(
+      &state,
+      NULL,
+      str,
+      strlen(cases[i].str),
+      (nk_span_t){0, strlen(cases[i].str)},
+      false,
+      &match,
+      &matched
+    );
     uint32_t used = ink_match_state_engines_used(&state);
-    nk_match_state_destroy(&state);
+    ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched, "/%s/: the match", cases[i].pattern);
     CHECK_EQ(used, cases[i].used, "/%s/: the engines", cases[i].pattern);
     nk_program_free(program);
@@ -338,21 +356,30 @@ static void test_by_the_dfa_with_no_skips(const void* arg) {
       continue;
     }
     const uint8_t* str = (const uint8_t*)cases[i].str;
-    size_t captures[2];
+    nk_span_t captures[1];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-    nk_error_t err = nk_search(&state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
-    nk_match_state_destroy(&state);
+    nk_error_t err = ink_match_by_state(
+      &state,
+      NULL,
+      str,
+      strlen(cases[i].str),
+      (nk_span_t){0, strlen(cases[i].str)},
+      false,
+      &match,
+      &matched
+    );
+    ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched, "/%s/: the match", cases[i].pattern);
     CHECK(
-      captures[0] == cases[i].begin && captures[1] == cases[i].end,
+      captures[0].begin == cases[i].begin && captures[0].end == cases[i].end,
       "/%s/: the range of the match: %zu...%zu",
       cases[i].pattern,
-      captures[0],
-      captures[1]
+      captures[0].begin,
+      captures[0].end
     );
     nk_program_free(program);
   }
@@ -374,15 +401,16 @@ static void test_absences_by_their_dfas(const void* arg) {
     snapshot_t snapshot;
     take_snapshot(program, &snapshot);
     const uint8_t* str = (const uint8_t*)strs[i];
-    size_t captures[2];
+    nk_span_t captures[1];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = true;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
     ink_match_state_set_memo_mode(&state, INK_MEMO_ALWAYS);
-    nk_error_t err = nk_search(&state, NULL, str, strlen(strs[i]), 0, &match, &matched);
+    nk_error_t err =
+      ink_match_by_state(&state, NULL, str, strlen(strs[i]), (nk_span_t){0, strlen(strs[i])}, false, &match, &matched);
     size_t reads = ink_match_state_absence_reads(&state);
-    nk_match_state_destroy(&state);
+    ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && !matched, "/%s/: no match", sources[i]);
     CHECK(reads > 0, "/%s/: read by the DFAs", sources[i]);
     CHECK(same_as_snapshot(program, &snapshot), "/%s/: unchanged", sources[i]);
@@ -657,14 +685,15 @@ static void search_once(const nk_program_t* program, const char* source, size_t 
   uint8_t str[64];
   memset(str, 'a', sizeof(str));
   str[0] = 'c';
-  size_t captures[4];
+  nk_span_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_match_state_t state;
-  nk_match_state_init(&state, program, NULL);
-  nk_error_t err = nk_search(&state, NULL, str, sizeof(str), 0, &match, &matched);
-  nk_match_state_destroy(&state);
-  CHECK(err == NK_SUCCESS && matched && captures[1] == expected_end, "/%s/: the match", source);
+  ink_match_state_t state;
+  ink_match_state_init(&state, program, NULL);
+  nk_error_t err =
+    ink_match_by_state(&state, NULL, str, sizeof(str), (nk_span_t){0, sizeof(str)}, false, &match, &matched);
+  ink_match_state_destroy(&state);
+  CHECK(err == NK_SUCCESS && matched && captures[0].end == expected_end, "/%s/: the match", source);
 }
 
 static void test_over_the_limits(const void* arg) {

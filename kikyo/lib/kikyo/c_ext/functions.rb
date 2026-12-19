@@ -49,32 +49,49 @@ module Kikyo
         body = ["VALUE state_obj = #{prefix}_alloc(#{prefix}_class);", "#{prefix}_data_t* state_data = #{prefix}_data(state_obj);"]
         borrow = []
         cleanup = []
-        args = params.map.with_index do |param, i|
-          next retained_argument(body, borrow, owner.retained[param.name], param, i) if owner.retained.key?(param.name)
-
-          input, = CApi::Signature.input_of([param], 0, @mapping, fn.name)
-          convert_input(body, borrow, cleanup, input, i, tags).first
+        names = []
+        args = []
+        index = 0
+        while index < params.size
+          input, count = CApi::Signature.input_of(params, index, @mapping, fn.name)
+          name = params[index].name
+          retained = owner.retained.key?(name)
+          names << name
+          i = names.size - 1
+          args.concat(retained ? retained_argument(body, borrow, owner.retained[name], input, i, tags) : convert_input(body, borrow, cleanup, input, i, tags))
+          index += count
         end
         body.concat(borrow)
         body << "#{fn.name}(#{['&state_data->state', *args].join(', ')});"
         body << 'state_data->destroyed = false;' if owner.release
         body.concat(cleanup)
         body << 'return state_obj;'
-        [params.map(&:name), body]
+        [names, body]
       end
 
-      def retained_argument(body, borrow, storage, param, i)
-        field = "state_data->retained_#{param.name}"
+      # A retained string is a frozen copy, which the owner marks so that its bytes stay where C reads them.
+      def retained_argument(body, borrow, storage, input, i, tags)
+        param = input.params.first
+        name = param.name
+        field = "state_data->retained_#{name}"
+        var = "arg#{i}"
         if storage
-          body << "#{c_type(param.type)} arg#{i} = #{storage.convert}(#{param.name}, &#{field});"
+          body << "#{c_type(param.type)} #{var} = #{storage.convert}(#{name}, &#{field});"
+        elsif input.kind == :bytes
+          body << "StringValue(#{name});" << "#{field} = rb_str_new_frozen(#{name});"
+          borrow << "const uint8_t* #{var} = (const uint8_t*)RSTRING_PTR(#{field});"
+          borrow << "size_t #{var}_len = (size_t)RSTRING_LEN(#{field});"
+          return [var, "#{var}_len"]
         else
           prefix = @owners[param.type.name]
-          raise CApi::Unsupported, "retained argument #{param.name} requires an owner or retained_input for #{param.type.name}" unless prefix
+          raise CApi::Unsupported, "retained argument #{name} requires an owner or retained_input for #{param.type.name}" unless prefix
 
-          body << "#{field} = #{param.name};"
-          borrow << "#{c_type(param.type)} arg#{i} = #{prefix}_get(#{param.name});"
+          body << "#{field} = #{name};"
+          get = "#{prefix}_get(#{name})"
+          get = "NIL_P(#{name}) ? NULL : #{get}" if tags['nullable']&.include?(name)
+          borrow << "#{c_type(param.type)} #{var} = #{get};"
         end
-        "arg#{i}"
+        [var]
       end
 
       def direct(fn, tags)

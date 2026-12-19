@@ -85,8 +85,8 @@ Defined in `lib/naraku/regexp.rb`.
 match?(string, enc, start = 0)
 ```
 
-Whether `search` finds a match toward the end ([`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)), as
-`Regexp#match?` does.
+Whether `search` finds a match toward the end ([`nk_match`](../../c/naraku/engine.md#nk_match) without the
+match), as `Regexp#match?` does.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -131,7 +131,7 @@ search(string, enc, start = 0, direction: :forward)
 ```
 
 Searches `string` in the encoding `enc` from `start`, toward its end or,
-with `direction: :backward`, toward its head ([`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)). `\G`
+with `direction: :backward`, toward its head ([`nk_match_backward`](../../c/naraku/engine.md#nk_match_backward)). `\G`
 matches at `start`.
 
 Defined in `lib/naraku/regexp.rb`.

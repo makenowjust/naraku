@@ -745,17 +745,11 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
 /**
  * Upgrades `prog` to the body of its full compile, made with `cache` (or a
  * cache of its own if it is NULL) at the first upgrade; the body of `prog` if
- * it is not a fast compile or has no compiler. `*out_replaced` (if not NULL)
- * is whether this call replaced the body.
+ * it is not a fast compile or has no compiler.
  *
- * @kikyo discard: out, out_replaced
+ * @kikyo discard: out
  */
-nk_error_t ink_program_upgrade(
-  const nk_program_t* prog,
-  nk_encoding_cache_t* cache,
-  const ink_program_body_t** out,
-  bool* out_replaced
-);
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out);
 
 static inline void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
   // The program does not change but in its ticks.
@@ -831,14 +825,22 @@ typedef enum {
   INK_MEMO_NEVER,
 } ink_memo_mode_t;
 
+/**
+ * Initializes the place where the matchings by `program` work, as `nk_match`
+ * makes one; `program` and `settings` live until `ink_match_state_destroy`.
+ */
+void ink_match_state_init(ink_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
+
+void ink_match_state_destroy(ink_match_state_t* state);
+
 /** Never used with `NK_MEMO_TABLE_STRATEGY_NONE`. */
-void ink_match_state_set_memo_mode(nk_match_state_t* state, ink_memo_mode_t mode);
+void ink_match_state_set_memo_mode(ink_match_state_t* state, ink_memo_mode_t mode);
 
 /** By the last search and the searches again after it, while it used the memo table. */
-size_t ink_match_state_memo_visits(const nk_match_state_t* state);
+size_t ink_match_state_memo_visits(const ink_match_state_t* state);
 
 /** Since the last search that did not keep the nearest ends. */
-size_t ink_match_state_absence_reads(const nk_match_state_t* state);
+size_t ink_match_state_absence_reads(const ink_match_state_t* state);
 
 /** The Pike VM runs a `no_backtrack` program where the virtual machine would with `INK_ENGINE_AUTO` or the DFA. */
 typedef enum {
@@ -850,10 +852,10 @@ typedef enum {
   INK_ENGINE_DFA,
 } ink_engine_t;
 
-void ink_match_state_set_engine(nk_match_state_t* state, ink_engine_t engine);
+void ink_match_state_set_engine(ink_match_state_t* state, ink_engine_t engine);
 
 /** The bit `1 << engine` for each engine that ran a part of the last matching. */
-uint32_t ink_match_state_engines_used(const nk_match_state_t* state);
+uint32_t ink_match_state_engines_used(const ink_match_state_t* state);
 
 bool ink_program_has_nfa(const ink_program_body_t* prog);
 
@@ -861,12 +863,37 @@ bool ink_program_has_dfa(const ink_program_body_t* prog);
 
 const char* ink_nfa_op_name(size_t op);
 
+nk_error_t ink_match_by_state(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+nk_error_t ink_match_backward_by_state(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+ink_match_state_t* ink_match_iter_state(nk_match_iter_t* iter);
+
 /**
- * `nk_search` with `\G` at `end_of_previous_match`, on the unchanged string of the
- * last search by `state`, which may keep the memo table.
+ * `nk_match` from `start` to the end of the string with `\G` at
+ * `end_of_previous_match`, on the unchanged string of the last search by
+ * `state`, which may keep the memo table.
  */
 nk_error_t ink_search_again(
-  nk_match_state_t* state,
+  ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
@@ -876,9 +903,9 @@ nk_error_t ink_search_again(
   bool* out_matched
 );
 
-/** `nk_match_at` with `\G` at `end_of_previous_match`. */
+/** `nk_match` only from `pos` with `\G` at `end_of_previous_match`. */
 nk_error_t ink_match_at(
-  nk_match_state_t* state,
+  ink_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,

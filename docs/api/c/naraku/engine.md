@@ -47,22 +47,6 @@ typedef struct nk_program nk_program_t;
 
 A pattern compiled for an encoding.
 
-## `nk_match_state_t`
-
-```c
-typedef struct {
-#if defined(__GNUC__) || defined(__clang__)
-  unsigned char opaque[208] __attribute__((aligned(8)));
-#else
-  uint64_t opaque[26];
-#endif
-} nk_match_state_t;
-```
-
-Where a matching, or a series of matchings that `nk_search_next` goes on with,
-works, by one program in one string. Initialize it with `nk_match_state_init`
-before the first matching and do not move it until `nk_match_state_destroy`.
-
 ## `nk_match_settings_t`
 
 ```c
@@ -91,19 +75,45 @@ The settings of a matching, where NULL is as a zeroed one.
 
 The position of a group that is not set.
 
+## `nk_span_t`
+
+```c
+typedef struct {
+  size_t begin;
+  size_t end;
+} nk_span_t;
+```
+
+Two positions between the bytes, `begin` not after `end`. A match or a group
+is the bytes between them, as `str[begin...end]` of Ruby.
+
 ## `nk_match_t`
 
 ```c
 typedef struct {
-  size_t* captures;
+  nk_span_t* captures;
   size_t tried_at;
 } nk_match_t;
 ```
 
 A match, in bytes.
 
-- `captures`: Given by the caller: the beginning and the end of the match, and then of each group.
+- `captures`: Given by the caller: the whole match, and then each group; NK_UNSET in both for a group not set.
 - `tried_at`: Where the matching began, before the match if `\K` moved its beginning.
+
+## `nk_match_iter_t`
+
+```c
+typedef struct {
+#if defined(__GNUC__) || defined(__clang__)
+  unsigned char opaque[280] __attribute__((aligned(8)));
+#else
+  uint64_t opaque[35];
+#endif
+} nk_match_iter_t;
+```
+
+A series of matches in one string, as `String#scan` takes them.
 
 ## `nk_group_name_t`
 
@@ -135,7 +145,7 @@ nk_error_t nk_pattern_new(
 
 Parses the `source_len` bytes of `source` in `enc`, checks it, and fixes its
 encoding or not. It builds what it needs into `encoding_cache`, which may be
-NULL, as `nk_search` does. On an error of parsing or of the checks, which
+NULL, as `nk_match` does. On an error of parsing or of the checks, which
 every encoding of a program has, there is no pattern; `*out_error` (if not
 NULL) is the error with its place, or `NK_SUCCESS` for none, such as on an
 error of the memory. The errors of compiling a program, which the encoding
@@ -271,7 +281,7 @@ result that the pattern keeps, or from its source parsed again after
 `nk_pattern_release_parse_result`, with the same program and the same error.
 `*out_error` (if not NULL) is the error with its place, one that the encoding
 may change, or `NK_SUCCESS` for none. It builds what it needs into
-`encoding_cache`, which may be NULL, as `nk_search` does.
+`encoding_cache`, which may be NULL, as `nk_match` does.
 
 ## `nk_program_free`
 
@@ -355,246 +365,88 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 Returns the options of the matchings of the program, those of the pattern
 options unless the execution settings write them. They live as long as the program.
 
-## `nk_match_state_init`
+## `nk_match`
 
 ```c
-void nk_match_state_init(nk_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings);
-```
-
-Initializes a fresh or destroyed state for `program`. Pass NULL for `settings`
-to use the program's limits and options without a clock or interrupt check.
-Keep the program, settings and callback data alive until `nk_match_state_destroy`.
-Keep the settings and any limits and options they point to unchanged and alive until then.
-
-## `nk_match_state_destroy`
-
-```c
-void nk_match_state_destroy(nk_match_state_t* state);
-```
-
-Frees what the matchings have allocated in the state, but not the state.
-
-## `nk_match_state_upgraded`
-
-```c
-bool nk_match_state_upgraded(const nk_match_state_t* state);
-```
-
-Returns whether a matching by the state upgraded its program, false if another
-matching had replaced the fast compile first.
-
-## `nk_search`
-
-```c
-nk_error_t nk_search(
-  nk_match_state_t* state,
+nk_error_t nk_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t start,
+  nk_span_t starts,
+  bool whole_match_only,
   nk_match_t* match,
   bool* out_matched
 );
 ```
 
-Searches `str` of `len` bytes from `start`, a boundary of the characters (the
-result is undefined from another position), for the first match with `\G` at
-`start`; on an error, such as a timeout, `*out_matched` is false. It builds
-what it needs into `encoding_cache`, or if that is NULL, into a cache of its
-own that it frees.
+Tries the boundaries of the characters from `starts.begin`, which is one of
+them (the result is undefined otherwise), to `starts.end` in turn, but none
+after `len`, and sets `*match` to the first match, with `\G` at
+`starts.begin`; the matches read the string beyond `starts` as they need.
+With `whole_match_only`, it sets only `tried_at` and the whole match, the
+first of `captures`, which may hold only that one; with `match` NULL, it only
+tells in `*out_matched` whether a match exists. On an error, such as a
+timeout, `*out_matched` is false. It builds what it needs into
+`encoding_cache`, or if that is NULL, into a cache of its own that it frees.
 
-## `nk_search_in_span`
+## `nk_match_backward`
 
 ```c
-nk_error_t nk_search_in_span(
-  nk_match_state_t* state,
+nk_error_t nk_match_backward(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t start,
-  size_t last_start,
+  nk_span_t starts,
+  bool whole_match_only,
   nk_match_t* match,
   bool* out_matched
 );
 ```
 
-Searches as `nk_search` does, but tries only the positions from `start` to
-`last_start`; the matches read the string beyond them as they need.
+Matches as `nk_match` does, but tries the boundaries of the characters from the
+last one not after `starts.end` down to `starts.begin`, as `String#rindex`
+does, with `\G` at `starts.end`.
 
-## `nk_find`
+## `nk_match_iter_init`
 
 ```c
-nk_error_t nk_find(
-  nk_match_state_t* state,
+void nk_match_iter_init(
+  nk_match_iter_t* iter,
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t start,
-  nk_match_t* match,
-  bool* out_matched
+  nk_span_t starts,
+  bool whole_match_only
 );
 ```
 
-Searches as `nk_search` does, but sets only `tried_at` and the beginning and
-the end of the match, the first two values of `captures`, which may hold only
-those two.
+Initializes `iter` for the matches in `str` that `nk_match_iter_next` takes in
+turn, with the arguments of `nk_match`. Keep the program, the settings with
+what they point to, the callback data and the string unchanged and alive
+until `nk_match_iter_destroy`, and do not move `iter` until then.
 
-## `nk_find_in_span`
+## `nk_match_iter_next`
 
 ```c
-nk_error_t nk_find_in_span(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  nk_match_t* match,
-  bool* out_matched
-);
+nk_error_t nk_match_iter_next(nk_match_iter_t* iter, nk_match_t* match, bool* out_matched);
 ```
 
-Searches as `nk_search_in_span` does, but sets only the match as `nk_find` does.
+Sets `*match` to the next match as `nk_match` does: first from `starts.begin`,
+then from the end of the previous match, or from the character after it if
+the previous one read nothing, with `\G` at that end and without a match the
+same as the previous one; none is tried from after `starts.end`.
 
-## `nk_search_exists`
+## `nk_match_iter_destroy`
 
 ```c
-nk_error_t nk_search_exists(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  bool* out_matched
-);
+void nk_match_iter_destroy(nk_match_iter_t* iter);
 ```
 
-Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
-does. It builds what it needs into `encoding_cache`, which may be NULL, as
-`nk_search` does.
-
-## `nk_search_next`
-
-```c
-nk_error_t nk_search_next(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  const nk_match_t* previous,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches for the match after `previous`, which `state` found in the same
-unchanged string, as `String#scan` takes the matches.
-`previous` may be `match`. It builds what it needs into
-`encoding_cache`, which may be NULL, as `nk_search` does.
-
-## `nk_find_next`
-
-```c
-nk_error_t nk_find_next(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  const nk_match_t* previous,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches for the match after `previous` as `nk_search_next` does, but sets
-only the match as `nk_find` does; `previous` needs only what `nk_find` sets.
-
-## `nk_search_backward`
-
-```c
-nk_error_t nk_search_backward(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches backward from `start` for the first match, as `String#rindex` does,
-trying the boundaries of the characters from the last one not after `start`,
-with `\G` at `start`. It builds what it needs into `encoding_cache`, which may
-be NULL, as `nk_search` does.
-
-## `nk_search_backward_in_span`
-
-```c
-nk_error_t nk_search_backward_in_span(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches backward as `nk_search_backward` does, but tries only the positions
-from `start` down to `last_start`; the matches read the string beyond them as
-they need.
-
-## `nk_find_backward`
-
-```c
-nk_error_t nk_find_backward(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches backward as `nk_search_backward` does, but sets only the match as `nk_find` does.
-
-## `nk_find_backward_in_span`
-
-```c
-nk_error_t nk_find_backward_in_span(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t last_start,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Searches backward as `nk_search_backward_in_span` does, but sets only the match as `nk_find` does.
-
-## `nk_match_at`
-
-```c
-nk_error_t nk_match_at(
-  nk_match_state_t* state,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  size_t pos,
-  nk_match_t* match,
-  bool* out_matched
-);
-```
-
-Matches only from `pos`, a boundary of the characters (the result is undefined
-from another position), with `\G` at `pos`. It builds what it needs into
-`encoding_cache`, which may be NULL, as `nk_search` does.
+Frees what the matchings have allocated in `iter`, but not `iter`.
 

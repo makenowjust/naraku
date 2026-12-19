@@ -2,6 +2,7 @@
 
 #include <naraku/error.h>
 #include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 
 #include <string.h>
 
@@ -50,22 +51,22 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
 static const uint8_t STRING[] = "abc";
 
 static uint32_t engines_of(const nk_program_t* prog, ink_engine_t engine, bool match_at) {
-  size_t captures[2];
+  nk_span_t captures[1];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, NULL);
+  ink_match_state_t state;
+  ink_match_state_init(&state, prog, NULL);
   ink_match_state_set_engine(&state, engine);
+  nk_span_t starts = {1, match_at ? 1 : 3};
   nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                   : match_at    ? nk_match_at(&state, cache, STRING, 3, 1, &match, &matched)
-                                 : nk_search(&state, cache, STRING, 3, 1, &match, &matched);
+                                 : ink_match_by_state(&state, cache, STRING, 3, starts, false, &match, &matched);
   nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "the matching (match_at %d)", (int)match_at);
   CHECK(matched, "a match (match_at %d)", (int)match_at);
-  CHECK_EQ(captures[0], 1u, "the beginning of the match (match_at %d)", (int)match_at);
+  CHECK_EQ(captures[0].begin, 1u, "the beginning of the match (match_at %d)", (int)match_at);
   uint32_t engines = ink_match_state_engines_used(&state);
-  nk_match_state_destroy(&state);
+  ink_match_state_destroy(&state);
   return engines;
 }
 

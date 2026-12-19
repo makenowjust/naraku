@@ -115,7 +115,9 @@ module Naraku
     # `match` sets, or the largest one. Raises `IndexError` for a name of no
     # group.
     def group_number(name, match = nil)
-      c_match = match && { captures: match.to_a.flat_map { it || [C::UNSET, C::UNSET] }, tried_at: match.tried_at }
+      c_match = match && {
+        captures: match.to_a.map { |b, e| b ? { begin: b, end: e } : { begin: C::UNSET, end: C::UNSET } }, tried_at: match.tried_at
+      }
       num = C.pattern_group_number(@c_pattern, name.to_s.b, c_match)
       raise IndexError, "undefined group name reference: #{name}" if num.zero?
 
@@ -129,7 +131,7 @@ module Naraku
     end
 
     # Searches `string` in the encoding `enc` from `start`, toward its end or,
-    # with `direction: :backward`, toward its head (`nk_search_backward`). `\G`
+    # with `direction: :backward`, toward its head (`nk_match_backward`). `\G`
     # matches at `start`.
     def search(string, enc, start = 0, direction: :forward)
       prog = program_for(string, enc)
@@ -140,8 +142,8 @@ module Naraku
       end
     end
 
-    # Whether `search` finds a match toward the end (`nk_search_exists`), as
-    # `Regexp#match?` does.
+    # Whether `search` finds a match toward the end (`nk_match` without the
+    # match), as `Regexp#match?` does.
     def match?(string, enc, start = 0) = program_for(string, enc).search_exists?(string.b, start)
 
     # The successive matches of `string` in the encoding `enc` from `start`,
@@ -150,13 +152,7 @@ module Naraku
     def matches(string, enc, start = 0)
       return enum_for(__method__, string, enc, start) unless block_given?
 
-      prog = program_for(string, enc)
-      bytes = string.b
-      result = prog.search(bytes, start)
-      while result
-        yield to_match(result)
-        result = prog.search_next(bytes, result)
-      end
+      program_for(string, enc).each_match(string.b, start) { yield to_match(it) }
     end
 
     private

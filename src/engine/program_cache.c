@@ -97,7 +97,7 @@ bool nk_program_complete(nk_program_t* program) {
     return false;
   }
   const ink_program_body_t* body;
-  if (ink_program_upgrade(program, NULL, &body, NULL) != NK_SUCCESS) {
+  if (ink_program_upgrade(program, NULL, &body) != NK_SUCCESS) {
     return false;
   }
   nk_program_release_fast_compile(program);

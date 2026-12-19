@@ -2534,13 +2534,12 @@ static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* 
   if (match == NULL) {
     return;
   }
-  match->captures[0] = state->regs[0];
-  match->captures[1] = state->regs[1];
+  match->captures[0] = (nk_span_t){state->regs[0], state->regs[1]};
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   (void)prog;
 #else
   if (prog->num_captures > 0) {
-    memcpy(match->captures + 2, state->regs + 2, 2 * prog->num_captures * sizeof(size_t));
+    memcpy(match->captures + 1, state->regs + 2, prog->num_captures * sizeof(nk_span_t));
   }
 #endif
   match->tried_at = at;
