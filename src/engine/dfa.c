@@ -2504,6 +2504,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   bool anchored,
   bool exists,
   bool give_up_on_overread,
+  bool begin_only,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result,
@@ -2512,13 +2513,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   *result = INK_DFA_GAVE_UP;
   search_t x;
   begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, state, end_of_previous_match, cursor);
-  ink_dfa_t* fwd = &cache->dfas[INK_DFA_FORWARD];
-  bool usable;
-  nk_error_t err = begin_search(fwd, &x, prog, false, &usable);
-  if (err != NK_SUCCESS || !usable) {
-    return err;
-  }
-  give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
+  nk_error_t err = NK_SUCCESS;
   back_t back;
   if (reads_back && !cache->dfas[INK_DFA_REVERSE].frozen) {
     back.dfa = &cache->dfas[INK_DFA_REVERSE];
@@ -2533,6 +2528,19 @@ NARAKU_INLINE nk_error_t search_by_dfa(
       }
     }
   }
+  if (begin_only && !exists && (anchored || !state->dfa_no_match_at_first)) {
+    *begin = start;
+    *end = SIZE_MAX;
+    *result = INK_DFA_MATCH;
+    return NK_SUCCESS;
+  }
+  ink_dfa_t* fwd = &cache->dfas[INK_DFA_FORWARD];
+  bool usable;
+  err = begin_search(fwd, &x, prog, false, &usable);
+  if (err != NK_SUCCESS || !usable) {
+    return err;
+  }
+  give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
   bool fits;
   // A match at the first position is the leftmost one, and is found without
   // the backward search. Once none is there, the first positions are no
@@ -2606,6 +2614,7 @@ nk_error_t ink_dfa_search(
   bool anchored,
   bool exists,
   bool give_up_on_overread,
+  bool begin_only,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
@@ -2623,6 +2632,7 @@ nk_error_t ink_dfa_search(
     anchored,
     exists,
     give_up_on_overread,
+    begin_only,
     begin,
     end,
     result,
@@ -2643,6 +2653,7 @@ nk_error_t ink_dfa_search_before_needle(
   bool anchored,
   bool exists,
   bool give_up_on_overread,
+  bool begin_only,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
@@ -2660,6 +2671,7 @@ nk_error_t ink_dfa_search_before_needle(
     anchored,
     exists,
     give_up_on_overread,
+    begin_only,
     begin,
     end,
     result,

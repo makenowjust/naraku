@@ -2338,6 +2338,90 @@ static void test_extra_when_needed(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static nk_program_t*
+compile_in(const char* source, size_t source_len, const nk_encoding_t* enc, bool fast, nk_encoding_cache_t* cache) {
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.fixed_encoding = true;
+  options.match_options.upgrade_len = fast ? SIZE_MAX : 0;
+  options.match_options.upgrade_ticks = fast ? SIZE_MAX : 0;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  nk_error_t err = nk_pattern_new((const uint8_t*)source, source_len, enc, options, cache, NULL, &pattern, &program);
+  if (err == NK_SUCCESS) {
+    err = first_program(pattern, enc, cache, &program);
+  }
+  nk_pattern_free(pattern);
+  CHECK_EQ(err, NK_SUCCESS, "the pattern /%s/", source);
+  return err == NK_SUCCESS ? program : NULL;
+}
+
+typedef struct {
+  const char* source;
+  bool whole_match_only;
+  const char* str;
+  ink_search_method_t method;
+  size_t begin;
+  size_t end;
+  size_t group[2];
+} first_try_case_t;
+
+static void test_groups_after_the_first_try(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const first_try_case_t cases[] = {
+    {"([a-c])\\d", false, "ab1", INK_SEARCH_BY_ENGINES, 1, 3, {1, 2}},
+    {"([a-c])\\d", false, "ab", INK_SEARCH_BY_ENGINES, NO_MATCH, NO_MATCH, {0}},
+    {"([a-c])\\d", false, "a1", INK_SEARCH_BY_ENGINES, 0, 2, {0, 1}},
+    {"(\\d+)x", false, "12y34x", INK_SEARCH_BEFORE_NEEDLE, 3, 6, {3, 5}},
+    {"(\\w+)c\\d", false, "abc abc1", INK_SEARCH_BEFORE_NEEDLE, 4, 8, {4, 6}},
+    {"(\\w+)c\\d", false, "abc abc", INK_SEARCH_BEFORE_NEEDLE, NO_MATCH, NO_MATCH, {0}},
+    {"[a-c]\\K\\d", true, "ab1", INK_SEARCH_BY_ENGINES, 2, 3, {0}},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const first_try_case_t* c = &cases[i];
+    nk_program_t* program = compile_in(c->source, strlen(c->source), &nk_encoding_utf_8, false, cache);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK_EQ(ink_program_body(program)->search_method, c->method, "the search of /%s/", c->source);
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
+    nk_span_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = c->begin == NO_MATCH;
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
+    nk_error_t err =
+      ink_match_by_state(&state, cache, str, len, (nk_span_t){0, len}, c->whole_match_only, &match, &matched);
+    CHECK_EQ(err, NK_SUCCESS, "nk_match of /%s/", c->source);
+    CHECK((ink_match_state_engines_used(&state) & ENGINE_BIT(INK_ENGINE_DFA)) != 0, "the DFA for /%s/", c->source);
+    ink_match_state_destroy(&state);
+    if (c->begin == NO_MATCH) {
+      CHECK(!matched, "/%s/ in %s: no match", c->source, c->str);
+    } else {
+      CHECK(
+        matched && captures[0].begin == c->begin && captures[0].end == c->end,
+        "/%s/ in %s: (%zu, %zu)",
+        c->source,
+        c->str,
+        c->begin,
+        c->end
+      );
+      CHECK(
+        c->whole_match_only || (captures[1].begin == c->group[0] && captures[1].end == c->group[1]),
+        "/%s/ in %s: the group",
+        c->source,
+        c->str
+      );
+    }
+    nk_program_free(program);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 #undef ENGINE_BIT
 
 void engine_api_register(test_add_fn_t add) {
@@ -2375,4 +2459,5 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/match_null", test_match_null, NULL);
   add("engine_api/iterator", test_iterator, NULL);
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
+  add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
 }

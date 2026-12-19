@@ -428,6 +428,59 @@ static inline bool first_at_start(
          prog->prefilter_table[str[start]] != 0;
 }
 
+static MATCHING_NOINLINE nk_error_t dfa_search_on(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  ink_prefilter_cursor_t* cursor,
+  bool before_needle,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched,
+  bool* done
+) {
+  size_t begin;
+  size_t end;
+  ink_dfa_result_t result;
+  nk_error_t err = (before_needle ? ink_dfa_search_before_needle : ink_dfa_search)(
+    prog,
+    cache,
+    state,
+    cursor,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    false,
+    false,
+    again && state->engine == INK_ENGINE_AUTO,
+    false,
+    &begin,
+    &end,
+    &result
+  );
+  *done = err != NK_SUCCESS || result != INK_DFA_GAVE_UP;
+  if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
+    return err;
+  }
+  return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+}
+
+static inline bool
+vm_after_dfa(const ink_program_body_t* prog, const ink_match_state_t* state, const nk_match_t* match) {
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+  return match != NULL && prog->nfa_keeps && by_vm(prog, state);
+#else
+  return match != NULL && prog->nfa_saves && by_vm(prog, state);
+#endif
+}
+
 // `*done` is false if the DFA gave up. With `again`, it gives up where it would
 // read too far after a match, for the virtual machine to keep its memo table.
 NARAKU_INLINE nk_error_t dfa_search(
@@ -443,7 +496,8 @@ NARAKU_INLINE nk_error_t dfa_search(
   bool again,
   nk_match_t* match,
   bool* matched,
-  bool* done
+  bool* done,
+  bool vm_after
 ) {
   size_t begin;
   size_t end;
@@ -472,23 +526,31 @@ NARAKU_INLINE nk_error_t dfa_search(
     anchored = match != NULL && ink_prefilter_only_try(prog, &cursor, first, end_of_previous_match);
   }
   bool before_needle = !anchored && prog->search_method == INK_SEARCH_BEFORE_NEEDLE;
-  nk_error_t err = (before_needle ? ink_dfa_search_before_needle : ink_dfa_search)(
-    prog,
-    cache,
-    state,
-    anchored ? NULL : &cursor,
-    str,
-    len,
-    start,
-    last_start,
-    end_of_previous_match,
-    anchored,
-    match == NULL,
-    again && state->engine == INK_ENGINE_AUTO && by_vm(prog, state),
-    &begin,
-    &end,
-    &result
-  );
+  nk_error_t err = NK_SUCCESS;
+  if (vm_after && !before_needle && (anchored || !state->dfa_no_match_at_first)) {
+    begin = start;
+    end = SIZE_MAX;
+    result = INK_DFA_MATCH;
+  } else {
+    err = (before_needle ? ink_dfa_search_before_needle : ink_dfa_search)(
+      prog,
+      cache,
+      state,
+      anchored ? NULL : &cursor,
+      str,
+      len,
+      start,
+      last_start,
+      end_of_previous_match,
+      anchored,
+      match == NULL,
+      again && state->engine == INK_ENGINE_AUTO && by_vm(prog, state),
+      vm_after,
+      &begin,
+      &end,
+      &result
+    );
+  }
   *done = err != NK_SUCCESS || result != INK_DFA_GAVE_UP;
   if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
     return err;
@@ -496,6 +558,29 @@ NARAKU_INLINE nk_error_t dfa_search(
   if (match == NULL) {
     *matched = true;
     return NK_SUCCESS;
+  }
+  if (vm_after) {
+    err = vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+    if (err != NK_SUCCESS || *matched || end != SIZE_MAX || anchored) {
+      return err;
+    }
+    state->dfa_no_match_at_first = true;
+    return dfa_search_on(
+      prog,
+      state,
+      cache,
+      &cursor,
+      before_needle,
+      str,
+      len,
+      start,
+      last_start,
+      end_of_previous_match,
+      again,
+      match,
+      matched,
+      done
+    );
   }
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   // The DFA does not find the beginning that `\K` sets.
@@ -517,6 +602,38 @@ NARAKU_INLINE nk_error_t dfa_search(
   match->tried_at = begin;
   *matched = true;
   return NK_SUCCESS;
+}
+
+static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched,
+  bool* done
+) {
+  return dfa_search(
+    prog,
+    state,
+    cache,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    false,
+    again,
+    match,
+    matched,
+    done,
+    true
+  );
 }
 
 typedef struct {
@@ -589,8 +706,22 @@ NARAKU_INLINE nk_error_t match_from(
       tries->begun = false;
     }
     bool done;
-    nk_error_t err =
-      dfa_search(prog, state, cache, str, len, pos, pos, end_of_previous_match, true, false, match, matched, &done);
+    nk_error_t err = dfa_search(
+      prog,
+      state,
+      cache,
+      str,
+      len,
+      pos,
+      pos,
+      end_of_previous_match,
+      true,
+      false,
+      match,
+      matched,
+      &done,
+      false
+    );
     if (done) {
       return err;
     }
@@ -701,8 +832,22 @@ static nk_error_t line_tries(
   }
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   while (*pos <= cursor.last) {
-    nk_error_t err =
-      dfa_search(prog, state, cache, str, len, *pos, *pos, end_of_previous_match, true, again, match, matched, done);
+    nk_error_t err = dfa_search(
+      prog,
+      state,
+      cache,
+      str,
+      len,
+      *pos,
+      *pos,
+      end_of_previous_match,
+      true,
+      again,
+      match,
+      matched,
+      done,
+      false
+    );
     if (err != NK_SUCCESS || !*done || *matched) {
       return err;
     }
@@ -734,21 +879,40 @@ NARAKU_INLINE nk_error_t search(
   }
   if (by_dfa(prog, state, false)) {
     bool done;
-    nk_error_t err = dfa_search(
-      prog,
-      state,
-      cache,
-      str,
-      len,
-      start,
-      last_start,
-      end_of_previous_match,
-      false,
-      again,
-      match,
-      matched,
-      &done
-    );
+    nk_error_t err;
+    if (vm_after_dfa(prog, state, match)) {
+      err = dfa_search_for_groups(
+        prog,
+        state,
+        cache,
+        str,
+        len,
+        start,
+        last_start,
+        end_of_previous_match,
+        again,
+        match,
+        matched,
+        &done
+      );
+    } else {
+      err = dfa_search(
+        prog,
+        state,
+        cache,
+        str,
+        len,
+        start,
+        last_start,
+        end_of_previous_match,
+        false,
+        again,
+        match,
+        matched,
+        &done,
+        false
+      );
+    }
     if (done) {
       return err;
     }
