@@ -8,6 +8,7 @@
 #include "fuzz_support.h"
 
 #include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -120,12 +121,12 @@ static bool prefilter_allows(
 }
 
 static void check_match(const nk_match_t* match, size_t num_captures, size_t len, size_t start) {
-  size_t* caps = match->captures;
+  const nk_span_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
-  CHECK(caps[0] <= len && caps[1] <= len, "the match: %zu, %zu", caps[0], caps[1]);
+  CHECK(caps[0].begin <= len && caps[0].end <= len, "the match: %zu, %zu", caps[0].begin, caps[0].end);
   for (size_t i = 1; i <= num_captures; i++) {
-    size_t b = caps[2 * i];
-    size_t e = caps[2 * i + 1];
+    size_t b = caps[i].begin;
+    size_t e = caps[i].end;
     if (b == NK_UNSET || e == NK_UNSET) {
       CHECK(b == e, "the group %zu is half set: %zu, %zu", i, b, e);
       continue;
@@ -340,20 +341,20 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
   nk_match_settings_t settings = {.match_limits = &limits, .clock = fuzz_clock};
   ink_memo_mode_t mode = memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode;
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, &settings);
+  ink_match_state_t state;
+  ink_match_state_init(&state, prog, &settings);
   ink_match_state_set_memo_mode(&state, mode);
   bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
-  size_t captures[2 * 8];
-  size_t at_captures[2 * 8];
+  nk_span_t captures[8];
+  nk_span_t at_captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   nk_match_t at_match = {.captures = at_captures, .tried_at = 0};
   bool matched;
-  err = nk_search(&state, cache, str, len, start, &match, &matched);
+  err = ink_match_by_state(&state, cache, str, len, (nk_span_t){start, len}, false, &match, &matched);
   CHECK(
     err == NK_SUCCESS || err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
       err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
-    "nk_search: %d",
+    "ink_match_by_state: %d",
     (int)err
   );
   if (err == NK_SUCCESS && matched) {
@@ -373,11 +374,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         continue;
       }
       bool at_matched;
-      nk_match_state_t at_state;
-      nk_match_state_init(&at_state, prog, &settings);
+      ink_match_state_t at_state;
+      ink_match_state_init(&at_state, prog, &settings);
       ink_match_state_set_memo_mode(&at_state, mode);
       nk_error_t at_err = ink_match_at(&at_state, cache, str, len, pos, start, &at_match, &at_matched);
-      nk_match_state_destroy(&at_state);
+      ink_match_state_destroy(&at_state);
       if (at_err != NK_SUCCESS) {
         // A match from one position may stop where the search did not.
         found = true;
@@ -392,7 +393,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         CHECK(matched, "no match by the search, a match at %zu", pos);
         if (matched) {
           CHECK(
-            memcmp(captures, at_captures, 2 * (num_captures + 1) * sizeof(size_t)) == 0 && match.tried_at == pos,
+            memcmp(captures, at_captures, (num_captures + 1) * sizeof(nk_span_t)) == 0 && match.tried_at == pos,
             "the search tried at %zu, the first match at %zu",
             match.tried_at,
             pos
@@ -425,7 +426,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   // A search again keeps the records of the memo table of the last one.
   nk_error_t first_err = err;
   bool first_matched = matched;
-  size_t first_captures[2 * 8];
+  nk_span_t first_captures[8];
   memcpy(first_captures, captures, sizeof(captures));
   size_t first_tried_at = match.tried_at;
   for (size_t again = 0; again < 2; again++) {
@@ -451,7 +452,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       );
       if (again_matched && first_matched) {
         CHECK(
-          memcmp(first_captures, at_captures, 2 * (num_captures + 1) * sizeof(size_t)) == 0 &&
+          memcmp(first_captures, at_captures, (num_captures + 1) * sizeof(nk_span_t)) == 0 &&
             at_match.tried_at == first_tried_at,
           "the search again tried at %zu, the search at %zu",
           at_match.tried_at,
@@ -461,7 +462,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
-  nk_match_state_destroy(&state);
+  ink_match_state_destroy(&state);
   nk_program_free(prog);
   fuzz_free_copy(str, 0);
   fuzz_end(te->name);

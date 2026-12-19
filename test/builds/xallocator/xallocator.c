@@ -1,6 +1,7 @@
 #include <naraku/encoding.h>
 #include <naraku/internal/compiler/compile.h>
 #include <naraku/internal/engine/engine.h>
+#include <naraku/internal/engine/state.h>
 #include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"
@@ -365,31 +366,35 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, NULL);
   nk_error_t err;
   const size_t len = sizeof(api_subject);
-  size_t captures[2 * 8];
-  size_t next_captures[2 * 8];
+  nk_span_t captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
-  nk_match_t next = {.captures = next_captures, .tried_at = 0};
   bool matched = false;
+  nk_span_t all = {0, len};
   switch (call) {
     case API_SEARCH:
-    case API_SEARCH_NEXT:
-      err = nk_search(&state, cache, api_subject, len, 0, &match, &matched);
-      if (call == API_SEARCH_NEXT && err == NK_SUCCESS && matched) {
-        err = nk_search_next(&state, cache, api_subject, len, &match, &next, &matched);
-      }
+      err = nk_match(prog, NULL, cache, api_subject, len, all, false, &match, &matched);
       break;
+    case API_SEARCH_NEXT:
+    {
+      nk_match_iter_t iter;
+      nk_match_iter_init(&iter, prog, NULL, cache, api_subject, len, all, false);
+      err = nk_match_iter_next(&iter, &match, &matched);
+      if (err == NK_SUCCESS && matched) {
+        err = nk_match_iter_next(&iter, &match, &matched);
+      }
+      nk_match_iter_destroy(&iter);
+      break;
+    }
     case API_SEARCH_BACKWARD:
-      err = nk_search_backward(&state, cache, api_subject, len, len, &match, &matched);
+      err = nk_match_backward(prog, NULL, cache, api_subject, len, all, false, &match, &matched);
       break;
     case API_SEARCH_EXISTS:
-      err = nk_search_exists(&state, cache, api_subject, len, 0, &matched);
+      err = nk_match(prog, NULL, cache, api_subject, len, all, false, NULL, &matched);
       break;
     default:
-      err = nk_match_at(&state, cache, api_subject, len, 3, &match, &matched);
+      err = nk_match(prog, NULL, cache, api_subject, len, (nk_span_t){3, 3}, false, &match, &matched);
       break;
   }
   if (err == NK_SUCCESS && !matched) {
@@ -397,7 +402,6 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_destroy(&state);
   return err;
 }
 
@@ -425,14 +429,15 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, NULL);
+  ink_match_state_t state;
+  ink_match_state_init(&state, prog, NULL);
   ink_match_state_set_engine(&state, engine);
   ink_match_state_set_memo_mode(&state, memo);
-  size_t captures[2 * 8];
+  nk_span_t captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = nk_search(&state, cache, subject, sizeof(subject), 0, &match, &matched);
+  nk_span_t all = {0, sizeof(subject)};
+  nk_error_t err = ink_match_by_state(&state, cache, subject, sizeof(subject), all, false, &match, &matched);
   if (err == NK_SUCCESS) {
     err = ink_search_again(&state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
   }
@@ -441,7 +446,7 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_destroy(&state);
+  ink_match_state_destroy(&state);
   return err;
 }
 
@@ -514,18 +519,16 @@ static nk_error_t upgrade(void) {
       err = NK_ERR_MEMORY_ALLOCATION_FAILED;
       break;
     }
-    nk_match_state_t state;
-    nk_match_state_init(&state, progs[i], NULL);
-    size_t captures[2 * 2];
+    nk_span_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    err = nk_search(&state, cache, upgrade_subjects[i], lens[i], 0, &match, &matched);
+    nk_span_t all = {0, lens[i]};
+    err = nk_match(progs[i], NULL, cache, upgrade_subjects[i], lens[i], all, false, &match, &matched);
     if (err == NK_SUCCESS) {
-      check(matched && captures[0] == 0 && captures[1] == lens[i], "upgrade: matches the whole string");
+      check(matched && captures[0].begin == 0 && captures[0].end == lens[i], "upgrade: matches the whole string");
       check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
     }
     nk_encoding_cache_free(cache);
-    nk_match_state_destroy(&state);
   }
   nk_program_free(progs[1]);
   nk_program_free(progs[0]);

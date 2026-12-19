@@ -993,7 +993,7 @@ static nk_error_t first_program(
     return err;
   }
   const ink_program_body_t* body;
-  err = ink_program_upgrade(*program, cache, &body, NULL);
+  err = ink_program_upgrade(*program, cache, &body);
   if (err != NK_SUCCESS) {
     nk_program_free(*program);
     *program = NULL;
@@ -1312,6 +1312,14 @@ static void settings_of(const OnigRegexType* reg, nk_match_limits_t* limits, nk_
 #endif
 }
 
+static void set_region(OnigRegion* region, const nk_span_t* captures) {
+  for (int i = 0; i < region->num_regs; i++) {
+    nk_span_t span = captures[i];
+    region->beg[i] = span.begin == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)span.begin;
+    region->end[i] = span.begin == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)span.end;
+  }
+}
+
 static OnigPosition run_matching(
   OnigRegex reg,
   const OnigUChar* str,
@@ -1340,33 +1348,26 @@ static OnigPosition run_matching(
   size_t len = (size_t)(end - str);
   size_t start = (size_t)(start_ptr - str);
   size_t range = range_ptr < str ? 0 : range_ptr > end ? len : (size_t)(range_ptr - str);
-  size_t num_captures = 2 * ((size_t)reg->num_mem + 1);
-  size_t local[2 * (LOCAL_CAPTURES + 1)];
-  size_t* captures =
-    num_captures <= sizeof(local) / sizeof(local[0]) ? local : NARAKU_XMALLOC(num_captures * sizeof(size_t));
+  size_t num_captures = region != NULL ? (size_t)reg->num_mem + 1 : 1;
+  nk_span_t local[LOCAL_CAPTURES + 1];
+  nk_span_t* captures =
+    num_captures <= sizeof(local) / sizeof(local[0]) ? local : NARAKU_XMALLOC(num_captures * sizeof(nk_span_t));
   if (captures == NULL) {
     return ONIGERR_MEMORY;
   }
   nk_match_limits_t limits;
   nk_match_settings_t settings = {0};
   settings_of(reg, &limits, &settings);
-  nk_match_state_t state;
-  nk_match_state_init(&state, reg->program, &settings);
   nk_match_t match = {.captures = captures};
   bool matched = false;
   nk_error_t err;
-  switch (kind) {
-    case MATCHING_FORWARD:
-      err = nk_search_in_span(&state, NULL, str, len, start, range, &match, &matched);
-      break;
-    case MATCHING_BACKWARD:
-      err = nk_search_backward_in_span(&state, NULL, str, len, start, range, &match, &matched);
-      break;
-    default:
-      err = nk_match_at(&state, NULL, str, len, start, &match, &matched);
-      break;
+  if (kind == MATCHING_BACKWARD) {
+    nk_span_t starts = {range, start};
+    err = nk_match_backward(reg->program, &settings, NULL, str, len, starts, region == NULL, &match, &matched);
+  } else {
+    nk_span_t starts = {start, kind == MATCHING_AT ? start : range};
+    err = nk_match(reg->program, &settings, NULL, str, len, starts, region == NULL, &match, &matched);
   }
-  nk_match_state_destroy(&state);
   OnigPosition result;
   if (err != NK_SUCCESS) {
     result = code_of(err);
@@ -1374,16 +1375,12 @@ static OnigPosition run_matching(
     result = ONIG_MISMATCH;
   } else {
     if (region != NULL) {
-      for (int i = 0; i < region->num_regs; i++) {
-        size_t beg = captures[2 * i];
-        region->beg[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)beg;
-        region->end[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)captures[2 * i + 1];
-      }
+      set_region(region, captures);
     }
-    result = kind == MATCHING_AT ? (OnigPosition)(captures[1] - start) : (OnigPosition)match.tried_at;
+    result = kind == MATCHING_AT ? (OnigPosition)(captures[0].end - start) : (OnigPosition)match.tried_at;
   }
   if (captures != local) {
-    NARAKU_XFREE_SIZED(captures, num_captures * sizeof(size_t));
+    NARAKU_XFREE_SIZED(captures, num_captures * sizeof(nk_span_t));
   }
   return result;
 }

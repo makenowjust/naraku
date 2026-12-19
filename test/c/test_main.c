@@ -526,7 +526,7 @@ int main(int argc, char** argv) {
   match_options_register(add_case);
   engine_bytes_register(add_case);
   engine_api_register(add_case);
-  engine_find_register(add_case);
+  engine_whole_match_only_register(add_case);
   onigmo_api_register(add_case);
   engine_interrupt_points_register(add_case);
   engine_settings_register(add_case);

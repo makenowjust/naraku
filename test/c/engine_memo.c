@@ -39,20 +39,21 @@ static nk_program_t* compile(const char* source) {
   return prog;
 }
 
-static size_t check_match_at(nk_match_state_t* state, const uint8_t* str, size_t len) {
-  size_t captures[4];
+static size_t check_match_at(ink_match_state_t* state, const uint8_t* str, size_t len) {
+  nk_span_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   ink_match_state_set_engine(state, INK_ENGINE_BACKTRACK);
   ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
-  nk_error_t err =
-    cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED : nk_match_at(state, cache, str, len, 0, &match, &matched);
+  nk_error_t err = cache == NULL
+                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                     : ink_match_by_state(state, cache, str, len, (nk_span_t){0, 0}, false, &match, &matched);
   nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "%zu bytes: the error", len);
   if (CHECK(matched, "%zu bytes: a match", len)) {
-    CHECK_EQ(captures[0], 0, "%zu bytes: the beginning", len);
-    CHECK_EQ(captures[1], len, "%zu bytes: the end", len);
+    CHECK_EQ(captures[0].begin, 0, "%zu bytes: the beginning", len);
+    CHECK_EQ(captures[0].end, len, "%zu bytes: the end", len);
   }
   return ink_match_state_memo_visits(state);
 }
@@ -67,28 +68,28 @@ static void test_stack_freed_when_the_memo_table_stops(const void* arg) {
   uint8_t str[LONG_LEN];
   memset(str, 'a', LONG_LEN);
   str[LONG_LEN - 2] = 'c';
-  nk_match_state_t short_state;
-  nk_match_state_init(&short_state, prog, NULL);
+  ink_match_state_t short_state;
+  ink_match_state_init(&short_state, prog, NULL);
   CHECK(check_match_at(&short_state, str + LONG_LEN - SHORT_LEN, SHORT_LEN) > 0, "the visits of the short string");
-  const ink_match_state_t* st = ink_match_state_of(&short_state);
+  const ink_match_state_t* st = &short_state;
   CHECK(st->extra != NULL && st->extra->memo.stack != NULL, "the stack of the waiting keys without a stop");
-  nk_match_state_destroy(&short_state);
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, NULL);
+  ink_match_state_destroy(&short_state);
+  ink_match_state_t state;
+  ink_match_state_init(&state, prog, NULL);
   CHECK(check_match_at(&state, str, LONG_LEN) > 0, "the visits of the long string");
-  st = ink_match_state_of(&state);
+  st = &state;
   if (CHECK(st->extra != NULL, "the memo table of the long string")) {
     CHECK(st->extra->memo.stack == NULL, "the stack of the waiting keys after the stop");
     CHECK_EQ(st->extra->memo.stack_cap, 0, "the capacity of the stack after the stop");
   }
-  nk_match_state_destroy(&state);
+  ink_match_state_destroy(&state);
   nk_program_free(prog);
 }
 
 typedef struct {
   nk_error_t err;
   bool matched;
-  size_t captures[4];
+  nk_span_t captures[2];
   size_t visits;
   size_t retry_after;
   bool given_up;
@@ -103,16 +104,15 @@ static searched_t search_with(
 ) {
   searched_t got = {.matched = false};
   nk_match_t match = {.captures = got.captures, .tried_at = 0};
-  nk_match_state_t state;
-  nk_match_state_init(&state, prog, settings);
+  ink_match_state_t state;
+  ink_match_state_init(&state, prog, settings);
   ink_match_state_set_engine(&state, INK_ENGINE_BACKTRACK);
   ink_match_state_set_memo_mode(&state, mode);
-  got.err = nk_search(&state, NULL, str, len, 0, &match, &got.matched);
+  got.err = ink_match_by_state(&state, NULL, str, len, (nk_span_t){0, len}, false, &match, &got.matched);
   got.visits = ink_match_state_memo_visits(&state);
-  const ink_match_state_t* st = ink_match_state_of(&state);
-  got.given_up = st->extra != NULL && st->extra->memo.given_up;
-  got.retry_after = st->extra != NULL ? st->extra->memo.retry_after : 0;
-  nk_match_state_destroy(&state);
+  got.given_up = state.extra != NULL && state.extra->memo.given_up;
+  got.retry_after = state.extra != NULL ? state.extra->memo.retry_after : 0;
+  ink_match_state_destroy(&state);
   return got;
 }
 
@@ -159,17 +159,17 @@ static void check_searched(const searched_t* got, const memo_give_up_case_t* c, 
     return;
   }
   if (CHECK(got->matched, "%s, %zu times, %s: a match", c->source, c->times, how)) {
-    CHECK_EQ(got->captures[0], c->begin, "%s, %zu times, %s: the beginning", c->source, c->times, how);
-    CHECK_EQ(got->captures[1], c->end, "%s, %zu times, %s: the end", c->source, c->times, how);
+    CHECK_EQ(got->captures[0].begin, c->begin, "%s, %zu times, %s: the beginning", c->source, c->times, how);
+    CHECK_EQ(got->captures[0].end, c->end, "%s, %zu times, %s: the end", c->source, c->times, how);
     CHECK_EQ(
-      got->captures[2],
+      got->captures[1].begin,
       c->group_begin,
       "%s, %zu times, %s: the beginning of the group",
       c->source,
       c->times,
       how
     );
-    CHECK_EQ(got->captures[3], c->group_end, "%s, %zu times, %s: the end of the group", c->source, c->times, how);
+    CHECK_EQ(got->captures[1].end, c->group_end, "%s, %zu times, %s: the end of the group", c->source, c->times, how);
   }
 }
 

@@ -29,7 +29,12 @@ static nk_program_t* compile(const char* source, nk_encoding_cache_t* cache) {
 
 typedef enum { FIND, FIND_IN_SPAN, FIND_BACKWARD, FIND_BACKWARD_IN_SPAN } find_kind_t;
 
-static const char* const FIND_NAMES[] = {"nk_find", "nk_find_in_span", "nk_find_backward", "nk_find_backward_in_span"};
+static const char* const FIND_NAMES[] = {
+  "nk_match",
+  "nk_match in a span",
+  "nk_match_backward",
+  "nk_match_backward in a span",
+};
 
 typedef struct {
   const char* source;
@@ -43,7 +48,7 @@ typedef struct {
 
 static nk_error_t find_by(
   find_kind_t kind,
-  nk_match_state_t* state,
+  ink_match_state_t* state,
   nk_encoding_cache_t* cache,
   const find_case_t* c,
   nk_match_t* match,
@@ -53,13 +58,22 @@ static nk_error_t find_by(
   size_t len = strlen(c->str);
   switch (kind) {
     case FIND:
-      return nk_find(state, cache, str, len, c->start, match, matched);
+      return ink_match_by_state(state, cache, str, len, (nk_span_t){c->start, len}, true, match, matched);
     case FIND_IN_SPAN:
-      return nk_find_in_span(state, cache, str, len, c->start, c->last_start, match, matched);
+      return ink_match_by_state(state, cache, str, len, (nk_span_t){c->start, c->last_start}, true, match, matched);
     case FIND_BACKWARD:
-      return nk_find_backward(state, cache, str, len, c->start, match, matched);
+      return ink_match_backward_by_state(state, cache, str, len, (nk_span_t){0, c->start}, true, match, matched);
     default:
-      return nk_find_backward_in_span(state, cache, str, len, c->start, c->last_start, match, matched);
+      return ink_match_backward_by_state(
+        state,
+        cache,
+        str,
+        len,
+        (nk_span_t){c->last_start, c->start},
+        true,
+        match,
+        matched
+      );
   }
 }
 
@@ -72,14 +86,14 @@ static void check_find(find_kind_t kind, const find_case_t* c, bool complete, nk
     nk_program_complete(program);
   }
   for (size_t e = 0; e < sizeof(ENGINES) / sizeof(ENGINES[0]); e++) {
-    size_t captures[4] = {UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
+    nk_span_t captures[2] = {{UNTOUCHED, UNTOUCHED}, {UNTOUCHED, UNTOUCHED}};
     nk_match_t match = {.captures = captures, .tried_at = UNTOUCHED};
     bool matched = c->begin == NO_MATCH;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
     ink_match_state_set_engine(&state, ENGINES[e]);
     nk_error_t err = find_by(kind, &state, cache, c, &match, &matched);
-    nk_match_state_destroy(&state);
+    ink_match_state_destroy(&state);
     CHECK_EQ(err, NK_SUCCESS, "%s of /%s/", FIND_NAMES[kind], c->source);
     if (c->begin == NO_MATCH) {
       CHECK(
@@ -95,7 +109,7 @@ static void check_find(find_kind_t kind, const find_case_t* c, bool complete, nk
       );
     } else {
       CHECK(
-        matched && captures[0] == c->begin && captures[1] == c->end && match.tried_at == c->tried_at,
+        matched && captures[0].begin == c->begin && captures[0].end == c->end && match.tried_at == c->tried_at,
         "%s of /%s/ in \"%s\" from %zu to %zu (engine %zu, complete %d): (%zu, %zu) tried at %zu, not (%zu, %zu) "
         "tried at %zu",
         FIND_NAMES[kind],
@@ -108,13 +122,13 @@ static void check_find(find_kind_t kind, const find_case_t* c, bool complete, nk
         c->begin,
         c->end,
         c->tried_at,
-        captures[0],
-        captures[1],
+        captures[0].begin,
+        captures[0].end,
         match.tried_at
       );
     }
     CHECK(
-      captures[2] == UNTOUCHED && captures[3] == UNTOUCHED,
+      captures[1].begin == UNTOUCHED && captures[1].end == UNTOUCHED,
       "%s of /%s/ (engine %zu): only the whole match",
       FIND_NAMES[kind],
       c->source,
@@ -236,33 +250,33 @@ static void check_next(const next_case_t* c, nk_encoding_cache_t* cache) {
   const uint8_t* str = (const uint8_t*)c->str;
   size_t len = strlen(c->str);
   for (size_t e = 0; e < sizeof(ENGINES) / sizeof(ENGINES[0]); e++) {
-    size_t captures[2];
+    nk_span_t captures[1];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
-    ink_match_state_set_engine(&state, ENGINES[e]);
-    nk_error_t err = nk_find(&state, cache, str, len, 0, &match, &matched);
+    nk_match_iter_t iter;
+    nk_match_iter_init(&iter, program, NULL, cache, str, len, (nk_span_t){0, len}, true);
+    ink_match_state_set_engine(ink_match_iter_state(&iter), ENGINES[e]);
+    nk_error_t err = nk_match_iter_next(&iter, &match, &matched);
     size_t found = 0;
     while (err == NK_SUCCESS && matched && found < MAX_MATCHES) {
       if (found < c->num_matches) {
         const size_t* m = c->begin_end_tried_at[found];
         CHECK(
-          captures[0] == m[0] && captures[1] == m[1] && match.tried_at == m[2],
+          captures[0].begin == m[0] && captures[0].end == m[1] && match.tried_at == m[2],
           "/%s/ in \"%s\" (engine %zu): the match %zu (%zu, %zu) tried at %zu",
           c->source,
           c->str,
           e,
           found,
-          captures[0],
-          captures[1],
+          captures[0].begin,
+          captures[0].end,
           match.tried_at
         );
       }
       found++;
-      err = nk_find_next(&state, cache, str, len, &match, &match, &matched);
+      err = nk_match_iter_next(&iter, &match, &matched);
     }
-    nk_match_state_destroy(&state);
+    nk_match_iter_destroy(&iter);
     CHECK_EQ(err, NK_SUCCESS, "/%s/", c->source);
     CHECK_EQ(found, c->num_matches, "/%s/ in \"%s\" (engine %zu): the matches", c->source, c->str, e);
   }
@@ -290,31 +304,6 @@ static void test_find_next(const void* arg) {
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     check_next(&cases[i], cache);
   }
-  nk_encoding_cache_free(cache);
-}
-
-static void test_next_after_the_other(const void* arg) {
-  (void)arg;
-  nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  nk_program_t* program = cache != NULL ? compile("(a)?\\K", cache) : NULL;
-  if (program != NULL) {
-    const uint8_t str[] = "aaa";
-    size_t groups[4];
-    nk_match_t full = {.captures = groups, .tried_at = 0};
-    size_t whole[2];
-    nk_match_t found = {.captures = whole, .tried_at = 0};
-    bool matched;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
-    CHECK_EQ(nk_search(&state, cache, str, 3, 0, &full, &matched), NK_SUCCESS, "nk_search");
-    CHECK(matched && groups[0] == 1 && groups[1] == 1 && full.tried_at == 0, "the first match");
-    CHECK_EQ(nk_find_next(&state, cache, str, 3, &full, &found, &matched), NK_SUCCESS, "nk_find_next");
-    CHECK(matched && whole[0] == 2 && whole[1] == 2 && found.tried_at == 1, "the second match");
-    CHECK_EQ(nk_search_next(&state, cache, str, 3, &found, &full, &matched), NK_SUCCESS, "nk_search_next");
-    CHECK(matched && groups[0] == 3 && groups[1] == 3 && groups[2] == 2 && full.tried_at == 2, "the third match");
-    nk_match_state_destroy(&state);
-  }
-  nk_program_free(program);
   nk_encoding_cache_free(cache);
 }
 
@@ -347,27 +336,34 @@ static void test_no_engine_after_the_dfa(const void* arg) {
     nk_program_complete(program);
     const uint8_t* str = (const uint8_t*)c->str;
     size_t len = strlen(c->str);
-    size_t captures[6];
+    nk_span_t captures[3];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_match_state_t state;
-    nk_match_state_init(&state, program, NULL);
-    CHECK_EQ(nk_search(&state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search of /%s/", c->source);
-    CHECK_EQ(ink_match_state_engines_used(&state), c->search_engines, "the engines of nk_search of /%s/", c->source);
-    CHECK_EQ(nk_find(&state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_find of /%s/", c->source);
-    CHECK_EQ(ink_match_state_engines_used(&state), c->find_engines, "the engines of nk_find of /%s/", c->source);
-    nk_match_state_destroy(&state);
+    nk_span_t starts = {0, len};
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, NULL);
+    nk_error_t err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
+    CHECK_EQ(err, NK_SUCCESS, "the groups of /%s/", c->source);
+    CHECK_EQ(ink_match_state_engines_used(&state), c->search_engines, "the engines of the groups of /%s/", c->source);
+    err = ink_match_by_state(&state, cache, str, len, starts, true, &match, &matched);
+    CHECK_EQ(err, NK_SUCCESS, "the whole match of /%s/", c->source);
+    CHECK_EQ(
+      ink_match_state_engines_used(&state),
+      c->find_engines,
+      "the engines of the whole match of /%s/",
+      c->source
+    );
+    ink_match_state_destroy(&state);
     nk_program_free(program);
   }
   nk_encoding_cache_free(cache);
 }
 
-void engine_find_register(test_add_fn_t add) {
-  add("engine_find/find", test_find, NULL);
-  add("engine_find/find_in_span", test_find_in_span, NULL);
-  add("engine_find/find_backward", test_find_backward, NULL);
-  add("engine_find/find_backward_in_span", test_find_backward_in_span, NULL);
-  add("engine_find/find_next", test_find_next, NULL);
-  add("engine_find/next_after_the_other", test_next_after_the_other, NULL);
-  add("engine_find/no_engine_after_the_dfa", test_no_engine_after_the_dfa, NULL);
+void engine_whole_match_only_register(test_add_fn_t add) {
+  add("engine_whole_match_only/forward", test_find, NULL);
+  add("engine_whole_match_only/in_span", test_find_in_span, NULL);
+  add("engine_whole_match_only/backward", test_find_backward, NULL);
+  add("engine_whole_match_only/backward_in_span", test_find_backward_in_span, NULL);
+  add("engine_whole_match_only/iterator", test_find_next, NULL);
+  add("engine_whole_match_only/no_engine_after_the_dfa", test_no_engine_after_the_dfa, NULL);
 }

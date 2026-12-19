@@ -690,7 +690,7 @@ nk_pattern_group_number(const nk_pattern_t* pattern, const uint8_t* name, size_t
   }
   if (match != NULL) {
     for (size_t i = entry->num_groups; i-- > 0;) {
-      if (match->captures[2 * entry->group_nums[i]] != NK_UNSET) {
+      if (match->captures[entry->group_nums[i]].begin != NK_UNSET) {
         return entry->group_nums[i];
       }
     }

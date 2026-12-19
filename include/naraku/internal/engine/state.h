@@ -205,24 +205,27 @@ struct ink_match_state {
   ink_engine_t engine;
   uint32_t engines_used;
   bool memo_from_start;
-  bool upgraded;
   uint8_t in_frame;
   /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
   uint8_t dfa_short_skips;
 };
 
-typedef union {
-  nk_match_state_t storage;
+typedef struct {
   ink_match_state_t state;
-} ink_match_state_storage_t;
+  nk_encoding_cache_t* encoding_cache;
+  const uint8_t* str;
+  size_t len;
+  nk_span_t starts;
+  /** `NK_UNSET` in both before the first match. */
+  nk_span_t previous;
+  size_t previous_tried_at;
+  bool whole_match_only;
+} ink_match_iter_state_t;
 
-static inline ink_match_state_t* ink_match_state_of(nk_match_state_t* state) {
-  return &((ink_match_state_storage_t*)(void*)state)->state;
-}
-
-static inline const ink_match_state_t* ink_match_state_of_const(const nk_match_state_t* state) {
-  return &((const ink_match_state_storage_t*)(const void*)state)->state;
-}
+typedef union {
+  nk_match_iter_t storage;
+  ink_match_iter_state_t iter;
+} ink_match_iter_storage_t;
 
 nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* cap, size_t size);
@@ -298,6 +301,70 @@ nk_error_t ink_vm_find(
   bool again,
   nk_match_t* match,
   bool* matched
+);
+
+/** Each of these is compiled twice: `_with_groups` sets every group, and `_whole_match` only the whole match. */
+nk_error_t ink_forward_with_groups(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+);
+nk_error_t ink_backward_with_groups(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+);
+/** Skips a match whose beginning is `previous_begin`, unless that is `NK_UNSET`, and whose end is
+ * `end_of_previous_match`. */
+nk_error_t ink_again_with_groups(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  size_t previous_begin,
+  nk_match_t* match,
+  bool* out_matched
+);
+nk_error_t ink_forward_whole_match(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+);
+nk_error_t ink_backward_whole_match(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+);
+nk_error_t ink_again_whole_match(
+  ink_match_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  size_t previous_begin,
+  nk_match_t* match,
+  bool* out_matched
 );
 
 #endif
