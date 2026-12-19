@@ -2962,6 +2962,87 @@ static void test_stateless_literals(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+// A span of `NK_UNSET` if there is no match.
+static nk_span_t backward_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* cache,
+  const char* str,
+  nk_span_t starts
+) {
+  nk_span_t captures[1] = {{NK_UNSET, NK_UNSET}};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  nk_error_t err =
+    nk_match_backward(program, settings, cache, (const uint8_t*)str, strlen(str), starts, false, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "nk_match_backward");
+  return matched ? captures[0] : (nk_span_t){NK_UNSET, NK_UNSET};
+}
+
+// A fast compile that only searches backward upgrades after the ticks past
+// `upgrade_ticks`, which the positions that the prefilter passes over take as
+// in a forward search, or on a string longer than `upgrade_len`.
+static void test_backward_upgrades(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  // `t.e` fails from 2 and matches from 10, the only positions of `t`.
+  const char* str = "xxtxxxxxxxtoexxxxxxx";
+  nk_span_t whole = {0, strlen(str)};
+  nk_span_t found = {10, 13};
+  nk_span_t none = {NK_UNSET, NK_UNSET};
+  typedef struct {
+    bool by_len;
+    nk_span_t starts;
+    nk_span_t expected;
+  } backward_case_t;
+  const backward_case_t cases[] = {
+    {false, whole, found},
+    {false, {2, 2}, none},
+    {true, whole, found},
+    {true, {10, 10}, found},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const backward_case_t* c = &cases[i];
+    nk_match_options_t options = nk_match_options_default();
+    options.upgrade_len = c->by_len ? whole.end - 1 : SIZE_MAX;
+    options.upgrade_ticks = c->by_len ? SIZE_MAX : 2;
+    nk_match_settings_t settings = {.match_options = &options};
+    nk_program_t* full = compile_in("t.e", 3, &nk_encoding_utf_8, false, cache);
+    nk_program_t* program = compile_in("t.e", 3, &nk_encoding_utf_8, true, cache);
+    if (full != NULL) {
+      nk_span_t by_full = backward_match(full, &settings, cache, str, c->starts);
+      CHECK(
+        by_full.begin == c->expected.begin && by_full.end == c->expected.end,
+        "the case %zu by the full compile",
+        i
+      );
+    }
+    if (program != NULL && CHECK(!upgraded(program), "the case %zu: a fast compile", i)) {
+      size_t calls = 0;
+      while (!upgraded(program) && calls < 10) {
+        nk_span_t by_fast = backward_match(program, &settings, cache, str, c->starts);
+        CHECK(
+          by_fast.begin == c->expected.begin && by_fast.end == c->expected.end,
+          "the case %zu: the call %zu",
+          i,
+          calls
+        );
+        calls++;
+      }
+      CHECK(upgraded(program), "the case %zu: upgraded after %zu calls", i, calls);
+      CHECK(c->by_len == (calls == 1), "the case %zu: upgraded at the first call only by the length", i);
+      nk_span_t after = backward_match(program, &settings, cache, str, c->starts);
+      CHECK(after.begin == c->expected.begin && after.end == c->expected.end, "the case %zu after the upgrade", i);
+    }
+    nk_program_free(full);
+    nk_program_free(program);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/pattern_errors", test_pattern_errors, NULL);
@@ -3000,4 +3081,5 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
   add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
+  add("engine_api/backward_upgrades", test_backward_upgrades, NULL);
 }

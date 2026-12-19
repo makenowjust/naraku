@@ -1463,6 +1463,14 @@ back_range(const ink_program_body_t* prog, size_t len, size_t start, size_t last
   return *x >= *low;
 }
 
+// A position that the prefilter passes over takes a tick of a fast compile, as
+// in a forward search.
+static inline void back_pass(const ink_program_body_t* prog, ink_match_state_t* state, size_t top, size_t pos) {
+  if (prog->fast_compile && top > pos) {
+    ink_program_add_ticks(state->program, top - pos);
+  }
+}
+
 static nk_error_t back_tries(
   back_cursor_t* c,
   vm_tries_t* tries,
@@ -1484,14 +1492,18 @@ static nk_error_t back_tries(
   bool once = pf->kind == INK_PREFILTER_END_PREVIOUS_MATCH;
   bool by_table = !needle && !once;
   size_t from = pos;
+  size_t top = pos;
   size_t dfa_after = back_dfa_after(program, state);
   size_t tries_made = 0;
   while (pos >= low) {
     if (needle) {
       size_t target;
       err = back_needle_target(c, pos, &target);
-      if (err != NK_SUCCESS || target == SIZE_MAX || target < low) {
+      if (err != NK_SUCCESS) {
         return err;
+      }
+      if (target == SIZE_MAX || target < low) {
+        break;
       }
       if (target < pos) {
         err = back_head(c, target, &pos);
@@ -1502,8 +1514,11 @@ static nk_error_t back_tries(
       }
     } else if (by_table) {
       err = ink_back_candidate(c, from, low, &pos);
-      if (err != NK_SUCCESS || pos == SIZE_MAX) {
+      if (err != NK_SUCCESS) {
         return err;
+      }
+      if (pos == SIZE_MAX) {
+        break;
       }
     }
     if (tries_made >= dfa_after) {
@@ -1527,11 +1542,13 @@ static nk_error_t back_tries(
       ) {
         ink_memo_release_from(&state->extra->memo, pos + pf->max_reach);
       }
+      back_pass(program, state, top, pos);
       err = match_from(program, state, c->cache, tries, c->str, c->len, pos, start, again, match, out_matched);
       tries_made++;
       if (err != NK_SUCCESS || *out_matched) {
         return err;
       }
+      top = pos > low ? pos - 1 : low;
     }
     if (pos == 0 || once) {
       break;
@@ -1548,6 +1565,7 @@ static nk_error_t back_tries(
       return err;
     }
   }
+  back_pass(program, state, top, low);
   return NK_SUCCESS;
 }
 
