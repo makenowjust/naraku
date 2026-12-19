@@ -43,6 +43,20 @@
 // A search that drops the states too soon too often gives up.
 #define BYTES_PER_STATE 10
 
+// A DFA whose alphabet has at most this many ranges from 0x80 reads UTF-8 by
+// the characters.
+#define MAX_CHEAP_RANGES 16
+
+// A DFA that reads UTF-8 by its bytes reads by the characters for good once
+// its rows would take more than this many bytes.
+#define MAX_WIDE_ROWS_BYTES (256 * 1024)
+
+// At an interrupt point, a DFA that reads UTF-8 by its bytes reads by the
+// characters for good if more than a half of the characters from 0x80 in the
+// `LONG_WINDOW` bytes read last have at least `LONG_CHAR_BYTES` bytes.
+#define LONG_WINDOW 256
+#define LONG_CHAR_BYTES 3
+
 #define MAX_EARLY_CLEARS 3
 
 #define MIN_STATES 16
@@ -296,7 +310,7 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   d->usable = true;
   d->num_classes = num_classes;
   d->num_cols = num_classes;
-  d->may_read_bytes = prog->enc->scheme == NK_SCHEME_UTF_8;
+  d->may_read_bytes = prog->enc->scheme == NK_SCHEME_UTF_8 && prog->alphabet.num_ranges > MAX_CHEAP_RANGES;
   d->num_nfa_states = n;
   d->start_row = UNKNOWN;
   d->initial_row = UNKNOWN;
@@ -475,9 +489,17 @@ find(const ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h,
   return false;
 }
 
+static bool rows_too_wide(const ink_dfa_t* d) {
+  return d->utf_8 != NULL && (d->num_states + 1) * (sizeof(uint32_t) << d->shift) > MAX_WIDE_ROWS_BYTES;
+}
+
 // `at` is where `find` stopped for `h`.
 static nk_error_t
 add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, size_t n, size_t h, size_t at, uint32_t* out, bool* fits) {
+  if (rows_too_wide(d)) {
+    *fits = false;
+    return NK_SUCCESS;
+  }
   if (d->num_states == d->cap_states || n > d->pool_cap - d->pool_len) {
     size_t cap = d->num_states == d->cap_states ? 2 * d->cap_states : d->cap_states;
     size_t pool_cap = d->pool_cap;
@@ -606,15 +628,18 @@ static nk_error_t drop_and_add(
   uint32_t* b_index,
   bool* fits
 ) {
+  bool wide = rows_too_wide(d);
   if (
-    x->completing ||
-    (read - x->cleared_at < BYTES_PER_STATE * (d->num_states - d->num_partials) && ++x->early_clears > MAX_EARLY_CLEARS)
+    !wide && (x->completing || (read - x->cleared_at < BYTES_PER_STATE * (d->num_states - d->num_partials) &&
+                                ++x->early_clears > MAX_EARLY_CLEARS))
   ) {
     *fits = false;
     return NK_SUCCESS;
   }
-  x->cleared_at = read;
-  d->drops++;
+  if (!wide) {
+    x->cleared_at = read;
+    d->drops++;
+  }
   nk_error_t err = NK_SUCCESS;
   *fits = true;
   if (d->utf_8 != NULL) {
@@ -1002,6 +1027,18 @@ static DFA_NOINLINE nk_error_t read_utf_8_by(ink_dfa_t* d, search_t* x, ink_dfa_
   }
   *row = index << d->shift;
   return err;
+}
+
+static bool mostly_long(const uint8_t* p, size_t n) {
+  size_t multibytes = 0;
+  size_t longs = 0;
+  for (size_t i = 0; i < n; i++) {
+    if (p[i] >= 0xC0) {
+      multibytes++;
+      longs += nk_scheme_utf_8_width[p[i]] >= LONG_CHAR_BYTES;
+    }
+  }
+  return 2 * longs > multibytes;
 }
 
 static DFA_NOINLINE nk_error_t read_utf_8_by_bytes(ink_dfa_t* d, search_t* x, uint32_t* row, bool* fits) {
@@ -1574,6 +1611,12 @@ NARAKU_INLINE nk_error_t forward_by(
         if (err != NK_SUCCESS || !*fits) {
           return err;
         }
+        if (
+          bytes && d->utf_8 != NULL && pos >= LONG_WINDOW && mostly_long(str + pos - LONG_WINDOW, LONG_WINDOW) &&
+          ((err = read_utf_8_by(d, x, NULL, &cur, fits)) != NK_SUCCESS || !*fits)
+        ) {
+          return err;
+        }
         trans = d->trans;
         cols = bytes ? byte_cols(d) : NULL;
         interrupt_at = next_interrupt_point(x, pos);
@@ -2032,6 +2075,12 @@ NARAKU_INLINE nk_error_t backward_by(
     if (pos < interrupt_at) {
       err = stateless ? ink_interrupt_point(&x->state->interrupt) : interrupt(d, x, end - pos, &cur, fits);
       if (err != NK_SUCCESS || !*fits) {
+        return err;
+      }
+      if (
+        bytes && d->utf_8 != NULL && len - pos >= LONG_WINDOW && mostly_long(str + pos, LONG_WINDOW) &&
+        ((err = read_utf_8_by(d, x, NULL, &cur, fits)) != NK_SUCCESS || !*fits)
+      ) {
         return err;
       }
       trans = d->trans;
