@@ -266,7 +266,7 @@ module EngineExecutionSettingsTest
       'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]], %i[backtrack], %i[pike]],
     }.each do |name, (enc, ranges, engines, no_backtrack_engines)|
       string = 'ab cd'.encode(name).b
-      { '\w+' => engines, '(**no_backtrack)\w+' => no_backtrack_engines }.each do |source, used|
+      { '[a-z]\w*' => engines, '(**no_backtrack)[a-z]\w*' => no_backtrack_engines }.each do |source, used|
         regexp = new_regexp(source.encode(name).b, enc)
         regexp.program(enc).upgrade
         assert_equal ranges, regexp.matches(string, enc).map(&:range), "#{source} in #{name}"

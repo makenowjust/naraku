@@ -47,6 +47,17 @@ typedef struct nk_program nk_program_t;
 
 A pattern compiled for an encoding.
 
+## `nk_program_head_t`
+
+```c
+typedef struct {
+  bool fast_compile_body_held;
+} nk_program_head_t;
+```
+
+The head of every program, which `nk_program_release_fast_compile` reads and
+whose fields the caller does not touch.
+
 ## `nk_match_settings_t`
 
 ```c
@@ -291,10 +302,19 @@ void nk_program_free(nk_program_t* program);
 
 Frees the program.
 
+## `nk_program_release_fast_compile_body`
+
+```c
+void nk_program_release_fast_compile_body(nk_program_t* program);
+```
+
+`nk_program_release_fast_compile` where the program holds the body of the
+fast compile.
+
 ## `nk_program_release_fast_compile`
 
 ```c
-void nk_program_release_fast_compile(nk_program_t* program);
+static inline void nk_program_release_fast_compile(nk_program_t* program);
 ```
 
 Frees the body of the fast compile that an upgrade has replaced, and does
@@ -307,10 +327,11 @@ upgrade is still running.
 bool nk_program_complete(nk_program_t* program);
 ```
 
-Upgrades a fast compile and frees its body, makes every cache that the
-matchings of the program may use, and returns whether the program is
-stateless: not, from the first try on, if the caches would exceed their
-limits. The caller ensures that no other matching is running with the program.
+Upgrades a fast compile that needs its full compile and frees its body, makes
+every cache that the matchings of the program may use, and returns whether
+the program is stateless: not, from the first try on, if the caches would
+exceed their limits. The caller ensures that no other matching is running
+with the program.
 
 ## `nk_program_stateless`
 
@@ -319,7 +340,8 @@ bool nk_program_stateless(const nk_program_t* program);
 ```
 
 Returns whether the matchings write nothing to the program, so that several
-threads may match with it at once.
+threads may match with it at once: from the start for a program that needs
+no cache and no upgrade, as the fast compile of `abc` or `\d+`.
 
 ## `nk_program_num_captures`
 

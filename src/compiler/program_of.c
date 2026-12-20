@@ -607,8 +607,7 @@ static ink_prefilter_t no_prefilter(void) {
 }
 
 // As `Prefilter.of_first_bytes`, which may add a string after the `*num_strs`
-// strings; a literal of one byte is a string of the byte alone, so that the
-// search takes a program of only it as a literal.
+// strings; a literal of one byte is a string of the byte alone.
 static ink_prefilter_t
 onepass_prefilter(ink_onepass_facts_t facts, ink_str_t* strs, uint8_t* bytes, size_t* num_strs, size_t* num_bytes) {
   ink_prefilter_t pf = no_prefilter();
@@ -687,7 +686,15 @@ nk_error_t ink_onepass_program_of_walk(
   size_t num_places = ink_onepass_places(parts->insns, counts.units);
   size_t num_strs = counts.strs;
   size_t num_bytes = counts.bytes;
-  ink_prefilter_t pf = onepass_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
+  const ink_insn_t* insns = (const ink_insn_t*)(const void*)(block + bound->insns_at);
+  ink_prefilter_fields_optional_t literal = {.present = false};
+  if (counts.units == 2 && ink_insn_op(&insns[0]) == INK_OP_STR && nk_parse_result_num_capture_groups(result) == 0) {
+    uint32_t str = ink_insn_slot(&insns[0], INK_ARG_STR_STR);
+    ink_u8_array_t view = {.items = bytes, .len = num_bytes, .cap = num_bytes};
+    literal = ink_prefilter_of_string(&view, strs[str].offset, strs[str].len, str, enc);
+  }
+  ink_prefilter_t pf = literal.present ? prefilter_of(&literal.value)
+                                       : onepass_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
 
   ink_program_body_counts_t fitted = {
     .num_insns = counts.units,

@@ -378,11 +378,17 @@ module Naraku
         @prefilter = prefilter_of(@own[0] | @pass[0], first_unit)
       end
 
-      # The prefilter of the first bytes alone: the first byte if it is one,
-      # or else the table of the first bytes, or of the first units.
+      # The prefilter of a program of a string alone, or else of the first
+      # bytes alone: the first byte if it is one, or else the table of the
+      # first bytes, or of the first units.
       #
       #: (FirstBytes::byte_set first, FirstBytes::byte_set first_unit) -> Prefilter::fields
       def prefilter_of(first, first_unit)
+        if @num_units == 2 && @ir.num_captures.zero? && Lowering.code_at(@parts.insns, 0) == Runtime.insn_code(:str)
+          str = Lowering.operand(@parts.insns, 0, 0)
+          whole = Prefilter.of_string(@parts.bytes, @parts.strs[str][:offset], @parts.strs[str][:len], str, @enc)
+          return whole if whole
+        end
         no_bound = Runtime::PREFILTER_NO_BOUND
         bytes = first & FirstBytes::ALL_BYTES
         if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1

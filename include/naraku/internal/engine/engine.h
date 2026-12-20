@@ -220,7 +220,10 @@ typedef enum {
   INK_SEARCH_BEFORE_NEEDLE,
   /** The program is tried once a line, and a search by the DFA tries it from each line forward. */
   INK_SEARCH_LINE_TRIES,
-  /** The program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
+  /**
+   * The program is a string alone, the needle of the prefilter, or a set of ASCII characters whose bytes the needle
+   * or the table finds, so that a search finds it with no engine.
+   */
   INK_SEARCH_LITERAL,
   /** The program is `\X` alone, which a search matches where it begins. */
   INK_SEARCH_GRAPHEME,
@@ -501,6 +504,8 @@ struct ink_program_body {
   bool auto_dfa_match;
   /** An `ink_search_method_t`. */
   uint8_t search_method;
+  /** With `INK_SEARCH_LITERAL`, a match goes on over the ASCII characters of the set of the loop after its first. */
+  bool literal_run;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**
@@ -542,6 +547,7 @@ struct ink_program_body {
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
   struct ink_program_body* absences_data;
+  /** A fast compile that its full compile replaces, but not one whose search needs no full compile. */
   bool fast_compile;
   ink_reg_layout_t layout;
   size_t size;
@@ -560,6 +566,8 @@ typedef enum {
 } ink_stateless_status_t;
 
 struct nk_program {
+  /** Written atomically, as `nk_program_release_fast_compile` reads it in any thread. */
+  nk_program_head_t head;
   const nk_encoding_t* enc;
   size_t num_captures;
   size_t max_dfa_cache_size;

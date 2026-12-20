@@ -395,6 +395,76 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_fold(sets + 32 * pf->offset2, &mask) >= 0;
 }
 
+static bool ascii_only(const ink_code_set_t* set) {
+  for (size_t i = 0; i < set->num_ranges; i++) {
+    if (set->ranges[2 * i + 1] >= 0x80) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool bytes_are_ascii_set(const bool* bytes, const ink_code_set_t* set) {
+  for (uint32_t b = 0; b < 256; b++) {
+    if (bytes[b] != (b < 0x80 && ink_set_has(set, b))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_set_t* set) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  if ((prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) == 0) {
+    return false;
+  }
+  if (!ascii_only(set)) {
+    return false;
+  }
+  bool bytes[256] = {false};
+  if (pf->kind == INK_PREFILTER_NONE) {
+    if (
+      prog->search_next != INK_SEARCH_NEXT_TABLE || pf->max_to_end != INK_PREFILTER_NO_BOUND ||
+      prog->prefilter_table[INK_PEEK_SIZE - 1] != 0
+    ) {
+      return false;
+    }
+    for (size_t b = 0; b < 256; b++) {
+      bytes[b] = prog->prefilter_table[b] != 0;
+    }
+    return bytes_are_ascii_set(bytes, set);
+  }
+  if (prog->search_next != INK_SEARCH_NEXT_PREFILTER) {
+    return false;
+  }
+  const uint8_t* s = ink_str_bytes(prog, pf->str);
+  size_t len = prog->strs[pf->str].len;
+  if (pf->kind == INK_PREFILTER_SETS && pf->flags == 0 && len == 32) {
+    for (size_t b = 0; b < 256; b++) {
+      bytes[b] = ((s[b >> 3] >> (b & 7)) & 1) != 0;
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
+    for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
+      if (s[i] != 1) {
+        return false;
+      }
+      for (size_t b = 0; b < 256; b++) {
+        bytes[b] = bytes[b] || ((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0;
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_LITERALS && pf->flags == 0) {
+    for (size_t i = 0; i < len; i += 1 + (size_t)s[i]) {
+      if (s[i] != 1) {
+        return false;
+      }
+      bytes[s[i + 1]] = true;
+    }
+  } else {
+    return false;
+  }
+  return bytes_are_ascii_set(bytes, set);
+}
+
 // The bytes that each let a search try where they are: those of the head for a
 // search by it alone, and the literals or the set of one byte.
 static bool prefilter_weak(const ink_program_body_t* prog) {
@@ -1293,6 +1363,11 @@ static bool ends_at_end(const ink_nfa_t* nfa) {
   return true;
 }
 
+// Whether the search by the body is linear and would be no faster by a full compile.
+static bool needs_no_full_compile(const ink_program_body_t* prog) {
+  return prog->search_method == INK_SEARCH_LITERAL;
+}
+
 nk_error_t ink_program_body_finish(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
@@ -1329,9 +1404,6 @@ nk_error_t ink_program_body_finish(
   if (!ink_reg_layout(prog, &prog->layout)) {
     body_free(prog);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  if (prog->fast_compile) {
-    prog->memo_countdown_keys = num_places;
   }
   set_prefilter_tables(prog, layout->own_entries ? (uint8_t*)prog + layout->prefilter_table_at : NULL, layout->scheme);
   set_classes(prog);
@@ -1380,6 +1452,22 @@ nk_error_t ink_program_body_finish(
                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
                  pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
                  pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
+  bool set_char = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                  prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0 &&
+                  needle_is_ascii_set(prog, &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)]);
+  prog->literal_run = false;
+  if (
+    prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH &&
+    prog->num_captures == 0 && prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0
+  ) {
+    const ink_code_set_t* first = &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)];
+    const ink_code_set_t* loop = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
+    prog->literal_run = ascii_only(loop) && memcmp(first->ascii, loop->ascii, sizeof(first->ascii)) == 0 &&
+                        needle_is_ascii_set(prog, first);
+    set_char = set_char || prog->literal_run;
+  }
   bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
                   ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
                   prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
@@ -1392,12 +1480,16 @@ nk_error_t ink_program_body_finish(
     reads_back &&
     (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS) &&
     pf->max_distance == INK_PREFILTER_NO_BOUND;
-  prog->search_method = literal                                            ? INK_SEARCH_LITERAL
+  prog->search_method = literal || set_char                                ? INK_SEARCH_LITERAL
                         : grapheme                                         ? INK_SEARCH_GRAPHEME
                         : from_end                                         ? INK_SEARCH_FROM_END
                         : dfa && (dot_star & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES
                         : before_needle                                    ? INK_SEARCH_BEFORE_NEEDLE
                                                                            : INK_SEARCH_BY_ENGINES;
+  prog->fast_compile = prog->fast_compile && !needs_no_full_compile(prog);
+  if (prog->fast_compile) {
+    prog->memo_countdown_keys = num_places;
+  }
   return NK_SUCCESS;
 }
 
@@ -1668,6 +1760,14 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_ops = compiler;
 }
 
+static void set_fast_compile_body_held(nk_program_t* prog, bool held) {
+#if defined(__GNUC__) || defined(__clang__)
+  __atomic_store_n(&prog->head.fast_compile_body_held, held, __ATOMIC_RELAXED);
+#else
+  *(volatile bool*)&prog->head.fast_compile_body_held = held;
+#endif
+}
+
 nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out) {
   ink_program_body_t* body = prog->body;
   *out = body;
@@ -1687,6 +1787,7 @@ nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* ca
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
   program->body = made;
   program->fast_compile_body = body;
+  set_fast_compile_body_held(program, true);
   if (!ink_program_body_uses_cache(made)) {
     program->stateless_status = INK_STATELESS_STATUS_NO_CACHE_NEEDED;
   }
@@ -1703,9 +1804,10 @@ void nk_program_free(nk_program_t* program) {
   }
 }
 
-void nk_program_release_fast_compile(nk_program_t* program) {
+void nk_program_release_fast_compile_body(nk_program_t* program) {
   body_free(program->fast_compile_body);
   program->fast_compile_body = NULL;
+  set_fast_compile_body_held(program, false);
 }
 
 size_t nk_program_num_captures(const nk_program_t* program) {
@@ -1718,7 +1820,7 @@ bool nk_program_linear_time(const nk_program_t* program) {
   if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
     return false;
   }
-  return full->memo_linear || full->no_backtrack;
+  return full->memo_linear || full->no_backtrack || needs_no_full_compile(full);
 }
 
 size_t nk_program_size(const nk_program_t* program) {

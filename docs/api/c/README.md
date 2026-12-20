@@ -25,7 +25,7 @@ at once. A matching may run inside another one, from its interrupt check.
 | [naraku_prism.h](naraku_prism.md) | 9 | 0 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 169 | 99 |
-| [naraku/engine.h](naraku/engine.md) | 37 | 0 |
+| [naraku/engine.h](naraku/engine.md) | 39 | 0 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 16 | 10 |
 | [naraku/match_options.h](naraku/match_options.md) | 6 | 0 |

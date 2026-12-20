@@ -1065,7 +1065,7 @@ class CTest < Minitest::Test
 
   def test_internal_program_upgrade
     cache = C.encoding_cache_new
-    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    program = new_program('a[bx]c', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
     assert Naraku::Internal::Engine.program_t(program).fetch(:fast_compile)
     2.times { assert_nil Naraku::Internal::Engine.program_upgrade(program, cache) }
     assert Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
@@ -1075,7 +1075,7 @@ class CTest < Minitest::Test
 
   def test_upgrade_and_program_release_fast_compile
     cache = C.encoding_cache_new
-    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    program = new_program('a[bx]c', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
     refute Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
     iter = C.match_iter_init(program, nil, cache, 'xabcabc', all('xabcabc'), false)
     assert_equal spans(1, 4), C.match_iter_next(iter).first[:captures]
