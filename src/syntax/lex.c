@@ -3646,6 +3646,24 @@ bool ink_lex_skip_literals(ink_parser_t* parser) {
   return skipped;
 }
 
+void ink_lex_join_literals(ink_parser_t* parser, token_t* tok) {
+  const uint8_t* bytes = tok->span_bytes;
+  if (
+    tok->type != TK_LITERAL || tok->span_bytes_end != bytes + 1 || parser->pattern_bytes != bytes + 1 ||
+    tok->data.literal.bytes != bytes || tok->data.literal.bytes_end != bytes + 1 || !ink_lex_skip_literals(parser)
+  ) {
+    return;
+  }
+  const uint8_t* end = parser->pattern_bytes;
+  bool repeatable = end < parser->pattern_bytes_end ? *end != '|' && *end != ')' : parser->next_parts_len > 0;
+  if (repeatable) {
+    end--;
+    parser->pattern_bytes = end;
+  }
+  tok->span_bytes_end = end;
+  tok->data.literal.bytes_end = end;
+}
+
 /**
  * Finds the end of a collating element `[.x.]` or an equivalence class
  * `[=x=]`: `NULL` if `delimiter` and `]` do not appear before another `[` or

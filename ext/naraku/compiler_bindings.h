@@ -545,8 +545,15 @@ static VALUE c_internal_pipeline_build(VALUE self, VALUE value0, VALUE value1, V
   return run_export(c_internal_pipeline_build_body, values);
 }
 
-static VALUE c_internal_class_set_init(VALUE self, VALUE nodes, VALUE keys, VALUE fold_classes, VALUE ignore_case) {
-  call_t call = {.args = {nodes, keys, fold_classes, ignore_case}};
+static VALUE c_internal_class_set_init(
+  VALUE self,
+  VALUE nodes,
+  VALUE keys,
+  VALUE fold_classes,
+  VALUE fold_members,
+  VALUE ignore_case
+) {
+  call_t call = {.args = {nodes, keys, fold_classes, fold_members, ignore_case}};
   return with_compiler(class_set_body, &call);
 }
 
@@ -654,7 +661,7 @@ static void register_compiler_bindings(void) {
   rb_define_module_function(mCompiler, "char_sets_range", c_internal_char_sets_range, 4);
   rb_define_module_function(mCompiler, "char_sets_strings", c_internal_char_sets_strings, 4);
   rb_define_module_function(mCompiler, "char_sets_word", c_internal_char_sets_word, 4);
-  rb_define_module_function(mCompiler, "class_set_init", c_internal_class_set_init, 4);
+  rb_define_module_function(mCompiler, "class_set_init", c_internal_class_set_init, 5);
   rb_define_module_function(mCompiler, "class_set_reader_init", c_internal_class_set_reader_init, 4);
   rb_define_module_function(mCompiler, "code_ranges_complement", c_internal_code_ranges_complement, 1);
   rb_define_module_function(mCompiler, "code_ranges_difference", c_internal_code_ranges_difference, 2);

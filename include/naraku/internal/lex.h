@@ -345,6 +345,13 @@ nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token);
  */
 bool ink_lex_skip_literals(ink_parser_t* parser);
 
+/**
+ * Extends `tok`, a literal of a character of ASCII, by the literals that
+ * `ink_lex` would read next one by one, but the last of them when a token
+ * after it may repeat it.
+ */
+void ink_lex_join_literals(ink_parser_t* parser, token_t* tok);
+
 nk_error_t ink_lex_in_char_class(ink_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
 /** `TK_END` at the end of the pattern, where the string disjunction is not closed. */

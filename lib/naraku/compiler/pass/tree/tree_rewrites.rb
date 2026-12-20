@@ -315,11 +315,9 @@ module Naraku
         set_b = one_char_set(b)
         return false if set_a.nil? || set_b.nil?
 
-        x = CodeRanges.normalize(set_a)
-        y = CodeRanges.normalize(set_b)
-        return false if x.size != y.size
+        return false if set_a.size != set_b.size
 
-        x.size.times { |k| return false if x[k].first != y[k].first || x[k].last != y[k].last }
+        set_a.size.times { |k| return false if set_a[k].first != set_b[k].first || set_a[k].last != set_b[k].last }
         true
       end
 

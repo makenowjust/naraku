@@ -1013,6 +1013,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
   switch (tok->type) {
     case TK_LITERAL:
     {
+      ink_lex_join_literals(parser, tok);
       size_t index = NO_INDEX;
       nk_error_t err = push_leaf_from_token(parser, NK_NODE_TYPE_LITERAL, tok, &index);
       if (err != NK_SUCCESS) {

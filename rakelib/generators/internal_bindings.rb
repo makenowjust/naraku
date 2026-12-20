@@ -17,7 +17,7 @@ module Generators
     }.freeze
 
     COMPILER_CALLS = {
-      'class_set_init' => %w[class_set_body nodes keys fold_classes ignore_case],
+      'class_set_init' => %w[class_set_body nodes keys fold_classes fold_members ignore_case],
       'case_folds_init' => %w[case_folds_body enc encoding_cache keys queries],
       'nullable_nullable' => %w[nullable_body result],
       'tree_rewrites_init' => %w[tree_rewrites_body enc encoding_cache result],

@@ -179,10 +179,8 @@ static VALUE class_set_body(VALUE arg) {
   ink_arena_t* arena = &compiler->arenas[0];
   VALUE nodes_ary = call->args[0];
   VALUE keys_ary = call->args[1];
-  VALUE fold_classes_ary = call->args[2];
   Check_Type(nodes_ary, T_ARRAY);
   Check_Type(keys_ary, T_ARRAY);
-  Check_Type(fold_classes_ary, T_ARRAY);
 
   ink_class_set_node_array_t* nodes = ink_class_set_node_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(nodes_ary); i++) {
@@ -214,14 +212,10 @@ static VALUE class_set_body(VALUE arg) {
     ink_class_set_key_array_push(compiler, arena, keys, item);
   }
 
-  ink_u32_array_array_t* fold_classes = ink_u32_array_array_new(compiler, arena);
-  for (long i = 0; i < RARRAY_LEN(fold_classes_ary); i++) {
-    ink_u32_array_t* codes = codes_from_ruby(compiler, arena, rb_ary_entry(fold_classes_ary, i));
-    ink_u32_array_array_push(compiler, arena, fold_classes, codes);
-  }
-
+  ink_u32_array_t* fold_classes = codes_from_ruby(compiler, arena, call->args[2]);
+  ink_u32_array_t* fold_members = codes_from_ruby(compiler, arena, call->args[3]);
   ink_class_set_t set;
-  ink_class_set_init(compiler, arena, &set, nodes, keys, fold_classes, RTEST(call->args[3]));
+  ink_class_set_init(compiler, arena, &set, nodes, keys, fold_classes, fold_members, RTEST(call->args[4]));
   VALUE sequences = rb_ary_new_capa((long)set.sequences->len);
   for (size_t i = 0; i < set.sequences->len; i++) {
     rb_ary_push(sequences, codes_to_ruby(set.sequences->items[i]));
@@ -258,13 +252,16 @@ static VALUE case_folds_tables(
 ) {
   ink_u32_array_t* simple_classes;
   ink_u32_array_t* members;
-  ink_u32_array_array_t* classes;
+  ink_u32_array_array_t* multi_folds;
+  ink_u32_array_array_t* multi_fold_chars;
   simple_classes = ink_case_folds_simple_classes(compiler, arena, folds, &case_fold, mode);
   members = ink_case_folds_fold_members(compiler, arena, folds, &case_fold, mode);
-  classes = ink_case_folds_classes(compiler, arena, folds, &case_fold, mode);
+  multi_folds = ink_case_folds_multi_folds(compiler, arena, folds, &case_fold, mode);
+  multi_fold_chars = ink_case_folds_multi_fold_chars(compiler, arena, folds, &case_fold, mode);
   tables[0] = simple_classes->items;
   tables[1] = members->items;
-  tables[2] = classes;
+  tables[2] = multi_folds;
+  tables[3] = multi_fold_chars;
   if (NIL_P(queries)) {
     return Qnil;
   }
@@ -286,7 +283,8 @@ static VALUE case_folds_tables(
     codes_to_ruby(simple_classes),
     codes_to_ruby(members),
     folded_from_others,
-    code_lists_to_ruby(classes),
+    code_lists_to_ruby(multi_folds),
+    code_lists_to_ruby(multi_fold_chars),
     folding_to,
   };
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
@@ -305,7 +303,7 @@ static VALUE case_folds_body(VALUE arg) {
   ink_case_folds_init(compiler, arena, &folds, naraku_encoding_get(call->args[0]), call->encoding_cache);
   // The tables of each key, made at the first time and kept.
   long count = RARRAY_LEN(keys);
-  void* room = ink_compiler_alloc(compiler, arena, (size_t)(count > 0 ? count : 1) * 3 * sizeof(void*));
+  void* room = ink_compiler_alloc(compiler, arena, (size_t)(count > 0 ? count : 1) * 4 * sizeof(void*));
   void** tables = room;
   VALUE results = rb_ary_new_capa(count);
   bool cached = true;
@@ -315,15 +313,15 @@ static VALUE case_folds_body(VALUE arg) {
       Check_Type(key, T_ARRAY);
       nk_case_fold_t case_fold = naraku_c_case_fold_get(rb_ary_entry(key, 0));
       nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(key, 1));
-      void* again[3];
-      void** out = pass == 0 ? &tables[i * 3] : again;
+      void* again[4];
+      void** out = pass == 0 ? &tables[i * 4] : again;
       VALUE result = case_folds_tables(compiler, arena, &folds, case_fold, mode, pass == 0 ? queries : Qnil, out);
       if (pass == 0) {
         rb_ary_push(results, result);
         continue;
       }
-      for (int t = 0; t < 3; t++) {
-        cached = cached && again[t] == tables[i * 3 + t];
+      for (int t = 0; t < 4; t++) {
+        cached = cached && again[t] == tables[i * 4 + t];
       }
     }
   }
@@ -545,7 +543,8 @@ static VALUE class_set_reader_body(VALUE arg) {
     ink_class_set_key_t key = reader.keys->items[k];
     rb_ary_push(keys, rb_assoc_new(codes_to_ruby(key.codes), codes_to_ruby(key.chars)));
   }
-  VALUE values[] = {nodes, keys, code_lists_to_ruby(reader.fold_classes), NK_RBOOL(reader.ignore_case)};
+  VALUE values[] =
+    {nodes, keys, codes_to_ruby(reader.fold_classes), codes_to_ruby(reader.fold_members), NK_RBOOL(reader.ignore_case)};
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 

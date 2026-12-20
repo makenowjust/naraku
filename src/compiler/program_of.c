@@ -297,7 +297,7 @@ static nk_error_t lowered_parts(
   const ink_ir_t* ir,
   const lowered_t* l,
   const ink_program_body_layout_t* layout,
-  const uint32_t* const* kept_folds,
+  const ink_program_kept_folds_t* kept_folds,
   ink_program_body_t* prog
 ) {
   uint8_t* block = (uint8_t*)prog;
@@ -400,10 +400,10 @@ static nk_error_t program_of_lowered(
   *out = NULL;
   ink_program_body_counts_t counts;
   nk_error_t err = lowered_counts(ir, l, &counts);
-  const uint32_t* kept_folds[INK_PROGRAM_KEPT_FOLDS];
+  ink_program_kept_folds_t kept_folds;
   for (size_t i = 0; err == NK_SUCCESS && i < ir->folds.len; i++) {
     ink_fold_t fold = fold_of(&ir->folds.items[i]);
-    if (!ink_program_count_fold(enc, &fold, i, kept_folds, &counts)) {
+    if (!ink_program_count_fold(enc, &fold, i, &kept_folds, &counts)) {
       err = NK_ERR_INVALID_PROGRAM;
     }
   }
@@ -436,7 +436,7 @@ static nk_error_t program_of_lowered(
   ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
   prog->no_backtrack = no_backtrack;
   prog->fast_compile = fast_compile;
-  err = lowered_parts(ir, l, &layout, kept_folds, prog);
+  err = lowered_parts(ir, l, &layout, &kept_folds, prog);
   if (err == NK_SUCCESS && l->absences != NULL && l->absences->present) {
     const ink_automaton_absences_t* absences = &l->absences->value;
     ink_nfa_t forward = nfa_view(absences->forward_states, 0, 0);

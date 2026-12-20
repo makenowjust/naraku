@@ -691,15 +691,21 @@ bool ink_program_str_read_apart_from_head(
 
 #define INK_PROGRAM_KEPT_FOLDS 8
 
+typedef struct {
+  /** Each points at a shared table or at its `own`. */
+  const uint32_t* ascii[INK_PROGRAM_KEPT_FOLDS];
+  uint32_t own[INK_PROGRAM_KEPT_FOLDS][0x80];
+} ink_program_kept_folds_t;
+
 /**
- * Counts the case folding `i` in `num_own_folds`, keeping its shared ASCII in
- * `kept` if `i` is below `INK_PROGRAM_KEPT_FOLDS`; false if it is not valid.
+ * Counts the case folding `i` in `num_own_folds`, keeping its ASCII in `kept`
+ * if `i` is below `INK_PROGRAM_KEPT_FOLDS`; false if it is not valid.
  */
 bool ink_program_count_fold(
   const nk_encoding_t* enc,
   const ink_fold_t* fold,
   size_t i,
-  const uint32_t** kept,
+  ink_program_kept_folds_t* kept,
   ink_program_body_counts_t* counts
 );
 
@@ -707,7 +713,7 @@ bool ink_program_count_fold(
 void ink_program_body_put_folds(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
-  const uint32_t* const* kept
+  const ink_program_kept_folds_t* kept
 );
 
 /**

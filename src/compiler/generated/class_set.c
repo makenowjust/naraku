@@ -132,6 +132,7 @@ ink_class_set_t* ink_class_set_of_node(
     reader->nodes,
     reader->keys,
     reader->fold_classes,
+    reader->fold_members,
     reader->ignore_case
   );
   return class_set;
@@ -143,12 +144,14 @@ void ink_class_set_init(
   ink_class_set_t* self,
   ink_class_set_node_array_t* nodes,
   ink_class_set_key_array_t* keys,
-  ink_u32_array_array_t* fold_classes,
+  ink_u32_array_t* fold_classes,
+  ink_u32_array_t* fold_members,
   bool ignore_case
 ) {
   self->nodes = nodes;
   self->keys = keys;
   self->fold_classes = fold_classes;
+  self->fold_members = fold_members;
   self->ignore_case = ignore_case;
   self->sequences = ink_u32_array_array_new(compiler, arena);
   ink_class_set_evaluate(compiler, arena, self);
@@ -556,17 +559,39 @@ static ink_code_range_array_t* ink_class_set_close(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_code_range_array_t* returned = NULL;
+  ink_u32_array_t* classes = self->fold_classes;
+  ink_u32_array_t* members = self->fold_members;
   ink_code_range_array_t* added = ink_code_range_array_new(compiler, scratch);
-  for (size_t i = 0; i < self->fold_classes->len; i++) {
-    ink_u32_array_t* codes = self->fold_classes->items[i];
-    if (!ink_class_set_chars_in(codes, ranges)) {
-      continue;
-    }
-    for (size_t j = 0; j < codes->len; j++) {
-      uint32_t item = codes->items[j];
-      ink_code_range_array_room(compiler, scratch, added);
-      added->items[added->len] = (nk_code_range_t){.first = item, .last = item};
-      added->len++;
+  size_t m = 0;
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_code_range_t range = ranges->items[i];
+    m = ink_case_folds_first_member(members, m, range.first);
+    while (m < members->len && members->items[m] <= range.last) {
+      INK_ASSERT(m <= SIZE_MAX - 1);
+      size_t offset = members->items[m + 1];
+      INK_ASSERT(m <= SIZE_MAX - 2);
+      m += 2;
+      if (classes->items[offset] == 1) {
+        INK_ASSERT(offset <= SIZE_MAX - 1);
+        INK_ASSERT(offset <= SIZE_MAX - 1);
+        ink_code_range_array_room(compiler, scratch, added);
+        added->items[added->len] =
+          (nk_code_range_t){.first = classes->items[offset + 1], .last = classes->items[offset + 1]};
+        added->len++;
+      }
+      INK_ASSERT(offset <= SIZE_MAX - 1);
+      INK_ASSERT(offset + 1 <= SIZE_MAX - classes->items[offset]);
+      size_t count = offset + 1 + classes->items[offset];
+      for (size_t k = 0, count_2 = classes->items[count]; k < count_2; k++) {
+        INK_ASSERT(count <= SIZE_MAX - 1);
+        INK_ASSERT(count + 1 <= SIZE_MAX - k);
+        INK_ASSERT(count <= SIZE_MAX - 1);
+        INK_ASSERT(count + 1 <= SIZE_MAX - k);
+        ink_code_range_array_room(compiler, scratch, added);
+        added->items[added->len] =
+          (nk_code_range_t){.first = classes->items[count + 1 + k], .last = classes->items[count + 1 + k]};
+        added->len++;
+      }
     }
   }
   returned = ink_code_ranges_union(compiler, arena, ranges, added);
@@ -608,9 +633,15 @@ void ink_class_set_reader_init(
   ink_class_set_reader_add_multi_folds(compiler, arena, self);
   if (self->ignore_case) {
     nk_case_fold_t case_fold_t = self->case_fold;
-    self->fold_classes = ink_case_folds_classes(compiler, arena, self->folds, &case_fold_t, self->mode);
+    self->fold_classes = ink_case_folds_fold_classes(compiler, arena, self->folds, &case_fold_t, self->mode);
   } else {
-    self->fold_classes = ink_u32_array_array_new(compiler, arena);
+    self->fold_classes = ink_u32_array_new(compiler, arena);
+  }
+  if (self->ignore_case) {
+    nk_case_fold_t case_fold_t_2 = self->case_fold;
+    self->fold_members = ink_case_folds_fold_members(compiler, arena, self->folds, &case_fold_t_2, self->mode);
+  } else {
+    self->fold_members = ink_u32_array_new(compiler, arena);
   }
 }
 
@@ -978,29 +1009,32 @@ static size_t ink_class_set_reader_add_node(
 
 static void
 ink_class_set_reader_add_multi_folds(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_reader_t* self) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  if (!(self->ignore_case && self->case_fold.kind != NK_CASE_FOLD_SIMPLE)) {
-    goto leave;
+  if (!self->ignore_case) {
+    return;
   }
   nk_case_fold_t case_fold_t = self->case_fold;
-  ink_u32_array_t* classes = ink_case_folds_fold_classes(compiler, scratch, self->folds, &case_fold_t, self->mode);
+  ink_u32_array_array_t* chars =
+    ink_case_folds_multi_fold_chars(compiler, arena, self->folds, &case_fold_t, self->mode);
   nk_case_fold_t case_fold_t_2 = self->case_fold;
-  ink_u32_array_t* members = ink_case_folds_fold_members(compiler, scratch, self->folds, &case_fold_t_2, self->mode);
-  size_t m = 0;
-  while (m < members->len) {
-    INK_ASSERT(m <= SIZE_MAX - 1);
-    size_t offset = members->items[m + 1];
-    INK_ASSERT(m <= SIZE_MAX - 2);
-    m += 2;
-    if (classes->items[offset] >= 2) {
-      INK_ASSERT(offset <= SIZE_MAX - 1);
-      ink_u32_array_t* part = ink_u32_array_slice(compiler, arena, classes, offset + 1, classes->items[offset]);
-      ink_class_set_reader_key_index(compiler, arena, self, part);
+  ink_u32_array_array_t* multi_folds =
+    ink_case_folds_multi_folds(compiler, arena, self->folds, &case_fold_t_2, self->mode);
+  for (size_t j = 0; j < multi_folds->len; j++) {
+    ink_u32_array_t* codes = multi_folds->items[j];
+    size_t k = 0;
+    uint64_t hash;
+    size_t index = ink_u32_array_to_usize_map_find(&self->key_indices, codes, &hash);
+    if (index < self->key_indices.len) {
+      k = self->key_indices.entries[index].value;
+    } else {
+      k = self->keys->len;
+      ink_u32_array_to_usize_map_put_with_hash(compiler, arena, &self->key_indices, codes, hash, k);
+    }
+    if (k == self->keys->len) {
+      ink_class_set_key_array_room(compiler, arena, self->keys);
+      self->keys->items[self->keys->len] = (ink_class_set_key_t){.codes = codes, .chars = chars->items[j]};
+      self->keys->len++;
     }
   }
-leave:
-  ink_arena_release(scratch, scratch_mark);
 }
 
 static size_t ink_class_set_reader_key_index(

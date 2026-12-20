@@ -71,16 +71,11 @@ ink_u32_array_array_t* ink_tree_reads_literal_parts(
     }
   }
   ink_u32_array_array_t* parts = ink_u32_array_array_new(compiler, arena);
+  bool last_others = false;
   for (size_t j = 0; j < folded->len; j++) {
     uint32_t code = folded->items[j];
-    bool either = parts->len == 0;
-    if (!either) {
-      bool folded_from_others =
-        ink_tree_reads_folded_from_others(compiler, arena, self, parts->items[parts->len - 1]->items[0], i);
-      bool folded_from_others_2 = ink_tree_reads_folded_from_others(compiler, arena, self, code, i);
-      either = folded_from_others != folded_from_others_2;
-    }
-    if (either) {
+    bool others = ink_tree_reads_folded_from_others(compiler, arena, self, code, i);
+    if (parts->len == 0 || others != last_others) {
       ink_u32_array_t* array = NULL;
       array = ink_u32_array_new(compiler, arena);
       ink_u32_array_reserve(compiler, arena, array, 2);
@@ -89,6 +84,7 @@ ink_u32_array_array_t* ink_tree_reads_literal_parts(
     } else {
       ink_u32_array_push(compiler, arena, parts->items[parts->len - 1], code);
     }
+    last_others = others;
   }
   returned = parts;
   ink_arena_release(scratch, scratch_mark);

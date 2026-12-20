@@ -171,9 +171,9 @@ ink_lowering_t* ink_pipeline_lower(
   ink_first_bytes_t* first_units = NULL;
   if (settings->optimize && ink_first_bytes_units(enc)) {
     ink_first_bytes_t* first_bytes_3 =
-      (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
+      (ink_first_bytes_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_t));
     *first_bytes_3 = (ink_first_bytes_t){0};
-    ink_first_bytes_init(compiler, scratch, first_bytes_3, ir, enc, encoding_cache, true);
+    ink_first_bytes_init(compiler, arena, first_bytes_3, ir, enc, encoding_cache, true);
     first_units = first_bytes_3;
   }
   ink_lowering_t* lowering = (ink_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t));

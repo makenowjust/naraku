@@ -19,9 +19,20 @@ module Naraku
 
       # @kikyo c_ext
       #: (Array[C::code_range] ranges) -> Array[C::code_range]
-      def normalize(ranges)
+      def normalize(ranges) = merge_sorted(ranges.sort_by(&:first))
+
+      # @kikyo c_ext
+      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
+      def union(a, b)
+        joined = a + b
+        joined.sort_by!(&:first)
+        merge_sorted(joined)
+      end
+
+      #: (Array[C::code_range] sorted) -> Array[C::code_range]
+      def merge_sorted(sorted)
         merged = [] #: Array[C::code_range]
-        ranges.sort_by(&:first).each do |range|
+        sorted.each do |range|
           if merged.empty? || range.first > merged.last.last + 1
             merged << range
           elsif range.last > merged.last.last
@@ -30,10 +41,6 @@ module Naraku
         end
         merged
       end
-
-      # @kikyo c_ext
-      #: (Array[C::code_range] a, Array[C::code_range] b) -> Array[C::code_range]
-      def union(a, b) = normalize(a + b)
 
       # @kikyo c_ext
       #: (Array[C::code_range] a) -> Array[C::code_range]

@@ -235,7 +235,7 @@ static void case_folds_body(ink_compiler_t* compiler, void* context) {
 static void invalid_case_fold_body(ink_compiler_t* compiler, void* context) {
   ink_case_folds_t* folds = &((case_folds_t*)context)->folds;
   nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
-  ink_case_folds_classes(compiler, &compiler->arenas[0], folds, &invalid, NK_CHARSET_COMPAT);
+  ink_case_folds_multi_folds(compiler, &compiler->arenas[0], folds, &invalid, NK_CHARSET_COMPAT);
 }
 
 static void test_case_folds(const void* arg) {
@@ -251,7 +251,7 @@ static void test_case_folds(const void* arg) {
     CHECK_EQ(
       ink_compiler_run(&compiler, invalid_case_fold_body, &folds),
       NK_ERR_INVALID_CASE_FOLD,
-      "the classes of an invalid case folding"
+      "the foldings to two codes or more of an invalid case folding"
     );
   }
   nk_encoding_cache_free(folds.cache);

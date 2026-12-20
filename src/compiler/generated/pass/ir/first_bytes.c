@@ -72,7 +72,7 @@ void ink_first_bytes_init(
   ink_case_folds_t* case_folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t));
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, arena, case_folds, enc, encoding_cache);
-  ink_first_byte_sets_init(first_byte_sets, enc, case_folds, units);
+  ink_first_byte_sets_init(compiler, arena, first_byte_sets, enc, case_folds, units);
   self->bits = first_byte_sets;
   ink_first_bytes_byte_set_array_fill(
     compiler,
@@ -361,7 +361,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       if (index_2 < self->sets.len) {
         cached = self->sets.entries[index_2].value;
       } else {
-        cached = ink_first_byte_sets_set(self->bits, self->ir->sets.items[op.as.char_set.set]);
+        cached = ink_first_byte_sets_set(compiler, arena, self->bits, self->ir->sets.items[op.as.char_set.set]);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
