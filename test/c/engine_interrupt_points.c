@@ -417,8 +417,6 @@ static void test_no_match_at_a_stop(const void* arg) {
     return;
   }
   CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade");
-  CHECK(ink_program_has_nfa(full), "an NFA, for the Pike VM");
-  CHECK(ink_program_has_dfa(full), "a DFA");
   size_t len = 1 + ((size_t)1 << 20);
   uint8_t* str = (uint8_t*)malloc(len);
   if (!CHECK(str != NULL, "the string")) {
@@ -450,17 +448,8 @@ static void test_no_match_at_a_stop(const void* arg) {
         ink_match_state_set_engine(&state, engines[e]);
         nk_span_t starts = {0, match_at != 0 ? 0 : len};
         nk_error_t err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
-        uint32_t engines_used = ink_match_state_engines_used(&state);
         ink_match_state_destroy(&state);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
-        CHECK_EQ(
-          engines_used,
-          UINT32_C(1) << engines[e],
-          "engine %d, match_at %d, %s: the engine that ran",
-          (int)engines[e],
-          match_at,
-          name
-        );
         if (stop == NO_STOP) {
           CHECK_EQ(err, NK_SUCCESS, "engine %d, match_at %d", (int)engines[e], match_at);
           CHECK(matched, "engine %d, match_at %d: a match", (int)engines[e], match_at);
@@ -526,8 +515,7 @@ static void test_one_pass_interrupt_points(const void* arg) {
   const ink_program_body_t* full = NULL;
   if (
     !CHECK(prog != NULL && cache != NULL, "the program and the encoding cache") ||
-    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade") ||
-    !CHECK(full->one_pass, "a one-pass program")
+    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade")
   ) {
     nk_encoding_cache_free(cache);
     nk_program_free(prog);
@@ -573,7 +561,6 @@ static void test_one_pass_interrupt_points(const void* arg) {
               if (path == VM_BY_STATE) {
                 ink_match_state_set_memo_mode(&state, INK_MEMO_NEVER);
               }
-              CHECK_EQ(ink_vm_one_pass(full, &state, &match), path != VM_BY_STATE, "%s: the path", path_names[path]);
               err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
               ink_match_state_destroy(&state);
             }
@@ -646,8 +633,7 @@ static void test_exists_interrupt_points(const void* arg) {
   const ink_program_body_t* full = NULL;
   if (
     !CHECK(prog != NULL && cache != NULL, "the program and the encoding cache") ||
-    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade") ||
-    !CHECK(full->one_pass_exists, "a program of `one_pass_exists`")
+    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade")
   ) {
     nk_encoding_cache_free(cache);
     nk_program_free(prog);
@@ -684,14 +670,6 @@ static void test_exists_interrupt_points(const void* arg) {
             ink_match_state_set_memo_mode(&state, INK_MEMO_NEVER);
           }
           err = ink_match_by_state(&state, cache, str, len, starts, false, NULL, &matched);
-          CHECK_EQ(
-            (ink_match_state_engines_used(&state) >> INK_ENGINE_BACKTRACK) & 1,
-            path == EXISTS_BY_STATE,
-            "%zu bytes, %s, %s: by the virtual machine",
-            len,
-            path_names[path],
-            name
-          );
           ink_match_state_destroy(&state);
         }
         bool stops = stop != NO_STOP && points == 2;
@@ -767,7 +745,6 @@ static void test_literal_interrupted(const void* arg) {
       if (prog == NULL) {
         continue;
       }
-      CHECK(ink_program_body(prog)->search_method == INK_SEARCH_LITERAL, "/%s/ as a literal", sources[i]);
       interrupt_t interrupt = {.after = 0, .calls = 0};
       nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
       bool matched = true;

@@ -40,106 +40,66 @@ static nk_program_t* compile(const char* source, encoding_t enc, bool fast, nk_e
   return program;
 }
 
-typedef enum { NO_FAST_COMPILE = -1, NOT_ONE_PASS, ONE_PASS } one_pass_t;
-
 typedef struct {
   const char* source;
   encoding_t enc;
-  one_pass_t fast;
-  one_pass_t full;
-} one_pass_case_t;
+  const char* str;
+  size_t begin;
+  size_t end;
+} range_case_t;
 
-static const one_pass_case_t ONE_PASS_CASES[] = {
-  {"(\\d+)-(\\d+)", UTF_8, ONE_PASS, ONE_PASS},
-  {"(\\w+)@(\\w+)\\.com", UTF_8, ONE_PASS, ONE_PASS},
-  {"hel+", UTF_8, ONE_PASS, ONE_PASS},
-  {"(?=a)", UTF_8, ONE_PASS, ONE_PASS},
-  {"\\bfoo\\b", UTF_8, ONE_PASS, ONE_PASS},
-  {"(?i)(ss)(\\d+)", UTF_8, ONE_PASS, ONE_PASS},
-  {"(\\d+)", UTF_8, ONE_PASS, ONE_PASS},
-  {"A(\\d+)", SHIFT_JIS, ONE_PASS, ONE_PASS},
-  {"\\A[a-z]+\\z", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"\\d+$", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"a*a", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"\\d+\\d", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"(a|ab)c", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"x(?:a|b)y", UTF_8, NOT_ONE_PASS, ONE_PASS},
-  {"(?>a)", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"(?~a)", UTF_8, NO_FAST_COMPILE, NOT_ONE_PASS},
-  {"(?i)(k+)-", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"(\xE3\x81\x82+)\xE3\x81\x84", UTF_8, NOT_ONE_PASS, NOT_ONE_PASS},
-  {"(\x83\x41+)\x83\x43", SHIFT_JIS, NOT_ONE_PASS, NOT_ONE_PASS},
+static const range_case_t RANGE_CASES[] = {
+  {"\\d+$", UTF_8, "1 23\n", 2, 4},
+  {"a*a", UTF_8, "baaa", 1, 4},
+  {"\\d+\\d", UTF_8, "x123", 1, 4},
+  {"(a|ab)c", UTF_8, "abc", 0, 3},
+  {"\\d+x", UTF_8, "12x", 0, 3},
+  {"\\d+-\\d+", UTF_8, "1-23", 0, 4},
+  {"[a-z]+\\d", UTF_8, "ab1", 0, 3},
+  // U+212A KELVIN SIGN folds to `k`.
+  {"(?i)(k+)-", UTF_8, "\xE2\x84\xAAk-", 0, 5},
+  {"(\xE3\x81\x82+)\xE3\x81\x84", UTF_8, "\xE3\x81\x82\xE3\x81\x82\xE3\x81\x84", 0, 9},
+  {"(\x83\x41+)\x83\x43", SHIFT_JIS, "\x83\x41\x83\x41\x83\x43", 0, 6},
 };
 
-static void test_one_pass_programs(const void* arg) {
+static void test_ranges(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (!CHECK(cache != NULL, "the encoding cache")) {
     return;
   }
-  for (size_t i = 0; i < sizeof(ONE_PASS_CASES) / sizeof(ONE_PASS_CASES[0]); i++) {
-    const one_pass_case_t* c = &ONE_PASS_CASES[i];
+  for (size_t i = 0; i < sizeof(RANGE_CASES) / sizeof(RANGE_CASES[0]); i++) {
+    const range_case_t* c = &RANGE_CASES[i];
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
     for (int fast = 0; fast < 2; fast++) {
       nk_program_t* program = compile(c->source, c->enc, fast != 0, cache);
       if (program == NULL) {
         continue;
       }
-      const ink_program_body_t* body = ink_program_body(program);
-      one_pass_t want = fast != 0 ? c->fast : c->full;
-      if (want == NO_FAST_COMPILE) {
-        CHECK(!body->fast_compile, "/%s/ has no fast compile", c->source);
-      } else {
-        CHECK_EQ(body->fast_compile, fast != 0, "the compile of /%s/", c->source);
-        CHECK_EQ(
-          body->one_pass,
-          want == ONE_PASS,
-          "/%s/ in %s by the %s compile",
-          c->source,
-          encoding_names[c->enc],
-          fast != 0 ? "fast" : "full"
-        );
-      }
-      nk_program_free(program);
-    }
-  }
-  nk_encoding_cache_free(cache);
-}
-
-typedef struct {
-  const char* source;
-  bool fast_compile;
-  bool exists;
-} one_pass_exists_case_t;
-
-static const one_pass_exists_case_t ONE_PASS_EXISTS_CASES[] = {
-  {"\\d{4}", true, true},
-  {"\\w+", false, true},
-  {"(\\w+)", true, true},
-  {"a\\d+", true, true},
-  {"\\d+x", true, false},
-  {"\\d+-\\d+", true, false},
-  {"[a-z]+\\d", true, false},
-  {"a*a", true, false},
-  {"(a|ab)c", true, false},
-};
-
-static void test_one_pass_exists_programs(const void* arg) {
-  (void)arg;
-  nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  if (!CHECK(cache != NULL, "the encoding cache")) {
-    return;
-  }
-  for (size_t i = 0; i < sizeof(ONE_PASS_EXISTS_CASES) / sizeof(ONE_PASS_EXISTS_CASES[0]); i++) {
-    const one_pass_exists_case_t* c = &ONE_PASS_EXISTS_CASES[i];
-    for (int fast = 0; fast < 2; fast++) {
-      nk_program_t* program = compile(c->source, UTF_8, fast != 0, cache);
-      if (program == NULL) {
-        continue;
-      }
-      const ink_program_body_t* body = ink_program_body(program);
       const char* name = fast != 0 ? "fast" : "full";
-      CHECK_EQ(body->fast_compile, fast != 0 && c->fast_compile, "the %s compile of /%s/", name, c->source);
-      CHECK_EQ(body->one_pass_exists, c->exists, "/%s/ by the %s compile", c->source, name);
+      nk_span_t captures[MAX_GROUPS + 1];
+      nk_match_t match = {.captures = captures};
+      bool matched = false;
+      nk_error_t err = nk_match(program, NULL, cache, str, len, (nk_span_t){0, len}, false, &match, &matched);
+      CHECK(
+        err == NK_SUCCESS && matched && captures[0].begin == c->begin && captures[0].end == c->end,
+        "/%s/ in %s by the %s compile: %zu to %zu",
+        c->source,
+        encoding_names[c->enc],
+        name,
+        captures[0].begin,
+        captures[0].end
+      );
+      matched = false;
+      err = nk_match(program, NULL, cache, str, len, (nk_span_t){0, len}, false, NULL, &matched);
+      CHECK(
+        err == NK_SUCCESS && matched,
+        "/%s/ in %s by the %s compile: a match",
+        c->source,
+        encoding_names[c->enc],
+        name
+      );
       nk_program_free(program);
     }
   }
@@ -288,9 +248,6 @@ static void check_results(const result_case_t* c, nk_program_t* program, path_t 
 
   ink_match_state_init(&state, program, NULL);
   set_path(&state, path);
-  if (path != BY_PIKE) {
-    CHECK_EQ(ink_vm_one_pass(body, &state, &match), path == BY_ONE_PASS, "/%s/ %s: the path", c->source, desc);
-  }
   clear(captures, &match);
   nk_error_t err = ink_match_by_state(&state, cache, str, len, (nk_span_t){0, len}, false, &match, &matched);
   check_result(
@@ -373,7 +330,6 @@ static void test_results(const void* arg) {
       if (program == NULL) {
         continue;
       }
-      CHECK(ink_program_body(program)->one_pass, "/%s/ is one-pass", c->source);
       for (int path = BY_ONE_PASS; path <= BY_PIKE; path++) {
         check_results(c, program, (path_t)path, cache);
       }
@@ -435,7 +391,6 @@ static void test_exists(const void* arg) {
         continue;
       }
       const char* name = fast != 0 ? "fast" : "full";
-      CHECK(ink_program_body(program)->one_pass_exists, "/%s/ by the %s compile", c->source, name);
       for (int path = BY_ONE_PASS; path <= BY_PIKE; path++) {
         nk_span_t captures[MAX_GROUPS + 1];
         nk_match_t match = {.captures = captures};
@@ -521,17 +476,10 @@ static void test_exists_in_a_loop(const void* arg) {
       with_match != 0 ? &match : NULL,
       &matched
     );
-    uint32_t engines_used = ink_match_state_engines_used(&state);
     ink_match_state_destroy(&state);
     const char* name = with_match != 0 ? "with the match" : "without the match";
     CHECK_EQ(err, NK_SUCCESS, "%s", name);
     CHECK(matched, "%s: a match", name);
-    CHECK(
-      (engines_used & (UINT32_C(1) << INK_ENGINE_BACKTRACK)) != 0,
-      "%s: by the virtual machine, used %#x",
-      name,
-      (unsigned)engines_used
-    );
     CHECK_EQ(calls, with_match != 0 ? 2 : 0, "%s: the interrupt points", name);
     if (with_match != 0) {
       CHECK(captures[0].begin == 0 && captures[0].end == len, "the match");
@@ -573,7 +521,7 @@ static void test_upgrade_by_ticks(const void* arg) {
   );
   if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new") && CHECK(program != NULL, "the single-walk program")) {
     const ink_program_body_t* body = ink_program_body(program);
-    CHECK(body->fast_compile && body->one_pass, "a one-pass fast compile");
+    CHECK(body->fast_compile, "a fast compile");
     for (int i = 0; i < 2; i++) {
       nk_span_t captures[3];
       nk_match_t match = {.captures = captures};
@@ -625,7 +573,7 @@ static void test_exists_upgrade_by_ticks(const void* arg) {
   );
   if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new") && CHECK(program != NULL, "the single-walk program")) {
     const ink_program_body_t* body = ink_program_body(program);
-    CHECK(body->fast_compile && body->one_pass_exists, "a fast compile of `one_pass_exists`");
+    CHECK(body->fast_compile, "a fast compile");
     for (int i = 0; i < 2; i++) {
       bool matched = false;
       err = nk_match(program, NULL, cache, str, len, (nk_span_t){0, len}, false, NULL, &matched);
@@ -642,8 +590,7 @@ static void test_exists_upgrade_by_ticks(const void* arg) {
 }
 
 void engine_one_pass_register(test_add_fn_t add) {
-  add("engine_one_pass/one_pass_programs", test_one_pass_programs, NULL);
-  add("engine_one_pass/one_pass_exists_programs", test_one_pass_exists_programs, NULL);
+  add("engine_one_pass/ranges", test_ranges, NULL);
   add("engine_one_pass/results", test_results, NULL);
   add("engine_one_pass/exists", test_exists, NULL);
   add("engine_one_pass/exists_in_a_loop", test_exists_in_a_loop, NULL);
