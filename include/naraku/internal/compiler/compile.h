@@ -45,7 +45,8 @@ bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_e
  * The program of the single-walk compile of `result`, as `ink_program_of`,
  * and the warnings of its checks if `out_warnings` is not NULL;
  * `*out_program` is NULL if the single-walk compile does not take the
- * pattern.
+ * pattern, and then `*out_untaken` (if `out_untaken` is not NULL) is whether
+ * it takes it in no encoding.
  */
 nk_error_t ink_single_walk_program(
   const nk_parse_result_t* result,
@@ -53,6 +54,7 @@ nk_error_t ink_single_walk_program(
   const ink_compile_options_t* options,
   nk_parser_warning_t** out_warnings,
   size_t* out_num_warnings,
+  bool* out_untaken,
   nk_program_t** out_program
 );
 

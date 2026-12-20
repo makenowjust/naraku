@@ -571,6 +571,54 @@ static void check_normalize(void) {
   }
 }
 
+// The allocations of `nk_program_new` for a pattern that the single-walk
+// compile does not take, made by `nk_pattern_new` with
+// `out_single_walk_program` if `tried`.
+static size_t program_allocations(const char* source, bool tried) {
+  fail_at = SIZE_MAX;
+  const uint8_t* p = (const uint8_t*)source;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* prog = NULL;
+  if (
+    nk_pattern_new(
+      p,
+      strlen(source),
+      &nk_encoding_utf_8,
+      nk_pattern_options_default(),
+      NULL,
+      NULL,
+      &pattern,
+      tried ? &prog : NULL
+    ) != NK_SUCCESS ||
+    prog != NULL
+  ) {
+    fprintf(stderr, "the pattern without a single-walk program\n");
+    abort();
+  }
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  allocations = 0;
+  if (cache == NULL || nk_program_new(pattern, &nk_encoding_utf_8, cache, NULL, &prog) != NK_SUCCESS) {
+    fprintf(stderr, "the program of the pattern\n");
+    abort();
+  }
+  size_t n = allocations;
+  nk_program_free(prog);
+  nk_encoding_cache_free(cache);
+  nk_pattern_free(pattern);
+  return n;
+}
+
+// The walk of the single-walk compile refuses a loop whose body may be empty,
+// in a block of its own, which `nk_program_new` allocates only if
+// `nk_pattern_new` has not tried the walk.
+static void check_single_walk_once(void) {
+  static const char* const source = "(?:a?)*b";
+  check(
+    program_allocations(source, false) == program_allocations(source, true) + 1,
+    "nk_program_new does not walk again the nodes that the walk of nk_pattern_new refused"
+  );
+}
+
 static void check_use(nk_error_t (*use)(void), const char* name) {
   char what[256];
   size_t kept = blocks_len;
@@ -631,6 +679,7 @@ int main(void) {
   upgrade_subjects[1][sizeof(upgrade_subjects[1]) - 1] = 'd';
   check_use(upgrade, "upgrade");
   check_normalize();
+  check_single_walk_once();
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");

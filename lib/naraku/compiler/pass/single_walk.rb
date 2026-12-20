@@ -112,7 +112,8 @@ module Naraku
       )
 
       # The most items that the walk writes in each array of `Parts`, and
-      # whether the nodes are all of the kinds that the walk may take.
+      # whether the walk may take the nodes, which only the walk refuses for a
+      # loop whose body may be empty or a set of no codes.
       Bounds = Data.define(
         :kinds, #: bool
         :units, #: usize
@@ -169,8 +170,10 @@ module Naraku
           when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_TYPE
             units += 1
             sets += 1
+            kinds = false unless class_taken?(exprs, node)
           when C::NODE_TYPE_CAPTURE then units += 2
           when C::NODE_TYPE_QUANTIFIER
+            kinds = false unless quantifier_taken?(node, i)
             units += node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
             strs += 1
             bytes += TreeRewrites::INK_PEEK_SIZE
@@ -183,7 +186,10 @@ module Naraku
               units += 2
               c = nodes[c][:subtree_end]
             end
-          when C::NODE_TYPE_DOT, C::NODE_TYPE_ASSERTION then units += 1
+          when C::NODE_TYPE_DOT then units += 1
+          when C::NODE_TYPE_ASSERTION
+            units += 1
+            kinds = false if anchor_of(node, i).nil?
           else kinds = false unless node[:type] == C::NODE_TYPE_GROUP || node[:type] == C::NODE_TYPE_CONCAT # rubocop:disable Style/MultipleComparison
           end
           case node[:type]
@@ -211,6 +217,36 @@ module Naraku
       end
 
       # @kikyo no_arena
+      #: (Runtime::flat_node_t node, usize i) -> bool
+      def quantifier_taken?(node, i)
+        bounded = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
+        node[:quantifier_type] != C::QUANTIFIER_TYPE_POSSESSIVE && node[:subtree_end] != i + 1 && node[:lower_bound] <= 1 &&
+          (!bounded || node[:upper_bound] == 1)
+      end
+
+      # @kikyo no_arena
+      #: (Array[Runtime::flat_class_expr_t] exprs, Runtime::flat_node_t node) -> bool
+      def class_taken?(exprs, node)
+        e = node[:expr]
+        return !named_set(exprs[e]).nil? if node[:type] == C::NODE_TYPE_CHAR_TYPE
+
+        k = e
+        while k < exprs[e][:subtree_end]
+          type = exprs[k][:type]
+          if type == C::CLASS_EXPR_UNION || type == C::CLASS_EXPR_COMPLEMENT # rubocop:disable Style/MultipleComparison
+            k += 1
+          else
+            return false if class_item(exprs, k).nil?
+
+            k = exprs[k][:subtree_end]
+          end
+        end
+        true
+      end
+
+      # Of nodes that `bounds` finds the walk may take.
+      #
+      # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts) -> Walked?
       def walk(nodes, exprs, parts)
         frames = parts.frames
@@ -230,8 +266,6 @@ module Naraku
           end
           counts = before_child(nodes, parts, counts, depth - 1, i) if depth.positive?
           node = nodes[i]
-          return nil if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-
           opens = false
           leaf = nil #: Walked?
           case node[:type]
@@ -242,10 +276,7 @@ module Naraku
             if loop_of_set?(nodes, i)
               leaf = char_loop(nodes, exprs, parts, counts, i)
             else
-              opened = open_quantifier(parts, counts, depth, i, node)
-              return nil if opened.nil?
-
-              counts = opened
+              counts = open_quantifier(parts, counts, depth, i, node)
               opens = true
             end
           else leaf = leaf_of(nodes, exprs, parts, counts, i)
@@ -336,15 +367,10 @@ module Naraku
       end
 
       # @kikyo no_arena
-      #: (Parts parts, Counts counts, usize d, usize i, Runtime::flat_node_t node) -> Counts?
+      #: (Parts parts, Counts counts, usize d, usize i, Runtime::flat_node_t node) -> Counts
       def open_quantifier(parts, counts, d, i, node)
         min = node[:lower_bound]
         bounded = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
-        if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || node[:subtree_end] == i + 1 || min > 1 ||
-           (bounded && node[:upper_bound] != 1)
-          return nil
-        end
-
         greedy = node[:quantifier_type] == C::QUANTIFIER_TYPE_GREEDY
         empty = Facts.new(0, true)
         if bounded && min == 1
@@ -516,17 +542,19 @@ module Naraku
           op = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? :any : :any_but_newline #: Lowering::opcode
           Walked.new(emit(parts, counts, op, 0, 0, 0), Facts.new(FirstBytes::ALL_BYTES, false))
         when C::NODE_TYPE_ASSERTION
-          anchor = assertion_op(node[:assertion_type])
-          return nil if anchor.nil? || node[:subtree_end] != i + 1
+          anchor = anchor_of(node, i)
+          return nil if anchor.nil?
 
           Walked.new(emit(parts, counts, anchor, 0, 0, 0), Facts.new(0, true))
         end
       end
 
       # @kikyo no_arena
-      #: (C::assertion_type_t type) -> Lowering::opcode?
-      def assertion_op(type)
-        case type
+      #: (Runtime::flat_node_t node, usize i) -> Lowering::opcode?
+      def anchor_of(node, i)
+        return nil if node[:subtree_end] != i + 1
+
+        case node[:assertion_type]
         when C::ASSERTION_TYPE_BEGIN_OF_LINE then :begin_line
         when C::ASSERTION_TYPE_END_OF_LINE then :end_line
         when C::ASSERTION_TYPE_BEGIN_OF_STRING then :begin_string
