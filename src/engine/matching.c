@@ -2178,8 +2178,13 @@ nk_error_t nk_match(
 ) {
   size_t begin = starts.begin;
   size_t end = starts.end;
-  if (ink_program_body(program)->search_method == INK_SEARCH_LITERAL) {
+  const ink_program_body_t* body = ink_program_body(program);
+  if (body->search_method == INK_SEARCH_LITERAL) {
     return match_literal(program, settings, encoding_cache, str, len, begin, end, whole_match_only, match, out_matched);
+  }
+  if (len < body->prefilter.min_len && !body->fast_compile) {
+    *out_matched = false;
+    return NK_SUCCESS;
   }
   if (whole_match_only || match == NULL) {
     return ink_match_whole_match(program, settings, encoding_cache, str, len, begin, end, match, out_matched);
