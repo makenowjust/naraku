@@ -39,6 +39,8 @@ module Naraku
         builtin_sets = [] #: Array[Array[C::code_range]]
         keys = [] #: Array[u32]
         codes = [] #: Array[u32]
+        seen_sets = Array.new(ir.sets.size, false)
+        seen_peeks = Array.new(ir.strs.size, false)
         lines = false
         loose = false
         states.each do |state|
@@ -46,6 +48,9 @@ module Naraku
           case state[:op] & Runtime::NFA_OP_MASK
           when Runtime::NFA_CODE then codes << arg
           when Runtime::NFA_SET, Runtime::NFA_WORD_BOUNDARY, Runtime::NFA_NOT_WORD_BOUNDARY
+            next if seen_sets[arg]
+
+            seen_sets[arg] = true
             key = ir.builtin_key(arg)
             if key.nil?
               sets << ir.sets[arg]
@@ -53,7 +58,11 @@ module Naraku
               keys << key
               builtin_sets << ir.sets[arg]
             end
-          when Runtime::NFA_PEEK then sets << peek_set(ir.strs[arg])
+          when Runtime::NFA_PEEK
+            next if seen_peeks[arg]
+
+            seen_peeks[arg] = true
+            sets << peek_set(ir.strs[arg])
           when Runtime::NFA_BEGIN_LINE, Runtime::NFA_END_LINE then lines = true
           when Runtime::NFA_END_STRING_LOOSE then lines = loose = true
           end
@@ -63,7 +72,6 @@ module Naraku
           builtin_sets.each { sets << it }
           keys.clear
         end
-        sets = sets.uniq
         codes = codes.uniq.sort
         limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
         intervals = [] #: Array[u32]

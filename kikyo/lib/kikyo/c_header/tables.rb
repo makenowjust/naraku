@@ -302,9 +302,14 @@ module Kikyo
 
       def map_fetch(out, type)
         val = c_value(type.value)
-        out.line("static inline #{val} #{array_fn(type, :fetch)}(#{c_value(type)} map, #{c_value(type.key)} key, #{val} fallback) {")
-        out.line("  size_t index = #{array_fn(type, :index)}(map, key);")
-        out.line('  return index < map->len ? map->entries[index].value : fallback;')
+        out.line
+        out.doc(['The value of `key` in `map`, or `fallback` if it has none (`map.fetch(key, fallback)`).'])
+        params = [text("const #{c_type(type)}* map"), text("#{c_value(type.key)} key"), text("#{val} fallback")]
+        out.function_head("static inline #{val}", Call.new(array_fn(type, :fetch), params), ' {')
+        out.indented do
+          out.line("size_t index = #{array_fn(type, :index)}(map, key);")
+          out.line('return index < map->len ? map->entries[index].value : fallback;')
+        end
         out.line('}')
       end
 

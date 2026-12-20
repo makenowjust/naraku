@@ -98,6 +98,9 @@ module Naraku
       # @rbs @char_loops: Array[char_loop?]
       # @rbs @next_block: u32?
       # @rbs @peek_tables: Hash[peek_ways, usize]
+      # @rbs @all_ways: usize?
+      # @rbs @any_set: usize?
+      # @rbs @any_but_newline_set: usize?
 
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
       #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
@@ -128,6 +131,9 @@ module Naraku
         @stub_starts = []
         @stubs = []
         @peek_tables = {}
+        @all_ways = nil
+        @any_set = nil
+        @any_but_newline_set = nil
       end
 
       #: (C::Encoding enc) -> void
@@ -213,14 +219,6 @@ module Naraku
         return nil if (a & b) == FirstBytes::ANYTHING
 
         tables[[a, b]] ||= ir.str(Runtime.peek_table(a, b))
-      end
-
-      #: (IR ir, u32? table) -> usize
-      def self.peek_str_in(ir, table)
-        return table unless table.nil?
-
-        all_ways = Array.new(257, 3) #: Array[u8]
-        ir.str(all_ways.pack('C*'))
       end
 
       #: (opcode op) -> usize
@@ -397,32 +395,42 @@ module Naraku
           after.clear
           ops = kept
         end
+        return ops unless adjacent_strs?(ops)
+
         joined = [] #: Array[IR::op]
         i = 0 #: usize
         while i < ops.size
           op = ops[i]
           run = i + 1
           run += 1 while run < ops.size && op.is_a?(IR::Str) && ops[run].is_a?(IR::Str)
-          op = IR::Str.new(@ir.str(joined_strs(ops, i, run))) if run > i + 1
+          op = IR::Str.new(@ir.own_str(joined_strs(ops, i, run))) if run > i + 1
           joined << op
           i = run
         end
         joined
       end
 
+      #: (Array[IR::op] ops) -> bool
+      def adjacent_strs?(ops)
+        i = 1 #: usize
+        while i < ops.size
+          return true if ops[i - 1].is_a?(IR::Str) && ops[i].is_a?(IR::Str)
+
+          i += 1
+        end
+        false
+      end
+
       #: (Array[IR::op] ops, usize first, usize last) -> String
       def joined_strs(ops, first, last)
-        bytes = [] #: Array[u8]
+        bytes = ''.b
         i = first
         while i < last
           op = ops[i]
-          if op.is_a?(IR::Str)
-            str = @ir.strs[op.str]
-            str.bytesize.times { bytes << str.getbyte(it) }
-          end
+          bytes << @ir.strs[op.str] if op.is_a?(IR::Str)
           i += 1
         end
-        bytes.pack('C*')
+        bytes
       end
 
       #: () -> void
@@ -625,7 +633,17 @@ module Naraku
       def peek_table(a, b) = Lowering.peek_table_in(@ir, @peek_tables, a, b)
 
       #: (u32? table) -> usize
-      def peek_str(table) = Lowering.peek_str_in(@ir, table)
+      def peek_str(table)
+        return table unless table.nil?
+
+        cached = @all_ways
+        return cached unless cached.nil?
+
+        bytes = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
+        all_ways = @ir.str(bytes.pack('C*'))
+        @all_ways = all_ways
+        all_ways
+      end
 
       #: () -> Array[u32?]
       def rotated_loops
@@ -694,13 +712,33 @@ module Naraku
       def char_set_of(op)
         case op
         when IR::CharSet then op.set
-        when IR::Any then @ir.set([0..CodeRanges::MAX_CODE])
-        when IR::AnyButNewline then @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
+        when IR::Any then any_set
+        when IR::AnyButNewline then any_but_newline_set
         when IR::Str
           bytes = @ir.strs[op.str]
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
           @ir.set([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
         end
+      end
+
+      #: () -> usize
+      def any_set
+        cached = @any_set
+        return cached unless cached.nil?
+
+        set = @ir.set([0..CodeRanges::MAX_CODE])
+        @any_set = set
+        set
+      end
+
+      #: () -> usize
+      def any_but_newline_set
+        cached = @any_but_newline_set
+        return cached unless cached.nil?
+
+        set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
+        @any_but_newline_set = set
+        set
       end
 
       #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> label

@@ -742,7 +742,9 @@ static ink_code_range_array_t* ink_char_sets_of_prop(
   if (index < self->builtin_sets.len) {
     cached = self->builtin_sets.entries[index].value;
   } else {
-    cached = ink_char_sets_builtin_set(compiler, arena, self, prop, ascii_only, positive, mode);
+    ink_code_range_array_t* builtin_set =
+      ink_char_sets_builtin_set(compiler, arena, self, prop, ascii_only, positive, mode);
+    cached = ink_char_sets_builtin(compiler, arena, self, key, builtin_set);
     ink_char_sets_builtin_key_to_code_range_array_map_put_with_hash(
       compiler,
       arena,
@@ -752,7 +754,7 @@ static ink_code_range_array_t* ink_char_sets_of_prop(
       cached
     );
   }
-  return ink_char_sets_builtin(compiler, arena, self, key, cached);
+  return cached;
 }
 
 static ink_code_range_array_t* ink_char_sets_builtin_set(
@@ -1622,14 +1624,15 @@ static ink_code_range_array_t* ink_char_sets_of_item(
         returned = ink_code_range_array_new(compiler, arena);
         goto leave;
       }
-      ink_code_range_array_t* ranges = ink_char_sets_prop(compiler, arena, self, number, mode);
-      ink_code_range_array_t* value = NULL;
-      if (positive || (expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0) {
-        value = ranges;
-      } else {
-        value = ink_code_ranges_complement(compiler, arena, ranges);
-      }
-      returned = ink_char_sets_builtin(compiler, arena, self, ink_char_sets_builtin_key(number, mode, false), value);
+      returned = ink_char_sets_of_prop(
+        compiler,
+        arena,
+        self,
+        number,
+        false,
+        positive || (expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0,
+        mode
+      );
       goto leave;
     }
     case NK_CLASS_EXPR_CHAR_NAME:
@@ -1649,20 +1652,20 @@ static ink_code_range_array_t* ink_char_sets_of_item(
       );
       nk_char_name_kind_t kind = char_name.kind;
       ink_u32_array_t* codes = char_name.codes;
-      ink_code_range_array_t* value_2 = NULL;
+      ink_code_range_array_t* value = NULL;
       if (kind == NK_CHAR_NAME_CHAR) {
-        value_2 = ink_code_range_array_new(compiler, arena);
-        ink_code_range_array_reserve(compiler, arena, value_2, 2);
+        value = ink_code_range_array_new(compiler, arena);
+        ink_code_range_array_reserve(compiler, arena, value, 2);
         ink_code_range_array_push(
           compiler,
           arena,
-          value_2,
+          value,
           (nk_code_range_t){.first = codes->items[0], .last = codes->items[0]}
         );
       } else {
-        value_2 = ink_code_range_array_new(compiler, arena);
+        value = ink_code_range_array_new(compiler, arena);
       }
-      returned = value_2;
+      returned = value;
       goto leave;
     }
     case NK_CLASS_EXPR_STRING:
@@ -1713,14 +1716,15 @@ static ink_code_range_array_t* ink_char_sets_written_item(
     returned = ink_code_range_array_new(compiler, arena);
     goto leave;
   }
-  ink_code_range_array_t* ranges = ink_char_sets_prop(compiler, arena, self, number, mode);
-  ink_code_range_array_t* value = NULL;
-  if ((expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0) {
-    value = ranges;
-  } else {
-    value = ink_code_ranges_complement(compiler, arena, ranges);
-  }
-  returned = ink_char_sets_builtin(compiler, arena, self, ink_char_sets_builtin_key(number, mode, false), value);
+  returned = ink_char_sets_of_prop(
+    compiler,
+    arena,
+    self,
+    number,
+    false,
+    (expr->flags & INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) != 0,
+    mode
+  );
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;

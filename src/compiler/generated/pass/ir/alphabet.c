@@ -64,6 +64,8 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_code_range_array_array_t* builtin_sets = ink_code_range_array_array_new(compiler, scratch);
   ink_u32_array_t* keys = ink_u32_array_new(compiler, scratch);
   ink_u32_array_t* codes = ink_u32_array_new(compiler, scratch);
+  ink_bool_array_t* seen_sets = ink_bool_array_new_filled(compiler, scratch, ir->sets.len, false);
+  ink_bool_array_t* seen_peeks = ink_bool_array_new_filled(compiler, scratch, ir->strs.len, false);
   bool lines = false;
   bool loose = false;
   for (size_t i = 0; i < states->len; i++) {
@@ -77,6 +79,10 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
       case INK_NFA_WORD_BOUNDARY:
       case INK_NFA_NOT_WORD_BOUNDARY:
       {
+        if (seen_sets->items[arg]) {
+          continue;
+        }
+        seen_sets->items[arg] = true;
         uint64_t key = ink_ir_builtin_key(ir, arg);
         if (key == UINT64_MAX) {
           ink_code_range_array_array_push(compiler, scratch, sets, ir->sets.items[arg]);
@@ -88,6 +94,10 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
       }
       case INK_NFA_PEEK:
       {
+        if (seen_peeks->items[arg]) {
+          continue;
+        }
+        seen_peeks->items[arg] = true;
         ink_code_range_array_t* peek_set = ink_alphabet_peek_set(compiler, arena, ir->strs.items[arg]);
         ink_code_range_array_array_push(compiler, scratch, sets, peek_set);
         break;
@@ -123,7 +133,6 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
     }
     ink_u32_array_clear(compiler, keys);
   }
-  sets = ink_code_range_array_array_uniq(compiler, scratch, sets);
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
   ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);

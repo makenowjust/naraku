@@ -557,6 +557,7 @@ void ink_tree_lowering_init(
   self->stub_starts = (ink_usize_array_t){NULL, 0, 0};
   self->repeat_exit_points = (ink_usize_array_t){NULL, 0, 0};
   self->peek_tables = (ink_lowering_peek_ways_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  self->all_ways = (ink_usize_optional_t){.present = false};
   self->calls_before = (ink_usize_array_t){NULL, 0, 0};
   self->call_roots = (ink_usize_array_t){NULL, 0, 0};
   self->recursive = false;
@@ -2678,9 +2679,16 @@ ink_tree_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
     returned = (uint32_t)table;
     goto leave;
   }
-  ink_u8_array_t* all_ways = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 3);
-  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, all_ways);
-  returned = ink_tree_lowering_str(compiler, arena, self, copy);
+  ink_usize_optional_t cached = self->all_ways;
+  if (cached.present) {
+    returned = cached.value;
+    goto leave;
+  }
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 3);
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, bytes);
+  size_t all_ways = ink_tree_lowering_str(compiler, arena, self, copy);
+  self->all_ways = (ink_usize_optional_t){.present = true, .value = all_ways};
+  returned = all_ways;
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
