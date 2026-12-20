@@ -638,7 +638,13 @@ NARAKU_INLINE nk_error_t dfa_search(
   return NK_SUCCESS;
 }
 
-static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
+typedef struct {
+  nk_error_t err;
+  /** False if the DFA gave up. */
+  bool done;
+} dfa_searched_t;
+
+static MATCHING_NOINLINE dfa_searched_t dfa_search_for_groups(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -649,10 +655,10 @@ static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
   size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
-  bool* matched,
-  bool* done
+  bool* matched
 ) {
-  return dfa_search(
+  bool done;
+  nk_error_t err = dfa_search(
     prog,
     state,
     cache,
@@ -665,9 +671,48 @@ static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
     again,
     match,
     matched,
-    done,
+    &done,
     true
   );
+  return (dfa_searched_t){err, done};
+}
+
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+NARAKU_INLINE
+#else
+static MATCHING_NOINLINE
+#endif
+dfa_searched_t dfa_search_alone(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  bool done;
+  nk_error_t err = dfa_search(
+    prog,
+    state,
+    cache,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    false,
+    again,
+    match,
+    matched,
+    &done,
+    false
+  );
+  return (dfa_searched_t){err, done};
 }
 
 typedef struct {
@@ -957,10 +1002,9 @@ NARAKU_INLINE nk_error_t search(
     return pike_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, false, match, matched);
   }
   if (by_dfa(prog, state, false)) {
-    bool done;
-    nk_error_t err;
+    dfa_searched_t r;
     if (vm_after_dfa(prog, state, match)) {
-      err = dfa_search_for_groups(
+      r = dfa_search_for_groups(
         prog,
         state,
         cache,
@@ -971,29 +1015,14 @@ NARAKU_INLINE nk_error_t search(
         end_of_previous_match,
         again,
         match,
-        matched,
-        &done
+        matched
       );
     } else {
-      err = dfa_search(
-        prog,
-        state,
-        cache,
-        str,
-        len,
-        start,
-        last_start,
-        end_of_previous_match,
-        false,
-        again,
-        match,
-        matched,
-        &done,
-        false
-      );
+      r =
+        dfa_search_alone(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
     }
-    if (done) {
-      return err;
+    if (r.done) {
+      return r.err;
     }
   }
   if (!by_vm(prog, state)) {
