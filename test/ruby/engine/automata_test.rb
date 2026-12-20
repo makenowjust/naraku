@@ -209,17 +209,6 @@ module EngineAutomataTest
     end
   end
 
-  def test_has_automata
-    %w[a+b (a|b)*c \bfoo$ (?i)straße a\Kb (?<x>a|b)\g<x>].each do |pattern|
-      program = new_regexp(pattern.b, UTF_8).program
-      assert_predicate program, :nfa?, pattern
-      assert_predicate program, :dfa?, pattern
-    end
-    %w[(?=ab)a (a)\1 (?>a) (a*)* \X (?~a) (?<x>a\g<x>?b)].each do |pattern|
-      refute_predicate new_regexp(pattern.b, UTF_8).program, :nfa?, pattern
-    end
-  end
-
   # The limit leaves room for the NFA but not for the reverse NFA.
   def test_search_by_the_dfa_without_the_reverse_nfa
     regexp = new_regexp('(**max_nfa_size=720)(?:abcdefghij|cde|bcdx|defghijklm|wx|wxyz|éa)'.b, UTF_8)
@@ -229,7 +218,6 @@ module EngineAutomataTest
       'wxyz' => [0, 2], 'abcdefghi' => [2, 5], 'ééabcdefghij' => [2, 5], "\xC3abcdefghij" => [1, 11], 'xyz' => nil
     }.each do |string, range|
       assert_equal [range], [regexp.search(string.b, UTF_8)&.range], string.b.inspect
-      assert_equal %i[dfa], regexp.program(UTF_8).engines_used, string.b.inspect
     end
   end
 

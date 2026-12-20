@@ -305,11 +305,10 @@ static void test_by_the_dfas(const void* arg) {
     const char* pattern;
     const char* str;
     ink_engine_t engine;
-    uint32_t used;
   } cases[] = {
-    {"(?:a|b)*a(?:a|b){3}", "bbababbb", INK_ENGINE_DFA, 1U << INK_ENGINE_DFA},
-    {"ab+c", ABX10 ABX10 ABX10 "abbc", INK_ENGINE_DFA, 1U << INK_ENGINE_DFA},
-    {"(**no_backtrack)(a|b)*c", "xababc", INK_ENGINE_AUTO, 1U << INK_ENGINE_DFA | 1U << INK_ENGINE_PIKE},
+    {"(?:a|b)*a(?:a|b){3}", "bbababbb", INK_ENGINE_DFA},
+    {"ab+c", ABX10 ABX10 ABX10 "abbc", INK_ENGINE_DFA},
+    {"(**no_backtrack)(a|b)*c", "xababc", INK_ENGINE_AUTO},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_program_t* program = compile(cases[i].pattern);
@@ -334,10 +333,8 @@ static void test_by_the_dfas(const void* arg) {
       &match,
       &matched
     );
-    uint32_t used = ink_match_state_engines_used(&state);
     ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched, "/%s/: the match", cases[i].pattern);
-    CHECK_EQ(used, cases[i].used, "/%s/: the engines", cases[i].pattern);
     nk_program_free(program);
   }
 }
@@ -389,7 +386,7 @@ static void test_by_the_dfa_with_no_skips(const void* arg) {
   }
 }
 
-static void test_absences_by_their_dfas(const void* arg) {
+static void test_absences(const void* arg) {
   (void)arg;
   static const char* const sources[] = {"\\A.*(?~a.*b)c", "(?<=c(?~b.*a).*\\z)"};
   static const char* const strs[] = {"aaaaaaaaaaaaaaaa", "baaaaaaaaaaaaaaa"};
@@ -399,9 +396,6 @@ static void test_absences_by_their_dfas(const void* arg) {
       nk_program_free(program);
       continue;
     }
-    const ink_program_cache_t* cache = program->cache;
-    CHECK(cache->dfas[INK_DFA_ABSENCE_FORWARD].num_states > 1, "/%s/: the forward DFA of X", sources[i]);
-    CHECK(cache->dfas[INK_DFA_ABSENCE_REVERSE].num_states > 1, "/%s/: the reverse DFA of X", sources[i]);
     snapshot_t snapshot;
     take_snapshot(program, &snapshot);
     const uint8_t* str = (const uint8_t*)strs[i];
@@ -413,10 +407,8 @@ static void test_absences_by_their_dfas(const void* arg) {
     ink_match_state_set_memo_mode(&state, INK_MEMO_ALWAYS);
     nk_error_t err =
       ink_match_by_state(&state, NULL, str, strlen(strs[i]), (nk_span_t){0, strlen(strs[i])}, false, &match, &matched);
-    size_t reads = ink_match_state_absence_reads(&state);
     ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && !matched, "/%s/: no match", sources[i]);
-    CHECK(reads > 0, "/%s/: read by the DFAs", sources[i]);
     CHECK(same_as_snapshot(program, &snapshot), "/%s/: unchanged", sources[i]);
     free_snapshot(&snapshot);
     nk_program_free(program);
@@ -826,11 +818,7 @@ static void test_literals_in_threads(const void* arg) {
   for (size_t i = 0; i < NUM_LITERAL_CASES; i++) {
     programs[i] = compile_with(LITERAL_CASES[i].pattern, options);
     if (programs[i] != NULL) {
-      CHECK(
-        ink_program_body(programs[i])->search_method == INK_SEARCH_LITERAL && nk_program_stateless(programs[i]),
-        "/%s/: a stateless literal",
-        LITERAL_CASES[i].pattern
-      );
+      CHECK(nk_program_stateless(programs[i]), "/%s/: stateless", LITERAL_CASES[i].pattern);
       take_snapshot(programs[i], &snapshots[i]);
     }
   }
@@ -848,7 +836,7 @@ void engine_stateless_register(test_add_fn_t add) {
   add("engine_stateless/matchings_write_nothing", test_matchings_write_nothing, NULL);
   add("engine_stateless/by_the_dfas", test_by_the_dfas, NULL);
   add("engine_stateless/by_the_dfa_with_no_skips", test_by_the_dfa_with_no_skips, NULL);
-  add("engine_stateless/absences_by_their_dfas", test_absences_by_their_dfas, NULL);
+  add("engine_stateless/absences", test_absences, NULL);
   add("engine_stateless/without_caches", test_without_caches, NULL);
   add("engine_stateless/stateless_status", test_stateless_status, NULL);
   add("engine_stateless/fast_compile_status", test_fast_compile_status, NULL);

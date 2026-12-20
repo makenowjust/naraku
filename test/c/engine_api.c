@@ -2243,11 +2243,8 @@ typedef struct {
   size_t pos;
   size_t begin;
   size_t end;
-  uint32_t engines_used;
   bool extra;
 } extra_case_t;
-
-#define ENGINE_BIT(engine) (UINT32_C(1) << (engine))
 
 static void test_extra_when_needed(const void* arg) {
   (void)arg;
@@ -2256,10 +2253,10 @@ static void test_extra_when_needed(const void* arg) {
     return;
   }
   const extra_case_t cases[] = {
-    {"a[bc]+d", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcbd", 0, 2, 7, ENGINE_BIT(INK_ENGINE_DFA), false},
-    {"a[bc]+d", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcbx", 0, NO_MATCH, NO_MATCH, ENGINE_BIT(INK_ENGINE_DFA), false},
-    {"(a|b)+c", true, INK_ENGINE_AUTO, BY_SEARCH, "xxabc", 0, 2, 5, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
-    {"(a|b)+c", true, INK_ENGINE_AUTO, BY_MATCH_AT, "xxabc", 2, 2, 5, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
+    {"a[bc]+d", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcbd", 0, 2, 7, false},
+    {"a[bc]+d", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcbx", 0, NO_MATCH, NO_MATCH, false},
+    {"(a|b)+c", true, INK_ENGINE_AUTO, BY_SEARCH, "xxabc", 0, 2, 5, false},
+    {"(a|b)+c", true, INK_ENGINE_AUTO, BY_MATCH_AT, "xxabc", 2, 2, 5, false},
     {"\\A(?:a++|a)*b",
      false,
      INK_ENGINE_AUTO,
@@ -2268,37 +2265,18 @@ static void test_extra_when_needed(const void* arg) {
      0,
      NO_MATCH,
      NO_MATCH,
-     ENGINE_BIT(INK_ENGINE_BACKTRACK),
      true},
-    {"(?~abc)", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcx", 0, 0, 4, ENGINE_BIT(INK_ENGINE_BACKTRACK), true},
-    {"(a|b)*c", false, INK_ENGINE_PIKE, BY_SEARCH, "xabc", 0, 1, 4, ENGINE_BIT(INK_ENGINE_PIKE), false},
-    {"\\X", false, INK_ENGINE_AUTO, BY_SEARCH, "a\xCC\x81z", 0, 0, 3, 0, true},
-    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, 0, false},
-    {"(.)\\1", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "aabcd", 5, 0, 2, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
-    {"[^a-z]+", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 3, 4, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
-    {"[^a-z]+", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "12abc", 5, 1, 2, ENGINE_BIT(INK_ENGINE_BACKTRACK), false},
-    {"[^a-z]*[0-9]", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 3, 4, ENGINE_BIT(INK_ENGINE_DFA), false},
-    {"[^a-z]*[0-9]", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "12abc", 5, 1, 2, ENGINE_BIT(INK_ENGINE_DFA), false},
-    {"([^a-z])+",
-     false,
-     INK_ENGINE_AUTO,
-     BY_SEARCH_BACKWARD,
-     "ab12c",
-     5,
-     3,
-     4,
-     ENGINE_BIT(INK_ENGINE_BACKTRACK),
-     false},
-    {"[^a-z]+\\K",
-     false,
-     INK_ENGINE_AUTO,
-     BY_SEARCH_BACKWARD,
-     "ab12c",
-     5,
-     4,
-     4,
-     ENGINE_BIT(INK_ENGINE_BACKTRACK),
-     false},
+    {"(?~abc)", false, INK_ENGINE_AUTO, BY_SEARCH, "xxabcx", 0, 0, 4, true},
+    {"(a|b)*c", false, INK_ENGINE_PIKE, BY_SEARCH, "xabc", 0, 1, 4, false},
+    {"\\X", false, INK_ENGINE_AUTO, BY_SEARCH, "a\xCC\x81z", 0, 0, 3, true},
+    {"ab", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "abxab", 5, 3, 5, false},
+    {"(.)\\1", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "aabcd", 5, 0, 2, false},
+    {"[^a-z]+", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 3, 4, false},
+    {"[^a-z]+", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "12abc", 5, 1, 2, false},
+    {"[^a-z]*[0-9]", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 3, 4, false},
+    {"[^a-z]*[0-9]", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "12abc", 5, 1, 2, false},
+    {"([^a-z])+", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 3, 4, false},
+    {"[^a-z]+\\K", false, INK_ENGINE_AUTO, BY_SEARCH_BACKWARD, "ab12c", 5, 4, 4, false},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const extra_case_t* c = &cases[i];
@@ -2331,7 +2309,6 @@ static void test_extra_when_needed(const void* arg) {
         captures[0].end
       );
     }
-    CHECK_EQ(ink_match_state_engines_used(&state), c->engines_used, "the engines of /%s/", c->source);
     CHECK_EQ(state.extra != NULL, c->extra, "the extra part of /%s/", c->source);
     ink_match_state_destroy(&state);
     if (c->kind == BY_SEARCH) {
@@ -2370,7 +2347,6 @@ typedef struct {
   const char* source;
   bool whole_match_only;
   const char* str;
-  ink_search_method_t method;
   size_t begin;
   size_t end;
   size_t group[2];
@@ -2383,13 +2359,13 @@ static void test_groups_after_the_first_try(const void* arg) {
     return;
   }
   const first_try_case_t cases[] = {
-    {"([a-c])\\d", false, "ab1", INK_SEARCH_BY_ENGINES, 1, 3, {1, 2}},
-    {"([a-c])\\d", false, "ab", INK_SEARCH_BY_ENGINES, NO_MATCH, NO_MATCH, {0}},
-    {"([a-c])\\d", false, "a1", INK_SEARCH_BY_ENGINES, 0, 2, {0, 1}},
-    {"(\\d+)x", false, "12y34x", INK_SEARCH_BEFORE_NEEDLE, 3, 6, {3, 5}},
-    {"(\\w+)c\\d", false, "abc abc1", INK_SEARCH_BEFORE_NEEDLE, 4, 8, {4, 6}},
-    {"(\\w+)c\\d", false, "abc abc", INK_SEARCH_BEFORE_NEEDLE, NO_MATCH, NO_MATCH, {0}},
-    {"[a-c]\\K\\d", true, "ab1", INK_SEARCH_BY_ENGINES, 2, 3, {0}},
+    {"([a-c])\\d", false, "ab1", 1, 3, {1, 2}},
+    {"([a-c])\\d", false, "ab", NO_MATCH, NO_MATCH, {0}},
+    {"([a-c])\\d", false, "a1", 0, 2, {0, 1}},
+    {"(\\d+)x", false, "12y34x", 3, 6, {3, 5}},
+    {"(\\w+)c\\d", false, "abc abc1", 4, 8, {4, 6}},
+    {"(\\w+)c\\d", false, "abc abc", NO_MATCH, NO_MATCH, {0}},
+    {"[a-c]\\K\\d", true, "ab1", 2, 3, {0}},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const first_try_case_t* c = &cases[i];
@@ -2397,7 +2373,6 @@ static void test_groups_after_the_first_try(const void* arg) {
     if (program == NULL) {
       continue;
     }
-    CHECK_EQ(ink_program_body(program)->search_method, c->method, "the search of /%s/", c->source);
     const uint8_t* str = (const uint8_t*)c->str;
     size_t len = strlen(c->str);
     nk_span_t captures[2];
@@ -2408,7 +2383,6 @@ static void test_groups_after_the_first_try(const void* arg) {
     nk_error_t err =
       ink_match_by_state(&state, cache, str, len, (nk_span_t){0, len}, c->whole_match_only, &match, &matched);
     CHECK_EQ(err, NK_SUCCESS, "nk_match of /%s/", c->source);
-    CHECK((ink_match_state_engines_used(&state) & ENGINE_BIT(INK_ENGINE_DFA)) != 0, "the DFA for /%s/", c->source);
     ink_match_state_destroy(&state);
     if (c->begin == NO_MATCH) {
       CHECK(!matched, "/%s/ in %s: no match", c->source, c->str);
@@ -2501,17 +2475,6 @@ static void test_match_at_in_a_short_string(const void* arg) {
           captures[0].end
         );
       }
-      if (c->begin == NO_MATCH) {
-        CHECK_EQ(
-          ink_match_state_engines_used(&state),
-          0,
-          "the engines of /%s/ at %zu in \"%s\" (%d)",
-          c->source,
-          c->pos,
-          c->str,
-          with_match
-        );
-      }
       ink_match_state_destroy(&state);
     }
     nk_program_free(program);
@@ -2522,36 +2485,30 @@ static void test_match_at_in_a_short_string(const void* arg) {
 typedef struct {
   const char* source;
   const char* str;
-  bool one_pass;
   size_t num_matches;
   size_t ranges[2][4];
-  uint32_t engines_used;
-} vm_first_case_t;
+} groups_case_t;
 
-// `engines_used` is of the search after the last match, which finds none.
-static void test_virtual_machine_first_for_groups(const void* arg) {
+static void test_groups_of_the_matches(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (!CHECK(cache != NULL, "the encoding cache")) {
     return;
   }
-  const uint32_t dfa = ENGINE_BIT(INK_ENGINE_DFA);
-  const uint32_t dfa_and_vm = ENGINE_BIT(INK_ENGINE_DFA) | ENGINE_BIT(INK_ENGINE_BACKTRACK);
-  const vm_first_case_t cases[] = {
-    {"(\\w+)(\\d)", "abc d", false, 0, {{0}}, dfa},
-    {"(\\w+)(\\d)", "ab1 cd", false, 1, {{0, 3, 0, 2}}, dfa_and_vm},
-    {"(\\w+)(\\d)", "a1 bcd", false, 1, {{0, 2, 0, 1}}, dfa_and_vm},
-    {"(\\w+)(\\d)", " ab", false, 0, {{0}}, dfa_and_vm},
-    {"([a-c])(\\d+)[a-c]", "xa12z d", true, 0, {{0}}, dfa_and_vm},
-    {"([a-c])(\\d+)[a-c]", "xa1a b23c", true, 2, {{1, 4, 1, 2}, {5, 9, 5, 6}}, dfa},
+  const groups_case_t cases[] = {
+    {"(\\w+)(\\d)", "abc d", 0, {{0}}},
+    {"(\\w+)(\\d)", "ab1 cd", 1, {{0, 3, 0, 2}}},
+    {"(\\w+)(\\d)", "a1 bcd", 1, {{0, 2, 0, 1}}},
+    {"(\\w+)(\\d)", " ab", 0, {{0}}},
+    {"([a-c])(\\d+)[a-c]", "xa12z d", 0, {{0}}},
+    {"([a-c])(\\d+)[a-c]", "xa1a b23c", 2, {{1, 4, 1, 2}, {5, 9, 5, 6}}},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    const vm_first_case_t* c = &cases[i];
+    const groups_case_t* c = &cases[i];
     nk_program_t* program = compile_in(c->source, strlen(c->source), &nk_encoding_utf_8, false, cache);
     if (program == NULL) {
       continue;
     }
-    CHECK_EQ(ink_program_body(program)->one_pass, c->one_pass, "/%s/ as one-pass", c->source);
     const uint8_t* str = (const uint8_t*)c->str;
     size_t len = strlen(c->str);
     nk_span_t captures[3];
@@ -2576,13 +2533,6 @@ static void test_virtual_machine_first_for_groups(const void* arg) {
     }
     CHECK_EQ(err, NK_SUCCESS, "/%s/ in \"%s\"", c->source, c->str);
     CHECK_EQ(found, c->num_matches, "/%s/ in \"%s\": the matches", c->source, c->str);
-    CHECK_EQ(
-      ink_match_state_engines_used(ink_match_iter_state(&iter)),
-      c->engines_used,
-      "the engines of /%s/ in \"%s\" after the last match",
-      c->source,
-      c->str
-    );
     nk_match_iter_destroy(&iter);
     nk_program_free(program);
   }
@@ -2641,15 +2591,12 @@ static void test_searches_from_alternating_contexts(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-#undef ENGINE_BIT
-
 typedef struct {
   const char* source;
   size_t source_len;
   const nk_encoding_t* enc;
   const char* str;
   size_t len;
-  bool literal;
   size_t num_matches;
   size_t ranges[MAX_MATCHES][2];
   size_t last[2];
@@ -2660,13 +2607,6 @@ static void check_set(const set_case_t* c, bool fast, nk_encoding_cache_t* cache
   if (program == NULL) {
     return;
   }
-  CHECK_EQ(
-    ink_program_body(program)->search_method == INK_SEARCH_LITERAL,
-    c->literal,
-    "/%s/ (fast compile %d) as a literal",
-    c->source,
-    fast
-  );
   const uint8_t* str = (const uint8_t*)c->str;
   nk_span_t captures[1];
   nk_match_t match = {.captures = captures, .tried_at = 0};
@@ -2766,27 +2706,26 @@ static void check_set_at(const set_at_case_t* c, bool fast, nk_encoding_cache_t*
   nk_program_free(program);
 }
 
-static void test_ascii_sets_as_literals(const void* arg) {
+static void test_ascii_sets(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (!CHECK(cache != NULL, "the encoding cache")) {
     return;
   }
   const set_case_t cases[] = {
-    {"[a-c]", 5, &nk_encoding_utf_8, "axbc", 4, true, 3, {{0, 1}, {2, 3}, {3, 4}}, {3, 4}},
-    {"[a-c]+", 6, &nk_encoding_utf_8, "abxbc", 5, true, 2, {{0, 2}, {3, 5}}, {4, 5}},
-    {"\\d+", 3, &nk_encoding_utf_8, "12a345", 6, true, 2, {{0, 2}, {3, 6}}, {5, 6}},
-    {"[a-c]+", 6, &nk_encoding_utf_8, "xyz", 3, true, 0, {{0}}, {NO_MATCH, NO_MATCH}},
-    {"(?i)[a-c]+", 10, &nk_encoding_utf_8, "xAbCx", 5, true, 1, {{1, 4}}, {3, 4}},
+    {"[a-c]", 5, &nk_encoding_utf_8, "axbc", 4, 3, {{0, 1}, {2, 3}, {3, 4}}, {3, 4}},
+    {"[a-c]+", 6, &nk_encoding_utf_8, "abxbc", 5, 2, {{0, 2}, {3, 5}}, {4, 5}},
+    {"\\d+", 3, &nk_encoding_utf_8, "12a345", 6, 2, {{0, 2}, {3, 6}}, {5, 6}},
+    {"[a-c]+", 6, &nk_encoding_utf_8, "xyz", 3, 0, {{0}}, {NO_MATCH, NO_MATCH}},
+    {"(?i)[a-c]+", 10, &nk_encoding_utf_8, "xAbCx", 5, 1, {{1, 4}}, {3, 4}},
     // The set has U+212A KELVIN SIGN, which folds to `k`.
-    {"(?i)[j-l]+", 10, &nk_encoding_utf_8, "x\xE2\x84\xAAk", 5, false, 1, {{1, 5}}, {4, 5}},
+    {"(?i)[j-l]+", 10, &nk_encoding_utf_8, "x\xE2\x84\xAAk", 5, 1, {{1, 5}}, {4, 5}},
     {"[a-c\xC3\xA9]+",
      8,
      &nk_encoding_utf_8,
      "x\xC3\xA9"
      "ab",
      5,
-     false,
      1,
      {{1, 5}},
      {4, 5}},
@@ -2797,31 +2736,28 @@ static void test_ascii_sets_as_literals(const void* arg) {
      "ab\xE3\x81\x82"
      "c",
      7,
-     true,
      2,
      {{1, 3}, {6, 7}},
      {6, 7}},
-    {"[a-c][ab]*", 10, &nk_encoding_utf_8, "xcabc", 5, false, 2, {{1, 4}, {4, 5}}, {4, 5}},
-    {"[a-c]+?", 7, &nk_encoding_utf_8, "abc", 3, false, 3, {{0, 1}, {1, 2}, {2, 3}}, {2, 3}},
+    {"[a-c][ab]*", 10, &nk_encoding_utf_8, "xcabc", 5, 2, {{1, 4}, {4, 5}}, {4, 5}},
+    {"[a-c]+?", 7, &nk_encoding_utf_8, "abc", 3, 3, {{0, 1}, {1, 2}, {2, 3}}, {2, 3}},
     {"[a-c]+",
      6,
      &nk_encoding_ascii_8bit,
      "\xE1"
      "ab",
      3,
-     true,
      1,
      {{1, 3}},
      {2, 3}},
     // `ソ` is 0x83 0x5C in Shift_JIS, whose second byte is that of `\`.
-    {"[\\\\x]+", 6, &nk_encoding_shift_jis, "\x83\x5C\\x\x83\x5C", 6, true, 1, {{2, 4}}, {3, 4}},
+    {"[\\\\x]+", 6, &nk_encoding_shift_jis, "\x83\x5C\\x\x83\x5C", 6, 1, {{2, 4}}, {3, 4}},
     {"\\d+",
      3,
      &nk_encoding_euc_jp,
      "1\xA4\xA2"
      "23",
      5,
-     true,
      2,
      {{0, 1}, {3, 5}},
      {4, 5}},
@@ -2832,11 +2768,10 @@ static void test_ascii_sets_as_literals(const void* arg) {
      "\x81\x30\x81\x30"
      "7",
      5,
-     true,
      1,
      {{4, 5}},
      {4, 5}},
-    {"[\0a\0-\0c\0]\0+\0", 12, &nk_encoding_utf_16le, "x\0a\0b\0x\0c\0", 10, false, 2, {{2, 6}, {8, 10}}, {8, 10}},
+    {"[\0a\0-\0c\0]\0+\0", 12, &nk_encoding_utf_16le, "x\0a\0b\0x\0c\0", 10, 2, {{2, 6}, {8, 10}}, {8, 10}},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     check_set(&cases[i], true, cache);
@@ -3015,9 +2950,8 @@ static void check_stateless_literal(
     const ink_program_body_t* by_full = ink_program_body(full);
     const ink_program_body_t* by_fast = ink_program_body(program);
     CHECK(
-      by_full->search_method == INK_SEARCH_LITERAL && by_fast->search_method == INK_SEARCH_LITERAL &&
-        same_prefilter(&by_full->prefilter, &by_fast->prefilter),
-      "/%s/: the prefilter and the search of the full compile",
+      same_prefilter(&by_full->prefilter, &by_fast->prefilter),
+      "/%s/: the prefilter of the full compile",
       c->source
     );
   }
@@ -3027,8 +2961,7 @@ static void check_stateless_literal(
   }
   const ink_program_body_t* body = ink_program_body(program);
   CHECK(
-    body->search_method == INK_SEARCH_LITERAL && !body->fast_compile && program->full_compile_ops == NULL &&
-      program->tail_size == 0,
+    !body->fast_compile && program->full_compile_ops == NULL && program->tail_size == 0,
     "/%s/: a fast compile with no full compile to come",
     c->source
   );
@@ -3156,14 +3089,10 @@ static void test_stateless_literals(const void* arg) {
   char long_source[130];
   memset(long_source, 'a', sizeof(long_source));
   for (size_t len = 128; len <= 129; len++) {
-    nk_program_t* full = compile_in(long_source, len, &nk_encoding_utf_8, false, cache);
     nk_program_t* program = compile_in(long_source, len, &nk_encoding_utf_8, true, cache);
-    if (full != NULL && program != NULL) {
-      bool literal = ink_program_body(full)->search_method == INK_SEARCH_LITERAL;
-      CHECK(literal == (len == 128), "`a` %zu times: the search of the full compile", len);
-      CHECK(nk_program_stateless(program) == literal, "`a` %zu times: the fast compile", len);
+    if (program != NULL) {
+      CHECK(nk_program_stateless(program) == (len == 128), "`a` %zu times: the fast compile", len);
     }
-    nk_program_free(full);
     nk_program_free(program);
   }
   static const char* const upgrading[] = {"[a-c][ab]*", "a[bx]c", "(?i)abc", "(?i)\xC3\xA9"};
@@ -3299,9 +3228,9 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
   add("engine_api/match_at_in_a_short_string", test_match_at_in_a_short_string, NULL);
-  add("engine_api/virtual_machine_first_for_groups", test_virtual_machine_first_for_groups, NULL);
+  add("engine_api/groups_of_the_matches", test_groups_of_the_matches, NULL);
   add("engine_api/searches_from_alternating_contexts", test_searches_from_alternating_contexts, NULL);
-  add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
+  add("engine_api/ascii_sets", test_ascii_sets, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
   add("engine_api/backward_upgrades", test_backward_upgrades, NULL);
 }

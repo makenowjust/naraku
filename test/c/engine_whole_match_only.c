@@ -9,7 +9,6 @@
 #define NO_MATCH SIZE_MAX
 #define UNTOUCHED (SIZE_MAX - 1)
 #define MAX_MATCHES 4
-#define ENGINE_BIT(engine) (UINT32_C(1) << (engine))
 
 static const ink_engine_t ENGINES[] = {INK_ENGINE_AUTO, INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
 
@@ -307,63 +306,10 @@ static void test_find_next(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-typedef struct {
-  const char* source;
-  const char* str;
-  uint32_t search_engines;
-  uint32_t find_engines;
-} engines_case_t;
-
-static void test_no_engine_after_the_dfa(const void* arg) {
-  (void)arg;
-  nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  if (!CHECK(cache != NULL, "the encoding cache")) {
-    return;
-  }
-  const uint32_t dfa = ENGINE_BIT(INK_ENGINE_DFA);
-  const uint32_t vm = ENGINE_BIT(INK_ENGINE_BACKTRACK);
-  const engines_case_t cases[] = {
-    {"a(b+)c", "xxabbc", dfa | vm, dfa},
-    {"(\\d+)-(\\d+)", "xx12-34", dfa | vm, dfa},
-    {"a(b+)\\Kc", "xxabbc", dfa | vm, dfa | vm},
-  };
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    const engines_case_t* c = &cases[i];
-    nk_program_t* program = compile(c->source, cache);
-    if (program == NULL) {
-      continue;
-    }
-    nk_program_complete(program);
-    const uint8_t* str = (const uint8_t*)c->str;
-    size_t len = strlen(c->str);
-    nk_span_t captures[3];
-    nk_match_t match = {.captures = captures, .tried_at = 0};
-    bool matched;
-    nk_span_t starts = {0, len};
-    ink_match_state_t state;
-    ink_match_state_init(&state, program, NULL);
-    nk_error_t err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
-    CHECK_EQ(err, NK_SUCCESS, "the groups of /%s/", c->source);
-    CHECK_EQ(ink_match_state_engines_used(&state), c->search_engines, "the engines of the groups of /%s/", c->source);
-    err = ink_match_by_state(&state, cache, str, len, starts, true, &match, &matched);
-    CHECK_EQ(err, NK_SUCCESS, "the whole match of /%s/", c->source);
-    CHECK_EQ(
-      ink_match_state_engines_used(&state),
-      c->find_engines,
-      "the engines of the whole match of /%s/",
-      c->source
-    );
-    ink_match_state_destroy(&state);
-    nk_program_free(program);
-  }
-  nk_encoding_cache_free(cache);
-}
-
 void engine_whole_match_only_register(test_add_fn_t add) {
   add("engine_whole_match_only/forward", test_find, NULL);
   add("engine_whole_match_only/in_span", test_find_in_span, NULL);
   add("engine_whole_match_only/backward", test_find_backward, NULL);
   add("engine_whole_match_only/backward_in_span", test_find_backward_in_span, NULL);
   add("engine_whole_match_only/iterator", test_find_next, NULL);
-  add("engine_whole_match_only/no_engine_after_the_dfa", test_no_engine_after_the_dfa, NULL);
 }

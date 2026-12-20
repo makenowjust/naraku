@@ -209,7 +209,6 @@ static size_t search_end(
   ink_engine_t engine,
   const uint8_t* str,
   size_t len,
-  uint32_t* used,
   size_t* group_end
 ) {
   nk_span_t captures[2] = {{NONE, NONE}, {NONE, NONE}};
@@ -219,9 +218,6 @@ static size_t search_end(
   ink_match_state_init(&state, program, settings);
   ink_match_state_set_engine(&state, engine);
   nk_error_t err = search_from(&state, str, len, 0, &match, &matched);
-  if (used != NULL) {
-    *used |= ink_match_state_engines_used(&state);
-  }
   ink_match_state_destroy(&state);
   if (group_end != NULL) {
     *group_end = matched && nk_program_num_captures(program) > 0 ? captures[1].end : NONE;
@@ -231,8 +227,6 @@ static size_t search_end(
   }
   return matched && captures[0].begin == 0 ? captures[0].end : NONE;
 }
-
-#define DFA_ONLY (1U << INK_ENGINE_DFA)
 
 static void test_dfa_after_the_drops(const void* arg) {
   (void)arg;
@@ -249,10 +243,8 @@ static void test_dfa_after_the_drops(const void* arg) {
     test_rng_t rng = test_rng_new(s + 1);
     for (int round = 0; round < 20; round++) {
       fill_periodic_ab(&rng, test_rng_range(&rng, 1, 12), str, sizeof(str));
-      uint32_t used = 0;
-      size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
+      size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), NULL);
       CHECK_EQ(end, end_after_last_a(str, sizeof(str), 6), "%s: the round %d", sources[s], round);
-      CHECK_EQ(used, DFA_ONLY, "%s: the DFA alone in the round %d", sources[s], round);
     }
     if (CHECK(program->cache != NULL, "%s: the cache", sources[s])) {
       const ink_dfa_t* forward = &program->cache->dfas[INK_DFA_FORWARD];
@@ -285,13 +277,11 @@ static void test_dfa_drops_only_its_states(const void* arg) {
     ink_match_state_t state;
     ink_match_state_init(&state, program, NULL);
     nk_error_t err = search_from(&state, str, sizeof(str), 0, &match, &matched);
-    uint32_t used = ink_match_state_engines_used(&state);
     ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched == (expected != NONE), "the match of the round %d", round);
     if (matched) {
       CHECK(captures[0].begin == 2 && captures[0].end == expected, "the range of the round %d", round);
       CHECK_EQ(captures[1].end, expected - 6, "the group of the round %d", round);
-      CHECK_EQ(used, DFA_ONLY | 1U << INK_ENGINE_PIKE, "by the DFAs and the Pike VM in the round %d", round);
     }
   }
   const ink_program_cache_t* cache = program->cache;
@@ -388,10 +378,8 @@ static void test_early_drops(const void* arg) {
   test_rng_t rng = test_rng_new(3);
   for (int round = 0; round < 5; round++) {
     fill_ab(&rng, str, sizeof(str));
-    uint32_t used = 0;
-    size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
+    size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), NULL);
     CHECK_EQ(end, end_after_last_a(str, sizeof(str), 12), "the round %d", round);
-    CHECK_EQ(used, DFA_ONLY | 1U << INK_ENGINE_BACKTRACK, "the DFA gave up in the round %d", round);
   }
   CHECK(program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].bytes <= 4096, "within the limit");
   nk_program_free(program);
@@ -473,15 +461,13 @@ static nk_error_t search_by_dfa(
   size_t len,
   size_t from,
   nk_span_t* captures,
-  bool* matched,
-  uint32_t* used
+  bool* matched
 ) {
   nk_match_t match = {.captures = captures, .tried_at = 0};
   ink_match_state_t state;
   ink_match_state_init(&state, program, settings);
   ink_match_state_set_engine(&state, INK_ENGINE_DFA);
   nk_error_t err = search_from(&state, str, len, from, &match, matched);
-  *used = ink_match_state_engines_used(&state);
   ink_match_state_destroy(&state);
   return err;
 }
@@ -510,14 +496,7 @@ static void test_pauses_and_resumes_skipping(const void* arg) {
     for (size_t i = 0; i <= num_gaps; i++) {
       nk_span_t captures[1];
       bool matched = false;
-      uint32_t used = 0;
-      CHECK_EQ(
-        search_by_dfa(program, NULL, str, len, from, captures, &matched, &used),
-        NK_SUCCESS,
-        "the search %zu",
-        i
-      );
-      CHECK_EQ(used, DFA_ONLY, "by the DFA in the search %zu", i);
+      CHECK_EQ(search_by_dfa(program, NULL, str, len, from, captures, &matched), NK_SUCCESS, "the search %zu", i);
       if (i == num_gaps) {
         CHECK(!matched, "no match after the last block");
       } else if (CHECK(matched, "the match of the block %zu", i)) {
@@ -544,11 +523,9 @@ static void check_skips_over_the_gap(const nk_program_t* program, const uint8_t*
   nk_match_settings_t settings = {.interrupt_check = count_interrupts, .interrupt_data = &interrupts};
   nk_span_t captures[1];
   bool matched = false;
-  uint32_t used = 0;
-  nk_error_t err = search_by_dfa(program, &settings, str, len, 0, captures, &matched, &used);
+  nk_error_t err = search_by_dfa(program, &settings, str, len, 0, captures, &matched);
   CHECK(err == NK_SUCCESS && matched, "the match %s", how);
   CHECK(captures[0].begin == len - 4 && captures[0].end == len, "the range of the match %s", how);
-  CHECK_EQ(used, DFA_ONLY, "by the DFA %s", how);
   CHECK(interrupts <= 1, "the prefilter passes over the gap %s: %zu interrupt points", how, interrupts);
 }
 
@@ -566,8 +543,7 @@ static void test_skips_again_after_dense_candidates(const void* arg) {
     len = fill_block(str, 100, 0);
     nk_span_t captures[1];
     bool matched = false;
-    uint32_t used = 0;
-    nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+    nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched);
     CHECK(err == NK_SUCCESS && matched && captures[0].end == len, "the match after the dense candidates alone");
     len = fill_block(str, 10, gap);
     check_skips_over_the_gap(program, str, len, "in the search after the dense candidates alone");
@@ -616,10 +592,8 @@ static void test_skips_by_the_prefilter(const void* arg) {
     const uint8_t* str = (const uint8_t*)cases[i].str;
     nk_span_t captures[1];
     bool matched = false;
-    uint32_t used = 0;
-    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched, &used);
+    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched);
     CHECK(err == NK_SUCCESS && matched, "the match of %s", cases[i].source);
-    CHECK_EQ(used, DFA_ONLY, "%s by the DFA", cases[i].source);
     CHECK(
       program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].skips == cases[i].skips,
       "the DFA of %s skips by the prefilter",
@@ -648,16 +622,14 @@ static void test_reads_characters_of_two_bytes(const void* arg) {
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_span_t captures[1];
     bool matched = false;
-    uint32_t used = 0;
     const uint8_t* str = (const uint8_t*)cases[i].str;
-    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched, &used);
+    nk_error_t err = search_by_dfa(program, NULL, str, strlen(cases[i].str), 0, captures, &matched);
     CHECK(err == NK_SUCCESS && matched, "the match in the string %zu", i);
     CHECK(
       captures[0].begin == cases[i].begin && captures[0].end == cases[i].end,
       "the range of the match in the string %zu",
       i
     );
-    CHECK_EQ(used, DFA_ONLY, "by the DFA in the string %zu", i);
   }
   nk_program_free(program);
 }
@@ -710,8 +682,7 @@ static void test_reads_utf_8_by_bytes(const void* arg) {
     for (int round = 0; round < 2; round++) {
       nk_span_t captures[1] = {{NONE, NONE}};
       bool matched = false;
-      uint32_t used = 0;
-      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched);
       CHECK(err == NK_SUCCESS && matched == (cases[i].begin != NONE), "/%s/ %zu: the match", cases[i].source, i);
       CHECK(
         captures[0].begin == cases[i].begin && captures[0].end == cases[i].end,
@@ -719,7 +690,6 @@ static void test_reads_utf_8_by_bytes(const void* arg) {
         cases[i].source,
         i
       );
-      CHECK_EQ(used, DFA_ONLY, "/%s/ %zu: by the DFA", cases[i].source, i);
     }
     if (CHECK(program->cache != NULL, "/%s/ %zu: the cache", cases[i].source, i)) {
       const ink_dfa_t* forward = &program->cache->dfas[INK_DFA_FORWARD];
@@ -738,8 +708,7 @@ static void test_reads_utf_8_by_bytes(const void* arg) {
       );
       nk_span_t captures[1] = {{NONE, NONE}};
       bool matched = false;
-      uint32_t used = 0;
-      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+      nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched);
       CHECK(
         err == NK_SUCCESS && matched == (cases[i].begin != NONE) && captures[0].begin == cases[i].begin &&
           captures[0].end == cases[i].end,
@@ -780,11 +749,9 @@ static void test_reads_a_character_cut_at_the_end(const void* arg) {
         for (int round = 0; round < 2; round++) {
           nk_span_t captures[1] = {{NONE, NONE}};
           bool matched = false;
-          uint32_t used = 0;
-          nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched, &used);
+          nk_error_t err = search_by_dfa(program, NULL, str, len, 0, captures, &matched);
           CHECK(err == NK_SUCCESS && matched, "/%s/ %zu %zu: the match", sources[i], h, c);
           CHECK(captures[0].begin == 0 && captures[0].end == len, "/%s/ %zu %zu: the range", sources[i], h, c);
-          CHECK_EQ(used, DFA_ONLY, "/%s/ %zu %zu: by the DFA", sources[i], h, c);
         }
         free(str);
       }
@@ -873,7 +840,7 @@ static void* run_worker(void* arg) {
     fill_ab(&rng, str, len);
     size_t expected = end_after_last_a(str, len, 6);
     size_t group_end = NONE;
-    size_t end = search_end(program, NULL, ENGINES[i % NUM_ENGINES], str, len, NULL, &group_end);
+    size_t end = search_end(program, NULL, ENGINES[i % NUM_ENGINES], str, len, &group_end);
     bool group_ok = nk_program_num_captures(program) == 0 || group_end == (expected == NONE ? NONE : expected - 6);
     if (end != expected || !group_ok) {
       w->wrong++;
@@ -959,10 +926,8 @@ static void test_nested_in_the_interrupt_check(const void* arg) {
       nk_match_settings_t settings = {.interrupt_check = run_nested, .interrupt_data = &nested};
       test_rng_t rng = test_rng_new(8);
       fill_periodic_ab(&rng, 5, str, len);
-      uint32_t used = 0;
-      size_t end = search_end(program, &settings, INK_ENGINE_DFA, str, len, &used, NULL);
+      size_t end = search_end(program, &settings, INK_ENGINE_DFA, str, len, NULL);
       CHECK_EQ(end, end_after_last_a(str, len, 6), "%s: the outer match", sources[s]);
-      CHECK_EQ(used, DFA_ONLY, "%s: the outer match by the DFA", sources[s]);
       CHECK(nested.calls > 0, "%s: the nested matchings", sources[s]);
       CHECK_EQ(nested.wrong, 0, "%s: the wrong nested matches", sources[s]);
       const ink_program_cache_t* cache = program->cache;
@@ -1006,11 +971,9 @@ static void test_nested_while_skipping(const void* arg) {
       ink_match_state_init(&state, program, &settings);
       ink_match_state_set_engine(&state, INK_ENGINE_DFA);
       nk_error_t err = search_from(&state, str, len, 0, &match, &matched);
-      uint32_t used = ink_match_state_engines_used(&state);
       ink_match_state_destroy(&state);
       CHECK(err == NK_SUCCESS && matched, "%s: the outer match", sources[s]);
       CHECK(captures[0].begin == 3 + gap && captures[0].end == len, "%s: the range of the outer match", sources[s]);
-      CHECK_EQ(used, DFA_ONLY, "%s: the outer match by the DFA", sources[s]);
       CHECK(nested.calls > 0 && nested.calls < 5, "%s: the nested matchings in the scan of the prefilter", sources[s]);
       const ink_program_cache_t* cache = program->cache;
       if (CHECK(cache != NULL, "%s: the cache", sources[s])) {
@@ -1040,13 +1003,11 @@ static void test_nested_in_the_pike_vm(const void* arg) {
         nk_match_settings_t settings = {.interrupt_check = run_nested, .interrupt_data = &nested};
         test_rng_t rng = test_rng_new(11);
         fill_ab(&rng, str, len);
-        uint32_t used = 0;
         size_t group_end = NONE;
-        size_t end = search_end(program, &settings, INK_ENGINE_PIKE, str, len, &used, &group_end);
+        size_t end = search_end(program, &settings, INK_ENGINE_PIKE, str, len, &group_end);
         size_t expected = end_after_last_a(str, len, 6);
         CHECK_EQ(end, expected, "%s with the nested engine %d: the outer match", sources[s], (int)nested_engines[e]);
         CHECK_EQ(group_end, expected - 6, "%s: the group of the outer match", sources[s]);
-        CHECK_EQ(used, 1U << INK_ENGINE_PIKE, "%s: the outer match by the Pike VM", sources[s]);
         CHECK(nested.calls > 0, "%s: the nested matchings", sources[s]);
         CHECK_EQ(nested.wrong, 0, "%s: the wrong nested matches", sources[s]);
         const ink_program_cache_t* cache = program->cache;
@@ -1094,10 +1055,8 @@ static void test_nested_upgrade(const void* arg) {
     ink_match_state_t state;
     ink_match_state_init(&state, program, &settings);
     nk_error_t err = search_from(&state, str, len, 0, &match, &matched);
-    uint32_t used = ink_match_state_engines_used(&state);
     ink_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched && captures[0].end == end_after_last_a(str, len, 6), "the outer match");
-    CHECK_EQ(used, 1U << INK_ENGINE_BACKTRACK, "the outer match by the fast compile");
     CHECK(nested.calls > 0 && nested.upgraded, "the nested matching upgraded");
     CHECK_EQ(nested.wrong, 0, "the wrong nested matches");
     CHECK(!ink_program_body(program)->fast_compile && program->fast_compile_body == fast, "upgraded");

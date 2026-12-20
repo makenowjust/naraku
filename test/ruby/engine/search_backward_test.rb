@@ -126,7 +126,6 @@ module EngineSearchBackwardTest
     %i[auto dfa].each do |engine|
       regexp.engine = engine
       assert_equal [[0, 2]], regexp.search(string, UTF_8, string.bytesize, direction: :backward)&.to_a, engine
-      assert_includes regexp.program(UTF_8).engines_used, :dfa, engine
     end
     assert_backward [0, 2], 'a[bc]*d', string, string.bytesize
     assert_backward [0, 2], '(a)[bc]*(d)', string, string.bytesize

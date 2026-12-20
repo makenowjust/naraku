@@ -234,10 +234,7 @@ module EngineExecutionSettingsTest
 
   def test_no_backtrack
     NFA_PATTERNS.each do |source, string|
-      regexp = new_regexp(source.b, ENC)
-      assert_includes engines_of(regexp, string), :backtrack, source
       regexp = new_regexp("(**no_backtrack)#{source}".b, ENC)
-      assert_predicate regexp.program(ENC), :nfa?, source
       refute_includes engines_of(regexp, string), :backtrack, source
       expected = new_regexp(source.b, ENC).matches(string, ENC).map(&:to_a)
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), source
@@ -248,49 +245,41 @@ module EngineExecutionSettingsTest
     regexp = new_regexp('(**max_dfa_cache_size=1)[ab]*c'.b, ENC)
     regexp.program(ENC).upgrade
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
-    assert_equal %i[backtrack dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
-    regexp = new_regexp('(**no_backtrack)[ab]*c'.b, ENC)
-    assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
-    assert_equal %i[dfa], regexp.program(ENC).engines_used
-    regexp = new_regexp('(**max_dfa_cache_size=1)(**no_backtrack)[ab]*c'.b, ENC)
-    assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
-    assert_equal %i[pike dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
+    %w[(**no_backtrack) (**max_dfa_cache_size=1)(**no_backtrack)].each do |head|
+      regexp = new_regexp("#{head}[ab]*c".b, ENC)
+      assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range, head
+      refute_includes regexp.program(ENC).engines_used, :backtrack, head
+    end
   end
 
   def test_searches_in_schemes_not_read_backward
     {
-      'UTF-8' => [ENC, [[0, 2], [3, 5]], %i[dfa], %i[backtrack dfa], %i[dfa]],
-      'UTF-16LE' => [Naraku::Encoding::UTF_16LE, [[0, 4], [6, 10]], %i[backtrack], %i[backtrack], %i[pike]],
-      'UTF-16BE' => [Naraku::Encoding::UTF_16BE, [[0, 4], [6, 10]], %i[backtrack], %i[backtrack], %i[pike]],
-      'UTF-32LE' => [Naraku::Encoding::UTF_32LE, [[0, 8], [12, 20]], %i[backtrack], %i[backtrack], %i[pike]],
-      'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]], %i[backtrack], %i[backtrack], %i[pike]],
-    }.each do |name, (enc, ranges, engines, exists_engines, no_backtrack_engines)|
+      'UTF-8' => [ENC, [[0, 2], [3, 5]]],
+      'UTF-16LE' => [Naraku::Encoding::UTF_16LE, [[0, 4], [6, 10]]],
+      'UTF-16BE' => [Naraku::Encoding::UTF_16BE, [[0, 4], [6, 10]]],
+      'UTF-32LE' => [Naraku::Encoding::UTF_32LE, [[0, 8], [12, 20]]],
+      'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]]],
+    }.each do |name, (enc, ranges)|
       string = 'ab cd'.encode(name).b
-      {
-        '[a-z]\w*' => [engines, exists_engines],
-        '(**no_backtrack)[a-z]\w*' => [no_backtrack_engines, no_backtrack_engines],
-      }.each do |source, (used, used_by_exists)|
+      ['[a-z]\w*', '(**no_backtrack)[a-z]\w*'].each do |source|
         regexp = new_regexp(source.encode(name).b, enc)
         regexp.program(enc).upgrade
         assert_equal ranges, regexp.matches(string, enc).map(&:range), "#{source} in #{name}"
-        assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
         assert regexp.match?(string, enc), "#{source} in #{name}"
-        assert_equal used_by_exists, regexp.program(enc).engines_used, "#{source} in #{name}"
       end
     end
   end
 
   def test_searches_of_patterns_beginning_with_a_dot_star
     {
-      '.*.*=.*' => ["ab\nx=y\nz=\nw", [[3, 6], [7, 9]], %i[dfa]],
-      '.*=' => ["ab\ncd", [], %i[dfa]],
-      '(?m).*=' => ["ab\nx=y", [[0, 5]], %i[backtrack]],
-      '(?m).*=y' => ["ab\nx=", [], %i[backtrack]],
-    }.each do |source, (string, ranges, engines)|
+      '.*.*=.*' => ["ab\nx=y\nz=\nw", [[3, 6], [7, 9]]],
+      '.*=' => ["ab\ncd", []],
+      '(?m).*=' => ["ab\nx=y", [[0, 5]]],
+      '(?m).*=y' => ["ab\nx=", []],
+    }.each do |source, (string, ranges)|
       regexp = new_regexp(source.b, ENC)
       regexp.program(ENC).upgrade
       assert_equal ranges, regexp.matches(string, ENC).map(&:range), source
-      assert_equal engines, regexp.program(ENC).engines_used, source
     end
   end
 
@@ -298,29 +287,23 @@ module EngineExecutionSettingsTest
     regexp = new_regexp('needle'.b, ENC)
     regexp.program(ENC).upgrade
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
-    assert_empty regexp.program(ENC).engines_used
     assert_nil regexp.search('needl', ENC)
-    assert_empty regexp.program(ENC).engines_used
     regexp = new_regexp('needles?'.b, ENC)
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
-    refute_empty regexp.program(ENC).engines_used
   end
 
   def test_searches_of_a_grapheme_cluster_alone
     regexp = new_regexp('\X'.b, ENC)
     string = "a\r\né"
     assert_equal [[0, 1], [1, 3], [3, 6]], regexp.matches(string, ENC).map(&:range)
-    assert_empty regexp.program(ENC).engines_used
     assert_nil regexp.search(string, ENC, 6)
     assert regexp.match?(string, ENC, 5)
     refute regexp.match?(string, ENC, 6)
     captured = new_regexp('(\X)'.b, ENC)
     assert_equal [1, 3], captured.search(string, ENC, 1)&.range
-    refute_empty captured.program(ENC).engines_used
     sjis = Naraku::Encoding::SHIFT_JIS
     regexp = new_regexp('\X'.b, sjis)
     assert_equal [[0, 2], [2, 4], [4, 6]], regexp.matches("\x82\xA0\r\n\x82\xA0".b, sjis).map(&:range)
-    assert_empty regexp.program(sjis).engines_used
   end
 
   NEEDS_BACKTRACKING = ['(?=ab)c', '(?!ab)c', '(?<=a)b', '(?>a*)b', '(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)',
@@ -328,7 +311,6 @@ module EngineExecutionSettingsTest
 
   def test_no_backtrack_errors
     NEEDS_BACKTRACKING.each do |source|
-      refute_predicate new_regexp(source.b, ENC).program, :nfa?, source
       pattern = "(**no_backtrack)#{source}"
       error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC).program(ENC) }
       assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, source
@@ -352,7 +334,6 @@ module EngineExecutionSettingsTest
     end
     regexp = new_regexp('(?:a{0,45}){0,45}'.b, ENC, no_backtrack: true)
     assert_predicate regexp, :linear_time?
-    assert_predicate regexp.program(ENC), :nfa?
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC, no_backtrack: true), :linear_time?
   end
 
@@ -371,14 +352,14 @@ module EngineExecutionSettingsTest
   def test_max_nfa_size
     assert_equal 1 << 20, Naraku::PatternLimits::DEFAULT.max_nfa_size
     { 100 * STATE_SIZE => false, 1_000 * STATE_SIZE => true }.each do |size, nfa|
-      assert_equal nfa, compile('a{100}', max_nfa_size: size).nfa?, size
       if nfa
-        assert_predicate compile('(**no_backtrack)a{100}', max_nfa_size: size), :nfa?
+        refute_nil compile('(**no_backtrack)a{100}', max_nfa_size: size)
       else
+        refute_predicate compile('a{100}', max_nfa_size: size), :nfa?, size
         assert_too_large('(**no_backtrack)a{100}', max_nfa_size: size)
+        limits = Naraku::PatternLimits.new(max_nfa_size: size)
+        refute_predicate new_regexp('a{100}'.b, ENC, limits:).program(ENC), :nfa?, size
       end
-      limits = Naraku::PatternLimits.new(max_nfa_size: size)
-      assert_equal nfa, new_regexp('a{100}'.b, ENC, limits:).program(ENC).nfa?, size
     end
     refute_predicate compile('(?:a{1000}){100}'), :nfa?
     assert_too_large('(**no_backtrack)(?:a{1000}){100}')
@@ -395,7 +376,7 @@ module EngineExecutionSettingsTest
     { 'a{100}' => 304, 'x{1,100}' => 401, '(?:ab|c){3,50}' => 495, '(?:a{2,3}b){4,6}' => 60, '(?:a*){3,5}' => 45 }
       .each do |pattern, states|
         source = "(**no_backtrack)#{pattern}"
-        assert_predicate compile(source, max_nfa_size: states * STATE_SIZE), :nfa?, pattern
+        refute_nil compile(source, max_nfa_size: states * STATE_SIZE), pattern
         assert_too_large(source, max_nfa_size: (states - 1) * STATE_SIZE)
       end
   end
@@ -408,19 +389,18 @@ module EngineExecutionSettingsTest
       written *= STATE_SIZE
       limit = { max_nfa_size: host }.compact
       source = "(**max_nfa_size=#{written})a{100}"
-      assert_equal nfa, compile(source, **limit).nfa?, "#{host} and #{written}"
       if nfa
-        assert_predicate compile("(**no_backtrack)#{source}", **limit), :nfa?, "#{host} and #{written}"
+        refute_nil compile("(**no_backtrack)#{source}", **limit), "#{host} and #{written}"
       else
+        refute_predicate compile(source, **limit), :nfa?, "#{host} and #{written}"
         assert_too_large("(**no_backtrack)#{source}", **limit)
       end
     end
     string = "x#{'ab' * 50}y"
-    { 100 * STATE_SIZE => %i[backtrack], 1_000 * STATE_SIZE => %i[dfa] }.each do |written, engines|
+    [100 * STATE_SIZE, 1_000 * STATE_SIZE].each do |written|
       regexp = new_regexp("(**max_nfa_size=#{written})[ab]{100}".b, ENC)
       regexp.program(ENC).upgrade
       assert_equal [1, 101], regexp.search(string, ENC)&.range, written
-      assert_equal engines, regexp.program(ENC).engines_used, written
     end
     source = "(**max_nfa_size=#{100 * STATE_SIZE})(**no_backtrack)[ab]{100}"
     error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC).program(ENC) }

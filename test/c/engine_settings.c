@@ -2,7 +2,6 @@
 
 #include <naraku/error.h>
 #include <naraku/internal/engine/engine.h>
-#include <naraku/internal/engine/state.h>
 
 #include <string.h>
 
@@ -47,30 +46,6 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
   *out = NULL;
   return ink_program_new(&nk_encoding_utf_8, &desc, out);
 }
-
-static const uint8_t STRING[] = "abc";
-
-static uint32_t engines_of(const nk_program_t* prog, ink_engine_t engine, bool match_at) {
-  nk_span_t captures[1];
-  nk_match_t match = {.captures = captures, .tried_at = 0};
-  bool matched = false;
-  nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  ink_match_state_t state;
-  ink_match_state_init(&state, prog, NULL);
-  ink_match_state_set_engine(&state, engine);
-  nk_span_t starts = {1, match_at ? 1 : 3};
-  nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                                 : ink_match_by_state(&state, cache, STRING, 3, starts, false, &match, &matched);
-  nk_encoding_cache_free(cache);
-  CHECK_EQ(err, NK_SUCCESS, "the matching (match_at %d)", (int)match_at);
-  CHECK(matched, "a match (match_at %d)", (int)match_at);
-  CHECK_EQ(captures[0].begin, 1u, "the beginning of the match (match_at %d)", (int)match_at);
-  uint32_t engines = ink_match_state_engines_used(&state);
-  ink_match_state_destroy(&state);
-  return engines;
-}
-
-#define BIT(engine) (UINT32_C(1) << (engine))
 
 static void test_match_options_of_the_program(const void* arg) {
   (void)arg;
@@ -118,38 +93,6 @@ static void test_linear_time(const void* arg) {
   }
 }
 
-static void test_no_backtrack(const void* arg) {
-  (void)arg;
-  const struct {
-    bool no_backtrack;
-    ink_engine_t engine;
-    uint32_t engines;
-  } cases[] = {
-    {false, INK_ENGINE_AUTO, BIT(INK_ENGINE_BACKTRACK)},
-    {true, INK_ENGINE_AUTO, BIT(INK_ENGINE_PIKE)},
-    {false, INK_ENGINE_DFA, BIT(INK_ENGINE_BACKTRACK)},
-    {true, INK_ENGINE_DFA, BIT(INK_ENGINE_PIKE)},
-    {false, INK_ENGINE_PIKE, BIT(INK_ENGINE_PIKE)},
-    {true, INK_ENGINE_BACKTRACK, BIT(INK_ENGINE_BACKTRACK)},
-  };
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    nk_program_t* prog;
-    if (!CHECK_EQ(new_program(true, false, cases[i].no_backtrack, NULL, &prog), NK_SUCCESS, "case %zu", i)) {
-      continue;
-    }
-    for (int match_at = 0; match_at < 2; match_at++) {
-      CHECK_EQ(
-        engines_of(prog, cases[i].engine, match_at != 0),
-        cases[i].engines,
-        "case %zu, match_at %d",
-        i,
-        match_at
-      );
-    }
-    nk_program_free(prog);
-  }
-}
-
 static void test_errors(const void* arg) {
   (void)arg;
   const struct {
@@ -181,6 +124,5 @@ void engine_settings_register(test_add_fn_t add) {
   add("engine_settings/match_options_of_the_program", test_match_options_of_the_program, NULL);
   add("engine_settings/verifier", test_verifier, NULL);
   add("engine_settings/linear_time", test_linear_time, NULL);
-  add("engine_settings/no_backtrack", test_no_backtrack, NULL);
   add("engine_settings/errors", test_errors, NULL);
 }

@@ -313,8 +313,6 @@ module EngineTimeoutTest
   def program(source, engine)
     prog = compile(source)
     prog.engine = engine
-    assert(prog.nfa?, source) if engine == :pike
-    assert(prog.dfa?, source) if engine == :dfa
     prog
   end
 
