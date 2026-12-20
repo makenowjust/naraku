@@ -132,8 +132,9 @@ module Naraku
         check_constructions(0)
         states, start = forward(0)
         states, start = unfold_loops(states, start)
-        marks = unbounded_before_match(states)
-        reverse_states, reverse_start = reverse_of(states, start)
+        incoming = predecessors(states)
+        marks = unbounded_before_match(states, incoming)
+        reverse_states, reverse_start = reverse_of(states, start, incoming)
         search_start = add_search(states, start)
         reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
         nfa = nfa_states(states, marks)
@@ -172,16 +173,18 @@ module Naraku
           reverse_start = append(backward ? forward_states : backward_states, reversed)
           absences << [flags | Runtime::ABSENCE_DFA, search_start, reverse_start]
         end
+        forward = nfa_states(forward_states, [])
+        backward = nfa_states(backward_states, [])
         alphabet = nil #: Alphabet::classes?
-        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states, []), @enc, @encoding_cache) unless forward_states.empty?
+        alphabet = Alphabet.of(@ir, forward + backward, @enc, @encoding_cache) unless forward.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
             absences[i] = [flags & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE), 0, 0]
           end
-          forward_states = []
-          backward_states = []
+          forward = []
+          backward = []
         end
-        [absences, nfa_states(forward_states, []), nfa_states(backward_states, []), alphabet]
+        [absences, forward, backward, alphabet]
       end
 
       private
@@ -248,7 +251,7 @@ module Naraku
         states, start = unfold_loops(states, start)
         raise Unsupported, 'the end of the previous match' if states.any? { it[0] == :end_previous_match }
 
-        reversed = reverse(states, start)
+        reversed = reverse(states, start, predecessors(states))
         any = any_set
         search = states.size
         states << [:split, 0, start, search + 1]
@@ -319,11 +322,11 @@ module Naraku
         end
       end
 
-      #: (Array[state] states, usize start) -> rooted
-      def reverse_of(states, start)
+      #: (Array[state] states, usize start, predecessors incoming) -> rooted
+      def reverse_of(states, start, incoming)
         return [[], 0] if states.any? { it[0] == :end_previous_match }
 
-        reverse(states, start)
+        reverse(states, start, incoming)
       rescue Unsupported
         [[], 0]
       end
@@ -355,12 +358,12 @@ module Naraku
       # to the head of a loop whose iterations read and whose exit is not such
       # a state. Empty if there are none.
       #
-      #: (Array[state] states) -> Array[bool]
-      def unbounded_before_match(states)
+      #: (Array[state] states, predecessors incoming) -> Array[bool]
+      def unbounded_before_match(states, incoming)
         marks = [] #: Array[bool]
         return marks unless states.any? { it[0] == :split && it[1] == READING_LOOP }
 
-        starts, preds = predecessors(states)
+        starts, preds = incoming
         sure = Array.new(states.size, false)
         pending = [] #: Array[usize]
         states.each_with_index do |(op, _, _, _), i|
@@ -949,9 +952,9 @@ module Naraku
       # The reverse NFA: at each state, a choice of the ways the matching came
       # to it, and the match at the start; from a choice of the matches.
       #
-      #: (Array[state] states, usize start) -> rooted
-      def reverse(states, start)
-        starts, preds = predecessors(states)
+      #: (Array[state] states, usize start, predecessors incoming) -> rooted
+      def reverse(states, start, incoming)
+        starts, preds = incoming
         @states = Array.new(states.size, [:goto, 0, 0, 0])
         ways = [] #: Array[usize]
         states.size.times do |y|

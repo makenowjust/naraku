@@ -6371,34 +6371,6 @@ ink_automaton_state_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink
 }
 
 /**
- * Makes a new array of the items of `left` and then those of `right` (`left + right`).
- */
-static inline ink_automaton_state_array_t* ink_automaton_state_array_concat(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_automaton_state_array_t* left,
-  const ink_automaton_state_array_t* right
-) {
-  ink_automaton_state_array_t* result = ink_automaton_state_array_new(compiler, arena);
-  if (right->len > SIZE_MAX - left->len) {
-    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
-  }
-  size_t len = left->len + right->len;
-  if (len > 0) {
-    result->items = (ink_automaton_state_t*)
-      ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_automaton_state_t));
-    if (left->len > 0) {
-      memcpy(result->items, left->items, left->len * sizeof(ink_automaton_state_t));
-    }
-    if (right->len > 0) {
-      memcpy(result->items + left->len, right->items, right->len * sizeof(ink_automaton_state_t));
-    }
-  }
-  result->len = len;
-  return result;
-}
-
-/**
  * Makes `result` an empty array with room for `cap` items.
  */
 static inline void ink_automaton_state_array_init_capacity(
@@ -6498,6 +6470,34 @@ ink_nfa_state_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_nfa_s
     ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_nfa_state_t));
     array->items = (ink_nfa_state_t*)items;
   }
+}
+
+/**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline ink_nfa_state_array_t* ink_nfa_state_array_concat(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_nfa_state_array_t* left,
+  const ink_nfa_state_array_t* right
+) {
+  ink_nfa_state_array_t* result = ink_nfa_state_array_new(compiler, arena);
+  if (right->len > SIZE_MAX - left->len) {
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    result->items =
+      (ink_nfa_state_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_nfa_state_t));
+    if (left->len > 0) {
+      memcpy(result->items, left->items, left->len * sizeof(ink_nfa_state_t));
+    }
+    if (right->len > 0) {
+      memcpy(result->items + left->len, right->items, right->len * sizeof(ink_nfa_state_t));
+    }
+  }
+  result->len = len;
+  return result;
 }
 
 /**
@@ -11746,8 +11746,7 @@ static inline size_t ink_u8_array_to_usize_map_index(const ink_u8_array_to_usize
 }
 
 /**
- * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
- * in `hash`.
+ * The value of `key` in `map`, or `fallback` if it has none (`map.fetch(key, fallback)`).
  */
 static inline size_t
 ink_u8_array_to_usize_map_fetch(const ink_u8_array_to_usize_map_t* map, ink_u8_array_t* key, size_t fallback) {
@@ -11904,8 +11903,7 @@ ink_code_range_array_to_usize_map_index(const ink_code_range_array_to_usize_map_
 }
 
 /**
- * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
- * in `hash`.
+ * The value of `key` in `map`, or `fallback` if it has none (`map.fetch(key, fallback)`).
  */
 static inline size_t ink_code_range_array_to_usize_map_fetch(
   const ink_code_range_array_to_usize_map_t* map,
