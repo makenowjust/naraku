@@ -47,29 +47,38 @@ nk_error_t ink_literal_search_backward(
 #define MATCHING_NOINLINE
 #endif
 
+static inline const nk_match_limits_t* limits_of(const nk_program_t* program, const nk_match_settings_t* settings) {
+  return settings != NULL && settings->match_limits != NULL ? settings->match_limits : &program->match_limits;
+}
+
 NARAKU_INLINE void
 init_state(ink_match_state_t* state, const nk_program_t* program, const nk_match_settings_t* settings) {
-  const nk_match_limits_t* limits =
-    settings != NULL && settings->match_limits != NULL ? settings->match_limits : &program->match_limits;
-  char* bytes = (char*)state;
-  for (size_t i = 0; i + 64 <= sizeof(*state); i += 64) {
-    memset(bytes + i, 0, 64);
-  }
-  memset(bytes + sizeof(*state) / 64 * 64, 0, sizeof(*state) % 64);
+  const nk_match_limits_t* limits = limits_of(program, settings);
   state->program = program;
   state->match_options =
     settings != NULL && settings->match_options != NULL ? settings->match_options : &program->match_options;
   state->stack_limit = limits->max_match_stack_size;
   state->interrupt.settings = settings;
   state->interrupt.timeout_ns = limits->match_timeout_ns;
-  state->memo.limit = limits->max_memo_table_size;
+  state->interrupt.deadline = 0;
+  state->interrupt.ticks = 0;
+  state->interrupt.reached = 0;
+  state->extra = NULL;
+  state->pike = NULL;
+  state->dfa_scratch = NULL;
+  state->engine = INK_ENGINE_AUTO;
+  state->memo_mode = INK_MEMO_AUTO;
+  state->engines_used = 0;
+  state->memo_from_start = false;
+  state->dfa_short_skips = 0;
+  state->dfa_no_match_at_first = false;
+  state->owns = false;
+  state->vm_ready = false;
+  state->in_frame = 0;
 }
 
 NARAKU_INLINE void destroy_state(ink_match_state_t* state) {
-  if (
-    state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
-    state->pike != NULL || state->dfa_scratch != NULL
-  ) {
+  if (state->owns) {
     ink_match_state_destroy_owned(state);
   }
 }
@@ -112,6 +121,21 @@ void ink_match_state_init(ink_match_state_t* state, const nk_program_t* program,
   init_state(state, program, settings);
 }
 
+void ink_match_state_begin_vm(ink_match_state_t* state) {
+  state->choices = NULL;
+  state->choices_cap = 0;
+  state->trail = NULL;
+  state->trail_cap = 0;
+  state->regs = NULL;
+  state->regs_cap = 0;
+  state->in_frame = 0;
+  memset(&state->memo, 0, sizeof(state->memo));
+  state->memo.limit = limits_of(state->program, state->interrupt.settings)->max_memo_table_size;
+  state->visits_left = 0;
+  state->visits = 0;
+  state->vm_ready = true;
+}
+
 static size_t stack_bytes(const ink_match_state_t* state) {
   size_t memo_stack_cap = state->extra != NULL ? state->extra->memo.stack_cap : 0;
   return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
@@ -139,11 +163,11 @@ nk_error_t ink_interrupt_point(ink_interrupt_state_t* interrupt) {
 }
 
 void ink_match_state_set_memo_mode(ink_match_state_t* state, ink_memo_mode_t mode) {
-  state->memo.mode = mode;
+  state->memo_mode = mode;
 }
 
 size_t ink_match_state_memo_visits(const ink_match_state_t* state) {
-  return state->visits;
+  return state->vm_ready ? state->visits : 0;
 }
 
 size_t ink_match_state_absence_reads(const ink_match_state_t* state) {
@@ -171,6 +195,7 @@ nk_error_t ink_match_state_make_extra(ink_match_state_t* state) {
   }
   memset(extra, 0, sizeof(ink_match_state_extra_t));
   state->extra = extra;
+  state->owns = true;
   return NK_SUCCESS;
 }
 
@@ -190,9 +215,11 @@ MATCHING_NOINLINE void ink_match_state_destroy_owned(ink_match_state_t* state) {
   if (state->extra != NULL) {
     free_extra(state->extra);
   }
-  free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
-  free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
-  free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
+  if (state->vm_ready) {
+    free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
+    free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
+    free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
+  }
   ink_pike_buffers_free(state->pike);
   ink_dfa_scratch_free(&state->dfa_scratch);
 }
@@ -227,6 +254,7 @@ nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_
   }
   *items = grown;
   *cap = new_cap;
+  state->owns = true;
   return NK_SUCCESS;
 }
 
@@ -284,7 +312,7 @@ static bool by_vm(const ink_program_body_t* prog, const ink_match_state_t* state
 static bool upgrades(const ink_match_state_t* state, size_t len) {
   const nk_match_options_t* options = state->match_options;
   return options->upgrade_len == 0 || options->upgrade_ticks == 0 || len > options->upgrade_len ||
-         state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA || state->memo.mode == INK_MEMO_ALWAYS ||
+         state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA || state->memo_mode == INK_MEMO_ALWAYS ||
          ink_program_accumulated_ticks(state->program) > options->upgrade_ticks;
 }
 
@@ -302,6 +330,7 @@ static nk_error_t pike_search(
   bool* matched
 ) {
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
+  state->owns = true;
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   return ink_pike_find(
 #else
@@ -461,7 +490,7 @@ vm_after_dfa(const ink_program_body_t* prog, const ink_match_state_t* state, con
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   if (match == NULL) {
     return prog->one_pass_exists && prog->num_captures <= INK_ONE_PASS_MAX_GROUPS &&
-           state->memo.mode == INK_MEMO_AUTO && by_vm(prog, state);
+           state->memo_mode == INK_MEMO_AUTO && by_vm(prog, state);
   }
   return prog->nfa_keeps && by_vm(prog, state);
 #else
@@ -2028,23 +2057,59 @@ nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* m
   return iter_next(iter, match, out_matched);
 }
 
+NARAKU_INLINE nk_error_t match_whole(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  ink_match_state_t state;
+  init_state(&state, program, settings);
+  nk_error_t err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
+  destroy_state(&state);
+  return err;
+}
+
 nk_error_t ink_match_whole_match(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  ink_match_state_t state;
-  init_state(&state, program, settings);
-  nk_error_t err =
-    forward_from(&state, encoding_cache, str, len, (nk_span_t){starts_begin, starts_end}, match, out_matched);
-  destroy_state(&state);
-  return err;
+  return match_whole(program, settings, encoding_cache, str, len, starts, match, out_matched);
+}
+
+nk_error_t nk_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  const ink_program_body_t* body = ink_program_body(program);
+  if (body->search_method == INK_SEARCH_LITERAL) {
+    return ink_match_literal(program, settings, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  }
+  if (len < body->prefilter.min_len && !body->fast_compile) {
+    *out_matched = false;
+    return NK_SUCCESS;
+  }
+  if (!whole_match_only && match != NULL) {
+    return ink_match_with_groups(program, settings, encoding_cache, str, len, starts, match, out_matched);
+  }
+  return match_whole(program, settings, encoding_cache, str, len, starts, match, out_matched);
 }
 #endif
 
@@ -2082,18 +2147,16 @@ nk_error_t ink_match_backward_by_state(
   return ink_backward_with_groups(state, encoding_cache, str, len, starts, match, out_matched);
 }
 
-static MATCHING_NOINLINE nk_error_t match_with_groups(
+nk_error_t ink_match_with_groups(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  nk_span_t starts = {starts_begin, starts_end};
   const ink_program_body_t* body = ink_program_body(program);
   ink_match_state_t state;
   init_state(&state, program, settings);
@@ -2111,19 +2174,17 @@ static MATCHING_NOINLINE nk_error_t match_with_groups(
   return err;
 }
 
-static MATCHING_NOINLINE nk_error_t match_literal(
+nk_error_t ink_match_literal(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   bool whole_match_only,
   nk_match_t* match,
   bool* out_matched
 ) {
-  nk_span_t starts = {starts_begin, starts_end};
   const ink_program_body_t* body = ink_program_body(program);
   if (starts.begin == starts.end && starts.begin < len && body->heads[str[starts.begin]]) {
     *out_matched = literal_at(body, str, len, starts.begin);
@@ -2150,46 +2211,9 @@ static MATCHING_NOINLINE nk_error_t match_literal(
     );
   }
   if (whole_match_only || match == NULL) {
-    return ink_match_whole_match(
-      program,
-      settings,
-      encoding_cache,
-      str,
-      len,
-      starts_begin,
-      starts_end,
-      match,
-      out_matched
-    );
+    return ink_match_whole_match(program, settings, encoding_cache, str, len, starts, match, out_matched);
   }
-  return match_with_groups(program, settings, encoding_cache, str, len, starts_begin, starts_end, match, out_matched);
-}
-
-nk_error_t nk_match(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  nk_span_t starts,
-  bool whole_match_only,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  size_t begin = starts.begin;
-  size_t end = starts.end;
-  const ink_program_body_t* body = ink_program_body(program);
-  if (body->search_method == INK_SEARCH_LITERAL) {
-    return match_literal(program, settings, encoding_cache, str, len, begin, end, whole_match_only, match, out_matched);
-  }
-  if (len < body->prefilter.min_len && !body->fast_compile) {
-    *out_matched = false;
-    return NK_SUCCESS;
-  }
-  if (whole_match_only || match == NULL) {
-    return ink_match_whole_match(program, settings, encoding_cache, str, len, begin, end, match, out_matched);
-  }
-  return match_with_groups(program, settings, encoding_cache, str, len, begin, end, match, out_matched);
+  return ink_match_with_groups(program, settings, encoding_cache, str, len, starts, match, out_matched);
 }
 
 nk_error_t nk_match_backward(
