@@ -316,14 +316,17 @@ static inline size_t ink_loop_run_start(
   return ink_scan_count(cur, run, found) ? run : SIZE_MAX;
 }
 
-static inline size_t ink_prefilter_next_table(
+// Without `needle`, also a position before which `INK_SEARCH_NEXT_NEEDLE`
+// finds no needle.
+static inline size_t ink_prefilter_next_table_by(
   const ink_program_body_t* prog,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
   size_t len,
   size_t pos,
-  ink_prefilter_cursor_t* cur
+  ink_prefilter_cursor_t* cur,
+  bool needle
 ) {
   const uint8_t* table = prog->prefilter_table;
   size_t known = pos;
@@ -344,7 +347,7 @@ static inline size_t ink_prefilter_next_table(
         continue;
       }
     }
-    if (prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
+    if (needle && prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
       uint32_t min = prog->prefilter.min_distance;
       size_t found = min > len - at ? SIZE_MAX : ink_needle_after(prog, cur, str, len, at + min);
       if (found == SIZE_MAX) {
@@ -358,6 +361,18 @@ static inline size_t ink_prefilter_next_table(
     }
     return at;
   }
+}
+
+static inline size_t ink_prefilter_next_table(
+  const ink_program_body_t* prog,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  ink_prefilter_cursor_t* cur
+) {
+  return ink_prefilter_next_table_by(prog, s, ascii, str, len, pos, cur, true);
 }
 
 NARAKU_INLINE size_t ink_prefilter_next(

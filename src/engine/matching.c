@@ -445,6 +445,12 @@ vm_after_dfa(const ink_program_body_t* prog, const ink_match_state_t* state, con
 #endif
 }
 
+// Whether the first try of a one-pass program is where the table of the
+// prefilter lets it, which may be before where the needle lets it.
+static inline bool first_by_table(const ink_program_body_t* prog, const ink_match_state_t* state) {
+  return prog->one_pass && !state->dfa_no_match_at_first && prog->search_next == INK_SEARCH_NEXT_NEEDLE;
+}
+
 // `*done` is false if the DFA gave up. With `again`, it gives up where it would
 // read too far after a match, for the virtual machine to keep its memo table.
 NARAKU_INLINE nk_error_t dfa_search(
@@ -475,10 +481,12 @@ NARAKU_INLINE nk_error_t dfa_search(
   if (!anchored) {
     size_t first = SIZE_MAX;
     if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
+      bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
       if (first_at_start(prog, &cursor, str, len, start)) {
         first = start;
+      } else if (vm_after && first_by_table(prog, state)) {
+        first = ink_prefilter_next_table_by(prog, prog->enc->scheme, ascii, str, len, start, &cursor, false);
       } else {
-        bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
         first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, start, end_of_previous_match, &cursor);
       }
     }
@@ -491,7 +499,7 @@ NARAKU_INLINE nk_error_t dfa_search(
   }
   bool before_needle = !anchored && prog->search_method == INK_SEARCH_BEFORE_NEEDLE;
   nk_error_t err = NK_SUCCESS;
-  if (vm_after && !before_needle && (anchored || !state->dfa_no_match_at_first)) {
+  if (vm_after && (!before_needle || prog->one_pass) && (anchored || !state->dfa_no_match_at_first)) {
     begin = start;
     end = SIZE_MAX;
     result = INK_DFA_MATCH;
