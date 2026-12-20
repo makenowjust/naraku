@@ -15403,6 +15403,11 @@ size_t ink_ir_new_region(
 
 size_t ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes);
 
+/**
+ * As `str`, keeping `bytes`, which nothing changes after.
+ */
+size_t ink_ir_own_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes);
+
 size_t ink_ir_fold_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* codes);
 
 size_t ink_ir_fold(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold);

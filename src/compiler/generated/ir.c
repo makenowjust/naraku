@@ -204,6 +204,17 @@ size_t ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, 
   return str;
 }
 
+size_t ink_ir_own_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes) {
+  size_t str = ink_u8_array_to_usize_map_fetch(&self->str_index, bytes, self->strs.len);
+  if (str < self->strs.len) {
+    return str;
+  }
+  ink_u8_array_array_push(compiler, arena, &self->strs, bytes);
+  str = ink_ir_part_index(compiler, arena, self, self->strs.len);
+  ink_u8_array_to_usize_map_put(compiler, arena, &self->str_index, bytes, str);
+  return str;
+}
+
 size_t ink_ir_fold_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* codes) {
   size_t fold_str = ink_u32_array_to_usize_map_fetch(&self->fold_str_index, codes, self->fold_strs.len);
   if (fold_str < self->fold_strs.len) {

@@ -395,32 +395,42 @@ module Naraku
           after.clear
           ops = kept
         end
+        return ops unless adjacent_strs?(ops)
+
         joined = [] #: Array[IR::op]
         i = 0 #: usize
         while i < ops.size
           op = ops[i]
           run = i + 1
           run += 1 while run < ops.size && op.is_a?(IR::Str) && ops[run].is_a?(IR::Str)
-          op = IR::Str.new(@ir.str(joined_strs(ops, i, run))) if run > i + 1
+          op = IR::Str.new(@ir.own_str(joined_strs(ops, i, run))) if run > i + 1
           joined << op
           i = run
         end
         joined
       end
 
+      #: (Array[IR::op] ops) -> bool
+      def adjacent_strs?(ops)
+        i = 1 #: usize
+        while i < ops.size
+          return true if ops[i - 1].is_a?(IR::Str) && ops[i].is_a?(IR::Str)
+
+          i += 1
+        end
+        false
+      end
+
       #: (Array[IR::op] ops, usize first, usize last) -> String
       def joined_strs(ops, first, last)
-        bytes = [] #: Array[u8]
+        bytes = ''.b
         i = first
         while i < last
           op = ops[i]
-          if op.is_a?(IR::Str)
-            str = @ir.strs[op.str]
-            str.bytesize.times { bytes << str.getbyte(it) }
-          end
+          bytes << @ir.strs[op.str] if op.is_a?(IR::Str)
           i += 1
         end
-        bytes.pack('C*')
+        bytes
       end
 
       #: () -> void

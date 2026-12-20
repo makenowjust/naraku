@@ -1015,6 +1015,9 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
     } else if (name == rb_intern("str")) {
       index = ink_ir_str(compiler, arena, &ir, bytes_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);
+    } else if (name == rb_intern("own_str")) {
+      index = ink_ir_own_str(compiler, arena, &ir, bytes_from_ruby(compiler, arena, a));
+      result = SIZET2NUM(index);
     } else if (name == rb_intern("fold_str")) {
       index = ink_ir_fold_str(compiler, arena, &ir, codes_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);

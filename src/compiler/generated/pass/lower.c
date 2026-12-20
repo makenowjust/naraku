@@ -17,6 +17,7 @@ static ink_usize_array_t* ink_lowering_layout(ink_compiler_t* compiler, ink_aren
 static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t block);
 static ink_ir_op_array_t*
 ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t block);
+static bool ink_lowering_adjacent_strs(ink_ir_op_array_t* ops);
 static ink_u8_array_t* ink_lowering_joined_strs(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -617,14 +618,10 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
  */
 static ink_ir_op_array_t*
 ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t block) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_ir_op_array_t* returned = NULL;
   ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   ink_first_bytes_t* first_bytes = self->first_bytes;
   if (first_bytes == NULL) {
-    returned = ops;
-    goto leave;
+    return ops;
   }
   bool found = false;
   for (size_t j = 0; j < ops->len; j++) {
@@ -636,7 +633,7 @@ ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
   }
   if (found && !ink_first_bytes_backward(self->ir, block)) {
     ink_first_bytes_byte_set_array_t* after = ink_first_bytes_after_ops(compiler, arena, first_bytes, block);
-    ink_ir_op_array_t* kept = ink_ir_op_array_new(compiler, scratch);
+    ink_ir_op_array_t* kept = ink_ir_op_array_new(compiler, arena);
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t op = ops->items[i];
       bool both = op.tag == INK_IR_OP_PEEK;
@@ -646,11 +643,14 @@ ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
         both = ink_first_bytes_byte_set_all_bits(peek_bits, after->items[i]);
       }
       if (!both) {
-        ink_ir_op_array_push(compiler, scratch, kept, op);
+        ink_ir_op_array_push(compiler, arena, kept, op);
       }
     }
     ink_first_bytes_byte_set_array_clear(compiler, after);
     ops = kept;
+  }
+  if (!ink_lowering_adjacent_strs(ops)) {
+    return ops;
   }
   ink_ir_op_array_t* joined = ink_ir_op_array_new(compiler, arena);
   size_t i = 0;
@@ -664,17 +664,27 @@ ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
     }
     INK_ASSERT(i <= SIZE_MAX - 1);
     if (run > i + 1) {
-      ink_u8_array_t* joined_strs = ink_lowering_joined_strs(compiler, scratch, self, ops, i, run);
-      size_t str = ink_ir_str(compiler, arena, self->ir, joined_strs);
-      op = (ink_ir_op_t){.tag = INK_IR_OP_STR, .as.str.str = str};
+      ink_u8_array_t* joined_strs = ink_lowering_joined_strs(compiler, arena, self, ops, i, run);
+      size_t own_str = ink_ir_own_str(compiler, arena, self->ir, joined_strs);
+      op = (ink_ir_op_t){.tag = INK_IR_OP_STR, .as.str.str = own_str};
     }
     ink_ir_op_array_push(compiler, arena, joined, op);
     i = run;
   }
-  returned = joined;
-leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
+  return joined;
+}
+
+static bool ink_lowering_adjacent_strs(ink_ir_op_array_t* ops) {
+  size_t i = 1;
+  while (i < ops->len) {
+    INK_ASSERT(i >= 1);
+    if (ops->items[i - 1].tag == INK_IR_OP_STR && ops->items[i].tag == INK_IR_OP_STR) {
+      return true;
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  return false;
 }
 
 static ink_u8_array_t* ink_lowering_joined_strs(
@@ -688,20 +698,18 @@ static ink_u8_array_t* ink_lowering_joined_strs(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* returned = NULL;
-  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
+  ink_u8_array_t* array = ink_u8_array_new(compiler, scratch);
+  ink_u8_array_t* bytes = ink_u8_array_dup(compiler, arena, array);
   size_t i = first;
   while (i < last) {
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_STR) {
-      ink_u8_array_t* str = self->ir->strs.items[op.as.str.str];
-      for (size_t item = 0, count = str->len; item < count; item++) {
-        ink_u8_array_push(compiler, scratch, bytes, str->items[item]);
-      }
+      ink_u8_array_append(compiler, arena, bytes, self->ir->strs.items[op.as.str.str]);
     }
     INK_ASSERT(i <= SIZE_MAX - 1);
     i += 1;
   }
-  returned = ink_u8_array_dup(compiler, arena, bytes);
+  returned = bytes;
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }

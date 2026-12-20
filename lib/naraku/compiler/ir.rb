@@ -6,7 +6,7 @@ module Naraku
     # blocks of operations joined by their terminators, in arrays that refer to
     # each other by their indices. The `kind` of an operation but `Assert` is
     # also the name of its instruction.
-    class IR # :nodoc:
+    class IR # :nodoc: # rubocop:disable Metrics/ClassLength
       # The most units of the instructions, and of each part they refer to by
       # indices of 24 bits. The memo locations are fewer, up to
       # `Lowering::NO_MEMO`.
@@ -594,6 +594,18 @@ module Naraku
         key = bytes.b.freeze
         str = part_index((@strs << key).size)
         @str_index[key] = str
+        str
+      end
+
+      # As `str`, keeping `bytes`, which nothing changes after.
+      #
+      #: (String bytes) -> usize
+      def own_str(bytes)
+        str = @str_index.fetch(bytes, @strs.size)
+        return str if str < @strs.size
+
+        str = part_index((@strs << bytes).size)
+        @str_index[bytes] = str
         str
       end
 

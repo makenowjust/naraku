@@ -145,9 +145,9 @@ class TranslatedCompilerTest < Minitest::Test
   TreeRewrites.singleton_class.prepend(TreeRewritesRecorder)
 
   module IRRecorder
-    METHODS = %i[new_block add_op terminate new_region str fold_str fold set note_builtin group_list new_repeat new_atomic new_look
-                 new_shortest_match successors through num_atomics= num_looks= num_shortest_matches= num_captures=
-                 current_region=].freeze
+    METHODS = %i[new_block add_op terminate new_region str own_str fold_str fold set note_builtin group_list new_repeat new_atomic
+                 new_look new_shortest_match successors through num_atomics= num_looks= num_shortest_matches=
+                 num_captures= current_region=].freeze
 
     attr_reader :recorded_calls
 
