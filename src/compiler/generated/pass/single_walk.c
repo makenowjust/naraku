@@ -37,12 +37,18 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
         units += 1;
         INK_ASSERT(sets <= SIZE_MAX - 1);
         sets += 1;
+        if (!ink_single_walk_class_taken(exprs, node)) {
+          kinds = false;
+        }
         break;
       case NK_NODE_TYPE_CAPTURE:
         INK_ASSERT(units <= SIZE_MAX - 2);
         units += 2;
         break;
       case NK_NODE_TYPE_QUANTIFIER:
+        if (!ink_single_walk_quantifier_taken(node, i)) {
+          kinds = false;
+        }
         INK_ASSERT(units <= SIZE_MAX - ((node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? 2 : 4));
         units += (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? 2 : 4;
         INK_ASSERT(strs <= SIZE_MAX - 1);
@@ -68,9 +74,15 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
         break;
       }
       case NK_NODE_TYPE_DOT:
+        INK_ASSERT(units <= SIZE_MAX - 1);
+        units += 1;
+        break;
       case NK_NODE_TYPE_ASSERTION:
         INK_ASSERT(units <= SIZE_MAX - 1);
         units += 1;
+        if (ink_single_walk_anchor_of(node, i) == (ink_opcode_t)67) {
+          kinds = false;
+        }
         break;
       default:
         if (!(node->type == NK_NODE_TYPE_GROUP || node->type == NK_NODE_TYPE_CONCAT)) {
@@ -136,6 +148,39 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
   };
 }
 
+bool ink_single_walk_quantifier_taken(const ink_flat_node_t* node, size_t i) {
+  bool bounded = (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0;
+  bool both = node->quantifier_type != NK_QUANTIFIER_TYPE_POSSESSIVE;
+  if (both) {
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    both = node->subtree_end != i + 1;
+  }
+  return both && node->lower_bound <= 1 && (!bounded || node->upper_bound == 1);
+}
+
+bool ink_single_walk_class_taken(ink_flat_class_expr_array_t* exprs, const ink_flat_node_t* node) {
+  size_t e = node->expr;
+  if (node->type == NK_NODE_TYPE_CHAR_TYPE) {
+    return !ink_first_bytes_byte_set_equal(ink_single_walk_named_set(&exprs->items[e]), (ink_first_bytes_byte_set_t){{0, 0, 0, 0, UINT64_C(1) << 1}});
+  }
+  size_t k = e;
+  while (k < exprs->items[e].subtree_end) {
+    nk_class_expr_type_t type = exprs->items[k].type;
+    if (type == NK_CLASS_EXPR_UNION || type == NK_CLASS_EXPR_COMPLEMENT) {
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+    } else {
+      if (
+        ink_first_bytes_byte_set_equal(ink_single_walk_class_item(exprs, k), (ink_first_bytes_byte_set_t){{0, 0, 0, 0, UINT64_C(1) << 1}})
+      ) {
+        return false;
+      }
+      k = exprs->items[k].subtree_end;
+    }
+  }
+  return true;
+}
+
 ink_single_walk_walked_optional_t ink_single_walk_walk(
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
@@ -188,9 +233,6 @@ ink_single_walk_walked_optional_t ink_single_walk_walk(
       counts = ink_single_walk_before_child(nodes, parts, &counts, depth - 1, i);
     }
     const ink_flat_node_t* node = &nodes->items[i];
-    if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
-      return (ink_single_walk_walked_optional_t){.present = false};
-    }
     bool opens = false;
     ink_single_walk_walked_optional_t leaf = (ink_single_walk_walked_optional_t){.present = false};
     switch (node->type) {
@@ -202,19 +244,13 @@ ink_single_walk_walked_optional_t ink_single_walk_walk(
         opens = true;
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-      {
         if (ink_single_walk_loop_of_set(nodes, i)) {
           leaf = ink_single_walk_char_loop(nodes, exprs, parts, counts, i);
         } else {
-          ink_single_walk_counts_optional_t opened = ink_single_walk_open_quantifier(parts, &counts, depth, i, node);
-          if (!opened.present) {
-            return (ink_single_walk_walked_optional_t){.present = false};
-          }
-          counts = opened.value;
+          counts = ink_single_walk_open_quantifier(parts, &counts, depth, i, node);
           opens = true;
         }
         break;
-      }
       default:
         leaf = ink_single_walk_leaf_of(nodes, exprs, parts, counts, i);
         break;
@@ -358,7 +394,7 @@ ink_single_walk_counts_t ink_single_walk_open_node(
   }
 }
 
-ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
+ink_single_walk_counts_t ink_single_walk_open_quantifier(
   const ink_single_walk_parts_t* parts,
   const ink_single_walk_counts_t* counts,
   size_t d,
@@ -369,20 +405,12 @@ ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
   size_t exit = 0;
   uint32_t min = node->lower_bound;
   bool bounded = (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0;
-  bool either = node->quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE;
-  if (!either) {
-    INK_ASSERT(i <= SIZE_MAX - 1);
-    either = node->subtree_end == i + 1;
-  }
-  if (either || min > 1 || (bounded && node->upper_bound != 1)) {
-    return (ink_single_walk_counts_optional_t){.present = false};
-  }
   bool greedy = node->quantifier_type == NK_QUANTIFIER_TYPE_GREEDY;
   ink_single_walk_facts_t empty =
     (ink_single_walk_facts_t){.first = (ink_first_bytes_byte_set_t){{0}}, .nullable = true};
   if (bounded && min == 1) {
     ink_single_walk_enter(parts, counts, d, i, &empty, 0, 0, 0);
-    return (ink_single_walk_counts_optional_t){.present = true, .value = *counts};
+    return *counts;
   }
   if (bounded && greedy) {
     ink_single_walk_counts_t counts_2 = ink_single_walk_add_peek(parts, counts, (ink_first_bytes_byte_set_t){{0}});
@@ -391,7 +419,7 @@ ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
     INK_ASSERT(counts->units <= UINT32_MAX);
     INK_ASSERT(counts->peeks <= UINT32_MAX);
     ink_single_walk_enter(parts, &after, d, i, &empty, (uint32_t)counts->units, (uint32_t)counts->peeks, 0);
-    return (ink_single_walk_counts_optional_t){.present = true, .value = after};
+    return after;
   }
   if (bounded) {
     after = ink_single_walk_emit(parts, counts, INK_OP_PUSH, 0, 0, 0);
@@ -403,7 +431,7 @@ ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
     }
     INK_ASSERT(exit <= UINT32_MAX);
     ink_single_walk_enter(parts, &after, d, i, &empty, (uint32_t)exit, 0, 0);
-    return (ink_single_walk_counts_optional_t){.present = true, .value = after};
+    return after;
   }
   after = *counts;
   exit = INK_SINGLE_WALK_NO_JUMP;
@@ -422,7 +450,7 @@ ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
   INK_ASSERT(counts->units <= UINT32_MAX);
   INK_ASSERT(after.units <= UINT32_MAX);
   ink_single_walk_enter(parts, &after, d, i, &empty, (uint32_t)exit, (uint32_t)counts->units, (uint32_t)after.units);
-  return (ink_single_walk_counts_optional_t){.present = true, .value = after};
+  return after;
 }
 
 ink_single_walk_counts_t ink_single_walk_before_child(
@@ -711,13 +739,8 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
     }
     case NK_NODE_TYPE_ASSERTION:
     {
-      ink_opcode_t anchor = ink_single_walk_assertion_op(node->assertion_type);
-      bool either = anchor == (ink_opcode_t)67;
-      if (!either) {
-        INK_ASSERT(i <= SIZE_MAX - 1);
-        either = node->subtree_end != i + 1;
-      }
-      if (either) {
+      ink_opcode_t anchor = ink_single_walk_anchor_of(node, i);
+      if (anchor == (ink_opcode_t)67) {
         return (ink_single_walk_walked_optional_t){.present = false};
       }
       return (ink_single_walk_walked_optional_t){
@@ -733,8 +756,12 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
   }
 }
 
-ink_opcode_t ink_single_walk_assertion_op(nk_assertion_type_t type) {
-  switch (type) {
+ink_opcode_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i) {
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  if (node->subtree_end != i + 1) {
+    return (ink_opcode_t)67;
+  }
+  switch (node->assertion_type) {
     case NK_ASSERTION_TYPE_BEGIN_OF_LINE:
       return INK_OP_BEGIN_LINE;
     case NK_ASSERTION_TYPE_END_OF_LINE:
