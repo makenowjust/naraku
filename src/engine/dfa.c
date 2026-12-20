@@ -134,7 +134,8 @@ static void free_states(ink_dfa_t* d) {
   d->num_states = 0;
   d->pool_len = 0;
   d->start_row = UNKNOWN;
-  d->initial_row = UNKNOWN;
+  d->initial_row[0] = UNKNOWN;
+  d->initial_row[1] = UNKNOWN;
   d->all_row = UNKNOWN;
 }
 
@@ -312,7 +313,8 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   d->may_read_bytes = prog->enc->scheme == NK_SCHEME_UTF_8 && prog->alphabet.num_ranges > MAX_CHEAP_RANGES;
   d->num_nfa_states = n;
   d->start_row = UNKNOWN;
-  d->initial_row = UNKNOWN;
+  d->initial_row[0] = UNKNOWN;
+  d->initial_row[1] = UNKNOWN;
   d->all_row = UNKNOWN;
   // The prefilter skips from the state of the search alone if it rules out
   // more than the boundaries of the characters. A weak one does not pay for
@@ -454,7 +456,8 @@ static void clear(ink_dfa_t* d) {
   }
   memset(d->table, 0, d->table_cap * sizeof(uint32_t));
   d->start_row = UNKNOWN;
-  d->initial_row = UNKNOWN;
+  d->initial_row[0] = UNKNOWN;
+  d->initial_row[1] = UNKNOWN;
   d->all_row = UNKNOWN;
 }
 
@@ -1345,19 +1348,24 @@ find_initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root
   }
   *out = index << d->shift;
   if (err == NK_SUCCESS && *fits) {
-    d->initial_ctx = ctx;
-    d->initial_root = root;
-    d->initial_row = *out;
+    d->initial_ctx[1] = d->initial_ctx[0];
+    d->initial_root[1] = d->initial_root[0];
+    d->initial_row[1] = d->initial_row[0];
+    d->initial_ctx[0] = ctx;
+    d->initial_root[0] = root;
+    d->initial_row[0] = *out;
   }
   return err;
 }
 
 NARAKU_INLINE nk_error_t
 initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
-  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
-    *fits = true;
-    *out = d->initial_row;
-    return NK_SUCCESS;
+  for (size_t i = 0; i < 2; i++) {
+    if (d->initial_row[i] != UNKNOWN && d->initial_ctx[i] == ctx && d->initial_root[i] == root) {
+      *fits = true;
+      *out = d->initial_row[i];
+      return NK_SUCCESS;
+    }
   }
   return find_initial(d, x, read, ctx, root, out, fits);
 }
@@ -2016,8 +2024,12 @@ forward_at_first_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint
 
 NARAKU_INLINE nk_error_t
 forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  if (d->loops == PAUSING_CHARS) {
+  uint8_t loops = d->loops;
+  if (loops == PAUSING_CHARS) {
     return forward_pausing(d, x, start, root, false, end, fits);
+  }
+  if (loops > LOOP_WATCH << 1) {
+    return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, false, end, fits);
   }
   return forward_at_first_not_pausing_chars(d, x, start, root, end, fits);
 }

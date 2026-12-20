@@ -168,9 +168,9 @@ typedef struct {
   bool skips;
   uint32_t start_ctx;
   uint32_t start_row;
-  uint32_t initial_ctx;
-  uint32_t initial_root;
-  uint32_t initial_row;
+  uint32_t initial_ctx[2];
+  uint32_t initial_root[2];
+  uint32_t initial_row[2];
   uint32_t* initial_roots;
   size_t num_initial_roots;
   uint32_t* initial_rows;
