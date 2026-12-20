@@ -19,6 +19,8 @@ struct nk_pattern {
   size_t num_warnings;
   nk_execution_settings_t execution_settings;
   bool class_set_complements;
+  // The single-walk compile does not take the pattern in any encoding.
+  bool single_walk_untaken;
   size_t num_captures;
   nk_group_name_t* names;
   size_t num_names;
@@ -474,7 +476,15 @@ static nk_error_t parse_and_check(
     if (ink_single_walk_allowed(&settings, enc)) {
       nk_parser_warning_t* warnings;
       size_t num_warnings;
-      err = ink_single_walk_program(result, enc, &compile_options, &warnings, &num_warnings, out_single_walk_program);
+      err = ink_single_walk_program(
+        result,
+        enc,
+        &compile_options,
+        &warnings,
+        &num_warnings,
+        &pattern->single_walk_untaken,
+        out_single_walk_program
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -710,6 +720,7 @@ static nk_error_t program_of_result(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   bool fast_compile,
+  bool single_walk_untaken,
   nk_parser_error_t* out_error,
   nk_program_t** out_program
 ) {
@@ -723,8 +734,8 @@ static nk_error_t program_of_result(
     .options = &options,
   };
   nk_error_t err = NK_SUCCESS;
-  if (ink_single_walk_allowed(&settings, enc)) {
-    err = ink_single_walk_program(result, enc, &options, NULL, NULL, &compiled.program);
+  if (!single_walk_untaken && ink_single_walk_allowed(&settings, enc)) {
+    err = ink_single_walk_program(result, enc, &options, NULL, NULL, NULL, &compiled.program);
   }
   if (err == NK_SUCCESS && compiled.program == NULL) {
     ink_compiler_t compiler;
@@ -748,6 +759,7 @@ static nk_error_t program_of_source(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   bool fast_compile,
+  bool single_walk_untaken,
   nk_parser_error_t* out_error,
   nk_program_t** out_program
 ) {
@@ -764,6 +776,7 @@ static nk_error_t program_of_source(
       enc,
       encoding_cache,
       fast_compile,
+      single_walk_untaken,
       out_error,
       out_program
     );
@@ -776,8 +789,18 @@ static nk_error_t
 full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_program_body_t** out) {
   const full_compile_source_t* full = source;
   nk_program_t* prog;
-  nk_error_t err =
-    program_of_source(full->source, full->source_len, full->source_enc, &full->options, enc, cache, false, NULL, &prog);
+  nk_error_t err = program_of_source(
+    full->source,
+    full->source_len,
+    full->source_enc,
+    &full->options,
+    enc,
+    cache,
+    false,
+    false,
+    NULL,
+    &prog
+  );
   *out = err == NK_SUCCESS ? ink_program_release_body(prog) : NULL;
   return err;
 }
@@ -805,6 +828,7 @@ nk_error_t nk_program_new(
                                                enc,
                                                cache,
                                                true,
+                                               pattern->single_walk_untaken,
                                                out_error,
                                                out_program
                                              )
@@ -816,6 +840,7 @@ nk_error_t nk_program_new(
                                                enc,
                                                cache,
                                                true,
+                                               pattern->single_walk_untaken,
                                                out_error,
                                                out_program
                                              );

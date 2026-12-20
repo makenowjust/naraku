@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/naraku_extensions/execution_settings.md
-translation_sha256: c604c7fbf891c18cb1c8035acbc158924a9fe928cc0157f426b94c0f3643ac71
+translation_sha256: a00e74607b8ee5dc07085819e5b0aae60ed36e1632be70ed1b65f79ba1cf7ff5
 ---
 # Resource limit switches `(*name=value)` and implementation settings `(**name)`
 
@@ -130,7 +130,6 @@ Neither setting changes the match result.
 
 ## Rationale
 
-A pattern may come from untrusted input (e.g., `Regexp.new(params[:q])`).
 If a pattern can relax a limit, the pattern can remove the protection that the application has put in.
 Therefore, a pattern can only tighten limits, and cannot relax them.
 `(*timeout=0)` is an error because a timeout of 0 has no meaning, and is easily mistaken for no limit.

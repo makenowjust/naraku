@@ -3339,7 +3339,8 @@ typedef struct {
 
 /**
  * The most items that the walk writes in each array of `Parts`, and
- * whether the nodes are all of the kinds that the walk may take.
+ * whether the walk may take the nodes, which only the walk refuses for a
+ * loop whose body may be empty or a set of no codes.
  */
 typedef struct {
   bool kinds;
@@ -3534,14 +3535,6 @@ typedef struct {
   bool present;
   ink_single_walk_walked_t value;
 } ink_single_walk_walked_optional_t;
-
-/**
- * `ink_single_walk_counts_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_single_walk_counts_t value;
-} ink_single_walk_counts_optional_t;
 
 /**
  * An array of `ink_recursion_at_same_position_cursor_t` in an arena of the compiler.
@@ -16060,6 +16053,13 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
  */
 ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs);
 
+bool ink_single_walk_quantifier_taken(const ink_flat_node_t* node, size_t i);
+
+bool ink_single_walk_class_taken(ink_flat_class_expr_array_t* exprs, const ink_flat_node_t* node);
+
+/**
+ * Of nodes that `bounds` finds the walk may take.
+ */
 ink_single_walk_walked_optional_t ink_single_walk_walk(
   ink_flat_node_array_t* nodes,
   ink_flat_class_expr_array_t* exprs,
@@ -16109,7 +16109,7 @@ ink_single_walk_counts_t ink_single_walk_open_node(
   const ink_flat_node_t* node
 );
 
-ink_single_walk_counts_optional_t ink_single_walk_open_quantifier(
+ink_single_walk_counts_t ink_single_walk_open_quantifier(
   const ink_single_walk_parts_t* parts,
   const ink_single_walk_counts_t* counts,
   size_t d,
@@ -16157,7 +16157,7 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
   size_t i
 );
 
-ink_opcode_t ink_single_walk_assertion_op(nk_assertion_type_t type);
+ink_opcode_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i);
 
 /**
  * The first bytes of a character of the byte `byte` first.

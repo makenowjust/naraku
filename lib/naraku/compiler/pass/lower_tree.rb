@@ -1203,30 +1203,28 @@ module Naraku
       #: (Array[C::code_range] ranges) -> usize
       def set(ranges)
         shared = ranges.size == 1 && ranges[0].first.zero? && ranges[0].last == CodeRanges::MAX_CODE
-        start = @num_ranges
+        hash = 0 #: u64
+        ranges.each do |range|
+          hash = ((hash * 31) + range.first) & 0xFFFF_FFFF
+          hash = ((hash * 31) + range.last) & 0xFFFF_FFFF
+        end
+        key = ranges.size & 0xFFFF_FFFF #: u64
+        key <<= 32
+        key |= hash
+        head = @set_heads[key] ||= 0
+        found = head
+        while found.positive?
+          index = found - 1
+          return index if same_set?(index, ranges, shared)
+
+          found = @set_next[index]
+        end
         unless shared
           ranges.each do |range|
             @parts.ranges << range.first
             @parts.ranges << range.last
             @num_ranges += 2
           end
-        end
-        key = ranges.size #: u64
-        key <<= 32
-        unless ranges.empty?
-          first = ranges[0].first #: u64
-          key |= first
-        end
-        head = @set_heads[key] ||= 0
-        found = head
-        while found.positive?
-          index = found - 1
-          if same_set?(index, start, shared)
-            @num_ranges = start
-            @parts.ranges.pop while @parts.ranges.size > start
-            return index
-          end
-          found = @set_next[index]
         end
         index = @num_sets
         @ir.check_parts(index + 1)
@@ -1238,27 +1236,19 @@ module Naraku
         index
       end
 
-      # Whether the set `index` has the ranges from `start` to the end.
-      #
-      #: (usize index, usize start, bool shared) -> bool
-      def same_set?(index, start, shared)
+      #: (usize index, Array[C::code_range] ranges, bool shared) -> bool
+      def same_set?(index, ranges, shared)
         return false if @parts.set_shared[index] != shared
         return true if shared
 
-        first = 0 #: usize
-        first = @parts.set_ends[index - 1] if index.positive?
-        return false if @parts.set_ends[index] - first != @num_ranges - start
+        at = 0 #: usize
+        at = @parts.set_ends[index - 1] if index.positive?
+        return false if @parts.set_ends[index] - at != 2 * ranges.size
 
-        same_ranges?(first, start, @num_ranges - start)
-      end
+        ranges.each do |range|
+          return false if @parts.ranges[at] != range.first || @parts.ranges[at + 1] != range.last
 
-      #: (usize at, usize start, usize len) -> bool
-      def same_ranges?(at, start, len)
-        k = 0 #: usize
-        while k < len
-          return false if @parts.ranges[at + k] != @parts.ranges[start + k]
-
-          k += 1
+          at += 2
         end
         true
       end

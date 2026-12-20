@@ -582,7 +582,7 @@ nk_error_t ink_program_of(
 ) {
   ink_pipeline_settings_t settings = settings_of(result, options, true);
   if (ink_single_walk_allowed(&settings, enc)) {
-    nk_error_t err = ink_single_walk_program(result, enc, options, NULL, NULL, out_prog);
+    nk_error_t err = ink_single_walk_program(result, enc, options, NULL, NULL, NULL, out_prog);
     if (err != NK_SUCCESS || *out_prog != NULL) {
       return err;
     }
@@ -803,9 +803,13 @@ nk_error_t ink_single_walk_program(
   const ink_compile_options_t* options,
   nk_parser_warning_t** out_warnings,
   size_t* out_num_warnings,
+  bool* out_untaken,
   nk_program_t** out_program
 ) {
   *out_program = NULL;
+  if (out_untaken != NULL) {
+    *out_untaken = false;
+  }
   const ink_flat_node_t* node_items;
   size_t num_nodes;
   const ink_flat_class_expr_t* expr_items;
@@ -826,6 +830,9 @@ nk_error_t ink_single_walk_program(
     !b.kinds || b.units > INK_IR_MAX_PARTS || b.strs + 1 > INK_IR_MAX_PARTS || b.sets > INK_IR_MAX_PARTS ||
     b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
   ) {
+    if (out_untaken != NULL) {
+      *out_untaken = true;
+    }
     return NK_SUCCESS;
   }
   ink_program_body_counts_t bound_counts = single_walk_counts(b.units, b.strs, b.bytes, b.sets, b.ranges);
@@ -900,6 +907,9 @@ nk_error_t ink_single_walk_program(
   ink_single_walk_walked_optional_t walked = ink_single_walk_walk(&nodes, &exprs, &parts);
   if (!walked.present) {
     NARAKU_XFREE_SIZED(block, size);
+    if (out_untaken != NULL) {
+      *out_untaken = true;
+    }
     return NK_SUCCESS;
   }
   err = out_warnings != NULL
