@@ -219,11 +219,10 @@ typedef struct {
   size_t len;
   /** Its end not after `len`. */
   nk_span_t starts;
-  /** `NK_UNSET` in both before the first match. */
+  /** Its `begin` is `NK_UNSET` before the first match, and its `end` and `previous_tried_at` are unset until then. */
   nk_span_t previous;
   size_t previous_tried_at;
   bool whole_match_only;
-  nk_scheme_t scheme;
 } ink_match_iter_state_t;
 
 typedef union {

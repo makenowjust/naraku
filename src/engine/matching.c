@@ -638,7 +638,13 @@ NARAKU_INLINE nk_error_t dfa_search(
   return NK_SUCCESS;
 }
 
-static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
+typedef struct {
+  nk_error_t err;
+  /** False if the DFA gave up. */
+  bool done;
+} dfa_searched_t;
+
+static MATCHING_NOINLINE dfa_searched_t dfa_search_for_groups(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -649,10 +655,10 @@ static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
   size_t end_of_previous_match,
   bool again,
   nk_match_t* match,
-  bool* matched,
-  bool* done
+  bool* matched
 ) {
-  return dfa_search(
+  bool done;
+  nk_error_t err = dfa_search(
     prog,
     state,
     cache,
@@ -665,9 +671,48 @@ static MATCHING_NOINLINE nk_error_t dfa_search_for_groups(
     again,
     match,
     matched,
-    done,
+    &done,
     true
   );
+  return (dfa_searched_t){err, done};
+}
+
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+NARAKU_INLINE
+#else
+static MATCHING_NOINLINE
+#endif
+dfa_searched_t dfa_search_alone(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t last_start,
+  size_t end_of_previous_match,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  bool done;
+  nk_error_t err = dfa_search(
+    prog,
+    state,
+    cache,
+    str,
+    len,
+    start,
+    last_start,
+    end_of_previous_match,
+    false,
+    again,
+    match,
+    matched,
+    &done,
+    false
+  );
+  return (dfa_searched_t){err, done};
 }
 
 typedef struct {
@@ -957,10 +1002,9 @@ NARAKU_INLINE nk_error_t search(
     return pike_search(prog, state, cache, str, len, start, last_start, end_of_previous_match, false, match, matched);
   }
   if (by_dfa(prog, state, false)) {
-    bool done;
-    nk_error_t err;
+    dfa_searched_t r;
     if (vm_after_dfa(prog, state, match)) {
-      err = dfa_search_for_groups(
+      r = dfa_search_for_groups(
         prog,
         state,
         cache,
@@ -971,29 +1015,14 @@ NARAKU_INLINE nk_error_t search(
         end_of_previous_match,
         again,
         match,
-        matched,
-        &done
+        matched
       );
     } else {
-      err = dfa_search(
-        prog,
-        state,
-        cache,
-        str,
-        len,
-        start,
-        last_start,
-        end_of_previous_match,
-        false,
-        again,
-        match,
-        matched,
-        &done,
-        false
-      );
+      r =
+        dfa_search_alone(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
     }
-    if (done) {
-      return err;
+    if (r.done) {
+      return r.err;
     }
   }
   if (!by_vm(prog, state)) {
@@ -1745,15 +1774,34 @@ typedef enum {
   MATCH_AT,
 } search_kind_t;
 
-NARAKU_INLINE nk_error_t
-cache_for(const nk_program_t* prog, const ink_program_body_t* body, ink_program_cache_t** cache, bool* own) {
-  *cache = prog->cache;
-  *own = false;
-  if (*cache != NULL || !ink_program_body_uses_cache(body)) {
-    return NK_SUCCESS;
+typedef struct {
+  ink_program_cache_t* cache;
+  nk_error_t err;
+  bool own;
+} program_cache_t;
+
+static MATCHING_NOINLINE program_cache_t cache_made_for(const nk_program_t* prog) {
+  program_cache_t c = {NULL, NK_SUCCESS, nk_program_stateless(prog)};
+  c.err = c.own ? ink_program_make_cache(prog, &c.cache) : ink_program_cache_of(prog, &c.cache);
+  return c;
+}
+
+NARAKU_INLINE program_cache_t cache_for(const nk_program_t* prog, const ink_program_body_t* body) {
+  if (prog->cache != NULL || !ink_program_body_uses_cache(body)) {
+    return (program_cache_t){prog->cache, NK_SUCCESS, false};
   }
-  *own = nk_program_stateless(prog);
-  return *own ? ink_program_make_cache(prog, cache) : ink_program_cache_of(prog, cache);
+  return cache_made_for(prog);
+}
+
+typedef struct {
+  const ink_program_body_t* body;
+  nk_error_t err;
+} upgraded_t;
+
+static MATCHING_NOINLINE upgraded_t upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache) {
+  upgraded_t u;
+  u.err = ink_program_upgrade(prog, cache, &u.body);
+  return u;
 }
 
 static MATCHING_NOINLINE nk_error_t search_by_method(
@@ -1773,12 +1821,12 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
   if (method == INK_SEARCH_GRAPHEME && state->engine == INK_ENGINE_AUTO) {
     return grapheme_search(body, state, str, len, start, match, matched);
   }
-  ink_program_cache_t* cache;
-  bool own;
-  nk_error_t err = cache_for(prog, body, &cache, &own);
-  if (err != NK_SUCCESS) {
-    return err;
+  program_cache_t c = cache_for(prog, body);
+  if (c.err != NK_SUCCESS) {
+    return c.err;
   }
+  ink_program_cache_t* cache = c.cache;
+  nk_error_t err;
   if (method == INK_SEARCH_FROM_END && len - start < MIN_FROM_END_LEN) {
     method = (body->prefilter.flags & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES : INK_SEARCH_BY_ENGINES;
   }
@@ -1791,7 +1839,7 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
   } else {
     err = search(body, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   }
-  if (own) {
+  if (c.own) {
     ink_program_cache_free(cache);
   }
   return err;
@@ -1811,7 +1859,6 @@ NARAKU_INLINE nk_error_t search_by_body(
   bool* matched
 ) {
   state->engines_used = 0;
-  *matched = false;
   if (kind != SEARCH_BACKWARD && start > len) {
     return NK_SUCCESS;
   }
@@ -1839,12 +1886,12 @@ NARAKU_INLINE nk_error_t search_by_body(
   if (kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
     return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
-  ink_program_cache_t* cache;
-  bool own;
-  nk_error_t err = cache_for(prog, body, &cache, &own);
-  if (err != NK_SUCCESS) {
-    return err;
+  program_cache_t c = cache_for(prog, body);
+  if (c.err != NK_SUCCESS) {
+    return c.err;
   }
+  ink_program_cache_t* cache = c.cache;
+  nk_error_t err;
   if (kind == MATCH_AT) {
     err = match_from(body, state, cache, NULL, str, len, start, end_of_previous_match, false, match, matched);
   } else if (kind == SEARCH_BACKWARD) {
@@ -1864,7 +1911,7 @@ NARAKU_INLINE nk_error_t search_by_body(
       matched
     );
   }
-  if (own) {
+  if (c.own) {
     ink_program_cache_free(cache);
   }
   return err;
@@ -1905,20 +1952,23 @@ NARAKU_INLINE nk_error_t search_by_program(
     return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
   if (body->fast_compile && upgrades(state, len)) {
-    nk_error_t err = ink_program_upgrade(prog, cache, &body);
-    if (err != NK_SUCCESS) {
-      return err;
+    upgraded_t u = upgrade(prog, cache);
+    if (u.err != NK_SUCCESS) {
+      return u.err;
     }
+    body = u.body;
   }
   for (;;) {
     nk_error_t err =
       search_by_body(kind, prog, body, state, str, len, start, last_start, end_of_previous_match, match, matched);
     if (err == INK_ERR_UPGRADE_NEEDED) {
-      err = ink_program_upgrade(prog, cache, &body);
-      if (err != NK_SUCCESS) {
-        return err;
+      upgraded_t u = upgrade(prog, cache);
+      if (u.err != NK_SUCCESS) {
+        return u.err;
       }
+      body = u.body;
       state->memo_from_start = true;
+      *matched = false;
       continue;
     }
     state->memo_from_start = false;
@@ -2014,42 +2064,88 @@ nk_error_t ENTRY(backward)(
   );
 }
 
-NARAKU_INLINE nk_error_t iter_next(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
-  nk_error_t err;
-  if (iter->previous.begin == NK_UNSET) {
-    err = forward_from(&iter->state, iter->encoding_cache, iter->str, iter->len, iter->starts, match, out_matched);
-  } else {
-    *out_matched = false;
-    size_t end = iter->previous.end;
-    size_t start = end;
-    if (end == iter->previous_tried_at) {
-      if (end >= iter->len) {
-        return NK_SUCCESS;
-      }
-      start += nk_scheme_next(iter->scheme, iter->str + end, iter->len - end).len;
-    }
-    if (start > iter->starts.end) {
-      return NK_SUCCESS;
-    }
-    err = search_by_program(
-      SEARCH_AGAIN,
-      &iter->state,
-      iter->encoding_cache,
-      iter->str,
-      iter->len,
-      start,
-      iter->starts.end,
-      end,
-      iter->previous.begin,
-      match,
-      out_matched
-    );
-  }
+NARAKU_INLINE nk_error_t
+iter_found(ink_match_iter_state_t* iter, nk_error_t err, const nk_match_t* match, const bool* out_matched) {
   if (err == NK_SUCCESS && *out_matched) {
     iter->previous = match->captures[0];
     iter->previous_tried_at = match->tried_at;
   }
   return err;
+}
+
+NARAKU_INLINE nk_error_t iter_again(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+  *out_matched = false;
+  size_t end = iter->previous.end;
+  size_t start = end;
+  if (end == iter->previous_tried_at) {
+    if (end >= iter->len) {
+      return NK_SUCCESS;
+    }
+    start += nk_scheme_next(iter->state.program->enc->scheme, iter->str + end, iter->len - end).len;
+  }
+  if (start > iter->starts.end) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = search_by_program(
+    SEARCH_AGAIN,
+    &iter->state,
+    iter->encoding_cache,
+    iter->str,
+    iter->len,
+    start,
+    iter->starts.end,
+    end,
+    iter->previous.begin,
+    match,
+    out_matched
+  );
+  return iter_found(iter, err, match, out_matched);
+}
+
+static MATCHING_NOINLINE nk_error_t iter_match_at(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+  size_t start = iter->starts.begin;
+  nk_error_t err = search_by_program(
+    MATCH_AT,
+    &iter->state,
+    iter->encoding_cache,
+    iter->str,
+    iter->len,
+    start,
+    start,
+    start,
+    NK_UNSET,
+    match,
+    out_matched
+  );
+  return iter_found(iter, err, match, out_matched);
+}
+
+NARAKU_INLINE nk_error_t iter_next(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+  if (iter->previous.begin != NK_UNSET) {
+    return iter_again(iter, match, out_matched);
+  }
+  size_t start = iter->starts.begin;
+  if (start >= iter->starts.end) {
+    if (start == iter->starts.end) {
+      return iter_match_at(iter, match, out_matched);
+    }
+    *out_matched = false;
+    return NK_SUCCESS;
+  }
+  nk_error_t err = search_by_program(
+    SEARCH_FORWARD,
+    &iter->state,
+    iter->encoding_cache,
+    iter->str,
+    iter->len,
+    start,
+    iter->starts.end,
+    start,
+    NK_UNSET,
+    match,
+    out_matched
+  );
+  return iter_found(iter, err, match, out_matched);
 }
 
 #if INK_SEARCH_WHOLE_MATCH_ONLY
@@ -2259,10 +2355,8 @@ void nk_match_iter_init(
   iter->str = str;
   iter->len = len;
   iter->starts = (nk_span_t){starts.begin, starts.end < len ? starts.end : len};
-  iter->previous = (nk_span_t){NK_UNSET, NK_UNSET};
-  iter->previous_tried_at = NK_UNSET;
+  iter->previous.begin = NK_UNSET;
   iter->whole_match_only = whole_match_only;
-  iter->scheme = program->enc->scheme;
 }
 
 nk_error_t nk_match_iter_next(nk_match_iter_t* match_iter, nk_match_t* match, bool* out_matched) {
