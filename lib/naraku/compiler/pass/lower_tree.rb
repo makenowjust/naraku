@@ -198,6 +198,8 @@ module Naraku
       # @rbs @literal_parts: Array[Array[Array[u32]]]
       # @rbs @peeks: Array[String?]
       # @rbs @alt_ways: Array[Array[task]]
+      # @rbs @forward_ways: Array[Array[task]]
+      # @rbs @backward_ways: Array[Array[task]]
       # @rbs @children: Array[usize]
       # @rbs @frames: Array[Frame]
       # @rbs @points: Array[Point]
@@ -260,6 +262,8 @@ module Naraku
         @literal_parts = Array.new(n, [])
         @peeks = Array.new(n, nil)
         @alt_ways = Array.new(n, [])
+        @forward_ways = Array.new(n, [])
+        @backward_ways = Array.new(n, [])
         @ir = IR.new(pattern_length)
         @parts = Parts.new([], [], ''.b, [], [], [])
         @last_insn = 0
@@ -656,7 +660,7 @@ module Naraku
         end
         return facts_of_set(@ranges[i]) if @sequences[i].empty?
 
-        ways_facts(sequence_ways(i, @ranges[i], @sequences[i], !class_sets?(i), true))
+        ways_facts(sequence_ways(i, true))
       end
 
       #: (Array[task] ways) -> Facts
@@ -829,8 +833,22 @@ module Naraku
         ways
       end
 
+      #: (usize i, bool forward) -> Array[task]
+      def sequence_ways(i, forward)
+        ways = forward ? @forward_ways[i] : @backward_ways[i]
+        return ways unless ways.empty?
+
+        ways = new_sequence_ways(i, @ranges[i], @sequences[i], !class_sets?(i), forward)
+        if forward
+          @forward_ways[i] = ways
+        else
+          @backward_ways[i] = ways
+        end
+        ways
+      end
+
       #: (usize i, Array[C::code_range] ranges, Array[Array[u32]] sequences, bool shorter_first, bool forward) -> Array[task]
-      def sequence_ways(i, ranges, sequences, shorter_first, forward)
+      def new_sequence_ways(i, ranges, sequences, shorter_first, forward)
         nonempty = [] #: Array[Array[u32]]
         sequences.each { nonempty << it unless it.empty? }
         others = [] #: Array[task]
@@ -1402,7 +1420,7 @@ module Naraku
           read_set(@ranges[i], forward)
           nxt
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          return push_ways(sequence_ways(i, @ranges[i], @sequences[i], !class_sets?(i), forward), nxt, forward, back) unless @sequences[i].empty?
+          return push_ways(sequence_ways(i, forward), nxt, forward, back) unless @sequences[i].empty?
 
           read_set(@ranges[i], forward)
           nxt

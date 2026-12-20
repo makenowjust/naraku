@@ -82,6 +82,13 @@ static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
   size_t i,
+  bool forward
+);
+static ink_tree_lowering_task_array_t* ink_tree_lowering_new_sequence_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  size_t i,
   ink_code_range_array_t* ranges,
   ink_u32_array_array_t* sequences,
   bool shorter_first,
@@ -509,24 +516,28 @@ void ink_tree_lowering_init(
   ink_u8_array_optional_array_fill(compiler, arena, &self->peeks, n, NULL);
   ink_tree_lowering_task_array_t* array_5 = ink_tree_lowering_task_array_new(compiler, arena);
   ink_tree_lowering_task_array_array_fill(compiler, arena, &self->alt_ways, n, array_5);
+  ink_tree_lowering_task_array_t* array_6 = ink_tree_lowering_task_array_new(compiler, arena);
+  ink_tree_lowering_task_array_array_fill(compiler, arena, &self->forward_ways, n, array_6);
+  ink_tree_lowering_task_array_t* array_7 = ink_tree_lowering_task_array_new(compiler, arena);
+  ink_tree_lowering_task_array_array_fill(compiler, arena, &self->backward_ways, n, array_7);
   ink_ir_t* ir = (ink_ir_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_ir_t));
   *ir = (ink_ir_t){0};
   ink_ir_init(compiler, arena, ir, pattern_length);
   self->ir = ir;
-  ink_insn_array_t* array_6 = ink_insn_array_new(compiler, arena);
-  ink_str_array_t* array_7 = ink_str_array_new(compiler, arena);
-  ink_u8_array_t* array_8 = ink_u8_array_new(compiler, scratch);
-  ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, array_8);
-  ink_u32_array_t* array_9 = ink_u32_array_new(compiler, arena);
-  ink_usize_array_t* array_10 = ink_usize_array_new(compiler, arena);
-  ink_bool_array_t* array_11 = ink_bool_array_new(compiler, arena);
+  ink_insn_array_t* array_8 = ink_insn_array_new(compiler, arena);
+  ink_str_array_t* array_9 = ink_str_array_new(compiler, arena);
+  ink_u8_array_t* array_10 = ink_u8_array_new(compiler, scratch);
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, array_10);
+  ink_u32_array_t* array_11 = ink_u32_array_new(compiler, arena);
+  ink_usize_array_t* array_12 = ink_usize_array_new(compiler, arena);
+  ink_bool_array_t* array_13 = ink_bool_array_new(compiler, arena);
   self->parts = (ink_tree_lowering_parts_t){
-    .insns = array_6,
-    .strs = array_7,
+    .insns = array_8,
+    .strs = array_9,
     .bytes = copy,
-    .ranges = array_9,
-    .set_ends = array_10,
-    .set_shared = array_11,
+    .ranges = array_11,
+    .set_ends = array_12,
+    .set_shared = array_13,
   };
   self->last_insn = 0;
   self->num_strs = 0;
@@ -1328,16 +1339,7 @@ ink_tree_lowering_class_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   if (self->sequences.items[i]->len == 0) {
     return ink_tree_lowering_facts_of_set(self, self->ranges.items[i]);
   }
-  ink_tree_lowering_task_array_t* sequence_ways = ink_tree_lowering_sequence_ways(
-    compiler,
-    arena,
-    self,
-    i,
-    self->ranges.items[i],
-    self->sequences.items[i],
-    !ink_tree_lowering_class_sets(self, i),
-    true
-  );
+  ink_tree_lowering_task_array_t* sequence_ways = ink_tree_lowering_sequence_ways(compiler, arena, self, i, true);
   return ink_tree_lowering_ways_facts(compiler, arena, self, sequence_ways);
 }
 
@@ -1718,6 +1720,40 @@ leave:
 }
 
 static ink_tree_lowering_task_array_t* ink_tree_lowering_sequence_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_t* self,
+  size_t i,
+  bool forward
+) {
+  ink_tree_lowering_task_array_t* ways = NULL;
+  if (forward) {
+    ways = self->forward_ways.items[i];
+  } else {
+    ways = self->backward_ways.items[i];
+  }
+  if (ways->len != 0) {
+    return ways;
+  }
+  ways = ink_tree_lowering_new_sequence_ways(
+    compiler,
+    arena,
+    self,
+    i,
+    self->ranges.items[i],
+    self->sequences.items[i],
+    !ink_tree_lowering_class_sets(self, i),
+    forward
+  );
+  if (forward) {
+    self->forward_ways.items[i] = ways;
+  } else {
+    self->backward_ways.items[i] = ways;
+  }
+  return ways;
+}
+
+static ink_tree_lowering_task_array_t* ink_tree_lowering_new_sequence_ways(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
@@ -2973,22 +3009,16 @@ static uint64_t ink_tree_lowering_build(
       return (uint32_t)nxt;
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
+    {
       if (self->sequences.items[i]->len != 0) {
-        ink_tree_lowering_task_array_t* sequence_ways = ink_tree_lowering_sequence_ways(
-          compiler,
-          arena,
-          self,
-          i,
-          self->ranges.items[i],
-          self->sequences.items[i],
-          !ink_tree_lowering_class_sets(self, i),
-          forward
-        );
+        ink_tree_lowering_task_array_t* sequence_ways =
+          ink_tree_lowering_sequence_ways(compiler, arena, self, i, forward);
         return ink_tree_lowering_push_ways(compiler, arena, self, sequence_ways, nxt, forward, back);
       }
       ink_tree_lowering_read_set(compiler, arena, self, self->ranges.items[i], forward);
       INK_ASSERT(nxt <= UINT32_MAX);
       return (uint32_t)nxt;
+    }
     case NK_NODE_TYPE_DOT:
       if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         ink_tree_lowering_emit_op(compiler, arena, self, forward ? INK_OP_ANY : INK_OP_ANY_BACK, 0, 0, 0);
