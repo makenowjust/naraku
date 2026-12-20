@@ -805,10 +805,11 @@ full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* 
   return err;
 }
 
-nk_error_t nk_program_new(
+static nk_error_t program_new(
   const nk_pattern_t* pattern,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
+  bool fast_compile,
   nk_parser_error_t* out_error,
   nk_program_t** out_program
 ) {
@@ -827,7 +828,7 @@ nk_error_t nk_program_new(
                                                &pattern->options,
                                                enc,
                                                cache,
-                                               true,
+                                               fast_compile,
                                                pattern->single_walk_untaken,
                                                out_error,
                                                out_program
@@ -839,11 +840,31 @@ nk_error_t nk_program_new(
                                                &pattern->options,
                                                enc,
                                                cache,
-                                               true,
+                                               fast_compile,
                                                pattern->single_walk_untaken,
                                                out_error,
                                                out_program
                                              );
   nk_encoding_cache_free(own);
   return err;
+}
+
+nk_error_t nk_program_new(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_program_t** out_program
+) {
+  return program_new(pattern, enc, encoding_cache, true, out_error, out_program);
+}
+
+nk_error_t ink_program_full_compile(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_program_t** out_program
+) {
+  return program_new(pattern, enc, encoding_cache, false, out_error, out_program);
 }

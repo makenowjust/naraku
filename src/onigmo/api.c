@@ -971,7 +971,8 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
   return set_name_group_numbers(reg);
 }
 
-// The program of the single-walk compile, or of `nk_program_new`; the
+// The program of the single-walk compile, or of `nk_program_new`, or the
+// full compile of the parse result for a fast compile that has one; the
 // programs of the other encodings parse the source again, so as not to keep
 // the parse result.
 // It is a full compile with a cache per match, so that the matchings of several threads write nothing to it.
@@ -989,18 +990,16 @@ static nk_error_t first_program(
     }
     err = nk_program_new(pattern, enc, cache, out_error, program);
   }
+  if (err == NK_SUCCESS && (*program)->body->fast_compile) {
+    nk_program_t* full;
+    err = ink_program_full_compile(pattern, (*program)->enc, cache, NULL, &full);
+    nk_program_free(*program);
+    *program = err == NK_SUCCESS ? full : NULL;
+  }
   nk_pattern_release_parse_result(pattern);
   if (err != NK_SUCCESS) {
     return err;
   }
-  const ink_program_body_t* body;
-  err = ink_program_upgrade(*program, cache, &body);
-  if (err != NK_SUCCESS) {
-    nk_program_free(*program);
-    *program = NULL;
-    return err;
-  }
-  nk_program_release_fast_compile(*program);
   ink_program_set_cache_per_match(*program);
   return NK_SUCCESS;
 }

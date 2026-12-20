@@ -325,20 +325,35 @@ static void test_scan(const void* arg) {
 
 static void test_full_compile(const void* arg) {
   (void)arg;
-  static const char* const sources[] = {"\\A(?:(a|ab|b)*c|(?:ab)*d)", "(**upgrade_len=8)\\A(?:(a|ab|b)*c|(?:ab)*d)"};
+  // The last is of the single-walk compile.
+  static const char* const sources[] = {
+    "\\A(?:(a|ab|b)*c|(?:ab)*d)",
+    "(**upgrade_len=8)\\A(?:(a|ab|b)*c|(?:ab)*d)",
+    "a[bc]+d",
+  };
   for (size_t k = 0; k < sizeof(sources) / sizeof(sources[0]); k++) {
     OnigRegex reg = new_regex(sources[k], ONIG_OPTION_NONE);
+    OnigRegex copy = NULL;
     if (reg != NULL) {
-      CHECK(!reg->program->body->fast_compile, "/%s/: a full compile", sources[k]);
-      CHECK(reg->program->fast_compile_body == NULL, "/%s/: no body of a fast compile", sources[k]);
-      CHECK_EQ(
-        reg->program->stateless_status,
-        INK_STATELESS_STATUS_CACHE_PER_MATCH,
-        "/%s/: a cache per match",
+      CHECK_EQ(onig_reg_copy(&copy, reg), ONIG_NORMAL, "/%s/: a copy", sources[k]);
+    }
+    OnigRegex regs[] = {reg, copy};
+    for (size_t r = 0; r < 2; r++) {
+      if (regs[r] == NULL) {
+        continue;
+      }
+      const nk_program_t* program = regs[r]->program;
+      CHECK(!program->body->fast_compile, "/%s/: a full compile", sources[k]);
+      CHECK(program->fast_compile_body == NULL, "/%s/: no body of a fast compile", sources[k]);
+      CHECK(
+        program->full_compile_ops == NULL && program->tail_size == 0,
+        "/%s/: no source of a full compile, which only a fast compile keeps",
         sources[k]
       );
-      onig_free(reg);
+      CHECK_EQ(program->stateless_status, INK_STATELESS_STATUS_CACHE_PER_MATCH, "/%s/: a cache per match", sources[k]);
     }
+    onig_free(copy);
+    onig_free(reg);
   }
   OnigRegex reg = new_regex(sources[0], ONIG_OPTION_NONE);
   if (reg == NULL) {
