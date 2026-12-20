@@ -76,13 +76,13 @@ module EngineFastCompileTest
     source = '(a|b)*c'
     [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
       program = compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, fast_compile: true, **options)
-      assert program.nfa?, options.inspect
+      refute program.fast_compile?, options.inspect
       assert program.linear_time?, options.inspect
     end
     %w[no_backtrack must_be_memoizable].each do |setting|
       head = "(**#{setting})#{source}"
       program = compile_tree(head.b, Naraku.parse(head.b, ENC), ENC, fast_compile: true)
-      assert program.nfa?, head
+      refute program.fast_compile?, head
       assert program.linear_time?, head
     end
   end

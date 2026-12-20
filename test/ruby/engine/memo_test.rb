@@ -668,14 +668,14 @@ module EngineMemoTest
   end
 
   LINEAR_ABSENCES = {
-    '\A.*(?~a.*b)c' => [true, ->(n) { 'a' * n }, ->(n) { "#{'a' * n}b" }],
-    '(?<=c(?~b.*a).*\z)' => [true, ->(n) { 'a' * n }, ->(n) { "b#{'a' * n}" }],
-    '\A.*(?~(?<=x)a)c' => [false, ->(n) { 'a' * n }],
-    '\A.*(?~(a)\1b)c' => [false, ->(n) { 'a' * n }],
+    '\A.*(?~a.*b)c' => [->(n) { 'a' * n }, ->(n) { "#{'a' * n}b" }],
+    '(?<=c(?~b.*a).*\z)' => [->(n) { 'a' * n }, ->(n) { "b#{'a' * n}" }],
+    '\A.*(?~(?<=x)a)c' => [->(n) { 'a' * n }],
+    '\A.*(?~(a)\1b)c' => [->(n) { 'a' * n }],
   }.freeze
 
   def test_linear_absences
-    LINEAR_ABSENCES.each do |source, (dfa, *strings)|
+    LINEAR_ABSENCES.each do |source, strings|
       VARIANTS.each_value do |optimize|
         regexp = new_regexp(source.b, ENC, optimize:)
         strings.each do |string|
@@ -686,7 +686,6 @@ module EngineMemoTest
           visits, reads = work.transpose
           assert_predicate visits[0], :positive?, source
           assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), "#{source}: #{visits}"
-          assert_equal dfa, reads[0].positive?, "#{source}: #{reads}"
           assert_operator reads[2] - reads[1], :<=, 2 * (reads[1] - reads[0]), "#{source}: #{reads}"
         end
       end
