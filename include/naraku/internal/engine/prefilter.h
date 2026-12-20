@@ -318,7 +318,7 @@ static inline size_t ink_loop_run_start(
 
 // Without `needle`, also a position before which `INK_SEARCH_NEXT_NEEDLE`
 // finds no needle.
-static inline size_t ink_prefilter_next_table_by(
+NARAKU_INLINE size_t ink_prefilter_next_table_by(
   const ink_program_body_t* prog,
   nk_scheme_t s,
   bool ascii,
@@ -363,7 +363,7 @@ static inline size_t ink_prefilter_next_table_by(
   }
 }
 
-static inline size_t ink_prefilter_next_table(
+NARAKU_INLINE size_t ink_prefilter_next_table(
   const ink_program_body_t* prog,
   nk_scheme_t s,
   bool ascii,

@@ -227,6 +227,7 @@ typedef union {
   ink_match_iter_state_t iter;
 } ink_match_iter_storage_t;
 
+void ink_match_state_destroy_owned(ink_match_state_t* state);
 nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* cap, size_t size);
 
@@ -443,5 +444,16 @@ nk_error_t ink_backward_whole_match(
   bool* out_matched
 );
 nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched);
+nk_error_t ink_match_whole_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t starts_begin,
+  size_t starts_end,
+  nk_match_t* match,
+  bool* out_matched
+);
 
 #endif
