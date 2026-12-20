@@ -53,7 +53,7 @@ module Naraku
       end
 
       settings = pipeline_settings
-      program = onepass?(settings) && onepass_program
+      program = single_walk?(settings) && single_walk_program
       return program if program
 
       lowered_program(settings)
@@ -96,34 +96,35 @@ module Naraku
       end
     end
 
-    # As `ink_onepass_allowed` of the C.
-    def onepass?(settings)
+    # As `ink_single_walk_allowed` of the C.
+    def single_walk?(settings)
       settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
         [Scheme::UTF_8, Scheme::US_ASCII, Scheme::SINGLE_BYTE].include?(@enc.scheme)
     end
 
-    # The program of the onepass compile, made by the C of the program from
-    # the arrays that the walk writes; nil if it does not take the pattern.
-    def onepass_program
+    # The program of the single-walk compile, made by the C of the program
+    # from the arrays that the walk writes; nil if it does not take the
+    # pattern.
+    def single_walk_program
       nodes = Internal::Compiler.parse_result_flat_nodes(@result.c_result)
       exprs = Internal::Compiler.parse_result_flat_class_exprs(@result.c_result)
-      bounds = Onepass.bounds(nodes, exprs)
+      bounds = SingleWalk.bounds(nodes, exprs)
       return nil unless bounds.kinds && [bounds.units, bounds.strs + 1, bounds.sets].all? { it <= IR::MAX_PARTS }
 
-      parts = Onepass::Parts.new(
+      parts = SingleWalk::Parts.new(
         Array.new(bounds.units) { { words: [0, 0] } }, Array.new(bounds.strs) { { offset: 0, len: 0 } }, Array.new(bounds.bytes, 0),
-        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { Onepass::Peek.new(0, 0, 0, 0) },
-        Array.new(bounds.warnings) { Onepass::Warning.new(0, 0, 0) },
-        Array.new(bounds.frames) { Onepass::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },
-        Array.new(bounds.class_frames) { Onepass::ClassFrame.new(0, 0) },
-        Array.new(bounds.groups) { Onepass::Group.new(0, 0) }, Array.new(bounds.peeks) { Onepass::Waiting.new(0, 0) }
+        Array.new(bounds.ranges, 0), Array.new(bounds.sets, 0), Array.new(bounds.peeks) { SingleWalk::Peek.new(0, 0, 0, 0) },
+        Array.new(bounds.warnings) { SingleWalk::Warning.new(0, 0, 0) },
+        Array.new(bounds.frames) { SingleWalk::Frame.new(0, 0, 0, 0, 0, false, 0, 0) },
+        Array.new(bounds.class_frames) { SingleWalk::ClassFrame.new(0, 0) },
+        Array.new(bounds.groups) { SingleWalk::Group.new(0, 0) }, Array.new(bounds.peeks) { SingleWalk::Waiting.new(0, 0) }
       )
-      walked = Onepass.walk(nodes, exprs, parts)
+      walked = SingleWalk.walk(nodes, exprs, parts)
       return nil if walked.nil?
 
       options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
       Program.new(@enc, @encoding_cache) do
-        C::Program.allocate.tap { Internal::Compiler.onepass_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
+        C::Program.allocate.tap { Internal::Compiler.single_walk_program(@result.c_result, @enc.c_encoding, options, parts, walked, it) }
       end
     end
 

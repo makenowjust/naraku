@@ -32,7 +32,7 @@ module Generators
 
       def compiler(out, methods)
         compile_options(out)
-        bind(out, methods, 'onepass_program', function: 'ink_onepass_program_of_walk')
+        bind(out, methods, 'single_walk_program', function: 'ink_single_walk_program_of_walk')
         bind(out, methods, 'program_of')
         bind(out, methods, 'program_of_lowering', protocol: :lowered)
         bind(out, methods, 'program_of_tree_lowering', protocol: :lowered)
@@ -49,7 +49,7 @@ module Generators
           else param.name
           end
         end
-        callback = if name == 'onepass_program' || fn.params.first.name == 'compiler'
+        callback = if name == 'single_walk_program' || fn.params.first.name == 'compiler'
                      scoped_callback(out, name, fn, arguments, protocol)
                    else
                      method(protocol)
@@ -59,14 +59,14 @@ module Generators
       end
 
       def scoped_callback(out, name, fn, arguments, protocol)
-        onepass = name == 'onepass_program'
+        single_walk = name == 'single_walk_program'
         body = "c_internal_#{name}_body"
-        params = onepass ? 'VALUE arg' : 'ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args'
+        params = single_walk ? 'VALUE arg' : 'ink_compiler_t* compiler, ink_arena_t* arena, const VALUE* args'
         lines = Kikyo::CCode::Lines.new
         lines.line("static VALUE #{body}(#{params}) {")
         lines.indented do
-          if onepass
-            lines.line('onepass_input_t* input = (onepass_input_t*)arg;')
+          if single_walk
+            lines.line('single_walk_input_t* input = (single_walk_input_t*)arg;')
             lines.line('const VALUE* args = input->args;')
           end
           arguments.each_with_index { |arg, i| lines.line("VALUE #{arg} = args[#{i}];") }
@@ -76,28 +76,28 @@ module Generators
         out.puts lines.to_s, ''
         lambda do |_, wrapper|
           wrapper.line("const VALUE values[] = {#{arguments.join(', ')}};")
-          if onepass
-            wrapper.line('onepass_input_t input = {.args = values};')
-            wrapper.line("return rb_ensure(#{body}, (VALUE)&input, free_onepass_block, (VALUE)&input);")
+          if single_walk
+            wrapper.line('single_walk_input_t input = {.args = values};')
+            wrapper.line("return rb_ensure(#{body}, (VALUE)&input, free_single_walk_block, (VALUE)&input);")
           else
             wrapper.line("return run_export(#{body}, values);")
           end
         end
       end
 
-      def onepass_program(fn, lines)
+      def single_walk_program(fn, lines)
         compile_inputs(lines)
         %w[counts facts].each do |key|
-          type = "ink_onepass_#{key}_t"
+          type = "ink_single_walk_#{key}_t"
           members = @headers.structs.fetch(type).fields.map(&:name)
           lines.line(%(VALUE ruby_#{key} = field(walked, "#{key}");))
           @emitter.object_input(lines, type, variable: key, source: "ruby_#{key}", field: 'field', members:) do |_, member, value|
             "byte_set_from_ruby(#{value})" if member.name == 'ink_first_bytes_byte_set_t'
           end
         end
-        lines.line('ink_onepass_walked_t walk = {.counts = counts, .facts = facts};')
+        lines.line('ink_single_walk_walked_t walk = {.counts = counts, .facts = facts};')
         lines.line('VALUE keep = rb_ary_new();')
-        lines.line('ink_onepass_parts_t data = onepass_parts_from_ruby(input, encoding, parts, counts, keep);')
+        lines.line('ink_single_walk_parts_t data = single_walk_parts_from_ruby(input, encoding, parts, counts, keep);')
         lines.line('const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);')
         lines.line('nk_program_t** slot = naraku_internal_program_slot(program);')
         call(lines, fn, 'err', 'result' => 'parsed', 'enc' => 'encoding', 'options' => '&storage.options',
@@ -191,7 +191,7 @@ module Generators
         call(lines, fn, 'err', 'source' => 'NARAKU_BYTES_PTR(source)', 'source_len' => 'NARAKU_BYTES_LEN(source)',
                                'enc' => 'encoding', 'options' => 'opts', 'encoding_cache' => 'cache',
                                'out_error' => '&error', 'out_pattern' => 'naraku_c_pattern_slot(pattern)',
-                               'out_onepass_program' => 'naraku_c_program_slot(program)', 'out_result' => '&parsed')
+                               'out_single_walk_program' => 'naraku_c_program_slot(program)', 'out_result' => '&parsed')
         lines.line('VALUE result = pattern_result(err, &error, parsed, pattern, program);')
         lines.line('RB_GC_GUARD(source);')
         lines.line('RB_GC_GUARD(encoding_cache);')
