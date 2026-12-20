@@ -66,10 +66,7 @@ init_state(ink_match_state_t* state, const nk_program_t* program, const nk_match
 }
 
 NARAKU_INLINE void destroy_state(ink_match_state_t* state) {
-  if (
-    state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
-    state->pike != NULL || state->dfa_scratch != NULL
-  ) {
+  if (state->owns) {
     ink_match_state_destroy_owned(state);
   }
 }
@@ -171,6 +168,7 @@ nk_error_t ink_match_state_make_extra(ink_match_state_t* state) {
   }
   memset(extra, 0, sizeof(ink_match_state_extra_t));
   state->extra = extra;
+  state->owns = true;
   return NK_SUCCESS;
 }
 
@@ -227,6 +225,7 @@ nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_
   }
   *items = grown;
   *cap = new_cap;
+  state->owns = true;
   return NK_SUCCESS;
 }
 
@@ -302,6 +301,7 @@ static nk_error_t pike_search(
   bool* matched
 ) {
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
+  state->owns = true;
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   return ink_pike_find(
 #else

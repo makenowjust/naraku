@@ -206,6 +206,7 @@ static nk_error_t reserve_work(ink_match_state_t* state, size_t n, bool* fits) {
   s->stamp = 0;
   memset(s->marks, 0, n * sizeof(uint32_t));
   state->dfa_scratch = s;
+  state->owns = true;
   return NK_SUCCESS;
 }
 

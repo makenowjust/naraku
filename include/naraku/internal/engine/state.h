@@ -200,12 +200,14 @@ struct ink_match_state {
   /** NULL until a DFA first needs it. */
   ink_dfa_scratch_t* dfa_scratch;
   ink_engine_t engine;
-  uint32_t engines_used;
+  uint8_t engines_used;
   bool memo_from_start;
   uint8_t in_frame;
   /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
   uint8_t dfa_short_skips;
   bool dfa_no_match_at_first;
+  /** Whether the matchings have allocated anything that `ink_match_state_destroy_owned` frees. */
+  bool owns;
 };
 
 typedef struct {
