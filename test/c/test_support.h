@@ -96,6 +96,7 @@ void engine_api_register(test_add_fn_t add);
 void engine_whole_match_only_register(test_add_fn_t add);
 void onigmo_api_register(test_add_fn_t add);
 void engine_interrupt_points_register(test_add_fn_t add);
+void engine_one_pass_register(test_add_fn_t add);
 void engine_settings_register(test_add_fn_t add);
 void engine_memo_register(test_add_fn_t add);
 void engine_insns_register(test_add_fn_t add);

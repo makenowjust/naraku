@@ -35,15 +35,19 @@ typedef struct {
   size_t program_tail_size;
 } ink_compile_options_t;
 
-/** Whether the onepass compile may take a pattern of `settings` in `enc`. */
-bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
+/**
+ * Whether the single-walk compile may take a pattern of `settings` in
+ * `enc`.
+ */
+bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
 
 /**
- * The program of the onepass compile of `result`, as `ink_program_of`, and
- * the warnings of its checks if `out_warnings` is not NULL; `*out_program`
- * is NULL if the onepass compile does not take the pattern.
+ * The program of the single-walk compile of `result`, as `ink_program_of`,
+ * and the warnings of its checks if `out_warnings` is not NULL;
+ * `*out_program` is NULL if the single-walk compile does not take the
+ * pattern.
  */
-nk_error_t ink_onepass_program(
+nk_error_t ink_single_walk_program(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
@@ -56,15 +60,15 @@ nk_error_t ink_onepass_program(
  * The program of `walked`, of the walk in `parts`, whose arrays of the program
  * are in `block`, of `block_size` bytes, where `bound` places them; takes `block`.
  */
-nk_error_t ink_onepass_program_of_walk(
+nk_error_t ink_single_walk_program_of_walk(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   uint8_t* block,
   size_t block_size,
   const ink_program_body_layout_t* bound,
-  const ink_onepass_parts_t* parts,
-  ink_onepass_walked_t walked,
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_walked_t walked,
   nk_program_t** out_program
 );
 
@@ -130,7 +134,7 @@ nk_error_t ink_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program,
+  nk_program_t** out_single_walk_program,
   nk_parse_result_t** out_result
 );
 
@@ -139,7 +143,7 @@ nk_error_t ink_pattern_copy(
   const nk_pattern_t* pattern,
   nk_encoding_cache_t* encoding_cache,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program
+  nk_program_t** out_single_walk_program
 );
 
 #endif  // NARAKU_INTERNAL_COMPILER_COMPILE_H

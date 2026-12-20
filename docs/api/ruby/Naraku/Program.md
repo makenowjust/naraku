@@ -14,9 +14,10 @@ A matching program compiled for one encoding.
 complete
 ```
 
-Upgrades a fast compile and frees its body, makes every cache that the
-matchings of the program may use, and returns whether the program is
-stateless: not, from the first try on, if the caches would exceed their limits.
+Upgrades a fast compile that needs its full compile and frees its body,
+makes every cache that the matchings of the program may use, and returns
+whether the program is stateless: not, from the first try on, if the
+caches would exceed their limits.
 
 Defined in `lib/naraku/program.rb`. Calls [`nk_program_complete`](../../c/naraku/engine.md#nk_program_complete) (through [`Naraku::C.program_complete`](C.md#program_complete)).
 

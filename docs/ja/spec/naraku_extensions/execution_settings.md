@@ -1,6 +1,6 @@
 ---
 translation: ../../../en/spec/naraku_extensions/execution_settings.md
-translation_sha256: b7f3aac1e4808994f20f2007cd0a1323c8b9181635a4fdd7c687f4e4929beb0e
+translation_sha256: c0de50dbd6fe7690436472ed4ce8debe296e511e9c0dba697709fd85438eb008
 ---
 # 資源の制限のスイッチ `(*名前=値)` と実装の設定 `(**名前)`
 
@@ -124,6 +124,7 @@ Narakuが知っている設定を、種類ごとにテーブルにします。
 
 `(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、fast compileからfull compileへupgradeするときを決めます。
 エンジンはパターンをまずfast compileでコンパイルし、長い文字列のマッチングやtickの多いマッチングになったときに、full compileへupgradeできます。
+ただし、`abc` や `\d+` のように、fast compileのままで線形の時間でマッチングでき、full compileにしても速くならないパターンは、upgradeしません。
 どちらかが0なら、始めからfull compileでコンパイルします。
 どちらの設定も、マッチの結果を変えません。
 

@@ -25,6 +25,7 @@ typedef struct {
   ink_pike_cap_t cap;
 } ink_pike_thread_t;
 
+/** Allocated with its arrays in one block, `bytes` after it. */
 typedef struct {
   uint32_t* marks[2];
   ink_pike_thread_t* threads[2];
@@ -88,7 +89,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 /** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
-  ink_pike_buffers_t* buf,
+  ink_pike_buffers_t** buf,
   ink_program_cache_t* cache,
   ink_interrupt_state_t* interrupt,
   size_t stack_limit,
@@ -105,7 +106,7 @@ nk_error_t ink_pike_search(
 /** `ink_pike_search` that sets only the whole match and `tried_at`. */
 nk_error_t ink_pike_find(
   const ink_program_body_t* prog,
-  ink_pike_buffers_t* buf,
+  ink_pike_buffers_t** buf,
   ink_program_cache_t* cache,
   ink_interrupt_state_t* interrupt,
   size_t stack_limit,
@@ -228,13 +229,7 @@ typedef struct {
   uint32_t stamp;
 } ink_dfa_scratch_t;
 
-typedef struct {
-  /** NULL until a DFA first needs it. */
-  ink_dfa_scratch_t* scratch;
-  bool no_match_at_first;
-} ink_dfa_work_t;
-
-void ink_dfa_work_free(ink_dfa_work_t* work);
+void ink_dfa_scratch_free(ink_dfa_scratch_t** scratch);
 
 #define INK_DFA_FORWARD 0
 #define INK_DFA_REVERSE 1
@@ -275,7 +270,10 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
 /**
  * `*begin` is the beginning of the first try that matched, before `\K`; with
  * `exists`, only `*result` tells of the match. With `give_up_on_overread`, it
- * gives up if it reads on too far after a match.
+ * gives up if it reads on too far after a match. With `begin_only`, where a
+ * match at the first position to try would be the leftmost one, it gives that
+ * position in `*begin` and `SIZE_MAX` in `*end` without reading, for the caller
+ * to try.
  */
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
@@ -290,6 +288,7 @@ nk_error_t ink_dfa_search(
   bool anchored,
   bool exists,
   bool give_up_on_overread,
+  bool begin_only,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
@@ -309,6 +308,7 @@ nk_error_t ink_dfa_search_before_needle(
   bool anchored,
   bool exists,
   bool give_up_on_overread,
+  bool begin_only,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result

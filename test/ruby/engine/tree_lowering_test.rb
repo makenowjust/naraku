@@ -140,7 +140,12 @@ module EngineTreeLoweringTest
     refute_predicate full, :fast_compile?, message
     tree = Naraku::Compiler::TreeLowering.lowers?(nodes, Naraku::Compiler::FlatNodes.groups_of(nodes))
     # A program of the compiler in Ruby has no mark of a fast compile.
-    assert_equal tree, fast.fast_compile?, message if implementation == :c
+    if implementation == :c && tree
+      # A fast compile that needs no full compile is stateless from the start.
+      assert fast.fast_compile? || fast.stateless?, message
+    elsif implementation == :c
+      refute_predicate fast, :fast_compile?, message
+    end
     assert_equal matches(full, enc), matches(fast, enc), message
     tree ? :tree : :full
   rescue Naraku::ParseError, Naraku::Compiler::PatternError

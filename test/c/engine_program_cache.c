@@ -1110,6 +1110,76 @@ static void test_nested_upgrade(const void* arg) {
   nk_program_free(program);
 }
 
+typedef struct {
+  nk_program_t* program;
+  size_t size;
+  size_t wrong;
+} releaser_t;
+
+static void* run_releaser(void* arg) {
+  releaser_t* r = (releaser_t*)arg;
+  for (size_t i = 0; i < ROUNDS; i++) {
+    nk_program_release_fast_compile(r->program);
+    if (nk_program_size(r->program) != r->size) {
+      r->wrong++;
+    }
+  }
+  return NULL;
+}
+
+static void release_in_threads(nk_program_t* program, const char* when) {
+  releaser_t releasers[THREADS];
+  pthread_t threads[THREADS];
+  bool started[THREADS];
+  size_t size = nk_program_size(program);
+  for (size_t t = 0; t < THREADS; t++) {
+    releasers[t] = (releaser_t){.program = program, .size = size, .wrong = 0};
+    started[t] = pthread_create(&threads[t], NULL, run_releaser, &releasers[t]) == 0;
+    CHECK(started[t], "%s: the thread %zu", when, t);
+  }
+  for (size_t t = 0; t < THREADS; t++) {
+    if (started[t]) {
+      pthread_join(threads[t], NULL);
+      CHECK_EQ(releasers[t].wrong, 0, "%s: the sizes in the thread %zu", when, t);
+    }
+  }
+}
+
+static void test_release_fast_compile_in_threads(const void* arg) {
+  (void)arg;
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = SIZE_MAX;
+  options.match_options.upgrade_ticks = SIZE_MAX;
+  nk_program_t* program = compile_with("(?:a|b)*a(?:a|b){6}", options);
+  if (program == NULL) {
+    return;
+  }
+  const ink_program_body_t* fast = ink_program_body(program);
+  CHECK(fast->fast_compile && !program->head.fast_compile_body_held, "a fast compile");
+  release_in_threads(program, "before the upgrade");
+  CHECK(ink_program_body(program) == fast && program->fast_compile_body == NULL, "not upgraded by the releases");
+  nk_match_options_t upgrade = options.match_options;
+  upgrade.upgrade_len = 0;
+  nk_match_settings_t settings = {.match_options = &upgrade};
+  static const uint8_t str[] = "babbbbbb";
+  bool matched = false;
+  nk_error_t err = nk_match(program, &settings, NULL, str, sizeof(str) - 1, (nk_span_t){0, 0}, false, NULL, &matched);
+  CHECK(err == NK_SUCCESS && matched, "the match that upgrades");
+  CHECK(
+    !ink_program_body(program)->fast_compile && program->fast_compile_body == fast &&
+      program->head.fast_compile_body_held,
+    "upgraded"
+  );
+  size_t size = nk_program_size(program);
+  nk_program_release_fast_compile(program);
+  CHECK(
+    program->fast_compile_body == NULL && !program->head.fast_compile_body_held && nk_program_size(program) < size,
+    "released after the upgrade"
+  );
+  release_in_threads(program, "after the release");
+  nk_program_free(program);
+}
+
 void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/shared_by_the_matchings", test_shared_by_the_matchings, NULL);
   add("engine_program_cache/at_the_limit", test_at_the_limit, NULL);
@@ -1127,6 +1197,7 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/reads_a_character_cut_at_the_end", test_reads_a_character_cut_at_the_end, NULL);
   add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
+  add("engine_program_cache/release_fast_compile_in_threads", test_release_fast_compile_in_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);
   add("engine_program_cache/nested_while_skipping", test_nested_while_skipping, NULL);
   add("engine_program_cache/nested_in_the_pike_vm", test_nested_in_the_pike_vm, NULL);

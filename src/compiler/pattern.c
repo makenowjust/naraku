@@ -391,8 +391,9 @@ static void compile_flat_nodes(ink_compiler_t* compiler, void* context) {
   );
 }
 
-// The pattern of `program`, of the onepass compile, which takes the warnings.
-static nk_error_t onepass_pattern(
+// The pattern of `program`, of the single-walk compile, which takes the
+// warnings.
+static nk_error_t single_walk_pattern(
   nk_pattern_t* pattern,
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
@@ -435,7 +436,7 @@ static nk_error_t parse_and_check(
   nk_pattern_options_t options,
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
-  nk_program_t** out_onepass_program
+  nk_program_t** out_single_walk_program
 ) {
   const uint8_t* source = pattern->source;
   const uint8_t* source_end = source + pattern->source_len;
@@ -467,21 +468,22 @@ static nk_error_t parse_and_check(
     return err;
   }
   const nk_parse_result_t* result = pattern->result;
-  if (out_onepass_program != NULL) {
+  if (out_single_walk_program != NULL) {
     ink_compile_options_t compile_options = compile_options_of(&options, true, pattern->source_len);
     ink_pipeline_settings_t settings = ink_compile_settings_of(result, &compile_options);
-    if (ink_onepass_allowed(&settings, enc)) {
+    if (ink_single_walk_allowed(&settings, enc)) {
       nk_parser_warning_t* warnings;
       size_t num_warnings;
-      err = ink_onepass_program(result, enc, &compile_options, &warnings, &num_warnings, out_onepass_program);
+      err = ink_single_walk_program(result, enc, &compile_options, &warnings, &num_warnings, out_single_walk_program);
       if (err != NK_SUCCESS) {
         return err;
       }
-      if (*out_onepass_program != NULL) {
-        err = onepass_pattern(pattern, result, enc, fixed, options, warnings, num_warnings, *out_onepass_program);
+      if (*out_single_walk_program != NULL) {
+        err =
+          single_walk_pattern(pattern, result, enc, fixed, options, warnings, num_warnings, *out_single_walk_program);
         if (err != NK_SUCCESS) {
-          nk_program_free(*out_onepass_program);
-          *out_onepass_program = NULL;
+          nk_program_free(*out_single_walk_program);
+          *out_single_walk_program = NULL;
         }
         return err;
       }
@@ -524,12 +526,12 @@ nk_error_t ink_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program,
+  nk_program_t** out_single_walk_program,
   nk_parse_result_t** out_result
 ) {
   *out_pattern = NULL;
-  if (out_onepass_program != NULL) {
-    *out_onepass_program = NULL;
+  if (out_single_walk_program != NULL) {
+    *out_single_walk_program = NULL;
   }
   if (out_result != NULL) {
     *out_result = NULL;
@@ -538,7 +540,7 @@ nk_error_t ink_pattern_new(
   nk_pattern_t* pattern = pattern_alloc(source, source_len);
   nk_error_t err = pattern == NULL
                      ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                     : parse_and_check(pattern, &enc, options, encoding_cache, out_error, out_onepass_program);
+                     : parse_and_check(pattern, &enc, options, encoding_cache, out_error, out_single_walk_program);
   if (err == NK_SUCCESS) {
     *out_pattern = pattern;
     return NK_SUCCESS;
@@ -559,13 +561,13 @@ nk_error_t nk_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program
+  nk_program_t** out_single_walk_program
 ) {
   nk_encoding_cache_t* own = encoding_cache == NULL ? nk_encoding_cache_new() : NULL;
   if (encoding_cache == NULL && own == NULL) {
     *out_pattern = NULL;
-    if (out_onepass_program != NULL) {
-      *out_onepass_program = NULL;
+    if (out_single_walk_program != NULL) {
+      *out_single_walk_program = NULL;
     }
     set_error(out_error, NK_SUCCESS, 0, 0);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -578,7 +580,7 @@ nk_error_t nk_pattern_new(
     encoding_cache != NULL ? encoding_cache : own,
     out_error,
     out_pattern,
-    out_onepass_program,
+    out_single_walk_program,
     NULL
   );
   nk_encoding_cache_free(own);
@@ -589,7 +591,7 @@ nk_error_t ink_pattern_copy(
   const nk_pattern_t* pattern,
   nk_encoding_cache_t* encoding_cache,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_onepass_program
+  nk_program_t** out_single_walk_program
 ) {
   nk_error_t err = nk_pattern_new(
     pattern->source,
@@ -599,7 +601,7 @@ nk_error_t ink_pattern_copy(
     encoding_cache,
     NULL,
     out_pattern,
-    out_onepass_program
+    out_single_walk_program
   );
   if (err == NK_SUCCESS) {
     (*out_pattern)->enc = pattern->enc;
@@ -721,8 +723,8 @@ static nk_error_t program_of_result(
     .options = &options,
   };
   nk_error_t err = NK_SUCCESS;
-  if (ink_onepass_allowed(&settings, enc)) {
-    err = ink_onepass_program(result, enc, &options, NULL, NULL, &compiled.program);
+  if (ink_single_walk_allowed(&settings, enc)) {
+    err = ink_single_walk_program(result, enc, &options, NULL, NULL, &compiled.program);
   }
   if (err == NK_SUCCESS && compiled.program == NULL) {
     ink_compiler_t compiler;

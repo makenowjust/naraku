@@ -290,9 +290,10 @@ module Naraku
     # The bytes that the program takes.
     def size = C.program_size(@program)
 
-    # Upgrades a fast compile and frees its body, makes every cache that the
-    # matchings of the program may use, and returns whether the program is
-    # stateless: not, from the first try on, if the caches would exceed their limits.
+    # Upgrades a fast compile that needs its full compile and frees its body,
+    # makes every cache that the matchings of the program may use, and returns
+    # whether the program is stateless: not, from the first try on, if the
+    # caches would exceed their limits.
     def complete = C.program_complete(@program)
 
     # Whether the matchings write nothing to the program.

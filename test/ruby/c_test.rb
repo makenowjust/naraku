@@ -1045,27 +1045,27 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(C::Program.allocate) }
   end
 
-  def test_onepass_conversion_failure_leaves_program_uninitialized
-    onepass = Naraku::Compiler::Onepass
-    parts = onepass::Parts.new(**onepass::Parts.members.to_h { [it, []] })
+  def test_single_walk_conversion_failure_leaves_program_uninitialized
+    single_walk = Naraku::Compiler::SingleWalk
+    parts = single_walk::Parts.new(**single_walk::Parts.members.to_h { [it, []] })
     parts.insns << { words: [nil, 0] }
-    counts = onepass::Counts.new(**onepass::Counts.members.to_h { [it, it == :units ? 1 : 0] })
-    walked = onepass::Walked.new(counts, onepass::Facts.new(0, false))
+    counts = single_walk::Counts.new(**single_walk::Counts.members.to_h { [it, it == :units ? 1 : 0] })
+    walked = single_walk::Walked.new(counts, single_walk::Facts.new(0, false))
     options = {
       optimize: true, fast_compile: true, max_linear_memo_keys_per_char: 0, match_limits: nil,
       match_options: nil, no_backtrack: false, must_be_memoizable: false
     }
     program = C::Program.allocate
     parsed = parse
-    assert_raises(TypeError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(TypeError) { Naraku::Internal::Compiler.single_walk_program(parsed, UTF_8, options, parts, walked, program) }
     parts.insns.clear
-    assert_raises(ArgumentError) { Naraku::Internal::Compiler.onepass_program(parsed, UTF_8, options, parts, walked, program) }
+    assert_raises(ArgumentError) { Naraku::Internal::Compiler.single_walk_program(parsed, UTF_8, options, parts, walked, program) }
     assert_raises(ArgumentError) { Naraku::Internal::Engine.program_t(program) }
   end
 
   def test_internal_program_upgrade
     cache = C.encoding_cache_new
-    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    program = new_program('a[bx]c', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
     assert Naraku::Internal::Engine.program_t(program).fetch(:fast_compile)
     2.times { assert_nil Naraku::Internal::Engine.program_upgrade(program, cache) }
     assert Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
@@ -1075,7 +1075,7 @@ class CTest < Minitest::Test
 
   def test_upgrade_and_program_release_fast_compile
     cache = C.encoding_cache_new
-    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    program = new_program('a[bx]c', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
     refute Naraku::Internal::Engine.program_t(program).fetch(:upgraded)
     iter = C.match_iter_init(program, nil, cache, 'xabcabc', all('xabcabc'), false)
     assert_equal spans(1, 4), C.match_iter_next(iter).first[:captures]

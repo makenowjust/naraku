@@ -347,7 +347,7 @@ static void test_iterator_retry(const void* arg) {
 
 static void test_backward_upgrade_ticks(const void* arg) {
   (void)arg;
-  nk_program_t* prog = compile("abc");
+  nk_program_t* prog = compile("a[bx]c");
   if (prog == NULL) {
     return;
   }
@@ -515,6 +515,207 @@ static void test_no_match_at_a_stop(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef enum { ONE_PASS_BY_STATE, ONE_PASS_BY_API, VM_BY_STATE } one_pass_path_t;
+
+// The run of the first group takes a tick for each digit after the first, both
+// one-pass and by the virtual machine.
+static void test_one_pass_interrupt_points(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("(\\d+)-(\\d+)");
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  const ink_program_body_t* full = NULL;
+  if (
+    !CHECK(prog != NULL && cache != NULL, "the program and the encoding cache") ||
+    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade") ||
+    !CHECK(full->one_pass, "a one-pass program")
+  ) {
+    nk_encoding_cache_free(cache);
+    nk_program_free(prog);
+    return;
+  }
+  static const char* const path_names[] = {"one-pass", "one-pass by nk_match", "the virtual machine"};
+  nk_match_limits_t limits = limits_with_timeout(1);
+  for (size_t points = 1; points <= 2; points++) {
+    for (size_t extra = 0; extra < 2; extra++) {
+      size_t ticks = points * INK_INTERRUPT_POINT_TICKS + (extra == 0 ? 0 : INK_INTERRUPT_POINT_TICKS - 1);
+      size_t len = ticks + 3;
+      uint8_t* str = test_xmalloc(len);
+      memset(str, '1', len - 2);
+      memcpy(str + len - 2, "-2", 2);
+      for (int path = ONE_PASS_BY_STATE; path <= VM_BY_STATE; path++) {
+        for (int match_at = 0; match_at < 2; match_at++) {
+          if (path == ONE_PASS_BY_API && match_at == 0) {
+            continue;
+          }
+          for (int stop = STOP_BY_TIMEOUT; stop <= NO_STOP; stop++) {
+            fake_clock_t clock = {.now = 0, .step = 1000000, .calls = 0};
+            interrupt_t interrupt = {.after = stop == STOP_BY_INTERRUPT ? 1 : SIZE_MAX, .calls = 0};
+            nk_match_settings_t settings = {
+              .match_limits = stop == STOP_BY_TIMEOUT ? &limits : NULL,
+              .clock = stop == STOP_BY_TIMEOUT ? fake_clock : NULL,
+              .clock_data = &clock,
+              .interrupt_check = stop == STOP_BY_TIMEOUT ? NULL : interrupt_after,
+              .interrupt_data = &interrupt,
+            };
+            nk_span_t captures[3];
+            for (size_t i = 0; i < 3; i++) {
+              captures[i] = (nk_span_t){UNWRITTEN, UNWRITTEN};
+            }
+            nk_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
+            bool matched = false;
+            nk_span_t starts = {0, match_at != 0 ? 0 : len};
+            nk_error_t err;
+            if (path == ONE_PASS_BY_API) {
+              err = nk_match(prog, &settings, cache, str, len, starts, false, &match, &matched);
+            } else {
+              ink_match_state_t state;
+              ink_match_state_init(&state, prog, &settings);
+              if (path == VM_BY_STATE) {
+                ink_match_state_set_memo_mode(&state, INK_MEMO_NEVER);
+              }
+              CHECK_EQ(ink_vm_one_pass(full, &state, &match), path != VM_BY_STATE, "%s: the path", path_names[path]);
+              err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
+              ink_match_state_destroy(&state);
+            }
+            const char* name = stop == STOP_BY_TIMEOUT     ? "timeout"
+                               : stop == STOP_BY_INTERRUPT ? "interrupt"
+                                                           : "no stop";
+            bool stops = stop != NO_STOP && points == 2;
+            nk_error_t want = !stops                    ? NK_SUCCESS
+                              : stop == STOP_BY_TIMEOUT ? NK_ERR_MATCH_TIMEOUT
+                                                        : NK_ERR_MATCH_INTERRUPTED;
+            CHECK_EQ(err, want, "%zu ticks, %s, match_at %d, %s", ticks, path_names[path], match_at, name);
+            CHECK_EQ(
+              stop == STOP_BY_TIMEOUT ? clock.calls : interrupt.calls,
+              points,
+              "%zu ticks, %s, match_at %d, %s: the interrupt points",
+              ticks,
+              path_names[path],
+              match_at,
+              name
+            );
+            CHECK_EQ(
+              matched,
+              !stops,
+              "%zu ticks, %s, match_at %d, %s: a match",
+              ticks,
+              path_names[path],
+              match_at,
+              name
+            );
+            if (stops) {
+              CHECK(
+                captures[0].begin == UNWRITTEN && captures[1].begin == UNWRITTEN && captures[2].begin == UNWRITTEN &&
+                  match.tried_at == UNWRITTEN,
+                "%zu ticks, %s, match_at %d, %s: the match is not written",
+                ticks,
+                path_names[path],
+                match_at,
+                name
+              );
+            } else {
+              CHECK(
+                captures[0].begin == 0 && captures[0].end == len && captures[1].end == len - 2 &&
+                  captures[2].begin == len - 1,
+                "%zu ticks, %s, match_at %d, %s: the match",
+                ticks,
+                path_names[path],
+                match_at,
+                name
+              );
+            }
+          }
+        }
+      }
+      free(str);
+    }
+  }
+  nk_encoding_cache_free(cache);
+  nk_program_free(prog);
+}
+
+typedef enum { EXISTS_BY_STATE, EXISTS_BY_API, EXISTS_BY_DFA } exists_path_t;
+
+// The try of the virtual machine at the first `a` fails, and the DFA then reads
+// the string, reaching an interrupt point for each
+// `INK_INTERRUPT_POINT_DFA_BYTES` of it.
+static void test_exists_interrupt_points(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("a\\d+");
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  const ink_program_body_t* full = NULL;
+  if (
+    !CHECK(prog != NULL && cache != NULL, "the program and the encoding cache") ||
+    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade") ||
+    !CHECK(full->one_pass_exists, "a program of `one_pass_exists`")
+  ) {
+    nk_encoding_cache_free(cache);
+    nk_program_free(prog);
+    return;
+  }
+  static const char* const path_names[] = {"one-pass", "one-pass by nk_match", "the DFA"};
+  nk_match_limits_t limits = limits_with_timeout(1);
+  for (size_t points = 1; points <= 2; points++) {
+    size_t len = points * INK_INTERRUPT_POINT_DFA_BYTES + INK_INTERRUPT_POINT_DFA_BYTES / 2;
+    uint8_t* str = test_xmalloc(len);
+    memset(str, 'a', len - 1);
+    str[len - 1] = '1';
+    for (int path = EXISTS_BY_STATE; path <= EXISTS_BY_DFA; path++) {
+      for (int stop = STOP_BY_TIMEOUT; stop <= NO_STOP; stop++) {
+        fake_clock_t clock = {.now = 0, .step = 1000000, .calls = 0};
+        interrupt_t interrupt = {.after = stop == STOP_BY_INTERRUPT ? 1 : SIZE_MAX, .calls = 0};
+        nk_match_settings_t settings = {
+          .match_limits = stop == STOP_BY_TIMEOUT ? &limits : NULL,
+          .clock = stop == STOP_BY_TIMEOUT ? fake_clock : NULL,
+          .clock_data = &clock,
+          .interrupt_check = stop == STOP_BY_TIMEOUT ? NULL : interrupt_after,
+          .interrupt_data = &interrupt,
+        };
+        bool matched = false;
+        nk_span_t starts = {0, len};
+        nk_error_t err;
+        const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
+        if (path == EXISTS_BY_API) {
+          err = nk_match(prog, &settings, cache, str, len, starts, false, NULL, &matched);
+        } else {
+          ink_match_state_t state;
+          ink_match_state_init(&state, prog, &settings);
+          if (path == EXISTS_BY_DFA) {
+            ink_match_state_set_memo_mode(&state, INK_MEMO_NEVER);
+          }
+          err = ink_match_by_state(&state, cache, str, len, starts, false, NULL, &matched);
+          CHECK_EQ(
+            (ink_match_state_engines_used(&state) >> INK_ENGINE_BACKTRACK) & 1,
+            path == EXISTS_BY_STATE,
+            "%zu bytes, %s, %s: by the virtual machine",
+            len,
+            path_names[path],
+            name
+          );
+          ink_match_state_destroy(&state);
+        }
+        bool stops = stop != NO_STOP && points == 2;
+        nk_error_t want = !stops                    ? NK_SUCCESS
+                          : stop == STOP_BY_TIMEOUT ? NK_ERR_MATCH_TIMEOUT
+                                                    : NK_ERR_MATCH_INTERRUPTED;
+        CHECK_EQ(err, want, "%zu bytes, %s, %s", len, path_names[path], name);
+        CHECK_EQ(
+          stop == STOP_BY_TIMEOUT ? clock.calls : interrupt.calls,
+          points,
+          "%zu bytes, %s, %s: the interrupt points",
+          len,
+          path_names[path],
+          name
+        );
+        CHECK_EQ(matched, !stops, "%zu bytes, %s, %s: a match", len, path_names[path], name);
+      }
+    }
+    free(str);
+  }
+  nk_encoding_cache_free(cache);
+  nk_program_free(prog);
+}
+
 // The positions that the prefilter passes over take ticks, so the interrupt points
 // are reached once for each `INK_INTERRUPT_POINT_TICKS` of them.
 static void test_interrupt_points_while_the_prefilter_passes_over(const void* arg) {
@@ -551,6 +752,49 @@ static void test_interrupt_points_while_the_prefilter_passes_over(const void* ar
   }
   free(str);
   nk_program_free(prog);
+}
+
+static void test_literal_interrupted(const void* arg) {
+  (void)arg;
+  static const char* const sources[] = {"q", "\\d+"};
+  size_t len = 3 * INK_INTERRUPT_POINT_SCAN_BYTES;
+  uint8_t* str = (uint8_t*)malloc(len);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (CHECK(str != NULL && cache != NULL, "the string and the encoding cache")) {
+    memset(str, 'z', len);
+    for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+      nk_program_t* prog = compile(sources[i]);
+      if (prog == NULL) {
+        continue;
+      }
+      CHECK(ink_program_body(prog)->search_method == INK_SEARCH_LITERAL, "/%s/ as a literal", sources[i]);
+      interrupt_t interrupt = {.after = 0, .calls = 0};
+      nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
+      bool matched = true;
+      nk_span_t starts = {0, len};
+      CHECK_EQ(
+        nk_match(prog, &settings, cache, str, len, starts, false, NULL, &matched),
+        NK_ERR_MATCH_INTERRUPTED,
+        "/%s/ interrupted",
+        sources[i]
+      );
+      CHECK(!matched, "/%s/: not a match", sources[i]);
+      nk_match_limits_t limits = limits_with_timeout(5);
+      fake_clock_t clock = {.now = 1000, .step = 10, .calls = 0};
+      nk_match_settings_t timed = {.match_limits = &limits, .clock = fake_clock, .clock_data = &clock};
+      matched = true;
+      CHECK_EQ(
+        nk_match(prog, &timed, cache, str, len, starts, false, NULL, &matched),
+        NK_ERR_MATCH_TIMEOUT,
+        "/%s/ past the timeout",
+        sources[i]
+      );
+      CHECK(!matched, "/%s/: not a match past the timeout", sources[i]);
+      nk_program_free(prog);
+    }
+  }
+  nk_encoding_cache_free(cache);
+  free(str);
 }
 
 static void test_errors(const void* arg) {
@@ -590,10 +834,13 @@ void engine_interrupt_points_register(test_add_fn_t add) {
   add("engine_interrupt_points/backward", test_backward, NULL);
   add("engine_interrupt_points/backward_upgrade_ticks", test_backward_upgrade_ticks, NULL);
   add("engine_interrupt_points/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
+  add("engine_interrupt_points/one_pass_interrupt_points", test_one_pass_interrupt_points, NULL);
+  add("engine_interrupt_points/exists_interrupt_points", test_exists_interrupt_points, NULL);
   add(
     "engine_interrupt_points/interrupt_points_while_the_prefilter_passes_over",
     test_interrupt_points_while_the_prefilter_passes_over,
     NULL
   );
+  add("engine_interrupt_points/literal_interrupted", test_literal_interrupted, NULL);
   add("engine_interrupt_points/errors", test_errors, NULL);
 }

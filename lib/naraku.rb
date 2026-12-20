@@ -39,7 +39,7 @@ require_relative 'naraku/compiler/pass/ir/alphabet'
 require_relative 'naraku/compiler/pass/ir/automaton'
 require_relative 'naraku/compiler/pass/lower'
 require_relative 'naraku/compiler/pass/lower_tree'
-require_relative 'naraku/compiler/pass/onepass'
+require_relative 'naraku/compiler/pass/single_walk'
 require_relative 'naraku/compiler/pipeline'
 
 require_relative 'naraku/regexp'

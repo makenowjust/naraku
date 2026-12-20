@@ -20,8 +20,8 @@
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
 
 void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
-  if (buf->bytes != 0) {
-    NARAKU_XFREE_SIZED(buf->marks[0], buf->bytes);
+  if (buf != NULL) {
+    NARAKU_XFREE_SIZED(buf, sizeof(ink_pike_buffers_t) + buf->bytes);
   }
 }
 
@@ -62,11 +62,12 @@ static size_t pool_arrays(size_t states) {
   return 2 * states + 2;
 }
 
-static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, size_t limit) {
-  if (states <= buf->cap_states && slots <= buf->cap_slots && buf->bytes <= limit) {
+static nk_error_t reserve(ink_pike_buffers_t** bufs, size_t states, size_t slots, size_t limit) {
+  ink_pike_buffers_t* buf = *bufs;
+  if (buf != NULL && states <= buf->cap_states && slots <= buf->cap_slots && buf->bytes <= limit) {
     return NK_SUCCESS;
   }
-  size_t size = 0;
+  size_t size = sizeof(ink_pike_buffers_t);
   size_t marks_at[2], threads_at[2], stack_at, pool_at, refs_at, free_at, best_at;
   bool fits = states < (SIZE_MAX - 2) / 2 && states < UINT32_MAX;
   size_t arrays = fits ? pool_arrays(states) : 0;
@@ -79,7 +80,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
          take(&size, arrays * slots, sizeof(size_t), 8, &pool_at) &&
          take(&size, arrays, sizeof(uint32_t), 8, &refs_at) && take(&size, arrays, sizeof(uint32_t), 8, &free_at) &&
          take(&size, slots, sizeof(size_t), 8, &best_at);
-  if (!fits || size > limit) {
+  if (!fits || size - sizeof(ink_pike_buffers_t) > limit) {
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
   }
   uint8_t* block = NARAKU_XMALLOC(size);
@@ -87,6 +88,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   ink_pike_buffers_free(buf);
+  buf = (ink_pike_buffers_t*)(void*)block;
   for (int l = 0; l < 2; l++) {
     buf->marks[l] = (uint32_t*)(void*)(block + marks_at[l]);
     buf->threads[l] = (ink_pike_thread_t*)(void*)(block + threads_at[l]);
@@ -99,8 +101,9 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   buf->best = (size_t*)(void*)(block + best_at);
   buf->cap_states = states;
   buf->cap_slots = slots;
-  buf->bytes = size;
+  buf->bytes = size - sizeof(ink_pike_buffers_t);
   buf->stamp = 0;
+  *bufs = buf;
   return NK_SUCCESS;
 }
 
@@ -433,7 +436,7 @@ nk_error_t ink_pike_find(
 nk_error_t ink_pike_search(
 #endif
   const ink_program_body_t* prog,
-  ink_pike_buffers_t* buf,
+  ink_pike_buffers_t** bufs,
   ink_program_cache_t* cache,
   ink_interrupt_state_t* interrupt,
   size_t stack_limit,
@@ -457,10 +460,11 @@ nk_error_t ink_pike_search(
   bool cow = prog->nfa_saves;
 #endif
   size_t num_slots = cow ? num_groups + 1 : 0;
-  nk_error_t err = reserve(buf, nfa->num_states, num_slots, stack_limit);
+  nk_error_t err = reserve(bufs, nfa->num_states, num_slots, stack_limit);
   if (err != NK_SUCCESS) {
     return err;
   }
+  ink_pike_buffers_t* buf = *bufs;
   nk_scheme_t s = prog->enc->scheme;
   pike_t p = {
     .prog = prog,

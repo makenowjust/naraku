@@ -738,6 +738,23 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
+  if (
+    self->num_units == 2 && self->ir->num_captures == 0 &&
+    ink_lowering_code_at(self->parts.insns, 0) == ink_insn_code(INK_OP_STR)
+  ) {
+    uint32_t str = ink_lowering_operand(self->parts.insns, 0, 0);
+    ink_prefilter_fields_optional_t whole = ink_prefilter_of_string(
+      self->parts.bytes,
+      self->parts.strs->items[str].offset,
+      self->parts.strs->items[str].len,
+      str,
+      self->enc
+    );
+    if (whole.present) {
+      returned = whole.value;
+      goto leave;
+    }
+  }
   uint32_t no_bound = INK_PREFILTER_NO_BOUND;
   ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
   if (
@@ -749,8 +766,8 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(bytes) - 1 <= UINT8_MAX);
     ink_u8_array_push(compiler, scratch, literal, (uint8_t)(ink_first_bytes_byte_set_bit_length(bytes) - 1));
     ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, literal);
-    size_t str = ink_tree_lowering_str(compiler, arena, self, copy);
-    size_t value = str;
+    size_t str_2 = ink_tree_lowering_str(compiler, arena, self, copy);
+    size_t value = str_2;
     INK_ASSERT(value <= UINT32_MAX);
     returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_LITERAL,
@@ -769,8 +786,8 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
   }
   ink_u8_array_t* table = ink_prefilter_head_bits(compiler, scratch, first);
   if (table != NULL) {
-    size_t str_2 = ink_tree_lowering_str(compiler, arena, self, table);
-    size_t value_2 = str_2;
+    size_t str_3 = ink_tree_lowering_str(compiler, arena, self, table);
+    size_t value_2 = str_3;
     INK_ASSERT(value_2 <= UINT32_MAX);
     returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_NONE,
@@ -796,8 +813,8 @@ ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
     returned = ink_prefilter_none();
     goto leave;
   }
-  size_t str_3 = ink_tree_lowering_str(compiler, arena, self, table);
-  size_t value_3 = str_3;
+  size_t str_4 = ink_tree_lowering_str(compiler, arena, self, table);
+  size_t value_3 = str_4;
   INK_ASSERT(value_3 <= UINT32_MAX);
   returned = (ink_prefilter_fields_t){
     .kind = INK_PREFILTER_NONE,

@@ -110,7 +110,7 @@ void ink_flat_nodes_of(
     (ink_flat_class_expr_array_t){.items = (ink_flat_class_expr_t*)exprs, .len = exprs_len, .cap = exprs_len};
 }
 
-bool ink_onepass_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc) {
+bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc) {
   nk_scheme_t scheme = enc->scheme;
   return settings->fast_compile && settings->optimize && !settings->no_backtrack && !settings->must_be_memoizable &&
          (scheme == NK_SCHEME_UTF_8 || scheme == NK_SCHEME_US_ASCII || scheme == NK_SCHEME_SINGLE_BYTE);
@@ -581,8 +581,8 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 ) {
   ink_pipeline_settings_t settings = settings_of(result, options, true);
-  if (ink_onepass_allowed(&settings, enc)) {
-    nk_error_t err = ink_onepass_program(result, enc, options, NULL, NULL, out_prog);
+  if (ink_single_walk_allowed(&settings, enc)) {
+    nk_error_t err = ink_single_walk_program(result, enc, options, NULL, NULL, out_prog);
     if (err != NK_SUCCESS || *out_prog != NULL) {
       return err;
     }
@@ -607,10 +607,14 @@ static ink_prefilter_t no_prefilter(void) {
 }
 
 // As `Prefilter.of_first_bytes`, which may add a string after the `*num_strs`
-// strings; a literal of one byte is a string of the byte alone, so that the
-// search takes a program of only it as a literal.
-static ink_prefilter_t
-onepass_prefilter(ink_onepass_facts_t facts, ink_str_t* strs, uint8_t* bytes, size_t* num_strs, size_t* num_bytes) {
+// strings; a literal of one byte is a string of the byte alone.
+static ink_prefilter_t single_walk_prefilter(
+  ink_single_walk_facts_t facts,
+  ink_str_t* strs,
+  uint8_t* bytes,
+  size_t* num_strs,
+  size_t* num_bytes
+) {
   ink_prefilter_t pf = no_prefilter();
   if (facts.nullable) {
     return pf;
@@ -647,7 +651,8 @@ onepass_prefilter(ink_onepass_facts_t facts, ink_str_t* strs, uint8_t* bytes, si
 }
 
 // With room for the string of the prefilter.
-static ink_program_body_counts_t onepass_counts(size_t units, size_t strs, size_t bytes, size_t sets, size_t ranges) {
+static ink_program_body_counts_t
+single_walk_counts(size_t units, size_t strs, size_t bytes, size_t sets, size_t ranges) {
   return (ink_program_body_counts_t){
     .num_insns = units,
     .num_strs = strs + 1,
@@ -665,29 +670,37 @@ static void move_array(uint8_t* block, size_t to, size_t from, size_t size) {
   }
 }
 
-nk_error_t ink_onepass_program_of_walk(
+nk_error_t ink_single_walk_program_of_walk(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
   uint8_t* block,
   size_t block_size,
   const ink_program_body_layout_t* bound,
-  const ink_onepass_parts_t* parts,
-  ink_onepass_walked_t walked,
+  const ink_single_walk_parts_t* parts,
+  ink_single_walk_walked_t walked,
   nk_program_t** out_program
 ) {
   *out_program = NULL;
-  ink_onepass_counts_t counts = walked.counts;
+  ink_single_walk_counts_t counts = walked.counts;
   ink_str_t* strs = (ink_str_t*)(void*)(block + bound->strs_at);
   uint8_t* bytes = block + bound->bytes_at;
   for (size_t k = 0; k < counts.peeks; k++) {
-    const ink_onepass_peek_t* peek = &parts->peeks->items[k];
+    const ink_single_walk_peek_t* peek = &parts->peeks->items[k];
     ink_peek_table(peek->way_bytes.words, 5, peek->exit_bytes.words, 5, bytes + strs[peek->str].offset);
   }
-  size_t num_places = ink_onepass_places(parts->insns, counts.units);
+  size_t num_places = ink_single_walk_places(parts->insns, counts.units);
   size_t num_strs = counts.strs;
   size_t num_bytes = counts.bytes;
-  ink_prefilter_t pf = onepass_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
+  const ink_insn_t* insns = (const ink_insn_t*)(const void*)(block + bound->insns_at);
+  ink_prefilter_fields_optional_t literal = {.present = false};
+  if (counts.units == 2 && ink_insn_op(&insns[0]) == INK_OP_STR && nk_parse_result_num_capture_groups(result) == 0) {
+    uint32_t str = ink_insn_slot(&insns[0], INK_ARG_STR_STR);
+    ink_u8_array_t view = {.items = bytes, .len = num_bytes, .cap = num_bytes};
+    literal = ink_prefilter_of_string(&view, strs[str].offset, strs[str].len, str, enc);
+  }
+  ink_prefilter_t pf = literal.present ? prefilter_of(&literal.value)
+                                       : single_walk_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
 
   ink_program_body_counts_t fitted = {
     .num_insns = counts.units,
@@ -757,8 +770,8 @@ static size_t work_size(size_t n, size_t size) {
   return (n * size + WORK_ALIGN - 1) / WORK_ALIGN * WORK_ALIGN;
 }
 
-static nk_error_t onepass_warnings(
-  const ink_onepass_warning_array_t* warnings,
+static nk_error_t single_walk_warnings(
+  const ink_single_walk_warning_array_t* warnings,
   size_t num_warnings,
   nk_parser_warning_t** out_warnings,
   size_t* out_num_warnings
@@ -784,7 +797,7 @@ static nk_error_t onepass_warnings(
   return NK_SUCCESS;
 }
 
-nk_error_t ink_onepass_program(
+nk_error_t ink_single_walk_program(
   const nk_parse_result_t* result,
   const nk_encoding_t* enc,
   const ink_compile_options_t* options,
@@ -806,7 +819,7 @@ nk_error_t ink_onepass_program(
   }
   ink_flat_node_array_t nodes = {.items = (ink_flat_node_t*)node_items, .len = num_nodes, .cap = num_nodes};
   ink_flat_class_expr_array_t exprs = {.items = (ink_flat_class_expr_t*)expr_items, .len = num_exprs, .cap = num_exprs};
-  ink_onepass_bounds_t b = ink_onepass_bounds(&nodes, &exprs);
+  ink_single_walk_bounds_t b = ink_single_walk_bounds(&nodes, &exprs);
   ink_program_body_layout_t bound;
   // Larger parts are an error of the other compile, which says where.
   if (
@@ -815,17 +828,17 @@ nk_error_t ink_onepass_program(
   ) {
     return NK_SUCCESS;
   }
-  ink_program_body_counts_t bound_counts = onepass_counts(b.units, b.strs, b.bytes, b.sets, b.ranges);
+  ink_program_body_counts_t bound_counts = single_walk_counts(b.units, b.strs, b.bytes, b.sets, b.ranges);
   if (!ink_program_body_layout(enc, &bound_counts, &bound)) {
     return NK_SUCCESS;
   }
-  size_t frames_size = work_size(b.frames, sizeof(ink_onepass_frame_t));
-  size_t class_frames_size = work_size(b.class_frames, sizeof(ink_onepass_class_frame_t));
-  size_t peeks_size = work_size(b.peeks, sizeof(ink_onepass_peek_t));
-  size_t warnings_size = work_size(b.warnings, sizeof(ink_onepass_warning_t));
+  size_t frames_size = work_size(b.frames, sizeof(ink_single_walk_frame_t));
+  size_t class_frames_size = work_size(b.class_frames, sizeof(ink_single_walk_class_frame_t));
+  size_t peeks_size = work_size(b.peeks, sizeof(ink_single_walk_peek_t));
+  size_t warnings_size = work_size(b.warnings, sizeof(ink_single_walk_warning_t));
   size_t set_ends_size = work_size(b.sets, sizeof(size_t));
-  size_t groups_size = work_size(b.groups, sizeof(ink_onepass_group_t));
-  size_t waiting_size = work_size(b.peeks, sizeof(ink_onepass_waiting_t));
+  size_t groups_size = work_size(b.groups, sizeof(ink_single_walk_group_t));
+  size_t waiting_size = work_size(b.peeks, sizeof(ink_single_walk_waiting_t));
   size_t work_at = work_size(bound.size, 1);
   size_t size =
     work_at + frames_size + class_frames_size + peeks_size + warnings_size + set_ends_size + groups_size + waiting_size;
@@ -834,32 +847,44 @@ nk_error_t ink_onepass_program(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   uint8_t* work = block + work_at;
-  ink_onepass_frame_array_t frames = {.items = (ink_onepass_frame_t*)(void*)work, .len = b.frames, .cap = b.frames};
+  ink_single_walk_frame_array_t frames = {
+    .items = (ink_single_walk_frame_t*)(void*)work,
+    .len = b.frames,
+    .cap = b.frames
+  };
   uint8_t* at = work + frames_size;
-  ink_onepass_class_frame_array_t class_frames = {
-    .items = (ink_onepass_class_frame_t*)(void*)at,
+  ink_single_walk_class_frame_array_t class_frames = {
+    .items = (ink_single_walk_class_frame_t*)(void*)at,
     .len = b.class_frames,
     .cap = b.class_frames
   };
   at += class_frames_size;
-  ink_onepass_peek_array_t peeks = {.items = (ink_onepass_peek_t*)(void*)at, .len = b.peeks, .cap = b.peeks};
+  ink_single_walk_peek_array_t peeks = {.items = (ink_single_walk_peek_t*)(void*)at, .len = b.peeks, .cap = b.peeks};
   at += peeks_size;
-  ink_onepass_warning_array_t warnings = {
-    .items = (ink_onepass_warning_t*)(void*)at,
+  ink_single_walk_warning_array_t warnings = {
+    .items = (ink_single_walk_warning_t*)(void*)at,
     .len = b.warnings,
     .cap = b.warnings
   };
   at += warnings_size;
   ink_usize_array_t set_ends = {.items = (size_t*)(void*)at, .len = b.sets, .cap = b.sets};
   at += set_ends_size;
-  ink_onepass_group_array_t groups = {.items = (ink_onepass_group_t*)(void*)at, .len = b.groups, .cap = b.groups};
+  ink_single_walk_group_array_t groups = {
+    .items = (ink_single_walk_group_t*)(void*)at,
+    .len = b.groups,
+    .cap = b.groups
+  };
   at += groups_size;
-  ink_onepass_waiting_array_t waiting = {.items = (ink_onepass_waiting_t*)(void*)at, .len = b.peeks, .cap = b.peeks};
+  ink_single_walk_waiting_array_t waiting = {
+    .items = (ink_single_walk_waiting_t*)(void*)at,
+    .len = b.peeks,
+    .cap = b.peeks
+  };
   ink_insn_array_t insns = {.items = (ink_insn_t*)(void*)(block + bound.insns_at), .len = b.units, .cap = b.units};
   ink_str_array_t strs = {.items = (ink_str_t*)(void*)(block + bound.strs_at), .len = b.strs, .cap = b.strs};
   ink_u8_array_t bytes = {.items = block + bound.bytes_at, .len = b.bytes, .cap = b.bytes};
   ink_u32_array_t ranges = {.items = (uint32_t*)(void*)(block + bound.ranges_at), .len = b.ranges, .cap = b.ranges};
-  ink_onepass_parts_t parts = {
+  ink_single_walk_parts_t parts = {
     .insns = &insns,
     .strs = &strs,
     .bytes = &bytes,
@@ -872,15 +897,16 @@ nk_error_t ink_onepass_program(
     .groups = &groups,
     .waiting = &waiting,
   };
-  ink_onepass_walked_optional_t walked = ink_onepass_walk(&nodes, &exprs, &parts);
+  ink_single_walk_walked_optional_t walked = ink_single_walk_walk(&nodes, &exprs, &parts);
   if (!walked.present) {
     NARAKU_XFREE_SIZED(block, size);
     return NK_SUCCESS;
   }
-  err = out_warnings != NULL ? onepass_warnings(&warnings, walked.value.counts.warnings, out_warnings, out_num_warnings)
-                             : NK_SUCCESS;
+  err = out_warnings != NULL
+          ? single_walk_warnings(&warnings, walked.value.counts.warnings, out_warnings, out_num_warnings)
+          : NK_SUCCESS;
   if (err == NK_SUCCESS) {
-    err = ink_onepass_program_of_walk(result, enc, options, block, size, &bound, &parts, walked.value, out_program);
+    err = ink_single_walk_program_of_walk(result, enc, options, block, size, &bound, &parts, walked.value, out_program);
   } else {
     NARAKU_XFREE_SIZED(block, size);
   }

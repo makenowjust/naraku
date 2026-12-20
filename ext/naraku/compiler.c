@@ -1490,11 +1490,11 @@ typedef struct {
   ink_program_body_layout_t bound;
   ink_insn_array_t insns;
   ink_usize_array_t set_ends;
-  ink_onepass_peek_array_t peeks;
-} onepass_input_t;
+  ink_single_walk_peek_array_t peeks;
+} single_walk_input_t;
 
-static VALUE free_onepass_block(VALUE arg) {
-  onepass_input_t* input = (onepass_input_t*)arg;
+static VALUE free_single_walk_block(VALUE arg) {
+  single_walk_input_t* input = (single_walk_input_t*)arg;
   if (input->block != NULL) {
     NARAKU_XFREE_SIZED(input->block, input->bound.size);
   }
@@ -1561,11 +1561,11 @@ static void u32s_from_ruby(VALUE ary, size_t n, uint32_t* out) {
   }
 }
 
-static ink_onepass_parts_t onepass_parts_from_ruby(
-  onepass_input_t* input,
+static ink_single_walk_parts_t single_walk_parts_from_ruby(
+  single_walk_input_t* input,
   const nk_encoding_t* enc,
   VALUE parts,
-  ink_onepass_counts_t counts,
+  ink_single_walk_counts_t counts,
   VALUE keep
 ) {
   VALUE insns_ary = field(parts, "insns");
@@ -1577,10 +1577,10 @@ static ink_onepass_parts_t onepass_parts_from_ruby(
   input->set_ends = usizes_from_ruby(set_ends_ary, keep);
   size_t num_sets = input->set_ends.len;
   size_t num_peeks = array_len(peeks_ary);
-  ink_onepass_peek_t* peek_items = lowered_room(keep, num_peeks, sizeof(ink_onepass_peek_t));
+  ink_single_walk_peek_t* peek_items = lowered_room(keep, num_peeks, sizeof(ink_single_walk_peek_t));
   for (size_t i = 0; i < num_peeks; i++) {
     VALUE peek = rb_ary_entry(peeks_ary, (long)i);
-    peek_items[i] = (ink_onepass_peek_t){
+    peek_items[i] = (ink_single_walk_peek_t){
       .way_bytes = byte_set_from_ruby(field(peek, "way_bytes")),
       .exit_bytes = byte_set_from_ruby(field(peek, "exit_bytes")),
       .str = NUM2SIZET(field(peek, "str")),
@@ -1594,7 +1594,7 @@ static ink_onepass_parts_t onepass_parts_from_ruby(
     counts.units > num_insns || counts.strs > num_strs || counts.bytes > num_bytes || counts.sets > num_sets ||
     counts.peeks > num_peeks || counts.ranges > num_range_codes || counts.ranges % 2 != 0 || num_range_codes % 2 != 0
   ) {
-    rb_raise(rb_eArgError, "inconsistent onepass array lengths");
+    rb_raise(rb_eArgError, "inconsistent single-walk array lengths");
   }
   ink_program_body_counts_t counts_of_bound = {
     .num_insns = num_insns,
@@ -1623,8 +1623,8 @@ static ink_onepass_parts_t onepass_parts_from_ruby(
   }
   input->insns =
     (ink_insn_array_t){.items = (ink_insn_t*)(void*)(block + bound.insns_at), .len = num_insns, .cap = num_insns};
-  input->peeks = (ink_onepass_peek_array_t){.items = peek_items, .len = num_peeks, .cap = num_peeks};
-  return (ink_onepass_parts_t){.insns = &input->insns, .set_ends = &input->set_ends, .peeks = &input->peeks};
+  input->peeks = (ink_single_walk_peek_array_t){.items = peek_items, .len = num_peeks, .cap = num_peeks};
+  return (ink_single_walk_parts_t){.insns = &input->insns, .set_ends = &input->set_ends, .peeks = &input->peeks};
 }
 
 // ----------------------------------------------------------------------------

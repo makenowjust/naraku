@@ -1172,14 +1172,14 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
   nk_parser_error_t out_error = {0};
   VALUE out_pattern = naraku_c_pattern_new_owner();
   nk_pattern_t** out_pattern_slot = naraku_c_pattern_slot(out_pattern);
-  VALUE out_onepass_program = naraku_c_program_new_owner();
-  nk_program_t** out_onepass_program_slot = naraku_c_program_slot(out_onepass_program);
+  VALUE out_single_walk_program = naraku_c_program_new_owner();
+  nk_program_t** out_single_walk_program_slot = naraku_c_program_slot(out_single_walk_program);
   const uint8_t* arg0 = (const uint8_t*)RSTRING_PTR(source);
   size_t arg0_len = (size_t)RSTRING_LEN(source);
   const nk_encoding_t* arg1 = naraku_encoding_get(enc);
   nk_encoding_cache_t* arg3 = NIL_P(encoding_cache) ? NULL : naraku_c_encoding_cache_get(encoding_cache);
   nk_error_t err =
-    nk_pattern_new(arg0, arg0_len, arg1, arg2, arg3, &out_error, out_pattern_slot, out_onepass_program_slot);
+    nk_pattern_new(arg0, arg0_len, arg1, arg2, arg3, &out_error, out_pattern_slot, out_single_walk_program_slot);
   RB_GC_GUARD(source);
   RB_GC_GUARD(enc);
   RB_GC_GUARD(encoding_cache);
@@ -1192,7 +1192,7 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
   VALUE values = rb_ary_new_capa(3);
   rb_ary_push(values, rb_obj_freeze(record17_hash));
   rb_ary_push(values, *out_pattern_slot ? out_pattern : Qnil);
-  rb_ary_push(values, *out_onepass_program_slot ? out_onepass_program : Qnil);
+  rb_ary_push(values, *out_single_walk_program_slot ? out_single_walk_program : Qnil);
   return rb_obj_freeze(values);
 }
 
