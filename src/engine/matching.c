@@ -425,7 +425,7 @@ static MATCHING_NOINLINE nk_error_t dfa_search_on(
     last_start,
     end_of_previous_match,
     false,
-    false,
+    match == NULL,
     again && state->engine == INK_ENGINE_AUTO,
     false,
     &begin,
@@ -436,13 +436,21 @@ static MATCHING_NOINLINE nk_error_t dfa_search_on(
   if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
     return err;
   }
+  if (match == NULL) {
+    *matched = true;
+    return NK_SUCCESS;
+  }
   return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
 }
 
 static inline bool
 vm_after_dfa(const ink_program_body_t* prog, const ink_match_state_t* state, const nk_match_t* match) {
 #if INK_SEARCH_WHOLE_MATCH_ONLY
-  return match != NULL && prog->nfa_keeps && by_vm(prog, state);
+  if (match == NULL) {
+    return prog->one_pass_exists && prog->num_captures <= INK_ONE_PASS_MAX_GROUPS &&
+           state->memo.mode == INK_MEMO_AUTO && by_vm(prog, state);
+  }
+  return prog->nfa_keeps && by_vm(prog, state);
 #else
   return match != NULL && prog->nfa_saves && by_vm(prog, state);
 #endif
@@ -502,7 +510,8 @@ NARAKU_INLINE nk_error_t dfa_search(
   }
   bool before_needle = !anchored && prog->search_method == INK_SEARCH_BEFORE_NEEDLE;
   nk_error_t err = NK_SUCCESS;
-  if (vm_after && (!before_needle || prog->one_pass) && (anchored || !state->dfa_no_match_at_first)) {
+  bool vm_first = vm_after && (!before_needle || prog->one_pass) && (anchored || !state->dfa_no_match_at_first);
+  if (vm_first) {
     begin = start;
     end = SIZE_MAX;
     result = INK_DFA_MATCH;
@@ -520,7 +529,7 @@ NARAKU_INLINE nk_error_t dfa_search(
       anchored,
       match == NULL,
       again && state->engine == INK_ENGINE_AUTO && by_vm(prog, state),
-      vm_after,
+      vm_after && match != NULL,
       &begin,
       &end,
       &result
@@ -530,12 +539,20 @@ NARAKU_INLINE nk_error_t dfa_search(
   if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
     return err;
   }
-  if (match == NULL) {
+  if (match == NULL && !vm_first) {
     *matched = true;
     return NK_SUCCESS;
   }
   if (vm_after) {
-    err = vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+    if (match == NULL) {
+      state->engines_used |= ENGINE_BIT(INK_ENGINE_BACKTRACK);
+      err = ink_vm_match_one_pass(prog, state, str, len, begin, end_of_previous_match, NULL, matched);
+    } else
+#endif
+    {
+      err = vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+    }
     if (err != NK_SUCCESS || *matched || end != SIZE_MAX || anchored) {
       return err;
     }
