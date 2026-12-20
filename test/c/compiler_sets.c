@@ -104,14 +104,16 @@ static void test_operations(const void* arg) {
 typedef struct {
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
-  ink_u32_array_array_t* fold_classes;
+  ink_u32_array_t* fold_classes;
+  ink_u32_array_t* fold_members;
 } class_set_parts_t;
 
 static class_set_parts_t new_parts(ink_compiler_t* compiler, ink_arena_t* arena) {
   return (class_set_parts_t){
     .nodes = ink_class_set_node_array_new(compiler, arena),
     .keys = ink_class_set_key_array_new(compiler, arena),
-    .fold_classes = ink_u32_array_array_new(compiler, arena),
+    .fold_classes = ink_u32_array_new(compiler, arena),
+    .fold_members = ink_u32_array_new(compiler, arena),
   };
 }
 
@@ -159,7 +161,7 @@ static void class_sets_body(ink_compiler_t* compiler, void* context) {
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_RANGES, 4, middle_ranges, 0, 0);
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_STRINGS, 5, NULL, 0, 0);
   ink_class_set_t set;
-  ink_class_set_init(compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, false);
+  ink_class_set_init(compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, parts.fold_members, false);
   check_ranges(set.singles, ends, 2, "the characters of the class set");
   if (CHECK_EQ(set.sequences->len, 1, "the sequences of the class set")) {
     CHECK_EQ(set.sequences->items[0]->len, 2, "the sequence ab");
@@ -177,7 +179,7 @@ static void complement_of_strings_body(ink_compiler_t* compiler, void* context) 
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_COMPLEMENT, 4, NULL, 0, 7);
   add_node(compiler, arena, &parts, INK_CLASS_SET_KIND_STRINGS, 4, NULL, 0, 0);
   ink_class_set_t set;
-  ink_class_set_init(compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, false);
+  ink_class_set_init(compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, parts.fold_members, false);
 }
 
 static void test_class_sets(const void* arg) {
