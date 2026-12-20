@@ -327,6 +327,28 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 >
 > スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
+1バイトのエンコーディングでも、`(?a)` はPOSIXブラケットをASCIIの文字に限ります。
+
+> **テストケース**: `enc_ascii_posix_brackets`
+>
+> * `/(?a)[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:upper:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:alpha:]]/ =~ "ж"` (enc=KOI8-R) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+>
+> Onigmoでは、1バイトのエンコーディングで `(?a)` が `alpha`、`alnum`、`upper`、`lower`、`punct`、`space`、`blank`、`cntrl` を限りませんでした ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md))。
+
+`\w` に一致する文字は、`\W` を否定した `[^\W]` にも一致します。
+
+> **テストケース**: `enc_word_complement`
+>
+> * `/(?u)\w/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]`
+> * `/(?u)[^\W]/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W\d]/ =~ "中"` (enc=GBK) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W]/ =~ "中"` (enc=Big5) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+>
+> Onigmoでは、EUC-KR、GBK、Big5で一致しませんでした ([`word_complement_in_multibyte`](./onigmo_bugs/word_complement_in_multibyte.md))。
+
 ### 改行と書記素クラスタ
 
 `\R` は、UnicodeのエンコーディングではU+0085、U+2028、U+2029の1文字にもマッチします ([文字](./characters.md#改行))。
