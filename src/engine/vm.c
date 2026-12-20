@@ -1555,7 +1555,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one.
     if (
-      st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start) &&
+      st->memo_mode == INK_MEMO_ALWAYS || (st->memo_mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start) &&
                                            (st->extra == NULL || !st->extra->memo.given_up))
     ) {
       bool on;
@@ -1565,12 +1565,12 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
       }
       m->memo_on = on;
       m->memo_countdown = on ? 0 : SIZE_MAX;
-    } else if (st->memo.mode == INK_MEMO_AUTO) {
+    } else if (st->memo_mode == INK_MEMO_AUTO) {
       m->memo_counting = true;
       m->memo_countdown = st->visits_left;
     }
   } else if (
-    prog->fast_compile && st->program->full_compile_ops != NULL && st->memo.mode == INK_MEMO_AUTO && !st->memo.off
+    prog->fast_compile && st->program->full_compile_ops != NULL && st->memo_mode == INK_MEMO_AUTO && !st->memo.off
   ) {
     m->memo_counting = true;
     m->memo_countdown = st->visits_left;
@@ -2883,7 +2883,7 @@ static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state)
     default:
       state->memo.keeps = prog->memo_linear;
       state->memo.off = false;
-      state->memo.gives_up = !prog->memo_linear && state->memo.mode == INK_MEMO_AUTO;
+      state->memo.gives_up = !prog->memo_linear && state->memo_mode == INK_MEMO_AUTO;
       break;
   }
 }

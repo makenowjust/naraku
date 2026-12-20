@@ -114,7 +114,6 @@ typedef struct {
 
 typedef struct {
   size_t limit;
-  ink_memo_mode_t mode;
   /** Whether it stops with an error at the limit instead of dropping the records. */
   bool keeps;
   bool off;
@@ -181,8 +180,26 @@ typedef struct {
 struct ink_match_state {
   const nk_program_t* program;
   const nk_match_options_t* match_options;
+  size_t stack_limit;
+  ink_interrupt_state_t interrupt;
   /** NULL until a matching first needs it. */
   ink_match_state_extra_t* extra;
+  /** NULL until the Pike VM first needs it. */
+  ink_pike_buffers_t* pike;
+  /** NULL until a DFA first needs it. */
+  ink_dfa_scratch_t* dfa_scratch;
+  ink_engine_t engine;
+  ink_memo_mode_t memo_mode;
+  uint8_t engines_used;
+  bool memo_from_start;
+  /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
+  uint8_t dfa_short_skips;
+  bool dfa_no_match_at_first;
+  /** Whether the matchings have allocated anything that `ink_match_state_destroy_owned` frees. */
+  bool owns;
+  /** Whether the fields below are set, which the virtual machine first does. */
+  bool vm_ready;
+  uint8_t in_frame;
   /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
   ink_choice_t* choices;
   size_t choices_cap;
@@ -190,24 +207,9 @@ struct ink_match_state {
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
-  size_t stack_limit;
-  ink_interrupt_state_t interrupt;
   ink_memo_state_t memo;
   size_t visits_left;
   size_t visits;
-  /** NULL until the Pike VM first needs it. */
-  ink_pike_buffers_t* pike;
-  /** NULL until a DFA first needs it. */
-  ink_dfa_scratch_t* dfa_scratch;
-  ink_engine_t engine;
-  uint8_t engines_used;
-  bool memo_from_start;
-  uint8_t in_frame;
-  /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
-  uint8_t dfa_short_skips;
-  bool dfa_no_match_at_first;
-  /** Whether the matchings have allocated anything that `ink_match_state_destroy_owned` frees. */
-  bool owns;
 };
 
 typedef struct {
@@ -249,8 +251,13 @@ static inline void ink_match_state_end_stacks(ink_match_state_t* state) {
   state->in_frame = 0;
 }
 
+void ink_match_state_begin_vm(ink_match_state_t* state);
+
 /** The stacks begin in `stacks` until `ink_match_state_end_stacks`, which the frame outlives. */
 static inline void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks) {
+  if (!state->vm_ready) {
+    ink_match_state_begin_vm(state);
+  }
   ink_match_state_end_stacks(state);
   bool fits = sizeof(ink_vm_stacks_t) <= state->stack_limit;
   if (state->choices == NULL) {
@@ -292,7 +299,7 @@ ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t 
 static inline bool
 ink_vm_one_pass(const ink_program_body_t* prog, const ink_match_state_t* state, const nk_match_t* match) {
   return prog->one_pass && prog->num_captures <= INK_ONE_PASS_MAX_GROUPS && match != NULL &&
-         state->memo.mode == INK_MEMO_AUTO;
+         state->memo_mode == INK_MEMO_AUTO;
 }
 
 // Under `-fcf-protection`, a function that is only called directly has no
