@@ -45,12 +45,15 @@ module Naraku
         folded = [] #: Array[u32]
         codes_of(buf).each { |code| @folds.fold(code, node[:case_fold], node[:charset_mode]).each { folded << it } }
         parts = [] #: Array[Array[u32]]
+        last_others = false
         folded.each do |code|
-          if parts.empty? || folded_from_others?(parts.last.first, i) != folded_from_others?(code, i)
+          others = folded_from_others?(code, i)
+          if parts.empty? || others != last_others
             parts << [code]
           else
             parts.last << code
           end
+          last_others = others
         end
         parts
       end

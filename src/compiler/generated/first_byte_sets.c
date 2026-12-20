@@ -3,6 +3,8 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
+static ink_first_bytes_byte_set_t
+ink_first_byte_sets_bits_of_set(ink_first_byte_sets_t* self, ink_code_range_array_t* ranges);
 static bool ink_first_byte_sets_ascii_compatible(ink_first_byte_sets_t* self);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_utf_8_first_bytes(ink_code_range_array_t* ranges);
 static uint32_t ink_first_byte_sets_lead_byte(uint32_t code);
@@ -13,14 +15,21 @@ static bool ink_first_byte_sets_big_endian(ink_first_byte_sets_t* self);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_byte_range(uint32_t first, uint32_t last);
 
 void ink_first_byte_sets_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
   ink_first_byte_sets_t* self,
   const nk_encoding_t* enc,
   ink_case_folds_t* case_folds,
   bool units
 ) {
+  (void)compiler;
+  (void)arena;
   self->enc = enc;
   self->case_folds = case_folds;
   self->units = units;
+  self->set_slots = (ink_u64_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  self->set_ranges = (ink_code_range_array_array_t){NULL, 0, 0};
+  self->set_bits = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_str(
@@ -91,35 +100,46 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
     uint32_t item = unique->items[j];
     mapped->items[j] = (nk_code_range_t){.first = item, .last = item};
   }
-  ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, scratch, mapped);
-  returned = ink_first_byte_sets_set(self, normalize);
+  ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
+  returned = ink_first_byte_sets_set(compiler, arena, self, normalize);
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
 
-ink_first_bytes_byte_set_t ink_first_byte_sets_set(ink_first_byte_sets_t* self, ink_code_range_array_t* ranges) {
-  if (self->units) {
-    return ink_first_byte_sets_unit_set(ranges);
+ink_first_bytes_byte_set_t ink_first_byte_sets_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_byte_sets_t* self,
+  ink_code_range_array_t* ranges
+) {
+  if (ranges->len == 0) {
+    return ink_first_byte_sets_bits_of_set(self, ranges);
   }
-  bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (!(utf_8 || ink_first_byte_sets_ascii_compatible(self))) {
-    return INK_FIRST_BYTES_ALL_BYTES;
-  }
-  ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){0};
-  if (utf_8) {
-    bytes = ink_first_byte_sets_utf_8_first_bytes(ranges);
+  uint64_t key = ranges->len;
+  INK_ASSERT(32 < 64);
+  INK_ASSERT(key <= UINT64_MAX >> 32);
+  key = (key << 32) | ranges->items[0].first;
+  size_t slot = 0;
+  uint64_t hash;
+  size_t index = ink_u64_to_usize_map_find(&self->set_slots, key, &hash);
+  if (index < self->set_slots.len) {
+    slot = self->set_slots.entries[index].value;
   } else {
-    bytes = ink_first_byte_sets_ascii_first_bytes(ranges);
+    slot = self->set_ranges.len;
+    ink_u64_to_usize_map_put_with_hash(compiler, arena, &self->set_slots, key, hash, slot);
   }
-  bool invalid = false;
-  for (size_t i = 0; i < ranges->len; i++) {
-    nk_code_range_t item = ranges->items[i];
-    if (item.first == 0) {
-      invalid = true;
-      break;
-    }
+  if (slot < self->set_ranges.len && self->set_ranges.items[slot] == ranges) {
+    return self->set_bits.items[slot];
   }
-  return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_byte_sets_byte_range(0x80, 0xFF)) : bytes;
+  ink_first_bytes_byte_set_t bits = ink_first_byte_sets_bits_of_set(self, ranges);
+  if (slot < self->set_ranges.len) {
+    self->set_ranges.items[slot] = ranges;
+    self->set_bits.items[slot] = bits;
+  } else {
+    ink_code_range_array_array_push(compiler, arena, &self->set_ranges, ranges);
+    ink_first_bytes_byte_set_array_push(compiler, arena, &self->set_bits, bits);
+  }
+  return bits;
 }
 
 uint32_t ink_first_byte_sets_read_unit(ink_first_byte_sets_t* self, uint32_t code, size_t read, ink_u8_array_t* str) {
@@ -157,6 +177,32 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_table_bits(ink_u8_array_t* table)
     }
   }
   return bits;
+}
+
+static ink_first_bytes_byte_set_t
+ink_first_byte_sets_bits_of_set(ink_first_byte_sets_t* self, ink_code_range_array_t* ranges) {
+  if (self->units) {
+    return ink_first_byte_sets_unit_set(ranges);
+  }
+  bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
+  if (!(utf_8 || ink_first_byte_sets_ascii_compatible(self))) {
+    return INK_FIRST_BYTES_ALL_BYTES;
+  }
+  ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){0};
+  if (utf_8) {
+    bytes = ink_first_byte_sets_utf_8_first_bytes(ranges);
+  } else {
+    bytes = ink_first_byte_sets_ascii_first_bytes(ranges);
+  }
+  bool invalid = false;
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_code_range_t item = ranges->items[i];
+    if (item.first == 0) {
+      invalid = true;
+      break;
+    }
+  }
+  return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_byte_sets_byte_range(0x80, 0xFF)) : bytes;
 }
 
 static bool ink_first_byte_sets_ascii_compatible(ink_first_byte_sets_t* self) {

@@ -9,12 +9,19 @@ module Naraku
       # @rbs @enc: C::Encoding
       # @rbs @case_folds: CaseFolds
       # @rbs @units: bool
+      # The last ranges of each number of ranges and first code, and their bits.
+      # @rbs @set_slots: Hash[u64, usize]
+      # @rbs @set_ranges: Array[Array[C::code_range]]
+      # @rbs @set_bits: Array[FirstBytes::byte_set]
 
       #: (C::Encoding enc, CaseFolds case_folds, bool units) -> void
       def initialize(enc, case_folds, units)
         @enc = enc
         @case_folds = case_folds
         @units = units
+        @set_slots = {}
+        @set_ranges = []
+        @set_bits = []
       end
 
       #: (String str) -> FirstBytes::byte_set
@@ -49,18 +56,27 @@ module Naraku
         set(CodeRanges.normalize(chars.uniq.map { it..it }))
       end
 
-      # An invalid byte sequence is read as the code 0.
+      # An invalid byte sequence is read as the code 0. The caller does not
+      # change `ranges` afterwards.
       #
       #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def set(ranges)
-        return unit_set(ranges) if @units
+        return bits_of_set(ranges) if ranges.empty?
 
-        utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
-        return FirstBytes::ALL_BYTES unless utf_8 || ascii_compatible?
+        key = ranges.size #: u64
+        key = (key << 32) | ranges[0].first
+        slot = (@set_slots[key] ||= @set_ranges.size)
+        return @set_bits[slot] if slot < @set_ranges.size && @set_ranges[slot].equal?(ranges)
 
-        bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
-        invalid = ranges.any? { it.first.zero? }
-        invalid ? bytes | byte_range(0x80, 0xFF) : bytes
+        bits = bits_of_set(ranges)
+        if slot < @set_ranges.size
+          @set_ranges[slot] = ranges
+          @set_bits[slot] = bits
+        else
+          @set_ranges << ranges
+          @set_bits << bits
+        end
+        bits
       end
 
       # `code` has the first `read` bytes of a unit, fewer than a unit.
@@ -87,6 +103,18 @@ module Naraku
       end
 
       private
+
+      #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
+      def bits_of_set(ranges)
+        return unit_set(ranges) if @units
+
+        utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
+        return FirstBytes::ALL_BYTES unless utf_8 || ascii_compatible?
+
+        bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
+        invalid = ranges.any? { it.first.zero? }
+        invalid ? bytes | byte_range(0x80, 0xFF) : bytes
+      end
 
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)

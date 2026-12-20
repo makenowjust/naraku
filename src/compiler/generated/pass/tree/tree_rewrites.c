@@ -614,37 +614,25 @@ static bool ink_tree_rewrites_same_char(
   size_t a,
   size_t b
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  bool returned = false;
   if (
     self->nodes->items[ink_tree_rewrites_leaf_of(self, a)].type != self->nodes->items[ink_tree_rewrites_leaf_of(self, b)].type
   ) {
-    returned = false;
-    goto leave;
+    return false;
   }
   ink_code_range_array_t* set_a = ink_tree_rewrites_one_char_set(compiler, arena, self, a);
   ink_code_range_array_t* set_b = ink_tree_rewrites_one_char_set(compiler, arena, self, b);
   if (set_a == NULL || set_b == NULL) {
-    returned = false;
-    goto leave;
+    return false;
   }
-  ink_code_range_array_t* x = ink_code_ranges_normalize(compiler, scratch, set_a);
-  ink_code_range_array_t* y = ink_code_ranges_normalize(compiler, scratch, set_b);
-  if (x->len != y->len) {
-    returned = false;
-    goto leave;
+  if (set_a->len != set_b->len) {
+    return false;
   }
-  for (size_t k = 0, count = x->len; k < count; k++) {
-    if (x->items[k].first != y->items[k].first || x->items[k].last != y->items[k].last) {
-      returned = false;
-      goto leave;
+  for (size_t k = 0, count = set_a->len; k < count; k++) {
+    if (set_a->items[k].first != set_b->items[k].first || set_a->items[k].last != set_b->items[k].last) {
+      return false;
     }
   }
-  returned = true;
-leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
+  return true;
 }
 
 static size_t ink_tree_rewrites_leaf_of(ink_tree_rewrites_t* self, size_t index) {

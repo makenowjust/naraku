@@ -27,24 +27,32 @@ ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_code
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_code_range_array_t* returned = NULL;
-  ink_code_range_array_t* merged = ink_code_range_array_new(compiler, arena);
   ink_code_range_array_t* sorted = NULL;
   sorted = ink_code_range_array_dup(compiler, scratch, ranges);
   ink_code_ranges_normalize_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
-  for (size_t i = 0; i < sorted->len; i++) {
-    nk_code_range_t range = sorted->items[i];
-    if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
-      ink_code_range_array_push(compiler, arena, merged, range);
-    } else if (range.last > merged->items[merged->len - 1].last) {
-      INK_ASSERT(merged->len >= 1);
-      merged->items[merged->len - 1] =
-        (nk_code_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
-    }
-  }
-  returned = merged;
+  returned = ink_code_ranges_merge_sorted(compiler, arena, sorted);
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
+
+/**
+ * Compares two items by the key of the block of `sort_by` in `union`.
+ */
+static inline int
+ink_code_ranges_union_block(const nk_code_range_t* left, const nk_code_range_t* right, const void* context) {
+  (void)context;
+  nk_code_range_t item_left = *left;
+  nk_code_range_t item_right = *right;
+  uint32_t key_left = item_left.first;
+  uint32_t key_right = item_right.first;
+  return (key_left > key_right) - (key_left < key_right);
+}
+
+#define INK_SORT_NAME ink_code_ranges_union_block_sort
+#define INK_SORT_ITEM nk_code_range_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_code_ranges_union_block
+#include <naraku/internal/compiler_runtime/sort.h>
 
 ink_code_range_array_t* ink_code_ranges_union(
   ink_compiler_t* compiler,
@@ -56,9 +64,26 @@ ink_code_range_array_t* ink_code_ranges_union(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_code_range_array_t* returned = NULL;
   ink_code_range_array_t* joined = ink_code_range_array_concat(compiler, scratch, a, b);
-  returned = ink_code_ranges_normalize(compiler, arena, joined);
+  ink_code_ranges_union_block_sort(compiler, arena, joined->items, joined->len, NULL);
+  returned = ink_code_ranges_merge_sorted(compiler, arena, joined);
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+ink_code_range_array_t*
+ink_code_ranges_merge_sorted(ink_compiler_t* compiler, ink_arena_t* arena, ink_code_range_array_t* sorted) {
+  ink_code_range_array_t* merged = ink_code_range_array_new(compiler, arena);
+  for (size_t i = 0; i < sorted->len; i++) {
+    nk_code_range_t range = sorted->items[i];
+    if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
+      ink_code_range_array_push(compiler, arena, merged, range);
+    } else if (range.last > merged->items[merged->len - 1].last) {
+      INK_ASSERT(merged->len >= 1);
+      merged->items[merged->len - 1] =
+        (nk_code_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
+    }
+  }
+  return merged;
 }
 
 ink_code_range_array_t*
