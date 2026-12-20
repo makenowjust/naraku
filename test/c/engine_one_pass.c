@@ -107,6 +107,47 @@ static void test_one_pass_programs(const void* arg) {
 
 typedef struct {
   const char* source;
+  bool fast_compile;
+  bool exists;
+} one_pass_exists_case_t;
+
+static const one_pass_exists_case_t ONE_PASS_EXISTS_CASES[] = {
+  {"\\d{4}", true, true},
+  {"\\w+", false, true},
+  {"(\\w+)", true, true},
+  {"a\\d+", true, true},
+  {"\\d+x", true, false},
+  {"\\d+-\\d+", true, false},
+  {"[a-z]+\\d", true, false},
+  {"a*a", true, false},
+  {"(a|ab)c", true, false},
+};
+
+static void test_one_pass_exists_programs(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  for (size_t i = 0; i < sizeof(ONE_PASS_EXISTS_CASES) / sizeof(ONE_PASS_EXISTS_CASES[0]); i++) {
+    const one_pass_exists_case_t* c = &ONE_PASS_EXISTS_CASES[i];
+    for (int fast = 0; fast < 2; fast++) {
+      nk_program_t* program = compile(c->source, UTF_8, fast != 0, cache);
+      if (program == NULL) {
+        continue;
+      }
+      const ink_program_body_t* body = ink_program_body(program);
+      const char* name = fast != 0 ? "fast" : "full";
+      CHECK_EQ(body->fast_compile, fast != 0 && c->fast_compile, "the %s compile of /%s/", name, c->source);
+      CHECK_EQ(body->one_pass_exists, c->exists, "/%s/ by the %s compile", c->source, name);
+      nk_program_free(program);
+    }
+  }
+  nk_encoding_cache_free(cache);
+}
+
+typedef struct {
+  const char* source;
   encoding_t enc;
   const char* str;
   size_t num_groups;
@@ -342,6 +383,165 @@ static void test_results(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* source;
+  encoding_t enc;
+  const char* str;
+  bool matched;
+} exists_case_t;
+
+static const exists_case_t EXISTS_CASES[] = {
+  {"\\d{4}", UTF_8, "x 1234", true},
+  // The first try, at `1`, fails.
+  {"\\d{4}", UTF_8, "1 22 333 4444", true},
+  {"\\d{4}", UTF_8, "1 22 333", false},
+  {"(\\w+)", UTF_8, "  ab", true},
+  {"(\\w+)", UTF_8, " - ", false},
+  {"a\\d+", UTF_8, "ab a1", true},
+  {"a\\d+", UTF_8, "ab a", false},
+  {"\xE3\x81\x82\\d+",
+   UTF_8,
+   "\xE3\x81\x82x \xE3\x81\x82"
+   "12",
+   true},
+  {"\xE3\x81\x82\\d+", UTF_8, "\xE3\x81\x82x", false},
+  // `A` is the second byte of U+30A2.
+  {"A\\d+",
+   SHIFT_JIS,
+   "\x83\x41"
+   "12A3",
+   true},
+  {"A\\d+",
+   SHIFT_JIS,
+   "\x83\x41"
+   "12",
+   false},
+};
+
+static void test_exists(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  for (size_t i = 0; i < sizeof(EXISTS_CASES) / sizeof(EXISTS_CASES[0]); i++) {
+    const exists_case_t* c = &EXISTS_CASES[i];
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
+    nk_span_t starts = {0, len};
+    for (int fast = 0; fast < 2; fast++) {
+      nk_program_t* program = compile(c->source, c->enc, fast != 0, cache);
+      if (program == NULL) {
+        continue;
+      }
+      const char* name = fast != 0 ? "fast" : "full";
+      CHECK(ink_program_body(program)->one_pass_exists, "/%s/ by the %s compile", c->source, name);
+      for (int path = BY_ONE_PASS; path <= BY_PIKE; path++) {
+        nk_span_t captures[MAX_GROUPS + 1];
+        nk_match_t match = {.captures = captures};
+        bool matched = !c->matched;
+        ink_match_state_t state;
+        ink_match_state_init(&state, program, NULL);
+        set_path(&state, (path_t)path);
+        nk_error_t err = ink_match_by_state(&state, cache, str, len, starts, false, NULL, &matched);
+        ink_match_state_destroy(&state);
+        if (CHECK_EQ(err, NK_SUCCESS, "/%s/ on \"%s\" by %s (%s compile)", c->source, c->str, path_names[path], name)) {
+          CHECK_EQ(
+            matched,
+            c->matched,
+            "/%s/ on \"%s\" by %s (%s compile): a match",
+            c->source,
+            c->str,
+            path_names[path],
+            name
+          );
+        }
+        matched = !c->matched;
+        ink_match_state_init(&state, program, NULL);
+        set_path(&state, (path_t)path);
+        err = ink_match_by_state(&state, cache, str, len, starts, false, &match, &matched);
+        ink_match_state_destroy(&state);
+        if (CHECK_EQ(err, NK_SUCCESS, "/%s/ on \"%s\" with the match by %s", c->source, c->str, path_names[path])) {
+          CHECK_EQ(
+            matched,
+            c->matched,
+            "/%s/ on \"%s\" with the match by %s (%s compile): a match",
+            c->source,
+            c->str,
+            path_names[path],
+            name
+          );
+        }
+      }
+      bool matched = !c->matched;
+      nk_error_t err = nk_match(program, NULL, cache, str, len, starts, false, NULL, &matched);
+      if (CHECK_EQ(err, NK_SUCCESS, "nk_match of /%s/ on \"%s\" (%s compile)", c->source, c->str, name)) {
+        CHECK_EQ(matched, c->matched, "nk_match of /%s/ on \"%s\" (%s compile): a match", c->source, c->str, name);
+      }
+      nk_program_free(program);
+    }
+  }
+  nk_encoding_cache_free(cache);
+}
+
+static bool count_calls(void* data) {
+  (*(size_t*)data)++;
+  return false;
+}
+
+// Without the match, the try ends where the loop can first exit, so the run of
+// the loop takes no ticks; with the match, it takes a tick for each letter after
+// the first.
+static void test_exists_in_a_loop(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_program_t* program = cache != NULL ? compile("(\\w+)", UTF_8, false, cache) : NULL;
+  if (!CHECK(program != NULL, "the program")) {
+    nk_encoding_cache_free(cache);
+    return;
+  }
+  size_t len = 3 * INK_INTERRUPT_POINT_TICKS;
+  uint8_t* str = test_xmalloc(len);
+  memset(str, 'a', len);
+  for (int with_match = 0; with_match < 2; with_match++) {
+    size_t calls = 0;
+    nk_match_settings_t settings = {.interrupt_check = count_calls, .interrupt_data = &calls};
+    nk_span_t captures[2];
+    nk_match_t match = {.captures = captures};
+    bool matched = false;
+    ink_match_state_t state;
+    ink_match_state_init(&state, program, &settings);
+    nk_error_t err = ink_match_by_state(
+      &state,
+      cache,
+      str,
+      len,
+      (nk_span_t){0, len},
+      false,
+      with_match != 0 ? &match : NULL,
+      &matched
+    );
+    uint32_t engines_used = ink_match_state_engines_used(&state);
+    ink_match_state_destroy(&state);
+    const char* name = with_match != 0 ? "with the match" : "without the match";
+    CHECK_EQ(err, NK_SUCCESS, "%s", name);
+    CHECK(matched, "%s: a match", name);
+    CHECK(
+      (engines_used & (UINT32_C(1) << INK_ENGINE_BACKTRACK)) != 0,
+      "%s: by the virtual machine, used %#x",
+      name,
+      (unsigned)engines_used
+    );
+    CHECK_EQ(calls, with_match != 0 ? 2 : 0, "%s: the interrupt points", name);
+    if (with_match != 0) {
+      CHECK(captures[0].begin == 0 && captures[0].end == len, "the match");
+    }
+  }
+  free(str);
+  nk_program_free(program);
+  nk_encoding_cache_free(cache);
+}
+
 // The first run takes a tick for each digit after the first, so the try of the
 // fast compile upgrades it at its second interrupt point.
 static void test_upgrade_by_ticks(const void* arg) {
@@ -396,8 +596,57 @@ static void test_upgrade_by_ticks(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+// The first search takes a tick for each digit after the first, so the fast
+// compile upgrades at its second interrupt point.
+static void test_exists_upgrade_by_ticks(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  size_t len = 3 * INK_INTERRUPT_POINT_TICKS;
+  uint8_t* str = test_xmalloc(len);
+  memset(str, '1', len);
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = SIZE_MAX;
+  options.match_options.upgrade_ticks = INK_INTERRUPT_POINT_TICKS + 3;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  const char* source = "(\\d+)";
+  nk_error_t err = nk_pattern_new(
+    (const uint8_t*)source,
+    strlen(source),
+    &nk_encoding_utf_8,
+    options,
+    cache,
+    NULL,
+    &pattern,
+    &program
+  );
+  if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new") && CHECK(program != NULL, "the single-walk program")) {
+    const ink_program_body_t* body = ink_program_body(program);
+    CHECK(body->fast_compile && body->one_pass_exists, "a fast compile of `one_pass_exists`");
+    for (int i = 0; i < 2; i++) {
+      bool matched = false;
+      err = nk_match(program, NULL, cache, str, len, (nk_span_t){0, len}, false, NULL, &matched);
+      CHECK_EQ(err, NK_SUCCESS, "matching %d", i);
+      CHECK(matched, "matching %d: a match", i);
+      CHECK(!ink_program_body(program)->fast_compile, "matching %d: upgraded", i);
+      CHECK_EQ(ink_program_accumulated_ticks(program), 2 * INK_INTERRUPT_POINT_TICKS, "matching %d: the ticks", i);
+    }
+    nk_program_free(program);
+  }
+  nk_pattern_free(pattern);
+  free(str);
+  nk_encoding_cache_free(cache);
+}
+
 void engine_one_pass_register(test_add_fn_t add) {
   add("engine_one_pass/one_pass_programs", test_one_pass_programs, NULL);
+  add("engine_one_pass/one_pass_exists_programs", test_one_pass_exists_programs, NULL);
   add("engine_one_pass/results", test_results, NULL);
+  add("engine_one_pass/exists", test_exists, NULL);
+  add("engine_one_pass/exists_in_a_loop", test_exists_in_a_loop, NULL);
   add("engine_one_pass/upgrade_by_ticks", test_upgrade_by_ticks, NULL);
+  add("engine_one_pass/exists_upgrade_by_ticks", test_exists_upgrade_by_ticks, NULL);
 }

@@ -183,8 +183,8 @@ static size_t ink_tree_lowering_set(
   ink_tree_lowering_t* self,
   ink_code_range_array_t* ranges
 );
-static bool ink_tree_lowering_same_set(ink_tree_lowering_t* self, size_t index, size_t start, bool shared);
-static bool ink_tree_lowering_same_ranges(ink_tree_lowering_t* self, size_t at, size_t start, size_t len);
+static bool
+ink_tree_lowering_same_set(ink_tree_lowering_t* self, size_t index, ink_code_range_array_t* ranges, bool shared);
 static uint64_t ink_tree_lowering_peek_table(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -2539,7 +2539,39 @@ static size_t ink_tree_lowering_set(
 ) {
   size_t index = 0;
   bool shared = ranges->len == 1 && ranges->items[0].first == 0 && ranges->items[0].last == INK_CODE_RANGES_MAX_CODE;
-  size_t start = self->num_ranges;
+  uint64_t hash = 0;
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_code_range_t range = ranges->items[i];
+    INK_ASSERT(hash <= UINT64_MAX / 31);
+    INK_ASSERT(hash * 31 <= UINT64_MAX - range.first);
+    hash = (hash * 31 + range.first) & 0xFFFFFFFF;
+    INK_ASSERT(hash <= UINT64_MAX / 31);
+    INK_ASSERT(hash * 31 <= UINT64_MAX - range.last);
+    hash = (hash * 31 + range.last) & 0xFFFFFFFF;
+  }
+  uint64_t key = ranges->len & 0xFFFFFFFF;
+  INK_ASSERT(32 < 64);
+  INK_ASSERT(key <= UINT64_MAX >> 32);
+  key = key << 32;
+  key = key | hash;
+  size_t head = 0;
+  uint64_t hash_2;
+  size_t index_2 = ink_u64_to_usize_map_find(&self->set_heads, key, &hash_2);
+  if (index_2 < self->set_heads.len) {
+    head = self->set_heads.entries[index_2].value;
+  } else {
+    head = 0;
+    ink_u64_to_usize_map_put_with_hash(compiler, arena, &self->set_heads, key, hash_2, head);
+  }
+  size_t found = head;
+  while (found > 0) {
+    INK_ASSERT(found >= 1);
+    index = found - 1;
+    if (ink_tree_lowering_same_set(self, index, ranges, shared)) {
+      return index;
+    }
+    found = self->set_next.items[index];
+  }
   if (!shared) {
     for (size_t i = 0; i < ranges->len; i++) {
       nk_code_range_t range = ranges->items[i];
@@ -2548,37 +2580,6 @@ static size_t ink_tree_lowering_set(
       INK_ASSERT(self->num_ranges <= SIZE_MAX - 2);
       self->num_ranges += 2;
     }
-  }
-  uint64_t key = ranges->len;
-  INK_ASSERT(32 < 64);
-  INK_ASSERT(key <= UINT64_MAX >> 32);
-  key = key << 32;
-  if (ranges->len != 0) {
-    uint64_t first = ranges->items[0].first;
-    key = key | first;
-  }
-  size_t head = 0;
-  uint64_t hash;
-  size_t index_2 = ink_u64_to_usize_map_find(&self->set_heads, key, &hash);
-  if (index_2 < self->set_heads.len) {
-    head = self->set_heads.entries[index_2].value;
-  } else {
-    head = 0;
-    ink_u64_to_usize_map_put_with_hash(compiler, arena, &self->set_heads, key, hash, head);
-  }
-  size_t found = head;
-  while (found > 0) {
-    INK_ASSERT(found >= 1);
-    index = found - 1;
-    if (ink_tree_lowering_same_set(self, index, start, shared)) {
-      self->num_ranges = start;
-      while (self->parts.ranges->len > start) {
-        INK_ASSERT(self->parts.ranges->len > 0);
-        self->parts.ranges->len--;
-      }
-      return index;
-    }
-    found = self->set_next.items[index];
   }
   index = self->num_sets;
   INK_ASSERT(index <= SIZE_MAX - 1);
@@ -2593,40 +2594,36 @@ static size_t ink_tree_lowering_set(
   return index;
 }
 
-/**
- * Whether the set `index` has the ranges from `start` to the end.
- */
-static bool ink_tree_lowering_same_set(ink_tree_lowering_t* self, size_t index, size_t start, bool shared) {
+static bool
+ink_tree_lowering_same_set(ink_tree_lowering_t* self, size_t index, ink_code_range_array_t* ranges, bool shared) {
   if (self->parts.set_shared->items[index] != shared) {
     return false;
   }
   if (shared) {
     return true;
   }
-  size_t first = 0;
+  size_t at = 0;
   if (index > 0) {
     INK_ASSERT(index >= 1);
-    first = self->parts.set_ends->items[index - 1];
+    at = self->parts.set_ends->items[index - 1];
   }
-  INK_ASSERT(self->parts.set_ends->items[index] >= first);
-  INK_ASSERT(self->num_ranges >= start);
-  if (self->parts.set_ends->items[index] - first != self->num_ranges - start) {
+  INK_ASSERT(self->parts.set_ends->items[index] >= at);
+  INK_ASSERT(ranges->len <= SIZE_MAX / 2);
+  if (self->parts.set_ends->items[index] - at != 2 * ranges->len) {
     return false;
   }
-  INK_ASSERT(self->num_ranges >= start);
-  return ink_tree_lowering_same_ranges(self, first, start, self->num_ranges - start);
-}
-
-static bool ink_tree_lowering_same_ranges(ink_tree_lowering_t* self, size_t at, size_t start, size_t len) {
-  size_t k = 0;
-  while (k < len) {
-    INK_ASSERT(at <= SIZE_MAX - k);
-    INK_ASSERT(start <= SIZE_MAX - k);
-    if (self->parts.ranges->items[at + k] != self->parts.ranges->items[start + k]) {
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_code_range_t range = ranges->items[i];
+    bool either = self->parts.ranges->items[at] != range.first;
+    if (!either) {
+      INK_ASSERT(at <= SIZE_MAX - 1);
+      either = self->parts.ranges->items[at + 1] != range.last;
+    }
+    if (either) {
       return false;
     }
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    k += 1;
+    INK_ASSERT(at <= SIZE_MAX - 2);
+    at += 2;
   }
   return true;
 }

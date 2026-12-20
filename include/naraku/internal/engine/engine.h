@@ -511,6 +511,8 @@ struct ink_program_body {
    * give characters back is followed only by groups and the match.
    */
   bool one_pass;
+  /** `one_pass`, and each loop of a set is followed only by groups and the match. */
+  bool one_pass_exists;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**

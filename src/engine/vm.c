@@ -2602,9 +2602,11 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
   VM_BEGIN
 
   INSN(MATCH) {
-    groups[0] = (nk_span_t){start, pos};
-    memcpy(match->captures, groups, (prog->num_captures + 1) * sizeof(nk_span_t));
-    match->tried_at = start;
+    if (match != NULL) {
+      groups[0] = (nk_span_t){start, pos};
+      memcpy(match->captures, groups, (prog->num_captures + 1) * sizeof(nk_span_t));
+      match->tried_at = start;
+    }
     *matched = true;
     goto end;
   }
@@ -2620,6 +2622,10 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
   INSN(LOOP_SET) {
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_SET, PEEK));
     const ink_code_set_t* set = &prog->sets[ARG(LOOP_SET, SET)];
+    // Without the match, the program is `one_pass_exists`, where an exit ends the try.
+    if (UNLIKELY(match == NULL) && (table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 2) != 0) {
+      NEXT_OF(LOOP_SET);
+    }
     size_t last_exit = SIZE_MAX;
     for (;;) {
       uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];

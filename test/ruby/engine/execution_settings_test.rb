@@ -259,20 +259,23 @@ module EngineExecutionSettingsTest
 
   def test_searches_in_schemes_not_read_backward
     {
-      'UTF-8' => [ENC, [[0, 2], [3, 5]], %i[dfa], %i[dfa]],
-      'UTF-16LE' => [Naraku::Encoding::UTF_16LE, [[0, 4], [6, 10]], %i[backtrack], %i[pike]],
-      'UTF-16BE' => [Naraku::Encoding::UTF_16BE, [[0, 4], [6, 10]], %i[backtrack], %i[pike]],
-      'UTF-32LE' => [Naraku::Encoding::UTF_32LE, [[0, 8], [12, 20]], %i[backtrack], %i[pike]],
-      'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]], %i[backtrack], %i[pike]],
-    }.each do |name, (enc, ranges, engines, no_backtrack_engines)|
+      'UTF-8' => [ENC, [[0, 2], [3, 5]], %i[dfa], %i[backtrack dfa], %i[dfa]],
+      'UTF-16LE' => [Naraku::Encoding::UTF_16LE, [[0, 4], [6, 10]], %i[backtrack], %i[backtrack], %i[pike]],
+      'UTF-16BE' => [Naraku::Encoding::UTF_16BE, [[0, 4], [6, 10]], %i[backtrack], %i[backtrack], %i[pike]],
+      'UTF-32LE' => [Naraku::Encoding::UTF_32LE, [[0, 8], [12, 20]], %i[backtrack], %i[backtrack], %i[pike]],
+      'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]], %i[backtrack], %i[backtrack], %i[pike]],
+    }.each do |name, (enc, ranges, engines, exists_engines, no_backtrack_engines)|
       string = 'ab cd'.encode(name).b
-      { '[a-z]\w*' => engines, '(**no_backtrack)[a-z]\w*' => no_backtrack_engines }.each do |source, used|
+      {
+        '[a-z]\w*' => [engines, exists_engines],
+        '(**no_backtrack)[a-z]\w*' => [no_backtrack_engines, no_backtrack_engines],
+      }.each do |source, (used, used_by_exists)|
         regexp = new_regexp(source.encode(name).b, enc)
         regexp.program(enc).upgrade
         assert_equal ranges, regexp.matches(string, enc).map(&:range), "#{source} in #{name}"
         assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
         assert regexp.match?(string, enc), "#{source} in #{name}"
-        assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
+        assert_equal used_by_exists, regexp.program(enc).engines_used, "#{source} in #{name}"
       end
     end
   end
