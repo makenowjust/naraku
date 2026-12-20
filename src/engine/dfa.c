@@ -2024,8 +2024,12 @@ forward_at_first_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint
 
 NARAKU_INLINE nk_error_t
 forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  if (d->loops == PAUSING_CHARS) {
+  uint8_t loops = d->loops;
+  if (loops == PAUSING_CHARS) {
     return forward_pausing(d, x, start, root, false, end, fits);
+  }
+  if (loops > LOOP_WATCH << 1) {
+    return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, false, end, fits);
   }
   return forward_at_first_not_pausing_chars(d, x, start, root, end, fits);
 }
