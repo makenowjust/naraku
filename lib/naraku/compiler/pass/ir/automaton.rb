@@ -101,6 +101,9 @@ module Naraku
       # @rbs @visits: Array[usize]
       # @rbs @decoded: Array[Array[u32]?]
       # @rbs @visit: usize
+      # @rbs @any_set: usize?
+      # @rbs @any_but_newline_set: usize?
+      # @rbs @zero_set: usize?
 
       #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, usize max_states) -> void
       def initialize(ir, enc, encoding_cache, max_states)
@@ -116,6 +119,9 @@ module Naraku
         @visit = 0
         @skipped_states = 0
         @decoded = Array.new(ir.strs.size, nil)
+        @any_set = nil
+        @any_but_newline_set = nil
+        @zero_set = nil
       end
 
       # The reverse NFA has no states if the pattern has `\G` or it would be too
@@ -243,7 +249,7 @@ module Naraku
         raise Unsupported, 'the end of the previous match' if states.any? { it[0] == :end_previous_match }
 
         reversed = reverse(states, start)
-        any = @ir.set([0..CodeRanges::MAX_CODE])
+        any = any_set
         search = states.size
         states << [:split, 0, start, search + 1]
         states << [:set, any, search, 0]
@@ -326,7 +332,7 @@ module Naraku
       def add_search(states, start)
         search_start = states.size
         states << [:split, 0, start, search_start + 1]
-        states << [:set, @ir.set([0..CodeRanges::MAX_CODE]), search_start, 0]
+        states << [:set, any_set, search_start, 0]
         search_start
       end
 
@@ -588,10 +594,34 @@ module Naraku
       # A Hash of the subset would not have the entries of all the assertions.
       #
       #: () -> usize
-      def any_set = @ir.set([0..CodeRanges::MAX_CODE])
+      def any_set
+        cached = @any_set
+        return cached unless cached.nil?
+
+        set = @ir.set([0..CodeRanges::MAX_CODE])
+        @any_set = set
+        set
+      end
 
       #: () -> usize
-      def any_but_newline_set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
+      def any_but_newline_set
+        cached = @any_but_newline_set
+        return cached unless cached.nil?
+
+        set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
+        @any_but_newline_set = set
+        set
+      end
+
+      #: () -> usize
+      def zero_set
+        cached = @zero_set
+        return cached unless cached.nil?
+
+        set = @ir.set([0..0])
+        @zero_set = set
+        set
+      end
 
       #: (IR::assertion assertion) -> op
       def assertion_op(assertion)
@@ -665,7 +695,7 @@ module Naraku
       #
       #: (u32 code, usize nxt) -> usize
       def read_folded(code, nxt)
-        code.zero? ? new_state(:set, @ir.set([0..0]), nxt, 0) : new_state(:code, code, nxt, 0)
+        code.zero? ? new_state(:set, zero_set, nxt, 0) : new_state(:code, code, nxt, 0)
       end
 
       #: (usize block, usize ctx) -> usize

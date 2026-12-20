@@ -3999,6 +3999,9 @@ typedef struct {
   ink_usize_array_t visits;
   ink_u32_array_optional_array_t decoded;
   size_t visit;
+  ink_usize_optional_t any_set;
+  ink_usize_optional_t any_but_newline_set;
+  ink_usize_optional_t zero_set;
 } ink_automaton_t;
 
 typedef struct {
@@ -4122,6 +4125,9 @@ typedef struct {
   ink_lowering_char_loop_optional_array_t* char_loops;
   uint64_t next_block;
   ink_lowering_peek_ways_to_usize_map_t peek_tables;
+  ink_usize_optional_t all_ways;
+  ink_usize_optional_t any_set;
+  ink_usize_optional_t any_but_newline_set;
 } ink_lowering_t;
 
 /**
@@ -4183,6 +4189,7 @@ typedef struct {
   ink_usize_array_t stub_starts;
   ink_usize_array_t repeat_exit_points;
   ink_lowering_peek_ways_to_usize_map_t peek_tables;
+  ink_usize_optional_t all_ways;
   ink_usize_array_t calls_before;
   ink_usize_array_t call_roots;
   bool recursive;
@@ -15971,8 +15978,6 @@ uint64_t ink_lowering_peek_table_in(
   ink_first_bytes_byte_set_t a,
   ink_first_bytes_byte_set_t b
 );
-
-size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, uint64_t table);
 
 size_t ink_lowering_units(ink_opcode_t op);
 

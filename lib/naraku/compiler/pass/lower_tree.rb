@@ -219,6 +219,7 @@ module Naraku
       # @rbs @stub_starts: Array[usize]
       # @rbs @repeat_exit_points: Array[usize]
       # @rbs @peek_tables: Hash[Lowering::peek_ways, usize]
+      # @rbs @all_ways: usize?
       # @rbs @calls_before: Array[usize]
       # @rbs @call_roots: Array[usize]
       # @rbs @recursive: bool
@@ -289,6 +290,7 @@ module Naraku
         @stub_starts = []
         @repeat_exit_points = []
         @peek_tables = {}
+        @all_ways = nil
         @calls_before = []
         @call_roots = []
         @recursive = false
@@ -1275,8 +1277,13 @@ module Naraku
       def peek_str(table)
         return table unless table.nil?
 
-        all_ways = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
-        str(all_ways.pack('C*'))
+        cached = @all_ways
+        return cached unless cached.nil?
+
+        bytes = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
+        all_ways = str(bytes.pack('C*'))
+        @all_ways = all_ways
+        all_ways
       end
 
       #: (usize operand, label target) -> void
