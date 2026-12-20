@@ -2589,6 +2589,58 @@ static void test_virtual_machine_first_for_groups(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* str;
+  size_t start;
+  size_t begin;
+  size_t end;
+} alternating_search_t;
+
+static void test_searches_from_alternating_contexts(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const struct {
+    const char* source;
+    alternating_search_t searches[2];
+  } cases[] = {
+    {"\\ba+b", {{"xab ab", 1, 4, 6}, {"xab ab", 4, 4, 6}}},
+    {"\\ba+b", {{" ac ab", 0, 4, 6}, {"xab ab", 0, 4, 6}}},
+    {"(?:^|c)a+b", {{"xab\nab", 0, 4, 6}, {"ab\nab", 3, 3, 5}}},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile_in(cases[i].source, strlen(cases[i].source), &nk_encoding_utf_8, false, cache);
+    if (program == NULL) {
+      continue;
+    }
+    for (size_t k = 0; k < 8; k++) {
+      const alternating_search_t* c = &cases[i].searches[k / 2 % 2];
+      size_t len = strlen(c->str);
+      nk_span_t captures[1] = {{NK_UNSET, NK_UNSET}};
+      nk_match_t match = {.captures = captures, .tried_at = 0};
+      bool matched = false;
+      nk_error_t err =
+        nk_match(program, NULL, cache, (const uint8_t*)c->str, len, (nk_span_t){c->start, len}, true, &match, &matched);
+      CHECK_EQ(err, NK_SUCCESS, "/%s/ in \"%s\" from %zu (%zu)", cases[i].source, c->str, c->start, k);
+      CHECK(
+        matched && captures[0].begin == c->begin && captures[0].end == c->end,
+        "/%s/ in \"%s\" from %zu (%zu): %d (%zu, %zu)",
+        cases[i].source,
+        c->str,
+        c->start,
+        k,
+        matched,
+        captures[0].begin,
+        captures[0].end
+      );
+    }
+    nk_program_free(program);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 #undef ENGINE_BIT
 
 typedef struct {
@@ -3248,6 +3300,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
   add("engine_api/match_at_in_a_short_string", test_match_at_in_a_short_string, NULL);
   add("engine_api/virtual_machine_first_for_groups", test_virtual_machine_first_for_groups, NULL);
+  add("engine_api/searches_from_alternating_contexts", test_searches_from_alternating_contexts, NULL);
   add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
   add("engine_api/backward_upgrades", test_backward_upgrades, NULL);
