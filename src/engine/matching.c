@@ -326,6 +326,9 @@ static nk_error_t vm_match_at(
 #if INK_SEARCH_WHOLE_MATCH_ONLY
   return ink_vm_find_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
 #else
+  if (ink_vm_one_pass(prog, state, match)) {
+    return ink_vm_match_one_pass(prog, state, str, len, pos, end_of_previous_match, match, matched);
+  }
   return ink_vm_match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
 #endif
 }
@@ -614,6 +617,17 @@ typedef struct {
   bool regs_ready;
 } vm_tries_t;
 
+static inline bool one_pass(const ink_program_body_t* prog, const ink_match_state_t* state, const nk_match_t* match) {
+#if INK_SEARCH_WHOLE_MATCH_ONLY
+  (void)prog;
+  (void)state;
+  (void)match;
+  return false;
+#else
+  return ink_vm_one_pass(prog, state, match);
+#endif
+}
+
 NARAKU_INLINE nk_error_t vm_try_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -701,7 +715,7 @@ NARAKU_INLINE nk_error_t match_from(
   if (!by_vm(prog, state)) {
     return pike_search(prog, state, cache, str, len, pos, pos, end_of_previous_match, true, match, matched);
   }
-  if (tries != NULL) {
+  if (tries != NULL && !one_pass(prog, state, match)) {
     return vm_try_at(prog, state, cache, tries, str, len, pos, end_of_previous_match, again, match, matched);
   }
   return vm_match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, match, matched);
@@ -2066,6 +2080,12 @@ nk_error_t nk_match(
   nk_error_t err;
   if (whole_match_only || match == NULL) {
     err = ink_forward_whole_match(&state, encoding_cache, str, len, starts, match, out_matched);
+  } else if (
+    starts.begin == starts.end && starts.begin <= len && ink_vm_one_pass(body, &state, match) && !body->fast_compile &&
+    !body->no_backtrack
+  ) {
+    *out_matched = false;
+    err = ink_vm_match_one_pass(body, &state, str, len, starts.begin, starts.begin, match, out_matched);
   } else {
     err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
   }
