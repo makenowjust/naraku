@@ -506,6 +506,11 @@ struct ink_program_body {
   uint8_t search_method;
   /** With `INK_SEARCH_LITERAL`, a match goes on over the ASCII characters of the set of the loop after its first. */
   bool literal_run;
+  /**
+   * No try backtracks: the peeks decide each way, and a loop of a set that may
+   * give characters back is followed only by groups and the match.
+   */
+  bool one_pass;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**

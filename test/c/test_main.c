@@ -529,6 +529,7 @@ int main(int argc, char** argv) {
   engine_whole_match_only_register(add_case);
   onigmo_api_register(add_case);
   engine_interrupt_points_register(add_case);
+  engine_one_pass_register(add_case);
   engine_settings_register(add_case);
   engine_memo_register(add_case);
   engine_insns_register(add_case);

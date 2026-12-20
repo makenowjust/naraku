@@ -279,6 +279,39 @@ static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_mat
 nk_error_t
 ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
 
+/** The most groups of a program whose tries `ink_vm_match_one_pass` runs, which keeps them in its frame. */
+#define INK_ONE_PASS_MAX_GROUPS 31
+
+/**
+ * Whether a try of `prog` at one position runs by `ink_vm_match_one_pass`
+ * instead of `ink_vm_match_at`; never in the matchings that set only the whole match.
+ */
+static inline bool
+ink_vm_one_pass(const ink_program_body_t* prog, const ink_match_state_t* state, const nk_match_t* match) {
+  return prog->one_pass && prog->num_captures <= INK_ONE_PASS_MAX_GROUPS && match != NULL &&
+         state->memo.mode == INK_MEMO_AUTO;
+}
+
+// Under `-fcf-protection`, a function that is only called directly has no
+// landing pad for an indirect call.
+#if defined(__CET__) && (defined(__GNUC__) || defined(__clang__))
+#define INK_VM_DIRECT_CALLS_ONLY __attribute__((nocf_check))
+#else
+#define INK_VM_DIRECT_CALLS_ONLY
+#endif
+
+/** `ink_vm_match_at` where `ink_vm_one_pass` holds, without the stacks. */
+INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t end_of_previous_match,
+  nk_match_t* match,
+  bool* matched
+);
+
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,

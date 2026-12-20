@@ -1363,6 +1363,89 @@ static bool ends_at_end(const ink_nfa_t* nfa) {
   return true;
 }
 
+static bool peek_has_both_ways(const ink_program_body_t* prog, uint32_t peek) {
+  const uint8_t* table = ink_str_bytes(prog, peek);
+  for (size_t i = 0; i < INK_PEEK_SIZE; i++) {
+    if (table[i] == 3) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether the instructions from `pc` reach the match without a check that may fail.
+static bool unfailing_from(const ink_program_body_t* prog, size_t pc) {
+  for (; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    switch (ink_insn_op(&prog->insns[pc])) {
+      case INK_OP_MATCH:
+        return true;
+      case INK_OP_CAPTURE_BEGIN:
+      case INK_OP_CAPTURE_END:
+      case INK_OP_MEMO:
+        break;
+      default:
+        return false;
+    }
+  }
+  return false;
+}
+
+static bool one_pass_of(const ink_program_body_t* prog) {
+  if (prog->absences_data != NULL || prog->has_levels) {
+    return false;
+  }
+  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    const ink_insn_t* insn = &prog->insns[pc];
+    switch (ink_insn_op(insn)) {
+      case INK_OP_MATCH:
+      case INK_OP_FAIL:
+      case INK_OP_MEMO:
+      case INK_OP_STR:
+      case INK_OP_SET:
+      case INK_OP_ANY:
+      case INK_OP_ANY_BUT_NEWLINE:
+      case INK_OP_STR_FOLD:
+      case INK_OP_BEGIN_LINE:
+      case INK_OP_END_LINE:
+      case INK_OP_BEGIN_STRING:
+      case INK_OP_END_STRING:
+      case INK_OP_END_STRING_LOOSE:
+      case INK_OP_END_PREVIOUS_MATCH:
+      case INK_OP_WORD_BOUNDARY:
+      case INK_OP_NOT_WORD_BOUNDARY:
+      case INK_OP_CAPTURE_BEGIN:
+      case INK_OP_CAPTURE_END:
+      case INK_OP_PEEK:
+        break;
+      case INK_OP_JUMP:
+        // A jump back would loop without the memo table to stop it.
+        if (ink_insn_slot(insn, INK_ARG_JUMP_TARGET) <= pc) {
+          return false;
+        }
+        break;
+      case INK_OP_LOOP_SET:
+        if (
+          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK)) &&
+          !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
+        ) {
+          return false;
+        }
+        break;
+      case INK_OP_SPLIT_PEEK:
+        if (
+          ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_TARGET) <= pc ||
+          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_PEEK))
+        ) {
+          return false;
+        }
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
 // Whether the search by the body is linear and would be no faster by a full compile.
 static bool needs_no_full_compile(const ink_program_body_t* prog) {
   return prog->search_method == INK_SEARCH_LITERAL;
@@ -1421,13 +1504,12 @@ nk_error_t ink_program_body_finish(
     prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
   // Not by the DFA: a search tried once, a search in a scheme not read
-  // backward, and a matching that records groups, which the virtual machine
-  // would find again.
+  // backward, a matching that records groups, which the virtual machine
+  // would find again, and a one-pass matching.
   bool dfa = prog->alphabet.num_classes > 0;
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
   prog->auto_dfa_search = dfa && ink_dfa_finds_begin(prog) && (dot_star & INK_PREFILTER_ONCE) == 0;
-  prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
   for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
@@ -1446,6 +1528,8 @@ nk_error_t ink_program_body_finish(
         break;
     }
   }
+  prog->one_pass = one_pass_of(prog);
+  prog->auto_dfa_match = dfa && !prog->nfa_saves && !prog->one_pass;
   const ink_prefilter_t* pf = &prog->prefilter;
   bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
