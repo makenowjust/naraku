@@ -2057,23 +2057,59 @@ nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* m
   return iter_next(iter, match, out_matched);
 }
 
+NARAKU_INLINE nk_error_t match_whole(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  ink_match_state_t state;
+  init_state(&state, program, settings);
+  nk_error_t err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
+  destroy_state(&state);
+  return err;
+}
+
 nk_error_t ink_match_whole_match(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  ink_match_state_t state;
-  init_state(&state, program, settings);
-  nk_error_t err =
-    forward_from(&state, encoding_cache, str, len, (nk_span_t){starts_begin, starts_end}, match, out_matched);
-  destroy_state(&state);
-  return err;
+  return match_whole(program, settings, encoding_cache, str, len, starts, match, out_matched);
+}
+
+nk_error_t nk_match(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  const ink_program_body_t* body = ink_program_body(program);
+  if (body->search_method == INK_SEARCH_LITERAL) {
+    return ink_match_literal(program, settings, encoding_cache, str, len, starts, whole_match_only, match, out_matched);
+  }
+  if (len < body->prefilter.min_len && !body->fast_compile) {
+    *out_matched = false;
+    return NK_SUCCESS;
+  }
+  if (!whole_match_only && match != NULL) {
+    return ink_match_with_groups(program, settings, encoding_cache, str, len, starts, match, out_matched);
+  }
+  return match_whole(program, settings, encoding_cache, str, len, starts, match, out_matched);
 }
 #endif
 
@@ -2111,18 +2147,16 @@ nk_error_t ink_match_backward_by_state(
   return ink_backward_with_groups(state, encoding_cache, str, len, starts, match, out_matched);
 }
 
-static MATCHING_NOINLINE nk_error_t match_with_groups(
+nk_error_t ink_match_with_groups(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 ) {
-  nk_span_t starts = {starts_begin, starts_end};
   const ink_program_body_t* body = ink_program_body(program);
   ink_match_state_t state;
   init_state(&state, program, settings);
@@ -2140,19 +2174,17 @@ static MATCHING_NOINLINE nk_error_t match_with_groups(
   return err;
 }
 
-static MATCHING_NOINLINE nk_error_t match_literal(
+nk_error_t ink_match_literal(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   bool whole_match_only,
   nk_match_t* match,
   bool* out_matched
 ) {
-  nk_span_t starts = {starts_begin, starts_end};
   const ink_program_body_t* body = ink_program_body(program);
   if (starts.begin == starts.end && starts.begin < len && body->heads[str[starts.begin]]) {
     *out_matched = literal_at(body, str, len, starts.begin);
@@ -2179,46 +2211,9 @@ static MATCHING_NOINLINE nk_error_t match_literal(
     );
   }
   if (whole_match_only || match == NULL) {
-    return ink_match_whole_match(
-      program,
-      settings,
-      encoding_cache,
-      str,
-      len,
-      starts_begin,
-      starts_end,
-      match,
-      out_matched
-    );
+    return ink_match_whole_match(program, settings, encoding_cache, str, len, starts, match, out_matched);
   }
-  return match_with_groups(program, settings, encoding_cache, str, len, starts_begin, starts_end, match, out_matched);
-}
-
-nk_error_t nk_match(
-  const nk_program_t* program,
-  const nk_match_settings_t* settings,
-  nk_encoding_cache_t* encoding_cache,
-  const uint8_t* str,
-  size_t len,
-  nk_span_t starts,
-  bool whole_match_only,
-  nk_match_t* match,
-  bool* out_matched
-) {
-  size_t begin = starts.begin;
-  size_t end = starts.end;
-  const ink_program_body_t* body = ink_program_body(program);
-  if (body->search_method == INK_SEARCH_LITERAL) {
-    return match_literal(program, settings, encoding_cache, str, len, begin, end, whole_match_only, match, out_matched);
-  }
-  if (len < body->prefilter.min_len && !body->fast_compile) {
-    *out_matched = false;
-    return NK_SUCCESS;
-  }
-  if (whole_match_only || match == NULL) {
-    return ink_match_whole_match(program, settings, encoding_cache, str, len, begin, end, match, out_matched);
-  }
-  return match_with_groups(program, settings, encoding_cache, str, len, begin, end, match, out_matched);
+  return ink_match_with_groups(program, settings, encoding_cache, str, len, starts, match, out_matched);
 }
 
 nk_error_t nk_match_backward(

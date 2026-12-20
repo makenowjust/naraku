@@ -453,14 +453,37 @@ nk_error_t ink_backward_whole_match(
   bool* out_matched
 );
 nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched);
+/** `nk_match` of a program of `INK_SEARCH_LITERAL`. */
+nk_error_t ink_match_literal(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  bool whole_match_only,
+  nk_match_t* match,
+  bool* out_matched
+);
+/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets the groups. */
+nk_error_t ink_match_with_groups(
+  const nk_program_t* program,
+  const nk_match_settings_t* settings,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  nk_span_t starts,
+  nk_match_t* match,
+  bool* out_matched
+);
+/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets only the whole match. */
 nk_error_t ink_match_whole_match(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
-  size_t starts_begin,
-  size_t starts_end,
+  nk_span_t starts,
   nk_match_t* match,
   bool* out_matched
 );
