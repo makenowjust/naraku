@@ -1047,18 +1047,19 @@ bool ink_program_count_fold(
   const nk_encoding_t* enc,
   const ink_fold_t* fold,
   size_t i,
-  const uint32_t** kept,
+  ink_program_kept_folds_t* kept,
   ink_program_body_counts_t* counts
 ) {
   if ((uint32_t)fold->mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(fold->case_fold)) {
     return false;
   }
   uint32_t folds[0x80];
-  ascii_folds_of(enc, fold, folds);
-  const uint32_t* shared = shared_ascii_folds_of(folds);
+  uint32_t* ascii = i < INK_PROGRAM_KEPT_FOLDS ? kept->own[i] : folds;
+  ascii_folds_of(enc, fold, ascii);
+  const uint32_t* shared = shared_ascii_folds_of(ascii);
   counts->num_own_folds += shared == NULL;
   if (i < INK_PROGRAM_KEPT_FOLDS) {
-    kept[i] = shared;
+    kept->ascii[i] = shared != NULL ? shared : ascii;
   }
   return true;
 }
@@ -1066,19 +1067,22 @@ bool ink_program_count_fold(
 void ink_program_body_put_folds(
   ink_program_body_t* prog,
   const ink_program_body_layout_t* layout,
-  const uint32_t* const* kept
+  const ink_program_kept_folds_t* kept
 ) {
   uint32_t* own_ascii_folds = (uint32_t*)(void*)((uint8_t*)prog + layout->ascii_folds_at);
   for (size_t i = 0; i < prog->num_folds; i++) {
     ink_fold_t* fold = &prog->folds[i];
     uint32_t folds[0x80];
-    fold->ascii = i < INK_PROGRAM_KEPT_FOLDS ? kept[i] : NULL;
-    if (fold->ascii == NULL) {
+    const uint32_t* ascii = folds;
+    if (i < INK_PROGRAM_KEPT_FOLDS) {
+      ascii = kept->ascii[i];
+      fold->ascii = ascii == kept->own[i] ? NULL : ascii;
+    } else {
       ascii_folds_of(prog->enc, fold, folds);
-      fold->ascii = i < INK_PROGRAM_KEPT_FOLDS ? NULL : shared_ascii_folds_of(folds);
+      fold->ascii = shared_ascii_folds_of(folds);
     }
     if (fold->ascii == NULL) {
-      memcpy(own_ascii_folds, folds, sizeof(folds));
+      memcpy(own_ascii_folds, ascii, sizeof(folds));
       fold->ascii = own_ascii_folds;
       own_ascii_folds += 0x80;
     }
@@ -1089,6 +1093,9 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   memset(set->ascii, 0, sizeof(set->ascii));
   for (size_t i = 0; i < set->num_ranges; i++) {
     uint32_t first = set->ranges[2 * i];
+    if (first > 0x7F) {
+      break;
+    }
     uint32_t last = set->ranges[2 * i + 1] < 0x7F ? set->ranges[2 * i + 1] : 0x7F;
     for (uint32_t c = first; c <= last;) {
       uint32_t end = (c | 31) < last ? c | 31 : last;
@@ -1627,9 +1634,9 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     }
     counts.num_ranges += all_codes_set(&desc->sets[i]) ? 0 : desc->sets[i].num_ranges;
   }
-  const uint32_t* kept_folds[INK_PROGRAM_KEPT_FOLDS];
+  ink_program_kept_folds_t kept_folds;
   for (size_t i = 0; i < desc->num_folds; i++) {
-    if (!ink_program_count_fold(enc, &desc->folds[i], i, kept_folds, &counts)) {
+    if (!ink_program_count_fold(enc, &desc->folds[i], i, &kept_folds, &counts)) {
       return NK_ERR_INVALID_PROGRAM;
     }
   }
@@ -1702,7 +1709,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     prog->folds[i].mode = desc->folds[i].mode;
     prog->folds[i].case_fold = desc->folds[i].case_fold;
   }
-  ink_program_body_put_folds(prog, &layout, kept_folds);
+  ink_program_body_put_folds(prog, &layout, &kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
   for (size_t i = 0; i < desc->num_sets; i++) {
     size_t n = desc->sets[i].num_ranges;
