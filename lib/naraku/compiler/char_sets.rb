@@ -363,7 +363,7 @@ module Naraku
         item = 0 #: usize
         a = 0 #: usize
         written.each do |range|
-          m = @folds.first_member(members, m, range.first)
+          m = CaseFolds.first_member(members, m, range.first)
           while m < members.size && members[m] <= range.last
             code = members[m]
             offset = members[m + 1] #: usize
@@ -453,7 +453,7 @@ module Naraku
         members = @folds.fold_members(case_fold, mode)
         m = 0 #: usize
         written.each do |range|
-          m = @folds.first_member(members, m, range.first)
+          m = CaseFolds.first_member(members, m, range.first)
           while m < members.size && members[m] <= range.last
             offset = members[m + 1] #: usize
             m += 2

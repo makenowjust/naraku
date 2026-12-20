@@ -11,13 +11,15 @@ module Naraku
 
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
-      # @rbs @classes: Hash[table_key, Array[Array[u32]]]
+      # @rbs @multi_folds: Hash[table_key, Array[Array[u32]]]
+      # @rbs @multi_fold_chars: Hash[table_key, Array[Array[u32]]]
 
       #: (C::Encoding enc, C::EncodingCache encoding_cache) -> void
       def initialize(enc, encoding_cache)
         @enc = enc
         @encoding_cache = encoding_cache
-        @classes = {}
+        @multi_folds = {}
+        @multi_fold_chars = {}
       end
 
       #: (u32 code, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
@@ -61,7 +63,7 @@ module Naraku
       # index `from` whose code is `code` or more.
       #
       #: (Array[u32] members, usize from, u32 code) -> usize
-      def first_member(members, from, code)
+      def self.first_member(members, from, code)
         count = members.size / 2
         low = from / 2
         high = low
@@ -88,11 +90,17 @@ module Naraku
         C.encoding_folded_from_others(@enc, mode, case_fold, @encoding_cache, code)
       end
 
-      # Each of two codes or more.
+      # The folded sequences of two codes or more of `fold_classes`, each once,
+      # in the order of their first members.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
-      def classes(case_fold, mode)
-        @classes[[case_fold, mode]] ||= classes_of(case_fold, mode).dup.freeze
+      def multi_folds(case_fold, mode) = @multi_folds[[case_fold, mode]] ||= multi_folds_of(case_fold, mode)
+
+      # The `folding_to` of each of `multi_folds`.
+      #
+      #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
+      def multi_fold_chars(case_fold, mode)
+        @multi_fold_chars[[case_fold, mode]] ||= multi_folds(case_fold, mode).map { folding_to(it, case_fold, mode) }
       end
 
       #: (Array[u32] folded, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
@@ -108,29 +116,24 @@ module Naraku
       private
 
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
-      def classes_of(case_fold, mode)
-        classes = [] #: Array[Array[u32]]
-        elements = fold_classes(case_fold, mode)
-        i = 0 #: usize
-        while i < elements.size
-          codes = codes_at(elements, i)
-          own = elements[i] == 1
-          count = elements[codes] #: usize
-          count += 1 if own
-          if count >= 2
-            skip = own ? 0 : 1 #: usize
-            classes << Array.new(count) { |k| own && k.zero? ? elements[i + 1] : elements[codes + skip + k] }.freeze
-          end
-          i = next_class(elements, i)
+      def multi_folds_of(case_fold, mode)
+        result = [] #: Array[Array[u32]]
+        return result if case_fold[:kind] == C::CASE_FOLD_SIMPLE
+
+        classes = fold_classes(case_fold, mode)
+        members = fold_members(case_fold, mode)
+        added = Array.new(classes.size, false)
+        m = 0 #: usize
+        while m < members.size
+          offset = members[m + 1] #: usize
+          m += 2
+          next if classes[offset] < 2 || added[offset]
+
+          added[offset] = true
+          result << classes[offset + 1, classes[offset]]
         end
-        classes
+        result
       end
-
-      #: (Array[u32] elements, usize i) -> usize
-      def codes_at(elements, i) = i + 1 + elements[i]
-
-      #: (Array[u32] elements, usize i) -> usize
-      def next_class(elements, i) = codes_at(elements, i) + 1 + elements[codes_at(elements, i)]
     end
   end
 end

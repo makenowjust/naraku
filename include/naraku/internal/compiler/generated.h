@@ -3700,7 +3700,8 @@ typedef struct {
 typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
-  ink_case_folds_table_key_to_u32_array_array_map_t classes;
+  ink_case_folds_table_key_to_u32_array_array_map_t multi_folds;
+  ink_case_folds_table_key_to_u32_array_array_map_t multi_fold_chars;
 } ink_case_folds_t;
 
 /**
@@ -3753,7 +3754,8 @@ typedef struct {
   ink_u32_array_array_t* sequences;
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
-  ink_u32_array_array_t* fold_classes;
+  ink_u32_array_t* fold_classes;
+  ink_u32_array_t* fold_members;
   bool ignore_case;
   ink_usize_array_t* parents;
   ink_usize_array_t* num_children;
@@ -3765,7 +3767,9 @@ typedef struct {
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
   // None without `i`.
-  ink_u32_array_array_t* fold_classes;
+  ink_u32_array_t* fold_classes;
+  // None without `i`.
+  ink_u32_array_t* fold_members;
   bool ignore_case;
   ink_flat_class_expr_array_t* exprs;
   ink_names_t* names;
@@ -4546,39 +4550,6 @@ ink_u32_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size
   ink_u32_array_array_t* result =
     (ink_u32_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_t));
   ink_u32_array_array_init_sized(compiler, arena, result, len);
-  return result;
-}
-
-/**
- * Makes a frozen array of `len` items, which the caller writes, in one object with them.
- */
-static inline ink_u32_array_array_t*
-ink_u32_array_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
-  if (len == 0) {
-    return ink_u32_array_array_new(compiler, arena);
-  }
-  void* items;
-  ink_u32_array_array_t* result = (ink_u32_array_array_t*)ink_compiler_alloc_with_items(
-    compiler,
-    arena,
-    sizeof(ink_u32_array_array_t),
-    len,
-    sizeof(ink_u32_array_t*),
-    &items
-  );
-  *result = (ink_u32_array_array_t){(ink_u32_array_t**)items, len, len};
-  return result;
-}
-
-/**
- * Makes a frozen copy of `array` (`array.dup.freeze`).
- */
-static inline ink_u32_array_array_t*
-ink_u32_array_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_array_t* array) {
-  ink_u32_array_array_t* result = ink_u32_array_array_new_frozen(compiler, arena, array->len);
-  if (array->len > 0) {
-    memcpy(result->items, array->items, array->len * sizeof(ink_u32_array_t*));
-  }
   return result;
 }
 
@@ -5516,6 +5487,18 @@ static inline void ink_class_set_key_array_push(
     array->items = (ink_class_set_key_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_class_set_key_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_key_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_class_set_key_t));
+    array->items = (ink_class_set_key_t*)items;
+  }
 }
 
 /**
@@ -14982,9 +14965,21 @@ bool ink_case_folds_folded_from_others(
 );
 
 /**
- * Each of two codes or more.
+ * The folded sequences of two codes or more of `fold_classes`, each once,
+ * in the order of their first members.
  */
-ink_u32_array_array_t* ink_case_folds_classes(
+ink_u32_array_array_t* ink_case_folds_multi_folds(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_case_folds_t* self,
+  const nk_case_fold_t* case_fold,
+  nk_charset_mode_t mode
+);
+
+/**
+ * The `folding_to` of each of `multi_folds`.
+ */
+ink_u32_array_array_t* ink_case_folds_multi_fold_chars(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
@@ -15295,13 +15290,17 @@ ink_class_set_t* ink_class_set_of_node(
   ink_case_folds_t* folds
 );
 
+/**
+ * `fold_classes` and `fold_members` are those of `CaseFolds`.
+ */
 void ink_class_set_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_class_set_t* self,
   ink_class_set_node_array_t* nodes,
   ink_class_set_key_array_t* keys,
-  ink_u32_array_array_t* fold_classes,
+  ink_u32_array_t* fold_classes,
+  ink_u32_array_t* fold_members,
   bool ignore_case
 );
 

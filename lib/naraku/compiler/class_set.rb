@@ -27,7 +27,8 @@ module Naraku
 
       # @rbs @nodes: Array[Node]
       # @rbs @keys: Array[Key]
-      # @rbs @fold_classes: Array[Array[u32]]
+      # @rbs @fold_classes: Array[u32]
+      # @rbs @fold_members: Array[u32]
       # @rbs @ignore_case: bool
       # @rbs @parents: Array[usize]
       # @rbs @num_children: Array[usize]
@@ -44,14 +45,17 @@ module Naraku
       #   CharSets char_sets, CaseFolds folds) -> ClassSet
       def self.of_node(nodes, exprs, i, names, char_sets, folds)
         reader = Reader.new(nodes, exprs, i, names, char_sets, folds)
-        ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
+        ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.fold_members, reader.ignore_case)
       end
 
-      #: (Array[Node] nodes, Array[Key] keys, Array[Array[u32]] fold_classes, bool ignore_case) -> void
-      def initialize(nodes, keys, fold_classes, ignore_case)
+      # `fold_classes` and `fold_members` are those of `CaseFolds`.
+      #
+      #: (Array[Node] nodes, Array[Key] keys, Array[u32] fold_classes, Array[u32] fold_members, bool ignore_case) -> void
+      def initialize(nodes, keys, fold_classes, fold_members, ignore_case)
         @nodes = nodes
         @keys = keys
         @fold_classes = fold_classes
+        @fold_members = fold_members
         @ignore_case = ignore_case
         @sequences = []
         evaluate
@@ -222,11 +226,19 @@ module Naraku
 
       #: (Array[C::code_range] ranges) -> Array[C::code_range]
       def close(ranges)
+        classes = @fold_classes
+        members = @fold_members
         added = [] #: Array[C::code_range]
-        @fold_classes.each do |codes|
-          next unless chars_in?(codes, ranges)
-
-          codes.each { added << (it..it) }
+        m = 0 #: usize
+        ranges.each do |range|
+          m = CaseFolds.first_member(members, m, range.first)
+          while m < members.size && members[m] <= range.last
+            offset = members[m + 1] #: usize
+            m += 2
+            added << (classes[offset + 1]..classes[offset + 1]) if classes[offset] == 1
+            count = offset + 1 + classes[offset]
+            classes[count].times { |k| added << (classes[count + 1 + k]..classes[count + 1 + k]) }
+          end
         end
         CodeRanges.union(ranges, added)
       end
@@ -250,7 +262,10 @@ module Naraku
         attr_reader :keys #: Array[Key]
 
         # None without `i`.
-        attr_reader :fold_classes #: Array[Array[u32]]
+        attr_reader :fold_classes #: Array[u32]
+
+        # None without `i`.
+        attr_reader :fold_members #: Array[u32]
 
         attr_reader :ignore_case #: bool
 
@@ -274,7 +289,8 @@ module Naraku
           else raise ArgumentError, "not a set: #{node[:type]}"
           end
           add_multi_folds
-          @fold_classes = @ignore_case ? @folds.classes(@case_fold, @mode) : []
+          @fold_classes = @ignore_case ? @folds.fold_classes(@case_fold, @mode) : []
+          @fold_members = @ignore_case ? @folds.fold_members(@case_fold, @mode) : []
         end
 
         private
@@ -382,15 +398,12 @@ module Naraku
 
         #: () -> void
         def add_multi_folds
-          return unless @ignore_case && @case_fold[:kind] != C::CASE_FOLD_SIMPLE
+          return unless @ignore_case
 
-          classes = @folds.fold_classes(@case_fold, @mode)
-          members = @folds.fold_members(@case_fold, @mode)
-          m = 0 #: usize
-          while m < members.size
-            offset = members[m + 1] #: usize
-            m += 2
-            key_index(classes[offset + 1, classes[offset]]) if classes[offset] >= 2
+          chars = @folds.multi_fold_chars(@case_fold, @mode)
+          @folds.multi_folds(@case_fold, @mode).each_with_index do |codes, j|
+            k = (@key_indices[codes] ||= @keys.size)
+            @keys << Key.new(codes, chars[j]) if k == @keys.size
           end
         end
 

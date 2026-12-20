@@ -118,7 +118,7 @@ class TranslatedCompilerTest < Minitest::Test
     def new(nodes, exprs, i, names, *rest)
       enc = ENCODINGS.fetch(names.instance_variable_get(:@enc))
       reader = super
-      parts = [reader.nodes.map(&:to_a), reader.keys.map(&:to_a), reader.fold_classes, reader.ignore_case]
+      parts = [reader.nodes.map(&:to_a), reader.keys.map(&:to_a), reader.fold_classes, reader.fold_members, reader.ignore_case]
       Thread.current[:naraku_readers]&.<<([nodes, i, enc, parts])
       reader
     rescue Naraku::Compiler::PatternError => e
@@ -246,7 +246,7 @@ class TranslatedCompilerTest < Minitest::Test
   # A complement without its child reads after the end of the results.
   def test_the_ruby_is_checked
     nodes = [ClassSet::Node.new(:complement, 1, [], [], 0, 1)]
-    assert_raises(Kikyo::RubyChecks::CheckError) { ClassSet.new(nodes, [], [], false) }
+    assert_raises(Kikyo::RubyChecks::CheckError) { ClassSet.new(nodes, [], [], [], false) }
   end
 
   def test_complement_up_to_the_largest_code
@@ -303,8 +303,7 @@ class TranslatedCompilerTest < Minitest::Test
       keys = random_keys(random)
       nodes = []
       random_node(random, nodes, keys.size, 0)
-      fold_classes = Array.new(random.rand(4)) { Array.new(random.rand(1..3)) { random.rand(0x60) }.uniq.sort }
-      check_class_set(nodes, keys, fold_classes, random.rand(2).zero?)
+      check_class_set(nodes, keys, *random_fold_tables(random), random.rand(2).zero?)
     end
   end
 
@@ -928,7 +927,7 @@ class TranslatedCompilerTest < Minitest::Test
       expected = CASE_FOLD_KEYS.map do |case_fold, charset|
         [folds.simple_classes(case_fold, charset), folds.fold_members(case_fold, charset),
          queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
-         folds.classes(case_fold, charset),
+         folds.multi_folds(case_fold, charset), folds.multi_fold_chars(case_fold, charset),
          queries.map { folds.folding_to(it, case_fold, charset) }]
       end
       assert_equal [expected, true], C.case_folds_init(enc.c_encoding, NARAKU_ENCODING_CACHE, CASE_FOLD_KEYS, queries), enc.name
@@ -1241,6 +1240,24 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # In the form of `CaseFolds#fold_classes` and `CaseFolds#fold_members`.
+  def random_fold_tables(random)
+    codes = (0...0x60).to_a.shuffle(random:)
+    classes = []
+    members = []
+    random.rand(4).times do
+      offset = classes.size
+      group = codes.shift(random.rand(1..3))
+      if random.rand(3).zero?
+        classes.push(2, random.rand(0x60), random.rand(0x60), group.size, *group)
+      else
+        classes.push(1, group[0], group.size - 1, *group.drop(1))
+      end
+      group.each { members << [it, offset] }
+    end
+    [classes, members.sort.flatten]
+  end
+
   def random_node(random, nodes, key_count, depth)
     index = nodes.size
     leaf = depth >= 3 || random.rand(3).zero?
@@ -1260,19 +1277,21 @@ class TranslatedCompilerTest < Minitest::Test
     first..(first + random.rand(4))
   end
 
-  def check_class_set(nodes, keys, fold_classes, ignore_case, ruby: nil)
+  def check_class_set(nodes, keys, fold_classes, fold_members, ignore_case, ruby: nil)
     ruby ||= begin
-      ClassSet.new(nodes, keys, fold_classes, ignore_case)
+      ClassSet.new(nodes, keys, fold_classes, fold_members, ignore_case)
     rescue Naraku::Compiler::PatternError => e
       e
     end
-    message = [nodes, keys, fold_classes, ignore_case].inspect
+    message = [nodes, keys, fold_classes, fold_members, ignore_case].inspect
     case ruby
     when Naraku::Compiler::PatternError
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_init(nodes, keys, fold_classes, ignore_case) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) do
+        C.class_set_init(nodes, keys, fold_classes, fold_members, ignore_case)
+      end
       assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
     else
-      assert_equal [ruby.singles, ruby.sequences], C.class_set_init(nodes, keys, fold_classes, ignore_case), message
+      assert_equal [ruby.singles, ruby.sequences], C.class_set_init(nodes, keys, fold_classes, fold_members, ignore_case), message
     end
   end
 
