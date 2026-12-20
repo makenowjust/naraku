@@ -1811,7 +1811,6 @@ NARAKU_INLINE nk_error_t search_by_body(
   bool* matched
 ) {
   state->engines_used = 0;
-  *matched = false;
   if (kind != SEARCH_BACKWARD && start > len) {
     return NK_SUCCESS;
   }
@@ -1919,6 +1918,7 @@ NARAKU_INLINE nk_error_t search_by_program(
         return err;
       }
       state->memo_from_start = true;
+      *matched = false;
       continue;
     }
     state->memo_from_start = false;
