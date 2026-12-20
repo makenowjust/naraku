@@ -2487,36 +2487,33 @@ static size_t ink_tree_lowering_add_str(
 ) {
   size_t index = 0;
   size_t len = 0;
-  uint64_t first = 0;
-  uint64_t last = 0;
-  for (size_t i = 0; i < pieces->len; i++) {
-    ink_u8_array_t* piece = pieces->items[i];
-    if (piece->len == 0) {
-      continue;
+  uint64_t hash = 0;
+  for (size_t j = 0; j < pieces->len; j++) {
+    ink_u8_array_t* piece = pieces->items[j];
+    size_t i = 0;
+    while (i < piece->len) {
+      INK_ASSERT(hash <= UINT64_MAX / 31);
+      INK_ASSERT(hash * 31 <= UINT64_MAX - piece->items[i]);
+      hash = (hash * 31 + piece->items[i]) & 0xFFFFFFFF;
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
     }
-    if (len == 0) {
-      first = piece->items[0];
-    }
-    INK_ASSERT(piece->len >= 1);
-    last = piece->items[piece->len - 1];
     INK_ASSERT(len <= SIZE_MAX - piece->len);
     len += piece->len;
   }
-  uint64_t key = len;
-  INK_ASSERT(16 < 64);
-  INK_ASSERT(key <= UINT64_MAX >> 16);
-  key = key << 16;
-  INK_ASSERT(8 < 64);
-  INK_ASSERT(first <= UINT64_MAX >> 8);
-  key = key | ((first << 8) | last);
+  uint64_t key = len & 0xFFFFFFFF;
+  INK_ASSERT(32 < 64);
+  INK_ASSERT(key <= UINT64_MAX >> 32);
+  key = key << 32;
+  key = key | hash;
   size_t head = 0;
-  uint64_t hash;
-  size_t index_2 = ink_u64_to_usize_map_find(&self->str_heads, key, &hash);
+  uint64_t hash_2;
+  size_t index_2 = ink_u64_to_usize_map_find(&self->str_heads, key, &hash_2);
   if (index_2 < self->str_heads.len) {
     head = self->str_heads.entries[index_2].value;
   } else {
     head = 0;
-    ink_u64_to_usize_map_put_with_hash(compiler, arena, &self->str_heads, key, hash, head);
+    ink_u64_to_usize_map_put_with_hash(compiler, arena, &self->str_heads, key, hash_2, head);
   }
   size_t found = head;
   while (found > 0) {
@@ -2539,8 +2536,8 @@ static size_t ink_tree_lowering_add_str(
     self->parts.strs,
     (ink_str_t){.offset = (uint32_t)self->parts.bytes->len, .len = (uint32_t)len}
   );
-  for (size_t i = 0; i < pieces->len; i++) {
-    ink_u8_array_t* item = pieces->items[i];
+  for (size_t j = 0; j < pieces->len; j++) {
+    ink_u8_array_t* item = pieces->items[j];
     ink_u8_array_append(compiler, arena, self->parts.bytes, item);
   }
   ink_usize_array_push(compiler, arena, &self->str_next, head);

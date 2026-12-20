@@ -1170,18 +1170,18 @@ module Naraku
       #: (Array[String] pieces) -> usize
       def add_str(pieces)
         len = 0 #: usize
-        first = 0 #: u64
-        last = 0 #: u64
+        hash = 0 #: u64
         pieces.each do |piece|
-          next if piece.empty?
-
-          first = piece.getbyte(0) if len.zero?
-          last = piece.getbyte(piece.bytesize - 1)
+          i = 0 #: usize
+          while i < piece.bytesize
+            hash = ((hash * 31) + piece.getbyte(i)) & 0xFFFF_FFFF
+            i += 1
+          end
           len += piece.bytesize
         end
-        key = len #: u64
-        key <<= 16
-        key |= (first << 8) | last
+        key = len & 0xFFFF_FFFF #: u64
+        key <<= 32
+        key |= hash
         head = @str_heads[key] ||= 0
         found = head
         while found.positive?
