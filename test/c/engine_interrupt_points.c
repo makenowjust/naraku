@@ -634,6 +634,88 @@ static void test_one_pass_interrupt_points(const void* arg) {
   nk_program_free(prog);
 }
 
+typedef enum { EXISTS_BY_STATE, EXISTS_BY_API, EXISTS_BY_DFA } exists_path_t;
+
+// The try of the virtual machine at the first `a` fails, and the DFA then reads
+// the string, reaching an interrupt point for each
+// `INK_INTERRUPT_POINT_DFA_BYTES` of it.
+static void test_exists_interrupt_points(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("a\\d+");
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  const ink_program_body_t* full = NULL;
+  if (
+    !CHECK(prog != NULL && cache != NULL, "the program and the encoding cache") ||
+    !CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade") ||
+    !CHECK(full->one_pass_exists, "a program of `one_pass_exists`")
+  ) {
+    nk_encoding_cache_free(cache);
+    nk_program_free(prog);
+    return;
+  }
+  static const char* const path_names[] = {"one-pass", "one-pass by nk_match", "the DFA"};
+  nk_match_limits_t limits = limits_with_timeout(1);
+  for (size_t points = 1; points <= 2; points++) {
+    size_t len = points * INK_INTERRUPT_POINT_DFA_BYTES + INK_INTERRUPT_POINT_DFA_BYTES / 2;
+    uint8_t* str = test_xmalloc(len);
+    memset(str, 'a', len - 1);
+    str[len - 1] = '1';
+    for (int path = EXISTS_BY_STATE; path <= EXISTS_BY_DFA; path++) {
+      for (int stop = STOP_BY_TIMEOUT; stop <= NO_STOP; stop++) {
+        fake_clock_t clock = {.now = 0, .step = 1000000, .calls = 0};
+        interrupt_t interrupt = {.after = stop == STOP_BY_INTERRUPT ? 1 : SIZE_MAX, .calls = 0};
+        nk_match_settings_t settings = {
+          .match_limits = stop == STOP_BY_TIMEOUT ? &limits : NULL,
+          .clock = stop == STOP_BY_TIMEOUT ? fake_clock : NULL,
+          .clock_data = &clock,
+          .interrupt_check = stop == STOP_BY_TIMEOUT ? NULL : interrupt_after,
+          .interrupt_data = &interrupt,
+        };
+        bool matched = false;
+        nk_span_t starts = {0, len};
+        nk_error_t err;
+        const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
+        if (path == EXISTS_BY_API) {
+          err = nk_match(prog, &settings, cache, str, len, starts, false, NULL, &matched);
+        } else {
+          ink_match_state_t state;
+          ink_match_state_init(&state, prog, &settings);
+          if (path == EXISTS_BY_DFA) {
+            ink_match_state_set_memo_mode(&state, INK_MEMO_NEVER);
+          }
+          err = ink_match_by_state(&state, cache, str, len, starts, false, NULL, &matched);
+          CHECK_EQ(
+            (ink_match_state_engines_used(&state) >> INK_ENGINE_BACKTRACK) & 1,
+            path == EXISTS_BY_STATE,
+            "%zu bytes, %s, %s: by the virtual machine",
+            len,
+            path_names[path],
+            name
+          );
+          ink_match_state_destroy(&state);
+        }
+        bool stops = stop != NO_STOP && points == 2;
+        nk_error_t want = !stops                    ? NK_SUCCESS
+                          : stop == STOP_BY_TIMEOUT ? NK_ERR_MATCH_TIMEOUT
+                                                    : NK_ERR_MATCH_INTERRUPTED;
+        CHECK_EQ(err, want, "%zu bytes, %s, %s", len, path_names[path], name);
+        CHECK_EQ(
+          stop == STOP_BY_TIMEOUT ? clock.calls : interrupt.calls,
+          points,
+          "%zu bytes, %s, %s: the interrupt points",
+          len,
+          path_names[path],
+          name
+        );
+        CHECK_EQ(matched, !stops, "%zu bytes, %s, %s: a match", len, path_names[path], name);
+      }
+    }
+    free(str);
+  }
+  nk_encoding_cache_free(cache);
+  nk_program_free(prog);
+}
+
 // The positions that the prefilter passes over take ticks, so the interrupt points
 // are reached once for each `INK_INTERRUPT_POINT_TICKS` of them.
 static void test_interrupt_points_while_the_prefilter_passes_over(const void* arg) {
@@ -753,6 +835,7 @@ void engine_interrupt_points_register(test_add_fn_t add) {
   add("engine_interrupt_points/backward_upgrade_ticks", test_backward_upgrade_ticks, NULL);
   add("engine_interrupt_points/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
   add("engine_interrupt_points/one_pass_interrupt_points", test_one_pass_interrupt_points, NULL);
+  add("engine_interrupt_points/exists_interrupt_points", test_exists_interrupt_points, NULL);
   add(
     "engine_interrupt_points/interrupt_points_while_the_prefilter_passes_over",
     test_interrupt_points_while_the_prefilter_passes_over,

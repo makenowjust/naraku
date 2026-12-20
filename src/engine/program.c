@@ -1446,6 +1446,17 @@ static bool one_pass_of(const ink_program_body_t* prog) {
   return true;
 }
 
+static bool loops_end_at_match(const ink_program_body_t* prog) {
+  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    if (
+      ink_insn_op(&prog->insns[pc]) == INK_OP_LOOP_SET && !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Whether the search by the body is linear and would be no faster by a full compile.
 static bool needs_no_full_compile(const ink_program_body_t* prog) {
   return prog->search_method == INK_SEARCH_LITERAL;
@@ -1529,6 +1540,7 @@ nk_error_t ink_program_body_finish(
     }
   }
   prog->one_pass = one_pass_of(prog);
+  prog->one_pass_exists = prog->one_pass && loops_end_at_match(prog);
   prog->auto_dfa_match = dfa && !prog->nfa_saves && !prog->one_pass;
   const ink_prefilter_t* pf = &prog->prefilter;
   bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
