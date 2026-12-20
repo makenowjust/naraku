@@ -300,7 +300,10 @@ ink_vm_one_pass(const ink_program_body_t* prog, const ink_match_state_t* state, 
 #define INK_VM_DIRECT_CALLS_ONLY
 #endif
 
-/** `ink_vm_match_at` where `ink_vm_one_pass` holds, without the stacks. */
+/**
+ * `ink_vm_match_at` where `ink_vm_one_pass` holds, without the stacks; without
+ * `match`, whether a try of a program of `one_pass_exists` matches.
+ */
 INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
