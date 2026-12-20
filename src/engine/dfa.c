@@ -1481,6 +1481,10 @@ static inline nk_char_t char_at(const search_t* x, size_t pos) {
   }
 }
 
+static inline bool end_newline_differs(const ink_program_body_t* prog) {
+  return prog->alphabet.final_newline != prog->ascii_classes[INK_NEWLINE];
+}
+
 static inline uint32_t class_at(const ink_program_body_t* prog, search_t* x, size_t pos, size_t* clen) {
   uint32_t c;
   if (x->ascii && x->str[pos] < 0x80) {
@@ -1598,8 +1602,8 @@ NARAKU_INLINE nk_error_t forward_by(
   const uint32_t* trans = d->trans;
   const uint16_t* ascii_classes = prog->ascii_classes;
   uint32_t end_class = prog->alphabet.end;
-  // The last byte may be the newline that ends the string.
-  size_t fast_end = x->ascii && len > 0 ? len - 1 : 0;
+  // The slow path reads the last byte where the newline that ends the string has a class of its own.
+  size_t fast_end = !x->ascii ? 0 : len > 0 && end_newline_differs(prog) ? len - 1 : len;
   const uint16_t* cols = bytes ? byte_cols(d) : NULL;
   size_t pos = start;
   size_t interrupt_at = next_interrupt_point(x, pos);
@@ -1655,14 +1659,15 @@ NARAKU_INLINE nk_error_t forward_by(
     // and the length of the character.
     uint32_t done = UNKNOWN;
     size_t done_len = 0;
+    uint32_t done_class = UNKNOWN;
     if (cols != NULL) {
       uint32_t t = UNKNOWN;
       while (pos < stop) {
-        t = trans[cur + cols[str[pos]]];
-        if ((t & breaks) != 0) {
-          break;
-        }
-        if ((t & T_MATCHED) != 0) {
+        t = trans[(size_t)cur + cols[str[pos]]];
+        if ((t & (breaks | T_MATCHED)) != 0) {
+          if ((t & breaks) != 0) {
+            break;
+          }
           size_t head = pos;
           while ((str[head] & 0xC0) == 0x80) {
             head--;
@@ -1695,14 +1700,19 @@ NARAKU_INLINE nk_error_t forward_by(
           done = t;
           done_len = last + 1 - pos;
         }
+      } else if (pos < stop && t != UNKNOWN && str[pos] < 0x80) {
+        done = t;
+        done_len = 1;
+        done_class = ascii_classes[str[pos]];
       }
     } else {
+      uint32_t t = UNKNOWN;
       while (pos < stop && str[pos] < 0x80) {
-        uint32_t t = trans[cur + ascii_classes[str[pos]]];
-        if ((t & breaks) != 0) {
-          break;
-        }
-        if ((t & T_MATCHED) != 0) {
+        t = trans[(size_t)cur + ascii_classes[str[pos]]];
+        if ((t & (breaks | T_MATCHED)) != 0) {
+          if ((t & breaks) != 0) {
+            break;
+          }
           *end = pos;
           if (first) {
             return NK_SUCCESS;
@@ -1720,6 +1730,11 @@ NARAKU_INLINE nk_error_t forward_by(
         cur = t & ~flags;
         pos++;
       }
+      if (pos < stop && t != UNKNOWN && str[pos] < 0x80) {
+        done = t;
+        done_len = 1;
+        done_class = ascii_classes[str[pos]];
+      }
     }
     if (give_up_on_overread && pos >= give_up_at) {
       x->overread = true;
@@ -1727,7 +1742,7 @@ NARAKU_INLINE nk_error_t forward_by(
       return NK_SUCCESS;
     }
     size_t clen = done_len;
-    uint32_t c = UNKNOWN;
+    uint32_t c = done_class;
     uint32_t t = done;
     if (done == UNKNOWN) {
       c = pos == len ? end_class : class_at(prog, x, pos, &clen);
@@ -2144,7 +2159,7 @@ NARAKU_INLINE nk_error_t backward_by(
       if (cols != NULL) {
         uint32_t t = UNKNOWN;
         while (pos > stop && pos < len) {
-          t = trans[cur + cols[str[pos - 1]]];
+          t = trans[(size_t)cur + cols[str[pos - 1]]];
           if ((t & T_SPECIAL) != 0) {
             break;
           }
@@ -2171,7 +2186,7 @@ NARAKU_INLINE nk_error_t backward_by(
         }
       } else {
         while (pos > stop && pos < len && str[pos - 1] < 0x80) {
-          uint32_t t = trans[cur + ascii_classes[str[pos - 1]]];
+          uint32_t t = trans[(size_t)cur + ascii_classes[str[pos - 1]]];
           if ((t & T_SPECIAL) != 0) {
             break;
           }

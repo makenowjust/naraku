@@ -2982,6 +2982,23 @@ static void check_stateless_literal(
   nk_program_free(program);
 }
 
+static void test_newline_at_the_end(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const set_case_t cases[] = {
+    {"a\\Z|b", 5, &nk_encoding_utf_8, "ba\nba\nba\n", 9, 4, {{0, 1}, {3, 4}, {6, 7}, {7, 8}}, {7, 8}},
+    {"a\\Z|b", 5, &nk_encoding_ascii_8bit, "a\na\n", 4, 1, {{2, 3}}, {2, 3}},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_set(&cases[i], true, cache);
+    check_set(&cases[i], false, cache);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 // The fast compile of a literal is the last program, stateless from the start.
 static void test_stateless_literals(const void* arg) {
   (void)arg;
@@ -3231,6 +3248,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/groups_of_the_matches", test_groups_of_the_matches, NULL);
   add("engine_api/searches_from_alternating_contexts", test_searches_from_alternating_contexts, NULL);
   add("engine_api/ascii_sets", test_ascii_sets, NULL);
+  add("engine_api/newline_at_the_end", test_newline_at_the_end, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
   add("engine_api/backward_upgrades", test_backward_upgrades, NULL);
 }
