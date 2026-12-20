@@ -11636,6 +11636,15 @@ static inline size_t ink_u32_array_to_usize_map_index(const ink_u32_array_to_usi
 }
 
 /**
+ * The value of `key` in `map`, or `fallback` if it has none (`map.fetch(key, fallback)`).
+ */
+static inline size_t
+ink_u32_array_to_usize_map_fetch(const ink_u32_array_to_usize_map_t* map, ink_u32_array_t* key, size_t fallback) {
+  size_t index = ink_u32_array_to_usize_map_index(map, key);
+  return index < map->len ? map->entries[index].value : fallback;
+}
+
+/**
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
@@ -11734,29 +11743,22 @@ static inline size_t ink_u8_array_to_usize_map_index(const ink_u8_array_to_usize
  * in `hash`.
  */
 static inline size_t
-ink_u8_array_to_usize_map_find(const ink_u8_array_to_usize_map_t* map, ink_u8_array_t* key, uint64_t* hash) {
-  *hash = ink_u8_array_key_hash(key);
-  return ink_u8_array_table_find(
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_u8_array_to_usize_map_entry_t),
-    key,
-    *hash
-  );
+ink_u8_array_to_usize_map_fetch(const ink_u8_array_to_usize_map_t* map, ink_u8_array_t* key, size_t fallback) {
+  size_t index = ink_u8_array_to_usize_map_index(map, key);
+  return index < map->len ? map->entries[index].value : fallback;
 }
 
 /**
- * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_u8_array_to_usize_map_put_with_hash(
+static inline void ink_u8_array_to_usize_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u8_array_to_usize_map_t* map,
   ink_u8_array_t* key,
-  uint64_t hash,
   size_t value
 ) {
+  uint64_t hash = ink_u8_array_key_hash(key);
   size_t index =
     ink_u8_array_table_find(&map->slots, map->entries, map->len, sizeof(ink_u8_array_to_usize_map_entry_t), key, hash);
   if (index < map->len) {
@@ -11778,19 +11780,6 @@ static inline void ink_u8_array_to_usize_map_put_with_hash(
     sizeof(ink_u8_array_to_usize_map_entry_t),
     hash
   );
-}
-
-/**
- * Sets `value` for `key` in `map` (`map[key] = value`).
- */
-static inline void ink_u8_array_to_usize_map_put(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u8_array_to_usize_map_t* map,
-  ink_u8_array_t* key,
-  size_t value
-) {
-  ink_u8_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_u8_array_key_hash(key), value);
 }
 
 /**
@@ -11911,33 +11900,26 @@ ink_code_range_array_to_usize_map_index(const ink_code_range_array_to_usize_map_
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_code_range_array_to_usize_map_find(
+static inline size_t ink_code_range_array_to_usize_map_fetch(
   const ink_code_range_array_to_usize_map_t* map,
   ink_code_range_array_t* key,
-  uint64_t* hash
+  size_t fallback
 ) {
-  *hash = ink_code_range_array_key_hash(key);
-  return ink_code_range_array_table_find(
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_code_range_array_to_usize_map_entry_t),
-    key,
-    *hash
-  );
+  size_t index = ink_code_range_array_to_usize_map_index(map, key);
+  return index < map->len ? map->entries[index].value : fallback;
 }
 
 /**
- * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_code_range_array_to_usize_map_put_with_hash(
+static inline void ink_code_range_array_to_usize_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_code_range_array_to_usize_map_t* map,
   ink_code_range_array_t* key,
-  uint64_t hash,
   size_t value
 ) {
+  uint64_t hash = ink_code_range_array_key_hash(key);
   size_t index = ink_code_range_array_table_find(
     &map->slots,
     map->entries,
@@ -11972,19 +11954,6 @@ static inline void ink_code_range_array_to_usize_map_put_with_hash(
     sizeof(ink_code_range_array_to_usize_map_entry_t),
     hash
   );
-}
-
-/**
- * Sets `value` for `key` in `map` (`map[key] = value`).
- */
-static inline void ink_code_range_array_to_usize_map_put(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_code_range_array_to_usize_map_t* map,
-  ink_code_range_array_t* key,
-  size_t value
-) {
-  ink_code_range_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_code_range_array_key_hash(key), value);
 }
 
 /**
@@ -13601,47 +13570,6 @@ ink_usize_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usi
     }
     ink_usize_array_push(compiler, arena, result, array->items[i]);
     ink_usize_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(size_t), hash);
-  }
-  ink_compiler_leave(compiler, &frame);
-  return result;
-}
-
-/**
- * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
- */
-static inline ink_code_range_array_array_t* ink_code_range_array_array_uniq(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_code_range_array_array_t* array
-) {
-  ink_code_range_array_array_t* result = ink_code_range_array_array_new(compiler, arena);
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_compiler_frame_t frame;
-  ink_compiler_enter(compiler, &frame, scratch);
-  ink_compiler_slots_t slots = {NULL, 0};
-  for (size_t i = 0; i < array->len; i++) {
-    uint64_t hash = ink_code_range_array_key_hash(array->items[i]);
-    size_t found = ink_code_range_array_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_code_range_array_t*),
-      array->items[i],
-      hash
-    );
-    if (found < result->len) {
-      continue;
-    }
-    ink_code_range_array_array_push(compiler, arena, result, array->items[i]);
-    ink_code_range_array_table_add(
-      compiler,
-      scratch,
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_code_range_array_t*),
-      hash
-    );
   }
   ink_compiler_leave(compiler, &frame);
   return result;

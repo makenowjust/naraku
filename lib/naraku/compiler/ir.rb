@@ -588,14 +588,24 @@ module Naraku
 
       #: (String bytes) -> usize
       def str(bytes)
-        bytes = bytes.b.freeze
-        @str_index[bytes] ||= part_index((@strs << bytes).size)
+        str = @str_index.fetch(bytes, @strs.size)
+        return str if str < @strs.size
+
+        key = bytes.b.freeze
+        str = part_index((@strs << key).size)
+        @str_index[key] = str
+        str
       end
 
       #: (Array[u32] codes) -> usize
       def fold_str(codes)
+        fold_str = @fold_str_index.fetch(codes, @fold_strs.size)
+        return fold_str if fold_str < @fold_strs.size
+
         key = codes.dup.freeze
-        @fold_str_index[key] ||= part_index((@fold_strs << key).size)
+        fold_str = part_index((@fold_strs << key).size)
+        @fold_str_index[key] = fold_str
+        fold_str
       end
 
       #: (fold fold) -> usize
@@ -612,8 +622,13 @@ module Naraku
 
       #: (Array[C::code_range] ranges) -> usize
       def set(ranges)
+        set = @set_index.fetch(ranges, @sets.size)
+        return set if set < @sets.size
+
         key = ranges.dup.freeze
-        @set_index[key] ||= part_index((@sets << key).size)
+        set = part_index((@sets << key).size)
+        @set_index[key] = set
+        set
       end
 
       #: (Array[C::code_range] ranges, u32 key) -> void
@@ -635,8 +650,13 @@ module Naraku
 
       #: (Array[u32] nums) -> usize
       def group_list(nums)
+        group_list = @group_list_index.fetch(nums, @group_lists.size)
+        return group_list if group_list < @group_lists.size
+
         key = nums.dup.freeze
-        @group_list_index[key] ||= part_index((@group_lists << key).size)
+        group_list = part_index((@group_lists << key).size)
+        @group_list_index[key] = group_list
+        group_list
       end
 
       #: (u32 min, u32? max, bool checks_empty, bool sets_groups) -> usize
