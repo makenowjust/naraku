@@ -635,8 +635,7 @@ module Naraku
       def note_builtin(ranges, key)
         return if @builtin_sets.any? { it[1] == key }
 
-        set = 0 #: usize
-        set += 1 while set < @sets.size && @sets[set] != ranges
+        set = @set_index.fetch(ranges, @sets.size)
         return if set == @sets.size || @builtin_sets.any? { it[0] == set }
 
         @builtin_sets << [set, key]

@@ -272,11 +272,7 @@ void ink_ir_note_builtin(
   if (found) {
     return;
   }
-  size_t set = 0;
-  while (set < self->sets.len && !ink_code_range_array_equal(self->sets.items[set], ranges)) {
-    INK_ASSERT(set <= SIZE_MAX - 1);
-    set += 1;
-  }
+  size_t set = ink_code_range_array_to_usize_map_fetch(&self->set_index, ranges, self->sets.len);
   bool either = set == self->sets.len;
   if (!either) {
     bool found_2 = false;

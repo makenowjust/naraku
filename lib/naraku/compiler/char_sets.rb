@@ -278,7 +278,7 @@ module Naraku
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
       def of_prop(prop, ascii_only, positive, mode)
         key = CharSets.builtin_key(prop, mode, ascii_only)
-        builtin(key, @builtin_sets[[key, positive]] ||= builtin_set(prop, ascii_only, positive, mode))
+        @builtin_sets[[key, positive]] ||= builtin(key, builtin_set(prop, ascii_only, positive, mode))
       end
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::code_range]
@@ -640,9 +640,7 @@ module Naraku
           _, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, false, string_escapes)
           return [] if !ascii_items && number == C::CHAR_PROP_ASCII
 
-          ranges = prop(number, mode)
-          builtin(CharSets.builtin_key(number, mode, false),
-                  positive || expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? ranges : CodeRanges.complement(ranges))
+          of_prop(number, false, positive || expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
         when C::CLASS_EXPR_CHAR_NAME
           # A named character sequence is a string.
           kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
@@ -660,9 +658,7 @@ module Naraku
         kind, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, class_sets, string_escapes)
         return [] unless kind == C::PROP_NAME_CHAR
 
-        ranges = prop(number, mode)
-        builtin(CharSets.builtin_key(number, mode, false),
-                expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE) ? ranges : CodeRanges.complement(ranges))
+        of_prop(number, false, expr[:flags].anybits?(Runtime::FLAT_CLASS_EXPR_FLAG_IS_POSITIVE), mode)
       end
 
       # Each child that has characters of those before it is added to `found`.
