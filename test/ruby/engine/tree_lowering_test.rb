@@ -96,6 +96,20 @@ module EngineTreeLoweringTest
     assert_equal({ 'x' => [1, 3], 'y' => [2] }, regexp.names)
   end
 
+  def test_sets_of_the_same_ranges_are_one_set
+    enc = Naraku::Encoding::UTF_8
+    {
+      '[α-γ]x[α-δ]y[α-γ]' => [[0x3B1, 0x3B3], [0x3B1, 0x3B4]],
+      '[αγε]x[αγη]y[αγε]' => [[0x3B1, 0x3B1, 0x3B3, 0x3B3, 0x3B5, 0x3B5], [0x3B1, 0x3B1, 0x3B3, 0x3B3, 0x3B7, 0x3B7]],
+      # The ranges of the two sets have the same hash: 31 * 0x61 + 0x62 == 31 * 0x60 + 0x81.
+      '[a-b]x[`-\\u0081]y[a-b]x[`-\\u0081]' => [[0x61, 0x62], [0x60, 0x81]],
+    }.each do |source, sets|
+      bytes = source.b
+      assert_equal :tree, check(bytes, enc, {}), source
+      assert_equal sets, lower_tree(bytes, Naraku.parse(bytes, enc), enc, fast_compile: true)[4], source
+    end
+  end
+
   private
 
   def random_pattern_counts(generator)
