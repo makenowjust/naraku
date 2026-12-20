@@ -140,6 +140,18 @@ nk_error_t ink_pattern_new(
   nk_parse_result_t** out_result
 );
 
+/**
+ * As `nk_program_new`, the full compile that a fast compile of
+ * `nk_program_new` upgrades to, without the fast compile.
+ */
+nk_error_t ink_program_full_compile(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_program_t** out_program
+);
+
 /** The pattern made again from its source, as `nk_pattern_new`. */
 nk_error_t ink_pattern_copy(
   const nk_pattern_t* pattern,
