@@ -2011,6 +2011,8 @@ static void test_match_in_span(const void* arg) {
     {"a", "aa", {1, 0}, NO_MATCH, NO_MATCH},
     {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", {0, 2}, NO_MATCH, NO_MATCH},
     {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", {0, 3}, 3, 6},
+    {"ab*c|bd", "abxxbd", {0, 3}, NO_MATCH, NO_MATCH},
+    {"ab*c|bd", "abbd", {0, 1}, NO_MATCH, NO_MATCH},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     check_span(&cases[i], false, false, cache);
@@ -2559,6 +2561,9 @@ static void test_searches_from_alternating_contexts(const void* arg) {
     {"\\ba+b", {{"xab ab", 1, 4, 6}, {"xab ab", 4, 4, 6}}},
     {"\\ba+b", {{" ac ab", 0, 4, 6}, {"xab ab", 0, 4, 6}}},
     {"(?:^|c)a+b", {{"xab\nab", 0, 4, 6}, {"ab\nab", 3, 3, 5}}},
+    {"\\ba+b", {{"c xab ab", 2, 6, 8}, {"xab ab", 1, 4, 6}}},
+    {"abcd|b", {{"abcx", 0, 1, 2}, {"abcx", 0, 1, 2}}},
+    {"a+\\Z|a+\\n", {{"ba", 0, 1, 2}, {"aa\n", 0, 0, 2}}},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_program_t* program = compile_in(cases[i].source, strlen(cases[i].source), &nk_encoding_utf_8, false, cache);
