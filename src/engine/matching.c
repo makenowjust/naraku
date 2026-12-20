@@ -1745,15 +1745,34 @@ typedef enum {
   MATCH_AT,
 } search_kind_t;
 
-NARAKU_INLINE nk_error_t
-cache_for(const nk_program_t* prog, const ink_program_body_t* body, ink_program_cache_t** cache, bool* own) {
-  *cache = prog->cache;
-  *own = false;
-  if (*cache != NULL || !ink_program_body_uses_cache(body)) {
-    return NK_SUCCESS;
+typedef struct {
+  ink_program_cache_t* cache;
+  nk_error_t err;
+  bool own;
+} program_cache_t;
+
+static MATCHING_NOINLINE program_cache_t cache_made_for(const nk_program_t* prog) {
+  program_cache_t c = {NULL, NK_SUCCESS, nk_program_stateless(prog)};
+  c.err = c.own ? ink_program_make_cache(prog, &c.cache) : ink_program_cache_of(prog, &c.cache);
+  return c;
+}
+
+NARAKU_INLINE program_cache_t cache_for(const nk_program_t* prog, const ink_program_body_t* body) {
+  if (prog->cache != NULL || !ink_program_body_uses_cache(body)) {
+    return (program_cache_t){prog->cache, NK_SUCCESS, false};
   }
-  *own = nk_program_stateless(prog);
-  return *own ? ink_program_make_cache(prog, cache) : ink_program_cache_of(prog, cache);
+  return cache_made_for(prog);
+}
+
+typedef struct {
+  const ink_program_body_t* body;
+  nk_error_t err;
+} upgraded_t;
+
+static MATCHING_NOINLINE upgraded_t upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache) {
+  upgraded_t u;
+  u.err = ink_program_upgrade(prog, cache, &u.body);
+  return u;
 }
 
 static MATCHING_NOINLINE nk_error_t search_by_method(
@@ -1773,12 +1792,12 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
   if (method == INK_SEARCH_GRAPHEME && state->engine == INK_ENGINE_AUTO) {
     return grapheme_search(body, state, str, len, start, match, matched);
   }
-  ink_program_cache_t* cache;
-  bool own;
-  nk_error_t err = cache_for(prog, body, &cache, &own);
-  if (err != NK_SUCCESS) {
-    return err;
+  program_cache_t c = cache_for(prog, body);
+  if (c.err != NK_SUCCESS) {
+    return c.err;
   }
+  ink_program_cache_t* cache = c.cache;
+  nk_error_t err;
   if (method == INK_SEARCH_FROM_END && len - start < MIN_FROM_END_LEN) {
     method = (body->prefilter.flags & INK_PREFILTER_NEXT_LINE) != 0 ? INK_SEARCH_LINE_TRIES : INK_SEARCH_BY_ENGINES;
   }
@@ -1791,7 +1810,7 @@ static MATCHING_NOINLINE nk_error_t search_by_method(
   } else {
     err = search(body, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   }
-  if (own) {
+  if (c.own) {
     ink_program_cache_free(cache);
   }
   return err;
@@ -1838,12 +1857,12 @@ NARAKU_INLINE nk_error_t search_by_body(
   if (kind == SEARCH_BACKWARD && body->search_method == INK_SEARCH_LITERAL && state->engine == INK_ENGINE_AUTO) {
     return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
-  ink_program_cache_t* cache;
-  bool own;
-  nk_error_t err = cache_for(prog, body, &cache, &own);
-  if (err != NK_SUCCESS) {
-    return err;
+  program_cache_t c = cache_for(prog, body);
+  if (c.err != NK_SUCCESS) {
+    return c.err;
   }
+  ink_program_cache_t* cache = c.cache;
+  nk_error_t err;
   if (kind == MATCH_AT) {
     err = match_from(body, state, cache, NULL, str, len, start, end_of_previous_match, false, match, matched);
   } else if (kind == SEARCH_BACKWARD) {
@@ -1863,7 +1882,7 @@ NARAKU_INLINE nk_error_t search_by_body(
       matched
     );
   }
-  if (own) {
+  if (c.own) {
     ink_program_cache_free(cache);
   }
   return err;
@@ -1904,19 +1923,21 @@ NARAKU_INLINE nk_error_t search_by_program(
     return ink_literal_search_backward(body, state, str, len, start, last_start, match, matched);
   }
   if (body->fast_compile && upgrades(state, len)) {
-    nk_error_t err = ink_program_upgrade(prog, cache, &body);
-    if (err != NK_SUCCESS) {
-      return err;
+    upgraded_t u = upgrade(prog, cache);
+    if (u.err != NK_SUCCESS) {
+      return u.err;
     }
+    body = u.body;
   }
   for (;;) {
     nk_error_t err =
       search_by_body(kind, prog, body, state, str, len, start, last_start, end_of_previous_match, match, matched);
     if (err == INK_ERR_UPGRADE_NEEDED) {
-      err = ink_program_upgrade(prog, cache, &body);
-      if (err != NK_SUCCESS) {
-        return err;
+      upgraded_t u = upgrade(prog, cache);
+      if (u.err != NK_SUCCESS) {
+        return u.err;
       }
+      body = u.body;
       state->memo_from_start = true;
       *matched = false;
       continue;
