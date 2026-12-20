@@ -574,6 +574,9 @@ typedef struct {
   size_t states_left;
   size_t end_of_previous_match;
   size_t last_start;
+  /** `UNKNOWN` for none; a forward search sets it to `UNKNOWN` where it goes on as the search from it. */
+  uint32_t along_root;
+  size_t along_last_start;
   /** NULL if the search never skips. */
   ink_prefilter_cursor_t* cursor;
   /** NULL if the search does not read back from the needles. */
@@ -1207,6 +1210,7 @@ static inline void begin_reading(
   x->states_left = INK_INTERRUPT_POINT_DFA_BYTES;
   x->end_of_previous_match = end_of_previous_match;
   x->last_start = SIZE_MAX;
+  x->along_root = UNKNOWN;
   x->cursor = cursor;
   x->back = NULL;
   x->range = 0;
@@ -1359,14 +1363,23 @@ find_initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root
   return err;
 }
 
-NARAKU_INLINE nk_error_t
-initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+// `UNKNOWN` if the row is not one of the last two found.
+NARAKU_INLINE uint32_t found_initial(const ink_dfa_t* d, uint32_t ctx, uint32_t root) {
   for (size_t i = 0; i < 2; i++) {
     if (d->initial_row[i] != UNKNOWN && d->initial_ctx[i] == ctx && d->initial_root[i] == root) {
-      *fits = true;
-      *out = d->initial_row[i];
-      return NK_SUCCESS;
+      return d->initial_row[i];
     }
+  }
+  return UNKNOWN;
+}
+
+NARAKU_INLINE nk_error_t
+initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+  uint32_t row = found_initial(d, ctx, root);
+  if (row != UNKNOWN) {
+    *fits = true;
+    *out = row;
+    return NK_SUCCESS;
   }
   return find_initial(d, x, read, ctx, root, out, fits);
 }
@@ -1605,6 +1618,10 @@ NARAKU_INLINE nk_error_t forward_by(
   // The slow path reads the last byte where the newline that ends the string has a class of its own.
   size_t fast_end = !x->ascii ? 0 : len > 0 && end_newline_differs(prog) ? len - 1 : len;
   const uint16_t* cols = bytes ? byte_cols(d) : NULL;
+  uint32_t along = UNKNOWN;
+  if (!stateless && !give_up_on_overread && x->along_root != UNKNOWN) {
+    along = found_initial(d, ctx, x->along_root);
+  }
   size_t pos = start;
   size_t interrupt_at = next_interrupt_point(x, pos);
   size_t last_start = x->last_start;
@@ -1616,6 +1633,44 @@ NARAKU_INLINE nk_error_t forward_by(
   // or makes a transition.
   size_t shorts = SIZE_MAX;
   uint32_t flags = pausing || (stateless && d->skips) ? T_FLAGS : T_MATCHED | T_SPECIAL;
+  if (along != UNKNOWN) {
+    size_t stop = fast_end < stop_at ? fast_end : stop_at;
+    stop = x->along_last_start < stop ? x->along_last_start : stop;
+    uint32_t t = UNKNOWN;
+    if (cols != NULL) {
+      while (pos < stop) {
+        size_t c = cols[str[pos]];
+        t = trans[(size_t)cur + c];
+        uint32_t u = trans[(size_t)along + c];
+        if (((t | u) & (breaks | T_MATCHED)) != 0) {
+          break;
+        }
+        cur = t;
+        along = u;
+        pos++;
+      }
+    } else {
+      while (pos < stop && str[pos] < 0x80) {
+        size_t c = ascii_classes[str[pos]];
+        t = trans[(size_t)cur + c];
+        uint32_t u = trans[(size_t)along + c];
+        if (((t | u) & (breaks | T_MATCHED)) != 0) {
+          break;
+        }
+        cur = t;
+        along = u;
+        pos++;
+      }
+    }
+    if (t == (DEAD | T_SPECIAL)) {
+      cur = along;
+      root = x->along_root;
+      x->along_root = UNKNOWN;
+      x->last_start = x->along_last_start;
+      last_start = x->last_start;
+      stop_at = interrupt_at < last_start ? interrupt_at : last_start;
+    }
+  }
   for (;;) {
     if (pos >= stop_at) {
       if (pos >= interrupt_at) {
@@ -2014,8 +2069,11 @@ static forward_loop_t* const FORWARD_LOOPS[] = {
 #define PAUSING_CHARS (LOOP_CHARS << 1 | 1)
 
 NARAKU_INLINE nk_error_t
-forward_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   uint8_t loops = d->loops;
+  if (loops == PAUSING_CHARS) {
+    return forward_pausing(d, x, start, root, first, end, fits);
+  }
   if (loops < PAUSING_CHARS) {
     return forward_reading(d, x, start, root, first, end, fits);
   }
@@ -2023,31 +2081,6 @@ forward_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
     return forward_reading_watching(d, x, start, root, first, end, fits);
   }
   return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, first, end, fits);
-}
-
-NARAKU_INLINE nk_error_t
-forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
-  if (d->loops == PAUSING_CHARS) {
-    return forward_pausing(d, x, start, root, first, end, fits);
-  }
-  return forward_not_pausing_chars(d, x, start, root, first, end, fits);
-}
-
-static DFA_NOINLINE nk_error_t
-forward_at_first_not_pausing_chars(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  return forward_not_pausing_chars(d, x, start, root, false, end, fits);
-}
-
-NARAKU_INLINE nk_error_t
-forward_at_first(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
-  uint8_t loops = d->loops;
-  if (loops == PAUSING_CHARS) {
-    return forward_pausing(d, x, start, root, false, end, fits);
-  }
-  if (loops > LOOP_WATCH << 1) {
-    return FORWARD_LOOPS[loops - (LOOP_WATCH << 1 | 1)](d, x, start, root, false, end, fits);
-  }
-  return forward_at_first_not_pausing_chars(d, x, start, root, end, fits);
 }
 
 #undef PAUSING_CHARS
@@ -2570,35 +2603,42 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   }
   give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
   bool fits;
+  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
+  size_t search_last_start = !anchored && last_start < len ? last_start : SIZE_MAX;
+  bool searched = false;
   // A match at the first position is the leftmost one, and is found without
   // the backward search. Once none is there, the first positions are no
   // longer tried, so that a search does not read the string twice each time.
   if (!anchored && !exists && !state->dfa_no_match_at_first) {
     if (give_up_on_overread) {
       err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);
+    } else if (fwd->frozen) {
+      err = forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits);
     } else {
-      err = fwd->frozen ? forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits)
-                        : forward_at_first(fwd, &x, start, prog->nfa.start, end, &fits);
+      x.along_root = root;
+      x.along_last_start = search_last_start;
+      err = forward(fwd, &x, start, prog->nfa.start, false, end, &fits);
+      searched = x.along_root == UNKNOWN;
+      x.along_root = UNKNOWN;
     }
     if (err != NK_SUCCESS || x.overread) {
       return err;
     }
-    if (fits && *end != SIZE_MAX) {
+    if (!searched && fits && *end != SIZE_MAX) {
       *begin = start;
       *result = INK_DFA_MATCH;
       return NK_SUCCESS;
     }
     state->dfa_no_match_at_first = true;
   }
-  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
-  if (!anchored && last_start < len) {
-    x.last_start = last_start;
-  }
-  if (give_up_on_overread) {
-    err = forward_giving_up_on_overread(fwd, &x, start, root, end, &fits);
-  } else {
-    err = fwd->frozen ? forward_stateless(fwd, &x, start, root, exists, end, &fits)
-                      : forward(fwd, &x, start, root, exists, end, &fits);
+  if (!searched) {
+    x.last_start = search_last_start;
+    if (give_up_on_overread) {
+      err = forward_giving_up_on_overread(fwd, &x, start, root, end, &fits);
+    } else {
+      err = fwd->frozen ? forward_stateless(fwd, &x, start, root, exists, end, &fits)
+                        : forward(fwd, &x, start, root, exists, end, &fits);
+    }
   }
   if (err != NK_SUCCESS || !fits) {
     return err;
