@@ -2433,6 +2433,92 @@ static void test_groups_after_the_first_try(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* source;
+  const char* str;
+  size_t pos;
+  size_t begin;
+  size_t end;
+} short_case_t;
+
+static void test_match_at_in_a_short_string(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const short_case_t cases[] = {
+    {"a[bc]+d", "", 0, NO_MATCH, NO_MATCH},
+    {"a[bc]+d", "ab", 0, NO_MATCH, NO_MATCH},
+    {"a[bc]+d", "ab", 2, NO_MATCH, NO_MATCH},
+    {"(a|b)+c", "", 0, NO_MATCH, NO_MATCH},
+    {"(a|b)+c", "a", 0, NO_MATCH, NO_MATCH},
+    {"(a*)", "", 0, 0, 0},
+    {"(a*)b?", "x", 1, 1, 1},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const short_case_t* c = &cases[i];
+    nk_program_t* program = compile_in(c->source, strlen(c->source), &nk_encoding_utf_8, false, cache);
+    if (program == NULL) {
+      continue;
+    }
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
+    for (int with_match = 0; with_match < 2; with_match++) {
+      nk_span_t captures[2];
+      nk_match_t match = {.captures = captures, .tried_at = 0};
+      bool matched = c->begin == NO_MATCH;
+      ink_match_state_t state;
+      ink_match_state_init(&state, program, NULL);
+      nk_error_t err = ink_match_by_state(
+        &state,
+        cache,
+        str,
+        len,
+        (nk_span_t){c->pos, c->pos},
+        false,
+        with_match != 0 ? &match : NULL,
+        &matched
+      );
+      CHECK_EQ(err, NK_SUCCESS, "/%s/ at %zu in \"%s\"", c->source, c->pos, c->str);
+      CHECK_EQ(
+        matched,
+        c->begin != NO_MATCH,
+        "/%s/ at %zu in \"%s\" (%d): a match",
+        c->source,
+        c->pos,
+        c->str,
+        with_match
+      );
+      if (with_match != 0 && matched && c->begin != NO_MATCH) {
+        CHECK(
+          captures[0].begin == c->begin && captures[0].end == c->end,
+          "/%s/ at %zu in \"%s\": (%zu, %zu)",
+          c->source,
+          c->pos,
+          c->str,
+          captures[0].begin,
+          captures[0].end
+        );
+      }
+      if (c->begin == NO_MATCH) {
+        CHECK_EQ(
+          ink_match_state_engines_used(&state),
+          0,
+          "the engines of /%s/ at %zu in \"%s\" (%d)",
+          c->source,
+          c->pos,
+          c->str,
+          with_match
+        );
+      }
+      ink_match_state_destroy(&state);
+    }
+    nk_program_free(program);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 #undef ENGINE_BIT
 
 typedef struct {
@@ -3090,6 +3176,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/iterator", test_iterator, NULL);
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
+  add("engine_api/match_at_in_a_short_string", test_match_at_in_a_short_string, NULL);
   add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
   add("engine_api/backward_upgrades", test_backward_upgrades, NULL);

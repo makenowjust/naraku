@@ -1773,7 +1773,7 @@ NARAKU_INLINE nk_error_t search_by_body(
   if (kind != SEARCH_BACKWARD && start > len) {
     return NK_SUCCESS;
   }
-  if ((kind == SEARCH_FORWARD || kind == SEARCH_BACKWARD) && len < body->prefilter.min_len) {
+  if (kind != SEARCH_AGAIN && len < body->prefilter.min_len) {
     return NK_SUCCESS;
   }
   if ((kind == SEARCH_FORWARD || kind == SEARCH_AGAIN) && body->search_method > INK_SEARCH_BEFORE_NEEDLE) {
