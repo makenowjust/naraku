@@ -2519,6 +2519,76 @@ static void test_match_at_in_a_short_string(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* source;
+  const char* str;
+  bool one_pass;
+  size_t num_matches;
+  size_t ranges[2][4];
+  uint32_t engines_used;
+} vm_first_case_t;
+
+// `engines_used` is of the search after the last match, which finds none.
+static void test_virtual_machine_first_for_groups(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const uint32_t dfa = ENGINE_BIT(INK_ENGINE_DFA);
+  const uint32_t dfa_and_vm = ENGINE_BIT(INK_ENGINE_DFA) | ENGINE_BIT(INK_ENGINE_BACKTRACK);
+  const vm_first_case_t cases[] = {
+    {"(\\w+)(\\d)", "abc d", false, 0, {{0}}, dfa},
+    {"(\\w+)(\\d)", "ab1 cd", false, 1, {{0, 3, 0, 2}}, dfa_and_vm},
+    {"(\\w+)(\\d)", "a1 bcd", false, 1, {{0, 2, 0, 1}}, dfa_and_vm},
+    {"(\\w+)(\\d)", " ab", false, 0, {{0}}, dfa_and_vm},
+    {"([a-c])(\\d+)[a-c]", "xa12z d", true, 0, {{0}}, dfa_and_vm},
+    {"([a-c])(\\d+)[a-c]", "xa1a b23c", true, 2, {{1, 4, 1, 2}, {5, 9, 5, 6}}, dfa},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const vm_first_case_t* c = &cases[i];
+    nk_program_t* program = compile_in(c->source, strlen(c->source), &nk_encoding_utf_8, false, cache);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK_EQ(ink_program_body(program)->one_pass, c->one_pass, "/%s/ as one-pass", c->source);
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
+    nk_span_t captures[3];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    nk_match_iter_t iter;
+    nk_match_iter_init(&iter, program, NULL, cache, str, len, (nk_span_t){0, len}, false);
+    size_t found = 0;
+    nk_error_t err = nk_match_iter_next(&iter, &match, &matched);
+    while (err == NK_SUCCESS && matched && found < 2) {
+      const size_t* r = c->ranges[found];
+      CHECK(
+        found < c->num_matches && captures[0].begin == r[0] && captures[0].end == r[1] && captures[1].begin == r[2] &&
+          captures[1].end == r[3],
+        "/%s/ in \"%s\": the match %zu",
+        c->source,
+        c->str,
+        found
+      );
+      found++;
+      err = nk_match_iter_next(&iter, &match, &matched);
+    }
+    CHECK_EQ(err, NK_SUCCESS, "/%s/ in \"%s\"", c->source, c->str);
+    CHECK_EQ(found, c->num_matches, "/%s/ in \"%s\": the matches", c->source, c->str);
+    CHECK_EQ(
+      ink_match_state_engines_used(ink_match_iter_state(&iter)),
+      c->engines_used,
+      "the engines of /%s/ in \"%s\" after the last match",
+      c->source,
+      c->str
+    );
+    nk_match_iter_destroy(&iter);
+    nk_program_free(program);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 #undef ENGINE_BIT
 
 typedef struct {
@@ -3177,6 +3247,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/extra_when_needed", test_extra_when_needed, NULL);
   add("engine_api/groups_after_the_first_try", test_groups_after_the_first_try, NULL);
   add("engine_api/match_at_in_a_short_string", test_match_at_in_a_short_string, NULL);
+  add("engine_api/virtual_machine_first_for_groups", test_virtual_machine_first_for_groups, NULL);
   add("engine_api/ascii_sets_as_literals", test_ascii_sets_as_literals, NULL);
   add("engine_api/stateless_literals", test_stateless_literals, NULL);
   add("engine_api/backward_upgrades", test_backward_upgrades, NULL);

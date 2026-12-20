@@ -510,7 +510,7 @@ NARAKU_INLINE nk_error_t dfa_search(
   }
   bool before_needle = !anchored && prog->search_method == INK_SEARCH_BEFORE_NEEDLE;
   nk_error_t err = NK_SUCCESS;
-  bool vm_first = vm_after && (!before_needle || prog->one_pass) && (anchored || !state->dfa_no_match_at_first);
+  bool vm_first = vm_after && (anchored || ((prog->one_pass || again) && !state->dfa_no_match_at_first));
   if (vm_first) {
     begin = start;
     end = SIZE_MAX;
@@ -529,7 +529,7 @@ NARAKU_INLINE nk_error_t dfa_search(
       anchored,
       match == NULL,
       again && state->engine == INK_ENGINE_AUTO && by_vm(prog, state),
-      vm_after && match != NULL,
+      vm_after && match != NULL && before_needle,
       &begin,
       &end,
       &result
