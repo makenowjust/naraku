@@ -616,11 +616,23 @@ static inline bool teddy_sets_at(const uint8_t* sets, size_t n, const uint8_t* p
   return true;
 }
 
-static inline bool
-teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
-  if (teddy->single_bytes) {
-    return ((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0;
+static inline bool teddy_literal_at(const uint8_t* lit, size_t n, const uint8_t* p) {
+  size_t k = 0;
+  while (k < n && p[k] == lit[k]) {
+    k++;
   }
+  return k == n;
+}
+
+NARAKU_INLINE bool teddy_verify_by(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  uint32_t bits,
+  bool sets
+) {
   for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
     if (((bits >> b) & 1) == 0) {
       continue;
@@ -631,23 +643,23 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
       if (n > len - at) {
         continue;
       }
-      if (teddy->sets) {
-        if (teddy_sets_at(lit, n, str + at)) {
-          return true;
-        }
-        continue;
-      }
-      // The literals are short: a call of memcmp costs more than the loop.
-      size_t k = 0;
-      while (k < n && str[at + k] == lit[k]) {
-        k++;
-      }
-      if (k == n) {
+      if (sets ? teddy_sets_at(lit, n, str + at) : teddy_literal_at(lit, n, str + at)) {
         return true;
       }
     }
   }
   return false;
+}
+
+static inline bool
+teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
+  if (teddy->single_bytes) {
+    return ((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0;
+  }
+  if (teddy->sets) {
+    return teddy_verify_by(teddy, lits, str, len, at, bits, true);
+  }
+  return teddy_verify_by(teddy, lits, str, len, at, bits, false);
 }
 
 // Tries the positions from `from` up to `until`.
