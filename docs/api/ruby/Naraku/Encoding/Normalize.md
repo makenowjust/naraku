@@ -5,14 +5,14 @@
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
 The result of one call of `Naraku::Encoding#normalize`
-([`nk_normalize_t`](../../../c/naraku/encoding.md#nk_normalize_t)).
+([`nk_normalize_t`](../../../c/normalize.md#nk_normalize_t)).
 
-## Instance methods
+## Members
 
 ### `#bytes`
 
-```ruby
-bytes
+```rbs
+attr_reader bytes: String
 ```
 
 (No description.)
@@ -21,8 +21,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#modified?`
 
-```ruby
-modified?
+```rbs
+attr_reader modified?: bool
 ```
 
 (No description.)
@@ -31,8 +31,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#no_room?`
 
-```ruby
-no_room?
+```rbs
+attr_reader no_room?: bool
 ```
 
 Whether the normalization of the first piece did not fit in the output.
@@ -41,16 +41,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#read`
 
-```ruby
-read
+```rbs
+attr_reader read: Integer
 ```
 
 The number of the read bytes, up to a boundary of the normalization.
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `#bytes`
-- `#modified?`
 

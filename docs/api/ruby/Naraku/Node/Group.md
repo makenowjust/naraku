@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A group that does not capture ([`nk_group_node_t`](../../../c/naraku/syntax.md#nk_group_node_t)).
+A group that does not capture ([`nk_group_node_t`](../../../c/ast.md#nk_group_node_t)).
 
-## Instance methods
+## Members
 
 ### `#child`
 
-```ruby
-child
+```rbs
+attr_reader child: Node
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_flags?`
 
-```ruby
-has_flags?
+```rbs
+attr_reader has_flags?: bool
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -40,18 +40,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#child`
-- `#has_flags?`
-- `#span_length`
-- `#span_offset`
 

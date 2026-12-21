@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-An assertion ([`nk_assertion_node_t`](../../../c/naraku/syntax.md#nk_assertion_node_t)), with the lookarounds.
+An assertion ([`nk_assertion_node_t`](../../../c/ast.md#nk_assertion_node_t)), with the lookarounds.
 
-## Instance methods
+## Members
 
 ### `#ascii_only?`
 
-```ruby
-ascii_only?
+```rbs
+attr_reader ascii_only?: bool
 ```
 
 Whether the word characters of `\b` and `\B` are of ASCII only.
@@ -20,28 +20,28 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#assertion_type`
 
-```ruby
-assertion_type
+```rbs
+attr_reader assertion_type: assertion_type
 ```
 
-A Symbol of [`nk_assertion_type_t`](../../../c/naraku/syntax.md#nk_assertion_type_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#child`
 
-```ruby
-child
+```rbs
+attr_reader child: Node?
 ```
 
 The contents of a lookaround.
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -60,16 +60,36 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
-## Without a description
+## Types
 
-- `#span_length`
-- `#span_offset`
+### `assertion_type`
+
+```rbs
+type assertion_type = :begin_of_line
+                    | :end_of_line
+                    | :begin_of_string
+                    | :end_of_string_strict
+                    | :end_of_string_loose
+                    | :end_of_previous_match
+                    | :word_boundary
+                    | :non_word_boundary
+                    | :grapheme_boundary
+                    | :non_grapheme_boundary
+                    | :positive_lookahead
+                    | :negative_lookahead
+                    | :positive_lookbehind
+                    | :negative_lookbehind
+```
+
+The types of the assertions ([`nk_assertion_type_t`](../../../c/ast.md#nk_assertion_type_t)).
+
+A type, declared in `lib/naraku/node.rb`.
 

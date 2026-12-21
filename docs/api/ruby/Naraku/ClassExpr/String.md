@@ -4,24 +4,24 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A string ([`NK_CLASS_EXPR_STRING`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), of no characters or of two or more.
+A string ([`NK_CLASS_EXPR_STRING`](../../../c/ast.md#nk_class_expr_type_t)), of no characters or of two or more.
 
-## Instance methods
+## Members
 
 ### `#children`
 
-```ruby
-children
+```rbs
+attr_reader children: Array[ClassExpr::Code | ClassExpr::CharName]
 ```
 
-An Array of [`Naraku::ClassExpr::Code`](Code.md) and [`Naraku::ClassExpr::CharName`](CharName.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -30,16 +30,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#span_length`
-- `#span_offset`
 

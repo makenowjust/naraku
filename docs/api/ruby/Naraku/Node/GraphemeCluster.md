@@ -4,24 +4,24 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A grapheme cluster ([`nk_grapheme_cluster_node_t`](../../../c/naraku/syntax.md#nk_grapheme_cluster_node_t); `\X`).
+A grapheme cluster ([`nk_grapheme_cluster_node_t`](../../../c/ast.md#nk_grapheme_cluster_node_t); `\X`).
 
-## Instance methods
+## Members
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -30,16 +30,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#span_length`
-- `#span_offset`
 

@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t)).
+A call of a group ([`nk_call_node_t`](../../../c/ast.md#nk_call_node_t)).
 
-## Instance methods
+## Members
 
 ### `#capture_num`
 
-```ruby
-capture_num
+```rbs
+attr_reader capture_num: Integer?
 ```
 
 The number of the group as written.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_name?`
 
-```ruby
-has_name?
+```rbs
+attr_reader has_name?: bool
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String?
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#resolved_capture_num`
 
-```ruby
-resolved_capture_num
+```rbs
+attr_reader resolved_capture_num: Integer
 ```
 
 0 for the whole pattern.
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -60,8 +60,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
@@ -70,18 +70,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#target_kind`
 
-```ruby
-target_kind
+```rbs
+attr_reader target_kind: :root | :capture_num | :name
 ```
 
-A Symbol of [`nk_call_target_kind_t`](../../../c/naraku/syntax.md#nk_call_target_kind_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#has_name?`
-- `#name`
-- `#span_length`
-- `#span_offset`
 

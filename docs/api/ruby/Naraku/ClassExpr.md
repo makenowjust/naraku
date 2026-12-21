@@ -4,7 +4,7 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)), an object of the
+An expression of a character class ([`nk_class_expr_t`](../../c/ast.md#nk_class_expr_t)), an object of the
 class of its type. A nested class is the expression of its contents, with
 the span of the brackets. The offsets and the lengths are in bytes.
 
@@ -23,25 +23,25 @@ the span of the brackets. The offsets and the lengths are in bytes.
 - [`Naraku::ClassExpr::SymmetricDifference`](ClassExpr/SymmetricDifference.md)
 - [`Naraku::ClassExpr::Union`](ClassExpr/Union.md)
 
-## Instance methods
+## The expression
 
 ### `#child_exprs`
 
-```ruby
-child_exprs
+```rbs
+def child_exprs: () -> Array[ClassExpr]
 ```
 
-The expressions in the expression, as an Array of `Naraku::ClassExpr`.
+The expressions in the expression.
 
 Defined in `lib/naraku/node.rb`.
 
 ### `#type`
 
-```ruby
-type
+```rbs
+def type: () -> Symbol
 ```
 
-The type of the expression ([`nk_class_expr_type_t`](../../c/naraku/syntax.md#nk_class_expr_type_t)), as a Symbol.
+The type of the expression ([`nk_class_expr_type_t`](../../c/ast.md#nk_class_expr_type_t)).
 
 Defined in `lib/naraku/node.rb`.
 

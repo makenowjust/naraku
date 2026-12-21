@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/scheme.c`.
 
-[`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)
+[`nk_head_cache_t`](../../../c/scheme.md#nk_head_cache_t)
 

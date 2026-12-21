@@ -6,130 +6,52 @@ A class, defined in `lib/naraku/program.rb`.
 
 A matching program compiled for one encoding.
 
-## Instance methods
+## Matching
 
-### `#complete`
-
-```ruby
-complete
-```
-
-Upgrades a fast compile that needs its full compile and frees its body,
-makes every cache that the matchings of the program may use, and returns
-whether the program is stateless: not, from the first try on, if the
-caches would exceed their limits.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_complete`](../../c/naraku/engine.md#nk_program_complete) (through [`Naraku::C.program_complete`](C.md#program_complete)).
-
-### `#dfa?`
-
-```ruby
-dfa?
-```
-
-Whether the program has a DFA of its NFA.
-
-Defined in `lib/naraku/program.rb`.
+The searches give the begin and the end of the whole match and then of
+each group, `nil` for a group not set, and where the matching began.
 
 ### `#each_match`
 
-```ruby
-each_match(string, start) { |ranges, tried_at| ... }
+```rbs
+def each_match: (String string, Integer start) { ([ Array[Integer?], Integer ]) -> void } -> void
+              | (String string, Integer start) -> Enumerator[[ Array[Integer?], Integer ], void]
 ```
 
 The successive matches of `string` from the byte `start`, as `gsub`,
 `scan` and `split` take them.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_match_iter_init`](../../c/naraku/engine.md#nk_match_iter_init), [`nk_match_iter_next`](../../c/naraku/engine.md#nk_match_iter_next) (through [`Naraku::C.match_iter_init`](C.md#match_iter_init), [`Naraku::C.match_iter_next`](C.md#match_iter_next)).
-
-### `#encoding`
-
-```ruby
-encoding
-```
-
-(No description.)
-
-An attribute, defined in `lib/naraku/program.rb`.
-
-### `#linear_time?`
-
-```ruby
-linear_time?
-```
-
-Whether the compiler has memoized the whole program, or the program does
-not backtrack.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_linear_time`](../../c/naraku/engine.md#nk_program_linear_time) (through [`Naraku::C.program_linear_time`](C.md#program_linear_time)).
+Defined in `lib/naraku/program.rb`. Calls [`nk_match_iter_init`](../../c/match.md#nk_match_iter_init), [`nk_match_iter_next`](../../c/match.md#nk_match_iter_next) (through [`Naraku::C.match_iter_init`](C.md#match_iter_init), [`Naraku::C.match_iter_next`](C.md#match_iter_next)).
 
 ### `#match_at`
 
-```ruby
-match_at(string, pos) -> [ranges, tried_at] or nil
+```rbs
+def match_at: (String string, Integer pos) -> [ Array[Integer?], Integer ]?
 ```
 
 `search` only from the byte `pos`.
 
 Defined in `lib/naraku/program.rb`.
 
-### `#match_limits`
-
-```ruby
-match_limits
-```
-
-The limits of the matchings that the program keeps.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_limits`](../../c/naraku/engine.md#nk_program_match_limits) (through [`Naraku::C.program_match_limits`](C.md#program_match_limits)).
-
-### `#match_options`
-
-```ruby
-match_options -> hash
-```
-
-The options of the matchings that the program keeps, with the strategy
-of the memo table by its name.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_options`](../../c/naraku/engine.md#nk_program_match_options) (through [`Naraku::C.program_match_options`](C.md#program_match_options)).
-
-### `#nfa?`
-
-```ruby
-nfa?
-```
-
-Whether the program has an NFA.
-
-Defined in `lib/naraku/program.rb`.
-
-### `#num_captures`
-
-```ruby
-num_captures
-```
-
-The number of the capture groups.
-
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures) (through [`Naraku::C.program_num_captures`](C.md#program_num_captures)).
-
 ### `#search`
 
-```ruby
-search(string, start) -> [ranges, tried_at] or nil
+```rbs
+def search: (String string, Integer start) -> [ Array[Integer?], Integer ]?
 ```
 
 Searches the bytes of `string` from the byte `start`, with `\G` at
-`start`. `ranges` is the begin and end of the whole match and then of
-each group, `nil` for a group not set.
+`start`.
 
 Defined in `lib/naraku/program.rb`.
 
 ### `#search_again`
 
-```ruby
-search_again(string, start, end_of_previous_match) -> [ranges, tried_at] or nil
+```rbs
+def search_again: (
+  String string,
+  Integer start,
+  Integer end_of_previous_match
+) -> [ Array[Integer?], Integer ]?
 ```
 
 `search` with `\G` at `end_of_previous_match`, on the same string as the
@@ -139,8 +61,8 @@ Defined in `lib/naraku/program.rb`.
 
 ### `#search_backward`
 
-```ruby
-search_backward(string, start) -> [ranges, tried_at] or nil
+```rbs
+def search_backward: (String string, Integer start) -> [ Array[Integer?], Integer ]?
 ```
 
 Searches the bytes of `string` from the byte `start` toward its head, as
@@ -150,35 +72,121 @@ Defined in `lib/naraku/program.rb`.
 
 ### `#search_exists?`
 
-```ruby
-search_exists?(string, start) -> true or false
+```rbs
+def search_exists?: (String string, Integer start) -> bool
 ```
 
 Whether `search` finds a match.
 
 Defined in `lib/naraku/program.rb`.
 
+## The program
+
+### `#complete`
+
+```rbs
+def complete: () -> bool
+```
+
+Upgrades a fast compile that needs its full compile and frees its body,
+makes every cache that the matchings of the program may use, and returns
+whether the program is stateless: not, from the first try on, if the
+caches would exceed their limits.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_complete`](../../c/compile.md#nk_program_complete) (through [`Naraku::C.program_complete`](C.md#program_complete)).
+
+### `#dfa?`
+
+```rbs
+def dfa?: () -> bool
+```
+
+Whether the program has a DFA of its NFA.
+
+Defined in `lib/naraku/program.rb`.
+
+### `#encoding`
+
+```rbs
+attr_reader encoding: Encoding
+```
+
+(No description.)
+
+An attribute, defined in `lib/naraku/program.rb`.
+
+### `#linear_time?`
+
+```rbs
+def linear_time?: () -> bool
+```
+
+Whether the compiler has memoized the whole program, or the program does
+not backtrack.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_linear_time`](../../c/compile.md#nk_program_linear_time) (through [`Naraku::C.program_linear_time`](C.md#program_linear_time)).
+
+### `#match_limits`
+
+```rbs
+def match_limits: () -> MatchLimits
+```
+
+The limits of the matchings that the program keeps.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_limits`](../../c/compile.md#nk_program_match_limits) (through [`Naraku::C.program_match_limits`](C.md#program_match_limits)).
+
+### `#match_options`
+
+```rbs
+def match_options: () -> {
+  memo_table: :auto | :keep_all | :evict | :none,
+  upgrade_len: Integer,
+  upgrade_ticks: Integer
+}
+```
+
+The options of the matchings that the program keeps.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_options`](../../c/compile.md#nk_program_match_options) (through [`Naraku::C.program_match_options`](C.md#program_match_options)).
+
+### `#nfa?`
+
+```rbs
+def nfa?: () -> bool
+```
+
+Whether the program has an NFA.
+
+Defined in `lib/naraku/program.rb`.
+
+### `#num_captures`
+
+```rbs
+def num_captures: () -> Integer
+```
+
+The number of the capture groups.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_num_captures`](../../c/compile.md#nk_program_num_captures) (through [`Naraku::C.program_num_captures`](C.md#program_num_captures)).
+
 ### `#size`
 
-```ruby
-size
+```rbs
+def size: () -> Integer
 ```
 
 The bytes that the program takes.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_size`](../../c/naraku/engine.md#nk_program_size) (through [`Naraku::C.program_size`](C.md#program_size)).
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_size`](../../c/compile.md#nk_program_size) (through [`Naraku::C.program_size`](C.md#program_size)).
 
 ### `#stateless?`
 
-```ruby
-stateless?
+```rbs
+def stateless?: () -> bool
 ```
 
 Whether the matchings write nothing to the program.
 
-Defined in `lib/naraku/program.rb`. Calls [`nk_program_stateless`](../../c/naraku/engine.md#nk_program_stateless) (through [`Naraku::C.program_stateless`](C.md#program_stateless)).
-
-## Without a description
-
-- `#encoding`
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_stateless`](../../c/compile.md#nk_program_stateless) (through [`Naraku::C.program_stateless`](C.md#program_stateless)).
 

@@ -5,17 +5,43 @@
 A class, defined in `lib/naraku/regexp.rb`.
 
 A pattern, parsed and compiled for the encodings of the strings that it
-matches, whose encoding the C API ([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)) fixes or not.
+matches, whose encoding the C API ([`nk_pattern_new`](../../c/compile.md#nk_pattern_new)) fixes or not.
 
-## Class methods
+## The pattern
 
 ### `.new`
 
-```ruby
-new(pattern, enc, encoding_cache: C.encoding_cache_new,
-    fixed_encoding: false, no_encoding: false, optimize: true, fast_compile: false, implementation: :c,
-    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
-    **parser_options)
+```rbs
+def initialize: (
+  String pattern,
+  Encoding enc,
+  ?encoding_cache: C::EncodingCache?,
+  ?fixed_encoding: bool,
+  ?no_encoding: bool,
+  ?optimize: bool,
+  ?fast_compile: bool,
+  ?implementation: :c | :ruby,
+  ?match_limits: MatchLimits,
+  ?match_options: { ?memo_table: :auto | :keep_all | :evict | :none, ?upgrade_len: Integer, ?upgrade_ticks: Integer }?,
+  ?no_backtrack: bool,
+  ?must_be_memoizable: bool,
+  ?extended_mode: bool,
+  ?ignore_case: bool,
+  ?dot_allows_newline: bool,
+  ?char_type_is_ascii_only: bool,
+  ?posix_bracket_is_ascii_only: bool,
+  ?case_fold: CaseFold,
+  ?class_sets: bool,
+  ?string_escapes: bool,
+  ?unicode_consistent: bool,
+  ?strict_escapes: bool,
+  ?grapheme_cluster_boundaries: bool,
+  ?strict_assertion_quantifiers: bool,
+  ?character_names: bool,
+  ?possessive_intervals: bool,
+  ?strict_class_ranges: bool,
+  ?limits: PatternLimits
+) -> void
 ```
 
 The pattern `pattern` in the encoding `enc`, parsed; raises
@@ -27,50 +53,47 @@ that of the compiler (`:c` or `:ruby`); `no_backtrack` and
 `must_be_memoizable` act as the settings at the head of the pattern, and
 the other options are those of the parser. The programs of the compiler
 of C with `optimize` and without `fast_compile` are those of the C API
-([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new) and [`nk_program_new`](../../c/naraku/engine.md#nk_program_new)).
+([`nk_pattern_new`](../../c/compile.md#nk_pattern_new) and [`nk_program_new`](../../c/compile.md#nk_program_new)).
 
-Defined in `lib/naraku/regexp.rb` (`initialize`). Calls [`nk_pattern_fixed_encoding`](../../c/naraku/engine.md#nk_pattern_fixed_encoding), [`nk_pattern_encoding`](../../c/naraku/engine.md#nk_pattern_encoding), [`nk_pattern_group_names`](../../c/naraku/engine.md#nk_pattern_group_names) (through [`Naraku::C.pattern_fixed_encoding`](C.md#pattern_fixed_encoding), [`Naraku::C.pattern_encoding`](C.md#pattern_encoding), [`Naraku::C.pattern_group_names`](C.md#pattern_group_names)).
-
-## Instance methods
+Defined in `lib/naraku/regexp.rb` (`initialize`). Calls [`nk_pattern_fixed_encoding`](../../c/compile.md#nk_pattern_fixed_encoding), [`nk_pattern_encoding`](../../c/compile.md#nk_pattern_encoding), [`nk_pattern_group_names`](../../c/compile.md#nk_pattern_group_names) (through [`Naraku::C.pattern_fixed_encoding`](C.md#pattern_fixed_encoding), [`Naraku::C.pattern_encoding`](C.md#pattern_encoding), [`Naraku::C.pattern_group_names`](C.md#pattern_group_names)).
 
 ### `#enc`
 
-```ruby
-enc
+```rbs
+attr_reader enc: Encoding
 ```
 
-`names` has the numbers of the groups of each name, by the bytes of the
-names in the order of their first groups.
+(No description.)
 
 An attribute, defined in `lib/naraku/regexp.rb`.
 
 ### `#fixed_encoding?`
 
-```ruby
-fixed_encoding?
+```rbs
+def fixed_encoding?: () -> bool
 ```
 
-Whether the encoding of the pattern is fixed.
+(No description.)
 
 Defined in `lib/naraku/regexp.rb`.
 
 ### `#group_number`
 
-```ruby
-group_number(name, match = nil)
+```rbs
+def group_number: (String | Symbol name, ?Match? match) -> Integer
 ```
 
-The number of the group of the name `name` ([`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number)):
+The number of the group of the name `name` ([`nk_pattern_group_number`](../../c/compile.md#nk_pattern_group_number)):
 of its groups, the one of the largest number that the [`Naraku::Match`](Match.md)
 `match` sets, or the largest one. Raises `IndexError` for a name of no
 group.
 
-Defined in `lib/naraku/regexp.rb`. Calls [`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number) (through [`Naraku::C.pattern_group_number`](C.md#pattern_group_number)).
+Defined in `lib/naraku/regexp.rb`. Calls [`nk_pattern_group_number`](../../c/compile.md#nk_pattern_group_number) (through [`Naraku::C.pattern_group_number`](C.md#pattern_group_number)).
 
 ### `#linear_time?`
 
-```ruby
-linear_time?
+```rbs
+def linear_time?: () -> bool
 ```
 
 Whether the compiler has memoized the whole pattern, or the pattern is
@@ -79,21 +102,34 @@ its bounds.
 
 Defined in `lib/naraku/regexp.rb`.
 
-### `#match?`
+### `#names`
 
-```ruby
-match?(string, enc, start = 0)
+```rbs
+attr_reader names: Hash[String, Array[Integer]]
 ```
 
-Whether `search` finds a match toward the end ([`nk_match`](../../c/naraku/engine.md#nk_match) without the
+The numbers of the groups of each name, by the bytes of the names in the
+order of their first groups.
+
+An attribute, defined in `lib/naraku/regexp.rb`.
+
+## Matching
+
+### `#match?`
+
+```rbs
+def match?: (String string, Encoding enc, ?Integer start) -> bool
+```
+
+Whether `search` finds a match toward the end ([`nk_match`](../../c/match.md#nk_match) without the
 match), as `Regexp#match?` does.
 
 Defined in `lib/naraku/regexp.rb`.
 
 ### `#match_at`
 
-```ruby
-match_at(string, enc, pos)
+```rbs
+def match_at: (String string, Encoding enc, Integer pos) -> Match?
 ```
 
 The match of `string` in the encoding `enc` from `pos` exactly, or
@@ -103,8 +139,9 @@ Defined in `lib/naraku/regexp.rb`.
 
 ### `#matches`
 
-```ruby
-matches(string, enc, start = 0)
+```rbs
+def matches: (String string, Encoding enc, ?Integer start) { (Match) -> void } -> void
+           | (String string, Encoding enc, ?Integer start) -> Enumerator[Match, void]
 ```
 
 The successive matches of `string` in the encoding `enc` from `start`,
@@ -113,25 +150,19 @@ match ended.
 
 Defined in `lib/naraku/regexp.rb`.
 
-### `#names`
-
-```ruby
-names
-```
-
-`names` has the numbers of the groups of each name, by the bytes of the
-names in the order of their first groups.
-
-An attribute, defined in `lib/naraku/regexp.rb`.
-
 ### `#search`
 
-```ruby
-search(string, enc, start = 0, direction: :forward)
+```rbs
+def search: (
+  String string,
+  Encoding enc,
+  ?Integer start,
+  ?direction: :forward | :backward
+) -> Match?
 ```
 
 Searches `string` in the encoding `enc` from `start`, toward its end or,
-with `direction: :backward`, toward its head ([`nk_match_backward`](../../c/naraku/engine.md#nk_match_backward)). `\G`
+with `direction: :backward`, toward its head ([`nk_match_backward`](../../c/match.md#nk_match_backward)). `\G`
 matches at `start`.
 
 Defined in `lib/naraku/regexp.rb`.

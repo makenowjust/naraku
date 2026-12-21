@@ -77,7 +77,7 @@ static void register_internal_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
   rb_define_module_function(mRuntime, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);

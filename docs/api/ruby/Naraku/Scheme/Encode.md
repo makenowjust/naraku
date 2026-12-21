@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/scheme.rb`.
 
-The result of `Naraku::Scheme#encode` ([`nk_encode_t`](../../../c/naraku/scheme.md#nk_encode_t)).
+The result of `Naraku::Scheme#encode` ([`nk_encode_t`](../../../c/scheme.md#nk_encode_t)).
 
-## Instance methods
+## Members
 
 ### `#bytes`
 
-```ruby
-bytes
+```rbs
+attr_reader bytes: String?
 ```
 
 The written bytes, empty unless the status is `:ok`; `nil` without a
@@ -21,8 +21,8 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#len`
 
-```ruby
-len
+```rbs
+attr_reader len: Integer
 ```
 
 The number of the written bytes, 0 unless the status is `:ok`; without
@@ -32,11 +32,11 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#status`
 
-```ruby
-status
+```rbs
+attr_reader status: :ok | :invalid_code | :out_of_range | :no_room
 ```
 
-`:ok`, `:invalid_code`, `:out_of_range`, or `:no_room`.
+(No description.)
 
 A member, defined in `lib/naraku/scheme.rb`.
 

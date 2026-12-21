@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier_node_t)).
+A quantifier ([`nk_quantifier_node_t`](../../../c/ast.md#nk_quantifier_node_t)).
 
-## Instance methods
+## Members
 
 ### `#child`
 
-```ruby
-child
+```rbs
+attr_reader child: Node
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_max?`
 
-```ruby
-has_max?
+```rbs
+attr_reader has_max?: bool
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#max`
 
-```ruby
-max
+```rbs
+attr_reader max: Integer?
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#min`
 
-```ruby
-min
+```rbs
+attr_reader min: Integer
 ```
 
 (No description.)
@@ -50,18 +50,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#quantifier_type`
 
-```ruby
-quantifier_type
+```rbs
+attr_reader quantifier_type: :greedy | :reluctant | :possessive
 ```
 
-A Symbol of [`nk_quantifier_type_t`](../../../c/naraku/syntax.md#nk_quantifier_type_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -70,20 +70,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#child`
-- `#has_max?`
-- `#max`
-- `#min`
-- `#span_length`
-- `#span_offset`
 

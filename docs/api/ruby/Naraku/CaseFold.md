@@ -4,9 +4,9 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/case_fold.rb`.
 
-The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)): its kind and its locale.
+The case folding ([`nk_case_fold_t`](../../c/case.md#nk_case_fold_t)): its kind and its locale.
 
-## Constants
+## Case folding
 
 ### `DEFAULT`
 
@@ -14,16 +14,14 @@ The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t))
 DEFAULT = new
 ```
 
-The default case folding ([`nk_case_fold_default`](../../c/naraku/encoding.md#nk_case_fold_default)).
+The default case folding ([`nk_case_fold_default`](../../c/case.md#nk_case_fold_default)).
 
 Defined in `lib/naraku/case_fold.rb`.
 
-## Class methods
-
 ### `.from_ext`
 
-```ruby
-from_ext(case_fold)
+```rbs
+def self.from_ext: (C::case_fold_t case_fold) -> CaseFold
 ```
 
 (No description.)
@@ -32,59 +30,52 @@ Defined in `lib/naraku/case_fold.rb`.
 
 ### `.new`
 
-```ruby
-new(kind: :full, locale: :none)
+```rbs
+def initialize: (?kind: :full | :simple, ?locale: :none | :turkic | :lithuanian | :ascii) -> void
 ```
 
 Raises `ArgumentError` for an unknown kind or locale.
 
 Defined in `lib/naraku/case_fold.rb` (`initialize`).
 
-## Instance methods
-
 ### `#kind`
 
-```ruby
-kind
+```rbs
+attr_reader kind: :full | :simple
 ```
 
-`:full` or `:simple`.
+(No description.)
 
 A member, defined in `lib/naraku/case_fold.rb`.
 
 ### `#locale`
 
-```ruby
-locale
+```rbs
+attr_reader locale: :none | :turkic | :lithuanian | :ascii
 ```
 
-`:none`, `:turkic` (only in the Unicode charset), `:lithuanian` (the same
-as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
+`:turkic` only in the Unicode charset, `:lithuanian` the same as `:none`,
+and `:ascii` only `A`-`Z` to `a`-`z`.
 
 A member, defined in `lib/naraku/case_fold.rb`.
 
 ### `#simple?`
 
-```ruby
-simple?
-```
-
-Whether the kind is `:simple`.
-
-Defined in `lib/naraku/case_fold.rb`.
-
-### `#to_ext`
-
-```ruby
-to_ext
+```rbs
+def simple?: () -> bool
 ```
 
 (No description.)
 
 Defined in `lib/naraku/case_fold.rb`.
 
-## Without a description
+### `#to_ext`
 
-- `.from_ext`
-- `#to_ext`
+```rbs
+def to_ext: () -> C::case_fold_t
+```
+
+(No description.)
+
+Defined in `lib/naraku/case_fold.rb`.
 

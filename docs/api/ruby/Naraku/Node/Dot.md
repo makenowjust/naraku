@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A dot ([`nk_dot_node_t`](../../../c/naraku/syntax.md#nk_dot_node_t); `.`).
+A dot ([`nk_dot_node_t`](../../../c/ast.md#nk_dot_node_t); `.`).
 
-## Instance methods
+## Members
 
 ### `#allows_newline?`
 
-```ruby
-allows_newline?
+```rbs
+attr_reader allows_newline?: bool
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -30,17 +30,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#allows_newline?`
-- `#span_length`
-- `#span_offset`
 

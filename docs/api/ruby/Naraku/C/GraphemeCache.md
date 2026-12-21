@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/encoding.c`.
 
-[`nk_grapheme_cache_t`](../../../c/naraku/encoding.md#nk_grapheme_cache_t)
+[`nk_grapheme_cache_t`](../../../c/graphemes.md#nk_grapheme_cache_t)
 

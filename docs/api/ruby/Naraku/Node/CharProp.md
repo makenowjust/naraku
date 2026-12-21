@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A property ([`nk_char_prop_node_t`](../../../c/naraku/syntax.md#nk_char_prop_node_t)), with its name not looked up.
+A property ([`nk_char_prop_node_t`](../../../c/ast.md#nk_char_prop_node_t)), with its name not looked up.
 
-## Instance methods
+## Members
 
 ### `#case_fold`
 
-```ruby
-case_fold
+```rbs
+attr_reader case_fold: CaseFold
 ```
 
 (No description.)
@@ -20,18 +20,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#class_sets?`
 
-```ruby
-class_sets?
+```rbs
+attr_reader class_sets?: bool
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#ignore_case?`
 
-```ruby
-ignore_case?
+```rbs
+attr_reader ignore_case?: bool
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String
 ```
 
 Without `^`.
@@ -60,8 +60,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name_length`
 
-```ruby
-name_length
+```rbs
+attr_reader name_length: Integer
 ```
 
 (No description.)
@@ -70,8 +70,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name_offset`
 
-```ruby
-name_offset
+```rbs
+attr_reader name_offset: Integer
 ```
 
 (No description.)
@@ -80,8 +80,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#positive?`
 
-```ruby
-positive?
+```rbs
+attr_reader positive?: bool
 ```
 
 (No description.)
@@ -90,8 +90,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -100,8 +100,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
@@ -110,23 +110,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#string_escapes?`
 
-```ruby
-string_escapes?
+```rbs
+attr_reader string_escapes?: bool
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#case_fold`
-- `#class_sets?`
-- `#ignore_case?`
-- `#name_length`
-- `#name_offset`
-- `#positive?`
-- `#span_length`
-- `#span_offset`
-- `#string_escapes?`
 

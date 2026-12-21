@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A property ([`NK_CLASS_EXPR_CHAR_PROP`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), with its name as it is written.
+A property ([`NK_CLASS_EXPR_CHAR_PROP`](../../../c/ast.md#nk_class_expr_type_t)), with its name as it is written.
 
-## Instance methods
+## Members
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: ::String
 ```
 
 Without `^`.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name_length`
 
-```ruby
-name_length
+```rbs
+attr_reader name_length: Integer
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name_offset`
 
-```ruby
-name_offset
+```rbs
+attr_reader name_offset: Integer
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#positive?`
 
-```ruby
-positive?
+```rbs
+attr_reader positive?: bool
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -60,19 +60,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#name_length`
-- `#name_offset`
-- `#positive?`
-- `#span_length`
-- `#span_offset`
 

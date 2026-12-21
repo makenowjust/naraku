@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/bindings.c`.
 
-[`nk_encoding_cache_t`](../../../c/naraku/encoding.md#nk_encoding_cache_t)
+[`nk_encoding_cache_t`](../../../c/encodings.md#nk_encoding_cache_t)
 

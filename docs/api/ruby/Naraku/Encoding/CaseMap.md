@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-The result of one call of `Naraku::Encoding#case_map` ([`nk_case_map_t`](../../../c/naraku/encoding.md#nk_case_map_t)).
+The result of one call of `Naraku::Encoding#case_map` ([`nk_case_map_t`](../../../c/case.md#nk_case_map_t)).
 
-## Instance methods
+## Members
 
 ### `#bytes`
 
-```ruby
-bytes
+```rbs
+attr_reader bytes: String
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#modified?`
 
-```ruby
-modified?
+```rbs
+attr_reader modified?: bool
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#no_room?`
 
-```ruby
-no_room?
+```rbs
+attr_reader no_room?: bool
 ```
 
 Whether the mapping of the first character did not fit in the output.
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#read`
 
-```ruby
-read
+```rbs
+attr_reader read: Integer
 ```
 
 The number of the read bytes, whole characters.
@@ -50,16 +50,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#state`
 
-```ruby
-state
+```rbs
+attr_reader state: Integer
 ```
 
 The next call takes it as `state:`.
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `#bytes`
-- `#modified?`
 

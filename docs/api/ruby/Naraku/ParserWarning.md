@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/error.rb`.
 
-A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t)).
+A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/parse.md#nk_parser_warning_t)).
 
-## Instance methods
+## Warnings
 
 ### `#code`
 
-```ruby
-code
+```rbs
+attr_reader code: Integer
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/error.rb`.
 
 ### `#enc`
 
-```ruby
-enc
+```rbs
+attr_reader enc: Encoding
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/error.rb`.
 
 ### `#length`
 
-```ruby
-length
+```rbs
+attr_reader length: Integer
 ```
 
 In bytes.
@@ -40,18 +40,18 @@ A member, defined in `lib/naraku/error.rb`.
 
 ### `#message`
 
-```ruby
-message
+```rbs
+def message: () -> String
 ```
 
 (No description.)
 
-Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/naraku/error.md#nk_warning_message) (through [`Naraku::C.warning_message`](C.md#warning_message)).
+Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/errors.md#nk_warning_message) (through [`Naraku::C.warning_message`](C.md#warning_message)).
 
 ### `#offset`
 
-```ruby
-offset
+```rbs
+attr_reader offset: Integer
 ```
 
 In bytes.
@@ -60,18 +60,11 @@ A member, defined in `lib/naraku/error.rb`.
 
 ### `#pattern`
 
-```ruby
-pattern
+```rbs
+attr_reader pattern: String
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/error.rb`.
-
-## Without a description
-
-- `#code`
-- `#enc`
-- `#message`
-- `#pattern`
 

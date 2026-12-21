@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)).
+A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/ast.md#nk_class_expr_type_t)).
 
-## Instance methods
+## Members
 
 ### `#ascii_only?`
 
-```ruby
-ascii_only?
+```rbs
+attr_reader ascii_only?: bool
 ```
 
 (No description.)
@@ -20,18 +20,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#char_type`
 
-```ruby
-char_type
+```rbs
+attr_reader char_type: :word | :digit | :space | :hex_digit
 ```
 
-A Symbol of [`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#positive?`
 
-```ruby
-positive?
+```rbs
+attr_reader positive?: bool
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -50,18 +50,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#ascii_only?`
-- `#positive?`
-- `#span_length`
-- `#span_offset`
 

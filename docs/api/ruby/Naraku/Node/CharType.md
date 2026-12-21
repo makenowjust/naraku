@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character type ([`nk_char_type_node_t`](../../../c/naraku/syntax.md#nk_char_type_node_t)).
+A character type ([`nk_char_type_node_t`](../../../c/ast.md#nk_char_type_node_t)).
 
-## Instance methods
+## Members
 
 ### `#ascii_only?`
 
-```ruby
-ascii_only?
+```rbs
+attr_reader ascii_only?: bool
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#case_fold`
 
-```ruby
-case_fold
+```rbs
+attr_reader case_fold: CaseFold
 ```
 
 (No description.)
@@ -30,28 +30,28 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#char_type`
 
-```ruby
-char_type
+```rbs
+attr_reader char_type: :word | :digit | :space | :hex_digit
 ```
 
-A Symbol of [`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#ignore_case?`
 
-```ruby
-ignore_case?
+```rbs
+attr_reader ignore_case?: bool
 ```
 
 (No description.)
@@ -60,8 +60,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#positive?`
 
-```ruby
-positive?
+```rbs
+attr_reader positive?: bool
 ```
 
 (No description.)
@@ -70,8 +70,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -80,20 +80,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#ascii_only?`
-- `#case_fold`
-- `#ignore_case?`
-- `#positive?`
-- `#span_length`
-- `#span_offset`
 

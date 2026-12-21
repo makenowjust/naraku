@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A literal ([`nk_literal_node_t`](../../../c/naraku/syntax.md#nk_literal_node_t)), characters in a row without a quantifier.
+A literal ([`nk_literal_node_t`](../../../c/ast.md#nk_literal_node_t)), characters in a row without a quantifier.
 
-## Instance methods
+## Members
 
 ### `#buf`
 
-```ruby
-buf
+```rbs
+attr_reader buf: String
 ```
 
 The bytes of the characters, with the escapes as what they write.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#case_fold`
 
-```ruby
-case_fold
+```rbs
+attr_reader case_fold: CaseFold
 ```
 
 (No description.)
@@ -30,18 +30,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#ignore_case?`
 
-```ruby
-ignore_case?
+```rbs
+attr_reader ignore_case?: bool
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -60,18 +60,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#case_fold`
-- `#ignore_case?`
-- `#span_length`
-- `#span_offset`
 

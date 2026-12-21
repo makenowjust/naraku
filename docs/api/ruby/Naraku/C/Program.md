@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/bindings.c`.
 
-[`nk_program_t`](../../../c/naraku/engine.md#nk_program_t)
+[`nk_program_t`](../../../c/compile.md#nk_program_t)
 

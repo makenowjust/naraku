@@ -18,1091 +18,2197 @@ A module, defined in `ext/naraku/bindings.c`, `ext/naraku/encoding.c`, `ext/nara
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
 
-## Constants
+## Compiling patterns
 
-- `CALL_TARGET_KIND_CAPTURE_NUM`: [`NK_CALL_TARGET_KIND_CAPTURE_NUM`](../../c/naraku/syntax.md#nk_call_target_kind_t)
-- `CALL_TARGET_KIND_NAME`: [`NK_CALL_TARGET_KIND_NAME`](../../c/naraku/syntax.md#nk_call_target_kind_t)
-- `CALL_TARGET_KIND_ROOT`: [`NK_CALL_TARGET_KIND_ROOT`](../../c/naraku/syntax.md#nk_call_target_kind_t)
-- `CASE_FOLD_FULL`: [`NK_CASE_FOLD_FULL`](../../c/naraku/encoding.md#nk_case_fold_kind_t)
-- `CASE_FOLD_SIMPLE`: [`NK_CASE_FOLD_SIMPLE`](../../c/naraku/encoding.md#nk_case_fold_kind_t)
-- `CASE_FOLD_LOCALE_ASCII`: [`NK_CASE_FOLD_LOCALE_ASCII`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
-- `CASE_FOLD_LOCALE_LITHUANIAN`: [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
-- `CASE_FOLD_LOCALE_NONE`: [`NK_CASE_FOLD_LOCALE_NONE`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
-- `CASE_FOLD_LOCALE_TURKIC`: [`NK_CASE_FOLD_LOCALE_TURKIC`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
-- `CASE_MAP_LOCALE_ASCII`: [`NK_CASE_MAP_LOCALE_ASCII`](../../c/naraku/encoding.md#nk_case_map_locale_t)
-- `CASE_MAP_LOCALE_LITHUANIAN`: [`NK_CASE_MAP_LOCALE_LITHUANIAN`](../../c/naraku/encoding.md#nk_case_map_locale_t)
-- `CASE_MAP_LOCALE_NONE`: [`NK_CASE_MAP_LOCALE_NONE`](../../c/naraku/encoding.md#nk_case_map_locale_t)
-- `CASE_MAP_LOCALE_TURKIC`: [`NK_CASE_MAP_LOCALE_TURKIC`](../../c/naraku/encoding.md#nk_case_map_locale_t)
-- `CASE_MAP_STATE_INIT`: [`NK_CASE_MAP_STATE_INIT`](../../c/naraku/encoding.md#nk_case_map_state_init)
-- `CHARSET_COMPAT`: [`NK_CHARSET_COMPAT`](../../c/naraku/encoding.md#nk_charset_mode_t)
-- `CHARSET_CONSISTENT`: [`NK_CHARSET_CONSISTENT`](../../c/naraku/encoding.md#nk_charset_mode_t)
-- `CHAR_INCOMPLETE`: [`NK_CHAR_INCOMPLETE`](../../c/naraku/scheme.md#nk_char_status_t)
-- `CHAR_INVALID`: [`NK_CHAR_INVALID`](../../c/naraku/scheme.md#nk_char_status_t)
-- `CHAR_VALID`: [`NK_CHAR_VALID`](../../c/naraku/scheme.md#nk_char_status_t)
-- `CHAR_NAME_CHAR`: [`NK_CHAR_NAME_CHAR`](../../c/naraku/encoding.md#nk_char_name_kind_t)
-- `CHAR_NAME_SEQUENCE`: [`NK_CHAR_NAME_SEQUENCE`](../../c/naraku/encoding.md#nk_char_name_kind_t)
-- `CHAR_NAME_MAX_CODES`: [`NK_CHAR_NAME_MAX_CODES`](../../c/naraku/encoding.md#nk_char_name_max_codes)
-- `CHAR_TYPE_DIGIT`: [`NK_CHAR_TYPE_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
-- `CHAR_TYPE_HEX_DIGIT`: [`NK_CHAR_TYPE_HEX_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
-- `CHAR_TYPE_SPACE`: [`NK_CHAR_TYPE_SPACE`](../../c/naraku/syntax.md#nk_char_type_t)
-- `CHAR_TYPE_WORD`: [`NK_CHAR_TYPE_WORD`](../../c/naraku/syntax.md#nk_char_type_t)
-- `DEFAULT_MEMO_TABLE_STRATEGY`: [`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/naraku/match_options.md#nk_default_memo_table_strategy)
-- `DEFAULT_UPGRADE_LEN`: [`NK_DEFAULT_UPGRADE_LEN`](../../c/naraku/match_options.md#nk_default_upgrade_len)
-- `DEFAULT_UPGRADE_TICKS`: [`NK_DEFAULT_UPGRADE_TICKS`](../../c/naraku/match_options.md#nk_default_upgrade_ticks)
-- `ENCODE_INVALID_CODE`: [`NK_ENCODE_INVALID_CODE`](../../c/naraku/scheme.md#nk_encode_status_t)
-- `ENCODE_NO_ROOM`: [`NK_ENCODE_NO_ROOM`](../../c/naraku/scheme.md#nk_encode_status_t)
-- `ENCODE_OK`: [`NK_ENCODE_OK`](../../c/naraku/scheme.md#nk_encode_status_t)
-- `ENCODE_OUT_OF_RANGE`: [`NK_ENCODE_OUT_OF_RANGE`](../../c/naraku/scheme.md#nk_encode_status_t)
-- `SUCCESS`: [`NK_SUCCESS`](../../c/naraku/error.md#enum-nk_error)
-- `GRAPHEME_STATE_INIT`: [`NK_GRAPHEME_STATE_INIT`](../../c/naraku/encoding.md#nk_grapheme_state_init)
-- `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)
-- `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)
-- `MAX_UNFOLD_LEN`: [`NK_MAX_UNFOLD_LEN`](../../c/naraku/unfold_limit.md#nk_max_unfold_len)
-- `MAX_UNFOLD_PREFIXES`: [`NK_MAX_UNFOLD_PREFIXES`](../../c/naraku/unfold_limit.md#nk_max_unfold_prefixes)
-- `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
-- `MEMO_TABLE_STRATEGY_EVICT`: [`NK_MEMO_TABLE_STRATEGY_EVICT`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
-- `MEMO_TABLE_STRATEGY_KEEP_ALL`: [`NK_MEMO_TABLE_STRATEGY_KEEP_ALL`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
-- `MEMO_TABLE_STRATEGY_NONE`: [`NK_MEMO_TABLE_STRATEGY_NONE`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
-- `NORMALIZATION_NFC`: [`NK_NORMALIZATION_NFC`](../../c/naraku/encoding.md#nk_normalization_form_t)
-- `NORMALIZATION_NFD`: [`NK_NORMALIZATION_NFD`](../../c/naraku/encoding.md#nk_normalization_form_t)
-- `NORMALIZATION_NFKC`: [`NK_NORMALIZATION_NFKC`](../../c/naraku/encoding.md#nk_normalization_form_t)
-- `NORMALIZATION_NFKD`: [`NK_NORMALIZATION_NFKD`](../../c/naraku/encoding.md#nk_normalization_form_t)
-- `PARSE_LIGHT_ENCODING_ASCII_8BIT`: [`NK_PARSE_LIGHT_ENCODING_ASCII_8BIT`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
-- `PARSE_LIGHT_ENCODING_GIVEN`: [`NK_PARSE_LIGHT_ENCODING_GIVEN`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
-- `PARSE_LIGHT_ENCODING_NOT_FIXED`: [`NK_PARSE_LIGHT_ENCODING_NOT_FIXED`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
-- `PARSE_LIGHT_ENCODING_UTF_8`: [`NK_PARSE_LIGHT_ENCODING_UTF_8`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
-- `PROP_DERIVED`: [`NK_PROP_DERIVED`](../../c/naraku/encoding.md#nk_prop_kind_t)
-- `PROP_STATIC`: [`NK_PROP_STATIC`](../../c/naraku/encoding.md#nk_prop_kind_t)
-- `PROP_UNSUPPORTED`: [`NK_PROP_UNSUPPORTED`](../../c/naraku/encoding.md#nk_prop_kind_t)
-- `PROP_NAME_CHAR`: [`NK_PROP_NAME_CHAR`](../../c/naraku/encoding.md#nk_prop_name_kind_t)
-- `PROP_NAME_STRING`: [`NK_PROP_NAME_STRING`](../../c/naraku/encoding.md#nk_prop_name_kind_t)
-- `QUANTIFIER_TYPE_GREEDY`: [`NK_QUANTIFIER_TYPE_GREEDY`](../../c/naraku/syntax.md#nk_quantifier_type_t)
-- `QUANTIFIER_TYPE_POSSESSIVE`: [`NK_QUANTIFIER_TYPE_POSSESSIVE`](../../c/naraku/syntax.md#nk_quantifier_type_t)
-- `QUANTIFIER_TYPE_RELUCTANT`: [`NK_QUANTIFIER_TYPE_RELUCTANT`](../../c/naraku/syntax.md#nk_quantifier_type_t)
-- `REF_TARGET_KIND_CAPTURE_NUM`: [`NK_REF_TARGET_KIND_CAPTURE_NUM`](../../c/naraku/syntax.md#nk_ref_target_kind_t)
-- `REF_TARGET_KIND_NAME`: [`NK_REF_TARGET_KIND_NAME`](../../c/naraku/syntax.md#nk_ref_target_kind_t)
-- `SCHEME_COUNT`: [`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count)
-- `SCHEME_MAX_CHAR_LEN`: [`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len)
-- `UNICODE_OLDEST_VERSION`: [`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)
-- `UNICODE_VERSION`: [`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version)
-- `UNSET`: [`NK_UNSET`](../../c/naraku/engine.md#nk_unset)
+### `group_name_t`
 
-### `ASSERTION_TYPE_*` (14 constants)
-
-- `ASSERTION_TYPE_BEGIN_OF_LINE`: [`NK_ASSERTION_TYPE_BEGIN_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_BEGIN_OF_STRING`: [`NK_ASSERTION_TYPE_BEGIN_OF_STRING`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_END_OF_LINE`: [`NK_ASSERTION_TYPE_END_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`: [`NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_END_OF_STRING_LOOSE`: [`NK_ASSERTION_TYPE_END_OF_STRING_LOOSE`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_END_OF_STRING_STRICT`: [`NK_ASSERTION_TYPE_END_OF_STRING_STRICT`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_NON_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_WORD_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_POSITIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_POSITIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND`](../../c/naraku/syntax.md#nk_assertion_type_t)
-- `ASSERTION_TYPE_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_WORD_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
-
-### `CASE_MAP_*` (5 constants)
-
-- `CASE_MAP_CAPITALIZE`: [`NK_CASE_MAP_CAPITALIZE`](../../c/naraku/encoding.md#nk_case_map_op_t)
-- `CASE_MAP_DOWNCASE`: [`NK_CASE_MAP_DOWNCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
-- `CASE_MAP_FOLD`: [`NK_CASE_MAP_FOLD`](../../c/naraku/encoding.md#nk_case_map_op_t)
-- `CASE_MAP_SWAPCASE`: [`NK_CASE_MAP_SWAPCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
-- `CASE_MAP_UPCASE`: [`NK_CASE_MAP_UPCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
-
-### `CHAR_PROP_*` (14 constants)
-
-- `CHAR_PROP_ALNUM`: [`NK_CHAR_PROP_ALNUM`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_ALPHA`: [`NK_CHAR_PROP_ALPHA`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_ASCII`: [`NK_CHAR_PROP_ASCII`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_BLANK`: [`NK_CHAR_PROP_BLANK`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_CNTRL`: [`NK_CHAR_PROP_CNTRL`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_DIGIT`: [`NK_CHAR_PROP_DIGIT`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_GRAPH`: [`NK_CHAR_PROP_GRAPH`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_LOWER`: [`NK_CHAR_PROP_LOWER`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_PRINT`: [`NK_CHAR_PROP_PRINT`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_SPACE`: [`NK_CHAR_PROP_SPACE`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_UPPER`: [`NK_CHAR_PROP_UPPER`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_WORD`: [`NK_CHAR_PROP_WORD`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_XDIGIT`: [`NK_CHAR_PROP_XDIGIT`](../../c/naraku/prop_names.md#nk_char_prop_)
-- `CHAR_PROP_XPOSIXPUNCT`: [`NK_CHAR_PROP_XPOSIXPUNCT`](../../c/naraku/prop_names.md#nk_char_prop_)
-
-### `CLASS_EXPR_*` (12 constants)
-
-- `CLASS_EXPR_CHAR_NAME`: [`NK_CLASS_EXPR_CHAR_NAME`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_CHAR_PROP`: [`NK_CLASS_EXPR_CHAR_PROP`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_CHAR_TYPE`: [`NK_CLASS_EXPR_CHAR_TYPE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_CODE`: [`NK_CLASS_EXPR_CODE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_COMPLEMENT`: [`NK_CLASS_EXPR_COMPLEMENT`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_DIFFERENCE`: [`NK_CLASS_EXPR_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_INTERSECTION`: [`NK_CLASS_EXPR_INTERSECTION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_POSIX_BRACKET`: [`NK_CLASS_EXPR_POSIX_BRACKET`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_RANGE`: [`NK_CLASS_EXPR_RANGE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_STRING`: [`NK_CLASS_EXPR_STRING`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_SYMMETRIC_DIFFERENCE`: [`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-- `CLASS_EXPR_UNION`: [`NK_CLASS_EXPR_UNION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
-
-### `DEFAULT_*` (10 constants)
-
-- `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_INTERVAL_BOUND`: [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_MATCH_STACK_SIZE`: [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_MEMO_TABLE_SIZE`: [`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_NFA_SIZE`: [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_PARSE_ARENA_SIZE`: [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_PARSE_DEPTH`: [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_PARSE_STACK_SIZE`: [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_PIKE_CACHE_SIZE`: [`NK_DEFAULT_MAX_PIKE_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
-
-### `ERROR_CATEGORY_*` (7 constants)
-
-- `ERROR_CATEGORY_API_MISUSE`: [`NK_ERROR_CATEGORY_API_MISUSE`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_INPUT`: [`NK_ERROR_CATEGORY_INPUT`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_INTERNAL`: [`NK_ERROR_CATEGORY_INTERNAL`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_LIMIT`: [`NK_ERROR_CATEGORY_LIMIT`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_PATTERN`: [`NK_ERROR_CATEGORY_PATTERN`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
-- `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
-
-### `ERR_*` (97 constants)
-
-- `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_BACKTRACKING_REQUIRED`: [`NK_ERR_BACKTRACKING_REQUIRED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`: [`NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CHAR_NAME_NOT_IN_ENCODING`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CLASS_SETS_REQUIRED`: [`NK_ERR_CLASS_SETS_REQUIRED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CODE_POINT_OUT_OF_RANGE`: [`NK_ERR_CODE_POINT_OUT_OF_RANGE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_COMPLEMENT_OF_STRINGS`: [`NK_ERR_COMPLEMENT_OF_STRINGS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_CONFLICTING_EXECUTION_SETTINGS`: [`NK_ERR_CONFLICTING_EXECUTION_SETTINGS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_DUPLICATE_CONTROL_ESCAPE`: [`NK_ERR_DUPLICATE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_DUPLICATE_META_ESCAPE`: [`NK_ERR_DUPLICATE_META_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_CHAR_CLASS`: [`NK_ERR_EMPTY_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_CHAR_CLASS_OPERAND`: [`NK_ERR_EMPTY_CHAR_CLASS_OPERAND`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_CHAR_NAME`: [`NK_ERR_EMPTY_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_CHAR_PROP_NAME`: [`NK_ERR_EMPTY_CHAR_PROP_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_CODE_ESCAPE_BRACE`: [`NK_ERR_EMPTY_CODE_ESCAPE_BRACE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_GROUP_NAME`: [`NK_ERR_EMPTY_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_EMPTY_POSIX_BRACKET_NAME`: [`NK_ERR_EMPTY_POSIX_BRACKET_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPATIBLE_ENCODING`: [`NK_ERR_INCOMPATIBLE_ENCODING`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_CONTROL_ESCAPE`: [`NK_ERR_INCOMPLETE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_ESCAPE`: [`NK_ERR_INCOMPLETE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_HEX_ESCAPE`: [`NK_ERR_INCOMPLETE_HEX_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_META_ESCAPE`: [`NK_ERR_INCOMPLETE_META_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INCOMPLETE_UNICODE_ESCAPE`: [`NK_ERR_INCOMPLETE_UNICODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INTERNAL_ERROR`: [`NK_ERR_INTERNAL_ERROR`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_BYTE_SEQUENCE`: [`NK_ERR_INVALID_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`: [`NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CASE_FOLD`: [`NK_ERR_INVALID_CASE_FOLD`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CASE_MAP_LOCALE`: [`NK_ERR_INVALID_CASE_MAP_LOCALE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CHAR_CLASS_RANGE`: [`NK_ERR_INVALID_CHAR_CLASS_RANGE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CHAR_NAME`: [`NK_ERR_INVALID_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CHAR_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CHAR_PROP_NAME`: [`NK_ERR_INVALID_CHAR_PROP_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CODE_ESCAPE`: [`NK_ERR_INVALID_CODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CODE_POINT`: [`NK_ERR_INVALID_CODE_POINT`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CONDITION`: [`NK_ERR_INVALID_CONDITION`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_CONTROL_ESCAPE_CODE`: [`NK_ERR_INVALID_CONTROL_ESCAPE_CODE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_GROUP_NAME`: [`NK_ERR_INVALID_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_GROUP_NUMBER`: [`NK_ERR_INVALID_GROUP_NUMBER`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_META_ESCAPE_CODE`: [`NK_ERR_INVALID_META_ESCAPE_CODE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_NORMALIZATION_FORM`: [`NK_ERR_INVALID_NORMALIZATION_FORM`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_PARSE_RESULT`: [`NK_ERR_INVALID_PARSE_RESULT`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_POSIX_BRACKET_NAME`: [`NK_ERR_INVALID_POSIX_BRACKET_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_PROGRAM`: [`NK_ERR_INVALID_PROGRAM`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_INVALID_SWITCH_VALUE`: [`NK_ERR_INVALID_SWITCH_VALUE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_KEEP_IN_LOOKAROUND`: [`NK_ERR_KEEP_IN_LOOKAROUND`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MATCH_INTERRUPTED`: [`NK_ERR_MATCH_INTERRUPTED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MATCH_MEMO_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MATCH_STACK_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MATCH_TIMEOUT`: [`NK_ERR_MATCH_TIMEOUT`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MEMORY_ALLOCATION_FAILED`: [`NK_ERR_MEMORY_ALLOCATION_FAILED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MISPLACED_SWITCH`: [`NK_ERR_MISPLACED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_MIXED_CHAR_CLASS_OPERATORS`: [`NK_ERR_MIXED_CHAR_CLASS_OPERATORS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NFA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_NFA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NON_BOOLEAN_INLINE_FLAG`: [`NK_ERR_NON_BOOLEAN_INLINE_FLAG`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NOTHING_TO_REPEAT`: [`NK_ERR_NOTHING_TO_REPEAT`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NOT_MEMOIZABLE`: [`NK_ERR_NOT_MEMOIZABLE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NUMBERED_REF_WITH_NAMED_GROUPS`: [`NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`: [`NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_PARSER_BUG`: [`NK_ERR_PARSER_BUG`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_PARSE_DEPTH_LIMIT_EXCEEDED`: [`NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_PROGRAM_TOO_LARGE`: [`NK_ERR_PROGRAM_TOO_LARGE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_QUANTIFIED_ASSERTION`: [`NK_ERR_QUANTIFIED_ASSERTION`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_RECURSION_AT_SAME_POSITION`: [`NK_ERR_RECURSION_AT_SAME_POSITION`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_SET_IN_STRING_DISJUNCTION`: [`NK_ERR_SET_IN_STRING_DISJUNCTION`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_STACK_LIMIT_EXCEEDED`: [`NK_ERR_STACK_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_STRING_ESCAPES_REQUIRED`: [`NK_ERR_STRING_ESCAPES_REQUIRED`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_LARGE_CAPTURE_DEPTH`: [`NK_ERR_TOO_LARGE_CAPTURE_DEPTH`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_LARGE_CAPTURE_NUMBER`: [`NK_ERR_TOO_LARGE_CAPTURE_NUMBER`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`: [`NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_LARGE_OCTAL_ESCAPE`: [`NK_ERR_TOO_LARGE_OCTAL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_MANY_CAPTURE_GROUPS`: [`NK_ERR_TOO_MANY_CAPTURE_GROUPS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_TOO_MANY_CONDITIONAL_BRANCHES`: [`NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNDEFINED_GROUP`: [`NK_ERR_UNDEFINED_GROUP`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNDEFINED_INLINE_FLAG`: [`NK_ERR_UNDEFINED_INLINE_FLAG`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNDEFINED_SWITCH`: [`NK_ERR_UNDEFINED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`: [`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNKNOWN_ESCAPE`: [`NK_ERR_UNKNOWN_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNMATCHED_CLOSE_PARENTHESIS`: [`NK_ERR_UNMATCHED_CLOSE_PARENTHESIS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNSUPPORTED_CHAR_PROPERTY`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNSUPPORTED_ENCODING`: [`NK_ERR_UNSUPPORTED_ENCODING`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNSUPPORTED_POSIX_BRACKET`: [`NK_ERR_UNSUPPORTED_POSIX_BRACKET`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_CHAR_CLASS`: [`NK_ERR_UNTERMINATED_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_CHAR_NAME`: [`NK_ERR_UNTERMINATED_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_CHAR_PROP`: [`NK_ERR_UNTERMINATED_CHAR_PROP`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_CODE_ESCAPE`: [`NK_ERR_UNTERMINATED_CODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_GROUP`: [`NK_ERR_UNTERMINATED_GROUP`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_GROUP_NAME`: [`NK_ERR_UNTERMINATED_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_STRING_DISJUNCTION`: [`NK_ERR_UNTERMINATED_STRING_DISJUNCTION`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
-- `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/naraku/error.md#enum-nk_error)
-
-### `EXECUTION_SETTING_*` (15 constants)
-
-- `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_INTERVAL_BOUND`: [`NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`: [`NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_NFA_SIZE`: [`NK_EXECUTION_SETTING_MAX_NFA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_PARSE_DEPTH`: [`NK_EXECUTION_SETTING_MAX_PARSE_DEPTH`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_UPGRADE_LEN`: [`NK_EXECUTION_SETTING_UPGRADE_LEN`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_UPGRADE_TICKS`: [`NK_EXECUTION_SETTING_UPGRADE_TICKS`](../../c/naraku/syntax.md#nk_execution_setting_t)
-
-### `NODE_TYPE_*` (21 constants)
-
-- `NODE_TYPE_ABSENCE`: [`NK_NODE_TYPE_ABSENCE`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_ALT`: [`NK_NODE_TYPE_ALT`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_ASSERTION`: [`NK_NODE_TYPE_ASSERTION`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_ATOMIC`: [`NK_NODE_TYPE_ATOMIC`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_BACK_REF`: [`NK_NODE_TYPE_BACK_REF`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CALL`: [`NK_NODE_TYPE_CALL`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CAPTURE`: [`NK_NODE_TYPE_CAPTURE`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CHAR_CLASS`: [`NK_NODE_TYPE_CHAR_CLASS`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CHAR_NAME`: [`NK_NODE_TYPE_CHAR_NAME`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CHAR_PROP`: [`NK_NODE_TYPE_CHAR_PROP`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CHAR_TYPE`: [`NK_NODE_TYPE_CHAR_TYPE`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CONCAT`: [`NK_NODE_TYPE_CONCAT`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_CONDITIONAL`: [`NK_NODE_TYPE_CONDITIONAL`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_DOT`: [`NK_NODE_TYPE_DOT`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_GRAPHEME_CLUSTER`: [`NK_NODE_TYPE_GRAPHEME_CLUSTER`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_GROUP`: [`NK_NODE_TYPE_GROUP`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_KEEP`: [`NK_NODE_TYPE_KEEP`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_LITERAL`: [`NK_NODE_TYPE_LITERAL`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_NEWLINE`: [`NK_NODE_TYPE_NEWLINE`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_QUANTIFIER`: [`NK_NODE_TYPE_QUANTIFIER`](../../c/naraku/syntax.md#nk_node_type_t)
-- `NODE_TYPE_UNKNOWN`: [`NK_NODE_TYPE_UNKNOWN`](../../c/naraku/syntax.md#nk_node_type_t)
-
-### `POSIX_BRACKET_*` (14 constants)
-
-- `POSIX_BRACKET_ALNUM`: [`NK_POSIX_BRACKET_ALNUM`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_ALPHA`: [`NK_POSIX_BRACKET_ALPHA`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_ASCII`: [`NK_POSIX_BRACKET_ASCII`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_BLANK`: [`NK_POSIX_BRACKET_BLANK`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_CNTRL`: [`NK_POSIX_BRACKET_CNTRL`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_DIGIT`: [`NK_POSIX_BRACKET_DIGIT`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_GRAPH`: [`NK_POSIX_BRACKET_GRAPH`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_LOWER`: [`NK_POSIX_BRACKET_LOWER`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_PRINT`: [`NK_POSIX_BRACKET_PRINT`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_PUNCT`: [`NK_POSIX_BRACKET_PUNCT`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_SPACE`: [`NK_POSIX_BRACKET_SPACE`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_UPPER`: [`NK_POSIX_BRACKET_UPPER`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_WORD`: [`NK_POSIX_BRACKET_WORD`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-- `POSIX_BRACKET_XDIGIT`: [`NK_POSIX_BRACKET_XDIGIT`](../../c/naraku/syntax.md#nk_posix_bracket_t)
-
-### `SCHEME_*` (22 constants)
-
-- `SCHEME_BIG5`: [`NK_SCHEME_BIG5`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_BIG5_HKSCS`: [`NK_SCHEME_BIG5_HKSCS`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_BIG5_UAO`: [`NK_SCHEME_BIG5_UAO`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_CESU_8`: [`NK_SCHEME_CESU_8`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_CP949`: [`NK_SCHEME_CP949`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_EMACS_MULE`: [`NK_SCHEME_EMACS_MULE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_EUC_JP`: [`NK_SCHEME_EUC_JP`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_EUC_KR`: [`NK_SCHEME_EUC_KR`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_EUC_TW`: [`NK_SCHEME_EUC_TW`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_GB18030`: [`NK_SCHEME_GB18030`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_GBK`: [`NK_SCHEME_GBK`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_SHIFT_JIS`: [`NK_SCHEME_SHIFT_JIS`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_SINGLE_BYTE`: [`NK_SCHEME_SINGLE_BYTE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_US_ASCII`: [`NK_SCHEME_US_ASCII`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_UTF_16BE`: [`NK_SCHEME_UTF_16BE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_UTF_16LE`: [`NK_SCHEME_UTF_16LE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_UTF_32BE`: [`NK_SCHEME_UTF_32BE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_UTF_32LE`: [`NK_SCHEME_UTF_32LE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_UTF_8`: [`NK_SCHEME_UTF_8`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_WTF_16BE`: [`NK_SCHEME_WTF_16BE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_WTF_16LE`: [`NK_SCHEME_WTF_16LE`](../../c/naraku/scheme.md#nk_scheme_t)
-- `SCHEME_WTF_8`: [`NK_SCHEME_WTF_8`](../../c/naraku/scheme.md#nk_scheme_t)
-
-### `SCHEME_FLAG_*` (8 constants)
-
-- `SCHEME_FLAG_ASCII_COMPATIBLE`: [`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_BACK_LINEAR`: [`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_BACK_NEEDS_START`: [`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`: [`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_FIXED_WIDTH`: [`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_SELF_SYNC`: [`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_UNICODE_CODES`: [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-- `SCHEME_FLAG_UNIMPLEMENTED`: [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)
-
-### `WARN_*` (11 constants)
-
-- `WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`: [`NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_NEGATED_CLASS_IGNORES_STRINGS`: [`NK_WARN_NEGATED_CLASS_IGNORES_STRINGS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_REDUNDANT_INLINE_FLAG_MINUS`: [`NK_WARN_REDUNDANT_INLINE_FLAG_MINUS`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_REDUNDANT_NESTED_QUANTIFIER`: [`NK_WARN_REDUNDANT_NESTED_QUANTIFIER`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_UNKNOWN_ESCAPE`: [`NK_WARN_UNKNOWN_ESCAPE`](../../c/naraku/error.md#enum-nk_warning)
-- `WARN_UNKNOWN_IMPLEMENTATION_SETTING`: [`NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`](../../c/naraku/error.md#enum-nk_warning)
-
-## Class methods
-
-### `.case_fold_valid`
-
-```ruby
-case_fold_valid(case_fold)
+```rbs
+type group_name_t = [String, Array[Integer]]
 ```
 
-[`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid)
+[`nk_group_name_t`](../../c/compile.md#nk_group_name_t)
 
-### `.char_name_lookup`
+### `pattern_options_t`
 
-```ruby
-char_name_lookup(name)
+```rbs
+type pattern_options_t = {
+  parser_options: parser_options_t,
+  match_limits: match_limits_t,
+  match_options: match_options_t,
+  no_backtrack: bool,
+  must_be_memoizable: bool,
+  fixed_encoding: bool,
+  no_encoding: bool
+}
 ```
 
-[`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup)
-
-### `.encoding_cache_free`
-
-```ruby
-encoding_cache_free(cache)
-```
-
-[`nk_encoding_cache_free`](../../c/naraku/encoding.md#nk_encoding_cache_free)
-
-### `.encoding_cache_new`
-
-```ruby
-encoding_cache_new
-```
-
-[`nk_encoding_cache_new`](../../c/naraku/encoding.md#nk_encoding_cache_new)
-
-### `.encoding_case_map`
-
-```ruby
-encoding_case_map(enc, m, op, locale, state, src, cap)
-```
-
-[`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map)
-
-### `.encoding_case_map_bound`
-
-```ruby
-encoding_case_map_bound(enc, op, n)
-```
-
-[`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound)
-
-### `.encoding_case_map_code`
-
-```ruby
-encoding_case_map_code(enc, m, op, locale, code)
-```
-
-[`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code)
-
-### `.encoding_char_name_lookup`
-
-```ruby
-encoding_char_name_lookup(enc, m, name)
-```
-
-[`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)
-
-### `.encoding_fold`
-
-```ruby
-encoding_fold(enc, m, case_fold, code)
-```
-
-[`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold)
-
-### `.encoding_fold_classes`
-
-```ruby
-encoding_fold_classes(enc, m, case_fold, cache)
-```
-
-[`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)
-
-### `.encoding_folded_from_others`
-
-```ruby
-encoding_folded_from_others(enc, m, case_fold, cache, code)
-```
-
-[`nk_encoding_folded_from_others`](../../c/naraku/encoding.md#nk_encoding_folded_from_others)
-
-### `.encoding_grapheme_count`
-
-```ruby
-encoding_grapheme_count(enc, m, p)
-```
-
-[`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count)
-
-### `.encoding_grapheme_is_boundary`
-
-```ruby
-encoding_grapheme_is_boundary(enc, m, bytes, pos, cache)
-```
-
-[`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary)
-
-### `.encoding_grapheme_next`
-
-```ruby
-encoding_grapheme_next(enc, m, state, p)
-```
-
-[`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next)
-
-### `.encoding_grapheme_next_boundary`
-
-```ruby
-encoding_grapheme_next_boundary(enc, m, bytes, pos, cache)
-```
-
-[`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary)
-
-### `.encoding_grapheme_prev_boundary`
-
-```ruby
-encoding_grapheme_prev_boundary(enc, m, bytes, pos, cache)
-```
-
-[`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary)
-
-### `.encoding_has`
-
-```ruby
-encoding_has(enc, m, code, char_prop)
-```
-
-[`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has)
-
-### `.encoding_is_normalized`
-
-```ruby
-encoding_is_normalized(enc, m, form, src)
-```
-
-[`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized)
-
-### `.encoding_normalize`
-
-```ruby
-encoding_normalize(enc, m, form, src, cap)
-```
-
-[`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize)
-
-### `.encoding_normalize_bound`
-
-```ruby
-encoding_normalize_bound(enc, form, n)
-```
-
-[`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound)
-
-### `.encoding_normalized_span`
-
-```ruby
-encoding_normalized_span(enc, m, form, src)
-```
-
-[`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span)
-
-### `.encoding_prop_kind`
-
-```ruby
-encoding_prop_kind(enc, m, char_prop)
-```
-
-[`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)
-
-### `.encoding_prop_name_lookup`
-
-```ruby
-encoding_prop_name_lookup(enc, m, name)
-```
-
-[`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup)
-
-### `.encoding_prop_ranges`
-
-```ruby
-encoding_prop_ranges(enc, m, char_prop, cache)
-```
-
-[`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges)
-
-### `.encoding_starts_constant`
-
-```ruby
-encoding_starts_constant(enc, m, code)
-```
-
-[`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)
-
-### `.encoding_string_prop_kind`
-
-```ruby
-encoding_string_prop_kind(enc, m, string_prop)
-```
-
-[`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind)
-
-### `.encoding_string_prop_strings`
-
-```ruby
-encoding_string_prop_strings(enc, m, string_prop, cache)
-```
-
-[`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings)
-
-### `.encoding_t`
-
-```ruby
-encoding_t(enc)
-```
-
-[`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t)
-
-### `.encoding_unfold`
-
-```ruby
-encoding_unfold(enc, m, case_fold, codes)
-```
-
-[`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)
-
-### `.encoding_unfold_prefixes`
-
-```ruby
-encoding_unfold_prefixes(enc, m, case_fold, codes)
-```
-
-[`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes)
-
-### `.error_category`
-
-```ruby
-error_category(err)
-```
-
-[`nk_error_category`](../../c/naraku/error.md#nk_error_category)
-
-### `.error_message`
-
-```ruby
-error_message(err)
-```
-
-[`nk_error_message`](../../c/naraku/error.md#nk_error_message)
-
-### `.grapheme_cache_init`
-
-```ruby
-grapheme_cache_init(cache, bits_cap)
-```
-
-[`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init)
-
-### `.grapheme_cache_t`
-
-```ruby
-grapheme_cache_t(cache)
-```
-
-[`nk_grapheme_cache_t`](../../c/naraku/encoding.md#nk_grapheme_cache_t)
-
-### `.head_cache_init`
-
-```ruby
-head_cache_init(cache, bits_cap)
-```
-
-[`nk_head_cache_init`](../../c/naraku/scheme.md#nk_head_cache_init)
-
-### `.head_cache_t`
-
-```ruby
-head_cache_t(cache)
-```
-
-[`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t)
-
-### `.match`
-
-```ruby
-match(program, settings, encoding_cache, str, starts, whole_match_only, match)
-```
-
-[`nk_match`](../../c/naraku/engine.md#nk_match)
-
-### `.match_backward`
-
-```ruby
-match_backward(program, settings, encoding_cache, str, starts, whole_match_only, match)
-```
-
-[`nk_match_backward`](../../c/naraku/engine.md#nk_match_backward)
-
-### `.match_iter_init`
-
-```ruby
-match_iter_init(program, settings, encoding_cache, str, starts, whole_match_only)
-```
-
-[`nk_match_iter_init`](../../c/naraku/engine.md#nk_match_iter_init)
-
-### `.match_iter_next`
-
-```ruby
-match_iter_next(iter)
-```
-
-[`nk_match_iter_next`](../../c/naraku/engine.md#nk_match_iter_next)
-
-### `.node_t`
-
-```ruby
-node_t(node)
-```
-
-[`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
-
-### `.parse`
-
-```ruby
-parse(pattern_bytes, enc, options)
-```
-
-[`nk_parse`](../../c/naraku/syntax.md#nk_parse)
-
-### `.parse_fragments`
-
-```ruby
-parse_fragments(fragments, enc, options, fixed_encoding, no_encoding, callbacks)
-```
-
-[`nk_parse_fragments`](../../c/naraku/syntax.md#nk_parse_fragments)
-
-### `.parse_light`
-
-```ruby
-parse_light(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
-```
-
-[`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
-
-### `.parse_result_capture_entries`
-
-```ruby
-parse_result_capture_entries(result)
-```
-
-[`nk_parse_result_capture_entries`](../../c/naraku/syntax.md#nk_parse_result_capture_entries)
-
-### `.parse_result_execution_settings`
-
-```ruby
-parse_result_execution_settings(result)
-```
-
-[`nk_parse_result_execution_settings`](../../c/naraku/syntax.md#nk_parse_result_execution_settings)
-
-### `.parse_result_free`
-
-```ruby
-parse_result_free(result)
-```
-
-[`nk_parse_result_free`](../../c/naraku/syntax.md#nk_parse_result_free)
-
-### `.parse_result_has_named_captures`
-
-```ruby
-parse_result_has_named_captures(result)
-```
-
-[`nk_parse_result_has_named_captures`](../../c/naraku/syntax.md#nk_parse_result_has_named_captures)
-
-### `.parse_result_limits`
-
-```ruby
-parse_result_limits(result)
-```
-
-[`nk_parse_result_limits`](../../c/naraku/syntax.md#nk_parse_result_limits)
-
-### `.parse_result_num_capture_groups`
-
-```ruby
-parse_result_num_capture_groups(result)
-```
-
-[`nk_parse_result_num_capture_groups`](../../c/naraku/syntax.md#nk_parse_result_num_capture_groups)
-
-### `.parse_result_root`
-
-```ruby
-parse_result_root(result)
-```
-
-[`nk_parse_result_root`](../../c/naraku/syntax.md#nk_parse_result_root)
-
-### `.parse_result_warnings`
-
-```ruby
-parse_result_warnings(result)
-```
-
-[`nk_parse_result_warnings`](../../c/naraku/syntax.md#nk_parse_result_warnings)
+[`nk_pattern_options_t`](../../c/compile.md#nk_pattern_options_t)
 
 ### `.pattern_encoding`
 
-```ruby
-pattern_encoding(pattern)
+```rbs
+def self.pattern_encoding: (Naraku::C::Pattern pattern) -> Naraku::C::Encoding
 ```
 
-[`nk_pattern_encoding`](../../c/naraku/engine.md#nk_pattern_encoding)
+[`nk_pattern_encoding`](../../c/compile.md#nk_pattern_encoding)
 
 ### `.pattern_execution_settings`
 
-```ruby
-pattern_execution_settings(pattern)
+```rbs
+def self.pattern_execution_settings: (Naraku::C::Pattern pattern) -> execution_settings_t
 ```
 
-[`nk_pattern_execution_settings`](../../c/naraku/engine.md#nk_pattern_execution_settings)
+[`nk_pattern_execution_settings`](../../c/compile.md#nk_pattern_execution_settings)
 
 ### `.pattern_fixed_encoding`
 
-```ruby
-pattern_fixed_encoding(pattern)
+```rbs
+def self.pattern_fixed_encoding: (Naraku::C::Pattern pattern) -> bool
 ```
 
-[`nk_pattern_fixed_encoding`](../../c/naraku/engine.md#nk_pattern_fixed_encoding)
+[`nk_pattern_fixed_encoding`](../../c/compile.md#nk_pattern_fixed_encoding)
 
 ### `.pattern_free`
 
-```ruby
-pattern_free(pattern)
+```rbs
+def self.pattern_free: (Naraku::C::Pattern pattern) -> nil
 ```
 
-[`nk_pattern_free`](../../c/naraku/engine.md#nk_pattern_free)
+[`nk_pattern_free`](../../c/compile.md#nk_pattern_free)
 
 ### `.pattern_group_names`
 
-```ruby
-pattern_group_names(pattern)
+```rbs
+def self.pattern_group_names: (Naraku::C::Pattern pattern) -> Array[group_name_t]
 ```
 
-[`nk_pattern_group_names`](../../c/naraku/engine.md#nk_pattern_group_names)
+[`nk_pattern_group_names`](../../c/compile.md#nk_pattern_group_names)
 
 ### `.pattern_group_number`
 
-```ruby
-pattern_group_number(pattern, name, match)
+```rbs
+def self.pattern_group_number: (
+  Naraku::C::Pattern pattern,
+  String name,
+  { captures: Array[span_t?], tried_at: Integer }? match
+) -> Integer
 ```
 
-[`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number)
+[`nk_pattern_group_number`](../../c/compile.md#nk_pattern_group_number)
 
 ### `.pattern_matching_encoding`
 
-```ruby
-pattern_matching_encoding(pattern, str_enc, ascii_only)
+```rbs
+def self.pattern_matching_encoding: (
+  Naraku::C::Pattern pattern,
+  Naraku::C::Encoding str_enc,
+  bool ascii_only
+) -> Naraku::C::Encoding
 ```
 
-[`nk_pattern_matching_encoding`](../../c/naraku/engine.md#nk_pattern_matching_encoding)
+[`nk_pattern_matching_encoding`](../../c/compile.md#nk_pattern_matching_encoding)
 
 ### `.pattern_may_have_program_errors`
 
-```ruby
-pattern_may_have_program_errors(pattern)
+```rbs
+def self.pattern_may_have_program_errors: (Naraku::C::Pattern pattern) -> bool
 ```
 
-[`nk_pattern_may_have_program_errors`](../../c/naraku/engine.md#nk_pattern_may_have_program_errors)
+[`nk_pattern_may_have_program_errors`](../../c/compile.md#nk_pattern_may_have_program_errors)
 
 ### `.pattern_new`
 
-```ruby
-pattern_new(source, enc, options, encoding_cache)
+```rbs
+def self.pattern_new: (
+  String source,
+  Naraku::C::Encoding enc,
+  pattern_options_t options,
+  Naraku::C::EncodingCache? encoding_cache
+) -> [parser_error_t, Naraku::C::Pattern?, Naraku::C::Program?]
 ```
 
-[`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)
+[`nk_pattern_new`](../../c/compile.md#nk_pattern_new)
 
 ### `.pattern_num_captures`
 
-```ruby
-pattern_num_captures(pattern)
+```rbs
+def self.pattern_num_captures: (Naraku::C::Pattern pattern) -> Integer
 ```
 
-[`nk_pattern_num_captures`](../../c/naraku/engine.md#nk_pattern_num_captures)
+[`nk_pattern_num_captures`](../../c/compile.md#nk_pattern_num_captures)
 
 ### `.pattern_release_parse_result`
 
-```ruby
-pattern_release_parse_result(pattern)
+```rbs
+def self.pattern_release_parse_result: (Naraku::C::Pattern pattern) -> nil
 ```
 
-[`nk_pattern_release_parse_result`](../../c/naraku/engine.md#nk_pattern_release_parse_result)
+[`nk_pattern_release_parse_result`](../../c/compile.md#nk_pattern_release_parse_result)
 
 ### `.pattern_warnings`
 
-```ruby
-pattern_warnings(pattern)
+```rbs
+def self.pattern_warnings: (Naraku::C::Pattern pattern) -> Array[parser_warning_t]
 ```
 
-[`nk_pattern_warnings`](../../c/naraku/engine.md#nk_pattern_warnings)
-
-### `.prism_encoding_starts_constant`
-
-```ruby
-prism_encoding_starts_constant(enc, code, unicode_version)
-```
-
-[`nk_prism_encoding_starts_constant`](../../c/naraku_prism.md#nk_prism_encoding_starts_constant)
-
-### `.prism_error_message`
-
-```ruby
-prism_error_message(err)
-```
-
-[`nk_prism_error_message`](../../c/naraku_prism.md#nk_prism_error_message)
-
-### `.prism_parse_regexp`
-
-```ruby
-prism_parse_regexp(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
-```
-
-[`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
-
-### `.prism_parse_regexp_fragments`
-
-```ruby
-prism_parse_regexp_fragments(fragments, enc, options, fixed_encoding, no_encoding, callbacks)
-```
-
-[`nk_prism_parse_regexp_fragments`](../../c/naraku_prism.md#nk_prism_parse_regexp_fragments)
+[`nk_pattern_warnings`](../../c/compile.md#nk_pattern_warnings)
 
 ### `.program_complete`
 
-```ruby
-program_complete(program)
+```rbs
+def self.program_complete: (Naraku::C::Program program) -> bool
 ```
 
-[`nk_program_complete`](../../c/naraku/engine.md#nk_program_complete)
+[`nk_program_complete`](../../c/compile.md#nk_program_complete)
 
 ### `.program_free`
 
-```ruby
-program_free(program)
+```rbs
+def self.program_free: (Naraku::C::Program program) -> nil
 ```
 
-[`nk_program_free`](../../c/naraku/engine.md#nk_program_free)
+[`nk_program_free`](../../c/compile.md#nk_program_free)
 
 ### `.program_linear_time`
 
-```ruby
-program_linear_time(program)
+```rbs
+def self.program_linear_time: (Naraku::C::Program program) -> bool
 ```
 
-[`nk_program_linear_time`](../../c/naraku/engine.md#nk_program_linear_time)
+[`nk_program_linear_time`](../../c/compile.md#nk_program_linear_time)
 
 ### `.program_match_limits`
 
-```ruby
-program_match_limits(program)
+```rbs
+def self.program_match_limits: (Naraku::C::Program program) -> match_limits_t
 ```
 
-[`nk_program_match_limits`](../../c/naraku/engine.md#nk_program_match_limits)
+[`nk_program_match_limits`](../../c/compile.md#nk_program_match_limits)
 
 ### `.program_match_options`
 
-```ruby
-program_match_options(program)
+```rbs
+def self.program_match_options: (Naraku::C::Program program) -> match_options_t
 ```
 
-[`nk_program_match_options`](../../c/naraku/engine.md#nk_program_match_options)
+[`nk_program_match_options`](../../c/compile.md#nk_program_match_options)
 
 ### `.program_new`
 
-```ruby
-program_new(pattern, enc, encoding_cache)
+```rbs
+def self.program_new: (
+  Naraku::C::Pattern pattern,
+  Naraku::C::Encoding enc,
+  Naraku::C::EncodingCache? encoding_cache
+) -> [parser_error_t, Naraku::C::Program?]
 ```
 
-[`nk_program_new`](../../c/naraku/engine.md#nk_program_new)
+[`nk_program_new`](../../c/compile.md#nk_program_new)
 
 ### `.program_num_captures`
 
-```ruby
-program_num_captures(program)
+```rbs
+def self.program_num_captures: (Naraku::C::Program program) -> Integer
 ```
 
-[`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures)
+[`nk_program_num_captures`](../../c/compile.md#nk_program_num_captures)
 
 ### `.program_release_fast_compile`
 
-```ruby
-program_release_fast_compile(program)
+```rbs
+def self.program_release_fast_compile: (Naraku::C::Program program) -> nil
 ```
 
-[`nk_program_release_fast_compile`](../../c/naraku/engine.md#nk_program_release_fast_compile)
+[`nk_program_release_fast_compile`](../../c/compile.md#nk_program_release_fast_compile)
 
 ### `.program_size`
 
-```ruby
-program_size(program)
+```rbs
+def self.program_size: (Naraku::C::Program program) -> Integer
 ```
 
-[`nk_program_size`](../../c/naraku/engine.md#nk_program_size)
+[`nk_program_size`](../../c/compile.md#nk_program_size)
 
 ### `.program_stateless`
 
-```ruby
-program_stateless(program)
+```rbs
+def self.program_stateless: (Naraku::C::Program program) -> bool
 ```
 
-[`nk_program_stateless`](../../c/naraku/engine.md#nk_program_stateless)
+[`nk_program_stateless`](../../c/compile.md#nk_program_stateless)
 
-### `.prop_name_lookup`
+## Matching
 
-```ruby
-prop_name_lookup(name)
+- `UNSET`: [`NK_UNSET`](../../c/match.md#nk_unset)
+
+### `match_settings_t`
+
+```rbs
+type match_settings_t = {
+  match_limits: match_limits_t?,
+  match_options: match_options_t?,
+  clock: (^() -> Integer)?,
+  interrupt_check: (^() -> boolish)?
+}
 ```
 
-[`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)
+[`nk_match_settings_t`](../../c/match.md#nk_match_settings_t)
 
-### `.scheme_can_be_non_first_byte`
+### `span_t`
 
-```ruby
-scheme_can_be_non_first_byte(s, b)
+```rbs
+type span_t = { begin: Integer, end: Integer }
 ```
 
-[`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte)
+[`nk_span_t`](../../c/match.md#nk_span_t)
 
-### `.scheme_char_head`
+### `.match`
 
-```ruby
-scheme_char_head(s, p, pos)
+```rbs
+def self.match: (
+  Naraku::C::Program program,
+  match_settings_t? settings,
+  Naraku::C::EncodingCache? encoding_cache,
+  String str,
+  span_t starts,
+  bool whole_match_only,
+  bool match
+) -> [{ captures: Array[span_t?], tried_at: Integer? }?, bool]
 ```
 
-[`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head)
+[`nk_match`](../../c/match.md#nk_match)
 
-### `.scheme_char_head_cached`
+### `.match_backward`
 
-```ruby
-scheme_char_head_cached(s, bytes, pos, cache)
+```rbs
+def self.match_backward: (
+  Naraku::C::Program program,
+  match_settings_t? settings,
+  Naraku::C::EncodingCache? encoding_cache,
+  String str,
+  span_t starts,
+  bool whole_match_only,
+  bool match
+) -> [{ captures: Array[span_t?], tried_at: Integer? }?, bool]
 ```
 
-[`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached)
+[`nk_match_backward`](../../c/match.md#nk_match_backward)
 
-### `.scheme_count`
+### `.match_iter_init`
 
-```ruby
-scheme_count(s, p)
+```rbs
+def self.match_iter_init: (
+  Naraku::C::Program program,
+  match_settings_t settings,
+  Naraku::C::EncodingCache? encoding_cache,
+  String str,
+  span_t starts,
+  bool whole_match_only
+) -> Naraku::C::MatchIter
 ```
 
-[`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)
+[`nk_match_iter_init`](../../c/match.md#nk_match_iter_init)
 
-### `.scheme_encode`
+### `.match_iter_next`
 
-```ruby
-scheme_encode(s, code, cap)
+```rbs
+def self.match_iter_next: (
+  Naraku::C::MatchIter iter
+) -> [{ captures: Array[span_t?], tried_at: Integer? }?, bool]
 ```
 
-[`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)
+[`nk_match_iter_next`](../../c/match.md#nk_match_iter_next)
 
-### `.scheme_info`
+## Limits and options
 
-```ruby
-scheme_info(s)
+- `DEFAULT_MEMO_TABLE_STRATEGY`: [`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/limits.md#nk_default_memo_table_strategy)
+- `DEFAULT_UPGRADE_LEN`: [`NK_DEFAULT_UPGRADE_LEN`](../../c/limits.md#nk_default_upgrade_len)
+- `DEFAULT_UPGRADE_TICKS`: [`NK_DEFAULT_UPGRADE_TICKS`](../../c/limits.md#nk_default_upgrade_ticks)
+- `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/limits.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_EVICT`: [`NK_MEMO_TABLE_STRATEGY_EVICT`](../../c/limits.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_KEEP_ALL`: [`NK_MEMO_TABLE_STRATEGY_KEEP_ALL`](../../c/limits.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_NONE`: [`NK_MEMO_TABLE_STRATEGY_NONE`](../../c/limits.md#nk_memo_table_strategy_t)
+
+### `DEFAULT_*` (10 constants)
+
+- `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_INTERVAL_BOUND`: [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_MATCH_STACK_SIZE`: [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_MEMO_TABLE_SIZE`: [`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_NFA_SIZE`: [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_ARENA_SIZE`: [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_DEPTH`: [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_STACK_SIZE`: [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/limits.md#nk_default_)
+- `DEFAULT_MAX_PIKE_CACHE_SIZE`: [`NK_DEFAULT_MAX_PIKE_CACHE_SIZE`](../../c/limits.md#nk_default_)
+
+### `EXECUTION_SETTING_*` (15 constants)
+
+- `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_INTERVAL_BOUND`: [`NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`: [`NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_NFA_SIZE`: [`NK_EXECUTION_SETTING_MAX_NFA_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_DEPTH`: [`NK_EXECUTION_SETTING_MAX_PARSE_DEPTH`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_UPGRADE_LEN`: [`NK_EXECUTION_SETTING_UPGRADE_LEN`](../../c/limits.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_UPGRADE_TICKS`: [`NK_EXECUTION_SETTING_UPGRADE_TICKS`](../../c/limits.md#nk_execution_setting_t)
+
+### `match_limits_t`
+
+```rbs
+type match_limits_t = {
+  max_match_stack_size: Integer,
+  max_memo_table_size: Integer,
+  match_timeout_ns: Integer
+}
 ```
 
-[`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info)
+[`nk_match_limits_t`](../../c/limits.md#nk_match_limits_t)
 
-### `.scheme_info_is_single_byte_char`
+### `match_options_t`
 
-```ruby
-scheme_info_is_single_byte_char(info, b)
+```rbs
+type match_options_t = { memo_table: Integer, upgrade_len: Integer, upgrade_ticks: Integer }
 ```
 
-[`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)
+[`nk_match_options_t`](../../c/limits.md#nk_match_options_t)
 
-### `.scheme_invalid_span`
+### `pattern_limits_t`
 
-```ruby
-scheme_invalid_span(s, p)
+```rbs
+type pattern_limits_t = {
+  max_interval_bound: Integer,
+  max_parse_depth: Integer,
+  max_parse_arena_size: Integer,
+  max_parse_stack_size: Integer,
+  max_nfa_size: Integer,
+  max_dfa_cache_size: Integer,
+  max_pike_cache_size: Integer
+}
 ```
 
-[`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span)
+[`nk_pattern_limits_t`](../../c/limits.md#nk_pattern_limits_t)
 
-### `.scheme_next`
+### `execution_settings_t`
 
-```ruby
-scheme_next(s, p)
+```rbs
+type execution_settings_t = {
+  specified: Integer,
+  pattern_limits: pattern_limits_t,
+  match_limits: match_limits_t,
+  match_options: match_options_t
+}
 ```
 
-[`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)
+[`nk_execution_settings_t`](../../c/limits.md#nk_execution_settings_t)
 
-### `.scheme_offset_of`
+## Errors and warnings
 
-```ruby
-scheme_offset_of(s, p, index)
+- `SUCCESS`: [`NK_SUCCESS`](../../c/errors.md#nk_error_t)
+
+### `ERROR_CATEGORY_*` (7 constants)
+
+- `ERROR_CATEGORY_API_MISUSE`: [`NK_ERROR_CATEGORY_API_MISUSE`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_INPUT`: [`NK_ERROR_CATEGORY_INPUT`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_INTERNAL`: [`NK_ERROR_CATEGORY_INTERNAL`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_LIMIT`: [`NK_ERROR_CATEGORY_LIMIT`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_PATTERN`: [`NK_ERROR_CATEGORY_PATTERN`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/errors.md#nk_error_category_t)
+- `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/errors.md#nk_error_category_t)
+
+### `ERR_*` (97 constants)
+
+- `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/errors.md#nk_error_t)
+- `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_BACKTRACKING_REQUIRED`: [`NK_ERR_BACKTRACKING_REQUIRED`](../../c/errors.md#nk_error_t)
+- `ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`: [`NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`](../../c/errors.md#nk_error_t)
+- `ERR_CHAR_NAME_NOT_IN_ENCODING`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING`](../../c/errors.md#nk_error_t)
+- `ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_CLASS_SETS_REQUIRED`: [`NK_ERR_CLASS_SETS_REQUIRED`](../../c/errors.md#nk_error_t)
+- `ERR_CODE_POINT_OUT_OF_RANGE`: [`NK_ERR_CODE_POINT_OUT_OF_RANGE`](../../c/errors.md#nk_error_t)
+- `ERR_COMPLEMENT_OF_STRINGS`: [`NK_ERR_COMPLEMENT_OF_STRINGS`](../../c/errors.md#nk_error_t)
+- `ERR_CONFLICTING_EXECUTION_SETTINGS`: [`NK_ERR_CONFLICTING_EXECUTION_SETTINGS`](../../c/errors.md#nk_error_t)
+- `ERR_DUPLICATE_CONTROL_ESCAPE`: [`NK_ERR_DUPLICATE_CONTROL_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_DUPLICATE_META_ESCAPE`: [`NK_ERR_DUPLICATE_META_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_CHAR_CLASS`: [`NK_ERR_EMPTY_CHAR_CLASS`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_CHAR_CLASS_OPERAND`: [`NK_ERR_EMPTY_CHAR_CLASS_OPERAND`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_CHAR_NAME`: [`NK_ERR_EMPTY_CHAR_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_CHAR_PROP_NAME`: [`NK_ERR_EMPTY_CHAR_PROP_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_CODE_ESCAPE_BRACE`: [`NK_ERR_EMPTY_CODE_ESCAPE_BRACE`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_GROUP_NAME`: [`NK_ERR_EMPTY_GROUP_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_EMPTY_POSIX_BRACKET_NAME`: [`NK_ERR_EMPTY_POSIX_BRACKET_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPATIBLE_ENCODING`: [`NK_ERR_INCOMPATIBLE_ENCODING`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_CONTROL_ESCAPE`: [`NK_ERR_INCOMPLETE_CONTROL_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_ESCAPE`: [`NK_ERR_INCOMPLETE_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_HEX_ESCAPE`: [`NK_ERR_INCOMPLETE_HEX_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_META_ESCAPE`: [`NK_ERR_INCOMPLETE_META_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INCOMPLETE_UNICODE_ESCAPE`: [`NK_ERR_INCOMPLETE_UNICODE_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INTERNAL_ERROR`: [`NK_ERR_INTERNAL_ERROR`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_BYTE_SEQUENCE`: [`NK_ERR_INVALID_BYTE_SEQUENCE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`: [`NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CASE_FOLD`: [`NK_ERR_INVALID_CASE_FOLD`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CASE_MAP_LOCALE`: [`NK_ERR_INVALID_CASE_MAP_LOCALE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CHAR_CLASS_RANGE`: [`NK_ERR_INVALID_CHAR_CLASS_RANGE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CHAR_NAME`: [`NK_ERR_INVALID_CHAR_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CHAR_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CHAR_PROP_NAME`: [`NK_ERR_INVALID_CHAR_PROP_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CODE_ESCAPE`: [`NK_ERR_INVALID_CODE_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CODE_POINT`: [`NK_ERR_INVALID_CODE_POINT`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CONDITION`: [`NK_ERR_INVALID_CONDITION`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_CONTROL_ESCAPE_CODE`: [`NK_ERR_INVALID_CONTROL_ESCAPE_CODE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_GROUP_NAME`: [`NK_ERR_INVALID_GROUP_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_GROUP_NUMBER`: [`NK_ERR_INVALID_GROUP_NUMBER`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_META_ESCAPE_CODE`: [`NK_ERR_INVALID_META_ESCAPE_CODE`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_NORMALIZATION_FORM`: [`NK_ERR_INVALID_NORMALIZATION_FORM`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_PARSE_RESULT`: [`NK_ERR_INVALID_PARSE_RESULT`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_POSIX_BRACKET_NAME`: [`NK_ERR_INVALID_POSIX_BRACKET_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_PROGRAM`: [`NK_ERR_INVALID_PROGRAM`](../../c/errors.md#nk_error_t)
+- `ERR_INVALID_SWITCH_VALUE`: [`NK_ERR_INVALID_SWITCH_VALUE`](../../c/errors.md#nk_error_t)
+- `ERR_KEEP_IN_LOOKAROUND`: [`NK_ERR_KEEP_IN_LOOKAROUND`](../../c/errors.md#nk_error_t)
+- `ERR_MATCH_INTERRUPTED`: [`NK_ERR_MATCH_INTERRUPTED`](../../c/errors.md#nk_error_t)
+- `ERR_MATCH_MEMO_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_MATCH_STACK_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_MATCH_TIMEOUT`: [`NK_ERR_MATCH_TIMEOUT`](../../c/errors.md#nk_error_t)
+- `ERR_MEMORY_ALLOCATION_FAILED`: [`NK_ERR_MEMORY_ALLOCATION_FAILED`](../../c/errors.md#nk_error_t)
+- `ERR_MISPLACED_SWITCH`: [`NK_ERR_MISPLACED_SWITCH`](../../c/errors.md#nk_error_t)
+- `ERR_MIXED_CHAR_CLASS_OPERATORS`: [`NK_ERR_MIXED_CHAR_CLASS_OPERATORS`](../../c/errors.md#nk_error_t)
+- `ERR_NFA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_NFA_SIZE_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_NON_BOOLEAN_INLINE_FLAG`: [`NK_ERR_NON_BOOLEAN_INLINE_FLAG`](../../c/errors.md#nk_error_t)
+- `ERR_NOTHING_TO_REPEAT`: [`NK_ERR_NOTHING_TO_REPEAT`](../../c/errors.md#nk_error_t)
+- `ERR_NOT_MEMOIZABLE`: [`NK_ERR_NOT_MEMOIZABLE`](../../c/errors.md#nk_error_t)
+- `ERR_NUMBERED_REF_WITH_NAMED_GROUPS`: [`NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS`](../../c/errors.md#nk_error_t)
+- `ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`: [`NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`](../../c/errors.md#nk_error_t)
+- `ERR_PARSER_BUG`: [`NK_ERR_PARSER_BUG`](../../c/errors.md#nk_error_t)
+- `ERR_PARSE_DEPTH_LIMIT_EXCEEDED`: [`NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_PROGRAM_TOO_LARGE`: [`NK_ERR_PROGRAM_TOO_LARGE`](../../c/errors.md#nk_error_t)
+- `ERR_QUANTIFIED_ASSERTION`: [`NK_ERR_QUANTIFIED_ASSERTION`](../../c/errors.md#nk_error_t)
+- `ERR_RECURSION_AT_SAME_POSITION`: [`NK_ERR_RECURSION_AT_SAME_POSITION`](../../c/errors.md#nk_error_t)
+- `ERR_SET_IN_STRING_DISJUNCTION`: [`NK_ERR_SET_IN_STRING_DISJUNCTION`](../../c/errors.md#nk_error_t)
+- `ERR_STACK_LIMIT_EXCEEDED`: [`NK_ERR_STACK_LIMIT_EXCEEDED`](../../c/errors.md#nk_error_t)
+- `ERR_STRING_ESCAPES_REQUIRED`: [`NK_ERR_STRING_ESCAPES_REQUIRED`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_LARGE_CAPTURE_DEPTH`: [`NK_ERR_TOO_LARGE_CAPTURE_DEPTH`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_LARGE_CAPTURE_NUMBER`: [`NK_ERR_TOO_LARGE_CAPTURE_NUMBER`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`: [`NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_LARGE_OCTAL_ESCAPE`: [`NK_ERR_TOO_LARGE_OCTAL_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_MANY_CAPTURE_GROUPS`: [`NK_ERR_TOO_MANY_CAPTURE_GROUPS`](../../c/errors.md#nk_error_t)
+- `ERR_TOO_MANY_CONDITIONAL_BRANCHES`: [`NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES`](../../c/errors.md#nk_error_t)
+- `ERR_UNDEFINED_GROUP`: [`NK_ERR_UNDEFINED_GROUP`](../../c/errors.md#nk_error_t)
+- `ERR_UNDEFINED_INLINE_FLAG`: [`NK_ERR_UNDEFINED_INLINE_FLAG`](../../c/errors.md#nk_error_t)
+- `ERR_UNDEFINED_SWITCH`: [`NK_ERR_UNDEFINED_SWITCH`](../../c/errors.md#nk_error_t)
+- `ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`: [`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`](../../c/errors.md#nk_error_t)
+- `ERR_UNKNOWN_ESCAPE`: [`NK_ERR_UNKNOWN_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_UNMATCHED_CLOSE_PARENTHESIS`: [`NK_ERR_UNMATCHED_CLOSE_PARENTHESIS`](../../c/errors.md#nk_error_t)
+- `ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_UNSUPPORTED_CHAR_PROPERTY`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY`](../../c/errors.md#nk_error_t)
+- `ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`](../../c/errors.md#nk_error_t)
+- `ERR_UNSUPPORTED_ENCODING`: [`NK_ERR_UNSUPPORTED_ENCODING`](../../c/errors.md#nk_error_t)
+- `ERR_UNSUPPORTED_POSIX_BRACKET`: [`NK_ERR_UNSUPPORTED_POSIX_BRACKET`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_CHAR_CLASS`: [`NK_ERR_UNTERMINATED_CHAR_CLASS`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_CHAR_NAME`: [`NK_ERR_UNTERMINATED_CHAR_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_CHAR_PROP`: [`NK_ERR_UNTERMINATED_CHAR_PROP`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_CODE_ESCAPE`: [`NK_ERR_UNTERMINATED_CODE_ESCAPE`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_GROUP`: [`NK_ERR_UNTERMINATED_GROUP`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_GROUP_NAME`: [`NK_ERR_UNTERMINATED_GROUP_NAME`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_STRING_DISJUNCTION`: [`NK_ERR_UNTERMINATED_STRING_DISJUNCTION`](../../c/errors.md#nk_error_t)
+- `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/errors.md#nk_error_t)
+- `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/errors.md#nk_error_t)
+
+### `WARN_*` (11 constants)
+
+- `WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`: [`NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`](../../c/errors.md#nk_warning_t)
+- `WARN_NEGATED_CLASS_IGNORES_STRINGS`: [`NK_WARN_NEGATED_CLASS_IGNORES_STRINGS`](../../c/errors.md#nk_warning_t)
+- `WARN_REDUNDANT_INLINE_FLAG_MINUS`: [`NK_WARN_REDUNDANT_INLINE_FLAG_MINUS`](../../c/errors.md#nk_warning_t)
+- `WARN_REDUNDANT_NESTED_QUANTIFIER`: [`NK_WARN_REDUNDANT_NESTED_QUANTIFIER`](../../c/errors.md#nk_warning_t)
+- `WARN_UNKNOWN_ESCAPE`: [`NK_WARN_UNKNOWN_ESCAPE`](../../c/errors.md#nk_warning_t)
+- `WARN_UNKNOWN_IMPLEMENTATION_SETTING`: [`NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`](../../c/errors.md#nk_warning_t)
+
+### `.error_category`
+
+```rbs
+def self.error_category: (Integer err) -> Integer
 ```
 
-[`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)
+[`nk_error_category`](../../c/errors.md#nk_error_category)
 
-### `.scheme_scan`
+### `.error_message`
 
-```ruby
-scheme_scan(s, p)
+```rbs
+def self.error_message: (Integer err) -> String?
 ```
 
-[`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)
+[`nk_error_message`](../../c/errors.md#nk_error_message)
 
 ### `.warning_message`
 
-```ruby
-warning_message(warning)
+```rbs
+def self.warning_message: (Integer warning) -> String?
 ```
 
-[`nk_warning_message`](../../c/naraku/error.md#nk_warning_message)
+[`nk_warning_message`](../../c/errors.md#nk_warning_message)
+
+## Parsing
+
+- `PARSE_LIGHT_ENCODING_ASCII_8BIT`: [`NK_PARSE_LIGHT_ENCODING_ASCII_8BIT`](../../c/parse.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_GIVEN`: [`NK_PARSE_LIGHT_ENCODING_GIVEN`](../../c/parse.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_NOT_FIXED`: [`NK_PARSE_LIGHT_ENCODING_NOT_FIXED`](../../c/parse.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_UTF_8`: [`NK_PARSE_LIGHT_ENCODING_UTF_8`](../../c/parse.md#nk_parse_light_encoding_t)
+
+### `parser_options_t`
+
+```rbs
+type parser_options_t = {
+  extended_mode: bool,
+  ignore_case: bool,
+  dot_allows_newline: bool,
+  char_type_is_ascii_only: bool,
+  posix_bracket_is_ascii_only: bool,
+  class_sets: bool,
+  string_escapes: bool,
+  unicode_consistent: bool,
+  strict_escapes: bool,
+  grapheme_cluster_boundaries: bool,
+  strict_assertion_quantifiers: bool,
+  character_names: bool,
+  possessive_intervals: bool,
+  strict_class_ranges: bool,
+  case_fold: case_fold_t,
+  limits: pattern_limits_t,
+  stack_base: Integer
+}
+```
+
+[`nk_parser_options_t`](../../c/parse.md#nk_parser_options_t)
+
+### `parser_error_t`
+
+```rbs
+type parser_error_t = { error: Integer, offset: Integer, length: Integer }
+```
+
+[`nk_parser_error_t`](../../c/parse.md#nk_parser_error_t)
+
+### `fragment_t`
+
+```rbs
+type fragment_t = { bytes: String, after_interpolation: bool }
+```
+
+[`nk_fragment_t`](../../c/parse.md#nk_fragment_t)
+
+### `parse_fragments_callbacks_t`
+
+```rbs
+type parse_fragments_callbacks_t = {
+  data: untyped,
+  error: (^(untyped, Integer, Integer, Integer, Integer) -> void)?
+}
+```
+
+[`nk_parse_fragments_callbacks_t`](../../c/parse.md#nk_parse_fragments_callbacks_t)
+
+### `parse_fragments_result_t`
+
+```rbs
+type parse_fragments_result_t = {
+  error: Integer,
+  error_fragment_index: Integer,
+  error_offset: Integer,
+  error_length: Integer
+}
+```
+
+[`nk_parse_fragments_result_t`](../../c/parse.md#nk_parse_fragments_result_t)
+
+### `parse_light_callbacks_t`
+
+```rbs
+type parse_light_callbacks_t = {
+  data: untyped,
+  warning: (^(untyped, Integer, Integer, Integer) -> void)?,
+  named_capture: (^(untyped, String, Integer, Integer, Array[Integer]) -> void)?,
+  error: (^(untyped, Integer, Integer, Integer) -> void)?
+}
+```
+
+[`nk_parse_light_callbacks_t`](../../c/parse.md#nk_parse_light_callbacks_t)
+
+### `parse_light_result_t`
+
+```rbs
+type parse_light_result_t = {
+  error: Integer,
+  error_offset: Integer,
+  error_length: Integer,
+  num_capture_groups: Integer,
+  has_named_captures: bool,
+  encoding: Integer
+}
+```
+
+[`nk_parse_light_result_t`](../../c/parse.md#nk_parse_light_result_t)
+
+### `capture_entry_t`
+
+```rbs
+type capture_entry_t = {
+  name: String,
+  name_offset: Integer,
+  name_length: Integer,
+  capture_nums: Array[Integer]
+}
+```
+
+[`nk_capture_entry_t`](../../c/parse.md#nk_capture_entry_t)
+
+### `parser_warning_t`
+
+```rbs
+type parser_warning_t = { warning: Integer, offset: Integer, length: Integer }
+```
+
+[`nk_parser_warning_t`](../../c/parse.md#nk_parser_warning_t)
+
+### `.parse`
+
+```rbs
+def self.parse: (
+  String pattern_bytes,
+  Naraku::C::Encoding enc,
+  parser_options_t options
+) -> [parser_error_t, Naraku::C::ParseResult]
+```
+
+[`nk_parse`](../../c/parse.md#nk_parse)
+
+### `.parse_fragments`
+
+```rbs
+def self.parse_fragments: (
+  Array[fragment_t] fragments,
+  Naraku::C::Encoding enc,
+  parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  parse_fragments_callbacks_t callbacks
+) -> parse_fragments_result_t
+```
+
+[`nk_parse_fragments`](../../c/parse.md#nk_parse_fragments)
+
+### `.parse_light`
+
+```rbs
+def self.parse_light: (
+  String pattern_bytes,
+  Naraku::C::Encoding enc,
+  parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  parse_light_callbacks_t callbacks
+) -> parse_light_result_t
+```
+
+[`nk_parse_light`](../../c/parse.md#nk_parse_light)
+
+### `.parse_result_capture_entries`
+
+```rbs
+def self.parse_result_capture_entries: (Naraku::C::ParseResult result) -> Array[capture_entry_t]
+```
+
+[`nk_parse_result_capture_entries`](../../c/parse.md#nk_parse_result_capture_entries)
+
+### `.parse_result_execution_settings`
+
+```rbs
+def self.parse_result_execution_settings: (Naraku::C::ParseResult result) -> execution_settings_t
+```
+
+[`nk_parse_result_execution_settings`](../../c/parse.md#nk_parse_result_execution_settings)
+
+### `.parse_result_free`
+
+```rbs
+def self.parse_result_free: (Naraku::C::ParseResult result) -> nil
+```
+
+[`nk_parse_result_free`](../../c/parse.md#nk_parse_result_free)
+
+### `.parse_result_has_named_captures`
+
+```rbs
+def self.parse_result_has_named_captures: (Naraku::C::ParseResult result) -> bool
+```
+
+[`nk_parse_result_has_named_captures`](../../c/parse.md#nk_parse_result_has_named_captures)
+
+### `.parse_result_limits`
+
+```rbs
+def self.parse_result_limits: (Naraku::C::ParseResult result) -> pattern_limits_t
+```
+
+[`nk_parse_result_limits`](../../c/parse.md#nk_parse_result_limits)
+
+### `.parse_result_num_capture_groups`
+
+```rbs
+def self.parse_result_num_capture_groups: (Naraku::C::ParseResult result) -> Integer
+```
+
+[`nk_parse_result_num_capture_groups`](../../c/parse.md#nk_parse_result_num_capture_groups)
+
+### `.parse_result_warnings`
+
+```rbs
+def self.parse_result_warnings: (Naraku::C::ParseResult result) -> Array[parser_warning_t]
+```
+
+[`nk_parse_result_warnings`](../../c/parse.md#nk_parse_result_warnings)
+
+## The AST
+
+- `CALL_TARGET_KIND_CAPTURE_NUM`: [`NK_CALL_TARGET_KIND_CAPTURE_NUM`](../../c/ast.md#nk_call_target_kind_t)
+- `CALL_TARGET_KIND_NAME`: [`NK_CALL_TARGET_KIND_NAME`](../../c/ast.md#nk_call_target_kind_t)
+- `CALL_TARGET_KIND_ROOT`: [`NK_CALL_TARGET_KIND_ROOT`](../../c/ast.md#nk_call_target_kind_t)
+- `CHAR_TYPE_DIGIT`: [`NK_CHAR_TYPE_DIGIT`](../../c/ast.md#nk_char_type_t)
+- `CHAR_TYPE_HEX_DIGIT`: [`NK_CHAR_TYPE_HEX_DIGIT`](../../c/ast.md#nk_char_type_t)
+- `CHAR_TYPE_SPACE`: [`NK_CHAR_TYPE_SPACE`](../../c/ast.md#nk_char_type_t)
+- `CHAR_TYPE_WORD`: [`NK_CHAR_TYPE_WORD`](../../c/ast.md#nk_char_type_t)
+- `QUANTIFIER_TYPE_GREEDY`: [`NK_QUANTIFIER_TYPE_GREEDY`](../../c/ast.md#nk_quantifier_type_t)
+- `QUANTIFIER_TYPE_POSSESSIVE`: [`NK_QUANTIFIER_TYPE_POSSESSIVE`](../../c/ast.md#nk_quantifier_type_t)
+- `QUANTIFIER_TYPE_RELUCTANT`: [`NK_QUANTIFIER_TYPE_RELUCTANT`](../../c/ast.md#nk_quantifier_type_t)
+- `REF_TARGET_KIND_CAPTURE_NUM`: [`NK_REF_TARGET_KIND_CAPTURE_NUM`](../../c/ast.md#nk_ref_target_kind_t)
+- `REF_TARGET_KIND_NAME`: [`NK_REF_TARGET_KIND_NAME`](../../c/ast.md#nk_ref_target_kind_t)
+
+### `ASSERTION_TYPE_*` (14 constants)
+
+- `ASSERTION_TYPE_BEGIN_OF_LINE`: [`NK_ASSERTION_TYPE_BEGIN_OF_LINE`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_BEGIN_OF_STRING`: [`NK_ASSERTION_TYPE_BEGIN_OF_STRING`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_LINE`: [`NK_ASSERTION_TYPE_END_OF_LINE`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`: [`NK_ASSERTION_TYPE_END_OF_PREVIOUS_MATCH`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_STRING_LOOSE`: [`NK_ASSERTION_TYPE_END_OF_STRING_LOOSE`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_STRING_STRICT`: [`NK_ASSERTION_TYPE_END_OF_STRING_STRICT`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NON_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_WORD_BOUNDARY`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_POSITIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_POSITIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND`](../../c/ast.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_WORD_BOUNDARY`](../../c/ast.md#nk_assertion_type_t)
+
+### `CLASS_EXPR_*` (12 constants)
+
+- `CLASS_EXPR_CHAR_NAME`: [`NK_CLASS_EXPR_CHAR_NAME`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CHAR_PROP`: [`NK_CLASS_EXPR_CHAR_PROP`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CHAR_TYPE`: [`NK_CLASS_EXPR_CHAR_TYPE`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CODE`: [`NK_CLASS_EXPR_CODE`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_COMPLEMENT`: [`NK_CLASS_EXPR_COMPLEMENT`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_DIFFERENCE`: [`NK_CLASS_EXPR_DIFFERENCE`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_INTERSECTION`: [`NK_CLASS_EXPR_INTERSECTION`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_POSIX_BRACKET`: [`NK_CLASS_EXPR_POSIX_BRACKET`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_RANGE`: [`NK_CLASS_EXPR_RANGE`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_STRING`: [`NK_CLASS_EXPR_STRING`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_SYMMETRIC_DIFFERENCE`: [`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/ast.md#nk_class_expr_type_t)
+- `CLASS_EXPR_UNION`: [`NK_CLASS_EXPR_UNION`](../../c/ast.md#nk_class_expr_type_t)
+
+### `NODE_TYPE_*` (21 constants)
+
+- `NODE_TYPE_ABSENCE`: [`NK_NODE_TYPE_ABSENCE`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_ALT`: [`NK_NODE_TYPE_ALT`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_ASSERTION`: [`NK_NODE_TYPE_ASSERTION`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_ATOMIC`: [`NK_NODE_TYPE_ATOMIC`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_BACK_REF`: [`NK_NODE_TYPE_BACK_REF`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CALL`: [`NK_NODE_TYPE_CALL`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CAPTURE`: [`NK_NODE_TYPE_CAPTURE`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_CLASS`: [`NK_NODE_TYPE_CHAR_CLASS`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_NAME`: [`NK_NODE_TYPE_CHAR_NAME`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_PROP`: [`NK_NODE_TYPE_CHAR_PROP`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_TYPE`: [`NK_NODE_TYPE_CHAR_TYPE`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CONCAT`: [`NK_NODE_TYPE_CONCAT`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_CONDITIONAL`: [`NK_NODE_TYPE_CONDITIONAL`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_DOT`: [`NK_NODE_TYPE_DOT`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_GRAPHEME_CLUSTER`: [`NK_NODE_TYPE_GRAPHEME_CLUSTER`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_GROUP`: [`NK_NODE_TYPE_GROUP`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_KEEP`: [`NK_NODE_TYPE_KEEP`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_LITERAL`: [`NK_NODE_TYPE_LITERAL`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_NEWLINE`: [`NK_NODE_TYPE_NEWLINE`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_QUANTIFIER`: [`NK_NODE_TYPE_QUANTIFIER`](../../c/ast.md#nk_node_type_t)
+- `NODE_TYPE_UNKNOWN`: [`NK_NODE_TYPE_UNKNOWN`](../../c/ast.md#nk_node_type_t)
+
+### `POSIX_BRACKET_*` (14 constants)
+
+- `POSIX_BRACKET_ALNUM`: [`NK_POSIX_BRACKET_ALNUM`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_ALPHA`: [`NK_POSIX_BRACKET_ALPHA`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_ASCII`: [`NK_POSIX_BRACKET_ASCII`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_BLANK`: [`NK_POSIX_BRACKET_BLANK`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_CNTRL`: [`NK_POSIX_BRACKET_CNTRL`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_DIGIT`: [`NK_POSIX_BRACKET_DIGIT`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_GRAPH`: [`NK_POSIX_BRACKET_GRAPH`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_LOWER`: [`NK_POSIX_BRACKET_LOWER`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_PRINT`: [`NK_POSIX_BRACKET_PRINT`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_PUNCT`: [`NK_POSIX_BRACKET_PUNCT`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_SPACE`: [`NK_POSIX_BRACKET_SPACE`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_UPPER`: [`NK_POSIX_BRACKET_UPPER`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_WORD`: [`NK_POSIX_BRACKET_WORD`](../../c/ast.md#nk_posix_bracket_t)
+- `POSIX_BRACKET_XDIGIT`: [`NK_POSIX_BRACKET_XDIGIT`](../../c/ast.md#nk_posix_bracket_t)
+
+### `node_t`
+
+```rbs
+type node_t = unknown_node_t
+            | literal_node_t
+            | char_class_node_t
+            | char_type_node_t
+            | char_prop_node_t
+            | char_name_node_t
+            | dot_node_t
+            | newline_node_t
+            | grapheme_cluster_node_t
+            | keep_node_t
+            | back_ref_node_t
+            | call_node_t
+            | assertion_node_t
+            | quantifier_node_t
+            | capture_node_t
+            | group_node_t
+            | atomic_node_t
+            | absence_node_t
+            | conditional_node_t
+            | concat_node_t
+            | alt_node_t
+```
+
+[`nk_node_t`](../../c/ast.md#nk_node_t)
+
+### `unknown_node_t`
+
+```rbs
+type unknown_node_t = { type: Integer, span_offset: Integer, span_length: Integer }
+```
+
+[`NK_NODE_TYPE_UNKNOWN`](../../c/ast.md#nk_node_type_t)
+
+### `literal_node_t`
+
+```rbs
+type literal_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  buf: String,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer
+}
+```
+
+[`nk_literal_node_t`](../../c/ast.md#nk_literal_node_t)
+
+### `char_class_node_t`
+
+```rbs
+type char_class_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  class_sets: bool,
+  string_escapes: bool,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer,
+  expr: class_expr_t
+}
+```
+
+[`nk_char_class_node_t`](../../c/ast.md#nk_char_class_node_t)
+
+### `char_type_node_t`
+
+```rbs
+type char_type_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer,
+  is_positive: bool,
+  is_ascii_only: bool,
+  char_type: Integer
+}
+```
+
+[`nk_char_type_node_t`](../../c/ast.md#nk_char_type_node_t)
+
+### `char_prop_node_t`
+
+```rbs
+type char_prop_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer,
+  class_sets: bool,
+  string_escapes: bool,
+  is_positive: bool,
+  name: String,
+  name_offset: Integer,
+  name_length: Integer
+}
+```
+
+[`nk_char_prop_node_t`](../../c/ast.md#nk_char_prop_node_t)
+
+### `char_name_node_t`
+
+```rbs
+type char_name_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer,
+  string_escapes: bool,
+  name: String,
+  name_offset: Integer,
+  name_length: Integer
+}
+```
+
+[`nk_char_name_node_t`](../../c/ast.md#nk_char_name_node_t)
+
+### `dot_node_t`
+
+```rbs
+type dot_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  allows_newline: bool
+}
+```
+
+[`nk_dot_node_t`](../../c/ast.md#nk_dot_node_t)
+
+### `newline_node_t`
+
+```rbs
+type newline_node_t = { type: Integer, span_offset: Integer, span_length: Integer }
+```
+
+[`nk_newline_node_t`](../../c/ast.md#nk_newline_node_t)
+
+### `grapheme_cluster_node_t`
+
+```rbs
+type grapheme_cluster_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  charset_mode: Integer
+}
+```
+
+[`nk_grapheme_cluster_node_t`](../../c/ast.md#nk_grapheme_cluster_node_t)
+
+### `keep_node_t`
+
+```rbs
+type keep_node_t = { type: Integer, span_offset: Integer, span_length: Integer }
+```
+
+[`nk_keep_node_t`](../../c/ast.md#nk_keep_node_t)
+
+### `back_ref_node_t`
+
+```rbs
+type back_ref_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  target_kind: Integer,
+  ignore_case: bool,
+  case_fold: case_fold_t,
+  charset_mode: Integer,
+  has_name: bool,
+  name: String?,
+  capture_num: Integer?,
+  resolved_capture_nums: Array[Integer]?,
+  has_depth: bool,
+  depth: Integer?
+}
+```
+
+[`nk_back_ref_node_t`](../../c/ast.md#nk_back_ref_node_t)
+
+### `call_node_t`
+
+```rbs
+type call_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  target_kind: Integer,
+  has_name: bool,
+  name: String?,
+  capture_num: Integer?,
+  resolved_capture_num: Integer
+}
+```
+
+[`nk_call_node_t`](../../c/ast.md#nk_call_node_t)
+
+### `assertion_node_t`
+
+```rbs
+type assertion_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  assertion_type: Integer,
+  charset_mode: Integer,
+  is_ascii_only: bool,
+  child: node_t?
+}
+```
+
+[`nk_assertion_node_t`](../../c/ast.md#nk_assertion_node_t)
+
+### `quantifier_node_t`
+
+```rbs
+type quantifier_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  min: Integer,
+  has_max: bool,
+  max: Integer?,
+  quantifier_type: Integer,
+  child: node_t
+}
+```
+
+[`nk_quantifier_node_t`](../../c/ast.md#nk_quantifier_node_t)
+
+### `capture_node_t`
+
+```rbs
+type capture_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  has_name: bool,
+  name: String?,
+  name_offset: Integer?,
+  name_length: Integer?,
+  capture_num: Integer,
+  child: node_t
+}
+```
+
+[`nk_capture_node_t`](../../c/ast.md#nk_capture_node_t)
+
+### `group_node_t`
+
+```rbs
+type group_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  has_flags: bool,
+  child: node_t
+}
+```
+
+[`nk_group_node_t`](../../c/ast.md#nk_group_node_t)
+
+### `atomic_node_t`
+
+```rbs
+type atomic_node_t = { type: Integer, span_offset: Integer, span_length: Integer, child: node_t }
+```
+
+[`nk_atomic_node_t`](../../c/ast.md#nk_atomic_node_t)
+
+### `absence_node_t`
+
+```rbs
+type absence_node_t = { type: Integer, span_offset: Integer, span_length: Integer, child: node_t }
+```
+
+[`nk_absence_node_t`](../../c/ast.md#nk_absence_node_t)
+
+### `conditional_node_t`
+
+```rbs
+type conditional_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  target_kind: Integer,
+  has_name: bool,
+  name: String?,
+  capture_num: Integer?,
+  resolved_capture_nums: Array[Integer]?,
+  has_depth: bool,
+  depth: Integer?,
+  yes_child: node_t,
+  no_child: node_t?
+}
+```
+
+[`nk_conditional_node_t`](../../c/ast.md#nk_conditional_node_t)
+
+### `concat_node_t`
+
+```rbs
+type concat_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[node_t]
+}
+```
+
+[`nk_concat_node_t`](../../c/ast.md#nk_concat_node_t)
+
+### `alt_node_t`
+
+```rbs
+type alt_node_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[node_t]
+}
+```
+
+[`nk_alt_node_t`](../../c/ast.md#nk_alt_node_t)
+
+### `class_expr_t`
+
+```rbs
+type class_expr_t = class_expr_code_t
+                  | class_expr_range_t
+                  | class_expr_char_type_t
+                  | class_expr_posix_bracket_t
+                  | class_expr_char_prop_t
+                  | class_expr_char_name_t
+                  | class_expr_string_t
+                  | class_expr_union_t
+                  | class_expr_intersection_t
+                  | class_expr_difference_t
+                  | class_expr_symmetric_difference_t
+                  | class_expr_complement_t
+```
+
+[`nk_class_expr_t`](../../c/ast.md#nk_class_expr_t)
+
+### `class_expr_code_t`
+
+```rbs
+type class_expr_code_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  code: Integer
+}
+```
+
+[`NK_CLASS_EXPR_CODE`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_range_t`
+
+```rbs
+type class_expr_range_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  ?begin_name: String,
+  ?begin_name_offset: Integer,
+  ?begin_name_length: Integer,
+  ?begin_code: Integer,
+  ?end_name: String,
+  ?end_name_offset: Integer,
+  ?end_name_length: Integer,
+  ?end_code: Integer
+}
+```
+
+[`NK_CLASS_EXPR_RANGE`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_char_type_t`
+
+```rbs
+type class_expr_char_type_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  is_positive: bool,
+  is_ascii_only: bool,
+  char_type: Integer
+}
+```
+
+[`NK_CLASS_EXPR_CHAR_TYPE`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_posix_bracket_t`
+
+```rbs
+type class_expr_posix_bracket_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  is_positive: bool,
+  is_ascii_only: bool,
+  posix_bracket: Integer
+}
+```
+
+[`NK_CLASS_EXPR_POSIX_BRACKET`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_char_prop_t`
+
+```rbs
+type class_expr_char_prop_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  is_positive: bool,
+  name: String,
+  name_offset: Integer,
+  name_length: Integer
+}
+```
+
+[`NK_CLASS_EXPR_CHAR_PROP`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_char_name_t`
+
+```rbs
+type class_expr_char_name_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  name: String,
+  name_offset: Integer,
+  name_length: Integer
+}
+```
+
+[`NK_CLASS_EXPR_CHAR_NAME`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_string_t`
+
+```rbs
+type class_expr_string_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[class_expr_t]
+}
+```
+
+[`NK_CLASS_EXPR_STRING`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_union_t`
+
+```rbs
+type class_expr_union_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[class_expr_t]
+}
+```
+
+[`NK_CLASS_EXPR_UNION`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_intersection_t`
+
+```rbs
+type class_expr_intersection_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[class_expr_t]
+}
+```
+
+[`NK_CLASS_EXPR_INTERSECTION`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_difference_t`
+
+```rbs
+type class_expr_difference_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[class_expr_t]
+}
+```
+
+[`NK_CLASS_EXPR_DIFFERENCE`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_symmetric_difference_t`
+
+```rbs
+type class_expr_symmetric_difference_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  children: Array[class_expr_t]
+}
+```
+
+[`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/ast.md#nk_class_expr_type_t)
+
+### `class_expr_complement_t`
+
+```rbs
+type class_expr_complement_t = {
+  type: Integer,
+  span_offset: Integer,
+  span_length: Integer,
+  child: class_expr_t
+}
+```
+
+[`NK_CLASS_EXPR_COMPLEMENT`](../../c/ast.md#nk_class_expr_type_t)
+
+### `.node_t`
+
+```rbs
+def self.node_t: (Naraku::C::Node node) -> node_t
+```
+
+[`nk_node_t`](../../c/ast.md#nk_node_t)
+
+### `.parse_result_root`
+
+```rbs
+def self.parse_result_root: (Naraku::C::ParseResult result) -> Naraku::C::Node?
+```
+
+[`nk_parse_result_root`](../../c/ast.md#nk_parse_result_root)
+
+## Encodings
+
+- `CHARSET_COMPAT`: [`NK_CHARSET_COMPAT`](../../c/encodings.md#nk_charset_mode_t)
+- `CHARSET_CONSISTENT`: [`NK_CHARSET_CONSISTENT`](../../c/encodings.md#nk_charset_mode_t)
+
+### `encoding_t`
+
+```rbs
+type encoding_t = { scheme: Integer }
+```
+
+[`nk_encoding_t`](../../c/encodings.md#nk_encoding_t)
+
+### `.encoding_cache_free`
+
+```rbs
+def self.encoding_cache_free: (Naraku::C::EncodingCache cache) -> nil
+```
+
+[`nk_encoding_cache_free`](../../c/encodings.md#nk_encoding_cache_free)
+
+### `.encoding_cache_new`
+
+```rbs
+def self.encoding_cache_new: () -> Naraku::C::EncodingCache
+```
+
+[`nk_encoding_cache_new`](../../c/encodings.md#nk_encoding_cache_new)
+
+### `.encoding_t`
+
+```rbs
+def self.encoding_t: (Naraku::C::Encoding enc) -> encoding_t
+```
+
+[`nk_encoding_t`](../../c/encodings.md#nk_encoding_t)
+
+## Schemes
+
+- `CHAR_INCOMPLETE`: [`NK_CHAR_INCOMPLETE`](../../c/scheme.md#nk_char_status_t)
+- `CHAR_INVALID`: [`NK_CHAR_INVALID`](../../c/scheme.md#nk_char_status_t)
+- `CHAR_VALID`: [`NK_CHAR_VALID`](../../c/scheme.md#nk_char_status_t)
+- `ENCODE_INVALID_CODE`: [`NK_ENCODE_INVALID_CODE`](../../c/scheme.md#nk_encode_status_t)
+- `ENCODE_NO_ROOM`: [`NK_ENCODE_NO_ROOM`](../../c/scheme.md#nk_encode_status_t)
+- `ENCODE_OK`: [`NK_ENCODE_OK`](../../c/scheme.md#nk_encode_status_t)
+- `ENCODE_OUT_OF_RANGE`: [`NK_ENCODE_OUT_OF_RANGE`](../../c/scheme.md#nk_encode_status_t)
+- `SCHEME_COUNT`: [`NK_SCHEME_COUNT`](../../c/scheme.md#nk_scheme_count)
+- `SCHEME_MAX_CHAR_LEN`: [`NK_SCHEME_MAX_CHAR_LEN`](../../c/scheme.md#nk_scheme_max_char_len)
+
+### `SCHEME_*` (22 constants)
+
+- `SCHEME_BIG5`: [`NK_SCHEME_BIG5`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_BIG5_HKSCS`: [`NK_SCHEME_BIG5_HKSCS`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_BIG5_UAO`: [`NK_SCHEME_BIG5_UAO`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_CESU_8`: [`NK_SCHEME_CESU_8`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_CP949`: [`NK_SCHEME_CP949`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_EMACS_MULE`: [`NK_SCHEME_EMACS_MULE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_JP`: [`NK_SCHEME_EUC_JP`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_KR`: [`NK_SCHEME_EUC_KR`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_TW`: [`NK_SCHEME_EUC_TW`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_GB18030`: [`NK_SCHEME_GB18030`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_GBK`: [`NK_SCHEME_GBK`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_SHIFT_JIS`: [`NK_SCHEME_SHIFT_JIS`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_SINGLE_BYTE`: [`NK_SCHEME_SINGLE_BYTE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_US_ASCII`: [`NK_SCHEME_US_ASCII`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_16BE`: [`NK_SCHEME_UTF_16BE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_16LE`: [`NK_SCHEME_UTF_16LE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_32BE`: [`NK_SCHEME_UTF_32BE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_32LE`: [`NK_SCHEME_UTF_32LE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_8`: [`NK_SCHEME_UTF_8`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_16BE`: [`NK_SCHEME_WTF_16BE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_16LE`: [`NK_SCHEME_WTF_16LE`](../../c/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_8`: [`NK_SCHEME_WTF_8`](../../c/scheme.md#nk_scheme_t)
+
+### `SCHEME_FLAG_*` (8 constants)
+
+- `SCHEME_FLAG_ASCII_COMPATIBLE`: [`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_BACK_LINEAR`: [`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_BACK_NEEDS_START`: [`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`: [`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_FIXED_WIDTH`: [`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_SELF_SYNC`: [`NK_SCHEME_FLAG_SELF_SYNC`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_UNICODE_CODES`: [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_UNIMPLEMENTED`: [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/scheme.md#nk_scheme_flag_t)
+
+### `encode_t`
+
+```rbs
+type encode_t = { written: Integer, status: Integer }
+```
+
+[`nk_encode_t`](../../c/scheme.md#nk_encode_t)
+
+### `scheme_info_t`
+
+```rbs
+type scheme_info_t = {
+  min_len: Integer,
+  max_len: Integer,
+  single_byte_below: Integer,
+  flags: Integer,
+  single_byte_chars: Array[Integer]
+}
+```
+
+[`nk_scheme_info_t`](../../c/scheme.md#nk_scheme_info_t)
+
+### `char_t`
+
+```rbs
+type char_t = { code: Integer, len: Integer, status: Integer, missing: Integer }
+```
+
+[`nk_char_t`](../../c/scheme.md#nk_char_t)
+
+### `scan_t`
+
+```rbs
+type scan_t = { ascii: bool, first_invalid: Integer }
+```
+
+[`nk_scan_t`](../../c/scheme.md#nk_scan_t)
+
+### `head_cache_t`
+
+```rbs
+type head_cache_t = { bits_cap: Integer, filled_to: Integer }
+```
+
+[`nk_head_cache_t`](../../c/scheme.md#nk_head_cache_t)
+
+### `.head_cache_init`
+
+```rbs
+def self.head_cache_init: (Naraku::C::HeadCache cache, Integer bits_cap) -> nil
+```
+
+[`nk_head_cache_init`](../../c/scheme.md#nk_head_cache_init)
+
+### `.head_cache_t`
+
+```rbs
+def self.head_cache_t: (Naraku::C::HeadCache cache) -> head_cache_t
+```
+
+[`nk_head_cache_t`](../../c/scheme.md#nk_head_cache_t)
+
+### `.scheme_can_be_non_first_byte`
+
+```rbs
+def self.scheme_can_be_non_first_byte: (Integer s, Integer b) -> bool
+```
+
+[`nk_scheme_can_be_non_first_byte`](../../c/scheme.md#nk_scheme_can_be_non_first_byte)
+
+### `.scheme_char_head`
+
+```rbs
+def self.scheme_char_head: (Integer s, String p, Integer pos) -> Integer
+```
+
+[`nk_scheme_char_head`](../../c/scheme.md#nk_scheme_char_head)
+
+### `.scheme_char_head_cached`
+
+```rbs
+def self.scheme_char_head_cached: (
+  Integer s,
+  String bytes,
+  Integer pos,
+  Naraku::C::HeadCache? cache
+) -> Integer
+```
+
+[`nk_scheme_char_head_cached`](../../c/scheme.md#nk_scheme_char_head_cached)
+
+### `.scheme_count`
+
+```rbs
+def self.scheme_count: (Integer s, String p) -> Integer
+```
+
+[`nk_scheme_count`](../../c/scheme.md#nk_scheme_count-1)
+
+### `.scheme_encode`
+
+```rbs
+def self.scheme_encode: (Integer s, Integer code, Integer? cap) -> [encode_t, String?]
+```
+
+[`nk_scheme_encode`](../../c/scheme.md#nk_scheme_encode)
+
+### `.scheme_info`
+
+```rbs
+def self.scheme_info: (Integer s) -> scheme_info_t
+```
+
+[`nk_scheme_info`](../../c/scheme.md#nk_scheme_info)
+
+### `.scheme_info_is_single_byte_char`
+
+```rbs
+def self.scheme_info_is_single_byte_char: (scheme_info_t info, Integer b) -> bool
+```
+
+[`nk_scheme_info_is_single_byte_char`](../../c/scheme.md#nk_scheme_info_is_single_byte_char)
+
+### `.scheme_invalid_span`
+
+```rbs
+def self.scheme_invalid_span: (Integer s, String p) -> Integer
+```
+
+[`nk_scheme_invalid_span`](../../c/scheme.md#nk_scheme_invalid_span)
+
+### `.scheme_next`
+
+```rbs
+def self.scheme_next: (Integer s, String p) -> char_t
+```
+
+[`nk_scheme_next`](../../c/scheme.md#nk_scheme_next)
+
+### `.scheme_offset_of`
+
+```rbs
+def self.scheme_offset_of: (Integer s, String p, Integer index) -> Integer
+```
+
+[`nk_scheme_offset_of`](../../c/scheme.md#nk_scheme_offset_of)
+
+### `.scheme_scan`
+
+```rbs
+def self.scheme_scan: (Integer s, String p) -> scan_t
+```
+
+[`nk_scheme_scan`](../../c/scheme.md#nk_scheme_scan)
+
+## Properties and names of characters
+
+- `CHAR_NAME_CHAR`: [`NK_CHAR_NAME_CHAR`](../../c/unicode.md#nk_char_name_kind_t)
+- `CHAR_NAME_SEQUENCE`: [`NK_CHAR_NAME_SEQUENCE`](../../c/unicode.md#nk_char_name_kind_t)
+- `CHAR_NAME_MAX_CODES`: [`NK_CHAR_NAME_MAX_CODES`](../../c/unicode.md#nk_char_name_max_codes)
+- `PROP_DERIVED`: [`NK_PROP_DERIVED`](../../c/unicode.md#nk_prop_kind_t)
+- `PROP_STATIC`: [`NK_PROP_STATIC`](../../c/unicode.md#nk_prop_kind_t)
+- `PROP_UNSUPPORTED`: [`NK_PROP_UNSUPPORTED`](../../c/unicode.md#nk_prop_kind_t)
+- `PROP_NAME_CHAR`: [`NK_PROP_NAME_CHAR`](../../c/unicode.md#nk_prop_name_kind_t)
+- `PROP_NAME_STRING`: [`NK_PROP_NAME_STRING`](../../c/unicode.md#nk_prop_name_kind_t)
+- `UNICODE_OLDEST_VERSION`: [`NK_UNICODE_OLDEST_VERSION`](../../c/unicode.md#nk_unicode_oldest_version)
+- `UNICODE_VERSION`: [`NK_UNICODE_VERSION`](../../c/unicode.md#nk_unicode_version)
+
+### `CHAR_PROP_*` (14 constants)
+
+- `CHAR_PROP_ALNUM`: [`NK_CHAR_PROP_ALNUM`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_ALPHA`: [`NK_CHAR_PROP_ALPHA`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_ASCII`: [`NK_CHAR_PROP_ASCII`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_BLANK`: [`NK_CHAR_PROP_BLANK`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_CNTRL`: [`NK_CHAR_PROP_CNTRL`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_DIGIT`: [`NK_CHAR_PROP_DIGIT`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_GRAPH`: [`NK_CHAR_PROP_GRAPH`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_LOWER`: [`NK_CHAR_PROP_LOWER`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_PRINT`: [`NK_CHAR_PROP_PRINT`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_SPACE`: [`NK_CHAR_PROP_SPACE`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_UPPER`: [`NK_CHAR_PROP_UPPER`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_WORD`: [`NK_CHAR_PROP_WORD`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_XDIGIT`: [`NK_CHAR_PROP_XDIGIT`](../../c/unicode.md#nk_char_prop_)
+- `CHAR_PROP_XPOSIXPUNCT`: [`NK_CHAR_PROP_XPOSIXPUNCT`](../../c/unicode.md#nk_char_prop_)
+
+### `char_name_t`
+
+```rbs
+type char_name_t = { kind: Integer, codes: Array[Integer] }
+```
+
+[`nk_char_name_t`](../../c/unicode.md#nk_char_name_t)
+
+### `prop_name_t`
+
+```rbs
+type prop_name_t = { kind: Integer, char_prop: Integer, string_prop: Integer }
+```
+
+[`nk_prop_name_t`](../../c/unicode.md#nk_prop_name_t)
+
+### `.char_name_lookup`
+
+```rbs
+def self.char_name_lookup: (String name) -> char_name_t
+```
+
+[`nk_char_name_lookup`](../../c/unicode.md#nk_char_name_lookup)
+
+### `.encoding_char_name_lookup`
+
+```rbs
+def self.encoding_char_name_lookup: (Naraku::C::Encoding enc, Integer m, String name) -> char_name_t
+```
+
+[`nk_encoding_char_name_lookup`](../../c/unicode.md#nk_encoding_char_name_lookup)
+
+### `.encoding_has`
+
+```rbs
+def self.encoding_has: (Naraku::C::Encoding enc, Integer m, Integer code, Integer char_prop) -> bool
+```
+
+[`nk_encoding_has`](../../c/unicode.md#nk_encoding_has)
+
+### `.encoding_prop_kind`
+
+```rbs
+def self.encoding_prop_kind: (Naraku::C::Encoding enc, Integer m, Integer char_prop) -> Integer
+```
+
+[`nk_encoding_prop_kind`](../../c/unicode.md#nk_encoding_prop_kind)
+
+### `.encoding_prop_name_lookup`
+
+```rbs
+def self.encoding_prop_name_lookup: (Naraku::C::Encoding enc, Integer m, String name) -> prop_name_t
+```
+
+[`nk_encoding_prop_name_lookup`](../../c/unicode.md#nk_encoding_prop_name_lookup)
+
+### `.encoding_prop_ranges`
+
+```rbs
+def self.encoding_prop_ranges: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer char_prop,
+  Naraku::C::EncodingCache? cache
+) -> Array[Range[Integer]]
+```
+
+[`nk_encoding_prop_ranges`](../../c/unicode.md#nk_encoding_prop_ranges)
+
+### `.encoding_starts_constant`
+
+```rbs
+def self.encoding_starts_constant: (Naraku::C::Encoding enc, Integer m, Integer code) -> bool
+```
+
+[`nk_encoding_starts_constant`](../../c/unicode.md#nk_encoding_starts_constant)
+
+### `.encoding_string_prop_kind`
+
+```rbs
+def self.encoding_string_prop_kind: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer string_prop
+) -> Integer
+```
+
+[`nk_encoding_string_prop_kind`](../../c/unicode.md#nk_encoding_string_prop_kind)
+
+### `.encoding_string_prop_strings`
+
+```rbs
+def self.encoding_string_prop_strings: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer string_prop,
+  Naraku::C::EncodingCache? cache
+) -> Array[Array[Integer]]
+```
+
+[`nk_encoding_string_prop_strings`](../../c/unicode.md#nk_encoding_string_prop_strings)
+
+### `.prop_name_lookup`
+
+```rbs
+def self.prop_name_lookup: (String name) -> prop_name_t
+```
+
+[`nk_prop_name_lookup`](../../c/unicode.md#nk_prop_name_lookup)
+
+## Case folding and case mapping
+
+- `CASE_FOLD_FULL`: [`NK_CASE_FOLD_FULL`](../../c/case.md#nk_case_fold_kind_t)
+- `CASE_FOLD_SIMPLE`: [`NK_CASE_FOLD_SIMPLE`](../../c/case.md#nk_case_fold_kind_t)
+- `CASE_FOLD_LOCALE_ASCII`: [`NK_CASE_FOLD_LOCALE_ASCII`](../../c/case.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_LITHUANIAN`: [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../../c/case.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_NONE`: [`NK_CASE_FOLD_LOCALE_NONE`](../../c/case.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_TURKIC`: [`NK_CASE_FOLD_LOCALE_TURKIC`](../../c/case.md#nk_case_fold_locale_t)
+- `CASE_MAP_LOCALE_ASCII`: [`NK_CASE_MAP_LOCALE_ASCII`](../../c/case.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_LITHUANIAN`: [`NK_CASE_MAP_LOCALE_LITHUANIAN`](../../c/case.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_NONE`: [`NK_CASE_MAP_LOCALE_NONE`](../../c/case.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_TURKIC`: [`NK_CASE_MAP_LOCALE_TURKIC`](../../c/case.md#nk_case_map_locale_t)
+- `CASE_MAP_STATE_INIT`: [`NK_CASE_MAP_STATE_INIT`](../../c/case.md#nk_case_map_state_init)
+- `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/case.md#nk_max_case_map_len)
+- `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/case.md#nk_max_fold_len)
+- `MAX_UNFOLD_LEN`: [`NK_MAX_UNFOLD_LEN`](../../c/case.md#nk_max_unfold_len)
+- `MAX_UNFOLD_PREFIXES`: [`NK_MAX_UNFOLD_PREFIXES`](../../c/case.md#nk_max_unfold_prefixes)
+
+### `CASE_MAP_*` (5 constants)
+
+- `CASE_MAP_CAPITALIZE`: [`NK_CASE_MAP_CAPITALIZE`](../../c/case.md#nk_case_map_op_t)
+- `CASE_MAP_DOWNCASE`: [`NK_CASE_MAP_DOWNCASE`](../../c/case.md#nk_case_map_op_t)
+- `CASE_MAP_FOLD`: [`NK_CASE_MAP_FOLD`](../../c/case.md#nk_case_map_op_t)
+- `CASE_MAP_SWAPCASE`: [`NK_CASE_MAP_SWAPCASE`](../../c/case.md#nk_case_map_op_t)
+- `CASE_MAP_UPCASE`: [`NK_CASE_MAP_UPCASE`](../../c/case.md#nk_case_map_op_t)
+
+### `case_fold_t`
+
+```rbs
+type case_fold_t = { kind: Integer, locale: Integer }
+```
+
+[`nk_case_fold_t`](../../c/case.md#nk_case_fold_t)
+
+### `case_map_t`
+
+```rbs
+type case_map_t = { read: Integer, written: Integer, error: Integer, no_room: bool, modified: bool }
+```
+
+[`nk_case_map_t`](../../c/case.md#nk_case_map_t)
+
+### `case_map_state_t`
+
+```rbs
+type case_map_state_t = { bits: Integer }
+```
+
+[`nk_case_map_state_t`](../../c/case.md#nk_case_map_state_t)
+
+### `unfold_prefix_t`
+
+```rbs
+type unfold_prefix_t = { folded_len: Integer, code: Integer }
+```
+
+[`nk_unfold_prefix_t`](../../c/case.md#nk_unfold_prefix_t)
+
+### `.case_fold_valid`
+
+```rbs
+def self.case_fold_valid: (case_fold_t case_fold) -> bool
+```
+
+[`nk_case_fold_valid`](../../c/case.md#nk_case_fold_valid)
+
+### `.encoding_case_map`
+
+```rbs
+def self.encoding_case_map: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer op,
+  Integer locale,
+  case_map_state_t? state,
+  String src,
+  Integer cap
+) -> [case_map_t, case_map_state_t?, String]
+```
+
+[`nk_encoding_case_map`](../../c/case.md#nk_encoding_case_map)
+
+### `.encoding_case_map_bound`
+
+```rbs
+def self.encoding_case_map_bound: (Naraku::C::Encoding enc, Integer op, Integer n) -> Integer
+```
+
+[`nk_encoding_case_map_bound`](../../c/case.md#nk_encoding_case_map_bound)
+
+### `.encoding_case_map_code`
+
+```rbs
+def self.encoding_case_map_code: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer op,
+  Integer locale,
+  Integer code
+) -> Array[Integer]
+```
+
+[`nk_encoding_case_map_code`](../../c/case.md#nk_encoding_case_map_code)
+
+### `.encoding_fold`
+
+```rbs
+def self.encoding_fold: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  case_fold_t case_fold,
+  Integer code
+) -> Array[Integer]
+```
+
+[`nk_encoding_fold`](../../c/case.md#nk_encoding_fold)
+
+### `.encoding_fold_classes`
+
+```rbs
+def self.encoding_fold_classes: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  case_fold_t case_fold,
+  Naraku::C::EncodingCache? cache
+) -> Array[Integer]
+```
+
+[`nk_encoding_fold_classes`](../../c/case.md#nk_encoding_fold_classes)
+
+### `.encoding_folded_from_others`
+
+```rbs
+def self.encoding_folded_from_others: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  case_fold_t case_fold,
+  Naraku::C::EncodingCache? cache,
+  Integer code
+) -> bool
+```
+
+[`nk_encoding_folded_from_others`](../../c/case.md#nk_encoding_folded_from_others)
+
+### `.encoding_unfold`
+
+```rbs
+def self.encoding_unfold: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  case_fold_t case_fold,
+  Array[Integer] codes
+) -> Array[Integer]
+```
+
+[`nk_encoding_unfold`](../../c/case.md#nk_encoding_unfold)
+
+### `.encoding_unfold_prefixes`
+
+```rbs
+def self.encoding_unfold_prefixes: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  case_fold_t case_fold,
+  Array[Integer] codes
+) -> Array[unfold_prefix_t]
+```
+
+[`nk_encoding_unfold_prefixes`](../../c/case.md#nk_encoding_unfold_prefixes)
+
+## Unicode normalization
+
+- `NORMALIZATION_NFC`: [`NK_NORMALIZATION_NFC`](../../c/normalize.md#nk_normalization_form_t)
+- `NORMALIZATION_NFD`: [`NK_NORMALIZATION_NFD`](../../c/normalize.md#nk_normalization_form_t)
+- `NORMALIZATION_NFKC`: [`NK_NORMALIZATION_NFKC`](../../c/normalize.md#nk_normalization_form_t)
+- `NORMALIZATION_NFKD`: [`NK_NORMALIZATION_NFKD`](../../c/normalize.md#nk_normalization_form_t)
+
+### `normalize_t`
+
+```rbs
+type normalize_t = {
+  read: Integer,
+  written: Integer,
+  error: Integer,
+  no_room: bool,
+  modified: bool
+}
+```
+
+[`nk_normalize_t`](../../c/normalize.md#nk_normalize_t)
+
+### `.encoding_is_normalized`
+
+```rbs
+def self.encoding_is_normalized: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer form,
+  String src
+) -> bool
+```
+
+[`nk_encoding_is_normalized`](../../c/normalize.md#nk_encoding_is_normalized)
+
+### `.encoding_normalize`
+
+```rbs
+def self.encoding_normalize: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer form,
+  String src,
+  Integer cap
+) -> [normalize_t, String]
+```
+
+[`nk_encoding_normalize`](../../c/normalize.md#nk_encoding_normalize)
+
+### `.encoding_normalize_bound`
+
+```rbs
+def self.encoding_normalize_bound: (Naraku::C::Encoding enc, Integer form, Integer n) -> Integer
+```
+
+[`nk_encoding_normalize_bound`](../../c/normalize.md#nk_encoding_normalize_bound)
+
+### `.encoding_normalized_span`
+
+```rbs
+def self.encoding_normalized_span: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  Integer form,
+  String src
+) -> Integer
+```
+
+[`nk_encoding_normalized_span`](../../c/normalize.md#nk_encoding_normalized_span)
+
+## Grapheme clusters
+
+- `GRAPHEME_STATE_INIT`: [`NK_GRAPHEME_STATE_INIT`](../../c/graphemes.md#nk_grapheme_state_init)
+
+### `grapheme_state_t`
+
+```rbs
+type grapheme_state_t = { value: Integer }
+```
+
+[`nk_grapheme_state_t`](../../c/graphemes.md#nk_grapheme_state_t)
+
+### `grapheme_cache_t`
+
+```rbs
+type grapheme_cache_t = {
+  bits_cap: Integer,
+  origin: Integer,
+  scanned_to: Integer,
+  state: grapheme_state_t
+}
+```
+
+[`nk_grapheme_cache_t`](../../c/graphemes.md#nk_grapheme_cache_t)
+
+### `.encoding_grapheme_count`
+
+```rbs
+def self.encoding_grapheme_count: (Naraku::C::Encoding enc, Integer m, String p) -> Integer
+```
+
+[`nk_encoding_grapheme_count`](../../c/graphemes.md#nk_encoding_grapheme_count)
+
+### `.encoding_grapheme_is_boundary`
+
+```rbs
+def self.encoding_grapheme_is_boundary: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  String bytes,
+  Integer pos,
+  Naraku::C::GraphemeCache? cache
+) -> bool
+```
+
+[`nk_encoding_grapheme_is_boundary`](../../c/graphemes.md#nk_encoding_grapheme_is_boundary)
+
+### `.encoding_grapheme_next`
+
+```rbs
+def self.encoding_grapheme_next: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  grapheme_state_t? state,
+  String p
+) -> [Integer, grapheme_state_t?]
+```
+
+[`nk_encoding_grapheme_next`](../../c/graphemes.md#nk_encoding_grapheme_next)
+
+### `.encoding_grapheme_next_boundary`
+
+```rbs
+def self.encoding_grapheme_next_boundary: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  String bytes,
+  Integer pos,
+  Naraku::C::GraphemeCache? cache
+) -> Integer
+```
+
+[`nk_encoding_grapheme_next_boundary`](../../c/graphemes.md#nk_encoding_grapheme_next_boundary)
+
+### `.encoding_grapheme_prev_boundary`
+
+```rbs
+def self.encoding_grapheme_prev_boundary: (
+  Naraku::C::Encoding enc,
+  Integer m,
+  String bytes,
+  Integer pos,
+  Naraku::C::GraphemeCache? cache
+) -> Integer
+```
+
+[`nk_encoding_grapheme_prev_boundary`](../../c/graphemes.md#nk_encoding_grapheme_prev_boundary)
+
+### `.grapheme_cache_init`
+
+```rbs
+def self.grapheme_cache_init: (Naraku::C::GraphemeCache cache, Integer bits_cap) -> nil
+```
+
+[`nk_grapheme_cache_init`](../../c/graphemes.md#nk_grapheme_cache_init)
+
+### `.grapheme_cache_t`
+
+```rbs
+def self.grapheme_cache_t: (Naraku::C::GraphemeCache cache) -> grapheme_cache_t
+```
+
+[`nk_grapheme_cache_t`](../../c/graphemes.md#nk_grapheme_cache_t)
+
+## For prism
+
+### `prism_regexp_callbacks_t`
+
+```rbs
+type prism_regexp_callbacks_t = {
+  data: untyped,
+  warning: (^(untyped, Integer, Integer, Integer) -> void)?,
+  named_capture: (^(untyped, String, Integer, Integer, Array[Integer]) -> void)?,
+  error: (^(untyped, Integer, Integer, Integer) -> void)?
+}
+```
+
+[`nk_prism_regexp_callbacks_t`](../../c/prism.md#nk_prism_regexp_callbacks_t)
+
+### `prism_fragments_callbacks_t`
+
+```rbs
+type prism_fragments_callbacks_t = {
+  data: untyped,
+  error: (^(untyped, Integer, Integer, Integer, Integer) -> void)?
+}
+```
+
+[`nk_prism_fragments_callbacks_t`](../../c/prism.md#nk_prism_fragments_callbacks_t)
+
+### `.prism_encoding_starts_constant`
+
+```rbs
+def self.prism_encoding_starts_constant: (
+  Naraku::C::PrismEncoding enc,
+  Integer code,
+  Integer unicode_version
+) -> bool
+```
+
+[`nk_prism_encoding_starts_constant`](../../c/prism.md#nk_prism_encoding_starts_constant)
+
+### `.prism_error_message`
+
+```rbs
+def self.prism_error_message: (Integer err) -> String?
+```
+
+[`nk_prism_error_message`](../../c/prism.md#nk_prism_error_message)
+
+### `.prism_parse_regexp`
+
+```rbs
+def self.prism_parse_regexp: (
+  String pattern_bytes,
+  Naraku::C::PrismEncoding enc,
+  parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  prism_regexp_callbacks_t callbacks
+) -> parse_light_result_t
+```
+
+[`nk_prism_parse_regexp`](../../c/prism.md#nk_prism_parse_regexp)
+
+### `.prism_parse_regexp_fragments`
+
+```rbs
+def self.prism_parse_regexp_fragments: (
+  Array[fragment_t] fragments,
+  Naraku::C::PrismEncoding enc,
+  parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  prism_fragments_callbacks_t callbacks
+) -> parse_fragments_result_t
+```
+
+[`nk_prism_parse_regexp_fragments`](../../c/prism.md#nk_prism_parse_regexp_fragments)
 

@@ -5,10 +5,10 @@
 A class, a subclass of `Data`, defined in `lib/naraku/limits.rb`.
 
 The limits of reading and compiling a pattern, and of the caches of its
-programs ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)). The switches at the head of a pattern may
+programs ([`nk_pattern_limits_t`](../../c/limits.md#nk_pattern_limits_t)). The switches at the head of a pattern may
 lower them, but not raise them.
 
-## Constants
+## Limits
 
 ### `DEFAULT`
 
@@ -16,16 +16,14 @@ lower them, but not raise them.
 DEFAULT = new
 ```
 
-The default limits ([`nk_pattern_limits_default`](../../c/naraku/limits.md#nk_pattern_limits_default)).
+The default limits ([`nk_pattern_limits_default`](../../c/limits.md#nk_pattern_limits_default)).
 
 Defined in `lib/naraku/limits.rb`.
 
-## Class methods
-
 ### `.from_ext`
 
-```ruby
-from_ext(limits)
+```rbs
+def self.from_ext: (C::pattern_limits_t limits) -> PatternLimits
 ```
 
 (No description.)
@@ -34,23 +32,26 @@ Defined in `lib/naraku/limits.rb`.
 
 ### `.new`
 
-```ruby
-new(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
-    max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
-    max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
-    max_pike_cache_size: C::DEFAULT_MAX_PIKE_CACHE_SIZE)
+```rbs
+def initialize: (
+  ?max_interval_bound: Integer,
+  ?max_parse_depth: Integer,
+  ?max_parse_arena_size: Integer,
+  ?max_parse_stack_size: Integer?,
+  ?max_nfa_size: Integer,
+  ?max_dfa_cache_size: Integer,
+  ?max_pike_cache_size: Integer
+) -> void
 ```
 
 The limits, each the default one of the C API unless it is given.
 
 Defined in `lib/naraku/limits.rb` (`initialize`).
 
-## Instance methods
-
 ### `#max_dfa_cache_size`
 
-```ruby
-max_dfa_cache_size
+```rbs
+attr_reader max_dfa_cache_size: Integer
 ```
 
 (No description.)
@@ -59,8 +60,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_interval_bound`
 
-```ruby
-max_interval_bound
+```rbs
+attr_reader max_interval_bound: Integer
 ```
 
 (No description.)
@@ -69,8 +70,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_nfa_size`
 
-```ruby
-max_nfa_size
+```rbs
+attr_reader max_nfa_size: Integer
 ```
 
 (No description.)
@@ -79,8 +80,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_parse_arena_size`
 
-```ruby
-max_parse_arena_size
+```rbs
+attr_reader max_parse_arena_size: Integer
 ```
 
 (No description.)
@@ -89,8 +90,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_parse_depth`
 
-```ruby
-max_parse_depth
+```rbs
+attr_reader max_parse_depth: Integer
 ```
 
 (No description.)
@@ -99,8 +100,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_parse_stack_size`
 
-```ruby
-max_parse_stack_size
+```rbs
+attr_reader max_parse_stack_size: Integer?
 ```
 
 (No description.)
@@ -109,8 +110,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_pike_cache_size`
 
-```ruby
-max_pike_cache_size
+```rbs
+attr_reader max_pike_cache_size: Integer
 ```
 
 (No description.)
@@ -119,23 +120,11 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#to_ext`
 
-```ruby
-to_ext
+```rbs
+def to_ext: () -> C::pattern_limits_t
 ```
 
 (No description.)
 
 Defined in `lib/naraku/limits.rb`.
-
-## Without a description
-
-- `.from_ext`
-- `#max_dfa_cache_size`
-- `#max_interval_bound`
-- `#max_nfa_size`
-- `#max_parse_arena_size`
-- `#max_parse_depth`
-- `#max_parse_stack_size`
-- `#max_pike_cache_size`
-- `#to_ext`
 
