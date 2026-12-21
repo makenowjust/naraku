@@ -1,3 +1,8 @@
+/**
+ * @file naraku/common.h
+ * @group macros
+ */
+
 #ifndef NARAKU_COMMON_H
 #define NARAKU_COMMON_H
 

@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A back reference ([`nk_back_ref_node_t`](../../../c/naraku/syntax.md#nk_back_ref_node_t)).
+A back reference ([`nk_back_ref_node_t`](../../../c/ast.md#nk_back_ref_node_t)).
 
-## Instance methods
+## Members
 
 ### `#capture_num`
 
-```ruby
-capture_num
+```rbs
+attr_reader capture_num: Integer?
 ```
 
 The number of the group as written.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#case_fold`
 
-```ruby
-case_fold
+```rbs
+attr_reader case_fold: CaseFold
 ```
 
 (No description.)
@@ -30,18 +30,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#charset_mode`
 
-```ruby
-charset_mode
+```rbs
+attr_reader charset_mode: :compat | :consistent
 ```
 
-`:compat` or `:consistent`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#depth`
 
-```ruby
-depth
+```rbs
+attr_reader depth: Integer?
 ```
 
 The recursion level relative to the reference.
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_depth?`
 
-```ruby
-has_depth?
+```rbs
+attr_reader has_depth?: bool
 ```
 
 (No description.)
@@ -60,8 +60,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_name?`
 
-```ruby
-has_name?
+```rbs
+attr_reader has_name?: bool
 ```
 
 (No description.)
@@ -70,8 +70,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#ignore_case?`
 
-```ruby
-ignore_case?
+```rbs
+attr_reader ignore_case?: bool
 ```
 
 (No description.)
@@ -80,8 +80,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String?
 ```
 
 (No description.)
@@ -90,8 +90,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#resolved_capture_nums`
 
-```ruby
-resolved_capture_nums
+```rbs
+attr_reader resolved_capture_nums: Array[Integer]
 ```
 
 (No description.)
@@ -100,8 +100,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -110,8 +110,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
@@ -120,22 +120,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#target_kind`
 
-```ruby
-target_kind
+```rbs
+attr_reader target_kind: :capture_num | :name
 ```
 
-A Symbol of [`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#case_fold`
-- `#has_depth?`
-- `#has_name?`
-- `#ignore_case?`
-- `#name`
-- `#resolved_capture_nums`
-- `#span_length`
-- `#span_offset`
 

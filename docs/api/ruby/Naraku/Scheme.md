@@ -15,7 +15,193 @@ others.
 - [`Naraku::Scheme::Encode`](Scheme/Encode.md)
 - [`Naraku::Scheme::Scan`](Scheme/Scan.md)
 
-## Constants
+## The schemes
+
+### `SINGLE_BYTE`
+
+```ruby
+SINGLE_BYTE = new(C::SCHEME_SINGLE_BYTE, :SINGLE_BYTE)
+```
+
+(No description.)
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `.from_c`
+
+```rbs
+def self.from_c: (Integer c_scheme) -> Scheme
+```
+
+The scheme of the value `c_scheme` of [`nk_scheme_t`](../../c/scheme.md#nk_scheme_t).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#c_scheme`
+
+```rbs
+attr_reader c_scheme: Integer
+```
+
+A value of [`nk_scheme_t`](../../c/scheme.md#nk_scheme_t).
+
+An attribute, defined in `lib/naraku/scheme.rb`.
+
+### `#inspect`
+
+```rbs
+def inspect: () -> String
+```
+
+(No description.)
+
+Defined in `lib/naraku/scheme.rb`.
+
+## The properties
+
+### `#ascii_compatible?`
+
+```rbs
+def ascii_compatible?: () -> bool
+```
+
+Whether the bytes 0x00..0x7F are the ASCII characters
+([`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#back_linear?`
+
+```rbs
+def back_linear?: () -> bool
+```
+
+Whether finding the head of a character may scan back to the start of
+the text ([`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#back_needs_start?`
+
+```rbs
+def back_needs_start?: () -> bool
+```
+
+Whether finding the head of a character needs the parity from the start
+of the text ([`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#can_be_non_first_byte?`
+
+```rbs
+def can_be_non_first_byte?: (Integer byte) -> bool
+```
+
+Whether the byte `byte` can be a byte other than the first byte of a
+character ([`nk_scheme_can_be_non_first_byte`](../../c/scheme.md#nk_scheme_can_be_non_first_byte)).
+
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_can_be_non_first_byte`](../../c/scheme.md#nk_scheme_can_be_non_first_byte) (through [`Naraku::C.scheme_can_be_non_first_byte`](C.md#scheme_can_be_non_first_byte)).
+
+### `#compat_jis_script_names?`
+
+```rbs
+def compat_jis_script_names?: () -> bool
+```
+
+Whether, with the compat charset, `\p{...}` accepts the names of the
+Japanese scripts besides the POSIX ones
+([`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#fixed_width?`
+
+```rbs
+def fixed_width?: () -> bool
+```
+
+Whether all the characters have the same length
+([`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#max_len`
+
+```rbs
+def max_len: () -> Integer
+```
+
+The maximum length of a character, in bytes.
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#min_len`
+
+```rbs
+def min_len: () -> Integer
+```
+
+The minimum length of a character, in bytes.
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#self_sync?`
+
+```rbs
+def self_sync?: () -> bool
+```
+
+Whether the bytes near a position decide the head of the character there
+([`NK_SCHEME_FLAG_SELF_SYNC`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#single_byte_below`
+
+```rbs
+def single_byte_below: () -> Integer
+```
+
+A first byte below it is a single-byte character.
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#single_byte_char?`
+
+```rbs
+def single_byte_char?: (Integer byte) -> bool
+```
+
+Whether the byte `byte` is a single-byte character by itself
+([`nk_scheme_info_is_single_byte_char`](../../c/scheme.md#nk_scheme_info_is_single_byte_char)), not always one below
+`single_byte_below`.
+
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_info_is_single_byte_char`](../../c/scheme.md#nk_scheme_info_is_single_byte_char) (through [`Naraku::C.scheme_info_is_single_byte_char`](C.md#scheme_info_is_single_byte_char)).
+
+### `#unicode?`
+
+```rbs
+def unicode?: () -> bool
+```
+
+Whether the codes are the code points of Unicode
+([`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+### `#unimplemented?`
+
+```rbs
+def unimplemented?: () -> bool
+```
+
+Whether the scheme is declared but not implemented yet
+([`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/scheme.md#nk_scheme_flag_t)).
+
+Defined in `lib/naraku/scheme.rb`.
+
+## The characters
 
 ### `BIG5`
 
@@ -137,16 +323,6 @@ SHIFT_JIS = new(C::SCHEME_SHIFT_JIS, :SHIFT_JIS)
 
 Defined in `lib/naraku/scheme.rb`.
 
-### `SINGLE_BYTE`
-
-```ruby
-SINGLE_BYTE = new(C::SCHEME_SINGLE_BYTE, :SINGLE_BYTE)
-```
-
-(No description.)
-
-Defined in `lib/naraku/scheme.rb`.
-
 ### `US_ASCII`
 
 ```ruby
@@ -167,7 +343,7 @@ UTF_32LE = new(C::SCHEME_UTF_32LE, :UTF_32LE)
 UTF_8 = new(C::SCHEME_UTF_8, :UTF_8)
 ```
 
-5 constants without a description.
+5 constants.
 
 Defined in `lib/naraku/scheme.rb`.
 
@@ -201,278 +377,81 @@ WTF_8 = new(C::SCHEME_WTF_8, :WTF_8)
 
 Defined in `lib/naraku/scheme.rb`.
 
-## Class methods
-
-### `.from_c`
-
-```ruby
-from_c(c_scheme)
-```
-
-The scheme of the value `c_scheme` of [`nk_scheme_t`](../../c/naraku/scheme.md#nk_scheme_t).
-
-Defined in `lib/naraku/scheme.rb`.
-
-## Instance methods
-
-### `#ascii_compatible?`
-
-```ruby
-ascii_compatible?
-```
-
-Whether the bytes 0x00..0x7F are the ASCII characters
-([`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#back_linear?`
-
-```ruby
-back_linear?
-```
-
-Whether finding the head of a character may scan back to the start of
-the text ([`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#back_needs_start?`
-
-```ruby
-back_needs_start?
-```
-
-Whether finding the head of a character needs the parity from the start
-of the text ([`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#c_scheme`
-
-```ruby
-c_scheme
-```
-
-A value of [`nk_scheme_t`](../../c/naraku/scheme.md#nk_scheme_t).
-
-An attribute, defined in `lib/naraku/scheme.rb`.
-
-### `#can_be_non_first_byte?`
-
-```ruby
-can_be_non_first_byte?(byte)
-```
-
-Whether the byte `byte` can be a byte other than the first byte of a
-character ([`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte)).
-
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte) (through [`Naraku::C.scheme_can_be_non_first_byte`](C.md#scheme_can_be_non_first_byte)).
-
 ### `#char_head`
 
-```ruby
-char_head(bytes, pos)
+```rbs
+def char_head: (String bytes, Integer pos) -> Integer
 ```
 
 The offset of the head of the character that covers the byte at the
-position `pos` of the text `bytes` ([`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head)). For a broken
+position `pos` of the text `bytes` ([`nk_scheme_char_head`](../../c/scheme.md#nk_scheme_char_head)). For a broken
 text, it may not agree with the characters that `next` reads.
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head) (through [`Naraku::C.scheme_char_head`](C.md#scheme_char_head)).
-
-### `#compat_jis_script_names?`
-
-```ruby
-compat_jis_script_names?
-```
-
-Whether, with the compat charset, `\p{...}` accepts the names of the
-Japanese scripts besides the POSIX ones
-([`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_char_head`](../../c/scheme.md#nk_scheme_char_head) (through [`Naraku::C.scheme_char_head`](C.md#scheme_char_head)).
 
 ### `#count`
 
-```ruby
-count(bytes)
+```rbs
+def count: (String bytes) -> Integer
 ```
 
 The number of the characters of the text `bytes`, an invalid unit
-counted as one character ([`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)).
+counted as one character ([`nk_scheme_count`](../../c/scheme.md#nk_scheme_count-1)).
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1) (through [`Naraku::C.scheme_count`](C.md#scheme_count)).
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_count`](../../c/scheme.md#nk_scheme_count-1) (through [`Naraku::C.scheme_count`](C.md#scheme_count)).
 
 ### `#encode`
 
-```ruby
-encode(code, cap: C::SCHEME_MAX_CHAR_LEN)
+```rbs
+def encode: (Integer code, ?cap: Integer?) -> Encode
 ```
 
-Encodes the code `code` into a buffer of `cap` bytes ([`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)).
+Encodes the code `code` into a buffer of `cap` bytes ([`nk_scheme_encode`](../../c/scheme.md#nk_scheme_encode)).
 With `cap` `nil`, nothing is written.
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode) (through [`Naraku::C.scheme_encode`](C.md#scheme_encode)).
-
-### `#fixed_width?`
-
-```ruby
-fixed_width?
-```
-
-Whether all the characters have the same length
-([`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#inspect`
-
-```ruby
-inspect
-```
-
-A String with the name of the scheme.
-
-Defined in `lib/naraku/scheme.rb`.
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_encode`](../../c/scheme.md#nk_scheme_encode) (through [`Naraku::C.scheme_encode`](C.md#scheme_encode)).
 
 ### `#invalid_span`
 
-```ruby
-invalid_span(bytes)
+```rbs
+def invalid_span: (String bytes) -> Integer
 ```
 
 The length of the maximal invalid subpart at the head of the text
 `bytes`, as `String#scrub` replaces it, or 0 when the character there is
-valid ([`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span)).
+valid ([`nk_scheme_invalid_span`](../../c/scheme.md#nk_scheme_invalid_span)).
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span) (through [`Naraku::C.scheme_invalid_span`](C.md#scheme_invalid_span)).
-
-### `#max_len`
-
-```ruby
-max_len
-```
-
-The maximum length of a character, in bytes.
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#min_len`
-
-```ruby
-min_len
-```
-
-The minimum length of a character, in bytes.
-
-Defined in `lib/naraku/scheme.rb`.
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_invalid_span`](../../c/scheme.md#nk_scheme_invalid_span) (through [`Naraku::C.scheme_invalid_span`](C.md#scheme_invalid_span)).
 
 ### `#next`
 
-```ruby
-next(bytes)
+```rbs
+def next: (String bytes) -> Char
 ```
 
-The character at the head of the text `bytes` ([`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)).
+The character at the head of the text `bytes` ([`nk_scheme_next`](../../c/scheme.md#nk_scheme_next)).
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next) (through [`Naraku::C.scheme_next`](C.md#scheme_next)).
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_next`](../../c/scheme.md#nk_scheme_next) (through [`Naraku::C.scheme_next`](C.md#scheme_next)).
 
 ### `#offset_of`
 
-```ruby
-offset_of(bytes, index)
+```rbs
+def offset_of: (String bytes, Integer index) -> Integer
 ```
 
 The offset of the character at the index `index` of the text `bytes`,
-as `count` counts them ([`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)).
+as `count` counts them ([`nk_scheme_offset_of`](../../c/scheme.md#nk_scheme_offset_of)).
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of) (through [`Naraku::C.scheme_offset_of`](C.md#scheme_offset_of)).
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_offset_of`](../../c/scheme.md#nk_scheme_offset_of) (through [`Naraku::C.scheme_offset_of`](C.md#scheme_offset_of)).
 
 ### `#scan`
 
-```ruby
-scan(bytes)
+```rbs
+def scan: (String bytes) -> Scan
 ```
 
 Whether all the characters of the text `bytes` are valid, and where the
-first one that is not is ([`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)).
+first one that is not is ([`nk_scheme_scan`](../../c/scheme.md#nk_scheme_scan)).
 
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan) (through [`Naraku::C.scheme_scan`](C.md#scheme_scan)).
-
-### `#self_sync?`
-
-```ruby
-self_sync?
-```
-
-Whether the bytes near a position decide the head of the character there
-([`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#single_byte_below`
-
-```ruby
-single_byte_below
-```
-
-A first byte below it is a single-byte character.
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#single_byte_char?`
-
-```ruby
-single_byte_char?(byte)
-```
-
-Whether the byte `byte` is a single-byte character by itself
-([`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)), not always one below
-`single_byte_below`.
-
-Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char) (through [`Naraku::C.scheme_info_is_single_byte_char`](C.md#scheme_info_is_single_byte_char)).
-
-### `#unicode?`
-
-```ruby
-unicode?
-```
-
-Whether the codes are the code points of Unicode
-([`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-### `#unimplemented?`
-
-```ruby
-unimplemented?
-```
-
-Whether the scheme is declared but not implemented yet
-([`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/scheme.rb`.
-
-## Without a description
-
-- `BIG5`
-- `BIG5_HKSCS`
-- `BIG5_UAO`
-- `CESU_8`
-- `CP949`
-- `EMACS_MULE`
-- `EUC_JP`
-- `EUC_KR`
-- `EUC_TW`
-- `GB18030`
-- `GBK`
-- `SHIFT_JIS`
-- `SINGLE_BYTE`
-- `US_ASCII`
-- `UTF_*` (5 constants)
-- `WTF_16BE`
-- `WTF_16LE`
-- `WTF_8`
+Defined in `lib/naraku/scheme.rb`. Calls [`nk_scheme_scan`](../../c/scheme.md#nk_scheme_scan) (through [`Naraku::C.scheme_scan`](C.md#scheme_scan)).
 

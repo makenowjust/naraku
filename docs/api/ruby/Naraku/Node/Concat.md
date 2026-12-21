@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A concatenation ([`nk_concat_node_t`](../../../c/naraku/syntax.md#nk_concat_node_t)).
+A concatenation ([`nk_concat_node_t`](../../../c/ast.md#nk_concat_node_t)).
 
-## Instance methods
+## Members
 
 ### `#children`
 
-```ruby
-children
+```rbs
+attr_reader children: Array[Node]
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -30,17 +30,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#children`
-- `#span_length`
-- `#span_offset`
 

@@ -17,7 +17,7 @@ take texts and codes as the methods of the scheme do, and the charset as
 - [`Naraku::Encoding::PropName`](Encoding/PropName.md)
 - [`Naraku::Encoding::UnfoldPrefix`](Encoding/UnfoldPrefix.md)
 
-## Constants
+## The encodings
 
 ### The constants of `Naraku::C::Encoding` (98 constants)
 
@@ -128,187 +128,30 @@ The encodings of Naraku (`nk_encoding_NAME`).
 
 Defined in `lib/naraku/encoding.rb`, from the constants of [`Naraku::C::Encoding`](C/Encoding.md).
 
-## Class methods
-
-### `.char_name_lookup`
-
-```ruby
-char_name_lookup(name)
-```
-
-The characters that the name `name` of `\N{...}` in ASCII names, in
-Unicode ([`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for an unknown
-name.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_char_name_lookup`](../../c/naraku/encoding.md#nk_char_name_lookup) (through [`Naraku::C.char_name_lookup`](C.md#char_name_lookup)).
-
 ### `.from_c`
 
-```ruby
-from_c(c_encoding)
+```rbs
+def self.from_c: (C::Encoding c_encoding) -> Encoding
 ```
 
-The encoding of the [`Naraku::C::Encoding`](C/Encoding.md) `c_encoding`.
+The encoding of `c_encoding`.
 
 Defined in `lib/naraku/encoding.rb`.
 
-### `.prop_name_lookup`
-
-```ruby
-prop_name_lookup(name)
-```
-
-The property of characters or of strings that the name `name` of
-`\p{...}` in ASCII names ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md)
-for an unknown name.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
-
-## Instance methods
-
 ### `#c_encoding`
 
-```ruby
-c_encoding
+```rbs
+attr_reader c_encoding: C::Encoding
 ```
 
-A [`Naraku::C::Encoding`](C/Encoding.md).
+(No description.)
 
 An attribute, defined in `lib/naraku/encoding.rb`.
 
-### `#case_map`
-
-```ruby
-case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
-```
-
-Maps the case of the text `bytes` by the operation `op` in the charset
-of `mode`, by one call of [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map). When the output of
-`cap` bytes (`nil` for enough for the whole input) is full, the next call
-continues with the rest of the input and `state:` of the result.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map) (through [`Naraku::C.encoding_case_map_bound`](C.md#encoding_case_map_bound), [`Naraku::C.encoding_case_map`](C.md#encoding_case_map)).
-
-### `#case_map_code`
-
-```ruby
-case_map_code(op, code, locale: :none, mode: :compat)
-```
-
-Maps the case of the code `code` alone, as `case_map` maps a text of the
-code ([`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code)), as an Array of codes.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code) (through [`Naraku::C.encoding_case_map_code`](C.md#encoding_case_map_code)).
-
-### `#char_name_lookup`
-
-```ruby
-char_name_lookup(name, mode: :compat)
-```
-
-The characters that the name `name` of `\N{...}` written in the encoding
-names, with the charset of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)).
-Raises [`Naraku::Error`](C/Error.md) for a name that the charset cannot give.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup)).
-
-### `#fold`
-
-```ruby
-fold(code, case_fold: CaseFold::DEFAULT, mode: :compat)
-```
-
-The case folding of the code `code` by `case_fold` in the charset of
-`mode` ([`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold)), as an Array of codes. A folding to several
-codes is used only when all of them are in the charset.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold) (through [`Naraku::C.encoding_fold`](C.md#encoding_fold)).
-
-### `#fold_classes`
-
-```ruby
-fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat, cache: ractor_cache)
-```
-
-The classes of case folding by `case_fold` in the charset of `mode`
-([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)), built into `cache`, by default the Ractor's,
-or without a cache if `cache` is `nil`.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
-
-### `#grapheme_boundaries`
-
-```ruby
-grapheme_boundaries(bytes, mode: :compat)
-```
-
-The boundaries of the grapheme clusters of the whole text `bytes` with
-the charset of `mode` ([`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next) (through [`Naraku::C.encoding_grapheme_next`](C.md#encoding_grapheme_next)).
-
-### `#grapheme_boundary?`
-
-```ruby
-grapheme_boundary?(bytes, pos, mode: :compat)
-```
-
-Whether the position `pos` of the text `bytes` is a boundary of the
-grapheme clusters with the charset of `mode`
-([`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary) (through [`Naraku::C.encoding_grapheme_is_boundary`](C.md#encoding_grapheme_is_boundary)).
-
-### `#grapheme_count`
-
-```ruby
-grapheme_count(bytes, mode: :compat)
-```
-
-The number of the grapheme clusters of the whole text `bytes` with the
-charset of `mode` ([`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count) (through [`Naraku::C.encoding_grapheme_count`](C.md#encoding_grapheme_count)).
-
-### `#grapheme_next_boundary`
-
-```ruby
-grapheme_next_boundary(bytes, pos, mode: :compat)
-```
-
-The first boundary of the grapheme clusters of the text `bytes` after the
-position `pos`, with the charset of `mode`
-([`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary) (through [`Naraku::C.encoding_grapheme_next_boundary`](C.md#encoding_grapheme_next_boundary)).
-
-### `#grapheme_prev_boundary`
-
-```ruby
-grapheme_prev_boundary(bytes, pos, mode: :compat)
-```
-
-The last boundary of the grapheme clusters of the text `bytes` before the
-position `pos`, with the charset of `mode`
-([`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary) (through [`Naraku::C.encoding_grapheme_prev_boundary`](C.md#encoding_grapheme_prev_boundary)).
-
-### `#has?`
-
-```ruby
-has?(code, prop, mode: :compat)
-```
-
-Whether the code `code` has the property of characters `prop` in the
-charset of `mode` ([`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has) (through [`Naraku::C.encoding_has`](C.md#encoding_has)).
-
 ### `#has_prism_encoding?`
 
-```ruby
-has_prism_encoding?
+```rbs
+def has_prism_encoding?: () -> bool
 ```
 
 Whether the encoding has an encoding for prism of the same name
@@ -318,168 +161,372 @@ Defined in `lib/naraku/encoding.rb`.
 
 ### `#inspect`
 
-```ruby
-inspect
+```rbs
+def inspect: () -> String
 ```
 
-A String with the name of the encoding.
+(No description.)
 
 Defined in `lib/naraku/encoding.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String
 ```
 
 (No description.)
 
 An attribute, defined in `lib/naraku/encoding.rb`.
 
-### `#normalize`
+### `#scheme`
 
-```ruby
-normalize(form, bytes, cap: nil, mode: :compat)
+```rbs
+attr_reader scheme: Scheme
 ```
 
-Normalizes the text `bytes` to the normalization form `form` with the
-charset of `mode`, by one call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize). When the
-output of `cap` bytes (`nil` for enough for the whole input) is full, the
-next call continues with the rest of the input.
+(No description.)
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound), [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize) (through [`Naraku::C.encoding_normalize_bound`](C.md#encoding_normalize_bound), [`Naraku::C.encoding_normalize`](C.md#encoding_normalize)).
+An attribute, defined in `lib/naraku/encoding.rb`.
 
-### `#normalized?`
+## Properties and names of characters
 
-```ruby
-normalized?(form, bytes, mode: :compat)
+### `.char_name_lookup`
+
+```rbs
+def self.char_name_lookup: (String name) -> CharName
 ```
 
-Whether `normalize` leaves `bytes` as it is ([`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized)).
-Raises [`Naraku::Error`](C/Error.md) for the errors of `normalize`.
+The characters that the name `name` of `\N{...}` in ASCII names, in
+Unicode ([`nk_char_name_lookup`](../../c/unicode.md#nk_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for an unknown
+name.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized) (through [`Naraku::C.encoding_is_normalized`](C.md#encoding_is_normalized)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_char_name_lookup`](../../c/unicode.md#nk_char_name_lookup) (through [`Naraku::C.char_name_lookup`](C.md#char_name_lookup)).
 
-### `#normalized_span`
+### `.prop_name_lookup`
 
-```ruby
-normalized_span(form, bytes, mode: :compat)
+```rbs
+def self.prop_name_lookup: (String name) -> PropName
 ```
 
-The length of the text `bytes` before the first piece that `normalize`
-changes ([`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span)). Raises [`Naraku::Error`](C/Error.md) for the
-errors of `normalize` there.
+The property of characters or of strings that the name `name` of
+`\p{...}` in ASCII names ([`nk_prop_name_lookup`](../../c/unicode.md#nk_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md)
+for an unknown name.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span) (through [`Naraku::C.encoding_normalized_span`](C.md#encoding_normalized_span)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/unicode.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
+
+### `#char_name_lookup`
+
+```rbs
+def char_name_lookup: (String name, ?mode: :compat | :consistent) -> CharName
+```
+
+The characters that the name `name` of `\N{...}` written in the encoding
+names, with the charset of `mode` ([`nk_encoding_char_name_lookup`](../../c/unicode.md#nk_encoding_char_name_lookup)).
+Raises [`Naraku::Error`](C/Error.md) for a name that the charset cannot give.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/unicode.md#nk_encoding_char_name_lookup) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup)).
+
+### `#has?`
+
+```rbs
+def has?: (Integer code, Integer prop, ?mode: :compat | :consistent) -> bool
+```
+
+Whether the code `code` has the property of characters `prop` in the
+charset of `mode` ([`nk_encoding_has`](../../c/unicode.md#nk_encoding_has)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_has`](../../c/unicode.md#nk_encoding_has) (through [`Naraku::C.encoding_has`](C.md#encoding_has)).
 
 ### `#prop_kind`
 
-```ruby
-prop_kind(prop, mode: :compat)
+```rbs
+def prop_kind: (Integer prop, ?mode: :compat | :consistent) -> (:unsupported | :static | :derived)
 ```
 
 How the charset of `mode` has the property of characters `prop`
-([`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)): `:unsupported`, `:static` or `:derived`.
+([`nk_encoding_prop_kind`](../../c/unicode.md#nk_encoding_prop_kind)): `:unsupported`, `:static` or `:derived`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/unicode.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
 
 ### `#prop_name_lookup`
 
-```ruby
-prop_name_lookup(name, mode: :compat)
+```rbs
+def prop_name_lookup: (String name, ?mode: :compat | :consistent) -> PropName
 ```
 
 The property that the name `name` of `\p{...}` written in the encoding
 names, as `Naraku::Encoding.prop_name_lookup` finds it
-([`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md) also for a
+([`nk_encoding_prop_name_lookup`](../../c/unicode.md#nk_encoding_prop_name_lookup)). Raises [`Naraku::Error`](C/Error.md) also for a
 property that a pattern cannot name with the charset of `mode`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_name_lookup`](../../c/naraku/encoding.md#nk_encoding_prop_name_lookup) (through [`Naraku::C.encoding_prop_name_lookup`](C.md#encoding_prop_name_lookup)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_name_lookup`](../../c/unicode.md#nk_encoding_prop_name_lookup) (through [`Naraku::C.encoding_prop_name_lookup`](C.md#encoding_prop_name_lookup)).
 
 ### `#prop_ranges`
 
-```ruby
-prop_ranges(prop, mode: :compat, cache: ractor_cache)
+```rbs
+def prop_ranges: (
+  Integer prop,
+  ?mode: :compat | :consistent,
+  ?cache: C::EncodingCache?
+) -> Array[Range[Integer]]
 ```
 
 The codes that have the property of characters `prop` in the charset of
-`mode`, as a frozen Array of inclusive Ranges ([`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges)),
+`mode`, as a frozen Array of inclusive Ranges ([`nk_encoding_prop_ranges`](../../c/unicode.md#nk_encoding_prop_ranges)),
 derived into `cache`, by default the Ractor's, or without a cache if
 `cache` is `nil`, for a derived property. Raises [`Naraku::Error`](C/Error.md) for a
 property that the charset does not have.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges) (through [`Naraku::C.encoding_prop_ranges`](C.md#encoding_prop_ranges)).
-
-### `#scheme`
-
-```ruby
-scheme
-```
-
-(No description.)
-
-An attribute, defined in `lib/naraku/encoding.rb`.
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges`](../../c/unicode.md#nk_encoding_prop_ranges) (through [`Naraku::C.encoding_prop_ranges`](C.md#encoding_prop_ranges)).
 
 ### `#starts_constant?`
 
-```ruby
-starts_constant?(code, mode: :compat)
+```rbs
+def starts_constant?: (Integer code, ?mode: :compat | :consistent) -> bool
 ```
 
 Whether the code `code` begins a constant name of Ruby with the charset
-of `mode` ([`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)).
+of `mode` ([`nk_encoding_starts_constant`](../../c/unicode.md#nk_encoding_starts_constant)).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant) (through [`Naraku::C.encoding_starts_constant`](C.md#encoding_starts_constant)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/unicode.md#nk_encoding_starts_constant) (through [`Naraku::C.encoding_starts_constant`](C.md#encoding_starts_constant)).
 
 ### `#string_prop_kind`
 
-```ruby
-string_prop_kind(string_prop, mode: :compat)
+```rbs
+def string_prop_kind: (
+  Integer string_prop,
+  ?mode: :compat | :consistent
+) -> (:unsupported | :static | :derived)
 ```
 
 How the charset of `mode` has the property of strings `string_prop`
-([`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind)), as `prop_kind` tells it.
+([`nk_encoding_string_prop_kind`](../../c/unicode.md#nk_encoding_string_prop_kind)), as `prop_kind` tells it.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind) (through [`Naraku::C.encoding_string_prop_kind`](C.md#encoding_string_prop_kind)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_kind`](../../c/unicode.md#nk_encoding_string_prop_kind) (through [`Naraku::C.encoding_string_prop_kind`](C.md#encoding_string_prop_kind)).
 
 ### `#string_prop_strings`
 
-```ruby
-string_prop_strings(string_prop, mode: :compat, cache: ractor_cache)
+```rbs
+def string_prop_strings: (
+  Integer string_prop,
+  ?mode: :compat | :consistent,
+  ?cache: C::EncodingCache?
+) -> Array[Array[Integer]]
 ```
 
 The strings of the property of strings `string_prop` in the charset of
-`mode`, as arrays of codes ([`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings)), built
+`mode`, as arrays of codes ([`nk_encoding_string_prop_strings`](../../c/unicode.md#nk_encoding_string_prop_strings)), built
 into `cache`, by default the Ractor's, or without a cache if `cache` is
 `nil`, for a derived property. Raises [`Naraku::Error`](C/Error.md) for a property that
 the charset does not have.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings) (through [`Naraku::C.encoding_string_prop_strings`](C.md#encoding_string_prop_strings)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings`](../../c/unicode.md#nk_encoding_string_prop_strings) (through [`Naraku::C.encoding_string_prop_strings`](C.md#encoding_string_prop_strings)).
+
+## Case folding and case mapping
+
+### `#case_map`
+
+```rbs
+def case_map: (
+  :upcase | :downcase | :capitalize | :swapcase | :fold op,
+  String bytes,
+  ?locale: :none | :turkic | :lithuanian | :ascii,
+  ?cap: Integer?,
+  ?mode: :compat | :consistent,
+  ?state: Integer
+) -> CaseMap
+```
+
+Maps the case of the text `bytes` by the operation `op` in the charset
+of `mode`, by one call of [`nk_encoding_case_map`](../../c/case.md#nk_encoding_case_map). When the output of
+`cap` bytes (`nil` for enough for the whole input) is full, the next call
+continues with the rest of the input and `state:` of the result.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/case.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/case.md#nk_encoding_case_map) (through [`Naraku::C.encoding_case_map_bound`](C.md#encoding_case_map_bound), [`Naraku::C.encoding_case_map`](C.md#encoding_case_map)).
+
+### `#case_map_code`
+
+```rbs
+def case_map_code: (
+  :upcase | :downcase | :capitalize | :swapcase | :fold op,
+  Integer code,
+  ?locale: :none | :turkic | :lithuanian | :ascii,
+  ?mode: :compat | :consistent
+) -> Array[Integer]
+```
+
+Maps the case of the code `code` alone, as `case_map` maps a text of the
+code ([`nk_encoding_case_map_code`](../../c/case.md#nk_encoding_case_map_code)), as an Array of codes.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/case.md#nk_encoding_case_map_code) (through [`Naraku::C.encoding_case_map_code`](C.md#encoding_case_map_code)).
+
+### `#fold`
+
+```rbs
+def fold: (Integer code, ?case_fold: CaseFold, ?mode: :compat | :consistent) -> Array[Integer]
+```
+
+The case folding of the code `code` by `case_fold` in the charset of
+`mode` ([`nk_encoding_fold`](../../c/case.md#nk_encoding_fold)), as an Array of codes. A folding to several
+codes is used only when all of them are in the charset.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/case.md#nk_encoding_fold) (through [`Naraku::C.encoding_fold`](C.md#encoding_fold)).
+
+### `#fold_classes`
+
+```rbs
+def fold_classes: (
+  ?case_fold: CaseFold,
+  ?mode: :compat | :consistent,
+  ?cache: C::EncodingCache?
+) -> Array[FoldClass]
+```
+
+The classes of case folding by `case_fold` in the charset of `mode`
+([`nk_encoding_fold_classes`](../../c/case.md#nk_encoding_fold_classes)), built into `cache`, by default the Ractor's,
+or without a cache if `cache` is `nil`.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold_classes`](../../c/case.md#nk_encoding_fold_classes) (through [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
 
 ### `#unfold`
 
-```ruby
-unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
+```rbs
+def unfold: (
+  Array[Integer] codes,
+  ?case_fold: CaseFold,
+  ?mode: :compat | :consistent
+) -> Array[Integer]
 ```
 
 The codes that fold, by `case_fold` in the charset of `mode`, to the
-sequence of codes `codes` ([`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)).
+sequence of codes `codes` ([`nk_encoding_unfold`](../../c/case.md#nk_encoding_unfold)).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold) (through [`Naraku::C.encoding_unfold`](C.md#encoding_unfold)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold`](../../c/case.md#nk_encoding_unfold) (through [`Naraku::C.encoding_unfold`](C.md#encoding_unfold)).
 
 ### `#unfold_prefixes`
 
-```ruby
-unfold_prefixes(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
+```rbs
+def unfold_prefixes: (
+  Array[Integer] codes,
+  ?case_fold: CaseFold,
+  ?mode: :compat | :consistent
+) -> Array[UnfoldPrefix]
 ```
 
 The codes that fold, by `case_fold` in the charset of `mode`, to the head
-of the sequence of codes `codes` ([`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes)).
+of the sequence of codes `codes` ([`nk_encoding_unfold_prefixes`](../../c/case.md#nk_encoding_unfold_prefixes)).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes) (through [`Naraku::C.encoding_unfold_prefixes`](C.md#encoding_unfold_prefixes)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_prefixes`](../../c/case.md#nk_encoding_unfold_prefixes) (through [`Naraku::C.encoding_unfold_prefixes`](C.md#encoding_unfold_prefixes)).
 
-## Without a description
+## Unicode normalization
 
-- `#name`
-- `#scheme`
+### `#normalize`
+
+```rbs
+def normalize: (
+  :nfc | :nfd | :nfkc | :nfkd form,
+  String bytes,
+  ?cap: Integer?,
+  ?mode: :compat | :consistent
+) -> Normalize
+```
+
+Normalizes the text `bytes` to the normalization form `form` with the
+charset of `mode`, by one call of [`nk_encoding_normalize`](../../c/normalize.md#nk_encoding_normalize). When the
+output of `cap` bytes (`nil` for enough for the whole input) is full, the
+next call continues with the rest of the input.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalize_bound`](../../c/normalize.md#nk_encoding_normalize_bound), [`nk_encoding_normalize`](../../c/normalize.md#nk_encoding_normalize) (through [`Naraku::C.encoding_normalize_bound`](C.md#encoding_normalize_bound), [`Naraku::C.encoding_normalize`](C.md#encoding_normalize)).
+
+### `#normalized?`
+
+```rbs
+def normalized?: (
+  :nfc | :nfd | :nfkc | :nfkd form,
+  String bytes,
+  ?mode: :compat | :consistent
+) -> bool
+```
+
+Whether `normalize` leaves `bytes` as it is ([`nk_encoding_is_normalized`](../../c/normalize.md#nk_encoding_is_normalized)).
+Raises [`Naraku::Error`](C/Error.md) for the errors of `normalize`.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_is_normalized`](../../c/normalize.md#nk_encoding_is_normalized) (through [`Naraku::C.encoding_is_normalized`](C.md#encoding_is_normalized)).
+
+### `#normalized_span`
+
+```rbs
+def normalized_span: (
+  :nfc | :nfd | :nfkc | :nfkd form,
+  String bytes,
+  ?mode: :compat | :consistent
+) -> Integer
+```
+
+The length of the text `bytes` before the first piece that `normalize`
+changes ([`nk_encoding_normalized_span`](../../c/normalize.md#nk_encoding_normalized_span)). Raises [`Naraku::Error`](C/Error.md) for the
+errors of `normalize` there.
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/normalize.md#nk_encoding_normalized_span) (through [`Naraku::C.encoding_normalized_span`](C.md#encoding_normalized_span)).
+
+## Grapheme clusters
+
+### `#grapheme_boundaries`
+
+```rbs
+def grapheme_boundaries: (String bytes, ?mode: :compat | :consistent) -> Array[Integer]
+```
+
+The boundaries of the grapheme clusters of the whole text `bytes` with
+the charset of `mode` ([`nk_encoding_grapheme_next`](../../c/graphemes.md#nk_encoding_grapheme_next)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next`](../../c/graphemes.md#nk_encoding_grapheme_next) (through [`Naraku::C.encoding_grapheme_next`](C.md#encoding_grapheme_next)).
+
+### `#grapheme_boundary?`
+
+```rbs
+def grapheme_boundary?: (String bytes, Integer pos, ?mode: :compat | :consistent) -> bool
+```
+
+Whether the position `pos` of the text `bytes` is a boundary of the
+grapheme clusters with the charset of `mode`
+([`nk_encoding_grapheme_is_boundary`](../../c/graphemes.md#nk_encoding_grapheme_is_boundary)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_is_boundary`](../../c/graphemes.md#nk_encoding_grapheme_is_boundary) (through [`Naraku::C.encoding_grapheme_is_boundary`](C.md#encoding_grapheme_is_boundary)).
+
+### `#grapheme_count`
+
+```rbs
+def grapheme_count: (String bytes, ?mode: :compat | :consistent) -> Integer
+```
+
+The number of the grapheme clusters of the whole text `bytes` with the
+charset of `mode` ([`nk_encoding_grapheme_count`](../../c/graphemes.md#nk_encoding_grapheme_count)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_count`](../../c/graphemes.md#nk_encoding_grapheme_count) (through [`Naraku::C.encoding_grapheme_count`](C.md#encoding_grapheme_count)).
+
+### `#grapheme_next_boundary`
+
+```rbs
+def grapheme_next_boundary: (String bytes, Integer pos, ?mode: :compat | :consistent) -> Integer
+```
+
+The first boundary of the grapheme clusters of the text `bytes` after the
+position `pos`, with the charset of `mode`
+([`nk_encoding_grapheme_next_boundary`](../../c/graphemes.md#nk_encoding_grapheme_next_boundary)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next_boundary`](../../c/graphemes.md#nk_encoding_grapheme_next_boundary) (through [`Naraku::C.encoding_grapheme_next_boundary`](C.md#encoding_grapheme_next_boundary)).
+
+### `#grapheme_prev_boundary`
+
+```rbs
+def grapheme_prev_boundary: (String bytes, Integer pos, ?mode: :compat | :consistent) -> Integer
+```
+
+The last boundary of the grapheme clusters of the text `bytes` before the
+position `pos`, with the charset of `mode`
+([`nk_encoding_grapheme_prev_boundary`](../../c/graphemes.md#nk_encoding_grapheme_prev_boundary)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_prev_boundary`](../../c/graphemes.md#nk_encoding_grapheme_prev_boundary) (through [`Naraku::C.encoding_grapheme_prev_boundary`](C.md#encoding_grapheme_prev_boundary)).
 

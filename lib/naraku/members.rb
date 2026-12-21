@@ -3,7 +3,8 @@
 module Naraku
   # The members of a `Data` for the fields of a struct of the C API, with a
   # member of true or false named as a question (`positive?` for `is_positive`).
-  module Members # :nodoc:
+  # @nodoc
+  module Members
     def self.name_of(name, value)
       return name unless [true, false].include?(value)
 

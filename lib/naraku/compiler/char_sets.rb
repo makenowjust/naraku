@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # The sets of characters of the nodes that read one character, as code
     # ranges in the encoding the pattern is compiled for.
-    class CharSets # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class CharSets # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # @kikyo fields: prop mode
       #   type prop_key = [u32, C::charset_mode_t]

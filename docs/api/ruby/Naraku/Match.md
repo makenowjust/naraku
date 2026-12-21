@@ -6,12 +6,54 @@ A class, a subclass of `Data`, defined in `lib/naraku/regexp.rb`.
 
 A match. The ranges are `[begin, end]` in bytes.
 
-## Instance methods
+## Members
+
+### `#captures`
+
+```rbs
+attr_reader captures: Array[[Integer, Integer]?]
+```
+
+The range of each group by its number, `nil` for a group not set and at 0.
+
+A member, defined in `lib/naraku/regexp.rb`.
+
+### `#range`
+
+```rbs
+attr_reader range: [Integer, Integer]
+```
+
+(No description.)
+
+A member, defined in `lib/naraku/regexp.rb`.
+
+### `#regexp`
+
+```rbs
+attr_reader regexp: Regexp
+```
+
+The [`Naraku::Regexp`](Regexp.md) that matched.
+
+A member, defined in `lib/naraku/regexp.rb`.
+
+### `#tried_at`
+
+```rbs
+attr_reader tried_at: Integer
+```
+
+In bytes.
+
+A member, defined in `lib/naraku/regexp.rb`.
+
+## Groups
 
 ### `#[]`
 
-```ruby
-[](group)
+```rbs
+def []: (Integer | String | Symbol group) -> [ Integer, Integer ]?
 ```
 
 The range of the group `group` (a number or a name), or `nil` if the
@@ -21,28 +63,18 @@ Defined in `lib/naraku/regexp.rb`.
 
 ### `#begin`
 
-```ruby
-begin(group = 0)
+```rbs
+def begin: (?Integer | String | Symbol group) -> Integer?
 ```
 
 The beginning of the range of the group `group`.
 
 Defined in `lib/naraku/regexp.rb`.
 
-### `#captures`
-
-```ruby
-captures
-```
-
-The range of each group by its number, `nil` for a group not set and at 0.
-
-A member, defined in `lib/naraku/regexp.rb`.
-
 ### `#end`
 
-```ruby
-end(group = 0)
+```rbs
+def end: (?Integer | String | Symbol group) -> Integer?
 ```
 
 The end of the range of the group `group`.
@@ -51,8 +83,8 @@ Defined in `lib/naraku/regexp.rb`.
 
 ### `#number_of`
 
-```ruby
-number_of(group)
+```rbs
+def number_of: (Integer | String | Symbol group) -> Integer
 ```
 
 The number of the group `group`: a number itself, and a name as
@@ -60,47 +92,13 @@ The number of the group `group`: a number itself, and a name as
 
 Defined in `lib/naraku/regexp.rb`.
 
-### `#range`
-
-```ruby
-range
-```
-
-(No description.)
-
-A member, defined in `lib/naraku/regexp.rb`.
-
-### `#regexp`
-
-```ruby
-regexp
-```
-
-The [`Naraku::Regexp`](Regexp.md) that matched.
-
-A member, defined in `lib/naraku/regexp.rb`.
-
 ### `#to_a`
 
-```ruby
-to_a
+```rbs
+def to_a: () -> Array[[ Integer, Integer ]?]
 ```
 
 The ranges, the whole match first.
 
 Defined in `lib/naraku/regexp.rb`.
-
-### `#tried_at`
-
-```ruby
-tried_at
-```
-
-In bytes.
-
-A member, defined in `lib/naraku/regexp.rb`.
-
-## Without a description
-
-- `#range`
 

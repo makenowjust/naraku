@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # Makes the IR of a tree for an encoding, by the tasks on a stack so that
     # the depth of the tree takes no depth of calls.
-    class Builder # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class Builder # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # @kikyo fields: group dir
       #   type subroutine = [u32, direction]

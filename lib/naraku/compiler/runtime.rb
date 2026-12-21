@@ -7,7 +7,8 @@ module Naraku
 
   class Compiler
     # @kikyo c_header: naraku/internal/compiler_runtime/runtime.h, c_prefix: ink
-    module Runtime # :nodoc:
+    # @nodoc
+    module Runtime
     end
   end
 end

@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/syntax.c`.
 
-[`nk_parse_result_t`](../../../c/naraku/syntax.md#nk_parse_result_t)
+[`nk_parse_result_t`](../../../c/parse.md#nk_parse_result_t)
 

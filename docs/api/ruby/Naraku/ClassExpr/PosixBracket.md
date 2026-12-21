@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A POSIX bracket ([`NK_CLASS_EXPR_POSIX_BRACKET`](../../../c/naraku/syntax.md#nk_class_expr_type_t)).
+A POSIX bracket ([`NK_CLASS_EXPR_POSIX_BRACKET`](../../../c/ast.md#nk_class_expr_type_t)).
 
-## Instance methods
+## Members
 
 ### `#ascii_only?`
 
-```ruby
-ascii_only?
+```rbs
+attr_reader ascii_only?: bool
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#positive?`
 
-```ruby
-positive?
+```rbs
+attr_reader positive?: bool
 ```
 
 (No description.)
@@ -30,18 +30,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#posix_bracket`
 
-```ruby
-posix_bracket
+```rbs
+attr_reader posix_bracket: :alnum | :alpha | :blank | :cntrl | :digit | :graph | :lower | :print | :punct | :space | :upper | :xdigit | :ascii | :word
 ```
 
-A Symbol of [`nk_posix_bracket_t`](../../../c/naraku/syntax.md#nk_posix_bracket_t).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -50,18 +50,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#ascii_only?`
-- `#positive?`
-- `#span_length`
-- `#span_offset`
 

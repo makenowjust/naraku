@@ -3,7 +3,8 @@
 module Naraku
   class Compiler
     # Sets of codes as sorted arrays of ranges that neither overlap nor touch.
-    module CodeRanges # :nodoc:
+    # @nodoc
+    module CodeRanges
       MAX_CODE = 0xFFFF_FFFF #: u32
 
       # In `disjoint_union` and `disjoint?`, the ranges of a set of more ranges

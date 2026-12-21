@@ -2,9 +2,10 @@
 
 # The C API of Naraku
 
-The documentation of the headers of `include/`, made from the declarations
-as the compiler reads them and their documentation comments
-(`rake doc`, `rakelib/generators/api_doc.rb`).
+The documentation of the headers of `include/` by groups, made from the
+declarations as the compiler reads them and their documentation comments
+(`rake doc`, `rakelib/generators/api_doc.rb`). The top-level headers are
+`naraku.h`, `naraku_onigmo.h`, `naraku_oniguruma.h`, `naraku_prism.h`.
 
 ## Threads
 
@@ -15,36 +16,50 @@ gives each thread its own objects. A program that `nk_program_complete` has
 made stateless is the exception: the matchings of several threads may use it
 at once. A matching may run inside another one, from its interrupt check.
 
-## Headers
+## Groups
 
-| Header | Declarations | Without a description |
-|---|--:|--:|
-| [naraku.h](naraku.md) | 0 | 0 |
-| [naraku_onigmo.h](naraku_onigmo.md) | 519 | 508 |
-| [naraku_oniguruma.h](naraku_oniguruma.md) | 4 | 4 |
-| [naraku_prism.h](naraku_prism.md) | 9 | 0 |
-| [naraku/common.h](naraku/common.md) | 8 | 8 |
-| [naraku/encoding.h](naraku/encoding.md) | 169 | 99 |
-| [naraku/engine.h](naraku/engine.md) | 39 | 0 |
-| [naraku/error.h](naraku/error.md) | 8 | 0 |
-| [naraku/limits.h](naraku/limits.md) | 16 | 10 |
-| [naraku/match_options.h](naraku/match_options.md) | 6 | 0 |
-| [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
-| [naraku/prop_names.h](naraku/prop_names.md) | 945 | 945 |
-| [naraku/scheme.h](naraku/scheme.md) | 35 | 7 |
-| [naraku/syntax.h](naraku/syntax.md) | 81 | 26 |
-| [naraku/unfold_limit.h](naraku/unfold_limit.md) | 2 | 0 |
-| [naraku/unicode_versions.h](naraku/unicode_versions.md) | 2 | 0 |
+| Group | Sections | Top-level headers | Declarations |
+|---|---|---|--:|
+| [Compiling patterns](compile.md) |  | `naraku.h` | 29 |
+| [Matching](match.md) |  | `naraku.h`, `naraku_prism.h` | 12 |
+| [Limits and options](limits.md) | [Limits](limits.md#limits), [Options of matching](limits.md#options-of-matching), [Settings at the head of a pattern](limits.md#settings-at-the-head-of-a-pattern) | `naraku.h`, `naraku_prism.h` | 22 |
+| [Errors and warnings](errors.md) |  | `naraku.h`, `naraku_prism.h` | 8 |
+| [Parsing](parse.md) | [Parsing into a tree](parse.md#parsing-into-a-tree), [Light parsing](parse.md#light-parsing), [Fragments of regexp literals](parse.md#fragments-of-regexp-literals) | `naraku.h`, `naraku_prism.h` | 22 |
+| [The AST](ast.md) | [Nodes](ast.md#nodes), [Expressions of character classes](ast.md#expressions-of-character-classes) | `naraku.h` | 57 |
+| [Encodings](encodings.md) |  | `naraku.h` | 106 |
+| [Schemes](scheme.md) | [Reading characters](scheme.md#reading-characters), [Whole byte sequences](scheme.md#whole-byte-sequences), [Heads of characters](scheme.md#heads-of-characters), [Writing characters](scheme.md#writing-characters) | `naraku.h`, `naraku_prism.h` | 35 |
+| [Properties and names of characters](unicode.md) | [Properties](unicode.md#properties), [Names of characters](unicode.md#names-of-characters), [Versions of Unicode](unicode.md#versions-of-unicode) | `naraku.h`, `naraku_prism.h` | 970 |
+| [Case folding and case mapping](case.md) | [Case folding](case.md#case-folding), [Case mapping](case.md#case-mapping) | `naraku.h`, `naraku_prism.h` | 25 |
+| [Unicode normalization](normalize.md) |  | `naraku.h` | 6 |
+| [Grapheme clusters](graphemes.md) |  | `naraku.h` | 11 |
+| [Linking and compiler macros](macros.md) |  | `naraku.h`, `naraku_onigmo.h`, `naraku_oniguruma.h`, `naraku_prism.h` | 8 |
+| [The API of Onigmo](onigmo.md) | [Case folding](onigmo.md#case-folding), [Encodings](onigmo.md#encodings), [Options](onigmo.md#options), [Syntaxes](onigmo.md#syntaxes), [Errors and warnings](onigmo.md#errors-and-warnings), [Regions and capture histories](onigmo.md#regions-and-capture-histories), [Regular expressions](onigmo.md#regular-expressions) | `naraku_onigmo.h`, `naraku_oniguruma.h` | 523 |
+| [For prism](prism.md) | [Encodings for prism](prism.md#encodings-for-prism), [Regexp literals](prism.md#regexp-literals) | `naraku_prism.h` | 101 |
 
-## Declarations without a description
+## Writing the descriptions
 
-- [naraku_onigmo.h](naraku_onigmo.md): `ONIGMO_VERSION_MAJOR`, `ONIGMO_VERSION_MINOR`, `ONIGMO_VERSION_TEENY`, `ONIG_EXTERN`, `RUBY_SYMBOL_EXPORT_BEGIN`, `RUBY_SYMBOL_EXPORT_END`, `UChar`, `Onig*` (5 types), `ONIG_INFINITE_DISTANCE`, `OnigCaseFoldType`, `OnigDefaultCaseFoldFlag`, `Onig*` (6 macros), `ONIGENC_CASE_*` (12 macros), `INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`, `ONIGENC_*` (7 macros), `OnigCaseFoldCodeItem`, `OnigMetaCharTableType`, `OnigApplyAllCaseFoldFunc`, `struct OnigEncodingTypeST`, `OnigEncodingType`, `OnigEncoding`, `OnigEncoding*` (37 variables), `ONIG_ENCODING_*` (51 macros), `onigenc_ascii_only_case_map`, `ONIGENC_*` (20 macros), `onig_enc_len`, `ONIGENC_IS_*` (6 macros), `nk_onigmo_is_ascii_word`, `ONIGENC_*` (18 macros), `onigenc_mbclen`, `ONIGENC_*` (25 macros), `onigenc_*` (11 functions), `ONIG_*` (6 macros), `OnigOptionType`, `ONIG_*` (24 macros), `OnigSyntaxType`, `OnigSyntax*` (12 variables), `ONIG_SYNTAX_*` (12 macros), `OnigDefaultSyntax`, `ONIG*` (163 macros), `struct OnigCaptureTreeNodeStruct`, `OnigCaptureTreeNode`, `struct re_registers`, `ONIG_TRAVERSE_CALLBACK_AT_FIRST`, `ONIG_TRAVERSE_CALLBACK_AT_LAST`, `ONIG_TRAVERSE_CALLBACK_AT_BOTH`, `ONIG_REGION_NOTPOS`, `OnigRegion`, `OnigErrorInfo`, `OnigRepeatRange`, `OnigWarnFunc`, `onig_null_warn`, `ONIG_NULL_WARN`, `ONIG_CHAR_TABLE_SIZE`, `OnigRegex`, `regex_t`, `OnigCompileInfo`, `onig_initialize`, `onig_init`, `onig_error_code_to_str`, `onig_set_warn_func`, `onig_reg_init`, `onig_new_without_alloc`, `onig_new_with_source`, `onig_*` (5 functions), `onig_*` (15 functions), `onig_*` (20 functions), `onig_*` (5 functions)
-- [naraku_oniguruma.h](naraku_oniguruma.md): `ONIGURUMA`, `ONIGURUMA_VERSION_MAJOR`, `ONIGURUMA_VERSION_MINOR`, `ONIGURUMA_VERSION_TEENY`
-- [naraku/common.h](naraku/common.md): `NARAKU_*` (8 macros)
-- [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASE_MAP_STATE_INIT`
-- [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (10 macros)
-- [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (90 variables)
-- [naraku/prop_names.h](naraku/prop_names.md): `NK_CHAR_PROP_*` (933 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`
-- [naraku/scheme.h](naraku/scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`
-- [naraku/syntax.h](naraku/syntax.md): `nk_node_t`, `nk_literal_node_t`, `nk_char_class_node_t`, `nk_char_type_node_t`, `nk_char_prop_node_t`, `nk_char_name_node_t`, `nk_dot_node_t`, `nk_newline_node_t`, `nk_grapheme_cluster_node_t`, `nk_keep_node_t`, `nk_back_ref_node_t`, `nk_call_node_t`, `nk_assertion_node_t`, `nk_quantifier_node_t`, `nk_capture_node_t`, `nk_group_node_t`, `nk_atomic_node_t`, `nk_absence_node_t`, `nk_conditional_node_t`, `nk_concat_node_t`, `nk_alt_node_t`, `nk_posix_bracket_t`, `nk_class_expr_t`, `struct nk_call_node`, `nk_parser_options_default`, `nk_parse_result_has_named_captures`
+The descriptions are the documentation comments (`/** ... */`) of the
+headers. In a comment:
 
+- `@defgroup ID TITLE`, in a comment of a top-level header of its own,
+  not before a declaration, declares a group; the lines after it are the
+  introduction of the group. A group is a page, in the order of the
+  top-level headers and in a header in the order of their comments.
+  `@defgroup ID.SUB TITLE` declares a section of the page of `ID`.
+- `@group ID` (or `ID.SUB`) puts the declaration of the comment in the
+  group. In the `@file` comment of a header, it puts there the
+  declarations of the header that are not put in another group, and so
+  does `@addtogroup ID @{` for the declarations up to `@}`, each in a
+  comment of its own.
+- A type has the functions of its group that take a pointer to it first
+  or that make one, and the enumerations that only it uses and the
+  macros and the constants named after it. `@memberof TYPE` puts the
+  declaration of the comment with `TYPE` of the same page.
+- A name of the API in backticks becomes a link to its declaration.
+- `@kikyo ...` is for the bindings of the Ruby extension, and is not
+  written.
+
+A declaration that is not in a group, a group that is not declared, and
+`@memberof` of a type of another page are errors. A declaration is shown
+with the top-level headers that declare it, in the order of the headers
+as the top-level headers include them.

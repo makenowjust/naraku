@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/bindings.c`.
 
-[`nk_node_t`](../../../c/naraku/syntax.md#nk_node_t)
+[`nk_node_t`](../../../c/ast.md#nk_node_t)
 

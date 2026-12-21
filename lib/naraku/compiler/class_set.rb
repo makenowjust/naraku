@@ -5,7 +5,8 @@ module Naraku
     # A set of characters and sequences of characters under `(*class_sets)`.
     # Under `i`, each item is closed by the case folding before the set
     # operations, which work on the case foldings (the keys).
-    class ClassSet # :nodoc:
+    # @nodoc
+    class ClassSet
       # @rbs!
       #   # `:ranges` are the codes as written, and `:strings` the keys.
       #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement

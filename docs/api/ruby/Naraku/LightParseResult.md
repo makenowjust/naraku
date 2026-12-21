@@ -6,12 +6,12 @@ A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
 What `Naraku.parse_light` reads of a pattern.
 
-## Instance methods
+## Members
 
 ### `#capture_entries`
 
-```ruby
-capture_entries
+```rbs
+attr_reader capture_entries: Array[CaptureEntry]
 ```
 
 Empty without a named group.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#capture_names_map`
 
-```ruby
-capture_names_map
+```rbs
+attr_reader capture_names_map: Hash[String, Integer]
 ```
 
 The index in `capture_entries` of each name.
@@ -30,19 +30,19 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#encoding`
 
-```ruby
-encoding
+```rbs
+attr_reader encoding: :not_fixed | :given | :utf_8 | :ascii_8bit
 ```
 
-The encoding of the pattern ([`nk_parse_light_encoding_t`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)): `:not_fixed`
-(US-ASCII, to which it is not fixed), `:given`, `:utf_8` or `:ascii_8bit`.
+The encoding of the pattern ([`nk_parse_light_encoding_t`](../../c/parse.md#nk_parse_light_encoding_t)); `:not_fixed` is
+US-ASCII, to which it is not fixed.
 
 A member, defined in `lib/naraku/parse.rb`.
 
 ### `#has_named_captures?`
 
-```ruby
-has_named_captures?
+```rbs
+attr_reader has_named_captures?: bool
 ```
 
 (No description.)
@@ -51,8 +51,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#num_capture_groups`
 
-```ruby
-num_capture_groups
+```rbs
+attr_reader num_capture_groups: Integer
 ```
 
 (No description.)
@@ -61,17 +61,11 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#warnings`
 
-```ruby
-warnings
+```rbs
+attr_reader warnings: Array[ParserWarning]
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
-
-## Without a description
-
-- `#has_named_captures?`
-- `#num_capture_groups`
-- `#warnings`
 

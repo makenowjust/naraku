@@ -4,11 +4,24 @@ require 'stringio'
 
 require_relative '../generated_files'
 require_relative 'c_ext/protocols'
+require_relative 'c_ext/ruby_types'
 require_relative '../kikyo/project'
 require_relative '../../kikyo/lib/kikyo/c_ext'
 
 module Generators
   module CExt
+    # The structs that a result gives otherwise than as a Hash of their fields.
+    RECORD_OUTPUTS = {
+      'nk_group_name_t' => { tuple: true },
+      'nk_capture_entry_t' => { rename: { 'name_bytes' => 'name' }, bytes: { 'name_bytes' => 'naraku_c_capture_name' } },
+    }.freeze
+
+    # The structs that an argument gives as a Hash of their fields also by a pointer.
+    RECORD_INPUTS = {
+      'nk_scheme_info_t' => 'naraku_c_scheme_info_get', 'nk_case_map_state_t' => 'naraku_c_case_map_state_get',
+      'nk_grapheme_state_t' => 'naraku_c_grapheme_state_get'
+    }.freeze
+
     module_function
 
     def mapping
@@ -77,8 +90,7 @@ module Generators
           'const nk_match_options_t*' => 'naraku_c_match_options_new'
         },
         arrays: { 'uint32_t' => 'naraku_c_codes_new' }, buffers: { 'uint32_t' => 'naraku_c_folded_codes_get' },
-        records: { 'nk_scheme_info_t' => 'naraku_c_scheme_info_get', 'nk_case_map_state_t' => 'naraku_c_case_map_state_get',
-                   'nk_grapheme_state_t' => 'naraku_c_grapheme_state_get' },
+        records: RECORD_INPUTS,
         views: { 'const nk_parser_warning_t *' => 'naraku_c_parser_warnings_new' },
         copies: { 'nk_code_ranges_t' => 'naraku_c_code_ranges_new', 'nk_strings_t' => 'naraku_c_strings_new',
                   'nk_fold_classes_t' => 'naraku_c_fold_classes_new' },
@@ -87,8 +99,7 @@ module Generators
                             freeze_result: 'naraku_c_freeze_value' }
       ).tap do |emitter|
         emitter.retained_input('nk_match_settings_t', storage: 'settings_data_t', convert: 'naraku_c_settings_bind', mark: 'naraku_c_settings_mark')
-        emitter.record_output('nk_group_name_t', tuple: true)
-        emitter.record_output('nk_capture_entry_t', rename: { 'name_bytes' => 'name' }, bytes: { 'name_bytes' => 'naraku_c_capture_name' })
+        RECORD_OUTPUTS.each { |name, options| emitter.record_output(name, **options) }
       end
     end
 
@@ -105,6 +116,23 @@ module Generators
         [name, name.delete_prefix('nk_'), protocol, args]
       end
     end
+
+    def ruby_types_builder = @ruby_types_builder ||= RubyTypes.new(mapping, RECORD_OUTPUTS, RECORD_INPUTS.keys)
+
+    def ruby_types
+      @ruby_types ||= entries.to_h do |name, ruby, protocol, arguments|
+        [ruby, ruby_types_builder.method_type(name, protocol: protocol && Protocols.types_of(protocol), arguments:)]
+      end
+    end
+
+    # The types of the structs in the types of `ruby_types`: `{name => [struct, type]}`.
+    def ruby_type_aliases
+      ruby_types
+      ruby_types_builder.readers
+      ruby_types_builder.aliases
+    end
+
+    def reader_type(name, param) = ruby_types_builder.reader_type("nk_#{name}", param)
 
     def adapters(out)
       out.puts "// #{GeneratedFiles.notice(__FILE__)}", '', '#ifndef NARAKU_ADAPTERS_H', '#define NARAKU_ADAPTERS_H', ''

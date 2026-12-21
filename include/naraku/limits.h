@@ -1,5 +1,6 @@
 /**
  * @file naraku/limits.h
+ * @group limits.bounds
  */
 
 #ifndef NARAKU_LIMITS_H
@@ -48,6 +49,7 @@ typedef struct {
 
 /**
  * Returns the default limits of reading a pattern.
+ * @memberof nk_pattern_limits_t
  * @kikyo skip: Ruby default arguments
  */
 static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
@@ -77,6 +79,7 @@ typedef struct {
 
 /**
  * Returns the default limits of a matching.
+ * @memberof nk_match_limits_t
  * @kikyo skip: Ruby default arguments
  */
 static inline nk_match_limits_t nk_match_limits_default(void) {
@@ -90,12 +93,14 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
 /**
  * A monotonic clock in nanoseconds, for the timeout. Naraku reads no clock of
  * its own. A matching without a timeout does not call it.
+ * @group match
  */
 typedef uint64_t (*nk_clock_t)(void* user_data);
 
 /**
  * An interrupt check, called from time to time during a matching: true stops
  * it with `NK_ERR_MATCH_INTERRUPTED`.
+ * @group match
  */
 typedef bool (*nk_interrupt_check_t)(void* user_data);
 

@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A conditional ([`nk_conditional_node_t`](../../../c/naraku/syntax.md#nk_conditional_node_t)).
+A conditional ([`nk_conditional_node_t`](../../../c/ast.md#nk_conditional_node_t)).
 
-## Instance methods
+## Members
 
 ### `#capture_num`
 
-```ruby
-capture_num
+```rbs
+attr_reader capture_num: Integer?
 ```
 
 The number of the group as written.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#depth`
 
-```ruby
-depth
+```rbs
+attr_reader depth: Integer?
 ```
 
 The recursion level relative to the reference.
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_depth?`
 
-```ruby
-has_depth?
+```rbs
+attr_reader has_depth?: bool
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#has_name?`
 
-```ruby
-has_name?
+```rbs
+attr_reader has_name?: bool
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String?
 ```
 
 (No description.)
@@ -60,18 +60,18 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#no_child`
 
-```ruby
-no_child
+```rbs
+attr_reader no_child: Node?
 ```
 
-What is matched when the group is not set, or `nil`.
+What is matched when the group is not set.
 
 A member, defined in `lib/naraku/node.rb`.
 
 ### `#resolved_capture_nums`
 
-```ruby
-resolved_capture_nums
+```rbs
+attr_reader resolved_capture_nums: Array[Integer]
 ```
 
 (No description.)
@@ -80,8 +80,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -90,8 +90,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
@@ -100,31 +100,21 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#target_kind`
 
-```ruby
-target_kind
-```
-
-A Symbol of [`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t).
-
-A member, defined in `lib/naraku/node.rb`.
-
-### `#yes_child`
-
-```ruby
-yes_child
+```rbs
+attr_reader target_kind: :capture_num | :name
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
-## Without a description
+### `#yes_child`
 
-- `#has_depth?`
-- `#has_name?`
-- `#name`
-- `#resolved_capture_nums`
-- `#span_length`
-- `#span_offset`
-- `#yes_child`
+```rbs
+attr_reader yes_child: Node
+```
+
+(No description.)
+
+A member, defined in `lib/naraku/node.rb`.
 

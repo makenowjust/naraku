@@ -28,7 +28,116 @@ Naraku, the regular expression engine.
 - [`Naraku::Scheme`](Naraku/Scheme.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
 
-## Constants
+## Parsing
+
+### `.parse`
+
+```rbs
+def self.parse: (
+  String pattern,
+  Encoding enc,
+  ?extended_mode: bool,
+  ?ignore_case: bool,
+  ?dot_allows_newline: bool,
+  ?char_type_is_ascii_only: bool,
+  ?posix_bracket_is_ascii_only: bool,
+  ?case_fold: CaseFold,
+  ?class_sets: bool,
+  ?string_escapes: bool,
+  ?unicode_consistent: bool,
+  ?strict_escapes: bool,
+  ?grapheme_cluster_boundaries: bool,
+  ?strict_assertion_quantifiers: bool,
+  ?character_names: bool,
+  ?possessive_intervals: bool,
+  ?strict_class_ranges: bool,
+  ?limits: PatternLimits
+) -> ParseResult
+```
+
+Parses the pattern `pattern` in the encoding `enc`, and resolves the names
+and the references in it. The options set the fields of
+[`nk_parser_options_t`](../c/parse.md#nk_parser_options_t) of the same names; the switches among them act as if
+the pattern began with them.
+
+Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of the pattern, [`Naraku::Error`](Naraku/C/Error.md) on
+an error of the options, and `ArgumentError` for an unknown option.
+
+Defined in `lib/naraku/parse.rb`. Calls [`nk_parse`](../c/parse.md#nk_parse), [`nk_parse_result_warnings`](../c/parse.md#nk_parse_result_warnings), [`nk_parse_result_execution_settings`](../c/parse.md#nk_parse_result_execution_settings), [`nk_parse_result_limits`](../c/parse.md#nk_parse_result_limits), [`nk_parse_result_capture_entries`](../c/parse.md#nk_parse_result_capture_entries), [`nk_parse_result_root`](../c/ast.md#nk_parse_result_root), [`nk_parse_result_num_capture_groups`](../c/parse.md#nk_parse_result_num_capture_groups), [`nk_parse_result_has_named_captures`](../c/parse.md#nk_parse_result_has_named_captures), [`nk_parse_result_free`](../c/parse.md#nk_parse_result_free) (through [`Naraku::C.parse`](Naraku/C.md#parse), [`Naraku::C.parse_result_warnings`](Naraku/C.md#parse_result_warnings), [`Naraku::C.parse_result_execution_settings`](Naraku/C.md#parse_result_execution_settings), [`Naraku::C.parse_result_limits`](Naraku/C.md#parse_result_limits), [`Naraku::C.parse_result_capture_entries`](Naraku/C.md#parse_result_capture_entries), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parse_result_root`](Naraku/C.md#parse_result_root), [`Naraku::C.parse_result_num_capture_groups`](Naraku/C.md#parse_result_num_capture_groups), [`Naraku::C.parse_result_has_named_captures`](Naraku/C.md#parse_result_has_named_captures), [`Naraku::C.parse_result_free`](Naraku/C.md#parse_result_free)).
+
+### `.parse_fragments`
+
+```rbs
+def self.parse_fragments: (
+  Array[String | :interpolation] fragments,
+  Encoding enc,
+  ?recovers_errors: bool,
+  ?fixed_encoding: bool,
+  ?no_encoding: bool,
+  ?extended_mode: bool,
+  ?ignore_case: bool,
+  ?dot_allows_newline: bool,
+  ?char_type_is_ascii_only: bool,
+  ?posix_bracket_is_ascii_only: bool,
+  ?case_fold: CaseFold,
+  ?class_sets: bool,
+  ?string_escapes: bool,
+  ?unicode_consistent: bool,
+  ?strict_escapes: bool,
+  ?grapheme_cluster_boundaries: bool,
+  ?strict_assertion_quantifiers: bool,
+  ?character_names: bool,
+  ?possessive_intervals: bool,
+  ?strict_class_ranges: bool,
+  ?limits: PatternLimits
+) -> nil
+```
+
+Checks the fragments of a regexp literal ([`nk_parse_fragments`](../c/parse.md#nk_parse_fragments)), the
+Strings of `fragments` with `:interpolation` for each interpolation between
+them, with the arguments of `Naraku.parse_light`. A [`Naraku::ParseError`](Naraku/ParseError.md)
+has the index of its fragment as `fragment_index`.
+
+Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_fragments`](../c/parse.md#nk_parse_fragments) (through [`Naraku::C.parse_fragments`](Naraku/C.md#parse_fragments)).
+
+### `.parse_light`
+
+```rbs
+def self.parse_light: (
+  String pattern,
+  Encoding enc,
+  ?recovers_errors: bool,
+  ?fixed_encoding: bool,
+  ?no_encoding: bool,
+  ?extended_mode: bool,
+  ?ignore_case: bool,
+  ?dot_allows_newline: bool,
+  ?char_type_is_ascii_only: bool,
+  ?posix_bracket_is_ascii_only: bool,
+  ?case_fold: CaseFold,
+  ?class_sets: bool,
+  ?string_escapes: bool,
+  ?unicode_consistent: bool,
+  ?strict_escapes: bool,
+  ?grapheme_cluster_boundaries: bool,
+  ?strict_assertion_quantifiers: bool,
+  ?character_names: bool,
+  ?possessive_intervals: bool,
+  ?strict_class_ranges: bool,
+  ?limits: PatternLimits
+) -> LightParseResult
+```
+
+Parses the pattern `pattern` in the encoding `enc` by the light parser
+([`nk_parse_light`](../c/parse.md#nk_parse_light)), with the options of `Naraku.parse`, and decides its
+encoding as `Naraku::Regexp.new` does with `fixed_encoding` and
+`no_encoding`. With `recovers_errors`, it reads on after the errors that
+keep the structure of the pattern, and the [`Naraku::ParseError`](Naraku/ParseError.md) raised has
+all the errors.
+
+Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_light`](../c/parse.md#nk_parse_light) (through [`Naraku::C.parse_light`](Naraku/C.md#parse_light)).
+
+## Errors
 
 ### `Error`
 
@@ -39,57 +148,4 @@ Error = C::Error
 The errors of the C API.
 
 Defined in `lib/naraku/error.rb`.
-
-## Class methods
-
-### `.parse`
-
-```ruby
-parse(pattern, enc,
-      extended_mode: false, ignore_case: false, dot_allows_newline: false,
-      char_type_is_ascii_only: true, posix_bracket_is_ascii_only: false,
-      case_fold: Naraku::CaseFold::DEFAULT,
-      class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
-      grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-      character_names: false, possessive_intervals: false, strict_class_ranges: false,
-      limits: Naraku::PatternLimits::DEFAULT) -> parse_result
-```
-
-Parses the pattern `pattern` in the encoding `enc`, and resolves the names
-and the references in it. The options set the fields of
-[`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t) of the same names; the switches among them act as if
-the pattern began with them.
-
-Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of the pattern, [`Naraku::Error`](Naraku/C/Error.md) on
-an error of the options, and `ArgumentError` for an unknown option.
-
-Defined in `lib/naraku/parse.rb`. Calls [`nk_parse`](../c/naraku/syntax.md#nk_parse), [`nk_parse_result_warnings`](../c/naraku/syntax.md#nk_parse_result_warnings), [`nk_parse_result_execution_settings`](../c/naraku/syntax.md#nk_parse_result_execution_settings), [`nk_parse_result_limits`](../c/naraku/syntax.md#nk_parse_result_limits), [`nk_parse_result_capture_entries`](../c/naraku/syntax.md#nk_parse_result_capture_entries), [`nk_parse_result_root`](../c/naraku/syntax.md#nk_parse_result_root), [`nk_parse_result_num_capture_groups`](../c/naraku/syntax.md#nk_parse_result_num_capture_groups), [`nk_parse_result_has_named_captures`](../c/naraku/syntax.md#nk_parse_result_has_named_captures), [`nk_parse_result_free`](../c/naraku/syntax.md#nk_parse_result_free) (through [`Naraku::C.parse`](Naraku/C.md#parse), [`Naraku::C.parse_result_warnings`](Naraku/C.md#parse_result_warnings), [`Naraku::C.parse_result_execution_settings`](Naraku/C.md#parse_result_execution_settings), [`Naraku::C.parse_result_limits`](Naraku/C.md#parse_result_limits), [`Naraku::C.parse_result_capture_entries`](Naraku/C.md#parse_result_capture_entries), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parse_result_root`](Naraku/C.md#parse_result_root), [`Naraku::C.parse_result_num_capture_groups`](Naraku/C.md#parse_result_num_capture_groups), [`Naraku::C.parse_result_has_named_captures`](Naraku/C.md#parse_result_has_named_captures), [`Naraku::C.parse_result_free`](Naraku/C.md#parse_result_free)).
-
-### `.parse_fragments`
-
-```ruby
-parse_fragments(fragments, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> nil
-```
-
-Checks the fragments of a regexp literal ([`nk_parse_fragments`](../c/naraku/syntax.md#nk_parse_fragments)), the
-Strings of `fragments` with `:interpolation` for each interpolation between
-them, with the arguments of `Naraku.parse_light`. A [`Naraku::ParseError`](Naraku/ParseError.md)
-has the index of its fragment as `fragment_index`.
-
-Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_fragments`](../c/naraku/syntax.md#nk_parse_fragments) (through [`Naraku::C.parse_fragments`](Naraku/C.md#parse_fragments)).
-
-### `.parse_light`
-
-```ruby
-parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> light_parse_result
-```
-
-Parses the pattern `pattern` in the encoding `enc` by the light parser
-([`nk_parse_light`](../c/naraku/syntax.md#nk_parse_light)), with the options of `Naraku.parse`, and decides its
-encoding as `Naraku::Regexp.new` does with `fixed_encoding` and
-`no_encoding`. With `recovers_errors`, it reads on after the errors that
-keep the structure of the pattern, and the [`Naraku::ParseError`](Naraku/ParseError.md) raised has
-all the errors.
-
-Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_light`](../c/naraku/syntax.md#nk_parse_light) (through [`Naraku::C.parse_light`](Naraku/C.md#parse_light)).
 

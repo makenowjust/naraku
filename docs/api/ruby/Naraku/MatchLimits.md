@@ -4,10 +4,10 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/limits.rb`.
 
-The limits of a matching ([`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t)). The switches at the head of
+The limits of a matching ([`nk_match_limits_t`](../../c/limits.md#nk_match_limits_t)). The switches at the head of
 a pattern may lower them, but not raise them.
 
-## Constants
+## Limits
 
 ### `DEFAULT`
 
@@ -15,16 +15,14 @@ a pattern may lower them, but not raise them.
 DEFAULT = new
 ```
 
-The default limits ([`nk_match_limits_default`](../../c/naraku/limits.md#nk_match_limits_default)).
+The default limits ([`nk_match_limits_default`](../../c/limits.md#nk_match_limits_default)).
 
 Defined in `lib/naraku/limits.rb`.
 
-## Class methods
-
 ### `.from_ext`
 
-```ruby
-from_ext(limits)
+```rbs
+def self.from_ext: (C::match_limits_t limits) -> MatchLimits
 ```
 
 (No description.)
@@ -33,21 +31,22 @@ Defined in `lib/naraku/limits.rb`.
 
 ### `.new`
 
-```ruby
-new(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-    match_timeout_ns: nil)
+```rbs
+def initialize: (
+  ?max_match_stack_size: Integer?,
+  ?max_memo_table_size: Integer?,
+  ?match_timeout_ns: Integer?
+) -> void
 ```
 
 (No description.)
 
 Defined in `lib/naraku/limits.rb` (`initialize`).
 
-## Instance methods
-
 ### `#match_timeout_ns`
 
-```ruby
-match_timeout_ns
+```rbs
+attr_reader match_timeout_ns: Integer?
 ```
 
 (No description.)
@@ -56,8 +55,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_match_stack_size`
 
-```ruby
-max_match_stack_size
+```rbs
+attr_reader max_match_stack_size: Integer?
 ```
 
 (No description.)
@@ -66,8 +65,8 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#max_memo_table_size`
 
-```ruby
-max_memo_table_size
+```rbs
+attr_reader max_memo_table_size: Integer?
 ```
 
 (No description.)
@@ -76,20 +75,11 @@ A member, defined in `lib/naraku/limits.rb`.
 
 ### `#to_ext`
 
-```ruby
-to_ext
+```rbs
+def to_ext: () -> C::match_limits_t
 ```
 
 (No description.)
 
 Defined in `lib/naraku/limits.rb`.
-
-## Without a description
-
-- `.from_ext`
-- `.new`
-- `#match_timeout_ns`
-- `#max_match_stack_size`
-- `#max_memo_table_size`
-- `#to_ext`
 

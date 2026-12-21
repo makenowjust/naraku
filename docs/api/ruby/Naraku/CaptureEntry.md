@@ -7,12 +7,12 @@ A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 The groups of a name of a pattern, or a group of a pattern without a named
 group.
 
-## Instance methods
+## Members
 
 ### `#capture_nums`
 
-```ruby
-capture_nums
+```rbs
+attr_reader capture_nums: Array[Integer]
 ```
 
 (No description.)
@@ -21,8 +21,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#name`
 
-```ruby
-name
+```rbs
+attr_reader name: String?
 ```
 
 `nil` in a pattern without a named group.
@@ -31,8 +31,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#name_length`
 
-```ruby
-name_length
+```rbs
+attr_reader name_length: Integer?
 ```
 
 (No description.)
@@ -41,16 +41,11 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#name_offset`
 
-```ruby
-name_offset
+```rbs
+attr_reader name_offset: Integer?
 ```
 
 The offset of the name in the first group of the name, in bytes.
 
 A member, defined in `lib/naraku/parse.rb`.
-
-## Without a description
-
-- `#capture_nums`
-- `#name_length`
 

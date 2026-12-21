@@ -6,7 +6,8 @@ module Naraku
     # blocks of operations joined by their terminators, in arrays that refer to
     # each other by their indices. The `kind` of an operation but `Assert` is
     # also the name of its instruction.
-    class IR # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class IR # rubocop:disable Metrics/ClassLength
       # The most units of the instructions, and of each part they refer to by
       # indices of 24 bits. The memo locations are fewer, up to
       # `Lowering::NO_MEMO`.

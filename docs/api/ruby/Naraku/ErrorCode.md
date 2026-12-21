@@ -4,9 +4,9 @@
 
 A module, defined in `lib/naraku/error.rb`.
 
-The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by their names.
+The codes of the errors ([`nk_error_t`](../../c/errors.md#nk_error_t)) by their names.
 
-## Constants
+## Codes
 
 ### The constants `ERR_*` of `Naraku::C` (97 constants)
 

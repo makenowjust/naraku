@@ -6,7 +6,8 @@ module Naraku
     # reverse NFA. A counted repetition is expanded into copies of its
     # contents, and an optional iteration that is checked for being empty is
     # marked by LOOP_ENTER and LOOP_END, which `unfold_loops` removes.
-    class Automaton # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class Automaton # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # GOTO, LOOP_ENTER and LOOP_END are only while the automaton is made.
       #   type op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose

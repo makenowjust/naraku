@@ -87,7 +87,7 @@ module Generators
         raise ArgumentError, "unknown binding group #{group}"
       end
       out.puts "static void register_#{group}_bindings(void) {", '  VALUE mNaraku = rb_define_module("Naraku");'
-      out.puts '  /* :nodoc: */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");' unless compiler_methods.empty? && engine.empty?
+      out.puts '  /* @nodoc */', '  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");' unless compiler_methods.empty? && engine.empty?
       out.puts '  VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);'
       register_under(out, 'cCompiler', 'Runtime', runtime, RUNTIME_ENUMS[group])
       register_under(out, 'mInternal', 'Compiler', compiler_methods) unless compiler_methods.empty?
@@ -97,7 +97,7 @@ module Generators
 
     def register_under(out, parent, name, methods, enums = nil)
       mod = "m#{name}"
-      out.puts '', '  /* :nodoc: */', %(  VALUE #{mod} = rb_define_module_under(#{parent}, "#{name}");), ''
+      out.puts '', '  /* @nodoc */', %(  VALUE #{mod} = rb_define_module_under(#{parent}, "#{name}");), ''
       if enums
         emitter.enum_constants(out, mod, prefix: 'INK_', only: enums)
         out.puts unless methods.empty?

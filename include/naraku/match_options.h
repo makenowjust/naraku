@@ -1,5 +1,6 @@
 /**
  * @file naraku/match_options.h
+ * @group limits.options
  */
 
 #ifndef NARAKU_MATCH_OPTIONS_H
@@ -56,6 +57,7 @@ typedef struct {
 
 /**
  * Returns the default options of the matchings.
+ * @memberof nk_match_options_t
  * @kikyo skip: Ruby default arguments
  */
 static inline nk_match_options_t nk_match_options_default(void) {

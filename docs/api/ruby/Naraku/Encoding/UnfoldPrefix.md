@@ -5,14 +5,14 @@
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
 A code that folds to the first `folded_len` codes of the sequence given to
-`Naraku::Encoding#unfold_prefixes` ([`nk_unfold_prefix_t`](../../../c/naraku/encoding.md#nk_unfold_prefix_t)).
+`Naraku::Encoding#unfold_prefixes` ([`nk_unfold_prefix_t`](../../../c/case.md#nk_unfold_prefix_t)).
 
-## Instance methods
+## Members
 
 ### `#code`
 
-```ruby
-code
+```rbs
+attr_reader code: Integer
 ```
 
 (No description.)
@@ -21,16 +21,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#folded_len`
 
-```ruby
-folded_len
+```rbs
+attr_reader folded_len: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `#code`
-- `#folded_len`
 

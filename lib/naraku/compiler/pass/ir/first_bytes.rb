@@ -9,7 +9,8 @@ module Naraku
     # a scheme of 16 or 32-bit units, a set has the bit of the code of each
     # unit below 0xFF, and the bit 0xFF for any other unit; the set of a block
     # that does not begin at the boundary of a unit means nothing.
-    class FirstBytes # :nodoc:
+    # @nodoc
+    class FirstBytes
       # @rbs!
       #   # @kikyo bits: 257
       #   type byte_set = Integer

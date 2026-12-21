@@ -6,12 +6,12 @@ A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
 What `Naraku.parse` reads of a pattern.
 
-## Instance methods
+## Members
 
 ### `#capture_entries`
 
-```ruby
-capture_entries
+```rbs
+attr_reader capture_entries: Array[CaptureEntry]
 ```
 
 The groups of each name; in a pattern without a named group, each group.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#capture_names_map`
 
-```ruby
-capture_names_map
+```rbs
+attr_reader capture_names_map: Hash[String, Integer]
 ```
 
 The index in `capture_entries` of each name.
@@ -30,18 +30,18 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#execution_settings`
 
-```ruby
-execution_settings
+```rbs
+attr_reader execution_settings: execution_settings
 ```
 
-By their names, with `true` for a setting without a value.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
 ### `#has_named_captures?`
 
-```ruby
-has_named_captures?
+```rbs
+attr_reader has_named_captures?: bool
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#limits`
 
-```ruby
-limits
+```rbs
+attr_reader limits: PatternLimits
 ```
 
 The given limits, each lowered by the one specified at the head of the
@@ -61,8 +61,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#num_capture_groups`
 
-```ruby
-num_capture_groups
+```rbs
+attr_reader num_capture_groups: Integer
 ```
 
 With a named group, the groups without a name do not capture, and are not
@@ -72,8 +72,8 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#tree`
 
-```ruby
-tree
+```rbs
+attr_reader tree: Node?
 ```
 
 With the names and the references resolved, or `nil`.
@@ -82,16 +82,39 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ### `#warnings`
 
-```ruby
-warnings
+```rbs
+attr_reader warnings: Array[ParserWarning]
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
-## Without a description
+## Types
 
-- `#has_named_captures?`
-- `#warnings`
+### `execution_settings`
+
+```rbs
+type execution_settings = {
+  ?max_interval_bound: Integer,
+  ?max_parse_depth: Integer,
+  ?max_parse_arena_size: Integer,
+  ?max_parse_stack_size: Integer,
+  ?max_nfa_size: Integer,
+  ?max_dfa_cache_size: Integer,
+  ?max_pike_cache_size: Integer,
+  ?max_match_stack_size: Integer,
+  ?max_memo_table_size: Integer,
+  ?match_timeout_ns: Integer,
+  ?no_backtrack: true,
+  ?must_be_memoizable: true,
+  ?memo_table: :auto | :keep_all | :evict | :none,
+  ?upgrade_len: Integer,
+  ?upgrade_ticks: Integer
+}
+```
+
+The execution settings specified at the head of a pattern.
+
+A type, declared in `lib/naraku/parse.rb`.
 

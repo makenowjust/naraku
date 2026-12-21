@@ -2,7 +2,8 @@
 
 module Naraku
   class Compiler
-    class TreeReads # :nodoc:
+    # @nodoc
+    class TreeReads
       # @rbs!
       #   # @kikyo fields: node unit
       #   type trie_edge = [usize, String]

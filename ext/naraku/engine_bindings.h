@@ -277,11 +277,11 @@ static VALUE c_internal_program_t(VALUE self, VALUE program) {
 
 static void register_engine_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
   VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
   rb_define_const(mRuntime, "NFA_CODE", ULL2NUM(INK_NFA_CODE));
@@ -322,12 +322,12 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mRuntime, "insn_operand_slot", c_internal_insn_operand_slot, 2);
   rb_define_module_function(mRuntime, "insn_units", c_internal_insn_units, 1);
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mCompiler = rb_define_module_under(mInternal, "Compiler");
 
   rb_define_module_function(mCompiler, "pattern_new", c_internal_pattern_new, 4);
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mEngine = rb_define_module_under(mInternal, "Engine");
 
   rb_define_const(mEngine, "MEMO_AUTO", ULL2NUM(INK_MEMO_AUTO));

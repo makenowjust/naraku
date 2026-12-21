@@ -1,5 +1,6 @@
 /**
  * @file naraku/engine.h
+ * @group compile
  */
 
 #ifndef NARAKU_ENGINE_H
@@ -46,6 +47,7 @@ typedef struct {
 
 /**
  * Returns the default options of a pattern.
+ * @memberof nk_pattern_options_t
  * @kikyo skip: Ruby default arguments
  */
 static inline nk_pattern_options_t nk_pattern_options_default(void) {
@@ -76,7 +78,10 @@ typedef struct {
   bool fast_compile_body_held;
 } nk_program_head_t;
 
-/** The settings of a matching, where NULL is as a zeroed one. */
+/**
+ * The settings of a matching, where NULL is as a zeroed one.
+ * @group match
+ */
 typedef struct {
   /** NULL for those of the program. */
   const nk_match_limits_t* match_limits;
@@ -90,19 +95,26 @@ typedef struct {
   void* interrupt_data;
 } nk_match_settings_t;
 
-/** The position of a group that is not set. */
+/**
+ * The position of a group that is not set.
+ * @group match
+ */
 #define NK_UNSET SIZE_MAX
 
 /**
  * Two positions between the bytes, `begin` not after `end`. A match or a group
  * is the bytes between them, as `str[begin...end]` of Ruby.
+ * @group match
  */
 typedef struct {
   size_t begin;
   size_t end;
 } nk_span_t;
 
-/** A match, in bytes. */
+/**
+ * A match, in bytes.
+ * @group match
+ */
 typedef struct {
   /** Given by the caller: the whole match, and then each group; NK_UNSET in both for a group not set. */
   nk_span_t* captures;
@@ -114,6 +126,7 @@ typedef struct {
  * A series of matches in one string, as `String#scan` takes them.
  * @kikyo init: nk_match_iter_init
  * @kikyo destroy: nk_match_iter_destroy
+ * @group match
  */
 typedef struct {
 #if defined(__GNUC__) || defined(__clang__)
@@ -344,6 +357,7 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
  * tells in `*out_matched` whether a match exists. On an error, such as a
  * timeout, `*out_matched` is false. It builds what it needs into
  * `encoding_cache`, or if that is NULL, into a cache of its own that it frees.
+ * @group match
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match(
@@ -362,6 +376,7 @@ nk_error_t nk_match(
  * Matches as `nk_match` does, but tries the boundaries of the characters from the
  * last one not after `starts.end` down to `starts.begin`, as `String#rindex`
  * does, with `\G` at `starts.end`.
+ * @group match
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_backward(
@@ -383,6 +398,7 @@ nk_error_t nk_match_backward(
  * until `nk_match_iter_destroy`, and do not move `iter` until then.
  * @kikyo retain: program, settings, encoding_cache, str
  * @kikyo nullable: encoding_cache
+ * @group match
  */
 NARAKU_EXPORTED_FUNCTION
 void nk_match_iter_init(
@@ -401,6 +417,7 @@ void nk_match_iter_init(
  * then from the end of the previous match, or from the character after it if
  * the previous one read nothing, with `\G` at that end and without a match the
  * same as the previous one; none is tried from after `starts.end`.
+ * @group match
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_iter_next(nk_match_iter_t* iter, nk_match_t* match, bool* out_matched);
@@ -408,6 +425,7 @@ nk_error_t nk_match_iter_next(nk_match_iter_t* iter, nk_match_t* match, bool* ou
 /**
  * Frees what the matchings have allocated in `iter`, but not `iter`.
  * @kikyo skip: called by the MatchIter finalizer
+ * @group match
  */
 NARAKU_EXPORTED_FUNCTION
 void nk_match_iter_destroy(nk_match_iter_t* iter);

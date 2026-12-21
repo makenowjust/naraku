@@ -4,13 +4,17 @@ module Naraku
   # A node of the tree of a pattern (`nk_node_t`), an object of the class of
   # its type. A field that another field makes void is `nil`. The offsets and
   # the lengths are in bytes.
+  # @defgroup node The node
+  # @group node
   module Node
-    # The type of the node (`nk_node_type_t`), as a Symbol.
+    # The type of the node (`nk_node_type_t`).
+    #: () -> Symbol
     def type
       TYPES.fetch(self.class)
     end
 
-    # The nodes in the node, in their order, as an Array of `Naraku::Node`.
+    # The nodes in the node, in their order.
+    #: () -> Array[Node]
     def child_nodes
       case self
       when Assertion, Quantifier, Capture, Group, Atomic, Absence then [child].compact
@@ -21,278 +25,351 @@ module Naraku
     end
 
     # A node of no type (`NK_NODE_TYPE_UNKNOWN`), which the parser never makes.
-    Unknown = Data.define(:span_offset, :span_length)
+    # @defgroup members Members
+    # @group members
+    Unknown = Data.define(
+      :span_offset, #: Integer
+      :span_length #: Integer
+    )
 
     class Unknown
       include Node
     end
 
     # A literal (`nk_literal_node_t`), characters in a row without a quantifier.
-    Literal = Data.define(:span_offset, :span_length, :buf, :ignore_case?, :case_fold, :charset_mode)
+    # @defgroup members Members
+    # @group members
+    Literal = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      # The bytes of the characters, with the escapes as what they write.
+      :buf, #: String
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode #: :compat | :consistent
+    )
 
     class Literal
       include Node
-
-      ##
-      # :attr_reader: buf
-      #
-      # The bytes of the characters, with the escapes as what they write.
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
     end
 
     # A character class (`nk_char_class_node_t`).
-    CharClass = Data.define(:span_offset, :span_length, :class_sets?, :string_escapes?, :ignore_case?, :case_fold, :charset_mode,
-                            :expr)
+    # @defgroup members Members
+    # @group members
+    CharClass = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :class_sets?, #: bool
+      :string_escapes?, #: bool
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode, #: :compat | :consistent
+      :expr #: ClassExpr
+    )
 
     class CharClass
       include Node
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
     end
 
     # A character type (`nk_char_type_node_t`).
-    CharType = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :positive?, :ascii_only?,
-                           :char_type)
+    # @defgroup members Members
+    # @group members
+    CharType = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode, #: :compat | :consistent
+      :positive?, #: bool
+      :ascii_only?, #: bool
+      :char_type #: :word | :digit | :space | :hex_digit
+    )
 
     class CharType
       include Node
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
-
-      ##
-      # :attr_reader: char_type
-      #
-      # A Symbol of `nk_char_type_t`.
     end
 
     # A property (`nk_char_prop_node_t`), with its name not looked up.
-    CharProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :class_sets?, :string_escapes?,
-                           :positive?, :name, :name_offset, :name_length)
+    # @defgroup members Members
+    # @group members
+    CharProp = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode, #: :compat | :consistent
+      :class_sets?, #: bool
+      :string_escapes?, #: bool
+      :positive?, #: bool
+      # Without `^`.
+      :name, #: String
+      :name_offset, #: Integer
+      :name_length #: Integer
+    )
 
     class CharProp
       include Node
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
-
-      ##
-      # :attr_reader: name
-      #
-      # Without `^`.
     end
 
     # A name of a character (`nk_char_name_node_t`), not looked up.
-    CharName = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :string_escapes?, :name,
-                           :name_offset, :name_length)
+    # @defgroup members Members
+    # @group members
+    CharName = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode, #: :compat | :consistent
+      :string_escapes?, #: bool
+      :name, #: String
+      :name_offset, #: Integer
+      :name_length #: Integer
+    )
 
     class CharName
       include Node
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
     end
 
     # A dot (`nk_dot_node_t`; `.`).
-    Dot = Data.define(:span_offset, :span_length, :allows_newline?)
+    # @defgroup members Members
+    # @group members
+    Dot = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :allows_newline? #: bool
+    )
 
     class Dot
       include Node
     end
 
     # A newline (`nk_newline_node_t`; `\R`).
-    Newline = Data.define(:span_offset, :span_length)
+    # @defgroup members Members
+    # @group members
+    Newline = Data.define(
+      :span_offset, #: Integer
+      :span_length #: Integer
+    )
 
     class Newline
       include Node
     end
 
     # A grapheme cluster (`nk_grapheme_cluster_node_t`; `\X`).
-    GraphemeCluster = Data.define(:span_offset, :span_length, :charset_mode)
+    # @defgroup members Members
+    # @group members
+    GraphemeCluster = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :charset_mode #: :compat | :consistent
+    )
 
     class GraphemeCluster
       include Node
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
     end
 
     # A keep (`nk_keep_node_t`; `\K`).
-    Keep = Data.define(:span_offset, :span_length)
+    # @defgroup members Members
+    # @group members
+    Keep = Data.define(
+      :span_offset, #: Integer
+      :span_length #: Integer
+    )
 
     class Keep
       include Node
     end
 
     # A back reference (`nk_back_ref_node_t`).
-    BackRef = Data.define(:span_offset, :span_length, :target_kind, :ignore_case?, :case_fold, :charset_mode, :has_name?, :name,
-                          :capture_num, :resolved_capture_nums, :has_depth?, :depth)
+    # @defgroup members Members
+    # @group members
+    BackRef = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :target_kind, #: :capture_num | :name
+      :ignore_case?, #: bool
+      :case_fold, #: CaseFold
+      :charset_mode, #: :compat | :consistent
+      :has_name?, #: bool
+      :name, #: String?
+      # The number of the group as written.
+      :capture_num, #: Integer?
+      :resolved_capture_nums, #: Array[Integer]
+      :has_depth?, #: bool
+      # The recursion level relative to the reference.
+      :depth #: Integer?
+    )
 
     class BackRef
       include Node
-
-      ##
-      # :attr_reader: target_kind
-      #
-      # A Symbol of `nk_ref_target_kind_t`.
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
-
-      ##
-      # :attr_reader: capture_num
-      #
-      # The number of the group as written.
-
-      ##
-      # :attr_reader: depth
-      #
-      # The recursion level relative to the reference.
     end
 
     # A call of a group (`nk_call_node_t`).
-    Call = Data.define(:span_offset, :span_length, :target_kind, :has_name?, :name, :capture_num, :resolved_capture_num)
+    # @defgroup members Members
+    # @group members
+    Call = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :target_kind, #: :root | :capture_num | :name
+      :has_name?, #: bool
+      :name, #: String?
+      # The number of the group as written.
+      :capture_num, #: Integer?
+      # 0 for the whole pattern.
+      :resolved_capture_num #: Integer
+    )
 
     class Call
       include Node
-
-      ##
-      # :attr_reader: target_kind
-      #
-      # A Symbol of `nk_call_target_kind_t`.
-
-      ##
-      # :attr_reader: capture_num
-      #
-      # The number of the group as written.
-
-      ##
-      # :attr_reader: resolved_capture_num
-      #
-      # 0 for the whole pattern.
     end
 
     # An assertion (`nk_assertion_node_t`), with the lookarounds.
-    Assertion = Data.define(:span_offset, :span_length, :assertion_type, :charset_mode, :ascii_only?, :child)
+    # @defgroup members Members
+    # @defgroup types Types
+    # @group members
+    Assertion = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :assertion_type, #: assertion_type
+      :charset_mode, #: :compat | :consistent
+      # Whether the word characters of `\b` and `\B` are of ASCII only.
+      :ascii_only?, #: bool
+      # The contents of a lookaround.
+      :child #: Node?
+    )
 
     class Assertion
       include Node
 
-      ##
-      # :attr_reader: assertion_type
-      #
-      # A Symbol of `nk_assertion_type_t`.
-
-      ##
-      # :attr_reader: charset_mode
-      #
-      # `:compat` or `:consistent`.
-
-      ##
-      # :attr_reader: ascii_only?
-      #
-      # Whether the word characters of `\b` and `\B` are of ASCII only.
-
-      ##
-      # :attr_reader: child
-      #
-      # The contents of a lookaround.
+      # The types of the assertions (`nk_assertion_type_t`).
+      # @group types
+      # @rbs!
+      #   type assertion_type = :begin_of_line | :end_of_line | :begin_of_string | :end_of_string_strict
+      #                       | :end_of_string_loose | :end_of_previous_match | :word_boundary | :non_word_boundary
+      #                       | :grapheme_boundary | :non_grapheme_boundary | :positive_lookahead | :negative_lookahead
+      #                       | :positive_lookbehind | :negative_lookbehind
     end
 
     # A quantifier (`nk_quantifier_node_t`).
-    Quantifier = Data.define(:span_offset, :span_length, :min, :has_max?, :max, :quantifier_type, :child)
+    # @defgroup members Members
+    # @group members
+    Quantifier = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :min, #: Integer
+      :has_max?, #: bool
+      :max, #: Integer?
+      :quantifier_type, #: :greedy | :reluctant | :possessive
+      :child #: Node
+    )
 
     class Quantifier
       include Node
-
-      ##
-      # :attr_reader: quantifier_type
-      #
-      # A Symbol of `nk_quantifier_type_t`.
     end
 
     # A capturing group (`nk_capture_node_t`).
-    Capture = Data.define(:span_offset, :span_length, :has_name?, :name, :name_offset, :name_length, :capture_num, :child)
+    # @defgroup members Members
+    # @group members
+    Capture = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :has_name?, #: bool
+      :name, #: String?
+      :name_offset, #: Integer?
+      :name_length, #: Integer?
+      :capture_num, #: Integer
+      :child #: Node
+    )
 
     class Capture
       include Node
     end
 
     # A group that does not capture (`nk_group_node_t`).
-    Group = Data.define(:span_offset, :span_length, :has_flags?, :child)
+    # @defgroup members Members
+    # @group members
+    Group = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :has_flags?, #: bool
+      :child #: Node
+    )
 
     class Group
       include Node
     end
 
     # An atomic group (`nk_atomic_node_t`).
-    Atomic = Data.define(:span_offset, :span_length, :child)
+    # @defgroup members Members
+    # @group members
+    Atomic = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :child #: Node
+    )
 
     class Atomic
       include Node
     end
 
     # An absence operator (`nk_absence_node_t`).
-    Absence = Data.define(:span_offset, :span_length, :child)
+    # @defgroup members Members
+    # @group members
+    Absence = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :child #: Node
+    )
 
     class Absence
       include Node
     end
 
     # A conditional (`nk_conditional_node_t`).
-    Conditional = Data.define(:span_offset, :span_length, :target_kind, :has_name?, :name, :capture_num, :resolved_capture_nums,
-                              :has_depth?, :depth, :yes_child, :no_child)
+    # @defgroup members Members
+    # @group members
+    Conditional = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :target_kind, #: :capture_num | :name
+      :has_name?, #: bool
+      :name, #: String?
+      # The number of the group as written.
+      :capture_num, #: Integer?
+      :resolved_capture_nums, #: Array[Integer]
+      :has_depth?, #: bool
+      # The recursion level relative to the reference.
+      :depth, #: Integer?
+      :yes_child, #: Node
+      # What is matched when the group is not set.
+      :no_child #: Node?
+    )
 
     class Conditional
       include Node
-
-      ##
-      # :attr_reader: target_kind
-      #
-      # A Symbol of `nk_ref_target_kind_t`.
-
-      ##
-      # :attr_reader: capture_num
-      #
-      # The number of the group as written.
-
-      ##
-      # :attr_reader: depth
-      #
-      # The recursion level relative to the reference.
-
-      ##
-      # :attr_reader: no_child
-      #
-      # What is matched when the group is not set, or `nil`.
     end
 
     # A concatenation (`nk_concat_node_t`).
-    Concat = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    Concat = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :children #: Array[Node]
+    )
 
     class Concat
       include Node
     end
 
     # An alternation (`nk_alt_node_t`).
-    Alt = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    Alt = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :children #: Array[Node]
+    )
 
     class Alt
       include Node
@@ -312,13 +389,17 @@ module Naraku
   # An expression of a character class (`nk_class_expr_t`), an object of the
   # class of its type. A nested class is the expression of its contents, with
   # the span of the brackets. The offsets and the lengths are in bytes.
+  # @defgroup expr The expression
+  # @group expr
   module ClassExpr
-    # The type of the expression (`nk_class_expr_type_t`), as a Symbol.
+    # The type of the expression (`nk_class_expr_type_t`).
+    #: () -> Symbol
     def type
       TYPES.fetch(self.class)
     end
 
-    # The expressions in the expression, as an Array of `Naraku::ClassExpr`.
+    # The expressions in the expression.
+    #: () -> Array[ClassExpr]
     def child_exprs
       case self
       when String, Union, Intersection, Difference, SymmetricDifference then children
@@ -328,127 +409,179 @@ module Naraku
     end
 
     # A character by its code (`NK_CLASS_EXPR_CODE`).
-    Code = Data.define(:span_offset, :span_length, :code)
+    # @defgroup members Members
+    # @group members
+    Code = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :code #: Integer
+    )
 
     class Code
       include ClassExpr
     end
 
     # A range (`NK_CLASS_EXPR_RANGE`), with codes or names of `\N{...}` as ends.
-    Range = Data.define(:span_offset, :span_length, :begin_code, :begin_name, :begin_name_offset, :begin_name_length, :end_code,
-                        :end_name, :end_name_offset, :end_name_length)
+    # @defgroup members Members
+    # @group members
+    Range = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :begin_code, #: Integer?
+      :begin_name, #: ::String?
+      :begin_name_offset, #: Integer?
+      :begin_name_length, #: Integer?
+      :end_code, #: Integer?
+      :end_name, #: ::String?
+      :end_name_offset, #: Integer?
+      :end_name_length #: Integer?
+    )
 
     class Range
       include ClassExpr
     end
 
     # A character type (`NK_CLASS_EXPR_CHAR_TYPE`).
-    CharType = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :char_type)
+    # @defgroup members Members
+    # @group members
+    CharType = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :positive?, #: bool
+      :ascii_only?, #: bool
+      :char_type #: :word | :digit | :space | :hex_digit
+    )
 
     class CharType
       include ClassExpr
-
-      ##
-      # :attr_reader: char_type
-      #
-      # A Symbol of `nk_char_type_t`.
     end
 
     # A POSIX bracket (`NK_CLASS_EXPR_POSIX_BRACKET`).
-    PosixBracket = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :posix_bracket)
+    # @defgroup members Members
+    # @group members
+    PosixBracket = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :positive?, #: bool
+      :ascii_only?, #: bool
+      :posix_bracket #: :alnum | :alpha | :blank | :cntrl | :digit | :graph | :lower | :print | :punct | :space | :upper | :xdigit | :ascii | :word
+    )
 
     class PosixBracket
       include ClassExpr
-
-      ##
-      # :attr_reader: posix_bracket
-      #
-      # A Symbol of `nk_posix_bracket_t`.
     end
 
     # A property (`NK_CLASS_EXPR_CHAR_PROP`), with its name as it is written.
-    CharProp = Data.define(:span_offset, :span_length, :positive?, :name, :name_offset, :name_length)
+    # @defgroup members Members
+    # @group members
+    CharProp = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :positive?, #: bool
+      # Without `^`.
+      :name, #: ::String
+      :name_offset, #: Integer
+      :name_length #: Integer
+    )
 
     class CharProp
       include ClassExpr
-
-      ##
-      # :attr_reader: name
-      #
-      # Without `^`.
     end
 
     # A name of a character (`NK_CLASS_EXPR_CHAR_NAME`), with the name as it
     # is written.
-    CharName = Data.define(:span_offset, :span_length, :name, :name_offset, :name_length)
+    # @defgroup members Members
+    # @group members
+    CharName = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :name, #: ::String
+      :name_offset, #: Integer
+      :name_length #: Integer
+    )
 
     class CharName
       include ClassExpr
     end
 
     # A string (`NK_CLASS_EXPR_STRING`), of no characters or of two or more.
-    String = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    String = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :children #: Array[ClassExpr::Code | ClassExpr::CharName]
+    )
 
     class String
       include ClassExpr
-
-      ##
-      # :attr_reader: children
-      #
-      # An Array of `Naraku::ClassExpr::Code` and `Naraku::ClassExpr::CharName`.
     end
 
     # The items written in a row (`NK_CLASS_EXPR_UNION`), and the alternatives
     # of `\q{...}`.
-    Union = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    Union = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      # Two or more.
+      :children #: Array[ClassExpr]
+    )
 
     class Union
       include ClassExpr
-
-      ##
-      # :attr_reader: children
-      #
-      # Two or more.
     end
 
     # An intersection (`NK_CLASS_EXPR_INTERSECTION`; `&&`).
-    Intersection = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    Intersection = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      # Two or more.
+      :children #: Array[ClassExpr]
+    )
 
     class Intersection
       include ClassExpr
-
-      ##
-      # :attr_reader: children
-      #
-      # Two or more.
     end
 
     # A difference under `(*class_sets)` (`NK_CLASS_EXPR_DIFFERENCE`; `--`).
-    Difference = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    Difference = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      # The operands, folded from the left.
+      :children #: Array[ClassExpr]
+    )
 
     class Difference
       include ClassExpr
-
-      ##
-      # :attr_reader: children
-      #
-      # The operands, folded from the left.
     end
 
     # A symmetric difference (`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`; `~~`).
-    SymmetricDifference = Data.define(:span_offset, :span_length, :children)
+    # @defgroup members Members
+    # @group members
+    SymmetricDifference = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      # Two or more.
+      :children #: Array[ClassExpr]
+    )
 
     class SymmetricDifference
       include ClassExpr
-
-      ##
-      # :attr_reader: children
-      #
-      # Two or more.
     end
 
     # A complement (`NK_CLASS_EXPR_COMPLEMENT`; `[^...]`).
-    Complement = Data.define(:span_offset, :span_length, :child)
+    # @defgroup members Members
+    # @group members
+    Complement = Data.define(
+      :span_offset, #: Integer
+      :span_length, #: Integer
+      :child #: ClassExpr
+    )
 
     class Complement
       include ClassExpr

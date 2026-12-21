@@ -4,7 +4,7 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)), an object of the class of
+A node of the tree of a pattern ([`nk_node_t`](../../c/ast.md#nk_node_t)), an object of the class of
 its type. A field that another field makes void is `nil`. The offsets and
 the lengths are in bytes.
 
@@ -32,25 +32,25 @@ the lengths are in bytes.
 - [`Naraku::Node::Quantifier`](Node/Quantifier.md)
 - [`Naraku::Node::Unknown`](Node/Unknown.md)
 
-## Instance methods
+## The node
 
 ### `#child_nodes`
 
-```ruby
-child_nodes
+```rbs
+def child_nodes: () -> Array[Node]
 ```
 
-The nodes in the node, in their order, as an Array of `Naraku::Node`.
+The nodes in the node, in their order.
 
 Defined in `lib/naraku/node.rb`.
 
 ### `#type`
 
-```ruby
-type
+```rbs
+def type: () -> Symbol
 ```
 
-The type of the node ([`nk_node_type_t`](../../c/naraku/syntax.md#nk_node_type_t)), as a Symbol.
+The type of the node ([`nk_node_type_t`](../../c/ast.md#nk_node_type_t)).
 
 Defined in `lib/naraku/node.rb`.
 

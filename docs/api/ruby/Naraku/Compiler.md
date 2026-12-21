@@ -2,12 +2,12 @@
 
 # Naraku::Compiler
 
-A class, defined in `lib/naraku/compiler.rb`.
+A class, defined in `lib/naraku/compiler.rb` and `lib/naraku/compiler/pass/tree/recursion_at_same_position.rb`.
 
 The compiler of a pattern, from the tree of the parser to a
 [`Naraku::Program`](Program.md) for an encoding.
 
-## Constants
+## Compiling
 
 ### `IMPLEMENTATIONS`
 
@@ -20,21 +20,41 @@ the C translated by Kikyo, and `:ruby`.
 
 Defined in `lib/naraku/compiler.rb`.
 
-## Class methods
+### `direction`
+
+```rbs
+type direction = :forward | :backward
+```
+
+(No description.)
+
+A type, declared in `lib/naraku/compiler/pass/tree/recursion_at_same_position.rb`.
 
 ### `.compile`
 
-```ruby
-compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, **options) -> Naraku::Program
+```rbs
+def self.compile: (
+  String pattern,
+  ParseResult result,
+  Encoding enc,
+  C::EncodingCache? encoding_cache,
+  ?implementation: :c | :ruby,
+  ?optimize: bool,
+  ?fast_compile: bool,
+  ?match_limits: MatchLimits,
+  ?match_options: { ?memo_table: :auto | :keep_all | :evict | :none, ?upgrade_len: Integer, ?upgrade_ticks: Integer }?,
+  ?no_backtrack: bool,
+  ?must_be_memoizable: bool,
+  ?max_linear_memo_keys_per_char: Integer
+) -> Program
 ```
 
 Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of `pattern`,
 for `enc`, raising a [`Naraku::ParseError`](ParseError.md) for an error of the pattern.
-`encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller reuses
-across compilations. `fast_compile` leaves out the automata, the memoization
-and the prefilter but one of the first bytes alone, with `optimize` and of
-a pattern that the lowering without the IR takes; any other pattern has
-the full compile.
+The caller reuses `encoding_cache` across compilations. `fast_compile`
+leaves out the automata, the memoization and the prefilter but one of
+the first bytes alone, with `optimize` and of a pattern that the lowering
+without the IR takes; any other pattern has the full compile.
 
 Defined in `lib/naraku/compiler.rb`.
 

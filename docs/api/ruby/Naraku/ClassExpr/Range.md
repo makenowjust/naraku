@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), with codes or names of `\N{...}` as ends.
+A range ([`NK_CLASS_EXPR_RANGE`](../../../c/ast.md#nk_class_expr_type_t)), with codes or names of `\N{...}` as ends.
 
-## Instance methods
+## Members
 
 ### `#begin_code`
 
-```ruby
-begin_code
+```rbs
+attr_reader begin_code: Integer?
 ```
 
 (No description.)
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#begin_name`
 
-```ruby
-begin_name
+```rbs
+attr_reader begin_name: ::String?
 ```
 
 (No description.)
@@ -30,8 +30,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#begin_name_length`
 
-```ruby
-begin_name_length
+```rbs
+attr_reader begin_name_length: Integer?
 ```
 
 (No description.)
@@ -40,8 +40,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#begin_name_offset`
 
-```ruby
-begin_name_offset
+```rbs
+attr_reader begin_name_offset: Integer?
 ```
 
 (No description.)
@@ -50,8 +50,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#end_code`
 
-```ruby
-end_code
+```rbs
+attr_reader end_code: Integer?
 ```
 
 (No description.)
@@ -60,8 +60,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#end_name`
 
-```ruby
-end_name
+```rbs
+attr_reader end_name: ::String?
 ```
 
 (No description.)
@@ -70,8 +70,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#end_name_length`
 
-```ruby
-end_name_length
+```rbs
+attr_reader end_name_length: Integer?
 ```
 
 (No description.)
@@ -80,8 +80,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#end_name_offset`
 
-```ruby
-end_name_offset
+```rbs
+attr_reader end_name_offset: Integer?
 ```
 
 (No description.)
@@ -90,8 +90,8 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_length`
 
-```ruby
-span_length
+```rbs
+attr_reader span_length: Integer
 ```
 
 (No description.)
@@ -100,24 +100,11 @@ A member, defined in `lib/naraku/node.rb`.
 
 ### `#span_offset`
 
-```ruby
-span_offset
+```rbs
+attr_reader span_offset: Integer
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/node.rb`.
-
-## Without a description
-
-- `#begin_code`
-- `#begin_name`
-- `#begin_name_length`
-- `#begin_name_offset`
-- `#end_code`
-- `#end_name`
-- `#end_name_length`
-- `#end_name_offset`
-- `#span_length`
-- `#span_offset`
 

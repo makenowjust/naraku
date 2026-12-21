@@ -12,7 +12,8 @@ module Naraku
     # conditions and the checks of the empty iterations after it read, and on
     # the atomic groups and the lookaround around it. A location from which the
     # matching may return to a caller, or with too many keys, is not memoized.
-    class MemoLocations # :nodoc:
+    # @nodoc
+    class MemoLocations
       # @rbs!
       #   # @kikyo fields: kind index radix
       #   type dep = [u32, usize, u64]

@@ -8,7 +8,8 @@ module Naraku
     # the program, of the most items that `bounds` finds, and stops with `nil`
     # at a node or an error that it does not take, which `Pipeline.check` and
     # the fast compile of `Pipeline.lower_tree` take.
-    module SingleWalk # :nodoc: # rubocop:disable Metrics/ModuleLength
+    # @nodoc
+    module SingleWalk # rubocop:disable Metrics/ModuleLength
       ASCII = (1 << 128) - 1 #: FirstBytes::byte_set
       # The bytes from 0x80, which begin the characters from 0x80 and the
       # invalid bytes; in a set of codes, all the codes from 0x80.

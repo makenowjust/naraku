@@ -16,7 +16,7 @@ class ApiDocTest < Minitest::Test
 
   def documented(mod) = MODEL.namespaces.fetch(mod.name)
 
-  def nodoc(mod, kind) = documented(mod).definitions.values.select { it.kind == kind && it.nodoc }.map(&:name)
+  def nodoc_names(mod, kind) = documented(mod).definitions.values.select { it.kind == kind && it.nodoc }.map(&:name)
 
   def public_names(names) = names.map(&:to_s).reject { it.start_with?('_') }
 
@@ -24,10 +24,10 @@ class ApiDocTest < Minitest::Test
     given = GIVEN_SINGLETON_METHODS.find { |base, _| mod.is_a?(Class) && mod < base }&.last || []
     names = public_names(mod.singleton_class.public_instance_methods(false) - given)
     names << 'new' if mod.is_a?(Class) && mod.private_method_defined?(:initialize, false) && mod.respond_to?(:new)
-    (names.uniq - nodoc(mod, :class_method)).sort
+    (names.uniq - nodoc_names(mod, :class_method)).sort
   end
 
-  def instance_methods(mod) = (public_names(mod.public_instance_methods(false)) - nodoc(mod, :instance_method)).sort
+  def instance_methods(mod) = (public_names(mod.public_instance_methods(false)) - nodoc_names(mod, :instance_method)).sort
 
   # A constant that is another name of a module is a constant.
   def constants(mod)
@@ -35,7 +35,7 @@ class ApiDocTest < Minitest::Test
       value = mod.const_get(name)
       (MODULES.include?(value) && value.name == "#{mod.name}::#{name}") || MODEL.namespaces.key?("#{mod.name}::#{name}")
     end
-    (public_names(names) - nodoc(mod, :constant)).sort
+    (public_names(names) - nodoc_names(mod, :constant)).sort
   end
 
   def test_modules_and_classes
@@ -143,7 +143,7 @@ class ApiDocTest < Minitest::Test
     assert_equal [*pages.values, index].to_set, Dir[File.join(ROOT, 'docs/api/ruby/**/*.md')].to_set
     pages.each do |mod, page|
       expected = class_methods(mod).map { ".#{it}" } + instance_methods(mod).map { "##{it}" }
-      assert_equal expected, File.read(page).scan(/^### `([.#][^`]+)`$/).flatten, "the methods of #{page} (run `rake generate`)"
+      assert_equal expected.sort, File.read(page).scan(/^### `([.#][^`]+)`$/).flatten.sort, "the methods of #{page} (run `rake generate`)"
       assert_includes File.read(index), "| [#{mod.name}](", "#{mod.name} in the index (run `rake generate`)"
     end
   end

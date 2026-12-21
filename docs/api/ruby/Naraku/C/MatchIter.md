@@ -4,5 +4,5 @@
 
 A class, defined in `ext/naraku/bindings.c`.
 
-[`nk_match_iter_t`](../../../c/naraku/engine.md#nk_match_iter_t)
+[`nk_match_iter_t`](../../../c/match.md#nk_match_iter_t)
 

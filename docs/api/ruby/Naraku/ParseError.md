@@ -8,35 +8,43 @@ An error of parsing a pattern. For a pattern of the printable ASCII
 characters in an encoding whose characters are one byte at least, the
 message also shows the pattern with a mark under the place.
 
-## Class methods
+## Errors
 
 ### `.new`
 
-```ruby
-new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [],
-    fragment_index: nil)
+```rbs
+def initialize: (
+  Integer code,
+  Integer offset,
+  Integer? length,
+  pattern: String,
+  enc: Encoding,
+  ?warnings: Array[ParserWarning],
+  ?execution_settings: ParseResult::execution_settings,
+  ?limits: PatternLimits?,
+  ?errors: Array[ParseError],
+  ?fragment_index: Integer?
+) -> void
 ```
 
 The error of `code` at `length` bytes from the byte `offset` of `pattern`.
 
-Defined in `lib/naraku/error.rb` (`initialize`). Calls [`nk_error_message`](../../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](C.md#error_message)).
-
-## Instance methods
+Defined in `lib/naraku/error.rb` (`initialize`). Calls [`nk_error_message`](../../c/errors.md#nk_error_message) (through [`Naraku::C.error_message`](C.md#error_message)).
 
 ### `#enc`
 
-```ruby
-enc
+```rbs
+attr_reader enc: Encoding
 ```
 
-A [`Naraku::Encoding`](Encoding.md).
+(No description.)
 
 An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#errors`
 
-```ruby
-errors
+```rbs
+attr_reader errors: Array[ParseError]
 ```
 
 All the errors that `Naraku.parse_light` or `Naraku.parse_fragments`
@@ -46,8 +54,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#execution_settings`
 
-```ruby
-execution_settings
+```rbs
+attr_reader execution_settings: ParseResult::execution_settings
 ```
 
 The execution settings read up to the error; empty for an error of
@@ -57,8 +65,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#fragment_index`
 
-```ruby
-fragment_index
+```rbs
+attr_reader fragment_index: Integer?
 ```
 
 The index of the fragment that is `pattern`, for an error of
@@ -68,8 +76,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#length`
 
-```ruby
-length
+```rbs
+attr_reader length: Integer
 ```
 
 The place of the error in the pattern, in bytes.
@@ -78,8 +86,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#limits`
 
-```ruby
-limits
+```rbs
+attr_reader limits: PatternLimits?
 ```
 
 The limits of reading the pattern up to the error; `nil` for an error of
@@ -89,8 +97,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#offset`
 
-```ruby
-offset
+```rbs
+attr_reader offset: Integer
 ```
 
 The place of the error in the pattern, in bytes.
@@ -99,8 +107,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#pattern`
 
-```ruby
-pattern
+```rbs
+attr_reader pattern: String
 ```
 
 (No description.)
@@ -109,15 +117,11 @@ An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#warnings`
 
-```ruby
-warnings
+```rbs
+attr_reader warnings: Array[ParserWarning]
 ```
 
 The warnings found up to the error.
 
 An attribute, defined in `lib/naraku/error.rb`.
-
-## Without a description
-
-- `#pattern`
 

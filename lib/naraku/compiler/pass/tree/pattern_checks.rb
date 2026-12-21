@@ -5,7 +5,8 @@ module Naraku
     # The errors of a pattern that the encoding of a program does not change,
     # checked in the encoding of the pattern before any program is compiled,
     # and the warnings of the classes in that encoding.
-    class PatternChecks # :nodoc:
+    # @nodoc
+    class PatternChecks
       # @rbs!
       #   # @kikyo fields: warning offset length
       #   type warning = [C::warning_t, usize, usize]

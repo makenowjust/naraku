@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/scheme.rb`.
 
-What `Naraku::Scheme#scan` tells of a text ([`nk_scan_t`](../../../c/naraku/scheme.md#nk_scan_t)).
+What `Naraku::Scheme#scan` tells of a text ([`nk_scan_t`](../../../c/scheme.md#nk_scan_t)).
 
-## Instance methods
+## Members
 
 ### `#ascii`
 
-```ruby
-ascii
+```rbs
+attr_reader ascii: bool
 ```
 
 Whether all the bytes are ASCII characters, in an ASCII-compatible
@@ -21,8 +21,8 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#first_invalid`
 
-```ruby
-first_invalid
+```rbs
+attr_reader first_invalid: Integer
 ```
 
 The offset of the first invalid or incomplete character, in bytes, and

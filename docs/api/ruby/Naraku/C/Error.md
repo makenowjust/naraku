@@ -4,37 +4,35 @@
 
 A class, a subclass of `StandardError`, defined in `ext/naraku/error.c` and `lib/naraku/error.rb`.
 
-An error that a function of the C API returns ([`nk_error_t`](../../../c/naraku/error.md#nk_error_t)).
+An error that a function of the C API returns ([`nk_error_t`](../../../c/errors.md#nk_error_t)).
 
-## Class methods
+## Errors
 
 ### `.from_code`
 
-```ruby
-from_code(code)
+```rbs
+def self.from_code: (Integer code) -> Error
 ```
 
 The error of the code `code` (a value of [`Naraku::ErrorCode`](../ErrorCode.md)).
 
-Defined in `lib/naraku/error.rb`. Calls [`nk_error_message`](../../../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](../C.md#error_message)).
-
-## Instance methods
+Defined in `lib/naraku/error.rb`. Calls [`nk_error_message`](../../../c/errors.md#nk_error_message) (through [`Naraku::C.error_message`](../C.md#error_message)).
 
 ### `#category`
 
-```ruby
-category
+```rbs
+def category: () -> (:success | :resource | :internal | :api_misuse | :pattern | :limit | :input)?
 ```
 
-The category of the error ([`nk_error_category`](../../../c/naraku/error.md#nk_error_category)) as a Symbol, or `nil` for
-an error without a code.
+The category of the error ([`nk_error_category`](../../../c/errors.md#nk_error_category)), or `nil` for an error
+without a code.
 
-Defined in `lib/naraku/error.rb`. Calls [`nk_error_category`](../../../c/naraku/error.md#nk_error_category) (through [`Naraku::C.error_category`](../C.md#error_category)).
+Defined in `lib/naraku/error.rb`. Calls [`nk_error_category`](../../../c/errors.md#nk_error_category) (through [`Naraku::C.error_category`](../C.md#error_category)).
 
 ### `#code`
 
-```ruby
-code
+```rbs
+def code: () -> Integer?
 ```
 
 `nil` for an error raised without a code.

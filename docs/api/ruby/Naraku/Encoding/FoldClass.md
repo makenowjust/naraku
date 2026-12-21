@@ -6,12 +6,12 @@ A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
 A class of case folding: the codes that fold to the same codes.
 
-## Instance methods
+## Members
 
 ### `#codes`
 
-```ruby
-codes
+```rbs
+attr_reader codes: Array[Integer]
 ```
 
 The codes that fold to `folded`, other than `folded[0]` itself when
@@ -21,15 +21,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#folded`
 
-```ruby
-folded
+```rbs
+attr_reader folded: Array[Integer]
 ```
 
 (No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `#folded`
 

@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # Lowers a tree to the instructions of the program of a fast compile, in
     # the words of the engine, without the IR.
-    class TreeLowering # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class TreeLowering # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   type label_kind = :through | :start | :stub | :call
       #

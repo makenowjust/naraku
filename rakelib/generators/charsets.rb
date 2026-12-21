@@ -379,6 +379,8 @@ module Generators
 
       out.puts "// #{NOTICE}"
       out.puts
+      out.puts '/**', ' * @file naraku/unfold_limit.h', ' * @group case.fold', ' */'
+      out.puts
       out.puts '#ifndef NARAKU_UNFOLD_LIMIT_H'
       out.puts '#define NARAKU_UNFOLD_LIMIT_H'
       out.puts

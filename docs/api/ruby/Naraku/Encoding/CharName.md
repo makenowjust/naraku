@@ -5,26 +5,24 @@
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
 The codes of the character or the named character sequence of a `\N{...}`
-name ([`nk_char_name_t`](../../../c/naraku/encoding.md#nk_char_name_t)).
+name ([`nk_char_name_t`](../../../c/unicode.md#nk_char_name_t)).
 
-## Class methods
+## Members
 
 ### `.from_ext`
 
-```ruby
-from_ext(char_name)
+```rbs
+def self.from_ext: (C::char_name_t char_name) -> CharName
 ```
 
 (No description.)
 
 Defined in `lib/naraku/encoding.rb`.
 
-## Instance methods
-
 ### `#codes`
 
-```ruby
-codes
+```rbs
+attr_reader codes: Array[Integer]
 ```
 
 In the encoding, or in Unicode from `Naraku::Encoding.char_name_lookup`.
@@ -33,15 +31,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#kind`
 
-```ruby
-kind
+```rbs
+attr_reader kind: :char | :sequence
 ```
 
-`:char`, or `:sequence` for a named character sequence.
+`:sequence` for a named character sequence.
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `.from_ext`
 

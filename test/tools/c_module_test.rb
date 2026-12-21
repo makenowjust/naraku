@@ -30,9 +30,12 @@ class CModuleTest < Minitest::Test
   def self.declarations(headers)
     @declarations ||= {}
     @declarations[headers] ||= begin
-      names = ApiDoc.header_names(headers)
-      tree, macros = ApiDoc.parse(names)
-      entries = (names - ONIGMO_HEADERS).flat_map { ApiDoc.entries_of(it, tree, macros) }
+      entries = if headers == 'public'
+                  ApiDoc.groups.flat_map(&:entries).reject { ONIGMO_HEADERS.include?(it.file) }
+                else
+                  tree, macros, = ApiDoc.parse([*ApiDoc.public_headers, *ApiDoc.internal_headers])
+                  ApiDoc.entries_of(ApiDoc.public_headers - ONIGMO_HEADERS + ApiDoc.internal_headers, tree, macros)
+                end
       by_kind = entries.group_by(&:kind).transform_values { |list| list.map(&:name) }
       enumerations = entries.select { it.kind == :type }.to_h { [it.name, it.fields.select { |_, value, _| value }.map(&:first)] }
       by_kind.merge(enumerations: enumerations.reject { |_, enumerators| enumerators.empty? })
@@ -180,10 +183,7 @@ class CModuleTest < Minitest::Test
     calls.values
   end
 
-  def self.params_of(entry)
-    match = entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)
-    match && match[1].to_s.split(',').map(&:strip)
-  end
+  def self.params_of(entry) = entry.parameters&.map { it.last.to_s }
 
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls

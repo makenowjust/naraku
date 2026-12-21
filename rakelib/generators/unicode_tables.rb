@@ -32,6 +32,8 @@ module Generators
     def prop_names_header(out, version)
       cat = Unicode::CharPropCatalog.new(version)
       out.puts "// #{NOTICE}"
+      out.puts
+      out.puts '/**', ' * @file naraku/prop_names.h', ' * @group unicode.props', ' */'
 
       current_category = nil
       cat.char_props.each do |char_prop|
@@ -336,6 +338,8 @@ module Generators
     def unicode_versions_header(out, latest, *olders)
       olders = older_versions(latest, olders)
       out.puts "// #{NOTICE}"
+      out.puts
+      out.puts '/**', ' * @file naraku/unicode_versions.h', ' * @group unicode.versions', ' */'
       out.puts
       out.puts '#ifndef NARAKU_UNICODE_VERSIONS_H'
       out.puts '#define NARAKU_UNICODE_VERSIONS_H'

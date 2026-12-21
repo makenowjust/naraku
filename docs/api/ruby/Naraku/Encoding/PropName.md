@@ -4,53 +4,47 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-The property of a `\p{...}` name ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
+The property of a `\p{...}` name ([`nk_prop_name_t`](../../../c/unicode.md#nk_prop_name_t)).
 
-## Class methods
+## Members
 
 ### `.from_ext`
 
-```ruby
-from_ext(prop)
+```rbs
+def self.from_ext: (C::prop_name_t prop) -> PropName
 ```
 
 (No description.)
 
 Defined in `lib/naraku/encoding.rb`.
 
-## Instance methods
-
 ### `#char_prop`
 
-```ruby
-char_prop
+```rbs
+attr_reader char_prop: Integer?
 ```
 
-A value of [`nk_char_prop_t`](../../../c/naraku/encoding.md#nk_char_prop_t), or `nil`.
+A value of [`nk_char_prop_t`](../../../c/unicode.md#nk_char_prop_t).
 
 A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#kind`
 
-```ruby
-kind
+```rbs
+attr_reader kind: :char | :string
 ```
 
-`:char` or `:string`.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
 ### `#string_prop`
 
-```ruby
-string_prop
+```rbs
+attr_reader string_prop: Integer?
 ```
 
-A value of [`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t), or `nil`.
+A value of [`nk_string_prop_t`](../../../c/unicode.md#nk_string_prop_t).
 
 A member, defined in `lib/naraku/encoding.rb`.
-
-## Without a description
-
-- `.from_ext`
 

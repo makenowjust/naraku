@@ -629,11 +629,11 @@ static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc, VALUE e
 
 static void register_compiler_bindings(void) {
   VALUE mNaraku = rb_define_module("Naraku");
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
   VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
   rb_define_const(mRuntime, "FLAT_NODE_FLAG_HAS_EMPTY_STRING", ULL2NUM(INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING));
@@ -647,7 +647,7 @@ static void register_compiler_bindings(void) {
   rb_define_const(mRuntime, "FLAT_CLASS_EXPR_FLAG_IS_POSITIVE", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE));
   rb_define_const(mRuntime, "FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY", ULL2NUM(INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY));
 
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mCompiler = rb_define_module_under(mInternal, "Compiler");
 
   rb_define_module_function(mCompiler, "alphabet_of", c_internal_alphabet_of, 6);

@@ -45,5 +45,7 @@ require_relative 'naraku/compiler/pipeline'
 require_relative 'naraku/regexp'
 
 # Naraku, the regular expression engine.
+# @defgroup parse Parsing
+# @defgroup errors Errors
 module Naraku
 end

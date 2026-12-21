@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # The alphabet of the DFA of an NFA: the classes of the characters that the
     # states of the NFA do not tell apart.
-    module Alphabet # :nodoc:
+    # @nodoc
+    module Alphabet
       # @rbs!
       #   # `ranges` are pairs of a first code and a class, up to the next first code.
       #   # @kikyo fields: num_classes invalid end final_newline ranges

@@ -762,16 +762,16 @@ void Init_naraku_engine(void) {
   register_engine_bindings();
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mEngine = rb_define_module_under(mInternal, "Engine");
-  /* :nodoc: */
+  /* @nodoc */
   internal_match_state_class = rb_define_class_under(mEngine, "MatchState", rb_cObject);
   rb_undef_alloc_func(internal_match_state_class);
   rb_define_module_function(mEngine, "match_state_init", c_internal_match_state_init, 2);
   VALUE cCompiler = rb_define_class_under(mNaraku, "Compiler", rb_cObject);
-  /* :nodoc: */
+  /* @nodoc */
   VALUE mRuntime = rb_define_module_under(cCompiler, "Runtime");
 
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));

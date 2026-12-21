@@ -227,6 +227,8 @@ module Generators
     def prism_header(out)
       out.puts "// #{NOTICE}"
       out.puts
+      out.puts '/**', ' * @file naraku/prism_encodings.h', ' * @group prism.encodings', ' */'
+      out.puts
       out.puts '#ifndef NARAKU_PRISM_ENCODINGS_H'
       out.puts '#define NARAKU_PRISM_ENCODINGS_H'
       out.puts

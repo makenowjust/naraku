@@ -4,14 +4,14 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/scheme.rb`.
 
-A character that `Naraku::Scheme#next` reads ([`nk_char_t`](../../../c/naraku/scheme.md#nk_char_t)).
+A character that `Naraku::Scheme#next` reads ([`nk_char_t`](../../../c/scheme.md#nk_char_t)).
 
-## Instance methods
+## Members
 
 ### `#code`
 
-```ruby
-code
+```rbs
+attr_reader code: Integer
 ```
 
 0 unless the status is `:valid`.
@@ -20,8 +20,8 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#len`
 
-```ruby
-len
+```rbs
+attr_reader len: Integer
 ```
 
 The number of the bytes to advance; the minimum unit of the scheme for
@@ -31,8 +31,8 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#missing`
 
-```ruby
-missing
+```rbs
+attr_reader missing: Integer
 ```
 
 The number of the missing bytes of an `:incomplete` character, and 0
@@ -42,11 +42,11 @@ A member, defined in `lib/naraku/scheme.rb`.
 
 ### `#status`
 
-```ruby
-status
+```rbs
+attr_reader status: :valid | :invalid | :incomplete
 ```
 
-`:valid`, `:invalid`, or `:incomplete`.
+(No description.)
 
 A member, defined in `lib/naraku/scheme.rb`.
 
