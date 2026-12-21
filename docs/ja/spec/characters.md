@@ -100,14 +100,14 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 
 > **テストケース**: `esc_line_continuation`
 >
-> * `/a\<LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/a\<LF>b/ =~ "a\nb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
-> * `/a\<CR><LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/a\<LF>/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/a{2,\<LF>3}/ =~ "aaa"` => MATCH `[(0, 3)]` (onigmo=NO MATCH)
-> * `/\x4\<LF>1/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/(?<a\<LF>b>x)\k<ab>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <ab> reference"`)
-> * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/a\<LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/a\<LF>b/ =~ "a\nb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`, onigmo/literal=NO MATCH)
+> * `/a\<CR><LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/a\<LF>/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/a{2,\<LF>3}/ =~ "aaa"` => MATCH `[(0, 3)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 3)]`)
+> * `/\x4\<LF>1/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/(?<a\<LF>b>x)\k<ab>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <ab> reference"`, onigmo/literal=MATCH `[(0, 2), (0, 1)]`)
+> * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\\<LF>/ =~ "\\\n"` => MATCH `[(0, 2)]`
 > * `/a\<CR>b/ =~ "a\rb"` => MATCH `[(0, 3)]`
 >
@@ -123,7 +123,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 >
 > * `/\i/ =~ "i"` => MATCH `[(0, 1)]`
 > * `/\o{2}/ =~ "oo"` => MATCH `[(0, 2)]`
-> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE`
 > * `/(*strict_escapes)\-/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > スイッチ `(*名前)` は、Narakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
@@ -190,7 +190,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/\c\\/ =~ "\x1C"` => MATCH `[(0, 1)]`
 > * `/\c\x41/ =~ "\x01"` => MATCH `[(0, 1)]`
 > * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE`
-> * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\C-\M-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
@@ -214,7 +214,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > **テストケース**: `esc_byte_sequences`
 >
 > * `/\xE3\x81\x82/ =~ "あ"` => MATCH `[(0, 3)]`
-> * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`)
+> * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`, onigmo/literal=MATCH `[(0, 3)]`)
 > * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`

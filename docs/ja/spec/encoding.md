@@ -146,7 +146,7 @@ ASCIIの外の文字を書くUnicodeのエスケープが同じパターンに�
 > * `/[\200-\377]/ =~ "\xFF"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-a\C-\M-a/ =~ "\xE1\x81"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]`
 > * `/\x80|a/ =~ "a"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 1)]`
-> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`)
+> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`, onigmo/literal=ERROR `"incompatible encoding regexp match (BINARY (ASCII-8BIT) regexp with UTF-8 string)"`)
 > * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 > * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
