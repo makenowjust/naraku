@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/references.md
-translation_sha256: 21958c21cc082edbe185b4a81fd058f2a40d6c99aeb52f2ad2dcac72ee09c190
+translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c27226613
 ---
 # 参照
 
@@ -259,7 +259,7 @@ translation_sha256: 21958c21cc082edbe185b4a81fd058f2a40d6c99aeb52f2ad2dcac72ee09
 > * `/(a?)(\1\g<2>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/(?<a>x\g<a>|y)(?<=\g<a>)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/(?<a>x(?<=(?=\g<a>)x))/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(*string_escapes)([a\q{}]\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
+> * `/(*string_escapes)([a\q{}]\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/\A(a\g<1>|b)\z/ =~ "aab"` => MATCH `[(0, 3), (0, 3)]`
 > * `/(a)(\1\g<2>|b)/ =~ "aaab"` => MATCH `[(0, 4), (0, 1), (1, 4)]`
 > * `/(?<=\g<1>)(a)/ =~ "aa"` => MATCH `[(1, 2), (1, 2)]`

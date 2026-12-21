@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/README.md
-translation_sha256: 2826cf8f96bb34232716e7bf200c248f8bc6a3109386c010fd0199965ad333ec
+translation_sha256: f221941c9514d1713f72320bd41b0616b2605bc8ada18bd8f3c1d698d5c802f0
 ---
 # Specification of the regular expressions of Naraku
 
@@ -135,6 +135,7 @@ Each part means the following.
   The result of `Regexp.new` is the value of `onigmo` if it is written, else `<match_result>`.
   Write a field only when its value differs from the result without the field.
   When both are errors, they are not regarded as different.
+  But when the errors have different causes, the error may be written (e.g., one that Ruby gives because it cannot read a switch `(*name)`).
 
   The format of the value is the same as `<match_result>`, but an error is written with the error message of Ruby as `` ERROR `"<message>"` `` (e.g., `` ERROR `"invalid pattern in look-behind"` ``).
   Do not write the location and the pattern that Ruby adds before and after the message.

@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/characters.md
-translation_sha256: 64431dc4c11e85779a23d5d9d823c31e52f25d97be8a04a80f6d6b52f33e518d
+translation_sha256: 787f16bd939a2e98b35de7040254022411b06c1c672f6d8eaec907f77a6daa3a
 ---
 # 文字
 
@@ -135,7 +135,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 >
 > * `/\i/ =~ "i"` => MATCH `[(0, 1)]`
 > * `/\o{2}/ =~ "oo"` => MATCH `[(0, 2)]`
-> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*strict_escapes)\-/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > スイッチ `(*名前)` は、Narakuの拡張です ([`switches`](./naraku_extensions/switches.md))。

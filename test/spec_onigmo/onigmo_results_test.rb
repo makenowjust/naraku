@@ -36,7 +36,7 @@ class OnigmoResultsTest < Minitest::Test
   private
 
   def check(assert)
-    redundant = assert.onigmo.keys.select { |name| same?(assert.onigmo[name], fallback(assert, FALLBACKS[name])) }
+    redundant = assert.onigmo.keys.select { |name| assert.onigmo[name] == fallback(assert, FALLBACKS[name]) }
     problems = redundant.map { "#{it} is the same as what it falls back to" }
     paths = { 'Regexp.new' => 'onigmo' }
     if literal?(assert)
@@ -83,8 +83,6 @@ class OnigmoResultsTest < Minitest::Test
     name = FALLBACKS[name] while name && !assert.onigmo.key?(name)
     name ? assert.onigmo[name] : assert.result
   end
-
-  def same?(result, other) = result == other || (result.first == :error && other.first == :error)
 
   def literal?(assert)
     Encoding.find(assert.encoding).ascii_compatible? && !assert.pattern.match?(/#[{@$]/)

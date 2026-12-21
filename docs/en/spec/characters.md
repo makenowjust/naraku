@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/characters.md
-translation_sha256: 0a6abf005834a8bbad69843bc71b453c674d995464a7a1ad6cfb49450a49fa86
+translation_sha256: 150cd7a8781ad29f209c391c3eb54a5dd32f9169c73b2dbdeb708bbb1d142f55
 ---
 # Characters
 
@@ -135,7 +135,7 @@ This is to keep the letters and the digits free for future escapes.
 >
 > * `/\i/ =~ "i"` => MATCH `[(0, 1)]`
 > * `/\o{2}/ =~ "oo"` => MATCH `[(0, 2)]`
-> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*strict_escapes)\-/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The switches `(*name)` are an extension of Naraku ([`switches`](./naraku_extensions/switches.md)).

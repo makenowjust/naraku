@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/README.md
-translation_sha256: 64315883b226a0d83b0e1a07e2726569ef233629e35a08d48f2e3942cbf44b26
+translation_sha256: 2a862d036de9c5bc880b3790d1d1f374d22401a0c5719e1aae0f2cb218ac0980
 ---
 # Narakuの正規表現の仕様
 
@@ -135,6 +135,7 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
   `Regexp.new` の結果は、`onigmo` があればその値、なければ `<match_result>` です。
   フィールドは、その値が、そのフィールドがないときの結果と違うときだけ書きます。
   どちらもエラーになる場合は、違うとはみなしません。
+  ただし、エラーの原因が違うときは、そのエラーを書いてもかまいません (例: Rubyがスイッチ `(*名前)` を読めずにエラーになるもの)。
 
   値の形式は `<match_result>` と同様ですが、エラーはRubyのエラーメッセージで `` ERROR `"<message>"` `` と書きます (例: `` ERROR `"invalid pattern in look-behind"` ``)。
   Rubyがメッセージの前後に付ける位置やパターンは書きません。
