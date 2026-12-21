@@ -1,6 +1,6 @@
 ---
 translation: ../../../en/spec/onigmo_bugs/prism_class_starting_with_bracket.md
-translation_sha256: 23a7dce5677ec6c67249707e1766cad6c62fb8e6615ecc35888eb44886c836d6
+translation_sha256: 3b751b939e5846a4773afbbe93dc4c6569a843655fde3848f570bb83edde18c1
 ---
 # 正規表現リテラルでは、Prismが文字クラスの先頭の `]` をエラーにする
 
@@ -22,7 +22,6 @@ Regexp.new('[]a]') =~ "]"    # => 0
 
 これはOnigmoではなく、Prismの正規表現のパーサ (`prism/regexp.c` の `pm_regexp_parse_lbracket`) の挙動です。
 `[^` の直後の `]` はエラーにしません。
-Rubyのmasterでは、Onigmoと同じ読み方に直されています。
 
 ## Narakuの挙動
 
