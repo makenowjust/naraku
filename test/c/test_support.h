@@ -15,6 +15,7 @@
 #include <naraku/encoding.h>
 #include <naraku_prism.h>
 #include <naraku/scheme.h>
+#include <naraku/syntax.h>
 
 // ============================================================================
 //

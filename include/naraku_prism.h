@@ -12,8 +12,10 @@
 #include <stdint.h>
 
 #include <naraku/common.h>
+#include <naraku/error.h>
+#include <naraku/parser_options.h>
+#include <naraku/regexp_literal.h>
 #include <naraku/scheme.h>
-#include <naraku/syntax.h>
 #include <naraku/unicode_versions.h>
 
 #ifdef __cplusplus

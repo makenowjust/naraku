@@ -10,6 +10,8 @@
 #include <naraku/error.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
+#include <naraku/parser_options.h>
+#include <naraku/regexp_literal.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -487,58 +489,9 @@ typedef struct {
   nk_match_options_t match_options;
 } nk_execution_settings_t;
 
-/** Structure representing the options for a regex parser. */
-typedef struct {
-  bool extended_mode;
-  bool ignore_case;
-  bool dot_allows_newline;
-  bool char_type_is_ascii_only;
-  bool posix_bracket_is_ascii_only;
-
-  // The switches, as if the pattern began with them.
-  bool class_sets;
-  bool string_escapes;
-  bool unicode_consistent;
-  bool strict_escapes;
-  bool grapheme_cluster_boundaries;
-  bool strict_assertion_quantifiers;
-  bool character_names;
-  bool possessive_intervals;
-  bool strict_class_ranges;
-  nk_case_fold_t case_fold;
-
-  nk_pattern_limits_t limits;
-
-  // The address from which `limits.max_parse_stack_size` counts, or 0 for where parsing begins.
-  uintptr_t stack_base;
-} nk_parser_options_t;
-
 /**
  * @kikyo skip: Ruby default arguments
  */
-static inline nk_parser_options_t nk_parser_options_default(void) {
-  return (nk_parser_options_t){
-    .extended_mode = false,
-    .ignore_case = false,
-    .dot_allows_newline = false,
-    .char_type_is_ascii_only = true,
-    .posix_bracket_is_ascii_only = false,
-    .class_sets = false,
-    .string_escapes = false,
-    .unicode_consistent = false,
-    .strict_escapes = false,
-    .grapheme_cluster_boundaries = false,
-    .strict_assertion_quantifiers = false,
-    .character_names = false,
-    .possessive_intervals = false,
-    .strict_class_ranges = false,
-    .case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
-    .limits = nk_pattern_limits_default(),
-    .stack_base = 0,
-  };
-}
-
-/** The tree of a parsed pattern and what the parser read of the pattern. */
 typedef struct nk_parse_result nk_parse_result_t;
 
 /**
@@ -657,16 +610,10 @@ typedef struct {
   void (*error)(void* data, nk_error_t error, size_t offset, size_t length);
 } nk_parse_light_callbacks_t;
 
-/** The encoding of a pattern that `nk_parse_light` decides, as `nk_pattern_new` does. */
-typedef enum {
-  /** US-ASCII, to which the encoding is not fixed. */
-  NK_PARSE_LIGHT_ENCODING_NOT_FIXED = 0,
-  NK_PARSE_LIGHT_ENCODING_GIVEN,
-  NK_PARSE_LIGHT_ENCODING_UTF_8,
-  NK_PARSE_LIGHT_ENCODING_ASCII_8BIT,
-} nk_parse_light_encoding_t;
-
-/** The result of `nk_parse_light`. */
+/**
+ * The result of `nk_parse_light`.
+ * @group parse.light
+ */
 typedef struct {
   /** Not always the first error in the pattern. */
   nk_error_t error;
@@ -700,15 +647,10 @@ nk_parse_light_result_t nk_parse_light(
 //
 // ============================================================================
 
-/** A part of a regexp literal between its interpolations, as it is written. */
-typedef struct {
-  const uint8_t* bytes;
-  size_t bytes_len;
-  /** Otherwise, the fragment goes on from the one before it, as the rest of a part split in two. */
-  bool after_interpolation;
-} nk_fragment_t;
-
-/** The callbacks of `nk_parse_fragments`, which may be NULL. */
+/**
+ * The callbacks of `nk_parse_fragments`, which may be NULL.
+ * @group parse.fragments
+ */
 typedef struct {
   void* data;
   /** Called for every error in the order of the places; the span may run into the fragments that go on from it. */
