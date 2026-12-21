@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/quantifiers.md
-translation_sha256: f374b109f39d5c79bbc0852497e68ab81ea9cce31a5cbce2ab07b85a319de53b
+translation_sha256: 1aaa241fc672334ab35d4d96bf56e283b367eed614ac74875b0f91d280960ef6
 ---
 # 繰り返し
 
@@ -285,3 +285,13 @@ Rubyの式展開は埋め込む正規表現を `(?-mix:...)` で囲むので、`
 > * `/(?:a|^){2}/ =~ "a"` => MATCH `[(0, 1)]`
 >
 > この本体と文字列では同じ結果になるはずの書き換え (`{1,3}` と `+`、`{3}` と `{2}`) で、Onigmoでは結果が変わりました ([`empty_loop_check`](./onigmo_bugs/empty_loop_check.md))。
+
+> **テストケース**: `quant_capture_of_fixed_count`
+>
+> * `/(1|^){3}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]` (onigmo=MATCH `[(0, 0), (1, 0)]`)
+> * `/((?:1|(?<!\w))){2}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]` (onigmo=MATCH `[(0, 0), (1, 0)]`)
+> * `/(1|^){1,3}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]`
+>
+> キャプチャの始まりが終わりより後ろになることはありません。
+> 全体のマッチが違うのは、空のループの規則のためです ([`empty_loop_check`](./onigmo_bugs/empty_loop_check.md))。
+> Onigmoでは、1つ目と2つ目のグループ1が、始まりが1、終わりが0になりました ([`capture_end_before_start`](./onigmo_bugs/capture_end_before_start.md))。

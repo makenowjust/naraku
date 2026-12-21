@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/encoding.md
-translation_sha256: db51806d2ea748d9c54601b481f86ee3bd8acd531385ff317a4d51f9beee3c02
+translation_sha256: 15128523294e09b09680b22e97d1bc47132acf279d5e9a510b1e730849c013cc
 ---
 # エンコーディング
 
@@ -326,6 +326,29 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 > * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 >
 > スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
+
+1バイトのエンコーディングでも、`(?a)` はPOSIXブラケットをASCIIの文字に限ります。
+
+> **テストケース**: `enc_ascii_posix_brackets`
+>
+> * `/(?a)[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:upper:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:alpha:]]/ =~ "ж"` (enc=KOI8-R) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+>
+> Onigmoでは、1バイトのエンコーディングで `(?a)` が `alpha`、`alnum`、`upper`、`lower`、`punct`、`space`、`blank`、`cntrl` を限りませんでした ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md))。
+
+`\w` に一致する文字は、`\W` を否定した `[^\W]` にも一致し、`[\W]` には一致しません。
+
+> **テストケース**: `enc_word_complement`
+>
+> * `/(?u)\w/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]`
+> * `/(?u)[^\W]/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W\d]/ =~ "中"` (enc=GBK) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W]/ =~ "中"` (enc=Big5) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[\W]/ =~ "한"` (enc=EUC-KR) => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+>
+> Onigmoでは、2つ目から4つ目が一致せず、5つ目が一致しました ([`word_complement_in_multibyte`](./onigmo_bugs/word_complement_in_multibyte.md))。
 
 ### 改行と書記素クラスタ
 

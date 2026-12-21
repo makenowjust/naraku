@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/quantifiers.md
-translation_sha256: 3a607edc4e7250a9a92ad8a808e3ef96ccc27fd1e4497ffe26642e3e711ea40c
+translation_sha256: d999fc44f20dd11bfb34bfd1e186737b34970acbbed1a7735d8fa3dbd8d87b26
 ---
 # Repetition
 
@@ -285,3 +285,13 @@ The captures that are compared include the values of the groups set in a lookaro
 > * `/(?:a|^){2}/ =~ "a"` => MATCH `[(0, 1)]`
 >
 > In Onigmo, the result changed by rewritings that should give the same result for this body and this string (`{1,3}` and `+`, `{3}` and `{2}`) ([`empty_loop_check`](./onigmo_bugs/empty_loop_check.md)).
+
+> **Test case**: `quant_capture_of_fixed_count`
+>
+> * `/(1|^){3}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]` (onigmo=MATCH `[(0, 0), (1, 0)]`)
+> * `/((?:1|(?<!\w))){2}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]` (onigmo=MATCH `[(0, 0), (1, 0)]`)
+> * `/(1|^){1,3}/ =~ "1b"` => MATCH `[(0, 1), (0, 1)]`
+>
+> The start of a capture never comes after its end.
+> The whole match differs because of the rules of empty iterations ([`empty_loop_check`](./onigmo_bugs/empty_loop_check.md)).
+> In Onigmo, group 1 of the first and the second started at 1 and ended at 0 ([`capture_end_before_start`](./onigmo_bugs/capture_end_before_start.md)).
