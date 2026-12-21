@@ -3,28 +3,32 @@
 module Naraku
   # The compiler of a pattern, from the tree of the parser to a
   # `Naraku::Program` for an encoding.
+  # @defgroup compile Compiling
+  # @group compile
   class Compiler
-    MAX_CODE = 0xFFFF_FFFF # :nodoc:
+    # @nodoc
+    MAX_CODE = 0xFFFF_FFFF
 
-    NEWLINE = 0x0A # :nodoc:
+    # @nodoc
+    NEWLINE = 0x0A
 
     # The implementations of the compiler, which make the same programs: `:c`,
     # the C translated by Kikyo, and `:ruby`.
     IMPLEMENTATIONS = %i[c ruby].freeze
 
-    # :call-seq:
-    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, **options) -> Naraku::Program
-    #
     # Compiles the tree of `result`, the `Naraku::ParseResult` of `pattern`,
     # for `enc`, raising a `Naraku::ParseError` for an error of the pattern.
-    # `encoding_cache` is a `Naraku::C::EncodingCache` that the caller reuses
-    # across compilations. `fast_compile` leaves out the automata, the memoization
-    # and the prefilter but one of the first bytes alone, with `optimize` and of
-    # a pattern that the lowering without the IR takes; any other pattern has
-    # the full compile.
+    # The caller reuses `encoding_cache` across compilations. `fast_compile`
+    # leaves out the automata, the memoization and the prefilter but one of
+    # the first bytes alone, with `optimize` and of a pattern that the lowering
+    # without the IR takes; any other pattern has the full compile.
+    # @rbs (String pattern, ParseResult result, Encoding enc, C::EncodingCache? encoding_cache, ?implementation: :c | :ruby,
+    #       ?optimize: bool, ?fast_compile: bool, ?match_limits: MatchLimits,
+    #       ?match_options: { ?memo_table: :auto | :keep_all | :evict | :none, ?upgrade_len: Integer, ?upgrade_ticks: Integer }?,
+    #       ?no_backtrack: bool, ?must_be_memoizable: bool, ?max_linear_memo_keys_per_char: Integer) -> Program
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
-    # :nodoc:
+    # @nodoc
     def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, # rubocop:disable Metrics/ParameterLists
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
@@ -44,7 +48,8 @@ module Naraku
       @max_linear_memo_keys_per_char = max_linear_memo_keys_per_char
     end
 
-    def compile # :nodoc:
+    # @nodoc
+    def compile
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
         return Program.new(@enc, @encoding_cache) do
@@ -61,14 +66,16 @@ module Naraku
       raise_at(e.code, e.offset, e.length)
     end
 
-    def build # :nodoc:
+    # @nodoc
+    def build
       nodes, exprs = checked_flat_nodes
       Pipeline.build(nodes, exprs, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize, @pattern.bytesize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
-    def raise_at(error_code, offset, length) # :nodoc:
+    # @nodoc
+    def raise_at(error_code, offset, length)
       raise ParseError.new(error_code, offset, length, pattern: @pattern, enc: @enc, warnings: @result.warnings,
                                                        execution_settings: @result.execution_settings, limits: @result.limits)
     end
@@ -166,7 +173,8 @@ module Naraku
     # The matchings upgrade the fast compile from the start.
     def upgrades_at_start?(settings) = upgrade_options(settings).value?(0)
 
-    class PatternError < StandardError # :nodoc:
+    # @nodoc
+    class PatternError < StandardError
       attr_reader :code, :offset, :length
 
       def initialize(code, offset, length)

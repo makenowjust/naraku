@@ -2,42 +2,48 @@
 
 module Naraku
   # A match. The ranges are `[begin, end]` in bytes.
-  Match = Data.define(:range, :captures, :tried_at, :regexp)
+  # @defgroup members Members
+  # @defgroup groups Groups
+  # @group members
+  Match = Data.define(
+    :range, #: [Integer, Integer]
+    # The range of each group by its number, `nil` for a group not set and at 0.
+    :captures, #: Array[[Integer, Integer]?]
+    # In bytes.
+    :tried_at, #: Integer
+    # The `Naraku::Regexp` that matched.
+    :regexp #: Regexp
+  )
 
   class Match
-    ##
-    # :attr_reader: captures
-    #
-    # The range of each group by its number, `nil` for a group not set and at 0.
-
-    ##
-    # :attr_reader: tried_at
-    #
-    # In bytes.
-
-    ##
-    # :attr_reader: regexp
-    #
-    # The `Naraku::Regexp` that matched.
-
     # The range of the group `group` (a number or a name), or `nil` if the
     # group is not set.
+    # @group groups
+    #: (Integer | String | Symbol group) -> [Integer, Integer]?
     def [](group)
       num = number_of(group)
       num.zero? ? range : captures[num]
     end
 
     # The beginning of the range of the group `group`.
+    # @group groups
+    #: (?Integer | String | Symbol group) -> Integer?
     def begin(group = 0) = self[group]&.first
 
     # The end of the range of the group `group`.
+    # @group groups
+    #: (?Integer | String | Symbol group) -> Integer?
     def end(group = 0) = self[group]&.last
 
     # The ranges, the whole match first.
+    # @group groups
+    #: () -> Array[[Integer, Integer]?]
     def to_a = [range] + captures[1..]
 
     # The number of the group `group`: a number itself, and a name as
     # `Naraku::Regexp#group_number` finds it in this match.
+    # @group groups
+    #: (Integer | String | Symbol group) -> Integer
     def number_of(group)
       return group if group.is_a?(Integer)
 
@@ -47,10 +53,16 @@ module Naraku
 
   # A pattern, parsed and compiled for the encodings of the strings that it
   # matches, whose encoding the C API (`nk_pattern_new`) fixes or not.
+  # @defgroup pattern The pattern
+  # @defgroup match Matching
   class Regexp
-    # `names` has the numbers of the groups of each name, by the bytes of the
-    # names in the order of their first groups.
-    attr_reader :enc, :names
+    # @group pattern
+    attr_reader :enc #: Encoding
+
+    # The numbers of the groups of each name, by the bytes of the names in the
+    # order of their first groups.
+    # @group pattern
+    attr_reader :names #: Hash[String, Array[Integer]]
 
     # The pattern `pattern` in the encoding `enc`, parsed; raises
     # `Naraku::ParseError` for an error of the pattern that every encoding of
@@ -62,6 +74,16 @@ module Naraku
     # the other options are those of the parser. The programs of the compiler
     # of C with `optimize` and without `fast_compile` are those of the C API
     # (`nk_pattern_new` and `nk_program_new`).
+    # @group pattern
+    # @rbs (String pattern, Encoding enc, ?encoding_cache: C::EncodingCache?, ?fixed_encoding: bool, ?no_encoding: bool,
+    #       ?optimize: bool, ?fast_compile: bool, ?implementation: :c | :ruby, ?match_limits: MatchLimits,
+    #       ?match_options: { ?memo_table: :auto | :keep_all | :evict | :none, ?upgrade_len: Integer, ?upgrade_ticks: Integer }?,
+    #       ?no_backtrack: bool, ?must_be_memoizable: bool, ?extended_mode: bool, ?ignore_case: bool,
+    #       ?dot_allows_newline: bool, ?char_type_is_ascii_only: bool, ?posix_bracket_is_ascii_only: bool,
+    #       ?case_fold: CaseFold, ?class_sets: bool, ?string_escapes: bool, ?unicode_consistent: bool,
+    #       ?strict_escapes: bool, ?grapheme_cluster_boundaries: bool, ?strict_assertion_quantifiers: bool,
+    #       ?character_names: bool, ?possessive_intervals: bool, ?strict_class_ranges: bool,
+    #       ?limits: PatternLimits) -> void
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
                    fixed_encoding: false, no_encoding: false, optimize: true, fast_compile: false, implementation: :c,
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
@@ -81,24 +103,29 @@ module Naraku
       @programs[@source_enc] = configure(Program.new(@source_enc, @encoding_cache) { single_walk_program }) if @by_c && single_walk_program
     end
 
-    # Whether the encoding of the pattern is fixed.
+    # @group pattern
+    #: () -> bool
     def fixed_encoding? = @fixed_encoding
 
-    def memo_mode=(mode) # :nodoc:
+    # @nodoc
+    def memo_mode=(mode)
       @memo_mode = mode
       @programs.each_value { it.memo_mode = mode }
     end
 
-    def engine=(engine) # :nodoc:
+    # @nodoc
+    def engine=(engine)
       @engine = engine
       @programs.each_value { it.engine = engine }
     end
 
-    def program(enc = @source_enc) = @programs[enc] ||= compile(enc) # :nodoc:
+    # @nodoc
+    def program(enc = @source_enc) = @programs[enc] ||= compile(enc)
 
     # The program for `string` in the encoding `enc`, as `re.c` decides it
     # (`nk_pattern_matching_encoding`).
-    def program_for(string, enc) # :nodoc:
+    # @nodoc
+    def program_for(string, enc)
       raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Encoding)
 
@@ -108,12 +135,16 @@ module Naraku
     # Whether the compiler has memoized the whole pattern, or the pattern is
     # `(**no_backtrack)`. The time of a counted repetition may still grow with
     # its bounds.
+    # @group pattern
+    #: () -> bool
     def linear_time? = program.linear_time?
 
     # The number of the group of the name `name` (`nk_pattern_group_number`):
     # of its groups, the one of the largest number that the `Naraku::Match`
     # `match` sets, or the largest one. Raises `IndexError` for a name of no
     # group.
+    # @group pattern
+    #: (String | Symbol name, ?Match? match) -> Integer
     def group_number(name, match = nil)
       c_match = match && {
         captures: match.to_a.map { |b, e| b ? { begin: b, end: e } : { begin: C::UNSET, end: C::UNSET } }, tried_at: match.tried_at
@@ -126,6 +157,8 @@ module Naraku
 
     # The match of `string` in the encoding `enc` from `pos` exactly, or
     # `nil`. `\G` matches at `pos`.
+    # @group match
+    #: (String string, Encoding enc, Integer pos) -> Match?
     def match_at(string, enc, pos)
       to_match(program_for(string, enc).match_at(string.b, pos))
     end
@@ -133,6 +166,8 @@ module Naraku
     # Searches `string` in the encoding `enc` from `start`, toward its end or,
     # with `direction: :backward`, toward its head (`nk_match_backward`). `\G`
     # matches at `start`.
+    # @group match
+    #: (String string, Encoding enc, ?Integer start, ?direction: :forward | :backward) -> Match?
     def search(string, enc, start = 0, direction: :forward)
       prog = program_for(string, enc)
       case direction
@@ -144,11 +179,16 @@ module Naraku
 
     # Whether `search` finds a match toward the end (`nk_match` without the
     # match), as `Regexp#match?` does.
+    # @group match
+    #: (String string, Encoding enc, ?Integer start) -> bool
     def match?(string, enc, start = 0) = program_for(string, enc).search_exists?(string.b, start)
 
     # The successive matches of `string` in the encoding `enc` from `start`,
     # as `gsub`, `scan` and `split` take them. `\G` matches where the previous
     # match ended.
+    # @group match
+    #: (String string, Encoding enc, ?Integer start) { (Match) -> void } -> void
+    #: (String string, Encoding enc, ?Integer start) -> Enumerator[Match, void]
     def matches(string, enc, start = 0)
       return enum_for(__method__, string, enc, start) unless block_given?
 
