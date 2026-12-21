@@ -66,6 +66,8 @@ $ rake test:tools           # tests of the Rake tasks and the generators
 $ rake test:builds          # tests of building the sources as Ruby and Prism do
 ```
 
+`rake test:spec_onigmo`, not a part of `rake test`, checks the results of Ruby written in the spec's test cases (`onigmo=` and the others) against Ruby 4.0.10, and skips on any other Ruby.
+
 Options:
 
 - `TESTOPTS`: options of the test runner

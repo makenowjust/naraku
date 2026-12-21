@@ -9,6 +9,7 @@ require 'shellwords'
 
 require_relative 'rakelib/doc_translations'
 require_relative 'rakelib/memory_watchdog'
+require_relative 'test/ruby/spec_cases'
 require_relative 'tools/lib/unicode/version'
 
 UNICODE_VERSION = Unicode::VERSION
@@ -280,6 +281,11 @@ namespace :test do
 
   desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the C extension'
   task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
+
+  desc "Check the onigmo fields of the test cases of docs/ja/spec against Ruby #{SpecCases::ONIGMO_RUBY_VERSION} " \
+       "(test/spec_onigmo; skipped on another Ruby, run it by mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- " \
+       'bundle exec rake test:spec_onigmo)'
+  task(:spec_onigmo) { run_ruby_tests('test/spec_onigmo') }
 
   desc 'Run the tests of the builds (test/builds): the sources for prism and of each encoding alone, ' \
        'the imported data, the allocator of the host, the checks of the host in the API of Onigmo, ' \
