@@ -31,6 +31,24 @@ module Generators
         @headers = headers
       end
 
+      MATCH = ->(types, tried_at) { "{ captures: Array[#{types.record('nk_span_t')}?], tried_at: Integer#{tried_at} }" }
+
+      # The types in RBS of the bindings of each protocol: the arguments whose
+      # Ruby values are not of their C types, and the result.
+      TYPES = {
+        search: [{ 'match' => 'bool', 'settings' => ->(types) { "#{types.record('nk_match_settings_t')}?" },
+                   'encoding_cache' => 'Naraku::C::EncodingCache?' },
+                 ->(types, _) { "[#{MATCH.call(types, '?')}?, bool]" }],
+        parse: [{}, ->(types, fn) { types.record("nk_parse_#{fn.params.first.name == 'fragments' ? 'fragments' : 'light'}_result_t") }],
+        parse_result: [{}, ->(types, _) { "[#{types.record('nk_parser_error_t')}, Naraku::C::ParseResult]" }],
+        release_result: [{}, ->(_, _) { 'nil' }],
+        cache_init: [{}, ->(_, _) { 'nil' }],
+        boundary: [{ 'cache' => ->(types, fn) { "#{types.type_of(fn.params.last.type)}?" } }, ->(types, fn) { types.type_of(fn.return_type) }],
+        group_number: [{ 'match' => ->(types) { "#{MATCH.call(types, '')}?" } }, ->(_, _) { 'Integer' }],
+      }.freeze
+
+      def self.types_of(protocol) = TYPES.fetch(protocol.name)
+
       def parse_result(fn, lines)
         lines.line('StringValue(pattern_bytes);')
         lines.line('const nk_encoding_t* encoding = naraku_encoding_get(enc);')
