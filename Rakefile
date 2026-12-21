@@ -283,7 +283,7 @@ namespace :test do
   task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
 
   desc "Check the onigmo fields of the test cases of docs/ja/spec against Ruby #{SpecCases::ONIGMO_RUBY_VERSION} " \
-       "(test/spec_onigmo; skipped on another Ruby, run it by mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- " \
+       "(test/spec_onigmo; fails on another Ruby, run it by mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- " \
        'bundle exec rake test:spec_onigmo)'
   task(:spec_onigmo) { run_ruby_tests('test/spec_onigmo') }
 

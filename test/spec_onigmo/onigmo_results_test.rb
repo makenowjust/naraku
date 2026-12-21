@@ -1,14 +1,19 @@
 # frozen_string_literal: true
 
-require 'minitest/autorun'
 require_relative '../ruby/spec_cases'
+
+unless RUBY_ENGINE == 'ruby' && RUBY_VERSION == SpecCases::ONIGMO_RUBY_VERSION
+  abort "The onigmo fields are the results of Ruby #{SpecCases::ONIGMO_RUBY_VERSION}, not of #{RUBY_ENGINE} " \
+        "#{RUBY_VERSION}: run mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- bundle exec rake test:spec_onigmo"
+end
+
+require 'minitest/autorun'
 
 class OnigmoResultsTest < Minitest::Test
   FLAG_OPTIONS = { 'i' => Regexp::IGNORECASE, 'm' => Regexp::MULTILINE, 'x' => Regexp::EXTENDED }.freeze
 
   PARSERS = { 'parse.y' => :compile_parsey, 'prism' => :compile_prism }.freeze
 
-  # The field that each field falls back to, and in the end the result of Naraku.
   FALLBACKS = {
     'onigmo' => nil,
     'onigmo/literal' => 'onigmo',
@@ -24,10 +29,6 @@ class OnigmoResultsTest < Minitest::Test
   end
 
   def setup
-    unless RUBY_ENGINE == 'ruby' && RUBY_VERSION == SpecCases::ONIGMO_RUBY_VERSION
-      skip "the onigmo fields are the results of Ruby #{SpecCases::ONIGMO_RUBY_VERSION} " \
-           "(this is #{RUBY_ENGINE} #{RUBY_VERSION})"
-    end
     # Onigmo takes gigabytes of memory a second on the patterns whose iterations do not stop.
     Regexp.timeout = 0.1
   end
@@ -51,7 +52,6 @@ class OnigmoResultsTest < Minitest::Test
     "#{assert.line}: #{problems.join('; ')}" unless problems.empty?
   end
 
-  # The message of an error of Ruby is checked only against a field of the path.
   def agree?(assert, name, expected, actual)
     return expected == actual unless expected.first == :error && actual.first == :error
 
@@ -154,7 +154,6 @@ class OnigmoResultsTest < Minitest::Test
     end
   end
 
-  # The control characters as in String#inspect.
   def escape(message) = message.b.gsub(/[\x00-\x1F\x7F]/n) { it.inspect[1..-2] }
 
   def notation(result)
