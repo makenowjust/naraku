@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # Whether a node may match the empty string, taking every way the
     # matching may go.
-    class Nullable # :nodoc:
+    # @nodoc
+    class Nullable
       # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
       # @rbs @nullable_groups: Array[bool]

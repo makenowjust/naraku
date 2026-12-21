@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # Lowers the IR to the instructions of a program of the virtual machine,
     # in the words of the engine, with the memo locations of the program.
-    class Lowering # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class Lowering # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # @kikyo c_enum: ink_opcode_t
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set

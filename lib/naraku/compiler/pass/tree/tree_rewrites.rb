@@ -3,7 +3,8 @@
 module Naraku
   class Compiler
     # The rewrites of the tree that the builder makes with the optimizations.
-    class TreeRewrites # :nodoc:
+    # @nodoc
+    class TreeRewrites
       # @rbs!
       #   # `node` gives its contents, upper bound and kind.
       #   # @kikyo fields: node min

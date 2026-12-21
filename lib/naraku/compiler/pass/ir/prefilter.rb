@@ -6,7 +6,8 @@ module Naraku
     # matching may succeed, which a search checks before it tries a position.
     # The guesses of how rare the bytes are are numbers of a fixed point,
     # compared exactly, so that the Ruby and the C choose the same prefilter.
-    module Prefilter # :nodoc:
+    # @nodoc
+    module Prefilter
       # @rbs!
       #   # @kikyo fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach
       #   type fields = [u32, u32, u32, u32, u32, u32, Runtime::prefilter_flag_t, u32, u32, u32, u32]

@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # The case folding of the encoding a pattern is compiled for, with the
     # tables made from it kept for the next nodes.
-    class CaseFolds # :nodoc:
+    # @nodoc
+    class CaseFolds
       # @rbs!
       #   # @kikyo fields: case_fold mode
       #   type table_key = [C::case_fold_t, C::charset_mode_t]

@@ -2,7 +2,8 @@
 
 module Naraku
   class Compiler
-    module Intrinsics # :nodoc:
+    # @nodoc
+    module Intrinsics
       # @kikyo c: ink_{T}_array_new_capacity
       #: [T] (usize _capacity) -> Array[T]
       def self.array_with_capacity(_capacity) = []

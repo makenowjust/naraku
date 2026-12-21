@@ -2,7 +2,8 @@
 
 module Naraku
   class Compiler
-    class FirstByteSets # :nodoc:
+    # @nodoc
+    class FirstByteSets
       MAX_UTF_8_CODE = 0x10FFFF #: u32
       MIN_LEAD_BYTE = 0xC2 #: u32
 

@@ -10,7 +10,8 @@ module Naraku
     # and would never end. A way of calls back to a group does so if it may
     # read nothing, or both forward and backward, as how many characters it
     # reads is not estimated; reading in one direction only, it ends.
-    class RecursionAtSamePosition # :nodoc:
+    # @nodoc
+    class RecursionAtSamePosition
       Reading = Data.define(
         :none, #: bool
         :forward, #: bool

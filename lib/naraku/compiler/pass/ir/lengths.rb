@@ -6,7 +6,8 @@ module Naraku
     # at the end of the string, and the blocks that every path to a match goes
     # through. The contents of the lookarounds read nothing, and the least of a
     # block may be fewer bytes than any matching reads.
-    class Lengths # :nodoc: # rubocop:disable Metrics/ClassLength
+    # @nodoc
+    class Lengths # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # @kikyo fields: min max
       #   type length = [usize, usize?]

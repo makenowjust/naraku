@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # The names of `\p{...}` and `\N{...}`, which the parser leaves as written
     # and the compiler resolves in the encoding it compiles for.
-    class Names # :nodoc:
+    # @nodoc
+    class Names
       # @rbs!
       #   # @kikyo fields: kind number
       #   type prop_name = [C::prop_name_kind_t, u32]

@@ -2,7 +2,8 @@
 
 module Naraku
   class Compiler
-    module FlatNodes # :nodoc:
+    # @nodoc
+    module FlatNodes
       module_function
 
       # The index of the group of each number; `nodes.size` for a number of no capture.

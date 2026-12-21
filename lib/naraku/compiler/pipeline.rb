@@ -4,7 +4,8 @@ module Naraku
   class Compiler
     # In C, the arena boundary at `build` keeps the resulting IR and
     # releases the temporary objects and the input node arrays.
-    module Pipeline # :nodoc:
+    # @nodoc
+    module Pipeline
       Settings = Struct.new(
         :optimize, #: bool
         # Without the automata and the memo locations, and with a prefilter of
