@@ -23,10 +23,7 @@ module GeneratedRules
     Dir[File.join(__dir__, 'generators', '*.rb')].each { require it }
   end
 
-  # The public headers, which the generator reads as one translation unit.
-  def api_doc_inputs = [*FileList['include/*.h'].sort, *FileList['include/naraku/*.h'].sort]
-
-  def api_doc_headers = api_doc_inputs.map { it.delete_prefix('include/') }
+  def api_doc_inputs = [*FileList['include/*.h'].sort, *FileList['include/naraku/*.h'].sort, 'rakelib/generators/api_doc/layout.rb']
 
   API_DOC_DIR = 'docs/api'
   C_API_DOC_DIR = "#{API_DOC_DIR}/c".freeze
@@ -199,9 +196,10 @@ module GeneratedRules
       'include/naraku/internal/charsets.h' => {
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
-      **api_doc_headers.to_h do |name|
-        ["#{C_API_DOC_DIR}/#{name.delete_suffix('.h')}.md",
-         { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc', gitattributes: c_api_doc_line }]
+      **g::ApiDoc.group_ids.to_h do |id|
+        ["#{C_API_DOC_DIR}/#{g::ApiDoc.page_of(id)}",
+         { generator: g::ApiDoc.method(:group_page), args: [id], inputs: api_doc_inputs, group: 'api doc',
+           gitattributes: c_api_doc_line }]
       end,
       "#{C_API_DOC_DIR}/README.md" => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc', gitattributes: c_api_doc_line
@@ -314,11 +312,10 @@ end
 def generate_api_doc
   if ENV['INTERNAL'] == '1'
     GeneratedRules.load_generators
-    page = Generators::ApiDoc.method(:page)
-    index = Generators::ApiDoc.method(:index)
-    names = [*GeneratedRules.api_doc_headers, *FileList['include/naraku/internal/**/*.h'].sort.map { it.delete_prefix('include/') }]
-    pages = names.map { [page, [it, 'internal'], "#{it.delete_suffix('.h')}.md"] }
-    jobs = [*pages, [index, ['internal'], 'README.md']].map do |generator, args, out|
+    doc = Generators::ApiDoc
+    groups = doc.group_ids.map { [doc.method(:group_page), [it], doc.page_of(it)] }
+    headers = doc.internal_headers.map { [doc.method(:header_page), [it], "#{it.delete_suffix('.h')}.md"] }
+    jobs = [*groups, *headers, [doc.method(:index), ['internal'], 'README.md']].map do |generator, args, out|
       GeneratedFiles::Job.new(target: "build/doc-internal/#{out}", generator:, args:, inputs: [], group: 'api doc')
     end
     results = GeneratedFiles.run(jobs, out_of: :target.to_proc)
