@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/flags-and-switches.md
-translation_sha256: dc192c3ab6af368b2e09b413f359dfa62bb6603e1be328f09251e75b13ca4c81
+translation_sha256: fae7d99b3cb446c7ff881060823b4e907471a2b90ca43686424f85bbafaac00c
 ---
 # フラグとスイッチ
 
@@ -57,8 +57,8 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/a(?i)b|c/ =~ "C"` => NO MATCH
 > * `/(?i-i)a/ =~ "A"` => NO MATCH
 > * `/(?m)./ =~ "\n"` => MATCH `[(0, 1)]`
-> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_INLINE_FLAG`
-> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_INLINE_FLAG`
+> * `/(?-a)a/ =~ "a"` => ERROR `NON_BOOLEAN_INLINE_FLAG` (onigmo=ERROR `"undefined group option"`)
+> * `/(?z)a/ =~ "a"` => ERROR `UNDEFINED_INLINE_FLAG` (onigmo=ERROR `"undefined group option"`)
 
 ## スイッチ
 
@@ -98,18 +98,18 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/a(?:(*class_sets)b|c)/ =~ "ac"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets=off)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/ (*class_sets)a/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(?i)(*class_sets)a/ =~ "A"` => ERROR `MISPLACED_SWITCH`
-> * `/a(*class_sets)b/ =~ "ab"` => ERROR `MISPLACED_SWITCH`
-> * `/a(?:b|(*class_sets)c)/ =~ "ac"` => ERROR `MISPLACED_SWITCH`
-> * `/(*nope)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
-> * `/( *class_sets)a/x =~ "a"` => ERROR `NOTHING_TO_REPEAT`
+> * `/(?i)(*class_sets)a/ =~ "A"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a(*class_sets)b/ =~ "ab"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a(?:b|(*class_sets)c)/ =~ "ac"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*nope)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/( *class_sets)a/x =~ "a"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > スイッチはNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
 > **テストケース**: `switch_scope`
 >
 > * `/(*string_escapes)(?:(*class_sets)[\p{RGI_Emoji}])|[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*string_escapes)(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/(*string_escapes)(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 2つ目は `(*class_sets)` がグループの中にだけ効くので、外の文字列のプロパティはエラーです。
 > 先頭の `(*string_escapes)` はパターンの全体に効きます。
@@ -157,19 +157,19 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > **テストケース**: `limit_switch_lowers`
 >
 > * `/(*max_interval_bound=10)a{10}/ =~ "aaaaaaaaaa"` => MATCH `[(0, 10)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*max_interval_bound=10)a{11}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=10)a{11}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_interval_bound=0)a{0}b/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*max_interval_bound=0)a{1}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=0)a{1}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=1)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
+> * `/(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=0)ab*/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*max_parse_depth=0)(a)/ =~ "a"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
+> * `/(*max_parse_depth=0)(a)/ =~ "a"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 資源の制限のスイッチはNarakuの拡張です ([`execution_settings`](./naraku_extensions/execution_settings.md))。
 
 > **テストケース**: `limit_switch_host_limit`
 >
-> * `/(*max_interval_bound=200000)a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=200000)a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=4294967295)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > コンパイルのときの値より大きい値は、エラーにならず、制限を緩めもしません。
@@ -185,12 +185,12 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 >
 > * `/(*class_sets)(*max_parse_depth=2)(?i)[a]/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=1)(*class_sets)(*timeout=1)[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/a(*max_parse_depth=1)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
-> * `/(?:(*max_parse_depth=1)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
-> * `/(?i)(*max_parse_depth=1)a/ =~ "a"` => ERROR `MISPLACED_SWITCH`
-> * `/x(?-mix:(*max_parse_depth=1)a)/ =~ "xa"` => ERROR `MISPLACED_SWITCH`
-> * `/(*max_parse_depth=1)(*max_parse_depth=2)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
-> * `/(*max_parse_depth=2)(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
+> * `/a(*max_parse_depth=1)/ =~ "a"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(*max_parse_depth=1)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?i)(*max_parse_depth=1)a/ =~ "a"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/x(?-mix:(*max_parse_depth=1)a)/ =~ "xa"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=1)(*max_parse_depth=2)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=2)(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*timeout=1)(*class_sets)(*timeout=2)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 6つ目は、Rubyが `/x#{re}/` で埋め込んだパターンの形です。
@@ -199,28 +199,28 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > **テストケース**: `limit_switch_value`
 >
 > * `/(*max_parse_depth=4294967295)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*max_parse_depth=4294967296)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=off)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=-1)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=1_000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=1.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth=１)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*max_parse_depth= 1)a/x =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=4294967296)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=off)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=-1)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=1_000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=1.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=１)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth= 1)a/x =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 
 > **テストケース**: `limit_switch_timeout_value`
 >
-> * `/(*timeout=0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=0.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=0.000000000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=0.0000000001)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=.5)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=5.)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=1.2.3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=1e3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*timeout=18446744073.709551616)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*match_timeout_ns=1000000000)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(*timeout=0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=0.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=0.000000000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=0.0000000001)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=.5)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=5.)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=1.2.3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=1e3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=18446744073.709551616)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*match_timeout_ns=1000000000)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 時間の上限には0を書けません。
 > 小数点のあとの10桁目からは、ナノ秒より細かいので書けません。
@@ -250,9 +250,9 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/(**foo=bar baz)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(**foo)(**foo)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(**foo)(*class_sets)(*max_parse_depth=1)[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/a(**foo)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
-> * `/(?:(**foo)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
-> * `/(**foo/ =~ "a"` => ERROR `UNTERMINATED_SWITCH`
+> * `/a(**foo)/ =~ "a"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(**foo)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo/ =~ "a"` => ERROR `UNTERMINATED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`, onigmo/prism=ERROR `"end pattern with unmatched parenthesis"`)
 >
 > 知らない名前の実装の設定は、2回書いても無視するだけです。
 > 実装の設定はNarakuの拡張です ([`execution_settings`](./naraku_extensions/execution_settings.md))。
@@ -260,20 +260,20 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > **テストケース**: `implementation_setting_name`
 >
 > * `/(**Foo_2)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(**)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
-> * `/(**=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
-> * `/(***foo)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
-> * `/(**foo-bar)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
-> * `/(**foo bar=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(**)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(***foo)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo-bar)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo bar=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 名前にほかの文字を含むと、知らない名前として無視されずにエラーになります。
 
 > **テストケース**: `implementation_setting_wrong_form`
 >
-> * `/(**max_parse_depth=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
-> * `/(**timeout=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
-> * `/(**class_sets)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
-> * `/(**case_fold=simple)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+> * `/(**max_parse_depth=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**timeout=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**class_sets)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**case_fold=simple)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 仕様のスイッチの名前は、実装の設定の形で書けません。
 
@@ -300,17 +300,17 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/(?x)a b(?-x) c/ =~ "ab c"` => MATCH `[(0, 4)]`
 > * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
-> * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP`
+> * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP` (onigmo=ERROR `"end pattern in group"`)
 >
 > 7つ目は、Onigmoではグループを閉じたあとも `#b` がコメントとして消えていました ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md))。
 
 > **テストケース**: `flag_comment_escapes`
 >
 > * `/a(?#\))b/ =~ "ab"` => MATCH `[(0, 2)]`
-> * `/a(?#\x)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a(?#\x)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/parse.y=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/a(?#\c)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"end pattern in group"`)
 > * `/a(?#\u{110000})b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
-> * `/a # \x<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a # \x<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/parse.y=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/a # \cあ<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/a # \c<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=MATCH `[(0, 1)]`)
 > * `/a # \u{110000}<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)

@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/encoding.md
-translation_sha256: 0b2bc446148f40a0d1c63c20226f7a13844523424a4eabdd2724da5e10005202
+translation_sha256: 6b22c10cc30937e6a5f7a4b76c9eb42670258c350b35b5e48848e80a29ef7144
 ---
 # Encodings
 
@@ -73,7 +73,7 @@ A pattern whose encoding is not fixed shows US-ASCII as its encoding (`Regexp#en
 > * `/a(?#é)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/a#é/x =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` (string_enc=Windows-31J) => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > In the first, the pattern matches the UTF-8 string in UTF-8, so `[[:lower:]]` reads `ss` as the lowercase string of `ß`.
 > In the current Ruby, the pattern matched an ASCII-only string in US-ASCII, so the result of the match changed with the contents of the string ([`unfixed_pattern_on_ascii_string`](./onigmo_bugs/unfixed_pattern_on_ascii_string.md)).
@@ -83,10 +83,10 @@ A pattern whose encoding is not fixed shows US-ASCII as its encoding (`Regexp#en
 
 > **Test case**: `group_names_fix_encoding`
 >
-> * `/(?<あ>.)/ =~ "あa"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<あ>.)/ =~ "あa"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/(?<あ>.)/ =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
-> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (EUC-JP regexp with UTF-8 string)"`)
 > * `/(?<a>.)/ =~ "あ"` (string_enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
 >
 > The `あ` of the name fixes the pattern encoding to UTF-8 or EUC-JP.
@@ -111,12 +111,12 @@ When it is not promoted, the pattern is read in the original encoding, and a Uni
 > **Test case**: `unicode_escape_promotes_to_utf8`
 >
 > * `/\u3042/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => MATCH `[(0, 3)]`
-> * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/\p{Hiragana}\u3042/ =~ "ああ"` (enc=Windows-31J, string_enc=UTF-8) => MATCH `[(0, 6)]`
-> * `/\u3042/s =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042/s =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"incompatible character encoding"`)
+> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"incompatible character encoding"`)
+> * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"UTF-8 character in non UTF-8 regexp"`)
+> * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"escaped non ASCII character in UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within EUC-JP source"`)
 >
 > In the first and the second, the EUC-JP pattern is promoted to UTF-8, so it matches the UTF-8 string, and cannot be matched against the EUC-JP `あ`.
 > In the last two, the pattern also writes other non-ASCII characters, so it is not promoted.
@@ -147,10 +147,10 @@ When it is not promoted, the pattern is read in US-ASCII, and a byte of 0x80 or 
 > * `/\M-a\C-\M-a/ =~ "\xE1\x81"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]`
 > * `/\x80|a/ =~ "a"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 1)]`
 > * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`, onigmo/literal=ERROR `"incompatible encoding regexp match (BINARY (ASCII-8BIT) regexp with UTF-8 string)"`)
-> * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\x80/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
+> * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"invalid code point value"`, onigmo/parse.y=ERROR `"escaped non ASCII character in UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within US-ASCII source"`)
+> * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"invalid code point value"`, onigmo/parse.y=ERROR `"UTF-8 character in non UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within US-ASCII source"`)
+> * `/\x80/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"invalid multibyte escape"`)
 >
 > The fourth and the fifth show that a pattern fixed to ASCII-8BIT matches an ASCII-only string, and cannot be matched against the UTF-8 `あ`.
 > In the current Ruby, a US-ASCII pattern passed to `Regexp.new` stayed US-ASCII without being fixed, and byte escapes were read in the string encoding ([`unfixed_byte_escapes_in_us_ascii`](./onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md)).
@@ -176,11 +176,11 @@ A pattern matches a string in the following encoding.
 > **Test case**: `encoding_fixed`
 >
 > * `/é/ =~ "abc"` (string_enc=EUC-JP) => NO MATCH
-> * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/\p{Lu}/ =~ "A"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
 > * `/[[:alpha:]]/u =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
-> * `/[[:alpha:]]/u =~ "あ"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
-> * `/a/ =~ "a"` (enc=UTF-16LE, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/[[:alpha:]]/u =~ "あ"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/a/ =~ "a"` (enc=UTF-16LE, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-16LE regexp with UTF-8 string)"`)
 >
 > `\p{Lu}` has a name that cannot be used in the charset of US-ASCII, so the pattern encoding is fixed to UTF-8 automatically.
 > `/[[:alpha:]]/u` is fixed to UTF-8 by the flag `u`.
@@ -240,10 +240,10 @@ Escapes of control characters (`\n` and so on) and escapes of special characters
 > * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\x20\x00/ =~ " "` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/\x42\x30/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
+> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 > * `/\x00\xD8\x00\xDC/ =~ "\u{10000}"` (enc=UTF-16LE) => MATCH `[(0, 4)]`
-> * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 > * `/\x90\x30\x81\x30/ =~ "\u{10000}"` (enc=GB18030) => MATCH `[(0, 4)]`
 > * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
@@ -259,7 +259,7 @@ Escapes of control characters (`\n` and so on) and escapes of special characters
 > * `/\\/ =~ "\\"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/[\t]/ =~ "\t"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/[\a-\e]/ =~ "\e"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x41\n/ =~ "A\n"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x41\n/ =~ "A\n"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 >
 > The fifth is an error because the series of `\x41` ends at `\n`, and `\x41` alone does not make a character.
 
@@ -284,10 +284,10 @@ The value of `\x{H...}` is the code point in a Unicode encoding, and in Shift_JI
 
 > **Test case**: `enc_code_escapes`
 >
-> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/\x{3042}/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT`
+> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 >
 > In a UTF-16LE pattern, `\x{...}` could be written in the current Ruby too.
 > `\x{...}` is an extension of Naraku ([`code_escapes`](./naraku_extensions/code_escapes.md)).
@@ -302,9 +302,9 @@ In the compat charset of a non-Unicode encoding, character names cannot be used,
 > **Test case**: `enc_char_names`
 >
 > * `/(*unicode_consistent)(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
-> * `/(*unicode_consistent)(*character_names)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
-> * `/(*character_names)\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
+> * `/(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*unicode_consistent)(*character_names)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
 
 ### Character classes
 
@@ -320,10 +320,10 @@ The names that can be written in `\p{...}` are decided by the charset and the en
 > **Test case**: `enc_prop_names`
 >
 > * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {Lu}"`)
 > * `/(*unicode_consistent)\p{Lu}/ =~ "aA"` (enc=Windows-31J) => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {RGI_Emoji}"`)
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The switches `(*name)` are an extension of Naraku ([`switches`](./naraku_extensions/switches.md)).
 

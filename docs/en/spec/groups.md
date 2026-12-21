@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/groups.md
-translation_sha256: e580ac9c131e617e07bc0401ffec47634ac879e5ba035bef6b7403777a6bd8ab
+translation_sha256: ae3435992c0fe6da297060dfee0657a03e7cd3352b455b5d7a0dc03769c2bafc
 ---
 # Alternation and groups
 
@@ -65,7 +65,7 @@ The same holds for the escapes in the names of references (`\k<name>`, `\g<name>
 
 > **Test case**: `capture_group_count`
 >
-> * `/<PARENS*65536>/ =~ ""` => ERROR `TOO_MANY_CAPTURE_GROUPS`
+> * `/<PARENS*65536>/ =~ ""` => ERROR `TOO_MANY_CAPTURE_GROUPS` (onigmo=ERROR `"too many capture groups are specified"`)
 >
 > In Ruby, 32768 or more groups are also an error.
 
@@ -76,10 +76,10 @@ The same holds for the escapes in the names of references (`\k<name>`, `\g<name>
 > * `/(?<x>a)(?<x>b)/ =~ "ab"` => MATCH `[(0, 2), (0, 1), (1, 2)]`
 > * `/(?<a-b>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<x>a)(b)/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]`
-> * `/(?<x>a)(b)\1/ =~ "aba"` => ERROR `NUMBERED_REF_WITH_NAMED_GROUPS`
-> * `/(?<>a)/ =~ "a"` => ERROR `EMPTY_GROUP_NAME`
-> * `/(?<1a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME`
-> * `/(?<-a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME`
+> * `/(?<x>a)(b)\1/ =~ "aba"` => ERROR `NUMBERED_REF_WITH_NAMED_GROUPS` (onigmo=ERROR `"numbered backref/call is not allowed. (use name)"`)
+> * `/(?<>a)/ =~ "a"` => ERROR `EMPTY_GROUP_NAME` (onigmo=ERROR `"group name is empty"`)
+> * `/(?<1a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=ERROR `"invalid group name <1a>"`)
+> * `/(?<-a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=ERROR `"invalid group name <-a>"`)
 > * `/(?<+1>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=MATCH `[(0, 1), (0, 1)]`)
 > * `/(?'+1'x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=MATCH `[(0, 1), (0, 1)]`)
 > * `/(?<１>x)\k<１>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <１>"`)
@@ -88,7 +88,7 @@ The same holds for the escapes in the names of references (`\k<name>`, `\g<name>
 > * `/(?<a\)b>x)\k<a\x29b>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a\)b>x)\k<a\x29b>>"`)
 > * `/(?<+a>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<a b>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
-> * `/(?<a)b>x)/ =~ "x"` => ERROR `UNTERMINATED_GROUP_NAME`
+> * `/(?<a)b>x)/ =~ "x"` => ERROR `UNTERMINATED_GROUP_NAME` (onigmo=ERROR `"invalid group name <a)b>x)>"`)
 >
 > Names that start with `+` and a digit could be written in Onigmo ([`group_names_like_numbers`](./onigmo_quirks/group_names_like_numbers.md)).
 > Names that start with a fullwidth digit were an error in Onigmo ([`non_ascii_digit_group_names`](./onigmo_quirks/non_ascii_digit_group_names.md)).

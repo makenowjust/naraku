@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/characters.md
-translation_sha256: 150cd7a8781ad29f209c391c3eb54a5dd32f9169c73b2dbdeb708bbb1d142f55
+translation_sha256: 857599384c36ee4887b1f5914636403906e25542c3cff6e7fe78a4eee1346468
 ---
 # Characters
 
@@ -201,12 +201,12 @@ They can also be combined, as in `\M-\C-X`.
 > * `/\C-a/ =~ "\x01"` => MATCH `[(0, 1)]`
 > * `/\c\\/ =~ "\x1C"` => MATCH `[(0, 1)]`
 > * `/\c\x41/ =~ "\x01"` => MATCH `[(0, 1)]`
-> * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE`
+> * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"too short control escape"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\C-\M-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
-> * `/\400/ =~ "\x00"` => ERROR `TOO_LARGE_OCTAL_ESCAPE`
+> * `/\400/ =~ "\x00"` => ERROR `TOO_LARGE_OCTAL_ESCAPE` (onigmo=ERROR `"invalid escape code"`)
 >
 > `\c?` is 0x7F in a regexp literal of Ruby (`/\c?/`), but it was 0x1F in `Regexp.new('\c?')`.
 > In Naraku both are 0x7F ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md)).
@@ -227,12 +227,12 @@ The same holds in a character class, and each split character is one item.
 >
 > * `/\xE3\x81\x82/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`, onigmo/literal=MATCH `[(0, 3)]`)
-> * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
+> * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short escaped multibyte character"`)
+> * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"invalid multibyte escape"`)
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`
 > * `/\xE3\x81\x82\n/ =~ "あ\n"` => MATCH `[(0, 4)]`
-> * `/\xE3\x81\n/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/(a)\xE3\1/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\xE3\x81\n/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"invalid multibyte escape"`)
+> * `/(a)\xE3\1/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"invalid multibyte escape"`)
 >
 > `\xE3\C-\x81\M-\C-B` was an error in `Regexp.new` ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md)).
 
@@ -261,7 +261,7 @@ When there is one character in the braces, it is one character even under the sw
 > * `/(*string_escapes)\A\u{61 62}+\z/ =~ "abab"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A\u{61 62}+\z/ =~ "abb"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A\u{3042 3044}?\z/ =~ "あ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*string_escapes)\A\x{61 62}{2}\z/ =~ "abab"` => MATCH `[(0, 4)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/(*string_escapes)\A\x{61 62}{2}\z/ =~ "abab"` => MATCH `[(0, 4)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A\u{ 61 }+\z/ =~ "aa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A(?:(*string_escapes=off)\u{61 62}+)\z/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/[^\u{61 62}]/ =~ "abc"` => MATCH `[(2, 3)]`
@@ -288,15 +288,15 @@ When the pattern also writes other non-ASCII characters (non-ASCII bytes, byte e
 > * `/\A\u{61 62}+\z/ =~ "abab"` => NO MATCH
 > * `/[\u{61 62}-z]/ =~ "c"` => MATCH `[(0, 1)]`
 > * `/\u{3042<LF>3044}/ =~ "あい"` => ERROR `INVALID_CODE_ESCAPE` (onigmo=MATCH `[(0, 6)]`)
-> * `/\u{}/ =~ "a"` => ERROR `EMPTY_CODE_ESCAPE_BRACE`
-> * `/\u{3042/ =~ "a"` => ERROR `UNTERMINATED_CODE_ESCAPE`
-> * `/\uD83D/ =~ "a"` => ERROR `INVALID_CODE_POINT`
-> * `/\u{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
+> * `/\u{}/ =~ "a"` => ERROR `EMPTY_CODE_ESCAPE_BRACE` (onigmo=ERROR `"invalid Unicode list"`)
+> * `/\u{3042/ =~ "a"` => ERROR `UNTERMINATED_CODE_ESCAPE` (onigmo=ERROR `"invalid Unicode list"`)
+> * `/\uD83D/ =~ "a"` => ERROR `INVALID_CODE_POINT` (onigmo=ERROR `"invalid Unicode range"`, onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
+> * `/\u{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE` (onigmo=ERROR `"invalid Unicode range"`, onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
 > * `/\u0041/ =~ "A"` (enc=US-ASCII) => MATCH `[(0, 1)]`
 > * `/\u3042/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 3)]`
 > * `/\u{80}/ =~ "a"` (enc=ASCII-8BIT) => NO MATCH
-> * `/\xE3\x81\x82\u3042/ =~ "a"` (enc=ASCII-8BIT) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\xE3\x81\x82\u3042/ =~ "a"` (enc=ASCII-8BIT) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"UTF-8 character in non UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within ASCII-8BIT source"`)
+> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"incompatible character encoding"`)
 >
 > A newline as a separator could be used in Onigmo ([`newline_in_unicode_escape`](./onigmo_quirks/newline_in_unicode_escape.md)).
 
@@ -313,17 +313,17 @@ A mistake in the braces is the same error as for `\u{...}`.
 
 > **Test case**: `esc_code`
 >
-> * `/\x{41}/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{3042 3044}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{E3}/ =~ "\xE3"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/[\x{3041}-\x{3093}]/ =~ "い"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{D800}/ =~ "a"` => ERROR `INVALID_CODE_POINT`
-> * `/\x{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
-> * `/\x{100}/ =~ "a"` (enc=ASCII-8BIT) => ERROR `CODE_POINT_OUT_OF_RANGE`
-> * `/\x{80}/ =~ "a"` (enc=US-ASCII) => ERROR `CODE_POINT_OUT_OF_RANGE`
-> * `/\x{123456789}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
-> * `/\x{}/ =~ "a"` => ERROR `EMPTY_CODE_ESCAPE_BRACE`
-> * `/\x{4G}/ =~ "a"` => ERROR `INVALID_CODE_ESCAPE`
+> * `/\x{41}/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{3042 3044}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{E3}/ =~ "\xE3"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/[\x{3041}-\x{3093}]/ =~ "い"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{D800}/ =~ "a"` => ERROR `INVALID_CODE_POINT` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{100}/ =~ "a"` (enc=ASCII-8BIT) => ERROR `CODE_POINT_OUT_OF_RANGE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{80}/ =~ "a"` (enc=US-ASCII) => ERROR `CODE_POINT_OUT_OF_RANGE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{123456789}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{}/ =~ "a"` => ERROR `EMPTY_CODE_ESCAPE_BRACE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{4G}/ =~ "a"` => ERROR `INVALID_CODE_ESCAPE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 >
 > `\x{...}` is an extension of Naraku ([`code_escapes`](./naraku_extensions/code_escapes.md)).
 
@@ -350,12 +350,12 @@ When the name is empty, it is error `EMPTY_CHAR_NAME`, and when it is not closed
 > * `/(*character_names)\N{latin_small_letter_a}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)\N{HIRAGANA LETTER A}\N{HIRAGANA LETTER I}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)\N{BED}/ =~ "\u{1F6CF}"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*character_names)\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN`
-> * `/(*character_names)\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
-> * `/(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED`
-> * `/(*class_sets)(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED`
+> * `/(*character_names)\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)(*string_escapes)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*character_names)\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME`
+> * `/(*character_names)\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)\N/ =~ "N"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > Some names consist only of hexadecimal digits, as `\N{BED}` does.
@@ -367,7 +367,7 @@ When the name is empty, it is error `EMPTY_CHAR_NAME`, and when it is not closed
 > * `/(*character_names)(*string_escapes)[a\N{KEYCAP NUMBER SIGN}]/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)(*string_escapes)\A[\N{KEYCAP NUMBER SIGN}#]\z/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)(*string_escapes)[\q{\N{KEYCAP NUMBER SIGN}!}]/ =~ "#\u{FE0F}\u{20E3}!"` => MATCH `[(0, 8)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*character_names)(*string_escapes)[\N{KEYCAP NUMBER SIGN}-z]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*character_names)(*string_escapes)[\N{KEYCAP NUMBER SIGN}-z]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > A named character sequence can be written in a character class even without `(*class_sets)`.
 > The third reads the one character `#` first, and `\z` fails, so it goes back to the string ([Character classes](./classes.md#string-items-string_escapes)).
@@ -383,8 +383,8 @@ The same holds in a character class.
 > * `/\N{3}/ =~ "NNN"` => MATCH `[(0, 3)]`
 > * `/\N/ =~ "N"` => MATCH `[(0, 1)]`
 > * `/[\N{A}]+/ =~ "N{A}"` => MATCH `[(0, 4)]`
-> * `/[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER`
-> * `/(*strict_escapes)\N{LATIN SMALL LETTER A}/ =~ "a"` => ERROR `UNKNOWN_ESCAPE`
+> * `/[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER` (onigmo=ERROR `"empty range in char class"`)
+> * `/(*strict_escapes)\N{LATIN SMALL LETTER A}/ =~ "a"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The third is a repetition of `N` three times.
 > In the sixth, the range from `}` to `N` is in reverse order.

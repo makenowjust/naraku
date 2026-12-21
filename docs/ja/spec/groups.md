@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/groups.md
-translation_sha256: 23a603c19a8151305042071d7e35d3a82de9ad4f7c49a350b87324640b9d9a9c
+translation_sha256: e04040e88960a64d44fef543567bab34355a7afeb0cdb83d0de65a69e58b9175
 ---
 # 選択とグループ
 
@@ -65,7 +65,7 @@ translation_sha256: 23a603c19a8151305042071d7e35d3a82de9ad4f7c49a350b87324640b9d
 
 > **テストケース**: `capture_group_count`
 >
-> * `/<PARENS*65536>/ =~ ""` => ERROR `TOO_MANY_CAPTURE_GROUPS`
+> * `/<PARENS*65536>/ =~ ""` => ERROR `TOO_MANY_CAPTURE_GROUPS` (onigmo=ERROR `"too many capture groups are specified"`)
 >
 > Rubyでは、32768個以上のグループもエラーです。
 
@@ -76,10 +76,10 @@ translation_sha256: 23a603c19a8151305042071d7e35d3a82de9ad4f7c49a350b87324640b9d
 > * `/(?<x>a)(?<x>b)/ =~ "ab"` => MATCH `[(0, 2), (0, 1), (1, 2)]`
 > * `/(?<a-b>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<x>a)(b)/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]`
-> * `/(?<x>a)(b)\1/ =~ "aba"` => ERROR `NUMBERED_REF_WITH_NAMED_GROUPS`
-> * `/(?<>a)/ =~ "a"` => ERROR `EMPTY_GROUP_NAME`
-> * `/(?<1a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME`
-> * `/(?<-a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME`
+> * `/(?<x>a)(b)\1/ =~ "aba"` => ERROR `NUMBERED_REF_WITH_NAMED_GROUPS` (onigmo=ERROR `"numbered backref/call is not allowed. (use name)"`)
+> * `/(?<>a)/ =~ "a"` => ERROR `EMPTY_GROUP_NAME` (onigmo=ERROR `"group name is empty"`)
+> * `/(?<1a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=ERROR `"invalid group name <1a>"`)
+> * `/(?<-a>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=ERROR `"invalid group name <-a>"`)
 > * `/(?<+1>x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=MATCH `[(0, 1), (0, 1)]`)
 > * `/(?'+1'x)/ =~ "x"` => ERROR `INVALID_GROUP_NAME` (onigmo=MATCH `[(0, 1), (0, 1)]`)
 > * `/(?<１>x)\k<１>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <１>"`)
@@ -88,7 +88,7 @@ translation_sha256: 23a603c19a8151305042071d7e35d3a82de9ad4f7c49a350b87324640b9d
 > * `/(?<a\)b>x)\k<a\x29b>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a\)b>x)\k<a\x29b>>"`)
 > * `/(?<+a>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<a b>x)/ =~ "x"` => MATCH `[(0, 1), (0, 1)]`
-> * `/(?<a)b>x)/ =~ "x"` => ERROR `UNTERMINATED_GROUP_NAME`
+> * `/(?<a)b>x)/ =~ "x"` => ERROR `UNTERMINATED_GROUP_NAME` (onigmo=ERROR `"invalid group name <a)b>x)>"`)
 >
 > `+` と数字で始まる名前は、Onigmoでは書けました ([`group_names_like_numbers`](./onigmo_quirks/group_names_like_numbers.md))。
 > 全角の数字で始まる名前は、Onigmoではエラーでした ([`non_ascii_digit_group_names`](./onigmo_quirks/non_ascii_digit_group_names.md))。

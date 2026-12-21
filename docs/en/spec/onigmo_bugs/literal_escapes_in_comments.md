@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/onigmo_bugs/literal_escapes_in_comments.md
-translation_sha256: 51eb79cb5690d35aa16ac0578a0d940703475234f985b4739b61a31adf523f6c
+translation_sha256: a2d4c98704f36eba88ff95cbcd055a9c7009203ff9d2044f823c21ca4b537b46
 ---
 # In a regexp literal, the escapes in a comment are also interpreted
 
@@ -11,7 +11,7 @@ The parser does not tell the comments of the pattern (`(?#...)`, and from `#` to
 Therefore, an invalid escape in a comment is a `SyntaxError`, and the result of replacing an escape can also change the end of the comment.
 
 ```ruby
-/a(?#\x)b/                       # => SyntaxError (invalid hex escape)
+/a(?#\x)b/                       # => SyntaxError (parse.y, invalid hex escape), SyntaxError (Prism, invalid hex escape sequence)
 /a(?#\c)b/                       # => SyntaxError (end pattern in group: /a(?#\x09b/)
 /a(?#\u{110000})b/ =~ "ab"       # => 0 (parse.y), SyntaxError (Prism, invalid Unicode escape sequence)
 /a # \c

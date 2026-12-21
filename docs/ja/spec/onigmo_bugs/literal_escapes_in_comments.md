@@ -1,6 +1,6 @@
 ---
 translation: ../../../en/spec/onigmo_bugs/literal_escapes_in_comments.md
-translation_sha256: c92db8dbf8f65964a49856e05eec99ae2669d961f6c5540549c8234dcb275e35
+translation_sha256: 9c0df54f0b25b56bcb0047aa0902171c9208b29c7848c6ed9578b83713333c3a
 ---
 # 正規表現リテラルでは、コメントの中のエスケープも解釈される
 
@@ -11,7 +11,7 @@ Rubyの正規表現リテラルは、Rubyのパーサがエスケープを前処
 そのため、コメントの中の正しくないエスケープは `SyntaxError` になり、エスケープを置き換えた結果でコメントの終わりが変わることもあります。
 
 ```ruby
-/a(?#\x)b/                       # => SyntaxError (invalid hex escape)
+/a(?#\x)b/                       # => SyntaxError (parse.y、invalid hex escape)、SyntaxError (Prism、invalid hex escape sequence)
 /a(?#\c)b/                       # => SyntaxError (end pattern in group: /a(?#\x09b/)
 /a(?#\u{110000})b/ =~ "ab"       # => 0 (parse.y)、SyntaxError (Prism、invalid Unicode escape sequence)
 /a # \c
