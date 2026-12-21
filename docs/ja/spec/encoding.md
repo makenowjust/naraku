@@ -338,7 +338,7 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 >
 > Onigmoでは、1バイトのエンコーディングで `(?a)` が `alpha`、`alnum`、`upper`、`lower`、`punct`、`space`、`blank`、`cntrl` を限りませんでした ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md))。
 
-`\w` に一致する文字は、`\W` を否定した `[^\W]` にも一致します。
+`\w` に一致する文字は、`\W` を否定した `[^\W]` にも一致し、`[\W]` には一致しません。
 
 > **テストケース**: `enc_word_complement`
 >
@@ -346,8 +346,9 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 > * `/(?u)[^\W]/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/(?u)[^\W\d]/ =~ "中"` (enc=GBK) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/(?u)[^\W]/ =~ "中"` (enc=Big5) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[\W]/ =~ "한"` (enc=EUC-KR) => NO MATCH (onigmo=MATCH `[(0, 2)]`)
 >
-> Onigmoでは、EUC-KR、GBK、Big5で一致しませんでした ([`word_complement_in_multibyte`](./onigmo_bugs/word_complement_in_multibyte.md))。
+> Onigmoでは、2つ目から4つ目が一致せず、5つ目が一致しました ([`word_complement_in_multibyte`](./onigmo_bugs/word_complement_in_multibyte.md))。
 
 ### 改行と書記素クラスタ
 
