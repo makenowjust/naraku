@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/prism_class_starting_with_bracket.md
+translation_sha256: 23a7dce5677ec6c67249707e1766cad6c62fb8e6615ecc35888eb44886c836d6
+---
 # 正規表現リテラルでは、Prismが文字クラスの先頭の `]` をエラーにする
 
 ## 現在のOnigmo/Rubyの挙動

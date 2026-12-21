@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/flags-and-switches.md
-translation_sha256: 3ab1fc9a8a729a0020fa7c115fe2e2f8754f732751b153b6e19d032bc215f9a8
+translation_sha256: 03afd2ea9f55c8944f9ea604ae909903981dfee06d63e7e4e70959b32badebdd
 ---
 # Flags and switches
 
@@ -286,6 +286,10 @@ A space (0x20) can be read by escaping it, as in `\ `.
 `(?#...)` is a comment regardless of the `x` flag.
 It ends at `)`, and does not nest.
 
+In a comment, a `\` is skipped together with the next character.
+It is not interpreted as an escape, so an invalid escape (`\x`, `\cあ` and so on) is not an error either.
+`\)` in `(?#...)` does not close the comment.
+
 > **Test case**: `flag_extended`
 >
 > * `/a b/x =~ "ab"` => MATCH `[(0, 2)]`
@@ -299,3 +303,17 @@ It ends at `)`, and does not nest.
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP`
 >
 > In the seventh, in Onigmo, `#b` was removed as a comment even after the group was closed ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md)).
+
+> **Test case**: `flag_comment_escapes`
+>
+> * `/a(?#\))b/ =~ "ab"` => MATCH `[(0, 2)]`
+> * `/a(?#\x)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a(?#\c)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"end pattern in group"`)
+> * `/a(?#\u{110000})b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
+> * `/a # \x<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a # \cあ<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/a # \c<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=MATCH `[(0, 1)]`)
+> * `/a # \u{110000}<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
+>
+> From the second to the last, the results differed in a regexp literal of Ruby.
+> This is because the Ruby parser also interpreted the escapes in a comment ([`literal_escapes_in_comments`](./onigmo_bugs/literal_escapes_in_comments.md)).

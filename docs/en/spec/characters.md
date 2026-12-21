@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/characters.md
-translation_sha256: 8aa719d3d941554239e0fb757e9c14e7da4e50fbe83fcc43d6d7f8d63149d5f5
+translation_sha256: 0a6abf005834a8bbad69843bc71b453c674d995464a7a1ad6cfb49450a49fa86
 ---
 # Characters
 
@@ -94,24 +94,36 @@ A line continuation is removed from the pattern, and the pattern is read with th
 It is the same as the line continuation of a string literal or a regexp literal of Ruby.
 
 A line continuation is removed wherever it is in the pattern.
-The same holds in a name (`(?<name>...)`, `\k<name>`, `\p{name}` and so on), in the middle of the syntax of a repetition or a group, and in a comment.
+The same holds in a name (`(?<name>...)`, `\k<name>`, `\p{name}` and so on), in the middle of the syntax of a repetition or a group, in the middle of an escape, and in a comment.
 The second `\` of `\\` does not start a line continuation.
 A `\` followed only by CR (not followed by LF) is not a line continuation, and matches CR.
 
 > **Test case**: `esc_line_continuation`
 >
-> * `/a\<LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/a\<LF>b/ =~ "a\nb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
-> * `/a\<CR><LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/a\<LF>/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/a{2,\<LF>3}/ =~ "aaa"` => MATCH `[(0, 3)]` (onigmo=NO MATCH)
-> * `/\x4\<LF>1/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/(?<a\<LF>b>x)\k<ab>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <ab> reference"`)
-> * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/a\<LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/a\<LF>b/ =~ "a\nb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`, onigmo/literal=NO MATCH)
+> * `/a\<CR><LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/a\<LF>/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/a{2,\<LF>3}/ =~ "aaa"` => MATCH `[(0, 3)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 3)]`)
+> * `/\x4\<LF>1/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/(?<a\<LF>b>x)\k<ab>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <ab> reference"`, onigmo/literal=MATCH `[(0, 2), (0, 1)]`)
+> * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\\<LF>/ =~ "\\\n"` => MATCH `[(0, 2)]`
 > * `/a\<CR>b/ =~ "a\rb"` => MATCH `[(0, 3)]`
 >
 > In a pattern passed to `Regexp.new`, Onigmo reads `\` and a newline as the newline character ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md)).
+
+> **Test case**: `esc_line_continuation_in_escapes`
+>
+> * `/\C-\<LF>a/ =~ "\x01"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=NO MATCH)
+> * `/\C-\<LF>a/ =~ "\na"` => NO MATCH (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/\c\<LF>a/ =~ "\x01"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=NO MATCH)
+> * `/\u{30\<LF>42}/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid Unicode list"`, onigmo/prism=MATCH `[(0, 3)]`)
+> * `/\u30\<LF>42/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid Unicode escape"`, onigmo/literal=MATCH `[(0, 3)]`)
+>
+> The first three are `\C-a` and `\ca` with the line continuations removed, and match 0x01.
+> In a regexp literal of Ruby, `\C-` and `\c` read the `\` and the newline of the line continuation as the escape of a newline and made 0x0A, followed by `a`.
+> The fourth was an error by parse.y in a regexp literal of Ruby ([`literal_line_continuation_in_escapes`](./onigmo_bugs/literal_line_continuation_in_escapes.md)).
 
 ### Unknown escapes
 
@@ -123,7 +135,7 @@ This is to keep the letters and the digits free for future escapes.
 >
 > * `/\i/ =~ "i"` => MATCH `[(0, 1)]`
 > * `/\o{2}/ =~ "oo"` => MATCH `[(0, 2)]`
-> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)\i/ =~ "i"` => ERROR `UNKNOWN_ESCAPE`
 > * `/(*strict_escapes)\-/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The switches `(*name)` are an extension of Naraku ([`switches`](./naraku_extensions/switches.md)).
@@ -190,7 +202,7 @@ They can also be combined, as in `\M-\C-X`.
 > * `/\c\\/ =~ "\x1C"` => MATCH `[(0, 1)]`
 > * `/\c\x41/ =~ "\x01"` => MATCH `[(0, 1)]`
 > * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE`
-> * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\C-\M-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
@@ -214,7 +226,7 @@ The same holds in a character class, and each split character is one item.
 > **Test case**: `esc_byte_sequences`
 >
 > * `/\xE3\x81\x82/ =~ "あ"` => MATCH `[(0, 3)]`
-> * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`)
+> * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`, onigmo/literal=MATCH `[(0, 3)]`)
 > * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`

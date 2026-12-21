@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/README.md
-translation_sha256: a41f8ebe1ed685b4c88cb60f28d44ac16bcc80f17b8e5f03ae02bb5f7f1e13b6
+translation_sha256: 2826cf8f96bb34232716e7bf200c248f8bc6a3109386c010fd0199965ad333ec
 ---
 # Specification of the regular expressions of Naraku
 
@@ -23,6 +23,7 @@ An implementation for an environment that handles only UTF-8 needs to support on
 The rules for the other encodings and the rules under the switch `(*unicode_consistent)` are collected in [Encodings](./encoding.md#rules-that-change-with-the-encoding).
 
 The behavior that differs from Onigmo is described in the following three directories.
+What this specification calls "the current Onigmo/Ruby" or "the current Ruby" is Ruby 4.0.10 (CRuby).
 
 - `onigmo_bugs/`: bugs of Onigmo.
   Naraku corrects them.
@@ -60,7 +61,7 @@ Each `<...>` means the following.
 `<match_assert>` has the following format.
 
 ```markdown
-> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> => <match_result> (onigmo=<onigmo_result>)
+> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> => <match_result> (<onigmo_field>, ...)
 ```
 
 Each part means the following.
@@ -116,13 +117,40 @@ Each part means the following.
     When an error occurs.
     `<error>` is the name of the error code of `include/naraku/error.h` without `NK_ERR_` (e.g., `` ERROR `COMPLEMENT_OF_STRINGS` ``).
     When the string cannot be matched in the pattern encoding, write `INCOMPATIBLE_ENCODING`.
-- `(onigmo=<onigmo_result>)` (optional): the matching result of the current Onigmo/Ruby.
-  Write it only when the results of Onigmo and Naraku differ.
+- `(<onigmo_field>, ...)` (optional): the matching results of Ruby 4.0.10 (CRuby).
+  The version of Ruby is fixed at 4.0.10, and the results are not rewritten into those of another version.
+  Each `<onigmo_field>` has the form `<field>=<onigmo_result>`, and two or more are separated by `, ` (e.g., `` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`) ``).
+  `<field>` is one of the following.
+  * `onigmo`: the result when the string of the pattern is passed to `Regexp.new`.
+    The pattern is a string in the pattern encoding.
+    The flags `i`, `m` and `x` are the options of the same meaning, `u`, `e` and `s` are that encoding and `Regexp::FIXEDENCODING`, and `n` is `Regexp::NOENCODING`.
+  * `onigmo/literal`: the result when the pattern is written as a regexp literal of Ruby.
+    It may differ from `Regexp.new`, because the Ruby parser preprocesses the escapes.
+    Write it when the two parsers of Ruby 4.0.10 (parse.y and Prism) give the same result.
+  * `onigmo/parse.y`, `onigmo/prism`: the result of each parser when the pattern is written as a regexp literal of Ruby.
+    Write them when the two parsers give different results.
+    Do not write them on the same line as `onigmo/literal`.
+
+  The result of a regexp literal by the parser `P` (`parse.y` or `prism`) is the value of `onigmo/P` if it is written, else the value of `onigmo/literal` if it is written, else the value of `onigmo` if it is written, else `<match_result>`.
+  The result of `Regexp.new` is the value of `onigmo` if it is written, else `<match_result>`.
+  Write a field only when its value differs from the result without the field.
   When both are errors, they are not regarded as different.
+
   The format of the value is the same as `<match_result>`, but an error is written with the error message of Ruby as `` ERROR `"<message>"` `` (e.g., `` ERROR `"invalid pattern in look-behind"` ``).
-  The result is the one when the string of the pattern is passed to `Regexp.new`.
-  The result of a regexp literal of Ruby may differ, because the Ruby parser preprocesses the escapes.
+  Do not write the location and the pattern that Ruby adds before and after the message.
+  Write the control characters in the message (0x00 to 0x1F, 0x7F) with the escapes of `String#inspect` (`\t`, `\n`, `\x01` and so on).
+  In a regexp literal, an error of the pattern is a `SyntaxError` at parse time, and the whole source cannot be read.
+  When the string cannot be matched in the encoding of the pattern, write the message of `Encoding::CompatibilityError`.
   The result of `MATCHES` is the matches that `String#gsub` takes.
+
+  A regexp literal is written as follows.
+  * The source is written in `<encoding>` (the encoding of `enc=`, `UTF-8` by default), with the magic comment of that encoding.
+    When `<encoding>` is `ASCII-8BIT`, the source is binary.
+  * The contents of the literal are the pattern with its placeholders replaced, and with every unescaped `/` escaped as `\/`.
+    This format does not require escaping `/` in a character class, but a regexp literal of Ruby does.
+  * The flags of the literal are `<flags>`.
+
+  When `<encoding>` is not ASCII-compatible (`UTF-16LE` and so on), or the pattern contains `#{`, `#@` or `#$` (interpolation), the pattern cannot be written as a regexp literal, so `onigmo/literal`, `onigmo/parse.y` and `onigmo/prism` are not written.
 
 Near a test case whose results differ between Onigmo and Naraku, put a link to the entry of `onigmo_bugs/`, `onigmo_quirks/` or `naraku_extensions/` that describes the difference.
 

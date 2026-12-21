@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/literal_line_continuation_in_escapes.md
+translation_sha256: 39aabaecd20f06b77fff226af9b680e65f678e80b806e1ff6106d0e451350141
+---
 # 正規表現リテラルでは、エスケープの途中の行の継続が取り除かれない
 
 ## 現在のOnigmo/Rubyの挙動

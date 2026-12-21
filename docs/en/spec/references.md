@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/references.md
-translation_sha256: 46ba4046e178fc2d19cbd1c7d83e696c5672f9d10aa965d59c113d7dee8655bb
+translation_sha256: 99fdcdf9f7bc054246fe47bed9fcb007ab47bbf0658948635fecd49ced297efc
 ---
 # References
 
@@ -259,7 +259,7 @@ The matching does not enter a call inside `{0}`.
 > * `/(a?)(\1\g<2>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/(?<a>x\g<a>|y)(?<=\g<a>)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/(?<a>x(?<=(?=\g<a>)x))/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(*string_escapes)([a\q{}]\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)([a\q{}]\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/\A(a\g<1>|b)\z/ =~ "aab"` => MATCH `[(0, 3), (0, 3)]`
 > * `/(a)(\1\g<2>|b)/ =~ "aaab"` => MATCH `[(0, 4), (0, 1), (1, 4)]`
 > * `/(?<=\g<1>)(a)/ =~ "aa"` => MATCH `[(1, 2), (1, 2)]`

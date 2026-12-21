@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/literal_escapes_in_comments.md
+translation_sha256: c92db8dbf8f65964a49856e05eec99ae2669d961f6c5540549c8234dcb275e35
+---
 # 正規表現リテラルでは、コメントの中のエスケープも解釈される
 
 ## 現在のOnigmo/Rubyの挙動

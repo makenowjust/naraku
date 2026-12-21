@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/classes.md
-translation_sha256: 8cacaa3a8f00969f4b491002edd3a05f8099b33f3992533689f8a8280abf3011
+translation_sha256: 3bbd2fab7ac520acdcd6025d8182089e1ca0e2443b8a7ceb9e3153738a6b3058
 ---
 # Character classes
 
@@ -48,12 +48,24 @@ The negation of `[^...]` is the complement of the whole, `&&` included (`[^a&&b]
 > * `/[^abc]/ =~ "\n"` => MATCH `[(0, 1)]`
 > * `/[a-c]/ =~ "xb"` => MATCH `[(1, 2)]`
 > * `/[あ-う]/ =~ "い"` => MATCH `[(0, 3)]`
-> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]`
+> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
 > * `/[^]a]/ =~ "]b"` => MATCH `[(1, 2)]`
 > * `/[a-]/ =~ "-"` => MATCH `[(0, 1)]`
 > * `/[-a]/ =~ "-"` => MATCH `[(0, 1)]`
 >
 > `[^...]` also matches newline.
+> The seventh was an error by Prism in a regexp literal of Ruby ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md)).
+
+> **Test case**: `class_leading_bracket`
+>
+> * `/[]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[]-a]/ =~ "^"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[a[]b]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[^]]/ =~ "]"` => NO MATCH
+>
+> The second is the range from `]` to `a`.
+> The third is the `]` right after the `[` of a nested class.
+> In a regexp literal of Ruby, Prism read `[]` in the first three as an empty character class, and made them errors ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md)).
 
 > **Test case**: `class_nested_and_intersection`
 >

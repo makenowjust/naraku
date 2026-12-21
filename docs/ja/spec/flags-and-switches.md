@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/flags-and-switches.md
-translation_sha256: c202bb50fb9dc2683be3e0a7a67ed6298f6b4669919edd2827c04f0ee1c67cef
+translation_sha256: dc192c3ab6af368b2e09b413f359dfa62bb6603e1be328f09251e75b13ca4c81
 ---
 # フラグとスイッチ
 

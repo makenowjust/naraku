@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/characters.md
-translation_sha256: 72364bde0de00ae4eee15348f8c8839445c1879eb48b3138a2575160b39020c8
+translation_sha256: 64431dc4c11e85779a23d5d9d823c31e52f25d97be8a04a80f6d6b52f33e518d
 ---
 # 文字
 

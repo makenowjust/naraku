@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/encoding.md
-translation_sha256: 000890419191d609f1d6dae4f1337d56a97f5e9285521d3474b9b98b390417d4
+translation_sha256: 0b2bc446148f40a0d1c63c20226f7a13844523424a4eabdd2724da5e10005202
 ---
 # Encodings
 
@@ -146,7 +146,7 @@ When it is not promoted, the pattern is read in US-ASCII, and a byte of 0x80 or 
 > * `/[\200-\377]/ =~ "\xFF"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-a\C-\M-a/ =~ "\xE1\x81"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]`
 > * `/\x80|a/ =~ "a"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 1)]`
-> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`)
+> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`, onigmo/literal=ERROR `"incompatible encoding regexp match (BINARY (ASCII-8BIT) regexp with UTF-8 string)"`)
 > * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 > * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`

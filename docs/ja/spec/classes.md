@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/classes.md
-translation_sha256: a2f56272e2b5acb53c1529944a96a6fe548dddda4843e1a1aa3ce236bbd0b6d0
+translation_sha256: 96f6fe3b7462917ee96321f0867c76a86d4a5a8484aae70904c9af45380607b7
 ---
 # 文字クラス
 
