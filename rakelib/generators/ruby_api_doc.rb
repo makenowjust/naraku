@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'prism'
+require 'rbs'
 
 require_relative '../generated_files'
 require_relative 'api_doc'
@@ -21,51 +22,63 @@ module Generators
     CLASS_OF_RUBY_IN_C_API = 'Error'
 
     CONVENTIONS = <<~MARKDOWN
-      The descriptions are the comments of the sources, in the form that RDoc
-      reads, so that the tools of RDoc read the same comments:
+      The descriptions are the comments of the sources, and the types are
+      inline RBS:
 
       - In Ruby (`lib/`): the comment just before a `def`, an `attr_reader`
         (for all its names), a constant, a `class` or a `module`, with no
         empty line between them.
-      - A member of a `Data.define` or of a `Struct.new` (an attribute that
-        no `attr_reader` defines), and a method that C defines in a class
-        that Ruby reopens, is described in the `class` of it, by a comment of
-        its own that begins with the lines `##` and `:attr_reader: NAME`
-        (`:attr_accessor: NAME` for a member of a `Struct`), with an empty
-        line after the comment.
+      - The type of a method is its `#: METHOD-TYPE` or its `@rbs`
+        annotations, and the type of an attribute is the `#: TYPE` after it.
+      - A member of a `Data.define` or of a `Struct.new` is on a line of its
+        own with its type after it (`:name, #: TYPE`), and its description
+        is the comment just before it.
+      - A method or an attribute that C defines in a class that Ruby reopens,
+        and a type of a class, is declared in the class by a comment of its
+        own: its description and the line `@rbs!` with the indented
+        declarations in RBS after it.
+      - `@defgroup ID TITLE`, in the comment of a class or a module, declares
+        a group of its page; the lines after it are the introduction of the
+        group. `@group ID` puts the definition of the comment in the group,
+        and in the comment of a class or a module, it puts there the
+        definitions that are not put in another group.
       - A constant of a module or a class (as `Error = C::Error`) is another
         name of it, described by its comment as a constant; a `class` or a
         `module` of that name reopens the one that it names, whose page has
         the definitions of both.
-      - To write the signature of a method (the result, the optional
-        arguments), begin the comment with `:call-seq:` and the indented
-        lines of the signature, up to an empty line.
       - A method whose name begins with `_`, a private one, and anything with
-        `:nodoc:` (in the comment, or after the `def`, the `class` or the
-        constant on its line) are not documented. The lines between `--` and
-        `++` of a comment are not written.
+        `@nodoc` in its comment are not documented.
       - The constants that a module takes from another one, by
         `MODULE.constants.grep(/\\APREFIX/).each { const_set(...) }` (by their
         names without the prefix) or by
         `MODULE.constants.each { const_set(...) }` (all of them, by their
-        names), are described together, by the comment before it (RDoc does
-        not read these constants).
+        names), are described together, by the comment before it.
       - A name of the C API in backticks (as `` `nk_encoding_fold` ``) becomes
         a link to its documentation.
+
+      A documented method, attribute or member without a type, a type that is
+      not RBS, a documented definition in no group, and a group that is not
+      declared are errors. `Naraku::C` has the types and the groups of the C
+      API that it binds.
     MARKDOWN
 
     # `c_names` are the identifiers in the function in C of a method; `calls`
-    # are the methods that a method in Ruby calls on a constant.
-    Entry = Struct.new(:kind, :name, :signature, :parameters, :arity, :code, :doc, :file, :origin, :visibility, :nodoc, :c_names,
-                       :calls, :family, keyword_init: true) do
+    # are the methods that a method in Ruby calls on a constant. `types` are
+    # the method types in RBS, or the type of an attribute. `groups` are the
+    # groups that the comment of a constant declares.
+    Entry = Struct.new(:kind, :name, :types, :parameters, :arity, :code, :doc, :group, :groups, :file, :line, :origin,
+                       :visibility, :nodoc, :c_names, :calls, :family, keyword_init: true) do
       def public? = visibility == :public && !nodoc && !name.start_with?('_')
     end
 
     # The constants of a definer in C, or the ones taken from the module `source`.
-    Family = Struct.new(:definer, :doc, :file, :uses, :source, :prefix, keyword_init: true)
+    Family = Struct.new(:definer, :doc, :group, :file, :uses, :source, :prefix, keyword_init: true)
+
+    Group = Struct.new(:id, :title, :intro, keyword_init: true)
 
     # The first of `files` is the one that defines it first.
-    Namespace = Struct.new(:path, :kind, :superclass, :doc, :files, :definitions, :nodoc, :hidden, keyword_init: true) do
+    Namespace = Struct.new(:path, :kind, :superclass, :doc, :files, :definitions, :nodoc, :hidden, :groups, :group, :line,
+                           keyword_init: true) do
       def name = path.split('::').last
 
       def public_entries(kind) = definitions.values.select { it.kind == kind && it.public? }.sort_by(&:name)
@@ -76,10 +89,24 @@ module Generators
 
       def instance_methods = public_entries(:instance_method)
 
-      def public_entries_of_all_kinds = [*constants, *class_methods, *instance_methods]
+      def types = public_entries(:type)
+
+      def public_entries_of_all_kinds = [*constants, *types, *class_methods, *instance_methods]
+
+      def describe(comment)
+        self.doc ||= comment.text
+        self.nodoc ||= comment.nodoc
+        self.group ||= comment.group
+        comment.groups.each do |group|
+          raise NotImplementedError, "#{path}: the group `#{group.id}` is declared twice" if groups.any? { it.id == group.id }
+
+          groups << group
+        end
+      end
     end
 
-    Comment = Struct.new(:text, :call_seq, :nodoc)
+    # `groups` are the declared groups; `group` is the group of the definition.
+    Comment = Struct.new(:text, :group, :groups, :nodoc)
 
     # The methods that are private whatever `private` says.
     PRIVATE_NAMES = %w[initialize initialize_copy initialize_clone initialize_dup respond_to_missing?].freeze
@@ -88,40 +115,41 @@ module Generators
 
     # ---- Comments
 
-    # As RDoc does.
-    def parse_comment(lines)
+    TAG = /\A@(\S+)(?:\s+(.*))?\z/
+
+    # `lines` are without `#`. An annotation of inline RBS (`@rbs ...`,
+    # `: ...`) or of Kikyo (`@kikyo ...`) with its indented lines after it is
+    # not the description.
+    def parse_comment(lines, where = nil)
       lines = lines.map(&:rstrip)
       text = []
-      call_seq = nil
-      nodoc = false
-      hidden = false
+      comment = Comment.new(nil, nil, [], false)
       until lines.empty?
         line = lines.shift
-        if hidden
-          hidden = false if line.match?(/\A\+\+\z/)
-        elsif line.match?(/\A-{2,}\z/)
-          hidden = true
-        elsif (match = /\A(\s*):([\w-]+):(.*)\z/.match(line)) && !match[3].start_with?(':')
-          nodoc = true if match[2] == 'nodoc'
-          call_seq = take_call_seq(match[3], lines, match[1].size) if match[2] == 'call-seq'
+        stripped = line.strip
+        tag, value = TAG.match(stripped)&.captures
+        if line.start_with?(':') || tag&.start_with?('rbs') || tag == 'kikyo'
+          indent = line[/\A */].size
+          lines.shift while lines.first && !lines.first.strip.empty? && lines.first[/\A */].size > indent
+        elsif tag == 'group'
+          comment.group = value.to_s.strip
+        elsif tag == 'defgroup'
+          id, title = value.to_s.strip.split(/\s+/, 2)
+          raise NotImplementedError, "#{where}: a @defgroup without an id or a title" unless id && title
+
+          intro = []
+          intro << lines.shift while lines.first && !lines.first.strip.empty? && !lines.first.strip.start_with?('@')
+          comment.groups << Group.new(id:, title:, intro: dedent(intro))
+        elsif tag == 'nodoc'
+          comment.nodoc = true
+        elsif tag
+          raise NotImplementedError, "#{where}: an unknown tag `@#{tag}`"
         else
           text << line
         end
       end
-      Comment.new(dedent(text), call_seq, nodoc)
-    end
-
-    # Dedented by the first line, so that the lines continuing a signature stay
-    # indented under it.
-    def take_call_seq(param, lines, base_indent)
-      first_indent = lines.first.to_s[/\A */].size
-      values = []
-      if !lines.first.to_s.empty? && first_indent > base_indent
-        values = lines.take_while { it.empty? || it[/\A */].size >= first_indent }
-        lines.shift(values.size)
-      end
-      values = [param.strip, *values.map { it[first_indent..].to_s.rstrip }].reject(&:empty?)
-      values.empty? ? nil : values
+      comment.text = dedent(text)
+      comment
     end
 
     def dedent(lines)
@@ -134,13 +162,16 @@ module Generators
       lines.map { it[indent..] || '' }.join("\n")
     end
 
-    # `line` is from 1. A `:nodoc:` after the code of the line counts.
-    def ruby_comment(lines, line)
+    def comment_lines_before(lines, line)
       first = line - 1
       first -= 1 while first.positive? && lines[first - 1].match?(/\A\s*#/)
-      found = lines[first...(line - 1)].grep_v(/\A\s*#\s*(rubocop:|frozen_string_literal:|-\*-)|\A#!/)
-      comment = parse_comment(found.map { it.chomp.sub(/\A\s*#+/, '') })
-      comment.nodoc ||= lines[line - 1].match?(/#\s*:nodoc:/)
+      lines[first...(line - 1)].grep_v(/\A\s*#\s*(rubocop:|frozen_string_literal:|-\*-)|\A#!/).map { it.chomp.sub(/\A\s*#/, '') }
+    end
+
+    # `line` is from 1. `@nodoc` may be after the code of the line.
+    def ruby_comment(lines, line, where = nil)
+      comment = parse_comment(comment_lines_before(lines, line), where)
+      comment.nodoc ||= lines[line - 1].match?(/\S.*#\s*@nodoc\b/)
       comment
     end
 
@@ -152,7 +183,47 @@ module Generators
     # A comment in C is not a description.
     def c_nodoc?(source, offset)
       start = c_comment_offset(source, offset)
-      !start.nil? && source[start...offset].match?(%r{^[\s*/]*:nodoc:[\s*/]*$})
+      !start.nil? && source[start...offset].match?(%r{^[\s*/]*@nodoc[\s*/]*$})
+    end
+
+    def parse_method_type(text, where)
+      RBS::Parser.parse_method_type(text, require_eof: true)
+    rescue RBS::ParsingError => e
+      raise NotImplementedError, "#{where}: the type is not RBS: #{text} (#{e.message})"
+    end
+
+    def parse_type(text, where)
+      RBS::Parser.parse_type(text, require_eof: true)
+    rescue RBS::ParsingError => e
+      raise NotImplementedError, "#{where}: the type is not RBS: #{text} (#{e.message})"
+    end
+
+    # The names of the parameters of `parameters` (of Prism) in the method type
+    # where it has none.
+    def named(method_type, parameters)
+      return method_type unless parameters
+
+      function = method_type.type
+      return method_type unless function.is_a?(RBS::Types::Function)
+
+      name = lambda { |params, names|
+        if names.size == params.size
+          params.zip(names).map do |param, n|
+            param.name ? param : param.class.new(type: param.type, name: n)
+          end
+        else
+          params
+        end
+      }
+      positional = ->(nodes) { nodes.map { it.respond_to?(:name) ? it.name : nil } }
+      rest = parameters.rest.is_a?(Prism::RestParameterNode) ? parameters.rest.name : nil
+      updated = function.update(
+        required_positionals: name.call(function.required_positionals, positional.call(parameters.requireds)),
+        optional_positionals: name.call(function.optional_positionals, positional.call(parameters.optionals)),
+        rest_positionals: function.rest_positionals && (rest ? name.call([function.rest_positionals], [rest]).first : function.rest_positionals),
+        trailing_positionals: name.call(function.trailing_positionals, positional.call(parameters.posts))
+      )
+      method_type.update(type: updated)
     end
 
     # ---- The model
@@ -175,7 +246,8 @@ module Generators
       def aliased(path) = @aliases.fetch(path, path)
 
       def namespace(path, kind, file, superclass: nil)
-        namespace = @namespaces[path] ||= Namespace.new(path:, kind:, files: [file], definitions: {}, nodoc: false, hidden: false)
+        namespace = @namespaces[path] ||= Namespace.new(path:, kind:, files: [file], definitions: {}, nodoc: false, hidden: false,
+                                                        groups: [])
         namespace.superclass = superclass if superclass
         namespace
       end
@@ -192,8 +264,6 @@ module Generators
         constructor = entry.dup
         constructor.kind = :class_method
         constructor.name = 'new'
-        indent = entry.parameters ? ' ' * ('initialize'.length - 'new'.length) : ''
-        constructor.signature = entry.signature&.map { it.sub(/\Ainitialize\b/, 'new').delete_prefix(indent) }
         constructor.origin = :initialize
         constructor.visibility = :public
         namespace.definitions[[:class_method, 'new']] = constructor
@@ -206,8 +276,8 @@ module Generators
       end
 
       # Added when all the sources are read.
-      def take_constants(namespace, source, prefix, doc:, file:, code:)
-        @taken << [namespace, source, Family.new(doc:, file:, uses: [code], prefix:)]
+      def take_constants(namespace, source, prefix, comment:, file:, code:)
+        @taken << [namespace, source, Family.new(doc: comment.text, group: comment.group, file:, uses: [code], prefix:)]
       end
 
       def add_taken_constants
@@ -230,8 +300,7 @@ module Generators
             inner = kind == :constant && @namespaces["#{namespace.path}::#{name}"]
             next false unless inner
 
-            inner.doc ||= entry.doc
-            inner.nodoc ||= entry.nodoc
+            inner.describe(Comment.new(entry.doc, entry.group, entry.groups || [], entry.nodoc))
             true
           end
           namespace.superclass &&= resolve(namespace.superclass, namespace.path)
@@ -286,6 +355,30 @@ module Generators
 
         @program = result.value
         @comments = result.comments
+        @embedded = embedded_blocks
+        read_inline_types(source, result)
+      end
+
+      def where(line) = "#{@file}:#{line}"
+
+      def read_inline_types(source, result)
+        inline = RBS::InlineParser.parse(RBS::Buffer.new(name: @file, content: source), result)
+        inline.diagnostics.each do |diagnostic|
+          next unless diagnostic.is_a?(RBS::InlineParser::Diagnostic::AnnotationSyntaxError)
+
+          line = diagnostic.location.start_line
+          next if @embedded.any? { |block| block[:lines].cover?(line) }
+
+          raise NotImplementedError, "#{where(line)}: #{diagnostic.message}"
+        end
+        @inline = {}
+        visit_members = lambda do |members|
+          members.each do |member|
+            @inline[member.node] = member if member.respond_to?(:node)
+            visit_members.call(member.members) if member.respond_to?(:members)
+          end
+        end
+        visit_members.call(inline.declarations)
       end
 
       def read = visit_all(@program.statements, Scope.new(nil, false, :public))
@@ -308,7 +401,7 @@ module Generators
         end || []
       end
 
-      def comment_of(node) = RubyApiDoc.ruby_comment(@lines, node.location.start_line)
+      def comment_of(node) = RubyApiDoc.ruby_comment(@lines, node.location.start_line, where(node.location.start_line))
 
       def path_in(scope, name) = [scope.namespace&.path, name.delete_prefix('::')].compact.join('::')
 
@@ -316,47 +409,98 @@ module Generators
         kind = node.is_a?(Prism::ClassNode) ? :class : :module
         superclass = node.superclass.slice if kind == :class && node.superclass
         namespace = @model.namespace(@model.aliased(path_in(scope, node.constant_path.slice)), kind, @file, superclass:)
-        comment = comment_of(node)
-        namespace.doc ||= comment.text
-        namespace.nodoc ||= comment.nodoc
+        namespace.line ||= node.location.start_line
+        namespace.describe(comment_of(node))
         visit_all(node.body, Scope.new(namespace, false, :public))
-        visit_attribute_comments(node, namespace)
+        visit_embedded(node, namespace)
         []
       end
 
-      # As RDoc reads them: a comment of its own that begins with the lines `##`
-      # and `:attr_reader: NAME`.
-      def visit_attribute_comments(node, namespace)
-        statements = node.body.is_a?(Prism::StatementsNode) ? node.body.body : []
-        inside = statements.map { it.location.start_line..it.location.end_line }
-        line = node.location.start_line
-        while (line += 1) < node.location.end_line
-          next unless @lines[line - 1].match?(/\A\s*##\s*\z/) && inside.none? { it.cover?(line) }
+      # The comments of their own with `@rbs!`: `{lines:, at:, rbs:}`, `at`
+      # being the line of `@rbs!`.
+      def embedded_blocks
+        blocks = []
+        own = @comments.select { @lines[it.location.start_line - 1].match?(/\A\s*#/) }
+        own.chunk_while { |a, b| b.location.start_line == a.location.start_line + 1 }.each do |own|
+          at = own.index { it.slice.match?(/\A#\s*@rbs!\s*\z/) }
+          next unless at
 
-          last = line
-          last += 1 while @lines[last].to_s.match?(/\A\s*#/)
-          # A comment just before a statement is the one of the statement.
-          own = statements.none? { it.location.start_line == last + 1 }
-          add_attribute_comment(namespace, @lines[line...last].map { it.chomp.sub(/\A\s*#+/, '') }) if own
-          line = last
+          rbs = own.drop(at + 1).map { it.slice.delete_prefix('#') }
+          blocks << { lines: own.first.location.start_line..own.last.location.start_line,
+                      at: own[at].location.start_line, description: own.take(at).map { it.slice.delete_prefix('#') }, rbs: }
+        end
+        blocks
+      end
+
+      # The declarations of `@rbs!` in the body of `node`, not in a statement
+      # of it.
+      def visit_embedded(node, namespace)
+        body = node.respond_to?(:body) ? node.body : nil
+        statements = body.is_a?(Prism::StatementsNode) ? body.body : []
+        inside = statements.map { it.location.start_line..it.location.end_line }
+        range = node.location.start_line..node.location.end_line
+        @embedded.each do |block|
+          next unless range.cover?(block[:at]) && inside.none? { it.cover?(block[:at]) }
+
+          add_embedded(namespace, block)
         end
       end
 
-      def add_attribute_comment(namespace, lines)
-        directive = lines.filter_map { /\A\s*:(attr|attr_reader|attr_writer|attr_accessor):\s*(\w+[?!]?)\s*\z/.match(it) }.first
-        return unless directive
-
-        comment = RubyApiDoc.parse_comment(lines)
-        origins = ATTRIBUTES.fetch(directive[1] == 'attr' ? :attr_reader : directive[1].to_sym)
-        defined = origins.filter_map { namespace.definitions[[:instance_method, it == :attr_writer ? "#{directive[2]}=" : directive[2]]] }
-        # A member and a method of C keep how they are defined.
-        kept = defined.any? { %i[member c].include?(it.origin) }
-        return add_attribute(namespace, directive[2], origins, comment.text, :public, comment.nodoc) unless kept
-
-        defined.each do |entry|
-          entry.doc = comment.text
-          entry.nodoc ||= comment.nodoc
+      def add_embedded(namespace, block)
+        comment = RubyApiDoc.parse_comment(block[:description], where(block[:at]))
+        content = RubyApiDoc.dedent(block[:rbs]).to_s
+        begin
+          _, _, decls = RBS::Parser.parse_signature("class EMBEDDED\n#{content}\nend\n")
+        rescue RBS::ParsingError => e
+          raise NotImplementedError, "#{where(block[:at])}: the declarations are not RBS: #{e.message}"
         end
+        decls.first.members.each do |member|
+          singleton = member.respond_to?(:kind) && member.kind == :singleton
+          kind = singleton ? :class_method : :instance_method
+          if member.is_a?(RBS::AST::Declarations::TypeAlias)
+            @model.add(namespace, Entry.new(kind: :type, name: member.name.to_s, types: member.type.to_s, doc: comment.text,
+                                            group: comment.group, file: @file, line: block[:at], origin: :type_alias,
+                                            visibility: :public, nodoc: comment.nodoc, calls: []))
+            next
+          end
+          declared = case member
+                     when RBS::AST::Members::MethodDefinition
+                       [[member.name.to_s, member.overloads.map { it.method_type.to_s }, :rbs]]
+                     when RBS::AST::Members::AttrReader then [[member.name.to_s, member.type.to_s, :attr_reader]]
+                     when RBS::AST::Members::AttrWriter then [["#{member.name}=", member.type.to_s, :attr_writer]]
+                     when RBS::AST::Members::AttrAccessor
+                       [[member.name.to_s, member.type.to_s, :attr_reader], ["#{member.name}=", member.type.to_s, :attr_writer]]
+                     else []
+                     end
+          declared.each do |name, types, origin|
+            entry = namespace.definitions[[kind, name]]
+            if entry
+              # Defined otherwise, an attribute is its method.
+              types = origin == :attr_writer ? ["(#{types} value) -> #{types}"] : ["() -> #{types}"] if types.is_a?(::String)
+              entry.types = types
+              entry.doc = comment.text
+              entry.group = comment.group
+              entry.nodoc ||= comment.nodoc
+            else
+              @model.add(namespace, Entry.new(kind:, name:, types:, doc: comment.text, group: comment.group, file: @file,
+                                              line: block[:at], origin:, visibility: :public, nodoc: comment.nodoc, calls: []))
+            end
+          end
+        end
+      end
+
+      def def_types(node)
+        member = @inline[node]
+        method_type = member&.method_type
+        return nil if method_type.nil? || method_type.empty?
+
+        annotations = method_type.type_annotations
+        if annotations.is_a?(RBS::AST::Ruby::Members::MethodTypeAnnotation::DocStyle)
+          untyped = annotations.all_param_annotations.any? { it.is_a?(Symbol) || it == true }
+          raise NotImplementedError, "#{where(node.location.start_line)}: a parameter of `#{node.name}` has no type" if untyped
+          raise NotImplementedError, "#{where(node.location.start_line)}: `#{node.name}` has no return type" unless annotations.return_type_annotation
+        end
+        method_type.overloads.map { RubyApiDoc.named(it.method_type, node.parameters).to_s }
       end
 
       def visit_def(node, scope)
@@ -365,27 +509,14 @@ module Generators
 
         class_method = node.receiver || scope.singleton
         comment = comment_of(node)
-        name = node.name.to_s
         entry = Entry.new(
-          kind: class_method ? :class_method : :instance_method, name:,
-          signature: comment.call_seq || signature_of(name, node.parameters),
-          parameters: comment.call_seq ? nil : parameters_of(node.parameters),
-          doc: comment.text, file: @file, origin: :def, nodoc: comment.nodoc, calls: calls_in(node.body),
+          kind: class_method ? :class_method : :instance_method, name: node.name.to_s, types: def_types(node),
+          parameters: parameters_of(node.parameters), doc: comment.text, group: comment.group, file: @file,
+          line: node.location.start_line, origin: :def, nodoc: comment.nodoc, calls: calls_in(node.body),
           visibility: node.receiver ? :public : scope.visibility
         )
         @model.add(scope.namespace, entry)
         [[entry.kind, entry.name]]
-      end
-
-      def signature_of(name, parameters)
-        return [name] unless parameters
-
-        location = parameters.location
-        source = location.slice.b
-        @comments.select { location.start_offset <= it.location.start_offset && it.location.end_offset <= location.end_offset }
-                 .reverse_each { source.bytesplice(it.location.start_offset - location.start_offset, it.location.length, '') }
-        first, *rest = source.force_encoding(location.slice.encoding).lines.map(&:strip).reject(&:empty?)
-        ["#{name}(#{first}", *rest.map { "#{' ' * (name.length + 1)}#{it}" }].tap { it[-1] += ')' }
       end
 
       # The parameters as `Method#parameters` gives them.
@@ -417,12 +548,17 @@ module Generators
 
       def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
+      def code_of(node)
+        code = @lines[(node.location.start_line - 1)..(node.location.end_line - 1)].map(&:chomp)
+        RubyApiDoc.dedent(code.map { it.sub(/\s*#:.*\z/, '') })
+      end
+
       def visit_constant(node, scope)
         comment = comment_of(node)
-        code = RubyApiDoc.dedent(@lines[(node.location.start_line - 1)..(node.location.end_line - 1)].map(&:chomp))
         if scope.namespace
-          entry = Entry.new(kind: :constant, name: node.name.to_s, code:, doc: comment.text, file: @file,
-                            origin: :def, visibility: :public, nodoc: comment.nodoc)
+          entry = Entry.new(kind: :constant, name: node.name.to_s, code: code_of(node), doc: comment.text, group: comment.group,
+                            groups: comment.groups, file: @file, line: node.location.start_line, origin: :def,
+                            visibility: :public, nodoc: comment.nodoc)
           @model.add(scope.namespace, entry)
         end
         visit_class_value(node, scope)
@@ -446,30 +582,39 @@ module Generators
         return unless (base == :Data && value.name == :define) || (base == :Struct && value.name == :new)
 
         namespace = @model.namespace(path_in(scope, node.name.to_s), :class, @file, superclass: base.to_s)
+        namespace.line ||= node.location.start_line
         origins = base == :Data ? %i[member] : %i[member attr_writer]
-        symbols_of(value).each do |name|
-          # Its description is the one of its `:attr_reader: NAME`.
-          doc = namespace.definitions[[:instance_method, name]]&.doc
-          add_attribute(namespace, name, origins, doc, :public, false)
+        (value.arguments&.arguments || []).grep(Prism::SymbolNode).each do |symbol|
+          add_member(namespace, symbol, value, origins)
         end
         return unless value.block.is_a?(Prism::BlockNode)
 
         visit_all(value.block.body, Scope.new(namespace, false, :public))
-        visit_attribute_comments(value.block, namespace)
+        visit_embedded(value.block, namespace)
       end
 
-      def symbols_of(call)
-        (call.arguments&.arguments || []).grep(Prism::SymbolNode).map(&:unescaped)
+      # A member on a line of its own has the type after it, and the comment
+      # before it.
+      def add_member(namespace, symbol, call, origins)
+        line = symbol.location.start_line
+        comment = @comments.find { it.location.start_line == line && it.location.start_offset > symbol.location.end_offset }
+        type = comment && comment.slice[/\A#:\s*(.*)\z/, 1]
+        RubyApiDoc.parse_type(type, where(line)) if type
+        comment = if line > call.location.start_line
+                    RubyApiDoc.ruby_comment(@lines, line, where(line))
+                  else
+                    Comment.new(nil, nil, [], false)
+                  end
+        add_attribute(namespace, symbol.unescaped, origins, comment, :public, line:, type:)
       end
 
-      def add_attribute(namespace, name, origins, doc, visibility, nodoc, singleton: false)
+      def add_attribute(namespace, name, origins, comment, visibility, line:, type:, singleton: false)
         origins.map do |origin|
           method_name = origin == :attr_writer ? "#{name}=" : name
           kind = singleton ? :class_method : :instance_method
           parameters = origin == :attr_writer ? [[:req]] : []
-          signature = [origin == :attr_writer ? "#{name}=(value)" : name]
-          @model.add(namespace, Entry.new(kind:, name: method_name, signature:, parameters:, doc:, file: @file, origin:,
-                                          visibility:, nodoc:, calls: []))
+          @model.add(namespace, Entry.new(kind:, name: method_name, types: type, parameters:, doc: comment.text, group: comment.group,
+                                          file: @file, line:, origin:, visibility:, nodoc: comment.nodoc, calls: []))
           [kind, method_name]
         end
       end
@@ -480,10 +625,12 @@ module Generators
 
         if ATTRIBUTES.key?(node.name)
           comment = comment_of(node)
+          annotation = @inline[node]&.type_annotation
+          type = annotation&.type&.to_s
           names = (node.arguments&.arguments || []).filter_map { it.unescaped if it.respond_to?(:unescaped) }
           names.flat_map do |name|
-            add_attribute(scope.namespace, name, ATTRIBUTES[node.name], comment.text, scope.visibility, comment.nodoc,
-                          singleton: scope.singleton)
+            add_attribute(scope.namespace, name, ATTRIBUTES[node.name], comment, scope.visibility, line: node.location.start_line,
+                                                                                                   type:, singleton: scope.singleton)
           end
         elsif VISIBILITIES.key?(node.name)
           visit_visibility(node, scope)
@@ -507,8 +654,8 @@ module Generators
         end
         return false unless prefix && constants.is_a?(Prism::CallNode) && constants.name == :constants && constant?(constants.receiver)
 
-        code = RubyApiDoc.dedent(@lines[(node.location.start_line - 1)..(node.location.end_line - 1)].map(&:chomp))
-        @model.take_constants(scope.namespace, constants.receiver.slice, prefix, doc: comment_of(node).text, file: @file, code:)
+        @model.take_constants(scope.namespace, constants.receiver.slice, prefix, comment: comment_of(node), file: @file,
+                                                                                 code: code_of(node))
         true
       end
 
@@ -581,20 +728,29 @@ module Generators
         others.each { define(it) }
       end
 
+      def line_of(file, offset) = @sources.fetch(file)[0...offset].count("\n") + 1
+
       def fail_at(call, message)
-        line = @sources.fetch(call.file)[0...call.offset].count("\n") + 1
-        raise NotImplementedError, "#{call.file}:#{line}: #{message}"
+        raise NotImplementedError, "#{call.file}:#{line_of(call.file, call.offset)}: #{message}"
       end
 
+      # In the module of the C API, a comment is only `@nodoc` or `@group`.
       def refuse_description(path, file, offset)
         return unless @model.c_api?(path)
 
         source = @sources.fetch(file)
         comment = RubyApiDoc.c_comment_offset(source, offset)
         return unless comment
+        return if source[comment...offset].match?(%r{\A/\*\s*@(group\s+\S+|nodoc)\s*\*/\s*\z})
 
-        line = source[0...comment].count("\n") + 1
-        raise NotImplementedError, "#{file}:#{line}: a description in `#{@model.c_api}` (remove the comment: the page links to the C API)"
+        raise NotImplementedError,
+              "#{file}:#{line_of(file, comment)}: a description in `#{@model.c_api}` (remove the comment: the page links to the C API)"
+      end
+
+      def group_in_c(file, offset)
+        source = @sources.fetch(file)
+        comment = RubyApiDoc.c_comment_offset(source, offset)
+        comment && source[comment...offset][%r{\A/\*\s*@group\s+(\S+)\s*\*/}, 1]
       end
 
       def hidden_in_c?(path)
@@ -730,39 +886,14 @@ module Generators
         refuse_definition(call, namespace.path, "#{namespace.path}#{kind == :class_method ? '.' : '#'}#{name}")
         refuse_description(namespace.path, function.file, function.offset)
         body = @code.fetch(function.file)[function.body]
+        parameters = arity >= 0 ? function.parameters.drop(1) : []
+        fail_at(call, "`#{function.name}` does not take #{arity} arguments") if arity >= 0 && parameters.size != arity
         entry = Entry.new(
-          kind:, name:, signature: [signature_of(call, name, function, arity, body)], arity:, file: function.file, origin: :c,
-          visibility:, nodoc: false, c_names: body.scan(/\b[A-Za-z_]\w*\b/).uniq, calls: []
+          kind:, name:, parameters: parameters.map { [:req, it.to_sym] }, arity:, file: function.file,
+          line: line_of(function.file, function.offset), origin: :c, visibility:, nodoc: false,
+          group: group_in_c(function.file, function.offset), c_names: body.scan(/\b[A-Za-z_]\w*\b/).uniq, calls: []
         )
         @model.add(namespace, entry)
-      end
-
-      def signature_of(call, name, function, arity, body)
-        if arity >= 0
-          parameters = function.parameters.drop(1)
-          fail_at(call, "`#{function.name}` does not take #{arity} arguments") unless parameters.size == arity
-          return parameters.empty? ? name : "#{name}(#{parameters.join(', ')})"
-        end
-        scan = arity == -1 && CReader.scan_args(body)
-        "#{name}(#{scan || '*args'})"
-      end
-
-      def self.scan_args(body)
-        open = body =~ /\brb_scan_args\(/
-        return nil unless open
-
-        arguments, = arguments_at(body, body.index('(', open))
-        format = /\A"(\d)(\d)?(\*)?(\d)?(:)?(&)?"\z/.match(arguments[2])
-        names = arguments.drop(3).map { it[/\A&(\w+)\z/, 1] }
-        return nil unless format && names.all?
-
-        required = names.shift(format[1].to_i)
-        optional = names.shift(format[2].to_i).map { "#{it} = nil" }
-        rest = format[3] ? ["*#{names.shift}"] : []
-        post = names.shift(format[4].to_i)
-        keywords = format[5] ? ["**#{names.shift}"] : []
-        block = format[6] ? ["&#{names.shift}"] : []
-        [*required, *optional, *rest, *post, *keywords, *block].join(', ')
       end
 
       def define_constant(call)
@@ -801,7 +932,8 @@ module Generators
             name = constant.delete_prefix(prefix)
             refuse_definition(use, namespace.path, "#{namespace.path}::#{name}")
             refuse_description(namespace.path, use.file, use.line_offset)
-            @model.add(namespace, Entry.new(kind: :constant, name:, file: definer.file, origin: :c, visibility: :public, nodoc: false, family:))
+            @model.add(namespace, Entry.new(kind: :constant, name:, file: definer.file, origin: :c, visibility: :public, nodoc: false,
+                                            family:))
           end
         end
       end
@@ -853,8 +985,9 @@ module Generators
     def model = @model ||= read
 
     def inputs
-      [C_SOURCES, RUBY_SOURCES, HEADERS].flat_map { Dir[File.join(ROOT, it)] }.map { GeneratedFiles.source_path(it) }.sort +
-        [GeneratedFiles.source_path(File.join(__dir__, 'api_doc.rb'))]
+      [C_SOURCES, RUBY_SOURCES, HEADERS, 'rakelib/generators/c_ext{.rb,/*.rb}', 'kikyo/lib/**/*.rb'].flat_map { Dir[File.join(ROOT, it)] }
+                                                                                                    .map { GeneratedFiles.source_path(it) }.sort +
+        [GeneratedFiles.source_path(File.join(__dir__, 'api_doc.rb')), GeneratedFiles.source_path(File.join(__dir__, 'api_doc/layout.rb'))]
     end
 
     # Bindings may be regenerated between building the rules and writing the pages.
@@ -862,31 +995,25 @@ module Generators
 
     # ---- The C API
 
-    Target = Struct.new(:page, :anchor, :callable, keyword_init: true) do
+    # `group` is a `Generators::ApiDoc::Group`.
+    Target = Struct.new(:page, :anchor, :callable, :group, keyword_init: true) do
       def to_s = anchor ? "#{page}##{anchor}" : page
     end
 
     def c_index
       @c_index ||= begin
-        names = ApiDoc.header_names('public')
-        tree, macros = ApiDoc.parse(names)
-        names.each_with_object({}) do |header, index|
-          page = "c/#{header.delete_suffix('.h')}.md"
-          index["include/#{header}"] = Target.new(page:, callable: false)
-          seen = Hash.new(0)
-          ApiDoc.groups(ApiDoc.entries_of(header, tree, macros).sort_by(&:offset)).each do |item|
-            entries = item.is_a?(Array) ? item : [item]
-            anchor = ApiDoc.anchor(item.is_a?(Array) ? "#{ApiDoc.prefix_of(item.map(&:name))}*" : item.name)
-            # As GitHub numbers the anchors of the same headings.
-            seen[anchor] += 1
-            anchor = "#{anchor}-#{seen[anchor] - 1}" if seen[anchor] > 1
-            entries.each do |entry|
-              callable = entry.kind == :function || entry.code.match?(/\A#\s*define\s+\w+\(/)
-              index[entry.name] ||= Target.new(page:, anchor:, callable:)
-              entry.fields.each { |member, value, _| index[member] ||= Target.new(page:, anchor:, callable: false) if value }
-            end
-          end
+        groups = ApiDoc.groups.to_h { [ApiDoc.page_of(it.id), it] }
+        ApiDoc.targets.transform_values do |page, anchor, entry|
+          callable = entry.kind == :function || entry.code.match?(/\A#\s*define\s+\w+\(/)
+          Target.new(page: "c/#{page}", anchor:, callable:, group: groups.fetch(page))
         end
+      end
+    end
+
+    def c_types
+      @c_types ||= begin
+        require_relative 'c_ext'
+        { methods: CExt.ruby_types, aliases: CExt.ruby_type_aliases, reader: CExt.method(:reader_type) }
       end
     end
 
@@ -897,9 +1024,10 @@ module Generators
     def relative(from, to) = Pathname(to.to_s).relative_path_from(Pathname(from).dirname).to_s
 
     class Writer
-      def initialize(model, c_index)
+      def initialize(model, c_index, c_types = { methods: {}, aliases: {}, reader: nil })
         @model = model
         @c_index = c_index
+        @c_types = c_types
         @pages = model.public_namespaces.to_h { [it.path, RubyApiDoc.page_path(it.path)] }
       end
 
@@ -933,10 +1061,11 @@ module Generators
       end
 
       def source_line(from, namespace, entry)
-        how = { attr_reader: 'An attribute, defined', attr_writer: 'An attribute, defined', member: 'A member, defined' }
+        how = { attr_reader: 'An attribute, defined', attr_writer: 'An attribute, defined', member: 'A member, defined',
+                rbs: 'Declared', type_alias: 'A type, declared' }
         line = "#{how.fetch(entry.origin, 'Defined')} in `#{entry.file}`"
         line += ' (`initialize`)' if entry.origin == :initialize
-        return "#{line}." if entry.kind == :constant
+        return "#{line}." if %i[constant type].include?(entry.kind)
 
         names, through = c_calls(from, namespace, entry)
         return "#{line}." if names.empty?
@@ -957,9 +1086,46 @@ module Generators
         out.puts
       end
 
-      def constant_items(namespace)
-        families, singles = namespace.constants.partition(&:family)
-        ApiDoc.groups(singles) + families.group_by(&:family).values
+      def where(entry) = entry.line ? "#{entry.file}:#{entry.line}" : entry.file
+
+      def label(namespace, entry) = "#{namespace.path}#{{ constant: '::', type: '::', class_method: '.' }.fetch(entry.kind, '#')}#{entry.name}"
+
+      def signature(namespace, entry)
+        types = entry.types or raise NotImplementedError, "#{where(entry)}: `#{label(namespace, entry)}` has no type"
+        case entry.origin
+        when :type_alias then return Writer.wrap("type #{entry.name} = #{types}")
+        when :attr_reader, :member then return "attr_reader #{entry.name}: #{types}"
+        when :attr_writer then return "attr_writer #{entry.name.delete_suffix('=')}: #{types}"
+        end
+        head = if entry.origin == :initialize
+                 'def initialize: '
+               else
+                 "def #{'self.' if entry.kind == :class_method}#{entry.name}: "
+               end
+        types = Array(types)
+        return Writer.wrap(head + types.first) if types.one?
+
+        [head + types.first, *types.drop(1).map { "#{' ' * (head.size - 2)}| #{it}" }].join("\n")
+      end
+
+      def group_of(namespace, entry)
+        id = entry.group || entry.family&.group || namespace.group
+        raise NotImplementedError, "#{where(entry)}: `#{label(namespace, entry)}` is in no group" unless id
+
+        namespace.groups.find { it.id == id } ||
+          raise(NotImplementedError, "#{where(entry)}: `#{label(namespace, entry)}` is in the group `#{id}`, which is not declared")
+      end
+
+      def check(namespace)
+        namespace.public_entries_of_all_kinds.each do |entry|
+          group_of(namespace, entry)
+          signature(namespace, entry) unless entry.kind == :constant
+        end
+      end
+
+      def constant_items(entries)
+        families, singles = entries.partition(&:family)
+        ApiDoc.runs(singles) + families.group_by(&:family).values
       end
 
       def self.title_of(item)
@@ -988,7 +1154,7 @@ module Generators
           out.puts "Defined in `#{family.file}`, from the constants #{Writer.taken(family)}#{link(from, family.source)}."
         else
           write_code(out, 'ruby', item.map(&:code).join("\n"))
-          out.puts "#{item.size} constants without a description."
+          out.puts "#{item.size} constants."
           out.puts
           out.puts "Defined in #{item.map { "`#{it.file}`" }.uniq.join(', ')}."
         end
@@ -996,9 +1162,9 @@ module Generators
       end
 
       def write_method(out, from, namespace, entry)
-        out.puts "### `#{entry.kind == :class_method ? '.' : '#'}#{entry.name}`"
+        out.puts "### `#{{ class_method: '.', type: '' }.fetch(entry.kind, '#')}#{entry.name}`"
         out.puts
-        write_code(out, 'ruby', entry.signature.join("\n"))
+        write_code(out, 'rbs', signature(namespace, entry))
         write_description(out, from, entry.doc)
         out.puts source_line(from, namespace, entry)
         out.puts
@@ -1020,33 +1186,114 @@ module Generators
         end
       end
 
-      def c_link(from, name, of)
-        target = @c_index[name] || raise(NotImplementedError, "the C API has no `#{name}`, for `#{of}`")
-        "[`#{name}`](#{RubyApiDoc.relative(from, target)})"
+      def c_target(name, of) = @c_index[name] || raise(NotImplementedError, "the C API has no `#{name}`, for `#{of}`")
+
+      def c_link(from, name, of) = "[`#{name}`](#{RubyApiDoc.relative(from, c_target(name, of))})"
+
+      WIDTH = 100
+
+      # A declaration of RBS longer than WIDTH with the items of its first
+      # bracket that has items on lines of their own.
+      def self.wrap(text)
+        return text if text.size <= WIDTH || text.include?("\n")
+
+        alternatives = alternatives_of(text)
+        return alternatives.join("\n#{' ' * text.index('=')}| ") if alternatives
+
+        from = 0
+        while (open = text.index(/[({]/, from))
+          items, close = items_at(text, open)
+          return text unless close
+          return [text[..open], *items.map { "  #{it}," }.tap { it[-1] = it[-1].delete_suffix(',') }, text[close..]].join("\n") unless items.empty?
+
+          from = close + 1
+        end
+        text
       end
 
-      def write_c_api_constants(out, from, namespace)
-        return if namespace.constants.empty?
+      # The types of a union out of brackets after `type NAME =`.
+      def self.alternatives_of(text)
+        return nil unless text.start_with?('type ')
 
-        out.puts '## Constants'
-        out.puts
-        name = ->(entry) { c_name_of(namespace, entry) }
-        line = ->(entry) { "- `#{entry.name}`: #{c_link(from, name.call(entry), "#{namespace.path}::#{entry.name}")}" }
-        entries = namespace.constants.map { it.dup.tap { |entry| entry.doc = nil } }
-        places = entries.group_by { @c_index[name.call(it)].to_s }.values
-        singles, groups = places.flat_map { ApiDoc.groups(it) }.partition { !it.is_a?(Array) }
-        singles.each { out.puts line.call(it) }
-        out.puts unless singles.empty?
-        groups.each do |group|
-          out.puts "### `#{ApiDoc.prefix_of(group.map(&:name))}*` (#{group.size} constants)"
-          out.puts
-          group.each { out.puts line.call(it) }
-          out.puts
+        depth = 0
+        start = 0
+        items = []
+        text.each_char.with_index do |char, i|
+          case char
+          when '(', '[', '{' then depth += 1
+          when ')', ']', '}' then depth -= 1
+          when '|'
+            next unless depth.zero?
+
+            items << text[start...i].rstrip
+            start = i + 1
+          end
         end
+        return nil if items.empty?
+
+        [*items, text[start..]].map(&:strip)
+      end
+
+      # The items separated by `,` in the bracket at `open`, and the offset of
+      # its closing bracket.
+      def self.items_at(text, open)
+        depth = 0
+        items = []
+        start = open + 1
+        (open...text.size).each do |i|
+          case text[i]
+          when '(', '[', '{' then depth += 1
+          when ')', ']', '}'
+            depth -= 1
+            if depth.zero?
+              items << text[start...i].strip
+              return [items.reject(&:empty?), i]
+            end
+          when ','
+            if depth == 1
+              items << text[start...i].strip
+              start = i + 1
+            end
+          end
+        end
+        [items, nil]
       end
 
       def c_api_page?(namespace)
         @model.c_api?(namespace.path) && namespace.path != "#{@model.c_api}::#{CLASS_OF_RUBY_IN_C_API}"
+      end
+
+      def c_method_type(namespace, entry)
+        return @c_types[:reader].call(entry.name, entry.parameters.first&.last) if entry.name.end_with?('_t') && @c_types[:reader]
+
+        @c_types[:methods].fetch(entry.name) do
+          raise NotImplementedError, "#{where(entry)}: no type of `#{label(namespace, entry)}` from the C API"
+        end
+      end
+
+      # The items of the page of a module of the C API by the groups of C:
+      # `{group => [[kind, item, c_name]]}`.
+      def c_api_items(namespace)
+        items = Hash.new { |hash, key| hash[key] = [] }
+        name = ->(entry) { c_name_of(namespace, entry) }
+        of = ->(entry) { label(namespace, entry) }
+        if namespace.path == @model.c_api
+          @c_types[:aliases].each do |stem, (c_name, type)|
+            items[c_target(c_name, stem).group] << [:type, [stem, type], c_name]
+          end
+        end
+        namespace.constants.group_by { [c_target(name.call(it), of.call(it)).to_s] }.each_value do |place|
+          ApiDoc.runs(place.map { it.dup.tap { |entry| entry.doc = nil } }).each do |item|
+            first = item.is_a?(Array) ? item.first : item
+            items[c_target(name.call(first), of.call(first)).group] << [:constant, item, nil]
+          end
+        end
+        namespace.instance_methods.each { name.call(it) }
+        namespace.class_methods.each do |entry|
+          items[c_target(name.call(entry), of.call(entry)).group] << [:class_method, entry, name.call(entry)]
+        end
+        order = ApiDoc.groups
+        items.sort_by { |group, _| order.index(group) }.to_h
       end
 
       def write_c_api_page(out, from, namespace)
@@ -1055,17 +1302,36 @@ module Generators
           out.puts
         end
         write_inner(out, from, namespace.path)
-        write_c_api_constants(out, from, namespace)
-        [['Class methods', namespace.class_methods, '.'], ['Instance methods', namespace.instance_methods, '#']].each do |title, entries, mark|
-          next if entries.empty?
-
-          out.puts "## #{title}"
+        c_api_items(namespace).each do |group, items|
+          out.puts "## #{group.title}"
           out.puts
-          entries.each do |entry|
-            out.puts "### `#{mark}#{entry.name}`"
-            out.puts
-            write_code(out, 'ruby', entry.signature.join("\n"))
-            out.puts c_link(from, c_name_of(namespace, entry), "#{namespace.path}#{mark}#{entry.name}")
+          constants, others = items.partition { it.first == :constant }
+          unless constants.empty?
+            singles, runs = constants.map { it[1] }.partition { !it.is_a?(Array) }
+            singles.each { out.puts "- `#{it.name}`: #{c_link(from, c_name_of(namespace, it), label(namespace, it))}" }
+            out.puts unless singles.empty?
+            runs.each do |run|
+              out.puts "### `#{ApiDoc.prefix_of(run.map(&:name))}*` (#{run.size} constants)"
+              out.puts
+              run.each { out.puts "- `#{it.name}`: #{c_link(from, c_name_of(namespace, it), label(namespace, it))}" }
+              out.puts
+            end
+          end
+          others.each do |kind, item, c_name|
+            if kind == :type
+              stem, type = item
+              out.puts "### `#{stem}`"
+              out.puts
+              RubyApiDoc.parse_type(type, stem)
+              write_code(out, 'rbs', Writer.wrap("type #{stem} = #{type}"))
+            else
+              out.puts "### `.#{item.name}`"
+              out.puts
+              type = c_method_type(namespace, item)
+              RubyApiDoc.parse_method_type(type, label(namespace, item))
+              write_code(out, 'rbs', Writer.wrap("def self.#{item.name}: #{type}"))
+            end
+            out.puts c_link(from, c_name, item.is_a?(Entry) ? label(namespace, item) : c_name)
             out.puts
           end
         end
@@ -1081,14 +1347,17 @@ module Generators
         out.puts
       end
 
-      def self.undocumented(namespace, constant_items)
-        items = namespace.doc ? [] : ["the #{namespace.kind} itself"]
-        items += constant_items.filter_map do |item|
-          documented = item.is_a?(Array) ? item.first.family&.doc : item.doc
-          title_of(item).sub(/\AThe constants/, 'the constants') unless documented
-        end
-        items + [[namespace.class_methods, '.'], [namespace.instance_methods, '#']].flat_map do |entries, mark|
-          entries.reject(&:doc).map { "`#{mark}#{it.name}`" }
+      def write_groups(out, from, namespace)
+        by_group = namespace.public_entries_of_all_kinds.group_by { group_of(namespace, it) }
+        namespace.groups.each do |group|
+          entries = by_group.fetch(group, [])
+          next if entries.empty?
+
+          out.puts "## #{group.title}"
+          out.puts
+          write_description(out, from, group.intro) if group.intro
+          constant_items(entries.select { it.kind == :constant }).each { write_constant(out, from, namespace, it) }
+          entries.reject { it.kind == :constant }.each { write_method(out, from, namespace, it) }
         end
       end
 
@@ -1107,33 +1376,16 @@ module Generators
         out.puts
         return write_c_api_page(out, from, namespace) if c_api_page?(namespace)
 
+        check(namespace)
         write_description(out, from, namespace.doc)
         write_inner(out, from, path)
-        constants = constant_items(namespace)
-        unless constants.empty?
-          out.puts '## Constants'
-          out.puts
-          constants.each { write_constant(out, from, namespace, it) }
-        end
-        [['Class methods', namespace.class_methods], ['Instance methods', namespace.instance_methods]].each do |title, entries|
-          next if entries.empty?
-
-          out.puts "## #{title}"
-          out.puts
-          entries.each { write_method(out, from, namespace, it) }
-        end
-        undocumented = Writer.undocumented(namespace, constants)
-        return if undocumented.empty?
-
-        out.puts '## Without a description'
-        out.puts
-        undocumented.each { out.puts "- #{it}" }
-        out.puts
+        write_groups(out, from, namespace)
       end
 
       def write_index(out)
         from = 'ruby/README.md'
         namespaces = @model.public_namespaces
+        namespaces.each { check(it) unless c_api_page?(it) }
         out.puts generated_line
         out.puts
         out.puts '# The API of the Ruby extension of Naraku'
@@ -1142,34 +1394,19 @@ module Generators
         out.puts 'from the definitions and the comments of its sources in C (`ext/naraku/`)'
         out.puts "and in Ruby (`lib/`) (`rake doc`, `#{GeneratedFiles.source_path(__FILE__)}`)."
         out.puts 'The public constants and methods only: not the methods whose names begin'
-        out.puts 'with `_`, the private ones, and the ones with `:nodoc:`.'
+        out.puts 'with `_`, the private ones, and the ones with `@nodoc`.'
         out.puts
         if @pages.key?('Naraku::C')
-          out.puts "#{link(from, 'Naraku::C')} is the C API as it is, function by function, defined in C. The other"
-          out.puts 'modules and classes are the API of the extension for its users, defined in'
-          out.puts 'Ruby by the functions of `Naraku::C`.'
+          out.puts "#{link(from, 'Naraku::C')} is the C API as it is, function by function, defined in C, by the"
+          out.puts 'groups of the C API. The other modules and classes are the API of the'
+          out.puts 'extension for its users, defined in Ruby by the functions of `Naraku::C`.'
           out.puts
         end
-        out.puts '| Module or class | Constants | Class methods | Instance methods | Without a description |'
-        out.puts '|---|--:|--:|--:|--:|'
+        out.puts '| Module or class | Constants | Class methods | Instance methods |'
+        out.puts '|---|--:|--:|--:|'
         namespaces.each do |namespace|
-          entries = namespace.public_entries_of_all_kinds
-          missing = entries.count { (it.family ? it.family.doc : it.doc).nil? } + (namespace.doc ? 0 : 1)
-          # The module of the C API and the classes in it have no descriptions.
-          missing = 0 if c_api_page?(namespace)
           out.puts "| [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}) | " \
-                   "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} | #{missing} |"
-        end
-        out.puts
-        out.puts '## Without a description'
-        out.puts
-        namespaces.each do |namespace|
-          next if c_api_page?(namespace)
-
-          items = Writer.undocumented(namespace, constant_items(namespace))
-          next if items.empty?
-
-          out.puts "- [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}): #{items.join(', ')}"
+                   "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} |"
         end
         out.puts
         out.puts '## Writing the descriptions'
@@ -1178,8 +1415,8 @@ module Generators
       end
     end
 
-    def page(out, path) = Writer.new(model, c_index).write_page(out, path)
+    def page(out, path) = Writer.new(model, c_index, c_types).write_page(out, path)
 
-    def index(out) = Writer.new(model, {}).write_index(out)
+    def index(out) = Writer.new(model, {}, c_types).write_index(out)
   end
 end
