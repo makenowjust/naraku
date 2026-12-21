@@ -2,20 +2,16 @@
 
 module Naraku
   # The case folding (`nk_case_fold_t`): its kind and its locale.
-  CaseFold = Data.define(:kind, :locale)
+  # @defgroup case_fold Case folding
+  # @group case_fold
+  CaseFold = Data.define(
+    :kind, #: :full | :simple
+    # `:turkic` only in the Unicode charset, `:lithuanian` the same as `:none`,
+    # and `:ascii` only `A`-`Z` to `a`-`z`.
+    :locale #: :none | :turkic | :lithuanian | :ascii
+  )
 
   class CaseFold
-    ##
-    # :attr_reader: kind
-    #
-    # `:full` or `:simple`.
-
-    ##
-    # :attr_reader: locale
-    #
-    # `:none`, `:turkic` (only in the Unicode charset), `:lithuanian` (the same
-    # as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
-
     KINDS = { full: C::CASE_FOLD_FULL, simple: C::CASE_FOLD_SIMPLE }.freeze
 
     LOCALES = {
@@ -25,6 +21,7 @@ module Naraku
     private_constant :KINDS, :LOCALES
 
     # Raises `ArgumentError` for an unknown kind or locale.
+    #: (?kind: :full | :simple, ?locale: :none | :turkic | :lithuanian | :ascii) -> void
     def initialize(kind: :full, locale: :none)
       raise ArgumentError, "invalid kind of case folding: #{kind.inspect}" unless KINDS.key?(kind)
       raise ArgumentError, "invalid locale of case folding: #{locale.inspect}" unless LOCALES.key?(locale)
@@ -32,7 +29,7 @@ module Naraku
       super
     end
 
-    # Whether the kind is `:simple`.
+    #: () -> bool
     def simple? = kind == :simple
 
     # The default case folding (`nk_case_fold_default`).
@@ -46,8 +43,10 @@ module Naraku
     end.freeze
     private_constant :FROM_EXT, :TO_EXT
 
+    #: (C::case_fold_t case_fold) -> CaseFold
     def self.from_ext(case_fold) = FROM_EXT.dig(case_fold[:kind], case_fold[:locale])
 
+    #: () -> C::case_fold_t
     def to_ext = TO_EXT.dig(kind, locale)
   end
 end

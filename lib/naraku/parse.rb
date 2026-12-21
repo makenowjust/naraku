@@ -3,89 +3,80 @@
 module Naraku
   # The groups of a name of a pattern, or a group of a pattern without a named
   # group.
-  CaptureEntry = Data.define(:name, :name_offset, :name_length, :capture_nums)
-
-  class CaptureEntry
-    ##
-    # :attr_reader: name
-    #
+  # @defgroup members Members
+  # @group members
+  CaptureEntry = Data.define(
     # `nil` in a pattern without a named group.
-
-    ##
-    # :attr_reader: name_offset
-    #
+    :name, #: String?
     # The offset of the name in the first group of the name, in bytes.
-  end
+    :name_offset, #: Integer?
+    :name_length, #: Integer?
+    :capture_nums #: Array[Integer]
+  )
 
   # What `Naraku.parse` reads of a pattern.
-  ParseResult = Data.define(:tree, :warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
-                            :execution_settings, :limits)
-
-  class ParseResult
-    ##
-    # :attr_reader: tree
-    #
+  # @defgroup members Members
+  # @defgroup types Types
+  # @group members
+  ParseResult = Data.define(
     # With the names and the references resolved, or `nil`.
-
-    ##
-    # :attr_reader: num_capture_groups
-    #
+    :tree, #: Node?
+    :warnings, #: Array[ParserWarning]
     # With a named group, the groups without a name do not capture, and are not
     # counted.
-
-    ##
-    # :attr_reader: capture_entries
-    #
+    :num_capture_groups, #: Integer
+    :has_named_captures?, #: bool
     # The groups of each name; in a pattern without a named group, each group.
-
-    ##
-    # :attr_reader: capture_names_map
-    #
+    :capture_entries, #: Array[CaptureEntry]
     # The index in `capture_entries` of each name.
-
-    ##
-    # :attr_reader: execution_settings
-    #
-    # By their names, with `true` for a setting without a value.
-
-    ##
-    # :attr_reader: limits
-    #
+    :capture_names_map, #: Hash[String, Integer]
+    :execution_settings, #: execution_settings
     # The given limits, each lowered by the one specified at the head of the
     # pattern.
+    :limits #: PatternLimits
+  )
+
+  class ParseResult
+    # The execution settings specified at the head of a pattern.
+    # @group types
+    # @rbs!
+    #   type execution_settings = {
+    #     ?max_interval_bound: Integer, ?max_parse_depth: Integer, ?max_parse_arena_size: Integer,
+    #     ?max_parse_stack_size: Integer, ?max_nfa_size: Integer, ?max_dfa_cache_size: Integer,
+    #     ?max_pike_cache_size: Integer, ?max_match_stack_size: Integer, ?max_memo_table_size: Integer,
+    #     ?match_timeout_ns: Integer, ?no_backtrack: true, ?must_be_memoizable: true,
+    #     ?memo_table: :auto | :keep_all | :evict | :none, ?upgrade_len: Integer, ?upgrade_ticks: Integer
+    #   }
 
     # The parse result of C, for the compiler in C.
-    attr_reader :c_result # :nodoc:
+    # @nodoc
+    attr_reader :c_result
 
-    def initialize(c_result: nil, **) # :nodoc:
+    # @nodoc
+    def initialize(c_result: nil, **)
       @c_result = c_result
       super(**)
     end
   end
 
   # What `Naraku.parse_light` reads of a pattern.
-  LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
-                                 :encoding)
-
-  class LightParseResult
-    ##
-    # :attr_reader: encoding
-    #
-    # The encoding of the pattern (`nk_parse_light_encoding_t`): `:not_fixed`
-    # (US-ASCII, to which it is not fixed), `:given`, `:utf_8` or `:ascii_8bit`.
-
-    ##
-    # :attr_reader: capture_entries
-    #
+  # @defgroup members Members
+  # @group members
+  LightParseResult = Data.define(
+    :warnings, #: Array[ParserWarning]
+    :num_capture_groups, #: Integer
+    :has_named_captures?, #: bool
     # Empty without a named group.
-
-    ##
-    # :attr_reader: capture_names_map
-    #
+    :capture_entries, #: Array[CaptureEntry]
     # The index in `capture_entries` of each name.
-  end
+    :capture_names_map, #: Hash[String, Integer]
+    # The encoding of the pattern (`nk_parse_light_encoding_t`); `:not_fixed` is
+    # US-ASCII, to which it is not fixed.
+    :encoding #: :not_fixed | :given | :utf_8 | :ascii_8bit
+  )
 
-  module Parsing # :nodoc:
+  # @nodoc
+  module Parsing
     OPTIONS = {
       extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
       posix_bracket_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
@@ -238,16 +229,6 @@ module Naraku
   end
   private_constant :Parsing
 
-  # :call-seq:
-  #   parse(pattern, enc,
-  #         extended_mode: false, ignore_case: false, dot_allows_newline: false,
-  #         char_type_is_ascii_only: true, posix_bracket_is_ascii_only: false,
-  #         case_fold: Naraku::CaseFold::DEFAULT,
-  #         class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
-  #         grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-  #         character_names: false, possessive_intervals: false, strict_class_ranges: false,
-  #         limits: Naraku::PatternLimits::DEFAULT) -> parse_result
-  #
   # Parses the pattern `pattern` in the encoding `enc`, and resolves the names
   # and the references in it. The options set the fields of
   # `nk_parser_options_t` of the same names; the switches among them act as if
@@ -255,6 +236,12 @@ module Naraku
   #
   # Raises `Naraku::ParseError` on an error of the pattern, `Naraku::Error` on
   # an error of the options, and `ArgumentError` for an unknown option.
+  # @group parse
+  # @rbs (String pattern, Encoding enc, ?extended_mode: bool, ?ignore_case: bool, ?dot_allows_newline: bool,
+  #       ?char_type_is_ascii_only: bool, ?posix_bracket_is_ascii_only: bool, ?case_fold: CaseFold, ?class_sets: bool,
+  #       ?string_escapes: bool, ?unicode_consistent: bool, ?strict_escapes: bool, ?grapheme_cluster_boundaries: bool,
+  #       ?strict_assertion_quantifiers: bool, ?character_names: bool, ?possessive_intervals: bool,
+  #       ?strict_class_ranges: bool, ?limits: PatternLimits) -> ParseResult
   def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
     error, result = C.parse(pattern, enc.c_encoding, options)
@@ -284,15 +271,19 @@ module Naraku
     end
   end
 
-  # :call-seq:
-  #   parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> light_parse_result
-  #
   # Parses the pattern `pattern` in the encoding `enc` by the light parser
   # (`nk_parse_light`), with the options of `Naraku.parse`, and decides its
   # encoding as `Naraku::Regexp.new` does with `fixed_encoding` and
   # `no_encoding`. With `recovers_errors`, it reads on after the errors that
   # keep the structure of the pattern, and the `Naraku::ParseError` raised has
   # all the errors.
+  # @group parse
+  # @rbs (String pattern, Encoding enc, ?recovers_errors: bool, ?fixed_encoding: bool, ?no_encoding: bool,
+  #       ?extended_mode: bool, ?ignore_case: bool, ?dot_allows_newline: bool, ?char_type_is_ascii_only: bool,
+  #       ?posix_bracket_is_ascii_only: bool, ?case_fold: CaseFold, ?class_sets: bool, ?string_escapes: bool,
+  #       ?unicode_consistent: bool, ?strict_escapes: bool, ?grapheme_cluster_boundaries: bool,
+  #       ?strict_assertion_quantifiers: bool, ?character_names: bool, ?possessive_intervals: bool,
+  #       ?strict_class_ranges: bool, ?limits: PatternLimits) -> LightParseResult
   def self.parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options)
     options = Parsing.options(enc, options)
     warnings = []
@@ -318,13 +309,17 @@ module Naraku
     )
   end
 
-  # :call-seq:
-  #   parse_fragments(fragments, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> nil
-  #
   # Checks the fragments of a regexp literal (`nk_parse_fragments`), the
   # Strings of `fragments` with `:interpolation` for each interpolation between
   # them, with the arguments of `Naraku.parse_light`. A `Naraku::ParseError`
   # has the index of its fragment as `fragment_index`.
+  # @group parse
+  # @rbs (Array[String | :interpolation] fragments, Encoding enc, ?recovers_errors: bool, ?fixed_encoding: bool,
+  #       ?no_encoding: bool, ?extended_mode: bool, ?ignore_case: bool, ?dot_allows_newline: bool,
+  #       ?char_type_is_ascii_only: bool, ?posix_bracket_is_ascii_only: bool, ?case_fold: CaseFold, ?class_sets: bool,
+  #       ?string_escapes: bool, ?unicode_consistent: bool, ?strict_escapes: bool, ?grapheme_cluster_boundaries: bool,
+  #       ?strict_assertion_quantifiers: bool, ?character_names: bool, ?possessive_intervals: bool,
+  #       ?strict_class_ranges: bool, ?limits: PatternLimits) -> nil
   def self.parse_fragments(fragments, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options)
     options = Parsing.options(enc, options)
     c_fragments = Parsing.fragments(fragments)
