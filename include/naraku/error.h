@@ -1,5 +1,6 @@
 /**
  * @file naraku/error.h
+ * @group errors
  */
 
 #ifndef NARAKU_ERROR_H

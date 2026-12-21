@@ -2,6 +2,7 @@
  * @file naraku_oniguruma.h
  *
  * The API of Onigmo under the name of the header of Oniguruma.
+ * @group onigmo
  */
 
 #ifndef NARAKU_ONIGURUMA_H

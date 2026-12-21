@@ -2,7 +2,24 @@
  * @file naraku_onigmo.h
  *
  * The API of Onigmo 6.2.0 on Naraku, for the C extensions of Ruby.
+ * @group onigmo
  */
+
+/** @defgroup onigmo The API of Onigmo */
+
+/** @defgroup onigmo.case Case folding */
+
+/** @defgroup onigmo.encodings Encodings */
+
+/** @defgroup onigmo.options Options */
+
+/** @defgroup onigmo.syntax Syntaxes */
+
+/** @defgroup onigmo.errors Errors and warnings */
+
+/** @defgroup onigmo.regions Regions and capture histories */
+
+/** @defgroup onigmo.regexes Regular expressions */
 
 #ifndef NARAKU_ONIGMO_H
 #define NARAKU_ONIGMO_H
@@ -52,6 +69,8 @@ typedef size_t OnigDistance;
 typedef ptrdiff_t OnigPosition;
 
 #define ONIG_INFINITE_DISTANCE ~((OnigDistance)0)
+
+/** @addtogroup onigmo.case @{ */
 
 typedef unsigned int OnigCaseFoldType;
 
@@ -108,6 +127,10 @@ typedef struct {
 } OnigMetaCharTableType;
 
 typedef int (*OnigApplyAllCaseFoldFunc)(OnigCodePoint from, OnigCodePoint* to, int to_len, void* arg);
+
+/** @} */
+
+/** @addtogroup onigmo.encodings @{ */
 
 typedef struct OnigEncodingTypeST {
   int (*precise_mbc_enc_len)(const OnigUChar* p, const OnigUChar* e, const struct OnigEncodingTypeST* enc);
@@ -399,6 +422,10 @@ int onigenc_strlen_null(OnigEncoding enc, const OnigUChar* p);
 ONIG_EXTERN
 int onigenc_str_bytelen_null(OnigEncoding enc, const OnigUChar* p);
 
+/** @} */
+
+/** @addtogroup onigmo.options @{ */
+
 #define ONIG_NREGION 4
 #define ONIG_MAX_CAPTURE_GROUP_NUM 32767
 #define ONIG_MAX_BACKREF_NUM 1000
@@ -434,6 +461,10 @@ typedef unsigned int OnigOptionType;
 #define ONIG_OPTION_ON(options, regopt) ((options) |= (regopt))
 #define ONIG_OPTION_OFF(options, regopt) ((options) &= ~(regopt))
 #define ONIG_IS_OPTION_ON(options, option) ((options) & (option))
+
+/** @} */
+
+/** @addtogroup onigmo.syntax @{ */
 
 typedef struct {
   unsigned int op;
@@ -568,6 +599,10 @@ ONIG_EXTERN const OnigSyntaxType* OnigDefaultSyntax;
 
 #define ONIG_INEFFECTIVE_META_CHAR 0
 
+/** @} */
+
+/** @addtogroup onigmo.errors @{ */
+
 #define ONIG_IS_PATTERN_ERROR(ecode) ((ecode) <= -100 && (ecode) > -1000)
 #define ONIG_NORMAL 0
 #define ONIG_MISMATCH -1
@@ -640,6 +675,10 @@ ONIG_EXTERN const OnigSyntaxType* OnigDefaultSyntax;
 #define ONIGERR_NOT_SUPPORTED_ENCODING_COMBINATION -402
 #define ONIGERR_INVALID_COMBINATION_OF_OPTIONS -403
 
+/** @} */
+
+/** @addtogroup onigmo.regions @{ */
+
 #define ONIG_MAX_CAPTURE_HISTORY_GROUP 31
 #define ONIG_IS_CAPTURE_HISTORY_GROUP(r, i) ((i) <= ONIG_MAX_CAPTURE_HISTORY_GROUP && (r)->list && (r)->list[i])
 
@@ -667,6 +706,10 @@ struct re_registers {
 
 typedef struct re_registers OnigRegion;
 
+/** @} */
+
+/** @addtogroup onigmo.errors @{ */
+
 typedef struct {
   OnigEncoding enc;
   OnigUChar* par;
@@ -681,6 +724,10 @@ typedef struct {
 typedef void (*OnigWarnFunc)(const char* s);
 ONIG_EXTERN void onig_null_warn(const char* s);
 #define ONIG_NULL_WARN onig_null_warn
+
+/** @} */
+
+/** @addtogroup onigmo.regexes @{ */
 
 #define ONIG_CHAR_TABLE_SIZE 256
 
@@ -716,6 +763,11 @@ ONIG_EXTERN
 int onig_initialize(OnigEncoding encodings[], int n);
 ONIG_EXTERN
 int onig_init(void);
+
+/** @} */
+
+/** @addtogroup onigmo.errors @{ */
+
 ONIG_EXTERN
 int onig_error_code_to_str(OnigUChar* s, OnigPosition err_code, ...);
 ONIG_EXTERN
@@ -723,6 +775,11 @@ void onig_set_warn_func(OnigWarnFunc f);
 /** Does nothing. */
 ONIG_EXTERN
 void onig_set_verb_warn_func(OnigWarnFunc f);
+
+/** @} */
+
+/** @addtogroup onigmo.regexes @{ */
+
 /**
  * Returns `ONIG_NO_SUPPORT_CONFIG` for a syntax other than Ruby's and for
  * `ONIG_OPTION_SINGLELINE`, `FIND_LONGEST`, `FIND_NOT_EMPTY`, `CAPTURE_GROUP`,
@@ -832,6 +889,11 @@ OnigPosition onig_match(
 );
 ONIG_EXTERN
 int onig_check_linear_time(OnigRegex reg);
+
+/** @} */
+
+/** @addtogroup onigmo.regions @{ */
+
 ONIG_EXTERN
 OnigRegion* onig_region_new(void);
 ONIG_EXTERN
@@ -848,6 +910,11 @@ ONIG_EXTERN
 int onig_region_set(OnigRegion* region, int at, int beg, int end);
 ONIG_EXTERN
 size_t onig_region_memsize(const struct re_registers* regs);
+
+/** @} */
+
+/** @addtogroup onigmo.regexes @{ */
+
 ONIG_EXTERN
 int onig_name_to_group_numbers(OnigRegex reg, const OnigUChar* name, const OnigUChar* name_end, int** nums);
 ONIG_EXTERN
@@ -870,6 +937,11 @@ int onig_number_of_captures(const OnigRegexType* reg);
 /** Returns 0. */
 ONIG_EXTERN
 int onig_number_of_capture_histories(const OnigRegexType* reg);
+
+/** @} */
+
+/** @addtogroup onigmo.regions @{ */
+
 /** Returns NULL. */
 ONIG_EXTERN
 OnigCaptureTreeNode* onig_get_capture_tree(OnigRegion* region);
@@ -881,6 +953,11 @@ int onig_capture_tree_traverse(
   int (*callback_func)(int, OnigPosition, OnigPosition, int, int, void*),
   void* arg
 );
+
+/** @} */
+
+/** @addtogroup onigmo.regexes @{ */
+
 ONIG_EXTERN
 int onig_noname_group_capture_is_active(const OnigRegexType* reg);
 ONIG_EXTERN
@@ -891,6 +968,11 @@ ONIG_EXTERN
 OnigCaseFoldType onig_get_case_fold_flag(const OnigRegexType* reg);
 ONIG_EXTERN
 const OnigSyntaxType* onig_get_syntax(const OnigRegexType* reg);
+
+/** @} */
+
+/** @addtogroup onigmo.syntax @{ */
+
 ONIG_EXTERN
 int onig_set_default_syntax(const OnigSyntaxType* syntax);
 ONIG_EXTERN
@@ -913,12 +995,27 @@ ONIG_EXTERN
 void onig_set_syntax_options(OnigSyntaxType* syntax, OnigOptionType options);
 ONIG_EXTERN
 int onig_set_meta_char(OnigSyntaxType* syntax, unsigned int what, OnigCodePoint code);
+
+/** @} */
+
+/** @addtogroup onigmo.encodings @{ */
+
 ONIG_EXTERN
 void onig_copy_encoding(OnigEncodingType* to, OnigEncoding from);
+
+/** @} */
+
+/** @addtogroup onigmo.case @{ */
+
 ONIG_EXTERN
 OnigCaseFoldType onig_get_default_case_fold_flag(void);
 ONIG_EXTERN
 int onig_set_default_case_fold_flag(OnigCaseFoldType case_fold_flag);
+
+/** @} */
+
+/** @addtogroup onigmo.regexes @{ */
+
 ONIG_EXTERN
 unsigned int onig_get_match_stack_limit_size(void);
 /** Has no effect on the matchings. */
@@ -934,6 +1031,8 @@ ONIG_EXTERN
 const char* onig_version(void);
 ONIG_EXTERN
 const char* onig_copyright(void);
+
+/** @} */
 
 RUBY_SYMBOL_EXPORT_END
 

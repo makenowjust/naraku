@@ -1,5 +1,6 @@
 /**
  * @file naraku/syntax.h
+ * @group ast.nodes
  */
 
 #ifndef NARAKU_SYNTAX_H
@@ -111,6 +112,8 @@ typedef enum {
   NK_CHAR_TYPE_HEX_DIGIT,
 } nk_char_type_t;
 
+/** @addtogroup ast.class_exprs @{ */
+
 typedef enum {
   NK_POSIX_BRACKET_ALNUM = 0,
   NK_POSIX_BRACKET_ALPHA,
@@ -208,6 +211,8 @@ struct nk_class_expr {
     } complement;
   } data;
 };
+
+/** @} */
 
 /** Structure representing a character class node in the regex AST. */
 struct nk_char_class_node {
@@ -424,14 +429,20 @@ struct nk_alt_node {
 //
 // ==========================================================================
 
-/** Structure representing a warning of the parser and its place in the pattern. */
+/**
+ * Structure representing a warning of the parser and its place in the pattern.
+ * @group parse
+ */
 typedef struct {
   nk_warning_t warning;
   size_t offset;
   size_t length;
 } nk_parser_warning_t;
 
-/** Structure representing an error of the parser and its place in the pattern. */
+/**
+ * Structure representing an error of the parser and its place in the pattern.
+ * @group parse
+ */
 typedef struct {
   nk_error_t error;
   size_t offset;
@@ -442,6 +453,7 @@ typedef struct {
  * Enumeration of the execution settings that the switches at the head of a
  * pattern write, one bit for each. A setting of the implementation, `(**...)`,
  * is one of Naraku's engine, which another engine may ignore.
+ * @group limits.settings
  */
 typedef enum {
   /** `(*max_interval_bound=...)`. */
@@ -481,6 +493,7 @@ typedef enum {
  * pattern, a setting written again giving the smaller limit or the later way of
  * matching; the fields of the settings not in `specified` are 0. A limit
  * specified there can only lower the limit given to the pattern.
+ * @group limits.settings
  */
 typedef struct {
   nk_execution_setting_t specified;
@@ -490,13 +503,15 @@ typedef struct {
 } nk_execution_settings_t;
 
 /**
- * @kikyo skip: Ruby default arguments
+ * The tree of a parsed pattern and what the parser read of the pattern.
+ * @group parse.tree
  */
 typedef struct nk_parse_result nk_parse_result_t;
 
 /**
  * An entry of the captures of a parsed pattern: the numbers of the groups of a
  * name or, in a pattern without names, the number of a group.
+ * @group parse.tree
  */
 typedef struct {
   const uint8_t* name_bytes;  // NULL in a pattern without names
@@ -513,6 +528,7 @@ typedef struct {
  * into `*out_result`, with the error and its place in `*out_error` (if not
  * NULL). The result is NULL only on an error before parsing, and the pattern
  * must live as long as it.
+ * @group parse.tree
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parse(
@@ -541,26 +557,42 @@ nk_error_t nk_parse_result_root(const nk_parse_result_t* result, nk_node_t** out
 NARAKU_EXPORTED_FUNCTION
 void nk_node_free(nk_node_t* root);
 
-/** The warnings live until the result is freed. */
+/**
+ * The warnings live until the result is freed.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 const nk_parser_warning_t* nk_parse_result_warnings(const nk_parse_result_t* result, size_t* out_len);
 
-/** The settings live until the result is freed. */
+/**
+ * The settings live until the result is freed.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse_result_t* result);
 
-/** The limits of the options, lowered by the head of the pattern, live until the result is freed. */
+/**
+ * The limits of the options, lowered by the head of the pattern, live until the result is freed.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 const nk_pattern_limits_t* nk_parse_result_limits(const nk_parse_result_t* result);
 
-/** With a named group, the groups without a name do not capture, and are not counted. */
+/**
+ * With a named group, the groups without a name do not capture, and are not counted.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 uint32_t nk_parse_result_num_capture_groups(const nk_parse_result_t* result);
 
+/** @group parse.tree */
 NARAKU_EXPORTED_FUNCTION
 bool nk_parse_result_has_named_captures(const nk_parse_result_t* result);
 
-/** The entries live until the result is freed; after an error in parsing, there are none. */
+/**
+ * The entries live until the result is freed; after an error in parsing, there are none.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 const nk_capture_entry_t* nk_parse_result_capture_entries(const nk_parse_result_t* result, size_t* out_len);
 
@@ -572,7 +604,10 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parse_result_t* result, const nk_node_t* node, uint32_t* out_capture_nums);
 
-/** Releases the result, but the trees of `nk_parse_result_root`. */
+/**
+ * Releases the result, but the trees of `nk_parse_result_root`.
+ * @group parse.tree
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_parse_result_free(nk_parse_result_t* result);
 
@@ -585,6 +620,7 @@ void nk_parse_result_free(nk_parse_result_t* result);
 /**
  * The callbacks of `nk_parse_light`, each of which may be NULL. The bytes given
  * to a callback live only during the call.
+ * @group parse.light
  */
 typedef struct {
   void* data;
@@ -629,6 +665,7 @@ typedef struct {
  * Parses a pattern without building the tree, deciding as `nk_parse` does, and
  * decides its encoding as `nk_pattern_new` does with `fixed_encoding` and
  * `no_encoding` of its options. Nothing is left to free.
+ * @group parse.light
  */
 NARAKU_EXPORTED_FUNCTION
 nk_parse_light_result_t nk_parse_light(
@@ -657,7 +694,10 @@ typedef struct {
   void (*error)(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length);
 } nk_parse_fragments_callbacks_t;
 
-/** The result of `nk_parse_fragments`. */
+/**
+ * The result of `nk_parse_fragments`.
+ * @group parse.fragments
+ */
 typedef struct {
   /** The first error in the fragments. */
   nk_error_t error;
@@ -672,6 +712,7 @@ typedef struct {
  * across the fragments, and those that stop the reading. An interpolation is
  * taken to cut an escape but to change no other context, such as a comment, the
  * options or a class.
+ * @group parse.fragments
  */
 NARAKU_EXPORTED_FUNCTION
 nk_parse_fragments_result_t nk_parse_fragments(

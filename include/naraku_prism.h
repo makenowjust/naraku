@@ -3,7 +3,18 @@
  *
  * What prism needs of Naraku: the encodings and the parse of the regexp
  * literals, without the charsets.
+ * @group prism
  */
+
+/**
+ * @defgroup prism For prism
+ * The encodings of prism and the parse of its regexp literals, which link
+ * without the charsets and the compiler.
+ */
+
+/** @defgroup prism.encodings Encodings for prism */
+
+/** @defgroup prism.regexps Regexp literals */
 
 #ifndef NARAKU_PRISM_H
 #define NARAKU_PRISM_H
@@ -21,6 +32,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** @addtogroup prism.encodings @{ */
 
 /**
  * An encoding for prism: the scheme of the encoding of Naraku of the same name.
@@ -40,6 +53,10 @@ typedef struct {
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version);
+
+/** @} */
+
+/** @addtogroup prism.regexps @{ */
 
 /** The callbacks of `nk_prism_parse_regexp`, as those of `nk_parse_light`. */
 typedef struct {
@@ -112,6 +129,8 @@ nk_prism_fragments_result_t nk_prism_parse_regexp_fragments(
  */
 NARAKU_EXPORTED_FUNCTION
 const uint8_t* nk_prism_error_message(nk_error_t err);
+
+/** @} */
 
 #include <naraku/prism_encodings.h>
 

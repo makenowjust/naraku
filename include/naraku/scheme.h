@@ -1,5 +1,6 @@
 /**
  * @file naraku/scheme.h
+ * @group scheme
  *
  * The scheme API: conversion between byte sequences and codes. A "code" is the
  * value of `String#ord`: a Unicode code point for Unicode schemes, and the
@@ -88,7 +89,10 @@ static inline bool nk_scheme_info_is_single_byte_char(const nk_scheme_info_t* in
 /** The maximum length of a character in any scheme. */
 #define NK_SCHEME_MAX_CHAR_LEN 6
 
-/** Returns the constant information of the scheme `s`. */
+/**
+ * Returns the constant information of the scheme `s`.
+ * @memberof nk_scheme_info_t
+ */
 NARAKU_EXPORTED_FUNCTION
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s);
 
@@ -106,6 +110,8 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b);
 // Reading one character
 //
 // ============================================================================
+
+/** @addtogroup scheme.chars @{ */
 
 typedef enum {
   NK_CHAR_VALID = 0,
@@ -508,11 +514,15 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
   return nk_scheme_length(s, p, n);
 }
 
+/** @} */
+
 // ============================================================================
 //
 // Operations on a whole byte sequence
 //
 // ============================================================================
+
+/** @addtogroup scheme.scan @{ */
 
 typedef struct {
   /** All bytes are ASCII characters, in an ASCII-compatible scheme. */
@@ -544,11 +554,15 @@ size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t ind
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
 
+/** @} */
+
 // ============================================================================
 //
 // Backward scanning
 //
 // ============================================================================
+
+/** @addtogroup scheme.heads @{ */
 
 /**
  * Returns the start of the sequence that covers the byte at `pos` (`n` when
@@ -641,11 +655,15 @@ void nk_head_cache_init(nk_head_cache_t* cache, uint64_t* bits, size_t bits_cap)
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos, nk_head_cache_t* cache);
 
+/** @} */
+
 // ============================================================================
 //
 // Encoding
 //
 // ============================================================================
+
+/** @addtogroup scheme.encode @{ */
 
 typedef enum {
   NK_ENCODE_OK = 0,
@@ -672,6 +690,8 @@ typedef struct {
  */
 NARAKU_EXPORTED_FUNCTION
 nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* out_bytes, size_t cap);
+
+/** @} */
 
 #ifdef __cplusplus
 }
