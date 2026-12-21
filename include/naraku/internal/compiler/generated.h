@@ -162,6 +162,11 @@
  */
 #define INK_PREFILTER_SET_LITERALS_MIN_LEN ((size_t)3)
 
+/**
+ * As many as the masks of Teddy.
+ */
+#define INK_PREFILTER_COLUMNS_MAX_LEN ((size_t)3)
+
 #define INK_PREFILTER_READER_MAX_SETS ((size_t)32)
 
 #define INK_PREFILTER_READER_FRACTION_BITS ((size_t)30)
@@ -2412,6 +2417,20 @@ typedef struct {
   size_t cap;
 } ink_prefilter_set_literals_set_place_array_t;
 
+typedef struct {
+  size_t block;
+  size_t pos;
+} ink_prefilter_columns_column_place_t;
+
+/**
+ * An array of `ink_prefilter_columns_column_place_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_columns_column_place_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_columns_column_place_array_t;
+
 typedef enum {
   INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
   INK_PREFILTER_READER_NEEDLE_KIND_SETS,
@@ -4045,6 +4064,15 @@ typedef struct {
   ink_prefilter_set_literals_set_place_array_t stack;
   ink_first_bytes_byte_set_array_array_t literals;
 } ink_prefilter_set_literals_t;
+
+typedef struct {
+  ink_ir_t* ir;
+  ink_prefilter_byte_sets_t* byte_sets;
+  ink_prefilter_columns_column_place_array_t stack;
+  ink_bool_array_t seen;
+  ink_first_bytes_byte_set_array_t sets;
+  size_t len;
+} ink_prefilter_columns_t;
 
 /**
  * Not `Prefilter`, whose names in C would be those of the engine.
@@ -6808,6 +6836,19 @@ static inline void ink_first_bytes_byte_set_array_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_first_bytes_byte_set_array_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_array_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_first_bytes_byte_set_array_t**)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_first_bytes_byte_set_array_t*));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_prefilter_rows_frame_array_t*
@@ -6988,6 +7029,76 @@ static inline void ink_prefilter_set_literals_set_place_array_reserve(
 ) {
   result->items = (ink_prefilter_set_literals_set_place_t*)
     ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_set_literals_set_place_t));
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_prefilter_columns_column_place_array_t*
+ink_prefilter_columns_column_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_prefilter_columns_column_place_array_t* array = (ink_prefilter_columns_column_place_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_columns_column_place_array_t));
+  *array = (ink_prefilter_columns_column_place_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_prefilter_columns_column_place_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_column_place_array_t* array,
+  ink_prefilter_columns_column_place_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_columns_column_place_t)
+    );
+    array->items = (ink_prefilter_columns_column_place_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_prefilter_columns_column_place_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_column_place_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_columns_column_place_t)
+    );
+    array->items = (ink_prefilter_columns_column_place_t*)items;
+  }
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_prefilter_columns_column_place_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_column_place_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_prefilter_columns_column_place_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_columns_column_place_t));
 }
 
 /**
@@ -15876,6 +15987,17 @@ void ink_prefilter_set_literals_init(
 
 ink_first_bytes_byte_set_array_array_t*
 ink_prefilter_set_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_set_literals_t* self);
+
+void ink_prefilter_columns_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  ink_ir_t* ir,
+  ink_prefilter_byte_sets_t* byte_sets
+);
+
+ink_first_bytes_byte_set_array_t*
+ink_prefilter_columns_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_columns_t* self);
 
 void ink_prefilter_reader_init(
   ink_compiler_t* compiler,

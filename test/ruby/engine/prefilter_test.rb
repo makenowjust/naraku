@@ -64,6 +64,10 @@ module EnginePrefilterTest
     '[a-q](?:a(?!bcd)){20}x' => 'literal 21 head min=22',
     '([a-q])(?:\1[b-y]){20}x' => 'literal 21.. head min=22',
     '[a-q](?:[b-y]{20,30}){2,3}\z' => 'literals 0 min=41 end=91',
+    '\s+\d' => 'literals 0 set_literals min=2',
+    '\s+(?:foo|bar)' => 'literals 0 set_literals min=4',
+    '\s*\d' => 'literals 0 min=1',
+    '[a-z]+\d' => 'literals 0 min=2',
     '.{0,2}(Tom|Sawyer)' => 'literals 0..8 head min=3',
     '([A-Za-z]awyer|[A-Za-z]inn)\s' => 'literals 1 head min=5',
   }.freeze
@@ -182,6 +186,7 @@ module EnginePrefilterTest
     [UTF_8, 'ab|abc|de', ['abc', 'xabde', 'd', "#{'a' * 20}bc"]],
     [UTF_8, '(?:fo|ba)?zz', ['fozz bazz zz', "#{'f' * 20}ozz"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab|cd', ["\x82ab", "\x82\x63d cd", "#{"\x82a" * 10}b ab"]],
+    [UTF_8, '\s+\d', ["#{'ab ' * 10}  1", "a \t\n7 x", ' x1 2', ' ' * 20, "1 \u3000 2", "\t9"]],
     [UTF_8, '[ab]...', ["#{'-' * 20}b-c-a", "xxab\x80a..", 'ab', "\xE3\x81a..."]],
     [UTF_8, 'a|b|c', ["#{'-' * 20}c", "\x80b", '']],
     [UTF_8, '[abcd]...', ["#{'-' * 20}d-c-a", "xxab\x80a..", 'abc']],

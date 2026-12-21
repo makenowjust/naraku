@@ -141,6 +141,21 @@ static void ink_prefilter_set_literals_paths_after(
   ink_ir_term_t term,
   ink_first_bytes_byte_set_array_t* prefix
 );
+static void ink_prefilter_columns_walk(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  size_t block,
+  size_t pos
+);
+static void ink_prefilter_columns_walk_after(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  ink_ir_term_t term,
+  size_t pos
+);
+static void ink_prefilter_columns_stop(ink_prefilter_columns_t* self, size_t pos);
 static uint32_t ink_prefilter_reader_bound(ink_usize_optional_t value);
 static uint32_t
 ink_prefilter_reader_max_to_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
@@ -252,6 +267,12 @@ static ink_first_bytes_byte_set_array_array_t* ink_prefilter_reader_literals_of_
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_prefilter_reader_needle_optional_t best
+);
+static ink_first_bytes_byte_set_array_t* ink_prefilter_reader_columns_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_t* self,
+  ink_u8_array_array_t* literals
 );
 static ink_u8_array_t* ink_prefilter_reader_pack_set_literals(
   ink_compiler_t* compiler,
@@ -1893,6 +1914,171 @@ static void ink_prefilter_set_literals_paths_after(
   }
 }
 
+void ink_prefilter_columns_init(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  ink_ir_t* ir,
+  ink_prefilter_byte_sets_t* byte_sets
+) {
+  self->ir = ir;
+  self->byte_sets = byte_sets;
+  self->stack = (ink_prefilter_columns_column_place_array_t){NULL, 0, 0};
+  ink_prefilter_columns_column_place_array_reserve(compiler, arena, &self->stack, 2);
+  ink_prefilter_columns_column_place_array_push(
+    compiler,
+    arena,
+    &self->stack,
+    (ink_prefilter_columns_column_place_t){.block = 0, .pos = 0}
+  );
+  INK_ASSERT(INK_PREFILTER_COLUMNS_MAX_LEN == 0 || ir->blocks.len <= SIZE_MAX / INK_PREFILTER_COLUMNS_MAX_LEN);
+  ink_bool_array_fill(compiler, arena, &self->seen, ir->blocks.len * INK_PREFILTER_COLUMNS_MAX_LEN, false);
+  ink_first_bytes_byte_set_array_fill(
+    compiler,
+    arena,
+    &self->sets,
+    INK_PREFILTER_COLUMNS_MAX_LEN,
+    (ink_first_bytes_byte_set_t){{0}}
+  );
+  self->len = INK_PREFILTER_COLUMNS_MAX_LEN;
+}
+
+ink_first_bytes_byte_set_array_t*
+ink_prefilter_columns_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_columns_t* self) {
+  while (self->stack.len != 0) {
+    INK_ASSERT(self->stack.len > 0);
+    ink_prefilter_columns_column_place_t last = self->stack.items[self->stack.len - 1];
+    self->stack.len--;
+    ink_prefilter_columns_column_place_t column_place = last;
+    size_t block = column_place.block;
+    size_t pos = column_place.pos;
+    bool either = pos >= self->len;
+    if (!either) {
+      INK_ASSERT(INK_PREFILTER_COLUMNS_MAX_LEN == 0 || block <= SIZE_MAX / INK_PREFILTER_COLUMNS_MAX_LEN);
+      INK_ASSERT(block * INK_PREFILTER_COLUMNS_MAX_LEN <= SIZE_MAX - pos);
+      either = self->seen.items[block * INK_PREFILTER_COLUMNS_MAX_LEN + pos];
+    }
+    if (either) {
+      continue;
+    }
+    INK_ASSERT(INK_PREFILTER_COLUMNS_MAX_LEN == 0 || block <= SIZE_MAX / INK_PREFILTER_COLUMNS_MAX_LEN);
+    INK_ASSERT(block * INK_PREFILTER_COLUMNS_MAX_LEN <= SIZE_MAX - pos);
+    self->seen.items[block * INK_PREFILTER_COLUMNS_MAX_LEN + pos] = true;
+    ink_prefilter_columns_walk(compiler, arena, self, block, pos);
+  }
+  return ink_first_bytes_byte_set_array_slice(compiler, arena, &self->sets, 0, self->len);
+}
+
+static void ink_prefilter_columns_walk(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  size_t block,
+  size_t pos
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
+  size_t i = 0;
+  while (i < ops->len) {
+    ink_ir_op_t op = ops->items[i];
+    if (op.tag == INK_IR_OP_LOOK_BEGIN) {
+      uint64_t j = ink_prefilter_look_end_index(ops, i, ops->len);
+      if (j == UINT64_MAX) {
+        ink_prefilter_columns_stop(self, pos);
+        goto leave;
+      }
+      i = (uint32_t)j;
+    } else if (!ink_prefilter_zero_width(op)) {
+      INK_ASSERT(self->len >= pos);
+      ink_prefilter_known_t known = ink_prefilter_byte_sets_of(compiler, scratch, self->byte_sets, op, self->len - pos);
+      ink_first_bytes_byte_set_array_t* sets = known.sets;
+      bool all = known.all;
+      for (size_t k = 0; k < sets->len; k++) {
+        ink_first_bytes_byte_set_t set = sets->items[k];
+        INK_ASSERT(pos <= SIZE_MAX - k);
+        INK_ASSERT(pos <= SIZE_MAX - k);
+        self->sets.items[pos + k] = ink_first_bytes_byte_set_or(self->sets.items[pos + k], set);
+      }
+      INK_ASSERT(pos <= SIZE_MAX - sets->len);
+      pos += sets->len;
+      if (!all) {
+        ink_prefilter_columns_stop(self, pos);
+        goto leave;
+      }
+      if (pos >= self->len) {
+        goto leave;
+      }
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  ink_prefilter_columns_walk_after(compiler, arena, self, self->ir->blocks.items[block].term, pos);
+leave:
+  ink_arena_release(scratch, scratch_mark);
+}
+
+static void ink_prefilter_columns_walk_after(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_columns_t* self,
+  ink_ir_term_t term,
+  size_t pos
+) {
+  switch (term.tag) {
+    case INK_IR_TERM_GOTO:
+      ink_prefilter_columns_column_place_array_push(
+        compiler,
+        arena,
+        &self->stack,
+        (ink_prefilter_columns_column_place_t){.block = term.as.goto_.block, .pos = pos}
+      );
+      break;
+    case INK_IR_TERM_SPLIT:
+    {
+      ink_usize_array_t* blocks = term.as.split.blocks;
+      for (size_t i = 0; i < blocks->len; i++) {
+        size_t item = blocks->items[i];
+        ink_prefilter_columns_column_place_array_room(compiler, arena, &self->stack);
+        self->stack.items[self->stack.len] = (ink_prefilter_columns_column_place_t){.block = item, .pos = pos};
+        self->stack.len++;
+      }
+      break;
+    }
+    case INK_IR_TERM_REPEAT:
+      if (self->ir->repeats.items[term.as.repeat.repeat].min > 0) {
+        ink_prefilter_columns_column_place_array_push(
+          compiler,
+          arena,
+          &self->stack,
+          (ink_prefilter_columns_column_place_t){.block = term.as.repeat.body, .pos = pos}
+        );
+      } else {
+        ink_prefilter_columns_stop(self, pos);
+      }
+      break;
+    case INK_IR_TERM_NEG_LOOK:
+      ink_prefilter_columns_column_place_array_push(
+        compiler,
+        arena,
+        &self->stack,
+        (ink_prefilter_columns_column_place_t){.block = term.as.neg_look.after, .pos = pos}
+      );
+      break;
+    default:
+      if (term.tag != INK_IR_TERM_FAIL) {
+        ink_prefilter_columns_stop(self, pos);
+      }
+      break;
+  }
+}
+
+static void ink_prefilter_columns_stop(ink_prefilter_columns_t* self, size_t pos) {
+  if (pos < self->len) {
+    self->len = pos;
+  }
+}
+
 void ink_prefilter_reader_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -2009,13 +2195,38 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
   }
   ink_u8_array_array_t* literals = ink_prefilter_reader_literals_of(compiler, scratch, self, needle);
   if (literals != NULL) {
+    ink_first_bytes_byte_set_array_t* columns = ink_prefilter_reader_columns_of(compiler, scratch, self, literals);
+    if (columns != NULL) {
+      ink_first_bytes_byte_set_array_array_t* array = NULL;
+      array = ink_first_bytes_byte_set_array_array_new(compiler, scratch);
+      ink_first_bytes_byte_set_array_array_reserve(compiler, scratch, array, 2);
+      ink_first_bytes_byte_set_array_array_push(compiler, scratch, array, columns);
+      ink_u8_array_t* pack_set_literals_2 = ink_prefilter_reader_pack_set_literals(compiler, scratch, array);
+      size_t str_3 = ink_ir_str(compiler, arena, self->ir, pack_set_literals_2);
+      size_t value_2 = str_3;
+      INK_ASSERT(value_2 <= UINT32_MAX);
+      returned = (ink_prefilter_fields_t){
+        .kind = INK_PREFILTER_LITERALS,
+        .str = (uint32_t)value_2,
+        .offset = 0,
+        .offset2 = 0,
+        .min_distance = 0,
+        .max_distance = 0,
+        .flags = flags | INK_PREFILTER_SET_LITERALS,
+        .head = 0,
+        .min_len = min_len,
+        .max_to_end = to_end,
+        .max_reach = reach,
+      };
+      goto leave;
+    }
     ink_u8_array_t* pack_literals = ink_prefilter_reader_pack_literals(compiler, scratch, literals);
-    size_t str_3 = ink_ir_str(compiler, arena, self->ir, pack_literals);
-    size_t value_2 = str_3;
-    INK_ASSERT(value_2 <= UINT32_MAX);
+    size_t str_4 = ink_ir_str(compiler, arena, self->ir, pack_literals);
+    size_t value_3 = str_4;
+    INK_ASSERT(value_3 <= UINT32_MAX);
     returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_LITERALS,
-      .str = (uint32_t)value_2,
+      .str = (uint32_t)value_3,
       .offset = 0,
       .offset2 = 0,
       .min_distance = 0,
@@ -3108,6 +3319,44 @@ static ink_first_bytes_byte_set_array_array_t* ink_prefilter_reader_literals_of_
     return NULL;
   }
   return literals;
+}
+
+static ink_first_bytes_byte_set_array_t* ink_prefilter_reader_columns_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_t* self,
+  ink_u8_array_array_t* literals
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_first_bytes_byte_set_array_t* returned = NULL;
+  size_t shortest = literals->items[0]->len;
+  size_t longest = literals->items[0]->len;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_u8_array_t* literal = literals->items[i];
+    shortest = ink_min_usize(shortest, literal->len);
+    longest = ink_max_usize(longest, literal->len);
+  }
+  if (shortest == longest || shortest >= INK_PREFILTER_COLUMNS_MAX_LEN) {
+    returned = NULL;
+    goto leave;
+  }
+  ink_prefilter_columns_t* columns_2 =
+    (ink_prefilter_columns_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_prefilter_columns_t));
+  *columns_2 = (ink_prefilter_columns_t){0};
+  ink_prefilter_columns_init(compiler, scratch, columns_2, self->ir, self->byte_sets);
+  ink_first_bytes_byte_set_array_t* columns = ink_prefilter_columns_find(compiler, arena, columns_2);
+  if (
+    columns->len <= shortest ||
+    ink_prefilter_reader_value_of(self, INK_PREFILTER_READER_NEEDLE_KIND_SETS, columns, 0, columns->len) < INK_PREFILTER_READER_MIN_SETS_VALUE
+  ) {
+    returned = NULL;
+    goto leave;
+  }
+  returned = columns;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static ink_u8_array_t* ink_prefilter_reader_pack_set_literals(
