@@ -23,6 +23,7 @@ UTF-8だけを扱う環境の実装は、この3つのエンコーディング�
 ほかのエンコーディングと、スイッチ `(*unicode_consistent)` のもとでの規則は、[エンコーディング](./encoding.md#エンコーディングで変わる規則)にまとめます。
 
 Onigmoと挙動が違うところは、次の3つのディレクトリで説明します。
+この仕様が「現在のOnigmo/Ruby」や「いまのRuby」と書くものは、Ruby 4.0.10 (CRuby) です。
 
 - `onigmo_bugs/`: Onigmoのバグ。
   Narakuでは修正します。
@@ -60,7 +61,7 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
 `<match_assert>` は次のような形式になります。
 
 ```markdown
-> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> => <match_result> (onigmo=<onigmo_result>)
+> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> => <match_result> (<onigmo_field>, ...)
 ```
 
 各部分は次のような意味です。
@@ -116,13 +117,40 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
     エラーが起こる場合。
     `<error>` はエラーコードの名前で、`include/naraku/error.h` の `NK_ERR_` を除いたものです (例: `` ERROR `COMPLEMENT_OF_STRINGS` ``)。
     文字列をパターンのエンコーディングでマッチングできない場合は、`INCOMPATIBLE_ENCODING` と書きます。
-- `(onigmo=<onigmo_result>)` (省略可能): 現在のOnigmo/Rubyのマッチング結果。
-  OnigmoとNarakuで結果が異なる場合のみ記述してください。
-  どちらもエラーになる場合は、異なるとはみなしません。
+- `(<onigmo_field>, ...)` (省略可能): Ruby 4.0.10 (CRuby) のマッチングの結果。
+  Rubyのバージョンは4.0.10に固定し、ほかのバージョンの結果には書き換えません。
+  各 `<onigmo_field>` は `<field>=<onigmo_result>` の形で、複数あるときは `, ` で区切ります (例: `` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 2)]`) ``)。
+  `<field>` は次のいずれかです。
+  * `onigmo`: パターンの文字列を `Regexp.new` に渡したときの結果。
+    パターンはパターンのエンコーディングの文字列にします。
+    フラグ `i`, `m`, `x` は同じ意味のオプションに、`u`, `e`, `s` はそのエンコーディングの `Regexp::FIXEDENCODING` に、`n` は `Regexp::NOENCODING` にします。
+  * `onigmo/literal`: パターンをRubyの正規表現リテラルに書いたときの結果。
+    Rubyのパーサがエスケープを前処理するので、`Regexp.new` と結果が違うことがあります。
+    Ruby 4.0.10の2つのパーサ (parse.yとPrism) で結果が同じときに書きます。
+  * `onigmo/parse.y`, `onigmo/prism`: パターンをRubyの正規表現リテラルに書いたときの、それぞれのパーサでの結果。
+    2つのパーサで結果が違うときに書きます。
+    `onigmo/literal` と同じ行には書きません。
+
+  パーサ `P` (`parse.y` か `prism`) での正規表現リテラルの結果は、`onigmo/P` があればその値、なければ `onigmo/literal` の値、なければ `onigmo` の値、なければ `<match_result>` です。
+  `Regexp.new` の結果は、`onigmo` があればその値、なければ `<match_result>` です。
+  フィールドは、その値が、そのフィールドがないときの結果と違うときだけ書きます。
+  どちらもエラーになる場合は、違うとはみなしません。
+
   値の形式は `<match_result>` と同様ですが、エラーはRubyのエラーメッセージで `` ERROR `"<message>"` `` と書きます (例: `` ERROR `"invalid pattern in look-behind"` ``)。
-  結果はパターンの文字列を `Regexp.new` に渡したときのものです。
-  Rubyの正規表現リテラルは、Rubyのパーサがエスケープを前処理するので、結果が違うことがあります。
+  Rubyがメッセージの前後に付ける位置やパターンは書きません。
+  メッセージの中の制御文字 (0x00〜0x1F、0x7F) は、`String#inspect` と同じエスケープ (`\t`、`\n`、`\x01` など) で書きます。
+  正規表現リテラルでは、パターンのエラーはパースのときの `SyntaxError` で、ソース全体が読めなくなります。
+  文字列をパターンのエンコーディングでマッチングできない場合は、`Encoding::CompatibilityError` のメッセージを書きます。
   `MATCHES` の結果は `String#gsub` が取り出すマッチです。
+
+  正規表現リテラルは、次のように書きます。
+  * ソースは `<encoding>` (`enc=` のエンコーディング、デフォルトは `UTF-8`) で書き、そのエンコーディングのマジックコメントを付けます。
+    `<encoding>` が `ASCII-8BIT` なら、バイナリのソースです。
+  * リテラルの中身は、パターンのプレースホルダーを置換し、エスケープされていない `/` をすべて `\/` とエスケープしたものです。
+    このフォーマットでは文字クラスの中の `/` をエスケープしなくてよいですが、Rubyの正規表現リテラルではエスケープが要ります。
+  * リテラルのフラグは `<flags>` です。
+
+  `<encoding>` がASCII互換でないもの (`UTF-16LE` など) と、パターンが `#{`、`#@`、`#$` (式展開) を含むものは、正規表現リテラルに書けないので、`onigmo/literal`, `onigmo/parse.y`, `onigmo/prism` を書きません。
 
 OnigmoとNarakuで結果が異なるテストケースの近くには、その違いを説明する `onigmo_bugs/`, `onigmo_quirks/`, `naraku_extensions/` の項目へのリンクを置きます。
 
