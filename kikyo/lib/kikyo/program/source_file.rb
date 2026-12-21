@@ -104,7 +104,7 @@ module Kikyo
         lines = []
         block.comments.each do |comment|
           slice = comment.location.slice
-          break if slice.start_with?('#:') || slice.match?(/\A#\s*@(?:rbs|kikyo)\b/)
+          break if slice.start_with?('#:') || slice.match?(/\A#\s*@\w/)
 
           lines << slice.sub(/\A#\s?/, '')
         end
