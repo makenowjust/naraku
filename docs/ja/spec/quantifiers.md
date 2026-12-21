@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/quantifiers.md
-translation_sha256: f374b109f39d5c79bbc0852497e68ab81ea9cce31a5cbce2ab07b85a319de53b
+translation_sha256: 1aaa241fc672334ab35d4d96bf56e283b367eed614ac74875b0f91d280960ef6
 ---
 # 繰り返し
 

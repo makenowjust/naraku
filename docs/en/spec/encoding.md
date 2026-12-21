@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/encoding.md
-translation_sha256: 73c13b4c08c5ecc0b3b36eefe88a156b0ab5fd5b1e36eed2a710098e36e21167
+translation_sha256: 000890419191d609f1d6dae4f1337d56a97f5e9285521d3474b9b98b390417d4
 ---
 # Encodings
 
@@ -326,6 +326,29 @@ The names that can be written in `\p{...}` are decided by the charset and the en
 > * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 >
 > The switches `(*name)` are an extension of Naraku ([`switches`](./naraku_extensions/switches.md)).
+
+In single-byte encodings too, `(?a)` limits the POSIX brackets to ASCII characters.
+
+> **Test case**: `enc_ascii_posix_brackets`
+>
+> * `/(?a)[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:upper:]]/ =~ "É"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?a)[[:alpha:]]/ =~ "ж"` (enc=KOI8-R) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+>
+> In Onigmo, `(?a)` did not limit `alpha`, `alnum`, `upper`, `lower`, `punct`, `space`, `blank` and `cntrl` in single-byte encodings ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md)).
+
+A character that `\w` matches also matches `[^\W]`, the negation of `\W`, and does not match `[\W]`.
+
+> **Test case**: `enc_word_complement`
+>
+> * `/(?u)\w/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]`
+> * `/(?u)[^\W]/ =~ "한"` (enc=EUC-KR) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W\d]/ =~ "中"` (enc=GBK) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[^\W]/ =~ "中"` (enc=Big5) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?u)[\W]/ =~ "한"` (enc=EUC-KR) => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+>
+> In Onigmo, the second to the fourth did not match, and the fifth matched ([`word_complement_in_multibyte`](./onigmo_bugs/word_complement_in_multibyte.md)).
 
 ### Newlines and grapheme clusters
 

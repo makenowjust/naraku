@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/capture_end_before_start.md
+translation_sha256: 250d2262d1c4315aa88e3afd9bf22e47faf690d940d04f638e8373705bde778e
+---
 # 回数が固定の繰り返しで、キャプチャの終わりが始まりより前になる
 
 ## 現在のOnigmo/Rubyの挙動

@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/encoding.md
-translation_sha256: db51806d2ea748d9c54601b481f86ee3bd8acd531385ff317a4d51f9beee3c02
+translation_sha256: 15128523294e09b09680b22e97d1bc47132acf279d5e9a510b1e730849c013cc
 ---
 # エンコーディング
 

@@ -1,3 +1,7 @@
+---
+translation: ../../../en/spec/onigmo_bugs/word_complement_in_multibyte.md
+translation_sha256: e02db49d7b3fb327188d31044743d17901368692d95204ae87b36c0c5a4ff0ff
+---
 # EUC-KR、GBK、Big5で、`[\W]` と `[^\W]` が `\w` と食い違う
 
 ## 現在のOnigmo/Rubyの挙動
