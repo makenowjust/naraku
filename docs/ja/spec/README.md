@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/README.md
-translation_sha256: 2a862d036de9c5bc880b3790d1d1f374d22401a0c5719e1aae0f2cb218ac0980
+translation_sha256: c42be1272108432ff91cd0cf9404ef10908ee9442dbf657712e7b38bc95225fb
 ---
 # Narakuの正規表現の仕様
 
@@ -134,11 +134,17 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
   パーサ `P` (`parse.y` か `prism`) での正規表現リテラルの結果は、`onigmo/P` があればその値、なければ `onigmo/literal` の値、なければ `onigmo` の値、なければ `<match_result>` です。
   `Regexp.new` の結果は、`onigmo` があればその値、なければ `<match_result>` です。
   フィールドは、その値が、そのフィールドがないときの結果と違うときだけ書きます。
-  どちらもエラーになる場合は、違うとはみなしません。
-  ただし、エラーの原因が違うときは、そのエラーを書いてもかまいません (例: Rubyがスイッチ `(*名前)` を読めずにエラーになるもの)。
+  `<match_result>` のエラーコードとRubyのエラーメッセージは別のものなので、`<match_result>` がエラーでも、Rubyがエラーになるところではフィールドを書きます。
+  Rubyの経路どうしでは、2つのエラーはメッセージが同じときだけ同じとみなします。
 
   値の形式は `<match_result>` と同様ですが、エラーはRubyのエラーメッセージで `` ERROR `"<message>"` `` と書きます (例: `` ERROR `"invalid pattern in look-behind"` ``)。
+  メッセージは一部ではなく全体を書きます。
   Rubyがメッセージの前後に付ける位置やパターンは書きません。
+  経路ごとのRubyのエラーメッセージは、次のものです。
+  * `Regexp.new`: `RegexpError` のメッセージ。
+  * parse.y: `SyntaxError` の最初のエラーのメッセージ。
+  * Prism: `SyntaxError` の報告の最初のエラーのメッセージ。
+  * マッチングのときの `Encoding::CompatibilityError` と `Regexp::TimeoutError`: そのメッセージ。
   メッセージの中の制御文字 (0x00〜0x1F、0x7F) は、`String#inspect` と同じエスケープ (`\t`、`\n`、`\x01` など) で書きます。
   正規表現リテラルでは、パターンのエラーはパースのときの `SyntaxError` で、ソース全体が読めなくなります。
   文字列をパターンのエンコーディングでマッチングできない場合は、`Encoding::CompatibilityError` のメッセージを書きます。

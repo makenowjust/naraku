@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/README.md
-translation_sha256: f221941c9514d1713f72320bd41b0616b2605bc8ada18bd8f3c1d698d5c802f0
+translation_sha256: 970ca4a186404868e829c655375e7286d0779a0a993e9bcb39cbb9ce9a5e39ed
 ---
 # Specification of the regular expressions of Naraku
 
@@ -134,11 +134,17 @@ Each part means the following.
   The result of a regexp literal by the parser `P` (`parse.y` or `prism`) is the value of `onigmo/P` if it is written, else the value of `onigmo/literal` if it is written, else the value of `onigmo` if it is written, else `<match_result>`.
   The result of `Regexp.new` is the value of `onigmo` if it is written, else `<match_result>`.
   Write a field only when its value differs from the result without the field.
-  When both are errors, they are not regarded as different.
-  But when the errors have different causes, the error may be written (e.g., one that Ruby gives because it cannot read a switch `(*name)`).
+  An error code of `<match_result>` and an error message of Ruby are different things, so even when `<match_result>` is an error, the field is written where Ruby gives an error.
+  Between the paths of Ruby, two errors are the same only when their messages are the same.
 
   The format of the value is the same as `<match_result>`, but an error is written with the error message of Ruby as `` ERROR `"<message>"` `` (e.g., `` ERROR `"invalid pattern in look-behind"` ``).
+  Write the whole message, not a part of it.
   Do not write the location and the pattern that Ruby adds before and after the message.
+  The error message of Ruby on each path is the following.
+  * `Regexp.new`: the message of `RegexpError`.
+  * parse.y: the message of the first error of `SyntaxError`.
+  * Prism: the message of the first error in the report of `SyntaxError`.
+  * `Encoding::CompatibilityError` and `Regexp::TimeoutError` at matching: their message.
   Write the control characters in the message (0x00 to 0x1F, 0x7F) with the escapes of `String#inspect` (`\t`, `\n`, `\x01` and so on).
   In a regexp literal, an error of the pattern is a `SyntaxError` at parse time, and the whole source cannot be read.
   When the string cannot be matched in the encoding of the pattern, write the message of `Encoding::CompatibilityError`.
