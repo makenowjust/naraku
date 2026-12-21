@@ -54,6 +54,18 @@ itemには次のものを書けます。
 > * `/[-a]/ =~ "-"` => MATCH `[(0, 1)]`
 >
 > `[^...]` は改行にもマッチします。
+> 7つ目は、Rubyの正規表現リテラルでは、Prismでエラーでした ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md))。
+
+> **テストケース**: `class_leading_bracket`
+>
+> * `/[]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[]-a]/ =~ "^"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[a[]b]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[^]]/ =~ "]"` => NO MATCH
+>
+> 2つ目は、`]` から `a` までの範囲です。
+> 3つ目は、入れ子のクラスの `[` の直後の `]` です。
+> 最初の3つは、Rubyの正規表現リテラルでは、Prismが `[]` を空の文字クラスと読み、エラーにしていました ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md))。
 
 > **テストケース**: `class_nested_and_intersection`
 >

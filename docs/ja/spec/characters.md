@@ -94,7 +94,7 @@ ASCIIの外の文字も同じです。
 Rubyの文字列リテラルや正規表現リテラルの行の継続と同じものです。
 
 行の継続はパターンのどこにあっても取り除かれます。
-名前 (`(?<名前>...)`、`\k<名前>`、`\p{名前}` など) の中、繰り返しやグループの書き方の途中、コメントの中も同じです。
+名前 (`(?<名前>...)`、`\k<名前>`、`\p{名前}` など) の中、繰り返しやグループの書き方の途中、エスケープの途中、コメントの中も同じです。
 `\\` の2つ目の `\` は行の継続の始まりになりません。
 `\` のあとにCRだけが続くもの (LFが続かないもの) は行の継続ではなく、CRにマッチします。
 
@@ -112,6 +112,18 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/a\<CR>b/ =~ "a\rb"` => MATCH `[(0, 3)]`
 >
 > `Regexp.new` に渡したパターンでは、Onigmoは `\` と改行を改行の文字と読みます ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
+
+> **テストケース**: `esc_line_continuation_in_escapes`
+>
+> * `/\C-\<LF>a/ =~ "\x01"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=NO MATCH)
+> * `/\C-\<LF>a/ =~ "\na"` => NO MATCH (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 2)]`)
+> * `/\c\<LF>a/ =~ "\x01"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=NO MATCH)
+> * `/\u{30\<LF>42}/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid Unicode list"`, onigmo/prism=MATCH `[(0, 3)]`)
+> * `/\u30\<LF>42/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid Unicode escape"`, onigmo/literal=MATCH `[(0, 3)]`)
+>
+> 最初の3つは、行の継続を取り除いた `\C-a` と `\ca` で、0x01にマッチします。
+> Rubyの正規表現リテラルでは、`\C-` と `\c` が行の継続の `\` と改行を改行のエスケープと読んで0x0Aにし、そのあとに `a` が続いていました。
+> 4つ目は、Rubyの正規表現リテラルでは、parse.yでエラーでした ([`literal_line_continuation_in_escapes`](./onigmo_bugs/literal_line_continuation_in_escapes.md))。
 
 ### 未知のエスケープ
 

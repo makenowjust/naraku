@@ -23,8 +23,9 @@ Regexp.new("a\\\nb") =~ "ab"             # => nil (改行の文字と読む)
 ## Narakuの挙動
 
 エスケープは、Narakuのパーサだけが1か所で解釈します。
-結果はどちらの経路でもRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
+結果はどちらの経路でも同じで、上の例ではRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
 行の継続 (`\` と改行) も、どちらの経路でも取り除きます ([文字](../characters.md#行の継続)、テストケース `esc_line_continuation`)。
+正規表現リテラルだけのバグは、[`literal_escapes_in_comments`](./literal_escapes_in_comments.md) と [`literal_line_continuation_in_escapes`](./literal_line_continuation_in_escapes.md) で説明します。
 
 ## 理由
 

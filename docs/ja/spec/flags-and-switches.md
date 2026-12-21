@@ -286,6 +286,10 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 `(?#...)` は `x` フラグによらずコメントです。
 `)` で終わり、入れ子にはなりません。
 
+コメントの中の `\` は、次の文字と組にして読み飛ばします。
+エスケープとしては解釈しないので、エスケープとして正しくないもの (`\x`、`\cあ` など) もエラーになりません。
+`(?#...)` の中の `\)` はコメントを閉じません。
+
 > **テストケース**: `flag_extended`
 >
 > * `/a b/x =~ "ab"` => MATCH `[(0, 2)]`
@@ -299,3 +303,17 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP`
 >
 > 7つ目は、Onigmoではグループを閉じたあとも `#b` がコメントとして消えていました ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md))。
+
+> **テストケース**: `flag_comment_escapes`
+>
+> * `/a(?#\))b/ =~ "ab"` => MATCH `[(0, 2)]`
+> * `/a(?#\x)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a(?#\c)b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"end pattern in group"`)
+> * `/a(?#\u{110000})b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
+> * `/a # \x<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"invalid hex escape"`)
+> * `/a # \cあ<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/a # \c<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/literal=MATCH `[(0, 1)]`)
+> * `/a # \u{110000}<LF>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo/prism=ERROR `"invalid Unicode escape sequence"`)
+>
+> 2つ目から最後は、Rubyの正規表現リテラルでは結果が違いました。
+> Rubyのパーサが、コメントの中のエスケープも解釈していたためです ([`literal_escapes_in_comments`](./onigmo_bugs/literal_escapes_in_comments.md))。
