@@ -482,6 +482,62 @@ static void test_teddy_sets(const void* arg) {
   }
 }
 
+static void
+check_teddy_finds(bool sets, const uint8_t* lits, size_t lits_len, const char* text, const size_t* expected) {
+  size_t len = strlen(text);
+  uint8_t* str = test_xmalloc(len);
+  memcpy(str, text, len);
+  ink_teddy_t teddy;
+  if (sets) {
+    ink_teddy_init_sets(&teddy, lits, lits_len);
+  } else {
+    ink_teddy_init(&teddy, lits, lits_len);
+  }
+  size_t from = 0;
+  for (size_t i = 0;; i++) {
+    size_t found = ink_teddy_find(&teddy, lits, str, len, from);
+    size_t scalar = ink_teddy_find_scalar(&teddy, lits, str, len, from);
+    CHECK_FOUND(found, expected[i], "teddy", str, len, from);
+    CHECK_FOUND(scalar, expected[i], "teddy by bytes", str, len, from);
+    if (expected[i] == SIZE_MAX) {
+      break;
+    }
+    from = expected[i] + 1;
+  }
+  free(str);
+}
+
+static void set_bytes(uint8_t* set, const char* bytes) {
+  for (; *bytes != '\0'; bytes++) {
+    set[(uint8_t)*bytes >> 3] |= (uint8_t)(1U << ((uint8_t)*bytes & 7));
+  }
+}
+
+static void test_teddy_masks(const void* arg) {
+  (void)arg;
+  const char* text =
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1234567aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12"
+    "aaaaaaaaaaaaaaaaaaaa4567aaa";
+  static const size_t ONE[] = {40, 41, 77, SIZE_MAX};
+  static const size_t TWO[] = {40, 42, 77, SIZE_MAX};
+  static const size_t THREE[] = {40, 43, 99, SIZE_MAX};
+  check_teddy_finds(false, (const uint8_t*)"\0011\00223", 5, text, ONE);
+  check_teddy_finds(false, (const uint8_t*)"\00212\003345", 7, text, TWO);
+  check_teddy_finds(false, (const uint8_t*)"\003123\0044567", 9, text, THREE);
+
+  uint8_t lits[1 + 2 * 32] = {2};
+  set_bytes(lits + 1, "0123456789");
+  set_bytes(lits + 33, "\t\n\v\f\r 0123456789");
+  static const size_t DIGIT_SPACE[] = {40, 94, SIZE_MAX};
+  check_teddy_finds(
+    true,
+    lits,
+    sizeof(lits),
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2xaaaaaaaaaaaaaaaaaaaa34aaa",
+    DIGIT_SPACE
+  );
+}
+
 static void test_teddy_valid(const void* arg) {
   (void)arg;
   static const struct {
@@ -523,5 +579,6 @@ void engine_bytes_register(test_add_fn_t add) {
   add("engine_bytes/find_pair_adaptive", test_find_pair_adaptive, NULL);
   add("engine_bytes/teddy", test_teddy, NULL);
   add("engine_bytes/teddy_sets", test_teddy_sets, NULL);
+  add("engine_bytes/teddy_masks", test_teddy_masks, NULL);
   add("engine_bytes/teddy_valid", test_teddy_valid, NULL);
 }

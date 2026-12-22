@@ -662,6 +662,34 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
   return teddy_verify_by(teddy, lits, str, len, at, bits, false);
 }
 
+#if INK_TEDDY_MAX_MASKS != 3
+#error "the searches have a case for each number of masks"
+#endif
+
+// `m` is `teddy->num_masks`.
+NARAKU_INLINE size_t teddy_find_scalar_by(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t until,
+  size_t m
+) {
+  // A literal has at least `m` bytes.
+  for (size_t at = from; at < until && len - at >= m; at++) {
+    uint32_t bits = 0xFF;
+    for (size_t j = 0; j < m; j++) {
+      uint8_t c = str[at + j];
+      bits &= (uint32_t)(teddy->lo[j][c & 15] & teddy->hi[j][c >> 4]);
+    }
+    if (bits != 0 && teddy_verify(teddy, lits, str, len, at, bits)) {
+      return at;
+    }
+  }
+  return SIZE_MAX;
+}
+
 // Tries the positions from `from` up to `until`.
 static size_t teddy_find_scalar_until(
   const ink_teddy_t* teddy,
@@ -679,19 +707,14 @@ static size_t teddy_find_scalar_until(
     }
     return SIZE_MAX;
   }
-  size_t m = teddy->num_masks;
-  // A literal has at least `m` bytes.
-  for (size_t at = from; at < until && len - at >= m; at++) {
-    uint32_t bits = 0xFF;
-    for (size_t j = 0; j < m; j++) {
-      uint8_t c = str[at + j];
-      bits &= (uint32_t)(teddy->lo[j][c & 15] & teddy->hi[j][c >> 4]);
-    }
-    if (bits != 0 && teddy_verify(teddy, lits, str, len, at, bits)) {
-      return at;
-    }
+  switch (teddy->num_masks) {
+    case 1:
+      return teddy_find_scalar_by(teddy, lits, str, len, from, until, 1);
+    case 2:
+      return teddy_find_scalar_by(teddy, lits, str, len, from, until, 2);
+    default:
+      return teddy_find_scalar_by(teddy, lits, str, len, from, until, 3);
   }
-  return SIZE_MAX;
 }
 
 size_t
@@ -971,13 +994,25 @@ TARGET_AVX2 size_t ink_teddy_rfind_avx2(
 #endif
 
 #if defined(SIMD_NEON)
-static size_t
-teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
-  size_t m = teddy->num_masks;
+// `m` is `teddy->num_masks`.
+NARAKU_INLINE size_t teddy_find_neon_by(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t m
+) {
   if (from >= len || len - from < m) {
     return SIZE_MAX;
   }
   const uint8x16_t nibble = vdupq_n_u8(0x0F);
+  uint8x16_t lo[INK_TEDDY_MAX_MASKS];
+  uint8x16_t hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = vld1q_u8(teddy->lo[j]);
+    hi[j] = vld1q_u8(teddy->hi[j]);
+  }
   uint8_t copy[16 + INK_TEDDY_MAX_MASKS - 1];
   const uint8_t* bytes = str;
   size_t last = 0;
@@ -996,8 +1031,8 @@ teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* st
     uint8x16_t res = vdupq_n_u8(0xFF);
     for (size_t j = 0; j < m; j++) {
       uint8x16_t x = vld1q_u8(bytes + block + j);
-      uint8x16_t l = vqtbl1q_u8(vld1q_u8(teddy->lo[j]), vandq_u8(x, nibble));
-      uint8x16_t h = vqtbl1q_u8(vld1q_u8(teddy->hi[j]), vshrq_n_u8(x, 4));
+      uint8x16_t l = vqtbl1q_u8(lo[j], vandq_u8(x, nibble));
+      uint8x16_t h = vqtbl1q_u8(hi[j], vshrq_n_u8(x, 4));
       res = vandq_u8(res, vandq_u8(l, h));
     }
     uint64_t mask = neon_mask(vtstq_u8(res, res)) & lanes_in & (UINT64_MAX << (4 * (at - block)));
@@ -1016,6 +1051,18 @@ teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* st
       return SIZE_MAX;
     }
     at = block + 16;
+  }
+}
+
+static size_t
+teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  switch (teddy->num_masks) {
+    case 1:
+      return teddy_find_neon_by(teddy, lits, str, len, from, 1);
+    case 2:
+      return teddy_find_neon_by(teddy, lits, str, len, from, 2);
+    default:
+      return teddy_find_neon_by(teddy, lits, str, len, from, 3);
   }
 }
 
