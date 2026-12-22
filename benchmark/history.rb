@@ -13,14 +13,19 @@ module NarakuBenchmark
     end
 
     def record(data, number)
-      raise 'Expected a comparison' unless data[:base] && data.fetch(:results).values.all? { it[:ratio] }
+      results = data.fetch(:results)
+      valid = results.values.all? do |r|
+        r.dig(:median_ns, :head) && (data[:base_build_failed] ? !r[:ratio] && !r[:median_ns][:base] : r[:ratio] && r[:median_ns][:base])
+      end
+      raise 'Expected benchmark results' unless data[:base] && !results.empty? && valid
 
       FileUtils.mkdir_p(File.join(@directory, 'results'))
       FileUtils.mkdir_p(File.join(@directory, 'charts'))
       name = format('%010d', Integer(number))
       file = File.join(@directory, 'results', name)
       File.write("#{file}.json", "#{JSON.pretty_generate(data)}\n")
-      File.write("#{file}.md", "#{links(data)}\n\n#{NarakuBenchmark.report(data[:results])}")
+      report = NarakuBenchmark.report(results, base_build_failed: data[:base_build_failed])
+      File.write("#{file}.md", "#{links(data)}\n\n#{report}")
       render
     end
 
@@ -33,6 +38,8 @@ module NarakuBenchmark
     def links(run)
       base = run.fetch(:base)
       head = run.fetch(:head)
+      return "[#{head[0, 9]}](#{@url}/commit/#{head}) (head only)" if run[:base_build_failed]
+
       "[#{base[0, 9]} → #{head[0, 9]}](#{@url}/compare/#{base}...#{head})"
     end
 
@@ -41,14 +48,18 @@ module NarakuBenchmark
       @runs = files.to_h { |path| [File.basename(path, '.json'), History.read(path)] }
       name, @latest = @runs.to_a.last
       results = @latest.fetch(:results)
-      regressions = results.count { |_, r| r[:status] == 'regression' }
-      lines = ['# Naraku benchmarks', '', "#{links(@latest)} · [Full comparison](results/#{name}.md) · [JSON](results/#{name}.json)", '',
-               "**#{results.size} cases · #{regressions} flagged for time regression**", '',
-               'Time ratio = head / base. Base = 1.000. Lower is faster. Each group shows the geometric mean of its case ratios.', '']
-      lines.concat(NarakuBenchmark.group_summary(results) { |group| "[#{group}](#{chart_path(group)})" })
+      lines = ['# Naraku benchmarks', '', "#{links(@latest)} · [Report](results/#{name}.md) · [JSON](results/#{name}.json)", '']
+      if @latest[:base_build_failed]
+        lines << "**#{NarakuBenchmark::BASE_BUILD_FAILED}**"
+      else
+        regressions = results.count { |_, r| r[:status] == 'regression' }
+        lines.push("**#{results.size} cases · #{regressions} flagged for time regression**", '',
+                   'Time ratio = head / base. Base = 1.000. Lower is faster. Each group shows the geometric mean of its case ratios.', '')
+        lines.concat(NarakuBenchmark.group_summary(results) { |group| "[#{group}](#{chart_path(group)})" })
+      end
       lines.push('', '## Measurements by case', '',
                  'Each row runs from oldest to newest, on its own scale from zero.',
-                 'Time uses paired samples. Heap is the peak increase in live bytes during the first operation.', '')
+                 'Times are medians. Heap is the peak increase in live bytes during the first operation.', '')
       NarakuBenchmark.groups(results).sort.each do |group, rows|
         path = chart_path(group)
         File.write(File.join(@directory, path), chart(group, rows))
@@ -74,11 +85,11 @@ module NarakuBenchmark
       @runs.each_value do |run|
         result = run[:results][name]
         compatible = result && result[:fingerprint] == current[:fingerprint] &&
-                     %i[driver platform cpu compiler].all? { |key| run[key] == @latest[key] }
+                     %i[driver build_rules platform cpu compiler].all? { |key| run[key] == @latest[key] }
         compatible &&= result[:peak_bytes] && run[:memory_driver] == @latest[:memory_driver] if metric == :peak_bytes
         if compatible
-          values << nil if previous && previous != run[:base]
-          values << result[metric][:base] if previous != run[:base]
+          values << nil if previous && (run[:base_build_failed] || previous != run[:base])
+          values << result[metric][:base] unless run[:base_build_failed] || previous == run[:base]
           values << result[metric][:head]
           previous = run[:head]
         else
@@ -109,17 +120,17 @@ module NarakuBenchmark
         y = 48 + (i * 62)
         if memory
           values = result[metric].transform_values { "#{it} B" }
-          ratio = NarakuBenchmark.peak_ratio(result[metric])
+          ratio = result[:ratio] ? NarakuBenchmark.peak_ratio(result[metric]) : '—'
           color = '#edf3fa'
         else
           values = NarakuBenchmark.times(result[metric])
-          ratio = NarakuBenchmark.time_ratio(result[:ratio])
+          ratio = result[:ratio] ? NarakuBenchmark.time_ratio(result[:ratio]) : '—'
           color = { 'regression' => '#ff9789', 'faster' => '#5fe2bc', 'slower' => '#ffcd74' }.fetch(result[:status], '#edf3fa')
         end
         svg << %(<g transform="translate(0 #{y})"><path d="M16 0H984" stroke="#2b3c50"/>)
         svg << %(<text x="20" y="37">#{name.delete_prefix("#{group}/")}</text>)
         svg << sparkline(series(name, result, metric))
-        svg << %(<g text-anchor="end"><text x="690" y="37">#{values[:base]}</text><text x="837" y="37">#{values[:head]}</text>)
+        svg << %(<g text-anchor="end"><text x="690" y="37">#{values.fetch(:base, '—')}</text><text x="837" y="37">#{values[:head]}</text>)
         svg << %(<text x="975" y="37" fill="#{color}">#{ratio}</text></g></g>)
       end
       svg.push('</g></svg>').join("\n")
@@ -130,7 +141,7 @@ module NarakuBenchmark
       points = values.each_with_index.map do |value, i|
         next unless value
 
-        x = 360 + ((180.0 * i) / (values.size - 1))
+        x = values.size == 1 ? 540 : 360 + ((180.0 * i) / (values.size - 1))
         format('%.1f,%.1f', x, 50 - (38 * value / maximum.to_f))
       end
       paths = points.slice_when { |a, b| a.nil? || b.nil? }.filter_map do |segment|

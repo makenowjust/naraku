@@ -16,8 +16,15 @@ The head ID identifies the checked-out commit even with local changes.
 
 The comparison extracts BASE (default main) with `git archive` and builds
 both revisions from scratch with the current driver and cases. Use a trusted
-local revision with a compatible C API and Makefile. The timing runs use the
-ordinary static library. Keep the machine idle during measurement.
+local revision. Both builds use separate benchmark objects compiled with
+`-falign-functions=64` to reduce sensitivity to function placement. Keep
+the machine idle during measurement.
+
+If make fails for BASE, for example when the current driver uses a newer
+API, the job reports the failure and records only the head times and heap
+usage. The JSON identifies the attempted base and sets `base_build_failed`.
+An invalid revision, a head build failure or a measurement error still
+fails the job.
 
 ## Cases
 
@@ -97,8 +104,9 @@ columns show median times per operation in a shared unit. The median of
 the 12 paired ratios can differ from the quotient of those two medians.
 Each group shows the geometric mean of its case ratios.
 
-For independent pairs the third and tenth sorted ratios give an approximate
-96% confidence interval for the median by the sign test. Treat it as a
+The sign test selects the narrowest symmetric interval of order statistics
+with at least 95% coverage for independent pairs. With 12 pairs the third
+and tenth sorted ratios give about 96% coverage. Treat it as a
 diagnostic. Runner load can affect adjacent samples, and the interval is
 per case, without adjustment for multiple comparisons.
 
@@ -110,8 +118,7 @@ regression. Repeat suspicious cases with FILTER before drawing conclusions.
 The Benchmark workflow compares the PR merge commit to its first parent,
 or the current commit to its first parent on main and manual runs.
 The job summary shows all cases and the artifact contains the JSON.
-Timing changes alone do not fail the job. Build errors, unexpected matches
-and measurement failures do.
+Timing changes alone do not fail the job.
 
 ## History
 
@@ -124,10 +131,11 @@ Open the branch README for the latest group summary. Click any group or
 expand it below the table for time and peak heap charts. Each SVG row has a zero
 baseline and its own scale. The first point of each line is the base
 measurement, followed by the head measurements of consecutive runs.
-The latest two time columns always come from the latest comparison.
+After a base build failure, the chart starts a new line at the head
+measurement and shows a dash for the missing base and ratio.
 The graphs use the last 30 published workflow runs by run number. A gap in
 commits breaks a line. Runs with a different CPU, compiler version, platform,
-C driver or case definition are omitted from the line.
+C driver, build rules or case definition are omitted from the line.
 
 The `results/` directory keeps a Markdown report and the original JSON per
 workflow run. Re-running the same workflow updates that run. The branch

@@ -17,7 +17,7 @@ class BenchmarkTest < Minitest::Test
   def test_group_summary
     slower = { ratio: 1.25, low: 1.2, high: 1.3, status: 'regression', median_ns: { head: 125, base: 100 } }
     faster = { ratio: 0.8, low: 0.7, high: 0.9, status: 'faster', median_ns: { head: 80, base: 100 } }
-    report = NarakuBenchmark.report('compile/fast/a' => slower, 'compile/fast/b' => faster, 'compile/full/a' => faster)
+    report = NarakuBenchmark.report({ 'compile/fast/a' => slower, 'compile/fast/b' => faster, 'compile/full/a' => faster })
     assert_includes report, '| 100.00 ns | 125.00 ns | 1.250 | 1.200 to 1.300 | regression |'
     assert_includes report, '| 100.00 ns | 80.00 ns | 0.800 | 0.700 to 0.900 | faster |'
     assert_includes report, '| compile/fast | 2 | 1.000 | 1 |'
@@ -34,7 +34,7 @@ class BenchmarkTest < Minitest::Test
 
   def test_single_run_memory
     result = { median_ns: { head: 20 }, peak_bytes: { head: 4096 }, allocations: { head: 3 } }
-    assert_includes NarakuBenchmark.report('parse/tree/test' => result), '| parse/tree/test | 4096 B | 3 |'
+    assert_includes NarakuBenchmark.report({ 'parse/tree/test' => result }), '| parse/tree/test | 4096 B | 3 |'
   end
 
   def test_time_units
@@ -50,6 +50,15 @@ class BenchmarkTest < Minitest::Test
     end
   end
 
+  def test_median_and_sign_interval_by_sample_count
+    { 6 => [1, 3.5, 6], 9 => [2, 5, 8], 12 => [3, 6.5, 10], 20 => [6, 10.5, 15] }.each do |count, expected|
+      result = NarakuBenchmark.compare([1] * count, (1..count).to_a.reverse)
+      assert_equal expected, result.values_at(:low, :ratio, :high)
+    end
+    assert_raises(ArgumentError) { NarakuBenchmark.compare([1] * 5, [1] * 5) }
+    assert_raises(ArgumentError) { NarakuBenchmark.compare([1] * 6, [1] * 7) }
+  end
+
   def test_uncertain_change
     result = NarakuBenchmark.compare([100.0] * 12, ([90.0] * 3) + ([120.0] * 9))
     assert_equal 'inconclusive', result[:status]
@@ -62,7 +71,7 @@ class BenchmarkTest < Minitest::Test
     head = [12.0, 100.0] * 6
     result = NarakuBenchmark.compare(base, head)
     assert_in_delta 1.1, result[:ratio]
-    report = NarakuBenchmark.report('case' => result.merge(median_ns: { head: 56, base: 55 }))
+    report = NarakuBenchmark.report({ 'case' => result.merge(median_ns: { head: 56, base: 55 }) })
     assert_includes report, '1.100'
   end
 end

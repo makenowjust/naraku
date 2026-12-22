@@ -35,6 +35,27 @@ class BenchmarkHistoryTest < Minitest::Test
     end
   end
 
+  def test_head_only_after_a_base_build_failure
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      result = { fingerprint: 'test', median_ns: { head: 80.0 }, peak_bytes: { head: 16 }, allocations: { head: 1 } }
+      run = comparison('a', 'b').merge(base_build_failed: true, results: { 'match/groups/date' => result })
+      history.record(run, 1)
+      readme = File.read(File.join(dir, 'README.md'))
+      assert_includes readme, 'The base build failed'
+      refute_includes readme, 'flagged for time regression'
+      report = File.read(File.join(dir, 'results/0000000001.md'))
+      assert_includes report, 'Only head was measured'
+      assert_includes report, '80.00 ns'
+      assert_includes report, '16 B'
+      refute_includes report, 'Time ratio'
+      Dir.glob("#{dir}/charts/*.svg").each { |path| refute_match(/NaN|Infinity/, File.read(path)) }
+      history.record(comparison('b', 'c'), 2)
+      assert_equal [80, 80], history.series('match/groups/date', result)
+      assert_raises(RuntimeError) { history.record(run.except(:base_build_failed), 3) }
+    end
+  end
+
   def test_heap_charts
     Dir.mktmpdir do |dir|
       history = NarakuBenchmark::History.new(dir, 'owner/repo')

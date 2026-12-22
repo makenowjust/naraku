@@ -9,6 +9,7 @@ require_relative 'cases'
 
 module NarakuBenchmark
   SAMPLES = 12
+  SIGN_TAIL = 0.025r
 
   module_function
 
@@ -32,19 +33,44 @@ module NarakuBenchmark
   def build(dir, rebuild: false)
     makefile = File.join(__dir__, 'runner.mk')
     target = 'build/benchmark-runner'
-    system('make', *(rebuild ? ['-B'] : []), '-C', dir, '-f', 'Makefile', '-f', makefile, target, "#{target}-memory", exception: true)
+    success = system('make', *(rebuild ? ['-B'] : []), '-C', dir, '-f', 'Makefile', '-f', makefile, target, "#{target}-memory")
+    raise 'Could not run make' if success.nil? || $CHILD_STATUS.signaled?
+    return unless success
+
     File.join(dir, target)
   end
 
   def median(sorted)
-    (sorted.fetch(5) + sorted.fetch(6)) / 2
+    middle = sorted.size / 2
+    return sorted.fetch(middle) if sorted.size.odd?
+
+    (sorted.fetch(middle - 1) + sorted.fetch(middle)) / 2.0
+  end
+
+  def sign_interval_index(n)
+    raise ArgumentError, 'A 95% sign interval requires at least six pairs' if n < 6
+
+    limit = SIGN_TAIL * (2**n)
+    tail = 1
+    combinations = 1
+    index = 0
+    loop do
+      combinations = combinations * (n - index) / (index + 1)
+      tail += combinations
+      return index if tail > limit
+
+      index += 1
+    end
   end
 
   def compare(base, head)
-    ratios = head.zip(base).map { |h, b| h / b }.sort
+    raise ArgumentError, 'Unpaired samples' unless base.size == head.size
+
+    ratios = head.zip(base).map { |h, b| h.fdiv(b) }.sort
     ratio = median(ratios)
-    low = ratios.fetch(2)
-    high = ratios.fetch(9)
+    index = sign_interval_index(ratios.size)
+    low = ratios.fetch(index)
+    high = ratios.fetch(-1 - index)
     status = if low > 1 && ratio >= 1.10
                'regression'
              elsif low > 1 && ratio >= 1.05
@@ -159,8 +185,11 @@ module NarakuBenchmark
     lines
   end
 
-  def report(results)
+  BASE_BUILD_FAILED = 'The base build failed. Only head was measured. No comparison is available.'
+
+  def report(results, base_build_failed: false)
     lines = ['## Naraku benchmarks', '']
+    lines.push("**#{BASE_BUILD_FAILED}**", '') if base_build_failed
     if results.values.first.key?(:ratio)
       lines << 'Time ratio = head / base. Base = 1.000. Lower is faster. Times are medians per operation.'
       lines << 'Cases use the median paired ratio. Groups use the geometric mean of their case ratios.'
@@ -187,6 +216,7 @@ module NarakuBenchmark
     metadata = {
       head: revision('HEAD'), platform: RUBY_PLATFORM, measured_at: Time.now.utc.iso8601,
       memory_driver: Digest::SHA256.file(File.join(__dir__, 'memory.c')).hexdigest,
+      build_rules: Digest::SHA256.file(File.join(__dir__, 'runner.mk')).hexdigest,
       driver: Digest::SHA256.file(File.join(__dir__, 'main.c')).hexdigest,
       cpu: ENV.fetch('BENCHMARK_CPU', nil), compiler: ENV.fetch('BENCHMARK_COMPILER', nil)
     }
@@ -197,12 +227,17 @@ module NarakuBenchmark
         archive = File.join(dir, 'base.tar')
         system('git', 'archive', '--format=tar', '-o', archive, metadata[:base], exception: true)
         system('tar', '-xf', archive, '-C', dir, exception: true)
-        runners[:base] = build(dir)
+        if (runner = build(dir))
+          runners[:base] = runner
+        else
+          metadata[:base_build_failed] = true
+          warn BASE_BUILD_FAILED
+        end
       end
-      runners[:head] = build('.', rebuild: base)
+      runners[:head] = build('.', rebuild: base) || raise('Head build failed')
       results = measure(runners, selected)
       File.write('build/benchmark.json', "#{JSON.pretty_generate(metadata.merge(results:))}\n")
-      summary = report(results)
+      summary = report(results, base_build_failed: metadata[:base_build_failed])
       File.write('build/benchmark.md', summary)
       puts summary
     end
