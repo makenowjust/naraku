@@ -255,9 +255,36 @@ static void test_pattern_without_single_walk_program(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static bool same_folds_and_repeats(const ink_program_body_t* x, const ink_program_body_t* y) {
+  for (size_t i = 0; i < x->num_folds; i++) {
+    const ink_fold_t* a = &x->folds[i];
+    const ink_fold_t* b = &y->folds[i];
+    if (
+      a->mode != b->mode || a->case_fold.kind != b->case_fold.kind || a->case_fold.locale != b->case_fold.locale ||
+      memcmp(a->ascii, b->ascii, 0x80 * sizeof(uint32_t)) != 0
+    ) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < x->num_repeats; i++) {
+    const ink_repeat_t* a = &x->repeats[i];
+    const ink_repeat_t* b = &y->repeats[i];
+    if (a->max != b->max || a->min != b->min || a->exit != b->exit || a->checks_empty != b->checks_empty) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool in_folds_or_repeats(const ink_program_body_t* body, const uint8_t* p) {
+  return (p >= (const uint8_t*)body->folds && p < (const uint8_t*)(body->folds + body->num_folds)) ||
+         (p >= (const uint8_t*)body->repeats && p < (const uint8_t*)(body->repeats + body->num_repeats));
+}
+
 // Whether the programs have the same counts and the same bytes of the arrays
-// of their bodies, but the pointers into each block at the same offsets; the
-// header of a body has padding that no one writes.
+// of their bodies, but the pointers into each block at the same offsets. The
+// header of a body, the folds and the repeats have padding, whose bytes are
+// unspecified in C, so these are compared by their fields.
 static bool same_program(const nk_program_t* a, const nk_program_t* b) {
   const ink_program_body_t* x = ink_program_body(a);
   const ink_program_body_t* y = ink_program_body(b);
@@ -270,7 +297,7 @@ static bool same_program(const nk_program_t* a, const nk_program_t* b) {
     x->num_folds != y->num_folds || x->num_sets != y->num_sets || x->num_group_lists != y->num_group_lists ||
     x->num_repeats != y->num_repeats || x->num_memo_locations != y->num_memo_locations ||
     x->memo_keys != y->memo_keys || x->prefilter.kind != y->prefilter.kind || x->fast_compile != y->fast_compile ||
-    x->absences_data != NULL || y->absences_data != NULL
+    x->absences_data != NULL || y->absences_data != NULL || !same_folds_and_repeats(x, y)
   ) {
     return false;
   }
@@ -278,7 +305,7 @@ static bool same_program(const nk_program_t* a, const nk_program_t* b) {
   const uint8_t* q = (const uint8_t*)y;
   for (size_t i = sizeof(ink_program_body_t); i < x->size; i += sizeof(uintptr_t)) {
     size_t n = x->size - i < sizeof(uintptr_t) ? x->size - i : sizeof(uintptr_t);
-    if (memcmp(p + i, q + i, n) == 0) {
+    if (memcmp(p + i, q + i, n) == 0 || in_folds_or_repeats(x, p + i)) {
       continue;
     }
     uintptr_t u = 0;
