@@ -4,7 +4,7 @@ require_relative '../ruby/spec_cases'
 
 unless RUBY_ENGINE == 'ruby' && RUBY_VERSION == SpecCases::ONIGMO_RUBY_VERSION
   abort "The onigmo fields are the results of Ruby #{SpecCases::ONIGMO_RUBY_VERSION}, not of #{RUBY_ENGINE} " \
-        "#{RUBY_VERSION}: run mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- bundle exec rake test:spec_onigmo"
+        "#{RUBY_VERSION}: run mise exec ruby@#{SpecCases::ONIGMO_RUBY_VERSION} -- ruby test/spec_onigmo/onigmo_results_test.rb"
 end
 
 require 'minitest/autorun'
