@@ -74,6 +74,19 @@ Options:
 - `JOBS`: the number of processes
 - `MEMORY_LIMIT`: the memory limit of each process (`8G` by default)
 
+### Benchmarks
+
+```console
+$ bundle exec rake benchmark
+$ bundle exec rake benchmark FILTER=compile/single-walk
+$ bundle exec rake benchmark:compare BASE=main
+```
+
+The [benchmarks](benchmark/README.md) measure time, peak heap usage and
+allocation counts for the C API. The comparison runs the same cases on
+the working tree and the given revision. See the Benchmark workflow
+summary for the results of a pull request.
+
 ### Lint and verification
 
 ```console

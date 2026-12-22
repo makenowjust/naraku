@@ -5,6 +5,7 @@ AllCops:
   Include:
     - 'Gemfile'
     - 'Rakefile'
+    - 'benchmark/**/*.rb'
     - 'rakelib/**/*'
     - 'tools/**/*'
     - 'lib/**/*'

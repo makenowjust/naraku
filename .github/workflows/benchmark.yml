@@ -1,0 +1,62 @@
+name: Benchmark
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CC: gcc
+      MAKEFLAGS: -j4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler-cache: true
+      - name: Compare with the first parent
+        run: |
+          BENCHMARK_CPU="$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
+          BENCHMARK_COMPILER="$(gcc -dumpfullversion)"
+          export BENCHMARK_CPU BENCHMARK_COMPILER
+          bundle exec rake benchmark:compare BASE=HEAD^
+          cat build/benchmark.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: build/benchmark.json
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: none
+      - uses: actions/download-artifact@v4
+        with:
+          name: benchmark
+          path: build
+      - name: Update the benchmark branch
+        run: bash benchmark/publish.sh

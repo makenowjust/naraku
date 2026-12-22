@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../../benchmark/history'
+
+class BenchmarkHistoryTest < Minitest::Test
+  def comparison(base, head, cpu: 'host')
+    result = NarakuBenchmark.compare([100.0] * 12, [80.0] * 12)
+    result.merge!(fingerprint: 'test', median_ns: { base: 100.0, head: 80.0 })
+    {
+      base:, head:, cpu:, measured_at: '2026-12-22T08:00:00Z',
+      results: { 'match/groups/date' => result, 'compile/single-walk/date' => result }
+    }
+  end
+
+  def test_report_and_charts
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      history.record(comparison('b', 'c'), 3)
+      history.record(comparison('a', 'b'), 1)
+      history.record(comparison('a', 'b'), 1)
+      readme = File.read(File.join(dir, 'README.md'))
+      assert_includes readme, 'owner/repo/compare/b...c'
+      assert_equal 2, readme.scan('<details>').size
+      assert_equal 2, Dir.glob("#{dir}/results/*.json").size
+      assert_equal 2, Dir.glob("#{dir}/charts/*.svg").size
+      assert_includes readme, '[match/groups](charts/match-groups.svg)'
+      assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
+      svg = File.read(File.join(dir, 'charts/match-groups.svg'))
+      assert_includes svg, '100.00 ns'
+      assert_includes svg, '80.00 ns'
+      assert_includes svg, '0.800'
+      assert_equal 1, svg.scan('<polyline').size
+      assert_includes File.read(File.join(dir, 'results/0000000003.md')), 'match/groups/date'
+    end
+  end
+
+  def test_heap_charts
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      history.record(comparison('a', 'b'), 1)
+      run = comparison('b', 'c')
+      run[:results].each_value { it.merge!(peak_bytes: { base: 0, head: 0 }, allocations: { base: 0, head: 0 }) }
+      run[:results]['match/groups/date'] = run[:results]['match/groups/date'].merge(peak_bytes: { base: 0, head: 32 }, allocations: { base: 0, head: 1 })
+      history.record(run, 2)
+      svg = File.read(File.join(dir, 'charts/compile-single-walk-heap.svg'))
+      assert_includes File.read(File.join(dir, 'README.md')), '| [match/groups](charts/match-groups.svg) | 1 | 0.800 | 0 | 1 |'
+      refute_match(/NaN|Infinity/, svg)
+      assert_includes svg, '0 B'
+      assert_includes File.read(File.join(dir, 'charts/match-groups-heap.svg')), '32 B'
+      assert_includes File.read(File.join(dir, 'results/0000000002.md')), '| match/groups/date | 0 B | 32 B | new | 0 | 1 |'
+      assert_equal [nil, 0, 32], history.series('match/groups/date', run[:results]['match/groups/date'], :peak_bytes)
+    end
+  end
+
+  def test_missing_and_incompatible_samples
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      history.record(comparison('a', 'b'), 1)
+      history.record(comparison('b', 'c', cpu: 'other'), 2)
+      history.record(comparison('c', 'd'), 3)
+      current = comparison('e', 'f')
+      history.record(current, 4)
+      result = current[:results]['match/groups/date']
+      assert_equal [100, 80, nil, 100, 80, nil, 100, 80], history.series('match/groups/date', result)
+      assert_equal [nil] * 4, history.series('match/groups/date', result.merge(fingerprint: 'changed'))
+    end
+  end
+end

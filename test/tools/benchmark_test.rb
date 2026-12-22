@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../../benchmark/run'
+
+class BenchmarkTest < Minitest::Test
+  def test_case_arguments
+    cases = NarakuBenchmark.cases
+    assert_equal 'exists', cases.fetch('match/exists/year').arguments.first
+    assert_equal %w[40000 40000], cases.fetch('match/iter/read-ahead/40000').arguments[3, 2]
+    assert_equal '0', cases.fetch('match/groups/at-zero').arguments.last
+    assert_equal '-', cases.fetch('match/exists/date/miss').arguments[3]
+    assert_equal '1048576', cases.fetch('match/exists/date/long-miss').arguments[2]
+    assert_equal 80_000, cases.fetch('parse/fragments/warnings/40000').pattern.bytesize
+  end
+
+  def test_group_summary
+    slower = { ratio: 1.25, low: 1.2, high: 1.3, status: 'regression', median_ns: { head: 125, base: 100 } }
+    faster = { ratio: 0.8, low: 0.7, high: 0.9, status: 'faster', median_ns: { head: 80, base: 100 } }
+    report = NarakuBenchmark.report('compile/fast/a' => slower, 'compile/fast/b' => faster, 'compile/full/a' => faster)
+    assert_includes report, '| 100.00 ns | 125.00 ns | 1.250 | 1.200 to 1.300 | regression |'
+    assert_includes report, '| 100.00 ns | 80.00 ns | 0.800 | 0.700 to 0.900 | faster |'
+    assert_includes report, '| compile/fast | 2 | 1.000 | 1 |'
+    assert_includes report, '| compile/full | 1 | 0.800 | 0 |'
+  end
+
+  def test_peak_ratio
+    assert_equal '—', NarakuBenchmark.peak_ratio(base: 0, head: 0)
+    assert_equal 'new', NarakuBenchmark.peak_ratio(base: 0, head: 8)
+    assert_equal '0', NarakuBenchmark.peak_ratio(base: 8, head: 0)
+    assert_equal '0.500', NarakuBenchmark.peak_ratio(base: 16, head: 8)
+    assert_equal '1.250', NarakuBenchmark.peak_ratio(base: 16, head: 20)
+  end
+
+  def test_single_run_memory
+    result = { median_ns: { head: 20 }, peak_bytes: { head: 4096 }, allocations: { head: 3 } }
+    assert_includes NarakuBenchmark.report('parse/tree/test' => result), '| parse/tree/test | 4096 B | 3 |'
+  end
+
+  def test_time_units
+    assert_equal({ base: '100.00 µs', head: '120.00 µs' }, NarakuBenchmark.times(base: 100_000, head: 120_000))
+    assert_equal '1.50 ms', NarakuBenchmark.times(head: 1_500_000)[:head]
+    assert_equal '0.00025', NarakuBenchmark.time_ratio(0.00025)
+  end
+
+  def test_comparison
+    base = [100.0] * 12
+    { 111 => 'regression', 106 => 'slower', 94 => 'faster', 102 => 'small' }.each do |time, status|
+      assert_equal status, NarakuBenchmark.compare(base, [time] * 12)[:status]
+    end
+  end
+
+  def test_uncertain_change
+    result = NarakuBenchmark.compare([100.0] * 12, ([90.0] * 3) + ([120.0] * 9))
+    assert_equal 'inconclusive', result[:status]
+    assert_equal 0.9, result[:low]
+    assert_equal 1.2, result[:high]
+  end
+
+  def test_ratios_preserve_pairing
+    base = [10.0, 100.0] * 6
+    head = [12.0, 100.0] * 6
+    result = NarakuBenchmark.compare(base, head)
+    assert_in_delta 1.1, result[:ratio]
+    report = NarakuBenchmark.report('case' => result.merge(median_ns: { head: 56, base: 55 }))
+    assert_includes report, '1.100'
+  end
+end
