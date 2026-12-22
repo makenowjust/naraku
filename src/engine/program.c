@@ -514,6 +514,24 @@ struct ink_scheme_bytes {
 };
 typedef ink_scheme_bytes_t scheme_bytes_t;
 
+#define EACH_BYTE UINT64_C(0x0101010101010101)
+static const uint8_t BIT_OF_EACH_BYTE[8] = {1, 2, 4, 8, 16, 32, 64, 128};
+
+static void set_of_entries(uint8_t set[32], const uint8_t* entries) {
+  const uint64_t low_bits = ~(EACH_BYTE << 7);
+  uint64_t bits;
+  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
+  for (size_t i = 0; i < 256 / 8; i++) {
+    uint64_t group;
+    memcpy(&group, entries + 8 * i, sizeof(group));
+    uint64_t in_set = ((((group & low_bits) + low_bits) | group) >> 7) & EACH_BYTE;
+    uint64_t chars = (in_set * 0xFF) & bits;
+    chars |= chars >> 32;
+    chars |= chars >> 16;
+    set[i] = (uint8_t)(chars | (chars >> 8));
+  }
+}
+
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
@@ -540,10 +558,16 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   if (entries == NULL) {
     prog->prefilter_num_bytes = scheme->num_bytes;
     memcpy(prog->prefilter_bytes, scheme->bytes, sizeof(prog->prefilter_bytes));
+    memset(prog->prefilter_set, 0xFF, sizeof(prog->prefilter_set));
   } else {
     uint16_t num_bytes = 0;
     for (size_t b = 0; b < 256; b++) {
       num_bytes = (uint16_t)(num_bytes + (entries[b] != 0));
+    }
+    // Only a set of more bytes than `prefilter_bytes` has is read.
+    memset(prog->prefilter_set, num_bytes == 256 ? 0xFF : 0, sizeof(prog->prefilter_set));
+    if (num_bytes > sizeof(prog->prefilter_bytes) && num_bytes < 256) {
+      set_of_entries(prog->prefilter_set, entries);
     }
     prog->prefilter_num_bytes = num_bytes;
     memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));

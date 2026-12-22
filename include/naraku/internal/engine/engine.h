@@ -524,6 +524,8 @@ struct ink_program_body {
   /** A search finds the next of at most 3 bytes without the table. */
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
+  /** A bitmap of the bytes whose entries are not 0. */
+  uint8_t prefilter_set[32];
   uint8_t prefilter_pair[2];
   /** The bits that `prefilter_pair` has set for a set of two bytes that differ in it, or 0. */
   uint8_t prefilter_pair_mask[2];

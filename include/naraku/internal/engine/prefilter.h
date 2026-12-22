@@ -164,47 +164,38 @@ static inline bool ink_heads_by_units(nk_scheme_t s) {
   }
 }
 
-static inline size_t
+/** From `at`, before which no byte of the set is, and which may be `len`. */
+size_t ink_table_skip_far(
+  const ink_program_body_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at
+);
+
+// Only the first bytes are read inline: a search often stops at once, and the
+// rest would leave fewer registers for the loops around it.
+NARAKU_INLINE size_t
 ink_table_skip(const ink_program_body_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
   if (at >= len) {
     return at;
   }
-  const uint8_t* bytes = prog->prefilter_bytes;
-  const uint8_t* table = prog->prefilter_table;
-  if (prog->prefilter_num_bytes == 0) {
-    return len;
-  }
-  for (;;) {
-    size_t end = ink_scan_end(cur, at, len);
-    size_t found;
-    switch (prog->prefilter_num_bytes) {
-      case 1:
-      {
-        const uint8_t* p = memchr(str + at, bytes[0], end - at);
-        found = p == NULL ? end : (size_t)(p - str);
+  if (cur->scan_left > INK_BYTE_SET_SCAN_MIN) {
+    const uint8_t* table = prog->prefilter_table;
+    size_t near = len - at >= INK_BYTE_SET_SCAN_MIN ? at + INK_BYTE_SET_PROBE : len;
+    size_t found = at;
+    while (table[str[found]] == 0) {
+      if (++found == near) {
         break;
       }
-      case 2:
-        found = ink_find_byte2(str, end, at, bytes[0], bytes[1]);
-        break;
-      case 3:
-        found = ink_find_byte3(str, end, at, bytes[0], bytes[1], bytes[2]);
-        break;
-      default:
-        found = at;
-        while (found < end && table[str[found]] == 0) {
-          found++;
-        }
-        break;
     }
-    if (!ink_scan_count(cur, at, found)) {
-      return SIZE_MAX;
-    }
-    if (found < end || end == len) {
+    cur->scan_left -= found - at;
+    if (found < near) {
       return found;
     }
-    at = end;
+    at = near;
   }
+  return ink_table_skip_far(prog, cur, str, len, at);
 }
 
 // `known` must be a boundary at or before `at`.

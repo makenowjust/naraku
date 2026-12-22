@@ -161,6 +161,22 @@ ink_rfind_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, ui
   return SIZE_MAX;
 }
 
+size_t ink_find_byte_in_set_scalar(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
+  size_t at = from;
+  while (at < len && !ink_byte_in_set(set, str[at])) {
+    at++;
+  }
+  return at < len ? at : len;
+}
+
+size_t ink_find_byte_not_in_ascii_set_scalar(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+  size_t at = from;
+  while (at < len && ink_byte_in_ascii_set(set, str[at])) {
+    at++;
+  }
+  return at < len ? at : len;
+}
+
 // ============================================================================
 //
 // The searches
@@ -441,6 +457,267 @@ size_t ink_rfind_pair(const uint8_t* str, size_t from, size_t end, size_t k1, ui
   }
 #endif
   return ink_rfind_pair_scalar(str, from, at, k1, b1, k2, b2);
+}
+
+// ============================================================================
+//
+// The features of the CPU
+//
+// ============================================================================
+
+#if defined(SIMD_SSSE3)
+#if defined(__GNUC__) || defined(__clang__)
+bool ink_has_ssse3(void) {
+  return __builtin_cpu_supports("ssse3") != 0;
+}
+
+bool ink_has_avx2(void) {
+  return __builtin_cpu_supports("avx2") != 0;
+}
+#else
+enum { CPU_UNCHECKED, CPU_PRESENT, CPU_ABSENT };
+
+// An exception to keeping no mutable global state: the CPU decides the values,
+// so the threads that race to write them write the same ones.
+static volatile long ssse3_state = CPU_UNCHECKED;
+static volatile long avx2_state = CPU_UNCHECKED;
+
+bool ink_has_ssse3(void) {
+  long state = ssse3_state;
+  if (state == CPU_UNCHECKED) {
+    int info[4];
+    __cpuid(info, 1);
+    state = ((info[2] >> 9) & 1) != 0 ? CPU_PRESENT : CPU_ABSENT;
+    _InterlockedExchange(&ssse3_state, state);
+  }
+  return state == CPU_PRESENT;
+}
+
+bool ink_has_avx2(void) {
+  long state = avx2_state;
+  if (state == CPU_UNCHECKED) {
+    int info[4];
+    __cpuid(info, 0);
+    bool avx2 = false;
+    if (info[0] >= 7) {
+      __cpuid(info, 1);
+      // The OS must save the upper halves of the registers.
+      bool os_saves_ymm = ((info[2] >> 27) & 1) != 0 && (_xgetbv(0) & 6) == 6;
+      __cpuidex(info, 7, 0);
+      avx2 = os_saves_ymm && ((info[1] >> 5) & 1) != 0;
+    }
+    state = avx2 ? CPU_PRESENT : CPU_ABSENT;
+    _InterlockedExchange(&avx2_state, state);
+  }
+  return state == CPU_PRESENT;
+}
+#endif
+#endif
+
+// ============================================================================
+//
+// The searches of a set
+//
+// ============================================================================
+
+// The words of a set of ASCII are read as its bytes, as every target of SIMD
+// here is little endian.
+
+#if defined(SIMD_SSSE3)
+typedef struct {
+  __m128i low;
+  __m128i high;
+} ssse3_set_t;
+
+NARAKU_INLINE TARGET_SSSE3 ssse3_set_t ssse3_set(const uint8_t* set, bool ascii) {
+  ssse3_set_t s;
+  s.low = _mm_loadu_si128((const __m128i*)(const void*)set);
+  s.high = ascii ? _mm_setzero_si128() : _mm_loadu_si128((const __m128i*)(const void*)(set + 16));
+  return s;
+}
+
+NARAKU_INLINE TARGET_SSSE3 uint32_t ssse3_set_block(const uint8_t* p, ssse3_set_t s, bool ascii, bool in) {
+  const __m128i top = _mm_set1_epi8((char)0x80);
+  const __m128i bits = _mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, (char)0x80, 1, 2, 4, 8, 16, 32, 64, (char)0x80);
+  __m128i x = _mm_loadu_si128((const __m128i*)(const void*)p);
+  // A shuffle gives 0 for an index with the top bit.
+  __m128i index = _mm_or_si128(_mm_and_si128(_mm_srli_epi16(x, 3), _mm_set1_epi8(0x0F)), _mm_and_si128(x, top));
+  __m128i row = _mm_shuffle_epi8(s.low, index);
+  if (!ascii) {
+    row = _mm_or_si128(row, _mm_shuffle_epi8(s.high, _mm_xor_si128(index, top)));
+  }
+  __m128i bit = _mm_shuffle_epi8(bits, _mm_and_si128(x, _mm_set1_epi8(7)));
+  uint32_t mask = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_and_si128(row, bit), bit));
+  return in ? mask : ~mask & 0xFFFF;
+}
+
+NARAKU_INLINE TARGET_SSSE3 size_t
+find_set_ssse3(const uint8_t* str, size_t len, size_t from, const uint8_t* set, bool ascii, bool in) {
+  const ssse3_set_t s = ssse3_set(set, ascii);
+  size_t at = from;
+  while (at < len && len - at >= 16) {
+    uint32_t mask = ssse3_set_block(str + at, s, ascii, in);
+    if (mask != 0) {
+      return at + ctz32(mask);
+    }
+    at += 16;
+  }
+  if (at >= len) {
+    return len;
+  }
+  if (len >= 16) {
+    size_t block = len - 16;
+    uint32_t mask = ssse3_set_block(str + block, s, ascii, in) & (UINT32_C(0xFFFF) << (at - block));
+    return mask != 0 ? block + ctz32(mask) : len;
+  }
+  return SIZE_MAX;
+}
+
+TARGET_SSSE3 size_t ink_find_byte_in_set_ssse3(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
+  size_t found = find_set_ssse3(str, len, from, set, false, true);
+  return found != SIZE_MAX ? found : ink_find_byte_in_set_scalar(str, len, from, set);
+}
+
+TARGET_SSSE3 size_t
+ink_find_byte_not_in_ascii_set_ssse3(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+  size_t found = find_set_ssse3(str, len, from, (const uint8_t*)(const void*)set, true, false);
+  return found != SIZE_MAX ? found : ink_find_byte_not_in_ascii_set_scalar(str, len, from, set);
+}
+
+typedef struct {
+  __m256i low;
+  __m256i high;
+} avx2_set_t;
+
+NARAKU_INLINE TARGET_AVX2 avx2_set_t avx2_set(const uint8_t* set, bool ascii) {
+  avx2_set_t s;
+  s.low = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)set));
+  s.high = ascii ? _mm256_setzero_si256()
+                 : _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)(set + 16)));
+  return s;
+}
+
+NARAKU_INLINE TARGET_AVX2 uint32_t avx2_set_block(const uint8_t* p, avx2_set_t s, bool ascii, bool in) {
+  const __m256i top = _mm256_set1_epi8((char)0x80);
+  const __m256i bits =
+    _mm256_broadcastsi128_si256(_mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, (char)0x80, 1, 2, 4, 8, 16, 32, 64, (char)0x80));
+  __m256i x = _mm256_loadu_si256((const __m256i*)(const void*)p);
+  __m256i index =
+    _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(x, 3), _mm256_set1_epi8(0x0F)), _mm256_and_si256(x, top));
+  __m256i row = _mm256_shuffle_epi8(s.low, index);
+  if (!ascii) {
+    row = _mm256_or_si256(row, _mm256_shuffle_epi8(s.high, _mm256_xor_si256(index, top)));
+  }
+  __m256i bit = _mm256_shuffle_epi8(bits, _mm256_and_si256(x, _mm256_set1_epi8(7)));
+  uint32_t mask = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_and_si256(row, bit), bit));
+  return in ? mask : ~mask;
+}
+
+NARAKU_INLINE TARGET_AVX2 size_t
+find_set_avx2(const uint8_t* str, size_t len, size_t from, const uint8_t* set, bool ascii, bool in) {
+  const avx2_set_t s = avx2_set(set, ascii);
+  size_t at = from;
+  while (at < len && len - at >= 32) {
+    uint32_t mask = avx2_set_block(str + at, s, ascii, in);
+    if (mask != 0) {
+      return at + ctz32(mask);
+    }
+    at += 32;
+  }
+  if (at >= len) {
+    return len;
+  }
+  if (len >= 32) {
+    size_t block = len - 32;
+    uint32_t mask = avx2_set_block(str + block, s, ascii, in) & (UINT32_MAX << (at - block));
+    return mask != 0 ? block + ctz32(mask) : len;
+  }
+  return SIZE_MAX;
+}
+
+TARGET_AVX2 size_t ink_find_byte_in_set_avx2(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
+  size_t found = find_set_avx2(str, len, from, set, false, true);
+  return found != SIZE_MAX ? found : ink_find_byte_in_set_ssse3(str, len, from, set);
+}
+
+TARGET_AVX2 size_t
+ink_find_byte_not_in_ascii_set_avx2(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+  size_t found = find_set_avx2(str, len, from, (const uint8_t*)(const void*)set, true, false);
+  return found != SIZE_MAX ? found : ink_find_byte_not_in_ascii_set_ssse3(str, len, from, set);
+}
+
+#elif defined(SIMD_NEON)
+NARAKU_INLINE uint64_t neon_set_block(const uint8_t* p, uint8x16x2_t s, bool ascii, bool in) {
+  static const uint8_t BITS[16] = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
+  uint8x16_t x = vld1q_u8(p);
+  uint8x16_t index = vshrq_n_u8(x, 3);
+  uint8x16_t row = ascii ? vqtbl1q_u8(s.val[0], index) : vqtbl2q_u8(s, index);
+  uint8x16_t bit = vqtbl1q_u8(vld1q_u8(BITS), vandq_u8(x, vdupq_n_u8(7)));
+  return neon_mask(in ? vtstq_u8(row, bit) : vceqzq_u8(vandq_u8(row, bit)));
+}
+
+NARAKU_INLINE uint8x16x2_t neon_set(const uint8_t* set, bool ascii) {
+  uint8x16x2_t s;
+  s.val[0] = vld1q_u8(set);
+  s.val[1] = ascii ? vdupq_n_u8(0) : vld1q_u8(set + 16);
+  return s;
+}
+
+NARAKU_INLINE size_t
+find_set_neon(const uint8_t* str, size_t len, size_t from, const uint8_t* set, bool ascii, bool in) {
+  const uint8x16x2_t s = neon_set(set, ascii);
+  size_t at = from;
+  while (at < len && len - at >= 16) {
+    uint64_t mask = neon_set_block(str + at, s, ascii, in);
+    if (mask != 0) {
+      return at + (ctz64(mask) >> 2);
+    }
+    at += 16;
+  }
+  if (at >= len) {
+    return len;
+  }
+  if (len >= 16) {
+    size_t block = len - 16;
+    uint64_t mask = neon_set_block(str + block, s, ascii, in) & (UINT64_MAX << (4 * (at - block)));
+    return mask != 0 ? block + (ctz64(mask) >> 2) : len;
+  }
+  return SIZE_MAX;
+}
+#endif
+
+size_t ink_find_byte_in_set_rest(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
+#if defined(SIMD_SSSE3)
+  if (ink_has_avx2()) {
+    return ink_find_byte_in_set_avx2(str, len, from, set);
+  }
+  if (ink_has_ssse3()) {
+    return ink_find_byte_in_set_ssse3(str, len, from, set);
+  }
+#elif defined(SIMD_NEON)
+  size_t found = find_set_neon(str, len, from, set, false, true);
+  if (found != SIZE_MAX) {
+    return found;
+  }
+#endif
+  return ink_find_byte_in_set_scalar(str, len, from, set);
+}
+
+size_t ink_find_byte_not_in_ascii_set_rest(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+#if defined(SIMD_SSSE3)
+  if (ink_has_avx2()) {
+    return ink_find_byte_not_in_ascii_set_avx2(str, len, from, set);
+  }
+  if (ink_has_ssse3()) {
+    return ink_find_byte_not_in_ascii_set_ssse3(str, len, from, set);
+  }
+#elif defined(SIMD_NEON)
+  size_t found = find_set_neon(str, len, from, (const uint8_t*)(const void*)set, true, false);
+  if (found != SIZE_MAX) {
+    return found;
+  }
+#endif
+  return ink_find_byte_not_in_ascii_set_scalar(str, len, from, set);
 }
 
 // The adaptive search goes by `memchr` of the first byte while it is rare, and
@@ -756,53 +1033,6 @@ size_t ink_teddy_rfind_scalar(
 // string.
 
 #if defined(SIMD_SSSE3)
-#if defined(__GNUC__) || defined(__clang__)
-bool ink_has_ssse3(void) {
-  return __builtin_cpu_supports("ssse3") != 0;
-}
-
-bool ink_has_avx2(void) {
-  return __builtin_cpu_supports("avx2") != 0;
-}
-#else
-enum { CPU_UNCHECKED, CPU_PRESENT, CPU_ABSENT };
-
-// An exception to keeping no mutable global state: the CPU decides the values,
-// so the threads that race to write them write the same ones.
-static volatile long ssse3_state = CPU_UNCHECKED;
-static volatile long avx2_state = CPU_UNCHECKED;
-
-bool ink_has_ssse3(void) {
-  long state = ssse3_state;
-  if (state == CPU_UNCHECKED) {
-    int info[4];
-    __cpuid(info, 1);
-    state = ((info[2] >> 9) & 1) != 0 ? CPU_PRESENT : CPU_ABSENT;
-    _InterlockedExchange(&ssse3_state, state);
-  }
-  return state == CPU_PRESENT;
-}
-
-bool ink_has_avx2(void) {
-  long state = avx2_state;
-  if (state == CPU_UNCHECKED) {
-    int info[4];
-    __cpuid(info, 0);
-    bool avx2 = false;
-    if (info[0] >= 7) {
-      __cpuid(info, 1);
-      // The OS must save the upper halves of the registers.
-      bool os_saves_ymm = ((info[2] >> 27) & 1) != 0 && (_xgetbv(0) & 6) == 6;
-      __cpuidex(info, 7, 0);
-      avx2 = os_saves_ymm && ((info[1] >> 5) & 1) != 0;
-    }
-    state = avx2 ? CPU_PRESENT : CPU_ABSENT;
-    _InterlockedExchange(&avx2_state, state);
-  }
-  return state == CPU_PRESENT;
-}
-#endif
-
 // `m` is `teddy->num_masks`.
 NARAKU_INLINE TARGET_SSSE3 size_t teddy_find_ssse3_by(
   const ink_teddy_t* teddy,
@@ -1158,9 +1388,13 @@ static size_t teddy_rfind_neon(
 #define TEDDY_PROBE 8
 
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  if (teddy->single_bytes) {
+    size_t found = ink_find_byte_in_set(str, len, from, teddy->bytes);
+    return found < len ? found : SIZE_MAX;
+  }
 #if defined(SIMD_SSSE3) || defined(SIMD_NEON)
   size_t m = teddy->num_masks;
-  if (from >= len || len - from < TEDDY_PROBE + m || (len < 15 + m && teddy->single_bytes)) {
+  if (from >= len || len - from < TEDDY_PROBE + m) {
     return ink_teddy_find_scalar(teddy, lits, str, len, from);
   }
   if (len - from >= TEDDY_PROBE + 31 + m) {
@@ -1353,6 +1587,50 @@ static BYTES_NOINLINE size_t needle_find_folded(
     at = next + candidate;
   }
   return SIZE_MAX;
+}
+
+size_t ink_table_skip_far(
+  const ink_program_body_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at
+) {
+  if (at >= len) {
+    return at;
+  }
+  const uint8_t* bytes = prog->prefilter_bytes;
+  if (prog->prefilter_num_bytes == 0) {
+    return len;
+  }
+  for (;;) {
+    size_t end = ink_scan_end(cur, at, len);
+    size_t found;
+    switch (prog->prefilter_num_bytes) {
+      case 1:
+      {
+        const uint8_t* p = memchr(str + at, bytes[0], end - at);
+        found = p == NULL ? end : (size_t)(p - str);
+        break;
+      }
+      case 2:
+        found = ink_find_byte2(str, end, at, bytes[0], bytes[1]);
+        break;
+      case 3:
+        found = ink_find_byte3(str, end, at, bytes[0], bytes[1], bytes[2]);
+        break;
+      default:
+        found = ink_find_byte_in_table(str, end, at, prog->prefilter_table, prog->prefilter_set);
+        break;
+    }
+    if (!ink_scan_count(cur, at, found)) {
+      return SIZE_MAX;
+    }
+    if (found < end || end == len) {
+      return found;
+    }
+    at = end;
+  }
 }
 
 size_t ink_needle_find(
