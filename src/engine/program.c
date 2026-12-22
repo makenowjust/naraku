@@ -514,6 +514,24 @@ struct ink_scheme_bytes {
 };
 typedef ink_scheme_bytes_t scheme_bytes_t;
 
+#define EACH_BYTE UINT64_C(0x0101010101010101)
+static const uint8_t BIT_OF_EACH_BYTE[8] = {1, 2, 4, 8, 16, 32, 64, 128};
+
+static void set_of_entries(uint8_t set[32], const uint8_t* entries) {
+  const uint64_t low_bits = ~(EACH_BYTE << 7);
+  uint64_t bits;
+  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
+  for (size_t i = 0; i < 256 / 8; i++) {
+    uint64_t group;
+    memcpy(&group, entries + 8 * i, sizeof(group));
+    uint64_t in_set = ((((group & low_bits) + low_bits) | group) >> 7) & EACH_BYTE;
+    uint64_t chars = (in_set * 0xFF) & bits;
+    chars |= chars >> 32;
+    chars |= chars >> 16;
+    set[i] = (uint8_t)(chars | (chars >> 8));
+  }
+}
+
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
@@ -540,10 +558,16 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   if (entries == NULL) {
     prog->prefilter_num_bytes = scheme->num_bytes;
     memcpy(prog->prefilter_bytes, scheme->bytes, sizeof(prog->prefilter_bytes));
+    memset(prog->prefilter_set, 0xFF, sizeof(prog->prefilter_set));
   } else {
     uint16_t num_bytes = 0;
     for (size_t b = 0; b < 256; b++) {
       num_bytes = (uint16_t)(num_bytes + (entries[b] != 0));
+    }
+    // Only a set of more bytes than `prefilter_bytes` has is read.
+    memset(prog->prefilter_set, num_bytes == 256 ? 0xFF : 0, sizeof(prog->prefilter_set));
+    if (num_bytes > sizeof(prog->prefilter_bytes) && num_bytes < 256) {
+      set_of_entries(prog->prefilter_set, entries);
     }
     prog->prefilter_num_bytes = num_bytes;
     memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
@@ -1380,6 +1404,29 @@ static bool peek_has_both_ways(const ink_program_body_t* prog, uint32_t peek) {
   return false;
 }
 
+static ink_loop_scan_t loop_scan_of(const ink_program_body_t* prog, const ink_insn_t* insn) {
+  if ((prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) == 0) {
+    return INK_LOOP_SCAN_NONE;
+  }
+  const ink_code_set_t* set = &prog->sets[ink_insn_slot(insn, INK_ARG_LOOP_SET_SET)];
+  const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK));
+  uint64_t bits;
+  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
+  uint64_t all = 0;
+  uint64_t exits = 0;
+  for (size_t i = 0; i < 0x80 / 8; i++) {
+    uint64_t chars = (((set->ascii[i >> 2] >> (8 * (i & 3))) & 0xFF) * EACH_BYTE) & bits;
+    uint64_t ways;
+    memcpy(&ways, table + 8 * i, sizeof(ways));
+    if ((chars & ~((ways & EACH_BYTE) * 0xFF)) != 0) {
+      return INK_LOOP_SCAN_NONE;
+    }
+    all |= chars;
+    exits |= chars & (((ways >> 1) & EACH_BYTE) * 0xFF);
+  }
+  return all == 0 ? INK_LOOP_SCAN_NONE : exits == 0 ? INK_LOOP_SCAN_NO_EXIT : INK_LOOP_SCAN_EXITS;
+}
+
 // Whether the instructions from `pc` reach the match without a check that may fail.
 static bool unfailing_from(const ink_program_body_t* prog, size_t pc) {
   for (; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
@@ -1541,6 +1588,9 @@ nk_error_t ink_program_body_finish(
         break;
       case INK_OP_END_PREVIOUS_MATCH:
         prog->reads_begin = true;
+        break;
+      case INK_OP_LOOP_SET:
+        prog->insns[pc + 1].words[1] = (uint32_t)loop_scan_of(prog, &prog->insns[pc]);
         break;
       default:
         break;

@@ -433,6 +433,97 @@ typedef enum {
   VM_STAY,
 } vm_step_t;
 
+// A run of a LOOP_SET is read by a scan of its characters of ASCII, and one
+// character at a time for `LOOP_SCAN_GAP` bytes after the scan stops, and at
+// the start of a long string if the run is shorter than two characters, which
+// a scan would slow. After a scan shorter than `LOOP_SCAN_SHORT`, the next one
+// is twice as far. The last `LOOP_SCAN_MIN` bytes are not scanned again.
+#define LOOP_SCAN_GAP 8
+#define LOOP_SCAN_SHORT 16
+#define LOOP_SCAN_MIN 32
+
+static inline size_t loop_scan_next(size_t from, size_t found, size_t until, size_t len, size_t* gap) {
+  if (len - found < LOOP_SCAN_MIN) {
+    return SIZE_MAX;
+  }
+  *gap = found < until && found - from < LOOP_SCAN_SHORT ? 2 * *gap : LOOP_SCAN_GAP;
+  return found + *gap;
+}
+
+static inline size_t
+loop_scan_first(const ink_insn_t* loop, const uint32_t* set, const uint8_t* str, size_t len, size_t pos) {
+  if (ink_insn_loop_scan(loop) == INK_LOOP_SCAN_NONE || pos >= len) {
+    return SIZE_MAX;
+  }
+  if (len - pos < LOOP_SCAN_MIN) {
+    return str[pos] < 0x80 ? pos : SIZE_MAX;
+  }
+  bool runs = ink_byte_in_ascii_set(set, str[pos]) && ink_byte_in_ascii_set(set, str[pos + 1]);
+  return runs ? pos : pos + LOOP_SCAN_GAP;
+}
+
+typedef struct {
+  size_t gap;
+  size_t next;
+  size_t last_exit;
+} loop_scan_t;
+
+// Out of the loop of `ink_vm_match_one_pass`, for which it would leave fewer registers.
+static VM_NOINLINE size_t loop_scan(
+  loop_scan_t* scan,
+  const ink_insn_t* loop,
+  const uint32_t* set,
+  const uint8_t* table,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t max
+) {
+  if (str[pos] >= 0x80) {
+    scan->next = loop_scan_next(pos, pos, len, len, &scan->gap);
+    return pos;
+  }
+  size_t until = len - pos > max ? pos + max : len;
+  size_t found = ink_find_byte_not_in_ascii_set(str, until, pos, set);
+  if (ink_insn_loop_scan(loop) == INK_LOOP_SCAN_EXITS) {
+    for (size_t i = found; i > pos; i--) {
+      if ((table[str[i - 1]] & 2) != 0) {
+        scan->last_exit = i - 1;
+        break;
+      }
+    }
+  }
+  scan->next = loop_scan_next(pos, found, until, len, &scan->gap);
+  return found;
+}
+
+typedef struct {
+  // `run_exits` counts no further than 3.
+  size_t count;
+  size_t first;
+  size_t last;
+} run_exits_t;
+
+// Those of `before`, and of the characters of ASCII in `[from, end)` after them.
+static run_exits_t run_exits(run_exits_t before, const uint8_t* table, const uint8_t* str, size_t from, size_t end) {
+  run_exits_t exits = before;
+  size_t at = from;
+  for (; at < end && exits.count < 3; at++) {
+    if ((table[str[at]] & 2) != 0) {
+      exits.first = exits.count == 0 ? at : exits.first;
+      exits.last = at;
+      exits.count++;
+    }
+  }
+  for (size_t i = end; i > at; i--) {
+    if ((table[str[i - 1]] & 2) != 0) {
+      exits.last = i - 1;
+      break;
+    }
+  }
+  return exits;
+}
+
 #define ARG(NAME, OPERAND) ink_insn_slot(pc, INK_ARG_##NAME##_##OPERAND)
 #define REGS(name) (m->regs + m->layout->name)
 #define FRAME(name) (fp + m->layout->name)
@@ -1830,9 +1921,13 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
       const ink_code_set_t* set = &prog->sets[ARG(LOOP_SET, SET)];
-      size_t clen;
-      bool valid;
-      if (ink_set_has(set, ink_read_char_valid(m->s, ascii, str, len, pos, &clen, &valid))) {
+      size_t clen = 1;
+      bool valid = true;
+      bool scans = ink_insn_loop_scan(pc) != INK_LOOP_SCAN_NONE;
+      if (
+        scans && str[pos] < 0x80 ? ink_byte_in_ascii_set(set->ascii, str[pos])
+                                 : ink_set_has(set, ink_read_char_valid(m->s, ascii, str, len, pos, &clen, &valid))
+      ) {
         uint32_t mm = UNLIKELY(m->memo_on) ? ARG(LOOP_SET, MEMO) : INK_NO_MEMO;
         if (valid && (mm == INK_NO_MEMO || memo_failure_only(prog, mm))) {
           TICK();
@@ -1845,7 +1940,31 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
           // The ways at `end` if the run stops at a character out of the set,
           // or -1 to read it again.
           int stop = -1;
+          size_t gap = LOOP_SCAN_GAP;
+          size_t scan_at = UNLIKELY(m->memo_on) ? SIZE_MAX : loop_scan_first(pc, set->ascii, str, len, end);
           while (end < len) {
+            if (end >= scan_at) {
+              if (str[end] >= 0x80) {
+                scan_at = loop_scan_next(end, end, len, len, &gap);
+                continue;
+              }
+              // Up to the character that reaches an interrupt point or the memo table.
+              size_t max = ticks_left - 1 < memo_countdown ? ticks_left - 1 : memo_countdown;
+              size_t until = len - end > max ? end + max : len;
+              size_t found = ink_find_byte_not_in_ascii_set(str, until, end, set->ascii);
+              ticks_left -= found - end;
+              memo_countdown -= found - end;
+              if (ink_insn_loop_scan(pc) == INK_LOOP_SCAN_EXITS) {
+                run_exits_t all = run_exits((run_exits_t){exits, first_exit, last_exit}, table, str, end, found);
+                exits = all.count;
+                first_exit = all.first;
+                last_exit_end = all.last != last_exit ? all.last + 1 : last_exit_end;
+                last_exit = all.last;
+              }
+              scan_at = loop_scan_next(end, found, until, len, &gap);
+              end = found;
+              continue;
+            }
             uint8_t next_ways = table[str[end]];
             if ((next_ways & 1) == 0) {
               stop = next_ways;
@@ -2627,7 +2746,19 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
       NEXT_OF(LOOP_SET);
     }
     size_t last_exit = SIZE_MAX;
+    loop_scan_t scan;
+    scan.gap = LOOP_SCAN_GAP;
+    size_t scan_at = loop_scan_first(pc, set->ascii, str, len, pos);
     for (;;) {
+      if (pos >= scan_at && pos < len) {
+        scan.last_exit = last_exit;
+        size_t found = loop_scan(&scan, pc, set->ascii, table, str, len, pos, ticks_left - 1);
+        last_exit = scan.last_exit;
+        scan_at = scan.next;
+        ticks_left -= found - pos;
+        pos = found;
+        continue;
+      }
       uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
       if ((ways & 1) != 0 && pos < len) {
         size_t clen;

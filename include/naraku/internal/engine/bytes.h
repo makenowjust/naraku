@@ -19,6 +19,70 @@ size_t ink_find_byte3_scalar(const uint8_t* str, size_t len, size_t from, uint8_
 size_t ink_find_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
 size_t ink_rfind_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
 
+/** A bitmap of the 256 bytes, in 32 bytes. */
+static inline bool ink_byte_in_set(const uint8_t* set, uint8_t b) {
+  return ((set[b >> 3] >> (b & 7)) & 1) != 0;
+}
+
+/** A bitmap of the 128 bytes of ASCII, in 4 words; no other byte is in it. */
+static inline bool ink_byte_in_ascii_set(const uint32_t* set, uint8_t b) {
+  return b < 0x80 && ((set[b >> 5] >> (b & 31)) & 1) != 0;
+}
+
+/** A shorter string is read one byte at a time, without a call. */
+#define INK_BYTE_SET_SCAN_MIN 32
+
+#define INK_BYTE_SET_PROBE 8
+
+size_t ink_find_byte_in_set_rest(const uint8_t* str, size_t len, size_t from, const uint8_t* set);
+size_t ink_find_byte_not_in_ascii_set_rest(const uint8_t* str, size_t len, size_t from, const uint32_t* set);
+
+static inline size_t ink_find_byte_in_set(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
+  if (from >= len) {
+    return len;
+  }
+  size_t near = len - from >= INK_BYTE_SET_SCAN_MIN ? from + INK_BYTE_SET_PROBE : len;
+  for (size_t at = from; at < near; at++) {
+    if (ink_byte_in_set(set, str[at])) {
+      return at;
+    }
+  }
+  return near < len ? ink_find_byte_in_set_rest(str, len, near, set) : len;
+}
+
+static inline size_t ink_find_byte_not_in_ascii_set(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+  if (from >= len) {
+    return len;
+  }
+  size_t near = len - from >= INK_BYTE_SET_SCAN_MIN ? from + INK_BYTE_SET_PROBE : len;
+  size_t at = from;
+  while (ink_byte_in_ascii_set(set, str[at])) {
+    if (++at == near) {
+      return near == len ? len : ink_find_byte_not_in_ascii_set_rest(str, len, near, set);
+    }
+  }
+  return at;
+}
+
+/** `table` has 256 entries, and `set` has the bytes whose entries are not 0. */
+static inline size_t
+ink_find_byte_in_table(const uint8_t* str, size_t len, size_t from, const uint8_t* table, const uint8_t* set) {
+  if (from >= len) {
+    return len;
+  }
+  size_t near = len - from >= INK_BYTE_SET_SCAN_MIN ? from + INK_BYTE_SET_PROBE : len;
+  size_t at = from;
+  while (table[str[at]] == 0) {
+    if (++at == near) {
+      return near == len ? len : ink_find_byte_in_set_rest(str, len, near, set);
+    }
+  }
+  return at;
+}
+
+size_t ink_find_byte_in_set_scalar(const uint8_t* str, size_t len, size_t from, const uint8_t* set);
+size_t ink_find_byte_not_in_ascii_set_scalar(const uint8_t* str, size_t len, size_t from, const uint32_t* set);
+
 typedef struct {
   bool by_pair;
   size_t credit;
@@ -136,10 +200,18 @@ size_t ink_teddy_rfind_scalar(
 );
 
 #if !defined(NARAKU_NO_SIMD) && (defined(__x86_64__) || defined(_M_X64))
-#define INK_TEDDY_X86 1
+#define INK_BYTES_X86 1
 
 bool ink_has_ssse3(void);
 bool ink_has_avx2(void);
+
+/** The CPU must have SSSE3. */
+size_t ink_find_byte_in_set_ssse3(const uint8_t* str, size_t len, size_t from, const uint8_t* set);
+size_t ink_find_byte_not_in_ascii_set_ssse3(const uint8_t* str, size_t len, size_t from, const uint32_t* set);
+
+/** The CPU must have AVX2. */
+size_t ink_find_byte_in_set_avx2(const uint8_t* str, size_t len, size_t from, const uint8_t* set);
+size_t ink_find_byte_not_in_ascii_set_avx2(const uint8_t* str, size_t len, size_t from, const uint32_t* set);
 
 /** The CPU must have SSSE3. */
 size_t ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from);

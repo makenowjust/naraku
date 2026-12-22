@@ -98,6 +98,70 @@ static void test_find_bytes(const void* arg) {
   }
 }
 
+static bool in_set(const uint8_t* set, uint8_t b) {
+  return ((set[b >> 3] >> (b & 7)) & 1) != 0;
+}
+
+static void check_set(const uint8_t* set, const uint8_t* str, size_t len, size_t from) {
+  uint32_t ascii[4] = {0};
+  uint8_t table[256];
+  for (unsigned b = 0; b < 256; b++) {
+    table[b] = in_set(set, (uint8_t)b);
+    if (b < 0x80) {
+      ascii[b >> 5] |= (uint32_t)table[b] << (b & 31);
+    }
+  }
+  size_t in = len;
+  size_t out = len;
+  for (size_t at = from; at < len; at++) {
+    in = in == len && table[str[at]] != 0 ? at : in;
+    out = out == len && (str[at] >= 0x80 || table[str[at]] == 0) ? at : out;
+  }
+  const char* fmt = "%s from %zu";
+  CHECK(ink_find_byte_in_set(str, len, from, set) == in, fmt, test_hex(str, len), from);
+  CHECK(ink_find_byte_in_table(str, len, from, table, set) == in, fmt, test_hex(str, len), from);
+  CHECK(ink_find_byte_not_in_ascii_set(str, len, from, ascii) == out, fmt, test_hex(str, len), from);
+#if defined(INK_BYTES_X86)
+  if (ink_has_ssse3()) {
+    CHECK(ink_find_byte_in_set_ssse3(str, len, from, set) == in, fmt, test_hex(str, len), from);
+    CHECK(ink_find_byte_not_in_ascii_set_ssse3(str, len, from, ascii) == out, fmt, test_hex(str, len), from);
+  }
+#endif
+}
+
+static void test_byte_sets(const void* arg) {
+  (void)arg;
+  // ASCII but `"`, all but `a`, and 0x7F and 0x80, each with a byte in it and one out of it.
+  static const struct {
+    uint8_t first;
+    uint8_t last;
+    uint8_t flipped;
+    uint8_t in;
+    uint8_t out;
+  } SETS[] = {{0x00, 0x7F, '"', 'a', '"'}, {0x00, 0xFF, 'a', 0xE3, 'a'}, {0x7F, 0x80, 0xFF, 0x80, 'a'}};
+  for (size_t i = 0; i < sizeof(SETS) / sizeof(SETS[0]); i++) {
+    uint8_t set[32] = {0};
+    for (unsigned b = SETS[i].first; b <= SETS[i].last; b++) {
+      set[b >> 3] |= (uint8_t)(1U << (b & 7));
+    }
+    set[SETS[i].flipped >> 3] ^= (uint8_t)(1U << (SETS[i].flipped & 7));
+    for (size_t len = 0; len <= MAX_LEN; len++) {
+      uint8_t* str = test_xmalloc(len == 0 ? 1 : len);
+      for (int k = 0; k < 2; k++) {
+        for (size_t at = 0; at <= len; at++) {
+          memset(str, k == 0 ? SETS[i].out : SETS[i].in, len);
+          if (at < len) {
+            str[at] = k == 0 ? SETS[i].in : SETS[i].out;
+          }
+          check_set(set, str, len, 0);
+          check_set(set, str, len, len / 3);
+        }
+      }
+      free(str);
+    }
+  }
+}
+
 // The offsets of the pairs: in a block, at its end, after it, and far.
 static const size_t PAIR_OFFSETS[] = {0, 1, 2, 7, 15, 16, 17, 33};
 #define NUM_PAIR_OFFSETS (sizeof(PAIR_OFFSETS) / sizeof(PAIR_OFFSETS[0]))
@@ -361,7 +425,7 @@ static void check_teddy(bool sets, const uint8_t* lits, size_t lits_len, const u
     const char* fmt = "literals %s in %s from %zu: %zu, not %zu";
     CHECK(found == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, found, expected);
     CHECK(scalar == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, scalar, expected);
-#if defined(INK_TEDDY_X86)
+#if defined(INK_BYTES_X86)
     if (ink_has_ssse3()) {
       size_t ssse3 = ink_teddy_find_ssse3(&teddy, lits, str, len, from);
       CHECK(ssse3 == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, ssse3, expected);
@@ -385,7 +449,7 @@ static void check_teddy(bool sets, const uint8_t* lits, size_t lits_len, const u
       const char* fmt = "literals %s in %s back from %zu to %zu: %zu, not %zu";
       CHECK(found == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, found, last);
       CHECK(scalar == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, scalar, last);
-#if defined(INK_TEDDY_X86)
+#if defined(INK_BYTES_X86)
       if (ink_has_ssse3()) {
         size_t ssse3 = ink_teddy_rfind_ssse3(&teddy, lits, str, len, from, upto);
         CHECK(ssse3 == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, ssse3, last);
@@ -499,7 +563,7 @@ check_teddy_finds(bool sets, const uint8_t* lits, size_t lits_len, const char* t
     size_t scalar = ink_teddy_find_scalar(&teddy, lits, str, len, from);
     CHECK_FOUND(found, expected[i], "teddy", str, len, from);
     CHECK_FOUND(scalar, expected[i], "teddy by bytes", str, len, from);
-#if defined(INK_TEDDY_X86)
+#if defined(INK_BYTES_X86)
     if (ink_has_ssse3()) {
       size_t ssse3 = ink_teddy_find_ssse3(&teddy, lits, str, len, from);
       CHECK_FOUND(ssse3, expected[i], "teddy by SSSE3", str, len, from);
@@ -585,6 +649,7 @@ static void test_teddy_valid(const void* arg) {
 
 void engine_bytes_register(test_add_fn_t add) {
   add("engine_bytes/find_bytes", test_find_bytes, NULL);
+  add("engine_bytes/byte_sets", test_byte_sets, NULL);
   add("engine_bytes/find_pair", test_find_pair, NULL);
   add("engine_bytes/find_pair_adaptive", test_find_pair_adaptive, NULL);
   add("engine_bytes/teddy", test_teddy, NULL);

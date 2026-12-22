@@ -827,22 +827,15 @@ NARAKU_INLINE nk_error_t match_from(
 
 #if !INK_SEARCH_WHOLE_MATCH_ONLY
 
-static inline bool in_ascii_set(const ink_code_set_t* set, uint8_t b) {
-  return b < 0x80 && ((set->ascii[b >> 5] >> (b & 31)) & 1) != 0;
-}
-
 static inline size_t literal_end(const ink_program_body_t* prog, const uint8_t* str, size_t len, size_t at) {
   if (prog->prefilter.kind == INK_PREFILTER_LITERAL) {
     return at + prog->strs[prog->prefilter.str].len;
   }
-  size_t end = at + 1;
   if (prog->literal_run) {
     const ink_code_set_t* set = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
-    while (end < len && in_ascii_set(set, str[end])) {
-      end++;
-    }
+    return ink_find_byte_not_in_ascii_set(str, len, at + 1, set->ascii);
   }
-  return end;
+  return at + 1;
 }
 
 static inline size_t
@@ -857,7 +850,7 @@ static inline bool literal_at(const ink_program_body_t* prog, const uint8_t* str
     const ink_str_t* s = &prog->strs[prog->prefilter.str];
     return len - at >= s->len && memcmp(str + at, ink_str_bytes(prog, prog->prefilter.str), s->len) == 0;
   }
-  return in_ascii_set(&prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)], str[at]);
+  return ink_byte_in_ascii_set(prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)].ascii, str[at]);
 }
 
 MATCHING_NOINLINE nk_error_t ink_literal_search(
