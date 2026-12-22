@@ -128,6 +128,18 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
+/** The bytes over which a search stays in a state. */
+typedef struct {
+  /** A bitmap of the other bytes; one whose transition is not made yet is in it. */
+  uint8_t stops[32];
+  bool made;
+  /** Whether each of the transitions goes through a match. */
+  bool matched;
+  /** Whether the search stays over every character of UTF-8 from 0x80, and over an invalid one. */
+  bool multibytes;
+  bool tried_multibytes;
+} ink_dfa_run_t;
+
 typedef struct ink_dfa_utf_8 ink_dfa_utf_8_t;
 
 typedef struct {
@@ -154,6 +166,9 @@ typedef struct {
   size_t cap_states;
   uint32_t* trans;
   size_t trans_cap;
+  /** By the state, or NULL until a search looks for a run. */
+  ink_dfa_run_t* runs;
+  size_t runs_cap;
   uint32_t* pool;
   size_t pool_len;
   size_t pool_cap;

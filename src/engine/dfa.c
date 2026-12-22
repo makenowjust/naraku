@@ -7,6 +7,7 @@
 // where the match began.
 
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/engine/bytes.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/nfa.h>
 #include <naraku/internal/engine/prefilter.h>
@@ -70,6 +71,14 @@
 // faster than the prefilter skips over them.
 #define MIN_SKIP_LEN 64
 
+// A forward search looks for a run of the state that it is in after each gap of
+// this many bytes, which doubles up to `MAX_RUN_GAP` after a run shorter than
+// `SHORT_RUN`.
+#define RUN_GAP 16
+#define MAX_RUN_GAP 4096
+#define SHORT_RUN 16
+#define MIN_RUN_AHEAD 4
+
 #if defined(__GNUC__) || defined(__clang__)
 #define DFA_NOINLINE __attribute__((noinline))
 #else
@@ -103,8 +112,9 @@ static void free_utf_8(ink_dfa_utf_8_t* u) {
   }
 }
 
-static size_t states_bytes(size_t cap, size_t row, size_t pool) {
-  size_t per_state = sizeof(ink_dfa_state_t) + row * sizeof(uint32_t) + 2 * sizeof(uint32_t);
+static size_t states_bytes(size_t cap, size_t row, size_t pool, bool runs) {
+  size_t per_state =
+    sizeof(ink_dfa_state_t) + row * sizeof(uint32_t) + 2 * sizeof(uint32_t) + (runs ? sizeof(ink_dfa_run_t) : 0);
   if (
     cap > SIZE_MAX / per_state || pool > SIZE_MAX / sizeof(uint32_t) ||
     cap * per_state > SIZE_MAX - pool * sizeof(uint32_t)
@@ -115,7 +125,7 @@ static size_t states_bytes(size_t cap, size_t row, size_t pool) {
 }
 
 static size_t held_bytes(const ink_dfa_t* d) {
-  return states_bytes(d->cap_states, (size_t)1 << d->shift, d->pool_cap);
+  return states_bytes(d->cap_states, (size_t)1 << d->shift, d->pool_cap, d->runs != NULL);
 }
 
 static void free_states(ink_dfa_t* d) {
@@ -123,14 +133,17 @@ static void free_states(ink_dfa_t* d) {
   NARAKU_XFREE_SIZED(d->trans, d->trans_cap * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->table, d->table_cap * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->pool, d->pool_cap * sizeof(uint32_t));
+  NARAKU_XFREE_SIZED(d->runs, d->runs_cap * sizeof(ink_dfa_run_t));
   d->states = NULL;
   d->trans = NULL;
   d->table = NULL;
   d->pool = NULL;
+  d->runs = NULL;
   d->cap_states = 0;
   d->trans_cap = 0;
   d->table_cap = 0;
   d->pool_cap = 0;
+  d->runs_cap = 0;
   d->num_states = 0;
   d->pool_len = 0;
   d->start_row = UNKNOWN;
@@ -389,7 +402,7 @@ static size_t hash_of(uint32_t ctx, const uint32_t* list, size_t n) {
 static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
   size_t row = (size_t)1 << d->shift;
   size_t held = held_bytes(d);
-  size_t bytes = states_bytes(cap, row, pool_cap);
+  size_t bytes = states_bytes(cap, row, pool_cap, d->runs != NULL);
   *fits = bytes != SIZE_MAX && within_limit(d, bytes - held);
   if (!*fits) {
     return NK_SUCCESS;
@@ -412,6 +425,18 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
     }
     d->trans = trans;
     d->trans_cap = cap * row;
+    if (d->runs != NULL) {
+      ink_dfa_run_t* runs =
+        NARAKU_XREALLOC_SIZED(d->runs, cap * sizeof(ink_dfa_run_t), d->runs_cap * sizeof(ink_dfa_run_t));
+      if (runs == NULL) {
+        free_states(d);
+        d->bytes -= held;
+        return NK_ERR_MEMORY_ALLOCATION_FAILED;
+      }
+      memset(runs + d->runs_cap, 0, (cap - d->runs_cap) * sizeof(ink_dfa_run_t));
+      d->runs = runs;
+      d->runs_cap = cap;
+    }
     size_t table_cap = 2 * cap;
     uint32_t* table = NARAKU_XMALLOC(table_cap * sizeof(uint32_t));
     if (table == NULL) {
@@ -456,6 +481,9 @@ static void clear(ink_dfa_t* d) {
     d->trans[c] = DEAD | T_SPECIAL;
   }
   memset(d->table, 0, d->table_cap * sizeof(uint32_t));
+  if (d->runs != NULL) {
+    memset(d->runs, 0, d->runs_cap * sizeof(ink_dfa_run_t));
+  }
   d->start_row = UNKNOWN;
   d->initial_row[0] = UNKNOWN;
   d->initial_row[1] = UNKNOWN;
@@ -576,6 +604,9 @@ typedef struct {
   size_t last_start;
   /** `UNKNOWN` for none; a forward search sets it to `UNKNOWN` where it goes on as the search from it. */
   uint32_t along_root;
+  // Where a forward search looks for a run next, and the gap after that.
+  size_t run_at;
+  size_t run_gap;
   size_t along_last_start;
   /** NULL if the search never skips. */
   ink_prefilter_cursor_t* cursor;
@@ -1543,6 +1574,262 @@ NARAKU_INLINE size_t skip(const ink_program_body_t* prog, search_t* x, size_t po
 
 static nk_error_t read_back_from_needle(const ink_program_body_t* prog, search_t* x, size_t* next);
 
+static nk_error_t reserve_runs(ink_dfa_t* d) {
+  size_t bytes = d->cap_states * sizeof(ink_dfa_run_t);
+  if (d->runs != NULL || !within_limit(d, bytes)) {
+    return NK_SUCCESS;
+  }
+  ink_dfa_run_t* runs = NARAKU_XMALLOC(bytes);
+  if (runs == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  memset(runs, 0, bytes);
+  d->runs = runs;
+  d->runs_cap = d->cap_states;
+  d->bytes += bytes;
+  return NK_SUCCESS;
+}
+
+static inline bool stays(uint32_t cur, uint32_t t) {
+  return (t & ~T_MATCHED) == cur;
+}
+
+// The transitions of a run all go through a match or none does, as more of
+// those of the characters of ASCII do.
+static void make_run(const ink_dfa_t* d, uint32_t cur, ink_dfa_run_t* run) {
+  const uint32_t* trans = d->trans + cur;
+  uint8_t sets[2][16] = {{0}};
+  size_t counts[2] = {0, 0};
+  for (size_t b = 0; b < 0x80; b++) {
+    uint32_t t = trans[d->prog->ascii_classes[b]];
+    if (stays(cur, t)) {
+      sets[t & T_MATCHED][b >> 3] |= (uint8_t)(1U << (b & 7));
+      counts[t & T_MATCHED]++;
+    }
+  }
+  bool matched = counts[1] > counts[0];
+  run->multibytes = run->made && run->multibytes && matched == run->matched;
+  run->made = true;
+  run->matched = matched;
+  memset(run->stops + 16, run->multibytes ? 0 : 0xFF, 16);
+  for (size_t i = 0; i < 16; i++) {
+    run->stops[i] = (uint8_t)~sets[matched][i];
+  }
+}
+
+static bool may_stay_over_multibytes(const ink_dfa_t* d) {
+  return d->prog->enc->scheme == NK_SCHEME_UTF_8 && (d->key_mask & ~(CTX_END | CTX_END_PREVIOUS_MATCH)) == 0;
+}
+
+// A run makes at most this many transitions to stay over the characters from 0x80.
+#define MAX_MISSING_CLASSES 8
+
+// Whether the transitions made stay by every class of the characters from 0x80
+// and by the invalid one, with those not made yet, which are not too many, in
+// `missing`.
+static bool stays_over_multibytes(
+  const ink_dfa_t* d,
+  uint32_t cur,
+  bool matched,
+  uint32_t missing[MAX_MISSING_CLASSES],
+  size_t* num_missing
+) {
+  const ink_alphabet_t* a = &d->prog->alphabet;
+  *num_missing = 0;
+  for (size_t r = 0; r <= a->num_ranges; r++) {
+    uint32_t c = a->invalid;
+    if (r < a->num_ranges) {
+      if ((r + 1 < a->num_ranges && a->ranges[2 * (r + 1)] <= 0x80) || a->ranges[2 * r] > 0x10FFFF) {
+        continue;
+      }
+      c = a->ranges[2 * r + 1];
+    }
+    uint32_t t = d->trans[cur + c];
+    if (t == UNKNOWN) {
+      size_t i = 0;
+      while (i < *num_missing && missing[i] != c) {
+        i++;
+      }
+      if (i == MAX_MISSING_CLASSES) {
+        return false;
+      }
+      missing[i] = c;
+      *num_missing += i == *num_missing;
+    } else if (!stays(cur, t) || ((t & T_MATCHED) != 0) != matched) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool has_room_for_state(const ink_dfa_t* d) {
+  size_t n = d->num_nfa_states;
+  size_t cap = d->num_states == d->cap_states ? 2 * d->cap_states : d->cap_states;
+  size_t pool_cap = n > d->pool_cap - d->pool_len ? 2 * d->pool_cap + n : d->pool_cap;
+  size_t bytes = states_bytes(cap, (size_t)1 << d->shift, pool_cap, d->runs != NULL);
+  return !rows_too_wide(d) && bytes != SIZE_MAX && within_limit(d, bytes - held_bytes(d));
+}
+
+// Makes the run of `*cur` stay over the characters from 0x80 if the state does.
+// `*cur` changes as in `transition`, and the run is lost with the states.
+static nk_error_t try_multibytes(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, bool* fits) {
+  uint32_t row = *cur;
+  size_t index = row >> d->shift;
+  bool matched = d->runs[index].matched;
+  uint32_t missing[MAX_MISSING_CLASSES];
+  size_t num_missing;
+  if (!stays_over_multibytes(d, row, matched, missing, &num_missing)) {
+    d->runs[index].tried_multibytes = true;
+    return NK_SUCCESS;
+  }
+  if (num_missing > 0 && !has_room_for_state(d)) {
+    return NK_SUCCESS;
+  }
+  d->runs[index].tried_multibytes = true;
+  size_t drops = d->drops;
+  for (size_t i = 0; i < num_missing; i++) {
+    uint32_t t;
+    nk_error_t err = transition(d, x, read, cur, missing[i], &t, fits);
+    if (err != NK_SUCCESS || !*fits) {
+      return err;
+    }
+    if (
+      *cur != row || d->drops != drops || d->runs == NULL || !d->runs[index].made || !stays(row, t) ||
+      ((t & T_MATCHED) != 0) != matched
+    ) {
+      return NK_SUCCESS;
+    }
+  }
+  d->runs[index].multibytes = true;
+  memset(d->runs[index].stops + 16, 0, 16);
+  return NK_SUCCESS;
+}
+
+// Whether the next bytes, which are cheaper to look at than to call `read_run`,
+// may be of a run of the state at `cur`.
+NARAKU_INLINE bool may_run(const ink_dfa_t* d, uint32_t cur, const uint8_t* str, size_t pos, size_t end) {
+  const uint32_t* trans = d->trans + cur;
+  const uint16_t* classes = d->prog->ascii_classes;
+  size_t near = end - pos > MIN_RUN_AHEAD ? pos + MIN_RUN_AHEAD : end;
+  for (size_t at = pos; at < near && str[at] < 0x80; at++) {
+    if (!stays(cur, trans[classes[str[at]]])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+NARAKU_INLINE size_t next_run_gap(size_t gap, size_t from, size_t to, size_t until) {
+  if (to == until || to - from >= SHORT_RUN) {
+    return RUN_GAP;
+  }
+  return gap < MAX_RUN_GAP ? 2 * gap : MAX_RUN_GAP;
+}
+
+// Moves `*pos`, the head of a character before `until`, over the characters
+// that the state at `*cur` stays over. A run that goes through matches leaves
+// its last character to be read if that has more than one byte. A search of a
+// `stateless` DFA finds the runs that `ink_dfa_complete` made.
+static DFA_NOINLINE nk_error_t read_run(
+  ink_dfa_t* d,
+  search_t* x,
+  size_t start,
+  uint32_t* cur,
+  size_t until,
+  bool stateless,
+  size_t* pos,
+  bool* matched,
+  bool* fits
+) {
+  const uint8_t* str = x->str;
+  const uint16_t* classes = d->prog->ascii_classes;
+  size_t from = *pos;
+  size_t at = from;
+  bool multibytes = may_stay_over_multibytes(d);
+  if (str[from] < 0x80) {
+    // SIMD costs more than to read a short run, whose bytes are read here.
+    const uint32_t* trans = d->trans + *cur;
+    uint32_t t = trans[classes[str[from]]];
+    if (!stays(*cur, t)) {
+      return NK_SUCCESS;
+    }
+    size_t near = until - from > SHORT_RUN ? from + SHORT_RUN : until;
+    do {
+      at++;
+    } while (at < near && str[at] < 0x80 && trans[classes[str[at]]] == t);
+    *pos = at;
+    *matched = (t & T_MATCHED) != 0;
+    if (at == until || (at < near && (str[at] < 0x80 || !multibytes))) {
+      return NK_SUCCESS;
+    }
+  } else if (!multibytes || until - from < SHORT_RUN) {
+    return NK_SUCCESS;
+  }
+  if (!stateless) {
+    nk_error_t err = reserve_runs(d);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  if (d->runs == NULL) {
+    return NK_SUCCESS;
+  }
+  ink_dfa_run_t* run = &d->runs[*cur >> d->shift];
+  if (!stateless && !run->made) {
+    make_run(d, *cur, run);
+  }
+  if (at > from && run->matched != *matched) {
+    return NK_SUCCESS;
+  }
+  *matched = run->matched;
+  for (;;) {
+    at = ink_find_byte_in_set_rest(str, until, at, run->stops);
+    if (at == until || stateless) {
+      break;
+    }
+    if (str[at] >= 0x80) {
+      if (!multibytes || run->tried_multibytes) {
+        break;
+      }
+      uint32_t row = *cur;
+      nk_error_t err = try_multibytes(d, x, at - start, cur, fits);
+      if (err != NK_SUCCESS || !*fits) {
+        return err;
+      }
+      if (*cur != row || d->runs == NULL) {
+        break;
+      }
+      run = &d->runs[row >> d->shift];
+      if (!run->multibytes || run->matched != *matched) {
+        break;
+      }
+      continue;
+    }
+    uint32_t t = d->trans[*cur + classes[str[at]]];
+    if (!stays(*cur, t) || ((t & T_MATCHED) != 0) != *matched) {
+      break;
+    }
+    // The transition was made after the run.
+    make_run(d, *cur, run);
+    if (run->matched != *matched) {
+      break;
+    }
+  }
+  if (at > from && str[at - 1] >= 0x80 && (*matched || at == until)) {
+    size_t last = at;
+    do {
+      at--;
+    } while (at > from && last - at < 4 && (str[at] & 0xC0) == 0x80);
+  }
+  *pos = at;
+  return NK_SUCCESS;
+}
+
+NARAKU_INLINE size_t first_stop(size_t a, size_t b, size_t c) {
+  size_t stop = a < b ? a : b;
+  return stop < c ? stop : c;
+}
+
 // By the needle that the prefilter found last, which is the one for `next`
 // unless it is before `next`.
 NARAKU_INLINE bool may_read_back(const search_t* x, size_t next) {
@@ -1625,7 +1912,9 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t pos = start;
   size_t interrupt_at = next_interrupt_point(x, pos);
   size_t last_start = x->last_start;
-  size_t stop_at = interrupt_at < last_start ? interrupt_at : last_start;
+  x->run_gap = RUN_GAP;
+  x->run_at = start < fast_end && fast_end - start >= RUN_GAP + SHORT_RUN ? start + RUN_GAP : SIZE_MAX;
+  size_t stop_at = first_stop(interrupt_at, last_start, x->run_at);
   size_t give_up_at = SIZE_MAX;
   uint32_t breaks = pausing || (stateless && d->skips) ? T_SPECIAL | T_ALONE : T_SPECIAL;
   size_t resume_at = SIZE_MAX;
@@ -1668,7 +1957,14 @@ NARAKU_INLINE nk_error_t forward_by(
       x->along_root = UNKNOWN;
       x->last_start = x->along_last_start;
       last_start = x->last_start;
-      stop_at = interrupt_at < last_start ? interrupt_at : last_start;
+      stop_at = first_stop(interrupt_at, last_start, x->run_at);
+    }
+    // The loop below begins at the head of a character.
+    if (cols != NULL && pos > start && str[pos - 1] >= 0x80 && is_partial(d, cur)) {
+      cur = partial_parent(d, cur);
+      do {
+        pos--;
+      } while ((str[pos] & 0xC0) == 0x80);
     }
   }
   for (;;) {
@@ -1704,6 +2000,40 @@ NARAKU_INLINE nk_error_t forward_by(
       if (pausing) {
         stop_at = resume_at < stop_at ? resume_at : stop_at;
       }
+      if (pos >= x->run_at) {
+        size_t until = fast_end < stop_at ? fast_end : stop_at;
+        if (give_up_on_overread && give_up_at < until) {
+          until = give_up_at;
+        }
+        size_t from = pos;
+        if (pos < until) {
+          // The address of `pos` would keep it out of the registers.
+          size_t to = pos;
+          bool matched = false;
+          err = read_run(d, x, start, &cur, until, stateless, &to, &matched, fits);
+          if (err != NK_SUCCESS || !*fits) {
+            return err;
+          }
+          pos = to;
+          trans = d->trans;
+          cols = bytes ? byte_cols(d) : NULL;
+          if (matched && pos > from) {
+            if (first) {
+              *end = from;
+              return NK_SUCCESS;
+            }
+            *end = pos - 1;
+            if (give_up_on_overread) {
+              give_up_at = (d->states[cur >> d->shift].ctx & CTX_UNBOUNDED_BEFORE_MATCH) != 0
+                             ? pos + OVERREAD_FACTOR * (*end - start + 1)
+                             : SIZE_MAX;
+            }
+          }
+        }
+        x->run_gap = next_run_gap(x->run_gap, from, pos, until);
+        x->run_at = pos < fast_end ? pos + x->run_gap : SIZE_MAX;
+      }
+      stop_at = x->run_at < stop_at ? x->run_at : stop_at;
     }
     // A transition not made yet has the bits of the special ones.
     size_t stop = fast_end < stop_at ? fast_end : stop_at;
@@ -1755,10 +2085,22 @@ NARAKU_INLINE nk_error_t forward_by(
           done = t;
           done_len = last + 1 - pos;
         }
-      } else if (pos < stop && t != UNKNOWN && str[pos] < 0x80) {
-        done = t;
-        done_len = 1;
-        done_class = ascii_classes[str[pos]];
+      } else if (pos < stop) {
+        if (t != UNKNOWN && str[pos] < 0x80) {
+          done = t;
+          done_len = 1;
+          done_class = ascii_classes[str[pos]];
+        }
+      } else if (pos == x->run_at) {
+        if (!may_run(d, cur, str, pos, fast_end)) {
+          x->run_gap = next_run_gap(x->run_gap, pos, pos, fast_end);
+          x->run_at = pos + x->run_gap;
+          stop_at = first_stop(interrupt_at, last_start, x->run_at);
+          if (pausing) {
+            stop_at = resume_at < stop_at ? resume_at : stop_at;
+          }
+        }
+        continue;
       }
     } else {
       uint32_t t = UNKNOWN;
@@ -1785,10 +2127,22 @@ NARAKU_INLINE nk_error_t forward_by(
         cur = t & ~flags;
         pos++;
       }
-      if (pos < stop && t != UNKNOWN && str[pos] < 0x80) {
-        done = t;
-        done_len = 1;
-        done_class = ascii_classes[str[pos]];
+      if (pos < stop) {
+        if (t != UNKNOWN && str[pos] < 0x80) {
+          done = t;
+          done_len = 1;
+          done_class = ascii_classes[str[pos]];
+        }
+      } else if (pos == x->run_at) {
+        if (!may_run(d, cur, str, pos, fast_end)) {
+          x->run_gap = next_run_gap(x->run_gap, pos, pos, fast_end);
+          x->run_at = pos + x->run_gap;
+          stop_at = first_stop(interrupt_at, last_start, x->run_at);
+          if (pausing) {
+            stop_at = resume_at < stop_at ? resume_at : stop_at;
+          }
+        }
+        continue;
       }
     }
     if (give_up_on_overread && pos >= give_up_at) {
@@ -2872,6 +3226,18 @@ nk_error_t ink_dfa_complete(
   }
   if (err == NK_SUCCESS && *fits) {
     err = make_initials(d, roots, num_roots, fits);
+  }
+  if (err == NK_SUCCESS && *fits && !reverse && (err = reserve_runs(d)) == NK_SUCCESS && d->runs != NULL) {
+    for (size_t i = 1; i < d->num_states; i++) {
+      uint32_t row = (uint32_t)i << d->shift;
+      ink_dfa_run_t* run = &d->runs[i];
+      make_run(d, row, run);
+      uint32_t missing[MAX_MISSING_CLASSES];
+      size_t num_missing;
+      run->multibytes =
+        may_stay_over_multibytes(d) && stays_over_multibytes(d, row, run->matched, missing, &num_missing);
+      memset(run->stops + 16, run->multibytes ? 0 : 0xFF, 16);
+    }
   }
   ink_dfa_scratch_free(&state.dfa_scratch);
   if (err != NK_SUCCESS || !*fits) {
