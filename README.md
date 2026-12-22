@@ -71,6 +71,7 @@ $ rake test:builds          # tests of building the sources as Ruby and Prism do
 Options:
 
 - `TESTOPTS`: options of the test runner
+- `RUBY_TESTOPTS`: options of the test runner of the tests in Ruby only, added to `TESTOPTS`
 - `JOBS`: the number of processes
 - `MEMORY_LIMIT`: the memory limit of each process (`8G` by default)
 

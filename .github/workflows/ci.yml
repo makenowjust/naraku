@@ -14,7 +14,7 @@ concurrency:
 
 env:
   MAKEFLAGS: -j4
-  TESTOPTS: -v
+  RUBY_TESTOPTS: -v
 
 jobs:
   test:

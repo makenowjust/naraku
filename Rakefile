@@ -24,11 +24,13 @@ def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { r
 ASSERTIONS_FLAG = '-DNARAKU_ASSERTIONS'
 TEST_LIBRARY = 'build/test-c/plain/libnaraku.a'
 
+def ruby_test_options = Shellwords.split("#{ENV.fetch('TESTOPTS', '')} #{ENV.fetch('RUBY_TESTOPTS', '')}")
+
 # Not through /bin/sh: macOS drops the DYLD_* variables when running a protected
 # binary such as /bin/sh.
 def run_c_ext_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
-             *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
+             *ruby_test_options]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   with_memory_watchdog do |watchdog|
     next run_watched(watchdog, env, *command, label: "the tests of #{dir}") if count <= 1
@@ -58,7 +60,7 @@ end
 
 # For the tests that do not load Naraku.
 def run_ruby_tests(dir)
-  command = [RbConfig.ruby, '-e', test_loader(dir), '--', *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
+  command = [RbConfig.ruby, '-e', test_loader(dir), '--', *ruby_test_options]
   with_memory_watchdog { |watchdog| run_watched(watchdog, {}, *command, label: "the tests of #{dir}") }
 end
 
@@ -274,7 +276,7 @@ namespace :test do
   namespace :kikyo do
     desc 'Build and test the Optcarrot example with the C extension and standalone executable'
     task :optcarrot do
-      Dir.chdir('kikyo/examples/optcarrot') { ruby '-S', 'rake', 'test' }
+      Dir.chdir('kikyo/examples/optcarrot') { ruby '-S', 'rake', 'test', "TESTOPTS=#{Shellwords.join(ruby_test_options)}" }
     end
   end
 
