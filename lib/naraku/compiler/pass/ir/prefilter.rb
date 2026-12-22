@@ -910,6 +910,96 @@ module Naraku
         end
       end
 
+      class Columns
+        # As many as the masks of Teddy.
+        MAX_LEN = 3 #: usize
+
+        # @rbs!
+        #   # @kikyo fields: block pos
+        #   type column_place = [usize, usize]
+
+        # @rbs @ir: IR
+        # @rbs @byte_sets: ByteSets
+        # @rbs @stack: Array[column_place]
+        # @rbs @seen: Array[bool]
+        # @rbs @sets: Array[byte_set]
+        # @rbs @len: usize
+
+        #: (IR ir, ByteSets byte_sets) -> void
+        def initialize(ir, byte_sets)
+          @ir = ir
+          @byte_sets = byte_sets
+          @stack = [[0, 0]]
+          @seen = Array.new(ir.blocks.size * MAX_LEN, false)
+          @sets = Array.new(MAX_LEN, 0)
+          @len = MAX_LEN
+        end
+
+        #: () -> Array[byte_set]
+        def find
+          until @stack.empty?
+            block, pos = @stack.pop
+            next if pos >= @len || @seen[(block * MAX_LEN) + pos]
+
+            @seen[(block * MAX_LEN) + pos] = true
+            walk(block, pos)
+          end
+          @sets[0, @len]
+        end
+
+        private
+
+        #: (usize block, usize pos) -> void
+        def walk(block, pos)
+          ops = @ir.blocks[block].ops
+          i = 0 #: usize
+          while i < ops.size
+            op = ops[i]
+            if op.is_a?(IR::LookBegin)
+              j = Prefilter.look_end_index(ops, i, ops.size)
+              if j.nil?
+                stop(pos)
+                return
+              end
+
+              i = j
+            elsif !Prefilter.zero_width?(op)
+              sets, all = @byte_sets.of(op, @len - pos)
+              sets.each_with_index { |set, k| @sets[pos + k] |= set }
+              pos += sets.size
+              unless all
+                stop(pos)
+                return
+              end
+              return if pos >= @len
+            end
+            i += 1
+          end
+          walk_after(@ir.blocks[block].term, pos)
+        end
+
+        #: (IR::term? term, usize pos) -> void
+        def walk_after(term, pos)
+          case term
+          when IR::Goto then @stack << [term.block, pos]
+          when IR::Split then term.blocks.each { @stack << [it, pos] }
+          when IR::Repeat
+            if @ir.repeats[term.repeat][0].positive?
+              @stack << [term.body, pos]
+            else
+              stop(pos)
+            end
+          when IR::NegLook then @stack << [term.after, pos]
+          else stop(pos) unless term.is_a?(IR::Fail)
+          end
+        end
+
+        #: (usize pos) -> void
+        def stop(pos)
+          @len = pos if pos < @len
+        end
+      end
+
       # Not `Prefilter`, whose names in C would be those of the engine.
       class Reader # rubocop:disable Metrics/ClassLength
         # @rbs!
@@ -1003,6 +1093,11 @@ module Naraku
           end
           literals = literals_of(needle)
           if literals
+            columns = columns_of(literals)
+            if columns
+              return [Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals([columns])), 0, 0, 0, 0,
+                      flags | Runtime::PREFILTER_SET_LITERALS, 0, min_len, to_end, reach]
+            end
             return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
                     reach]
           end
@@ -1450,6 +1545,22 @@ module Naraku
           return nil if !best.nil? && literals.size < 2
 
           literals
+        end
+
+        #: (Array[Array[u8]] literals) -> Array[byte_set]?
+        def columns_of(literals)
+          shortest = literals[0].size
+          longest = literals[0].size
+          literals.each do |literal|
+            shortest = [shortest, literal.size].min
+            longest = [longest, literal.size].max
+          end
+          return nil if shortest == longest || shortest >= Columns::MAX_LEN
+
+          columns = Columns.new(@ir, @byte_sets).find
+          return nil if columns.size <= shortest || value_of(:sets, columns, 0, columns.size) < MIN_SETS_VALUE
+
+          columns
         end
 
         #: (Array[Array[byte_set]] literals) -> String
