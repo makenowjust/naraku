@@ -499,6 +499,16 @@ check_teddy_finds(bool sets, const uint8_t* lits, size_t lits_len, const char* t
     size_t scalar = ink_teddy_find_scalar(&teddy, lits, str, len, from);
     CHECK_FOUND(found, expected[i], "teddy", str, len, from);
     CHECK_FOUND(scalar, expected[i], "teddy by bytes", str, len, from);
+#if defined(INK_TEDDY_X86)
+    if (ink_has_ssse3()) {
+      size_t ssse3 = ink_teddy_find_ssse3(&teddy, lits, str, len, from);
+      CHECK_FOUND(ssse3, expected[i], "teddy by SSSE3", str, len, from);
+    }
+    if (ink_has_avx2()) {
+      size_t avx2 = ink_teddy_find_avx2(&teddy, lits, str, len, from);
+      CHECK_FOUND(avx2, expected[i], "teddy by AVX2", str, len, from);
+    }
+#endif
     if (expected[i] == SIZE_MAX) {
       break;
     }

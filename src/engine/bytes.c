@@ -803,11 +803,23 @@ bool ink_has_avx2(void) {
 }
 #endif
 
-TARGET_SSSE3 size_t
-ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
-  size_t m = teddy->num_masks;
+// `m` is `teddy->num_masks`.
+NARAKU_INLINE TARGET_SSSE3 size_t teddy_find_ssse3_by(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t m
+) {
   if (from >= len || len - from < m) {
     return SIZE_MAX;
+  }
+  __m128i lo[INK_TEDDY_MAX_MASKS];
+  __m128i hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
+    hi[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
   }
   const __m128i nibble = _mm_set1_epi8(0x0F);
   const __m128i zero = _mm_setzero_si128();
@@ -829,10 +841,8 @@ ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_
     __m128i res = _mm_set1_epi8((char)0xFF);
     for (size_t j = 0; j < m; j++) {
       __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(bytes + block + j));
-      __m128i lo = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
-      __m128i hi = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
-      __m128i l = _mm_shuffle_epi8(lo, _mm_and_si128(x, nibble));
-      __m128i h = _mm_shuffle_epi8(hi, _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
+      __m128i l = _mm_shuffle_epi8(lo[j], _mm_and_si128(x, nibble));
+      __m128i h = _mm_shuffle_epi8(hi[j], _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
       res = _mm_and_si128(res, _mm_and_si128(l, h));
     }
     uint32_t mask =
@@ -852,6 +862,18 @@ ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_
       return SIZE_MAX;
     }
     at = block + 16;
+  }
+}
+
+TARGET_SSSE3 size_t
+ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  switch (teddy->num_masks) {
+    case 1:
+      return teddy_find_ssse3_by(teddy, lits, str, len, from, 1);
+    case 2:
+      return teddy_find_ssse3_by(teddy, lits, str, len, from, 2);
+    default:
+      return teddy_find_ssse3_by(teddy, lits, str, len, from, 3);
   }
 }
 
@@ -902,11 +924,17 @@ TARGET_SSSE3 size_t ink_teddy_rfind_ssse3(
   return end > from ? ink_teddy_rfind_scalar(teddy, lits, str, len, from, end - 1) : SIZE_MAX;
 }
 
-TARGET_AVX2 size_t
-ink_teddy_find_avx2(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
-  size_t m = teddy->num_masks;
+// `m` is `teddy->num_masks`.
+NARAKU_INLINE TARGET_AVX2 size_t teddy_find_avx2_by(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t m
+) {
   if (from >= len || len - from < 31 + m) {
-    return ink_teddy_find_ssse3(teddy, lits, str, len, from);
+    return teddy_find_ssse3_by(teddy, lits, str, len, from, m);
   }
   __m256i lo[INK_TEDDY_MAX_MASKS];
   __m256i hi[INK_TEDDY_MAX_MASKS];
@@ -939,7 +967,19 @@ ink_teddy_find_avx2(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t
     }
     at += 32;
   }
-  return ink_teddy_find_ssse3(teddy, lits, str, len, at);
+  return teddy_find_ssse3_by(teddy, lits, str, len, at, m);
+}
+
+TARGET_AVX2 size_t
+ink_teddy_find_avx2(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  switch (teddy->num_masks) {
+    case 1:
+      return teddy_find_avx2_by(teddy, lits, str, len, from, 1);
+    case 2:
+      return teddy_find_avx2_by(teddy, lits, str, len, from, 2);
+    default:
+      return teddy_find_avx2_by(teddy, lits, str, len, from, 3);
+  }
 }
 
 TARGET_AVX2 size_t ink_teddy_rfind_avx2(
