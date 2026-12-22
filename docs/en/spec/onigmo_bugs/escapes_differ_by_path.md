@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/onigmo_bugs/escapes_differ_by_path.md
-translation_sha256: 7be0162dc353adc80bd911dde8818702ab6a0d38edba24cb45e5e9dd2527f209
+translation_sha256: 6fa8b52bca891dbf7b112c45cd429665a1283f3eefe1332f788d16392310bcb9
 ---
 # Escapes mean different things in a regexp literal and in `Regexp.new`
 
@@ -23,8 +23,9 @@ Regexp.new("a\\\nb") =~ "ab"             # => nil (reads it as a newline charact
 ## Naraku's behavior
 
 Only the parser of Naraku interprets escapes, in one place.
-The result is the same as for a regexp literal of Ruby on either path ([Characters](../characters.md#byte-escapes), test cases `esc_bytes` and `esc_byte_sequences`).
+The result is the same on either path, and in the examples above it is the same as for a regexp literal of Ruby ([Characters](../characters.md#byte-escapes), test cases `esc_bytes` and `esc_byte_sequences`).
 Line continuations (`\` and a newline) are also removed on either path ([Characters](../characters.md#line-continuation), test case `esc_line_continuation`).
+The bugs only of regexp literals are described in [`literal_escapes_in_comments`](./literal_escapes_in_comments.md) and [`literal_line_continuation_in_escapes`](./literal_line_continuation_in_escapes.md).
 
 ## Rationale
 

@@ -1,6 +1,6 @@
 ---
 translation: ../../../en/spec/onigmo_bugs/escapes_differ_by_path.md
-translation_sha256: f23a19c48e0e263b2de110ac5df83185c1df75203f52492401b96345ff7171b2
+translation_sha256: b427756a2751662f49b0644ad884025b985bd81a6b96773a0e3cb70cd1593f48
 ---
 # エスケープの意味が、正規表現リテラルと `Regexp.new` で違う
 
@@ -23,8 +23,9 @@ Regexp.new("a\\\nb") =~ "ab"             # => nil (改行の文字と読む)
 ## Narakuの挙動
 
 エスケープは、Narakuのパーサだけが1か所で解釈します。
-結果はどちらの経路でもRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
+結果はどちらの経路でも同じで、上の例ではRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
 行の継続 (`\` と改行) も、どちらの経路でも取り除きます ([文字](../characters.md#行の継続)、テストケース `esc_line_continuation`)。
+正規表現リテラルだけのバグは、[`literal_escapes_in_comments`](./literal_escapes_in_comments.md) と [`literal_line_continuation_in_escapes`](./literal_line_continuation_in_escapes.md) で説明します。
 
 ## 理由
 

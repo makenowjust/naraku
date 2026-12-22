@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/assertions.md
-translation_sha256: ff9dcad8aebce608f65f51cfdb5bfbb5dbb3e499a2fabc43f2ad6783dc1e67b4
+translation_sha256: 76b7b46646bd54897517c7ea52e0ceb15d29ca392e19dd51b69e1ae3cc60917a
 ---
 # アサーション
 
@@ -98,7 +98,7 @@ translation_sha256: ff9dcad8aebce608f65f51cfdb5bfbb5dbb3e499a2fabc43f2ad6783dc1e
 > * `/(*grapheme_cluster_boundaries)[\y]/ =~ "y"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/\y/ =~ "y"` => MATCH `[(0, 1)]`
 > * `/\Y/ =~ "Y"` => MATCH `[(0, 1)]`
-> * `/(*strict_escapes)\y/ =~ "y"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)\y/ =~ "y"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 書記素クラスタの境界の `\y` と `\Y` は、Narakuの拡張です ([`grapheme_boundary_escapes`](./naraku_extensions/grapheme_boundary_escapes.md))。
 

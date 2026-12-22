@@ -84,3 +84,16 @@ jobs:
         run: bundle exec rake verify:fuzz:replay
       - name: Test in Ruby with ASan
         run: bundle exec rake test:ruby:asan
+
+  # The onigmo fields of docs/ja/spec are the results of Ruby 4.0.10, whatever Ruby ./.github/actions/setup sets up.
+  spec-onigmo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler: none
+      - name: Check the onigmo fields of the test cases of the specification
+        run: ruby test/spec_onigmo/onigmo_results_test.rb

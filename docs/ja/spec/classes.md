@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/classes.md
-translation_sha256: a2f56272e2b5acb53c1529944a96a6fe548dddda4843e1a1aa3ce236bbd0b6d0
+translation_sha256: 064177f57d2384af2d7503222634f8775eb4ae0bcab97426ee1e075837043d7d
 ---
 # 文字クラス
 
@@ -48,12 +48,24 @@ itemには次のものを書けます。
 > * `/[^abc]/ =~ "\n"` => MATCH `[(0, 1)]`
 > * `/[a-c]/ =~ "xb"` => MATCH `[(1, 2)]`
 > * `/[あ-う]/ =~ "い"` => MATCH `[(0, 3)]`
-> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]`
+> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
 > * `/[^]a]/ =~ "]b"` => MATCH `[(1, 2)]`
 > * `/[a-]/ =~ "-"` => MATCH `[(0, 1)]`
 > * `/[-a]/ =~ "-"` => MATCH `[(0, 1)]`
 >
 > `[^...]` は改行にもマッチします。
+> 7つ目は、Rubyの正規表現リテラルでは、Prismでエラーでした ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md))。
+
+> **テストケース**: `class_leading_bracket`
+>
+> * `/[]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[]-a]/ =~ "^"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[a[]b]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[^]]/ =~ "]"` => NO MATCH
+>
+> 2つ目は、`]` から `a` までの範囲です。
+> 3つ目は、入れ子のクラスの `[` の直後の `]` です。
+> 最初の3つは、Rubyの正規表現リテラルでは、Prismが `[]` を空の文字クラスと読み、エラーにしていました ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md))。
 
 > **テストケース**: `class_nested_and_intersection`
 >
@@ -75,8 +87,8 @@ itemには次のものを書けます。
 
 > **テストケース**: `class_range_errors`
 >
-> * `/[z-a]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER`
-> * `/[a-\w]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[z-a]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER` (onigmo=ERROR `"empty range in char class"`)
+> * `/[a-\w]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"char-class value at end of range"`)
 > * `/[a-[b]]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=NO MATCH)
 >
 > `[a-[b]]` は、Onigmoではエラーにならず別の集合になっていました ([`range_with_nested_class`](./onigmo_bugs/range_with_nested_class.md))。
@@ -119,14 +131,14 @@ itemには次のものを書けます。
 > **テストケース**: `class_range_after_nested_class_errors`
 >
 > * `/[a[xyz]-c]/ =~ "b"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
-> * `/[x[ab]-c]/ =~ "x"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[x[ab]-c]/ =~ "x"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"empty range in char class"`)
 > * `/[-[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
-> * `/[\w[ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[[:digit:][ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[\w-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[[:alnum:]-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*strict_class_ranges)[[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*strict_class_ranges)[[[:alnum:]]-_.]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[\w[ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[[:digit:][ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[\w-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[[:alnum:]-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/(*strict_class_ranges)[[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_class_ranges)[[[:alnum:]]-_.]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*strict_class_ranges)[[ab]-]/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*strict_class_ranges)a)[[ab]-c]/ =~ "a-"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
@@ -247,14 +259,14 @@ itemには次のものを書けます。
 
 > **テストケース**: `posix_bracket_unknown_name`
 >
-> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
-> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
-> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:^a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 >
 > Onigmoは、21文字以上の知らない名前や、`:` を含む知らない名前の `[:...:]` を、文字の並びとして読みました ([`unknown_posix_bracket_names_as_characters`](./onigmo_quirks/unknown_posix_bracket_names_as_characters.md))。
 
@@ -262,8 +274,8 @@ itemには次のものを書けます。
 
 > **テストケース**: `posix_bracket_empty_name`
 >
-> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
-> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
+> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 
 名前の中のエスケープは、名前の外と同じく文字を表し、その文字が名前に入ります ([文字](./characters.md#エスケープシーケンス))。
 `[:\x61lpha:]` は `[:alpha:]` です。
@@ -274,7 +286,7 @@ itemには次のものを書けます。
 > * `/[[:\x61lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:^\x61lpha:]]/ =~ "a1"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:\u0061lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
-> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 >
 > Onigmoは、名前の中のエスケープを文字として読まず、エラーにしました ([`escapes_in_posix_bracket_names`](./onigmo_quirks/escapes_in_posix_bracket_names.md))。
 
@@ -358,7 +370,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/\p{In_Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
 > * `/\p{In_No_Block}/ =~ "a\u{2FE0}"` => MATCH `[(1, 4)]`
 > * `/\p{InNoBlock}/ =~ "\u{2FE0}"` => MATCH `[(0, 3)]`
-> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
+> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {No_Block}"`)
 > * `/\p{gc=Lu}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {gc=Lu}"`)
 > * `/\p{Age=6.0}/ =~ "a"` => MATCH `[(0, 1)]`
 > * `/\p{Age=2.1}/ =~ "\u{20AC}"` => MATCH `[(0, 3)]`
@@ -377,9 +389,9 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > **テストケース**: `prop_names_by_charset`
 >
 > * `/\p{Alpha}/ =~ "a"` (enc=US-ASCII) => MATCH `[(0, 1)]`
-> * `/\p{Lu}/ =~ "A"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
-> * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
+> * `/\p{Lu}/ =~ "A"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {Lu}"`)
+> * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {IsL}"`)
+> * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {NoSuchName}"`)
 
 ## 文字列のitem (`(*string_escapes)`)
 
@@ -405,8 +417,8 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*string_escapes)(*class_sets)\A[a\u{61 62}]b\z/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A[\u{61 62}]\z/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[\u{61 62}x]+/ =~ "abxab"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*string_escapes)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/(*string_escapes)(*class_sets)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/(*string_escapes)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"target of repeat operator is not specified"`)
 >
 > 3つ目は1文字の `a` を先に読み、`\z` が失敗するので、文字列の `ab` に戻ります。
 > 4つ目は文字列の `ab` を先に読み、`b` が失敗するので、1文字の `a` に戻ります。
@@ -463,9 +475,9 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/[\q{ab}]+/ =~ "q{ab}"` => MATCH `[(0, 5)]`
 > * `/(*string_escapes)[\q]/ =~ "q"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[\qa]+/ =~ "qa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*strict_escapes)(*string_escapes)\q{ab}/ =~ "q{ab}"` => ERROR `UNKNOWN_ESCAPE`
-> * `/(*strict_escapes)[\q{ab}]/ =~ "ab"` => ERROR `UNKNOWN_ESCAPE`
-> * `/(*strict_escapes)(*string_escapes)[\q]/ =~ "q"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)(*string_escapes)\q{ab}/ =~ "q{ab}"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)[\q{ab}]/ =~ "ab"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)(*string_escapes)[\q]/ =~ "q"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 2つ目は、文字クラスの外の `\q` が未知のエスケープなので、`{2}` は `q` の2回の繰り返しです。
 
@@ -502,13 +514,13 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 
 > **テストケース**: `string_escapes_errors`
 >
-> * `/(*string_escapes)[\u{61 62}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION`
-> * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION`
+> * `/(*string_escapes)[\u{61 62}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > `[\q{ab]` の `]` は `\q{...}` の中の文字なので、`\q{` が閉じていません。
 
@@ -542,12 +554,12 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*string_escapes)(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 18)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)[\p{RGI_Emoji}a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)\A[\p{RGI_Emoji}]\u{200D}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
-> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
-> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"invalid character property name {RGI_Emoji}"`)
+> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 3つ目は、家族の絵文字の全体を読んだあと `\u{200D}` が読めないので、短い文字列に戻り、先頭の `👨` を読みます。
 > `(*string_escapes)` と `(*class_sets)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md)、[`switches`](./naraku_extensions/switches.md))。
@@ -560,7 +572,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*class_sets)[^a-c--b]/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[abc--b--c]/ =~ "ca"` => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[a&&[b--c]]/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[a--b&&c]/ =~ "a"` => ERROR `MIXED_CHAR_CLASS_OPERATORS`
-> * `/(*class_sets)[a--]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND`
+> * `/(*class_sets)[a--b&&c]/ =~ "a"` => ERROR `MIXED_CHAR_CLASS_OPERATORS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[a--]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > デフォルトの `[a-c--b]` は `a-c` と `-` と `b` の和集合です。

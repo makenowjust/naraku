@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/quantifiers.md
-translation_sha256: 1aaa241fc672334ab35d4d96bf56e283b367eed614ac74875b0f91d280960ef6
+translation_sha256: b0d0b8f2d9879cbab04d240afeee4fad14f75cfcd96f7db90a979715ddcc52b7
 ---
 # 繰り返し
 
@@ -163,10 +163,10 @@ Rubyの式展開は埋め込む正規表現を `(?-mix:...)` で囲むので、`
 > * `/a{ 1}/ =~ "a{ 1}"` => MATCH `[(0, 5)]`
 > * `/{/ =~ "{"` => MATCH `[(0, 1)]`
 > * `/a{１}/ =~ "a{１}"` => MATCH `[(0, 6)]` (onigmo=NO MATCH)
-> * `/a{2,1}/ =~ "a"` => ERROR `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`
+> * `/a{2,1}/ =~ "a"` => ERROR `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` (onigmo=ERROR `"upper is smaller than lower in repeat range"`)
 > * `/a{100000}/ =~ "a"` => NO MATCH
-> * `/a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
-> * `/a{100001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"too big number for repeat range"`)
+> * `/a{100001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"too big number for repeat range"`)
 >
 > 全角の数字は区間の数字ではありません。
 > Onigmoでは、`a{１}` が `a` の65249回の繰り返しになっていました ([`fullwidth_digits_in_interval`](./onigmo_bugs/fullwidth_digits_in_interval.md))。
@@ -178,9 +178,9 @@ Rubyの式展開は埋め込む正規表現を `(?-mix:...)` で囲むので、`
 
 > **テストケース**: `quant_nothing_to_repeat`
 >
-> * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
-> * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
-> * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT`
+> * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
 
 `(*strict_assertion_quantifiers)` のもとでは、アンカー (`^`、`$`、`\A`、`\b` など) や先読み・後読みに付けた量指定子は、エラー `QUANTIFIED_ASSERTION` です。
 非キャプチャのグループで包んだもの (`(?:^)*`) も同じです。
@@ -188,10 +188,10 @@ Rubyの式展開は埋め込む正規表現を `(?-mix:...)` で囲むので、`
 
 > **テストケース**: `quant_assertion_strict`
 >
-> * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*strict_assertion_quantifiers)^)*/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 5つ目の `*` はスイッチの効くグループの外にあります。

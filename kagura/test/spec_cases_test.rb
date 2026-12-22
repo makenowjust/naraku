@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../test/ruby/test_helper'
-require_relative '../../test/ruby/spec_cases'
+require_relative '../../test/ruby/spec_case_inputs'
 require 'kagura'
 
 class SpecCasesTest < Minitest::Test

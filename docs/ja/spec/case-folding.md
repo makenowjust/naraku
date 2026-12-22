@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/case-folding.md
-translation_sha256: 40f16772b7812c32e7a6c19f22c2500f69e750eb73a910c5f4a189f1a5c44483
+translation_sha256: c6b7c91a55d6ef2bc1c193a78d6005ef740c673104211b9ae00325bf076f30f0
 ---
 # 大文字・小文字を区別しないマッチ
 
@@ -50,8 +50,8 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(*case_fold_locale=tr)I/i =~ "i"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=lt)i/i =~ "I"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)i)/i =~ "İ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*case_fold)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*case_fold_locale=turkic)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*case_fold)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=turkic)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 内側のグループのスイッチは、そのグループの中で外側のものを置き換えます。
 > スイッチ `case_fold` と `case_fold_locale` はNarakuの拡張です ([`case_fold_switches`](./naraku_extensions/case_fold_switches.md))。
@@ -75,7 +75,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(s)s/i =~ "ß"` => NO MATCH
 > * `/(?i:s)s/ =~ "ß"` => NO MATCH
 > * `/s{2}/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
-> * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/\x73s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/\u{73 73}/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/(?<=ß)/i =~ "ß"` => MATCH `[(2, 2)]` (onigmo=NO MATCH)
@@ -196,8 +196,8 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(*class_sets)[\w]/i =~ "\u{212A}"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[\p{L}]/i =~ "ss"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > `[^a-z]` は、閉じた `a-z` が文字列を含まないので、補集合を取れます。
 > `\P{Lu}` は、閉じた `\p{Lu}` が `ẞ` の `ss` を含むので、補集合はエラーです。

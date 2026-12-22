@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/assertions.md
-translation_sha256: c6f3bdaf8c1dda5ec820f4d9f0fe41205ca8d89a0946b36fca60076ddb0af35e
+translation_sha256: 382f009208369656b36120012830ae0d50fcbd3541902a9277689c260305a72e
 ---
 # Assertions
 
@@ -98,7 +98,7 @@ With the switch, they are not an error even under `(*strict_escapes)`.
 > * `/(*grapheme_cluster_boundaries)[\y]/ =~ "y"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/\y/ =~ "y"` => MATCH `[(0, 1)]`
 > * `/\Y/ =~ "Y"` => MATCH `[(0, 1)]`
-> * `/(*strict_escapes)\y/ =~ "y"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)\y/ =~ "y"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The `\y` and `\Y` of grapheme cluster boundaries are an extension of Naraku ([`grapheme_boundary_escapes`](./naraku_extensions/grapheme_boundary_escapes.md)).
 

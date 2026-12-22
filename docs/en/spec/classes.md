@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/classes.md
-translation_sha256: 8cacaa3a8f00969f4b491002edd3a05f8099b33f3992533689f8a8280abf3011
+translation_sha256: cc2ed9b90d5db1890b7c08e774bf8af36a8dd2509ac839d9ebcd8e80bd0b6c24
 ---
 # Character classes
 
@@ -48,12 +48,24 @@ The negation of `[^...]` is the complement of the whole, `&&` included (`[^a&&b]
 > * `/[^abc]/ =~ "\n"` => MATCH `[(0, 1)]`
 > * `/[a-c]/ =~ "xb"` => MATCH `[(1, 2)]`
 > * `/[あ-う]/ =~ "い"` => MATCH `[(0, 3)]`
-> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]`
+> * `/[]a]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
 > * `/[^]a]/ =~ "]b"` => MATCH `[(1, 2)]`
 > * `/[a-]/ =~ "-"` => MATCH `[(0, 1)]`
 > * `/[-a]/ =~ "-"` => MATCH `[(0, 1)]`
 >
 > `[^...]` also matches newline.
+> The seventh was an error by Prism in a regexp literal of Ruby ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md)).
+
+> **Test case**: `class_leading_bracket`
+>
+> * `/[]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[]-a]/ =~ "^"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[a[]b]]/ =~ "]"` => MATCH `[(0, 1)]` (onigmo/prism=ERROR `"empty char-class"`)
+> * `/[^]]/ =~ "]"` => NO MATCH
+>
+> The second is the range from `]` to `a`.
+> The third is the `]` right after the `[` of a nested class.
+> In a regexp literal of Ruby, Prism read `[]` in the first three as an empty character class, and made them errors ([`prism_class_starting_with_bracket`](./onigmo_bugs/prism_class_starting_with_bracket.md)).
 
 > **Test case**: `class_nested_and_intersection`
 >
@@ -75,8 +87,8 @@ A range with a character type or a nested class at an end is an error.
 
 > **Test case**: `class_range_errors`
 >
-> * `/[z-a]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER`
-> * `/[a-\w]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[z-a]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER` (onigmo=ERROR `"empty range in char class"`)
+> * `/[a-\w]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"char-class value at end of range"`)
 > * `/[a-[b]]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=NO MATCH)
 >
 > `[a-[b]]` was not an error in Onigmo, and was a different set ([`range_with_nested_class`](./onigmo_bugs/range_with_nested_class.md)).
@@ -119,14 +131,14 @@ The same rules hold under `(*class_sets)`.
 > **Test case**: `class_range_after_nested_class_errors`
 >
 > * `/[a[xyz]-c]/ =~ "b"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
-> * `/[x[ab]-c]/ =~ "x"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[x[ab]-c]/ =~ "x"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"empty range in char class"`)
 > * `/[-[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=MATCH `[(0, 1)]`)
-> * `/[\w[ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[[:digit:][ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[\w-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/[[:alnum:]-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*strict_class_ranges)[[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*strict_class_ranges)[[[:alnum:]]-_.]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/[\w[ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[[:digit:][ab]-c]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[\w-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/[[:alnum:]-_]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"unmatched range specifier in char-class"`)
+> * `/(*strict_class_ranges)[[ab]-c]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_class_ranges)[[[:alnum:]]-_.]/ =~ "-"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*strict_class_ranges)[[ab]-]/ =~ "-"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*strict_class_ranges)a)[[ab]-c]/ =~ "a-"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
@@ -247,14 +259,14 @@ The name of `[[:a:b:]]` is `a:b`, and it is an error.
 
 > **Test case**: `posix_bracket_unknown_name`
 >
-> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
-> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
-> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
 > * `/[[:^a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=MATCH `[(0, 2)]`)
-> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 >
 > Onigmo read `[:...:]` with an unknown name of 21 or more characters, or with an unknown name containing `:`, as a run of characters ([`unknown_posix_bracket_names_as_characters`](./onigmo_quirks/unknown_posix_bracket_names_as_characters.md)).
 
@@ -262,8 +274,8 @@ The name of `[[:a:b:]]` is `a:b`, and it is an error.
 
 > **Test case**: `posix_bracket_empty_name`
 >
-> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
-> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME`
+> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 
 An escape in a name stands for a character as it does outside a name, and that character goes into the name ([Characters](./characters.md#escape-sequences)).
 `[:\x61lpha:]` is `[:alpha:]`.
@@ -274,7 +286,7 @@ This is the same as the escapes in the name of a group ([Alternation and groups]
 > * `/[[:\x61lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:^\x61lpha:]]/ =~ "a1"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:\u0061lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
-> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME`
+> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_BRACKET_NAME` (onigmo=ERROR `"invalid POSIX bracket type"`)
 >
 > Onigmo did not read the escapes in a name as characters, and made them errors ([`escapes_in_posix_bracket_names`](./onigmo_quirks/escapes_in_posix_bracket_names.md)).
 
@@ -358,7 +370,7 @@ A name that cannot be written in that encoding is error `UNSUPPORTED_CHAR_PROPER
 > * `/\p{In_Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]`
 > * `/\p{In_No_Block}/ =~ "a\u{2FE0}"` => MATCH `[(1, 4)]`
 > * `/\p{InNoBlock}/ =~ "\u{2FE0}"` => MATCH `[(0, 3)]`
-> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
+> * `/\p{No_Block}/ =~ "\u{2FE0}"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {No_Block}"`)
 > * `/\p{gc=Lu}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {gc=Lu}"`)
 > * `/\p{Age=6.0}/ =~ "a"` => MATCH `[(0, 1)]`
 > * `/\p{Age=2.1}/ =~ "\u{20AC}"` => MATCH `[(0, 3)]`
@@ -377,9 +389,9 @@ A name that cannot be written in that encoding is error `UNSUPPORTED_CHAR_PROPER
 > **Test case**: `prop_names_by_charset`
 >
 > * `/\p{Alpha}/ =~ "a"` (enc=US-ASCII) => MATCH `[(0, 1)]`
-> * `/\p{Lu}/ =~ "A"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
-> * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
+> * `/\p{Lu}/ =~ "A"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {Lu}"`)
+> * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {IsL}"`)
+> * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN` (onigmo=ERROR `"invalid character property name {NoSuchName}"`)
 
 ## String items (`(*string_escapes)`)
 
@@ -405,8 +417,8 @@ Neither is atomic, so when what follows fails, the matching goes back to the oth
 > * `/(*string_escapes)(*class_sets)\A[a\u{61 62}]b\z/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)\A[\u{61 62}]\z/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[\u{61 62}x]+/ =~ "abxab"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*string_escapes)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/(*string_escapes)(*class_sets)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/(*string_escapes)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"target of repeat operator is not specified"`)
 >
 > The third reads the one character `a` first, and `\z` fails, so it goes back to the string `ab`.
 > The fourth reads the string `ab` first, and `b` fails, so it goes back to the one character `a`.
@@ -463,9 +475,9 @@ That is, the following `\q` are unknown escapes.
 > * `/[\q{ab}]+/ =~ "q{ab}"` => MATCH `[(0, 5)]`
 > * `/(*string_escapes)[\q]/ =~ "q"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[\qa]+/ =~ "qa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*strict_escapes)(*string_escapes)\q{ab}/ =~ "q{ab}"` => ERROR `UNKNOWN_ESCAPE`
-> * `/(*strict_escapes)[\q{ab}]/ =~ "ab"` => ERROR `UNKNOWN_ESCAPE`
-> * `/(*strict_escapes)(*string_escapes)[\q]/ =~ "q"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)(*string_escapes)\q{ab}/ =~ "q{ab}"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)[\q{ab}]/ =~ "ab"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)(*string_escapes)[\q]/ =~ "q"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > In the second, `\q` outside a character class is an unknown escape, so `{2}` is a repetition of `q` twice.
 
@@ -502,13 +514,13 @@ Under the `i` flag, string items are also widened by the same rules as the other
 
 > **Test case**: `string_escapes_errors`
 >
-> * `/(*string_escapes)[\u{61 62}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION`
-> * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION`
+> * `/(*string_escapes)[\u{61 62}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The `]` of `[\q{ab]` is a character in `\q{...}`, so `\q{` is not closed.
 
@@ -542,12 +554,12 @@ By default, `--` and `~~` are read as a union of characters, as the current Ruby
 > * `/(*string_escapes)(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 18)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)[\p{RGI_Emoji}a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)\A[\p{RGI_Emoji}]\u{200D}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
-> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
-> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"invalid character property name {RGI_Emoji}"`)
+> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > In the third, after reading the whole family emoji, `\u{200D}` cannot be read, so it goes back to a shorter string and reads the leading `👨`.
 > `(*string_escapes)` and `(*class_sets)` are extensions of Naraku ([`string_escapes`](./naraku_extensions/string_escapes.md), [`switches`](./naraku_extensions/switches.md)).
@@ -560,7 +572,7 @@ By default, `--` and `~~` are read as a union of characters, as the current Ruby
 > * `/(*class_sets)[^a-c--b]/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[abc--b--c]/ =~ "ca"` => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[a&&[b--c]]/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[a--b&&c]/ =~ "a"` => ERROR `MIXED_CHAR_CLASS_OPERATORS`
-> * `/(*class_sets)[a--]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND`
+> * `/(*class_sets)[a--b&&c]/ =~ "a"` => ERROR `MIXED_CHAR_CLASS_OPERATORS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[a--]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > By default, `[a-c--b]` is the union of `a-c`, `-` and `b`.

@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/case-folding.md
-translation_sha256: 961b7464321c8455c8c9f0362b214bba8749fa6214c047a4ddee0ee93cdaeb68
+translation_sha256: b319d42cc07437778a2872ec61d26ea3b127c06c8da8a310587234b8baca7e78
 ---
 # Case-insensitive matching
 
@@ -50,8 +50,8 @@ The locale of case folding is chosen by the switch `(*case_fold_locale=value)`.
 > * `/(*case_fold_locale=tr)I/i =~ "i"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=lt)i/i =~ "I"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)i)/i =~ "İ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*case_fold)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
-> * `/(*case_fold_locale=turkic)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*case_fold)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=turkic)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The switch of an inner group replaces the outer one inside that group.
 > The switches `case_fold` and `case_fold_locale` are an extension of Naraku ([`case_fold_switches`](./naraku_extensions/case_fold_switches.md)).
@@ -75,7 +75,7 @@ This is because each part of the cut run must end at a character boundary of the
 > * `/(s)s/i =~ "ß"` => NO MATCH
 > * `/(?i:s)s/ =~ "ß"` => NO MATCH
 > * `/s{2}/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
-> * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/\x73s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/\u{73 73}/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/(?<=ß)/i =~ "ß"` => MATCH `[(2, 2)]` (onigmo=NO MATCH)
@@ -196,8 +196,8 @@ Under `(*class_sets)`, each item is closed under case folding, and then the set 
 > * `/(*class_sets)[\w]/i =~ "\u{212A}"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[\p{L}]/i =~ "ss"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > `[^a-z]` can take the complement, because the closed `a-z` contains no strings.
 > For `\P{Lu}`, the closed `\p{Lu}` contains the `ss` of `ẞ`, so the complement is an error.

@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/references.md
-translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c27226613
+translation_sha256: 05b1c966b4304fa792a94af0a612e8b09a6cba442de8369299545af7b93a8416
 ---
 # 参照
 
@@ -21,12 +21,12 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 
 > **テストケース**: `reference_number_bound`
 >
-> * `/\k<65535>/ =~ ""` => ERROR `UNDEFINED_GROUP`
-> * `/\k<65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER`
-> * `/\g<65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER`
-> * `/\g<-65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER`
-> * `/(?(65536)a)/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER`
-> * `/(a)\g<+65535>/ =~ "a"` => ERROR `TOO_LARGE_CAPTURE_NUMBER`
+> * `/\k<65535>/ =~ ""` => ERROR `UNDEFINED_GROUP` (onigmo=ERROR `"invalid backref number/name"`)
+> * `/\k<65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER` (onigmo=ERROR `"invalid backref number/name"`)
+> * `/\g<65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER` (onigmo=ERROR `"undefined group <65536> reference"`)
+> * `/\g<-65536>/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER` (onigmo=ERROR `"invalid backref number/name"`)
+> * `/(?(65536)a)/ =~ ""` => ERROR `TOO_LARGE_CAPTURE_NUMBER` (onigmo=ERROR `"invalid backref number/name"`)
+> * `/(a)\g<+65535>/ =~ "a"` => ERROR `TOO_LARGE_CAPTURE_NUMBER` (onigmo=ERROR `"undefined group <65535> reference"`)
 >
 > 1つ目の65535は番号として読めますが、そのグループがありません。
 > 最後の `+65535` は参照の右の65535番目のグループで、その番号は65536です。
@@ -66,7 +66,7 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 > * `/(?<a+>x)\k<a+>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a+>>"`)
 > * `/(?<a+1b>x)\k<a+1b>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a+1b>>"`)
 > * `/(?<a-b>x)?(?('a-b')y|z)/ =~ "z"` => MATCH `[(0, 1), nil]` (onigmo=ERROR `"invalid group name <a-b')y|z)>"`)
-> * `/(?<a-1>x)\k<a-1>/ =~ "xx"` => ERROR `UNDEFINED_GROUP`
+> * `/(?<a-1>x)\k<a-1>/ =~ "xx"` => ERROR `UNDEFINED_GROUP` (onigmo=ERROR `"undefined name <a> reference"`)
 > * `/(?<a-1>x)\k<a\-1>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <a\> reference"`)
 > * `/(?<a+1>x)\k<a+\x31>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a+\x31>>"`)
 > * `/(?<a-1>x)\k<a\-1+0>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid group name <a\-1+0>>"`)
@@ -124,8 +124,8 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 > * `/(a)?\1b/ =~ "b"` => NO MATCH
 > * `/(a\1)/ =~ "aa"` => NO MATCH
 > * `/(a\1?){4}/ =~ "aaaaaa"` => MATCH `[(0, 4), (3, 4)]`
-> * `/(a)\2/ =~ "a"` => ERROR `UNDEFINED_GROUP`
-> * `/\8/ =~ "8"` => ERROR `UNDEFINED_GROUP`
+> * `/(a)\2/ =~ "a"` => ERROR `UNDEFINED_GROUP` (onigmo=ERROR `"invalid backref number/name"`)
+> * `/\8/ =~ "8"` => ERROR `UNDEFINED_GROUP` (onigmo=ERROR `"invalid backref number/name"`)
 >
 > `(a\1?){4}` では、各ループでグループ1に入ったときに値が消えるので、`\1?` は何も読みません。
 
@@ -209,7 +209,7 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 > * `/(?<a>x)(?i:\g<a>)/ =~ "xX"` => NO MATCH
 > * `/\A(?<p>a\g<p>?b)\z/ =~ "aabb"` => MATCH `[(0, 4), (0, 4)]`
 > * `/\A(?:a|b\g<0>c)\z/ =~ "bbacc"` => NO MATCH
-> * `/(?<n>a)(?<n>b)\g<n>/ =~ "aba"` => ERROR `AMBIGUOUS_SUBEXP_CALL`
+> * `/(?<n>a)(?<n>b)\g<n>/ =~ "aba"` => ERROR `AMBIGUOUS_SUBEXP_CALL` (onigmo=ERROR `"multiplex definition name <n> call"`)
 > * `/(?:(?<n>a)|b\g<0>c)/ =~ "bac"` => MATCH `[(0, 3), (1, 2)]`
 >
 > `\A(?:a|b\g<0>c)\z` は、呼んだパターンの全体の `\A` と `\z` が文字列の途中で成り立たないので、マッチしません。
@@ -249,16 +249,16 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 
 > **テストケース**: `call_recursion_at_same_position`
 >
-> * `/\g<0>/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(a|\g<1>)/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(a?\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/((?=x)\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/((?!)\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(?<a>(?=\g<a>)x)/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(?<a>\g<b>|x)(?<b>\g<a>y)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(a?)(\1\g<2>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(?<a>x\g<a>|y)(?<=\g<a>)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION`
-> * `/(?<a>x(?<=(?=\g<a>)x))/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION`
+> * `/\g<0>/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(a|\g<1>)/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(a?\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/((?=x)\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/((?!)\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(?<a>(?=\g<a>)x)/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(?<a>\g<b>|x)(?<b>\g<a>y)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(a?)(\1\g<2>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
+> * `/(?<a>x\g<a>|y)(?<=\g<a>)/ =~ "xy"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"invalid pattern in look-behind"`)
+> * `/(?<a>x(?<=(?=\g<a>)x))/ =~ "x"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"never ending recursion"`)
 > * `/(*string_escapes)([a\q{}]\g<1>|b)/ =~ "b"` => ERROR `RECURSION_AT_SAME_POSITION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/\A(a\g<1>|b)\z/ =~ "aab"` => MATCH `[(0, 3), (0, 3)]`
 > * `/(a)(\1\g<2>|b)/ =~ "aaab"` => MATCH `[(0, 4), (0, 1), (1, 4)]`
@@ -317,10 +317,10 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 >
 > * `/(?<x>a)\k<x+1001>/ =~ "aa"` => NO MATCH
 > * `/(?<x>a)\k<x+2147483647>/ =~ "aa"` => NO MATCH
-> * `/(?<x>a)\k<x+2147483648>/ =~ "aa"` => ERROR `TOO_LARGE_CAPTURE_DEPTH`
+> * `/(?<x>a)\k<x+2147483648>/ =~ "aa"` => ERROR `TOO_LARGE_CAPTURE_DEPTH` (onigmo=ERROR `"too big number"`)
 > * `/(?<x>a)\k<x-2147483648>/ =~ "aa"` => NO MATCH (onigmo=ERROR `"too big number"`)
-> * `/(?<x>a)\k<x-2147483649>/ =~ "aa"` => ERROR `TOO_LARGE_CAPTURE_DEPTH`
-> * `/(?<x>a)(?(<x+2147483648>)b)/ =~ "ab"` => ERROR `TOO_LARGE_CAPTURE_DEPTH`
+> * `/(?<x>a)\k<x-2147483649>/ =~ "aa"` => ERROR `TOO_LARGE_CAPTURE_DEPTH` (onigmo=ERROR `"too big number"`)
+> * `/(?<x>a)(?(<x+2147483648>)b)/ =~ "ab"` => ERROR `TOO_LARGE_CAPTURE_DEPTH` (onigmo=ERROR `"too big number"`)
 >
 > 大きいレベルも書けますが、その深さの値がないので、マッチしません。
 
@@ -349,7 +349,7 @@ translation_sha256: f401edc3819b83b0dc30d8c639846e9654757164d27008af81560c0c2722
 > * `/(?<n>a)?(?(<n>)b|c)/ =~ "c"` => MATCH `[(0, 1), nil]`
 > * `/(?<n>a)?(?('n')b|c)/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]`
 > * `/(?(1)b|c)(a)/ =~ "ca"` => MATCH `[(0, 2), (1, 2)]`
-> * `/(a)?(?(1)b|c|d)/ =~ "c"` => ERROR `TOO_MANY_CONDITIONAL_BRANCHES`
+> * `/(a)?(?(1)b|c|d)/ =~ "c"` => ERROR `TOO_MANY_CONDITIONAL_BRANCHES` (onigmo=ERROR `"invalid conditional pattern"`)
 
 > **テストケース**: `conditional_level`
 >

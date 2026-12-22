@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/quantifiers.md
-translation_sha256: d999fc44f20dd11bfb34bfd1e186737b34970acbbed1a7735d8fa3dbd8d87b26
+translation_sha256: 0ef62d158c6fab7f98c3fc59b88b0badb1adb742ba7d711cc7688b7b278cd458
 ---
 # Repetition
 
@@ -163,10 +163,10 @@ This check is made when the digits are read, so it is also an error when the int
 > * `/a{ 1}/ =~ "a{ 1}"` => MATCH `[(0, 5)]`
 > * `/{/ =~ "{"` => MATCH `[(0, 1)]`
 > * `/a{１}/ =~ "a{１}"` => MATCH `[(0, 6)]` (onigmo=NO MATCH)
-> * `/a{2,1}/ =~ "a"` => ERROR `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`
+> * `/a{2,1}/ =~ "a"` => ERROR `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` (onigmo=ERROR `"upper is smaller than lower in repeat range"`)
 > * `/a{100000}/ =~ "a"` => NO MATCH
-> * `/a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
-> * `/a{100001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"too big number for repeat range"`)
+> * `/a{100001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER` (onigmo=ERROR `"too big number for repeat range"`)
 >
 > Fullwidth digits are not the digits of an interval.
 > In Onigmo, `a{１}` was a repetition of `a` 65249 times ([`fullwidth_digits_in_interval`](./onigmo_bugs/fullwidth_digits_in_interval.md)).
@@ -178,9 +178,9 @@ The same holds for the form of an interval that starts with `{`.
 
 > **Test case**: `quant_nothing_to_repeat`
 >
-> * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
-> * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
-> * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT`
+> * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT` (onigmo=ERROR `"target of repeat operator is not specified"`)
 
 Under `(*strict_assertion_quantifiers)`, a quantifier attached to an anchor (`^`, `$`, `\A`, `\b` and so on) or to a lookaround is error `QUANTIFIED_ASSERTION`.
 The same holds for one wrapped in a non-capturing group (`(?:^)*`).
@@ -188,10 +188,10 @@ When the quantifier is outside the scope of the switch ([Switches](./flags-and-s
 
 > **Test case**: `quant_assertion_strict`
 >
-> * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
-> * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*strict_assertion_quantifiers)^)*/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > The `*` of the fifth is outside the group where the switch applies.

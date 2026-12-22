@@ -66,6 +66,8 @@ $ rake test:tools           # tests of the Rake tasks and the generators
 $ rake test:builds          # tests of building the sources as Ruby and Prism do
 ```
 
+`ruby test/spec_onigmo/onigmo_results_test.rb` checks the results of Ruby written in the spec's test cases (`onigmo=` and the others) against Ruby 4.0.10, and fails on any other Ruby (`mise exec ruby@4.0.10 -- ruby test/spec_onigmo/onigmo_results_test.rb`). It uses only the standard library and the minitest bundled with Ruby, not Bundler, and is not a part of `rake test`.
+
 Options:
 
 - `TESTOPTS`: options of the test runner

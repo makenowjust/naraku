@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/encoding.md
-translation_sha256: 15128523294e09b09680b22e97d1bc47132acf279d5e9a510b1e730849c013cc
+translation_sha256: 86de84eb15c611ae32da6e3c43d56f024de456043d8a8cc979c909aa98075644
 ---
 # エンコーディング
 
@@ -73,7 +73,7 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 > * `/a(?#é)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/a#é/x =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` (string_enc=Windows-31J) => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 1つ目は、パターンがUTF-8の文字列にUTF-8でマッチするので、`ss` が `ß` の小文字の文字列として `[[:lower:]]` に読まれます。
 > いまのRubyでは、ASCIIの文字だけの文字列には、パターンがUS-ASCIIでマッチしていたので、文字列の中身でマッチの結果が変わりました ([`unfixed_pattern_on_ascii_string`](./onigmo_bugs/unfixed_pattern_on_ascii_string.md))。
@@ -83,10 +83,10 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 
 > **テストケース**: `group_names_fix_encoding`
 >
-> * `/(?<あ>.)/ =~ "あa"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<あ>.)/ =~ "あa"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/(?<あ>.)/ =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1), (0, 1)]`
 > * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
-> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (EUC-JP regexp with UTF-8 string)"`)
 > * `/(?<a>.)/ =~ "あ"` (string_enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
 >
 > 名前の `あ` が、パターンのエンコーディングをUTF-8やEUC-JPに固定します。
@@ -111,12 +111,12 @@ Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディン�
 > **テストケース**: `unicode_escape_promotes_to_utf8`
 >
 > * `/\u3042/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => MATCH `[(0, 3)]`
-> * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/\p{Hiragana}\u3042/ =~ "ああ"` (enc=Windows-31J, string_enc=UTF-8) => MATCH `[(0, 6)]`
-> * `/\u3042/s =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042/s =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"incompatible character encoding"`)
+> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"incompatible character encoding"`)
+> * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"UTF-8 character in non UTF-8 regexp"`)
+> * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"escaped non ASCII character in UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within EUC-JP source"`)
 >
 > 1つ目と2つ目は、EUC-JPのパターンがUTF-8に昇格するので、UTF-8の文字列にマッチし、EUC-JPの `あ` にはマッチングできません。
 > 最後の2つは、パターンがほかにもASCIIの外の文字を書くので昇格しません。
@@ -146,11 +146,11 @@ ASCIIの外の文字を書くUnicodeのエスケープが同じパターンに�
 > * `/[\200-\377]/ =~ "\xFF"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-a\C-\M-a/ =~ "\xE1\x81"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]`
 > * `/\x80|a/ =~ "a"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 1)]`
-> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`)
-> * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-> * `/\x80/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
+> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`, onigmo/literal=ERROR `"incompatible encoding regexp match (BINARY (ASCII-8BIT) regexp with UTF-8 string)"`)
+> * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"invalid code point value"`, onigmo/parse.y=ERROR `"escaped non ASCII character in UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within US-ASCII source"`)
+> * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=ERROR `"invalid code point value"`, onigmo/parse.y=ERROR `"UTF-8 character in non UTF-8 regexp"`, onigmo/prism=ERROR `"UTF-8 mixed within US-ASCII source"`)
+> * `/\x80/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"invalid multibyte escape"`)
 >
 > 4つ目と5つ目は、ASCII-8BITに固定されたパターンが、ASCIIの文字だけの文字列にはマッチし、UTF-8の `あ` にはマッチングできないことを示します。
 > いまのRubyでは、`Regexp.new` に渡したUS-ASCIIのパターンはUS-ASCIIのままで固定されず、バイトのエスケープは文字列のエンコーディングで読まれていました ([`unfixed_byte_escapes_in_us_ascii`](./onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md))。
@@ -176,11 +176,11 @@ ASCIIの文字だけの文字列は、どのASCII互換のエンコーディン�
 > **テストケース**: `encoding_fixed`
 >
 > * `/é/ =~ "abc"` (string_enc=EUC-JP) => NO MATCH
-> * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/\p{Lu}/ =~ "A"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
 > * `/[[:alpha:]]/u =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
-> * `/[[:alpha:]]/u =~ "あ"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
-> * `/a/ =~ "a"` (enc=UTF-16LE, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/[[:alpha:]]/u =~ "あ"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/a/ =~ "a"` (enc=UTF-16LE, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=ERROR `"incompatible encoding regexp match (UTF-16LE regexp with UTF-8 string)"`)
 >
 > `\p{Lu}` はUS-ASCIIのcharsetで使えない名前なので、パターンのエンコーディングはUTF-8に自動で固定されます。
 > `/[[:alpha:]]/u` は、フラグ `u` でUTF-8に固定されています。
@@ -240,10 +240,10 @@ UTF-16LEの `\n` はU+000Aの1文字 (0x0A 0x00) です。
 > * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\x20\x00/ =~ " "` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/\x42\x30/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
+> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 > * `/\x00\xD8\x00\xDC/ =~ "\u{10000}"` (enc=UTF-16LE) => MATCH `[(0, 4)]`
-> * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 > * `/\x90\x30\x81\x30/ =~ "\u{10000}"` (enc=GB18030) => MATCH `[(0, 4)]`
 > * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
@@ -259,7 +259,7 @@ UTF-16LEの `\n` はU+000Aの1文字 (0x0A 0x00) です。
 > * `/\\/ =~ "\\"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/[\t]/ =~ "\t"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/[\a-\e]/ =~ "\e"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x41\n/ =~ "A\n"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x41\n/ =~ "A\n"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=ERROR `"too short multibyte code string"`)
 >
 > 5つ目は、`\x41` の連なりが `\n` で終わり、`\x41` だけでは文字にならないのでエラーです。
 
@@ -284,10 +284,10 @@ ASCIIの外の文字を書くと、パターンはUTF-8のパターンに昇格�
 
 > **テストケース**: `enc_code_escapes`
 >
-> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 > * `/\x{3042}/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT`
+> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
 >
 > UTF-16LEのパターンでは、いまのRubyでも `\x{...}` を書けました。
 > `\x{...}` はNarakuの拡張です ([`code_escapes`](./naraku_extensions/code_escapes.md))。
@@ -302,9 +302,9 @@ Unicodeでないエンコーディングの互換のcharsetでは、文字の名
 > **テストケース**: `enc_char_names`
 >
 > * `/(*unicode_consistent)(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
-> * `/(*unicode_consistent)(*character_names)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
-> * `/(*character_names)\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
+> * `/(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*unicode_consistent)(*character_names)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
 
 ### 文字クラス
 
@@ -320,10 +320,10 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 > **テストケース**: `enc_prop_names`
 >
 > * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {Lu}"`)
 > * `/(*unicode_consistent)\p{Lu}/ =~ "aA"` (enc=Windows-31J) => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"invalid character property name {RGI_Emoji}"`)
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "a"` (enc=EUC-JP) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
