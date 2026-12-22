@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 358" width="1000" height="358">
+<title>compile/fallback · TIME per operation</title>
+<rect width="100%" height="100%" rx="10" fill="#101c2c"/>
+<g font-family="monospace" font-size="16" fill="#edf3fa">
+<g fill="#a8bdd6" font-size="14"><text x="20" y="30">CASE</text><text x="360" y="30">TIME  →</text>
+<g text-anchor="end"><text x="690" y="30">BASE</text><text x="837" y="30">HEAD</text><text x="975" y="30">RATIO</text></g></g>
+<g transform="translate(0 48)"><path d="M16 0H984" stroke="#2b3c50"/>
+<text x="20" y="37">counted</text>
+<polyline points="540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">—</text><text x="837" y="37">5.53 µs</text>
+<text x="975" y="37" fill="#edf3fa">—</text></g></g>
+<g transform="translate(0 110)"><path d="M16 0H984" stroke="#2b3c50"/>
+<text x="20" y="37">lookahead</text>
+<polyline points="540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">—</text><text x="837" y="37">2.78 µs</text>
+<text x="975" y="37" fill="#edf3fa">—</text></g></g>
+<g transform="translate(0 172)"><path d="M16 0H984" stroke="#2b3c50"/>
+<text x="20" y="37">unicode</text>
+<polyline points="540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">—</text><text x="837" y="37">4.94 µs</text>
+<text x="975" y="37" fill="#edf3fa">—</text></g></g>
+<g transform="translate(0 234)"><path d="M16 0H984" stroke="#2b3c50"/>
+<text x="20" y="37">nullable-loop</text>
+<polyline points="540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">—</text><text x="837" y="37">5.02 µs</text>
+<text x="975" y="37" fill="#edf3fa">—</text></g></g>
+<g transform="translate(0 296)"><path d="M16 0H984" stroke="#2b3c50"/>
+<text x="20" y="37">late-assertion</text>
+<polyline points="540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">—</text><text x="837" y="37">121.37 µs</text>
+<text x="975" y="37" fill="#edf3fa">—</text></g></g>
+</g></svg>
