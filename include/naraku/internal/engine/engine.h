@@ -53,6 +53,19 @@ static inline uint32_t ink_insn_slot(const ink_insn_t* insn, ink_insn_slot_t slo
   return 0;
 }
 
+typedef enum {
+  /** The characters are read one by one. */
+  INK_LOOP_SCAN_NONE = 0,
+  /** The exit may not be taken before any character of ASCII of the set. */
+  INK_LOOP_SCAN_NO_EXIT,
+  INK_LOOP_SCAN_EXITS,
+} ink_loop_scan_t;
+
+/** How a run of the characters of ASCII of a LOOP_SET is read, which `ink_program_body_finish` writes. */
+static inline uint32_t ink_insn_loop_scan(const ink_insn_t* insn) {
+  return insn[1].words[1];
+}
+
 /** Wider than every bound, at most `UINT32_MAX`, so that a count is compared with it as it is. */
 #define INK_REPEAT_INFINITE UINT64_MAX
 

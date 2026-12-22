@@ -1404,6 +1404,29 @@ static bool peek_has_both_ways(const ink_program_body_t* prog, uint32_t peek) {
   return false;
 }
 
+static ink_loop_scan_t loop_scan_of(const ink_program_body_t* prog, const ink_insn_t* insn) {
+  if ((prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) == 0) {
+    return INK_LOOP_SCAN_NONE;
+  }
+  const ink_code_set_t* set = &prog->sets[ink_insn_slot(insn, INK_ARG_LOOP_SET_SET)];
+  const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK));
+  uint64_t bits;
+  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
+  uint64_t all = 0;
+  uint64_t exits = 0;
+  for (size_t i = 0; i < 0x80 / 8; i++) {
+    uint64_t chars = (((set->ascii[i >> 2] >> (8 * (i & 3))) & 0xFF) * EACH_BYTE) & bits;
+    uint64_t ways;
+    memcpy(&ways, table + 8 * i, sizeof(ways));
+    if ((chars & ~((ways & EACH_BYTE) * 0xFF)) != 0) {
+      return INK_LOOP_SCAN_NONE;
+    }
+    all |= chars;
+    exits |= chars & (((ways >> 1) & EACH_BYTE) * 0xFF);
+  }
+  return all == 0 ? INK_LOOP_SCAN_NONE : exits == 0 ? INK_LOOP_SCAN_NO_EXIT : INK_LOOP_SCAN_EXITS;
+}
+
 // Whether the instructions from `pc` reach the match without a check that may fail.
 static bool unfailing_from(const ink_program_body_t* prog, size_t pc) {
   for (; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
@@ -1565,6 +1588,9 @@ nk_error_t ink_program_body_finish(
         break;
       case INK_OP_END_PREVIOUS_MATCH:
         prog->reads_begin = true;
+        break;
+      case INK_OP_LOOP_SET:
+        prog->insns[pc + 1].words[1] = (uint32_t)loop_scan_of(prog, &prog->insns[pc]);
         break;
       default:
         break;
