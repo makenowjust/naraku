@@ -185,11 +185,13 @@ module NarakuBenchmark
     lines
   end
 
-  BASE_BUILD_FAILED = 'The base build failed. Only head was measured. No comparison is available.'
+  def comparison_warning(reason)
+    "**#{reason} Only head was measured. No comparison is available.**"
+  end
 
-  def report(results, base_build_failed: false)
+  def report(results, base_error: nil)
     lines = ['## Naraku benchmarks', '']
-    lines.push("**#{BASE_BUILD_FAILED}**", '') if base_build_failed
+    lines.push(comparison_warning(base_error), '') if base_error
     if results.values.first.key?(:ratio)
       lines << 'Time ratio = head / base. Base = 1.000. Lower is faster. Times are medians per operation.'
       lines << 'Cases use the median paired ratio. Groups use the geometric mean of their case ratios.'
@@ -227,17 +229,19 @@ module NarakuBenchmark
         archive = File.join(dir, 'base.tar')
         system('git', 'archive', '--format=tar', '-o', archive, metadata[:base], exception: true)
         system('tar', '-xf', archive, '-C', dir, exception: true)
-        if (runner = build(dir))
+        if !File.file?(File.join(dir, 'benchmark/main.c'))
+          metadata[:base_error] = 'The base revision has no benchmark/main.c.'
+        elsif (runner = build(dir))
           runners[:base] = runner
         else
-          metadata[:base_build_failed] = true
-          warn BASE_BUILD_FAILED
+          metadata[:base_error] = 'The base build failed.'
         end
+        warn metadata[:base_error] if metadata[:base_error]
       end
       runners[:head] = build('.', rebuild: base) || raise('Head build failed')
       results = measure(runners, selected)
       File.write('build/benchmark.json', "#{JSON.pretty_generate(metadata.merge(results:))}\n")
-      summary = report(results, base_build_failed: metadata[:base_build_failed])
+      summary = report(results, base_error: metadata[:base_error])
       File.write('build/benchmark.md', summary)
       puts summary
     end

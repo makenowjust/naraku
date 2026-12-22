@@ -15,7 +15,7 @@ module NarakuBenchmark
     def record(data, number)
       results = data.fetch(:results)
       valid = results.values.all? do |r|
-        r.dig(:median_ns, :head) && (data[:base_build_failed] ? !r[:ratio] && !r[:median_ns][:base] : r[:ratio] && r[:median_ns][:base])
+        r.dig(:median_ns, :head) && (data[:base_error] ? !r[:ratio] && !r[:median_ns][:base] : r[:ratio] && r[:median_ns][:base])
       end
       raise 'Expected benchmark results' unless data[:base] && !results.empty? && valid
 
@@ -24,7 +24,7 @@ module NarakuBenchmark
       name = format('%010d', Integer(number))
       file = File.join(@directory, 'results', name)
       File.write("#{file}.json", "#{JSON.pretty_generate(data)}\n")
-      report = NarakuBenchmark.report(results, base_build_failed: data[:base_build_failed])
+      report = NarakuBenchmark.report(results, base_error: data[:base_error])
       File.write("#{file}.md", "#{links(data)}\n\n#{report}")
       render
     end
@@ -38,7 +38,7 @@ module NarakuBenchmark
     def links(run)
       base = run.fetch(:base)
       head = run.fetch(:head)
-      return "[#{head[0, 9]}](#{@url}/commit/#{head}) (head only)" if run[:base_build_failed]
+      return "[#{head[0, 9]}](#{@url}/commit/#{head}) (head only)" if run[:base_error]
 
       "[#{base[0, 9]} → #{head[0, 9]}](#{@url}/compare/#{base}...#{head})"
     end
@@ -49,8 +49,8 @@ module NarakuBenchmark
       name, @latest = @runs.to_a.last
       results = @latest.fetch(:results)
       lines = ['# Naraku benchmarks', '', "#{links(@latest)} · [Report](results/#{name}.md) · [JSON](results/#{name}.json)", '']
-      if @latest[:base_build_failed]
-        lines << "**#{NarakuBenchmark::BASE_BUILD_FAILED}**"
+      if @latest[:base_error]
+        lines << NarakuBenchmark.comparison_warning(@latest[:base_error])
       else
         regressions = results.count { |_, r| r[:status] == 'regression' }
         lines.push("**#{results.size} cases · #{regressions} flagged for time regression**", '',
@@ -88,8 +88,8 @@ module NarakuBenchmark
                      %i[driver build_rules platform cpu compiler].all? { |key| run[key] == @latest[key] }
         compatible &&= result[:peak_bytes] && run[:memory_driver] == @latest[:memory_driver] if metric == :peak_bytes
         if compatible
-          values << nil if previous && (run[:base_build_failed] || previous != run[:base])
-          values << result[metric][:base] unless run[:base_build_failed] || previous == run[:base]
+          values << nil if previous && (run[:base_error] || previous != run[:base])
+          values << result[metric][:base] unless run[:base_error] || previous == run[:base]
           values << result[metric][:head]
           previous = run[:head]
         else

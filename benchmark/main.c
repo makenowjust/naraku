@@ -1,6 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
 #include <naraku.h>
-#include <naraku/internal/compiler/compile.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,7 +78,9 @@ int main(int argc, char** argv) {
     if (!match.captures) return EXIT_FAILURE;
   }
   if (fast || full || matching) {
-    check(nk_pattern_new(source, length, enc, nk_pattern_options_default(), cache, NULL, &pattern, NULL));
+    nk_pattern_options_t options = nk_pattern_options_default();
+    if (full) options.match_options.upgrade_len = 0;
+    check(nk_pattern_new(source, length, enc, options, cache, NULL, &pattern, NULL));
     if (nk_pattern_fixed_encoding(pattern)) enc = nk_pattern_encoding(pattern);
     if (matching) {
       check(nk_program_new(pattern, enc, cache, NULL, &program));
@@ -123,11 +124,7 @@ int main(int argc, char** argv) {
         nk_pattern_free(parsed);
       } else if (fast || full) {
         nk_program_t* compiled = NULL;
-        if (fast) {
-          check(nk_program_new(pattern, enc, cache, NULL, &compiled));
-        } else {
-          check(ink_program_full_compile(pattern, enc, cache, NULL, &compiled));
-        }
+        check(nk_program_new(pattern, enc, cache, NULL, &compiled));
         nk_program_free(compiled);
       } else if (iter) {
         nk_match_iter_t iterator;

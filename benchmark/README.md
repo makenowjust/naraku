@@ -14,17 +14,17 @@ Both tasks replace `build/benchmark.md` and `build/benchmark.json`. The JSON
 includes individual times in ns/op, input lengths in bytes and commit IDs.
 The head ID identifies the checked-out commit even with local changes.
 
-The comparison extracts BASE (default main) with `git archive` and builds
-both revisions from scratch with the current driver and cases. Use a trusted
-local revision. Both builds use separate benchmark objects compiled with
-`-falign-functions=64` to reduce sensitivity to function placement. Keep
-the machine idle during measurement.
+The comparison extracts BASE (default main) with `git archive`. Each
+revision builds its own `benchmark/main.c` and `benchmark/memory.c` against
+its own Naraku headers and sources. Both use the working tree's build rules
+and cases. Benchmark objects are compiled with `-falign-functions=64` to
+reduce sensitivity to function placement. Use a trusted local revision and
+keep the machine idle during measurement.
 
-If make fails for BASE, for example when the current driver uses a newer
-API, the job reports the failure and records only the head times and heap
-usage. The JSON identifies the attempted base and sets `base_build_failed`.
-An invalid revision, a head build failure or a measurement error still
-fails the job.
+If BASE predates `benchmark/main.c` or its build fails, the job records
+only the head times and heap usage. The JSON identifies the attempted
+base and gives the reason in `base_error`. An invalid revision, a head
+build failure or a measurement error still fails the job.
 
 ## Cases
 
@@ -39,7 +39,7 @@ Input and pattern lengths in the JSON are in bytes.
 | `compile/single-walk` | Parse and produce a program in `nk_pattern_new`. | [#239][239] |
 | `compile/fallback` | Try single-walk in `nk_pattern_new`, then call `nk_program_new` on the same pattern. | [#293][293] |
 | `compile/fast` | Call `nk_program_new` on an already parsed pattern. This permits single-walk and fallback to full compilation. | [#260][260], [#286][286], [#290][290] |
-| `compile/full` | Force full compilation from a parsed pattern with `ink_program_full_compile`. | [#259][259], [#295][295] |
+| `compile/full` | Set `match_options.upgrade_len` to zero when creating the pattern, then measure `nk_program_new`. | [#259][259], [#295][295] |
 | `match/first` | Create a pattern and program, perform one match for the whole span, then free both. The date cases straddle the 4096-byte upgrade threshold. | [#192][192], [#286][286] |
 | `match/exists` | Request only a boolean with a NULL match pointer. | [#202][202], [#292][292], [#304][304] |
 | `match/whole`, `match/groups` | Request the whole span alone or include captures. | [#277][277], [#285][285], [#297][297] |
@@ -131,7 +131,7 @@ Open the branch README for the latest group summary. Click any group or
 expand it below the table for time and peak heap charts. Each SVG row has a zero
 baseline and its own scale. The first point of each line is the base
 measurement, followed by the head measurements of consecutive runs.
-After a base build failure, the chart starts a new line at the head
+When the base driver is missing or fails to build, the chart starts a new line at the head
 measurement and shows a dash for the missing base and ratio.
 The graphs use the last 30 published workflow runs by run number. A gap in
 commits breaks a line. Runs with a different CPU, compiler version, platform,
