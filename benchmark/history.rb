@@ -15,7 +15,8 @@ module NarakuBenchmark
     def record(data, number)
       results = data.fetch(:results)
       valid = results.values.all? do |r|
-        r.dig(:median_ns, :head) && (data[:base_error] ? !r[:ratio] && !r[:median_ns][:base] : r[:ratio] && r[:median_ns][:base])
+        head_only = data[:base_error] || r[:base_error]
+        r.dig(:median_ns, :head) && (head_only ? !r[:ratio] && !r[:median_ns][:base] : r[:ratio] && r[:median_ns][:base])
       end
       raise 'Expected benchmark results' unless data[:base] && !results.empty? && valid
 
@@ -52,8 +53,10 @@ module NarakuBenchmark
       if @latest[:base_error]
         lines << NarakuBenchmark.comparison_warning(@latest[:base_error])
       else
+        failed = results.count { |_, r| r[:base_error] }
+        lines.push(NarakuBenchmark.case_warning(failed, results.size), '') if failed.positive?
         regressions = results.count { |_, r| r[:status] == 'regression' }
-        lines.push("**#{results.size} cases · #{regressions} flagged for time regression**", '',
+        lines.push("**#{results.size - failed} cases compared · #{regressions} flagged for time regression**", '',
                    'Time ratio = head / base. Base = 1.000. Lower is faster. Each group shows the geometric mean of its case ratios.', '')
         lines.concat(NarakuBenchmark.group_summary(results) { |group| "[#{group}](#{chart_path(group)})" })
       end
@@ -88,8 +91,9 @@ module NarakuBenchmark
                      %i[driver build_rules platform cpu compiler].all? { |key| run[key] == @latest[key] }
         compatible &&= result[:peak_bytes] && run[:memory_driver] == @latest[:memory_driver] if metric == :peak_bytes
         if compatible
-          values << nil if previous && (run[:base_error] || previous != run[:base])
-          values << result[metric][:base] unless run[:base_error] || previous == run[:base]
+          head_only = run[:base_error] || result[:base_error]
+          values << nil if previous && (head_only || previous != run[:base])
+          values << result[metric][:base] unless head_only || previous == run[:base]
           values << result[metric][:head]
           previous = run[:head]
         else

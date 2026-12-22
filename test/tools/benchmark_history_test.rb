@@ -56,6 +56,53 @@ class BenchmarkHistoryTest < Minitest::Test
     end
   end
 
+  def test_partial_base_failure
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      runners = { base: File.join(dir, 'base'), head: File.join(dir, 'head') }
+      runners.each_value do |path|
+        File.write(path, <<~SH)
+          #!/bin/sh
+          case "$0:$1" in
+            *base:new|*base-memory:heap) exit 1 ;;
+            *-memory:*) echo "16 2 4" ;;
+            *) echo 100 ;;
+          esac
+        SH
+        File.chmod(0o755, path)
+        File.link(path, "#{path}-memory")
+      end
+      selected = %w[new heap ok].to_h do |mode|
+        ["match/groups/#{mode}", NarakuBenchmark::Case.new(mode, 'x', '', nil, 0)]
+      end
+      results = nil
+      capture_io { results = NarakuBenchmark.measure(runners, selected) }
+      first, second, last = results.values
+      assert_equal 'Base time measurement failed.', first[:base_error]
+      assert_equal 'Base heap measurement failed.', second[:base_error]
+      [first, second].each do |r|
+        assert_equal({ head: [100] * NarakuBenchmark::SAMPLES }, r[:samples_ns])
+        assert_equal({ head: 16 }, r[:peak_bytes])
+        refute r.key?(:ratio)
+      end
+      assert_equal 1, last[:ratio]
+      previous = results.transform_values { |r| last.merge(fingerprint: r[:fingerprint]) }
+      history.record(comparison('a', 'b').merge(results: previous), 1)
+      history.record(comparison('b', 'c').merge(results:), 2)
+      assert_equal [100, 100, nil, 100], history.series('match/groups/new', first)
+      assert_equal [16, 16, nil, 16], history.series('match/groups/heap', second, :peak_bytes)
+      assert_equal [100, 100, 100], history.series('match/groups/ok', last)
+      assert_includes File.read(File.join(dir, 'README.md')), 'failed for 2 of 3 cases'
+      report = File.read(File.join(dir, 'results/0000000002.md'))
+      assert_includes report, '| match/groups | 1 | 1.000 | 0 | 0 |'
+      assert_includes report, '| match/groups/new | 100.00 ns | 16 B | 2 | Base time measurement failed. |'
+      assert_includes NarakuBenchmark.report(results.except('match/groups/ok')), 'failed for 2 of 2 cases'
+      assert_raises(NarakuBenchmark::RunnerError) do
+        NarakuBenchmark.measure_case({ head: runners[:base] }, 'new', selected.values.first)
+      end
+    end
+  end
+
   def test_heap_charts
     Dir.mktmpdir do |dir|
       history = NarakuBenchmark::History.new(dir, 'owner/repo')

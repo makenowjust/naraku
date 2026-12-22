@@ -11,6 +11,9 @@ module NarakuBenchmark
   SAMPLES = 12
   SIGN_TAIL = 0.025r
 
+  class RunnerError < StandardError
+  end
+
   module_function
 
   def capture(*command, input: '')
@@ -21,7 +24,7 @@ module NarakuBenchmark
       io.read
     end
 
-    raise "#{command.first} failed" unless $CHILD_STATUS.success?
+    raise RunnerError, "#{command.first} failed" unless $CHILD_STATUS.success?
 
     output.strip
   end
@@ -89,36 +92,56 @@ module NarakuBenchmark
     Digest::SHA256.hexdigest(JSON.generate(args.to_h))
   end
 
-  def measure_memory(runners, args)
-    memory = { peak_bytes: {}, allocations: {}, baseline_bytes: {} }
-    runners.each do |key, runner|
-      output = capture("#{runner}-memory", *args.arguments, input: args.input)
-      peak, allocations, baseline = output.split.map { Integer(it) }
-      memory[:peak_bytes][key] = peak
-      memory[:allocations][key] = allocations
-      memory[:baseline_bytes][key] = baseline
+  def sample(runner, args, memory:)
+    output = capture(memory ? "#{runner}-memory" : runner, *args.arguments, input: args.input)
+    if memory
+      values = output.split.map { Integer(it) }
+      raise RunnerError, 'Invalid heap measurement' unless values.size == 3 && values.none?(&:negative?)
+
+      values
+    else
+      time = Float(output)
+      raise RunnerError, 'Invalid time measurement' unless time.finite? && time.positive?
+
+      time
     end
-    memory
+  end
+
+  def measure_case(runners, name, args)
+    samples = runners.transform_values { [] }
+    memory = {}
+    result = { fingerprint: fingerprint(args), bytes: args.input.bytesize, pattern_bytes: args.pattern.bytesize }
+    (0..SAMPLES).each do |i|
+      heap = i == SAMPLES
+      order = samples.keys
+      order.reverse! if i.odd?
+      order.each do |key|
+        if heap
+          memory[key] = sample(runners.fetch(key), args, memory: true)
+        else
+          samples[key] << sample(runners.fetch(key), args, memory: false)
+        end
+      rescue RunnerError, Errno::EPIPE, ArgumentError => e
+        raise unless key == :base
+
+        samples.delete(:base)
+        result[:base_error] = heap ? 'Base heap measurement failed.' : 'Base time measurement failed.'
+        warn "#{name}: #{result[:base_error]} #{e.message}"
+      end
+    end
+    result[:samples_ns] = samples
+    result[:median_ns] = samples.transform_values { median(it.sort) }
+    %i[peak_bytes allocations baseline_bytes].each_with_index do |metric, index|
+      result[metric] = memory.transform_values { it.fetch(index) }
+    end
+    result.merge!(compare(samples[:base], samples[:head])) if samples.key?(:base)
+    result
   end
 
   def measure(runners, selected)
     selected.to_h do |name, args|
       warn "Measuring #{name}"
-      samples = runners.transform_values { [] }
-      SAMPLES.times do |i|
-        order = i.even? ? runners.keys : runners.keys.reverse
-        order.each { |key| samples[key] << Float(capture(runners.fetch(key), *args.arguments, input: args.input)) }
-      end
-      result = {
-        fingerprint: fingerprint(args),
-        bytes: args.input.bytesize,
-        pattern_bytes: args.pattern.bytesize,
-        samples_ns: samples,
-        median_ns: samples.transform_values { median(it.sort) },
-      }
-      result.merge!(measure_memory(runners, args))
-      result.merge!(compare(samples[:base], samples[:head])) if runners.key?(:base)
-      [name, result]
+      [name, measure_case(runners, name, args)]
     end
   end
 
@@ -142,6 +165,9 @@ module NarakuBenchmark
   end
 
   def group_summary(results)
+    results = results.reject { |_, r| r[:base_error] }
+    return [] if results.empty?
+
     memory = results.values.first.key?(:peak_bytes)
     lines = ['| Group | Cases | Time ratio | Time regressions |', '|---|---:|---:|---:|']
     if memory
@@ -189,9 +215,24 @@ module NarakuBenchmark
     "**#{reason} Only head was measured. No comparison is available.**"
   end
 
+  def case_warning(failed, total)
+    "**Base measurement failed for #{failed} of #{total} cases. Group summaries exclude these cases.**"
+  end
+
   def report(results, base_error: nil)
     lines = ['## Naraku benchmarks', '']
     lines.push(comparison_warning(base_error), '') if base_error
+    failed = results.select { |_, r| r[:base_error] }
+    unless failed.empty?
+      lines << case_warning(failed.size, results.size) << ''
+      lines << '| Case | Head time | Head peak | Head allocations | Reason |' << '|---|---:|---:|---:|---|'
+      failed.each do |name, r|
+        lines << "| #{name} | #{times(r[:median_ns])[:head]} | #{r[:peak_bytes][:head]} B | #{r[:allocations][:head]} | #{r[:base_error]} |"
+      end
+      lines << ''
+      results = results.except(*failed.keys)
+      return lines.join("\n") if results.empty?
+    end
     if results.values.first.key?(:ratio)
       lines << 'Time ratio = head / base. Base = 1.000. Lower is faster. Times are medians per operation.'
       lines << 'Cases use the median paired ratio. Groups use the geometric mean of their case ratios.'
