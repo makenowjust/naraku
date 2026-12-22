@@ -506,6 +506,10 @@ int main(int argc, char** argv) {
       case_set_directory(argv[++i]);
     } else if (strcmp(argv[i], "--list") == 0) {
       list_only = true;
+    } else if (argv[i][0] == '-') {
+      fprintf(stderr, "naraku_test: unknown option or missing argument: %s\n", argv[i]);
+      free_all();
+      return 2;
     } else {
       patterns[pattern_count++] = argv[i];
     }
@@ -546,6 +550,17 @@ int main(int argc, char** argv) {
   arena_free_lists_register(add_case);
   case_files_register(add_case);
 
+  for (int i = 0; i < pattern_count; i++) {
+    size_t matched = 0;
+    while (matched < case_count && strstr(cases[matched].name, patterns[i]) == NULL) {
+      matched++;
+    }
+    if (matched == case_count) {
+      fprintf(stderr, "naraku_test: no test matches the pattern: %s\n", patterns[i]);
+      free_all();
+      return 2;
+    }
+  }
   selected_cases = test_xmalloc((case_count + 1) * sizeof(size_t));
   for (size_t i = 0; i < case_count; i++) {
     if (selected(cases[i].name, patterns, pattern_count)) {
