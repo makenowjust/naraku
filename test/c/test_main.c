@@ -456,9 +456,16 @@ static size_t default_jobs(void) {
   return 1;
 }
 
-static size_t parse_jobs(const char* s) {
-  long n = strtol(s, NULL, 10);
-  return n > 0 ? (size_t)n : 1;
+static bool parse_jobs(const char* s, size_t* jobs) {
+  char* end;
+  errno = 0;
+  long n = strtol(s, &end, 10);
+  if (*s < '0' || *s > '9' || *end != '\0' || errno != 0 || n == 0) {
+    fprintf(stderr, "naraku_test: not a number of jobs: %s\n", s);
+    return false;
+  }
+  *jobs = (size_t)n;
+  return true;
 }
 
 // ============================================================================
@@ -497,9 +504,15 @@ int main(int argc, char** argv) {
     } else if (strcmp(argv[i], "--exhaustive") == 0) {
       depth = TEST_DEPTH_EXHAUSTIVE;
     } else if (strcmp(argv[i], "-j") == 0 && i + 1 < argc) {
-      jobs = parse_jobs(argv[++i]);
+      if (!parse_jobs(argv[++i], &jobs)) {
+        free_all();
+        return 2;
+      }
     } else if (strncmp(argv[i], "-j", 2) == 0 && argv[i][2] != '\0') {
-      jobs = parse_jobs(argv[i] + 2);
+      if (!parse_jobs(argv[i] + 2, &jobs)) {
+        free_all();
+        return 2;
+      }
     } else if (strcmp(argv[i], "--all-failures") == 0) {
       test_print_all_failures();
     } else if (strcmp(argv[i], "--cases") == 0 && i + 1 < argc) {
