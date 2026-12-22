@@ -38,7 +38,6 @@ class OnigmoResultsTest < Minitest::Test
     "#{assert.line}: the fields are (#{fields_notation(written)}), but Ruby gives (#{fields_notation(fields)})"
   end
 
-  # An error code of Naraku is never the same as a message of Ruby.
   def fields_of(assert, actual)
     naraku = assert.result.first == :error ? [:error_code, assert.result[1]] : assert.result
     fields = {}
@@ -144,7 +143,6 @@ class OnigmoResultsTest < Minitest::Test
     end
   end
 
-  # The first error, without the location, the pattern and the lines of the source that Ruby adds.
   def message_of(error)
     message = error.message.b
     return message unless error.is_a?(SyntaxError) || error.is_a?(RegexpError)
