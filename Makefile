@@ -2,7 +2,7 @@
 include config.mk
 
 GENERATED_SOURCES := $(wildcard src/*/generated/*.c src/*/*/generated/*.c src/*/generated/*/*.c src/*/generated/*/*/*.c)
-FORMAT_FILES := $(filter-out %include/naraku/internal/engine/insns.h,$(HEADERS)) $(filter-out $(GENERATED_SOURCES),$(SOURCES) $(COMPILER_PARTS)) $(wildcard ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c test/builds/*/*.h test/builds/*/*.c verify/fuzz/include/*.h verify/fuzz/src/*.c verify/fuzz/targets/*.c)
+FORMAT_FILES := $(filter-out %include/naraku/internal/engine/insns.h,$(HEADERS)) $(filter-out $(GENERATED_SOURCES),$(SOURCES) $(COMPILER_PARTS)) $(wildcard benchmark/*.c ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c test/builds/*/*.h test/builds/*/*.c verify/fuzz/include/*.h verify/fuzz/src/*.c verify/fuzz/targets/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
 include prism_sources.mk
