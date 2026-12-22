@@ -139,6 +139,52 @@ module NarakuBenchmark
       add('match/iter/prefilter/separator-digit', 'iter', '[\s,]+\d', text, 8192)
     end
 
+    # Patterns and lengths of strings that are common in runs of Rails, Mail, RDoc, RuboCop and the standard library.
+    def usual_matches
+      add('match/exists/usual/blank', 'exists', '\A[[:space:]]*\z', 'hello')
+      add('match/exists/usual/identifier', 'exists', '\A[a-zA-Z][^\s/>]*\z', 'div', 0...3)
+      add('match/exists/usual/word', 'exists', '\A[a-z\d]*\z', 'posts', 0...5)
+      add('match/exists/usual/html', 'exists', '[<>&"]', 'Post 12')
+      add('match/exists/usual/capital', 'exists', '[A-Z-]|::', 'title')
+      add('match/exists/usual/present', 'exists', '\S', '  return value', 0...14)
+      add('match/exists/usual/comment', 'exists', '^\s*#', '    call(value)')
+      add('match/exists/usual/platform', 'exists', 'cygwin|mswin|mingw|bccwin|wince|emx', 'arm64-darwin27')
+      add('match/groups/usual/definition', 'groups', '^\s*(?:def|class|module)\s+(\w+)', '    return compute(value, other);')
+      add('match/groups/usual/charset', 'groups', '^iso[-_]?8859-(\d+)(-i)?$', 'utf-8')
+      add('match/groups/usual/zone', 'groups', '\A([+-])(\d\d)(:?)(\d\d)(?:\3(\d\d))?\z', '+0900', 0...5)
+      add('match/groups/usual/log', 'groups', '\A(\S+) \S+ \S+ \[([^\]]+)\] "(\w+) (\S+) [^"]*" (\d{3}) (\d+)',
+          '10.0.1.7 - - [22/Dec/2026:10:01:00 +0900] "GET /posts/1?x=1 HTTP/1.1" 200 1234', 0...78)
+      add('match/iter/usual/newlines', 'iter', '\r\n?', "a line of text\n", 0)
+      add('match/iter/usual/separator', 'iter', ',\s*', 'a, b, c, d', 3)
+    end
+
+    # StringScanner matches at the start of the long rest of a string.
+    def scanner_matches
+      rest = ' and the rest of the line, "quoted"' * 12
+      add('match/groups/scanner/spaces', 'groups', ' +', "  x#{rest}", 0...2, last_start: 0)
+      add('match/groups/scanner/newline', 'groups', '\r?\n', "x#{rest}", last_start: 0)
+      add('match/groups/scanner/number', 'groups', '[-+]?\d+\.\d+', "value#{rest}", last_start: 0)
+      add('match/groups/scanner/field', 'groups', '[^\n,"]+', "field one,#{rest}", 0...9, last_start: 0)
+      [1, 2, 4, 8, 16, 32, 100].each do |n|
+        add("match/groups/scanner/quoted/#{n}", 'groups', '[^"]+', "#{('user name with comma ' * 5)[0, n]}\"#{rest}", 0...n, last_start: 0)
+      end
+    end
+
+    # Words and gaps of irregular lengths, as in source code, which branch prediction cannot learn.
+    def irregular_text(words)
+      random = Random.new(42)
+      gaps = [' ', ' ', ' ', '(', ', ', ');', ' = ', "\n", ");\n    ", " {\n        "]
+      Array.new(words) { ('a'..'z').to_a.sample(random.rand(1..12), random:).join + gaps.sample(random:) }.join
+    end
+
+    def runs
+      add('match/iter/words/irregular', 'iter', '\w+', irregular_text(2048), 2048)
+      add('match/iter/spaces/irregular', 'iter', '\s+', irregular_text(2048).tr('(){};,=', ' '), 2048)
+      [4, 15, 16, 17, 24, 100].each do |n|
+        add("match/iter/run/#{n}", 'iter', '[a-z]+:', "#{'a' * n}: " * 512, 512)
+      end
+    end
+
     def cases
       parsing
       compilation
@@ -146,6 +192,9 @@ module NarakuBenchmark
       backreferences
       long_matches
       series
+      usual_matches
+      scanner_matches
+      runs
       @cases
     end
   end

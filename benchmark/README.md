@@ -66,6 +66,14 @@ the input in a linear case should roughly double the total time. The
 `optional-chain`, `empty-ways`, `warnings` and `read-ahead` series cover
 previously quadratic behavior.
 
+The `usual` and `scanner` cases have patterns and lengths of strings that
+were common in recorded runs of Rails, Mail, RDoc, RuboCop and the standard
+library: about half of the strings are shorter than 16 bytes, and most
+matches are shorter than 8. The `scanner` cases match at the start of a long
+string, as `StringScanner` does. The `irregular` cases have words and gaps of
+lengths that branch prediction cannot learn, unlike a repeated phrase.
+`match/iter/run` has runs of the lengths around which the reading changes.
+
 Use `FILTER=backreference` for the two compilation modes, short and long
 matches, a miss, and creation plus the first match of a named reference.
 Use `FILTER=match/groups/memo` for the three backreference cases from
