@@ -168,8 +168,8 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b);
 Types: [`nk_scheme_t`](#nk_scheme_t).
 
 Returns whether the byte `b` can be a byte other than the first byte of a
-character. A search that goes backward can start at a byte for which this is
-false without finding the head of its character (Onigmo's
+character. A matching that goes backward can start at a byte for which this
+is false without finding the head of its character (Onigmo's
 `is_allowed_reverse_match`).
 
 Use `#include <naraku.h>` or `#include <naraku_prism.h>`; declared in `naraku/scheme.h`.

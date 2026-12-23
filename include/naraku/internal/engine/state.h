@@ -103,12 +103,12 @@ typedef struct {
   size_t stamp;
   size_t replay;
   size_t replay_count;
-  /** The visits of the search before the memo table started anew. */
+  /** The visits of the matching before the memo table started anew. */
   size_t visits_from;
   size_t hits;
   /** 0 until the memo table is given up, then doubled each time. */
   size_t retry_after;
-  /** Kept by the searches again. */
+  /** Kept by `ink_match_again`. */
   bool given_up;
 } ink_memo_table_t;
 
@@ -117,7 +117,9 @@ typedef struct {
   /** Whether it stops with an error at the limit instead of dropping the records. */
   bool keeps;
   bool off;
-  /** Whether the search sets the memo table aside for a while when its visits hit too seldom or a record does not fit.
+  /**
+   * Whether the matching sets the memo table aside for a while when its visits
+   * hit too seldom or a record does not fit.
    */
   bool gives_up;
   bool active;
@@ -192,7 +194,7 @@ struct ink_match_state {
   ink_memo_mode_t memo_mode;
   uint8_t engines_used;
   bool memo_from_start;
-  /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
+  /** The short skips of the forward DFA in a row, which the next matching of the same string goes on with. */
   uint8_t dfa_short_skips;
   bool dfa_no_match_at_first;
   /** Whether the matchings have allocated anything that `ink_match_state_destroy_owned` frees. */

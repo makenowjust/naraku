@@ -12,7 +12,7 @@
 
 #include <string.h>
 
-// 1 makes the search `ink_pike_find`, which sets only the whole match.
+// 1 makes `ink_pike_find`, which sets only the whole match.
 #ifndef INK_WHOLE_MATCH_ONLY
 #define INK_WHOLE_MATCH_ONLY 0
 #endif
@@ -57,7 +57,7 @@ static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t
   return true;
 }
 
-// More than a search refers to at once.
+// More than a matching refers to at once.
 static size_t pool_arrays(size_t states) {
   return 2 * states + 2;
 }
@@ -508,7 +508,7 @@ nk_error_t ink_pike_match(
     }
     by_classes = classes->rows != NULL;
   }
-  // The search reports the match only when it ends without an error.
+  // The matching reports the match only when it ends without an error.
   bool found = false;
   ink_pike_cap_t best_cap = 0;
   size_t best_end = 0;

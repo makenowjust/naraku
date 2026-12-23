@@ -12,8 +12,8 @@
 #include <stdint.h>
 #include <string.h>
 
-// An interrupt point that stops the search leaves its error in `err`, and the scan
-// finds nothing (`SIZE_MAX`).
+// An interrupt point that stops the matching leaves its error in `err`, and the
+// scan finds nothing (`SIZE_MAX`).
 typedef struct {
   size_t low;
   size_t last;
@@ -389,7 +389,7 @@ NARAKU_INLINE size_t ink_prefilter_next(
       limit = 0;
       break;
     case INK_PREFILTER_END_PREVIOUS_MATCH:
-      // A search from after `begin` fails; one from before it is not cut.
+      // A matching from after `begin` fails; one from before it is not cut.
       limit = begin;
       break;
     case INK_PREFILTER_LITERAL:
@@ -563,7 +563,7 @@ static inline bool ink_prefilter_begin(
 }
 
 // Whether a match may begin at no position after `at`, where the prefilter let
-// a search try first.
+// a matching try first.
 static inline bool
 ink_prefilter_only_try(const ink_program_body_t* prog, const ink_prefilter_cursor_t* cur, size_t at, size_t begin) {
   const ink_prefilter_t* pf = &prog->prefilter;

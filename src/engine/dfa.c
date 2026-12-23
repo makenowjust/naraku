@@ -2,9 +2,9 @@
 //
 // A state of the forward DFA is the threads of the NFA in the order of the
 // priority. A transition drops the threads after the first match, as the Pike
-// VM does, so the last match that a search goes through is the end of the
-// match of the highest priority. The reverse DFA reads back from that end to
-// where the match began.
+// VM does, so the last match that a matching goes through is the end of
+// the match of the highest priority. The reverse DFA reads back from that end
+// to where the match began.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine/bytes.h>
@@ -20,8 +20,8 @@
 
 // A transition is the row of the next state with the flags in its low bits,
 // three of them in a DFA that skips by the prefilter and two in another. The
-// dead state stops the loop over the bytes, and so does the search alone while
-// the DFA skips.
+// dead state stops the loop over the bytes, and so does the unanchored start
+// alone while the DFA skips.
 #define T_MATCHED 1U
 #define T_SPECIAL 2U
 #define T_ALONE 4U
@@ -41,7 +41,7 @@
 #define CTX_UNBOUNDED_BEFORE_MATCH (UINT32_C(1) << 30)
 #define CTX_END_PREVIOUS_MATCH (UINT32_C(1) << 31)
 
-// A search that drops the states too soon too often gives up.
+// A matching that drops the states too soon too often gives up.
 #define BYTES_PER_STATE 10
 
 // A DFA whose alphabet has at most this many ranges from 0x80 reads UTF-8 by
@@ -62,17 +62,17 @@
 
 #define MIN_STATES 16
 
-// With `give_up_on_overread`, a search gives up once it has read after a match
-// into a state with `CTX_UNBOUNDED_BEFORE_MATCH` this many times as far as from
-// where it began to the match.
+// With `give_up_on_overread`, a matching gives up once it has read after a
+// match into a state with `CTX_UNBOUNDED_BEFORE_MATCH` this many times as far
+// as from where it began to the match.
 #define OVERREAD_FACTOR 16
 
 // The loop over the bytes reads fewer bytes than this to the end of the string
 // faster than the prefilter skips over them.
 #define MIN_SKIP_LEN 64
 
-// A forward search looks for a run of the state that it is in after each gap of
-// this many bytes, which doubles up to `MAX_RUN_GAP` after a run shorter than
+// A forward matching looks for a run of the state that it is in after each gap
+// of this many bytes, which doubles up to `MAX_RUN_GAP` after a run shorter than
 // `SHORT_RUN`.
 #define RUN_GAP 16
 #define MAX_RUN_GAP 4096
@@ -330,10 +330,10 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   d->initial_row[0] = UNKNOWN;
   d->initial_row[1] = UNKNOWN;
   d->all_row = UNKNOWN;
-  // The prefilter skips from the state of the search alone if it rules out
-  // more than the boundaries of the characters. A weak one does not pay for
-  // the skips, unless the search reads back from the needles over the bytes
-  // before them.
+  // The prefilter skips from the state of the unanchored start alone if it
+  // rules out more than the boundaries of the characters. A weak one does not
+  // pay for the skips, unless the matching reads back from the needles over
+  // the bytes before them.
   const ink_prefilter_t* pf = &prog->prefilter;
   d->skips = !reverse && prog->try_next != INK_TRY_NEXT_SKIP &&
              (!prog->prefilter_weak || prog->match_method == INK_MATCH_BEFORE_NEEDLE) &&
@@ -602,15 +602,15 @@ typedef struct {
   size_t states_left;
   size_t end_of_previous_match;
   size_t last_start;
-  /** `UNKNOWN` for none; a forward search sets it to `UNKNOWN` where it goes on as the search from it. */
+  /** `UNKNOWN` for none; a forward matching sets it to `UNKNOWN` where it goes on as the matching from it. */
   uint32_t along_root;
-  // Where a forward search looks for a run next, and the gap after that.
+  // Where a forward matching looks for a run next, and the gap after that.
   size_t run_at;
   size_t run_gap;
   size_t along_last_start;
-  /** NULL if the search never skips. */
+  /** NULL if the matching never skips. */
   ink_prefilter_cursor_t* cursor;
-  /** NULL if the search does not read back from the needles. */
+  /** NULL if the matching does not read back from the needles. */
   back_t* back;
   size_t range;
   size_t cleared_at;
@@ -649,8 +649,8 @@ static DFA_NOINLINE nk_error_t read_by_chars(ink_dfa_t* d, bool* fits) {
   return ensure_states(d, fits);
 }
 
-// Drops the states to add `a` and `b`; false in `*fits` if the search gives
-// up. A DFA that reads UTF-8 by its bytes reads by the characters after.
+// Drops the states to add `a` and `b`; false in `*fits` if the matching
+// gives up. A DFA that reads UTF-8 by its bytes reads by the characters after.
 static nk_error_t drop_and_add(
   ink_dfa_t* d,
   dfa_match_t* x,
@@ -1508,7 +1508,7 @@ initial_read(const ink_dfa_t* d, const uint32_t* initials, uint32_t context, boo
 
 // ============================================================================
 //
-// The searches
+// The matchings
 //
 // ============================================================================
 
@@ -1730,7 +1730,7 @@ NARAKU_INLINE size_t next_run_gap(size_t gap, size_t from, size_t to, size_t unt
 
 // Moves `*pos`, the head of a character before `until`, over the characters
 // that the state at `*cur` stays over. A run that goes through matches leaves
-// its last character to be read if that has more than one byte. A search of a
+// its last character to be read if that has more than one byte. A matching by a
 // `stateless` DFA finds the runs that `ink_dfa_complete` made.
 static DFA_NOINLINE nk_error_t read_run(
   ink_dfa_t* d,
@@ -1920,8 +1920,8 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t give_up_at = SIZE_MAX;
   uint32_t breaks = pausing || (stateless && d->skips) ? T_SPECIAL | T_ALONE : T_SPECIAL;
   size_t resume_at = SIZE_MAX;
-  // `SIZE_MAX` until the search first reaches the state of the search alone,
-  // or makes a transition.
+  // `SIZE_MAX` until the matching first reaches the state of the unanchored
+  // start alone, or makes a transition.
   size_t shorts = SIZE_MAX;
   uint32_t flags = pausing || (stateless && d->skips) ? T_FLAGS : T_MATCHED | T_SPECIAL;
   if (along != UNKNOWN) {
@@ -2220,8 +2220,8 @@ NARAKU_INLINE nk_error_t forward_by(
       if (cur == DEAD) {
         return NK_SUCCESS;
       }
-      // A search pauses from where it begins only after the short skips have
-      // made the longest pause.
+      // A matching pauses from where it begins only after the short skips
+      // have made the longest pause.
       if (pausing && shorts == SIZE_MAX) {
         shorts = x->state->dfa_short_skips;
         if (len - start < MIN_SKIP_LEN) {
@@ -2833,7 +2833,7 @@ before_needle(const ink_program_body_t* prog, dfa_match_t* x, size_t next, size_
   return NK_SUCCESS;
 }
 
-// `*next` is where the prefilter let the search try first.
+// `*next` is where the prefilter let the matching try first.
 static DFA_NOINLINE nk_error_t read_back_from_needle(const ink_program_body_t* prog, dfa_match_t* x, size_t* next) {
   size_t tried = *next;
   size_t needle = needle_to_read_back(prog, x, tried, next);
@@ -2978,8 +2978,8 @@ NARAKU_INLINE nk_error_t match_by_dfa(
   size_t match_last_start = !anchored && last_start < len ? last_start : SIZE_MAX;
   bool match_done = false;
   // A match at the first position is the leftmost one, and is found without
-  // the backward search. Once none is there, the first positions are no
-  // longer tried, so that a search does not read the string twice each time.
+  // the reverse DFA. Once none is there, the first positions are no longer
+  // tried, so that a matching does not read the string twice each time.
   if (!anchored && !exists && !state->dfa_no_match_at_first) {
     if (give_up_on_overread) {
       err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);

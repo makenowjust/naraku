@@ -14,7 +14,7 @@
 
 #include <string.h>
 
-// 1 makes the searches `ink_vm_find_at` and `ink_vm_find`, which set only the whole match.
+// 1 makes `ink_vm_find_at` and `ink_vm_find`, which set only the whole match.
 #ifndef INK_WHOLE_MATCH_ONLY
 #define INK_WHOLE_MATCH_ONLY 0
 #endif
@@ -1644,7 +1644,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   m->grapheme_ready[0] = false;
   m->grapheme_ready[1] = false;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
-    // A search again goes on with the memo table of the last one.
+    // `ink_match_again` goes on with the memo table of the last matching.
     if (
       st->memo_mode == INK_MEMO_ALWAYS || (st->memo_mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start) &&
                                            (st->extra == NULL || !st->extra->memo.given_up))
@@ -2985,7 +2985,7 @@ INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
 
 // ============================================================================
 //
-// Searching
+// Matching
 //
 // ============================================================================
 

@@ -3,7 +3,7 @@
 module Naraku
   class Compiler
     # The prefilter of a program: conditions at the positions from which the
-    # matching may succeed, which a search checks before it tries a position.
+    # matching may succeed, checked before it tries a position.
     # The guesses of how rare the bytes are are numbers of a fixed point,
     # compared exactly, so that the Ruby and the C choose the same prefilter.
     # @nodoc

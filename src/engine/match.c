@@ -412,7 +412,7 @@ static bool by_dfa(const ink_program_body_t* prog, const ink_match_state_t* stat
 }
 
 // `ink_dfa_reads` where `by_dfa` holds, by which the automatic engine reads
-// backward in a search.
+// backward unless `anchored`.
 static inline bool dfa_reads(
   const ink_program_body_t* prog,
   const ink_match_state_t* state,
@@ -1066,11 +1066,11 @@ static MATCH_NOINLINE nk_error_t match_by_lines(
   return vm_match(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
 }
 
-// The engines search a rest of the string shorter than this faster than the DFA
-// reads it back from its end.
+// The engines match in a rest of the string shorter than this faster than the
+// DFA reads it back from its end.
 #define MIN_FROM_END_LEN 32
 
-// A search by the DFA from the end of the string, or by the engines if it gives
+// Matches by the DFA from the end of the string, or by the engines if it gives
 // up.
 static MATCH_NOINLINE nk_error_t match_from_end(
   const ink_program_body_t* prog,
@@ -1149,7 +1149,7 @@ static MATCH_NOINLINE nk_error_t match_from_end(
 #define BACK_FRAME_MARKS 8
 #define BACK_FRAME_WORDS 16
 
-// The reverse DFA reads the string from its end, so a search with the DFA by
+// The reverse DFA reads the string from its end, so a matching with the DFA by
 // its choice uses it only after the tries that may have been short.
 #define BACK_TRIES_BEFORE_DFA 16
 
@@ -1579,7 +1579,7 @@ back_range(const ink_program_body_t* prog, size_t len, size_t start, size_t last
 }
 
 // A position that the prefilter passes over takes a tick of a fast compile, as
-// in a forward search.
+// in a forward matching.
 static inline void back_pass(const ink_program_body_t* prog, ink_match_state_t* state, size_t top, size_t pos) {
   if (prog->fast_compile && top > pos) {
     ink_program_add_ticks(state->program, top - pos);

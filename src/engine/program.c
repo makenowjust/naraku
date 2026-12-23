@@ -465,7 +465,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
   return bytes_are_ascii_set(bytes, set);
 }
 
-// The bytes that each let a search try where they are: those of the head for a
+// The bytes that each let a matching try where they are: those of the head for a
 // search by it alone, and the literals or the set of one byte.
 static bool prefilter_weak(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -1511,7 +1511,7 @@ static bool loops_end_at_match(const ink_program_body_t* prog) {
   return true;
 }
 
-// Whether the search by the body is linear and would be no faster by a full compile.
+// Whether the matching by the body is linear and would be no faster by a full compile.
 static bool needs_no_full_compile(const ink_program_body_t* prog) {
   return prog->match_method == INK_MATCH_LITERAL;
 }
@@ -1568,7 +1568,7 @@ nk_error_t ink_program_body_finish(
     prog->nfa_keeps = prog->nfa_keeps || (save && prog->nfa.states[i].arg == 0);
     prog->nfa_unbounded_before_match = prog->nfa_unbounded_before_match || (op & INK_NFA_UNBOUNDED_BEFORE_MATCH) != 0;
   }
-  // Not by the DFA: a search tried once, a search in a scheme not read
+  // Not by the DFA: an unanchored matching tried once or in a scheme not read
   // backward, a matching that records groups, which the virtual machine
   // would find again, and a one-pass matching.
   bool dfa = prog->alphabet.num_classes > 0;

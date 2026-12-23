@@ -70,7 +70,8 @@ module Naraku
       private
 
       # `\K` in a lookaround, or in a group that a call in it reaches, is an
-      # error, so that a match does not begin after its end or before the search.
+      # error, so that a match does not begin after its end or before the
+      # matching does.
       #
       #: () -> void
       def check_keeps

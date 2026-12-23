@@ -88,7 +88,8 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
 
 /**
  * `\K` in a lookaround, or in a group that a call in it reaches, is an
- * error, so that a match does not begin after its end or before the search.
+ * error, so that a match does not begin after its end or before the
+ * matching does.
  */
 static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);

@@ -9,7 +9,7 @@
 // reached. The other keys wait on the stack until the matching backtracks
 // below them or goes to the end of the lookaround.
 //
-// A search again on the same string keeps the records, unless the program
+// `ink_match_again` on the same string keeps the records, unless the program
 // reads the end of the previous match.
 
 #include <naraku/internal/allocator.h>

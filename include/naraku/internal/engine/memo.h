@@ -11,7 +11,7 @@
 
 #define INK_MEMO_CHUNK_SHIFT 6
 
-/** From this many visits of a memo table on, a search that gives it up does so at an interrupt point once fewer than
+/** From this many visits of a memo table on, a matching that gives it up does so at an interrupt point once fewer than
  * 1 in `INK_MEMO_GIVE_UP_RATIO` have hit, and tries a new one after as many visits, twice as many each time. */
 #define INK_MEMO_GIVE_UP_VISITS ((size_t)16384)
 #define INK_MEMO_GIVE_UP_RATIO ((size_t)64)
@@ -25,7 +25,7 @@ typedef enum {
   INK_MEMO_OFF,
 } ink_memo_result_t;
 
-// Inline: a search is short in a scan of many matches.
+// Inline: a matching is short in a scan of many matches.
 
 void ink_memo_free(ink_memo_table_t* memo);
 
@@ -55,7 +55,7 @@ static inline void ink_memo_release_below(ink_memo_table_t* memo, size_t pos) {
 
 void ink_memo_free_chunks_from(ink_memo_table_t* memo, size_t pos);
 
-/** The caller's tries of a backward search, this one and those before it, read no position from `pos` on. */
+/** The caller's tries of a backward matching, this one and those before it, read no position from `pos` on. */
 static inline void ink_memo_release_from(ink_memo_table_t* memo, size_t pos) {
   if (memo->lo < memo->hi && memo->hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_from(memo, pos);

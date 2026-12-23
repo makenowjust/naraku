@@ -128,14 +128,14 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
-/** The bytes over which a search stays in a state. */
+/** The bytes over which a matching stays in a state. */
 typedef struct {
   /** A bitmap of the other bytes; one whose transition is not made yet is in it. */
   uint8_t stops[32];
   bool made;
   /** Whether each of the transitions goes through a match. */
   bool matched;
-  /** Whether the search stays over every character of UTF-8 from 0x80, and over an invalid one. */
+  /** Whether the matching stays over every character of UTF-8 from 0x80, and over an invalid one. */
   bool multibytes;
   bool tried_multibytes;
 } ink_dfa_run_t;
@@ -166,7 +166,7 @@ typedef struct {
   size_t cap_states;
   uint32_t* trans;
   size_t trans_cap;
-  /** By the state, or NULL until a search looks for a run. */
+  /** By the state, or NULL until a matching looks for a run. */
   ink_dfa_run_t* runs;
   size_t runs_cap;
   uint32_t* pool;
@@ -208,7 +208,7 @@ static inline size_t ink_dfa_short_skips(size_t shorts, size_t skipped) {
 }
 
 /**
- * The bytes that a search reads before it skips by the prefilter again, after
+ * The bytes that a matching reads before it skips by the prefilter again, after
  * `shorts` short skips in a row: the McClellan DFA of Hyperscan pauses its
  * acceleration after a short skip, but for a fixed length.
  */
@@ -266,15 +266,15 @@ typedef enum {
 // The tries for where a match begins read up to the square of this many bytes.
 #define INK_DFA_MAX_TRIES_REACH 256
 
-// Whether a search by the DFA finds where a match begins: by the reverse DFA, or
-// by the tries from where a match of a bounded length may begin, in a scheme
+// Whether a matching by the DFA finds where a match begins: by the reverse DFA,
+// or by the tries from where a match of a bounded length may begin, in a scheme
 // where the head of a character is found from the bytes near it.
 static inline bool ink_dfa_finds_begin(const ink_program_body_t* prog) {
   return (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0 &&
          (prog->reverse_nfa.num_states > 0 || prog->prefilter.max_reach <= INK_DFA_MAX_TRIES_REACH);
 }
 
-// `\G` after where the search begins; reading backward in a scheme where the
+// `\G` after where the matching begins; reading backward in a scheme where the
 // head of a character is not found from the bytes near it.
 static inline bool
 ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t end_of_previous_match) {
