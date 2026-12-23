@@ -409,9 +409,9 @@ static bool ascii_only(const ink_code_set_t* set) {
   return true;
 }
 
-static bool bytes_are_ascii_set(const bool* bytes, const ink_code_set_t* set) {
-  for (uint32_t b = 0; b < 256; b++) {
-    if (bytes[b] != (b < 0x80 && ink_set_has(set, b))) {
+static bool bytes_are_ascii_set(const uint8_t bytes[32], const ink_code_set_t* set) {
+  for (size_t i = 0; i < 4; i++) {
+    if (ascii_set_word(bytes, i) != set->ascii[i] || ascii_set_word(bytes, i + 4) != 0) {
       return false;
     }
   }
@@ -426,7 +426,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
   if (!ascii_only(set)) {
     return false;
   }
-  bool bytes[256] = {false};
+  uint8_t bytes[32] = {0};
   if (pf->kind == INK_PREFILTER_NONE) {
     if (
       prog->try_next != INK_TRY_NEXT_TABLE || pf->max_to_end != INK_PREFILTER_NO_BOUND ||
@@ -434,9 +434,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
     ) {
       return false;
     }
-    for (size_t b = 0; b < 256; b++) {
-      bytes[b] = prog->prefilter_table[b] != 0;
-    }
+    ink_byte_set_of_table(bytes, prog->prefilter_table, 256, 0xFF);
     return bytes_are_ascii_set(bytes, set);
   }
   if (prog->try_next != INK_TRY_NEXT_PREFILTER) {
@@ -445,16 +443,14 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
   const uint8_t* s = ink_str_bytes(prog, pf->str);
   size_t len = prog->strs[pf->str].len;
   if (pf->kind == INK_PREFILTER_SETS && pf->flags == 0 && len == 32) {
-    for (size_t b = 0; b < 256; b++) {
-      bytes[b] = ((s[b >> 3] >> (b & 7)) & 1) != 0;
-    }
+    memcpy(bytes, s, sizeof(bytes));
   } else if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
     for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
       if (s[i] != 1) {
         return false;
       }
-      for (size_t b = 0; b < 256; b++) {
-        bytes[b] = bytes[b] || ((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0;
+      for (size_t k = 0; k < sizeof(bytes); k++) {
+        bytes[k] |= s[i + 1 + k];
       }
     }
   } else if (pf->kind == INK_PREFILTER_LITERALS && pf->flags == 0) {
@@ -462,7 +458,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
       if (s[i] != 1) {
         return false;
       }
-      bytes[s[i + 1]] = true;
+      bytes[s[i + 1] >> 3] |= (uint8_t)(1U << (s[i + 1] & 7));
     }
   } else {
     return false;
