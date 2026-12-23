@@ -6,7 +6,7 @@
 <g text-anchor="end"><text x="690" y="30">BASE</text><text x="837" y="30">HEAD</text><text x="975" y="30">RATIO</text></g></g>
 <g transform="translate(0 48)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">digits</text>
-<polyline points="510.0,12.3 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">15.88 ns</text><text x="837" y="37">16.00 ns</text>
-<text x="975" y="37" fill="#edf3fa">1.005</text></g></g>
+<polyline points="488.6,12.3 514.3,12.0 540.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.3" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">15.84 ns</text><text x="837" y="37">15.88 ns</text>
+<text x="975" y="37" fill="#edf3fa">1.004</text></g></g>
 </g></svg>
