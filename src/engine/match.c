@@ -2,6 +2,7 @@
 // the Pike VM, or by the DFA.
 
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/memo.h>
 #include <naraku/internal/engine/nfa.h>
@@ -40,12 +41,6 @@ nk_error_t ink_literal_backward(
   nk_match_t* match,
   bool* matched
 );
-
-#if defined(__GNUC__) || defined(__clang__)
-#define MATCH_NOINLINE __attribute__((noinline))
-#else
-#define MATCH_NOINLINE
-#endif
 
 static inline const nk_match_limits_t* limits_of(const nk_program_t* program, const nk_match_settings_t* settings) {
   return settings != NULL && settings->match_limits != NULL ? settings->match_limits : &program->match_limits;
@@ -211,7 +206,7 @@ static void free_extra(ink_match_state_extra_t* extra) {
   NARAKU_XFREE_SIZED(extra, sizeof(ink_match_state_extra_t));
 }
 
-MATCH_NOINLINE void ink_match_state_destroy_owned(ink_match_state_t* state) {
+INK_NOINLINE void ink_match_state_destroy_owned(ink_match_state_t* state) {
   if (state->extra != NULL) {
     free_extra(state->extra);
   }
@@ -437,7 +432,7 @@ static inline bool first_at_start(
          prog->prefilter_table[str[start]] != 0;
 }
 
-static MATCH_NOINLINE nk_error_t dfa_match_on(
+static INK_NOINLINE nk_error_t dfa_match_on(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -644,7 +639,7 @@ typedef struct {
   bool done;
 } dfa_finished_t;
 
-static MATCH_NOINLINE dfa_finished_t dfa_match_for_groups(
+static INK_NOINLINE dfa_finished_t dfa_match_for_groups(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -680,7 +675,7 @@ static MATCH_NOINLINE dfa_finished_t dfa_match_for_groups(
 #if INK_WHOLE_MATCH_ONLY
 NARAKU_INLINE
 #else
-static MATCH_NOINLINE
+static INK_NOINLINE
 #endif
 dfa_finished_t dfa_match_alone(
   const ink_program_body_t* prog,
@@ -853,7 +848,7 @@ static inline bool literal_at(const ink_program_body_t* prog, const uint8_t* str
   return ink_byte_in_ascii_set(prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)].ascii, str[at]);
 }
 
-MATCH_NOINLINE nk_error_t ink_literal_forward(
+INK_NOINLINE nk_error_t ink_literal_forward(
   const ink_program_body_t* prog,
   ink_interrupt_state_t* interrupt,
   const uint8_t* str,
@@ -1025,7 +1020,7 @@ NARAKU_INLINE nk_error_t match_by_engines(
   return vm_match(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
 }
 
-static MATCH_NOINLINE nk_error_t match_by_lines(
+static INK_NOINLINE nk_error_t match_by_lines(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -1072,7 +1067,7 @@ static MATCH_NOINLINE nk_error_t match_by_lines(
 
 // Matches by the DFA from the end of the string, or by the engines if it gives
 // up.
-static MATCH_NOINLINE nk_error_t match_from_end(
+static INK_NOINLINE nk_error_t match_from_end(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -1328,7 +1323,7 @@ static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
   return back_count(c, c->lo, pos);
 }
 
-MATCH_NOINLINE nk_error_t ink_back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
+INK_NOINLINE nk_error_t ink_back_piece_head(back_cursor_t* c, size_t y, size_t* out_pos) {
   if (c->piece && y >= c->lo && y <= c->hi) {
     size_t i = y - c->lo + 1;
     do {
@@ -1417,7 +1412,7 @@ static bool back_may_begin(const back_cursor_t* c, size_t pos) {
 
 // The last boundary at or before `from` and not before `low` where the table of
 // the prefilter lets a match begin, or SIZE_MAX if there is none.
-MATCH_NOINLINE nk_error_t ink_back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out) {
+INK_NOINLINE nk_error_t ink_back_candidate(back_cursor_t* c, size_t from, size_t low, size_t* out) {
   const ink_program_body_t* prog = c->prog;
   const uint8_t* table = prog->prefilter_table;
   const uint8_t* str = c->str;
@@ -1714,7 +1709,7 @@ static nk_error_t match_backward(
 
 #if !INK_WHOLE_MATCH_ONLY
 
-MATCH_NOINLINE nk_error_t ink_literal_backward(
+INK_NOINLINE nk_error_t ink_literal_backward(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
@@ -1785,7 +1780,7 @@ typedef struct {
   bool own;
 } program_cache_t;
 
-static MATCH_NOINLINE program_cache_t cache_made_for(const nk_program_t* prog) {
+static INK_NOINLINE program_cache_t cache_made_for(const nk_program_t* prog) {
   program_cache_t c = {NULL, NK_SUCCESS, nk_program_stateless(prog)};
   c.err = c.own ? ink_program_make_cache(prog, &c.cache) : ink_program_cache_of(prog, &c.cache);
   return c;
@@ -1803,13 +1798,13 @@ typedef struct {
   nk_error_t err;
 } upgraded_t;
 
-static MATCH_NOINLINE upgraded_t upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache) {
+static INK_NOINLINE upgraded_t upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache) {
   upgraded_t u;
   u.err = ink_program_upgrade(prog, cache, &u.body);
   return u;
 }
 
-static MATCH_NOINLINE nk_error_t match_by_method(
+static INK_NOINLINE nk_error_t match_by_method(
   const nk_program_t* prog,
   const ink_program_body_t* body,
   ink_match_state_t* state,
@@ -2106,7 +2101,7 @@ NARAKU_INLINE nk_error_t iter_again(ink_match_iter_state_t* iter, nk_match_t* ma
   return iter_found(iter, err, match, out_matched);
 }
 
-static MATCH_NOINLINE nk_error_t iter_match_at(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
+static INK_NOINLINE nk_error_t iter_match_at(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched) {
   size_t start = iter->starts.begin;
   nk_error_t err = match_by_program(
     MATCH_AT,

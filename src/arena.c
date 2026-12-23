@@ -8,12 +8,6 @@
 #define ARENA_POISON INK_ARENA_POISON
 #define ARENA_UNPOISON INK_ARENA_UNPOISON
 
-#if defined(__GNUC__) || defined(__clang__)
-#define ARENA_SLOW_PATH __attribute__((noinline, cold))
-#else
-#define ARENA_SLOW_PATH
-#endif
-
 // In the bytes of the object put back. The numbers go down along a list.
 struct ink_arena_free {
   ink_arena_free_t* next;
@@ -304,7 +298,7 @@ static nk_error_t take_free(ink_arena_t* arena, size_t aligned_size, void** out_
 }
 
 // Kept out of `ink_arena_alloc` so that its fast path has no frame.
-ARENA_SLOW_PATH nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
+nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;

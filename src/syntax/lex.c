@@ -1,5 +1,6 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
@@ -2958,7 +2959,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                 }
 
                 parser->pattern_bytes = less_than_bytes;
-                NARAKU_FALLTHROUGH;
+                INK_FALLTHROUGH;
               }
 
               case '\'':
@@ -3141,7 +3142,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
                   set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
                   return NK_ERR_UNDEFINED_INLINE_FLAG;
                 }
-                NARAKU_FALLTHROUGH;
+                INK_FALLTHROUGH;
               case 'i':
               case 'm':
               case 'x':
@@ -3503,7 +3504,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
             }
 
             parser->pattern_bytes = pattern_bytes_backup;
-            NARAKU_FALLTHROUGH;
+            INK_FALLTHROUGH;
           }
 
           default:

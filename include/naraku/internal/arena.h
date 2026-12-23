@@ -7,6 +7,7 @@
 
 #include <naraku/common.h>
 #include <naraku/error.h>
+#include <naraku/internal/attributes.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -156,7 +157,7 @@ static inline void* ink_arena_take_run(ink_arena_t* arena, size_t aligned_size) 
 }
 
 /** `ink_arena_alloc` but for its fast path. */
-nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr);
+INK_NOINLINE_COLD nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr);
 
 static inline nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
