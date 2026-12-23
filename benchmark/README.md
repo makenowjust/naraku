@@ -1,14 +1,18 @@
 # Benchmarks
 
 ```console
-$ rake benchmark                                 # measure the working tree
-$ rake benchmark:compare                         # compare the working tree with main
-$ rake benchmark:compare BASE=HEAD FILTER=parse/ # compare local changes with HEAD, only in the cases with `parse/` in their names
+$ rake benchmark         # measure the working tree
+$ rake benchmark:compare # compare the working tree with another revision
 ```
 
-Set `MAKEFLAGS=-j4` to build in parallel, and keep the machine idle during the measurement.
 The results are written to `build/benchmark.md` and `build/benchmark.json`.
-With a clean tree, `BASE=HEAD` shows the noise.
+Keep the machine idle during the measurement.
+
+Options:
+
+- `BASE=main`: the revision to compare with (default: `main`). `HEAD` measures the local changes, or the noise with a clean tree.
+- `FILTER=compile/single-walk`: run only the cases whose names contain the string.
+- `MAKEFLAGS=-j4`: build in parallel.
 
 The base is built from its own Naraku sources and `benchmark/src/`, with the `benchmark/Makefile` and the cases of the working tree.
 If the base cannot be built, only the head is measured.
