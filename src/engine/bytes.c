@@ -156,6 +156,16 @@ ink_rfind_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, ui
   return SIZE_MAX;
 }
 
+void ink_byte_set_of_table_scalar(uint8_t* set, const uint8_t* table, size_t size, uint8_t mask) {
+  for (size_t i = 0; i < size; i += 8) {
+    unsigned in = 0;
+    for (unsigned k = 0; k < 8; k++) {
+      in |= (unsigned)((table[i + k] & mask) != 0) << k;
+    }
+    set[i / 8] = (uint8_t)in;
+  }
+}
+
 size_t ink_find_byte_in_set_scalar(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
   size_t at = from;
   while (at < len && !ink_byte_in_set(set, str[at])) {
@@ -680,6 +690,35 @@ find_set_neon(const uint8_t* str, size_t len, size_t from, const uint8_t* set, b
   return SIZE_MAX;
 }
 #endif
+
+void ink_byte_set_of_table(uint8_t* set, const uint8_t* table, size_t size, uint8_t mask) {
+#if defined(SIMD_SSE2)
+  const __m128i bits = _mm_set1_epi8((char)mask);
+  const __m128i zero = _mm_setzero_si128();
+  for (size_t i = 0; i < size; i += 32) {
+    __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(table + i));
+    __m128i y = _mm_loadu_si128((const __m128i*)(const void*)(table + i + 16));
+    uint32_t low = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_and_si128(x, bits), zero));
+    uint32_t high = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_and_si128(y, bits), zero));
+    uint32_t in = ~(low | high << 16);
+    memcpy(set + i / 8, &in, sizeof(in));
+  }
+#elif defined(SIMD_NEON)
+  static const uint8_t BITS[16] = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
+  const uint8x16_t bits = vld1q_u8(BITS);
+  const uint8x16_t any = vdupq_n_u8(mask);
+  for (size_t i = 0; i < size; i += 64) {
+    uint8x16_t a = vandq_u8(vtstq_u8(vld1q_u8(table + i), any), bits);
+    uint8x16_t b = vandq_u8(vtstq_u8(vld1q_u8(table + i + 16), any), bits);
+    uint8x16_t c = vandq_u8(vtstq_u8(vld1q_u8(table + i + 32), any), bits);
+    uint8x16_t d = vandq_u8(vtstq_u8(vld1q_u8(table + i + 48), any), bits);
+    uint8x16_t all = vpaddq_u8(vpaddq_u8(a, b), vpaddq_u8(c, d));
+    vst1_u8(set + i / 8, vget_low_u8(vpaddq_u8(all, all)));
+  }
+#else
+  ink_byte_set_of_table_scalar(set, table, size, mask);
+#endif
+}
 
 size_t ink_find_byte_in_set_rest(const uint8_t* str, size_t len, size_t from, const uint8_t* set) {
 #if defined(SIMD_SSSE3)

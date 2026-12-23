@@ -80,6 +80,10 @@ ink_find_byte_in_table(const uint8_t* str, size_t len, size_t from, const uint8_
   return at;
 }
 
+/** Writes the bitmap of the entries of `table` that have any bit of `mask`. `size` is a multiple of 64. */
+void ink_byte_set_of_table(uint8_t* set, const uint8_t* table, size_t size, uint8_t mask);
+void ink_byte_set_of_table_scalar(uint8_t* set, const uint8_t* table, size_t size, uint8_t mask);
+
 size_t ink_find_byte_in_set_scalar(const uint8_t* str, size_t len, size_t from, const uint8_t* set);
 size_t ink_find_byte_not_in_ascii_set_scalar(const uint8_t* str, size_t len, size_t from, const uint32_t* set);
 
