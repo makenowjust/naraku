@@ -1,4 +1,4 @@
-# Benchmarks of the C API
+# Benchmarks
 
 ```console
 $ rake benchmark                                 # measure the working tree
