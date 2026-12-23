@@ -38,8 +38,8 @@ static nk_error_t complete_dfas(ink_program_cache_t* cache, const ink_program_bo
   }
   const ink_nfa_t* nfa = &prog->nfa;
   const ink_nfa_t* reverse = &prog->reverse_nfa;
-  uint32_t roots[2] = {nfa->start, nfa->search_start};
-  uint32_t reverse_roots[2] = {reverse->start, reverse->search_start};
+  uint32_t roots[2] = {nfa->start, nfa->unanchored_start};
+  uint32_t reverse_roots[2] = {reverse->start, reverse->unanchored_start};
   nk_error_t err =
     ink_dfa_complete(&cache->dfas[INK_DFA_FORWARD], prog, false, roots, nfa->num_states > 0 ? 2 : 0, true, fits);
   if (err == NK_SUCCESS && *fits) {
@@ -76,8 +76,8 @@ static nk_error_t complete_absences(ink_program_cache_t* cache, const ink_progra
       continue;
     }
     bool backward = (a->flags & INK_ABSENCE_BACKWARD) != 0;
-    roots[num_forward++] = backward ? a->start : a->search;
-    reverse_roots[num_reverse++] = backward ? a->search : a->start;
+    roots[num_forward++] = backward ? a->start : a->unanchored_start;
+    reverse_roots[num_reverse++] = backward ? a->unanchored_start : a->start;
   }
   nk_error_t err =
     ink_dfa_complete(&cache->dfas[INK_DFA_ABSENCE_FORWARD], automata, false, roots, num_forward, false, fits);

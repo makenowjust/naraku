@@ -78,8 +78,8 @@ static nk_program_t* new_program_of(const ink_nfa_t* nfa, const ink_nfa_t* rever
 }
 
 static nk_program_t* new_program(size_t limit) {
-  ink_nfa_t nfa = {.states = FORWARD, .num_states = 8, .start = 0, .search_start = 6};
-  ink_nfa_t reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .search_start = 6};
+  ink_nfa_t nfa = {.states = FORWARD, .num_states = 8, .start = 0, .unanchored_start = 6};
+  ink_nfa_t reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .unanchored_start = 6};
   return new_program_of(&nfa, &reverse_nfa, limit);
 }
 
@@ -239,8 +239,8 @@ static void test_nested_in_a_transition(const void* arg) {
   static const size_t limits[] = {LIMIT, 1200};
   static const uint8_t str[] = "bbbbbbbbbbabbbbc";
   for (size_t l = 0; l < 2 && states != NULL; l++) {
-    ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .search_start = 0};
-    ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .search_start = 0};
+    ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .unanchored_start = 0};
+    ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .unanchored_start = 0};
     nk_program_t* prog = new_program_of(&nfa, &none, limits[l]);
     ink_program_cache_t* cache = prog != NULL ? cache_of(prog) : NULL;
     if (cache != NULL) {

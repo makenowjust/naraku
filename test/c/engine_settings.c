@@ -41,7 +41,7 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
   if (nfa) {
     desc.sets = ALL_SETS;
     desc.num_sets = 1;
-    desc.nfa = (ink_nfa_t){.states = MATCH_NFA, .num_states = 3, .start = 0, .search_start = 1};
+    desc.nfa = (ink_nfa_t){.states = MATCH_NFA, .num_states = 3, .start = 0, .unanchored_start = 1};
   }
   *out = NULL;
   return ink_program_new(&nk_encoding_utf_8, &desc, out);

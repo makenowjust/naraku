@@ -25,18 +25,18 @@ module Naraku
       #   # @kikyo fields: states root
       #   type rooted = [Array[state], usize]
       #
-      #   # @kikyo fields: states start search_start reverse_states reverse_start reverse_search_start alphabet
+      #   # @kikyo fields: states start unanchored_start reverse_states reverse_start reverse_unanchored_start alphabet
       #   type nfa = [Array[Runtime::nfa_state_t], u32, u32, Array[Runtime::nfa_state_t], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
-      #   # @kikyo fields: flags search reverse
+      #   # @kikyo fields: flags unanchored reverse
       #   type absence = [Runtime::absence_flag_t, u32, u32]
       #
       #   # @kikyo fields: absences forward_states backward_states alphabet
       #   type absences = [Array[absence], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
       #
-      #   # @kikyo fields: search reversed
+      #   # @kikyo fields: unanchored reversed
       #   type absence_automata = [rooted, rooted]
       #
       #   # The iterations of the counted repetitions around a block, 0 for
@@ -68,7 +68,7 @@ module Naraku
       NEWLINE = 0x0A #: u32
 
       # Whatever the limit, the indices of the states and of the two states of
-      # the search after them are of `u32`.
+      # the unanchored start after them are of `u32`.
       MAX_STATES = 0x7FFF_FFFF #: usize
 
       READING_LOOP = 1 #: usize
@@ -136,11 +136,11 @@ module Naraku
         incoming = predecessors(states)
         marks = unbounded_before_match(states, incoming)
         reverse_states, reverse_start = reverse_of(states, start, incoming)
-        search_start = add_search(states, start)
-        reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
+        unanchored_start = add_unanchored_start(states, start)
+        reverse_unanchored_start = reverse_states.empty? ? reverse_start : add_unanchored_start(reverse_states, reverse_start)
         nfa = nfa_states(states, marks)
         alphabet = Alphabet.of(@ir, nfa, @enc, @encoding_cache)
-        [nfa, start, search_start, nfa_states(reverse_states, []), reverse_start, reverse_search_start, alphabet]
+        [nfa, start, unanchored_start, nfa_states(reverse_states, []), reverse_start, reverse_unanchored_start, alphabet]
       rescue TooLarge
         @too_large = true
         nil
@@ -169,10 +169,10 @@ module Naraku
             next
           end
 
-          search, reversed = automata
-          search_start = append(backward ? backward_states : forward_states, search)
+          unanchored, reversed = automata
+          unanchored_start = append(backward ? backward_states : forward_states, unanchored)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | Runtime::ABSENCE_DFA, search_start, reverse_start]
+          absences << [flags | Runtime::ABSENCE_DFA, unanchored_start, reverse_start]
         end
         forward = nfa_states(forward_states, [])
         backward = nfa_states(backward_states, [])
@@ -254,12 +254,12 @@ module Naraku
 
         reversed = reverse(states, start, predecessors(states))
         any = any_set
-        search = states.size
-        states << [:split, 0, start, search + 1]
-        states << [:set, any, search, 0]
+        unanchored = states.size
+        states << [:split, 0, start, unanchored + 1]
+        states << [:set, any, unanchored, 0]
         raise TooLarge if states.size + reversed[0].size > room
 
-        [[states, search], reversed]
+        [[states, unanchored], reversed]
       rescue Unsupported
         nil
       end
@@ -333,11 +333,11 @@ module Naraku
       end
 
       #: (Array[state] states, usize start) -> usize
-      def add_search(states, start)
-        search_start = states.size
-        states << [:split, 0, start, search_start + 1]
-        states << [:set, any_set, search_start, 0]
-        search_start
+      def add_unanchored_start(states, start)
+        unanchored_start = states.size
+        states << [:split, 0, start, unanchored_start + 1]
+        states << [:set, any_set, unanchored_start, 0]
+        unanchored_start
       end
 
       # The argument of SPLIT is its other state. `marks` flags the first
@@ -900,7 +900,7 @@ module Naraku
           keep(states, index, order, path, nxt) if count >= 1
           keep(states, index, order, path, alt) if count == 2
         end
-        # Leave room for the split and set appended by add_search.
+        # Leave room for the split and set appended by `add_unanchored_start`.
         out = Intrinsics.array_with_capacity(order.size + 2) #: Array[state]
         order.each do |i|
           op, arg, nxt, alt = states[i]

@@ -121,7 +121,7 @@
 
 /**
  * Whatever the limit, the indices of the states and of the two states of
- * the search after them are of `u32`.
+ * the unanchored start after them are of `u32`.
  */
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
@@ -2125,10 +2125,10 @@ typedef struct {
 typedef struct {
   ink_nfa_state_array_t* states;
   uint32_t start;
-  uint32_t search_start;
+  uint32_t unanchored_start;
   ink_nfa_state_array_t* reverse_states;
   uint32_t reverse_start;
-  uint32_t reverse_search_start;
+  uint32_t reverse_unanchored_start;
   ink_alphabet_classes_optional_t alphabet;
 } ink_automaton_nfa_t;
 
@@ -2138,7 +2138,7 @@ typedef struct {
  */
 typedef struct {
   ink_absence_flag_t flags;
-  uint32_t search;
+  uint32_t unanchored;
   uint32_t reverse;
 } ink_automaton_absence_t;
 
@@ -2159,7 +2159,7 @@ typedef struct {
 } ink_automaton_absences_t;
 
 typedef struct {
-  ink_automaton_rooted_t search;
+  ink_automaton_rooted_t unanchored;
   ink_automaton_rooted_t reversed;
 } ink_automaton_absence_automata_t;
 

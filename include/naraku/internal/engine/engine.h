@@ -319,7 +319,7 @@ typedef struct {
   /** 0 for none. */
   size_t num_states;
   uint32_t start;
-  uint32_t search_start;
+  uint32_t unanchored_start;
 } ink_nfa_t;
 
 typedef enum {
@@ -338,8 +338,8 @@ typedef enum {
  */
 typedef struct {
   ink_absence_flag_t flags;
-  /** In the NFA of the direction of X; `start`, from which the search back reads X, is in the other one. */
-  uint32_t search;
+  /** In the NFA of the direction of X; `start`, from which X is read back, is in the other one. */
+  uint32_t unanchored_start;
   uint32_t start;
 } ink_absence_t;
 

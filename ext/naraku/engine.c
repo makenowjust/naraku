@@ -225,7 +225,7 @@ static ink_nfa_t nfa_get(VALUE value, VALUE keep) {
     .states = buf,
     .num_states = (size_t)n,
     .start = u32_of(NARAKU_C_FIELD(hash, "start")),
-    .search_start = u32_of(NARAKU_C_FIELD(hash, "search_start")),
+    .unanchored_start = u32_of(NARAKU_C_FIELD(hash, "unanchored_start")),
   };
   return nfa;
 }
@@ -240,7 +240,7 @@ static VALUE nfa_new(const ink_nfa_t* nfa) {
   VALUE h = rb_hash_new();
   SET(h, "states", states);
   SET(h, "start", UINT2NUM(nfa->start));
-  SET(h, "search_start", UINT2NUM(nfa->search_start));
+  SET(h, "unanchored_start", UINT2NUM(nfa->unanchored_start));
   return h;
 }
 
@@ -420,7 +420,7 @@ static ink_program_desc_t program_desc_get(
     ink_absence_t* absence_buf = room_of((size_t)n, sizeof(ink_absence_t), keep);
     for (long i = 0; i < n; i++) {
       absence_buf[i].flags = (ink_absence_flag_t)u32_of(RARRAY_AREF(absences, 3 * i));
-      absence_buf[i].search = u32_of(RARRAY_AREF(absences, 3 * i + 1));
+      absence_buf[i].unanchored_start = u32_of(RARRAY_AREF(absences, 3 * i + 1));
       absence_buf[i].start = u32_of(RARRAY_AREF(absences, 3 * i + 2));
     }
     desc.absences = absence_buf;
@@ -517,7 +517,7 @@ static VALUE body_fields(const ink_program_body_t* prog) {
     absences = rb_ary_new_capa((long)(3 * prog->num_shortest_matches));
     for (size_t i = 0; i < prog->num_shortest_matches; i++) {
       rb_ary_push(absences, UINT2NUM(prog->absences[i].flags));
-      rb_ary_push(absences, UINT2NUM(prog->absences[i].search));
+      rb_ary_push(absences, UINT2NUM(prog->absences[i].unanchored_start));
       rb_ary_push(absences, UINT2NUM(prog->absences[i].start));
     }
   }

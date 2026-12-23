@@ -742,7 +742,7 @@ static nk_error_t end_tries(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t*
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t loop = nfa_of(d)->search_start;
+  uint32_t loop = nfa_of(d)->unanchored_start;
   uint32_t* list = x->state->dfa_scratch->saved;
   size_t n = 0;
   for (size_t i = 0; i < st.len; i++) {
@@ -1369,7 +1369,7 @@ transition(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t* cur, uint32_t c,
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  bool alone = d->skips && m == 1 && w->next[0] == nfa->search_start;
+  bool alone = d->skips && m == 1 && w->next[0] == nfa->unanchored_start;
   *out = index << d->shift | (index == DEAD ? T_SPECIAL : 0) | (alone ? T_ALONE : 0) | (matched ? T_MATCHED : 0);
   d->trans[*cur + c] = *out;
   return NK_SUCCESS;
@@ -1431,7 +1431,7 @@ all_initial(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t ctx, uint32_t* o
   const ink_nfa_t* nfa = nfa_of(d);
   uint32_t* list = x->state->dfa_scratch->list;
   size_t n = 0;
-  size_t own = nfa->search_start != nfa->start ? nfa->search_start : nfa->num_states;
+  size_t own = nfa->unanchored_start != nfa->start ? nfa->unanchored_start : nfa->num_states;
   for (uint32_t s = 0; s < own; s++) {
     uint32_t op = nfa->states[s].op & INK_NFA_OP_MASK;
     if (op == INK_NFA_CODE || op == INK_NFA_SET || op == INK_NFA_MATCH) {
@@ -2250,10 +2250,10 @@ NARAKU_INLINE nk_error_t forward_by(
       }
       if (x->state->interrupt.reached != reached) {
         if (stateless) {
-          initial_read(d, initials_of(d, nfa_of(d)->search_start), c, false, &cur, fits);
+          initial_read(d, initials_of(d, nfa_of(d)->unanchored_start), c, false, &cur, fits);
         } else {
           uint32_t special_ctx = d->class_bits[c != UNKNOWN ? c : class_before(d, x, pos)] & d->key_mask;
-          err = initial(d, x, pos - start, special_ctx, nfa_of(d)->search_start, &cur, fits);
+          err = initial(d, x, pos - start, special_ctx, nfa_of(d)->unanchored_start, &cur, fits);
         }
         if (err != NK_SUCCESS || !*fits) {
           return err;
@@ -2974,7 +2974,7 @@ NARAKU_INLINE nk_error_t match_by_dfa(
   }
   give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
   bool fits;
-  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
+  uint32_t root = anchored ? prog->nfa.start : prog->nfa.unanchored_start;
   size_t match_last_start = !anchored && last_start < len ? last_start : SIZE_MAX;
   bool match_done = false;
   // A match at the first position is the leftmost one, and is found without
@@ -3190,10 +3190,10 @@ nk_error_t ink_dfa_last_begin(
 ) {
   *result = INK_DFA_GAVE_UP;
   const ink_nfa_t* nfa = &prog->reverse_nfa;
-  if (nfa->num_states == 0 || nfa->search_start == nfa->start) {
+  if (nfa->num_states == 0 || nfa->unanchored_start == nfa->start) {
     return NK_SUCCESS;
   }
-  return first_of(prog, reverse, state, str, len, true, nfa->search_start, len, bound, limit, found, result);
+  return first_of(prog, reverse, state, str, len, true, nfa->unanchored_start, len, bound, limit, found, result);
 }
 
 nk_error_t ink_dfa_complete(

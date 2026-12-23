@@ -199,7 +199,7 @@ static bool nfa_valid(const ink_program_body_t* prog, const ink_nfa_t* nfa) {
   if (n == 0) {
     return true;
   }
-  if (n > UINT32_MAX || nfa->start >= n || nfa->search_start >= n) {
+  if (n > UINT32_MAX || nfa->start >= n || nfa->unanchored_start >= n) {
     return false;
   }
   for (size_t i = 0; i < n; i++) {
@@ -1224,7 +1224,7 @@ nk_error_t ink_program_body_absences(
     bool backward = (a->flags & INK_ABSENCE_BACKWARD) != 0;
     if (
       (a->flags & INK_ABSENCE_DFA) != 0 &&
-      (sub->alphabet.num_classes == 0 || a->search >= (backward ? sub->reverse_nfa : sub->nfa).num_states ||
+      (sub->alphabet.num_classes == 0 || a->unanchored_start >= (backward ? sub->reverse_nfa : sub->nfa).num_states ||
        a->start >= (backward ? sub->nfa : sub->reverse_nfa).num_states)
     ) {
       body_free(sub);
@@ -1795,10 +1795,10 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   copy_nfa(&prog->nfa, &desc->nfa);
   prog->nfa.start = desc->nfa.start;
-  prog->nfa.search_start = desc->nfa.search_start;
+  prog->nfa.unanchored_start = desc->nfa.unanchored_start;
   copy_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
   prog->reverse_nfa.start = desc->reverse_nfa.start;
-  prog->reverse_nfa.search_start = desc->reverse_nfa.search_start;
+  prog->reverse_nfa.unanchored_start = desc->reverse_nfa.unanchored_start;
   uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + layout.alphabet_at);
   if (desc->alphabet.num_ranges > 0) {
     memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));

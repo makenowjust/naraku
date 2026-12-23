@@ -70,18 +70,18 @@ module Naraku
     def self.desc_of(insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, # rubocop:disable Metrics/ParameterLists
                      num_shortest_matches, num_captures, memo, prefilter, nfa)
       locations, deps, linear, backward, absences = memo
-      states, start, search_start, reverse_states, reverse_start, reverse_search_start, alphabet =
+      states, start, unanchored_start, reverse_states, reverse_start, reverse_unanchored_start, alphabet =
         nfa || [[], 0, 0, [], 0, 0, nil]
       fields, absences_states, absences_reverse_states, absences_alphabet = absences || [nil, [], [], nil]
       {
         insns:, strs:, fold_strs:, folds: folds.flatten, sets:, group_lists:, repeats:, num_atomics:, num_looks:,
         num_shortest_matches:, num_captures:, memo_locations: locations, memo_deps: deps, memo_linear: linear,
         memo_backward: backward, no_backtrack: false, prefilter: PREFILTER_FIELDS.zip(prefilter).to_h,
-        nfa: { states:, start:, search_start: },
-        reverse_nfa: { states: reverse_states, start: reverse_start, search_start: reverse_search_start },
+        nfa: { states:, start:, unanchored_start: },
+        reverse_nfa: { states: reverse_states, start: reverse_start, unanchored_start: reverse_unanchored_start },
         alphabet: alphabet_desc(alphabet), absences: fields,
-        absences_nfa: { states: absences_states, start: 0, search_start: 0 },
-        absences_reverse_nfa: { states: absences_reverse_states, start: 0, search_start: 0 },
+        absences_nfa: { states: absences_states, start: 0, unanchored_start: 0 },
+        absences_reverse_nfa: { states: absences_reverse_states, start: 0, unanchored_start: 0 },
         absences_alphabet: alphabet_desc(absences_alphabet), pattern_limits: nil, match_limits: nil, match_options: nil
       }
     end
@@ -92,7 +92,7 @@ module Naraku
     def self.args_of(desc)
       nfa, reverse_nfa = desc.values_at(:nfa, :reverse_nfa)
       nfa = nil if nfa[:states].empty?
-      nfa &&= [*nfa.values_at(:states, :start, :search_start), *reverse_nfa.values_at(:states, :start, :search_start),
+      nfa &&= [*nfa.values_at(:states, :start, :unanchored_start), *reverse_nfa.values_at(:states, :start, :unanchored_start),
                alphabet_args(desc[:alphabet])]
       absences = desc[:absences] && [desc[:absences], desc[:absences_nfa][:states], desc[:absences_reverse_nfa][:states],
                                      alphabet_args(desc[:absences_alphabet])]
