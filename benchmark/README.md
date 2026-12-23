@@ -6,7 +6,6 @@ $ rake benchmark:compare # compare the working tree with another revision
 ```
 
 The results are written to `build/benchmark.md` and `build/benchmark.json`.
-Keep the machine idle during the measurement.
 
 Options:
 
