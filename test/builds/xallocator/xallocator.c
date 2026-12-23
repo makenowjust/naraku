@@ -353,15 +353,15 @@ static uint8_t subject[300];
 static uint8_t api_subject[300];
 
 typedef enum {
-  API_SEARCH,
-  API_SEARCH_NEXT,
-  API_SEARCH_BACKWARD,
-  API_SEARCH_EXISTS,
+  API_MATCH,
+  API_MATCH_NEXT,
+  API_MATCH_BACKWARD,
+  API_MATCH_EXISTS,
   API_MATCH_AT,
   API_CALL_COUNT,
 } api_call_t;
 
-static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call) {
+static nk_error_t match_in_new_state(const nk_program_t* prog, api_call_t call) {
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -373,10 +373,10 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   bool matched = false;
   nk_span_t all = {0, len};
   switch (call) {
-    case API_SEARCH:
+    case API_MATCH:
       err = nk_match(prog, NULL, cache, api_subject, len, all, false, &match, &matched);
       break;
-    case API_SEARCH_NEXT:
+    case API_MATCH_NEXT:
     {
       nk_match_iter_t iter;
       nk_match_iter_init(&iter, prog, NULL, cache, api_subject, len, all, false);
@@ -387,10 +387,10 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
       nk_match_iter_destroy(&iter);
       break;
     }
-    case API_SEARCH_BACKWARD:
+    case API_MATCH_BACKWARD:
       err = nk_match_backward(prog, NULL, cache, api_subject, len, all, false, &match, &matched);
       break;
-    case API_SEARCH_EXISTS:
+    case API_MATCH_EXISTS:
       err = nk_match(prog, NULL, cache, api_subject, len, all, false, NULL, &matched);
       break;
     default:
@@ -424,7 +424,7 @@ static nk_program_t* program_by_api(const char* source) {
   return prog;
 }
 
-static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
+static nk_error_t match_by_state(const nk_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -450,7 +450,7 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   return err;
 }
 
-static nk_error_t search_by_api(void) {
+static nk_error_t match_by_api(void) {
   size_t failing = fail_at;
   fail_at = SIZE_MAX;
   nk_program_t* by_api[2] = {
@@ -462,7 +462,7 @@ static nk_error_t search_by_api(void) {
   nk_error_t err = NK_SUCCESS;
   for (size_t i = 0; i < sizeof(by_api) / sizeof(by_api[0]) && err == NK_SUCCESS; i++) {
     for (int call = 0; call < API_CALL_COUNT && err == NK_SUCCESS; call++) {
-      err = search_in_new_state(by_api[i], (api_call_t)call);
+      err = match_in_new_state(by_api[i], (api_call_t)call);
     }
   }
   nk_program_free(by_api[1]);
@@ -484,12 +484,12 @@ static nk_error_t match(void) {
   }
   fail_at = failing;
   allocations = 0;
-  nk_error_t err = search_by(backtracked, INK_ENGINE_BACKTRACK, INK_MEMO_ALWAYS);
+  nk_error_t err = match_by_state(backtracked, INK_ENGINE_BACKTRACK, INK_MEMO_ALWAYS);
   if (err == NK_SUCCESS) {
-    err = search_by(automata, INK_ENGINE_PIKE, INK_MEMO_NEVER);
+    err = match_by_state(automata, INK_ENGINE_PIKE, INK_MEMO_NEVER);
   }
   if (err == NK_SUCCESS) {
-    err = search_by(automata, INK_ENGINE_DFA, INK_MEMO_NEVER);
+    err = match_by_state(automata, INK_ENGINE_DFA, INK_MEMO_NEVER);
   }
   nk_program_free(automata);
   nk_program_free(backtracked);
@@ -669,7 +669,7 @@ int main(void) {
   for (size_t i = 0; i < sizeof(api_subject); i++) {
     api_subject[i] = i % 3 == 2 ? 'b' : 'a';
   }
-  check_use(search_by_api, "search_by_api");
+  check_use(match_by_api, "match_by_api");
   for (size_t i = 0; i < 2; i++) {
     for (size_t j = 0; j < sizeof(upgrade_subjects[i]); j++) {
       upgrade_subjects[i][j] = j % 2 == 0 ? 'a' : 'b';

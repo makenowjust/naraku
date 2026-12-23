@@ -218,7 +218,7 @@ typedef struct {
   size_t wrong;
 } chain_nested_t;
 
-static bool search_in_the_transition(void* user_data) {
+static bool match_in_the_transition(void* user_data) {
   chain_nested_t* n = (chain_nested_t*)user_data;
   uint8_t str[48];
   for (size_t j = 0; j < sizeof(str); j++) {
@@ -245,7 +245,7 @@ static void test_nested_in_a_transition(const void* arg) {
     ink_program_cache_t* cache = prog != NULL ? cache_of(prog) : NULL;
     if (cache != NULL) {
       chain_nested_t nested = {.program = prog, .cache = cache, .rng = test_rng_new(l + 1), .calls = 0, .wrong = 0};
-      nk_match_settings_t settings = {.interrupt_check = search_in_the_transition, .interrupt_data = &nested};
+      nk_match_settings_t settings = {.interrupt_check = match_in_the_transition, .interrupt_data = &nested};
       size_t found = SIZE_MAX;
       ink_dfa_result_t result = first_in(prog, cache, &settings, str, sizeof(str) - 1, false, 0, 0, 0, &found);
       CHECK(result == INK_DFA_MATCH && found == 16, "within %zu bytes: the outer match", limits[l]);

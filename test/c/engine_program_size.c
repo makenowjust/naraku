@@ -27,7 +27,7 @@ static nk_program_t* new_program(const ink_program_desc_t* desc) {
   return prog;
 }
 
-static void check_search(const nk_program_t* prog, size_t begin, const char* name) {
+static void check_match(const nk_program_t* prog, size_t begin, const char* name) {
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (CHECK(cache != NULL, "the encoding cache")) {
     nk_span_t captures[1];
@@ -80,7 +80,7 @@ static void test_head_of_prefilter(const void* arg) {
     }
     const uint8_t* entries = heads[i]->body->prefilter_table;
     CHECK(entries['a'] == 1 && entries['x'] == 0 && entries[INK_PEEK_SIZE - 1] == 0, "the table %zu", i);
-    check_search(heads[i], 2, i == 0 ? "the head" : "the head and the PEEK");
+    check_match(heads[i], 2, i == 0 ? "the head" : "the head and the PEEK");
   }
   nk_program_free(without_head);
   nk_program_free(head);
@@ -127,7 +127,7 @@ static void test_set_of_all_codes(const void* arg) {
     const ink_code_set_t* set = &all->body->sets[0];
     CHECK(set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX, "the ranges");
     CHECK(set->ascii[0] == UINT32_MAX && set->ascii[3] == UINT32_MAX, "the ASCII characters");
-    check_search(all, 0, "the set of all the codes");
+    check_match(all, 0, "the set of all the codes");
   }
   nk_program_free(all);
   nk_program_free(unicode);

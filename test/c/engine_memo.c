@@ -93,16 +93,16 @@ typedef struct {
   size_t visits;
   size_t retry_after;
   bool given_up;
-} searched_t;
+} match_result_t;
 
-static searched_t search_with(
+static match_result_t match_with(
   const nk_program_t* prog,
   ink_memo_mode_t mode,
   const nk_match_settings_t* settings,
   const uint8_t* str,
   size_t len
 ) {
-  searched_t got = {.matched = false};
+  match_result_t got = {.matched = false};
   nk_match_t match = {.captures = got.captures, .tried_at = 0};
   ink_match_state_t state;
   ink_match_state_init(&state, prog, settings);
@@ -116,13 +116,13 @@ static searched_t search_with(
   return got;
 }
 
-static searched_t search_by(const nk_program_t* prog, ink_memo_mode_t mode, const uint8_t* str, size_t len) {
-  searched_t got = search_with(prog, mode, NULL, str, len);
+static match_result_t match_by(const nk_program_t* prog, ink_memo_mode_t mode, const uint8_t* str, size_t len) {
+  match_result_t got = match_with(prog, mode, NULL, str, len);
   CHECK_EQ(got.err, NK_SUCCESS, "the error");
   return got;
 }
 
-static size_t give_ups(const searched_t* got) {
+static size_t give_ups(const match_result_t* got) {
   size_t n = 0;
   for (size_t after = got->retry_after; after >= INK_MEMO_GIVE_UP_VISITS; after /= 2) {
     n++;
@@ -153,7 +153,7 @@ static size_t repeat_string(uint8_t* buf, const memo_give_up_case_t* c) {
   return len + strlen(c->tail);
 }
 
-static void check_searched(const searched_t* got, const memo_give_up_case_t* c, const char* how) {
+static void check_match_result(const match_result_t* got, const memo_give_up_case_t* c, const char* how) {
   if (c->begin == NK_UNSET) {
     CHECK(!got->matched, "%s, %zu times, %s: no match", c->source, c->times, how);
     return;
@@ -173,7 +173,7 @@ static void check_searched(const searched_t* got, const memo_give_up_case_t* c, 
   }
 }
 
-// Returns the times the search with `INK_MEMO_AUTO` gave up the memo table.
+// Returns the times the matching with `INK_MEMO_AUTO` gave up the memo table.
 static size_t check_give_up(const memo_give_up_case_t* c, bool gives_up, bool other_modes) {
   enum { MAX_LEN = 16384 };
   uint8_t str[MAX_LEN];
@@ -187,13 +187,13 @@ static size_t check_give_up(const memo_give_up_case_t* c, bool gives_up, bool ot
     nk_program_free(evicting);
     return 0;
   }
-  searched_t got;
+  match_result_t got;
   if (gives_up) {
-    got = search_by(prog, INK_MEMO_NEVER, str, len);
-    check_searched(&got, c, "never");
+    got = match_by(prog, INK_MEMO_NEVER, str, len);
+    check_match_result(&got, c, "never");
   }
-  got = search_by(prog, INK_MEMO_AUTO, str, len);
-  check_searched(&got, c, "auto");
+  got = match_by(prog, INK_MEMO_AUTO, str, len);
+  check_match_result(&got, c, "auto");
   size_t times = give_ups(&got);
   if (gives_up) {
     CHECK(times > 0, "%s, %zu times: given up", c->source, c->times);
@@ -216,11 +216,11 @@ static size_t check_give_up(const memo_give_up_case_t* c, bool gives_up, bool ot
     nk_program_free(evicting);
     return times;
   }
-  got = search_by(prog, INK_MEMO_ALWAYS, str, len);
-  check_searched(&got, c, "always");
+  got = match_by(prog, INK_MEMO_ALWAYS, str, len);
+  check_match_result(&got, c, "always");
   CHECK_EQ(give_ups(&got), 0, "%s, %zu times: not given up when always", c->source, c->times);
-  got = search_by(evicting, INK_MEMO_AUTO, str, len);
-  check_searched(&got, c, "evict");
+  got = match_by(evicting, INK_MEMO_AUTO, str, len);
+  check_match_result(&got, c, "evict");
   CHECK_EQ(give_ups(&got), 0, "%s, %zu times: not given up when evict", c->source, c->times);
   CHECK(got.visits > INK_MEMO_GIVE_UP_VISITS, "%s: the visits when evict (%zu)", c->source, got.visits);
   nk_program_free(prog);
@@ -297,7 +297,7 @@ static void test_memo_retried_with_late_hits(const void* arg) {
   }
   interrupt_t interrupt = {.after = MAX_INTERRUPT_POINTS, .calls = 0};
   nk_match_settings_t settings = {.interrupt_check = interrupt_after, .interrupt_data = &interrupt};
-  searched_t got = search_with(prog, INK_MEMO_AUTO, &settings, str, sizeof(str));
+  match_result_t got = match_with(prog, INK_MEMO_AUTO, &settings, str, sizeof(str));
   CHECK_EQ(got.err, NK_SUCCESS, "%s: the error (%zu interrupt points)", source, interrupt.calls);
   CHECK(!got.matched, "%s: no match", source);
   CHECK(give_ups(&got) > 0, "%s: given up", source);
@@ -319,7 +319,7 @@ static void test_memo_given_up_when_full(const void* arg) {
     if (prog == NULL) {
       continue;
     }
-    searched_t got = search_by(prog, INK_MEMO_AUTO, str, sizeof(str));
+    match_result_t got = match_by(prog, INK_MEMO_AUTO, str, sizeof(str));
     CHECK(!got.matched, "%s: no match", sources[i]);
     CHECK(got.visits > 0, "%s: the visits", sources[i]);
     CHECK_EQ(give_ups(&got) > 0, i == 0, "%s: given up", sources[i]);

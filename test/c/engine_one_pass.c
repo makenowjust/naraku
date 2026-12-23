@@ -544,7 +544,7 @@ static void test_upgrade_by_ticks(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// The first search takes a tick for each digit after the first, so the fast
+// The first matching takes a tick for each digit after the first, so the fast
 // compile upgrades at its second interrupt point.
 static void test_exists_upgrade_by_ticks(const void* arg) {
   (void)arg;

@@ -677,7 +677,7 @@ static void test_initial_states(const void* arg) {
   }
 }
 
-static void search_once(const nk_program_t* program, const char* source, size_t expected_end) {
+static void match_once(const nk_program_t* program, const char* source, size_t expected_end) {
   uint8_t str[64];
   memset(str, 'a', sizeof(str));
   str[0] = 'c';
@@ -719,13 +719,13 @@ static void test_over_the_limits(const void* arg) {
       CHECK(cache->classes.bytes <= cache->classes.limit, "/%s/: the Pike VM within its limit", cases[i].source);
       CHECK(!cache->classes.frozen, "/%s/: the Pike VM not frozen", cases[i].source);
     }
-    search_once(program, cases[i].source, cases[i].end);
+    match_once(program, cases[i].source, cases[i].end);
     snapshot_t snapshot;
     take_snapshot(program, &snapshot);
     CHECK(!nk_program_complete(program), "/%s/: not completed again", cases[i].source);
     CHECK(same_as_snapshot(program, &snapshot), "/%s/: not tried again", cases[i].source);
     free_snapshot(&snapshot);
-    search_once(program, cases[i].source, cases[i].end);
+    match_once(program, cases[i].source, cases[i].end);
     nk_program_free(program);
   }
 }
