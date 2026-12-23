@@ -1,15 +1,23 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../benchmark/run'
+require_relative '../../rakelib/benchmark/run'
 
 class BenchmarkTest < Minitest::Test
   def test_build_uses_driver_from_target_revision
+    assert_build_uses_driver_in('benchmark/src')
+  end
+
+  def test_build_uses_driver_from_older_revision
+    assert_build_uses_driver_in('benchmark')
+  end
+
+  def assert_build_uses_driver_in(sources)
     Dir.mktmpdir do |dir|
-      Dir.mkdir(File.join(dir, 'benchmark'))
+      FileUtils.mkdir_p(File.join(dir, sources))
       Dir.mkdir(File.join(dir, 'build'))
-      File.write(File.join(dir, 'Makefile'), "Q := @\n")
-      File.write(File.join(dir, 'benchmark/main.c'), <<~C)
+      File.write(File.join(dir, 'config.mk'), "Q := @\n")
+      File.write(File.join(dir, sources, 'main.c'), <<~C)
         #include <stdio.h>
         #ifdef NARAKU_XALLOCATOR
         const char *name(void);
@@ -18,7 +26,7 @@ class BenchmarkTest < Minitest::Test
         #endif
         int main(void) { puts(name()); return 0; }
       C
-      File.write(File.join(dir, 'benchmark/memory.c'), 'const char *name(void) { return "base memory"; }')
+      File.write(File.join(dir, sources, 'memory.c'), 'const char *name(void) { return "base memory"; }')
       runner = NarakuBenchmark.build(dir)
       refute_nil runner
       assert_equal 'base time', NarakuBenchmark.capture(runner)
@@ -42,8 +50,8 @@ class BenchmarkTest < Minitest::Test
     report = NarakuBenchmark.report({ 'compile/fast/a' => slower, 'compile/fast/b' => faster, 'compile/full/a' => faster })
     assert_includes report, '| 100.00 ns | 125.00 ns | 1.250 | 1.200 to 1.300 | regression |'
     assert_includes report, '| 100.00 ns | 80.00 ns | 0.800 | 0.700 to 0.900 | faster |'
-    assert_includes report, '| compile/fast | 2 | 1.000 | 1 |'
-    assert_includes report, '| compile/full | 1 | 0.800 | 0 |'
+    assert_includes report, '| compile/fast (2) | 1.000 | 1 |'
+    assert_includes report, '| compile/full (1) | 0.800 | 0 |'
   end
 
   def test_peak_ratio

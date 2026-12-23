@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../benchmark/history'
+require_relative '../../rakelib/benchmark/history'
 
 class BenchmarkHistoryTest < Minitest::Test
   def comparison(base, head, cpu: 'host')
@@ -23,7 +23,12 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes readme, 'owner/repo/compare/b...c'
       assert_equal 2, readme.scan('<details>').size
       assert_equal 2, Dir.glob("#{dir}/results/*.json").size
-      assert_equal 2, Dir.glob("#{dir}/charts/*.svg").size
+      assert_equal 3, Dir.glob("#{dir}/charts/*.svg").size
+      ratios = File.read(File.join(dir, 'charts/time-ratio.svg'))
+      assert_equal 2, ratios.scan('<polyline').size
+      assert_equal 4, ratios.scan('<circle').size
+      assert_equal 2, ratios.scan('>0.640</text>').size
+      assert_equal 2, ratios.scan('>1.000</text></g>').size
       assert_includes readme, '[match/groups](charts/match-groups.svg)'
       assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
       svg = File.read(File.join(dir, 'charts/match-groups.svg'))
@@ -31,7 +36,22 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes svg, '80.00 ns'
       assert_includes svg, '0.800'
       assert_equal 1, svg.scan('<polyline').size
-      assert_includes File.read(File.join(dir, 'results/0000000003.md')), 'match/groups/date'
+      report = File.read(File.join(dir, 'report.md'))
+      assert_includes report, 'owner/repo/compare/b...c'
+      assert_includes report, 'match/groups/date'
+    end
+  end
+
+  def test_cumulative_ratios
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      slower = comparison('b', 'c', cpu: 'other')
+      slower[:results].each_value { it[:ratio] = 1.25 }
+      [comparison('a', 'b'), slower].each.with_index(1) { |run, i| history.record(run, i) }
+      assert_equal [[[0, 1.0], [1, 0.8], [2, 1.0]]], history.cumulative_ratios('match/groups')
+      assert_equal 2, File.read(File.join(dir, 'charts/time-ratio.svg')).scan('>1.250</text></g>').size
+      history.record(comparison('x', 'y'), 3)
+      assert_equal [[2, 1.0], [3, 0.8]], history.cumulative_ratios('match/groups').last
     end
   end
 
@@ -44,7 +64,7 @@ class BenchmarkHistoryTest < Minitest::Test
       readme = File.read(File.join(dir, 'README.md'))
       assert_includes readme, 'The base build failed'
       refute_includes readme, 'flagged for time regression'
-      report = File.read(File.join(dir, 'results/0000000001.md'))
+      report = File.read(File.join(dir, 'report.md'))
       assert_includes report, 'Only head was measured'
       assert_includes report, '80.00 ns'
       assert_includes report, '16 B'
@@ -52,6 +72,7 @@ class BenchmarkHistoryTest < Minitest::Test
       Dir.glob("#{dir}/charts/*.svg").each { |path| refute_match(/NaN|Infinity/, File.read(path)) }
       history.record(comparison('b', 'c'), 2)
       assert_equal [80, 80], history.series('match/groups/date', result)
+      assert_equal [[[1, 1.0], [2, 0.8]]], history.cumulative_ratios('match/groups')
       assert_raises(RuntimeError) { history.record(run.except(:base_error), 3) }
     end
   end
@@ -93,8 +114,8 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_equal [16, 16, nil, 16], history.series('match/groups/heap', second, :peak_bytes)
       assert_equal [100, 100, 100], history.series('match/groups/ok', last)
       assert_includes File.read(File.join(dir, 'README.md')), 'failed for 2 of 3 cases'
-      report = File.read(File.join(dir, 'results/0000000002.md'))
-      assert_includes report, '| match/groups | 1 | 1.000 | 0 | 0 |'
+      report = File.read(File.join(dir, 'report.md'))
+      assert_includes report, '| match/groups (1) | 1.000 | 0 | 0 |'
       assert_includes report, '| match/groups/new | 100.00 ns | 16 B | 2 | Base time measurement failed. |'
       assert_includes NarakuBenchmark.report(results.except('match/groups/ok')), 'failed for 2 of 2 cases'
       assert_raises(NarakuBenchmark::RunnerError) do
@@ -112,11 +133,11 @@ class BenchmarkHistoryTest < Minitest::Test
       run[:results]['match/groups/date'] = run[:results]['match/groups/date'].merge(peak_bytes: { base: 0, head: 32 }, allocations: { base: 0, head: 1 })
       history.record(run, 2)
       svg = File.read(File.join(dir, 'charts/compile-single-walk-heap.svg'))
-      assert_includes File.read(File.join(dir, 'README.md')), '| [match/groups](charts/match-groups.svg) | 1 | 0.800 | 0 | 1 |'
+      assert_includes File.read(File.join(dir, 'README.md')), '| [match/groups](charts/match-groups.svg) (1) | 0.800 | 0 | 1 |'
       refute_match(/NaN|Infinity/, svg)
       assert_includes svg, '0 B'
       assert_includes File.read(File.join(dir, 'charts/match-groups-heap.svg')), '32 B'
-      assert_includes File.read(File.join(dir, 'results/0000000002.md')), '| match/groups/date | 0 B | 32 B | new | 0 | 1 |'
+      assert_includes File.read(File.join(dir, 'report.md')), '| match/groups/date | 0 B | 32 B | new | 0 | 1 |'
       assert_equal [nil, 0, 32], history.series('match/groups/date', run[:results]['match/groups/date'], :peak_bytes)
     end
   end

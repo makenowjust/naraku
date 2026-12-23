@@ -5,9 +5,10 @@ require 'digest'
 require 'time'
 require 'json'
 require 'tmpdir'
-require_relative 'cases'
+require_relative '../../benchmark/cases'
 
 module NarakuBenchmark
+  DIRECTORY = File.expand_path('../../benchmark', __dir__)
   SAMPLES = 12
   SIGN_TAIL = 0.025r
 
@@ -34,13 +35,11 @@ module NarakuBenchmark
   end
 
   def build(dir, rebuild: false)
-    makefile = File.join(__dir__, 'runner.mk')
-    target = 'build/benchmark-runner'
-    success = system('make', *(rebuild ? ['-B'] : []), '-C', dir, '-f', 'Makefile', '-f', makefile, target, "#{target}-memory")
+    success = system('make', *(rebuild ? ['-B'] : []), '-C', DIRECTORY, "ROOT=#{File.expand_path(dir)}")
     raise 'Could not run make' if success.nil? || $CHILD_STATUS.signaled?
     return unless success
 
-    File.join(dir, target)
+    File.join(dir, 'build/benchmark-runner')
   end
 
   def median(sorted)
@@ -164,21 +163,25 @@ module NarakuBenchmark
     results.group_by { |name, _| name.split('/').first(2).join('/') }
   end
 
+  def group_ratio(rows)
+    ratios = rows.filter_map { |_, r| r[:ratio] }
+    Math.exp(ratios.sum { Math.log(it) } / ratios.size) unless ratios.empty?
+  end
+
   def group_summary(results)
     results = results.reject { |_, r| r[:base_error] }
     return [] if results.empty?
 
     memory = results.values.first.key?(:peak_bytes)
-    lines = ['| Group | Cases | Time ratio | Time regressions |', '|---|---:|---:|---:|']
+    lines = ['| Group (cases) | Time ratio | Time regressions |', '|---|---:|---:|']
     if memory
       lines[0] += ' Peak increases |'
       lines[1] += '---:|'
     end
     groups(results).sort.each do |group, rows|
-      mean = Math.exp(rows.sum { |_, r| Math.log(r[:ratio]) } / rows.size)
       regressions = rows.count { |_, r| r[:status] == 'regression' }
       label = block_given? ? yield(group) : group
-      line = "| #{label} | #{rows.size} | #{time_ratio(mean)} | #{regressions} |"
+      line = "| #{label} (#{rows.size}) | #{time_ratio(group_ratio(rows))} | #{regressions} |"
       if memory
         increases = rows.count { |_, r| r[:peak_bytes][:head] > r[:peak_bytes][:base] }
         line += " #{increases} |"
@@ -258,9 +261,9 @@ module NarakuBenchmark
 
     metadata = {
       head: revision('HEAD'), platform: RUBY_PLATFORM, measured_at: Time.now.utc.iso8601,
-      memory_driver: Digest::SHA256.file(File.join(__dir__, 'memory.c')).hexdigest,
-      build_rules: Digest::SHA256.file(File.join(__dir__, 'runner.mk')).hexdigest,
-      driver: Digest::SHA256.file(File.join(__dir__, 'main.c')).hexdigest,
+      memory_driver: Digest::SHA256.file(File.join(DIRECTORY, 'src/memory.c')).hexdigest,
+      build_rules: Digest::SHA256.file(File.join(DIRECTORY, 'Makefile')).hexdigest,
+      driver: Digest::SHA256.file(File.join(DIRECTORY, 'src/main.c')).hexdigest,
       cpu: ENV.fetch('BENCHMARK_CPU', nil), compiler: ENV.fetch('BENCHMARK_COMPILER', nil)
     }
     runners = {}
@@ -270,8 +273,8 @@ module NarakuBenchmark
         archive = File.join(dir, 'base.tar')
         system('git', 'archive', '--format=tar', '-o', archive, metadata[:base], exception: true)
         system('tar', '-xf', archive, '-C', dir, exception: true)
-        if !File.file?(File.join(dir, 'benchmark/main.c'))
-          metadata[:base_error] = 'The base revision has no benchmark/main.c.'
+        if %w[benchmark/src/main.c benchmark/main.c].none? { File.file?(File.join(dir, it)) }
+          metadata[:base_error] = 'The base revision has no C runner of the benchmarks.'
         elsif (runner = build(dir))
           runners[:base] = runner
         else
