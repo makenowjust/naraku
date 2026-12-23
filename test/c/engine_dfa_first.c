@@ -78,8 +78,8 @@ static nk_program_t* new_program_of(const ink_nfa_t* nfa, const ink_nfa_t* rever
 }
 
 static nk_program_t* new_program(size_t limit) {
-  ink_nfa_t nfa = {.states = FORWARD, .num_states = 8, .start = 0, .search_start = 6};
-  ink_nfa_t reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .search_start = 6};
+  ink_nfa_t nfa = {.states = FORWARD, .num_states = 8, .start = 0, .unanchored_start = 6};
+  ink_nfa_t reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .unanchored_start = 6};
   return new_program_of(&nfa, &reverse_nfa, limit);
 }
 
@@ -218,7 +218,7 @@ typedef struct {
   size_t wrong;
 } chain_nested_t;
 
-static bool search_in_the_transition(void* user_data) {
+static bool match_in_the_transition(void* user_data) {
   chain_nested_t* n = (chain_nested_t*)user_data;
   uint8_t str[48];
   for (size_t j = 0; j < sizeof(str); j++) {
@@ -239,13 +239,13 @@ static void test_nested_in_a_transition(const void* arg) {
   static const size_t limits[] = {LIMIT, 1200};
   static const uint8_t str[] = "bbbbbbbbbbabbbbc";
   for (size_t l = 0; l < 2 && states != NULL; l++) {
-    ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .search_start = 0};
-    ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .search_start = 0};
+    ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .unanchored_start = 0};
+    ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .unanchored_start = 0};
     nk_program_t* prog = new_program_of(&nfa, &none, limits[l]);
     ink_program_cache_t* cache = prog != NULL ? cache_of(prog) : NULL;
     if (cache != NULL) {
       chain_nested_t nested = {.program = prog, .cache = cache, .rng = test_rng_new(l + 1), .calls = 0, .wrong = 0};
-      nk_match_settings_t settings = {.interrupt_check = search_in_the_transition, .interrupt_data = &nested};
+      nk_match_settings_t settings = {.interrupt_check = match_in_the_transition, .interrupt_data = &nested};
       size_t found = SIZE_MAX;
       ink_dfa_result_t result = first_in(prog, cache, &settings, str, sizeof(str) - 1, false, 0, 0, 0, &found);
       CHECK(result == INK_DFA_MATCH && found == 16, "within %zu bytes: the outer match", limits[l]);

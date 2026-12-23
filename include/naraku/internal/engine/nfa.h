@@ -87,7 +87,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 }
 
 /** A NULL `match` only tells in `*matched` whether a match exists. */
-nk_error_t ink_pike_search(
+nk_error_t ink_pike_match(
   const ink_program_body_t* prog,
   ink_pike_buffers_t** buf,
   ink_program_cache_t* cache,
@@ -103,7 +103,7 @@ nk_error_t ink_pike_search(
   bool* matched
 );
 
-/** `ink_pike_search` that sets only the whole match and `tried_at`. */
+/** `ink_pike_match` that sets only the whole match and `tried_at`. */
 nk_error_t ink_pike_find(
   const ink_program_body_t* prog,
   ink_pike_buffers_t** buf,
@@ -128,14 +128,14 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
-/** The bytes over which a search stays in a state. */
+/** The bytes over which a matching stays in a state. */
 typedef struct {
   /** A bitmap of the other bytes; one whose transition is not made yet is in it. */
   uint8_t stops[32];
   bool made;
   /** Whether each of the transitions goes through a match. */
   bool matched;
-  /** Whether the search stays over every character of UTF-8 from 0x80, and over an invalid one. */
+  /** Whether the matching stays over every character of UTF-8 from 0x80, and over an invalid one. */
   bool multibytes;
   bool tried_multibytes;
 } ink_dfa_run_t;
@@ -166,7 +166,7 @@ typedef struct {
   size_t cap_states;
   uint32_t* trans;
   size_t trans_cap;
-  /** By the state, or NULL until a search looks for a run. */
+  /** By the state, or NULL until a matching looks for a run. */
   ink_dfa_run_t* runs;
   size_t runs_cap;
   uint32_t* pool;
@@ -208,7 +208,7 @@ static inline size_t ink_dfa_short_skips(size_t shorts, size_t skipped) {
 }
 
 /**
- * The bytes that a search reads before it skips by the prefilter again, after
+ * The bytes that a matching reads before it skips by the prefilter again, after
  * `shorts` short skips in a row: the McClellan DFA of Hyperscan pauses its
  * acceleration after a short skip, but for a fixed length.
  */
@@ -266,15 +266,15 @@ typedef enum {
 // The tries for where a match begins read up to the square of this many bytes.
 #define INK_DFA_MAX_TRIES_REACH 256
 
-// Whether a search by the DFA finds where a match begins: by the reverse DFA, or
-// by the tries from where a match of a bounded length may begin, in a scheme
+// Whether a matching by the DFA finds where a match begins: by the reverse DFA,
+// or by the tries from where a match of a bounded length may begin, in a scheme
 // where the head of a character is found from the bytes near it.
 static inline bool ink_dfa_finds_begin(const ink_program_body_t* prog) {
   return (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0 &&
          (prog->reverse_nfa.num_states > 0 || prog->prefilter.max_reach <= INK_DFA_MAX_TRIES_REACH);
 }
 
-// `\G` after where the search begins; reading backward in a scheme where the
+// `\G` after where the matching begins; reading backward in a scheme where the
 // head of a character is not found from the bytes near it.
 static inline bool
 ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t end_of_previous_match) {
@@ -290,7 +290,7 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
  * position in `*begin` and `SIZE_MAX` in `*end` without reading, for the caller
  * to try.
  */
-nk_error_t ink_dfa_search(
+nk_error_t ink_dfa_match(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -309,8 +309,8 @@ nk_error_t ink_dfa_search(
   ink_dfa_result_t* result
 );
 
-/** `ink_dfa_search` for a program of `INK_SEARCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
-nk_error_t ink_dfa_search_before_needle(
+/** `ink_dfa_match` for a program of `INK_MATCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
+nk_error_t ink_dfa_match_before_needle(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -347,7 +347,7 @@ nk_error_t ink_dfa_first(
 /**
  * For a program whose matches end at the end of the string, `*begin` is the
  * first position from `start` up to `last_start` where a match begins, as
- * `ink_dfa_search` gives it.
+ * `ink_dfa_match` gives it.
  */
 nk_error_t ink_dfa_from_end(
   const ink_program_body_t* prog,

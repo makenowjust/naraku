@@ -78,7 +78,7 @@ module Generators
         direct(out, runtime, %w[insn_code insn_num_operands insn_units insn_operand_slot])
         direct(out, engine, %w[insn_count program_has_nfa program_has_dfa match_state_set_memo_mode match_state_set_engine
                                match_state_memo_visits match_state_absence_reads match_state_engines_used program_upgrade
-                               match_by_state match_backward_by_state search_again])
+                               match_by_state match_backward_by_state match_again])
         instruction_names(out, engine)
         Programs.new(emitter, headers).engine(out, engine, compiler_methods)
       when 'internal'

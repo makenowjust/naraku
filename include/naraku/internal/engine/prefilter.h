@@ -12,8 +12,8 @@
 #include <stdint.h>
 #include <string.h>
 
-// An interrupt point that stops the search leaves its error in `err`, and the scan
-// finds nothing (`SIZE_MAX`).
+// An interrupt point that stops the matching leaves its error in `err`, and the
+// scan finds nothing (`SIZE_MAX`).
 typedef struct {
   size_t low;
   size_t last;
@@ -307,7 +307,7 @@ static inline size_t ink_loop_run_start(
   return ink_scan_count(cur, run, found) ? run : SIZE_MAX;
 }
 
-// Without `needle`, also a position before which `INK_SEARCH_NEXT_NEEDLE`
+// Without `needle`, also a position before which `INK_TRY_NEXT_NEEDLE`
 // finds no needle.
 NARAKU_INLINE size_t ink_prefilter_next_table_by(
   const ink_program_body_t* prog,
@@ -338,7 +338,7 @@ NARAKU_INLINE size_t ink_prefilter_next_table_by(
         continue;
       }
     }
-    if (needle && prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
+    if (needle && prog->try_next == INK_TRY_NEXT_NEEDLE) {
       uint32_t min = prog->prefilter.min_distance;
       size_t found = min > len - at ? SIZE_MAX : ink_needle_after(prog, cur, str, len, at + min);
       if (found == SIZE_MAX) {
@@ -376,7 +376,7 @@ NARAKU_INLINE size_t ink_prefilter_next(
   size_t begin,
   ink_prefilter_cursor_t* cur
 ) {
-  if (prog->search_next == INK_SEARCH_NEXT_TABLE || prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
+  if (prog->try_next == INK_TRY_NEXT_TABLE || prog->try_next == INK_TRY_NEXT_NEEDLE) {
     return ink_prefilter_next_table(prog, s, ascii, str, len, pos, cur);
   }
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -389,7 +389,7 @@ NARAKU_INLINE size_t ink_prefilter_next(
       limit = 0;
       break;
     case INK_PREFILTER_END_PREVIOUS_MATCH:
-      // A search from after `begin` fails; one from before it is not cut.
+      // A matching from after `begin` fails; one from before it is not cut.
       limit = begin;
       break;
     case INK_PREFILTER_LITERAL:
@@ -509,7 +509,7 @@ static inline size_t ink_prefilter_next_by_units(
   return ink_prefilter_next(prog, s, ascii, str, len, at, begin, cur);
 }
 
-// Not for `INK_SEARCH_NEXT_SKIP`. It may return a position that fails, but never
+// Not for `INK_TRY_NEXT_SKIP`. It may return a position that fails, but never
 // passes one from which the matching may succeed.
 static inline size_t ink_prefilter_next_try(
   const ink_program_body_t* prog,
@@ -521,13 +521,13 @@ static inline size_t ink_prefilter_next_try(
   size_t begin,
   ink_prefilter_cursor_t* cur
 ) {
-  uint8_t next = prog->search_next;
+  uint8_t next = prog->try_next;
   if (
-    next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
+    next == INK_TRY_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
     pos > cur->needle_limit
   ) {
-    return next == INK_SEARCH_NEXT_PREFILTER ? ink_prefilter_next(prog, s, ascii, str, len, pos, begin, cur)
-                                             : ink_prefilter_next_table(prog, s, ascii, str, len, pos, cur);
+    return next == INK_TRY_NEXT_PREFILTER ? ink_prefilter_next(prog, s, ascii, str, len, pos, begin, cur)
+                                          : ink_prefilter_next_table(prog, s, ascii, str, len, pos, cur);
   }
   return pos > cur->last ? SIZE_MAX : pos;
 }
@@ -563,7 +563,7 @@ static inline bool ink_prefilter_begin(
 }
 
 // Whether a match may begin at no position after `at`, where the prefilter let
-// a search try first.
+// a matching try first.
 static inline bool
 ink_prefilter_only_try(const ink_program_body_t* prog, const ink_prefilter_cursor_t* cur, size_t at, size_t begin) {
   const ink_prefilter_t* pf = &prog->prefilter;

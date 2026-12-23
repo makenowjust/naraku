@@ -153,7 +153,7 @@ static VALUE c_internal_match_backward_by_state(
   return naraku_c_matching_end(&m, err);
 }
 
-static VALUE c_internal_search_again(
+static VALUE c_internal_match_again(
   VALUE self,
   VALUE state,
   VALUE encoding_cache,
@@ -169,7 +169,7 @@ static VALUE c_internal_search_again(
   size_t n = naraku_internal_match_state_capture_count(state);
   naraku_c_matching_t m;
   naraku_c_matching_begin(&m, naraku_internal_match_state_settings(state), encoding_cache, str, n);
-  nk_error_t err = ink_search_again(st, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
+  nk_error_t err = ink_match_again(st, m.cache, m.str, m.len, offset, begin, &m.match, &m.matched);
   RB_GC_GUARD(state);
   RB_GC_GUARD(encoding_cache);
   RB_GC_GUARD(str);
@@ -341,6 +341,7 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mEngine, "insn_count", c_internal_insn_count, 0);
   rb_define_module_function(mEngine, "insn_name", c_internal_insn_name, 1);
   rb_define_module_function(mEngine, "insn_operand_kind", c_internal_insn_operand_kind, 2);
+  rb_define_module_function(mEngine, "match_again", c_internal_match_again, 5);
   rb_define_module_function(mEngine, "match_backward_by_state", c_internal_match_backward_by_state, 6);
   rb_define_module_function(mEngine, "match_by_state", c_internal_match_by_state, 6);
   rb_define_module_function(mEngine, "match_state_absence_reads", c_internal_match_state_absence_reads, 1);
@@ -353,5 +354,4 @@ static void register_engine_bindings(void) {
   rb_define_module_function(mEngine, "program_new", c_internal_program_new, 3);
   rb_define_module_function(mEngine, "program_t", c_internal_program_t, 1);
   rb_define_module_function(mEngine, "program_upgrade", c_internal_program_upgrade, 2);
-  rb_define_module_function(mEngine, "search_again", c_internal_search_again, 5);
 }

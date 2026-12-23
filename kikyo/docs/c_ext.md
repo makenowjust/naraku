@@ -241,7 +241,7 @@ emitter.retained_input('nk_match_settings_t', storage: 'settings_data_t', conver
 The converter receives the Ruby argument and a pointer to zero-initialized storage inside the owner.
 It returns the pointer passed to C and can bind pointers to fields in that storage.
 The optional mark function receives the storage pointer and must mark any Ruby objects held there, even during partial initialization.
-Naraku uses it for the clock and interrupt callbacks so that changing the original Hash cannot invalidate a running search.
+Naraku uses it for the clock and interrupt callbacks so that changing the original Hash cannot invalidate a running matching.
 
 ## Calling Ruby from translated code
 

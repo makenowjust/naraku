@@ -14,12 +14,12 @@
 
 #include <string.h>
 
-// 1 makes the searches `ink_vm_find_at` and `ink_vm_find`, which set only the whole match.
-#ifndef INK_SEARCH_WHOLE_MATCH_ONLY
-#define INK_SEARCH_WHOLE_MATCH_ONLY 0
+// 1 makes `ink_vm_find_at` and `ink_vm_find`, which set only the whole match.
+#ifndef INK_WHOLE_MATCH_ONLY
+#define INK_WHOLE_MATCH_ONLY 0
 #endif
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
+#if !INK_WHOLE_MATCH_ONLY
 
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(NARAKU_VM_SWITCH)
 #define VM_THREADED 1
@@ -356,7 +356,7 @@ typedef enum {
   RUN_NO_MATCH,
 } run_result_t;
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
+#if !INK_WHOLE_MATCH_ONLY
 
 #if defined(__GNUC__) || defined(__clang__)
 #define VM_COLD __attribute__((noinline, cold))
@@ -1538,7 +1538,7 @@ VM_COLD static vm_step_t neg_look_end(vm_t* m) {
   return VM_FAIL;
 }
 
-// For `INK_SEARCH_NEXT_SKIP`, or SIZE_MAX.
+// For `INK_TRY_NEXT_SKIP`, or SIZE_MAX.
 VM_NOINLINE static void next_line(vm_t* m) {
   if ((m->prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
     m->pos = SIZE_MAX;
@@ -1644,7 +1644,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   m->grapheme_ready[0] = false;
   m->grapheme_ready[1] = false;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
-    // A search again goes on with the memo table of the last one.
+    // `ink_match_again` goes on with the memo table of the last matching.
     if (
       st->memo_mode == INK_MEMO_ALWAYS || (st->memo_mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start) &&
                                            (st->extra == NULL || !st->extra->memo.given_up))
@@ -2444,17 +2444,17 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     INSN_OUT(neg_look_end(m));
   }
 
-  INSN(SEARCH_NEXT) {
-    uint8_t next = prog->search_next;
+  INSN(TRY_NEXT) {
+    uint8_t next = prog->try_next;
     if (pos >= len) {
-      goto search_end;
+      goto no_more_tries;
     }
-    if (next == INK_SEARCH_NEXT_SKIP) {
+    if (next == INK_TRY_NEXT_SKIP) {
       CALL_OUT_VOID(next_line(m));
       if (pos == SIZE_MAX) {
-        goto search_end;
+        goto no_more_tries;
       }
-      next = INK_SEARCH_NEXT_PREFILTER;
+      next = INK_TRY_NEXT_PREFILTER;
     } else {
       size_t clen;
       ink_read_char(m->s, ascii, str, len, pos, &clen);
@@ -2463,16 +2463,16 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     // The next position, unless the table of the prefilter lets it through
     // and the needle found last is still after it.
     if (
-      next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
+      next == INK_TRY_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
       pos > m->cursor->needle_limit
     ) {
       size_t from = pos;
-      pos = next == INK_SEARCH_NEXT_PREFILTER
+      pos = next == INK_TRY_NEXT_PREFILTER
               ? ink_prefilter_next(prog, m->s, ascii, str, len, pos, m->end_of_previous_match, m->cursor)
               : ink_prefilter_next_table(prog, m->s, ascii, str, len, pos, m->cursor);
       if (pos == SIZE_MAX) {
         TICKS(len - from);
-        goto search_end;
+        goto no_more_tries;
       }
       TICKS(pos - from);
     }
@@ -2520,7 +2520,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
 
   VM_END
 
-search_end:
+no_more_tries:
   if (m->cursor != NULL && m->cursor->err != NK_SUCCESS) {
     m->err = m->cursor->err;
     goto error;
@@ -2985,7 +2985,7 @@ INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
 
 // ============================================================================
 //
-// Searching
+// Matching
 //
 // ============================================================================
 
@@ -3039,7 +3039,7 @@ static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* 
     return;
   }
   match->captures[0] = (nk_span_t){state->regs[0], state->regs[1]};
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
   (void)prog;
 #else
   if (prog->num_captures > 0) {
@@ -3068,10 +3068,10 @@ static nk_error_t match_at(
   }
   bool memo = uses_memo(prog);
   if (memo) {
-    ink_memo_begin_search(state, prog, len, pos, end_of_previous_match, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
+    ink_memo_begin_match(state, prog, len, pos, end_of_previous_match, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
   }
   if (uses_absences(prog)) {
-    err = ink_absences_begin_search(state, prog, len, pos, again);
+    err = ink_absences_begin_match(state, prog, len, pos, again);
   }
   run_result_t result;
   size_t at;
@@ -3097,12 +3097,12 @@ static nk_error_t match_at(
     *matched = true;
   }
   if (memo) {
-    ink_memo_end_search(state, err, *matched);
+    ink_memo_end_match(state, err, *matched);
   }
   return err;
 }
 
-static nk_error_t search(
+static nk_error_t match_between(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -3121,14 +3121,7 @@ static nk_error_t search(
   }
   bool memo = uses_memo(prog);
   if (memo) {
-    ink_memo_begin_search(
-      state,
-      prog,
-      len,
-      start,
-      end_of_previous_match,
-      again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH
-    );
+    ink_memo_begin_match(state, prog, len, start, end_of_previous_match, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
   }
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
@@ -3143,7 +3136,7 @@ static nk_error_t search(
   size_t at;
   if (first != SIZE_MAX) {
     if (uses_absences(prog)) {
-      err = ink_absences_begin_search(state, prog, len, first, again);
+      err = ink_absences_begin_match(state, prog, len, first, again);
     }
     if (err == NK_SUCCESS) {
       err = ink_vm_run(
@@ -3173,12 +3166,12 @@ static nk_error_t search(
     *matched = true;
   }
   if (memo) {
-    ink_memo_end_search(state, err, *matched);
+    ink_memo_end_match(state, err, *matched);
   }
   return err;
 }
 
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
 nk_error_t ink_vm_find_at(
 #else
 nk_error_t ink_vm_match_at(
@@ -3201,7 +3194,7 @@ nk_error_t ink_vm_match_at(
   return err;
 }
 
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
 nk_error_t ink_vm_find_at_in_stacks(
 #else
 nk_error_t ink_vm_match_at_in_stacks(
@@ -3221,10 +3214,10 @@ nk_error_t ink_vm_match_at_in_stacks(
   return match_at(prog, state, cache, str, len, pos, end_of_previous_match, again, regs_ready, match, matched);
 }
 
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
 nk_error_t ink_vm_find(
 #else
-nk_error_t ink_vm_search(
+nk_error_t ink_vm_match(
 #endif
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -3241,7 +3234,7 @@ nk_error_t ink_vm_search(
   ink_vm_stacks_t stacks;
   ink_match_state_begin_stacks(state, &stacks);
   nk_error_t err =
-    search(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
+    match_between(prog, state, cache, str, len, start, last_start, end_of_previous_match, again, match, matched);
   ink_match_state_end_stacks(state);
   return err;
 }

@@ -236,9 +236,9 @@ module EngineInsns
          'Returns from a call: leaves the depth, to the instruction after the call. At the depth 0, fails.'),
 
     # The bottom choices of the stack of the choices.
-    insn(:search_next, {},
-         'The bottom choice of a search: no match from the position; the search goes on from the next character, ' \
-         'or ends without a match at the end of the string.',
+    insn(:try_next, {},
+         'The bottom choice of a matching that tries each position: no match from the position; the matching goes on from ' \
+         'the next character, or ends without a match at the end of the string.',
          internal: true),
     insn(:no_match, {}, 'The bottom choice of a matching from one position: it ends without a match.', internal: true),
 

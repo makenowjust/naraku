@@ -2,9 +2,9 @@
 //
 // A state of the forward DFA is the threads of the NFA in the order of the
 // priority. A transition drops the threads after the first match, as the Pike
-// VM does, so the last match that a search goes through is the end of the
-// match of the highest priority. The reverse DFA reads back from that end to
-// where the match began.
+// VM does, so the last match that a matching goes through is the end of
+// the match of the highest priority. The reverse DFA reads back from that end
+// to where the match began.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine/bytes.h>
@@ -20,8 +20,8 @@
 
 // A transition is the row of the next state with the flags in its low bits,
 // three of them in a DFA that skips by the prefilter and two in another. The
-// dead state stops the loop over the bytes, and so does the search alone while
-// the DFA skips.
+// dead state stops the loop over the bytes, and so does the unanchored start
+// alone while the DFA skips.
 #define T_MATCHED 1U
 #define T_SPECIAL 2U
 #define T_ALONE 4U
@@ -41,7 +41,7 @@
 #define CTX_UNBOUNDED_BEFORE_MATCH (UINT32_C(1) << 30)
 #define CTX_END_PREVIOUS_MATCH (UINT32_C(1) << 31)
 
-// A search that drops the states too soon too often gives up.
+// A matching that drops the states too soon too often gives up.
 #define BYTES_PER_STATE 10
 
 // A DFA whose alphabet has at most this many ranges from 0x80 reads UTF-8 by
@@ -62,17 +62,17 @@
 
 #define MIN_STATES 16
 
-// With `give_up_on_overread`, a search gives up once it has read after a match
-// into a state with `CTX_UNBOUNDED_BEFORE_MATCH` this many times as far as from
-// where it began to the match.
+// With `give_up_on_overread`, a matching gives up once it has read after a
+// match into a state with `CTX_UNBOUNDED_BEFORE_MATCH` this many times as far
+// as from where it began to the match.
 #define OVERREAD_FACTOR 16
 
 // The loop over the bytes reads fewer bytes than this to the end of the string
 // faster than the prefilter skips over them.
 #define MIN_SKIP_LEN 64
 
-// A forward search looks for a run of the state that it is in after each gap of
-// this many bytes, which doubles up to `MAX_RUN_GAP` after a run shorter than
+// A forward matching looks for a run of the state that it is in after each gap
+// of this many bytes, which doubles up to `MAX_RUN_GAP` after a run shorter than
 // `SHORT_RUN`.
 #define RUN_GAP 16
 #define MAX_RUN_GAP 4096
@@ -330,13 +330,13 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   d->initial_row[0] = UNKNOWN;
   d->initial_row[1] = UNKNOWN;
   d->all_row = UNKNOWN;
-  // The prefilter skips from the state of the search alone if it rules out
-  // more than the boundaries of the characters. A weak one does not pay for
-  // the skips, unless the search reads back from the needles over the bytes
-  // before them.
+  // The prefilter skips from the state of the unanchored start alone if it
+  // rules out more than the boundaries of the characters. A weak one does not
+  // pay for the skips, unless the matching reads back from the needles over
+  // the bytes before them.
   const ink_prefilter_t* pf = &prog->prefilter;
-  d->skips = !reverse && prog->search_next != INK_SEARCH_NEXT_SKIP &&
-             (!prog->prefilter_weak || prog->search_method == INK_SEARCH_BEFORE_NEEDLE) &&
+  d->skips = !reverse && prog->try_next != INK_TRY_NEXT_SKIP &&
+             (!prog->prefilter_weak || prog->match_method == INK_MATCH_BEFORE_NEEDLE) &&
              (pf->kind != INK_PREFILTER_NONE || (pf->flags & (INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD)) != 0);
   d->shift = shift_for(d, num_classes);
   set_loops(d);
@@ -602,25 +602,25 @@ typedef struct {
   size_t states_left;
   size_t end_of_previous_match;
   size_t last_start;
-  /** `UNKNOWN` for none; a forward search sets it to `UNKNOWN` where it goes on as the search from it. */
+  /** `UNKNOWN` for none; a forward matching sets it to `UNKNOWN` where it goes on as the matching from it. */
   uint32_t along_root;
-  // Where a forward search looks for a run next, and the gap after that.
+  // Where a forward matching looks for a run next, and the gap after that.
   size_t run_at;
   size_t run_gap;
   size_t along_last_start;
-  /** NULL if the search never skips. */
+  /** NULL if the matching never skips. */
   ink_prefilter_cursor_t* cursor;
-  /** NULL if the search does not read back from the needles. */
+  /** NULL if the matching does not read back from the needles. */
   back_t* back;
   size_t range;
   size_t cleared_at;
   size_t early_clears;
   bool completing;
   bool overread;
-} search_t;
+} dfa_match_t;
 
 NARAKU_INLINE nk_error_t
-begin_search(ink_dfa_t* d, search_t* x, const ink_program_body_t* prog, bool reverse, bool* usable) {
+begin_match(ink_dfa_t* d, dfa_match_t* x, const ink_program_body_t* prog, bool reverse, bool* usable) {
   x->cleared_at = 0;
   x->early_clears = 0;
   if (d->prog == prog && d->cap_states != 0) {
@@ -649,11 +649,11 @@ static DFA_NOINLINE nk_error_t read_by_chars(ink_dfa_t* d, bool* fits) {
   return ensure_states(d, fits);
 }
 
-// Drops the states to add `a` and `b`; false in `*fits` if the search gives
-// up. A DFA that reads UTF-8 by its bytes reads by the characters after.
+// Drops the states to add `a` and `b`; false in `*fits` if the matching
+// gives up. A DFA that reads UTF-8 by its bytes reads by the characters after.
 static nk_error_t drop_and_add(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t read,
   uint32_t a_ctx,
   const uint32_t* a,
@@ -700,7 +700,7 @@ static nk_error_t drop_and_add(
 
 static nk_error_t find_again(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t read,
   uint32_t ctx,
   const uint32_t* list,
@@ -722,7 +722,7 @@ static nk_error_t find_again(
 }
 
 // A matching in the interrupt point may drop or move the states.
-static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* row, bool* fits) {
+static nk_error_t interrupt(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t* row, bool* fits) {
   ink_dfa_state_t st = d->states[*row >> d->shift];
   nk_error_t err = reserve_work(x->state, d->num_nfa_states, fits);
   if (err != NK_SUCCESS || !*fits) {
@@ -736,13 +736,13 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   return find_again(d, x, read, st.ctx & ~CTX_UNBOUNDED_BEFORE_MATCH, saved, st.len, row, fits);
 }
 
-static nk_error_t end_tries(ink_dfa_t* d, search_t* x, size_t read, uint32_t* row, bool* fits, bool stateless) {
+static nk_error_t end_tries(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t* row, bool* fits, bool stateless) {
   ink_dfa_state_t st = d->states[*row >> d->shift];
   nk_error_t err = reserve_work(x->state, d->num_nfa_states, fits);
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t loop = nfa_of(d)->search_start;
+  uint32_t loop = nfa_of(d)->unanchored_start;
   uint32_t* list = x->state->dfa_scratch->saved;
   size_t n = 0;
   for (size_t i = 0; i < st.len; i++) {
@@ -1030,7 +1030,8 @@ static uint32_t partial_parent(const ink_dfa_t* d, uint32_t row) {
 
 // Makes the DFA read UTF-8 by its bytes with the trie `u`, or by the characters
 // for good with `u` NULL, with `*row` the same state after.
-static DFA_NOINLINE nk_error_t read_utf_8_by(ink_dfa_t* d, search_t* x, ink_dfa_utf_8_t* u, uint32_t* row, bool* fits) {
+static DFA_NOINLINE nk_error_t
+read_utf_8_by(ink_dfa_t* d, dfa_match_t* x, ink_dfa_utf_8_t* u, uint32_t* row, bool* fits) {
   d->may_read_bytes = false;
   set_loops(d);
   ink_dfa_state_t st = d->states[*row >> d->shift];
@@ -1078,7 +1079,7 @@ static bool mostly_long(const uint8_t* p, size_t n) {
   return 2 * longs > multibytes;
 }
 
-static DFA_NOINLINE nk_error_t read_utf_8_by_bytes(ink_dfa_t* d, search_t* x, uint32_t* row, bool* fits) {
+static DFA_NOINLINE nk_error_t read_utf_8_by_bytes(ink_dfa_t* d, dfa_match_t* x, uint32_t* row, bool* fits) {
   *fits = true;
   ink_dfa_utf_8_t* u;
   nk_error_t err = make_utf_8(d, &u);
@@ -1223,7 +1224,7 @@ static int compare_states(const void* a, const void* b) {
 }
 
 static inline void begin_reading(
-  search_t* x,
+  dfa_match_t* x,
   const uint8_t* str,
   size_t len,
   nk_scheme_t s,
@@ -1251,7 +1252,7 @@ static inline void begin_reading(
 
 // If the DFA drops its states, `*cur` is the row of the state again.
 static nk_error_t
-transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
+transition(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
   nk_error_t err = reserve_work(x->state, d->num_nfa_states, fits);
   if (err != NK_SUCCESS || !*fits) {
     return err;
@@ -1368,14 +1369,14 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  bool alone = d->skips && m == 1 && w->next[0] == nfa->search_start;
+  bool alone = d->skips && m == 1 && w->next[0] == nfa->unanchored_start;
   *out = index << d->shift | (index == DEAD ? T_SPECIAL : 0) | (alone ? T_ALONE : 0) | (matched ? T_MATCHED : 0);
   d->trans[*cur + c] = *out;
   return NK_SUCCESS;
 }
 
 static nk_error_t
-find_initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+find_initial(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
   uint32_t index = DEAD;
   nk_error_t err = find_or_add(d, ctx, &root, 1, &index, fits);
   if (err == NK_SUCCESS && !*fits) {
@@ -1405,7 +1406,7 @@ NARAKU_INLINE uint32_t found_initial(const ink_dfa_t* d, uint32_t ctx, uint32_t 
 }
 
 NARAKU_INLINE nk_error_t
-initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+initial(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
   uint32_t row = found_initial(d, ctx, root);
   if (row != UNKNOWN) {
     *fits = true;
@@ -1416,7 +1417,8 @@ initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uin
 }
 
 // The root of the reverse DFA from every state of the NFA that reads or matches.
-NARAKU_INLINE nk_error_t all_initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t* out, bool* fits) {
+NARAKU_INLINE nk_error_t
+all_initial(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t ctx, uint32_t* out, bool* fits) {
   if (d->all_row != UNKNOWN && d->all_ctx == ctx) {
     *fits = true;
     *out = d->all_row;
@@ -1429,7 +1431,7 @@ NARAKU_INLINE nk_error_t all_initial(ink_dfa_t* d, search_t* x, size_t read, uin
   const ink_nfa_t* nfa = nfa_of(d);
   uint32_t* list = x->state->dfa_scratch->list;
   size_t n = 0;
-  size_t own = nfa->search_start != nfa->start ? nfa->search_start : nfa->num_states;
+  size_t own = nfa->unanchored_start != nfa->start ? nfa->unanchored_start : nfa->num_states;
   for (uint32_t s = 0; s < own; s++) {
     uint32_t op = nfa->states[s].op & INK_NFA_OP_MASK;
     if (op == INK_NFA_CODE || op == INK_NFA_SET || op == INK_NFA_MATCH) {
@@ -1506,15 +1508,15 @@ initial_read(const ink_dfa_t* d, const uint32_t* initials, uint32_t context, boo
 
 // ============================================================================
 //
-// The searches
+// The matchings
 //
 // ============================================================================
 
-static inline uint32_t class_of_code(const ink_program_body_t* prog, search_t* x, uint32_t code) {
+static inline uint32_t class_of_code(const ink_program_body_t* prog, dfa_match_t* x, uint32_t code) {
   return ink_class_of_code(prog, code, &x->range);
 }
 
-static inline nk_char_t char_at(const search_t* x, size_t pos) {
+static inline nk_char_t char_at(const dfa_match_t* x, size_t pos) {
   switch (x->s) {
     case NK_SCHEME_UTF_8:
       return nk_scheme_utf_8_next_inline(x->str + pos, x->len - pos);
@@ -1529,7 +1531,7 @@ static inline bool end_newline_differs(const ink_program_body_t* prog) {
   return prog->alphabet.final_newline != prog->ascii_classes[INK_NEWLINE];
 }
 
-static inline uint32_t class_at(const ink_program_body_t* prog, search_t* x, size_t pos, size_t* clen) {
+static inline uint32_t class_at(const ink_program_body_t* prog, dfa_match_t* x, size_t pos, size_t* clen) {
   uint32_t c;
   if (x->ascii && x->str[pos] < 0x80) {
     *clen = 1;
@@ -1547,20 +1549,20 @@ static inline uint32_t class_at(const ink_program_body_t* prog, search_t* x, siz
 
 // The assertions read the character before `pos` from the head of its last
 // byte.
-static uint32_t class_before(const ink_dfa_t* d, search_t* x, size_t pos) {
+static uint32_t class_before(const ink_dfa_t* d, dfa_match_t* x, size_t pos) {
   size_t head = nk_scheme_char_head_inline(x->s, x->str, x->len, pos - 1);
   size_t clen;
   return class_at(d->prog, x, head, &clen);
 }
 
-static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
+static uint32_t bits_before(const ink_dfa_t* d, dfa_match_t* x, size_t pos) {
   return d->class_bits[class_before(d, x, pos)];
 }
 
 // The head of the last byte of the character may be another character in an
 // invalid sequence.
 NARAKU_INLINE bool
-reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
+reads_as_before(const ink_dfa_t* d, dfa_match_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
   if ((x->ascii && x->str[pos] < 0x80) || (x->s == NK_SCHEME_UTF_8 && c != d->prog->alphabet.invalid)) {
     return true;
   }
@@ -1568,11 +1570,11 @@ reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32
   return head == pos || ((bits_before(d, x, pos + clen) ^ d->class_bits[c]) & bits) == 0;
 }
 
-NARAKU_INLINE size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
+NARAKU_INLINE size_t skip(const ink_program_body_t* prog, dfa_match_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->end_of_previous_match, x->cursor);
 }
 
-static nk_error_t read_back_from_needle(const ink_program_body_t* prog, search_t* x, size_t* next);
+static nk_error_t read_back_from_needle(const ink_program_body_t* prog, dfa_match_t* x, size_t* next);
 
 static nk_error_t reserve_runs(ink_dfa_t* d) {
   size_t bytes = d->cap_states * sizeof(ink_dfa_run_t);
@@ -1672,7 +1674,7 @@ static bool has_room_for_state(const ink_dfa_t* d) {
 
 // Makes the run of `*cur` stay over the characters from 0x80 if the state does.
 // `*cur` changes as in `transition`, and the run is lost with the states.
-static nk_error_t try_multibytes(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, bool* fits) {
+static nk_error_t try_multibytes(ink_dfa_t* d, dfa_match_t* x, size_t read, uint32_t* cur, bool* fits) {
   uint32_t row = *cur;
   size_t index = row >> d->shift;
   bool matched = d->runs[index].matched;
@@ -1728,11 +1730,11 @@ NARAKU_INLINE size_t next_run_gap(size_t gap, size_t from, size_t to, size_t unt
 
 // Moves `*pos`, the head of a character before `until`, over the characters
 // that the state at `*cur` stays over. A run that goes through matches leaves
-// its last character to be read if that has more than one byte. A search of a
+// its last character to be read if that has more than one byte. A matching by a
 // `stateless` DFA finds the runs that `ink_dfa_complete` made.
 static DFA_NOINLINE nk_error_t read_run(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   uint32_t* cur,
   size_t until,
@@ -1832,12 +1834,12 @@ NARAKU_INLINE size_t first_stop(size_t a, size_t b, size_t c) {
 
 // By the needle that the prefilter found last, which is the one for `next`
 // unless it is before `next`.
-NARAKU_INLINE bool may_read_back(const search_t* x, size_t next) {
+NARAKU_INLINE bool may_read_back(const dfa_match_t* x, size_t next) {
   size_t needle = x->cursor->needle_at;
   return needle == x->back->needle || needle - next >= MIN_BACK_GAP;
 }
 
-static inline size_t next_interrupt_point(const search_t* x, size_t pos) {
+static inline size_t next_interrupt_point(const dfa_match_t* x, size_t pos) {
   return x->len - pos > INK_INTERRUPT_POINT_DFA_BYTES ? pos + INK_INTERRUPT_POINT_DFA_BYTES : SIZE_MAX;
 }
 
@@ -1854,7 +1856,7 @@ pause_skips(size_t at, size_t shorts, size_t len, uint32_t* breaks, size_t* resu
 // With `first`, `*end` is the first end of a match that it reads.
 NARAKU_INLINE nk_error_t forward_by(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   uint32_t root,
   bool first,
@@ -1918,8 +1920,8 @@ NARAKU_INLINE nk_error_t forward_by(
   size_t give_up_at = SIZE_MAX;
   uint32_t breaks = pausing || (stateless && d->skips) ? T_SPECIAL | T_ALONE : T_SPECIAL;
   size_t resume_at = SIZE_MAX;
-  // `SIZE_MAX` until the search first reaches the state of the search alone,
-  // or makes a transition.
+  // `SIZE_MAX` until the matching first reaches the state of the unanchored
+  // start alone, or makes a transition.
   size_t shorts = SIZE_MAX;
   uint32_t flags = pausing || (stateless && d->skips) ? T_FLAGS : T_MATCHED | T_SPECIAL;
   if (along != UNKNOWN) {
@@ -2218,8 +2220,8 @@ NARAKU_INLINE nk_error_t forward_by(
       if (cur == DEAD) {
         return NK_SUCCESS;
       }
-      // A search pauses from where it begins only after the short skips have
-      // made the longest pause.
+      // A matching pauses from where it begins only after the short skips
+      // have made the longest pause.
       if (pausing && shorts == SIZE_MAX) {
         shorts = x->state->dfa_short_skips;
         if (len - start < MIN_SKIP_LEN) {
@@ -2248,10 +2250,10 @@ NARAKU_INLINE nk_error_t forward_by(
       }
       if (x->state->interrupt.reached != reached) {
         if (stateless) {
-          initial_read(d, initials_of(d, nfa_of(d)->search_start), c, false, &cur, fits);
+          initial_read(d, initials_of(d, nfa_of(d)->unanchored_start), c, false, &cur, fits);
         } else {
           uint32_t special_ctx = d->class_bits[c != UNKNOWN ? c : class_before(d, x, pos)] & d->key_mask;
-          err = initial(d, x, pos - start, special_ctx, nfa_of(d)->search_start, &cur, fits);
+          err = initial(d, x, pos - start, special_ctx, nfa_of(d)->unanchored_start, &cur, fits);
         }
         if (err != NK_SUCCESS || !*fits) {
           return err;
@@ -2353,66 +2355,80 @@ NARAKU_INLINE nk_error_t forward_by(
 }
 
 NARAKU_INLINE nk_error_t
-forward_reading(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_reading(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, false, false, false, LOOP_CHARS);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_pausing(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_pausing(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, false, false, true, LOOP_CHARS);
 }
 
-NARAKU_INLINE nk_error_t
-forward_reading_watching(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+NARAKU_INLINE nk_error_t forward_reading_watching(
+  ink_dfa_t* d,
+  dfa_match_t* x,
+  size_t start,
+  uint32_t root,
+  bool first,
+  size_t* end,
+  bool* fits
+) {
   return forward_by(d, x, start, root, first, end, fits, false, false, false, LOOP_WATCH);
 }
 
-static DFA_NOINLINE nk_error_t
-forward_pausing_watching(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+static DFA_NOINLINE nk_error_t forward_pausing_watching(
+  ink_dfa_t* d,
+  dfa_match_t* x,
+  size_t start,
+  uint32_t root,
+  bool first,
+  size_t* end,
+  bool* fits
+) {
   return forward_by(d, x, start, root, first, end, fits, false, false, true, LOOP_WATCH);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_reading_bytes(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_reading_bytes(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, false, false, false, LOOP_BYTES);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_pausing_bytes(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_pausing_bytes(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, false, false, true, LOOP_BYTES);
 }
 
 static nk_error_t
-forward_giving_up_reading(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_reading(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, false, LOOP_CHARS);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_pausing(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_pausing(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, true, LOOP_CHARS);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_reading_watching(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_reading_watching(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, false, LOOP_WATCH);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_pausing_watching(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_pausing_watching(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, true, LOOP_WATCH);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_reading_bytes(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_reading_bytes(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, false, LOOP_BYTES);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_pausing_bytes(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_pausing_bytes(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, false, true, true, LOOP_BYTES);
 }
 
-typedef nk_error_t forward_loop_t(ink_dfa_t*, search_t*, size_t, uint32_t, bool, size_t*, bool*);
+typedef nk_error_t forward_loop_t(ink_dfa_t*, dfa_match_t*, size_t, uint32_t, bool, size_t*, bool*);
 
 static forward_loop_t* const FORWARD_LOOPS[] = {
   forward_pausing_watching,
@@ -2423,7 +2439,7 @@ static forward_loop_t* const FORWARD_LOOPS[] = {
 #define PAUSING_CHARS (LOOP_CHARS << 1 | 1)
 
 NARAKU_INLINE nk_error_t
-forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   uint8_t loops = d->loops;
   if (loops == PAUSING_CHARS) {
     return forward_pausing(d, x, start, root, first, end, fits);
@@ -2440,16 +2456,16 @@ forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size
 #undef PAUSING_CHARS
 
 static nk_error_t
-forward_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
+forward_stateless(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, first, end, fits, true, false, false, LOOP_CHARS);
 }
 
 static DFA_NOINLINE nk_error_t
-forward_giving_up_stateless(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_stateless(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   return forward_by(d, x, start, root, false, end, fits, true, true, false, LOOP_CHARS);
 }
 
-typedef nk_error_t forward_giving_up_loop_t(ink_dfa_t*, search_t*, size_t, uint32_t, size_t*, bool*);
+typedef nk_error_t forward_giving_up_loop_t(ink_dfa_t*, dfa_match_t*, size_t, uint32_t, size_t*, bool*);
 
 static forward_giving_up_loop_t* const FORWARD_GIVING_UP_LOOPS[] = {
   forward_giving_up_reading,
@@ -2461,7 +2477,7 @@ static forward_giving_up_loop_t* const FORWARD_GIVING_UP_LOOPS[] = {
 };
 
 static nk_error_t
-forward_giving_up_on_overread(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
+forward_giving_up_on_overread(ink_dfa_t* d, dfa_match_t* x, size_t start, uint32_t root, size_t* end, bool* fits) {
   if (d->frozen) {
     return forward_giving_up_stateless(d, x, start, root, end, fits);
   }
@@ -2475,7 +2491,7 @@ forward_giving_up_on_overread(ink_dfa_t* d, search_t* x, size_t start, uint32_t 
 #endif
 NARAKU_INLINE nk_error_t backward_by(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2658,7 +2674,7 @@ NARAKU_INLINE nk_error_t backward_by(
 
 NARAKU_INLINE nk_error_t backward(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2672,7 +2688,7 @@ NARAKU_INLINE nk_error_t backward(
 
 NARAKU_INLINE nk_error_t backward_watching(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2686,7 +2702,7 @@ NARAKU_INLINE nk_error_t backward_watching(
 
 static DFA_NOINLINE nk_error_t backward_bytes(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2700,7 +2716,7 @@ static DFA_NOINLINE nk_error_t backward_bytes(
 
 NARAKU_INLINE nk_error_t backward_as_it_reads(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2718,7 +2734,7 @@ NARAKU_INLINE nk_error_t backward_as_it_reads(
 
 static nk_error_t backward_stateless(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   size_t start,
   size_t end,
   uint32_t root,
@@ -2731,7 +2747,7 @@ static nk_error_t backward_stateless(
 }
 
 // The needle to read back from for `next`, or `SIZE_MAX` with `*out` set.
-static size_t needle_to_read_back(const ink_program_body_t* prog, search_t* x, size_t next, size_t* out) {
+static size_t needle_to_read_back(const ink_program_body_t* prog, dfa_match_t* x, size_t next, size_t* out) {
   ink_prefilter_cursor_t* cur = x->cursor;
   *out = next;
   uint32_t min = prog->prefilter.min_distance;
@@ -2759,7 +2775,7 @@ static size_t needle_to_read_back(const ink_program_body_t* prog, search_t* x, s
 static nk_error_t read_back(
   const ink_program_body_t* prog,
   ink_dfa_t* rev,
-  search_t* x,
+  dfa_match_t* x,
   size_t floor,
   size_t from,
   bool all,
@@ -2768,9 +2784,9 @@ static nk_error_t read_back(
   bool* died,
   bool* fits
 ) {
-  search_t rx = *x;
+  dfa_match_t rx = *x;
   bool usable;
-  nk_error_t err = begin_search(rev, &rx, prog, true, &usable);
+  nk_error_t err = begin_match(rev, &rx, prog, true, &usable);
   *fits = usable;
   if (err != NK_SUCCESS || !usable) {
     return err;
@@ -2793,7 +2809,8 @@ static nk_error_t read_back(
 
 // A read back stops at the needle of the one before it, so that they read each
 // byte at most once.
-static nk_error_t before_needle(const ink_program_body_t* prog, search_t* x, size_t next, size_t needle, size_t* out) {
+static nk_error_t
+before_needle(const ink_program_body_t* prog, dfa_match_t* x, size_t next, size_t needle, size_t* out) {
   *out = next;
   back_t* back = x->back;
   size_t floor = back->needle != SIZE_MAX && back->needle > next ? back->needle : next;
@@ -2816,8 +2833,8 @@ static nk_error_t before_needle(const ink_program_body_t* prog, search_t* x, siz
   return NK_SUCCESS;
 }
 
-// `*next` is where the prefilter let the search try first.
-static DFA_NOINLINE nk_error_t read_back_from_needle(const ink_program_body_t* prog, search_t* x, size_t* next) {
+// `*next` is where the prefilter let the matching try first.
+static DFA_NOINLINE nk_error_t read_back_from_needle(const ink_program_body_t* prog, dfa_match_t* x, size_t* next) {
   size_t tried = *next;
   size_t needle = needle_to_read_back(prog, x, tried, next);
   return needle == SIZE_MAX ? NK_SUCCESS : before_needle(prog, x, tried, needle, next);
@@ -2839,7 +2856,7 @@ nk_error_t ink_dfa_from_end(
   if (rev->frozen) {
     return NK_SUCCESS;
   }
-  search_t x;
+  dfa_match_t x;
   begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, state, SIZE_MAX, NULL);
   size_t first;
   size_t low;
@@ -2856,7 +2873,7 @@ nk_error_t ink_dfa_from_end(
 // Whether `pos` after `start` begins a character that the characters read
 // forward from `start` end at; `*fits` is false where the bytes before it do
 // not tell.
-static bool begins_char(search_t* x, const ink_program_body_t* prog, size_t start, size_t pos, bool* fits) {
+static bool begins_char(dfa_match_t* x, const ink_program_body_t* prog, size_t start, size_t pos, bool* fits) {
   *fits = true;
   if (pos == start || (x->ascii && x->str[pos - 1] < 0x80)) {
     return true;
@@ -2872,7 +2889,7 @@ static bool begins_char(search_t* x, const ink_program_body_t* prog, size_t star
 // without the reverse NFA.
 static DFA_NOINLINE nk_error_t begin_by_tries(
   ink_dfa_t* d,
-  search_t* x,
+  dfa_match_t* x,
   const ink_program_body_t* prog,
   size_t start,
   size_t end,
@@ -2906,7 +2923,7 @@ static DFA_NOINLINE nk_error_t begin_by_tries(
   return NK_SUCCESS;
 }
 
-NARAKU_INLINE nk_error_t search_by_dfa(
+NARAKU_INLINE nk_error_t match_by_dfa(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -2926,7 +2943,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   bool reads_back
 ) {
   *result = INK_DFA_GAVE_UP;
-  search_t x;
+  dfa_match_t x;
   begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, state, end_of_previous_match, cursor);
   nk_error_t err = NK_SUCCESS;
   back_t back;
@@ -2951,18 +2968,18 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   }
   ink_dfa_t* fwd = &cache->dfas[INK_DFA_FORWARD];
   bool usable;
-  err = begin_search(fwd, &x, prog, false, &usable);
+  err = begin_match(fwd, &x, prog, false, &usable);
   if (err != NK_SUCCESS || !usable) {
     return err;
   }
   give_up_on_overread = give_up_on_overread && !exists && prog->nfa_unbounded_before_match;
   bool fits;
-  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
-  size_t search_last_start = !anchored && last_start < len ? last_start : SIZE_MAX;
-  bool searched = false;
+  uint32_t root = anchored ? prog->nfa.start : prog->nfa.unanchored_start;
+  size_t match_last_start = !anchored && last_start < len ? last_start : SIZE_MAX;
+  bool match_done = false;
   // A match at the first position is the leftmost one, and is found without
-  // the backward search. Once none is there, the first positions are no
-  // longer tried, so that a search does not read the string twice each time.
+  // the reverse DFA. Once none is there, the first positions are no longer
+  // tried, so that a matching does not read the string twice each time.
   if (!anchored && !exists && !state->dfa_no_match_at_first) {
     if (give_up_on_overread) {
       err = forward_giving_up_on_overread(fwd, &x, start, prog->nfa.start, end, &fits);
@@ -2970,23 +2987,23 @@ NARAKU_INLINE nk_error_t search_by_dfa(
       err = forward_stateless(fwd, &x, start, prog->nfa.start, false, end, &fits);
     } else {
       x.along_root = root;
-      x.along_last_start = search_last_start;
+      x.along_last_start = match_last_start;
       err = forward(fwd, &x, start, prog->nfa.start, false, end, &fits);
-      searched = x.along_root == UNKNOWN;
+      match_done = x.along_root == UNKNOWN;
       x.along_root = UNKNOWN;
     }
     if (err != NK_SUCCESS || x.overread) {
       return err;
     }
-    if (!searched && fits && *end != SIZE_MAX) {
+    if (!match_done && fits && *end != SIZE_MAX) {
       *begin = start;
       *result = INK_DFA_MATCH;
       return NK_SUCCESS;
     }
     state->dfa_no_match_at_first = true;
   }
-  if (!searched) {
-    x.last_start = search_last_start;
+  if (!match_done) {
+    x.last_start = match_last_start;
     if (give_up_on_overread) {
       err = forward_giving_up_on_overread(fwd, &x, start, root, end, &fits);
     } else {
@@ -3010,7 +3027,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
     return begin_by_tries(fwd, &x, prog, start, *end, begin, result);
   }
   ink_dfa_t* rev = &cache->dfas[INK_DFA_REVERSE];
-  if ((err = begin_search(rev, &x, prog, true, &usable)) != NK_SUCCESS || !usable) {
+  if ((err = begin_match(rev, &x, prog, true, &usable)) != NK_SUCCESS || !usable) {
     return err;
   }
   uint32_t rev_root = prog->reverse_nfa.start;
@@ -3023,7 +3040,7 @@ NARAKU_INLINE nk_error_t search_by_dfa(
   return NK_SUCCESS;
 }
 
-nk_error_t ink_dfa_search(
+nk_error_t ink_dfa_match(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -3041,7 +3058,7 @@ nk_error_t ink_dfa_search(
   size_t* end,
   ink_dfa_result_t* result
 ) {
-  return search_by_dfa(
+  return match_by_dfa(
     prog,
     cache,
     state,
@@ -3062,7 +3079,7 @@ nk_error_t ink_dfa_search(
   );
 }
 
-nk_error_t ink_dfa_search_before_needle(
+nk_error_t ink_dfa_match_before_needle(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -3080,7 +3097,7 @@ nk_error_t ink_dfa_search_before_needle(
   size_t* end,
   ink_dfa_result_t* result
 ) {
-  return search_by_dfa(
+  return match_by_dfa(
     prog,
     cache,
     state,
@@ -3122,10 +3139,10 @@ static nk_error_t first_of(
     return NK_SUCCESS;
   }
   ink_prefilter_cursor_t cursor = {.interrupt = &state->interrupt, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES};
-  search_t x;
+  dfa_match_t x;
   begin_reading(&x, str, len, s, flags, state, SIZE_MAX, &cursor);
   bool usable;
-  nk_error_t err = begin_search(dfa, &x, prog, reverse, &usable);
+  nk_error_t err = begin_match(dfa, &x, prog, reverse, &usable);
   if (err != NK_SUCCESS || !usable) {
     return err;
   }
@@ -3173,10 +3190,10 @@ nk_error_t ink_dfa_last_begin(
 ) {
   *result = INK_DFA_GAVE_UP;
   const ink_nfa_t* nfa = &prog->reverse_nfa;
-  if (nfa->num_states == 0 || nfa->search_start == nfa->start) {
+  if (nfa->num_states == 0 || nfa->unanchored_start == nfa->start) {
     return NK_SUCCESS;
   }
-  return first_of(prog, reverse, state, str, len, true, nfa->search_start, len, bound, limit, found, result);
+  return first_of(prog, reverse, state, str, len, true, nfa->unanchored_start, len, bound, limit, found, result);
 }
 
 nk_error_t ink_dfa_complete(
@@ -3189,7 +3206,7 @@ nk_error_t ink_dfa_complete(
   bool* fits
 ) {
   ink_match_state_t state = {.stack_limit = SIZE_MAX};
-  search_t x;
+  dfa_match_t x;
   begin_reading(&x, NULL, 0, prog->enc->scheme, prog->scheme_flags, &state, SIZE_MAX, NULL);
   x.states_left = SIZE_MAX;
   x.completing = true;
@@ -3198,7 +3215,7 @@ nk_error_t ink_dfa_complete(
     reset(d);
   }
   bool usable;
-  nk_error_t err = begin_search(d, &x, prog, reverse, &usable);
+  nk_error_t err = begin_match(d, &x, prog, reverse, &usable);
   *fits = usable || (d->prog == prog && !d->usable);
   if (err != NK_SUCCESS || !usable) {
     return err;

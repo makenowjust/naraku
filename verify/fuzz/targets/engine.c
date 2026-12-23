@@ -1,8 +1,9 @@
 /**
- * In any program, a match or a group may end before it begins. The search is checked against `ink_match_at` only
- * without the memo table: the matching from a memo location depends only on its key in the programs of the compiler.
+ * In any program, a match or a group may end before it begins. The matching of a range is checked against
+ * `ink_match_at` only without the memo table: the matching from a memo location depends only on its key in the programs
+ * of the compiler.
  *
- * The input: encoding; registers and prefilter; instructions; operand tables; memo locations; search position; string.
+ * The input: encoding; registers and prefilter; instructions; operand tables; memo locations; start position; string.
  */
 
 #include "fuzz_support.h"
@@ -380,7 +381,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       nk_error_t at_err = ink_match_at(&at_state, cache, str, len, pos, start, &at_match, &at_matched);
       ink_match_state_destroy(&at_state);
       if (at_err != NK_SUCCESS) {
-        // A match from one position may stop where the search did not.
+        // A matching from one position may stop where that of the range did not.
         found = true;
         break;
       }
@@ -390,11 +391,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
           found = true;
           break;
         }
-        CHECK(matched, "no match by the search, a match at %zu", pos);
+        CHECK(matched, "no match in the range, a match at %zu", pos);
         if (matched) {
           CHECK(
             memcmp(captures, at_captures, (num_captures + 1) * sizeof(nk_span_t)) == 0 && match.tried_at == pos,
-            "the search tried at %zu, the first match at %zu",
+            "the match in the range tried at %zu, the first match at %zu",
             match.tried_at,
             pos
           );
@@ -419,11 +420,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       pos += nk_scheme_next(s, str + pos, len - pos).len;
     }
     if (!found && !memo_used) {
-      CHECK(!matched, "a match by the search at %zu, none at the positions", match.tried_at);
+      CHECK(!matched, "a match in the range at %zu, none at the positions", match.tried_at);
     }
   }
 
-  // A search again keeps the records of the memo table of the last one.
+  // `ink_match_again` keeps the records of the memo table of the last matching.
   nk_error_t first_err = err;
   bool first_matched = matched;
   nk_span_t first_captures[8];
@@ -433,11 +434,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     size_t from =
       again == 0 || start >= len ? start : start + nk_scheme_next(te->encoding->scheme, str + start, len - start).len;
     bool again_matched;
-    nk_error_t again_err = ink_search_again(&state, cache, str, len, from, start, &at_match, &again_matched);
+    nk_error_t again_err = ink_match_again(&state, cache, str, len, from, start, &at_match, &again_matched);
     CHECK(
       again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_TIMEOUT || again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
         again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,
-      "ink_search_again: %d",
+      "ink_match_again: %d",
       (int)again_err
     );
     if (again_err == NK_SUCCESS && again_matched) {
@@ -446,7 +447,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     if (again == 0 && !memo_used && first_err == NK_SUCCESS && again_err == NK_SUCCESS) {
       CHECK(
         again_matched == first_matched,
-        "the search again matched: %d, the search: %d",
+        "ink_match_again matched: %d, the first matching: %d",
         again_matched,
         first_matched
       );
@@ -454,7 +455,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         CHECK(
           memcmp(first_captures, at_captures, (num_captures + 1) * sizeof(nk_span_t)) == 0 &&
             at_match.tried_at == first_tried_at,
-          "the search again tried at %zu, the search at %zu",
+          "ink_match_again tried at %zu, the first matching at %zu",
           at_match.tried_at,
           first_tried_at
         );

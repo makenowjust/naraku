@@ -103,12 +103,12 @@ typedef struct {
   size_t stamp;
   size_t replay;
   size_t replay_count;
-  /** The visits of the search before the memo table started anew. */
+  /** The visits of the matching before the memo table started anew. */
   size_t visits_from;
   size_t hits;
   /** 0 until the memo table is given up, then doubled each time. */
   size_t retry_after;
-  /** Kept by the searches again. */
+  /** Kept by `ink_match_again`. */
   bool given_up;
 } ink_memo_table_t;
 
@@ -117,7 +117,9 @@ typedef struct {
   /** Whether it stops with an error at the limit instead of dropping the records. */
   bool keeps;
   bool off;
-  /** Whether the search sets the memo table aside for a while when its visits hit too seldom or a record does not fit.
+  /**
+   * Whether the matching sets the memo table aside for a while when its visits
+   * hit too seldom or a record does not fit.
    */
   bool gives_up;
   bool active;
@@ -192,7 +194,7 @@ struct ink_match_state {
   ink_memo_mode_t memo_mode;
   uint8_t engines_used;
   bool memo_from_start;
-  /** The short skips of the forward DFA in a row, which the next search of the same string goes on with. */
+  /** The short skips of the forward DFA in a row, which the next matching of the same string goes on with. */
   uint8_t dfa_short_skips;
   bool dfa_no_match_at_first;
   /** Whether the matchings have allocated anything that `ink_match_state_destroy_owned` frees. */
@@ -356,7 +358,7 @@ nk_error_t ink_vm_match_at_in_stacks(
 );
 
 /** A NULL `match` only tells in `*matched` whether a match exists. */
-nk_error_t ink_vm_search(
+nk_error_t ink_vm_match(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -399,7 +401,7 @@ nk_error_t ink_vm_find_at_in_stacks(
   bool* matched
 );
 
-/** `ink_vm_search` that sets only the whole match and `tried_at`. */
+/** `ink_vm_match` that sets only the whole match and `tried_at`. */
 nk_error_t ink_vm_find(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -452,7 +454,7 @@ nk_error_t ink_backward_whole_match(
   bool* out_matched
 );
 nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched);
-/** `nk_match` of a program of `INK_SEARCH_LITERAL`. */
+/** `nk_match` of a program of `INK_MATCH_LITERAL`. */
 nk_error_t ink_match_literal(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
@@ -464,7 +466,7 @@ nk_error_t ink_match_literal(
   nk_match_t* match,
   bool* out_matched
 );
-/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets the groups. */
+/** `nk_match` of a program not of `INK_MATCH_LITERAL` that sets the groups. */
 nk_error_t ink_match_with_groups(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
@@ -475,7 +477,7 @@ nk_error_t ink_match_with_groups(
   nk_match_t* match,
   bool* out_matched
 );
-/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets only the whole match. */
+/** `nk_match` of a program not of `INK_MATCH_LITERAL` that sets only the whole match. */
 nk_error_t ink_match_whole_match(
   const nk_program_t* program,
   const nk_match_settings_t* settings,

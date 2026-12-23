@@ -1339,10 +1339,10 @@ static VALUE automaton_body(VALUE arg) {
     VALUE values[] = {
       nfa_states_to_ruby(nfa.value.states),
       UINT2NUM(nfa.value.start),
-      UINT2NUM(nfa.value.search_start),
+      UINT2NUM(nfa.value.unanchored_start),
       nfa_states_to_ruby(nfa.value.reverse_states),
       UINT2NUM(nfa.value.reverse_start),
-      UINT2NUM(nfa.value.reverse_search_start),
+      UINT2NUM(nfa.value.reverse_unanchored_start),
       classes_to_ruby(nfa.value.alphabet),
     };
     nfa_value = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
@@ -1355,7 +1355,7 @@ static VALUE automaton_body(VALUE arg) {
     VALUE flags = rb_ary_new_capa((long)absences.absences->len);
     for (size_t i = 0; i < absences.absences->len; i++) {
       const ink_automaton_absence_t* absence = &absences.absences->items[i];
-      VALUE values[] = {UINT2NUM(absence->flags), UINT2NUM(absence->search), UINT2NUM(absence->reverse)};
+      VALUE values[] = {UINT2NUM(absence->flags), UINT2NUM(absence->unanchored), UINT2NUM(absence->reverse)};
       rb_ary_push(flags, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
     }
     VALUE values[] = {
@@ -1826,10 +1826,10 @@ static ink_automaton_nfa_optional_t nfa_from_ruby(VALUE nfa, VALUE keep) {
     .value = {
       .states = states_from_ruby(rb_ary_entry(nfa, 0), keep),
       .start = NUM2UINT(rb_ary_entry(nfa, 1)),
-      .search_start = NUM2UINT(rb_ary_entry(nfa, 2)),
+      .unanchored_start = NUM2UINT(rb_ary_entry(nfa, 2)),
       .reverse_states = states_from_ruby(rb_ary_entry(nfa, 3), keep),
       .reverse_start = NUM2UINT(rb_ary_entry(nfa, 4)),
-      .reverse_search_start = NUM2UINT(rb_ary_entry(nfa, 5)),
+      .reverse_unanchored_start = NUM2UINT(rb_ary_entry(nfa, 5)),
       .alphabet = classes_from_ruby(rb_ary_entry(nfa, 6), keep),
     },
   };
@@ -1847,7 +1847,7 @@ static ink_automaton_absences_optional_t absences_from_ruby(VALUE absences, VALU
     VALUE absence = rb_ary_entry(list, (long)i);
     items[i] = (ink_automaton_absence_t){
       .flags = (ink_absence_flag_t)NUM2UINT(rb_ary_entry(absence, 0)),
-      .search = NUM2UINT(rb_ary_entry(absence, 1)),
+      .unanchored = NUM2UINT(rb_ary_entry(absence, 1)),
       .reverse = NUM2UINT(rb_ary_entry(absence, 2)),
     };
   }

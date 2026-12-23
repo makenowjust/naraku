@@ -18,7 +18,7 @@ extern "C" {
  */
 typedef enum {
   /**
-   * `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and otherwise `EVICT`, but a search stops using
+   * `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and otherwise `EVICT`, but a matching stops using
    * the memo table when its visits hit too seldom or a record does not fit.
    */
   NK_MEMO_TABLE_STRATEGY_AUTO = 0,

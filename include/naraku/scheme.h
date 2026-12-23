@@ -98,8 +98,8 @@ const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s);
 
 /**
  * Returns whether the byte `b` can be a byte other than the first byte of a
- * character. A search that goes backward can start at a byte for which this is
- * false without finding the head of its character (Onigmo's
+ * character. A matching that goes backward can start at a byte for which this
+ * is false without finding the head of its character (Onigmo's
  * `is_allowed_reverse_match`).
  */
 NARAKU_EXPORTED_FUNCTION

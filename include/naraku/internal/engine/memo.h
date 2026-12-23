@@ -11,7 +11,7 @@
 
 #define INK_MEMO_CHUNK_SHIFT 6
 
-/** From this many visits of a memo table on, a search that gives it up does so at an interrupt point once fewer than
+/** From this many visits of a memo table on, a matching that gives it up does so at an interrupt point once fewer than
  * 1 in `INK_MEMO_GIVE_UP_RATIO` have hit, and tries a new one after as many visits, twice as many each time. */
 #define INK_MEMO_GIVE_UP_VISITS ((size_t)16384)
 #define INK_MEMO_GIVE_UP_RATIO ((size_t)64)
@@ -25,7 +25,7 @@ typedef enum {
   INK_MEMO_OFF,
 } ink_memo_result_t;
 
-// Inline: a search is short in a scan of many matches.
+// Inline: a matching is short in a scan of many matches.
 
 void ink_memo_free(ink_memo_table_t* memo);
 
@@ -55,7 +55,7 @@ static inline void ink_memo_release_below(ink_memo_table_t* memo, size_t pos) {
 
 void ink_memo_free_chunks_from(ink_memo_table_t* memo, size_t pos);
 
-/** The caller's tries of a backward search, this one and those before it, read no position from `pos` on. */
+/** The caller's tries of a backward matching, this one and those before it, read no position from `pos` on. */
 static inline void ink_memo_release_from(ink_memo_table_t* memo, size_t pos) {
   if (memo->lo < memo->hi && memo->hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_from(memo, pos);
@@ -80,7 +80,7 @@ typedef enum {
   INK_MEMO_AGAIN_BEFORE,
 } ink_memo_again_t;
 
-static inline void ink_memo_begin_search(
+static inline void ink_memo_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,
@@ -116,7 +116,7 @@ static inline void ink_memo_begin_search(
  * A matching that stopped at an error leaves keys wrongly recorded as failed
  * anywhere before where it stopped; a match leaves them at its end at most.
  */
-static inline void ink_memo_end_search(ink_match_state_t* state, nk_error_t err, bool matched) {
+static inline void ink_memo_end_match(ink_match_state_t* state, nk_error_t err, bool matched) {
   if (err != NK_SUCCESS) {
     state->memo.prog = NULL;
   } else {
@@ -173,7 +173,7 @@ ink_memo_result_t ink_memo_visit(
 
 void ink_absences_free(ink_absences_t* absences);
 
-nk_error_t ink_absences_begin_search(
+nk_error_t ink_absences_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,

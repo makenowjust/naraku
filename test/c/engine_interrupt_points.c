@@ -327,11 +327,11 @@ static void test_iterator_retry(const void* arg) {
   for (size_t start = 1; start <= 2; start++) {
     nk_span_t starts = {start, sizeof(str)};
     nk_error_t err = ink_match_by_state(&state, NULL, str, sizeof(str), starts, false, &match, &matched);
-    CHECK_EQ(err, NK_SUCCESS, "independent search at %zu", start);
+    CHECK_EQ(err, NK_SUCCESS, "independent matching at %zu", start);
     CHECK(matched && captures[0].begin == start && captures[0].end == start, "empty match at %zu", start);
   }
   ink_match_state_destroy(&state);
-  CHECK_EQ(interrupt.calls, 0, "no interrupt point in either search alone");
+  CHECK_EQ(interrupt.calls, 0, "no interrupt point in either matching alone");
   nk_match_iter_t iter;
   nk_match_iter_init(&iter, prog, &settings, NULL, str, sizeof(str), (nk_span_t){0, sizeof(str)}, false);
   ink_match_state_set_engine(ink_match_iter_state(&iter), INK_ENGINE_BACKTRACK);
@@ -390,7 +390,7 @@ static void test_backward_upgrade_ticks(const void* arg) {
   ink_match_state_init(&state, prog, &settings);
   err = ink_match_backward_by_state(&state, NULL, str, len, (nk_span_t){0, attempts - 1}, false, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "restart after an interrupt point");
-  CHECK(!matched && !ink_program_body(prog)->fast_compile, "upgraded during the backward search");
+  CHECK(!matched && !ink_program_body(prog)->fast_compile, "upgraded during the backward matching");
   CHECK_EQ(
     ink_program_accumulated_ticks(prog),
     before + 2 * INK_INTERRUPT_POINT_TICKS,

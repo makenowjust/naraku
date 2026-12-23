@@ -1298,18 +1298,18 @@ class CTest < Minitest::Test
 
   # ---- The light parser
 
-  def test_search_again
+  def test_match_again
     cache = C.encoding_cache_new
     program = new_program('\Ga', cache)
     state = Naraku::Internal::Engine.match_state_init(program, nil)
     str = 'aa'
     assert Naraku::Internal::Engine.match_by_state(state, cache, str, all(str), false, true).last
-    refute Naraku::Internal::Engine.search_again(state, cache, str, 1, 0).last
-    match, matched = Naraku::Internal::Engine.search_again(state, cache, str, 1, 1)
+    refute Naraku::Internal::Engine.match_again(state, cache, str, 1, 0).last
+    match, matched = Naraku::Internal::Engine.match_again(state, cache, str, 1, 1)
     assert matched
     assert_equal spans(1, 2), match[:captures]
-    assert_raises(TypeError) { Naraku::Internal::Engine.search_again(state, nil, str, 1, 1) }
-    assert_raises(ArgumentError) { Naraku::Internal::Engine.search_again(state, cache, str, 3, 1) }
+    assert_raises(TypeError) { Naraku::Internal::Engine.match_again(state, nil, str, 1, 1) }
+    assert_raises(ArgumentError) { Naraku::Internal::Engine.match_again(state, cache, str, 3, 1) }
   end
 
   def test_parse_light

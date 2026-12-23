@@ -116,12 +116,12 @@ bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_e
          (scheme == NK_SCHEME_UTF_8 || scheme == NK_SCHEME_US_ASCII || scheme == NK_SCHEME_SINGLE_BYTE);
 }
 
-static ink_nfa_t nfa_view(const ink_nfa_state_array_t* states, uint32_t start, uint32_t search_start) {
+static ink_nfa_t nfa_view(const ink_nfa_state_array_t* states, uint32_t start, uint32_t unanchored_start) {
   return (ink_nfa_t){
     .states = states->items,
     .num_states = states->len,
     .start = start,
-    .search_start = search_start,
+    .unanchored_start = unanchored_start,
   };
 }
 
@@ -175,7 +175,7 @@ static void put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
     .states = to->states,
     .num_states = from->num_states,
     .start = from->start,
-    .search_start = from->search_start,
+    .unanchored_start = from->unanchored_start,
   };
 }
 
@@ -289,7 +289,8 @@ static void lowered_absences(const lowered_t* l, ink_program_body_t* prog) {
   const ink_automaton_absence_array_t* absences = l->absences->value.absences;
   for (size_t i = 0; i < absences->len; i++) {
     const ink_automaton_absence_t* absence = &absences->items[i];
-    prog->absences[i] = (ink_absence_t){.flags = absence->flags, .search = absence->search, .start = absence->reverse};
+    prog->absences[i] =
+      (ink_absence_t){.flags = absence->flags, .unanchored_start = absence->unanchored, .start = absence->reverse};
   }
 }
 
@@ -370,8 +371,8 @@ static nk_error_t lowered_parts(
   prog->prefilter = prefilter_of(l->prefilter);
   if (l->nfa != NULL && l->nfa->present) {
     const ink_automaton_nfa_t* nfa = &l->nfa->value;
-    ink_nfa_t forward = nfa_view(nfa->states, nfa->start, nfa->search_start);
-    ink_nfa_t reverse = nfa_view(nfa->reverse_states, nfa->reverse_start, nfa->reverse_search_start);
+    ink_nfa_t forward = nfa_view(nfa->states, nfa->start, nfa->unanchored_start);
+    ink_nfa_t reverse = nfa_view(nfa->reverse_states, nfa->reverse_start, nfa->reverse_unanchored_start);
     put_nfa(&prog->nfa, &forward);
     put_nfa(&prog->reverse_nfa, &reverse);
     ink_alphabet_t alphabet = alphabet_of(nfa->alphabet);

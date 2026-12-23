@@ -9,7 +9,7 @@
 // reached. The other keys wait on the stack until the matching backtracks
 // below them or goes to the end of the lookaround.
 //
-// A search again on the same string keeps the records, unless the program
+// `ink_match_again` on the same string keeps the records, unless the program
 // reads the end of the previous match.
 
 #include <naraku/internal/allocator.h>
@@ -825,7 +825,7 @@ void ink_absences_free(ink_absences_t* a) {
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
 }
 
-nk_error_t ink_absences_begin_search(
+nk_error_t ink_absences_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,
@@ -946,7 +946,7 @@ static nk_error_t absence_ahead(
     x->str,
     x->len,
     false,
-    absence->search,
+    absence->unanchored_start,
     pos,
     pos,
     &end,
@@ -1011,7 +1011,7 @@ static nk_error_t absence_behind(
       x->str,
       x->len,
       true,
-      absence->search,
+      absence->unanchored_start,
       pos,
       0,
       &end,
