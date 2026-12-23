@@ -94,6 +94,6 @@ The job summary has the report, and the artifact has the JSON.
 A change in time does not fail the job.
 
 After a push to main, the workflow adds the results to the `benchmark` branch with `rake benchmark:history`.
-Its README has the latest summary, with charts of the time ratio, the time and the peak heap over the last 30 runs.
+Its README has the latest summary, with charts of the cumulative time ratio, the time and the peak heap over the last 30 runs.
 The charts of the time and the peak heap leave out the runs with a different environment (CPU, compiler or platform), runner, build rules or case definition.
 Their lines also break where the commits are not consecutive or the base is missing.

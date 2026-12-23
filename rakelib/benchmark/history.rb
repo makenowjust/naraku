@@ -59,8 +59,10 @@ module NarakuBenchmark
         lines.push("**#{results.size - failed} cases compared · #{regressions} flagged for time regression**", '',
                    'Time ratio = head / base. Base = 1.000. Lower is faster. Each group shows the geometric mean of its case ratios.', '')
         File.write(File.join(@directory, RATIO_CHART), ratio_chart(results))
-        lines.push("![Time ratio of each group by run](#{RATIO_CHART})", '',
-                   'Each point is a run, from oldest to newest, on one scale for all groups. Above the line is slower than the base, and below is faster.', '')
+        lines.push("![Cumulative time ratio of each group](#{RATIO_CHART})", '',
+                   'Each line multiplies the time ratios of the runs from oldest to newest, on one scale for all groups. Up is slower.',
+                   'The number at its end is the total, and "vs best" is relative to the lowest point.',
+                   'A line starts again from 1.000 after a missing run or base.', '')
         lines.concat(NarakuBenchmark.group_summary(results) { |group| "[#{group}](#{chart_path(group)})" })
       end
       lines.push('', '## Measurements by case', '',
@@ -117,55 +119,66 @@ module NarakuBenchmark
       "charts/#{group.tr('/', '-')}#{'-heap' if metric == :peak_bytes}.svg"
     end
 
-    # The ratios are of pairs on one machine, so unlike the times, those of runs in different environments are comparable.
+    # The products of the time ratios by the position of the run. The ratios are of pairs on one machine, so unlike the times,
+    # they go on over runs in different environments. A missing run or base starts another segment.
+    def cumulative_ratios(group)
+      segments = []
+      previous = nil
+      @runs.each_value.with_index do |run, i|
+        ratio = NarakuBenchmark.group_ratio(NarakuBenchmark.groups(run[:results]).fetch(group, []))
+        if ratio
+          segments << [[i, 1.0]] unless previous == run[:base]
+          segments.last << [i + 1, segments.last.last.last * ratio]
+        end
+        previous = ratio && run[:head]
+      end
+      segments
+    end
+
     def ratio_chart(results)
       rows = NarakuBenchmark.groups(results).sort.filter_map do |group, cases|
-        next unless NarakuBenchmark.group_ratio(cases)
-
-        [group, @runs.values.map { |run| NarakuBenchmark.group_ratio(NarakuBenchmark.groups(run[:results]).fetch(group, [])) }]
+        [group, cumulative_ratios(group)] if NarakuBenchmark.group_ratio(cases)
       end
-      limit = [rows.flat_map(&:last).compact.map { Math.log(it).abs }.max, Math.log(1.1)].max
+      limit = [rows.flat_map { |_, segments| segments.flatten(1).map { |_, value| Math.log(value).abs } }.max, Math.log(1.1)].max
       height = 48 + (rows.size * 48)
       svg = [%(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 #{height}" width="1000" height="#{height}">),
-             '<title>Time ratio of each group by run</title>',
+             '<title>Cumulative time ratio of each group</title>',
              '<rect width="100%" height="100%" rx="10" fill="#101c2c"/>',
              '<g font-family="monospace" font-size="16" fill="#edf3fa">',
-             '<g fill="#a8bdd6" font-size="14"><text x="20" y="30">GROUP</text><text x="260" y="30">TIME RATIO  →</text>',
-             '<text x="975" y="30" text-anchor="end">LATEST</text></g>']
-      rows.each_with_index do |(group, ratios), i|
+             '<g fill="#a8bdd6" font-size="14"><text x="20" y="30">GROUP</text><text x="260" y="30">CUMULATIVE TIME RATIO  →</text>',
+             '<text x="975" y="30" text-anchor="end">VS BEST</text></g>']
+      rows.each_with_index do |(group, segments), i|
+        values = segments.last.map(&:last)
+        best = values.last / values.min
         svg << %(<g transform="translate(0 #{48 + (i * 48)})"><path d="M16 0H984" stroke="#2b3c50"/>)
-        svg << %(<text x="20" y="29">#{group}</text>#{ratio_line(ratios, limit)})
-        svg << %(<text x="975" y="29" text-anchor="end">#{NarakuBenchmark.time_ratio(ratios.last)}</text></g>)
+        svg << %(<text x="20" y="29">#{group}</text>#{ratio_line(segments, limit)})
+        svg << %(<text x="975" y="29" text-anchor="end" fill="#{best >= 1.05 ? '#ffcd74' : '#edf3fa'}">#{NarakuBenchmark.time_ratio(best)}</text></g>)
       end
       svg.push('</g></svg>').join("\n")
     end
 
-    def ratio_line(ratios, limit)
-      points = ratios.each_with_index.map do |ratio, i|
-        next unless ratio
-
-        x = ratios.size == 1 ? 860 : 260 + ((600.0 * i) / (ratios.size - 1))
-        [x.round(1), (24 - (9 * Math.log(ratio) / limit)).round(1), ratio]
+    def ratio_line(segments, limit)
+      paths = ['<path d="M260 24H840" stroke="#465b72"/>']
+      circles = []
+      x = y = nil
+      segments.each do |segment|
+        points = segment.map do |position, value|
+          x = (260 + (580.0 * position / @runs.size)).round(1)
+          y = (24 - (15 * Math.log(value) / limit)).round(1)
+          "#{x},#{y}"
+        end
+        paths << %(<polyline points="#{points.join(' ')}" stroke="#79c6ff" stroke-width="2" fill="none"/>)
+        segment.each_cons(2).zip(points.drop(1)) do |((_, before), (_, after)), point|
+          color = if after / before >= 1.05 then '#ffcd74'
+                  elsif after / before <= 0.95 then '#5fe2bc'
+                  else '#79c6ff'
+                  end
+          cx, cy = point.split(',')
+          circles << %(<circle cx="#{cx}" cy="#{cy}" r="4" fill="#{color}" stroke="#101c2c" stroke-width="2"/>)
+        end
       end
-      paths = ['<path d="M260 24H860" stroke="#465b72"/>']
-      points.slice_when { |a, b| a.nil? || b.nil? }.each do |segment|
-        next unless segment.first
-
-        paths << %(<polyline points="#{segment.map { |x, y,| "#{x},#{y}" }.join(' ')}" stroke="#79c6ff" stroke-width="2" fill="none"/>)
-      end
-      points.compact.each do |x, y, ratio|
-        color = if ratio >= 1.05 then '#ffcd74'
-                elsif ratio <= 0.95 then '#5fe2bc'
-                else '#79c6ff'
-                end
-        paths << %(<circle cx="#{x}" cy="#{y}" r="4" fill="#{color}" stroke="#101c2c" stroke-width="2"/>)
-      end
-      x, y, ratio = points.compact.max_by { |_, _, r| Math.log(r).abs }
-      if (ratio - 1).abs >= 0.05
-        label = NarakuBenchmark.time_ratio(ratio)
-        paths << %(<text x="#{x}" y="#{ratio > 1 ? y - 6 : y + 12}" text-anchor="middle" font-size="11" fill="#a8bdd6">#{label}</text>)
-      end
-      paths.join
+      label = NarakuBenchmark.time_ratio(segments.last.last.last)
+      [*paths, *circles, %(<text x="#{x + 10}" y="#{y + 4}" font-size="12" fill="#a8bdd6">#{label}</text>)].join
     end
 
     def chart(group, rows, metric = :median_ns)

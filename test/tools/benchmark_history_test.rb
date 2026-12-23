@@ -27,7 +27,8 @@ class BenchmarkHistoryTest < Minitest::Test
       ratios = File.read(File.join(dir, 'charts/time-ratio.svg'))
       assert_equal 2, ratios.scan('<polyline').size
       assert_equal 4, ratios.scan('<circle').size
-      assert_equal 2, ratios.scan('>0.800</text></g>').size
+      assert_equal 2, ratios.scan('>0.640</text>').size
+      assert_equal 2, ratios.scan('>1.000</text></g>').size
       assert_includes readme, '[match/groups](charts/match-groups.svg)'
       assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
       svg = File.read(File.join(dir, 'charts/match-groups.svg'))
@@ -38,6 +39,19 @@ class BenchmarkHistoryTest < Minitest::Test
       report = File.read(File.join(dir, 'report.md'))
       assert_includes report, 'owner/repo/compare/b...c'
       assert_includes report, 'match/groups/date'
+    end
+  end
+
+  def test_cumulative_ratios
+    Dir.mktmpdir do |dir|
+      history = NarakuBenchmark::History.new(dir, 'owner/repo')
+      slower = comparison('b', 'c', cpu: 'other')
+      slower[:results].each_value { it[:ratio] = 1.25 }
+      [comparison('a', 'b'), slower].each.with_index(1) { |run, i| history.record(run, i) }
+      assert_equal [[[0, 1.0], [1, 0.8], [2, 1.0]]], history.cumulative_ratios('match/groups')
+      assert_equal 2, File.read(File.join(dir, 'charts/time-ratio.svg')).scan('>1.250</text></g>').size
+      history.record(comparison('x', 'y'), 3)
+      assert_equal [[2, 1.0], [3, 0.8]], history.cumulative_ratios('match/groups').last
     end
   end
 
@@ -58,6 +72,7 @@ class BenchmarkHistoryTest < Minitest::Test
       Dir.glob("#{dir}/charts/*.svg").each { |path| refute_match(/NaN|Infinity/, File.read(path)) }
       history.record(comparison('b', 'c'), 2)
       assert_equal [80, 80], history.series('match/groups/date', result)
+      assert_equal [[[1, 1.0], [2, 0.8]]], history.cumulative_ratios('match/groups')
       assert_raises(RuntimeError) { history.record(run.except(:base_error), 3) }
     end
   end
