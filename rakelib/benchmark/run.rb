@@ -35,13 +35,11 @@ module NarakuBenchmark
   end
 
   def build(dir, rebuild: false)
-    makefile = File.join(DIRECTORY, 'runner.mk')
-    target = 'build/benchmark-runner'
-    success = system('make', *(rebuild ? ['-B'] : []), '-C', dir, '-f', 'Makefile', '-f', makefile, target, "#{target}-memory")
+    success = system('make', *(rebuild ? ['-B'] : []), '-C', DIRECTORY, "ROOT=#{File.expand_path(dir)}")
     raise 'Could not run make' if success.nil? || $CHILD_STATUS.signaled?
     return unless success
 
-    File.join(dir, target)
+    File.join(dir, 'build/benchmark-runner')
   end
 
   def median(sorted)
@@ -260,7 +258,7 @@ module NarakuBenchmark
     metadata = {
       head: revision('HEAD'), platform: RUBY_PLATFORM, measured_at: Time.now.utc.iso8601,
       memory_driver: Digest::SHA256.file(File.join(DIRECTORY, 'src/memory.c')).hexdigest,
-      build_rules: Digest::SHA256.file(File.join(DIRECTORY, 'runner.mk')).hexdigest,
+      build_rules: Digest::SHA256.file(File.join(DIRECTORY, 'Makefile')).hexdigest,
       driver: Digest::SHA256.file(File.join(DIRECTORY, 'src/main.c')).hexdigest,
       cpu: ENV.fetch('BENCHMARK_CPU', nil), compiler: ENV.fetch('BENCHMARK_COMPILER', nil)
     }

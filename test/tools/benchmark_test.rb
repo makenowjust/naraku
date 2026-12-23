@@ -16,7 +16,7 @@ class BenchmarkTest < Minitest::Test
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, sources))
       Dir.mkdir(File.join(dir, 'build'))
-      File.write(File.join(dir, 'Makefile'), "Q := @\n")
+      File.write(File.join(dir, 'config.mk'), "Q := @\n")
       File.write(File.join(dir, sources, 'main.c'), <<~C)
         #include <stdio.h>
         #ifdef NARAKU_XALLOCATOR
