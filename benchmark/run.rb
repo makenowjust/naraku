@@ -258,9 +258,9 @@ module NarakuBenchmark
 
     metadata = {
       head: revision('HEAD'), platform: RUBY_PLATFORM, measured_at: Time.now.utc.iso8601,
-      memory_driver: Digest::SHA256.file(File.join(__dir__, 'memory.c')).hexdigest,
+      memory_driver: Digest::SHA256.file(File.join(__dir__, 'src/memory.c')).hexdigest,
       build_rules: Digest::SHA256.file(File.join(__dir__, 'runner.mk')).hexdigest,
-      driver: Digest::SHA256.file(File.join(__dir__, 'main.c')).hexdigest,
+      driver: Digest::SHA256.file(File.join(__dir__, 'src/main.c')).hexdigest,
       cpu: ENV.fetch('BENCHMARK_CPU', nil), compiler: ENV.fetch('BENCHMARK_COMPILER', nil)
     }
     runners = {}
@@ -270,8 +270,8 @@ module NarakuBenchmark
         archive = File.join(dir, 'base.tar')
         system('git', 'archive', '--format=tar', '-o', archive, metadata[:base], exception: true)
         system('tar', '-xf', archive, '-C', dir, exception: true)
-        if !File.file?(File.join(dir, 'benchmark/main.c'))
-          metadata[:base_error] = 'The base revision has no benchmark/main.c.'
+        if !File.file?(File.join(dir, 'benchmark/src/main.c'))
+          metadata[:base_error] = 'The base revision has no benchmark/src/main.c.'
         elsif (runner = build(dir))
           runners[:base] = runner
         else

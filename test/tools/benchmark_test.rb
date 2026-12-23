@@ -6,10 +6,10 @@ require_relative '../../benchmark/run'
 class BenchmarkTest < Minitest::Test
   def test_build_uses_driver_from_target_revision
     Dir.mktmpdir do |dir|
-      Dir.mkdir(File.join(dir, 'benchmark'))
+      FileUtils.mkdir_p(File.join(dir, 'benchmark/src'))
       Dir.mkdir(File.join(dir, 'build'))
       File.write(File.join(dir, 'Makefile'), "Q := @\n")
-      File.write(File.join(dir, 'benchmark/main.c'), <<~C)
+      File.write(File.join(dir, 'benchmark/src/main.c'), <<~C)
         #include <stdio.h>
         #ifdef NARAKU_XALLOCATOR
         const char *name(void);
@@ -18,7 +18,7 @@ class BenchmarkTest < Minitest::Test
         #endif
         int main(void) { puts(name()); return 0; }
       C
-      File.write(File.join(dir, 'benchmark/memory.c'), 'const char *name(void) { return "base memory"; }')
+      File.write(File.join(dir, 'benchmark/src/memory.c'), 'const char *name(void) { return "base memory"; }')
       runner = NarakuBenchmark.build(dir)
       refute_nil runner
       assert_equal 'base time', NarakuBenchmark.capture(runner)

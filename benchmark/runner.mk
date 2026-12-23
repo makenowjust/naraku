@@ -19,8 +19,8 @@ build/benchmark-memory/%.o: src/%.c $(bench_deps) $(allocator_dir)/naraku_xalloc
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(CPPFLAGS) $(memory_flags) $(bench_flags) -c -o $@ $<
 
-build/benchmark-runner: benchmark/main.c $(time_objects)
+build/benchmark-runner: benchmark/src/main.c $(time_objects)
 	$(Q) $(CC) $(CPPFLAGS) $(bench_flags) $(LDFLAGS) -o $@ $^
 
-build/benchmark-runner-memory: benchmark/main.c benchmark/memory.c $(memory_objects)
+build/benchmark-runner-memory: benchmark/src/main.c benchmark/src/memory.c $(memory_objects)
 	$(Q) $(CC) $(CPPFLAGS) $(memory_flags) $(bench_flags) $(LDFLAGS) -o $@ $^

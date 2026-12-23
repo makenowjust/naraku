@@ -10,7 +10,7 @@ Set `MAKEFLAGS=-j4` to build in parallel, and keep the machine idle during the m
 The results are written to `build/benchmark.md` and `build/benchmark.json`.
 With a clean tree, `BASE=HEAD` shows the noise.
 
-The base is built from its own sources, `main.c` and `memory.c`, with the `runner.mk` and the cases of the working tree.
+The base is built from its own Naraku sources and `benchmark/src/`, with the `runner.mk` and the cases of the working tree.
 If the base cannot be built, only the head is measured.
 If the base fails in a case, that case is listed separately and excluded from the group summary.
 The JSON has the reason in `base_error`.
