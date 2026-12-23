@@ -434,13 +434,15 @@ typedef enum {
 } vm_step_t;
 
 // A run of a LOOP_SET is read by a scan of its characters of ASCII, and one
-// character at a time for `LOOP_SCAN_GAP` bytes after the scan stops, and at
-// the start of a long string if the run is shorter than two characters, which
-// a scan would slow. After a scan shorter than `LOOP_SCAN_SHORT`, the next one
-// is twice as far. The last `LOOP_SCAN_MIN` bytes are not scanned again.
+// character at a time for `LOOP_SCAN_GAP` bytes after the scan stops. In a long
+// string, `ink_vm_run` also reads so at the start if the run is shorter than
+// two characters, and `ink_vm_match_one_pass` the first `LOOP_SCAN_INLINE`
+// bytes. After a scan shorter than `LOOP_SCAN_SHORT`, the next one is twice as
+// far. The last `LOOP_SCAN_MIN` bytes are not scanned again.
 #define LOOP_SCAN_GAP 8
 #define LOOP_SCAN_SHORT 16
 #define LOOP_SCAN_MIN 32
+#define LOOP_SCAN_INLINE 16
 
 static inline size_t loop_scan_next(size_t from, size_t found, size_t until, size_t len, size_t* gap) {
   if (len - found < LOOP_SCAN_MIN) {
@@ -484,7 +486,8 @@ static VM_NOINLINE size_t loop_scan(
     return pos;
   }
   size_t until = len - pos > max ? pos + max : len;
-  size_t found = ink_find_byte_not_in_ascii_set(str, until, pos, set);
+  size_t found = until - pos >= INK_BYTE_SET_SCAN_MIN ? ink_find_byte_not_in_ascii_set_rest(str, until, pos, set)
+                                                      : ink_find_byte_not_in_ascii_set(str, until, pos, set);
   if (ink_insn_loop_scan(loop) == INK_LOOP_SCAN_EXITS) {
     for (size_t i = found; i > pos; i--) {
       if ((table[str[i - 1]] & 2) != 0) {
@@ -2748,7 +2751,23 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
     size_t last_exit = SIZE_MAX;
     loop_scan_t scan;
     scan.gap = LOOP_SCAN_GAP;
-    size_t scan_at = loop_scan_first(pc, set->ascii, str, len, pos);
+    size_t scan_at = SIZE_MAX;
+    if (ink_insn_loop_scan(pc) != INK_LOOP_SCAN_NONE) {
+      size_t near = len - pos >= LOOP_SCAN_MIN ? pos + LOOP_SCAN_INLINE : len;
+      if (UNLIKELY(ticks_left <= LOOP_SCAN_MIN)) {
+        scan_at = pos;
+      } else {
+        size_t from = pos;
+        while (pos < near && ink_byte_in_ascii_set(set->ascii, str[pos])) {
+          last_exit = (table[str[pos]] & 2) != 0 ? pos : last_exit;
+          pos++;
+        }
+        ticks_left -= pos - from;
+        if (near < len) {
+          scan_at = pos == near ? pos : pos + LOOP_SCAN_GAP;
+        }
+      }
+    }
     for (;;) {
       if (pos >= scan_at && pos < len) {
         scan.last_exit = last_exit;
