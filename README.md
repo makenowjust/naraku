@@ -1,26 +1,26 @@
 # Naraku benchmarks
 
-[7b60c5979 → 6ea61f9e7](https://github.com/makenowjust/naraku/compare/7b60c5979b66de27d1709767baeaf2eb4aaa937f...6ea61f9e7da583f1973ddab6c28b0f631b008571) · [Report](results/0000000021.md) · [JSON](results/0000000021.json)
+[6ea61f9e7 → b758a91e6](https://github.com/makenowjust/naraku/compare/6ea61f9e7da583f1973ddab6c28b0f631b008571...b758a91e6de8d42b057c3cec3b3a4cf5d236e919) · [Report](results/0000000022.md) · [JSON](results/0000000022.json)
 
-**144 cases compared · 3 flagged for time regression**
+**144 cases compared · 0 flagged for time regression**
 
 Time ratio = head / base. Base = 1.000. Lower is faster. Each group shows the geometric mean of its case ratios.
 
 | Group | Cases | Time ratio | Time regressions | Peak increases |
 |---|---:|---:|---:|---:|
-| [compile/fallback](charts/compile-fallback.svg) | 5 | 0.995 | 0 | 0 |
-| [compile/fast](charts/compile-fast.svg) | 17 | 1.001 | 0 | 0 |
+| [compile/fallback](charts/compile-fallback.svg) | 5 | 1.004 | 0 | 0 |
+| [compile/fast](charts/compile-fast.svg) | 17 | 0.990 | 0 | 0 |
 | [compile/full](charts/compile-full.svg) | 17 | 1.001 | 0 | 0 |
-| [compile/single-walk](charts/compile-single-walk.svg) | 6 | 1.000 | 0 | 0 |
-| [match/backward](charts/match-backward.svg) | 1 | 1.004 | 0 | 0 |
-| [match/exists](charts/match-exists.svg) | 24 | 1.005 | 1 | 0 |
+| [compile/single-walk](charts/compile-single-walk.svg) | 6 | 0.986 | 0 | 0 |
+| [match/backward](charts/match-backward.svg) | 1 | 1.000 | 0 | 0 |
+| [match/exists](charts/match-exists.svg) | 24 | 0.999 | 0 | 0 |
 | [match/first](charts/match-first.svg) | 4 | 1.000 | 0 | 0 |
-| [match/groups](charts/match-groups.svg) | 30 | 0.990 | 2 | 0 |
-| [match/iter](charts/match-iter.svg) | 24 | 0.985 | 0 | 0 |
-| [match/whole](charts/match-whole.svg) | 8 | 1.006 | 0 | 0 |
-| [parse/fragments](charts/parse-fragments.svg) | 2 | 0.996 | 0 | 0 |
-| [parse/light](charts/parse-light.svg) | 3 | 1.002 | 0 | 0 |
-| [parse/tree](charts/parse-tree.svg) | 3 | 0.999 | 0 | 0 |
+| [match/groups](charts/match-groups.svg) | 30 | 1.002 | 0 | 0 |
+| [match/iter](charts/match-iter.svg) | 24 | 1.000 | 0 | 0 |
+| [match/whole](charts/match-whole.svg) | 8 | 0.996 | 0 | 0 |
+| [parse/fragments](charts/parse-fragments.svg) | 2 | 0.952 | 0 | 0 |
+| [parse/light](charts/parse-light.svg) | 3 | 0.982 | 0 | 0 |
+| [parse/tree](charts/parse-tree.svg) | 3 | 0.995 | 0 | 0 |
 
 ## Measurements by case
 
@@ -135,6 +135,7 @@ Times are medians. Heap is the peak increase in live bytes during the first oper
 
 | Measured (UTC) | Comparison | CPU | Results |
 |---|---|---|---|
+| 2026-12-23 02:21:46 | [6ea61f9e7 → b758a91e6](https://github.com/makenowjust/naraku/compare/6ea61f9e7da583f1973ddab6c28b0f631b008571...b758a91e6de8d42b057c3cec3b3a4cf5d236e919) | AMD EPYC 7763 64-Core Processor | [Report](results/0000000022.md) · [JSON](results/0000000022.json) |
 | 2026-12-23 02:08:31 | [7b60c5979 → 6ea61f9e7](https://github.com/makenowjust/naraku/compare/7b60c5979b66de27d1709767baeaf2eb4aaa937f...6ea61f9e7da583f1973ddab6c28b0f631b008571) | Intel(R) Xeon(R) 6975P-C | [Report](results/0000000021.md) · [JSON](results/0000000021.json) |
 | 2026-12-23 00:57:14 | [30c28e211 → 7b60c5979](https://github.com/makenowjust/naraku/compare/30c28e21163f821a40d82c557091f0ceb86e44f9...7b60c5979b66de27d1709767baeaf2eb4aaa937f) | Intel(R) Xeon(R) 6975P-C | [Report](results/0000000017.md) · [JSON](results/0000000017.json) |
 | 2026-12-22 23:02:39 | [0f7763595 → 30c28e211](https://github.com/makenowjust/naraku/compare/0f77635952da311ddd155983e817cc868b58dd41...30c28e21163f821a40d82c557091f0ceb86e44f9) | AMD EPYC 9V45 96-Core Processor | [Report](results/0000000015.md) · [JSON](results/0000000015.json) |
