@@ -395,6 +395,11 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
          set_fold(sets + 32 * pf->offset2, &mask) >= 0;
 }
 
+static inline uint32_t ascii_set_word(const uint8_t* set, size_t i) {
+  const uint8_t* b = set + 4 * i;
+  return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+}
+
 static bool ascii_only(const ink_code_set_t* set) {
   for (size_t i = 0; i < set->num_ranges; i++) {
     if (set->ranges[2 * i + 1] >= 0x80) {
@@ -404,9 +409,9 @@ static bool ascii_only(const ink_code_set_t* set) {
   return true;
 }
 
-static bool bytes_are_ascii_set(const bool* bytes, const ink_code_set_t* set) {
-  for (uint32_t b = 0; b < 256; b++) {
-    if (bytes[b] != (b < 0x80 && ink_set_has(set, b))) {
+static bool bytes_are_ascii_set(const uint8_t bytes[32], const ink_code_set_t* set) {
+  for (size_t i = 0; i < 4; i++) {
+    if (ascii_set_word(bytes, i) != set->ascii[i] || ascii_set_word(bytes, i + 4) != 0) {
       return false;
     }
   }
@@ -421,7 +426,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
   if (!ascii_only(set)) {
     return false;
   }
-  bool bytes[256] = {false};
+  uint8_t bytes[32] = {0};
   if (pf->kind == INK_PREFILTER_NONE) {
     if (
       prog->try_next != INK_TRY_NEXT_TABLE || pf->max_to_end != INK_PREFILTER_NO_BOUND ||
@@ -429,9 +434,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
     ) {
       return false;
     }
-    for (size_t b = 0; b < 256; b++) {
-      bytes[b] = prog->prefilter_table[b] != 0;
-    }
+    ink_byte_set_of_table(bytes, prog->prefilter_table, 256, 0xFF);
     return bytes_are_ascii_set(bytes, set);
   }
   if (prog->try_next != INK_TRY_NEXT_PREFILTER) {
@@ -440,16 +443,14 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
   const uint8_t* s = ink_str_bytes(prog, pf->str);
   size_t len = prog->strs[pf->str].len;
   if (pf->kind == INK_PREFILTER_SETS && pf->flags == 0 && len == 32) {
-    for (size_t b = 0; b < 256; b++) {
-      bytes[b] = ((s[b >> 3] >> (b & 7)) & 1) != 0;
-    }
+    memcpy(bytes, s, sizeof(bytes));
   } else if (pf->kind == INK_PREFILTER_LITERALS && (pf->flags & INK_PREFILTER_SET_LITERALS) != 0) {
     for (size_t i = 0; i < len; i += 1 + 32 * (size_t)s[i]) {
       if (s[i] != 1) {
         return false;
       }
-      for (size_t b = 0; b < 256; b++) {
-        bytes[b] = bytes[b] || ((s[i + 1 + (b >> 3)] >> (b & 7)) & 1) != 0;
+      for (size_t k = 0; k < sizeof(bytes); k++) {
+        bytes[k] |= s[i + 1 + k];
       }
     }
   } else if (pf->kind == INK_PREFILTER_LITERALS && pf->flags == 0) {
@@ -457,7 +458,7 @@ static bool needle_is_ascii_set(const ink_program_body_t* prog, const ink_code_s
       if (s[i] != 1) {
         return false;
       }
-      bytes[s[i + 1]] = true;
+      bytes[s[i + 1] >> 3] |= (uint8_t)(1U << (s[i + 1] & 7));
     }
   } else {
     return false;
@@ -514,24 +515,6 @@ struct ink_scheme_bytes {
 };
 typedef ink_scheme_bytes_t scheme_bytes_t;
 
-#define EACH_BYTE UINT64_C(0x0101010101010101)
-static const uint8_t BIT_OF_EACH_BYTE[8] = {1, 2, 4, 8, 16, 32, 64, 128};
-
-static void set_of_entries(uint8_t set[32], const uint8_t* entries) {
-  const uint64_t low_bits = ~(EACH_BYTE << 7);
-  uint64_t bits;
-  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
-  for (size_t i = 0; i < 256 / 8; i++) {
-    uint64_t group;
-    memcpy(&group, entries + 8 * i, sizeof(group));
-    uint64_t in_set = ((((group & low_bits) + low_bits) | group) >> 7) & EACH_BYTE;
-    uint64_t chars = (in_set * 0xFF) & bits;
-    chars |= chars >> 32;
-    chars |= chars >> 16;
-    set[i] = (uint8_t)(chars | (chars >> 8));
-  }
-}
-
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
@@ -564,17 +547,18 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
     for (size_t b = 0; b < 256; b++) {
       num_bytes = (uint16_t)(num_bytes + (entries[b] != 0));
     }
-    // Only a set of more bytes than `prefilter_bytes` has is read.
-    memset(prog->prefilter_set, num_bytes == 256 ? 0xFF : 0, sizeof(prog->prefilter_set));
-    if (num_bytes > sizeof(prog->prefilter_bytes) && num_bytes < 256) {
-      set_of_entries(prog->prefilter_set, entries);
-    }
+    ink_byte_set_of_table(prog->prefilter_set, entries, 256, 0xFF);
     prog->prefilter_num_bytes = num_bytes;
     memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
-    for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
+    for (size_t b = 0, k = 0; k < 3 && k < num_bytes;) {
+      if (b % 8 == 0 && prog->prefilter_set[b / 8] == 0) {
+        b += 8;
+        continue;
+      }
       if (entries[b] != 0) {
         prog->prefilter_bytes[k++] = (uint8_t)b;
       }
+      b++;
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
@@ -1410,21 +1394,23 @@ static ink_loop_scan_t loop_scan_of(const ink_program_body_t* prog, const ink_in
   }
   const ink_code_set_t* set = &prog->sets[ink_insn_slot(insn, INK_ARG_LOOP_SET_SET)];
   const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK));
-  uint64_t bits;
-  memcpy(&bits, BIT_OF_EACH_BYTE, sizeof(bits));
-  uint64_t all = 0;
-  uint64_t exits = 0;
-  for (size_t i = 0; i < 0x80 / 8; i++) {
-    uint64_t chars = (((set->ascii[i >> 2] >> (8 * (i & 3))) & 0xFF) * EACH_BYTE) & bits;
-    uint64_t ways;
-    memcpy(&ways, table + 8 * i, sizeof(ways));
-    if ((chars & ~((ways & EACH_BYTE) * 0xFF)) != 0) {
-      return INK_LOOP_SCAN_NONE;
-    }
+  uint8_t stays[16];
+  uint8_t leaves[16];
+  ink_byte_set_of_table(stays, table, 0x80, 1);
+  ink_byte_set_of_table(leaves, table, 0x80, 2);
+  uint32_t all = 0;
+  uint32_t exits = 0;
+  uint32_t unread = 0;
+  for (size_t i = 0; i < 4; i++) {
+    uint32_t chars = set->ascii[i];
     all |= chars;
-    exits |= chars & (((ways >> 1) & EACH_BYTE) * 0xFF);
+    exits |= chars & ascii_set_word(leaves, i);
+    unread |= chars & ~ascii_set_word(stays, i);
   }
-  return all == 0 ? INK_LOOP_SCAN_NONE : exits == 0 ? INK_LOOP_SCAN_NO_EXIT : INK_LOOP_SCAN_EXITS;
+  if (all == 0 || unread != 0) {
+    return INK_LOOP_SCAN_NONE;
+  }
+  return exits == 0 ? INK_LOOP_SCAN_NO_EXIT : INK_LOOP_SCAN_EXITS;
 }
 
 // Whether the instructions from `pc` reach the match without a check that may fail.

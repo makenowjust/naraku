@@ -129,6 +129,22 @@ static void check_set(const uint8_t* set, const uint8_t* str, size_t len, size_t
 #endif
 }
 
+static void check_set_of_table(const uint8_t* set) {
+  static const uint8_t MASKS[] = {1, 2, 0xFF};
+  for (size_t i = 0; i < sizeof(MASKS); i++) {
+    uint8_t table[256];
+    for (unsigned b = 0; b < 256; b++) {
+      table[b] = in_set(set, (uint8_t)b) ? (MASKS[i] == 0xFF ? 0x80 : 3) : (uint8_t)~MASKS[i];
+    }
+    uint8_t found[32];
+    uint8_t scalar[32];
+    ink_byte_set_of_table(found, table, sizeof(table), MASKS[i]);
+    ink_byte_set_of_table_scalar(scalar, table, sizeof(table), MASKS[i]);
+    CHECK(memcmp(found, set, sizeof(found)) == 0, "mask %u: %s", MASKS[i], test_hex(found, sizeof(found)));
+    CHECK(memcmp(scalar, set, sizeof(scalar)) == 0, "mask %u: %s", MASKS[i], test_hex(scalar, sizeof(scalar)));
+  }
+}
+
 static void test_byte_sets(const void* arg) {
   (void)arg;
   // ASCII but `"`, all but `a`, and 0x7F and 0x80, each with a byte in it and one out of it.
@@ -145,6 +161,7 @@ static void test_byte_sets(const void* arg) {
       set[b >> 3] |= (uint8_t)(1U << (b & 7));
     }
     set[SETS[i].flipped >> 3] ^= (uint8_t)(1U << (SETS[i].flipped & 7));
+    check_set_of_table(set);
     for (size_t len = 0; len <= MAX_LEN; len++) {
       uint8_t* str = test_xmalloc(len == 0 ? 1 : len);
       for (int k = 0; k < 2; k++) {
