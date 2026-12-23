@@ -23,10 +23,7 @@ module NarakuBenchmark
       FileUtils.mkdir_p(File.join(@directory, 'results'))
       FileUtils.mkdir_p(File.join(@directory, 'charts'))
       name = format('%010d', Integer(number))
-      file = File.join(@directory, 'results', name)
-      File.write("#{file}.json", "#{JSON.pretty_generate(data)}\n")
-      report = NarakuBenchmark.report(results, base_error: data[:base_error])
-      File.write("#{file}.md", "#{links(data)}\n\n#{report}")
+      File.write(File.join(@directory, 'results', "#{name}.json"), "#{JSON.pretty_generate(data)}\n")
       render
     end
 
@@ -49,6 +46,10 @@ module NarakuBenchmark
       @runs = files.to_h { |path| [File.basename(path, '.json'), History.read(path)] }
       name, @latest = @runs.to_a.last
       results = @latest.fetch(:results)
+      # Only the latest run has a report: the others can be generated from the JSON.
+      FileUtils.rm_f(Dir.glob(File.join(@directory, 'results', '*.md')))
+      report = NarakuBenchmark.report(results, base_error: @latest[:base_error])
+      File.write(File.join(@directory, 'results', "#{name}.md"), "#{links(@latest)}\n\n#{report}")
       lines = ['# Naraku benchmarks', '', "#{links(@latest)} · [Report](results/#{name}.md) · [JSON](results/#{name}.json)", '']
       if @latest[:base_error]
         lines << NarakuBenchmark.comparison_warning(@latest[:base_error])
@@ -74,10 +75,10 @@ module NarakuBenchmark
         end
         lines.push('</details>', '')
       end
-      lines.push('## Recent runs', '', '| Measured (UTC) | Comparison | CPU | Results |', '|---|---|---|---|')
+      lines.push('## Recent runs', '', '| Measured (UTC) | Comparison | CPU | JSON |', '|---|---|---|---|')
       @runs.reverse_each do |key, run|
         date = run.fetch(:measured_at).tr('T', ' ').delete_suffix('Z')
-        lines << "| #{date} | #{links(run)} | #{run[:cpu]} | [Report](results/#{key}.md) · [JSON](results/#{key}.json) |"
+        lines << "| #{date} | #{links(run)} | #{run[:cpu]} | [JSON](results/#{key}.json) |"
       end
       File.write(File.join(@directory, 'README.md'), "#{lines.join("\n")}\n")
     end

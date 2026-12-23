@@ -23,6 +23,7 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes readme, 'owner/repo/compare/b...c'
       assert_equal 2, readme.scan('<details>').size
       assert_equal 2, Dir.glob("#{dir}/results/*.json").size
+      assert_equal %w[0000000003.md], Dir.glob('*.md', base: "#{dir}/results")
       assert_equal 2, Dir.glob("#{dir}/charts/*.svg").size
       assert_includes readme, '[match/groups](charts/match-groups.svg)'
       assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
