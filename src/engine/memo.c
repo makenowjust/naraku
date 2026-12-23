@@ -825,7 +825,7 @@ void ink_absences_free(ink_absences_t* a) {
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
 }
 
-nk_error_t ink_absences_begin_search(
+nk_error_t ink_absences_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,

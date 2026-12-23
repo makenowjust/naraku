@@ -439,7 +439,7 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   nk_span_t all = {0, sizeof(subject)};
   nk_error_t err = ink_match_by_state(&state, cache, subject, sizeof(subject), all, false, &match, &matched);
   if (err == NK_SUCCESS) {
-    err = ink_search_again(&state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
+    err = ink_match_again(&state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
   }
   if (err == NK_SUCCESS && !matched) {
     fprintf(stderr, "no match\n");

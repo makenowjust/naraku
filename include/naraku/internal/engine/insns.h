@@ -281,10 +281,10 @@ typedef enum {
   // RETURN: Returns from a call: leaves the depth, to the instruction after
   // the call. At the depth 0, fails.
   INK_OP_RETURN = 62,
-  // SEARCH_NEXT: The bottom choice of a search: no match from the position;
-  // the search goes on from the next character, or ends without a match at
-  // the end of the string.
-  INK_OP_SEARCH_NEXT = 63,
+  // TRY_NEXT: The bottom choice of a matching that tries each position: no
+  // match from the position; the matching goes on from the next character,
+  // or ends without a match at the end of the string.
+  INK_OP_TRY_NEXT = 63,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
   INK_OP_NO_MATCH = 64,
@@ -444,7 +444,7 @@ typedef enum {
   X(LOOP_BEFORE_SHORTEST_MATCH, loop_before_shortest_match, 3, 2, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_PEEK, INK_OPERAND_MEMO, INK_SLOT_B, INK_SLOT_C, INK_SLOT_A) \
   X(CALL, call, 1, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
   X(RETURN, return, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
-  X(SEARCH_NEXT, search_next, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(TRY_NEXT, try_next, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(NO_MATCH, no_match, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
   X(RUN_BACK, run_back, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A)
 

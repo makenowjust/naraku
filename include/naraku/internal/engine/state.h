@@ -356,7 +356,7 @@ nk_error_t ink_vm_match_at_in_stacks(
 );
 
 /** A NULL `match` only tells in `*matched` whether a match exists. */
-nk_error_t ink_vm_search(
+nk_error_t ink_vm_match(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   ink_program_cache_t* cache,
@@ -399,7 +399,7 @@ nk_error_t ink_vm_find_at_in_stacks(
   bool* matched
 );
 
-/** `ink_vm_search` that sets only the whole match and `tried_at`. */
+/** `ink_vm_match` that sets only the whole match and `tried_at`. */
 nk_error_t ink_vm_find(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -452,7 +452,7 @@ nk_error_t ink_backward_whole_match(
   bool* out_matched
 );
 nk_error_t ink_iter_next_whole_match(ink_match_iter_state_t* iter, nk_match_t* match, bool* out_matched);
-/** `nk_match` of a program of `INK_SEARCH_LITERAL`. */
+/** `nk_match` of a program of `INK_MATCH_LITERAL`. */
 nk_error_t ink_match_literal(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
@@ -464,7 +464,7 @@ nk_error_t ink_match_literal(
   nk_match_t* match,
   bool* out_matched
 );
-/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets the groups. */
+/** `nk_match` of a program not of `INK_MATCH_LITERAL` that sets the groups. */
 nk_error_t ink_match_with_groups(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
@@ -475,7 +475,7 @@ nk_error_t ink_match_with_groups(
   nk_match_t* match,
   bool* out_matched
 );
-/** `nk_match` of a program not of `INK_SEARCH_LITERAL` that sets only the whole match. */
+/** `nk_match` of a program not of `INK_MATCH_LITERAL` that sets only the whole match. */
 nk_error_t ink_match_whole_match(
   const nk_program_t* program,
   const nk_match_settings_t* settings,

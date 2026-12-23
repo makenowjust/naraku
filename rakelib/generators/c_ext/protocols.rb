@@ -9,7 +9,7 @@ module Generators
         params = fn.params.map(&:name)
         types = fn.params.map { it.type.name }
         if params.include?('out_matched')
-          [method(:search), params - (params.include?('starts') ? %w[len out_matched] : %w[len match out_matched])]
+          [method(:match), params - (params.include?('starts') ? %w[len out_matched] : %w[len match out_matched])]
         elsif types.last&.end_with?('_callbacks_t')
           [method(:parse), params - [params.fetch(1)]]
         elsif types.intersect?(%w[nk_head_cache_t nk_grapheme_cache_t])
@@ -36,9 +36,9 @@ module Generators
       # The types in RBS of the bindings of each protocol: the arguments whose
       # Ruby values are not of their C types, and the result.
       TYPES = {
-        search: [{ 'match' => 'bool', 'settings' => ->(types) { "#{types.record('nk_match_settings_t')}?" },
-                   'encoding_cache' => 'Naraku::C::EncodingCache?' },
-                 ->(types, _) { "[#{MATCH.call(types, '?')}?, bool]" }],
+        match: [{ 'match' => 'bool', 'settings' => ->(types) { "#{types.record('nk_match_settings_t')}?" },
+                  'encoding_cache' => 'Naraku::C::EncodingCache?' },
+                ->(types, _) { "[#{MATCH.call(types, '?')}?, bool]" }],
         parse: [{}, ->(types, fn) { types.record("nk_parse_#{fn.params.first.name == 'fragments' ? 'fragments' : 'light'}_result_t") }],
         parse_result: [{}, ->(types, _) { "[#{types.record('nk_parser_error_t')}, Naraku::C::ParseResult]" }],
         release_result: [{}, ->(_, _) { 'nil' }],
@@ -142,7 +142,7 @@ module Generators
                     'naraku_c_encoding_cache_or_null(naraku_c_match_iter_retained_encoding_cache(iter));']],
       }.freeze
 
-      def search(fn, lines)
+      def match(fn, lines)
         params = fn.params.map(&:name)
         owner = params.first
         settings, count, gets = MATCHING_OWNERS.fetch(owner)
@@ -164,7 +164,7 @@ module Generators
           args['settings'] = 'bound'
         end
         args['encoding_cache'] = 'm.cache'
-        lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_search_again'
+        lines.line('naraku_c_encoding_cache_get(encoding_cache);') if fn.name == 'ink_match_again'
         gets.each { lines.line(it) }
         lines.line("size_t n = #{count};")
         lines.line('naraku_c_matching_t m;')

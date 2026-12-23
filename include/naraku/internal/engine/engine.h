@@ -213,36 +213,36 @@ typedef enum {
 } ink_prefilter_flag_t;
 
 typedef enum {
-  INK_SEARCH_NEXT_TABLE,
-  INK_SEARCH_NEXT_NEEDLE,
-  INK_SEARCH_NEXT_PREFILTER,
-  INK_SEARCH_NEXT_SKIP,
-} ink_search_next_t;
+  INK_TRY_NEXT_TABLE,
+  INK_TRY_NEXT_NEEDLE,
+  INK_TRY_NEXT_PREFILTER,
+  INK_TRY_NEXT_SKIP,
+} ink_try_next_t;
 
 /**
  * How a search from a position finds the leftmost match, decided with the
- * program. Those after `INK_SEARCH_BEFORE_NEEDLE` do not begin with the
+ * program. Those after `INK_MATCH_BEFORE_NEEDLE` do not begin with the
  * engines.
  */
 typedef enum {
-  INK_SEARCH_BY_ENGINES,
+  INK_MATCH_BY_ENGINES,
   /**
    * A search by the DFA reads back from the needle with the reverse DFA from
    * all its states, for where a match may begin before the needle.
    */
-  INK_SEARCH_BEFORE_NEEDLE,
+  INK_MATCH_BEFORE_NEEDLE,
   /** The program is tried once a line, and a search by the DFA tries it from each line forward. */
-  INK_SEARCH_LINE_TRIES,
+  INK_MATCH_LINE_TRIES,
   /**
    * The program is a string alone, the needle of the prefilter, or a set of ASCII characters whose bytes the needle
    * or the table finds, so that a search finds it with no engine.
    */
-  INK_SEARCH_LITERAL,
+  INK_MATCH_LITERAL,
   /** The program is `\X` alone, which a search matches where it begins. */
-  INK_SEARCH_GRAPHEME,
+  INK_MATCH_GRAPHEME,
   /** Every match ends at the end of the string, so that a search by the DFA reads back from there first. */
-  INK_SEARCH_FROM_END,
-} ink_search_method_t;
+  INK_MATCH_FROM_END,
+} ink_match_method_t;
 
 /** Conditions at the positions where a match may begin; one that a match does not meet makes a search miss it. */
 typedef struct {
@@ -463,7 +463,7 @@ typedef struct {
 struct ink_program_body {
   const nk_encoding_t* enc;
   nk_scheme_flag_t scheme_flags;
-  /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
+  /** Those of the program, then TRY_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
   ink_insn_t* insns;
   size_t num_insns;
   /** At most `UINT32_MAX` bytes in all. */
@@ -513,11 +513,11 @@ struct ink_program_body {
   /** Whether the NFA sets the beginning of the match, by `\K`. */
   bool nfa_keeps;
   bool nfa_unbounded_before_match;
-  bool auto_dfa_search;
   bool auto_dfa_match;
-  /** An `ink_search_method_t`. */
-  uint8_t search_method;
-  /** With `INK_SEARCH_LITERAL`, a match goes on over the ASCII characters of the set of the loop after its first. */
+  bool auto_dfa_match_at;
+  /** An `ink_match_method_t`. */
+  uint8_t match_method;
+  /** With `INK_MATCH_LITERAL`, a match goes on over the ASCII characters of the set of the loop after its first. */
   bool literal_run;
   /**
    * No try backtracks: the peeks decide each way, and a loop of a set that may
@@ -558,7 +558,7 @@ struct ink_program_body {
   const bool* heads;
   /** Whether the newline is its byte, which is no other byte of a character. */
   bool newline_byte;
-  uint8_t search_next;
+  uint8_t try_next;
   /** Whether more than `INK_PREFILTER_WEAK_BYTES` bytes each let a search try where they are. */
   bool prefilter_weak;
   ink_nfa_t nfa;
@@ -928,7 +928,7 @@ ink_match_state_t* ink_match_iter_state(nk_match_iter_t* iter);
  * `end_of_previous_match`, on the unchanged string of the last search by
  * `state`, which may keep the memo table.
  */
-nk_error_t ink_search_again(
+nk_error_t ink_match_again(
   ink_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,

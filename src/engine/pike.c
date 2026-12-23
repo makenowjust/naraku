@@ -13,11 +13,11 @@
 #include <string.h>
 
 // 1 makes the search `ink_pike_find`, which sets only the whole match.
-#ifndef INK_SEARCH_WHOLE_MATCH_ONLY
-#define INK_SEARCH_WHOLE_MATCH_ONLY 0
+#ifndef INK_WHOLE_MATCH_ONLY
+#define INK_WHOLE_MATCH_ONLY 0
 #endif
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
+#if !INK_WHOLE_MATCH_ONLY
 
 void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
   if (buf != NULL) {
@@ -38,7 +38,7 @@ static void free_table(ink_pike_classes_t* classes) {
   classes->bytes = 0;
 }
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
+#if !INK_WHOLE_MATCH_ONLY
 
 void ink_pike_classes_free(ink_pike_classes_t* classes) {
   free_table(classes);
@@ -392,7 +392,7 @@ static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, boo
 // The positions are those that the virtual machine tries.
 static size_t next_try(pike_t* p, size_t pos) {
   const ink_program_body_t* prog = p->prog;
-  if (prog->search_next == INK_SEARCH_NEXT_SKIP) {
+  if (prog->try_next == INK_TRY_NEXT_SKIP) {
     return ink_prefilter_next(prog, p->s, p->ascii, p->str, p->len, pos, p->end_of_previous_match, &p->cursor);
   }
   return ink_prefilter_next_try(prog, p->s, p->ascii, p->str, p->len, pos, p->end_of_previous_match, &p->cursor);
@@ -402,7 +402,7 @@ static size_t next_try(pike_t* p, size_t pos) {
 // line.
 static size_t try_after(pike_t* p, size_t pos) {
   const ink_program_body_t* prog = p->prog;
-  if (prog->search_next != INK_SEARCH_NEXT_SKIP) {
+  if (prog->try_next != INK_TRY_NEXT_SKIP) {
     return pos;
   }
   if ((prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
@@ -430,10 +430,10 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
   return add(p, l, p->prog->nfa.start, pos, cap, true);
 }
 
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
 nk_error_t ink_pike_find(
 #else
-nk_error_t ink_pike_search(
+nk_error_t ink_pike_match(
 #endif
   const ink_program_body_t* prog,
   ink_pike_buffers_t** bufs,
@@ -454,7 +454,7 @@ nk_error_t ink_pike_search(
   size_t num_groups = 2 * (prog->num_captures + 1);
   // Without groups to record, a thread keeps where it was tried from in
   // place of its slots.
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
   bool cow = prog->nfa_keeps;
 #else
   bool cow = prog->nfa_saves;
@@ -599,7 +599,7 @@ nk_error_t ink_pike_search(
     pos += clen;
   }
   if (found && match != NULL) {
-#if INK_SEARCH_WHOLE_MATCH_ONLY
+#if INK_WHOLE_MATCH_ONLY
     match->captures[0].begin = cow ? buf->best[0] : best_cap;
     match->tried_at = cow ? buf->best[num_groups] : best_cap;
 #else
@@ -622,7 +622,7 @@ nk_error_t ink_pike_search(
   return NK_SUCCESS;
 }
 
-#if !INK_SEARCH_WHOLE_MATCH_ONLY
+#if !INK_WHOLE_MATCH_ONLY
 
 nk_error_t ink_pike_complete(ink_pike_classes_t* classes, const ink_program_body_t* prog, bool* fits) {
   *fits = true;

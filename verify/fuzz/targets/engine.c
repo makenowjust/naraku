@@ -433,11 +433,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     size_t from =
       again == 0 || start >= len ? start : start + nk_scheme_next(te->encoding->scheme, str + start, len - start).len;
     bool again_matched;
-    nk_error_t again_err = ink_search_again(&state, cache, str, len, from, start, &at_match, &again_matched);
+    nk_error_t again_err = ink_match_again(&state, cache, str, len, from, start, &at_match, &again_matched);
     CHECK(
       again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_TIMEOUT || again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
         again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,
-      "ink_search_again: %d",
+      "ink_match_again: %d",
       (int)again_err
     );
     if (again_err == NK_SUCCESS && again_matched) {

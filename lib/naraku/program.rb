@@ -194,7 +194,7 @@ module Naraku
     #: (String string, Integer start, Integer end_of_previous_match) -> [Array[Integer?], Integer]?
     def search_again(string, start, end_of_previous_match)
       @last = @state ||= new_state
-      run(Internal::Engine.search_again(@state, @encoding_cache, string, start, end_of_previous_match))
+      run(Internal::Engine.match_again(@state, @encoding_cache, string, start, end_of_previous_match))
     end
 
     # `search` only from the byte `pos`.

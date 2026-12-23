@@ -52,6 +52,6 @@ Each target in `targets/` fuzzes some functions of Naraku.
 | `grapheme` | `nk_encoding_grapheme_*` |
 | `names` | `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` |
 | `parser` | `nk_parse`, `nk_parse_result_root`, `nk_parse_light` |
-| `engine` | `ink_program_new`, `ink_match_at`, `ink_search_again`, `ink_match_by_state` |
+| `engine` | `ink_program_new`, `ink_match_at`, `ink_match_again`, `ink_match_by_state` |
 
 To add a target, write `targets/<name>.c` with `LLVMFuzzerTestOneInput`, reading the input with `include/fuzz_support.h` and checking between `fuzz_begin` and `fuzz_end`, add its seeds to `src/seeds.c` if any, and commit its corpus.

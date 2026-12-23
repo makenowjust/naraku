@@ -80,7 +80,7 @@ typedef enum {
   INK_MEMO_AGAIN_BEFORE,
 } ink_memo_again_t;
 
-static inline void ink_memo_begin_search(
+static inline void ink_memo_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,
@@ -116,7 +116,7 @@ static inline void ink_memo_begin_search(
  * A matching that stopped at an error leaves keys wrongly recorded as failed
  * anywhere before where it stopped; a match leaves them at its end at most.
  */
-static inline void ink_memo_end_search(ink_match_state_t* state, nk_error_t err, bool matched) {
+static inline void ink_memo_end_match(ink_match_state_t* state, nk_error_t err, bool matched) {
   if (err != NK_SUCCESS) {
     state->memo.prog = NULL;
   } else {
@@ -173,7 +173,7 @@ ink_memo_result_t ink_memo_visit(
 
 void ink_absences_free(ink_absences_t* absences);
 
-nk_error_t ink_absences_begin_search(
+nk_error_t ink_absences_begin_match(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,

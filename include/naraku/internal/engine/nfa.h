@@ -87,7 +87,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 }
 
 /** A NULL `match` only tells in `*matched` whether a match exists. */
-nk_error_t ink_pike_search(
+nk_error_t ink_pike_match(
   const ink_program_body_t* prog,
   ink_pike_buffers_t** buf,
   ink_program_cache_t* cache,
@@ -103,7 +103,7 @@ nk_error_t ink_pike_search(
   bool* matched
 );
 
-/** `ink_pike_search` that sets only the whole match and `tried_at`. */
+/** `ink_pike_match` that sets only the whole match and `tried_at`. */
 nk_error_t ink_pike_find(
   const ink_program_body_t* prog,
   ink_pike_buffers_t** buf,
@@ -290,7 +290,7 @@ ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_
  * position in `*begin` and `SIZE_MAX` in `*end` without reading, for the caller
  * to try.
  */
-nk_error_t ink_dfa_search(
+nk_error_t ink_dfa_match(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -309,8 +309,8 @@ nk_error_t ink_dfa_search(
   ink_dfa_result_t* result
 );
 
-/** `ink_dfa_search` for a program of `INK_SEARCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
-nk_error_t ink_dfa_search_before_needle(
+/** `ink_dfa_match` for a program of `INK_MATCH_BEFORE_NEEDLE`, from a position that the prefilter let it try. */
+nk_error_t ink_dfa_match_before_needle(
   const ink_program_body_t* prog,
   ink_program_cache_t* cache,
   ink_match_state_t* state,
@@ -347,7 +347,7 @@ nk_error_t ink_dfa_first(
 /**
  * For a program whose matches end at the end of the string, `*begin` is the
  * first position from `start` up to `last_start` where a match begins, as
- * `ink_dfa_search` gives it.
+ * `ink_dfa_match` gives it.
  */
 nk_error_t ink_dfa_from_end(
   const ink_program_body_t* prog,
