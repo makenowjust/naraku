@@ -2759,10 +2759,17 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
       } else {
         size_t from = pos;
         while (pos < near && ink_byte_in_ascii_set(set->ascii, str[pos])) {
-          last_exit = (table[str[pos]] & 2) != 0 ? pos : last_exit;
           pos++;
         }
         ticks_left -= pos - from;
+        if (ink_insn_loop_scan(pc) == INK_LOOP_SCAN_EXITS) {
+          for (size_t i = pos; i > from; i--) {
+            if ((table[str[i - 1]] & 2) != 0) {
+              last_exit = i - 1;
+              break;
+            }
+          }
+        }
         if (near < len) {
           scan_at = pos == near ? pos : pos + LOOP_SCAN_GAP;
         }
