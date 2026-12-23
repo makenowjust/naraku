@@ -30,7 +30,6 @@ The JSON has the reason in `base_error`.
 ## Cases
 
 The cases are defined in [`cases.rb`](cases.rb), and all of them use UTF-8.
-Patterns are passed as arguments, so they cannot contain NUL.
 
 | Group | One operation |
 |---|---|
