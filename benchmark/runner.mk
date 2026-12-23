@@ -7,7 +7,7 @@ memory_objects := $(patsubst src/%.c,build/benchmark-memory/%.o,$(SOURCES))
 bench_deps := Makefile config.mk $(HEADERS) $(GENERATED_HEADERS) $(bench_rules)
 
 build/benchmark-time/compiler/compiler.o build/benchmark-memory/compiler/compiler.o: $(COMPILER_PARTS)
-build/benchmark-time/engine/finding.o build/benchmark-memory/engine/finding.o: src/engine/matching.c
+build/benchmark-time/engine/find.o build/benchmark-memory/engine/find.o: src/engine/match.c
 build/benchmark-time/engine/pike_find.o build/benchmark-memory/engine/pike_find.o: src/engine/pike.c
 build/benchmark-time/engine/vm_find.o build/benchmark-memory/engine/vm_find.o: src/engine/vm.c
 
