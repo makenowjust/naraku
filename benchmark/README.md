@@ -8,7 +8,7 @@ $ rake benchmark:compare # compare the working tree with another revision
 The results are written to `build/benchmark.md` and `build/benchmark.json`.
 Keep the machine idle during the measurement.
 
-Options are given as environment variables:
+Options:
 
 - `BASE`: the revision that `benchmark:compare` compares with (default: `main`)
 - `FILTER`: a string that the names of the cases to run contain (default: all the cases)
