@@ -270,8 +270,8 @@ module NarakuBenchmark
         archive = File.join(dir, 'base.tar')
         system('git', 'archive', '--format=tar', '-o', archive, metadata[:base], exception: true)
         system('tar', '-xf', archive, '-C', dir, exception: true)
-        if !File.file?(File.join(dir, 'benchmark/src/main.c'))
-          metadata[:base_error] = 'The base revision has no benchmark/src/main.c.'
+        if %w[benchmark/src/main.c benchmark/main.c].none? { File.file?(File.join(dir, it)) }
+          metadata[:base_error] = 'The base revision has no C runner of the benchmarks.'
         elsif (runner = build(dir))
           runners[:base] = runner
         else
