@@ -23,7 +23,11 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes readme, 'owner/repo/compare/b...c'
       assert_equal 2, readme.scan('<details>').size
       assert_equal 2, Dir.glob("#{dir}/results/*.json").size
-      assert_equal 2, Dir.glob("#{dir}/charts/*.svg").size
+      assert_equal 3, Dir.glob("#{dir}/charts/*.svg").size
+      ratios = File.read(File.join(dir, 'charts/time-ratio.svg'))
+      assert_equal 2, ratios.scan('<polyline').size
+      assert_equal 4, ratios.scan('<circle').size
+      assert_equal 2, ratios.scan('>0.800</text></g>').size
       assert_includes readme, '[match/groups](charts/match-groups.svg)'
       assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
       svg = File.read(File.join(dir, 'charts/match-groups.svg'))
@@ -96,7 +100,7 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_equal [100, 100, 100], history.series('match/groups/ok', last)
       assert_includes File.read(File.join(dir, 'README.md')), 'failed for 2 of 3 cases'
       report = File.read(File.join(dir, 'report.md'))
-      assert_includes report, '| match/groups | 1 | 1.000 | 0 | 0 |'
+      assert_includes report, '| match/groups (1) | 1.000 | 0 | 0 |'
       assert_includes report, '| match/groups/new | 100.00 ns | 16 B | 2 | Base time measurement failed. |'
       assert_includes NarakuBenchmark.report(results.except('match/groups/ok')), 'failed for 2 of 2 cases'
       assert_raises(NarakuBenchmark::RunnerError) do
@@ -114,7 +118,7 @@ class BenchmarkHistoryTest < Minitest::Test
       run[:results]['match/groups/date'] = run[:results]['match/groups/date'].merge(peak_bytes: { base: 0, head: 32 }, allocations: { base: 0, head: 1 })
       history.record(run, 2)
       svg = File.read(File.join(dir, 'charts/compile-single-walk-heap.svg'))
-      assert_includes File.read(File.join(dir, 'README.md')), '| [match/groups](charts/match-groups.svg) | 1 | 0.800 | 0 | 1 |'
+      assert_includes File.read(File.join(dir, 'README.md')), '| [match/groups](charts/match-groups.svg) (1) | 0.800 | 0 | 1 |'
       refute_match(/NaN|Infinity/, svg)
       assert_includes svg, '0 B'
       assert_includes File.read(File.join(dir, 'charts/match-groups-heap.svg')), '32 B'

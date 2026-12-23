@@ -50,8 +50,8 @@ class BenchmarkTest < Minitest::Test
     report = NarakuBenchmark.report({ 'compile/fast/a' => slower, 'compile/fast/b' => faster, 'compile/full/a' => faster })
     assert_includes report, '| 100.00 ns | 125.00 ns | 1.250 | 1.200 to 1.300 | regression |'
     assert_includes report, '| 100.00 ns | 80.00 ns | 0.800 | 0.700 to 0.900 | faster |'
-    assert_includes report, '| compile/fast | 2 | 1.000 | 1 |'
-    assert_includes report, '| compile/full | 1 | 0.800 | 0 |'
+    assert_includes report, '| compile/fast (2) | 1.000 | 1 |'
+    assert_includes report, '| compile/full (1) | 0.800 | 0 |'
   end
 
   def test_peak_ratio

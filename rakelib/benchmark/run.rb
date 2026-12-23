@@ -163,21 +163,25 @@ module NarakuBenchmark
     results.group_by { |name, _| name.split('/').first(2).join('/') }
   end
 
+  def group_ratio(rows)
+    ratios = rows.filter_map { |_, r| r[:ratio] }
+    Math.exp(ratios.sum { Math.log(it) } / ratios.size) unless ratios.empty?
+  end
+
   def group_summary(results)
     results = results.reject { |_, r| r[:base_error] }
     return [] if results.empty?
 
     memory = results.values.first.key?(:peak_bytes)
-    lines = ['| Group | Cases | Time ratio | Time regressions |', '|---|---:|---:|---:|']
+    lines = ['| Group (cases) | Time ratio | Time regressions |', '|---|---:|---:|']
     if memory
       lines[0] += ' Peak increases |'
       lines[1] += '---:|'
     end
     groups(results).sort.each do |group, rows|
-      mean = Math.exp(rows.sum { |_, r| Math.log(r[:ratio]) } / rows.size)
       regressions = rows.count { |_, r| r[:status] == 'regression' }
       label = block_given? ? yield(group) : group
-      line = "| #{label} | #{rows.size} | #{time_ratio(mean)} | #{regressions} |"
+      line = "| #{label} (#{rows.size}) | #{time_ratio(group_ratio(rows))} | #{regressions} |"
       if memory
         increases = rows.count { |_, r| r[:peak_bytes][:head] > r[:peak_bytes][:base] }
         line += " #{increases} |"
