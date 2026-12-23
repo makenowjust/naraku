@@ -193,6 +193,9 @@ ink_table_skip(const ink_program_body_t* prog, ink_prefilter_cursor_t* cur, cons
     if (found < near) {
       return found;
     }
+    if (near == len) {
+      return len;
+    }
     at = near;
   }
   return ink_table_skip_far(prog, cur, str, len, at);
