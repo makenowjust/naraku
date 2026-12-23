@@ -1,6 +1,5 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/arena.h>
-#include <naraku/internal/attributes.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -299,7 +298,7 @@ static nk_error_t take_free(ink_arena_t* arena, size_t aligned_size, void** out_
 }
 
 // Kept out of `ink_arena_alloc` so that its fast path has no frame.
-INK_NOINLINE_COLD nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
+nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
