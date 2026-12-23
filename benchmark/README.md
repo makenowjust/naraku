@@ -45,8 +45,9 @@ The cases are defined in [`cases.rb`](cases.rb), and all of them use UTF-8.
 | `match/backward` | Match backward from the end. |
 | `match/iter` | Iterate over all the matches. |
 
-An operation includes freeing the objects it creates.
-The match cases other than `match/first` reuse the program, so an upgrade of the program persists.
+An operation includes freeing the parse result, the pattern and the program that it creates, and destroying the iterator.
+The pattern of `compile/fast` and `compile/full`, and the program of the match cases other than `match/first`, are created before the measurement and reused.
+An upgrade of a reused program therefore persists.
 The runner checks the results of matching, and whether single-walk was used in `compile/single-walk` and `compile/fallback`.
 
 Some cases need an explanation:
