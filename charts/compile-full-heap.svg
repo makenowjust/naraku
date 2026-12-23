@@ -6,87 +6,87 @@
 <g text-anchor="end"><text x="690" y="30">BASE</text><text x="837" y="30">HEAD</text><text x="975" y="30">RATIO</text></g></g>
 <g transform="translate(0 48)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">literal</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">11978 B</text><text x="837" y="37">11978 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 110)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">alternation</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">26129 B</text><text x="837" y="37">26129 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 172)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">capture</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">25888 B</text><text x="837" y="37">25888 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 234)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">class</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">33639 B</text><text x="837" y="37">33639 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 296)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">anchored</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">30381 B</text><text x="837" y="37">30381 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 358)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">counted</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">22077 B</text><text x="837" y="37">22077 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 420)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">lookahead</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">11679 B</text><text x="837" y="37">11679 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 482)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">unicode</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">26034 B</text><text x="837" y="37">26034 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 544)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">nullable-loop</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">21004 B</text><text x="837" y="37">21004 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 606)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">ignore-case</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">26064 B</text><text x="837" y="37">26064 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 668)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">backreference</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">33560 B</text><text x="837" y="37">33560 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 730)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">grapheme</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">11705 B</text><text x="837" y="37">11705 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 792)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">boundaries</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">429504 B</text><text x="837" y="37">429504 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 854)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">shared-ends</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">2531040 B</text><text x="837" y="37">2531040 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 916)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">empty-ways/1000</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">3241922 B</text><text x="837" y="37">3241922 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 978)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">empty-ways/2000</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">5985280 B</text><text x="837" y="37">5985280 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 1040)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">empty-ways/4000</text>
-<polyline points="520.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
+<polyline points="522.0,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
 <g text-anchor="end"><text x="690" y="37">10131264 B</text><text x="837" y="37">10131264 B</text>
 <text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 </g></svg>
