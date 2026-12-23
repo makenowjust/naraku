@@ -3,6 +3,7 @@
 // choice restores them. Each depth of the calls has a frame of registers.
 
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/memo.h>
 #include <naraku/internal/engine/prefilter.h>
@@ -358,14 +359,6 @@ typedef enum {
 
 #if !INK_WHOLE_MATCH_ONLY
 
-#if defined(__GNUC__) || defined(__clang__)
-#define VM_COLD __attribute__((noinline, cold))
-#define VM_NOINLINE __attribute__((noinline))
-#else
-#define VM_COLD
-#define VM_NOINLINE
-#endif
-
 // `run` keeps the most used of these in locals, and writes them here when it
 // calls out.
 typedef struct {
@@ -469,7 +462,7 @@ typedef struct {
 } loop_scan_t;
 
 // Out of the loop of `ink_vm_match_one_pass`, for which it would leave fewer registers.
-static VM_NOINLINE size_t loop_scan(
+static INK_NOINLINE size_t loop_scan(
   loop_scan_t* scan,
   const ink_insn_t* loop,
   const uint32_t* set,
@@ -547,7 +540,7 @@ static inline vm_step_t jump(vm_t* m, uint32_t target) {
   return VM_NEXT;
 }
 
-VM_COLD static vm_step_t grow_choices(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t grow_choices(vm_t* m) {
   ink_match_state_t* st = m->st;
   m->err = ink_match_state_grow(st, (void**)&st->choices, &st->choices_cap, sizeof(ink_choice_t));
   if (m->err != NK_SUCCESS) {
@@ -558,7 +551,7 @@ VM_COLD static vm_step_t grow_choices(vm_t* m) {
   return VM_STAY;
 }
 
-VM_COLD static vm_step_t grow_trail(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t grow_trail(vm_t* m) {
   ink_match_state_t* st = m->st;
   m->err = ink_match_state_grow(st, (void**)&st->trail, &st->trail_cap, sizeof(ink_trail_t));
   if (m->err != NK_SUCCESS) {
@@ -569,7 +562,7 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
   return VM_STAY;
 }
 
-VM_COLD static void memo_off(vm_t* m) {
+INK_NOINLINE_COLD static void memo_off(vm_t* m) {
   ink_match_state_t* st = m->st;
   m->memo_on = false;
   ink_memo_stop(st);
@@ -587,7 +580,7 @@ static bool memo_pays_off(const ink_match_state_t* st) {
   return visits < INK_MEMO_GIVE_UP_VISITS || memo->hits >= visits / INK_MEMO_GIVE_UP_RATIO;
 }
 
-VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
   ink_match_state_t* st = m->st;
   if (m->prog->fast_compile) {
     ink_program_add_ticks(st->program, INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks);
@@ -658,7 +651,7 @@ static bool memo_failure_only(const ink_program_body_t* prog, uint32_t m) {
 }
 
 // Unless the key was reached before, the instruction runs again without a visit.
-VM_COLD static vm_step_t memo_visit(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t memo_visit(vm_t* m) {
   ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
   if (prog->fast_compile) {
@@ -775,7 +768,7 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
 
 // As at `memo_visit`, for a key that waits for no choice, at `end` in a run of
 // LOOP_SET.
-VM_COLD static vm_step_t loop_set_visit(vm_t* m, uint32_t mm, size_t end) {
+INK_NOINLINE_COLD static vm_step_t loop_set_visit(vm_t* m, uint32_t mm, size_t end) {
   ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
   st->visits++;
@@ -831,7 +824,7 @@ static inline bool memo_settle(vm_t* m, size_t height, bool ended) {
 }
 
 // For a backtrack to the choice at `ctop`.
-VM_COLD static vm_step_t memo_settle_failed(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t memo_settle_failed(vm_t* m) {
   ink_match_state_t* st = m->st;
   if (
     st->memo.top > 0 && st->extra->memo.stack[st->memo.top - 1].height > m->ctop &&
@@ -845,16 +838,16 @@ VM_COLD static vm_step_t memo_settle_failed(vm_t* m) {
   return VM_STAY;
 }
 
-VM_COLD static void memo_commit_atomic(vm_t* m, uint32_t k, size_t height) {
+INK_NOINLINE_COLD static void memo_commit_atomic(vm_t* m, uint32_t k, size_t height) {
   size_t* fp = m->fp;
   ink_memo_commit(m->st, FRAME(atomics)[2 * k + 1], k, height);
 }
 
-VM_COLD static void memo_release_below_start(vm_t* m) {
+INK_NOINLINE_COLD static void memo_release_below_start(vm_t* m) {
   ink_memo_release_below(&m->st->extra->memo, m->start);
 }
 
-VM_COLD static vm_step_t set_level(vm_t* m, uint32_t n) {
+INK_NOINLINE_COLD static vm_step_t set_level(vm_t* m, uint32_t n) {
   size_t* fp = m->fp;
   size_t* caps = m->caps;
   if (!push_trail(m, INK_TRAIL_LEVEL, n, FRAME(levels)[2 * n], FRAME(levels)[2 * n + 1], 0)) {
@@ -866,7 +859,7 @@ VM_COLD static vm_step_t set_level(vm_t* m, uint32_t n) {
 }
 
 // Undoes the change of the frames logged at `ttop`.
-VM_COLD static void undo_frame(vm_t* m) {
+INK_NOINLINE_COLD static void undo_frame(vm_t* m) {
   const ink_trail_t* e = &m->trail[m->ttop];
   switch ((ink_trail_kind_t)e->kind) {
     case INK_TRAIL_LEVEL:
@@ -921,7 +914,7 @@ static inline size_t str_fold_end(
   return pos;
 }
 
-VM_NOINLINE static vm_step_t str_fold(vm_t* m) {
+INK_NOINLINE static vm_step_t str_fold(vm_t* m) {
   size_t end = str_fold_end(m->prog, m->s, m->ascii, m->pc, m->str, m->len, m->pos);
   if (end == SIZE_MAX) {
     return VM_FAIL;
@@ -930,7 +923,7 @@ VM_NOINLINE static vm_step_t str_fold(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_NOINLINE static vm_step_t grapheme_cluster(vm_t* m) {
+INK_NOINLINE static vm_step_t grapheme_cluster(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   if (m->pos >= m->len) {
     return VM_FAIL;
@@ -943,7 +936,7 @@ VM_NOINLINE static vm_step_t grapheme_cluster(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t str_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t str_back(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   const uint8_t* str = m->str;
   size_t pos = m->pos;
@@ -959,7 +952,7 @@ VM_COLD static vm_step_t str_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t str_fold_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t str_fold_back(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   const ink_codes_t* target = &m->prog->fold_strs[ARG(STR_FOLD_BACK, STR)];
   const ink_fold_t* fold = &m->prog->folds[ARG(STR_FOLD_BACK, FOLD)];
@@ -982,7 +975,7 @@ VM_COLD static vm_step_t str_fold_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t grapheme_cluster_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t grapheme_cluster_back(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   if (m->pos == 0) {
     return VM_FAIL;
@@ -995,7 +988,7 @@ VM_COLD static vm_step_t grapheme_cluster_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t set_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t set_back(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   if (m->pos == 0) {
     return VM_FAIL;
@@ -1009,7 +1002,7 @@ VM_COLD static vm_step_t set_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t any_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t any_back(vm_t* m) {
   if (m->pos == 0) {
     return VM_FAIL;
   }
@@ -1017,7 +1010,7 @@ VM_COLD static vm_step_t any_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t any_but_newline_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t any_but_newline_back(vm_t* m) {
   if (m->pos == 0) {
     return VM_FAIL;
   }
@@ -1029,7 +1022,7 @@ VM_COLD static vm_step_t any_but_newline_back(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_NOINLINE static vm_step_t grapheme_boundary(vm_t* m, bool is) {
+INK_NOINLINE static vm_step_t grapheme_boundary(vm_t* m, bool is) {
   const ink_insn_t* pc = m->pc;
   nk_charset_mode_t gm = (nk_charset_mode_t)(is ? ARG(GRAPHEME_BOUNDARY, MODE) : ARG(NOT_GRAPHEME_BOUNDARY, MODE));
   if ((m->err = grapheme_cache(m->st, gm, m->len, m->grapheme_ready, &m->graphemes)) != NK_SUCCESS) {
@@ -1041,7 +1034,7 @@ VM_NOINLINE static vm_step_t grapheme_boundary(vm_t* m, bool is) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t keep(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t keep(vm_t* m) {
   size_t* caps = m->caps;
   if (!push_trail(m, INK_TRAIL_CAPTURE, 0, caps[0], caps[1], INK_TRAIL_SET_FORWARD)) {
     return VM_ERROR;
@@ -1050,7 +1043,7 @@ VM_COLD static vm_step_t keep(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t capture_end_back(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t capture_end_back(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   size_t* caps = m->caps;
@@ -1076,7 +1069,7 @@ static size_t* levels_at(const vm_t* m, uint32_t level) {
 }
 
 #define BACK_REF_FUNCTION(name, NAME, CAPS, UNITS, READ)                \
-  VM_COLD static vm_step_t name(vm_t* m) {                              \
+  INK_NOINLINE_COLD static vm_step_t name(vm_t* m) {                    \
     const ink_insn_t* pc = m->pc;                                       \
     const ink_program_body_t* prog = m->prog;                           \
     const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
@@ -1193,7 +1186,7 @@ BACK_REF_FUNCTION(
 )
 #undef BACK_REF_FUNCTION
 
-VM_COLD static vm_step_t jump_if_set_level(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t jump_if_set_level(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* at_level = levels_at(m, ARG(JUMP_IF_SET_LEVEL, LEVEL));
   if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == NK_UNSET) {
@@ -1215,7 +1208,7 @@ VM_COLD static vm_step_t jump_if_set_level(vm_t* m) {
 #define SHORTEST_NEARER(a, p) \
   ((a)[SHORTEST_NEAREST] == NK_UNSET || SHORTEST_DISTANCE(a, p) < SHORTEST_DISTANCE(a, (a)[SHORTEST_NEAREST]))
 
-VM_COLD static vm_step_t shortest_match_begin(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t shortest_match_begin(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   size_t pos = m->pos;
@@ -1255,7 +1248,7 @@ VM_COLD static vm_step_t shortest_match_begin(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t shortest_match_from(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t shortest_match_from(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   size_t* a = SHORTEST_REGS_OF(SHORTEST_MATCH_FROM);
@@ -1266,7 +1259,7 @@ VM_COLD static vm_step_t shortest_match_from(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t shortest_match_end(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t shortest_match_end(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   size_t* a = SHORTEST_REGS_OF(SHORTEST_MATCH_END);
@@ -1279,7 +1272,7 @@ VM_COLD static vm_step_t shortest_match_end(vm_t* m) {
   return VM_FAIL;
 }
 
-VM_COLD static vm_step_t before_shortest_match(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t before_shortest_match(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   size_t* a = SHORTEST_REGS_OF(BEFORE_SHORTEST_MATCH);
@@ -1297,7 +1290,7 @@ VM_COLD static vm_step_t before_shortest_match(vm_t* m) {
 
 // While the memo table is used, a memo location reads a character at a time:
 // its keys depend on the nearest end.
-VM_COLD static vm_step_t loop_before_shortest_match(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t loop_before_shortest_match(vm_t* m) {
   const ink_insn_t* insns = m->insns;
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
@@ -1390,7 +1383,7 @@ VM_COLD static vm_step_t loop_before_shortest_match(vm_t* m) {
 #undef SHORTEST_DISTANCE
 #undef SHORTEST_REGS_OF
 
-VM_COLD static vm_step_t call(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t call(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   ink_match_state_t* st = m->st;
   const ink_reg_layout_t* layout = m->layout;
@@ -1420,7 +1413,7 @@ VM_COLD static vm_step_t call(vm_t* m) {
   return jump(m, ARG(CALL, TARGET));
 }
 
-VM_COLD static vm_step_t return_from_call(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t return_from_call(vm_t* m) {
   if (!tick(m)) {
     return VM_ERROR;
   }
@@ -1443,7 +1436,7 @@ VM_COLD static vm_step_t return_from_call(vm_t* m) {
 // another up to this one. Reading the trail back, `virt` holds the value of
 // each group before the changes read, and `diffs` counts the groups whose
 // value then is not the value now.
-VM_COLD static vm_step_t empty_iteration(vm_t* m, uint32_t k) {
+INK_NOINLINE_COLD static vm_step_t empty_iteration(vm_t* m, uint32_t k) {
   const ink_repeat_t* rep = &m->prog->repeats[k];
   size_t* fp = m->fp;
   size_t* caps = m->caps;
@@ -1488,7 +1481,7 @@ VM_COLD static vm_step_t empty_iteration(vm_t* m, uint32_t k) {
   }
 }
 
-VM_COLD static vm_step_t look_begin(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t look_begin(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   uint32_t k = ARG(LOOK_BEGIN, LOOK);
@@ -1498,7 +1491,7 @@ VM_COLD static vm_step_t look_begin(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t look_end(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t look_end(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   uint32_t k = ARG(LOOK_END, LOOK);
@@ -1512,7 +1505,7 @@ VM_COLD static vm_step_t look_end(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t neg_look_begin(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t neg_look_begin(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   uint32_t k = ARG(NEG_LOOK_BEGIN, LOOK);
@@ -1524,7 +1517,7 @@ VM_COLD static vm_step_t neg_look_begin(vm_t* m) {
   return go_on(m, 1);
 }
 
-VM_COLD static vm_step_t neg_look_end(vm_t* m) {
+INK_NOINLINE_COLD static vm_step_t neg_look_end(vm_t* m) {
   const ink_insn_t* pc = m->pc;
   size_t* fp = m->fp;
   uint32_t k = ARG(NEG_LOOK_END, LOOK);
@@ -1539,7 +1532,7 @@ VM_COLD static vm_step_t neg_look_end(vm_t* m) {
 }
 
 // For `INK_TRY_NEXT_SKIP`, or SIZE_MAX.
-VM_NOINLINE static void next_line(vm_t* m) {
+INK_NOINLINE static void next_line(vm_t* m) {
   if ((m->prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
     m->pos = SIZE_MAX;
     return;
@@ -1550,7 +1543,7 @@ VM_NOINLINE static void next_line(vm_t* m) {
 // The characters of a run were read forward from where it began and are valid,
 // so the heads found from there agree with the reading, even for a run that
 // began in the middle of a character.
-VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
+INK_NOINLINE_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
   size_t pos = m->pos;
   if (m->heads_from != from || pos - 1 - from >= m->heads.bits_cap * 64) {
     size_t words = (pos - 1 - from) / 64 + 1;
@@ -2602,7 +2595,7 @@ error:
 #undef MEMO_VISIT
 }
 
-VM_COLD static nk_error_t one_pass_interrupt_point(const ink_program_body_t* prog, ink_match_state_t* st) {
+INK_NOINLINE_COLD static nk_error_t one_pass_interrupt_point(const ink_program_body_t* prog, ink_match_state_t* st) {
   if (prog->fast_compile) {
     ink_program_add_ticks(st->program, INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks);
   }

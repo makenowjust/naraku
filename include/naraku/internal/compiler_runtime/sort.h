@@ -16,6 +16,7 @@
 
 #ifdef INK_SORT_NAME
 
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/compiler_runtime/runtime.h>
 
 #include <stdbool.h>
@@ -56,7 +57,7 @@ static void INK_SORT_REVERSE(INK_SORT_ITEM* items, size_t len) {
   }
 }
 
-__attribute__((noinline)) static bool
+INK_NOINLINE static bool
 INK_SORT_REVERSE_DESCENDING(INK_SORT_ITEM* items, size_t len, size_t sorted, INK_SORT_CONTEXT context) {
   if (sorted > 1 && INK_SORT_COMPARE(&items[0], &items[sorted - 1], context) != 0) {
     return false;

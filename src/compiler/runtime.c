@@ -1,5 +1,6 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/assertions.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/compiler_runtime/runtime.h>
 #include <naraku/internal/error_messages.h>
 
@@ -167,7 +168,7 @@ void* ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size
 }
 
 // Kept out of `ink_compiler_grow` so that its fast paths have a small frame.
-static __attribute__((noinline)) void grow_slow(
+static INK_NOINLINE void grow_slow(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void** items,

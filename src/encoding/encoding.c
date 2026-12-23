@@ -1,4 +1,5 @@
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/charset.h>
 #include <naraku/internal/encoding_cache.h>
 
@@ -327,14 +328,8 @@ bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop) {
   return code < 0x110000 && ((unicode_ctype_bits(code) >> char_prop) & 1) != 0;
 }
 
-#if defined(__GNUC__) || defined(__clang__)
-#define NOINLINE __attribute__((noinline))
-#else
-#define NOINLINE
-#endif
-
 // Out of `nk_encoding_has`, so that its paths for ctypes need no frame.
-static NOINLINE bool charset_has(
+static INK_NOINLINE bool charset_has(
   const nk_encoding_t* enc,
   const ink_charset_t* cs,
   nk_charset_mode_t m,

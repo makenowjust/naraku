@@ -12,6 +12,7 @@
 #include <naraku/error.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/assertions.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/insns.h>
@@ -120,7 +121,7 @@ typedef void (*ink_compiler_body_t)(ink_compiler_t* compiler, void* context);
 nk_error_t ink_compiler_run(ink_compiler_t* compiler, ink_compiler_body_t body, void* context);
 
 /** Goes to the innermost `ink_compiler_run` with `code`, releasing the frames that it leaves. */
-__attribute__((noreturn)) void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code);
+INK_NORETURN void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code);
 
 /** Arena boundaries cannot nest. */
 void ink_compiler_begin_arena_boundary(ink_compiler_t* compiler);
@@ -141,8 +142,7 @@ void* ink_compiler_copy(ink_compiler_t* compiler, ink_arena_t* arena, const void
 void* ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size);
 
 /** `raise PatternError.new(code, offset, length)`. */
-__attribute__((noreturn)) void
-ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
+INK_NORETURN void ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
 
 /** The first code of the internal exceptions, which the translated functions rescue; one passing out is a bug. */
 #define INK_COMPILER_EXCEPTIONS 150

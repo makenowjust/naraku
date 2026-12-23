@@ -2,16 +2,11 @@
 // is the baseline of the target. A search reads no byte past the range that the
 // caller gives. The scalar versions are always compiled for the tests.
 
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/engine/bytes.h>
 #include <naraku/internal/engine/prefilter.h>
 
 #include <string.h>
-
-#if defined(__GNUC__) || defined(__clang__)
-#define BYTES_NOINLINE __attribute__((noinline))
-#else
-#define BYTES_NOINLINE
-#endif
 
 #if !defined(NARAKU_NO_SIMD) && (defined(__x86_64__) || defined(_M_X64))
 #define SIMD_SSE2 1
@@ -1466,7 +1461,7 @@ static inline bool needle_at(const uint8_t* str, size_t at, const uint8_t* s_byt
   return sets ? sets_at(s_bytes, n, str + at) : memcmp(str + at, s_bytes, n) == 0;
 }
 
-static BYTES_NOINLINE size_t needle_find_pair_long(
+static INK_NOINLINE size_t needle_find_pair_long(
   ink_prefilter_cursor_t* cur,
   const uint8_t* str,
   size_t end,
@@ -1555,7 +1550,7 @@ NARAKU_INLINE size_t needle_find_pair(
   return found < end ? found : SIZE_MAX;
 }
 
-static BYTES_NOINLINE size_t needle_find_folded(
+static INK_NOINLINE size_t needle_find_folded(
   ink_prefilter_cursor_t* cur,
   const uint8_t* str,
   size_t len,
