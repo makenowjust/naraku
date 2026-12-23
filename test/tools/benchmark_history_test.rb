@@ -23,7 +23,6 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes readme, 'owner/repo/compare/b...c'
       assert_equal 2, readme.scan('<details>').size
       assert_equal 2, Dir.glob("#{dir}/results/*.json").size
-      assert_equal %w[0000000003.md], Dir.glob('*.md', base: "#{dir}/results")
       assert_equal 2, Dir.glob("#{dir}/charts/*.svg").size
       assert_includes readme, '[match/groups](charts/match-groups.svg)'
       assert_includes readme, '[compile/single-walk](charts/compile-single-walk.svg)'
@@ -32,7 +31,9 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_includes svg, '80.00 ns'
       assert_includes svg, '0.800'
       assert_equal 1, svg.scan('<polyline').size
-      assert_includes File.read(File.join(dir, 'results/0000000003.md')), 'match/groups/date'
+      report = File.read(File.join(dir, 'report.md'))
+      assert_includes report, 'owner/repo/compare/b...c'
+      assert_includes report, 'match/groups/date'
     end
   end
 
@@ -45,7 +46,7 @@ class BenchmarkHistoryTest < Minitest::Test
       readme = File.read(File.join(dir, 'README.md'))
       assert_includes readme, 'The base build failed'
       refute_includes readme, 'flagged for time regression'
-      report = File.read(File.join(dir, 'results/0000000001.md'))
+      report = File.read(File.join(dir, 'report.md'))
       assert_includes report, 'Only head was measured'
       assert_includes report, '80.00 ns'
       assert_includes report, '16 B'
@@ -94,7 +95,7 @@ class BenchmarkHistoryTest < Minitest::Test
       assert_equal [16, 16, nil, 16], history.series('match/groups/heap', second, :peak_bytes)
       assert_equal [100, 100, 100], history.series('match/groups/ok', last)
       assert_includes File.read(File.join(dir, 'README.md')), 'failed for 2 of 3 cases'
-      report = File.read(File.join(dir, 'results/0000000002.md'))
+      report = File.read(File.join(dir, 'report.md'))
       assert_includes report, '| match/groups | 1 | 1.000 | 0 | 0 |'
       assert_includes report, '| match/groups/new | 100.00 ns | 16 B | 2 | Base time measurement failed. |'
       assert_includes NarakuBenchmark.report(results.except('match/groups/ok')), 'failed for 2 of 2 cases'
@@ -117,7 +118,7 @@ class BenchmarkHistoryTest < Minitest::Test
       refute_match(/NaN|Infinity/, svg)
       assert_includes svg, '0 B'
       assert_includes File.read(File.join(dir, 'charts/match-groups-heap.svg')), '32 B'
-      assert_includes File.read(File.join(dir, 'results/0000000002.md')), '| match/groups/date | 0 B | 32 B | new | 0 | 1 |'
+      assert_includes File.read(File.join(dir, 'report.md')), '| match/groups/date | 0 B | 32 B | new | 0 | 1 |'
       assert_equal [nil, 0, 32], history.series('match/groups/date', run[:results]['match/groups/date'], :peak_bytes)
     end
   end

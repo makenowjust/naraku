@@ -74,7 +74,7 @@ jobs:
             fi
 
             bundle exec rake benchmark:history DIR="$target"
-            git -C "$target" add -- README.md results charts
+            git -C "$target" add -- README.md report.md results charts
             if git -C "$target" diff --cached --quiet; then
               exit 0
             fi
