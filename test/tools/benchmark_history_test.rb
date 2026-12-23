@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../benchmark/history'
+require_relative '../../rakelib/benchmark/history'
 
 class BenchmarkHistoryTest < Minitest::Test
   def comparison(base, head, cpu: 'host')

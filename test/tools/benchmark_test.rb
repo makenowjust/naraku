@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../benchmark/run'
+require_relative '../../rakelib/benchmark/run'
 
 class BenchmarkTest < Minitest::Test
   def test_build_uses_driver_from_target_revision

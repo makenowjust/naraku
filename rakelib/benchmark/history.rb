@@ -159,11 +159,3 @@ module NarakuBenchmark
     end
   end
 end
-
-if $PROGRAM_NAME == __FILE__
-  data = NarakuBenchmark::History.read(ARGV.fetch(0))
-  abort 'Unexpected benchmark revision' unless data.fetch(:head) == ENV.fetch('GITHUB_SHA')
-
-  history = NarakuBenchmark::History.new(ARGV.fetch(1), ENV.fetch('GITHUB_REPOSITORY'))
-  history.record(data, ENV.fetch('GITHUB_RUN_NUMBER'))
-end

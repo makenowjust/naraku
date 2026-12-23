@@ -87,7 +87,8 @@ The Benchmark workflow compares a PR or a commit of main with its first parent.
 The job summary has the report, and the artifact has the JSON.
 A change in time does not fail the job.
 
-After a push to main, the results are published to the `benchmark` branch, which has only generated files.
+After a push to main, the workflow adds the results to the `benchmark` branch with `rake benchmark:history`.
+The branch has only generated files.
 Its README has the latest summary, with charts of the time and the peak heap over the last 30 runs.
 A line in a chart starts with the base of its first run, followed by the heads.
 It breaks where the commits are not consecutive or the base is missing.
