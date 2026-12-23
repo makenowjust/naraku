@@ -886,16 +886,16 @@ static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
   switch (len) {
     case 4:
       dst[3] = src[3];
-      NARAKU_FALLTHROUGH;
+      INK_FALLTHROUGH;
     case 3:
       dst[2] = src[2];
-      NARAKU_FALLTHROUGH;
+      INK_FALLTHROUGH;
     case 2:
       dst[1] = src[1];
-      NARAKU_FALLTHROUGH;
+      INK_FALLTHROUGH;
     case 1:
       dst[0] = src[0];
-      NARAKU_FALLTHROUGH;
+      INK_FALLTHROUGH;
     case 0:
       return;
     default:

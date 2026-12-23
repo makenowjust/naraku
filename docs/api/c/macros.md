@@ -4,14 +4,12 @@
 
 ## `NARAKU_*`
 
-8 macros.
+6 macros.
 
 ```c
 #define NARAKU_EXPORTED_FUNCTION
 #define NARAKU_EXPORTED_DATA extern
 #define NARAKU_CONST_UNLESS_IMPORTED const
-#define NARAKU_ARG_UNUSED __attribute__((unused))
-#define NARAKU_FALLTHROUGH __attribute__((fallthrough))
 #define NARAKU_INLINE static inline __attribute__((always_inline))
 #define NARAKU_LIKELY(cond) __builtin_expect(!!(cond), 1)
 #define NARAKU_PROBABLY(cond) __builtin_expect_with_probability(!!(cond), 1, 0.6)

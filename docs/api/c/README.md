@@ -32,7 +32,7 @@ at once. A matching may run inside another one, from its interrupt check.
 | [Case folding and case mapping](case.md) | [Case folding](case.md#case-folding), [Case mapping](case.md#case-mapping) | `naraku.h`, `naraku_prism.h` | 25 |
 | [Unicode normalization](normalize.md) |  | `naraku.h` | 6 |
 | [Grapheme clusters](graphemes.md) |  | `naraku.h` | 11 |
-| [Linking and compiler macros](macros.md) |  | `naraku.h`, `naraku_onigmo.h`, `naraku_oniguruma.h`, `naraku_prism.h` | 8 |
+| [Linking and compiler macros](macros.md) |  | `naraku.h`, `naraku_onigmo.h`, `naraku_oniguruma.h`, `naraku_prism.h` | 6 |
 | [The API of Onigmo](onigmo.md) | [Case folding](onigmo.md#case-folding), [Encodings](onigmo.md#encodings), [Options](onigmo.md#options), [Syntaxes](onigmo.md#syntaxes), [Errors and warnings](onigmo.md#errors-and-warnings), [Regions and capture histories](onigmo.md#regions-and-capture-histories), [Regular expressions](onigmo.md#regular-expressions) | `naraku_onigmo.h`, `naraku_oniguruma.h` | 523 |
 | [For prism](prism.md) | [Encodings for prism](prism.md#encodings-for-prism), [Regexp literals](prism.md#regexp-literals) | `naraku_prism.h` | 101 |
 
