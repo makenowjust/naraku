@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/characters.md
-translation_sha256: 4f2fd75479f7b997ba55b5f4a9f469b2cd4fbde130fbecb46dbdab61d7dbcc18
+translation_sha256: 7a1c5a9c4e83b0254e859dff1c938917f0a714e320fed0097b70ec0c7dd51c2f
 ---
 # 文字
 
@@ -187,7 +187,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 `\cX`、`\C-X`、`\M-X` の `X` は、1バイトの文字か、1バイトを表すエスケープです。
 1バイトを表すエスケープには、バイトのエスケープ、`\n` や `\t` などの制御文字のエスケープ、`\\` のような特別な意味を持つ文字のエスケープがあります。
 `X` は、そのエスケープが表すバイトの値で読みます (`\c\\` は `\` の0x5Cから0x1C)。
-`X` がASCIIの外の文字ならエラー `INVALID_CONTROL_ESCAPE_CODE`、`X` がなければエラー `INCOMPLETE_CONTROL_ESCAPE` です。
+`X` がASCIIの外の文字か `\u` のエスケープなら、エラー `INVALID_CONTROL_ESCAPE_CODE` (`\M-` では `INVALID_META_ESCAPE_CODE`)、`X` がなければエラー `INCOMPLETE_CONTROL_ESCAPE` です。
 `\M-\C-X` のように組み合わせることもできます。
 
 > **テストケース**: `esc_bytes`
@@ -202,6 +202,9 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/\c\\/ =~ "\x1C"` => MATCH `[(0, 1)]`
 > * `/\c\x41/ =~ "\x01"` => MATCH `[(0, 1)]`
 > * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"too short control escape"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\c\u3042/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\C-\u{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\M-\u0041/ =~ "a"` => ERROR `INVALID_META_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`

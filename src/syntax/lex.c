@@ -1065,7 +1065,8 @@ static nk_error_t lex_escape_single_byte(ink_parser_t* parser, const uint8_t* es
       }
 
       default:
-        if (!is_ascii_printable(code)) {
+        // `\u` stands for a character, not for a byte.
+        if (!is_ascii_printable(code) || code == 'u') {
           set_error_span(parser, escape_bytes, parser->pattern_bytes + width);
           return invalid_code_error;
         }

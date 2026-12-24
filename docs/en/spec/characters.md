@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/characters.md
-translation_sha256: 857599384c36ee4887b1f5914636403906e25542c3cff6e7fe78a4eee1346468
+translation_sha256: cfea9240380fb3d6f15c4ac72c205eed1303a4e722be6601946844af6cfec5de
 ---
 # Characters
 
@@ -187,7 +187,7 @@ The following escapes stand for one byte.
 The `X` of `\cX`, `\C-X` and `\M-X` is a one-byte character or an escape that stands for one byte.
 The escapes that stand for one byte are the byte escapes, the escapes of control characters such as `\n` and `\t`, and the escapes of special characters such as `\\`.
 `X` is read as the value of the byte that the escape stands for (`\c\\` is 0x1C from 0x5C of `\`).
-When `X` is a non-ASCII character, it is error `INVALID_CONTROL_ESCAPE_CODE`, and when there is no `X`, it is error `INCOMPLETE_CONTROL_ESCAPE`.
+When `X` is a non-ASCII character or a `\u` escape, it is error `INVALID_CONTROL_ESCAPE_CODE` (`INVALID_META_ESCAPE_CODE` with `\M-`), and when there is no `X`, it is error `INCOMPLETE_CONTROL_ESCAPE`.
 They can also be combined, as in `\M-\C-X`.
 
 > **Test case**: `esc_bytes`
@@ -202,6 +202,9 @@ They can also be combined, as in `\M-\C-X`.
 > * `/\c\\/ =~ "\x1C"` => MATCH `[(0, 1)]`
 > * `/\c\x41/ =~ "\x01"` => MATCH `[(0, 1)]`
 > * `/\cあ/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"too short control escape"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\c\u3042/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\C-\u{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\M-\u0041/ =~ "a"` => ERROR `INVALID_META_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
