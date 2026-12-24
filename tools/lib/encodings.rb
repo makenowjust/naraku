@@ -518,6 +518,7 @@ def prism_constant_start(charset) = "#{charset.sub('ink_charset_', 'ink_prism_')
 # of the errors.
 LIGHT_PARSER_SOURCES = %w[
   src/syntax/parse_light.c
+  src/syntax/fragments.c
   src/syntax/lex.c
   src/syntax/parser_state.c
   src/syntax/captures.c

@@ -409,11 +409,7 @@ size_t ink_parse_result_memory_size(const nk_parse_result_t* result);
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(ink_parser_t* parser);
 
-/**
- * `nk_parse_light` by `scheme` alone. With `parts`, the pattern is the parts
- * of fragments in place of `pattern_bytes`, of which only the errors of the
- * fragments are reported.
- */
+/** `nk_parse_light` by `scheme` alone. */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   size_t pattern_bytes_len,
@@ -421,10 +417,10 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   nk_parser_options_t options,
   bool fixed_encoding,
   bool no_encoding,
-  const ink_parts_t* parts,
   const nk_parse_light_callbacks_t* callbacks
 );
 
+/** `nk_parse_fragments` by `scheme` alone. */
 nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   const nk_fragment_t* fragments,
   size_t fragments_len,
@@ -446,8 +442,23 @@ nk_error_t ink_promoted_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
-  const ink_parts_t* parts,
   nk_parse_light_encoding_t* out_encoding
+);
+
+/** Whether `ink_promoted_encoding` may be another encoding than the given one, which the errors in US-ASCII decide. */
+bool ink_may_promote_encoding(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_error_t error
+);
+
+/** After `ink_may_promote_encoding`, the encoding by all the errors of reading the pattern in US-ASCII. */
+nk_parse_light_encoding_t ink_promoted_encoding_of(
+  nk_scheme_t scheme,
+  nk_error_t error,
+  const nk_parser_error_t* us_ascii_errors,
+  size_t us_ascii_errors_len
 );
 
 bool ink_group_names_in_ascii(const ink_parser_t* parser);

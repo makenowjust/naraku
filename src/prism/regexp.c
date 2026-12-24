@@ -26,7 +26,6 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
     options,
     fixed_encoding,
     no_encoding,
-    NULL,
     &light_callbacks
   );
   return (nk_prism_regexp_result_t){
