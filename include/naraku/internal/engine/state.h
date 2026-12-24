@@ -1,6 +1,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_STATE_H
 #define NARAKU_INTERNAL_ENGINE_STATE_H
 
+#include <naraku/internal/attributes.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine/engine.h>
@@ -78,26 +79,26 @@ typedef struct {
 
 typedef struct {
   /** `bytes` counts the chunks, the entries and the tables of the absence operators. */
-  uint64_t** chunks;
+  uint64_t** chunks INK_COUNTED_BY(chunks_cap);
   size_t chunks_cap;
   size_t lo;
   size_t hi;
   size_t chunk_words;
   size_t bytes;
-  ink_memo_entry_t* stack;
+  ink_memo_entry_t* stack INK_COUNTED_BY(stack_cap);
   size_t stack_cap;
   /**
    * `slots_cap` is a power of 2, or 0. In `values`, a group set is three values:
    * 4 times the number, plus 1 if its start is where it was entered at the depth
    * of the key, plus 2 if its end is (set reading backward); the start; the end.
    */
-  ink_memo_slot_t* slots;
+  ink_memo_slot_t* slots INK_COUNTED_BY(slots_cap);
   size_t slots_cap;
   size_t slots_used;
-  size_t* values;
+  size_t* values INK_COUNTED_BY(values_cap);
   size_t values_cap;
   size_t values_len;
-  size_t* scratch;
+  size_t* scratch INK_COUNTED_BY(scratch_cap);
   size_t scratch_cap;
   size_t scratch_groups;
   size_t stamp;
@@ -144,7 +145,7 @@ typedef struct {
 } ink_absence_table_t;
 
 typedef struct {
-  ink_absence_table_t* tables;
+  ink_absence_table_t* tables INK_COUNTED_BY(cap);
   size_t cap;
   const ink_program_body_t* prog;
   size_t len;
@@ -175,7 +176,7 @@ typedef struct {
   size_t grapheme_bits_cap[2];
   nk_grapheme_cache_t graphemes[2];
   /** For a scheme where finding the head of a character may go back to the start. */
-  uint64_t* head_bits;
+  uint64_t* head_bits INK_COUNTED_BY(head_bits_cap);
   size_t head_bits_cap;
 } ink_match_state_extra_t;
 
@@ -203,11 +204,11 @@ struct ink_match_state {
   bool vm_ready;
   uint8_t in_frame;
   /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
-  ink_choice_t* choices;
+  ink_choice_t* choices INK_COUNTED_BY(choices_cap);
   size_t choices_cap;
-  ink_trail_t* trail;
+  ink_trail_t* trail INK_COUNTED_BY(trail_cap);
   size_t trail_cap;
-  size_t* regs;
+  size_t* regs INK_COUNTED_BY(regs_cap);
   size_t regs_cap;
   ink_memo_state_t memo;
   size_t visits_left;
@@ -217,7 +218,7 @@ struct ink_match_state {
 typedef struct {
   ink_match_state_t state;
   nk_encoding_cache_t* encoding_cache;
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   /** Its end not after `len`. */
   nk_span_t starts;

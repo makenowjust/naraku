@@ -587,7 +587,7 @@ typedef struct {
 } back_t;
 
 typedef struct {
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   nk_scheme_t s;
   bool ascii;
@@ -778,7 +778,7 @@ typedef struct {
   size_t num_nodes;
   size_t cap_nodes;
   size_t max_nodes;
-  uint32_t* table;
+  uint32_t* table INK_COUNTED_BY(table_cap);
   size_t table_cap;
   bool too_large;
   nk_error_t err;

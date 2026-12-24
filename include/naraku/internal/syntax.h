@@ -5,6 +5,7 @@
 #ifndef NARAKU_INTERNAL_SYNTAX_H
 #define NARAKU_INTERNAL_SYNTAX_H
 
+#include <naraku/internal/attributes.h>
 #include <naraku/encoding.h>
 #include <naraku/internal/arena.h>
 #include <naraku/syntax.h>
@@ -23,7 +24,7 @@ typedef enum {
 typedef struct {
   ink_pbuf_type_t type;
   size_t cap;
-  const uint8_t* bytes;
+  const uint8_t* bytes INK_COUNTED_BY(bytes_len);
   size_t bytes_len;
 } ink_pbuf_t;
 
@@ -38,7 +39,7 @@ typedef struct {
   // In the first group of the name.
   size_t name_offset;
   size_t name_length;
-  uint32_t* capture_nums;
+  uint32_t* capture_nums INK_COUNTED_BY(capture_nums_cap);
   size_t capture_nums_len;
   size_t capture_nums_cap;
 } ink_capture_entry_t;
@@ -76,16 +77,16 @@ typedef uint8_t ink_flat_node_flag_set_t;
  */
 typedef struct {
   size_t subtree_end;
-  const uint8_t* buf;
+  const uint8_t* buf INK_COUNTED_BY(buf_len);
   size_t buf_len;
-  const uint32_t* capture_nums;
+  const uint32_t* capture_nums INK_COUNTED_BY(capture_nums_len);
   size_t capture_nums_len;
   // The index in the class expressions.
   size_t expr;
   size_t span_offset;
   size_t span_length;
   // The name of a group, or the one that a reference or a call is written with.
-  const uint8_t* name;
+  const uint8_t* name INK_COUNTED_BY(name_len);
   size_t name_len;
   size_t name_offset;
   size_t name_length;
@@ -123,7 +124,7 @@ typedef uint8_t ink_flat_class_expr_flag_set_t;
 /** An expression of a character class, in pre-order as `ink_flat_node_t`. */
 typedef struct {
   size_t subtree_end;
-  const uint8_t* name;
+  const uint8_t* name INK_COUNTED_BY(name_len);
   size_t name_len;
   size_t name_offset;
   size_t name_length;
@@ -215,9 +216,9 @@ typedef struct ink_parser {
   // In the fragments of a literal, its parts between the interpolations, the
   // first of which begins at `pattern_bytes_begin`, and those ahead of the one
   // read. The offsets go on across the parts as if they were joined.
-  const struct ink_part* parts;  // NULL for a pattern of one part
+  const struct ink_part* parts INK_COUNTED_BY(parts_len);  // NULL for a pattern of one part
   size_t parts_len;
-  const struct ink_part* next_parts;
+  const struct ink_part* next_parts INK_COUNTED_BY(next_parts_len);
   size_t next_parts_len;
   const uint8_t* last_interpolation_bytes;  // NULL until one is passed
   // Whether a character out of ASCII has been read as it is written, out of a class.
@@ -237,12 +238,12 @@ typedef struct ink_parser {
   ink_parse_class_expr_t inline_class_exprs[INK_PARSER_INLINE_ITEMS];
 
   bool has_named_captures;
-  ink_capture_entry_t* capture_entries;
+  ink_capture_entry_t* capture_entries INK_COUNTED_BY(capture_entries_cap);
   size_t capture_entries_len;
   size_t capture_entries_cap;
   ink_capture_names_map_t* capture_names_map;
 
-  nk_parser_warning_t* warnings;
+  nk_parser_warning_t* warnings INK_COUNTED_BY(warnings_cap);
   size_t warnings_len;
   size_t warnings_cap;
   // An error in recording a warning, returned at the end of parsing.
@@ -254,7 +255,7 @@ typedef struct ink_parser {
   bool recovers_errors;
   // Whether the code just read is of an escape given up after an error.
   bool has_given_up_code;
-  nk_parser_error_t* errors;
+  nk_parser_error_t* errors INK_COUNTED_BY(errors_cap);
   size_t errors_len;
   size_t errors_cap;
 } ink_parser_t;
@@ -309,7 +310,7 @@ typedef struct {
 } ink_capture_names_map_bucket_t;
 
 struct ink_capture_names_map {
-  ink_capture_names_map_bucket_t* buckets;
+  ink_capture_names_map_bucket_t* buckets INK_COUNTED_BY(buckets_len);
   size_t buckets_len;
   size_t buckets_used;
 };
@@ -337,7 +338,7 @@ typedef struct ink_part {
 
 typedef struct {
   // In memory, each part begins at or after the end of the one before it.
-  const ink_part_t* parts;
+  const ink_part_t* parts INK_COUNTED_BY(len);
   size_t len;  // at least 1
 } ink_parts_t;
 

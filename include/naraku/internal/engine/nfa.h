@@ -1,6 +1,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_NFA_H
 #define NARAKU_INTERNAL_ENGINE_NFA_H
 
+#include <naraku/internal/attributes.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/interrupt.h>
@@ -33,7 +34,7 @@ typedef struct {
   size_t* pool;
   uint32_t* refs;
   uint32_t* free_list;
-  size_t* best;
+  size_t* best INK_COUNTED_BY(cap_slots);
   size_t cap_states;
   size_t cap_slots;
   size_t bytes;
@@ -47,7 +48,7 @@ typedef struct {
   size_t states;
   uint32_t count;
   uint64_t* rows;
-  uint32_t* slots;
+  uint32_t* slots INK_COUNTED_BY(count);
   size_t words;
   size_t num_rows;
   size_t cap_rows;
@@ -161,20 +162,20 @@ typedef struct {
   ink_dfa_utf_8_t* utf_8;
   size_t last_multibyte;
   size_t num_nfa_states;
-  ink_dfa_state_t* states;
+  ink_dfa_state_t* states INK_COUNTED_BY(cap_states);
   size_t num_states;
   size_t cap_states;
-  uint32_t* trans;
+  uint32_t* trans INK_COUNTED_BY(trans_cap);
   size_t trans_cap;
   /** By the state, or NULL until a matching looks for a run. */
-  ink_dfa_run_t* runs;
+  ink_dfa_run_t* runs INK_COUNTED_BY(runs_cap);
   size_t runs_cap;
-  uint32_t* pool;
+  uint32_t* pool INK_COUNTED_BY(pool_cap);
   size_t pool_len;
   size_t pool_cap;
-  uint32_t* table;
+  uint32_t* table INK_COUNTED_BY(table_cap);
   size_t table_cap;
-  uint32_t* class_bits;
+  uint32_t* class_bits INK_COUNTED_BY(num_classes);
   uint32_t word_sets[INK_DFA_MAX_LOOKS];
   uint32_t num_word_sets;
   uint32_t peek_tables[INK_DFA_MAX_LOOKS];
@@ -186,7 +187,7 @@ typedef struct {
   uint32_t initial_ctx[2];
   uint32_t initial_root[2];
   uint32_t initial_row[2];
-  uint32_t* initial_roots;
+  uint32_t* initial_roots INK_COUNTED_BY(num_initial_roots);
   size_t num_initial_roots;
   uint32_t* initial_rows;
   size_t limit;
@@ -235,10 +236,10 @@ nk_error_t ink_dfa_complete(
 );
 
 typedef struct {
-  uint32_t* marks;
-  uint32_t* list;
-  uint32_t* next;
-  uint32_t* saved;
+  uint32_t* marks INK_COUNTED_BY(num_nfa_states);
+  uint32_t* list INK_COUNTED_BY(num_nfa_states);
+  uint32_t* next INK_COUNTED_BY(num_nfa_states);
+  uint32_t* saved INK_COUNTED_BY(num_nfa_states);
   uint32_t* stack;
   size_t num_nfa_states;
   uint32_t stamp;

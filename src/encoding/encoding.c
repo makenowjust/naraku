@@ -91,7 +91,7 @@ typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   nk_char_prop_t char_prop;
-  nk_code_range_t* ranges;
+  nk_code_range_t* ranges INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } prop_ranges_cache_entry_t;
@@ -101,7 +101,7 @@ typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   ink_string_props_t props;
-  uint32_t* data;
+  uint32_t* data INK_COUNTED_BY(data_cap);
   size_t data_cap;
 } string_props_cache_entry_t;
 
@@ -111,12 +111,12 @@ typedef struct {
 typedef struct {
   const ink_charset_t* charset;
   nk_case_fold_t case_fold;
-  uint32_t* classes;
+  uint32_t* classes INK_COUNTED_BY(classes_len);
   size_t classes_len;
-  uint32_t* folded;
+  uint32_t* folded INK_COUNTED_BY(folded_cap);
   size_t folded_len;
   size_t folded_cap;
-  uint32_t* members;
+  uint32_t* members INK_COUNTED_BY(members_len);
   size_t members_len;
 } fold_classes_cache_entry_t;
 
@@ -133,16 +133,16 @@ typedef struct {
 struct nk_encoding_cache {
   size_t len;
   size_t cap;
-  prop_ranges_cache_entry_t* entries;
+  prop_ranges_cache_entry_t* entries INK_COUNTED_BY(cap);
   size_t strings_len;
   size_t strings_cap;
-  string_props_cache_entry_t* strings;
+  string_props_cache_entry_t* strings INK_COUNTED_BY(strings_cap);
   size_t fold_classes_len;
   size_t fold_classes_cap;
-  fold_classes_cache_entry_t* fold_classes;
+  fold_classes_cache_entry_t* fold_classes INK_COUNTED_BY(fold_classes_cap);
   size_t alphabets_len;
   size_t alphabets_cap;
-  alphabet_cache_entry_t* alphabets;
+  alphabet_cache_entry_t* alphabets INK_COUNTED_BY(alphabets_cap);
 };
 
 nk_encoding_cache_t* nk_encoding_cache_new(void) {
@@ -1486,7 +1486,7 @@ typedef struct {
   const nk_encoding_t* enc;
   nk_charset_mode_t mode;
   nk_case_fold_t case_fold;
-  uint32_t* out;
+  uint32_t* out INK_COUNTED_BY(cap);
   size_t cap;
   size_t size;
   bool failed;

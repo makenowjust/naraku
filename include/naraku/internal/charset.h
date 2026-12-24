@@ -8,6 +8,7 @@
 #ifndef NARAKU_INTERNAL_CHARSET_H
 #define NARAKU_INTERNAL_CHARSET_H
 
+#include <naraku/internal/attributes.h>
 #include <naraku/encoding.h>
 
 /** Increase it on any change of the layout. */
@@ -59,7 +60,7 @@ typedef struct {
 /** For codes without a Unicode mapping: sorted, the POSIX ones included. */
 typedef struct {
   size_t char_prop_count;
-  const uint16_t* char_props;
+  const uint16_t* char_props INK_COUNTED_BY(char_prop_count);
 } ink_charset_direct_props_t;
 
 /** `set` indexes `direct_props_sets`. */
@@ -112,7 +113,7 @@ typedef struct {
 struct ink_case_map_table {
   uint32_t format_version;
   size_t count;
-  const ink_charset_case_map_t* entries;
+  const ink_charset_case_map_t* entries INK_COUNTED_BY(count);
   /** For single-byte codes: the first byte, and the second (or 0) in the high byte; NULL otherwise. */
   const uint16_t (*bytes)[3][256];
 };
@@ -155,12 +156,12 @@ struct ink_charset {
   // INK_CHARSET_KIND_TABLE:
 
   size_t prop_count;
-  const ink_charset_prop_t* props;
+  const ink_charset_prop_t* props INK_COUNTED_BY(prop_count);
   /** Sorted by `code`. */
   size_t fold_count;
-  const ink_charset_fold_t* folds;
+  const ink_charset_fold_t* folds INK_COUNTED_BY(fold_count);
   size_t unfold_count;
-  const ink_charset_unfold_t* unfolds;
+  const ink_charset_unfold_t* unfolds INK_COUNTED_BY(unfold_count);
   /** NULL for the Unicode charsets. */
   const ink_constant_start_set_t* constant_start;
   /** For a charset of single-byte codes, or whose codes above 0xFF all have `wide_ctypes`; NULL otherwise. */
@@ -176,24 +177,24 @@ struct ink_charset {
 
   /** Sorted by `row`. */
   size_t mapping_row_count;
-  const ink_charset_mapping_row_t* mapping_rows;
+  const ink_charset_mapping_row_t* mapping_rows INK_COUNTED_BY(mapping_row_count);
   const uint16_t* mapping_values;
   /** Sorted by the code. */
   size_t mapping_exception_count;
-  const ink_charset_mapping_t* mapping_exceptions;
+  const ink_charset_mapping_t* mapping_exceptions INK_COUNTED_BY(mapping_exception_count);
   /**
    * The characters that a case mapping or the normalization can give, sorted
    * by the Unicode character, with an entry per slot for a character of
    * several codes (the first is its code in encoding).
    */
   size_t reverse_mapping_count;
-  const ink_charset_mapping_t* reverse_mappings;
+  const ink_charset_mapping_t* reverse_mappings INK_COUNTED_BY(reverse_mapping_count);
   bool ascii_identity;
   /** Sorted; the mapping table has their base character for the properties. */
   size_t sequence_count;
-  const uint32_t* sequence_codes;
+  const uint32_t* sequence_codes INK_COUNTED_BY(sequence_count);
   /** Ended by 0 when shorter, without the transcoding hints of Apple's tables (U+F860..U+F87F). */
-  const uint32_t (*sequence_chars)[INK_CHARSET_SEQUENCE_MAX_CHARS];
+  const uint32_t (*sequence_chars)[INK_CHARSET_SEQUENCE_MAX_CHARS] INK_COUNTED_BY(sequence_count);
   /**
    * `linear_ranges` are sorted by both `first` and `unicode`. A code of the
    * area out of the ranges and the rows has no mapping unless it is in
@@ -201,10 +202,10 @@ struct ink_charset {
    */
   ink_charset_linear_form_t linear_form;
   size_t linear_range_count;
-  const ink_charset_linear_range_t* linear_ranges;
+  const ink_charset_linear_range_t* linear_ranges INK_COUNTED_BY(linear_range_count);
   /** `{index, unicode}`, sorted. */
   size_t linear_exception_count;
-  const ink_charset_mapping_t* linear_exceptions;
+  const ink_charset_mapping_t* linear_exceptions INK_COUNTED_BY(linear_exception_count);
   /** Ranges `[from, to]`. */
   size_t valid_count;
   const uint32_t* valid;
@@ -213,7 +214,7 @@ struct ink_charset {
   const uint32_t* private_use;
   /** Sorted by `code`; looked up only for the codes without a mapping. */
   size_t direct_props_code_count;
-  const ink_charset_direct_props_code_t* direct_props_codes;
+  const ink_charset_direct_props_code_t* direct_props_codes INK_COUNTED_BY(direct_props_code_count);
   const ink_charset_direct_props_t* direct_props_sets;
   /** `{first, last, slot}` sorted by `first`; the codes out of them are one more slot. */
   size_t slot_range_count;

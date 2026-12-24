@@ -1152,7 +1152,7 @@ typedef struct {
   const ink_program_body_t* prog;
   ink_match_state_t* state;
   ink_program_cache_t* cache;
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   size_t last_start;
   nk_scheme_t s;
@@ -1160,13 +1160,13 @@ typedef struct {
   // The bytes before a position where its head is looked for, 0 in a scheme
   // with no byte that is always a head.
   size_t near;
-  size_t* marks;
+  size_t* marks INK_COUNTED_BY(marks_cap);
   size_t marks_cap;
   size_t num_marks;
   // The marks are of the boundaries up to here.
   size_t marked_to;
   // The boundaries from the last mark to `hi`, if `piece`.
-  uint64_t* bits;
+  uint64_t* bits INK_COUNTED_BY(bits_cap);
   size_t bits_cap;
   bool piece;
   size_t lo;

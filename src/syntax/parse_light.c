@@ -1,3 +1,4 @@
+#include <naraku/internal/attributes.h>
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/lex.h>
@@ -46,11 +47,11 @@ typedef struct {
   bool fixes_encoding;
 
   // In the order of the resolution.
-  ref_t* refs;
+  ref_t* refs INK_COUNTED_BY(refs_cap);
   size_t refs_len;
   size_t refs_cap;
 
-  group_name_t* group_names;
+  group_name_t* group_names INK_COUNTED_BY(group_names_cap);
   size_t group_names_len;
   size_t group_names_cap;
 } light_parser_t;
@@ -1570,8 +1571,9 @@ nk_parse_light_result_t nk_parse_light(
 }
 
 typedef struct {
-  const nk_fragment_t* fragments;
-  const size_t* fragment_offsets;  // where each fragment begins among the fragments joined
+  const nk_fragment_t* fragments INK_COUNTED_BY(fragments_len);
+  // where each fragment begins among the fragments joined
+  const size_t* fragment_offsets INK_COUNTED_BY(fragments_len);
   size_t fragments_len;
   const nk_parse_fragments_callbacks_t* callbacks;
 } fragment_errors_t;

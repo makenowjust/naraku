@@ -1,3 +1,4 @@
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/charset.h>
 
@@ -142,13 +143,13 @@ static void sort_keys(uint64_t* keys, uint64_t* tmp, size_t n) {
 }
 
 typedef struct {
-  uint32_t* data;
+  uint32_t* data INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } words_t;
 
 typedef struct {
-  uint64_t* data;
+  uint64_t* data INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } keys_t;
@@ -190,19 +191,19 @@ static bool keys_reserve(keys_t* k, size_t more) {
 typedef struct {
   const ink_charset_t* cs;
   const uint32_t* unicode;
-  uint32_t* offsets;
+  uint32_t* offsets INK_COUNTED_BY(offsets_cap);
   size_t offsets_cap;
   uint32_t part_count;
   // The codes mapped to another character than themselves, sorted.
-  uint64_t* others;
+  uint64_t* others INK_COUNTED_BY(others_cap);
   size_t other_count;
   size_t others_cap;
   uint32_t max_codes;
   // `choices` has the codes of the characters of the rest of one string, their
   // numbers and the choices of the walk over them.
-  uint32_t* prefix;
+  uint32_t* prefix INK_COUNTED_BY(prefix_cap);
   size_t prefix_cap;
-  uint32_t* choices;
+  uint32_t* choices INK_COUNTED_BY(choices_cap);
   size_t choices_cap;
   keys_t keys;
   words_t groups;
