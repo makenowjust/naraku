@@ -171,15 +171,15 @@ nk_error_t nk_encoding_char_name_lookup(
   size_t n,
   nk_char_name_t* out_char_name
 ) {
-  uint8_t ascii[256];
-  size_t len = 0;
-  if (!ink_name_to_ascii(enc->scheme, name, n, ascii, sizeof(ascii), &len)) {
-    return NK_ERR_INVALID_CHAR_NAME;
-  }
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   // A compat charset has no mapping to Unicode.
   if (!unicode_codes && m == NK_CHARSET_COMPAT) {
     return NK_ERR_UNSUPPORTED_ENCODING;
+  }
+  uint8_t ascii[256];
+  size_t len = 0;
+  if (!ink_name_to_ascii(enc->scheme, name, n, ascii, sizeof(ascii), &len)) {
+    return NK_ERR_INVALID_CHAR_NAME;
   }
   nk_char_name_t char_name;
   nk_error_t err = nk_char_name_lookup(ascii, len, &char_name);
