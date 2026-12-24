@@ -395,6 +395,7 @@ typedef enum {
 
 /** The text that an escape opens, such as the name of `\k<...>` and `\p{...}`. */
 typedef struct {
+  uint32_t letter;           // that after `\`
   uint32_t terminator;       // 0 without a text
   lex_escape_place_t place;  // that of the escapes in the text
 } lex_escaped_text_t;
