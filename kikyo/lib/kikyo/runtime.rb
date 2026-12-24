@@ -11,15 +11,15 @@ module Kikyo
 
     DIRECTORY = File.expand_path('../../runtime', __dir__)
 
-    attr_reader :managed_context, :prefix, :context, :header, :assertions_header, :sort_header, :parameter, :errors
+    attr_reader :managed_context, :prefix, :context, :header, :assertions_header, :attributes_header, :sort_header, :parameter, :errors
 
-    def self.standard(prefix:, allocator: nil, assertions_header: nil, sort_header: nil)
-      new(prefix:, allocator:, assertions_header:, sort_header:)
+    def self.standard(prefix:, allocator: nil, assertions_header: nil, attributes_header: nil, sort_header: nil)
+      new(prefix:, allocator:, assertions_header:, attributes_header:, sort_header:)
     end
 
     def self.external(header:, managed_context: false, **) = new(header:, managed_context:, **)
 
-    def initialize(prefix:, context: 'context', header: nil, assertions_header: nil, sort_header: nil,
+    def initialize(prefix:, context: 'context', header: nil, assertions_header: nil, attributes_header: nil, sort_header: nil,
                    parameter: 'ctx', errors: DEFAULT_ERRORS, allocator: nil, managed_context: true)
       raise ArgumentError, 'an external header supplies its own allocator' if header && allocator
 
@@ -29,6 +29,7 @@ module Kikyo
       @context = "#{prefix}_#{Names.identifier(context)}"
       @header = header
       @assertions_header = assertions_header
+      @attributes_header = attributes_header
       @sort_header = sort_header
       @parameter = Names.identifier(parameter)
       @errors = errors
@@ -50,6 +51,7 @@ module Kikyo
     def function(name) = "#{context}_#{name}"
     def arena = "#{prefix}_arena"
     def assertion = assertions_header ? "#{prefix.upcase}_ASSERT" : 'assert'
+    def counted_by(count) = attributes_header ? " #{prefix.upcase}_COUNTED_BY(#{count})" : ''
     def exceptions = "#{context.upcase}_EXCEPTIONS"
   end
 end

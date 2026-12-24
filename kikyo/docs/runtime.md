@@ -50,6 +50,7 @@ When translated code crosses an arena boundary, the caller invokes `lib_pool_beg
 External runtimes that implement the generated C extension constructor's zero-initialized context, run and disposal interface can opt into `managed_context: true`.
 Exported constructors require this interface.
 See the template for signatures, with `<%= context %>` standing for `lib_pool` and `<%= arena %>` for `lib_arena`.
+With `attributes_header: 'attributes.h'`, the generated header includes it and marks the arrays of the collections with the macro `LIB_COUNTED_BY(cap)`, which it defines as `__attribute__((counted_by(cap)))` or as nothing.
 `translation.verify!` uses Clang to check the declarations used by the generated C.
 It does not link or run the program.
 

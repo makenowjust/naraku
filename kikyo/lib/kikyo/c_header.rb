@@ -48,6 +48,7 @@ module Kikyo
       out.line("#define #{@guard}")
       out.line
       out.line("#include <#{runtime.assertions_header || 'assert.h'}>")
+      out.line("#include <#{runtime.attributes_header}>") if runtime.attributes_header
       out.line("#include <#{runtime.header}>") if runtime.header
       (@program.c_modules.map(&:header).uniq - [runtime.header]).each { out.line("#include <#{it}>") } if @project.import_headers
       out.line
