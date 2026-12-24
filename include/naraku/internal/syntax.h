@@ -321,6 +321,27 @@ nk_error_t ink_parser_init(
   ink_parser_t* out_parser
 );
 
+/** Puts the parser at the beginning of another pattern, with the options, the arena and the arrays kept. */
+static inline void ink_parser_set_pattern(ink_parser_t* parser, const uint8_t* bytes, const uint8_t* bytes_end) {
+  parser->pattern_bytes_begin = bytes;
+  parser->pattern_bytes_end = bytes_end;
+  parser->pattern_bytes = bytes;
+  parser->code_escape_brace_bytes = NULL;
+  parser->code_escape_brace_bytes_end = NULL;
+  parser->code_escape_max_digits = 0;
+  parser->code_escape_is_unicode = false;
+  parser->line_continuations_bytes = NULL;
+  parser->error_bytes = NULL;
+  parser->error_bytes_end = NULL;
+  parser->has_given_up_code = false;
+  parser->errors_len = 0;
+}
+
+static inline void ink_parser_set_scheme(ink_parser_t* parser, nk_scheme_t scheme) {
+  parser->scheme = scheme;
+  parser->ascii_compatible = (nk_scheme_info(scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+}
+
 static inline size_t ink_parser_offset(const ink_parser_t* parser, const uint8_t* bytes) {
   return (size_t)(bytes - parser->pattern_bytes_begin);
 }

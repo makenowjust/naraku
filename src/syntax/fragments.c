@@ -11,7 +11,12 @@
 #include <string.h>
 
 typedef struct {
+  // One for all the parts, with its arena and its arrays.
   ink_parser_t parser;
+  nk_scheme_t scheme;
+  bool extended_mode;
+  bool promotes_encoding;
+
   size_t group_depth;
   size_t char_class_depth;
 
@@ -279,35 +284,26 @@ static nk_error_t read_chars(part_reader_t* reader) {
 //
 // ==========================================================================
 
-// Only an error that is not of the pattern is returned, with nothing to free.
-static nk_error_t read_part(
-  part_reader_t* reader,
-  const uint8_t* bytes,
-  const uint8_t* bytes_end,
-  nk_scheme_t scheme,
-  nk_parser_options_t options
-) {
+// Only an error that is not of the pattern is returned.
+static nk_error_t read_part(part_reader_t* reader, const uint8_t* bytes, const uint8_t* bytes_end, nk_scheme_t scheme) {
   ink_parser_t* parser = &reader->parser;
-  nk_error_t err = ink_parser_init(bytes, bytes_end, NULL, scheme, options, parser);
-  if (err != NK_SUCCESS) {
-    return err;
+  if (parser->scheme != scheme) {
+    ink_parser_set_scheme(parser, scheme);
   }
-  parser->recovers_errors = true;
+  ink_parser_set_pattern(parser, bytes, bytes_end);
+  parser->extended_mode = reader->extended_mode;
   reader->group_depth = 0;
   reader->char_class_depth = 0;
-  reader->mode_depths = NULL;
   reader->mode_depths_len = 0;
-  reader->mode_depths_cap = 0;
-  reader->stop = (nk_parser_error_t){.error = NK_SUCCESS};
+  reader->stop.error = NK_SUCCESS;
   reader->stop_index = SIZE_MAX;
 
-  err = read_chars(reader);
+  nk_error_t err = read_chars(reader);
   if (err == NK_SUCCESS) {
     return NK_SUCCESS;
   }
   nk_error_category_t category = nk_error_category(err);
   if (category != NK_ERROR_CATEGORY_PATTERN && category != NK_ERROR_CATEGORY_LIMIT) {
-    ink_parser_free(parser);
     return err;
   }
 
@@ -337,16 +333,11 @@ static nk_parser_error_t part_error_at(const part_reader_t* reader, size_t index
   return reader->parser.errors[index < reader->stop_index ? index : index - 1];
 }
 
-// As `read_part`, in the encoding that the part is promoted to.
-static nk_error_t read_part_promoted(
-  part_reader_t* reader,
-  const uint8_t* bytes,
-  const uint8_t* bytes_end,
-  nk_scheme_t scheme,
-  nk_parser_options_t options
-) {
-  nk_error_t err = read_part(reader, bytes, bytes_end, scheme, options);
-  if (err != NK_SUCCESS || part_errors_len(reader) == 0) {
+// As `read_part`, in the encoding that the part is promoted to, if any.
+static nk_error_t read_part_promoted(part_reader_t* reader, const uint8_t* bytes, const uint8_t* bytes_end) {
+  nk_scheme_t scheme = reader->scheme;
+  nk_error_t err = read_part(reader, bytes, bytes_end, scheme);
+  if (err != NK_SUCCESS || !reader->promotes_encoding || part_errors_len(reader) == 0) {
     return err;
   }
   nk_error_t first_error = part_error_at(reader, 0).error;
@@ -355,8 +346,7 @@ static nk_error_t read_part_promoted(
   }
 
   if (scheme != NK_SCHEME_US_ASCII) {
-    ink_parser_free(&reader->parser);
-    err = read_part(reader, bytes, bytes_end, NK_SCHEME_US_ASCII, options);
+    err = read_part(reader, bytes, bytes_end, NK_SCHEME_US_ASCII);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -368,11 +358,7 @@ static nk_error_t read_part_promoted(
   } else if (promoted == NK_PARSE_LIGHT_ENCODING_ASCII_8BIT) {
     scheme = NK_SCHEME_SINGLE_BYTE;
   }
-  if (scheme == NK_SCHEME_US_ASCII) {
-    return NK_SUCCESS;
-  }
-  ink_parser_free(&reader->parser);
-  return read_part(reader, bytes, bytes_end, scheme, options);
+  return scheme == NK_SCHEME_US_ASCII ? NK_SUCCESS : read_part(reader, bytes, bytes_end, scheme);
 }
 
 // ==========================================================================
@@ -459,32 +445,26 @@ static void report_error(reporter_t* reporter, nk_parser_error_t error) {
   }
 }
 
-static nk_error_t
-check_part(reporter_t* reporter, nk_scheme_t scheme, nk_parser_options_t options, bool promotes_encoding) {
-  ink_arena_t arena;
-  ink_arena_init(&arena, options.limits.max_parse_arena_size);
+static nk_error_t check_part(reporter_t* reporter, part_reader_t* reader) {
   const uint8_t* bytes;
   const uint8_t* bytes_end;
-  nk_error_t err = join_part(&reporter->part, &arena, &bytes, &bytes_end);
+  nk_error_t err = join_part(&reporter->part, &reader->parser.arena, &bytes, &bytes_end);
   if (err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
     report_error(reporter, (nk_parser_error_t){.error = err});
-    return NK_SUCCESS;
+    return err;
   }
   if (err == NK_SUCCESS) {
-    options.limits.max_parse_arena_size -= arena.size;
-    part_reader_t reader;
-    err = promotes_encoding ? read_part_promoted(&reader, bytes, bytes_end, scheme, options)
-                            : read_part(&reader, bytes, bytes_end, scheme, options);
-    if (err == NK_SUCCESS) {
-      size_t errors_len = part_errors_len(&reader);
-      for (size_t i = 0; i < errors_len; i++) {
-        report_error(reporter, part_error_at(&reader, i));
-      }
-      ink_parser_free(&reader.parser);
-    }
+    err = read_part_promoted(reader, bytes, bytes_end);
   }
-  ink_arena_free(&arena);
-  return err;
+  if (err != NK_SUCCESS) {
+    *reporter->result = (nk_parse_fragments_result_t){.error = err};
+    return err;
+  }
+  size_t errors_len = part_errors_len(reader);
+  for (size_t i = 0; i < errors_len; i++) {
+    report_error(reporter, part_error_at(reader, i));
+  }
+  return reader->stop.error == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED ? reader->stop.error : NK_SUCCESS;
 }
 
 nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
@@ -497,24 +477,36 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
   const nk_parse_fragments_callbacks_t* callbacks
 ) {
   nk_parse_fragments_result_t result = {.error = NK_SUCCESS};
+  part_reader_t reader;
+  result.error = ink_parser_init(NULL, NULL, NULL, scheme, options, &reader.parser);
+  if (result.error != NK_SUCCESS) {
+    return result;
+  }
+  reader.parser.recovers_errors = true;
+  reader.scheme = scheme;
+  reader.extended_mode = options.extended_mode;
+  reader.promotes_encoding = !fixed_encoding && !no_encoding;
+  reader.mode_depths = NULL;
+  reader.mode_depths_cap = 0;
+  reader.stop = (nk_parser_error_t){.error = NK_SUCCESS};
+
   bool reports_all = callbacks != NULL && callbacks->error != NULL;
-  size_t index = 0;
-  do {
-    size_t end = index;
-    while (end < fragments_len && (end == index || !fragments[end].after_interpolation)) {
+  for (size_t index = 0, end; index < fragments_len && (reports_all || result.error == NK_SUCCESS); index = end) {
+    end = index + 1;
+    while (end < fragments_len && !fragments[end].after_interpolation) {
       end++;
     }
     reporter_t reporter = {
-      .part = {.fragments = index < fragments_len ? &fragments[index] : NULL, .index = index, .len = end - index},
+      .part = {.fragments = &fragments[index], .index = index, .len = end - index},
       .callbacks = callbacks,
       .result = &result,
     };
-    nk_error_t err = check_part(&reporter, scheme, options, !fixed_encoding && !no_encoding);
-    if (err != NK_SUCCESS) {
-      return (nk_parse_fragments_result_t){.error = err};
+    // An error here stops the check: no memory is left for the parts after it.
+    if (check_part(&reporter, &reader) != NK_SUCCESS) {
+      break;
     }
-    index = end;
-  } while (index < fragments_len && (reports_all || result.error == NK_SUCCESS));
+  }
+  ink_parser_free(&reader.parser);
   return result;
 }
 

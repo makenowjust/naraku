@@ -1196,12 +1196,34 @@ static void test_random_fragments(const void* arg) {
       begin += size;
     }
     nk_parser_options_t options = random_options(&rng);
+    options.limits = nk_pattern_limits_default();  // which are for all the parts
     check_parts_alone(fragments, len, enc, options, test_rng_below(&rng, 2) == 0, test_hex(buf.bytes, buf.len));
     for (size_t k = 0; k < len; k++) {
       free(blocks[k]);
     }
   }
   test_buf_free(&buf);
+}
+
+// The limit of the arena is for all the parts, and stops the check.
+static void test_fragments_arena_limit(const void* arg) {
+  (void)arg;
+  nk_fragment_t fragments[16];
+  static const uint8_t bytes[200] = {0};
+  for (size_t i = 0; i < 16; i++) {
+    fragments[i] = (nk_fragment_t){.bytes = bytes, .bytes_len = sizeof(bytes), .after_interpolation = i % 2 == 0};
+  }
+  nk_parser_options_t options = nk_parser_options_default();
+  placed_errors_t errors;
+  nk_parse_fragments_result_t result =
+    parse_fragments_placed(fragments, 16, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_SUCCESS, "without the limit");
+  options.limits.max_parse_arena_size = 1024;
+  result = parse_fragments_placed(fragments, 2, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_SUCCESS, "a part in the limit");
+  result = parse_fragments_placed(fragments, 16, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the parts over the limit");
+  CHECK_EQ(errors.len, 1u, "the errors over the limit");
 }
 
 void parser_invariants_register(test_add_fn_t add) {
@@ -1214,4 +1236,5 @@ void parser_invariants_register(test_add_fn_t add) {
   add("parser/parse_error", test_parse_error, NULL);
   add("parser/fragment_errors", test_fragment_errors, NULL);
   add("parser/random_fragments", test_random_fragments, NULL);
+  add("parser/fragments_arena_limit", test_fragments_arena_limit, NULL);
 }

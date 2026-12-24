@@ -20,17 +20,13 @@ nk_error_t ink_parser_init(
     return NK_ERR_INVALID_CASE_FOLD;
   }
   out_parser->enc = enc;
-  out_parser->scheme = scheme;
-  out_parser->ascii_compatible = (nk_scheme_info(scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  out_parser->pattern_bytes_begin = pattern_bytes;
-  out_parser->pattern_bytes_end = pattern_bytes_end;
+  ink_parser_set_scheme(out_parser, scheme);
+  ink_parser_set_pattern(out_parser, pattern_bytes, pattern_bytes_end);
 
   out_parser->limits = options.limits;
   out_parser->stack_base = options.stack_base;
   out_parser->execution_settings = (nk_execution_settings_t){0};
   ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
-
-  out_parser->pattern_bytes = pattern_bytes;
 
   out_parser->extended_mode = options.extended_mode;
   out_parser->ignore_case = options.ignore_case;
@@ -48,11 +44,6 @@ nk_error_t ink_parser_init(
   out_parser->possessive_intervals = options.possessive_intervals;
   out_parser->strict_class_ranges = options.strict_class_ranges;
 
-  out_parser->code_escape_brace_bytes = NULL;
-  out_parser->code_escape_brace_bytes_end = NULL;
-  out_parser->code_escape_max_digits = 0;
-  out_parser->code_escape_is_unicode = false;
-  out_parser->line_continuations_bytes = NULL;
   out_parser->has_non_ascii_literal = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
@@ -74,12 +65,8 @@ nk_error_t ink_parser_init(
   out_parser->warnings_cap = 0;
   out_parser->warnings_error = NK_SUCCESS;
 
-  out_parser->error_bytes = NULL;
-  out_parser->error_bytes_end = NULL;
   out_parser->recovers_errors = false;
-  out_parser->has_given_up_code = false;
   out_parser->errors = NULL;
-  out_parser->errors_len = 0;
   out_parser->errors_cap = 0;
 
   return NK_SUCCESS;
