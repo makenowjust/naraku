@@ -2330,7 +2330,7 @@ static nk_error_t lex_escaped_token_common(
 /**
  * The escapes of one letter that have a meaning only out of a character class.
  */
-static bool lex_escape_out_of_char_class(const ink_parser_t* parser, uint32_t code, token_t* out_token) {
+static inline bool lex_escape_out_of_char_class(const ink_parser_t* parser, uint32_t code, token_t* out_token) {
   out_token->type = TK_ASSERTION;
   switch (code) {
     case 'X':
@@ -2398,7 +2398,7 @@ static nk_error_t consume_ref_target_open(ink_parser_t* parser, uint32_t* out_te
  * After the first digit, a back reference or, with nothing more consumed, an
  * octal escape.
  */
-static nk_error_t
+static inline nk_error_t
 lex_bare_back_ref(ink_parser_t* parser, int8_t width, uint32_t code, bool* out_is_back_ref, uint32_t* out_num) {
   *out_is_back_ref = false;
   if (code < '1' || code > '9') {
@@ -3366,7 +3366,7 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
           return err;
         }
 
-        if (lex_escape_out_of_char_class(parser, code, out_token)) {
+        if (lex_escaped_char_type(code, out_token) || lex_escape_out_of_char_class(parser, code, out_token)) {
           return NK_SUCCESS;
         }
 
