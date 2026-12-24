@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/characters.md
-translation_sha256: 7a1c5a9c4e83b0254e859dff1c938917f0a714e320fed0097b70ec0c7dd51c2f
+translation_sha256: 407ff493e9b233c19aa65c393188ad055917b237690834a43b3800d7b0e41e6e
 ---
 # 文字
 
@@ -187,7 +187,9 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 `\cX`、`\C-X`、`\M-X` の `X` は、1バイトの文字か、1バイトを表すエスケープです。
 1バイトを表すエスケープには、バイトのエスケープ、`\n` や `\t` などの制御文字のエスケープ、`\\` のような特別な意味を持つ文字のエスケープがあります。
 `X` は、そのエスケープが表すバイトの値で読みます (`\c\\` は `\` の0x5Cから0x1C)。
-`X` がASCIIの外の文字か `\u` のエスケープなら、エラー `INVALID_CONTROL_ESCAPE_CODE` (`\M-` では `INVALID_META_ESCAPE_CODE`)、`X` がなければエラー `INCOMPLETE_CONTROL_ESCAPE` です。
+`X` としての `\s` は空白 (0x20)、`\b` はバックスペース (0x08) です。
+ASCIIの英字か数字のほかのエスケープは、`\d` や `\p{...}` のようにほかの所で意味を持つものも、`X` としては[未知のエスケープ](#未知のエスケープ)です (`\c\d` は `\cd` と同じバイトを表します)。
+`X` がASCIIの外の文字か、文字を表すエスケープ (`\u...`、`\x{...}`) なら、エラー `INVALID_CONTROL_ESCAPE_CODE` (`\M-` では `INVALID_META_ESCAPE_CODE`)、`X` がなければエラー `INCOMPLETE_CONTROL_ESCAPE` です。
 `\M-\C-X` のように組み合わせることもできます。
 
 > **テストケース**: `esc_bytes`
@@ -205,6 +207,13 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/\c\u3042/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\C-\u{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\M-\u0041/ =~ "a"` => ERROR `INVALID_META_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\c\x{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\c\s/ =~ "\0"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\c\b/ =~ "\x08"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\c\i/ =~ "\t"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\C-\d/ =~ "\x04"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/(*strict_escapes)\c\i/ =~ "\t"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)\C-\d/ =~ "\x04"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"target of repeat operator is not specified"`)
 > * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`

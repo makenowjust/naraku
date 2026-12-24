@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/characters.md
-translation_sha256: cfea9240380fb3d6f15c4ac72c205eed1303a4e722be6601946844af6cfec5de
+translation_sha256: 523ab13f788e84a7f2d65f5587cf37f02441e575c8eb5bf99283f075f0c18ddf
 ---
 # Characters
 
@@ -187,7 +187,9 @@ The following escapes stand for one byte.
 The `X` of `\cX`, `\C-X` and `\M-X` is a one-byte character or an escape that stands for one byte.
 The escapes that stand for one byte are the byte escapes, the escapes of control characters such as `\n` and `\t`, and the escapes of special characters such as `\\`.
 `X` is read as the value of the byte that the escape stands for (`\c\\` is 0x1C from 0x5C of `\`).
-When `X` is a non-ASCII character or a `\u` escape, it is error `INVALID_CONTROL_ESCAPE_CODE` (`INVALID_META_ESCAPE_CODE` with `\M-`), and when there is no `X`, it is error `INCOMPLETE_CONTROL_ESCAPE`.
+As `X`, `\s` is a space (0x20) and `\b` is a backspace (0x08).
+The other escapes of an ASCII letter or digit are [unknown escapes](#unknown-escapes) as `X`, also those with a meaning elsewhere such as `\d` and `\p{...}` (`\c\d` stands for the same byte as `\cd`).
+When `X` is a non-ASCII character or an escape that stands for a character (`\u...`, `\x{...}`), it is error `INVALID_CONTROL_ESCAPE_CODE` (`INVALID_META_ESCAPE_CODE` with `\M-`), and when there is no `X`, it is error `INCOMPLETE_CONTROL_ESCAPE`.
 They can also be combined, as in `\M-\C-X`.
 
 > **Test case**: `esc_bytes`
@@ -205,6 +207,13 @@ They can also be combined, as in `\M-\C-X`.
 > * `/\c\u3042/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\C-\u{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
 > * `/\M-\u0041/ =~ "a"` => ERROR `INVALID_META_ESCAPE_CODE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"Invalid escape character syntax"`)
+> * `/\c\x{41}/ =~ "a"` => ERROR `INVALID_CONTROL_ESCAPE_CODE` (onigmo=ERROR `"invalid hex escape"`, onigmo/prism=ERROR `"invalid hex escape sequence"`)
+> * `/\c\s/ =~ "\0"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\c\b/ =~ "\x08"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\c\i/ =~ "\t"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/\C-\d/ =~ "\x04"` => MATCH `[(0, 1)]` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=MATCH `[(0, 1)]`)
+> * `/(*strict_escapes)\c\i/ =~ "\t"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)\C-\d/ =~ "\x04"` => ERROR `UNKNOWN_ESCAPE` (onigmo=ERROR `"unexpected escape sequence"`, onigmo/literal=ERROR `"target of repeat operator is not specified"`)
 > * `/\c?/ =~ "\x7F"` => MATCH `[(0, 1)]` (onigmo=NO MATCH, onigmo/literal=MATCH `[(0, 1)]`)
 > * `/\M-A/ =~ "\xC1"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/\M-\C-A/ =~ "\x81"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`

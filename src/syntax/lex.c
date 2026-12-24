@@ -862,6 +862,19 @@ static inline bool is_byte_escape_letter(uint32_t code) {
   return is_octal_digit(code) || code == 'x' || code == 'c' || code == 'C' || code == 'M';
 }
 
+static inline bool is_ascii_alnum(uint32_t code) {
+  return ('0' <= code && code <= '9') || ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
+}
+
+static nk_error_t report_unknown_escape(ink_parser_t* parser, const uint8_t* escape_bytes) {
+  if (parser->strict_escapes) {
+    set_error_span_to_current(parser, escape_bytes);
+    return recover_from_error(parser, NK_ERR_UNKNOWN_ESCAPE);
+  }
+  report_warning(parser, NK_WARN_UNKNOWN_ESCAPE, escape_bytes, parser->pattern_bytes);
+  return NK_SUCCESS;
+}
+
 /**
  * An escape of an ASCII character, as the `X` of `\cX`, `\C-X` and `\M-X` and
  * alone, is its byte.
@@ -933,6 +946,19 @@ static nk_error_t lex_escape_single_byte(ink_parser_t* parser, const uint8_t* es
       case 'x':
       {
         parser->pattern_bytes += width;
+
+        if (control_prefix || meta_prefix) {
+          const uint8_t* letter_end = parser->pattern_bytes;
+          bool has_brace;
+          err = consume_escape_brace(parser, &has_brace);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          if (has_brace) {
+            set_error_span(parser, escape_bytes, letter_end);
+            return invalid_code_error;
+          }
+        }
 
         uint32_t hex_code;
         nk_error_t err = lex_hexdecimal_number(parser, &hex_code, 1, 2, NK_ERR_INCOMPLETE_HEX_ESCAPE);
@@ -1065,13 +1091,19 @@ static nk_error_t lex_escape_single_byte(ink_parser_t* parser, const uint8_t* es
       }
 
       default:
-        // `\u` stands for a character, not for a byte.
+        // `\u` and `\x{` stand for a character, not for a byte.
         if (!is_ascii_printable(code) || code == 'u') {
           set_error_span(parser, escape_bytes, parser->pattern_bytes + width);
           return invalid_code_error;
         }
 
         parser->pattern_bytes += width;
+        if ((control_prefix || meta_prefix) && is_ascii_alnum(code)) {
+          err = report_unknown_escape(parser, escape_bytes);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
         *out_byte = (uint8_t)code;
         break;
     }
@@ -2035,14 +2067,9 @@ static nk_error_t skip_inline_flag_in_error(ink_parser_t* parser, int8_t width, 
  * kept for new escapes.
  */
 static nk_error_t lex_unknown_escape(ink_parser_t* parser, uint32_t code, token_t* out_token) {
-  if (parser->strict_escapes) {
-    set_error_span_to_current(parser, out_token->span_bytes);
-    nk_error_t err = recover_from_error(parser, NK_ERR_UNKNOWN_ESCAPE);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  } else {
-    report_warning(parser, NK_WARN_UNKNOWN_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
+  nk_error_t err = report_unknown_escape(parser, out_token->span_bytes);
+  if (err != NK_SUCCESS) {
+    return err;
   }
   out_token->type = TK_CODE;
   out_token->data.code.value = code;
@@ -2050,10 +2077,6 @@ static nk_error_t lex_unknown_escape(ink_parser_t* parser, uint32_t code, token_
   out_token->data.code.code_bytes = out_token->span_bytes;
   out_token->data.code.code_bytes_end = parser->pattern_bytes;
   return NK_SUCCESS;
-}
-
-static inline bool is_ascii_alnum(uint32_t code) {
-  return ('0' <= code && code <= '9') || ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
 }
 
 static nk_error_t lex_char_prop_escape(ink_parser_t* parser, uint32_t code, token_t* out_token) {
