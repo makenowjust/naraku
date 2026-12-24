@@ -232,20 +232,12 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
 }
 
 static nk_error_t light_check_code(light_parser_t* light, const token_t* tok, bool* out_is_valid) {
-  ink_parser_t* parser = light->parser;
-  *out_is_valid = false;
-  if (tok->data.code.is_given_up) {
-    return NK_SUCCESS;
+  // After recovering, the code is not an end of a range to check.
+  nk_error_t err = check_code(light->parser, tok, out_is_valid);
+  if (err == NK_SUCCESS && *out_is_valid) {
+    read_code(light, tok->data.code.value);
   }
-  nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
-  if (err != NK_SUCCESS) {
-    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-    // After recovering, the code is not an end of a range to check.
-    return recover_from_error(parser, err);
-  }
-  read_code(light, tok->data.code.value);
-  *out_is_valid = true;
-  return NK_SUCCESS;
+  return err;
 }
 
 // Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
