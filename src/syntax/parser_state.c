@@ -60,6 +60,7 @@ nk_error_t ink_parser_init(
   out_parser->capture_entries_cap = 0;
   out_parser->capture_names_map = NULL;
 
+  out_parser->records_warnings = true;
   out_parser->warnings = NULL;
   out_parser->warnings_len = 0;
   out_parser->warnings_cap = 0;

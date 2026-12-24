@@ -4223,7 +4223,6 @@ nk_error_t ink_lex_escape(
 
   token_t tok = {.span_bytes = escape_bytes};
   nk_error_t err = lex_escape(parser, escape_bytes, place, &tok, out_text);
-  parser->warnings_len = 0;
   while (err == NK_SUCCESS && out_text->terminator == 0 && tok.type == TK_CODE) {
     bool is_valid;
     err = check_code(parser, &tok, &is_valid);

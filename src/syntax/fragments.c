@@ -483,6 +483,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
     return result;
   }
   reader.parser.recovers_errors = true;
+  reader.parser.records_warnings = false;
   reader.scheme = scheme;
   reader.extended_mode = options.extended_mode;
   reader.promotes_encoding = !fixed_encoding && !no_encoding;

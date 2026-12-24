@@ -235,6 +235,7 @@ typedef struct ink_parser {
   size_t capture_entries_cap;
   ink_capture_names_map_t* capture_names_map;
 
+  bool records_warnings;
   nk_parser_warning_t* warnings INK_COUNTED_BY(warnings_cap);
   size_t warnings_len;
   size_t warnings_cap;

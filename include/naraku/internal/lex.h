@@ -227,6 +227,9 @@ static inline void report_warning(
   const uint8_t* warning_bytes,
   const uint8_t* warning_bytes_end
 ) {
+  if (!parser->records_warnings) {
+    return;
+  }
   size_t offset = ink_parser_offset(parser, warning_bytes);
   nk_error_t err =
     ink_parser_add_warning(parser, warning, offset, ink_parser_offset(parser, warning_bytes_end) - offset);
