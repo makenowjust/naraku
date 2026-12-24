@@ -213,14 +213,6 @@ typedef struct ink_parser {
   bool code_escape_is_unicode;
   // Where the line continuations that the lexer passed over last begin, or NULL.
   const uint8_t* line_continuations_bytes;
-  // In the fragments of a literal, its parts between the interpolations, the
-  // first of which begins at `pattern_bytes_begin`, and those ahead of the one
-  // read. The offsets go on across the parts as if they were joined.
-  const struct ink_part* parts INK_COUNTED_BY(parts_len);  // NULL for a pattern of one part
-  size_t parts_len;
-  const struct ink_part* next_parts INK_COUNTED_BY(next_parts_len);
-  size_t next_parts_len;
-  const uint8_t* last_interpolation_bytes;  // NULL until one is passed
   // Whether a character out of ASCII has been read as it is written, out of a class.
   bool has_non_ascii_literal;
   uint32_t num_capture_groups;
@@ -329,39 +321,8 @@ nk_error_t ink_parser_init(
   ink_parser_t* out_parser
 );
 
-/** A part of the fragments of a literal between its interpolations. */
-typedef struct ink_part {
-  const uint8_t* bytes;
-  const uint8_t* bytes_end;
-  size_t offset;  // where the part begins among the parts joined
-} ink_part_t;
-
-typedef struct {
-  // In memory, each part begins at or after the end of the one before it.
-  const ink_part_t* parts INK_COUNTED_BY(len);
-  size_t len;  // at least 1
-} ink_parts_t;
-
-bool ink_is_fragment_error(nk_error_t err);
-
-/** The pattern of the parser is the parts, after an interpolation each but the first. */
-void ink_parser_set_parts(ink_parser_t* parser, const ink_parts_t* parts);
-
-/** Where `bytes` in a part is, among the parts joined. */
-size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes);
-
-/** The bytes at `offset` among the parts joined. */
-const uint8_t* ink_parser_parts_bytes_at(const ink_parser_t* parser, size_t offset);
-
-/** The end of the part that `bytes` is in. */
-const uint8_t* ink_parser_parts_end_of(const ink_parser_t* parser, const uint8_t* bytes);
-
 static inline size_t ink_parser_offset(const ink_parser_t* parser, const uint8_t* bytes) {
-  return parser->parts == NULL ? (size_t)(bytes - parser->pattern_bytes_begin) : ink_parser_parts_offset(parser, bytes);
-}
-
-static inline const uint8_t* ink_parser_bytes_at(const ink_parser_t* parser, size_t offset) {
-  return parser->parts == NULL ? parser->pattern_bytes_begin + offset : ink_parser_parts_bytes_at(parser, offset);
+  return (size_t)(bytes - parser->pattern_bytes_begin);
 }
 
 /** The nodes, in post-order, live until `ink_parser_free` is called. */
