@@ -34,7 +34,8 @@ SUPPORT_HEADERS := $(wildcard include/*.h) $(TEST_HEADERS)
 
 CPPFLAGS := -I$(ROOT)/include -Iinclude -DNARAKU_ASSERTIONS
 WARNINGS := -std=c99 -Wall -Werror -Wextra -Wpedantic -Wundef -Wconversion -Wno-missing-braces -Wimplicit-fallthrough
-FUZZ_FLAGS := -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined
+FUZZ_FLAGS := -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+  -DNARAKU_COUNTED_BY -fexperimental-late-parse-attributes
 REPLAY_FLAGS := -g -O2
 
 # $(4) is for the support, not instrumented for the coverage so that libFuzzer

@@ -5,6 +5,7 @@
 #ifndef NARAKU_INTERNAL_CHAR_NAME_H
 #define NARAKU_INTERNAL_CHAR_NAME_H
 
+#include <naraku/internal/attributes.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -31,8 +32,8 @@ bool ink_char_name_key(const uint8_t* name, size_t n, uint8_t* key, size_t cap, 
  * the keys of the records in a perfect hash whose slots are the records.
  */
 typedef struct {
-  const uint16_t* displacements;
-  const uint16_t* slots;
+  const uint16_t* displacements INK_COUNTED_BY(bucket_count);
+  const uint16_t* slots INK_COUNTED_BY(slot_count);
   const uint32_t* record_blocks;
   const uint8_t* phrases;
   const uint32_t* word_blocks;

@@ -3,6 +3,7 @@
 // of the others from it have lower priorities. The threads share their slots by
 // reference counts.
 
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine/engine.h>
 #include <naraku/internal/engine/nfa.h>
@@ -154,7 +155,7 @@ typedef struct {
   const ink_nfa_state_t* states;
   ink_pike_buffers_t* buf;
   ink_pike_classes_t* classes;
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   size_t end_of_previous_match;
   nk_scheme_t s;

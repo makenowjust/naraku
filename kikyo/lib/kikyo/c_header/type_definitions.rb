@@ -7,6 +7,8 @@ module Kikyo
     module TypeDefinitions
       include CCode
 
+      CapPointer = Data.define(:elem)
+
       private
 
       # Each type is after the types it refers to.
@@ -155,11 +157,12 @@ module Kikyo
           out.doc(["`#{c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, c_type(type), [[:present, Types::BOOL, []], [:value, type.inner, []]])
         when Types::CompareByIdentity
-          fields = [[:keys, "#{c_value(type.key)}*", []], [:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]]
-          struct(out, c_type(type), fields, type.elem)
+          fields = [[:keys, CapPointer.new(c_value(type.key)), []], [:items, CapPointer.new(c_value(type.elem)), []],
+                    [:len, Types::USIZE, []], [:cap, Types::USIZE, []]]
+          struct(out, c_type(type), fields)
         when Types::Array
           out.doc(["An array of `#{c_value(type.elem)}` in an arena of the #{ctx}."])
-          struct(out, c_type(type), [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
+          struct(out, c_type(type), [[:items, CapPointer.new(c_value(type.elem)), []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]])
         when Types::Map, Types::Set then table_types(out, type)
         end
       end
@@ -179,20 +182,18 @@ module Kikyo
         out.line("} #{c_type(type)};")
       end
 
-      # The type of a field is a type of Kikyo, `:pointer` to an array of `elem`,
-      # or the text of a type of C.
-      def struct(out, name, fields, elem = nil, tagged: false)
+      # The type of a field is a type of Kikyo, a `CapPointer`, or the text of a
+      # type of C.
+      def struct(out, name, fields, tagged: false)
         out.line(tagged ? "struct #{name} {" : 'typedef struct {')
         out.indented do
           fields.each do |field, type, doc|
             out.comment(doc)
-            c =
-              case type
-              when :pointer then "#{c_value(elem)}*"
-              when String then type
-              else c_value(type)
-              end
-            out.line("#{c} #{field};")
+            case type
+            when CapPointer then out.line("#{type.elem}* #{field}#{runtime.counted_by(:cap)};")
+            when String then out.line("#{type} #{field};")
+            else out.line("#{c_value(type)} #{field};")
+            end
           end
         end
         out.line(tagged ? '};' : "} #{name};")
@@ -209,7 +210,7 @@ module Kikyo
         end
         out.doc(wrap("#{what}, in an arena of the #{ctx}: its entries in the order of insertion, and their hash table."))
         struct(out, c_type(type),
-               [[:entries, "#{entry_c(type)}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, runtime.function(:slots_t), []]])
+               [[:entries, CapPointer.new(entry_c(type)), []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []], [:slots, runtime.function(:slots_t), []]])
       end
     end
   end

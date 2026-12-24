@@ -1,3 +1,4 @@
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/charset.h>
 
 #include <stdint.h>
@@ -357,9 +358,9 @@ static uint32_t mapped_code(const ink_charset_t* cs, uint32_t u, uint32_t source
 }
 
 typedef struct {
-  const uint8_t* piece;
+  const uint8_t* piece INK_COUNTED_BY(piece_len);
   size_t piece_len;
-  uint8_t* out;
+  uint8_t* out INK_COUNTED_BY(room);
   size_t room;
   size_t len;
   bool same;

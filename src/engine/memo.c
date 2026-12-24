@@ -12,6 +12,7 @@
 // `ink_match_again` on the same string keeps the records, unless the program
 // reads the end of the previous match.
 
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/engine/memo.h>
@@ -905,7 +906,7 @@ static void absence_set(ink_absence_table_t* t, size_t from, size_t to) {
 }
 
 typedef struct {
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   nk_scheme_t s;
   bool ascii;

@@ -255,7 +255,7 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes header, <<~C
       typedef struct {
-        ink_u32_to_u32_array_map_entry_t* entries;
+        ink_u32_to_u32_array_map_entry_t* entries INK_COUNTED_BY(cap);
         size_t len;
         size_t cap;
         ink_compiler_slots_t slots;
@@ -544,7 +544,7 @@ class KikyoTest < Minitest::Test
       nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
         size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, *case_fold, codes->items, codes->len, prefixes);
     C
-    assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
+    assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items INK_COUNTED_BY(cap);\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
       nk_fold_classes_t classes = {0};
         err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, *case_fold, cache, &classes);
@@ -617,7 +617,7 @@ class KikyoTest < Minitest::Test
         if (prop.kind == NK_PROP_NAME_STRING) {
     C
     refute_includes header, '} nk_code_range_t;'
-    assert_includes header, "typedef struct {\n  nk_code_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_code_range_array_t;"
+    assert_includes header, "typedef struct {\n  nk_code_range_t* items INK_COUNTED_BY(cap);\n  size_t len;\n  size_t cap;\n} ink_code_range_array_t;"
     assert_includes c, <<~C
       nk_code_ranges_t ranges = {0};
         err = nk_encoding_prop_ranges(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
@@ -1254,7 +1254,7 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes header, 'typedef struct ink_sample_item_t ink_sample_item_t;'
-    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes header, 'ink_sample_item_t** items INK_COUNTED_BY(cap);'
     assert_includes c, 'self->items->items[index]->code'
   end
 
@@ -1275,7 +1275,7 @@ class KikyoTest < Minitest::Test
         attr_reader :code #: u32
       end
     RUBY
-    assert_includes header, 'ink_sample_item_t** items;'
+    assert_includes header, 'ink_sample_item_t** items INK_COUNTED_BY(cap);'
     assert_includes header, 'ink_sample_table_row_array_array_t* banks;'
   end
 
@@ -1963,7 +1963,7 @@ class KikyoTest < Minitest::Test
         count
       end
     RUBY
-    assert_includes header, "typedef struct {\n  ink_usize_optional_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
+    assert_includes header, "typedef struct {\n  ink_usize_optional_t* items INK_COUNTED_BY(cap);\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
     assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
     assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    value = bytes;\n  } else {\n    " \
                        "value = ink_u8_array_new(compiler, arena);\n"

@@ -22,4 +22,11 @@
 #define INK_FALLTHROUGH
 #endif
 
+/** Defined in the builds with the bounds sanitizer of Clang, whose checks read the count. */
+#ifdef NARAKU_COUNTED_BY
+#define INK_COUNTED_BY(count) __attribute__((counted_by(count)))
+#else
+#define INK_COUNTED_BY(count)
+#endif
+
 #endif  // NARAKU_INTERNAL_ATTRIBUTES_H

@@ -1,3 +1,4 @@
+#include <naraku/internal/attributes.h>
 #include <naraku/syntax.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/arena.h>
@@ -14,15 +15,15 @@ struct nk_parse_result {
   nk_execution_settings_t execution_settings;
   uint32_t num_capture_groups;
   bool has_named_captures;
-  const nk_parser_warning_t* warnings;
+  const nk_parser_warning_t* warnings INK_COUNTED_BY(warnings_len);
   size_t warnings_len;
-  const nk_capture_entry_t* capture_entries;
+  const nk_capture_entry_t* capture_entries INK_COUNTED_BY(capture_entries_len);
   size_t capture_entries_len;
   // NULL after an error in parsing.
-  const ink_flat_node_t* flat_nodes;
-  const ink_flat_node_ast_t* flat_node_asts;
+  const ink_flat_node_t* flat_nodes INK_COUNTED_BY(flat_nodes_len);
+  const ink_flat_node_ast_t* flat_node_asts INK_COUNTED_BY(flat_nodes_len);
   size_t flat_nodes_len;
-  const ink_flat_class_expr_t* flat_class_exprs;
+  const ink_flat_class_expr_t* flat_class_exprs INK_COUNTED_BY(flat_class_exprs_len);
   size_t flat_class_exprs_len;
   // What the fields above point to, but the pattern; the result is at the head of `flat_block` if it is not NULL.
   void* flat_block;

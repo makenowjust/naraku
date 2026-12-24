@@ -5,6 +5,7 @@
 #define NARAKU_INTERNAL_COMPILER_GENERATED_H
 
 #include <naraku/internal/assertions.h>
+#include <naraku/internal/attributes.h>
 #include <naraku/internal/compiler_runtime/runtime.h>
 
 #include <stdbool.h>
@@ -301,7 +302,7 @@ typedef struct {
  * An array of `uint32_t` in an arena of the compiler.
  */
 typedef struct {
-  uint32_t* items;
+  uint32_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u32_array_t;
@@ -310,7 +311,7 @@ typedef struct {
  * An array of `ink_u32_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_u32_array_t** items;
+  ink_u32_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u32_array_array_t;
@@ -329,7 +330,7 @@ typedef struct {
  * table.
  */
 typedef struct {
-  ink_case_folds_table_key_to_u32_array_array_map_entry_t* entries;
+  ink_case_folds_table_key_to_u32_array_array_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -349,7 +350,7 @@ typedef struct {
  * An array of `uint8_t` in an arena of the compiler.
  */
 typedef struct {
-  uint8_t* items;
+  uint8_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u8_array_t;
@@ -371,7 +372,7 @@ typedef struct {
  * An array of `ink_flat_node_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_flat_node_t* items;
+  ink_flat_node_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_flat_node_array_t;
@@ -380,7 +381,7 @@ typedef struct {
  * An array of `ink_flat_class_expr_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_flat_class_expr_t* items;
+  ink_flat_class_expr_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_flat_class_expr_array_t;
@@ -389,7 +390,7 @@ typedef struct {
  * An array of `ink_u8_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_u8_array_t** items;
+  ink_u8_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u8_array_array_t;
@@ -398,7 +399,7 @@ typedef struct {
  * An array of `size_t` in an arena of the compiler.
  */
 typedef struct {
-  size_t* items;
+  size_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_usize_array_t;
@@ -407,7 +408,7 @@ typedef struct {
  * An array of `ink_usize_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_usize_array_t** items;
+  ink_usize_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_usize_array_array_t;
@@ -416,7 +417,7 @@ typedef struct {
  * An array of `bool` in an arena of the compiler.
  */
 typedef struct {
-  bool* items;
+  bool* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_bool_array_t;
@@ -434,7 +435,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_tree_reads_trie_edge_to_usize_map_entry_t* entries;
+  ink_tree_reads_trie_edge_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -449,7 +450,7 @@ typedef struct {
  * An array of `nk_code_range_t` in an arena of the compiler.
  */
 typedef struct {
-  nk_code_range_t* items;
+  nk_code_range_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_code_range_array_t;
@@ -492,7 +493,7 @@ typedef struct {
  * An array of `ink_char_sets_builtin_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_char_sets_builtin_t* items;
+  ink_char_sets_builtin_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_char_sets_builtin_array_t;
@@ -511,7 +512,7 @@ typedef struct {
  * table.
  */
 typedef struct {
-  ink_char_sets_prop_key_to_code_range_array_map_entry_t* entries;
+  ink_char_sets_prop_key_to_code_range_array_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -531,7 +532,7 @@ typedef struct {
  * hash table.
  */
 typedef struct {
-  ink_char_sets_builtin_key_to_code_range_array_map_entry_t* entries;
+  ink_char_sets_builtin_key_to_code_range_array_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -550,7 +551,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_code_range_array_map_entry_t* entries;
+  ink_usize_to_code_range_array_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -569,7 +570,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_char_sets_char_set_map_entry_t* entries;
+  ink_usize_to_char_sets_char_set_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -609,7 +610,7 @@ typedef struct {
  * An array of `ink_class_set_node_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_class_set_node_t* items;
+  ink_class_set_node_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_class_set_node_array_t;
@@ -618,7 +619,7 @@ typedef struct {
  * An array of `ink_class_set_key_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_class_set_key_t* items;
+  ink_class_set_key_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_class_set_key_array_t;
@@ -641,7 +642,7 @@ typedef struct {
  * its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_u32_array_to_usize_map_entry_t* entries;
+  ink_u32_array_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1049,7 +1050,7 @@ typedef struct {
  * An array of `ink_ir_op_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_op_t* items;
+  ink_ir_op_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_op_array_t;
@@ -1175,7 +1176,7 @@ typedef struct {
  * An array of `ink_ir_block_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_block_t* items;
+  ink_ir_block_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_block_array_t;
@@ -1184,7 +1185,7 @@ typedef struct {
  * An array of `ink_ir_region_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_region_t* items;
+  ink_ir_region_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_region_array_t;
@@ -1193,7 +1194,7 @@ typedef struct {
  * An array of `ink_ir_fold_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_fold_t* items;
+  ink_ir_fold_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_fold_array_t;
@@ -1202,7 +1203,7 @@ typedef struct {
  * An array of `ink_code_range_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_code_range_array_t** items;
+  ink_code_range_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_code_range_array_array_t;
@@ -1211,7 +1212,7 @@ typedef struct {
  * An array of `ink_ir_repetition_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_repetition_t* items;
+  ink_ir_repetition_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_repetition_array_t;
@@ -1220,7 +1221,7 @@ typedef struct {
  * An array of `ink_ir_look_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_look_t* items;
+  ink_ir_look_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_look_array_t;
@@ -1229,7 +1230,7 @@ typedef struct {
  * An array of `ink_ir_shortest_match_contents_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_shortest_match_contents_t* items;
+  ink_ir_shortest_match_contents_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_shortest_match_contents_array_t;
@@ -1238,7 +1239,7 @@ typedef struct {
  * An array of `ink_ir_builtin_set_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_ir_builtin_set_t* items;
+  ink_ir_builtin_set_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_ir_builtin_set_array_t;
@@ -1256,7 +1257,7 @@ typedef struct {
  * its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_u8_array_to_usize_map_entry_t* entries;
+  ink_u8_array_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1275,7 +1276,7 @@ typedef struct {
  * its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_ir_fold_to_usize_map_entry_t* entries;
+  ink_ir_fold_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1294,7 +1295,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_code_range_array_to_usize_map_entry_t* entries;
+  ink_code_range_array_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1432,7 +1433,7 @@ typedef struct {
  * An array of `ink_u32_array_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_u32_array_array_t** items;
+  ink_u32_array_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u32_array_array_array_t;
@@ -1441,7 +1442,7 @@ typedef struct {
  * An array of `ink_builder_task_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_builder_task_t* items;
+  ink_builder_task_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_builder_task_array_t;
@@ -1450,7 +1451,7 @@ typedef struct {
  * An array of `ink_builder_subroutine_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_builder_subroutine_t* items;
+  ink_builder_subroutine_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_builder_subroutine_array_t;
@@ -1468,7 +1469,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_builder_subroutine_to_usize_map_entry_t* entries;
+  ink_builder_subroutine_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1682,7 +1683,7 @@ typedef struct {
  * entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_u64_to_usize_map_entry_t* entries;
+  ink_u64_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1865,7 +1866,7 @@ static inline size_t ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_se
  * An array of `ink_first_bytes_byte_set_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_first_bytes_byte_set_t* items;
+  ink_first_bytes_byte_set_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_first_bytes_byte_set_array_t;
@@ -1900,7 +1901,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_first_bytes_byte_set_map_entry_t* entries;
+  ink_usize_to_first_bytes_byte_set_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1920,7 +1921,7 @@ typedef struct {
  * order of insertion, and their hash table.
  */
 typedef struct {
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t* entries;
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -1940,7 +1941,7 @@ typedef struct {
  * order of insertion, and their hash table.
  */
 typedef struct {
-  ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t* entries;
+  ink_first_bytes_op_place_to_first_bytes_byte_set_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2018,7 +2019,7 @@ typedef struct {
  * table.
  */
 typedef struct {
-  ink_lengths_folded_str_to_lengths_length_map_entry_t* entries;
+  ink_lengths_folded_str_to_lengths_length_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2028,7 +2029,7 @@ typedef struct {
  * An array of `uint64_t` in an arena of the compiler.
  */
 typedef struct {
-  uint64_t* items;
+  uint64_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u32_optional_array_t;
@@ -2037,7 +2038,7 @@ typedef struct {
  * An array of `ink_lengths_length_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lengths_length_t* items;
+  ink_lengths_length_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lengths_length_array_t;
@@ -2046,7 +2047,7 @@ typedef struct {
  * An array of `ink_usize_optional_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_usize_optional_t* items;
+  ink_usize_optional_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_usize_optional_array_t;
@@ -2095,7 +2096,7 @@ typedef struct {
  * An array of `ink_automaton_state_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_state_t* items;
+  ink_automaton_state_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_state_array_t;
@@ -2109,7 +2110,7 @@ typedef struct {
  * An array of `ink_nfa_state_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_nfa_state_t* items;
+  ink_nfa_state_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_nfa_state_array_t;
@@ -2146,7 +2147,7 @@ typedef struct {
  * An array of `ink_automaton_absence_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_absence_t* items;
+  ink_automaton_absence_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_absence_array_t;
@@ -2227,7 +2228,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_automaton_block_key_to_usize_map_entry_t* entries;
+  ink_automaton_block_key_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2246,7 +2247,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_automaton_head_key_to_usize_map_entry_t* entries;
+  ink_automaton_head_key_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2256,7 +2257,7 @@ typedef struct {
  * An array of `ink_automaton_pending_block_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_pending_block_t* items;
+  ink_automaton_pending_block_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_pending_block_array_t;
@@ -2265,7 +2266,7 @@ typedef struct {
  * An array of `ink_automaton_context_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_context_t* items;
+  ink_automaton_context_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_context_array_t;
@@ -2283,7 +2284,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_automaton_copy_key_to_u32_map_entry_t* entries;
+  ink_automaton_copy_key_to_u32_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2293,7 +2294,7 @@ typedef struct {
  * An array of `ink_automaton_pending_copy_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_pending_copy_t* items;
+  ink_automaton_pending_copy_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_pending_copy_array_t;
@@ -2302,7 +2303,7 @@ typedef struct {
  * An array of `ink_u32_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_u32_array_t** items;
+  ink_u32_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u32_array_optional_array_t;
@@ -2359,7 +2360,7 @@ typedef struct {
  * An array of `ink_prefilter_rows_row_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_rows_row_t* items;
+  ink_prefilter_rows_row_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_rows_row_array_t;
@@ -2368,7 +2369,7 @@ typedef struct {
  * An array of `ink_first_bytes_byte_set_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_first_bytes_byte_set_array_t** items;
+  ink_first_bytes_byte_set_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_first_bytes_byte_set_array_array_t;
@@ -2377,7 +2378,7 @@ typedef struct {
  * An array of `ink_prefilter_rows_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_rows_frame_t* items;
+  ink_prefilter_rows_frame_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_rows_frame_array_t;
@@ -2392,7 +2393,7 @@ typedef struct {
  * An array of `ink_prefilter_literals_literal_place_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_literals_literal_place_t* items;
+  ink_prefilter_literals_literal_place_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_literals_literal_place_array_t;
@@ -2412,7 +2413,7 @@ typedef struct {
  * An array of `ink_prefilter_set_literals_set_place_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_set_literals_set_place_t* items;
+  ink_prefilter_set_literals_set_place_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_set_literals_set_place_array_t;
@@ -2426,7 +2427,7 @@ typedef struct {
  * An array of `ink_prefilter_columns_column_place_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_columns_column_place_t* items;
+  ink_prefilter_columns_column_place_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_columns_column_place_array_t;
@@ -2478,7 +2479,7 @@ typedef struct {
  * order of insertion, and their hash table.
  */
 typedef struct {
-  uint32_t* entries;
+  uint32_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2502,7 +2503,7 @@ typedef struct {
  * An array of `ink_memo_locations_dep_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_memo_locations_dep_t* items;
+  ink_memo_locations_dep_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_memo_locations_dep_array_t;
@@ -2715,7 +2716,7 @@ typedef struct {
  * in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_bool_map_entry_t* entries;
+  ink_usize_to_bool_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2772,7 +2773,7 @@ typedef struct {
  * An array of `ink_lowering_memo_location_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_memo_location_t* items;
+  ink_lowering_memo_location_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_memo_location_array_t;
@@ -2787,7 +2788,7 @@ typedef struct {
  * An array of `ink_insn_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_insn_t* items;
+  ink_insn_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_insn_array_t;
@@ -2820,7 +2821,7 @@ typedef struct {
  * An array of `ink_memo_locations_location_optional_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_memo_locations_location_optional_t* items;
+  ink_memo_locations_location_optional_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_memo_locations_location_optional_array_t;
@@ -2829,7 +2830,7 @@ typedef struct {
  * An array of `ink_lowering_memoized_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_memoized_t* items;
+  ink_lowering_memoized_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_memoized_array_t;
@@ -2838,7 +2839,7 @@ typedef struct {
  * An array of `ink_lowering_fixup_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_fixup_t* items;
+  ink_lowering_fixup_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_fixup_array_t;
@@ -2855,7 +2856,7 @@ typedef struct {
  * An array of `ink_lowering_label_optional_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_label_optional_t* items;
+  ink_lowering_label_optional_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_label_optional_array_t;
@@ -2864,7 +2865,7 @@ typedef struct {
  * An array of `ink_lowering_stub_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_stub_t* items;
+  ink_lowering_stub_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_stub_array_t;
@@ -2881,7 +2882,7 @@ typedef struct {
  * An array of `ink_lowering_char_loop_optional_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lowering_char_loop_optional_t* items;
+  ink_lowering_char_loop_optional_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lowering_char_loop_optional_array_t;
@@ -2899,7 +2900,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_lowering_peek_ways_to_usize_map_entry_t* entries;
+  ink_lowering_peek_ways_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -2977,7 +2978,7 @@ typedef struct {
  * An array of `ink_str_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_str_t* items;
+  ink_str_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_str_array_t;
@@ -3122,7 +3123,7 @@ typedef struct {
  * An array of `ink_u8_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_u8_array_t** items;
+  ink_u8_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u8_array_optional_array_t;
@@ -3131,7 +3132,7 @@ typedef struct {
  * An array of `ink_tree_lowering_task_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_task_t* items;
+  ink_tree_lowering_task_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_task_array_t;
@@ -3140,7 +3141,7 @@ typedef struct {
  * An array of `ink_tree_lowering_task_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_task_array_t** items;
+  ink_tree_lowering_task_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_task_array_array_t;
@@ -3149,7 +3150,7 @@ typedef struct {
  * An array of `ink_tree_lowering_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_frame_t* items;
+  ink_tree_lowering_frame_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_frame_array_t;
@@ -3158,7 +3159,7 @@ typedef struct {
  * An array of `ink_tree_lowering_point_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_point_t* items;
+  ink_tree_lowering_point_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_point_array_t;
@@ -3167,7 +3168,7 @@ typedef struct {
  * An array of `ink_tree_lowering_loop_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_loop_t* items;
+  ink_tree_lowering_loop_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_loop_array_t;
@@ -3176,7 +3177,7 @@ typedef struct {
  * An array of `ink_tree_lowering_fixup_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_fixup_t* items;
+  ink_tree_lowering_fixup_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_fixup_array_t;
@@ -3185,7 +3186,7 @@ typedef struct {
  * An array of `ink_tree_lowering_stub_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_stub_t* items;
+  ink_tree_lowering_stub_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_stub_array_t;
@@ -3286,7 +3287,7 @@ typedef struct {
  * An array of `ink_single_walk_peek_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_peek_t* items;
+  ink_single_walk_peek_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_peek_array_t;
@@ -3295,7 +3296,7 @@ typedef struct {
  * An array of `ink_single_walk_warning_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_warning_t* items;
+  ink_single_walk_warning_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_warning_array_t;
@@ -3304,7 +3305,7 @@ typedef struct {
  * An array of `ink_single_walk_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_frame_t* items;
+  ink_single_walk_frame_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_frame_array_t;
@@ -3313,7 +3314,7 @@ typedef struct {
  * An array of `ink_single_walk_class_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_class_frame_t* items;
+  ink_single_walk_class_frame_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_class_frame_array_t;
@@ -3322,7 +3323,7 @@ typedef struct {
  * An array of `ink_single_walk_group_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_group_t* items;
+  ink_single_walk_group_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_group_array_t;
@@ -3331,7 +3332,7 @@ typedef struct {
  * An array of `ink_single_walk_waiting_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_single_walk_waiting_t* items;
+  ink_single_walk_waiting_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_single_walk_waiting_array_t;
@@ -3400,7 +3401,7 @@ typedef struct {
  * An array of `ink_tree_reads_trie_way_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_reads_trie_way_t* items;
+  ink_tree_reads_trie_way_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_reads_trie_way_array_t;
@@ -3409,7 +3410,7 @@ typedef struct {
  * An array of `ink_class_set_reader_operation_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_class_set_reader_operation_t* items;
+  ink_class_set_reader_operation_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_class_set_reader_operation_array_t;
@@ -3418,7 +3419,7 @@ typedef struct {
  * An array of `ink_recursion_at_same_position_edge_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_recursion_at_same_position_edge_t* items;
+  ink_recursion_at_same_position_edge_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_recursion_at_same_position_edge_array_t;
@@ -3427,7 +3428,7 @@ typedef struct {
  * An array of `ink_recursion_at_same_position_visit_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_recursion_at_same_position_visit_t* items;
+  ink_recursion_at_same_position_visit_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_recursion_at_same_position_visit_array_t;
@@ -3436,7 +3437,7 @@ typedef struct {
  * An array of `ink_pattern_checks_warning_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_pattern_checks_warning_t* items;
+  ink_pattern_checks_warning_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_pattern_checks_warning_array_t;
@@ -3445,7 +3446,7 @@ typedef struct {
  * An array of `ink_alphabet_class_range_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_alphabet_class_range_t* items;
+  ink_alphabet_class_range_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_alphabet_class_range_array_t;
@@ -3454,7 +3455,7 @@ typedef struct {
  * An array of `ink_lengths_fold_option_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lengths_fold_option_t* items;
+  ink_lengths_fold_option_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lengths_fold_option_array_t;
@@ -3463,7 +3464,7 @@ typedef struct {
  * An array of `ink_lengths_fold_way_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lengths_fold_way_t* items;
+  ink_lengths_fold_way_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lengths_fold_way_array_t;
@@ -3472,7 +3473,7 @@ typedef struct {
  * An array of `ink_lengths_heap_item_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lengths_heap_item_t* items;
+  ink_lengths_heap_item_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lengths_heap_item_array_t;
@@ -3505,7 +3506,7 @@ typedef struct {
  * An array of `ink_memo_locations_sureness_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_memo_locations_sureness_t* items;
+  ink_memo_locations_sureness_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_memo_locations_sureness_array_t;
@@ -3523,7 +3524,7 @@ typedef struct {
  * the compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_usize_to_memo_locations_location_map_entry_t* entries;
+  ink_usize_to_memo_locations_location_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -3533,7 +3534,7 @@ typedef struct {
  * An array of `ink_memo_locations_group_word_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_memo_locations_group_word_t* items;
+  ink_memo_locations_group_word_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_memo_locations_group_word_array_t;
@@ -3542,7 +3543,7 @@ typedef struct {
  * An array of `ink_memo_locations_group_word_array_t*` in an arena of the compiler.
  */
 typedef struct {
-  ink_memo_locations_group_word_array_t** items;
+  ink_memo_locations_group_word_array_t** items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_memo_locations_group_word_array_array_t;
@@ -3559,7 +3560,7 @@ typedef struct {
  * An array of `ink_recursion_at_same_position_cursor_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_recursion_at_same_position_cursor_t* items;
+  ink_recursion_at_same_position_cursor_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_recursion_at_same_position_cursor_array_t;
@@ -3568,7 +3569,7 @@ typedef struct {
  * An array of `uint32_t` in an arena of the compiler.
  */
 typedef struct {
-  uint32_t* items;
+  uint32_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u16_optional_array_t;
@@ -3577,7 +3578,7 @@ typedef struct {
  * An array of `uint16_t` in an arena of the compiler.
  */
 typedef struct {
-  uint16_t* items;
+  uint16_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_u16_array_t;
@@ -3586,7 +3587,7 @@ typedef struct {
  * An array of `ink_alphabet_builtin_bits_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_alphabet_builtin_bits_t* items;
+  ink_alphabet_builtin_bits_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_alphabet_builtin_bits_array_t;
@@ -3595,7 +3596,7 @@ typedef struct {
  * An array of `ink_first_bytes_unit_place_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_first_bytes_unit_place_t* items;
+  ink_first_bytes_unit_place_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_first_bytes_unit_place_array_t;
@@ -3605,7 +3606,7 @@ typedef struct {
  * its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_first_bytes_unit_place_t* entries;
+  ink_first_bytes_unit_place_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -3615,7 +3616,7 @@ typedef struct {
  * An array of `nk_unfold_prefix_t` in an arena of the compiler.
  */
 typedef struct {
-  nk_unfold_prefix_t* items;
+  nk_unfold_prefix_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_unfold_prefix_array_t;
@@ -3624,7 +3625,7 @@ typedef struct {
  * An array of `ink_lengths_frame_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_lengths_frame_t* items;
+  ink_lengths_frame_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_lengths_frame_array_t;
@@ -3633,7 +3634,7 @@ typedef struct {
  * An array of `ink_automaton_fold_way_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_automaton_fold_way_t* items;
+  ink_automaton_fold_way_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_automaton_fold_way_array_t;
@@ -3643,7 +3644,7 @@ typedef struct {
  * compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_prefilter_literals_literal_place_t* entries;
+  ink_prefilter_literals_literal_place_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -3653,7 +3654,7 @@ typedef struct {
  * An array of `ink_prefilter_reader_entered_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_prefilter_reader_entered_t* items;
+  ink_prefilter_reader_entered_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_prefilter_reader_entered_array_t;
@@ -3663,7 +3664,7 @@ typedef struct {
  * of insertion, and their hash table.
  */
 typedef struct {
-  size_t* entries;
+  size_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -3690,7 +3691,7 @@ typedef struct {
  * of the compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_memo_locations_dep_array_to_usize_map_entry_t* entries;
+  ink_memo_locations_dep_array_to_usize_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
@@ -3700,7 +3701,7 @@ typedef struct {
  * An array of `ink_tree_lowering_unit_way_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_tree_lowering_unit_way_t* items;
+  ink_tree_lowering_unit_way_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
 } ink_tree_lowering_unit_way_array_t;

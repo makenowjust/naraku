@@ -367,7 +367,7 @@ typedef struct {
   ink_program_cache_t* cache;
   const ink_reg_layout_t* layout;
   const nk_encoding_t* enc;
-  const uint8_t* str;
+  const uint8_t* str INK_COUNTED_BY(len);
   size_t len;
   size_t start;
   size_t end_of_previous_match;
@@ -399,9 +399,9 @@ typedef struct {
   size_t frames_ready;
   // A new value for each check of an empty iteration.
   size_t mark;
-  ink_choice_t* choices;
+  ink_choice_t* choices INK_COUNTED_BY(choices_cap);
   size_t choices_cap;
-  ink_trail_t* trail;
+  ink_trail_t* trail INK_COUNTED_BY(trail_cap);
   size_t trail_cap;
   size_t ctop;
   size_t ttop;

@@ -9,6 +9,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_ENGINE_H
 #define NARAKU_INTERNAL_ENGINE_ENGINE_H
 
+#include <naraku/internal/attributes.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/engine.h>
@@ -80,7 +81,7 @@ typedef struct {
 } ink_repeat_t;
 
 typedef struct {
-  const uint8_t* bytes;
+  const uint8_t* bytes INK_COUNTED_BY(len);
   size_t len;
 } ink_bytes_t;
 
@@ -90,7 +91,7 @@ typedef struct {
 } ink_str_t;
 
 typedef struct {
-  const uint32_t* codes;
+  const uint32_t* codes INK_COUNTED_BY(len);
   size_t len;
 } ink_codes_t;
 
@@ -104,7 +105,7 @@ typedef struct {
 
 /** At least one group. */
 typedef struct {
-  const uint32_t* nums;
+  const uint32_t* nums INK_COUNTED_BY(len);
   size_t len;
 } ink_groups_t;
 
@@ -315,7 +316,7 @@ typedef char ink_nfa_state_size_check_t[sizeof(ink_nfa_state_t) == INK_NFA_STATE
  * the groups.
  */
 typedef struct {
-  const ink_nfa_state_t* states;
+  const ink_nfa_state_t* states INK_COUNTED_BY(num_states);
   /** 0 for none. */
   size_t num_states;
   uint32_t start;
@@ -358,28 +359,28 @@ typedef struct {
 
 /** The parts of a program, in the arrays of the caller; `ascii` of the case foldings is not read. */
 typedef struct {
-  const ink_insn_t* insns;
+  const ink_insn_t* insns INK_COUNTED_BY(num_insns);
   size_t num_insns;
-  const ink_bytes_t* strs;
+  const ink_bytes_t* strs INK_COUNTED_BY(num_strs);
   size_t num_strs;
-  const ink_codes_t* fold_strs;
+  const ink_codes_t* fold_strs INK_COUNTED_BY(num_fold_strs);
   size_t num_fold_strs;
-  const ink_fold_t* folds;
+  const ink_fold_t* folds INK_COUNTED_BY(num_folds);
   size_t num_folds;
-  const ink_code_set_t* sets;
+  const ink_code_set_t* sets INK_COUNTED_BY(num_sets);
   size_t num_sets;
-  const ink_groups_t* group_lists;
+  const ink_groups_t* group_lists INK_COUNTED_BY(num_group_lists);
   size_t num_group_lists;
-  const ink_repeat_t* repeats;
+  const ink_repeat_t* repeats INK_COUNTED_BY(num_repeats);
   size_t num_repeats;
   size_t num_atomics;
   size_t num_looks;
   size_t num_shortest_matches;
   /** The group 0 not counted. */
   size_t num_captures;
-  const ink_memo_location_t* memo_locations;
+  const ink_memo_location_t* memo_locations INK_COUNTED_BY(num_memo_locations);
   size_t num_memo_locations;
-  const ink_memo_dep_t* memo_deps;
+  const ink_memo_dep_t* memo_deps INK_COUNTED_BY(num_memo_deps);
   size_t num_memo_deps;
   /** Whether the memoization makes `Regexp.linear_time?` true. */
   bool memo_linear;
@@ -392,7 +393,7 @@ typedef struct {
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
   /** The NFA has the absence operators read forward, and the reverse NFA those read backward. */
-  const ink_absence_t* absences;
+  const ink_absence_t* absences INK_COUNTED_BY(num_shortest_matches);
   ink_nfa_t absences_nfa;
   ink_nfa_t absences_reverse_nfa;
   ink_alphabet_t absences_alphabet;
@@ -464,39 +465,39 @@ struct ink_program_body {
   const nk_encoding_t* enc;
   nk_scheme_flag_t scheme_flags;
   /** Those of the program, then TRY_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
-  ink_insn_t* insns;
+  ink_insn_t* insns INK_COUNTED_BY(num_insns);
   size_t num_insns;
   /** At most `UINT32_MAX` bytes in all. */
-  ink_str_t* strs;
+  ink_str_t* strs INK_COUNTED_BY(num_strs);
   size_t num_strs;
   const uint8_t* str_bytes;
-  ink_codes_t* fold_strs;
+  ink_codes_t* fold_strs INK_COUNTED_BY(num_fold_strs);
   size_t num_fold_strs;
-  ink_fold_t* folds;
+  ink_fold_t* folds INK_COUNTED_BY(num_folds);
   size_t num_folds;
-  ink_code_set_t* sets;
+  ink_code_set_t* sets INK_COUNTED_BY(num_sets);
   size_t num_sets;
-  ink_groups_t* group_lists;
+  ink_groups_t* group_lists INK_COUNTED_BY(num_group_lists);
   size_t num_group_lists;
-  ink_repeat_t* repeats;
+  ink_repeat_t* repeats INK_COUNTED_BY(num_repeats);
   size_t num_repeats;
   size_t num_atomics;
   size_t num_looks;
   size_t num_shortest_matches;
   size_t num_captures;
-  ink_memo_location_t* memo_locations;
+  ink_memo_location_t* memo_locations INK_COUNTED_BY(num_memo_locations);
   size_t num_memo_locations;
-  ink_memo_dep_t* memo_deps;
+  ink_memo_dep_t* memo_deps INK_COUNTED_BY(num_memo_deps);
   size_t num_memo_deps;
   bool memo_linear;
   bool no_backtrack;
-  size_t* memo_bases;
-  uint32_t* memo_value_bits;
+  size_t* memo_bases INK_COUNTED_BY(num_memo_locations);
+  uint32_t* memo_value_bits INK_COUNTED_BY(num_memo_locations);
   /** The number of the groups whose values each memo location depends on. */
-  uint32_t* memo_location_groups;
+  uint32_t* memo_location_groups INK_COUNTED_BY(num_memo_locations);
   /** `SIZE_MAX` for a memo location with dependencies, or in an atomic group or a lookaround. */
-  size_t* memo_plain_keys;
-  size_t* memo_strides;
+  size_t* memo_plain_keys INK_COUNTED_BY(num_memo_locations);
+  size_t* memo_strides INK_COUNTED_BY(num_memo_deps);
   /** The keys in the bits of the memo table for each position; those of the locations with groups are after them. */
   size_t memo_keys;
   size_t memo_all_keys;
@@ -566,7 +567,7 @@ struct ink_program_body {
   ink_alphabet_t alphabet;
   uint32_t* class_codes;
   /** `num_shortest_matches` of them. */
-  ink_absence_t* absences;
+  ink_absence_t* absences INK_COUNTED_BY(num_shortest_matches);
   /** NULL if no absence operator has automata; freed with this one. */
   struct ink_program_body* absences_data;
   /** A fast compile that its full compile replaces, but not one whose matching needs no full compile. */

@@ -70,7 +70,7 @@ typedef struct {
   // Of all the arenas together.
   size_t size_limit;
   // `copies_len` is 0 or a power of two, and at most half of them are used.
-  ink_compiler_copied_t* copies;
+  ink_compiler_copied_t* copies INK_COUNTED_BY(copies_len);
   size_t copies_len;
   size_t num_copies;
   // The first table of the copies, so that the copies of a small result take no chunk.
@@ -215,7 +215,7 @@ static inline void* ink_compiler_alloc_with_items(
  * slot is the index of an entry plus 1 or 0, and it is at most half full.
  */
 typedef struct {
-  size_t* items;
+  size_t* items INK_COUNTED_BY(len);
   size_t len;
 } ink_compiler_slots_t;
 

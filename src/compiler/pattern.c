@@ -1,3 +1,4 @@
+#include <naraku/internal/attributes.h>
 #include <naraku/engine.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/char_name.h>
@@ -15,20 +16,20 @@ struct nk_pattern {
   const nk_encoding_t* enc;
   bool fixed_encoding;
   nk_pattern_options_t options;
-  nk_parser_warning_t* warnings;
+  nk_parser_warning_t* warnings INK_COUNTED_BY(num_warnings);
   size_t num_warnings;
   nk_execution_settings_t execution_settings;
   bool class_set_complements;
   // The single-walk compile does not take the pattern in any encoding.
   bool single_walk_untaken;
   size_t num_captures;
-  nk_group_name_t* names;
+  nk_group_name_t* names INK_COUNTED_BY(num_names);
   size_t num_names;
   // The names sorted by their bytes, for the lookup.
-  const nk_group_name_t** sorted_names;
-  uint8_t* name_bytes;
+  const nk_group_name_t** sorted_names INK_COUNTED_BY(num_names);
+  uint8_t* name_bytes INK_COUNTED_BY(name_bytes_len);
   size_t name_bytes_len;
-  uint32_t* group_nums;
+  uint32_t* group_nums INK_COUNTED_BY(num_group_nums);
   size_t num_group_nums;
   // Parsed from `source`; NULL after `nk_pattern_release_parse_result`.
   nk_parse_result_t* result;
