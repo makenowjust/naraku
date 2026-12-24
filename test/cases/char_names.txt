@@ -151,6 +151,7 @@ char_name @unicode 'KEYCAP DIGIT ONE' mode=compat,consistent => sequence 0031 FE
 
 # The compat mode of the other encodings: an error, for every name.
 char_name @non_unicode 'LATIN SMALL LETTER A','GRINNING FACE','NO SUCH NAME' => unsupported_encoding
+char_name ISO-8859-1,Windows-1252,KOI8-R 'LATIN SMALL LETTER 'e9 => unsupported_encoding
 
 # The consistent mode of the other encodings: the code of each character.
 char_name US-ASCII,ASCII-8BIT 'LATIN SMALL LETTER A' mode=consistent => char 61
