@@ -1,4 +1,4 @@
-[df638df5d → 73297398f](https://github.com/makenowjust/naraku/compare/df638df5d0b348b8c4ffb6bfa093704317f7473f...73297398f958bb7f456f35f7b092fceb2f24c9dc)
+[73297398f → febe33f44](https://github.com/makenowjust/naraku/compare/73297398f958bb7f456f35f7b092fceb2f24c9dc...febe33f445e9d7b321e131b58f20b09a8ae24508)
 
 ## Naraku benchmarks
 
@@ -7,166 +7,166 @@ Cases use the median paired ratio. Groups use the geometric mean of their case r
 
 | Group (cases) | Time ratio | Time regressions | Peak increases |
 |---|---:|---:|---:|
-| compile/fallback (5) | 1.008 | 0 | 0 |
-| compile/fast (17) | 1.000 | 0 | 0 |
-| compile/full (17) | 1.002 | 0 | 0 |
-| compile/single-walk (6) | 1.005 | 0 | 0 |
-| match/backward (1) | 0.999 | 0 | 0 |
+| compile/fallback (5) | 1.007 | 0 | 0 |
+| compile/fast (17) | 1.001 | 0 | 0 |
+| compile/full (17) | 0.997 | 0 | 0 |
+| compile/single-walk (6) | 0.998 | 0 | 0 |
+| match/backward (1) | 1.007 | 0 | 0 |
 | match/exists (24) | 0.999 | 0 | 0 |
-| match/first (4) | 1.006 | 0 | 0 |
-| match/groups (30) | 1.005 | 0 | 0 |
-| match/iter (24) | 0.997 | 0 | 0 |
-| match/whole (8) | 0.999 | 0 | 0 |
-| parse/fragments (2) | 0.536 | 0 | 0 |
-| parse/light (3) | 1.016 | 0 | 0 |
-| parse/tree (3) | 1.026 | 0 | 0 |
+| match/first (4) | 0.998 | 0 | 0 |
+| match/groups (30) | 0.998 | 0 | 0 |
+| match/iter (24) | 0.960 | 0 | 0 |
+| match/whole (8) | 1.000 | 0 | 0 |
+| parse/fragments (2) | 1.014 | 0 | 0 |
+| parse/light (3) | 1.040 | 1 | 0 |
+| parse/tree (3) | 1.009 | 0 | 0 |
 
 | Case | Base | Head | Time ratio | Ratio interval | Result |
 |---|---:|---:|---:|---:|---|
-| match/groups/scanner/quoted/100 | 50.02 ns | 53.39 ns | 1.069 | 1.057 to 1.072 | slower |
-| match/groups/scanner/quoted/32 | 49.33 ns | 52.54 ns | 1.065 | 1.056 to 1.077 | slower |
-| parse/light/named | 401.48 ns | 425.96 ns | 1.061 | 1.050 to 1.069 | slower |
-| parse/tree/named | 809.16 ns | 863.56 ns | 1.052 | 1.016 to 1.085 | slower |
-| match/groups/capture | 67.02 ns | 69.38 ns | 1.032 | 1.022 to 1.050 | small |
-| parse/tree/literal | 135.53 ns | 139.87 ns | 1.027 | 1.018 to 1.032 | small |
-| match/groups/usual/zone | 131.71 ns | 135.59 ns | 1.025 | 1.010 to 1.035 | small |
-| compile/fallback/counted | 5.57 µs | 5.68 µs | 1.023 | 1.003 to 1.029 | small |
-| compile/single-walk/optional | 1.31 µs | 1.34 µs | 1.022 | 1.012 to 1.039 | small |
-| compile/fallback/nullable-loop | 4.98 µs | 5.08 µs | 1.021 | 1.012 to 1.025 | small |
-| match/groups/failed-first | 189.71 ns | 192.01 ns | 1.018 | 1.005 to 1.027 | small |
-| compile/single-walk/alternation | 1.24 µs | 1.25 µs | 1.017 | 0.979 to 1.036 | small |
-| match/exists/date/miss | 41.22 ns | 41.91 ns | 1.015 | 0.995 to 1.043 | small |
-| match/groups/scanner/quoted/2 | 28.62 ns | 29.08 ns | 1.011 | 0.991 to 1.040 | small |
-| compile/full/ignore-case | 15.60 µs | 15.78 µs | 1.011 | 0.996 to 1.023 | small |
-| match/first/date/4096 | 5.74 µs | 5.77 µs | 1.010 | 1.000 to 1.021 | small |
-| match/iter/run/4 | 32.38 µs | 32.46 µs | 1.010 | 0.976 to 1.045 | small |
-| compile/fast/grapheme | 2.15 µs | 2.17 µs | 1.010 | 0.991 to 1.027 | small |
-| match/first/backreference/named | 7.50 µs | 7.59 µs | 1.009 | 0.997 to 1.025 | small |
-| match/iter/words/ascii | 153.46 µs | 154.66 µs | 1.008 | 1.000 to 1.038 | small |
-| compile/full/empty-ways/1000 | 3.08 ms | 3.10 ms | 1.007 | 1.005 to 1.013 | small |
-| compile/full/empty-ways/4000 | 13.15 ms | 13.26 ms | 1.007 | 1.001 to 1.013 | small |
-| compile/full/empty-ways/2000 | 6.15 ms | 6.20 ms | 1.007 | 1.003 to 1.025 | small |
-| compile/fast/optional-chain/4000 | 1.94 ms | 1.95 ms | 1.007 | 0.982 to 1.017 | small |
-| compile/full/nullable-loop | 15.11 µs | 15.28 µs | 1.007 | 0.986 to 1.022 | small |
-| match/iter/prefilter/separator-digit | 768.72 µs | 771.10 µs | 1.007 | 0.997 to 1.010 | small |
-| compile/full/backreference | 20.78 µs | 20.80 µs | 1.007 | 0.988 to 1.010 | small |
-| match/iter/run/17 | 53.62 µs | 53.83 µs | 1.007 | 0.989 to 1.014 | small |
-| compile/fast/optional-chain/16000 | 7.79 ms | 7.89 ms | 1.007 | 0.994 to 1.014 | small |
-| match/groups/backreference/minimal | 98.92 ns | 99.30 ns | 1.006 | 0.996 to 1.013 | small |
-| compile/single-walk/capture | 3.13 µs | 3.15 µs | 1.006 | 0.997 to 1.026 | small |
-| compile/fast/optional-chain/1000 | 499.58 µs | 502.33 µs | 1.006 | 0.998 to 1.011 | small |
-| match/whole/literal/end | 148.07 ns | 148.50 ns | 1.006 | 0.973 to 1.094 | small |
-| match/groups/date/empty | 6.50 ns | 6.53 ns | 1.006 | 0.984 to 1.017 | small |
-| match/first/date/4097 | 25.79 µs | 25.95 µs | 1.005 | 0.987 to 1.025 | small |
-| match/groups/scanner/number | 18.73 ns | 18.82 ns | 1.005 | 0.998 to 1.042 | small |
-| match/groups/scanner/quoted/4 | 28.08 ns | 28.19 ns | 1.005 | 0.996 to 1.029 | small |
-| compile/fast/class | 1.36 µs | 1.36 µs | 1.005 | 0.984 to 1.013 | small |
-| compile/full/grapheme | 7.00 µs | 7.01 µs | 1.004 | 0.994 to 1.007 | small |
-| compile/single-walk/class | 2.04 µs | 2.05 µs | 1.004 | 0.994 to 1.019 | small |
-| match/groups/date/miss | 43.66 ns | 43.49 ns | 1.004 | 0.943 to 1.041 | small |
-| compile/full/capture | 19.78 µs | 19.86 µs | 1.004 | 0.989 to 1.016 | small |
-| match/whole/unicode | 27.50 µs | 27.55 µs | 1.004 | 1.001 to 1.007 | small |
-| compile/full/class | 20.92 µs | 21.04 µs | 1.004 | 0.978 to 1.024 | small |
-| match/exists/date/bytes-16 | 65.19 ns | 65.30 ns | 1.003 | 0.996 to 1.012 | small |
-| match/whole/date/hit | 81.10 ns | 81.24 ns | 1.003 | 0.994 to 1.011 | small |
-| match/iter/spaces | 147.86 µs | 148.38 µs | 1.003 | 0.990 to 1.013 | small |
-| compile/fast/ignore-case | 3.46 µs | 3.46 µs | 1.003 | 0.994 to 1.020 | small |
-| match/exists/prefilter/5000 | 305.45 ns | 306.81 ns | 1.003 | 0.999 to 1.019 | small |
-| match/groups/date/hit | 98.71 ns | 98.86 ns | 1.002 | 0.998 to 1.018 | small |
-| match/iter/prefilter/digit-space/hit/32 | 752.28 µs | 753.52 µs | 1.002 | 0.999 to 1.003 | small |
-| compile/fast/backreference | 5.78 µs | 5.79 µs | 1.002 | 0.990 to 1.009 | small |
-| compile/fallback/late-assertion | 121.03 µs | 121.04 µs | 1.002 | 0.997 to 1.012 | small |
-| match/iter/prefilter/digit-space/miss/32 | 10.81 µs | 10.83 µs | 1.002 | 0.993 to 1.007 | small |
-| compile/fast/shared-ends | 42.33 µs | 42.37 µs | 1.002 | 0.995 to 1.005 | small |
-| match/iter/prefilter/space-digit | 769.78 µs | 771.01 µs | 1.002 | 0.990 to 1.011 | small |
-| compile/fast/lookahead | 2.01 µs | 2.01 µs | 1.002 | 0.988 to 1.010 | small |
-| match/exists/loop/early | 15.25 ns | 15.27 ns | 1.001 | 0.999 to 1.007 | small |
-| match/groups/grapheme | 1.91 µs | 1.96 µs | 1.001 | 0.992 to 1.110 | small |
-| match/groups/scanner/newline | 18.74 ns | 18.73 ns | 1.001 | 0.995 to 1.006 | small |
-| compile/full/anchored | 21.68 µs | 21.67 µs | 1.001 | 0.978 to 1.012 | small |
-| match/groups/memo/hits | 2.19 ms | 2.17 ms | 1.001 | 0.986 to 1.325 | small |
-| match/exists/date/hit | 84.46 ns | 84.57 ns | 1.001 | 0.995 to 1.016 | small |
-| compile/full/boundaries | 599.53 µs | 600.97 µs | 1.001 | 0.996 to 1.005 | small |
-| parse/tree/long-literal | 2.15 µs | 2.15 µs | 1.000 | 0.988 to 1.002 | small |
-| match/exists/date/bytes-33 | 120.39 ns | 120.67 ns | 1.000 | 0.995 to 1.008 | small |
-| match/iter/run/16 | 51.38 µs | 51.54 µs | 1.000 | 0.993 to 1.009 | small |
-| match/iter/usual/newlines | 27.41 ns | 27.43 ns | 1.000 | 0.995 to 1.002 | small |
-| compile/fast/counted | 4.33 µs | 4.35 µs | 1.000 | 0.990 to 1.023 | small |
-| match/exists/loop/miss | 13.55 µs | 13.53 µs | 1.000 | 0.993 to 1.011 | small |
-| match/iter/prefilter/space-capital | 430.47 µs | 430.89 µs | 1.000 | 0.995 to 1.007 | small |
-| match/groups/scanner/quoted/8 | 31.15 ns | 31.18 ns | 1.000 | 0.995 to 1.004 | small |
-| compile/fast/nullable-loop | 3.88 µs | 3.90 µs | 1.000 | 0.987 to 1.010 | small |
-| match/exists/usual/present | 33.67 ns | 33.67 ns | 1.000 | 0.998 to 1.005 | small |
-| match/exists/usual/platform | 43.77 ns | 43.82 ns | 1.000 | 0.996 to 1.005 | small |
-| match/groups/usual/definition | 122.69 ns | 122.65 ns | 1.000 | 0.997 to 1.004 | small |
-| match/exists/date/bytes-17 | 71.49 ns | 71.57 ns | 1.000 | 0.996 to 1.010 | small |
-| match/iter/words/japanese | 502.65 µs | 502.32 µs | 1.000 | 0.995 to 1.004 | small |
-| match/exists/usual/identifier | 45.95 ns | 45.94 ns | 1.000 | 0.998 to 1.001 | small |
-| match/whole/literal/start | 31.42 ns | 31.40 ns | 1.000 | 0.998 to 1.003 | small |
-| match/whole/ignore-case | 553.00 ns | 553.16 ns | 1.000 | 0.987 to 1.004 | small |
-| match/iter/run/15 | 49.96 µs | 49.99 µs | 1.000 | 0.975 to 1.011 | small |
-| match/exists/date/long-miss | 27.80 µs | 27.84 µs | 1.000 | 0.995 to 1.003 | small |
-| match/groups/usual/log | 217.46 ns | 217.67 ns | 1.000 | 0.983 to 1.031 | small |
-| compile/full/shared-ends | 1.39 ms | 1.39 ms | 0.999 | 0.996 to 1.006 | small |
-| compile/full/lookahead | 6.12 µs | 6.12 µs | 0.999 | 0.987 to 1.026 | small |
-| match/exists/date/bytes-32 | 115.44 ns | 115.49 ns | 0.999 | 0.995 to 1.005 | small |
-| match/iter/prefilter/digit-space/hit/1024 | 34.13 µs | 34.04 µs | 0.999 | 0.993 to 1.001 | small |
-| match/exists/prefilter/control | 1.01 µs | 1.01 µs | 0.999 | 0.997 to 1.003 | small |
-| match/exists/prefilter/1000 | 132.42 ns | 132.69 ns | 0.999 | 0.984 to 1.008 | small |
-| match/groups/scanner/quoted/16 | 39.82 ns | 39.77 ns | 0.999 | 0.992 to 1.002 | small |
-| compile/fast/anchored | 1.56 µs | 1.56 µs | 0.999 | 0.974 to 1.028 | small |
-| match/exists/prefilter/miss | 1.23 µs | 1.23 µs | 0.999 | 0.995 to 1.003 | small |
-| match/whole/alternation | 1.72 µs | 1.72 µs | 0.999 | 0.997 to 1.001 | small |
-| match/backward/digits | 25.87 ns | 25.83 ns | 0.999 | 0.997 to 1.004 | small |
-| match/groups/at-zero | 27.20 ns | 27.18 ns | 0.999 | 0.993 to 1.004 | small |
-| compile/full/unicode | 14.37 µs | 14.32 µs | 0.999 | 0.976 to 1.021 | small |
-| match/exists/usual/capital | 28.67 ns | 28.63 ns | 0.999 | 0.989 to 1.000 | small |
-| match/iter/words/irregular | 52.62 µs | 52.65 µs | 0.999 | 0.988 to 1.011 | small |
-| match/iter/run/24 | 60.13 µs | 60.11 µs | 0.998 | 0.984 to 1.003 | small |
-| match/iter/prefilter/digit-space/miss/1024 | 10.80 µs | 10.80 µs | 0.998 | 0.991 to 1.005 | small |
-| match/exists/date/bytes-15 | 58.67 ns | 58.58 ns | 0.998 | 0.977 to 1.005 | small |
-| compile/fallback/lookahead | 2.88 µs | 2.89 µs | 0.998 | 0.958 to 1.014 | small |
-| match/groups/scanner/field | 32.20 ns | 32.05 ns | 0.998 | 0.993 to 1.000 | small |
-| match/first/single-walk | 3.31 µs | 3.30 µs | 0.998 | 0.990 to 1.010 | small |
-| match/iter/prefilter/space-word | 1.82 ms | 1.82 ms | 0.997 | 0.985 to 1.005 | small |
-| match/exists/prefilter/100 | 95.10 ns | 94.57 ns | 0.997 | 0.963 to 1.005 | small |
-| compile/fast/boundaries | 305.16 µs | 304.94 µs | 0.997 | 0.991 to 1.004 | small |
-| match/groups/memo/late-hits | 13.40 ms | 13.35 ms | 0.997 | 0.988 to 1.003 | small |
-| match/whole/date/miss | 42.40 ns | 42.24 ns | 0.997 | 0.993 to 1.004 | small |
-| match/groups/scanner/quoted/1 | 33.13 ns | 33.05 ns | 0.997 | 0.994 to 1.005 | small |
-| match/exists/usual/word | 48.47 ns | 48.36 ns | 0.997 | 0.971 to 1.003 | small |
-| compile/full/counted | 16.18 µs | 16.13 µs | 0.996 | 0.991 to 1.006 | small |
-| parse/light/long-literal | 2.00 µs | 2.00 µs | 0.996 | 0.978 to 1.006 | small |
-| match/exists/usual/html | 16.33 ns | 16.25 ns | 0.996 | 0.992 to 1.000 | small |
-| match/exists/usual/comment | 22.87 ns | 22.77 ns | 0.996 | 0.993 to 1.003 | small |
-| match/groups/non-one-pass | 194.71 ns | 193.50 ns | 0.995 | 0.986 to 1.007 | small |
-| compile/fallback/unicode | 4.99 µs | 4.96 µs | 0.995 | 0.987 to 1.005 | small |
-| compile/fast/unicode | 3.97 µs | 3.95 µs | 0.995 | 0.989 to 1.004 | small |
-| compile/fast/capture | 2.30 µs | 2.27 µs | 0.995 | 0.979 to 1.013 | small |
-| match/exists/usual/blank | 49.94 ns | 49.67 ns | 0.994 | 0.983 to 1.005 | small |
-| compile/fast/alternation | 759.59 ns | 751.50 ns | 0.993 | 0.980 to 1.032 | small |
-| match/iter/words/russian | 472.62 µs | 468.29 µs | 0.993 | 0.986 to 1.023 | small |
-| match/groups/memo/no-hits | 17.96 ms | 17.92 ms | 0.993 | 0.979 to 1.002 | small |
-| compile/full/literal | 6.38 µs | 6.39 µs | 0.992 | 0.983 to 1.016 | small |
-| parse/light/literal | 75.56 ns | 74.90 ns | 0.992 | 0.981 to 1.019 | small |
-| compile/single-walk/anchored | 2.53 µs | 2.49 µs | 0.992 | 0.975 to 1.018 | small |
-| match/groups/usual/charset | 6.56 ns | 6.47 ns | 0.992 | 0.978 to 1.001 | small |
-| match/groups/scanner/spaces | 28.90 ns | 28.78 ns | 0.991 | 0.970 to 1.004 | small |
-| compile/full/alternation | 18.69 µs | 18.66 µs | 0.991 | 0.980 to 1.032 | small |
-| match/groups/backreference/miss | 1.42 µs | 1.41 µs | 0.990 | 0.970 to 1.003 | small |
-| match/groups/backreference/long | 311.63 ns | 309.62 ns | 0.990 | 0.987 to 0.999 | small |
-| match/iter/usual/separator | 218.61 ns | 216.04 ns | 0.988 | 0.985 to 1.001 | small |
-| compile/single-walk/literal | 708.24 ns | 702.45 ns | 0.988 | 0.983 to 1.012 | small |
-| match/exists/year | 61.77 ns | 61.27 ns | 0.987 | 0.973 to 1.005 | small |
-| match/iter/spaces/irregular | 56.76 µs | 55.71 µs | 0.985 | 0.976 to 1.000 | small |
-| match/whole/literal/miss | 140.41 ns | 138.12 ns | 0.982 | 0.973 to 0.988 | small |
-| match/iter/run/100 | 224.85 µs | 220.08 µs | 0.979 | 0.976 to 0.980 | small |
-| compile/fast/literal | 402.65 ns | 391.15 ns | 0.972 | 0.950 to 0.992 | small |
-| match/iter/read-ahead/40000 | 8.52 ms | 8.28 ms | 0.971 | 0.967 to 0.975 | small |
-| match/iter/read-ahead/5000 | 1.06 ms | 1.03 ms | 0.971 | 0.966 to 0.976 | small |
-| match/groups/backreference/hit | 122.42 ns | 117.41 ns | 0.958 | 0.949 to 0.976 | small |
-| parse/fragments/warnings/40000 | 2.37 ms | 1.27 ms | 0.537 | 0.534 to 0.538 | faster |
-| parse/fragments/warnings/10000 | 589.27 µs | 315.71 µs | 0.536 | 0.534 to 0.540 | faster |
+| parse/light/named | 199.64 ns | 225.35 ns | 1.130 | 1.120 to 1.140 | regression |
+| parse/tree/named | 431.39 ns | 451.69 ns | 1.048 | 1.034 to 1.069 | small |
+| compile/fast/lookahead | 1.21 µs | 1.23 µs | 1.024 | 1.009 to 1.040 | small |
+| compile/single-walk/optional | 892.26 ns | 904.53 ns | 1.023 | 1.004 to 1.042 | small |
+| compile/fallback/late-assertion | 72.80 µs | 74.55 µs | 1.022 | 1.010 to 1.031 | small |
+| match/iter/run/16 | 30.58 µs | 30.65 µs | 1.020 | 0.994 to 1.035 | small |
+| compile/single-walk/literal | 405.26 ns | 415.36 ns | 1.019 | 0.972 to 1.048 | small |
+| compile/full/empty-ways/4000 | 8.20 ms | 8.32 ms | 1.018 | 0.999 to 1.028 | small |
+| match/groups/backreference/miss | 766.45 ns | 778.51 ns | 1.018 | 1.013 to 1.029 | small |
+| parse/fragments/warnings/40000 | 597.88 µs | 607.18 µs | 1.017 | 0.992 to 1.045 | small |
+| match/first/single-walk | 2.10 µs | 2.13 µs | 1.016 | 0.989 to 1.040 | small |
+| compile/fast/alternation | 464.67 ns | 469.04 ns | 1.015 | 0.988 to 1.043 | small |
+| match/groups/scanner/newline | 11.22 ns | 11.26 ns | 1.014 | 0.993 to 1.028 | small |
+| match/groups/at-zero | 15.15 ns | 15.34 ns | 1.014 | 0.996 to 1.039 | small |
+| match/groups/memo/no-hits | 10.39 ms | 10.56 ms | 1.014 | 0.987 to 1.037 | small |
+| match/iter/read-ahead/5000 | 560.59 µs | 565.11 µs | 1.012 | 0.997 to 1.023 | small |
+| parse/fragments/warnings/10000 | 149.64 µs | 151.34 µs | 1.011 | 0.987 to 1.037 | small |
+| match/groups/usual/log | 102.24 ns | 103.04 ns | 1.011 | 1.004 to 1.035 | small |
+| compile/fast/counted | 2.68 µs | 2.72 µs | 1.011 | 0.999 to 1.024 | small |
+| match/iter/usual/newlines | 14.98 ns | 15.17 ns | 1.011 | 0.998 to 1.025 | small |
+| match/exists/date/bytes-17 | 44.74 ns | 45.57 ns | 1.010 | 0.975 to 1.050 | small |
+| match/whole/date/hit | 43.42 ns | 44.08 ns | 1.010 | 1.002 to 1.037 | small |
+| compile/fallback/counted | 3.49 µs | 3.50 µs | 1.010 | 1.003 to 1.023 | small |
+| match/exists/prefilter/5000 | 191.70 ns | 194.24 ns | 1.009 | 1.000 to 1.035 | small |
+| match/exists/usual/comment | 12.11 ns | 12.33 ns | 1.009 | 0.999 to 1.029 | small |
+| compile/full/class | 11.04 µs | 11.13 µs | 1.009 | 0.998 to 1.019 | small |
+| match/exists/date/miss | 20.94 ns | 20.99 ns | 1.009 | 0.950 to 1.023 | small |
+| match/groups/date/hit | 48.48 ns | 49.01 ns | 1.009 | 0.998 to 1.032 | small |
+| match/whole/literal/start | 16.73 ns | 16.80 ns | 1.008 | 0.980 to 1.034 | small |
+| match/exists/usual/word | 26.65 ns | 26.87 ns | 1.008 | 0.946 to 1.037 | small |
+| match/iter/words/russian | 270.06 µs | 271.19 µs | 1.008 | 0.991 to 1.025 | small |
+| match/iter/run/17 | 31.39 µs | 31.37 µs | 1.007 | 0.968 to 1.026 | small |
+| match/backward/digits | 13.98 ns | 14.18 ns | 1.007 | 0.992 to 1.029 | small |
+| compile/fallback/unicode | 3.20 µs | 3.21 µs | 1.007 | 0.982 to 1.016 | small |
+| match/whole/literal/miss | 89.56 ns | 90.23 ns | 1.007 | 0.993 to 1.026 | small |
+| compile/fast/anchored | 989.73 ns | 1004.28 ns | 1.006 | 0.991 to 1.040 | small |
+| compile/fallback/lookahead | 1.77 µs | 1.78 µs | 1.006 | 0.996 to 1.033 | small |
+| compile/full/empty-ways/1000 | 1.80 ms | 1.81 ms | 1.006 | 0.993 to 1.023 | small |
+| match/groups/scanner/quoted/100 | 28.27 ns | 28.28 ns | 1.005 | 0.976 to 1.014 | small |
+| compile/fast/optional-chain/4000 | 1.38 ms | 1.39 ms | 1.005 | 0.995 to 1.007 | small |
+| match/whole/ignore-case | 405.88 ns | 407.30 ns | 1.004 | 0.982 to 1.011 | small |
+| match/iter/run/100 | 143.37 µs | 144.63 µs | 1.004 | 0.994 to 1.012 | small |
+| match/groups/scanner/quoted/8 | 17.73 ns | 17.80 ns | 1.004 | 0.985 to 1.018 | small |
+| match/iter/spaces/irregular | 28.20 µs | 28.41 µs | 1.004 | 0.984 to 1.013 | small |
+| match/iter/prefilter/digit-space/miss/1024 | 7.14 µs | 7.16 µs | 1.004 | 0.993 to 1.009 | small |
+| compile/fast/optional-chain/16000 | 5.55 ms | 5.57 ms | 1.003 | 0.987 to 1.011 | small |
+| match/exists/loop/miss | 7.46 µs | 7.43 µs | 1.003 | 0.985 to 1.014 | small |
+| match/exists/year | 36.79 ns | 36.86 ns | 1.003 | 0.992 to 1.031 | small |
+| compile/fast/boundaries | 201.77 µs | 202.74 µs | 1.003 | 0.994 to 1.013 | small |
+| match/iter/usual/separator | 120.42 ns | 120.15 ns | 1.003 | 0.957 to 1.021 | small |
+| match/whole/literal/end | 89.92 ns | 91.23 ns | 1.002 | 0.990 to 1.048 | small |
+| match/exists/loop/early | 8.68 ns | 8.60 ns | 1.002 | 0.964 to 1.026 | small |
+| match/whole/alternation | 956.31 ns | 953.22 ns | 1.002 | 0.973 to 1.024 | small |
+| compile/full/anchored | 11.53 µs | 11.58 µs | 1.002 | 0.986 to 1.012 | small |
+| match/whole/unicode | 20.87 µs | 20.80 µs | 1.002 | 0.987 to 1.007 | small |
+| match/exists/date/bytes-16 | 39.55 ns | 39.46 ns | 1.002 | 0.991 to 1.023 | small |
+| compile/full/grapheme | 4.02 µs | 4.04 µs | 1.002 | 0.993 to 1.007 | small |
+| match/groups/capture | 33.89 ns | 34.08 ns | 1.002 | 0.991 to 1.025 | small |
+| compile/fast/grapheme | 1.42 µs | 1.43 µs | 1.001 | 0.989 to 1.016 | small |
+| match/groups/memo/hits | 1.29 ms | 1.28 ms | 1.001 | 0.987 to 1.006 | small |
+| match/groups/backreference/long | 169.05 ns | 169.48 ns | 1.001 | 0.990 to 1.021 | small |
+| compile/fast/unicode | 2.55 µs | 2.56 µs | 1.000 | 0.992 to 1.008 | small |
+| parse/tree/long-literal | 934.33 ns | 938.30 ns | 1.000 | 0.997 to 1.016 | small |
+| match/first/date/4096 | 3.54 µs | 3.53 µs | 1.000 | 0.989 to 1.013 | small |
+| match/iter/run/24 | 36.71 µs | 36.82 µs | 1.000 | 0.971 to 1.026 | small |
+| match/groups/non-one-pass | 104.13 ns | 104.42 ns | 0.999 | 0.988 to 1.045 | small |
+| match/exists/usual/capital | 15.41 ns | 15.37 ns | 0.999 | 0.987 to 1.024 | small |
+| match/groups/scanner/quoted/1 | 17.96 ns | 18.08 ns | 0.999 | 0.962 to 1.020 | small |
+| compile/full/nullable-loop | 8.06 µs | 8.09 µs | 0.999 | 0.992 to 1.013 | small |
+| match/exists/date/bytes-32 | 65.58 ns | 65.92 ns | 0.999 | 0.994 to 1.006 | small |
+| match/exists/date/hit | 43.46 ns | 43.46 ns | 0.999 | 0.979 to 1.010 | small |
+| compile/fast/nullable-loop | 2.48 µs | 2.49 µs | 0.999 | 0.979 to 1.014 | small |
+| match/exists/date/long-miss | 19.68 µs | 19.62 µs | 0.998 | 0.980 to 1.007 | small |
+| match/iter/words/japanese | 296.38 µs | 294.63 µs | 0.998 | 0.948 to 1.026 | small |
+| match/iter/spaces | 92.18 µs | 92.77 µs | 0.998 | 0.986 to 1.080 | small |
+| match/exists/usual/html | 9.65 ns | 9.62 ns | 0.998 | 0.984 to 0.999 | small |
+| match/exists/prefilter/control | 714.82 ns | 709.04 ns | 0.998 | 0.989 to 1.008 | small |
+| match/exists/prefilter/100 | 48.00 ns | 48.01 ns | 0.998 | 0.982 to 1.033 | small |
+| parse/light/literal | 40.04 ns | 39.99 ns | 0.998 | 0.982 to 1.016 | small |
+| match/exists/usual/identifier | 25.05 ns | 24.99 ns | 0.998 | 0.982 to 1.015 | small |
+| match/iter/prefilter/space-capital | 246.13 µs | 245.58 µs | 0.997 | 0.980 to 1.014 | small |
+| compile/fast/shared-ends | 34.83 µs | 34.82 µs | 0.997 | 0.936 to 1.060 | small |
+| compile/single-walk/capture | 2.03 µs | 2.02 µs | 0.997 | 0.988 to 1.003 | small |
+| match/groups/date/empty | 3.43 ns | 3.43 ns | 0.997 | 0.975 to 1.034 | small |
+| compile/fast/class | 821.49 ns | 817.39 ns | 0.997 | 0.990 to 1.008 | small |
+| match/exists/date/bytes-33 | 69.34 ns | 68.31 ns | 0.997 | 0.984 to 1.006 | small |
+| compile/full/empty-ways/2000 | 3.68 ms | 3.66 ms | 0.997 | 0.984 to 1.011 | small |
+| match/iter/prefilter/digit-space/miss/32 | 7.22 µs | 7.22 µs | 0.997 | 0.993 to 1.009 | small |
+| parse/light/long-literal | 838.85 ns | 838.28 ns | 0.997 | 0.992 to 1.009 | small |
+| match/groups/usual/definition | 79.31 ns | 79.57 ns | 0.996 | 0.981 to 1.022 | small |
+| compile/full/shared-ends | 870.19 µs | 865.33 µs | 0.996 | 0.984 to 1.017 | small |
+| match/iter/words/ascii | 97.78 µs | 97.74 µs | 0.996 | 0.982 to 1.008 | small |
+| match/groups/scanner/quoted/4 | 15.80 ns | 15.59 ns | 0.996 | 0.986 to 1.010 | small |
+| compile/single-walk/class | 1.29 µs | 1.29 µs | 0.995 | 0.990 to 1.005 | small |
+| match/groups/scanner/field | 18.35 ns | 18.30 ns | 0.995 | 0.971 to 1.016 | small |
+| match/first/date/4097 | 13.48 µs | 13.36 µs | 0.995 | 0.982 to 1.010 | small |
+| compile/full/capture | 10.56 µs | 10.54 µs | 0.995 | 0.984 to 1.011 | small |
+| match/groups/usual/charset | 3.60 ns | 3.58 ns | 0.995 | 0.964 to 1.011 | small |
+| match/exists/usual/present | 17.74 ns | 17.59 ns | 0.994 | 0.981 to 1.012 | small |
+| match/groups/date/miss | 23.30 ns | 23.03 ns | 0.994 | 0.961 to 1.024 | small |
+| match/exists/usual/blank | 27.26 ns | 26.95 ns | 0.994 | 0.985 to 1.012 | small |
+| compile/fallback/nullable-loop | 3.25 µs | 3.21 µs | 0.994 | 0.976 to 1.005 | small |
+| match/exists/prefilter/miss | 806.12 ns | 800.87 ns | 0.993 | 0.985 to 1.011 | small |
+| compile/full/counted | 8.85 µs | 8.77 µs | 0.993 | 0.982 to 1.007 | small |
+| compile/fast/optional-chain/1000 | 356.14 µs | 352.39 µs | 0.993 | 0.980 to 1.008 | small |
+| match/groups/scanner/quoted/2 | 15.50 ns | 15.32 ns | 0.993 | 0.937 to 1.051 | small |
+| match/groups/scanner/number | 11.19 ns | 11.12 ns | 0.993 | 0.968 to 1.010 | small |
+| compile/full/backreference | 11.74 µs | 11.70 µs | 0.992 | 0.976 to 1.014 | small |
+| compile/full/alternation | 10.50 µs | 10.45 µs | 0.992 | 0.976 to 1.007 | small |
+| compile/fast/backreference | 3.72 µs | 3.67 µs | 0.992 | 0.962 to 1.009 | small |
+| match/groups/scanner/quoted/32 | 27.25 ns | 27.42 ns | 0.992 | 0.982 to 1.026 | small |
+| match/groups/scanner/quoted/16 | 22.16 ns | 21.88 ns | 0.991 | 0.972 to 1.034 | small |
+| compile/full/boundaries | 390.08 µs | 387.53 µs | 0.991 | 0.975 to 0.999 | small |
+| compile/full/lookahead | 3.61 µs | 3.56 µs | 0.991 | 0.976 to 1.010 | small |
+| match/exists/prefilter/1000 | 70.49 ns | 70.01 ns | 0.991 | 0.979 to 1.030 | small |
+| match/groups/scanner/spaces | 15.69 ns | 15.66 ns | 0.991 | 0.975 to 1.006 | small |
+| compile/fast/capture | 1.47 µs | 1.46 µs | 0.991 | 0.977 to 1.010 | small |
+| match/groups/backreference/minimal | 49.24 ns | 49.02 ns | 0.991 | 0.975 to 1.007 | small |
+| match/iter/read-ahead/40000 | 4.52 ms | 4.46 ms | 0.991 | 0.980 to 1.005 | small |
+| match/groups/memo/late-hits | 8.07 ms | 7.93 ms | 0.990 | 0.978 to 0.997 | small |
+| compile/full/unicode | 7.83 µs | 7.81 µs | 0.990 | 0.974 to 1.024 | small |
+| compile/fast/ignore-case | 2.18 µs | 2.16 µs | 0.990 | 0.978 to 1.002 | small |
+| match/groups/backreference/hit | 56.86 ns | 56.33 ns | 0.989 | 0.975 to 1.001 | small |
+| compile/single-walk/anchored | 1.63 µs | 1.61 µs | 0.989 | 0.977 to 1.000 | small |
+| match/iter/run/15 | 29.68 µs | 29.30 µs | 0.989 | 0.970 to 1.010 | small |
+| match/exists/date/bytes-15 | 34.81 ns | 34.40 ns | 0.989 | 0.894 to 1.004 | small |
+| match/groups/usual/zone | 71.15 ns | 70.15 ns | 0.987 | 0.962 to 0.998 | small |
+| compile/full/ignore-case | 8.58 µs | 8.47 µs | 0.986 | 0.980 to 0.999 | small |
+| match/groups/failed-first | 91.23 ns | 90.58 ns | 0.985 | 0.978 to 1.019 | small |
+| match/exists/usual/platform | 26.75 ns | 26.29 ns | 0.985 | 0.971 to 1.017 | small |
+| compile/full/literal | 3.80 µs | 3.75 µs | 0.984 | 0.964 to 0.992 | small |
+| match/groups/grapheme | 1.07 µs | 1.05 µs | 0.984 | 0.972 to 0.997 | small |
+| match/iter/words/irregular | 30.14 µs | 29.80 µs | 0.983 | 0.965 to 1.006 | small |
+| compile/fast/literal | 214.10 ns | 208.33 ns | 0.983 | 0.922 to 1.024 | small |
+| match/first/backreference/named | 4.67 µs | 4.61 µs | 0.983 | 0.976 to 1.003 | small |
+| parse/tree/literal | 83.28 ns | 82.14 ns | 0.979 | 0.966 to 1.002 | small |
+| match/iter/run/4 | 18.72 µs | 18.36 µs | 0.974 | 0.956 to 0.980 | small |
+| compile/single-walk/alternation | 820.94 ns | 793.49 ns | 0.967 | 0.945 to 0.983 | small |
+| match/whole/date/miss | 19.27 ns | 18.75 ns | 0.963 | 0.920 to 1.025 | small |
+| match/iter/prefilter/digit-space/hit/1024 | 21.18 µs | 19.08 µs | 0.898 | 0.881 to 0.921 | faster |
+| match/iter/prefilter/space-word | 1.28 ms | 1.07 ms | 0.832 | 0.823 to 0.841 | faster |
+| match/iter/prefilter/space-digit | 496.57 µs | 399.21 µs | 0.800 | 0.782 to 0.826 | faster |
+| match/iter/prefilter/separator-digit | 509.99 µs | 403.96 µs | 0.794 | 0.783 to 0.833 | faster |
+| match/iter/prefilter/digit-space/hit/32 | 495.38 µs | 390.52 µs | 0.792 | 0.780 to 0.799 | faster |
 
 ### Naraku heap per operation
 
@@ -310,11 +310,11 @@ Peak is the increase in live bytes above setup during the first operation. Alloc
 | match/whole/literal/miss | 0 B | 0 B | — | 0 | 0 |
 | match/whole/literal/start | 0 B | 0 B | — | 0 | 0 |
 | match/whole/unicode | 26674 B | 26674 B | 1.000 | 36 | 36 |
+| parse/fragments/warnings/10000 | 20032 B | 20032 B | 1.000 | 1 | 1 |
+| parse/fragments/warnings/40000 | 80032 B | 80032 B | 1.000 | 1 | 1 |
 | parse/light/literal | 0 B | 0 B | — | 0 | 0 |
 | parse/light/long-literal | 0 B | 0 B | — | 0 | 0 |
 | parse/light/named | 1056 B | 1056 B | 1.000 | 1 | 1 |
 | parse/tree/literal | 432 B | 432 B | 1.000 | 1 | 1 |
 | parse/tree/long-literal | 864 B | 864 B | 1.000 | 1 | 1 |
 | parse/tree/named | 2936 B | 2936 B | 1.000 | 3 | 3 |
-| parse/fragments/warnings/10000 | 1287936 B | 20032 B | 0.016 | 12 | 1 |
-| parse/fragments/warnings/40000 | 4629440 B | 80032 B | 0.017 | 14 | 1 |
