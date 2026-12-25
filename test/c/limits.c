@@ -43,14 +43,8 @@ static void test_execution_settings(const void* arg) {
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_interval_bound = 1;
   ink_parser_t parser;
-  nk_error_t err = ink_parser_init(
-    (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
-    &nk_encoding_utf_8,
-    NK_SCHEME_UTF_8,
-    options,
-    &parser
-  );
+  nk_error_t err =
+    ink_parser_init((const uint8_t*)pattern, strlen(pattern), &nk_encoding_utf_8, NK_SCHEME_UTF_8, options, &parser);
   if (!CHECK(err == NK_SUCCESS, "init: %d", (int)err)) {
     return;
   }
@@ -108,14 +102,8 @@ static void check_size_setting(
   nk_parser_options_t options = nk_parser_options_default();
   *size_field(&options.limits, offset) = host_limit;
   ink_parser_t parser;
-  nk_error_t err = ink_parser_init(
-    (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
-    &nk_encoding_utf_8,
-    NK_SCHEME_UTF_8,
-    options,
-    &parser
-  );
+  nk_error_t err =
+    ink_parser_init((const uint8_t*)pattern, strlen(pattern), &nk_encoding_utf_8, NK_SCHEME_UTF_8, options, &parser);
   if (!CHECK(err == NK_SUCCESS, "init of %s: %d", pattern, (int)err)) {
     return;
   }
@@ -154,7 +142,7 @@ static void test_settings_written_again(const void* arg) {
   ink_parser_t parser;
   nk_error_t err = ink_parser_init(
     (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
+    strlen(pattern),
     &nk_encoding_utf_8,
     NK_SCHEME_UTF_8,
     nk_parser_options_default(),
@@ -207,14 +195,8 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
   options.limits.max_parse_stack_size = limit;
   options.stack_base = stack_base;
   ink_parser_t parser;
-  nk_error_t err = ink_parser_init(
-    (const uint8_t*)pattern,
-    (const uint8_t*)pattern + strlen(pattern),
-    &nk_encoding_utf_8,
-    NK_SCHEME_UTF_8,
-    options,
-    &parser
-  );
+  nk_error_t err =
+    ink_parser_init((const uint8_t*)pattern, strlen(pattern), &nk_encoding_utf_8, NK_SCHEME_UTF_8, options, &parser);
   if (err == NK_SUCCESS) {
     if (light) {
       err = ink_parse_light(&parser);

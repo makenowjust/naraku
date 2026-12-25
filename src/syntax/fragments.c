@@ -86,15 +86,15 @@ static void close_group(part_reader_t* reader) {
 // `*out_code` is 0 at the end.
 static nk_error_t peek_char(ink_parser_t* parser, uint32_t* out_code, const uint8_t** out_char_end) {
   *out_code = 0;
-  *out_char_end = parser->pattern_bytes;
+  *out_char_end = parser->pattern_bytes_cursor;
   if (ink_lex_at_end(parser)) {
     return NK_SUCCESS;
   }
-  const uint8_t* bytes = parser->pattern_bytes;
+  const uint8_t* bytes = parser->pattern_bytes_cursor;
   int8_t width;
   nk_error_t err = ink_lex_char(parser, &width, out_code);
-  *out_char_end = parser->pattern_bytes;
-  parser->pattern_bytes = bytes;
+  *out_char_end = parser->pattern_bytes_cursor;
+  parser->pattern_bytes_cursor = bytes;
   return err;
 }
 
@@ -109,7 +109,7 @@ static nk_error_t read_text(ink_parser_t* parser, uint32_t terminator, lex_escap
     }
     if (code == '\\') {
       lex_escaped_text_t ignored;
-      err = ink_lex_escape(parser, parser->pattern_bytes - width, place, &ignored);
+      err = ink_lex_escape(parser, parser->pattern_bytes_cursor - width, place, &ignored);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -143,7 +143,7 @@ static nk_error_t read_inline_flags(part_reader_t* reader) {
       return err;
     }
     if (code == ':' || code == ')') {
-      parser->pattern_bytes = char_end;
+      parser->pattern_bytes_cursor = char_end;
       reader->group_depth += code == ':' ? 1 : 0;
       return set_extended_mode(reader, extended_mode);
     }
@@ -155,7 +155,7 @@ static nk_error_t read_inline_flags(part_reader_t* reader) {
       reader->group_depth++;
       return NK_SUCCESS;
     }
-    parser->pattern_bytes = char_end;
+    parser->pattern_bytes_cursor = char_end;
   }
 }
 
@@ -168,7 +168,7 @@ static nk_error_t open_group(part_reader_t* reader) {
     return err;
   }
   if (code == '*') {
-    parser->pattern_bytes = char_end;
+    parser->pattern_bytes_cursor = char_end;
     return skip_switch(parser);
   }
   if (code != '?') {
@@ -176,7 +176,7 @@ static nk_error_t open_group(part_reader_t* reader) {
     return NK_SUCCESS;
   }
 
-  parser->pattern_bytes = char_end;
+  parser->pattern_bytes_cursor = char_end;
   err = peek_char(parser, &code, &char_end);
   if (err != NK_SUCCESS) {
     return err;
@@ -184,20 +184,20 @@ static nk_error_t open_group(part_reader_t* reader) {
   switch (code) {
     case '#':
     {
-      parser->pattern_bytes = char_end;
+      parser->pattern_bytes_cursor = char_end;
       bool is_closed;
       return ink_lex_skip_comment_group(parser, &is_closed);
     }
     case '(':
-      parser->pattern_bytes = char_end;
+      parser->pattern_bytes_cursor = char_end;
       reader->group_depth++;
       return read_text(parser, ')', ESCAPE_IN_NAME);
     case '\'':
-      parser->pattern_bytes = char_end;
+      parser->pattern_bytes_cursor = char_end;
       reader->group_depth++;
       return read_text(parser, '\'', ESCAPE_IN_NAME);
     case '<':
-      parser->pattern_bytes = char_end;
+      parser->pattern_bytes_cursor = char_end;
       reader->group_depth++;
       err = peek_char(parser, &code, &char_end);
       if (err != NK_SUCCESS || code == '=' || code == '!') {
@@ -217,11 +217,11 @@ static nk_error_t open_char_class(part_reader_t* reader) {
   const uint8_t* char_end;
   nk_error_t err = peek_char(parser, &code, &char_end);
   if (err == NK_SUCCESS && code == '^') {
-    parser->pattern_bytes = char_end;
+    parser->pattern_bytes_cursor = char_end;
     err = peek_char(parser, &code, &char_end);
   }
   if (err == NK_SUCCESS && code == ']') {
-    parser->pattern_bytes = char_end;
+    parser->pattern_bytes_cursor = char_end;
   }
   return err;
 }
@@ -244,8 +244,8 @@ static nk_error_t read_chars(part_reader_t* reader) {
   ink_parser_t* parser = &reader->parser;
   while (true) {
     if (parser->ascii_compatible) {
-      while (parser->pattern_bytes < parser->pattern_bytes_end && is_plain_byte(*parser->pattern_bytes)) {
-        parser->pattern_bytes++;
+      while (parser->pattern_bytes_cursor < parser->pattern_bytes_end && is_plain_byte(*parser->pattern_bytes_cursor)) {
+        parser->pattern_bytes_cursor++;
       }
     }
     if (ink_lex_at_end(parser)) {
@@ -260,7 +260,7 @@ static nk_error_t read_chars(part_reader_t* reader) {
     }
     bool in_char_class = reader->char_class_depth > 0;
     if (code == '\\') {
-      err = read_escape(reader, parser->pattern_bytes - width);
+      err = read_escape(reader, parser->pattern_bytes_cursor - width);
     } else if (code == '[') {
       err = open_char_class(reader);
     } else if (in_char_class) {
@@ -285,12 +285,12 @@ static nk_error_t read_chars(part_reader_t* reader) {
 // ==========================================================================
 
 // Only an error that is not of the pattern is returned.
-static nk_error_t read_part(part_reader_t* reader, const uint8_t* bytes, const uint8_t* bytes_end, nk_scheme_t scheme) {
+static nk_error_t read_part(part_reader_t* reader, const uint8_t* bytes, size_t bytes_len, nk_scheme_t scheme) {
   ink_parser_t* parser = &reader->parser;
   if (parser->scheme != scheme) {
     ink_parser_set_scheme(parser, scheme);
   }
-  ink_parser_set_pattern(parser, bytes, bytes_end);
+  ink_parser_set_pattern(parser, bytes, bytes_len);
   parser->extended_mode = reader->extended_mode;
   reader->group_depth = 0;
   reader->char_class_depth = 0;
@@ -307,12 +307,11 @@ static nk_error_t read_part(part_reader_t* reader, const uint8_t* bytes, const u
     return err;
   }
 
-  const uint8_t* error_bytes = parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes;
-  const uint8_t* error_bytes_end = parser->error_bytes_end != NULL ? parser->error_bytes_end : error_bytes;
+  const uint8_t* error_bytes = parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes_cursor;
   reader->stop = (nk_parser_error_t){
     .error = err,
     .offset = (size_t)(error_bytes - bytes),
-    .length = (size_t)(error_bytes_end - error_bytes),
+    .length = parser->error_bytes_len,
   };
   // Braces that are not closed are found after the errors in them.
   reader->stop_index = parser->errors_len;
@@ -334,19 +333,19 @@ static nk_parser_error_t part_error_at(const part_reader_t* reader, size_t index
 }
 
 // As `read_part`, in the encoding that the part is promoted to, if any.
-static nk_error_t read_part_promoted(part_reader_t* reader, const uint8_t* bytes, const uint8_t* bytes_end) {
+static nk_error_t read_part_promoted(part_reader_t* reader, const uint8_t* bytes, size_t bytes_len) {
   nk_scheme_t scheme = reader->scheme;
-  nk_error_t err = read_part(reader, bytes, bytes_end, scheme);
+  nk_error_t err = read_part(reader, bytes, bytes_len, scheme);
   if (err != NK_SUCCESS || !reader->promotes_encoding || part_errors_len(reader) == 0) {
     return err;
   }
   nk_error_t first_error = part_error_at(reader, 0).error;
-  if (!ink_may_promote_encoding(bytes, bytes_end, scheme, first_error)) {
+  if (!ink_may_promote_encoding(bytes, bytes_len, scheme, first_error)) {
     return NK_SUCCESS;
   }
 
   if (scheme != NK_SCHEME_US_ASCII) {
-    err = read_part(reader, bytes, bytes_end, NK_SCHEME_US_ASCII);
+    err = read_part(reader, bytes, bytes_len, NK_SCHEME_US_ASCII);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -358,7 +357,7 @@ static nk_error_t read_part_promoted(part_reader_t* reader, const uint8_t* bytes
   } else if (promoted == NK_PARSE_LIGHT_ENCODING_ASCII_8BIT) {
     scheme = NK_SCHEME_SINGLE_BYTE;
   }
-  return scheme == NK_SCHEME_US_ASCII ? NK_SUCCESS : read_part(reader, bytes, bytes_end, scheme);
+  return scheme == NK_SCHEME_US_ASCII ? NK_SUCCESS : read_part(reader, bytes, bytes_len, scheme);
 }
 
 // ==========================================================================
@@ -374,8 +373,7 @@ typedef struct {
 } part_t;
 
 // A part with the bytes of one fragment is read in place.
-static nk_error_t
-join_part(const part_t* part, ink_arena_t* arena, const uint8_t** out_bytes, const uint8_t** out_bytes_end) {
+static nk_error_t join_part(const part_t* part, ink_arena_t* arena, const uint8_t** out_bytes, size_t* out_bytes_len) {
   static const uint8_t no_bytes[1] = {0};
   *out_bytes = no_bytes;
   size_t bytes_len = 0;
@@ -407,7 +405,7 @@ join_part(const part_t* part, ink_arena_t* arena, const uint8_t** out_bytes, con
       }
     }
   }
-  *out_bytes_end = *out_bytes + bytes_len;
+  *out_bytes_len = bytes_len;
   return NK_SUCCESS;
 }
 
@@ -447,14 +445,14 @@ static void report_error(reporter_t* reporter, nk_parser_error_t error) {
 
 static nk_error_t check_part(reporter_t* reporter, part_reader_t* reader) {
   const uint8_t* bytes;
-  const uint8_t* bytes_end;
-  nk_error_t err = join_part(&reporter->part, &reader->parser.arena, &bytes, &bytes_end);
+  size_t bytes_len;
+  nk_error_t err = join_part(&reporter->part, &reader->parser.arena, &bytes, &bytes_len);
   if (err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
     report_error(reporter, (nk_parser_error_t){.error = err});
     return err;
   }
   if (err == NK_SUCCESS) {
-    err = read_part_promoted(reader, bytes, bytes_end);
+    err = read_part_promoted(reader, bytes, bytes_len);
   }
   if (err != NK_SUCCESS) {
     *reporter->result = (nk_parse_fragments_result_t){.error = err};
@@ -478,7 +476,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
 ) {
   nk_parse_fragments_result_t result = {.error = NK_SUCCESS};
   part_reader_t reader;
-  result.error = ink_parser_init(NULL, NULL, NULL, scheme, options, &reader.parser);
+  result.error = ink_parser_init(NULL, 0, NULL, scheme, options, &reader.parser);
   if (result.error != NK_SUCCESS) {
     return result;
   }

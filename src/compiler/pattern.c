@@ -442,7 +442,6 @@ static nk_error_t parse_and_check(
   nk_program_t** out_single_walk_program
 ) {
   const uint8_t* source = pattern->source;
-  const uint8_t* source_end = source + pattern->source_len;
   const nk_encoding_t* enc = *inout_enc;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
@@ -450,7 +449,7 @@ static nk_error_t parse_and_check(
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
     nk_parse_light_encoding_t promoted;
     nk_error_t promote_err =
-      ink_promoted_encoding(source, source_end, enc->scheme, err, options.parser_options, &promoted);
+      ink_promoted_encoding(source, pattern->source_len, enc->scheme, err, options.parser_options, &promoted);
     if (promote_err != NK_SUCCESS) {
       return promote_err;
     }
