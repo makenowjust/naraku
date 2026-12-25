@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/encoding.md
-translation_sha256: 6b22c10cc30937e6a5f7a4b76c9eb42670258c350b35b5e48848e80a29ef7144
+translation_sha256: cf681f7989c6b646f3cfe0079f7afca994ed339805cda980126635a2ee1beba2
 ---
 # Encodings
 
@@ -337,6 +337,19 @@ In single-byte encodings too, `(?a)` limits the POSIX brackets to ASCII characte
 > * `/[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
 >
 > In Onigmo, `(?a)` did not limit `alpha`, `alnum`, `upper`, `lower`, `punct`, `space`, `blank` and `cntrl` in single-byte encodings ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md)).
+
+In single-byte encodings too, the character type `\s` is only the ASCII characters by default and under the flag `a` ([Character classes](./classes.md#character-types)).
+
+> **Test case**: `enc_ascii_space`
+>
+> * `/\s/ =~ "\xA0"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/[\s]/ =~ "\xA0"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/\S/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/\s/ =~ "\x9A"` (enc=KOI8-R) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?u)\s/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+> * `/[[:space:]]/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+>
+> In Onigmo, `\s` and `[\s]` matched a non-ASCII whitespace in single-byte encodings, and `\S` did not ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md)).
 
 A character that `\w` matches also matches `[^\W]`, the negation of `\W`, and does not match `[\W]`.
 

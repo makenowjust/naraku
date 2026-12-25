@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/classes.md
-translation_sha256: cc2ed9b90d5db1890b7c08e774bf8af36a8dd2509ac839d9ebcd8e80bd0b6c24
+translation_sha256: b9ea01233bef091bf779eb7cb5b8d99cccef1f9a1ecee5856ff2f742e50b640a
 ---
 # Character classes
 
@@ -230,6 +230,10 @@ An error decided for each matching encoding does not change the warnings (`/(*cl
 > * `/(?u)\d/ =~ "١"` => MATCH `[(0, 2)]`
 > * `/\W/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/(?u)\h/ =~ "Ａ"` => NO MATCH
+> * `/(?u)\w/ =~ "²"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+> * `/(?u)\W/ =~ "²"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+>
+> In Onigmo, `(?u)\w` outside a character class matched `²`, and `(?u)\W` did not ([`latin1_numbers_as_word`](./onigmo_bugs/latin1_numbers_as_word.md)).
 
 ## POSIX brackets
 

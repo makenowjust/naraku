@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/encoding.md
-translation_sha256: 86de84eb15c611ae32da6e3c43d56f024de456043d8a8cc979c909aa98075644
+translation_sha256: 7e2a957dd1d92222cceeeae9a9a615a1d9e1156f11227902dce9cba7ec2e6e37
 ---
 # エンコーディング
 
@@ -337,6 +337,19 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 > * `/[[:alpha:]]/ =~ "É"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
 >
 > Onigmoでは、1バイトのエンコーディングで `(?a)` が `alpha`、`alnum`、`upper`、`lower`、`punct`、`space`、`blank`、`cntrl` を限りませんでした ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md))。
+
+1バイトのエンコーディングでも、文字タイプ `\s` は、デフォルトとフラグ `a` のもとではASCIIの文字だけです ([文字クラス](./classes.md#文字タイプ))。
+
+> **テストケース**: `enc_ascii_space`
+>
+> * `/\s/ =~ "\xA0"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/[\s]/ =~ "\xA0"` (enc=ISO-8859-1) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/\S/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/\s/ =~ "\x9A"` (enc=KOI8-R) => NO MATCH (onigmo=MATCH `[(0, 1)]`)
+> * `/(?u)\s/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+> * `/[[:space:]]/ =~ "\xA0"` (enc=ISO-8859-1) => MATCH `[(0, 1)]`
+>
+> Onigmoでは、1バイトのエンコーディングで `\s` と `[\s]` がASCIIの外の空白に一致し、`\S` が一致しませんでした ([`ascii_flag_posix_bracket_single_byte`](./onigmo_bugs/ascii_flag_posix_bracket_single_byte.md))。
 
 `\w` に一致する文字は、`\W` を否定した `[^\W]` にも一致し、`[\W]` には一致しません。
 
