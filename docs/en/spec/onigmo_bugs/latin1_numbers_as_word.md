@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/onigmo_bugs/latin1_numbers_as_word.md
-translation_sha256: 714e09d574f8fcb7ba6e6fb606b8ebd96cef479aef3c8c6b41c0ecf51dfe398e
+translation_sha256: 2cb76b9bdfa764aa9f9af8faaa5b65ffc064e7132ed7799f5b727e8feb26eff4
 ---
 # In UTF-8, `\b`, `\B` and `(?u)\w` take `²`, `³`, `¹`, `¼`, `½` and `¾` as word characters
 

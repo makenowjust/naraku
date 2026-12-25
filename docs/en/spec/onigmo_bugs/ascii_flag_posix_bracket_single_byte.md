@@ -1,6 +1,6 @@
 ---
 translation: ../../../ja/spec/onigmo_bugs/ascii_flag_posix_bracket_single_byte.md
-translation_sha256: c34206ee801c9cfac62028dd75ee23c2a98ebb467fdbbc356e24ad935e746105
+translation_sha256: af7dc7a06804ad1ee5bef3b61783c6255478e13f826c0d4223a9926a48f59e62
 ---
 # In single-byte encodings, `\s` and some POSIX brackets under `(?a)` are not limited to ASCII
 

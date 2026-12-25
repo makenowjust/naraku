@@ -2,7 +2,7 @@
 translation: ../../../en/spec/onigmo_bugs/ascii_flag_posix_bracket_single_byte.md
 translation_sha256: 1a48f5f661fc7b2e3681567c80527c69c75186b64c1d13cdf3ffc857c646162d
 ---
-# 1バイトのエンコーディングで、`\s` と、`(?a)` のもとの一部のPOSIXブラケットが、ASCIIに限られない
+# 1バイトのエンコーディングで、`\s` と `(?a)` のもとの一部のPOSIXブラケットがASCIIに限られない
 
 ## 現在のOnigmo/Rubyの挙動
 
