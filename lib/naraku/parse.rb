@@ -309,9 +309,10 @@ module Naraku
     )
   end
 
-  # Checks the fragments of a regexp literal (`nk_parse_fragments`), the
-  # Strings of `fragments` with `:interpolation` for each interpolation between
-  # them, with the arguments of `Naraku.parse_light`. A `Naraku::ParseError`
+  # Checks the escapes in the fragments of a regexp literal
+  # (`nk_parse_fragments`), the Strings of `fragments` with `:interpolation` for
+  # each interpolation between them, with the arguments of `Naraku.parse_light`.
+  # The part between two interpolations is read alone. A `Naraku::ParseError`
   # has the index of its fragment as `fragment_index`.
   # @group parse
   # @rbs (Array[String | :interpolation] fragments, Encoding enc, ?recovers_errors: bool, ?fixed_encoding: bool,

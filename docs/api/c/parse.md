@@ -391,11 +391,11 @@ nk_parse_fragments_result_t nk_parse_fragments(
 
 Types: [`nk_parse_fragments_result_t`](#nk_parse_fragments_result_t), [`nk_encoding_t`](encodings.md#nk_encoding_t), [`nk_parser_options_t`](#nk_parser_options_t), [`nk_parse_fragments_callbacks_t`](#nk_parse_fragments_callbacks_t).
 
-Checks the fragments of a regexp literal, read as one pattern with the options
-of the literal, only for the errors of the escapes and of mixed encodings, even
-across the fragments, and those that stop the reading. An interpolation is
-taken to cut an escape but to change no other context, such as a comment, the
-options or a class.
+Checks the escapes and the encoding of each part of a regexp literal between
+its interpolations. A part is read alone with the options of the literal: a
+comment, a group, a class and the encoding that its escapes are of end with it.
+The errors of the syntax otherwise are not checked, and the switches in the
+fragments are not read.
 
 Use `#include <naraku.h>`; declared in `naraku/syntax.h`.
 

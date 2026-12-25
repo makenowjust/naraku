@@ -388,73 +388,124 @@ static void record_fragment_error(void* data, nk_error_t error, size_t fragment_
   record_error(r, error, offset, length);
 }
 
-// A pattern in one fragment has the errors of the light parser that the
-// fragments report, while the encoding is not promoted.
+static bool is_escape_error(nk_error_t error) {
+  switch (error) {
+    case NK_ERR_INCOMPLETE_ESCAPE:
+    case NK_ERR_UNKNOWN_ESCAPE:
+    case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_HEX_ESCAPE:
+    case NK_ERR_INCOMPLETE_META_ESCAPE:
+    case NK_ERR_INCOMPLETE_CONTROL_ESCAPE:
+    case NK_ERR_INVALID_META_ESCAPE_CODE:
+    case NK_ERR_INVALID_CONTROL_ESCAPE_CODE:
+    case NK_ERR_DUPLICATE_META_ESCAPE:
+    case NK_ERR_DUPLICATE_CONTROL_ESCAPE:
+    case NK_ERR_TOO_LARGE_OCTAL_ESCAPE:
+    case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
+    case NK_ERR_EMPTY_CODE_ESCAPE_BRACE:
+    case NK_ERR_INVALID_CODE_ESCAPE:
+    case NK_ERR_UNTERMINATED_CODE_ESCAPE:
+    case NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING:
+    case NK_ERR_INVALID_CODE_POINT:
+    case NK_ERR_CODE_POINT_OUT_OF_RANGE:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// The pattern in ASCII without the line continuations, with another byte for
+// each character out of ASCII.
+static char* ascii_of_pattern(const nk_encoding_t* enc, const uint8_t* pattern, size_t n) {
+  char* text = test_xmalloc(n + 1);
+  size_t len = 0;
+  for (size_t i = 0; i < n;) {
+    nk_char_t c = nk_scheme_next(enc->scheme, pattern + i, n - i);
+    bool is_ascii = c.status == NK_CHAR_VALID && c.code > 0 && c.code < 0x80;
+    i += c.status == NK_CHAR_VALID ? c.len : 1;
+    if (is_ascii && c.code == '\n' && len > 0 && text[len - 1] == '\\') {
+      len--;
+    } else {
+      text[len++] = is_ascii ? (char)c.code : '\x7F';
+    }
+  }
+  text[len] = '\0';
+  return text;
+}
+
+static size_t count_in_text(const char* text, const char* word) {
+  size_t count = 0;
+  for (const char* p = strstr(text, word); p != NULL; p = strstr(p + 1, word)) {
+    count++;
+  }
+  return count;
+}
+
 static void check_one_fragment(
   const nk_encoding_t* enc,
   const uint8_t* pattern,
   size_t n,
   nk_parser_options_t options,
+  bool fixed_encoding,
   const char* hex
 ) {
+  // The fragments are read without the switches in them, the number of the
+  // groups, which `\10` may refer to, and the names of the POSIX brackets.
+  char* text = ascii_of_pattern(enc, pattern, n);
+  bool has_posix_bracket = count_in_text(text, "[:") > 0;
+  bool is_read_alike = count_in_text(text, "(*strict_escapes") == 0 && count_in_text(text, "(*character_names") == 0 &&
+                       count_in_text(text, "(*string_escapes") == 0 && count_in_text(text, "(") < 10 &&
+                       !(has_posix_bracket && options.strict_escapes);
+  free(text);
+  if (!is_read_alike) {
+    return;
+  }
+
   recorded_errors_t light_errors = {.in_first_fragment = true};
   nk_parse_light_callbacks_t light_callbacks = {.data = &light_errors, .error = record_light_error};
-  nk_parse_light_result_t light = nk_parse_light(pattern, n, enc, options, false, false, &light_callbacks);
+  nk_parse_light_result_t light = nk_parse_light(pattern, n, enc, options, fixed_encoding, false, &light_callbacks);
   recorded_errors_t fragment_errors = {.in_first_fragment = true};
   nk_parse_fragments_callbacks_t callbacks = {.data = &fragment_errors, .error = record_fragment_error};
   const nk_fragment_t fragment = {.bytes = pattern, .bytes_len = n, .after_interpolation = false};
-  nk_parse_fragments_result_t fragments = nk_parse_fragments(&fragment, 1, enc, options, false, false, &callbacks);
+  nk_parse_fragments_result_t fragments =
+    nk_parse_fragments(&fragment, 1, enc, options, fixed_encoding, false, &callbacks);
   CHECK(fragment_errors.in_first_fragment, "%s: an error out of the one fragment", hex);
 
   if (light.error == NK_SUCCESS) {
     CHECK(fragments.error == NK_SUCCESS, "%s: error %d of the fragment", hex, (int)fragments.error);
     return;
   }
-  if (enc == &nk_encoding_us_ascii || light_errors.len > MAX_RECORDED_ERRORS) {
+  // The light parser reads a POSIX bracket not closed twice.
+  if (!fixed_encoding || has_posix_bracket || light_errors.len > MAX_RECORDED_ERRORS) {
     return;
   }
   for (size_t i = 0; i < light_errors.len; i++) {
-    nk_error_t error = light_errors.errors[i].error;
-    if (error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING || nk_error_category(error) == NK_ERROR_CATEGORY_LIMIT) {
+    if (!is_escape_error(light_errors.errors[i].error)) {
       return;
     }
   }
-  nk_error_category_t category = nk_error_category(light.error);
-  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
-    return;
-  }
-
-  size_t j = 0;
-  bool same_errors = true;
-  for (size_t i = 0; i < light_errors.len; i++) {
+  bool same_errors = fragment_errors.len == light_errors.len;
+  for (size_t i = 0; same_errors && i < light_errors.len; i++) {
     const nk_parser_error_t* e = &light_errors.errors[i];
-    if (!ink_is_fragment_error(e->error)) {
-      continue;
-    }
-    if (j == 0) {
-      CHECK(
-        fragments.error == e->error && fragments.error_offset == e->offset && fragments.error_length == e->length,
-        "%s: error %d of the fragments, and %d of the light parser",
-        hex,
-        (int)fragments.error,
-        (int)e->error
-      );
-    }
-    const nk_parser_error_t* f = &fragment_errors.errors[j];
-    if (j >= fragment_errors.len || f->error != e->error || f->offset != e->offset || f->length != e->length) {
-      same_errors = false;
-    }
-    j++;
-  }
-  if (j == 0) {
-    CHECK(fragments.error == NK_SUCCESS, "%s: error %d of the fragments", hex, (int)fragments.error);
+    const nk_parser_error_t* f = &fragment_errors.errors[i];
+    same_errors = f->error == e->error && f->offset == e->offset && f->length == e->length;
   }
   CHECK(
-    same_errors && j == fragment_errors.len,
-    "%s: %zu errors of the fragments, and %zu of the light parser that they report",
+    same_errors,
+    "%s: %zu errors of the fragment, and %zu of the light parser",
     hex,
     fragment_errors.len,
-    j
+    light_errors.len
+  );
+  const nk_parser_error_t* first = &light_errors.errors[0];
+  CHECK(
+    light_errors.len == 0 || (fragments.error == first->error && fragments.error_offset == first->offset &&
+                              fragments.error_length == first->length),
+    "%s: error %d of the fragment, and %d of the light parser",
+    hex,
+    (int)fragments.error,
+    (int)first->error
   );
 }
 
@@ -537,7 +588,8 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       CHECK(errors.of_pattern, "%s: an error recovering not of the pattern or a limit", hex);
     }
 
-    check_one_fragment(enc, pattern, n, options, hex);
+    check_one_fragment(enc, pattern, n, options, false, hex);
+    check_one_fragment(enc, pattern, n, options, true, hex);
     if (light_err == NK_SUCCESS || nk_error_category(light_err) == NK_ERROR_CATEGORY_PATTERN) {
       check_light_encoding(enc, pattern, n, options, false, hex);
       if (enc == &nk_encoding_ascii_8bit) {
@@ -1054,6 +1106,126 @@ static void test_fragment_errors(const void* arg) {
   check_fragment_errors(pieces, 19, errors, 10);
 }
 
+static nk_parse_fragments_result_t parse_fragments_placed(
+  const nk_fragment_t* fragments,
+  size_t len,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  placed_errors_t* out_errors
+) {
+  *out_errors = (placed_errors_t){0};
+  nk_parse_fragments_callbacks_t callbacks = {.data = out_errors, .error = record_placed_error};
+  return nk_parse_fragments(fragments, len, enc, options, fixed_encoding, false, &callbacks);
+}
+
+static bool same_placed_error(placed_error_t a, placed_error_t b) {
+  return a.error == b.error && a.fragment_index == b.fragment_index && a.offset == b.offset && a.length == b.length;
+}
+
+#define MAX_RANDOM_FRAGMENTS 6
+
+// The errors of the fragments are those of each part alone.
+static void check_parts_alone(
+  const nk_fragment_t* fragments,
+  size_t len,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  const char* hex
+) {
+  placed_errors_t expected = {0};
+  for (size_t begin = 0, end; begin < len; begin = end) {
+    end = begin + 1;
+    while (end < len && !fragments[end].after_interpolation) {
+      end++;
+    }
+    placed_errors_t part;
+    parse_fragments_placed(fragments + begin, end - begin, enc, options, fixed_encoding, &part);
+    for (size_t i = 0; i < part.len && i < MAX_PLACED_ERRORS; i++) {
+      const placed_error_t* e = &part.errors[i];
+      record_placed_error(&expected, e->error, begin + e->fragment_index, e->offset, e->length);
+    }
+    expected.len += part.len > MAX_PLACED_ERRORS ? part.len - MAX_PLACED_ERRORS : 0;
+  }
+
+  placed_errors_t errors;
+  nk_parse_fragments_result_t result = parse_fragments_placed(fragments, len, enc, options, fixed_encoding, &errors);
+  bool same = errors.len == expected.len;
+  for (size_t i = 0; same && errors.len <= MAX_PLACED_ERRORS && i < errors.len; i++) {
+    same = same_placed_error(errors.errors[i], expected.errors[i]);
+  }
+  CHECK(same, "%s: %zu errors, and %zu of the parts alone", hex, errors.len, expected.len);
+
+  placed_error_t first = {result.error, result.error_fragment_index, result.error_offset, result.error_length};
+  CHECK(
+    same_placed_error(first, errors.len > 0 ? errors.errors[0] : (placed_error_t){0}),
+    "%s: the first error is %d",
+    hex,
+    (int)first.error
+  );
+  result = nk_parse_fragments(fragments, len, enc, options, fixed_encoding, false, NULL);
+  placed_error_t alone = {result.error, result.error_fragment_index, result.error_offset, result.error_length};
+  CHECK(same_placed_error(alone, first), "%s: the error without the callbacks is %d", hex, (int)alone.error);
+}
+
+static void test_random_fragments(const void* arg) {
+  (void)arg;
+  test_rng_t rng = test_rng_new(0x667261676dULL);
+  test_buf_t buf = {NULL, 0, 0};
+  size_t patterns = test_by_depth(10000, 40000, 400000);
+  for (size_t i = 0; i < patterns; i++) {
+    const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
+    test_random_parser_pattern(enc, &rng, &buf);
+    size_t len = 1 + test_rng_below(&rng, MAX_RANDOM_FRAGMENTS);
+    nk_fragment_t fragments[MAX_RANDOM_FRAGMENTS];
+    uint8_t* blocks[MAX_RANDOM_FRAGMENTS];
+    size_t begin = 0;
+    for (size_t k = 0; k < len; k++) {
+      size_t rest = buf.len - begin;
+      size_t size = k + 1 == len ? rest : test_rng_below(&rng, (uint32_t)rest + 1);
+      blocks[k] = test_xmalloc(size);
+      if (size > 0) {
+        memcpy(blocks[k], buf.bytes + begin, size);
+      }
+      fragments[k] = (nk_fragment_t){
+        .bytes = blocks[k],
+        .bytes_len = size,
+        .after_interpolation = test_rng_below(&rng, 3) > 0,
+      };
+      begin += size;
+    }
+    nk_parser_options_t options = random_options(&rng);
+    options.limits = nk_pattern_limits_default();  // which are for all the parts
+    check_parts_alone(fragments, len, enc, options, test_rng_below(&rng, 2) == 0, test_hex(buf.bytes, buf.len));
+    for (size_t k = 0; k < len; k++) {
+      free(blocks[k]);
+    }
+  }
+  test_buf_free(&buf);
+}
+
+// The limit of the arena is for all the parts, and stops the check.
+static void test_fragments_arena_limit(const void* arg) {
+  (void)arg;
+  nk_fragment_t fragments[16];
+  static const uint8_t bytes[200] = {0};
+  for (size_t i = 0; i < 16; i++) {
+    fragments[i] = (nk_fragment_t){.bytes = bytes, .bytes_len = sizeof(bytes), .after_interpolation = i % 2 == 0};
+  }
+  nk_parser_options_t options = nk_parser_options_default();
+  placed_errors_t errors;
+  nk_parse_fragments_result_t result =
+    parse_fragments_placed(fragments, 16, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_SUCCESS, "without the limit");
+  options.limits.max_parse_arena_size = 1024;
+  result = parse_fragments_placed(fragments, 2, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_SUCCESS, "a part in the limit");
+  result = parse_fragments_placed(fragments, 16, &nk_encoding_utf_8, options, false, &errors);
+  CHECK_EQ(result.error, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the parts over the limit");
+  CHECK_EQ(errors.len, 1u, "the errors over the limit");
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
   add("parser/light_parser", test_light_parser, NULL);
@@ -1063,4 +1235,6 @@ void parser_invariants_register(test_add_fn_t add) {
   add("parser/parse_result", test_parse_result, NULL);
   add("parser/parse_error", test_parse_error, NULL);
   add("parser/fragment_errors", test_fragment_errors, NULL);
+  add("parser/random_fragments", test_random_fragments, NULL);
+  add("parser/fragments_arena_limit", test_fragments_arena_limit, NULL);
 }

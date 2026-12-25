@@ -212,12 +212,11 @@ static inline const uint8_t* invalid_char_end(nk_scheme_t scheme, const uint8_t*
 }
 
 static inline void set_error_span_to_char_at(ink_parser_t* parser, const uint8_t* bytes) {
-  const uint8_t* end = parser->parts == NULL ? parser->pattern_bytes_end : ink_parser_parts_end_of(parser, bytes);
-  nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(end - bytes));
+  nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
   set_error_span(
     parser,
     bytes,
-    r.status == NK_CHAR_VALID ? bytes + r.len : invalid_char_end(parser->scheme, bytes, end)
+    r.status == NK_CHAR_VALID ? bytes + r.len : invalid_char_end(parser->scheme, bytes, parser->pattern_bytes_end)
   );
 }
 
@@ -228,6 +227,9 @@ static inline void report_warning(
   const uint8_t* warning_bytes,
   const uint8_t* warning_bytes_end
 ) {
+  if (!parser->records_warnings) {
+    return;
+  }
   size_t offset = ink_parser_offset(parser, warning_bytes);
   nk_error_t err =
     ink_parser_add_warning(parser, warning, offset, ink_parser_offset(parser, warning_bytes_end) - offset);
@@ -247,6 +249,20 @@ static inline nk_error_t recover_from_error(ink_parser_t* parser, nk_error_t err
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   return ink_parser_add_error(parser, err, offset, offset_end >= offset ? offset_end - offset : 0);
+}
+
+static inline nk_error_t check_code(ink_parser_t* parser, const token_t* tok, bool* out_is_valid) {
+  *out_is_valid = false;
+  if (tok->data.code.is_given_up) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+  if (err != NK_SUCCESS) {
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    return recover_from_error(parser, err);
+  }
+  *out_is_valid = true;
+  return NK_SUCCESS;
 }
 
 // Memoization needs backtracking, which `(**no_backtrack)` takes away.
@@ -359,5 +375,43 @@ nk_error_t ink_lex_in_string_disjunction(ink_parser_t* parser, token_t* out_toke
 
 /** Only while `parser->code_escape_brace_bytes` is not `NULL`. */
 nk_error_t ink_lex_code_in_brace(ink_parser_t* parser, token_t* out_token);
+
+// The reading of a pattern by its characters and escapes, without its tokens:
+
+/** Passes over the line continuations. */
+bool ink_lex_at_end(ink_parser_t* parser);
+
+/** Only after `ink_lex_at_end` returned false. */
+nk_error_t ink_lex_char(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code);
+
+/** After its `#`. */
+nk_error_t ink_lex_skip_extended_comment(ink_parser_t* parser);
+
+/** After its `(?#`. */
+nk_error_t ink_lex_skip_comment_group(ink_parser_t* parser, bool* out_is_closed);
+
+typedef enum {
+  ESCAPE_OUT_OF_CHAR_CLASS,
+  ESCAPE_IN_CHAR_CLASS,
+  ESCAPE_IN_NAME,
+} lex_escape_place_t;
+
+/** The text that an escape opens, such as the name of `\k<...>` and `\p{...}`. */
+typedef struct {
+  uint32_t letter;           // that after `\`
+  uint32_t terminator;       // 0 without a text
+  lex_escape_place_t place;  // that of the escapes in the text
+} lex_escaped_text_t;
+
+/**
+ * After the `\` at `escape_bytes`, checks an escape without a token or a
+ * warning. Of an escape that opens a text, only the opening is read.
+ */
+nk_error_t ink_lex_escape(
+  ink_parser_t* parser,
+  const uint8_t* escape_bytes,
+  lex_escape_place_t place,
+  lex_escaped_text_t* out_text
+);
 
 #endif  // NARAKU_INTERNAL_LEX_H

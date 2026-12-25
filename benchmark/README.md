@@ -31,7 +31,7 @@ The cases are defined in [`cases.rb`](cases.rb).
 | Group | One operation |
 |---|---|
 | `parse/tree`, `parse/light` | Parse with or without building a tree. |
-| `parse/fragments` | Check a literal split into two-byte fragments, each producing a warning. |
+| `parse/fragments` | Check a literal split into two-byte fragments, each an unknown escape. |
 | `compile/single-walk` | Parse and produce a program in `nk_pattern_new`. |
 | `compile/fallback` | Try single-walk in `nk_pattern_new`, then call `nk_program_new`. |
 | `compile/fast` | Call `nk_program_new` on a parsed pattern, with single-walk allowed. |

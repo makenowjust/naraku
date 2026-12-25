@@ -232,20 +232,12 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
 }
 
 static nk_error_t light_check_code(light_parser_t* light, const token_t* tok, bool* out_is_valid) {
-  ink_parser_t* parser = light->parser;
-  *out_is_valid = false;
-  if (tok->data.code.is_given_up) {
-    return NK_SUCCESS;
+  // After recovering, the code is not an end of a range to check.
+  nk_error_t err = check_code(light->parser, tok, out_is_valid);
+  if (err == NK_SUCCESS && *out_is_valid) {
+    read_code(light, tok->data.code.value);
   }
-  nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
-  if (err != NK_SUCCESS) {
-    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-    // After recovering, the code is not an end of a range to check.
-    return recover_from_error(parser, err);
-  }
-  read_code(light, tok->data.code.value);
-  *out_is_valid = true;
-  return NK_SUCCESS;
+  return err;
 }
 
 // Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
@@ -1348,8 +1340,8 @@ static nk_error_t parse_light_by(light_parser_t* light) {
 
   // The first error found is the one of the parser.
   nk_parser_error_t first = parser->errors[0];
-  parser->error_bytes = ink_parser_bytes_at(parser, first.offset);
-  parser->error_bytes_end = ink_parser_bytes_at(parser, first.offset + first.length);
+  parser->error_bytes = parser->pattern_bytes_begin + first.offset;
+  parser->error_bytes_end = parser->error_bytes + first.length;
   nk_error_t sort_err = sort_errors_by_offset(parser);
   if (sort_err != NK_SUCCESS) {
     return sort_err;
@@ -1362,54 +1354,39 @@ nk_error_t ink_parse_light(ink_parser_t* parser) {
   return parse_light_by(&light);
 }
 
-// As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
-// pattern writes other characters out of ASCII, and a regexp literal of an
-// escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
-nk_error_t ink_promoted_encoding(
+bool ink_may_promote_encoding(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
-  nk_error_t error,
-  nk_parser_options_t options,
-  const ink_parts_t* parts,
-  nk_parse_light_encoding_t* out_encoding
+  nk_error_t error
 ) {
-  *out_encoding = NK_PARSE_LIGHT_ENCODING_GIVEN;
   if (
     error != NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING &&
     (scheme != NK_SCHEME_US_ASCII || nk_error_category(error) != NK_ERROR_CATEGORY_PATTERN)
   ) {
-    return NK_SUCCESS;
+    return false;
   }
-  const ink_part_t whole = {.bytes = pattern_bytes, .bytes_end = pattern_bytes_end};
-  const ink_parts_t whole_parts = {.parts = &whole, .len = 1};
-  const ink_parts_t* read_parts = parts != NULL ? parts : &whole_parts;
-  for (size_t i = 0; i < read_parts->len; i++) {
-    for (const uint8_t* p = read_parts->parts[i].bytes; p < read_parts->parts[i].bytes_end; p++) {
-      if (*p >= 0x80) {
-        return NK_SUCCESS;
-      }
+  for (const uint8_t* p = pattern_bytes; p < pattern_bytes_end; p++) {
+    if (*p >= 0x80) {
+      return false;
     }
   }
-  ink_parser_t parser;
-  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, NK_SCHEME_US_ASCII, options, &parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (parts != NULL) {
-    ink_parser_set_parts(&parser, parts);
-  }
-  parser.recovers_errors = true;
-  err = ink_parse_light(&parser);
-  nk_error_category_t category = nk_error_category(err);
-  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
-    ink_parser_free(&parser);
-    return err;
-  }
+  return true;
+}
+
+// As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
+// pattern writes other characters out of ASCII, and a regexp literal of an
+// escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
+nk_parse_light_encoding_t ink_promoted_encoding_of(
+  nk_scheme_t scheme,
+  nk_error_t error,
+  const nk_parser_error_t* us_ascii_errors,
+  size_t us_ascii_errors_len
+) {
   bool byte_escapes = false;
   bool code_escapes = false;
-  for (size_t i = 0; i < parser.errors_len; i++) {
-    switch (parser.errors[i].error) {
+  for (size_t i = 0; i < us_ascii_errors_len; i++) {
+    switch (us_ascii_errors[i].error) {
       case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
       case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
         byte_escapes = true;
@@ -1422,37 +1399,41 @@ nk_error_t ink_promoted_encoding(
         break;
     }
   }
-  ink_parser_free(&parser);
   if (byte_escapes && scheme == NK_SCHEME_US_ASCII) {
-    *out_encoding = NK_PARSE_LIGHT_ENCODING_ASCII_8BIT;
-  } else if (!byte_escapes && !code_escapes && error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING) {
-    *out_encoding = NK_PARSE_LIGHT_ENCODING_UTF_8;
+    return NK_PARSE_LIGHT_ENCODING_ASCII_8BIT;
   }
-  return NK_SUCCESS;
+  if (!byte_escapes && !code_escapes && error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING) {
+    return NK_PARSE_LIGHT_ENCODING_UTF_8;
+  }
+  return NK_PARSE_LIGHT_ENCODING_GIVEN;
 }
 
-static nk_error_t parse_light_with(light_parser_t* light, const ink_parts_t* parts, bool recovers_errors) {
-  ink_parser_t* parser = light->parser;
-  if (parts == NULL) {
-    parser->recovers_errors = recovers_errors;
-    return parse_light_by(light);
+nk_error_t ink_promoted_encoding(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_error_t error,
+  nk_parser_options_t options,
+  nk_parse_light_encoding_t* out_encoding
+) {
+  *out_encoding = NK_PARSE_LIGHT_ENCODING_GIVEN;
+  if (!ink_may_promote_encoding(pattern_bytes, pattern_bytes_end, scheme, error)) {
+    return NK_SUCCESS;
   }
-
-  ink_parser_set_parts(parser, parts);
-  parser->recovers_errors = true;
-  nk_error_t err = parse_light_by(light);
-  nk_error_category_t category = nk_error_category(err);
-  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, NK_SCHEME_US_ASCII, options, &parser);
+  if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < parser->errors_len; i++) {
-    const nk_parser_error_t* e = &parser->errors[i];
-    if (ink_is_fragment_error(e->error)) {
-      parser->error_bytes = ink_parser_bytes_at(parser, e->offset);
-      parser->error_bytes_end = ink_parser_bytes_at(parser, e->offset + e->length);
-      return e->error;
-    }
+  parser.recovers_errors = true;
+  err = ink_parse_light(&parser);
+  nk_error_category_t category = nk_error_category(err);
+  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+    ink_parser_free(&parser);
+    return err;
   }
+  *out_encoding = ink_promoted_encoding_of(scheme, error, parser.errors, parser.errors_len);
+  ink_parser_free(&parser);
   return NK_SUCCESS;
 }
 
@@ -1463,7 +1444,6 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   nk_parser_options_t options,
   bool fixed_encoding,
   bool no_encoding,
-  const ink_parts_t* parts,
   const nk_parse_light_callbacks_t* callbacks
 ) {
   const uint8_t* pattern_bytes_end = ink_bytes_end(pattern_bytes, pattern_bytes_len);
@@ -1475,12 +1455,12 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   if (result.error != NK_SUCCESS) {
     return result;
   }
-  result.error = parse_light_with(&light, parts, recovers_errors);
+  parser.recovers_errors = recovers_errors;
+  result.error = parse_light_by(&light);
 
   if (!fixed_encoding && !no_encoding && result.error != NK_SUCCESS) {
     nk_parse_light_encoding_t promoted;
-    nk_error_t err =
-      ink_promoted_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, parts, &promoted);
+    nk_error_t err = ink_promoted_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, &promoted);
     if (err != NK_SUCCESS) {
       result.error = err;
     } else if (promoted != NK_PARSE_LIGHT_ENCODING_GIVEN) {
@@ -1492,12 +1472,13 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
       if (result.error != NK_SUCCESS) {
         return result;
       }
-      result.error = parse_light_with(&light, parts, recovers_errors);
+      parser.recovers_errors = recovers_errors;
+      result.error = parse_light_by(&light);
     }
   }
 
   if (result.error != NK_SUCCESS) {
-    if (parser.error_bytes != NULL && (parser.parts != NULL || parser.error_bytes >= parser.pattern_bytes_begin)) {
+    if (parser.error_bytes != NULL && parser.error_bytes >= parser.pattern_bytes_begin) {
       result.error_offset = ink_parser_offset(&parser, parser.error_bytes);
       size_t offset_end =
         parser.error_bytes_end != NULL ? ink_parser_offset(&parser, parser.error_bytes_end) : result.error_offset;
@@ -1519,9 +1500,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   if (recovers_errors) {
     for (size_t i = 0; i < parser.errors_len; i++) {
       const nk_parser_error_t* e = &parser.errors[i];
-      if (parts == NULL || ink_is_fragment_error(e->error)) {
-        callbacks->error(callbacks->data, e->error, e->offset, e->length);
-      }
+      callbacks->error(callbacks->data, e->error, e->offset, e->length);
     }
   }
   if (callbacks != NULL && callbacks->warning != NULL) {
@@ -1561,218 +1540,6 @@ nk_parse_light_result_t nk_parse_light(
   return ink_parse_light_by_scheme(
     pattern_bytes,
     pattern_bytes_len,
-    enc->scheme,
-    options,
-    fixed_encoding,
-    no_encoding,
-    NULL,
-    callbacks
-  );
-}
-
-typedef struct {
-  const nk_fragment_t* fragments INK_COUNTED_BY(fragments_len);
-  // where each fragment begins among the fragments joined
-  const size_t* fragment_offsets INK_COUNTED_BY(fragments_len);
-  size_t fragments_len;
-  const nk_parse_fragments_callbacks_t* callbacks;
-} fragment_errors_t;
-
-static void
-place_in_fragments(const fragment_errors_t* errors, size_t offset, size_t* out_fragment_index, size_t* out_offset) {
-  if (errors->fragments_len == 0) {
-    *out_fragment_index = 0;
-    *out_offset = offset;
-    return;
-  }
-  size_t lo = 0;
-  size_t hi = errors->fragments_len - 1;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (offset < errors->fragment_offsets[mid] + errors->fragments[mid].bytes_len) {
-      hi = mid;
-    } else {
-      lo = mid + 1;
-    }
-  }
-  *out_fragment_index = lo;
-  *out_offset = offset - errors->fragment_offsets[lo];
-}
-
-static void report_fragment_error(void* data, nk_error_t error, size_t offset, size_t length) {
-  const fragment_errors_t* errors = data;
-  size_t fragment_index;
-  size_t fragment_offset;
-  place_in_fragments(errors, offset, &fragment_index, &fragment_offset);
-  errors->callbacks->error(errors->callbacks->data, error, fragment_index, fragment_offset, length);
-}
-
-// The fragments joined, and the places of the interpolations in them, are
-// counted against the limit of the arena whether or not they are joined, so
-// that the result does not depend on how the fragments lie in memory.
-static nk_error_t check_joined_size(size_t len, size_t interpolations_len, size_t size_limit) {
-  size_t margin = 2 * INK_ARENA_ALIGN;
-  if (
-    len <= SIZE_MAX - 1 - margin && interpolations_len <= (SIZE_MAX - 1 - len - margin) / sizeof(const uint8_t*) &&
-    len + 1 + interpolations_len * sizeof(const uint8_t*) + margin <= size_limit
-  ) {
-    return NK_SUCCESS;
-  }
-
-  ink_arena_t arena;
-  ink_arena_init(&arena, size_limit);
-  void* bytes = NULL;
-  nk_error_t err = ink_arena_alloc(&arena, len + 1, &bytes);
-  if (err == NK_SUCCESS && interpolations_len > SIZE_MAX / sizeof(const uint8_t*)) {
-    err = NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  if (err == NK_SUCCESS && interpolations_len > 0) {
-    void* interpolations = NULL;
-    err = ink_arena_alloc(&arena, interpolations_len * sizeof(const uint8_t*), &interpolations);
-  }
-  ink_arena_free(&arena);
-  return err;
-}
-
-nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
-  const nk_fragment_t* fragments,
-  size_t fragments_len,
-  nk_scheme_t scheme,
-  nk_parser_options_t options,
-  bool fixed_encoding,
-  bool no_encoding,
-  const nk_parse_fragments_callbacks_t* callbacks
-) {
-  nk_parse_fragments_result_t result = {0};
-
-  // A part is read in place unless it has the bytes of more than one fragment,
-  // or the parts are not one after another in memory, which the offsets of
-  // the places in them need.
-  size_t len = 0;
-  size_t parts_len = 1;
-  size_t interpolations_len = 0;
-  bool joins = false;
-  bool part_has_bytes = false;
-  const uint8_t* first_bytes = NULL;
-  const uint8_t* last_bytes_end = NULL;
-  for (size_t i = 0; i < fragments_len; i++) {
-    size_t fragment_len = fragments[i].bytes_len;
-    if (fragment_len >= SIZE_MAX - len) {
-      result.error = NK_ERR_MEMORY_ALLOCATION_FAILED;
-      return result;
-    }
-    len += fragment_len;
-    if (fragments[i].after_interpolation) {
-      parts_len++;
-      interpolations_len++;
-      part_has_bytes = false;
-    }
-    if (fragment_len == 0) {
-      continue;
-    }
-    if (part_has_bytes || (last_bytes_end != NULL && (uintptr_t)fragments[i].bytes < (uintptr_t)last_bytes_end)) {
-      joins = true;
-    }
-    part_has_bytes = true;
-    if (first_bytes == NULL) {
-      first_bytes = fragments[i].bytes;
-    }
-    last_bytes_end = fragments[i].bytes + fragment_len;
-  }
-
-  result.error = check_joined_size(len, interpolations_len, options.limits.max_parse_arena_size);
-  if (result.error != NK_SUCCESS) {
-    return result;
-  }
-
-  ink_arena_t arena;
-  ink_arena_init(&arena, SIZE_MAX);
-  ink_part_t inline_parts[8];
-  ink_part_t* parts = inline_parts;
-  if (parts_len > sizeof(inline_parts) / sizeof(inline_parts[0])) {
-    result.error = parts_len > SIZE_MAX / sizeof(ink_part_t)
-                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                     : ink_arena_alloc(&arena, parts_len * sizeof(ink_part_t), (void**)&parts);
-  }
-  size_t inline_fragment_offsets[8];
-  size_t* fragment_offsets = inline_fragment_offsets;
-  if (
-    result.error == NK_SUCCESS && fragments_len > sizeof(inline_fragment_offsets) / sizeof(inline_fragment_offsets[0])
-  ) {
-    result.error = fragments_len > SIZE_MAX / sizeof(size_t)
-                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                     : ink_arena_alloc(&arena, fragments_len * sizeof(size_t), (void**)&fragment_offsets);
-  }
-  uint8_t* joined = NULL;
-  if (result.error == NK_SUCCESS && joins) {
-    result.error = ink_arena_alloc(&arena, len + 1, (void**)&joined);
-  }
-  if (result.error != NK_SUCCESS) {
-    ink_arena_free(&arena);
-    return result;
-  }
-
-  // An empty part is put where the part before it ends.
-  static const uint8_t no_bytes[1] = {0};
-  const uint8_t* p = joins ? joined : first_bytes != NULL ? first_bytes : no_bytes;
-  size_t k = 0;
-  size_t offset = 0;
-  parts[0] = (ink_part_t){.bytes = p, .bytes_end = p, .offset = 0};
-  for (size_t i = 0; i < fragments_len; i++) {
-    if (fragments[i].after_interpolation) {
-      p = parts[k].bytes_end;
-      parts[++k] = (ink_part_t){.bytes = p, .bytes_end = p, .offset = offset};
-    }
-    fragment_offsets[i] = offset;
-    size_t fragment_len = fragments[i].bytes_len;
-    offset += fragment_len;
-    if (fragment_len == 0) {
-      continue;
-    }
-    if (joins) {
-      memcpy((uint8_t*)parts[k].bytes_end, fragments[i].bytes, fragment_len);
-      parts[k].bytes_end += fragment_len;
-    } else {
-      parts[k].bytes = fragments[i].bytes;
-      parts[k].bytes_end = fragments[i].bytes + fragment_len;
-    }
-  }
-
-  const ink_parts_t fragment_parts = {.parts = parts, .len = parts_len};
-  fragment_errors_t errors = {
-    .fragments = fragments,
-    .fragment_offsets = fragment_offsets,
-    .fragments_len = fragments_len,
-    .callbacks = callbacks,
-  };
-  const nk_parse_light_callbacks_t light_callbacks = {
-    .data = &errors,
-    .error = callbacks != NULL && callbacks->error != NULL ? report_fragment_error : NULL,
-  };
-  nk_parse_light_result_t light =
-    ink_parse_light_by_scheme(NULL, 0, scheme, options, fixed_encoding, no_encoding, &fragment_parts, &light_callbacks);
-
-  result.error = light.error;
-  if (light.error != NK_SUCCESS) {
-    place_in_fragments(&errors, light.error_offset, &result.error_fragment_index, &result.error_offset);
-    result.error_length = light.error_length;
-  }
-  ink_arena_free(&arena);
-  return result;
-}
-
-nk_parse_fragments_result_t nk_parse_fragments(
-  const nk_fragment_t* fragments,
-  size_t fragments_len,
-  const nk_encoding_t* enc,
-  nk_parser_options_t options,
-  bool fixed_encoding,
-  bool no_encoding,
-  const nk_parse_fragments_callbacks_t* callbacks
-) {
-  return ink_parse_fragments_by_scheme(
-    fragments,
-    fragments_len,
     enc->scheme,
     options,
     fixed_encoding,

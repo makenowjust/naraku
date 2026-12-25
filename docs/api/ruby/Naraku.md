@@ -93,9 +93,10 @@ def self.parse_fragments: (
 ) -> nil
 ```
 
-Checks the fragments of a regexp literal ([`nk_parse_fragments`](../c/parse.md#nk_parse_fragments)), the
-Strings of `fragments` with `:interpolation` for each interpolation between
-them, with the arguments of `Naraku.parse_light`. A [`Naraku::ParseError`](Naraku/ParseError.md)
+Checks the escapes in the fragments of a regexp literal
+([`nk_parse_fragments`](../c/parse.md#nk_parse_fragments)), the Strings of `fragments` with `:interpolation` for
+each interpolation between them, with the arguments of `Naraku.parse_light`.
+The part between two interpolations is read alone. A [`Naraku::ParseError`](Naraku/ParseError.md)
 has the index of its fragment as `fragment_index`.
 
 Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_fragments`](../c/parse.md#nk_parse_fragments) (through [`Naraku::C.parse_fragments`](Naraku/C.md#parse_fragments)).

@@ -20,17 +20,13 @@ nk_error_t ink_parser_init(
     return NK_ERR_INVALID_CASE_FOLD;
   }
   out_parser->enc = enc;
-  out_parser->scheme = scheme;
-  out_parser->ascii_compatible = (nk_scheme_info(scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  out_parser->pattern_bytes_begin = pattern_bytes;
-  out_parser->pattern_bytes_end = pattern_bytes_end;
+  ink_parser_set_scheme(out_parser, scheme);
+  ink_parser_set_pattern(out_parser, pattern_bytes, pattern_bytes_end);
 
   out_parser->limits = options.limits;
   out_parser->stack_base = options.stack_base;
   out_parser->execution_settings = (nk_execution_settings_t){0};
   ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
-
-  out_parser->pattern_bytes = pattern_bytes;
 
   out_parser->extended_mode = options.extended_mode;
   out_parser->ignore_case = options.ignore_case;
@@ -48,16 +44,6 @@ nk_error_t ink_parser_init(
   out_parser->possessive_intervals = options.possessive_intervals;
   out_parser->strict_class_ranges = options.strict_class_ranges;
 
-  out_parser->code_escape_brace_bytes = NULL;
-  out_parser->code_escape_brace_bytes_end = NULL;
-  out_parser->code_escape_max_digits = 0;
-  out_parser->code_escape_is_unicode = false;
-  out_parser->line_continuations_bytes = NULL;
-  out_parser->parts = NULL;
-  out_parser->parts_len = 0;
-  out_parser->next_parts = NULL;
-  out_parser->next_parts_len = 0;
-  out_parser->last_interpolation_bytes = NULL;
   out_parser->has_non_ascii_literal = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
@@ -74,117 +60,17 @@ nk_error_t ink_parser_init(
   out_parser->capture_entries_cap = 0;
   out_parser->capture_names_map = NULL;
 
+  out_parser->records_warnings = true;
   out_parser->warnings = NULL;
   out_parser->warnings_len = 0;
   out_parser->warnings_cap = 0;
   out_parser->warnings_error = NK_SUCCESS;
 
-  out_parser->error_bytes = NULL;
-  out_parser->error_bytes_end = NULL;
   out_parser->recovers_errors = false;
-  out_parser->has_given_up_code = false;
   out_parser->errors = NULL;
-  out_parser->errors_len = 0;
   out_parser->errors_cap = 0;
 
   return NK_SUCCESS;
-}
-
-bool ink_is_fragment_error(nk_error_t err) {
-  switch (nk_error_category(err)) {
-    case NK_ERROR_CATEGORY_PATTERN:
-      break;
-    case NK_ERROR_CATEGORY_LIMIT:
-      return err == NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED || err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED ||
-             err == NK_ERR_STACK_LIMIT_EXCEEDED;
-    default:
-      return true;
-  }
-  switch (err) {
-    case NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN:
-    case NK_ERR_INCOMPLETE_ESCAPE:
-    case NK_ERR_UNKNOWN_ESCAPE:
-    case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
-    case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
-    case NK_ERR_INCOMPLETE_HEX_ESCAPE:
-    case NK_ERR_INCOMPLETE_META_ESCAPE:
-    case NK_ERR_INCOMPLETE_CONTROL_ESCAPE:
-    case NK_ERR_INVALID_META_ESCAPE_CODE:
-    case NK_ERR_INVALID_CONTROL_ESCAPE_CODE:
-    case NK_ERR_DUPLICATE_META_ESCAPE:
-    case NK_ERR_DUPLICATE_CONTROL_ESCAPE:
-    case NK_ERR_TOO_LARGE_OCTAL_ESCAPE:
-    case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
-    case NK_ERR_EMPTY_CODE_ESCAPE_BRACE:
-    case NK_ERR_INVALID_CODE_ESCAPE:
-    case NK_ERR_UNTERMINATED_CODE_ESCAPE:
-    case NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING:
-    case NK_ERR_INVALID_CODE_POINT:
-    case NK_ERR_CODE_POINT_OUT_OF_RANGE:
-      return true;
-    default:
-      return false;
-  }
-}
-
-void ink_parser_set_parts(ink_parser_t* parser, const ink_parts_t* parts) {
-  parser->parts = parts->len > 1 ? parts->parts : NULL;
-  parser->parts_len = parts->len;
-  parser->next_parts = parts->parts + 1;
-  parser->next_parts_len = parts->len - 1;
-  parser->pattern_bytes_begin = parts->parts[0].bytes;
-  parser->pattern_bytes = parts->parts[0].bytes;
-  parser->pattern_bytes_end = parts->parts[0].bytes_end;
-}
-
-// The last part that begins at or before `bytes`, or the first part.
-static const ink_part_t* last_part_from(const ink_parser_t* parser, const uint8_t* bytes) {
-  size_t lo = 0;
-  size_t hi = parser->parts_len;
-  while (hi - lo > 1) {
-    size_t mid = lo + (hi - lo) / 2;
-    if ((uintptr_t)parser->parts[mid].bytes <= (uintptr_t)bytes) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  return &parser->parts[lo];
-}
-
-size_t ink_parser_parts_offset(const ink_parser_t* parser, const uint8_t* bytes) {
-  const ink_part_t* part = last_part_from(parser, bytes);
-  if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes <= (uintptr_t)part->bytes_end) {
-    return part->offset + (size_t)(bytes - part->bytes);
-  }
-  const ink_part_t* last = &parser->parts[parser->parts_len - 1];
-  return last->offset + (size_t)(last->bytes_end - last->bytes);
-}
-
-const uint8_t* ink_parser_parts_bytes_at(const ink_parser_t* parser, size_t offset) {
-  size_t lo = 0;
-  size_t hi = parser->parts_len - 1;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (parser->parts[mid + 1].offset >= offset) {
-      hi = mid;
-    } else {
-      lo = mid + 1;
-    }
-  }
-  const ink_part_t* part = &parser->parts[lo];
-  if (offset - part->offset > (size_t)(part->bytes_end - part->bytes)) {
-    return part->bytes_end;
-  }
-  return part->bytes + (offset - part->offset);
-}
-
-const uint8_t* ink_parser_parts_end_of(const ink_parser_t* parser, const uint8_t* bytes) {
-  const ink_part_t* part = last_part_from(parser, bytes);
-  if ((uintptr_t)bytes >= (uintptr_t)part->bytes && (uintptr_t)bytes < (uintptr_t)part->bytes_end) {
-    return part->bytes_end;
-  }
-  return parser->pattern_bytes_end;
 }
 
 nk_error_t ink_parser_add_warning(ink_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {

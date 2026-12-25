@@ -169,8 +169,9 @@ module Generators
           encoding, that encoding; NAME itself for the others.
         - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
           Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
-        - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`) and the
-          messages of the errors, on the common sources.
+        - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`), the
+          check of the fragments (`nk_parse_fragments`) and the messages of the
+          errors, on the common sources.
         - NARAKU_SYNTAX_SOURCES: the parser, on the common sources and the sources
           of the light parser.
         - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp

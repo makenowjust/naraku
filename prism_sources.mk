@@ -61,6 +61,7 @@ NARAKU_PRISM_BUILD_SOURCES = \
 	src/prism/regexp.c \
 	src/prism/error.c \
 	src/syntax/parse_light.c \
+	src/syntax/fragments.c \
 	src/syntax/lex.c \
 	src/syntax/parser_state.c \
 	src/syntax/captures.c \
@@ -81,6 +82,7 @@ NARAKU_PRISM_MINIMAL_BUILD_SOURCES = \
 	src/prism/regexp.c \
 	src/prism/error.c \
 	src/syntax/parse_light.c \
+	src/syntax/fragments.c \
 	src/syntax/lex.c \
 	src/syntax/parser_state.c \
 	src/syntax/captures.c \
