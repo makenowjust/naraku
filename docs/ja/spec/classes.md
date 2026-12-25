@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/classes.md
-translation_sha256: 064177f57d2384af2d7503222634f8775eb4ae0bcab97426ee1e075837043d7d
+translation_sha256: 74dfa2480b7e994c6a8b472c084bffde66b1c70fc2e6eb73af238a0bf8aff319
 ---
 # 文字クラス
 
@@ -230,6 +230,10 @@ itemには次のものを書けます。
 > * `/(?u)\d/ =~ "١"` => MATCH `[(0, 2)]`
 > * `/\W/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/(?u)\h/ =~ "Ａ"` => NO MATCH
+> * `/(?u)\w/ =~ "²"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+> * `/(?u)\W/ =~ "²"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+>
+> Onigmoでは、文字クラスの外の `(?u)\w` が `²` に一致し、`(?u)\W` が一致しませんでした ([`latin1_numbers_as_word`](./onigmo_bugs/latin1_numbers_as_word.md))。
 
 ## POSIXブラケット
 

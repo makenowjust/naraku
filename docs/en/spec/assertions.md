@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/assertions.md
-translation_sha256: 382f009208369656b36120012830ae0d50fcbd3541902a9277689c260305a72e
+translation_sha256: 776923cba9bac248763ac821b65d864f975a51228bfa5074b4944534bc03c25a
 ---
 # Assertions
 
@@ -71,8 +71,11 @@ This differs from the default of the character type `\w` (only ASCII characters)
 > * `/\bあ/ =~ "xあ"` => NO MATCH
 > * `/(?a)\bあ/ =~ " あ"` => NO MATCH
 > * `/(?a)\bあ/ =~ "xあ"` => MATCH `[(1, 4)]`
+> * `/x\b/ =~ "x²"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/x\B/ =~ "x²"` => NO MATCH (onigmo=MATCH `[(0, 1)]`)
 >
 > That the default `\b` takes non-ASCII characters as word characters is the same as Onigmo ([`word_boundary_not_ascii`](./onigmo_quirks/word_boundary_not_ascii.md)).
+> In Onigmo, `\b` and `\B` took `²` as a word character ([`latin1_numbers_as_word`](./onigmo_bugs/latin1_numbers_as_word.md)).
 
 ## Grapheme cluster boundaries
 

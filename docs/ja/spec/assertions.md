@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/assertions.md
-translation_sha256: 76b7b46646bd54897517c7ea52e0ceb15d29ca392e19dd51b69e1ae3cc60917a
+translation_sha256: 80430fc53b74ae522d77f5d1791e318aef4829e4d2c108bf1283a9b1d8dc6cf6
 ---
 # アサーション
 
@@ -71,8 +71,11 @@ translation_sha256: 76b7b46646bd54897517c7ea52e0ceb15d29ca392e19dd51b69e1ae3cc60
 > * `/\bあ/ =~ "xあ"` => NO MATCH
 > * `/(?a)\bあ/ =~ " あ"` => NO MATCH
 > * `/(?a)\bあ/ =~ "xあ"` => MATCH `[(1, 4)]`
+> * `/x\b/ =~ "x²"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/x\B/ =~ "x²"` => NO MATCH (onigmo=MATCH `[(0, 1)]`)
 >
 > デフォルトの `\b` がASCIIの外の文字を単語の文字とみなすことは、Onigmoと同じです ([`word_boundary_not_ascii`](./onigmo_quirks/word_boundary_not_ascii.md))。
+> Onigmoでは、`\b` と `\B` が `²` を単語の文字とみなしました ([`latin1_numbers_as_word`](./onigmo_bugs/latin1_numbers_as_word.md))。
 
 ## 書記素クラスタの境界
 
