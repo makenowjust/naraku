@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 static inline size_t span_offset_from_bytes(ink_parser_t* parser, const uint8_t* span_bytes) {
-  return (size_t)(span_bytes - parser->pattern_bytes_begin);
+  return (size_t)(span_bytes - parser->pattern_bytes);
 }
 
 static inline size_t span_length_from_bytes(const uint8_t* span_bytes, const uint8_t* span_bytes_end) {
@@ -174,12 +174,12 @@ static inline void set_class_expr_name(
 }
 
 static inline const uint8_t* class_expr_span_bytes(ink_parser_t* parser, size_t index) {
-  return parser->pattern_bytes_begin + class_expr_at(parser, index)->span_offset;
+  return parser->pattern_bytes + class_expr_at(parser, index)->span_offset;
 }
 
 static inline const uint8_t* class_expr_span_end_bytes(ink_parser_t* parser, size_t index) {
   const ink_flat_class_expr_t* expr = class_expr_at(parser, index);
-  return parser->pattern_bytes_begin + expr->span_offset + expr->span_length;
+  return parser->pattern_bytes + expr->span_offset + expr->span_length;
 }
 
 static inline bool is_char_class_operator(token_type_t type) {
@@ -378,7 +378,7 @@ static nk_error_t parse_string_disjunction(ink_parser_t* parser, const token_t* 
   }
   ink_flat_class_expr_t* expr = class_expr_at(parser, index);
   expr->span_offset = span_offset_from_bytes(parser, open_tok->span_bytes);
-  expr->span_length = span_length_from_bytes(open_tok->span_bytes, parser->pattern_bytes);
+  expr->span_length = span_length_from_bytes(open_tok->span_bytes, parser->pattern_bytes_cursor);
   *out_index = index;
   return NK_SUCCESS;
 }
@@ -394,7 +394,7 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
     }
     ink_flat_class_expr_t* expr = class_expr_at(parser, index);
     expr->span_offset = span_offset_from_bytes(parser, tok->span_bytes);
-    expr->span_length = span_length_from_bytes(tok->span_bytes, parser->pattern_bytes);
+    expr->span_length = span_length_from_bytes(tok->span_bytes, parser->pattern_bytes_cursor);
     *out_index = index;
     return NK_SUCCESS;
   }
@@ -689,7 +689,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
       parser,
       NK_CLASS_EXPR_COMPLEMENT,
       char_class_open_span_bytes,
-      parser->pattern_bytes,
+      parser->pattern_bytes_cursor,
       start,
       &index
     );
@@ -729,11 +729,11 @@ static inline size_t node_start(const ink_parser_t* parser, size_t index) {
 
 static inline const uint8_t* node_span_end_bytes(ink_parser_t* parser, size_t index) {
   const ink_flat_node_t* node = node_at(parser, index);
-  return parser->pattern_bytes_begin + node->span_offset + node->span_length;
+  return parser->pattern_bytes + node->span_offset + node->span_length;
 }
 
 static inline const uint8_t* node_span_begin_bytes(ink_parser_t* parser, size_t index) {
-  return parser->pattern_bytes_begin + node_at(parser, index)->span_offset;
+  return parser->pattern_bytes + node_at(parser, index)->span_offset;
 }
 
 // The subtree of the node begins at `start`, after which its children are.
@@ -825,7 +825,7 @@ static inline void set_literal_buf(ink_parser_t* parser, size_t index, ink_pbuf_
 static nk_error_t
 push_class_item(ink_parser_t* parser, size_t node_index, nk_class_expr_type_t type, size_t* out_index) {
   const ink_flat_node_t* node = node_at(parser, node_index);
-  const uint8_t* span_bytes = parser->pattern_bytes_begin + node->span_offset;
+  const uint8_t* span_bytes = parser->pattern_bytes + node->span_offset;
   nk_error_t err =
     push_class_expr(parser, type, span_bytes, span_bytes + node->span_length, parser->class_exprs_len, out_index);
   if (err != NK_SUCCESS) {
@@ -1061,7 +1061,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
 
       size_t index = NO_INDEX;
-      err = push_node(parser, NK_NODE_TYPE_CHAR_CLASS, atom_span_bytes, parser->pattern_bytes, start, &index);
+      err = push_node(parser, NK_NODE_TYPE_CHAR_CLASS, atom_span_bytes, parser->pattern_bytes_cursor, start, &index);
       if (err != NK_SUCCESS) {
         return err;
       }

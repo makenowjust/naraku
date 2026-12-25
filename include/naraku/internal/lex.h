@@ -200,7 +200,7 @@ static inline void set_error_span(ink_parser_t* parser, const uint8_t* error_byt
 }
 
 static inline void set_error_span_to_current(ink_parser_t* parser, const uint8_t* error_bytes) {
-  set_error_span(parser, error_bytes, parser->pattern_bytes);
+  set_error_span(parser, error_bytes, parser->pattern_bytes_cursor);
 }
 
 static inline const uint8_t* invalid_char_end(nk_scheme_t scheme, const uint8_t* bytes, const uint8_t* end) {
@@ -244,7 +244,8 @@ static inline nk_error_t recover_from_error(ink_parser_t* parser, nk_error_t err
   if (!parser->recovers_errors) {
     return err;
   }
-  size_t offset = ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes);
+  size_t offset =
+    ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes_cursor);
   size_t offset_end = parser->error_bytes_end != NULL ? ink_parser_offset(parser, parser->error_bytes_end) : offset;
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;

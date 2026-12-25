@@ -37,7 +37,7 @@ static inline ink_pbuf_t view_of(const uint8_t* bytes, size_t len) {
 }
 
 static inline void set_error_span_from_node(ink_parser_t* parser, const ink_flat_node_t* node) {
-  parser->error_bytes = parser->pattern_bytes_begin + node->span_offset;
+  parser->error_bytes = parser->pattern_bytes + node->span_offset;
   parser->error_bytes_end = parser->error_bytes + node->span_length;
 }
 
@@ -285,7 +285,7 @@ static inline size_t align_size(size_t size) {
 // The bytes out of the pattern are copied into the result.
 static inline bool in_pattern(const ink_parser_t* parser, const uint8_t* bytes) {
   uintptr_t p = (uintptr_t)bytes;
-  return p >= (uintptr_t)parser->pattern_bytes_begin && p < (uintptr_t)parser->pattern_bytes_end;
+  return p >= (uintptr_t)parser->pattern_bytes && p < (uintptr_t)parser->pattern_bytes_end;
 }
 
 static inline size_t bytes_to_copy(const ink_parser_t* parser, const uint8_t* bytes, size_t len) {
@@ -452,7 +452,7 @@ static void set_parser_error(const ink_parser_t* parser, nk_error_t err, nk_pars
   size_t length = parser->error_bytes_end != NULL && parser->error_bytes_end >= parser->error_bytes
                     ? (size_t)(parser->error_bytes_end - parser->error_bytes)
                     : 0;
-  set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes_begin), length);
+  set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes), length);
 }
 
 void nk_parse_result_free(nk_parse_result_t* result) {
@@ -530,7 +530,7 @@ nk_error_t nk_parse(
   }
 
   result->enc = parser.enc;
-  result->pattern_bytes = parser.pattern_bytes_begin;
+  result->pattern_bytes = parser.pattern_bytes;
   result->pattern_bytes_end = parser.pattern_bytes_end;
   result->limits = parser.limits;
   result->execution_settings = parser.execution_settings;

@@ -176,10 +176,10 @@ typedef struct ink_parser {
   const nk_encoding_t* enc;  // `NULL` in the light parser
   nk_scheme_t scheme;
   bool ascii_compatible;
-  const uint8_t* pattern_bytes_begin;
+  const uint8_t* pattern_bytes;
   const uint8_t* pattern_bytes_end;
 
-  const uint8_t* pattern_bytes;
+  const uint8_t* pattern_bytes_cursor;
 
   bool extended_mode;
   bool ignore_case;
@@ -324,9 +324,9 @@ nk_error_t ink_parser_init(
 
 /** Puts the parser at the beginning of another pattern, with the options, the arena and the arrays kept. */
 static inline void ink_parser_set_pattern(ink_parser_t* parser, const uint8_t* bytes, const uint8_t* bytes_end) {
-  parser->pattern_bytes_begin = bytes;
-  parser->pattern_bytes_end = bytes_end;
   parser->pattern_bytes = bytes;
+  parser->pattern_bytes_end = bytes_end;
+  parser->pattern_bytes_cursor = bytes;
   parser->code_escape_brace_bytes = NULL;
   parser->code_escape_brace_bytes_end = NULL;
   parser->code_escape_max_digits = 0;
@@ -344,7 +344,7 @@ static inline void ink_parser_set_scheme(ink_parser_t* parser, nk_scheme_t schem
 }
 
 static inline size_t ink_parser_offset(const ink_parser_t* parser, const uint8_t* bytes) {
-  return (size_t)(bytes - parser->pattern_bytes_begin);
+  return (size_t)(bytes - parser->pattern_bytes);
 }
 
 /** The nodes, in post-order, live until `ink_parser_free` is called. */

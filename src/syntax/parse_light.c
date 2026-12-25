@@ -335,7 +335,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       if (err != NK_SUCCESS) {
         return err;
       }
-      out_item->span_bytes_end = parser->pattern_bytes;
+      out_item->span_bytes_end = parser->pattern_bytes_cursor;
       return NK_SUCCESS;
     }
     case TK_CODE:
@@ -357,7 +357,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       if (err != NK_SUCCESS) {
         return err;
       }
-      out_item->span_bytes_end = parser->pattern_bytes;
+      out_item->span_bytes_end = parser->pattern_bytes_cursor;
       out_item->is_string = true;
       return NK_SUCCESS;
     }
@@ -1327,7 +1327,7 @@ static nk_error_t parse_light_by(light_parser_t* light) {
   // The error that stops parsing is the last of the errors.
   if (err != NK_SUCCESS) {
     size_t offset =
-      ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes);
+      ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes_cursor);
     size_t offset_end = parser->error_bytes_end != NULL ? ink_parser_offset(parser, parser->error_bytes_end) : offset;
     nk_error_t add_err = ink_parser_add_error(parser, err, offset, offset_end >= offset ? offset_end - offset : 0);
     if (add_err != NK_SUCCESS) {
@@ -1340,7 +1340,7 @@ static nk_error_t parse_light_by(light_parser_t* light) {
 
   // The first error found is the one of the parser.
   nk_parser_error_t first = parser->errors[0];
-  parser->error_bytes = parser->pattern_bytes_begin + first.offset;
+  parser->error_bytes = parser->pattern_bytes + first.offset;
   parser->error_bytes_end = parser->error_bytes + first.length;
   nk_error_t sort_err = sort_errors_by_offset(parser);
   if (sort_err != NK_SUCCESS) {
@@ -1478,7 +1478,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   }
 
   if (result.error != NK_SUCCESS) {
-    if (parser.error_bytes != NULL && parser.error_bytes >= parser.pattern_bytes_begin) {
+    if (parser.error_bytes != NULL && parser.error_bytes >= parser.pattern_bytes) {
       result.error_offset = ink_parser_offset(&parser, parser.error_bytes);
       size_t offset_end =
         parser.error_bytes_end != NULL ? ink_parser_offset(&parser, parser.error_bytes_end) : result.error_offset;
