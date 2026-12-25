@@ -11,10 +11,6 @@ static inline size_t span_offset_from_bytes(ink_parser_t* parser, const uint8_t*
   return (size_t)(span_bytes - parser->pattern_bytes);
 }
 
-static inline size_t span_length_from_bytes(const uint8_t* span_bytes, const uint8_t* span_bytes_end) {
-  return (size_t)(span_bytes_end - span_bytes);
-}
-
 // The nodes and the expressions grow out of the arena, which keeps no old arrays, but within its limit, which
 // counts the items in the parser as those of the heap.
 static nk_error_t
@@ -122,7 +118,7 @@ static nk_error_t push_class_expr(
   ink_parser_t* parser,
   nk_class_expr_type_t type,
   const uint8_t* span_bytes,
-  const uint8_t* span_bytes_end,
+  size_t span_bytes_len,
   size_t start,
   size_t* out_index
 ) {
@@ -152,7 +148,7 @@ static nk_error_t push_class_expr(
         .name_offset = 0,
         .name_length = 0,
         .span_offset = span_offset_from_bytes(parser, span_bytes),
-        .span_length = span_length_from_bytes(span_bytes, span_bytes_end),
+        .span_length = span_bytes_len,
       },
     .has_empty_string = class_expr_has_empty_string(parser, type, start, index),
   };
@@ -165,21 +161,22 @@ static inline void set_class_expr_name(
   ink_flat_class_expr_t* expr,
   const ink_pbuf_t* name_buf,
   const uint8_t* name_bytes,
-  const uint8_t* name_bytes_end
+  size_t name_bytes_len
 ) {
   expr->name = name_buf->bytes;
   expr->name_len = name_buf->bytes_len;
   expr->name_offset = span_offset_from_bytes(parser, name_bytes);
-  expr->name_length = span_length_from_bytes(name_bytes, name_bytes_end);
+  expr->name_length = name_bytes_len;
 }
 
 static inline const uint8_t* class_expr_span_bytes(ink_parser_t* parser, size_t index) {
   return parser->pattern_bytes + class_expr_at(parser, index)->span_offset;
 }
 
-static inline const uint8_t* class_expr_span_end_bytes(ink_parser_t* parser, size_t index) {
-  const ink_flat_class_expr_t* expr = class_expr_at(parser, index);
-  return parser->pattern_bytes + expr->span_offset + expr->span_length;
+// From the beginning of `first` to the end of `last`.
+static inline size_t class_exprs_span_length(ink_parser_t* parser, size_t first, size_t last) {
+  const ink_flat_class_expr_t* last_expr = class_expr_at(parser, last);
+  return last_expr->span_offset + last_expr->span_length - class_expr_at(parser, first)->span_offset;
 }
 
 static inline bool is_char_class_operator(token_type_t type) {
@@ -224,7 +221,7 @@ static nk_error_t make_class_nary_expr(
     parser,
     type,
     class_expr_span_bytes(parser, first),
-    class_expr_span_end_bytes(parser, parser->class_exprs_len - 1),
+    class_exprs_span_length(parser, first, parser->class_exprs_len - 1),
     start,
     out_index
   );
@@ -234,14 +231,14 @@ static nk_error_t parse_char_class_char(ink_parser_t* parser, const token_t* tok
   if (tok->type == TK_CODE) {
     nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
     if (err != NK_SUCCESS) {
-      set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+      set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_len);
       return err;
     }
   }
 
   size_t index = NO_INDEX;
   nk_error_t err =
-    push_class_expr(parser, NK_CLASS_EXPR_CODE, tok->span_bytes, tok->span_bytes_end, parser->class_exprs_len, &index);
+    push_class_expr(parser, NK_CLASS_EXPR_CODE, tok->span_bytes, tok->span_bytes_len, parser->class_exprs_len, &index);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -261,7 +258,7 @@ static nk_error_t parse_char_class_char(ink_parser_t* parser, const token_t* tok
         expr,
         &tok->data.char_name.name_buf,
         tok->data.char_name.name_bytes,
-        tok->data.char_name.name_bytes_end
+        tok->data.char_name.name_bytes_len
       );
       break;
     default:
@@ -298,14 +295,14 @@ static nk_error_t make_class_string(
   size_t start,
   size_t count,
   const uint8_t* span_bytes,
-  const uint8_t* span_bytes_end,
+  size_t span_bytes_len,
   size_t* out_index
 ) {
   if (count == 1) {
     *out_index = start;
     return NK_SUCCESS;
   }
-  return push_class_expr(parser, NK_CLASS_EXPR_STRING, span_bytes, span_bytes_end, start, out_index);
+  return push_class_expr(parser, NK_CLASS_EXPR_STRING, span_bytes, span_bytes_len, start, out_index);
 }
 
 // An alternative alone is itself, with the span widened to `\q{...}`.
@@ -326,12 +323,12 @@ static nk_error_t parse_string_disjunction(ink_parser_t* parser, const token_t* 
 
     switch (tok.type) {
       case TK_END:
-        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);
+        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_len);
         return NK_ERR_UNTERMINATED_STRING_DISJUNCTION;
       case TK_CHAR_TYPE:
       case TK_CHAR_PROP:
       case TK_STRING_DISJUNCTION_OPEN:
-        set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+        set_error_span(parser, tok.span_bytes, tok.span_bytes_len);
         return NK_ERR_SET_IN_STRING_DISJUNCTION;
       case TK_CODE:
       case TK_CHAR_CLASS_LITERAL_CODE:
@@ -342,10 +339,10 @@ static nk_error_t parse_string_disjunction(ink_parser_t* parser, const token_t* 
       case TK_STRING_DISJUNCTION_CLOSE:
       {
         const uint8_t* span_bytes = pieces_count == 0 ? tok.span_bytes : class_expr_span_bytes(parser, pieces_first);
-        const uint8_t* span_bytes_end =
-          pieces_count == 0 ? tok.span_bytes : class_expr_span_end_bytes(parser, parser->class_exprs_len - 1);
+        size_t span_bytes_len =
+          pieces_count == 0 ? 0 : class_exprs_span_length(parser, pieces_first, parser->class_exprs_len - 1);
         size_t alternative = NO_INDEX;
-        err = make_class_string(parser, pieces_start, pieces_count, span_bytes, span_bytes_end, &alternative);
+        err = make_class_string(parser, pieces_start, pieces_count, span_bytes, span_bytes_len, &alternative);
         if (err == NK_SUCCESS) {
           if (alternatives_count == 0) {
             alternatives_first = alternative;
@@ -378,7 +375,7 @@ static nk_error_t parse_string_disjunction(ink_parser_t* parser, const token_t* 
   }
   ink_flat_class_expr_t* expr = class_expr_at(parser, index);
   expr->span_offset = span_offset_from_bytes(parser, open_tok->span_bytes);
-  expr->span_length = span_length_from_bytes(open_tok->span_bytes, parser->pattern_bytes_cursor);
+  expr->span_length = ink_bytes_len(open_tok->span_bytes, parser->pattern_bytes_cursor);
   *out_index = index;
   return NK_SUCCESS;
 }
@@ -394,7 +391,7 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
     }
     ink_flat_class_expr_t* expr = class_expr_at(parser, index);
     expr->span_offset = span_offset_from_bytes(parser, tok->span_bytes);
-    expr->span_length = span_length_from_bytes(tok->span_bytes, parser->pattern_bytes_cursor);
+    expr->span_length = ink_bytes_len(tok->span_bytes, parser->pattern_bytes_cursor);
     *out_index = index;
     return NK_SUCCESS;
   }
@@ -421,12 +418,12 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
     if (err != NK_SUCCESS) {
       return err;
     }
-    return make_class_string(parser, start, count, span_bytes, tok->span_bytes_end, out_index);
+    return make_class_string(parser, start, count, span_bytes, ink_bytes_len(span_bytes, token_end(tok)), out_index);
   }
 
   size_t index = NO_INDEX;
   nk_error_t err =
-    push_class_expr(parser, NK_CLASS_EXPR_CODE, tok->span_bytes, tok->span_bytes_end, parser->class_exprs_len, &index);
+    push_class_expr(parser, NK_CLASS_EXPR_CODE, tok->span_bytes, tok->span_bytes_len, parser->class_exprs_len, &index);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -447,7 +444,7 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
         expr,
         &tok->data.char_prop.name_buf,
         tok->data.char_prop.name_bytes,
-        tok->data.char_prop.name_bytes_end
+        tok->data.char_prop.name_bytes_len
       );
       break;
     case TK_POSIX_BRACKET:
@@ -507,7 +504,7 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
           parser,
           NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
           begin_tok.span_bytes,
-          begin_tok.span_bytes_end
+          begin_tok.span_bytes_len
         );
       }
 
@@ -517,11 +514,11 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
       }
 
       if (tok->type == TK_CHAR_CLASS_LITERAL_HYPHEN && tok->data.literal_hyphen.is_last) {
-        report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_end);
+        report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_len);
       }
 
       if (!is_char_class_range_end(parser, begin_tok.type, item)) {
-        set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_span_end_bytes(parser, item));
+        set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_at(parser, item)->span_length);
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
@@ -533,7 +530,7 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
       }
 
       if (!is_char_class_range_end(parser, end_tok_type, end_item)) {
-        set_error_span(parser, class_expr_span_bytes(parser, end_item), class_expr_span_end_bytes(parser, end_item));
+        set_error_span(parser, class_expr_span_bytes(parser, end_item), class_expr_at(parser, end_item)->span_length);
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
@@ -542,14 +539,21 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
       const ink_flat_class_expr_t* begin = class_expr_at(parser, item);
       const ink_flat_class_expr_t* end = class_expr_at(parser, end_item);
       if (begin->type != NK_CLASS_EXPR_CHAR_NAME && end->type != NK_CLASS_EXPR_CHAR_NAME && begin->code > end->code) {
-        set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_span_end_bytes(parser, end_item));
+        set_error_span(parser, class_expr_span_bytes(parser, item), class_exprs_span_length(parser, item, end_item));
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
       }
 
       make_range_end(parser, item);
       make_range_end(parser, end_item);
       size_t range = NO_INDEX;
-      err = push_class_expr(parser, NK_CLASS_EXPR_RANGE, begin_tok.span_bytes, tok->span_bytes_end, item, &range);
+      err = push_class_expr(
+        parser,
+        NK_CLASS_EXPR_RANGE,
+        begin_tok.span_bytes,
+        ink_bytes_len(begin_tok.span_bytes, token_end(tok)),
+        item,
+        &range
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -576,7 +580,14 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
     return NK_SUCCESS;
   }
 
-  return push_class_expr(parser, NK_CLASS_EXPR_UNION, span_bytes, tok->span_bytes, start, out_index);
+  return push_class_expr(
+    parser,
+    NK_CLASS_EXPR_UNION,
+    span_bytes,
+    ink_bytes_len(span_bytes, tok->span_bytes),
+    start,
+    out_index
+  );
 }
 
 static nk_class_expr_type_t class_expr_type_of_operator(token_type_t type) {
@@ -611,7 +622,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
   }
 
   if (tok.type == TK_CHAR_CLASS_CLOSE) {
-    set_error_span(parser, char_class_open_span_bytes, tok.span_bytes_end);
+    set_error_span(parser, char_class_open_span_bytes, ink_bytes_len(char_class_open_span_bytes, token_end(&tok)));
     return NK_ERR_EMPTY_CHAR_CLASS;
   }
 
@@ -628,11 +639,11 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
 
   while (is_char_class_operator(tok.type)) {
     if (operand == NO_INDEX) {
-      set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_len);
       return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
     }
     if (operands_count > 0 && tok.type != operator_type) {
-      set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_len);
       return NK_ERR_MIXED_CHAR_CLASS_OPERATORS;
     }
     operator_type = tok.type;
@@ -653,7 +664,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
       return err;
     }
     if (operand == NO_INDEX) {
-      set_error_span(parser, operator_tok.span_bytes, operator_tok.span_bytes_end);
+      set_error_span(parser, operator_tok.span_bytes, operator_tok.span_bytes_len);
       return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
     }
   }
@@ -689,7 +700,7 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
       parser,
       NK_CLASS_EXPR_COMPLEMENT,
       char_class_open_span_bytes,
-      parser->pattern_bytes_cursor,
+      ink_bytes_len(char_class_open_span_bytes, parser->pattern_bytes_cursor),
       start,
       &index
     );
@@ -732,6 +743,12 @@ static inline const uint8_t* node_span_end_bytes(ink_parser_t* parser, size_t in
   return parser->pattern_bytes + node->span_offset + node->span_length;
 }
 
+// From the beginning of `first` to the end of `last`.
+static inline size_t nodes_span_length(ink_parser_t* parser, size_t first, size_t last) {
+  const ink_flat_node_t* last_node = node_at(parser, last);
+  return last_node->span_offset + last_node->span_length - node_at(parser, first)->span_offset;
+}
+
 static inline const uint8_t* node_span_begin_bytes(ink_parser_t* parser, size_t index) {
   return parser->pattern_bytes + node_at(parser, index)->span_offset;
 }
@@ -741,7 +758,7 @@ static nk_error_t push_node(
   ink_parser_t* parser,
   nk_node_type_t type,
   const uint8_t* span_bytes,
-  const uint8_t* span_bytes_end,
+  size_t span_bytes_len,
   size_t start,
   size_t* out_index
 ) {
@@ -777,7 +794,7 @@ static nk_error_t push_node(
         .flags = 0,
         .depth = 0,
         .span_offset = span_offset_from_bytes(parser, span_bytes),
-        .span_length = span_length_from_bytes(span_bytes, span_bytes_end),
+        .span_length = span_bytes_len,
         .name = NULL,
         .name_len = 0,
         .name_offset = 0,
@@ -798,9 +815,21 @@ static nk_error_t push_node(
   return NK_SUCCESS;
 }
 
+// The span of the node ends with that of `tok`.
+static nk_error_t push_node_to_token(
+  ink_parser_t* parser,
+  nk_node_type_t type,
+  const uint8_t* span_bytes,
+  const token_t* tok,
+  size_t start,
+  size_t* out_index
+) {
+  return push_node(parser, type, span_bytes, ink_bytes_len(span_bytes, token_end(tok)), start, out_index);
+}
+
 static inline nk_error_t
 push_leaf_from_token(ink_parser_t* parser, nk_node_type_t type, const token_t* tok, size_t* out_index) {
-  return push_node(parser, type, tok->span_bytes, tok->span_bytes_end, parser->nodes_len, out_index);
+  return push_node(parser, type, tok->span_bytes, tok->span_bytes_len, parser->nodes_len, out_index);
 }
 
 static inline void set_char_settings(ink_flat_node_t* node, nk_char_settings_t settings) {
@@ -826,8 +855,7 @@ static nk_error_t
 push_class_item(ink_parser_t* parser, size_t node_index, nk_class_expr_type_t type, size_t* out_index) {
   const ink_flat_node_t* node = node_at(parser, node_index);
   const uint8_t* span_bytes = parser->pattern_bytes + node->span_offset;
-  nk_error_t err =
-    push_class_expr(parser, type, span_bytes, span_bytes + node->span_length, parser->class_exprs_len, out_index);
+  nk_error_t err = push_class_expr(parser, type, span_bytes, node->span_length, parser->class_exprs_len, out_index);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -966,7 +994,7 @@ static nk_error_t parse_switches(ink_parser_t* parser, token_t* tok, bool at_pat
 // The child is the last node.
 static nk_error_t parse_group_alt_body_impl(ink_parser_t* parser, token_t* tok) {
   const uint8_t* open_bytes = tok->span_bytes;
-  const uint8_t* open_bytes_end = tok->span_bytes_end;
+  size_t open_bytes_len = tok->span_bytes_len;
 
   // The switches at the head of the group last until its end.
   parser_state_t saved_state;
@@ -987,7 +1015,7 @@ static nk_error_t parse_group_alt_body_impl(ink_parser_t* parser, token_t* tok) 
   }
 
   if (tok->type != TK_GROUP_CLOSE) {
-    set_error_span(parser, open_bytes, open_bytes_end);
+    set_error_span(parser, open_bytes, open_bytes_len);
     return NK_ERR_UNTERMINATED_GROUP;
   }
 
@@ -999,7 +1027,7 @@ static nk_error_t append_code_to_literal(ink_parser_t* parser, const token_t* to
   size_t width;
   nk_error_t err = ink_encode_code(parser->scheme, tok->data.code.value, bytes, sizeof(bytes), &width);
   if (err != NK_SUCCESS) {
-    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_len);
     return err;
   }
   ink_pbuf_t code_buf = {.type = INK_PBUF_VIEW, .bytes = bytes, .bytes_len = width};
@@ -1020,7 +1048,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       const uint8_t* bytes = tok->data.literal.bytes;
-      size_t bytes_len = (size_t)(tok->data.literal.bytes_end - bytes);
+      size_t bytes_len = tok->data.literal.bytes_len;
       set_literal_buf(parser, index, (ink_pbuf_t){.type = INK_PBUF_VIEW, .bytes = bytes, .bytes_len = bytes_len});
       set_char_settings(node_at(parser, index), current_char_settings(parser));
       *out_index = index;
@@ -1043,7 +1071,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
 
       size_t index = NO_INDEX;
-      err = push_node(parser, NK_NODE_TYPE_LITERAL, atom_span_bytes, tok->span_bytes_end, start, &index);
+      err = push_node_to_token(parser, NK_NODE_TYPE_LITERAL, atom_span_bytes, tok, start, &index);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1061,7 +1089,14 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
 
       size_t index = NO_INDEX;
-      err = push_node(parser, NK_NODE_TYPE_CHAR_CLASS, atom_span_bytes, parser->pattern_bytes_cursor, start, &index);
+      err = push_node(
+        parser,
+        NK_NODE_TYPE_CHAR_CLASS,
+        atom_span_bytes,
+        ink_bytes_len(atom_span_bytes, parser->pattern_bytes_cursor),
+        start,
+        &index
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1147,7 +1182,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         expr,
         &tok->data.char_prop.name_buf,
         tok->data.char_prop.name_bytes,
-        tok->data.char_prop.name_bytes_end
+        tok->data.char_prop.name_bytes_len
       );
       ink_flat_node_t* char_prop = node_at(parser, index);
       set_char_settings(char_prop, current_char_settings(parser));
@@ -1172,7 +1207,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         class_expr_at(parser, item),
         &tok->data.char_name.name_buf,
         tok->data.char_name.name_bytes,
-        tok->data.char_name.name_bytes_end
+        tok->data.char_name.name_bytes_len
       );
       ink_flat_node_t* char_name = node_at(parser, index);
       set_char_settings(char_name, current_char_settings(parser));
@@ -1195,7 +1230,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     {
       // `\K` reached through a call is not the parser's to find.
       if (parser->lookaround_depth > 0) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
         return NK_ERR_KEEP_IN_LOOKAROUND;
       }
 
@@ -1260,7 +1295,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       nk_error_t err = parse_group_alt_body(parser, tok);
       size_t index = NO_INDEX;
       if (err == NK_SUCCESS) {
-        err = push_node(parser, NK_NODE_TYPE_CAPTURE, atom_span_bytes, tok->span_bytes_end, start, &index);
+        err = push_node_to_token(parser, NK_NODE_TYPE_CAPTURE, atom_span_bytes, tok, start, &index);
       }
       if (err != NK_SUCCESS) {
         return err;
@@ -1279,13 +1314,12 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
 
       ink_pbuf_t name_buf = tok->data.named_group.name_buf;
       size_t name_offset = span_offset_from_bytes(parser, tok->data.named_group.name_bytes);
-      size_t name_length =
-        span_length_from_bytes(tok->data.named_group.name_bytes, tok->data.named_group.name_bytes_end);
+      size_t name_length = tok->data.named_group.name_bytes_len;
 
       nk_error_t err = parse_group_alt_body(parser, tok);
       size_t index = NO_INDEX;
       if (err == NK_SUCCESS) {
-        err = push_node(parser, NK_NODE_TYPE_CAPTURE, atom_span_bytes, tok->span_bytes_end, start, &index);
+        err = push_node_to_token(parser, NK_NODE_TYPE_CAPTURE, atom_span_bytes, tok, start, &index);
       }
       if (err != NK_SUCCESS) {
         return err;
@@ -1307,7 +1341,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       parser->lookaround_depth--;
       size_t index = NO_INDEX;
       if (err == NK_SUCCESS) {
-        err = push_node(parser, NK_NODE_TYPE_ASSERTION, atom_span_bytes, tok->span_bytes_end, start, &index);
+        err = push_node_to_token(parser, NK_NODE_TYPE_ASSERTION, atom_span_bytes, tok, start, &index);
       }
       if (err != NK_SUCCESS) {
         return err;
@@ -1325,7 +1359,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       nk_node_type_t type = tok->type == TK_ATOMIC_OPEN ? NK_NODE_TYPE_ATOMIC : NK_NODE_TYPE_ABSENCE;
       nk_error_t err = parse_group_alt_body(parser, tok);
       if (err == NK_SUCCESS) {
-        err = push_node(parser, type, atom_span_bytes, tok->span_bytes_end, start, out_index);
+        err = push_node_to_token(parser, type, atom_span_bytes, tok, start, out_index);
       }
       if (err != NK_SUCCESS) {
         return err;
@@ -1342,7 +1376,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       nk_error_t err = parse_group_alt_body(parser, tok);
       size_t index = NO_INDEX;
       if (err == NK_SUCCESS) {
-        err = push_node(parser, NK_NODE_TYPE_GROUP, atom_span_bytes, tok->span_bytes_end, start, &index);
+        err = push_node_to_token(parser, NK_NODE_TYPE_GROUP, atom_span_bytes, tok, start, &index);
       }
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
@@ -1357,7 +1391,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       // The rest of the enclosing group is nested in the option.
       nk_error_t err = enter_parse_depth(parser);
       if (err != NK_SUCCESS) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
         return err;
       }
 
@@ -1376,8 +1410,14 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       err = parse_alt(parser, tok, &child);
       leave_parse_depth(parser);
       if (err == NK_SUCCESS) {
-        err =
-          push_node(parser, NK_NODE_TYPE_GROUP, atom_span_bytes, node_span_end_bytes(parser, child), start, out_index);
+        err = push_node(
+          parser,
+          NK_NODE_TYPE_GROUP,
+          atom_span_bytes,
+          ink_bytes_len(atom_span_bytes, node_span_end_bytes(parser, child)),
+          start,
+          out_index
+        );
       }
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
@@ -1395,11 +1435,11 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       bool has_depth = tok->data.back_ref.has_depth;
       int32_t depth = tok->data.back_ref.depth;
       const uint8_t* open_bytes = tok->span_bytes;
-      const uint8_t* open_bytes_end = tok->span_bytes_end;
+      size_t open_bytes_len = tok->span_bytes_len;
 
       nk_error_t err = enter_parse_depth(parser);
       if (err != NK_SUCCESS) {
-        set_error_span(parser, open_bytes, open_bytes_end);
+        set_error_span(parser, open_bytes, open_bytes_len);
         return err;
       }
 
@@ -1429,16 +1469,16 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       }
 
       if (tok->type == TK_ALT) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
         return NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES;
       }
       if (tok->type != TK_GROUP_CLOSE) {
-        set_error_span(parser, open_bytes, open_bytes_end);
+        set_error_span(parser, open_bytes, open_bytes_len);
         return NK_ERR_UNTERMINATED_GROUP;
       }
 
       size_t index = NO_INDEX;
-      err = push_node(parser, NK_NODE_TYPE_CONDITIONAL, atom_span_bytes, tok->span_bytes_end, start, &index);
+      err = push_node_to_token(parser, NK_NODE_TYPE_CONDITIONAL, atom_span_bytes, tok, start, &index);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1458,7 +1498,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     case TK_END:
       return NK_ERR_PARSER_BUG;
     case TK_SWITCH:
-      set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+      set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
       return NK_ERR_MISPLACED_SWITCH;
     default:
       return NK_ERR_PARSER_BUG;
@@ -1483,7 +1523,7 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
     }
     const ink_flat_node_t* inner = node_at(parser, target);
     if (parser->strict_assertion_quantifiers && inner->type == NK_NODE_TYPE_ASSERTION) {
-      set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+      set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
       return NK_ERR_QUANTIFIED_ASSERTION;
     }
     if (inner->type == NK_NODE_TYPE_QUANTIFIER && !is_in_group_with_flags) {
@@ -1500,11 +1540,11 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
     }
 
     size_t index = NO_INDEX;
-    err = push_node(
+    err = push_node_to_token(
       parser,
       NK_NODE_TYPE_QUANTIFIER,
       node_span_begin_bytes(parser, *out_index),
-      tok->span_bytes_end,
+      tok,
       node_start(parser, *out_index),
       &index
     );
@@ -1535,7 +1575,7 @@ static inline bool ends_concat(const token_t* tok) {
 static nk_error_t parse_concat(ink_parser_t* parser, token_t* tok, size_t* out_index) {
   size_t start = parser->nodes_len;
   if (ends_concat(tok)) {
-    return push_node(parser, NK_NODE_TYPE_CONCAT, tok->span_bytes, tok->span_bytes, start, out_index);
+    return push_node(parser, NK_NODE_TYPE_CONCAT, tok->span_bytes, 0, start, out_index);
   }
 
   size_t first = NO_INDEX;
@@ -1563,9 +1603,7 @@ static nk_error_t parse_concat(ink_parser_t* parser, token_t* tok, size_t* out_i
         return err;
       }
       set_literal_buf(parser, last, buf);
-      ink_flat_node_t* literal = node_at(parser, last);
-      literal->span_length =
-        span_length_from_bytes(node_span_begin_bytes(parser, last), node_span_end_bytes(parser, child));
+      node_at(parser, last)->span_length = nodes_span_length(parser, last, child);
       parser->nodes_len--;
     } else {
       count++;
@@ -1586,7 +1624,7 @@ static nk_error_t parse_concat(ink_parser_t* parser, token_t* tok, size_t* out_i
     parser,
     NK_NODE_TYPE_CONCAT,
     node_span_begin_bytes(parser, first),
-    node_span_end_bytes(parser, last),
+    nodes_span_length(parser, first, last),
     start,
     out_index
   );
@@ -1616,7 +1654,7 @@ static nk_error_t parse_alt(ink_parser_t* parser, token_t* tok, size_t* out_inde
     parser,
     NK_NODE_TYPE_ALT,
     node_span_begin_bytes(parser, first),
-    node_span_end_bytes(parser, last),
+    nodes_span_length(parser, first, last),
     start,
     out_index
   );
@@ -1625,7 +1663,7 @@ static nk_error_t parse_alt(ink_parser_t* parser, token_t* tok, size_t* out_inde
 static nk_error_t parse_group_alt_body(ink_parser_t* parser, token_t* tok) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
-    set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+    set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
     return err;
   }
 
@@ -1650,8 +1688,7 @@ nk_error_t ink_parser_parse(ink_parser_t* parser) {
   }
   if (err != NK_SUCCESS) {
     if (parser->error_bytes == NULL) {
-      parser->error_bytes = tok.span_bytes;
-      parser->error_bytes_end = tok.span_bytes_end;
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_len);
     }
 
     return err;
@@ -1659,13 +1696,12 @@ nk_error_t ink_parser_parse(ink_parser_t* parser) {
 
   if (parser->code_escape_brace_bytes != NULL || tok.type != TK_END) {
     if (parser->code_escape_brace_bytes != NULL) {
-      set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
+      set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_len);
       return NK_ERR_UNTERMINATED_CODE_ESCAPE;
     }
 
     if (tok.type == TK_GROUP_CLOSE) {
-      parser->error_bytes = tok.span_bytes;
-      parser->error_bytes_end = tok.span_bytes_end;
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_len);
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     }
 

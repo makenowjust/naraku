@@ -5,6 +5,7 @@
 #ifndef NARAKU_INTERNAL_SYNTAX_H
 #define NARAKU_INTERNAL_SYNTAX_H
 
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/attributes.h>
 #include <naraku/encoding.h>
 #include <naraku/internal/arena.h>
@@ -206,8 +207,8 @@ typedef struct ink_parser {
   ink_arena_t arena;
 
   // The opening `\u{` or `\x{` with more codes to read, or NULL.
-  const uint8_t* code_escape_brace_bytes;
-  const uint8_t* code_escape_brace_bytes_end;
+  const uint8_t* code_escape_brace_bytes INK_COUNTED_BY(code_escape_brace_bytes_len);
+  size_t code_escape_brace_bytes_len;
   int code_escape_max_digits;
   // An encoding without the codes of Unicode takes code points only up to 0x7F.
   bool code_escape_is_unicode;
@@ -242,8 +243,8 @@ typedef struct ink_parser {
   // An error in recording a warning, returned at the end of parsing.
   nk_error_t warnings_error;
 
-  const uint8_t* error_bytes;
-  const uint8_t* error_bytes_end;
+  const uint8_t* error_bytes INK_COUNTED_BY(error_bytes_len);
+  size_t error_bytes_len;
   // Only from an error that keeps the structure of the pattern.
   bool recovers_errors;
   // Whether the code just read is of an escape given up after an error.
@@ -312,10 +313,15 @@ static inline const uint8_t* ink_bytes_end(const uint8_t* bytes, size_t len) {
   return bytes == NULL ? NULL : bytes + len;
 }
 
+static inline size_t ink_bytes_len(const uint8_t* bytes, const uint8_t* end) {
+  INK_ASSERT(bytes <= end);
+  return (size_t)(end - bytes);
+}
+
 /** By `scheme` alone with `enc` NULL, for the light parser. */
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_scheme_t scheme,
   nk_parser_options_t options,
@@ -323,17 +329,17 @@ nk_error_t ink_parser_init(
 );
 
 /** Puts the parser at the beginning of another pattern, with the options, the arena and the arrays kept. */
-static inline void ink_parser_set_pattern(ink_parser_t* parser, const uint8_t* bytes, const uint8_t* bytes_end) {
+static inline void ink_parser_set_pattern(ink_parser_t* parser, const uint8_t* bytes, size_t bytes_len) {
   parser->pattern_bytes = bytes;
-  parser->pattern_bytes_end = bytes_end;
+  parser->pattern_bytes_end = ink_bytes_end(bytes, bytes_len);
   parser->pattern_bytes_cursor = bytes;
   parser->code_escape_brace_bytes = NULL;
-  parser->code_escape_brace_bytes_end = NULL;
+  parser->code_escape_brace_bytes_len = 0;
   parser->code_escape_max_digits = 0;
   parser->code_escape_is_unicode = false;
   parser->line_continuations_bytes = NULL;
   parser->error_bytes = NULL;
-  parser->error_bytes_end = NULL;
+  parser->error_bytes_len = 0;
   parser->has_given_up_code = false;
   parser->errors_len = 0;
 }
@@ -421,7 +427,7 @@ nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
  */
 nk_error_t ink_promoted_encoding(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
@@ -431,7 +437,7 @@ nk_error_t ink_promoted_encoding(
 /** Whether `ink_promoted_encoding` may be another encoding than the given one, which the errors in US-ASCII decide. */
 bool ink_may_promote_encoding(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   nk_scheme_t scheme,
   nk_error_t error
 );

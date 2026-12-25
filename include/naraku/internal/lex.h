@@ -73,19 +73,19 @@ typedef enum {
 
 typedef struct {
   token_type_t type;
-  const uint8_t* span_bytes;
-  const uint8_t* span_bytes_end;
+  const uint8_t* span_bytes INK_COUNTED_BY(span_bytes_len);
+  size_t span_bytes_len;
   union {
     struct {
-      const uint8_t* bytes;
-      const uint8_t* bytes_end;
+      const uint8_t* bytes INK_COUNTED_BY(bytes_len);
+      size_t bytes_len;
     } literal;
     struct {
       uint32_t value;
       // Then `value` is no code.
       bool is_given_up;
-      const uint8_t* code_bytes;
-      const uint8_t* code_bytes_end;
+      const uint8_t* code_bytes INK_COUNTED_BY(code_bytes_len);
+      size_t code_bytes_len;
     } code;
     struct {
       bool is_positive;
@@ -94,13 +94,13 @@ typedef struct {
     struct {
       bool is_positive;
       ink_pbuf_t name_buf;
-      const uint8_t* name_bytes;
-      const uint8_t* name_bytes_end;
+      const uint8_t* name_bytes INK_COUNTED_BY(name_bytes_len);
+      size_t name_bytes_len;
     } char_prop;
     struct {
       ink_pbuf_t name_buf;
-      const uint8_t* name_bytes;
-      const uint8_t* name_bytes_end;
+      const uint8_t* name_bytes INK_COUNTED_BY(name_bytes_len);
+      size_t name_bytes_len;
     } char_name;
     struct {
       nk_ref_target_kind_t target_kind;
@@ -136,8 +136,9 @@ typedef struct {
     } switch_;
     struct {
       ink_pbuf_t name_buf;
-      const uint8_t* name_bytes;  // the name as written, with its escapes
-      const uint8_t* name_bytes_end;
+      // The name as written, with its escapes.
+      const uint8_t* name_bytes INK_COUNTED_BY(name_bytes_len);
+      size_t name_bytes_len;
     } named_group;
     struct {
       nk_call_target_kind_t target_kind;
@@ -154,6 +155,10 @@ typedef struct {
     } posix_bracket;
   } data;
 } token_t;
+
+static inline const uint8_t* token_end(const token_t* tok) {
+  return ink_bytes_end(tok->span_bytes, tok->span_bytes_len);
+}
 
 typedef enum lex_cc_state {
   CC_STATE_BEGIN,
@@ -194,21 +199,21 @@ static inline nk_char_settings_t current_char_settings(const ink_parser_t* parse
   };
 }
 
-static inline void set_error_span(ink_parser_t* parser, const uint8_t* error_bytes, const uint8_t* error_bytes_end) {
+static inline void set_error_span(ink_parser_t* parser, const uint8_t* error_bytes, size_t error_bytes_len) {
   parser->error_bytes = error_bytes;
-  parser->error_bytes_end = error_bytes_end;
+  parser->error_bytes_len = error_bytes_len;
 }
 
 static inline void set_error_span_to_current(ink_parser_t* parser, const uint8_t* error_bytes) {
-  set_error_span(parser, error_bytes, parser->pattern_bytes_cursor);
+  set_error_span(parser, error_bytes, ink_bytes_len(error_bytes, parser->pattern_bytes_cursor));
 }
 
-static inline const uint8_t* invalid_char_end(nk_scheme_t scheme, const uint8_t* bytes, const uint8_t* end) {
+static inline size_t invalid_char_len(nk_scheme_t scheme, const uint8_t* bytes, const uint8_t* end) {
   size_t len = 1;
   while (len < (size_t)(end - bytes) && nk_scheme_next(scheme, bytes, len + 1).status == NK_CHAR_INCOMPLETE) {
     len++;
   }
-  return bytes + len;
+  return len;
 }
 
 static inline void set_error_span_to_char_at(ink_parser_t* parser, const uint8_t* bytes) {
@@ -216,23 +221,17 @@ static inline void set_error_span_to_char_at(ink_parser_t* parser, const uint8_t
   set_error_span(
     parser,
     bytes,
-    r.status == NK_CHAR_VALID ? bytes + r.len : invalid_char_end(parser->scheme, bytes, parser->pattern_bytes_end)
+    r.status == NK_CHAR_VALID ? r.len : invalid_char_len(parser->scheme, bytes, parser->pattern_bytes_end)
   );
 }
 
 // An error in recording the warning is returned at the end of parsing.
-static inline void report_warning(
-  ink_parser_t* parser,
-  nk_warning_t warning,
-  const uint8_t* warning_bytes,
-  const uint8_t* warning_bytes_end
-) {
+static inline void
+report_warning(ink_parser_t* parser, nk_warning_t warning, const uint8_t* warning_bytes, size_t warning_bytes_len) {
   if (!parser->records_warnings) {
     return;
   }
-  size_t offset = ink_parser_offset(parser, warning_bytes);
-  nk_error_t err =
-    ink_parser_add_warning(parser, warning, offset, ink_parser_offset(parser, warning_bytes_end) - offset);
+  nk_error_t err = ink_parser_add_warning(parser, warning, ink_parser_offset(parser, warning_bytes), warning_bytes_len);
   if (err != NK_SUCCESS && parser->warnings_error == NK_SUCCESS) {
     parser->warnings_error = err;
   }
@@ -246,10 +245,10 @@ static inline nk_error_t recover_from_error(ink_parser_t* parser, nk_error_t err
   }
   size_t offset =
     ink_parser_offset(parser, parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes_cursor);
-  size_t offset_end = parser->error_bytes_end != NULL ? ink_parser_offset(parser, parser->error_bytes_end) : offset;
+  size_t length = parser->error_bytes_len;
   parser->error_bytes = NULL;
-  parser->error_bytes_end = NULL;
-  return ink_parser_add_error(parser, err, offset, offset_end >= offset ? offset_end - offset : 0);
+  parser->error_bytes_len = 0;
+  return ink_parser_add_error(parser, err, offset, length);
 }
 
 static inline nk_error_t check_code(ink_parser_t* parser, const token_t* tok, bool* out_is_valid) {
@@ -259,7 +258,7 @@ static inline nk_error_t check_code(ink_parser_t* parser, const token_t* tok, bo
   }
   nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
   if (err != NK_SUCCESS) {
-    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_len);
     return recover_from_error(parser, err);
   }
   *out_is_valid = true;
@@ -277,7 +276,7 @@ static inline nk_error_t read_setting_switch(ink_parser_t* parser, const token_t
   if (!at_pattern_head) {
     err = NK_ERR_MISPLACED_SWITCH;
   } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
-    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
+    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_len);
     return NK_SUCCESS;
   } else if (((specified | setting) & CONFLICTING_SETTINGS) == CONFLICTING_SETTINGS) {
     err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
@@ -285,7 +284,7 @@ static inline nk_error_t read_setting_switch(ink_parser_t* parser, const token_t
     ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
     return NK_SUCCESS;
   }
-  set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+  set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
   return recover_from_error(parser, err);
 }
 
@@ -350,7 +349,7 @@ static inline void warn_nested_quantifier(ink_parser_t* parser, simple_quantifie
   if ((NOT_REDUNDANT[inner] >> outer) & 1u) {
     return;
   }
-  report_warning(parser, NK_WARN_REDUNDANT_NESTED_QUANTIFIER, tok->span_bytes, tok->span_bytes_end);
+  report_warning(parser, NK_WARN_REDUNDANT_NESTED_QUANTIFIER, tok->span_bytes, tok->span_bytes_len);
 }
 
 /** On an error, the place of the error is set. */

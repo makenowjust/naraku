@@ -9,8 +9,8 @@
 
 struct nk_parse_result {
   const nk_encoding_t* enc;
-  const uint8_t* pattern_bytes;
-  const uint8_t* pattern_bytes_end;
+  const uint8_t* pattern_bytes INK_COUNTED_BY(pattern_bytes_len);
+  size_t pattern_bytes_len;
   nk_pattern_limits_t limits;
   nk_execution_settings_t execution_settings;
   uint32_t num_capture_groups;
@@ -38,7 +38,7 @@ static inline ink_pbuf_t view_of(const uint8_t* bytes, size_t len) {
 
 static inline void set_error_span_from_node(ink_parser_t* parser, const ink_flat_node_t* node) {
   parser->error_bytes = parser->pattern_bytes + node->span_offset;
-  parser->error_bytes_end = parser->error_bytes + node->span_length;
+  parser->error_bytes_len = node->span_length;
 }
 
 // ==========================================================================
@@ -259,7 +259,7 @@ static nk_error_t resolve_refs(ink_parser_t* parser, ink_flat_node_t* nodes, ink
 
 static nk_error_t postprocess(ink_parser_t* parser, ink_flat_node_t* nodes, ink_flat_node_ast_t* asts, size_t len) {
   parser->error_bytes = NULL;
-  parser->error_bytes_end = NULL;
+  parser->error_bytes_len = 0;
   ink_clear_capture_data(parser);
 
   nk_error_t err = set_capture_num(parser, nodes, asts, len);
@@ -449,10 +449,7 @@ static void set_parser_error(const ink_parser_t* parser, nk_error_t err, nk_pars
     set_error(out_error, err, 0, 0);
     return;
   }
-  size_t length = parser->error_bytes_end != NULL && parser->error_bytes_end >= parser->error_bytes
-                    ? (size_t)(parser->error_bytes_end - parser->error_bytes)
-                    : 0;
-  set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes), length);
+  set_error(out_error, err, ink_parser_offset(parser, parser->error_bytes), parser->error_bytes_len);
 }
 
 void nk_parse_result_free(nk_parse_result_t* result) {
@@ -478,8 +475,7 @@ nk_error_t nk_parse(
   *out_result = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
   ink_parser_t parser;
-  nk_error_t err =
-    ink_parser_init(pattern_bytes, ink_bytes_end(pattern_bytes, pattern_bytes_len), enc, enc->scheme, options, &parser);
+  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_len, enc, enc->scheme, options, &parser);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -531,7 +527,7 @@ nk_error_t nk_parse(
 
   result->enc = parser.enc;
   result->pattern_bytes = parser.pattern_bytes;
-  result->pattern_bytes_end = parser.pattern_bytes_end;
+  result->pattern_bytes_len = pattern_bytes_len;
   result->limits = parser.limits;
   result->execution_settings = parser.execution_settings;
   result->num_capture_groups = parser.num_capture_groups;
@@ -597,7 +593,7 @@ const nk_encoding_t* ink_parse_result_encoding(const nk_parse_result_t* result) 
 }
 
 size_t ink_parse_result_pattern_length(const nk_parse_result_t* result) {
-  return (size_t)(result->pattern_bytes_end - result->pattern_bytes);
+  return result->pattern_bytes_len;
 }
 
 size_t ink_parse_result_memory_size(const nk_parse_result_t* result) {

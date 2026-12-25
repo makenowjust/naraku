@@ -10,7 +10,7 @@
 
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
+  size_t pattern_bytes_len,
   const nk_encoding_t* enc,
   nk_scheme_t scheme,
   nk_parser_options_t options,
@@ -21,7 +21,7 @@ nk_error_t ink_parser_init(
   }
   out_parser->enc = enc;
   ink_parser_set_scheme(out_parser, scheme);
-  ink_parser_set_pattern(out_parser, pattern_bytes, pattern_bytes_end);
+  ink_parser_set_pattern(out_parser, pattern_bytes, pattern_bytes_len);
 
   out_parser->limits = options.limits;
   out_parser->stack_base = options.stack_base;
