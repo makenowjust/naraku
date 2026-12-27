@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/flags-and-switches.md
-translation_sha256: fae7d99b3cb446c7ff881060823b4e907471a2b90ca43686424f85bbafaac00c
+translation_sha256: 1428f3acc0bf8e999b1c46334ab48dbb79e4b4a9abc71afd6e3ab6a33a004a6c
 ---
 # フラグとスイッチ
 
@@ -301,8 +301,12 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP` (onigmo=ERROR `"end pattern in group"`)
+> * `/a<VT>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/a<VT>b/x =~ "a\vb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
+> * `/a\vb/x =~ "a\vb"` => MATCH `[(0, 3)]`
 >
 > 7つ目は、Onigmoではグループを閉じたあとも `#b` がコメントとして消えていました ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md))。
+> 10個目と11個目は、Onigmoでは垂直タブ (0x0B) を無視せず、文字として読んでいました ([`vertical_tab_in_extended_mode`](./onigmo_bugs/vertical_tab_in_extended_mode.md))。
 
 > **テストケース**: `flag_comment_escapes`
 >

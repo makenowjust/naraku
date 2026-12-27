@@ -2925,8 +2925,9 @@ static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
       case ' ':
       case '\t':
       case '\n':
-      case '\r':
+      case '\v':
       case '\f':
+      case '\r':
         if (parser->extended_mode) {
           retry = true;
           continue;
@@ -3625,7 +3626,7 @@ static const bool lex_special_ascii[0x80] = {
 };
 
 static inline bool is_extended_mode_special(uint8_t c) {
-  return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '#';
+  return c == ' ' || ('\t' <= c && c <= '\r') || c == '#';
 }
 
 nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token) {
