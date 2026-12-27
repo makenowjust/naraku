@@ -1,6 +1,6 @@
 ---
 translation: ../../en/spec/flags-and-switches.md
-translation_sha256: fae7d99b3cb446c7ff881060823b4e907471a2b90ca43686424f85bbafaac00c
+translation_sha256: 30ebd6c82be037fbff4ec612e4f1fe0d846ddf5b69c3b55539350a5ca194eead
 ---
 # フラグとスイッチ
 
@@ -279,7 +279,7 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 
 ## 空白とコメント
 
-`x` フラグのもとでは、パターンの空白 (空白、`\t`、`\n`、`\v`、`\f`、`\r`) を無視し、`#` から行の終わりまでをコメントとして無視します。
+`x` フラグのもとでは、パターンの空白 (空白、`\t`、`\n`、`\f`、`\r`) を無視し、`#` から行の終わりまでをコメントとして無視します。
 文字クラスの中の空白と `#` は無視しません。
 空白 (0x20) は `\ ` とエスケープすれば読めます。
 
@@ -301,6 +301,8 @@ Narakuが知っている実装の設定は [`execution_settings`](./naraku_exten
 > * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP` (onigmo=ERROR `"end pattern in group"`)
+> * `/a<VT>b/x =~ "ab"` => NO MATCH
+> * `/a<VT>b/x =~ "a\vb"` => MATCH `[(0, 3)]`
 >
 > 7つ目は、Onigmoではグループを閉じたあとも `#b` がコメントとして消えていました ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md))。
 

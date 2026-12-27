@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/flags-and-switches.md
-translation_sha256: 688571f59d51ffe6538b1b1b70214ca0a91ba89417b5f80cc7f7f0aa2e3295d9
+translation_sha256: 9a2393d7c6402c874f67309669c24855707a6f50c5bcf5a90ee3a6202de57389
 ---
 # Flags and switches
 
@@ -279,7 +279,7 @@ See [`execution_settings`](./naraku_extensions/execution_settings.md) for the im
 
 ## Whitespace and comments
 
-Under the `x` flag, the whitespace of the pattern (space, `\t`, `\n`, `\v`, `\f`, `\r`) is ignored, and the part from `#` to the end of the line is ignored as a comment.
+Under the `x` flag, the whitespace of the pattern (space, `\t`, `\n`, `\f`, `\r`) is ignored, and the part from `#` to the end of the line is ignored as a comment.
 Whitespace and `#` in a character class are not ignored.
 A space (0x20) can be read by escaping it, as in `\ `.
 
@@ -301,6 +301,8 @@ It is not interpreted as an escape, so an invalid escape (`\x`, `\cあ` and so o
 > * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP` (onigmo=ERROR `"end pattern in group"`)
+> * `/a<VT>b/x =~ "ab"` => NO MATCH
+> * `/a<VT>b/x =~ "a\vb"` => MATCH `[(0, 3)]`
 >
 > In the seventh, in Onigmo, `#b` was removed as a comment even after the group was closed ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md)).
 
