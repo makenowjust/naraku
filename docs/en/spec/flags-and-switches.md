@@ -1,6 +1,6 @@
 ---
 translation: ../../ja/spec/flags-and-switches.md
-translation_sha256: 688571f59d51ffe6538b1b1b70214ca0a91ba89417b5f80cc7f7f0aa2e3295d9
+translation_sha256: fa106096899c50c458cf88bbbec0745e6e1eed7e8389796629bd197830fc9a0f
 ---
 # Flags and switches
 
@@ -301,8 +301,12 @@ It is not interpreted as an escape, so an invalid escape (`\x`, `\cあ` and so o
 > * `/(?:(?x))a#b/ =~ "a#b"` => MATCH `[(0, 3)]` (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?#x)b/ =~ "ab"` => MATCH `[(0, 2)]`
 > * `/(?#a/ =~ "a"` => ERROR `UNTERMINATED_GROUP` (onigmo=ERROR `"end pattern in group"`)
+> * `/a<VT>b/x =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/a<VT>b/x =~ "a\vb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
+> * `/a\vb/x =~ "a\vb"` => MATCH `[(0, 3)]`
 >
 > In the seventh, in Onigmo, `#b` was removed as a comment even after the group was closed ([`extend_flag_after_group`](./onigmo_bugs/extend_flag_after_group.md)).
+> In the tenth and the eleventh, Onigmo did not ignore the vertical tab (0x0B), and read it as a character ([`vertical_tab_in_extended_mode`](./onigmo_bugs/vertical_tab_in_extended_mode.md)).
 
 > **Test case**: `flag_comment_escapes`
 >
