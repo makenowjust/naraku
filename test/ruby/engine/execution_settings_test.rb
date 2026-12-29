@@ -65,6 +65,17 @@ module EngineExecutionSettingsTest
     end
   end
 
+  def test_changing_match_options_after_construction_does_not_break_search
+    [true, false].each do |optimize|
+      options = { memo_table: :evict }
+      regexp = new_regexp('a'.b, ENC, optimize:, match_options: options)
+      options[:memo_table] = :unknown
+      [ENC, Naraku::Encoding::US_ASCII].each do |enc|
+        assert_equal [1, 2], regexp.search('ba', enc).range
+      end
+    end
+  end
+
   def test_settings_written_again
     prog = compile('(**upgrade_len=1)(**upgrade_len=2)(**memo_table=none)(**memo_table=evict)a', match_options: { upgrade_len: 3 })
     assert_equal({ memo_table: :evict, upgrade_len: 2, upgrade_ticks: 10_000 }, prog.match_options)
@@ -335,6 +346,15 @@ module EngineExecutionSettingsTest
     regexp = new_regexp('(?:a{0,45}){0,45}'.b, ENC, no_backtrack: true)
     assert_predicate regexp, :linear_time?
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC, no_backtrack: true), :linear_time?
+  end
+
+  def test_program_error_keeps_effective_pattern_limits
+    source = '(*max_parse_depth=100)(**max_nfa_size=1)(**no_backtrack)[ab]{100}'.b
+    limits = Naraku::PatternLimits.new(max_parse_depth: 10)
+    regexp = new_regexp(source, ENC, limits:)
+    error = assert_raises(Naraku::ParseError) { regexp.search('a', ENC) }
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
+    assert_equal limits.with(max_nfa_size: 1), error.limits
   end
 
   def test_must_be_memoizable_of_the_host

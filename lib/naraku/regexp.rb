@@ -91,6 +91,7 @@ module Naraku
       @encoding_cache = encoding_cache
       @by_c = implementation == :c && optimize && !fast_compile
       @optimize = optimize
+      match_options = match_options&.dup&.freeze
       @compile_options = { implementation:, fast_compile:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
@@ -202,7 +203,8 @@ module Naraku
         parser_options: Parsing.options(enc, @parser_options),
         match_limits: @compile_options[:match_limits].to_ext,
         match_options: Program.options_of(Program::DEFAULT_MATCH_OPTIONS, @compile_options[:match_options]),
-        **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
+        no_backtrack: @compile_options[:no_backtrack], must_be_memoizable: @compile_options[:must_be_memoizable],
+        fixed_encoding:, no_encoding:
       }
       error, pattern, single_walk_program = Internal::Compiler.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
       return [pattern, single_walk_program] if pattern
@@ -238,9 +240,13 @@ module Naraku
     end
 
     def pattern_error(error, enc)
-      ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:,
-                                                                    warnings: Parsing.warnings(C.pattern_warnings(@c_pattern), @pattern, @source_enc),
-                                                                    execution_settings: Parsing.execution_settings(C.pattern_execution_settings(@c_pattern)))
+      warnings = Parsing.warnings(C.pattern_warnings(@c_pattern), @pattern, @source_enc)
+      execution_settings = Parsing.execution_settings(C.pattern_execution_settings(@c_pattern))
+      host = @parser_options.fetch(:limits, PatternLimits::DEFAULT).to_ext
+      limits = host.merge(execution_settings.slice(*host.keys)) { |_, limit, written| [limit, written].min }
+      ParseError.new(
+        error[:error], error[:offset], error[:length], pattern: @pattern, enc:, warnings:, execution_settings:, limits: PatternLimits.from_ext(limits)
+      )
     end
 
     def to_match(result)
