@@ -76,8 +76,9 @@ module Kagura
       entries = @result.capture_entries
       @names = @result.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index].capture_nums.sort.freeze] }.freeze
       pattern_errors do
-        check_keeps(@parsed)
-        check_recursion_positions
+        targets = CompiledPattern.index_tree(@parsed)
+        check_keeps(@parsed, targets)
+        check_recursion_positions(targets)
       end
       @fixed_encoding = fixed_encoding || !enc.scheme.ascii_compatible? || !@names.each_key.all?(&:ascii_only?) ||
                         !compiles_for_ascii?
@@ -150,7 +151,7 @@ module Kagura
     end
 
     def promoted_encoding(pattern, enc, code, parser_options)
-      return nil unless pattern.bytes.all? { it < 0x80 }
+      return nil unless pattern.ascii_only?
 
       codes = errors_in_us_ascii(pattern, parser_options)
       if enc == Naraku::Encoding::US_ASCII && codes.intersect?(ERRS_OF_NON_ASCII_BYTE_ESCAPES)
@@ -170,9 +171,7 @@ module Kagura
 
     def search_in(pattern, state, start, direction, deadline)
       matcher = Matcher.new(pattern, deadline)
-      positions = state.boundaries
-      positions = direction == :forward ? positions.select { it >= start } : positions.select { it <= start }.reverse
-      positions.each do |pos|
+      state.each_boundary(start, direction) do |pos|
         deadline&.step
         match = match_from(matcher, state, pos)
         return match if match
@@ -203,7 +202,7 @@ module Kagura
       raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Naraku::Encoding)
       return @compiled[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.scheme.ascii_compatible?)
-      return @compiled.fetch(@enc) if @enc.scheme.ascii_compatible? && enc.scheme.ascii_compatible? && string.b.bytes.all? { it < 0x80 }
+      return @compiled.fetch(@enc) if @enc.scheme.ascii_compatible? && enc.scheme.ascii_compatible? && string.b.ascii_only?
 
       raise IncompatibleEncoding, "a pattern of #{@enc.name} and a string of #{enc.name}"
     end
@@ -221,27 +220,30 @@ module Kagura
     def pattern_errors
       yield
     rescue PatternError => e
-      raise Naraku::ParseError.new(e.code, e.offset, e.length, pattern: @pattern, enc: @pattern_enc)
+      raise Naraku::ParseError.new(
+        e.code, e.offset, e.length,
+        pattern: @pattern, enc: @pattern_enc, warnings: @result.warnings, execution_settings: @result.execution_settings, limits: @result.limits
+      )
     end
 
     # `\K` in a lookaround is an error, also through a call. The parser finds
     # the written ones too; this states the whole rule.
-    def check_keeps(node, in_lookaround: false)
+    def check_keeps(node, targets, in_lookaround: false)
       return if node.nil?
 
       case node.type
       when :keep
         raise_keep_error(node) if in_lookaround
       when :call
-        raise_keep_error(node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
+        raise_keep_error(node) if in_lookaround && keep_reachable?(node, targets)
       when :assertion
         in_lookaround ||= LOOKAROUNDS.include?(node.assertion_type)
       end
-      node.child_nodes.each { check_keeps(it, in_lookaround:) }
+      node.child_nodes.each { check_keeps(it, targets, in_lookaround:) }
     end
 
-    def check_recursion_positions
-      call = RecursionAtSamePosition.new(@parsed).find
+    def check_recursion_positions(targets)
+      call = RecursionAtSamePosition.new(targets).find
       raise PatternError.new(Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, call.span_offset, call.span_length) if call
     end
 
@@ -249,27 +251,14 @@ module Kagura
       raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKAROUND, node.span_offset, node.span_length)
     end
 
-    def keep_reachable?(node, visited)
+    def keep_reachable?(node, targets, visited = {}.compare_by_identity)
       return false if node.nil? || visited.key?(node)
 
       visited[node] = true
       return true if node.type == :keep
-      return true if node.type == :call && keep_reachable?(call_target(node), visited)
+      return true if node.type == :call && keep_reachable?(targets.fetch(node.resolved_capture_num), targets, visited)
 
-      node.child_nodes.any? { keep_reachable?(it, visited) }
-    end
-
-    def call_target(call)
-      num = call.resolved_capture_num
-      num.zero? ? @parsed : find_capture(@parsed, num)
-    end
-
-    def find_capture(node, num)
-      return nil if node.nil?
-      return node if node.type == :capture && node.capture_num == num
-
-      node.child_nodes.each { found = find_capture(it, num) and return found }
-      nil
+      node.child_nodes.any? { keep_reachable?(it, targets, visited) }
     end
   end
 end

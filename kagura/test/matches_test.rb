@@ -46,6 +46,15 @@ class KaguraMatchesTest < Minitest::Test
     assert_equal [[0, 2], [2, 4], [4, 5], [5, 6], [6, 6]], ranges('\G[^,]*,?', 'a,b,,c')
   end
 
+  def test_search_from_inside_a_character
+    regexp = Kagura::Regexp.new(''.b, UTF_8)
+    assert_equal [3, 3], regexp.search('あい', UTF_8, 1).range
+    assert_equal [0, 0], regexp.search('あい', UTF_8, 1, direction: :backward).range
+    assert_nil regexp.search('あい', UTF_8, 7)
+    assert_nil regexp.search('あい', UTF_8, -1, direction: :backward)
+    assert_raises(ArgumentError) { regexp.search('あい', UTF_8, direction: :unknown) }
+  end
+
   def test_from_a_position
     regexp = Kagura::Regexp.new('a'.b, UTF_8)
     assert_equal [[2, 3]], regexp.matches('aba'.b, UTF_8, 1).map(&:range)

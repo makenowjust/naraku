@@ -45,7 +45,33 @@ module Kagura
 
     def boundary?(pos) = pos == size || chars_after.key?(pos)
 
-    def boundaries = chars_after.keys + [size]
+    def each_boundary(start, direction)
+      return enum_for(__method__, start, direction) unless block_given?
+
+      case direction
+      when :forward
+        pos = [start, 0].max
+        pos += 1 while pos < size && !boundary?(pos)
+        return if pos > size
+
+        chars = chars_after
+      when :backward
+        pos = [start, size].min
+        pos -= 1 while pos.positive? && !boundary?(pos)
+        return if pos.negative?
+
+        chars = chars_before
+      else
+        raise ArgumentError, "unknown direction: #{direction.inspect}"
+      end
+      loop do
+        yield pos
+        char = chars[pos]
+        break unless char
+
+        pos = char[1]
+      end
+    end
 
     def char_after(pos) = chars_after[pos]
 

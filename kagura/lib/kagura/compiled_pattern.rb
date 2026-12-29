@@ -1,27 +1,30 @@
 # frozen_string_literal: true
 
 module Kagura
-  CompiledPattern = Data.define(:enc, :tree, :sets, :node_sets) do
+  CompiledPattern = Data.define(:enc, :tree, :sets, :node_sets, :targets) do
     def self.compile(parsed, enc)
       tree = NameResolver.new(enc).resolve(parsed)
       sets = CharSets.new(enc)
       node_sets = {}.compare_by_identity
-      build_node_sets(tree, sets, node_sets)
-      new(enc:, tree:, sets:, node_sets: node_sets.freeze)
-    end
-
-    # Before a matching, for the errors of the sets.
-    def self.build_node_sets(node, sets, node_sets)
-      return if node.nil?
-
-      case node.type
-      when :string_prop then node_sets[node] = ClassSet.new(node, sets)
-      when :char_prop, :char_class then node_sets[node] = (node.class_sets? ? ClassSet : CharClass).new(node, sets)
-      when :char_type then node_sets[node] = CharClass.new(node, sets)
+      # Build the sets before matching, for their errors.
+      targets = index_tree(tree) do |node|
+        if %i[string_prop char_prop char_class char_type].include?(node.type)
+          node_sets[node] = (class_set?(node) ? ClassSet : CharClass).new(node, sets)
+        end
       end
-      node.child_nodes.each { build_node_sets(it, sets, node_sets) }
+      new(enc:, tree:, sets:, node_sets: node_sets.freeze, targets:)
     end
-    private_class_method :build_node_sets
+
+    def self.index_tree(tree)
+      targets = { 0 => tree }
+      pending = [tree]
+      while (node = pending.pop)
+        targets[node.capture_num] = node if node.type == :capture && node.capture_num.positive?
+        yield node if block_given?
+        node.child_nodes.reverse_each { pending << it }
+      end
+      targets.freeze
+    end
 
     def self.class_set?(node)
       case node.type
@@ -40,7 +43,7 @@ module Kagura
       return true if node.nil?
 
       case node.type
-      when :literal then return false unless node.buf.b.bytes.all? { it < 0x80 }
+      when :literal then return false unless node.buf.b.ascii_only?
       when :char_class then return false unless ascii_only_expr?(node.expr)
       end
       node.child_nodes.all? { ascii_only_node?(it) }

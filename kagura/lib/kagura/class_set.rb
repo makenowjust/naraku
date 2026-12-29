@@ -97,11 +97,11 @@ module Kagura
       when :range then chars_of(k).any? { it.between?(expr.begin_code, expr.end_code) }
       when :char_type
         chars_of(k).any? do |c|
-          @sets.char_type?(c, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
+          @sets.property?(c, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
         end
       when :posix_bracket
         chars_of(k).any? do |c|
-          @sets.posix_bracket?(c, expr.posix_bracket, expr.ascii_only?, expr.positive?, @mode)
+          @sets.property?(c, expr.posix_bracket, expr.ascii_only?, expr.positive?, @mode)
         end
       when :char_prop then chars_of(k).any? { @sets.has?(it, expr.char_prop, @mode) == expr.positive? }
       when :string then k == key(expr.codes)

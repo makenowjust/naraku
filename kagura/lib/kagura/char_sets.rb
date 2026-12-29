@@ -23,17 +23,10 @@ module Kagura
       has?(code, ASCII, mode)
     end
 
-    def char_type?(code, char_type, is_ascii_only, is_positive, mode)
+    def property?(code, name, is_ascii_only, is_positive, mode)
       return false if code.nil?
 
-      member = has?(code, PROPS.fetch(char_type), mode) && (!is_ascii_only || ascii?(code, mode))
-      member == is_positive
-    end
-
-    def posix_bracket?(code, posix_bracket, is_ascii_only, is_positive, mode)
-      return false if code.nil?
-
-      member = has?(code, PROPS.fetch(posix_bracket), mode) && (!is_ascii_only || ascii?(code, mode))
+      member = has?(code, PROPS.fetch(name), mode) && (!is_ascii_only || ascii?(code, mode))
       member == is_positive
     end
 
