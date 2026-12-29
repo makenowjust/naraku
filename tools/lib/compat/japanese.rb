@@ -32,8 +32,9 @@ module CompatRules
   EUC_JP_TRAIL = (0xA1..0xFE).to_a.freeze
   EUC_JP_CODES = (EUC_JP_TRAIL.map { 0x8E00 | it } + EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| (a << 8) | b } +
                   EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| 0x8F0000 | (a << 8) | b }).freeze
+  SHIFT_JIS_TRAIL = [*0x40..0x7E, *0x80..0xFC].freeze
   SHIFT_JIS_DOUBLE_CODES =
-    [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
+    [*0x81..0x9F, *0xE0..0xFC].product(SHIFT_JIS_TRAIL).map { |l, t| (l << 8) | t }.freeze
 
   # The areas of Windows-31J as Ruby's conversion tables divide them.
   CP932_AREAS = {
@@ -60,6 +61,12 @@ module CompatRules
     place == :ascii || (place.is_a?(Array) && place[0].is_a?(Integer) && place[0] <= 84)
   end
 
+  def jis_posix_properties(cs, members)
+    non_ascii = cs.codes.select { it >= 0x80 }
+    %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
+    %w[ALPHA ALNUM DIGIT UPPER LOWER XPOSIXPUNCT PUNCT SPACE BLANK XDIGIT CNTRL ASCII].each { members[it] -= non_ascii }
+  end
+
   def jis_script_properties(cs, members)
     JIS_ROWS.each do |const, places|
       places += JIS_CP932_ROWS.fetch(const, []) if cs.name == 'windows_31j'
@@ -76,27 +83,33 @@ module CompatRules
     end
   end
 
-  define_charset('shift_jis', props: JIS_PROPS) do |name|
+  def jis_mappings(euc:)
     unicode = {}
     place = {}
     (0x00..0x7F).each do |code|
       unicode[code] = code
       place[code] = :ascii
     end
-    read_mapping('JIS0201.TXT', 2).each do |code, u|
-      next unless code.between?(0xA1, 0xDF)
+    read_mapping('JIS0201.TXT', 2).each do |kana, u|
+      next unless kana.between?(0xA1, 0xDF)
 
+      code = euc ? 0x8E00 | kana : kana
       unicode[code] = u
       place[code] = :kana
     end
     read_mapping('JIS0208.TXT', 3).each do |sjis, jis, u|
-      unicode[sjis] = u
-      place[sjis] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
+      code = euc ? jis | 0x8080 : sjis
+      unicode[code] = u
+      place[code] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
     end
+    [unicode, place]
+  end
+
+  define_charset('shift_jis', props: JIS_PROPS) do |name|
+    unicode, place = jis_mappings(euc: false)
     align(name, unicode)
     # Every double-byte code is a valid character, mapped or not.
-    double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
-    codes = (unicode.keys + double).uniq.sort
+    codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
     Charset.new(name:, encoding: 'Shift_JIS', codes:, unicode:, place:)
   end
 
@@ -113,7 +126,7 @@ module CompatRules
     end
     # Ruby's converter, as Microsoft's, maps the user-defined area to the
     # private use area in order; CP932.TXT does not list it.
-    [*0xF0..0xF9].product([*0x40..0x7E, *0x80..0xFC]).each_with_index do |(lead, trail), index|
+    [*0xF0..0xF9].product(SHIFT_JIS_TRAIL).each_with_index do |(lead, trail), index|
       unicode[(lead << 8) | trail] = 0xE000 + index
     end
     align(name, unicode)
@@ -181,22 +194,7 @@ module CompatRules
   end
 
   define_charset('euc_jp', props: JIS_PROPS) do |name|
-    unicode = {}
-    place = {}
-    (0x00..0x7F).each do |code|
-      unicode[code] = code
-      place[code] = :ascii
-    end
-    read_mapping('JIS0201.TXT', 2).each do |code, u|
-      next unless code.between?(0xA1, 0xDF)
-
-      unicode[0x8E00 | code] = u
-      place[0x8E00 | code] = :kana
-    end
-    read_mapping('JIS0208.TXT', 3).each do |_sjis, jis, u|
-      unicode[jis | 0x8080] = u
-      place[jis | 0x8080] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
-    end
+    unicode, place = jis_mappings(euc: true)
     read_mapping('JIS0212.TXT', 2).each do |jis, u|
       unicode[0x8F8080 | jis] = u
       place[0x8F8080 | jis] = [:x0212, (jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
@@ -216,11 +214,7 @@ module CompatRules
     meaning: 'Onigmo does not know the characters of Shift_JIS; it decides the POSIX brackets of non-ASCII by the byte length only.',
     source: 'enc/shift_jis.h: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) ' \
             'and FALSE for the others when code >= 128.',
-    props: lambda { |cs, members, _by_const|
-      non_ascii = cs.codes.select { it >= 0x80 }
-      %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
-      %w[ALPHA ALNUM DIGIT UPPER LOWER XPOSIXPUNCT PUNCT SPACE BLANK XDIGIT CNTRL ASCII].each { members[it] -= non_ascii }
-    }
+    props: ->(cs, members, _by_const) { jis_posix_properties(cs, members) }
   )
 
   quirk(
@@ -254,11 +248,7 @@ module CompatRules
     meaning: 'As shift-jis-multibyte-word-graph-print-only: Onigmo decides the POSIX brackets of non-ASCII by the byte length only.',
     source: 'enc/euc_jp.c: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) ' \
             'when code_to_mbclen(code) > 1.',
-    props: lambda { |cs, members, _by_const|
-      non_ascii = cs.codes.select { it >= 0x80 }
-      %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
-      %w[ALPHA ALNUM DIGIT UPPER LOWER XPOSIXPUNCT PUNCT SPACE BLANK XDIGIT CNTRL ASCII].each { members[it] -= non_ascii }
-    }
+    props: ->(cs, members, _by_const) { jis_posix_properties(cs, members) }
   )
 
   quirk(

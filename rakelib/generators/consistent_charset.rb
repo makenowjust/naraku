@@ -255,7 +255,7 @@ module Generators
       write_sequences(out)
       write_valid(out)
       write_direct_props(out)
-      write_folds(out)
+      Charsets.write_folds(out, @prefix, @folds, @unfolds)
       write_constant_start(out)
       write_string_props(out)
       write_charset(out)
@@ -487,26 +487,6 @@ module Generators
       @cs.direct_props.sort.each_slice(4) do |slice|
         out.puts "  #{slice.map { |code, set| "{#{hex(code)}, #{@direct_sets.index(set)}}," }.join(' ')}"
       end
-      out.puts '};'
-      out.puts
-    end
-
-    def write_folds(out)
-      out.puts "static const ink_charset_fold_t #{@prefix}_FOLDS[] = {"
-      @folds.each do |fold|
-        flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
-        out.puts "  {#{hex(fold.code)}, #{flags}, #{fold.to.size}, #{to_initializer(fold.to)}},"
-      end
-      out.puts '  {0, 0, 0, {0, 0, 0}},' if @folds.empty?
-      out.puts '};'
-      out.puts
-
-      out.puts "static const ink_charset_unfold_t #{@prefix}_UNFOLDS[] = {"
-      @unfolds.each do |fold|
-        flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
-        out.puts "  {#{to_initializer(fold.to)}, #{flags}, #{fold.to.size}, #{hex(fold.code)}},"
-      end
-      out.puts '  {{0, 0, 0}, 0, 0, 0},' if @unfolds.empty?
       out.puts '};'
       out.puts
     end

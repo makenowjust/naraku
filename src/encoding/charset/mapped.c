@@ -160,39 +160,33 @@ uint32_t ink_charset_mapped_to_unicode(const ink_charset_t* cs, uint32_t code) {
   return mapped_unicode(cs, code);
 }
 
-uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code) {
+static const uint32_t* find_sequence(const ink_charset_t* cs, uint32_t code) {
   size_t lo = 0;
   size_t hi = cs->sequence_count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
-    if (cs->sequence_codes[mid] < code) {
+    uint32_t value = cs->sequence_codes[mid];
+    if (value == code) {
+      return cs->sequence_chars[mid];
+    }
+    if (value < code) {
       lo = mid + 1;
-    } else if (cs->sequence_codes[mid] > code) {
-      hi = mid;
     } else {
-      return UNMAPPED;
+      hi = mid;
     }
   }
-  return mapped_unicode(cs, code);
+  return NULL;
+}
+
+uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code) {
+  return find_sequence(cs, code) != NULL ? UNMAPPED : mapped_unicode(cs, code);
 }
 
 const uint32_t* ink_charset_mapped_sequence_chars(const ink_charset_t* cs, uint32_t code) {
   if (cs->sequence_count == 0 || code < cs->sequence_codes[0] || code > cs->sequence_codes[cs->sequence_count - 1]) {
     return NULL;
   }
-  size_t lo = 0;
-  size_t hi = cs->sequence_count;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (cs->sequence_codes[mid] < code) {
-      lo = mid + 1;
-    } else if (cs->sequence_codes[mid] > code) {
-      hi = mid;
-    } else {
-      return cs->sequence_chars[mid];
-    }
-  }
-  return NULL;
+  return find_sequence(cs, code);
 }
 
 static uint32_t slot_of(const ink_charset_t* cs, uint32_t code) {
@@ -211,7 +205,7 @@ static uint32_t slot_of(const ink_charset_t* cs, uint32_t code) {
   return UINT32_MAX;
 }
 
-uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original) {
+static size_t reverse_mapping_lower_bound(const ink_charset_t* cs, uint32_t u) {
   size_t lo = 0;
   size_t hi = cs->reverse_mapping_count;
   while (lo < hi) {
@@ -222,6 +216,11 @@ uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t 
       hi = mid;
     }
   }
+  return lo;
+}
+
+uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original) {
+  size_t lo = reverse_mapping_lower_bound(cs, u);
   if (lo == cs->reverse_mapping_count || cs->reverse_mappings[lo].unicode != u) {
     return cs->linear_form != INK_CHARSET_LINEAR_NONE ? linear_code_of(cs, u) : UNMAPPED;
   }
@@ -260,16 +259,7 @@ uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u) {
     return u;
   }
   // The reverse table has the first code of each of its characters.
-  size_t lo = 0;
-  size_t hi = cs->reverse_mapping_count;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (cs->reverse_mappings[mid].unicode < u) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
+  size_t lo = reverse_mapping_lower_bound(cs, u);
   if (lo < cs->reverse_mapping_count && cs->reverse_mappings[lo].unicode == u) {
     return cs->reverse_mappings[lo].code;
   }

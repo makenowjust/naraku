@@ -28,7 +28,7 @@ module CompatRules
 
       us.size == 1 ? unicode[code] = us[0] : sequences[code] = us
     end
-    [*0xF0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).each_with_index do |(lead, trail), index|
+    [*0xF0..0xFC].product(SHIFT_JIS_TRAIL).each_with_index do |(lead, trail), index|
       code = (lead << 8) | trail
       raise format('JAPANESE.TXT maps the user-defined code %X', code) if unicode.key?(code) || sequences.key?(code)
 

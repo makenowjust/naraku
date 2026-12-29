@@ -4,7 +4,7 @@
 module CompatRules
   module_function
 
-  USER_DEFINED_AREA = [*0xF0..0xF9].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
+  USER_DEFINED_AREA = [*0xF0..0xF9].product(SHIFT_JIS_TRAIL).map { |l, t| (l << 8) | t }.freeze
 
   # [first Shift_JIS code, first private use code, count]
   SOFTBANK_PRIVATE_USE = [[0xF941, 0xE001, 0x5A], [0xF741, 0xE101, 0x5A], [0xF7A1, 0xE201, 0x5A],
