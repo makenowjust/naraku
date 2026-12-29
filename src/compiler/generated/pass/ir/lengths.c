@@ -831,7 +831,7 @@ static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, 
     };
   }
   uint32_t last = ranges->items[ranges->len - 1].last;
-  if ((nk_scheme_info(ink_lengths_scheme(self))->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && last <= 0x7F) {
+  if (ink_first_bytes_ascii_compatible(self->enc) && last <= 0x7F) {
     return (ink_lengths_length_t){.min = 1, .max = (ink_usize_optional_t){.present = true, .value = 1}};
   }
   if (ink_lengths_scheme(self) == NK_SCHEME_UTF_8) {

@@ -3,7 +3,6 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
-static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self);
 static void ink_prefilter_byte_sets_append_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -282,13 +281,6 @@ static ink_first_bytes_byte_set_array_t* ink_prefilter_reader_columns_of(
   ink_prefilter_reader_t* self,
   ink_u8_array_array_t* literals
 );
-static ink_u8_array_t* ink_prefilter_reader_pack_set_literals(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_array_array_t* literals
-);
-static ink_u8_array_t*
-ink_prefilter_reader_pack_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets);
 static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -297,10 +289,9 @@ static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
 );
 static ink_prefilter_reader_needle_optional_t
 ink_prefilter_reader_inner_needle(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+static uint64_t ink_prefilter_reader_literals_value(ink_prefilter_reader_t* self, ink_u8_array_array_t* literals);
 static uint64_t ink_prefilter_reader_literal_value(ink_prefilter_reader_t* self, ink_u8_array_t* literal);
 static bool ink_prefilter_reader_few_first_bytes(ink_prefilter_reader_t* self);
-static ink_u8_array_t*
-ink_prefilter_reader_pack_literals(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* literals);
 static bool ink_prefilter_reader_loop_before_needle(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -682,7 +673,7 @@ void ink_prefilter_byte_sets_append_set(
     ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, char_, char_->len);
     goto leave;
   }
-  if (!(ink_prefilter_byte_sets_ascii_compatible(self) && ranges->items[ranges->len - 1].last <= 0x7F)) {
+  if (!(ink_first_bytes_ascii_compatible(self->enc) && ranges->items[ranges->len - 1].last <= 0x7F)) {
     goto leave;
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
@@ -732,10 +723,6 @@ ink_u8_array_t* ink_prefilter_byte_sets_encode(
     value = ink_u8_array_new(compiler, arena);
   }
   return value;
-}
-
-static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self) {
-  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 static void ink_prefilter_byte_sets_append_bytes(
@@ -2083,6 +2070,99 @@ static void ink_prefilter_columns_stop(ink_prefilter_columns_t* self, size_t pos
   }
 }
 
+ink_u8_array_t*
+ink_prefilter_packing_literals(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* literals) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t* returned = NULL;
+  size_t size = 0;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_u8_array_t* item = literals->items[i];
+    INK_ASSERT(1 <= SIZE_MAX - item->len);
+    INK_ASSERT(size <= SIZE_MAX - (1 + item->len));
+    size += 1 + item->len;
+  }
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, size, 0);
+  size_t k = 0;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_u8_array_t* literal = literals->items[i];
+    INK_ASSERT(literal->len <= UINT8_MAX);
+    bytes->items[k] = (uint8_t)literal->len;
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    k += 1;
+    for (size_t j = 0; j < literal->len; j++) {
+      uint8_t byte = literal->items[j];
+      bytes->items[k] = byte;
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+    }
+  }
+  returned = ink_u8_array_dup(compiler, arena, bytes);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+ink_u8_array_t* ink_prefilter_packing_literals_of_sets(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_array_array_t* literals
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t* returned = NULL;
+  size_t size = 0;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_first_bytes_byte_set_array_t* item = literals->items[i];
+    INK_ASSERT(item->len <= SIZE_MAX / 32);
+    INK_ASSERT(1 <= SIZE_MAX - 32 * item->len);
+    INK_ASSERT(size <= SIZE_MAX - (1 + 32 * item->len));
+    size += 1 + 32 * item->len;
+  }
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, size, 0);
+  size_t k = 0;
+  for (size_t i = 0; i < literals->len; i++) {
+    ink_first_bytes_byte_set_array_t* sets = literals->items[i];
+    INK_ASSERT(sets->len <= UINT8_MAX);
+    bytes->items[k] = (uint8_t)sets->len;
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    k = ink_prefilter_packing_write_sets(bytes, k + 1, sets);
+  }
+  returned = ink_u8_array_dup(compiler, arena, bytes);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+ink_u8_array_t*
+ink_prefilter_packing_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t* returned = NULL;
+  INK_ASSERT(sets->len <= SIZE_MAX / 32);
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, 32 * sets->len, 0);
+  ink_prefilter_packing_write_sets(bytes, 0, sets);
+  returned = ink_u8_array_dup(compiler, arena, bytes);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+size_t ink_prefilter_packing_write_sets(ink_u8_array_t* bytes, size_t offset, ink_first_bytes_byte_set_array_t* sets) {
+  for (size_t i = 0; i < sets->len; i++) {
+    ink_first_bytes_byte_set_t set = sets->items[i];
+    ink_first_bytes_byte_set_t rest = set;
+    while (!ink_first_bytes_byte_set_zero_bits(rest)) {
+      INK_ASSERT(ink_first_bytes_byte_set_bit_length(rest) >= 1);
+      size_t bit = ink_first_bytes_byte_set_bit_length(rest) - 1;
+      INK_ASSERT(offset <= SIZE_MAX - bit / 8);
+      INK_ASSERT(offset <= SIZE_MAX - bit / 8);
+      bytes->items[offset + bit / 8] = (uint8_t)(bytes->items[offset + bit / 8] | (128 >> (7 - bit % 8)));
+      rest = ink_first_bytes_byte_set_xor(rest, ink_first_bytes_byte_set_bit(bit));
+    }
+    INK_ASSERT(offset <= SIZE_MAX - 32);
+    offset += 32;
+  }
+  return offset;
+}
+
 void ink_prefilter_reader_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -2146,8 +2226,8 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
     ink_prefilter_reader_literals_of_sets(compiler, scratch, self, needle);
   if (sets_literals != NULL) {
     flags = flags | INK_PREFILTER_SET_LITERALS;
-    ink_u8_array_t* pack_set_literals = ink_prefilter_reader_pack_set_literals(compiler, scratch, sets_literals);
-    size_t str_2 = ink_ir_str(compiler, arena, self->ir, pack_set_literals);
+    ink_u8_array_t* literals_of_sets = ink_prefilter_packing_literals_of_sets(compiler, scratch, sets_literals);
+    size_t str_2 = ink_ir_str(compiler, arena, self->ir, literals_of_sets);
     size_t value = str_2;
     INK_ASSERT(value <= UINT32_MAX);
     returned =
@@ -2163,16 +2243,16 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
       array = ink_first_bytes_byte_set_array_array_new(compiler, scratch);
       ink_first_bytes_byte_set_array_array_reserve(compiler, scratch, array, 2);
       ink_first_bytes_byte_set_array_array_push(compiler, scratch, array, columns);
-      ink_u8_array_t* pack_set_literals_2 = ink_prefilter_reader_pack_set_literals(compiler, scratch, array);
-      size_t str_3 = ink_ir_str(compiler, arena, self->ir, pack_set_literals_2);
+      ink_u8_array_t* literals_of_sets_2 = ink_prefilter_packing_literals_of_sets(compiler, scratch, array);
+      size_t str_3 = ink_ir_str(compiler, arena, self->ir, literals_of_sets_2);
       size_t value_2 = str_3;
       INK_ASSERT(value_2 <= UINT32_MAX);
       returned =
         ink_prefilter_reader_fixed_fields(INK_PREFILTER_LITERALS, (uint32_t)value_2, flags, min_len, to_end, reach);
       goto leave;
     }
-    ink_u8_array_t* pack_literals = ink_prefilter_reader_pack_literals(compiler, scratch, literals);
-    size_t str_4 = ink_ir_str(compiler, arena, self->ir, pack_literals);
+    ink_u8_array_t* literals_2 = ink_prefilter_packing_literals(compiler, scratch, literals);
+    size_t str_4 = ink_ir_str(compiler, arena, self->ir, literals_2);
     size_t value_3 = str_4;
     INK_ASSERT(value_3 <= UINT32_MAX);
     returned =
@@ -2645,81 +2725,13 @@ ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* ar
     ink_ir_op_array_t* ops = b.ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
-      switch (op.tag) {
-        case INK_IR_OP_BACK_REF:
-        {
-          ink_u32_array_t* array = self->ir->group_lists.items[op.as.back_ref.groups];
-          for (size_t k = 0; k < array->len; k++) {
-            uint32_t item = array->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
+      ink_usize_optional_t list = ink_ir_back_ref_groups(op);
+      if (list.present) {
+        ink_u32_array_t* array = self->ir->group_lists.items[list.value];
+        for (size_t k = 0; k < array->len; k++) {
+          uint32_t item = array->items[k];
+          ink_u32_set_add(compiler, arena, groups, item);
         }
-        case INK_IR_OP_BACK_REF_BACK:
-        {
-          ink_u32_array_t* array_2 = self->ir->group_lists.items[op.as.back_ref_back.groups];
-          for (size_t k = 0; k < array_2->len; k++) {
-            uint32_t item = array_2->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_FOLD:
-        {
-          ink_u32_array_t* array_3 = self->ir->group_lists.items[op.as.back_ref_fold.groups];
-          for (size_t k = 0; k < array_3->len; k++) {
-            uint32_t item = array_3->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_FOLD_BACK:
-        {
-          ink_u32_array_t* array_4 = self->ir->group_lists.items[op.as.back_ref_fold_back.groups];
-          for (size_t k = 0; k < array_4->len; k++) {
-            uint32_t item = array_4->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_LEVEL:
-        {
-          ink_u32_array_t* array_5 = self->ir->group_lists.items[op.as.back_ref_level.groups];
-          for (size_t k = 0; k < array_5->len; k++) {
-            uint32_t item = array_5->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_LEVEL_BACK:
-        {
-          ink_u32_array_t* array_6 = self->ir->group_lists.items[op.as.back_ref_level_back.groups];
-          for (size_t k = 0; k < array_6->len; k++) {
-            uint32_t item = array_6->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_LEVEL_FOLD:
-        {
-          ink_u32_array_t* array_7 = self->ir->group_lists.items[op.as.back_ref_level_fold.groups];
-          for (size_t k = 0; k < array_7->len; k++) {
-            uint32_t item = array_7->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
-        {
-          ink_u32_array_t* array_8 = self->ir->group_lists.items[op.as.back_ref_level_fold_back.groups];
-          for (size_t k = 0; k < array_8->len; k++) {
-            uint32_t item = array_8->items[k];
-            ink_u32_set_add(compiler, arena, groups, item);
-          }
-          break;
-        }
-        default:
-          break;
       }
     }
     ink_ir_term_t term = b.term;
@@ -3028,8 +3040,8 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
     goto leave;
   }
   if (needle.value.kind == INK_PREFILTER_LITERALS) {
-    ink_u8_array_t* pack_literals = ink_prefilter_reader_pack_literals(compiler, scratch, self->inner_literals);
-    size_t str = ink_ir_str(compiler, arena, self->ir, pack_literals);
+    ink_u8_array_t* literals = ink_prefilter_packing_literals(compiler, scratch, self->inner_literals);
+    size_t str = ink_ir_str(compiler, arena, self->ir, literals);
     size_t value = str;
     INK_ASSERT(value <= UINT32_MAX);
     returned = (ink_prefilter_reader_needle_fields_t){
@@ -3081,8 +3093,8 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_sets_fields(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_prefilter_reader_needle_fields_t returned = (ink_prefilter_reader_needle_fields_t){0};
-  ink_u8_array_t* pack_sets = ink_prefilter_reader_pack_sets(compiler, scratch, sets);
-  size_t str = ink_ir_str(compiler, arena, self->ir, pack_sets);
+  ink_u8_array_t* sets_2 = ink_prefilter_packing_sets(compiler, scratch, sets);
+  size_t str = ink_ir_str(compiler, arena, self->ir, sets_2);
   size_t none = sets->len;
   size_t rarest = none;
   for (size_t i = 0, count = sets->len; i < count; i++) {
@@ -3302,68 +3314,6 @@ leave:
   return returned;
 }
 
-static ink_u8_array_t* ink_prefilter_reader_pack_set_literals(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_array_array_t* literals
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  size_t size = 0;
-  for (size_t j = 0; j < literals->len; j++) {
-    ink_first_bytes_byte_set_array_t* item = literals->items[j];
-    INK_ASSERT(item->len <= SIZE_MAX / 32);
-    INK_ASSERT(1 <= SIZE_MAX - 32 * item->len);
-    INK_ASSERT(size <= SIZE_MAX - (1 + 32 * item->len));
-    size += 1 + 32 * item->len;
-  }
-  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, size, 0);
-  size_t k = 0;
-  for (size_t j = 0; j < literals->len; j++) {
-    ink_first_bytes_byte_set_array_t* sets = literals->items[j];
-    INK_ASSERT(sets->len <= UINT8_MAX);
-    bytes->items[k] = (uint8_t)sets->len;
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    k += 1;
-    ink_u8_array_t* packed = ink_prefilter_reader_pack_sets(compiler, scratch, sets);
-    for (size_t i = 0, count = packed->len; i < count; i++) {
-      bytes->items[k] = packed->items[i];
-      INK_ASSERT(k <= SIZE_MAX - 1);
-      k += 1;
-    }
-  }
-  returned = ink_u8_array_dup(compiler, arena, bytes);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-static ink_u8_array_t*
-ink_prefilter_reader_pack_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  INK_ASSERT(sets->len <= SIZE_MAX / 32);
-  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, 32 * sets->len, 0);
-  for (size_t i = 0; i < sets->len; i++) {
-    ink_first_bytes_byte_set_t set = sets->items[i];
-    ink_first_bytes_byte_set_t rest = set;
-    while (!ink_first_bytes_byte_set_zero_bits(rest)) {
-      INK_ASSERT(ink_first_bytes_byte_set_bit_length(rest) >= 1);
-      size_t bit = ink_first_bytes_byte_set_bit_length(rest) - 1;
-      INK_ASSERT(i <= SIZE_MAX / 32);
-      INK_ASSERT(32 * i <= SIZE_MAX - bit / 8);
-      INK_ASSERT(i <= SIZE_MAX / 32);
-      INK_ASSERT(32 * i <= SIZE_MAX - bit / 8);
-      bytes->items[32 * i + bit / 8] = (uint8_t)(bytes->items[32 * i + bit / 8] | (128 >> (7 - bit % 8)));
-      rest = ink_first_bytes_byte_set_xor(rest, ink_first_bytes_byte_set_bit(bit));
-    }
-  }
-  returned = ink_u8_array_dup(compiler, arena, bytes);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
 /**
  * Nil if `best` is at the position or at no bounded distance, as a
  * search finds it first, and for literals of one byte each when the
@@ -3390,20 +3340,12 @@ static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
     return NULL;
   }
   if (best.present) {
-    uint64_t weakest = ink_prefilter_reader_literal_value(self, literals->items[0]);
-    for (size_t i = 0; i < literals->len; i++) {
-      ink_u8_array_t* item = literals->items[i];
-      weakest = ink_min_u64(weakest, ink_prefilter_reader_literal_value(self, item));
-    }
-    uint64_t value = ink_prefilter_reader_log2(literals->len);
-    INK_ASSERT(value <= UINT64_MAX / 2);
-    uint64_t penalty = 2 * value;
-    if (weakest <= penalty) {
+    uint64_t value = ink_prefilter_reader_literals_value(self, literals);
+    if (value == 0) {
       return NULL;
     }
-    INK_ASSERT(weakest >= penalty);
     int32_t order = ink_prefilter_reader_compare_ratios(
-      weakest - penalty,
+      value,
       1,
       ink_prefilter_reader_value_of(self, best.value.kind, best.value.sets, 0, best.value.sets->len),
       ink_prefilter_reader_spread(best.value.min, best.value.max)
@@ -3441,24 +3383,8 @@ ink_prefilter_reader_inner_needle(ink_compiler_t* compiler, ink_arena_t* arena, 
   if (literals == NULL || (max.present && max.value == 0)) {
     return (ink_prefilter_reader_needle_optional_t){.present = false};
   }
-  uint64_t weakest = ink_prefilter_reader_literal_value(self, literals->items[0]);
-  for (size_t i = 0; i < literals->len; i++) {
-    ink_u8_array_t* item = literals->items[i];
-    weakest = ink_min_u64(weakest, ink_prefilter_reader_literal_value(self, item));
-  }
-  uint64_t value = ink_prefilter_reader_log2(literals->len);
-  INK_ASSERT(value <= UINT64_MAX / 2);
-  uint64_t penalty = 2 * value;
-  bool either = weakest <= penalty;
-  if (!either) {
-    bool both = !max.present;
-    if (both) {
-      INK_ASSERT(weakest >= penalty);
-      both = weakest - penalty < INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE;
-    }
-    either = both;
-  }
-  if (either) {
+  uint64_t value = ink_prefilter_reader_literals_value(self, literals);
+  if (value == 0 || (!max.present && value < INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE)) {
     return (ink_prefilter_reader_needle_optional_t){.present = false};
   }
   if (literals->len == 1) {
@@ -3491,6 +3417,27 @@ ink_prefilter_reader_inner_needle(ink_compiler_t* compiler, ink_arena_t* arena, 
   };
 }
 
+static uint64_t ink_prefilter_reader_literals_value(ink_prefilter_reader_t* self, ink_u8_array_array_t* literals) {
+  uint64_t weakest = ink_prefilter_reader_literal_value(self, literals->items[0]);
+  size_t i = 1;
+  while (i < literals->len) {
+    weakest = ink_min_u64(weakest, ink_prefilter_reader_literal_value(self, literals->items[i]));
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  uint64_t value = ink_prefilter_reader_log2(literals->len);
+  INK_ASSERT(value <= UINT64_MAX / 2);
+  uint64_t penalty = 2 * value;
+  uint64_t value_2 = 0;
+  if (weakest > penalty) {
+    INK_ASSERT(weakest >= penalty);
+    value_2 = weakest - penalty;
+  } else {
+    value_2 = 0;
+  }
+  return value_2;
+}
+
 static uint64_t ink_prefilter_reader_literal_value(ink_prefilter_reader_t* self, ink_u8_array_t* literal) {
   uint64_t value = 0;
   for (size_t i = 0; i < literal->len; i++) {
@@ -3508,38 +3455,6 @@ static bool ink_prefilter_reader_few_first_bytes(ink_prefilter_reader_t* self) {
     return false;
   }
   return ink_first_bytes_byte_set_count(ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES)) <= INK_PREFILTER_READER_MAX_SEARCHED_BYTES;
-}
-
-static ink_u8_array_t*
-ink_prefilter_reader_pack_literals(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* literals) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  size_t size = 0;
-  for (size_t i = 0; i < literals->len; i++) {
-    ink_u8_array_t* item = literals->items[i];
-    INK_ASSERT(1 <= SIZE_MAX - item->len);
-    INK_ASSERT(size <= SIZE_MAX - (1 + item->len));
-    size += 1 + item->len;
-  }
-  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, size, 0);
-  size_t k = 0;
-  for (size_t i = 0; i < literals->len; i++) {
-    ink_u8_array_t* literal = literals->items[i];
-    INK_ASSERT(literal->len <= UINT8_MAX);
-    bytes->items[k] = (uint8_t)literal->len;
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    k += 1;
-    for (size_t j = 0; j < literal->len; j++) {
-      uint8_t byte = literal->items[j];
-      bytes->items[k] = byte;
-      INK_ASSERT(k <= SIZE_MAX - 1);
-      k += 1;
-    }
-  }
-  returned = ink_u8_array_dup(compiler, arena, bytes);
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
 }
 
 static bool ink_prefilter_reader_loop_before_needle(

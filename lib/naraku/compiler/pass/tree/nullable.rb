@@ -17,10 +17,11 @@ module Naraku
         @nodes = nodes
         @groups = groups
         # The least fixed point, from no groups.
-        @nullable_groups = Array.new(groups.size, false)
         @reads_groups = false
         @nullable_nodes = nodes_nullable
-        add_groups if @reads_groups
+        propagate = @reads_groups && groups.any? { it < nodes.size && @nullable_nodes[it] }
+        @nullable_groups = Array.new(propagate ? groups.size : 0, false)
+        add_groups if propagate
       end
 
       #: (usize index) -> bool
@@ -103,8 +104,6 @@ module Naraku
             when C::NODE_TYPE_LITERAL then node[:buf].empty?
             when C::NODE_TYPE_CHAR_CLASS then node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_EMPTY_STRING)
             when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ABSENCE then true
-            when C::NODE_TYPE_BACK_REF then node[:capture_nums].any? { @nullable_groups[it] }
-            when C::NODE_TYPE_CALL then @nullable_groups[node[:capture_num]]
             when C::NODE_TYPE_QUANTIFIER then node[:lower_bound].zero? || all_children?(nullable, i)
             when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then all_children?(nullable, i)
             # A branch that is not written matches the empty string.

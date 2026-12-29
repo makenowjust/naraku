@@ -229,7 +229,7 @@ module Naraku
             append_bytes(sets, char, char.bytesize)
             return
           end
-          return unless ascii_compatible? && ranges.last.last <= 0x7F
+          return unless FirstBytes.ascii_compatible?(@enc) && ranges.last.last <= 0x7F
 
           bytes = 0 #: byte_set
           ranges.each do |range|
@@ -256,9 +256,6 @@ module Naraku
         end
 
         private
-
-        #: () -> bool
-        def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
         #: (Array[byte_set] sets, String bytes, usize max) -> void
         def append_bytes(sets, bytes, max)
@@ -1002,6 +999,59 @@ module Naraku
         end
       end
 
+      module Packing
+        #: (Array[Array[u8]] literals) -> String
+        def self.literals(literals)
+          size = 0 #: usize
+          literals.each { size += 1 + it.size }
+          bytes = Array.new(size, 0) #: Array[u8]
+          k = 0 #: usize
+          literals.each do |literal|
+            bytes[k] = literal.size
+            k += 1
+            literal.each do |byte|
+              bytes[k] = byte
+              k += 1
+            end
+          end
+          bytes.pack('C*')
+        end
+
+        #: (Array[Array[byte_set]] literals) -> String
+        def self.literals_of_sets(literals)
+          size = 0 #: usize
+          literals.each { size += 1 + (32 * it.size) }
+          bytes = Array.new(size, 0) #: Array[u8]
+          k = 0 #: usize
+          literals.each do |sets|
+            bytes[k] = sets.size
+            k = write_sets(bytes, k + 1, sets)
+          end
+          bytes.pack('C*')
+        end
+
+        #: (Array[byte_set] sets) -> String
+        def self.sets(sets)
+          bytes = Array.new(32 * sets.size, 0) #: Array[u8]
+          write_sets(bytes, 0, sets)
+          bytes.pack('C*')
+        end
+
+        #: (Array[u8] bytes, usize offset, Array[byte_set] sets) -> usize
+        def self.write_sets(bytes, offset, sets)
+          sets.each do |set|
+            rest = set
+            until rest.zero?
+              bit = rest.bit_length - 1
+              bytes[offset + (bit / 8)] |= 128 >> (7 - (bit % 8))
+              rest ^= 1 << bit
+            end
+            offset += 32
+          end
+          offset
+        end
+      end
+
       # Not `Prefilter`, whose names in C would be those of the engine.
       class Reader # rubocop:disable Metrics/ClassLength
         # @rbs!
@@ -1084,16 +1134,16 @@ module Naraku
           sets_literals = literals_of_sets(needle)
           if sets_literals
             flags |= Runtime::PREFILTER_SET_LITERALS
-            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals(sets_literals)), flags, min_len, to_end, reach)
+            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals_of_sets(sets_literals)), flags, min_len, to_end, reach)
           end
           literals = literals_of(needle)
           if literals
             columns = columns_of(literals)
             if columns
               flags |= Runtime::PREFILTER_SET_LITERALS
-              return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals([columns])), flags, min_len, to_end, reach)
+              return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals_of_sets([columns])), flags, min_len, to_end, reach)
             end
-            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), flags, min_len, to_end, reach)
+            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals(literals)), flags, min_len, to_end, reach)
           end
 
           needle = inner_needle if needle.nil?
@@ -1312,11 +1362,8 @@ module Naraku
           groups = Set.new #: Set[u32]
           @ir.blocks.each do |b|
             b.ops.each do |op|
-              case op
-              when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel,
-                   IR::BackRefLevelBack, IR::BackRefLevelFold, IR::BackRefLevelFoldBack
-                @ir.group_lists[op.groups].each { groups << it }
-              end
+              list = IR.back_ref_groups(op)
+              @ir.group_lists[list].each { groups << it } unless list.nil?
             end
             term = b.term
             case term
@@ -1469,7 +1516,7 @@ module Naraku
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
           return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == Runtime::PREFILTER_SETS
-          return [needle.kind, @ir.str(pack_literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == Runtime::PREFILTER_LITERALS
+          return [needle.kind, @ir.str(Packing.literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == Runtime::PREFILTER_LITERALS
 
           bytes = needle.sets.map { it.bit_length - 1 } #: Array[u8]
           literal = bytes.pack('C*')
@@ -1479,7 +1526,7 @@ module Naraku
 
         #: (Array[byte_set] sets, u32 min_distance, u32 max_distance) -> needle_fields
         def sets_fields(sets, min_distance, max_distance)
-          str = @ir.str(pack_sets(sets))
+          str = @ir.str(Packing.sets(sets))
           none = sets.size
           rarest = none
           sets.size.times do |i|
@@ -1568,38 +1615,6 @@ module Naraku
           columns
         end
 
-        #: (Array[Array[byte_set]] literals) -> String
-        def pack_set_literals(literals)
-          size = 0 #: usize
-          literals.each { size += 1 + (32 * it.size) }
-          bytes = Array.new(size, 0) #: Array[u8]
-          k = 0 #: usize
-          literals.each do |sets|
-            bytes[k] = sets.size
-            k += 1
-            packed = pack_sets(sets)
-            packed.bytesize.times do |i|
-              bytes[k] = packed.getbyte(i)
-              k += 1
-            end
-          end
-          bytes.pack('C*')
-        end
-
-        #: (Array[byte_set] sets) -> String
-        def pack_sets(sets)
-          bytes = Array.new(32 * sets.size, 0) #: Array[u8]
-          sets.each_with_index do |set, i|
-            rest = set
-            until rest.zero?
-              bit = rest.bit_length - 1
-              bytes[(32 * i) + (bit / 8)] |= 128 >> (7 - (bit % 8))
-              rest ^= 1 << bit
-            end
-          end
-          bytes.pack('C*')
-        end
-
         # --------------------------------------------------------------------
         # The literals at the beginning
         # --------------------------------------------------------------------
@@ -1619,13 +1634,10 @@ module Naraku
           return nil if literals.nil? || literals.size < 2
 
           unless best.nil?
-            weakest = literal_value(literals[0])
-            literals.each { weakest = [weakest, literal_value(it)].min }
-            penalty = 2 * log2(literals.size)
-            return nil if weakest <= penalty
+            value = literals_value(literals)
+            return nil if value.zero?
 
-            order = compare_ratios(weakest - penalty, 1, value_of(best.kind, best.sets, 0, best.sets.size),
-                                   spread(best.min, best.max))
+            order = compare_ratios(value, 1, value_of(best.kind, best.sets, 0, best.sets.size), spread(best.min, best.max))
             return nil if order <= 0
           end
           return nil if literals.all? { it.size == 1 } && few_first_bytes?
@@ -1643,10 +1655,8 @@ module Naraku
           max = finder.max
           return nil if literals.nil? || (!max.nil? && max.zero?)
 
-          weakest = literal_value(literals[0])
-          literals.each { weakest = [weakest, literal_value(it)].min }
-          penalty = 2 * log2(literals.size)
-          return nil if weakest <= penalty || (max.nil? && weakest - penalty < MIN_UNBOUNDED_VALUE)
+          value = literals_value(literals)
+          return nil if value.zero? || (max.nil? && value < MIN_UNBOUNDED_VALUE)
 
           if literals.size == 1
             sets = [] #: Array[byte_set]
@@ -1655,6 +1665,18 @@ module Naraku
           end
           @inner_literals = literals
           Needle.new(Runtime::PREFILTER_LITERALS, [], finder.min, max)
+        end
+
+        #: (Array[Array[u8]] literals) -> u64
+        def literals_value(literals)
+          weakest = literal_value(literals[0])
+          i = 1 #: usize
+          while i < literals.size
+            weakest = [weakest, literal_value(literals[i])].min
+            i += 1
+          end
+          penalty = 2 * log2(literals.size)
+          weakest > penalty ? weakest - penalty : 0
         end
 
         #: (Array[u8] literal) -> u64
@@ -1670,23 +1692,6 @@ module Naraku
           return false if first.allbits?(FirstBytes::ALL_BYTES)
 
           (first & FirstBytes::ALL_BYTES).to_s(2).count('1') <= MAX_SEARCHED_BYTES
-        end
-
-        #: (Array[Array[u8]] literals) -> String
-        def pack_literals(literals)
-          size = 0 #: usize
-          literals.each { size += 1 + it.size }
-          bytes = Array.new(size, 0) #: Array[u8]
-          k = 0 #: usize
-          literals.each do |literal|
-            bytes[k] = literal.size
-            k += 1
-            literal.each do |byte|
-              bytes[k] = byte
-              k += 1
-            end
-          end
-          bytes.pack('C*')
         end
 
         # --------------------------------------------------------------------

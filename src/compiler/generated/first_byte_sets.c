@@ -5,7 +5,6 @@
 
 static ink_first_bytes_byte_set_t
 ink_first_byte_sets_bits_of_set(ink_first_byte_sets_t* self, ink_code_range_array_t* ranges);
-static bool ink_first_byte_sets_ascii_compatible(ink_first_byte_sets_t* self);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_utf_8_first_bytes(ink_code_range_array_t* ranges);
 static uint32_t ink_first_byte_sets_lead_byte(uint32_t code);
 static ink_first_bytes_byte_set_t ink_first_byte_sets_lead_run(uint32_t low, uint32_t high);
@@ -62,14 +61,10 @@ size_t ink_first_byte_sets_unit_size(ink_first_byte_sets_t* self) {
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_any_but_newline(ink_first_byte_sets_t* self) {
-  ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){0};
-  if (self->units || ink_first_byte_sets_ascii_compatible(self)) {
-    value =
-      ink_first_bytes_byte_set_xor(INK_FIRST_BYTES_ALL_BYTES, ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE));
-  } else {
-    value = INK_FIRST_BYTES_ALL_BYTES;
+  if (!(self->units || ink_first_bytes_ascii_compatible(self->enc))) {
+    return INK_FIRST_BYTES_ALL_BYTES;
   }
-  return value;
+  return ink_first_bytes_byte_set_xor(INK_FIRST_BYTES_ALL_BYTES, ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE));
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(
@@ -185,7 +180,7 @@ ink_first_byte_sets_bits_of_set(ink_first_byte_sets_t* self, ink_code_range_arra
     return ink_first_byte_sets_unit_set(ranges);
   }
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (!(utf_8 || ink_first_byte_sets_ascii_compatible(self))) {
+  if (!(utf_8 || ink_first_bytes_ascii_compatible(self->enc))) {
     return INK_FIRST_BYTES_ALL_BYTES;
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){0};
@@ -203,10 +198,6 @@ ink_first_byte_sets_bits_of_set(ink_first_byte_sets_t* self, ink_code_range_arra
     }
   }
   return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_byte_sets_byte_range(0x80, 0xFF)) : bytes;
-}
-
-static bool ink_first_byte_sets_ascii_compatible(ink_first_byte_sets_t* self) {
-  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 static ink_first_bytes_byte_set_t ink_first_byte_sets_utf_8_first_bytes(ink_code_range_array_t* ranges) {

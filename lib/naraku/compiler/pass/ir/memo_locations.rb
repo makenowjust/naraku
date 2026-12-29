@@ -203,11 +203,12 @@ module Naraku
         max_bits = MAX_GROUP_BITS_OF_LOCATION + max_values
         reads = groups_read(max_values)
         tested = groups_tested(max_bits)
-        forward = groups_set_forward
+        forward = no_groups
+        called = no_groups
+        classify_captures(forward, called)
         compared = sets_compared
         compared_values = groups_compared(compared, forward, false, max_values)
         compared_bits = groups_compared(compared, forward, true, max_bits)
-        called = groups_set_in_subroutines
         @places.each_key do |i|
           next if in_shortest_match?(i)
 
@@ -408,33 +409,26 @@ module Naraku
         groups
       end
 
-      #: () -> Array[group_word]
-      def groups_set_forward
-        groups = no_groups
-        (@ir.num_captures + 1).times { add_group(groups, it) }
+      # A lookaround rules out a forward capture but may itself be in a subroutine.
+      #
+      #: (Array[group_word] forward, Array[group_word] called) -> void
+      def classify_captures(forward, called)
+        (@ir.num_captures + 1).times { add_group(forward, it) }
         @ir.regions.each do |region|
           kind = region.kind
           next unless kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
-          outer = @ir.regions[outer].parent while outer && !look_or_subroutine?(@ir.regions[outer].kind)
-          delete_group(groups, kind.group) if outer
+          while outer
+            parent = @ir.regions[outer]
+            delete_group(forward, kind.group) if look_or_subroutine?(parent.kind)
+            if parent.kind.is_a?(IR::SubroutineRegion)
+              add_group(called, kind.group)
+              break
+            end
+            outer = parent.parent
+          end
         end
-        groups
-      end
-
-      #: () -> Array[group_word]
-      def groups_set_in_subroutines
-        groups = no_groups
-        @ir.regions.each do |region|
-          kind = region.kind
-          next unless kind.is_a?(IR::CaptureRegion)
-
-          outer = region.parent
-          outer = @ir.regions[outer].parent while outer && !@ir.regions[outer].kind.is_a?(IR::SubroutineRegion)
-          add_group(groups, kind.group) if outer
-        end
-        groups
       end
 
       #: (IR::region_kind kind) -> bool

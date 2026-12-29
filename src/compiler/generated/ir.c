@@ -5,6 +5,29 @@
 
 static size_t ink_ir_passed_to(ink_ir_t* self, size_t block);
 
+ink_usize_optional_t ink_ir_back_ref_groups(ink_ir_op_t op) {
+  switch (op.tag) {
+    case INK_IR_OP_BACK_REF:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref.groups};
+    case INK_IR_OP_BACK_REF_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_back.groups};
+    case INK_IR_OP_BACK_REF_FOLD:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_fold.groups};
+    case INK_IR_OP_BACK_REF_FOLD_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_fold_back.groups};
+    case INK_IR_OP_BACK_REF_LEVEL:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_back.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_FOLD:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_fold.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_fold_back.groups};
+    default:
+      return (ink_usize_optional_t){.present = false};
+  }
+}
+
 void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t pattern_length) {
   (void)compiler;
   (void)arena;

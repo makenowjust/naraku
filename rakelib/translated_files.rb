@@ -32,6 +32,7 @@ module CompilerTranslation
     lib/naraku/compiler/pass/ir/memo_locations.rb
     lib/naraku/compiler/bytecode.rb
     lib/naraku/compiler/pass/lower.rb
+    lib/naraku/compiler/pass/tree/tree_facts.rb
     lib/naraku/compiler/pass/lower_tree.rb
     lib/naraku/compiler/pass/single_walk.rb
     lib/naraku/compiler/pipeline.rb

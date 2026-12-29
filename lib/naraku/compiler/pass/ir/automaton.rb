@@ -219,13 +219,7 @@ module Naraku
 
       #: (IR::op op) -> bool
       def reads_groups_or_start?(op)
-        case op
-        when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
-             IR::BackRefLevelFold, IR::BackRefLevelFoldBack
-          true
-        when IR::Assert then op.assertion == :end_previous_match
-        else false
-        end
+        (op.is_a?(IR::Assert) && op.assertion == :end_previous_match) || !IR.back_ref_groups(op).nil?
       end
 
       #: (usize entry, usize index, bool backward, usize room) -> absence_automata?

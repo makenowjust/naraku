@@ -81,6 +81,11 @@ module Naraku
       end
 
       #: (C::Encoding enc) -> bool
+      def self.ascii_compatible?(enc)
+        C.scheme_info(C.encoding_t(enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
+      end
+
+      #: (C::Encoding enc) -> bool
       def self.units?(enc)
         case C.encoding_t(enc)[:scheme]
         when C::SCHEME_UTF_16LE, C::SCHEME_UTF_16BE, C::SCHEME_WTF_16LE, C::SCHEME_WTF_16BE, C::SCHEME_UTF_32LE,
@@ -212,14 +217,13 @@ module Naraku
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
         when IR::AnyButNewline then @bits.any_but_newline
-        when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
-             IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
-             IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
+        when IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::GraphemeClusterBack,
+             IR::StrFoldBack, IR::AtomicEnd
           ANYTHING
         when IR::LookEnd then end_look(op.look, value)
         when IR::Peek then @units ? value : value & peek_bits(op.table)
         when IR::LookBegin then @ir.looks[op.look][2] ? @after_looks[op.look] : value & @after_looks[op.look]
-        else value
+        else IR.back_ref_groups(op).nil? ? value : ANYTHING
         end
       end
 

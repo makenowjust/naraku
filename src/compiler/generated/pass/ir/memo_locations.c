@@ -37,10 +37,13 @@ static ink_memo_locations_group_word_array_t* ink_memo_locations_groups_set_from
   size_t body,
   size_t k
 );
-static ink_memo_locations_group_word_array_t*
-ink_memo_locations_groups_set_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
-static ink_memo_locations_group_word_array_t*
-ink_memo_locations_groups_set_in_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
+static void ink_memo_locations_classify_captures(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_memo_locations_t* self,
+  ink_memo_locations_group_word_array_t* forward,
+  ink_memo_locations_group_word_array_t* called
+);
 static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind);
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n);
 static void
@@ -418,13 +421,14 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
   size_t max_bits = INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION + max_values;
   ink_u32_array_array_t* reads = ink_memo_locations_groups_read(compiler, scratch, self, max_values);
   ink_u32_array_array_t* tested = ink_memo_locations_groups_tested(compiler, scratch, self, max_bits);
-  ink_memo_locations_group_word_array_t* forward = ink_memo_locations_groups_set_forward(compiler, scratch, self);
+  ink_memo_locations_group_word_array_t* forward = ink_memo_locations_no_groups(compiler, scratch);
+  ink_memo_locations_group_word_array_t* called = ink_memo_locations_no_groups(compiler, scratch);
+  ink_memo_locations_classify_captures(compiler, scratch, self, forward, called);
   ink_memo_locations_group_word_array_array_t* compared = ink_memo_locations_sets_compared(compiler, scratch, self);
   ink_u32_array_array_t* compared_values =
     ink_memo_locations_groups_compared(compiler, scratch, self, compared, forward, false, max_values);
   ink_u32_array_array_t* compared_bits =
     ink_memo_locations_groups_compared(compiler, scratch, self, compared, forward, true, max_bits);
-  ink_memo_locations_group_word_array_t* called = ink_memo_locations_groups_set_in_subroutines(compiler, scratch, self);
   for (size_t j = 0; j < self->places->len; j++) {
     size_t i = self->places->entries[j].key;
     if (ink_memo_locations_in_shortest_match(self, i)) {
@@ -862,11 +866,18 @@ static ink_memo_locations_group_word_array_t* ink_memo_locations_groups_set_from
   return returned;
 }
 
-static ink_memo_locations_group_word_array_t*
-ink_memo_locations_groups_set_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_memo_locations_group_word_array_t* groups = ink_memo_locations_no_groups(compiler, arena);
+/**
+ * A lookaround rules out a forward capture but may itself be in a subroutine.
+ */
+static void ink_memo_locations_classify_captures(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_memo_locations_t* self,
+  ink_memo_locations_group_word_array_t* forward,
+  ink_memo_locations_group_word_array_t* called
+) {
   for (size_t item = 0, count = (size_t)((int64_t)self->ir->num_captures + 1); item < count; item++) {
-    ink_memo_locations_add_group(compiler, arena, groups, item);
+    ink_memo_locations_add_group(compiler, arena, forward, item);
   }
   for (size_t i = 0; i < self->ir->regions.len; i++) {
     ink_ir_region_t region = self->ir->regions.items[i];
@@ -875,38 +886,18 @@ ink_memo_locations_groups_set_forward(ink_compiler_t* compiler, ink_arena_t* are
       continue;
     }
     uint64_t outer = region.parent;
-    while (
-      outer != UINT64_MAX && !ink_memo_locations_look_or_subroutine(self->ir->regions.items[(uint32_t)outer].kind)
-    ) {
-      outer = self->ir->regions.items[(uint32_t)outer].parent;
-    }
-    if (outer != UINT64_MAX) {
-      ink_memo_locations_delete_group(groups, kind.as.capture_region.group);
-    }
-  }
-  return groups;
-}
-
-static ink_memo_locations_group_word_array_t*
-ink_memo_locations_groups_set_in_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_memo_locations_group_word_array_t* groups = ink_memo_locations_no_groups(compiler, arena);
-  for (size_t i = 0; i < self->ir->regions.len; i++) {
-    ink_ir_region_t region = self->ir->regions.items[i];
-    ink_ir_region_kind_t kind = region.kind;
-    if (kind.tag != INK_IR_REGION_KIND_CAPTURE_REGION) {
-      continue;
-    }
-    uint64_t outer = region.parent;
-    while (
-      outer != UINT64_MAX && self->ir->regions.items[(uint32_t)outer].kind.tag != INK_IR_REGION_KIND_SUBROUTINE_REGION
-    ) {
-      outer = self->ir->regions.items[(uint32_t)outer].parent;
-    }
-    if (outer != UINT64_MAX) {
-      ink_memo_locations_add_group(compiler, arena, groups, kind.as.capture_region.group);
+    while (outer != UINT64_MAX) {
+      ink_ir_region_t parent = self->ir->regions.items[(uint32_t)outer];
+      if (ink_memo_locations_look_or_subroutine(parent.kind)) {
+        ink_memo_locations_delete_group(forward, kind.as.capture_region.group);
+      }
+      if (parent.kind.tag == INK_IR_REGION_KIND_SUBROUTINE_REGION) {
+        ink_memo_locations_add_group(compiler, arena, called, kind.as.capture_region.group);
+        break;
+      }
+      outer = parent.parent;
     }
   }
-  return groups;
 }
 
 static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind) {

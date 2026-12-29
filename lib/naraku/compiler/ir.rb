@@ -280,11 +280,14 @@ module Naraku
       #           | BackRefLevelBack | BackRefLevelFold | BackRefLevelFoldBack | Keep | RepeatInit | AtomicBegin
       #           | AtomicEnd | LookBegin | LookEnd | ShortestMatchFrom | BeforeShortestMatch
 
-      # @kikyo skip
-      BACK_REFS = [
-        BackRef, BackRefBack, BackRefFold, BackRefFoldBack,
-        BackRefLevel, BackRefLevelBack, BackRefLevelFold, BackRefLevelFoldBack
-      ].freeze #: Array[Class]
+      #: (op op) -> usize?
+      def self.back_ref_groups(op)
+        case op
+        when BackRef, BackRefBack, BackRefFold, BackRefFoldBack, BackRefLevel, BackRefLevelBack, BackRefLevelFold,
+             BackRefLevelFoldBack
+          op.groups
+        end
+      end
 
       # ----------------------------------------------------------------------
       # Terminators

@@ -53,22 +53,6 @@ static void ink_builder_read_sequences(
   ink_u32_array_array_t* sequences,
   bool shorter_first
 );
-static void ink_builder_add_folded_ways(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_builder_task_array_t* ways,
-  size_t i,
-  ink_u32_array_t* folded
-);
-static void ink_builder_add_trie_ways(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_builder_task_array_t* ways,
-  size_t node,
-  bool shorter_first
-);
 static void ink_builder_read_trie(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -93,7 +77,7 @@ static void ink_builder_push_ways(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_t* self,
-  ink_builder_task_array_t* ways
+  ink_tree_reads_way_array_t* ways
 );
 static void ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static void ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
@@ -127,8 +111,7 @@ static void ink_builder_repeat_rest(
   size_t node,
   uint32_t min,
   uint64_t max,
-  bool greedy,
-  bool unrolled
+  bool greedy
 );
 static size_t ink_builder_subtree_size(ink_builder_t* self, size_t i);
 static void ink_builder_counted_repeat(
@@ -234,7 +217,7 @@ ink_builder_build_pattern(ink_compiler_t* compiler, ink_arena_t* arena, ink_buil
     compiler,
     arena,
     &self->tasks,
-    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = 0}
+    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(0)}
   );
   ink_builder_run(compiler, arena, self);
   ink_ir_terminate(compiler, arena, self->ir, self->block, (ink_ir_term_t){.tag = INK_IR_TERM_MATCH});
@@ -296,31 +279,40 @@ static void ink_builder_run(ink_compiler_t* compiler, ink_arena_t* arena, ink_bu
 static void
 ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_builder_task_t task) {
   switch (task.tag) {
-    case INK_BUILDER_TASK_BUILD:
-      ink_builder_build(compiler, arena, self, task.as.build.node);
+    case INK_BUILDER_TASK_BRANCH:
+    {
+      ink_tree_reads_way_t way = task.as.branch.way;
+      switch (way.tag) {
+        case INK_TREE_READS_WAY_BUILD:
+          ink_builder_build(compiler, arena, self, way.as.build.node);
+          break;
+        case INK_TREE_READS_WAY_READ_SET:
+          ink_builder_read_set(compiler, arena, self, way.as.read_set.ranges);
+          break;
+        case INK_TREE_READS_WAY_READ_STR:
+          ink_builder_read_str(compiler, arena, self, way.as.read_str.bytes);
+          break;
+        case INK_TREE_READS_WAY_READ_NOTHING:
+          break;
+        case INK_TREE_READS_WAY_READ_FOLDED:
+          ink_builder_read_set(compiler, arena, self, way.as.read_folded.ranges);
+          ink_builder_read_fold_str(compiler, arena, self, way.as.read_folded.rest, way.as.read_folded.node);
+          break;
+        case INK_TREE_READS_WAY_READ_TRIE:
+          ink_builder_read_trie(
+            compiler,
+            arena,
+            self,
+            way.as.read_trie.trie,
+            way.as.read_trie.bytes,
+            way.as.read_trie.shorter_first
+          );
+          break;
+        default:
+          break;
+      }
       break;
-    case INK_BUILDER_TASK_READ_SET:
-      ink_builder_read_set(compiler, arena, self, task.as.read_set.ranges);
-      break;
-    case INK_BUILDER_TASK_READ_STR:
-      ink_builder_read_str(compiler, arena, self, task.as.read_str.bytes);
-      break;
-    case INK_BUILDER_TASK_READ_NOTHING:
-      break;
-    case INK_BUILDER_TASK_READ_FOLDED:
-      ink_builder_read_set(compiler, arena, self, task.as.read_folded.ranges);
-      ink_builder_read_fold_str(compiler, arena, self, task.as.read_folded.rest, task.as.read_folded.node);
-      break;
-    case INK_BUILDER_TASK_READ_TRIE:
-      ink_builder_read_trie(
-        compiler,
-        arena,
-        self,
-        task.as.read_trie.trie,
-        task.as.read_trie.bytes,
-        task.as.read_trie.shorter_first
-      );
-      break;
+    }
     case INK_BUILDER_TASK_BEGIN_BRANCH:
       self->block = ink_ir_new_block(compiler, arena, self->ir);
       ink_usize_array_push(compiler, arena, task.as.begin_branch.entries, self->block);
@@ -359,10 +351,9 @@ ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* se
         arena,
         self,
         task.as.repeat_rest.node,
-        task.as.repeat_rest.min,
+        0,
         task.as.repeat_rest.max,
-        task.as.repeat_rest.greedy,
-        task.as.repeat_rest.unrolled
+        task.as.repeat_rest.greedy
       );
       break;
     case INK_BUILDER_TASK_OPTIONAL_ITERATION:
@@ -521,7 +512,7 @@ static void ink_builder_build_child(ink_compiler_t* compiler, ink_arena_t* arena
       compiler,
       arena,
       &self->tasks,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = i + 1}
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(i + 1)}
     );
   }
 }
@@ -721,48 +712,16 @@ static void ink_builder_read_sequences(
     ink_builder_read_set(compiler, arena, self, ranges);
     goto leave;
   }
-  ink_u32_array_array_t* nonempty = ink_u32_array_array_new(compiler, scratch);
-  for (size_t j = 0; j < sequences->len; j++) {
-    ink_u32_array_t* item = sequences->items[j];
-    if (item->len != 0) {
-      ink_u32_array_array_push(compiler, scratch, nonempty, item);
-    }
-  }
-  ink_builder_task_array_t* others = ink_builder_task_array_new(compiler, scratch);
-  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
-    for (size_t j = 0; j < nonempty->len; j++) {
-      ink_u32_array_t* item = nonempty->items[j];
-      ink_builder_add_folded_ways(compiler, arena, self, others, i, item);
-    }
-  } else {
-    size_t new_trie =
-      ink_tree_reads_new_trie(compiler, arena, self->reads, nonempty, self->dir == INK_DIRECTION_FORWARD);
-    ink_builder_add_trie_ways(compiler, arena, self, others, new_trie, shorter_first);
-  }
-  ink_builder_task_array_t* ways = ink_builder_task_array_new(compiler, scratch);
-  if (!shorter_first) {
-    for (size_t j = 0; j < others->len; j++) {
-      ink_builder_task_t item = others->items[j];
-      ink_builder_task_array_push(compiler, scratch, ways, item);
-    }
-  }
-  if (ranges->len != 0) {
-    ink_builder_task_array_push(
-      compiler,
-      scratch,
-      ways,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = ranges}
-    );
-  }
-  if (nonempty->len < sequences->len) {
-    ink_builder_task_array_push(compiler, scratch, ways, (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_NOTHING});
-  }
-  if (shorter_first) {
-    for (size_t j = 0; j < others->len; j++) {
-      ink_builder_task_t item = others->items[j];
-      ink_builder_task_array_push(compiler, scratch, ways, item);
-    }
-  }
+  ink_tree_reads_way_array_t* ways = ink_tree_reads_sequence_ways(
+    compiler,
+    arena,
+    self->reads,
+    i,
+    ranges,
+    sequences,
+    shorter_first,
+    self->dir == INK_DIRECTION_FORWARD
+  );
   if (ways->len == 0) {
     ink_code_range_array_t* array = ink_code_range_array_new(compiler, scratch);
     ink_builder_read_set(compiler, arena, self, array);
@@ -773,73 +732,6 @@ leave:
   ink_arena_release(scratch, scratch_mark);
 }
 
-static void ink_builder_add_folded_ways(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_builder_task_array_t* ways,
-  size_t i,
-  ink_u32_array_t* folded
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  bool forward = self->dir == INK_DIRECTION_FORWARD;
-  ink_u32_array_array_t* folded_firsts =
-    ink_tree_reads_folded_firsts(compiler, scratch, self->reads, i, folded, forward);
-  for (size_t k = 0; k < folded_firsts->len; k++) {
-    ink_u32_array_t* chars = folded_firsts->items[k];
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    ink_u32_array_t* rest = ink_tree_reads_folded_rest(compiler, arena, folded, k + 1, forward);
-    if (chars->len != 0) {
-      ink_code_range_array_t* mapped = ink_code_range_array_new_sized(compiler, scratch, chars->len);
-      for (size_t j = 0; j < mapped->len; j++) {
-        uint32_t item = chars->items[j];
-        mapped->items[j] = (nk_code_range_t){.first = item, .last = item};
-      }
-      ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
-      ink_builder_task_array_push(
-        compiler,
-        arena,
-        ways,
-        (ink_builder_task_t){
-          .tag = INK_BUILDER_TASK_READ_FOLDED,
-          .as.read_folded.ranges = normalize,
-          .as.read_folded.rest = rest,
-          .as.read_folded.node = i,
-        }
-      );
-    }
-  }
-  ink_arena_release(scratch, scratch_mark);
-}
-
-static void ink_builder_add_trie_ways(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_builder_t* self,
-  ink_builder_task_array_t* ways,
-  size_t node,
-  bool shorter_first
-) {
-  ink_tree_reads_trie_way_array_t* trie_ways =
-    ink_tree_reads_trie_ways(compiler, arena, self->reads, node, self->dir == INK_DIRECTION_FORWARD);
-  for (size_t i = 0; i < trie_ways->len; i++) {
-    size_t child = trie_ways->items[i].node;
-    ink_u8_array_t* bytes = trie_ways->items[i].bytes;
-    ink_builder_task_array_push(
-      compiler,
-      arena,
-      ways,
-      (ink_builder_task_t){
-        .tag = INK_BUILDER_TASK_READ_TRIE,
-        .as.read_trie.trie = child,
-        .as.read_trie.bytes = bytes,
-        .as.read_trie.shorter_first = shorter_first,
-      }
-    );
-  }
-}
-
 static void ink_builder_read_trie(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -848,20 +740,10 @@ static void ink_builder_read_trie(
   ink_u8_array_t* bytes,
   bool shorter_first
 ) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_builder_read_str(compiler, arena, self, bytes);
-  ink_builder_task_array_t* ways = ink_builder_task_array_new(compiler, scratch);
-  bool terminal = ink_tree_reads_trie_terminal(self->reads, trie);
-  if (terminal && shorter_first) {
-    ink_builder_task_array_push(compiler, scratch, ways, (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_NOTHING});
-  }
-  ink_builder_add_trie_ways(compiler, arena, self, ways, trie, shorter_first);
-  if (terminal && !shorter_first) {
-    ink_builder_task_array_push(compiler, scratch, ways, (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_NOTHING});
-  }
-  ink_builder_push_ways(compiler, arena, self, ways);
-  ink_arena_release(scratch, scratch_mark);
+  ink_tree_reads_way_array_t* trie_branches =
+    ink_tree_reads_trie_branches(compiler, arena, self->reads, trie, self->dir == INK_DIRECTION_FORWARD, shorter_first);
+  ink_builder_push_ways(compiler, arena, self, trie_branches);
 }
 
 /**
@@ -871,22 +753,22 @@ static void ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* are
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_builder_begin_atomic(compiler, arena, self);
-  ink_builder_task_array_t* array = NULL;
-  array = ink_builder_task_array_new(compiler, scratch);
-  ink_builder_task_array_reserve(compiler, scratch, array, 2);
+  ink_tree_reads_way_array_t* array = NULL;
+  array = ink_tree_reads_way_array_new(compiler, scratch);
+  ink_tree_reads_way_array_reserve(compiler, scratch, array, 2);
   ink_u8_array_t* crlf = ink_tree_reads_crlf(compiler, arena, self->reads);
-  ink_builder_task_array_push(
+  ink_tree_reads_way_array_push(
     compiler,
     scratch,
     array,
-    (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_STR, .as.read_str.bytes = crlf}
+    (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_STR, .as.read_str.bytes = crlf}
   );
   ink_code_range_array_t* newlines = ink_tree_reads_newlines(compiler, arena, self->reads);
-  ink_builder_task_array_push(
+  ink_tree_reads_way_array_push(
     compiler,
     scratch,
     array,
-    (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = newlines}
+    (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_SET, .as.read_set.ranges = newlines}
   );
   ink_builder_push_ways(compiler, arena, self, array);
   ink_arena_release(scratch, scratch_mark);
@@ -1135,63 +1017,19 @@ static void ink_builder_build_concat(ink_compiler_t* compiler, ink_arena_t* aren
       compiler,
       arena,
       &self->tasks,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = children->items[value]}
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(children->items[value])}
     );
   }
   ink_arena_release(scratch, scratch_mark);
 }
 
-/**
- * Adjacent branches that read one character each are one set: they set no
- * group, so the later ones fail where the first one failed.
- */
 static void ink_builder_build_alt(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* children = ink_builder_children_of(compiler, scratch, self, i);
-  ink_builder_task_array_t* ways = ink_builder_task_array_new(compiler, scratch);
-  size_t k = 0;
-  while (k < children->len) {
-    ink_code_range_array_t* set = NULL;
-    if (self->optimize) {
-      set = ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, children->items[k]);
-    } else {
-      set = NULL;
-    }
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    size_t run_end = k + 1;
-    ink_code_range_array_t* union_ = ink_code_range_array_new(compiler, scratch);
-    if (set != NULL) {
-      for (size_t j = 0; j < set->len; j++) {
-        nk_code_range_t item = set->items[j];
-        ink_code_range_array_push(compiler, scratch, union_, item);
-      }
-      while (run_end < children->len) {
-        ink_code_range_array_t* next_set =
-          ink_tree_rewrites_one_char_set(compiler, arena, self->rewrites, children->items[run_end]);
-        if (next_set == NULL) {
-          break;
-        }
-        for (size_t j = 0; j < next_set->len; j++) {
-          nk_code_range_t item = next_set->items[j];
-          ink_code_range_array_push(compiler, scratch, union_, item);
-        }
-        INK_ASSERT(run_end <= SIZE_MAX - 1);
-        run_end += 1;
-      }
-    }
-    ink_builder_task_t value = (ink_builder_task_t){0};
-    INK_ASSERT(k <= SIZE_MAX - 1);
-    if (run_end == k + 1) {
-      value = (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = children->items[k]};
-    } else {
-      ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, union_);
-      value = (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = normalize};
-    }
-    ink_builder_task_array_push(compiler, scratch, ways, value);
-    k = run_end;
-  }
-  ink_builder_push_ways(compiler, arena, self, ways);
+  ink_usize_array_t* children_of = ink_builder_children_of(compiler, scratch, self, i);
+  ink_tree_reads_way_array_t* alt_ways =
+    ink_tree_rewrites_alt_ways(compiler, arena, self->rewrites, children_of, self->optimize);
+  ink_builder_push_ways(compiler, arena, self, alt_ways);
   ink_arena_release(scratch, scratch_mark);
 }
 
@@ -1199,10 +1037,15 @@ static void ink_builder_push_ways(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_t* self,
-  ink_builder_task_array_t* ways
+  ink_tree_reads_way_array_t* ways
 ) {
   if (ways->len == 1) {
-    ink_builder_task_array_push(compiler, arena, &self->tasks, ways->items[0]);
+    ink_builder_task_array_push(
+      compiler,
+      arena,
+      &self->tasks,
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch.way = ways->items[0]}
+    );
     return;
   }
   size_t join = ink_ir_new_block(compiler, arena, self->ir);
@@ -1231,7 +1074,12 @@ static void ink_builder_push_ways(
     );
     INK_ASSERT(ways->len >= 1);
     INK_ASSERT(ways->len - 1 >= k);
-    ink_builder_task_array_push(compiler, arena, &self->tasks, ways->items[ways->len - 1 - k]);
+    ink_builder_task_array_push(
+      compiler,
+      arena,
+      &self->tasks,
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch.way = ways->items[ways->len - 1 - k]}
+    );
     ink_builder_task_array_push(
       compiler,
       arena,
@@ -1610,7 +1458,7 @@ static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t*
       compiler,
       arena,
       &self->tasks,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = branches->items[1]}
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(branches->items[1])}
     );
   }
   ink_builder_task_array_push(
@@ -1634,7 +1482,7 @@ static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t*
       compiler,
       arena,
       &self->tasks,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = branches->items[0]}
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(branches->items[0])}
     );
   }
   ink_arena_release(scratch, scratch_mark);
@@ -1734,7 +1582,7 @@ static void ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t*
         compiler,
         arena,
         &self->tasks,
-        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = root}
+        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(root)}
       );
     }
     ink_builder_run(compiler, arena, self);
@@ -1771,36 +1619,36 @@ static void ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* 
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
   if (self->optimize && ink_tree_rewrites_unrolled(self->rewrites, child, min)) {
-    uint64_t value = UINT64_MAX;
-    if (max == UINT64_MAX) {
-      value = UINT64_MAX;
-    } else {
-      INK_ASSERT((int64_t)(uint32_t)max - min >= 0);
-      value = (uint32_t)((int64_t)(uint32_t)max - min);
-    }
-    ink_builder_task_array_push(
-      compiler,
-      arena,
-      &self->tasks,
-      (ink_builder_task_t){
-        .tag = INK_BUILDER_TASK_REPEAT_REST,
-        .as.repeat_rest.node = index,
-        .as.repeat_rest.min = 0,
-        .as.repeat_rest.max = value,
-        .as.repeat_rest.greedy = greedy,
-        .as.repeat_rest.unrolled = true,
+    if (max == UINT64_MAX || (uint32_t)max != min) {
+      uint64_t value = UINT64_MAX;
+      if (max == UINT64_MAX) {
+        value = UINT64_MAX;
+      } else {
+        INK_ASSERT((int64_t)(uint32_t)max - min >= 0);
+        value = (uint32_t)((int64_t)(uint32_t)max - min);
       }
-    );
+      ink_builder_task_array_push(
+        compiler,
+        arena,
+        &self->tasks,
+        (ink_builder_task_t){
+          .tag = INK_BUILDER_TASK_REPEAT_REST,
+          .as.repeat_rest.node = index,
+          .as.repeat_rest.max = value,
+          .as.repeat_rest.greedy = greedy,
+        }
+      );
+    }
     for (size_t j = 0; j < min; j++) {
       ink_builder_task_array_push(
         compiler,
         arena,
         &self->tasks,
-        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = child}
+        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(child)}
       );
     }
   } else {
-    ink_builder_repeat_rest(compiler, arena, self, index, min, max, greedy, false);
+    ink_builder_repeat_rest(compiler, arena, self, index, min, max, greedy);
   }
 }
 
@@ -1811,12 +1659,8 @@ static void ink_builder_repeat_rest(
   size_t node,
   uint32_t min,
   uint64_t max,
-  bool greedy,
-  bool unrolled
+  bool greedy
 ) {
-  if (unrolled && max != UINT64_MAX && (uint32_t)max == 0) {
-    return;
-  }
   INK_ASSERT(node <= SIZE_MAX - 1);
   size_t child = node + 1;
   uint8_t value = 0;
@@ -1940,7 +1784,7 @@ static void ink_builder_counted_repeat(
     compiler,
     arena,
     &self->tasks,
-    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = child}
+    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(child)}
   );
 }
 
@@ -2018,7 +1862,7 @@ static void ink_builder_uncounted_loop(
     compiler,
     arena,
     &self->tasks,
-    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = child}
+    (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(child)}
   );
 }
 
@@ -2052,7 +1896,7 @@ static void ink_builder_optionals(
       compiler,
       arena,
       &self->tasks,
-      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = child}
+      (ink_builder_task_t){.tag = INK_BUILDER_TASK_BRANCH, .as.branch = ink_tree_reads_build(child)}
     );
     ink_builder_task_array_push(
       compiler,

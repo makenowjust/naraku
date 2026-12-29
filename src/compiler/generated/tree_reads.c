@@ -4,6 +4,15 @@
 #include <naraku/internal/compiler/generated.h>
 
 static nk_scheme_t ink_tree_reads_scheme(ink_tree_reads_t* self);
+static void ink_tree_reads_add_trie_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_reads_t* self,
+  ink_tree_reads_way_array_t* ways,
+  size_t trie,
+  bool forward,
+  bool shorter_first
+);
 static size_t ink_tree_reads_trie_child(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -24,6 +33,12 @@ static size_t ink_tree_reads_add_trie_node(
   ink_tree_reads_t* self,
   ink_u8_array_t* unit
 );
+
+ink_tree_reads_branch_t ink_tree_reads_build(size_t node) {
+  return (ink_tree_reads_branch_t){
+    .way = (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_BUILD, .as.build.node = node},
+  };
+}
 
 void ink_tree_reads_init(
   ink_compiler_t* compiler,
@@ -46,6 +61,124 @@ void ink_tree_reads_init(
   self->trie_children = (ink_usize_array_array_t){NULL, 0, 0};
   self->trie_terminals = (ink_bool_array_t){NULL, 0, 0};
   self->trie_indices = (ink_tree_reads_trie_edge_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+}
+
+ink_tree_reads_way_array_t* ink_tree_reads_sequence_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_reads_t* self,
+  size_t i,
+  ink_code_range_array_t* ranges,
+  ink_u32_array_array_t* sequences,
+  bool shorter_first,
+  bool forward
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_tree_reads_way_array_t* returned = NULL;
+  ink_u32_array_array_t* nonempty = ink_u32_array_array_new(compiler, scratch);
+  for (size_t j = 0; j < sequences->len; j++) {
+    ink_u32_array_t* item = sequences->items[j];
+    if (item->len != 0) {
+      ink_u32_array_array_push(compiler, scratch, nonempty, item);
+    }
+  }
+  ink_tree_reads_way_array_t* others = ink_tree_reads_way_array_new(compiler, scratch);
+  if ((self->nodes->items[i].flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
+    for (size_t j = 0; j < nonempty->len; j++) {
+      ink_u32_array_t* folded = nonempty->items[j];
+      ink_u32_array_array_t* folded_firsts = ink_tree_reads_folded_firsts(compiler, scratch, self, i, folded, forward);
+      for (size_t k = 0; k < folded_firsts->len; k++) {
+        ink_u32_array_t* chars = folded_firsts->items[k];
+        INK_ASSERT(k <= SIZE_MAX - 1);
+        ink_u32_array_t* rest = ink_tree_reads_folded_rest(compiler, arena, folded, k + 1, forward);
+        if (chars->len != 0) {
+          ink_code_range_array_t* mapped = ink_code_range_array_new_sized(compiler, scratch, chars->len);
+          for (size_t m = 0; m < mapped->len; m++) {
+            uint32_t item = chars->items[m];
+            mapped->items[m] = (nk_code_range_t){.first = item, .last = item};
+          }
+          ink_code_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
+          ink_tree_reads_way_array_push(
+            compiler,
+            scratch,
+            others,
+            (ink_tree_reads_way_t){
+              .tag = INK_TREE_READS_WAY_READ_FOLDED,
+              .as.read_folded.ranges = normalize,
+              .as.read_folded.rest = rest,
+              .as.read_folded.node = i,
+            }
+          );
+        }
+      }
+    }
+  } else {
+    size_t trie = ink_tree_reads_new_trie(compiler, arena, self, nonempty, forward);
+    ink_tree_reads_add_trie_ways(compiler, arena, self, others, trie, forward, shorter_first);
+  }
+  ink_tree_reads_way_array_t* ways = ink_tree_reads_way_array_new(compiler, arena);
+  if (!shorter_first) {
+    for (size_t j = 0; j < others->len; j++) {
+      ink_tree_reads_way_t item = others->items[j];
+      ink_tree_reads_way_array_push(compiler, arena, ways, item);
+    }
+  }
+  if (ranges->len != 0) {
+    ink_tree_reads_way_array_push(
+      compiler,
+      arena,
+      ways,
+      (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_SET, .as.read_set.ranges = ranges}
+    );
+  }
+  if (nonempty->len < sequences->len) {
+    ink_tree_reads_way_array_push(
+      compiler,
+      arena,
+      ways,
+      (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_NOTHING}
+    );
+  }
+  if (shorter_first) {
+    for (size_t j = 0; j < others->len; j++) {
+      ink_tree_reads_way_t item = others->items[j];
+      ink_tree_reads_way_array_push(compiler, arena, ways, item);
+    }
+  }
+  returned = ways;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+ink_tree_reads_way_array_t* ink_tree_reads_trie_branches(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_reads_t* self,
+  size_t trie,
+  bool forward,
+  bool shorter_first
+) {
+  ink_tree_reads_way_array_t* ways = ink_tree_reads_way_array_new(compiler, arena);
+  bool terminal = ink_tree_reads_trie_terminal(self, trie);
+  if (terminal && shorter_first) {
+    ink_tree_reads_way_array_push(
+      compiler,
+      arena,
+      ways,
+      (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_NOTHING}
+    );
+  }
+  ink_tree_reads_add_trie_ways(compiler, arena, self, ways, trie, forward, shorter_first);
+  if (terminal && !shorter_first) {
+    ink_tree_reads_way_array_push(
+      compiler,
+      arena,
+      ways,
+      (ink_tree_reads_way_t){.tag = INK_TREE_READS_WAY_READ_NOTHING}
+    );
+  }
+  return ways;
 }
 
 ink_u32_array_array_t* ink_tree_reads_literal_parts(
@@ -415,6 +548,33 @@ ink_u32_array_t* ink_tree_reads_descending(ink_compiler_t* compiler, ink_arena_t
 
 static nk_scheme_t ink_tree_reads_scheme(ink_tree_reads_t* self) {
   return self->enc->scheme;
+}
+
+static void ink_tree_reads_add_trie_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_reads_t* self,
+  ink_tree_reads_way_array_t* ways,
+  size_t trie,
+  bool forward,
+  bool shorter_first
+) {
+  ink_tree_reads_trie_way_array_t* trie_ways = ink_tree_reads_trie_ways(compiler, arena, self, trie, forward);
+  for (size_t i = 0; i < trie_ways->len; i++) {
+    size_t child = trie_ways->items[i].node;
+    ink_u8_array_t* bytes = trie_ways->items[i].bytes;
+    ink_tree_reads_way_array_push(
+      compiler,
+      arena,
+      ways,
+      (ink_tree_reads_way_t){
+        .tag = INK_TREE_READS_WAY_READ_TRIE,
+        .as.read_trie.trie = child,
+        .as.read_trie.bytes = bytes,
+        .as.read_trie.shorter_first = shorter_first,
+      }
+    );
+  }
 }
 
 static size_t ink_tree_reads_trie_child(

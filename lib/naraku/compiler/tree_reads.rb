@@ -4,13 +4,54 @@ module Naraku
   class Compiler
     # @nodoc
     class TreeReads
+      Build = Data.define(
+        :node #: usize
+      )
+
+      ReadSet = Data.define(
+        :ranges #: Array[C::code_range]
+      )
+
+      ReadStr = Data.define(
+        :bytes #: String
+      )
+
+      ReadNothing = Data.define
+
+      ReadFolded = Data.define(
+        :ranges, #: Array[C::code_range]
+        :rest, #: Array[u32]
+        :node #: usize
+      )
+
+      ReadTrie = Data.define(
+        :trie, #: usize
+        :bytes, #: String
+        :shorter_first #: bool
+      )
+
       # @rbs!
+      #   type way = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie
+      #
       #   # @kikyo fields: node unit
       #   type trie_edge = [usize, String]
       #
       #   # The node where the way ends, and the bytes it reads.
       #   # @kikyo fields: node bytes
       #   type trie_way = [usize, String]
+
+      Branch = Data.define(
+        :way #: way
+      )
+
+      RepeatRest = Data.define(
+        :node, #: usize
+        :max, #: u32?
+        :greedy #: bool
+      )
+
+      #: (usize node) -> Branch
+      def self.build(node) = Branch.new(Build.new(node))
 
       # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @exprs: Array[Runtime::flat_class_expr_t]
@@ -34,6 +75,40 @@ module Naraku
         @trie_children = []
         @trie_terminals = []
         @trie_indices = {}
+      end
+
+      #: (usize i, Array[C::code_range] ranges, Array[Array[u32]] sequences, bool shorter_first, bool forward) -> Array[way]
+      def sequence_ways(i, ranges, sequences, shorter_first, forward)
+        nonempty = [] #: Array[Array[u32]]
+        sequences.each { nonempty << it unless it.empty? }
+        others = [] #: Array[way]
+        if @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
+          nonempty.each do |folded|
+            folded_firsts(i, folded, forward).each_with_index do |chars, k|
+              rest = folded_rest(folded, k + 1, forward)
+              others << ReadFolded.new(CodeRanges.normalize(chars.map { it..it }), rest, i) unless chars.empty?
+            end
+          end
+        else
+          trie = new_trie(nonempty, forward)
+          add_trie_ways(others, trie, forward, shorter_first)
+        end
+        ways = [] #: Array[way]
+        others.each { ways << it } unless shorter_first
+        ways << ReadSet.new(ranges) unless ranges.empty?
+        ways << ReadNothing.new if nonempty.size < sequences.size
+        others.each { ways << it } if shorter_first
+        ways
+      end
+
+      #: (usize trie, bool forward, bool shorter_first) -> Array[way]
+      def trie_branches(trie, forward, shorter_first)
+        ways = [] #: Array[way]
+        terminal = trie_terminal?(trie)
+        ways << ReadNothing.new if terminal && shorter_first
+        add_trie_ways(ways, trie, forward, shorter_first)
+        ways << ReadNothing.new if terminal && !shorter_first
+        ways
       end
 
       # Under `i`, a literal reads the characters whose case foldings, joined,
@@ -195,6 +270,11 @@ module Naraku
 
       #: () -> C::scheme_t
       def scheme = C.encoding_t(@enc)[:scheme]
+
+      #: (Array[way] ways, usize trie, bool forward, bool shorter_first) -> void
+      def add_trie_ways(ways, trie, forward, shorter_first)
+        trie_ways(trie, forward).each { |child, bytes| ways << ReadTrie.new(child, bytes, shorter_first) }
+      end
 
       #: (usize node, String unit) -> usize
       def trie_child(node, unit)

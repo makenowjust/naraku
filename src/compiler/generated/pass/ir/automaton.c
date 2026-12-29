@@ -499,21 +499,8 @@ static size_t ink_automaton_new_visit(ink_automaton_t* self) {
 }
 
 static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op) {
-  switch (op.tag) {
-    case INK_IR_OP_BACK_REF:
-    case INK_IR_OP_BACK_REF_BACK:
-    case INK_IR_OP_BACK_REF_FOLD:
-    case INK_IR_OP_BACK_REF_FOLD_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL:
-    case INK_IR_OP_BACK_REF_LEVEL_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
-      return true;
-    case INK_IR_OP_ASSERT:
-      return op.as.assert.assertion == INK_IR_ASSERTION_END_PREVIOUS_MATCH;
-    default:
-      return false;
-  }
+  return (op.tag == INK_IR_OP_ASSERT && op.as.assert.assertion == INK_IR_ASSERTION_END_PREVIOUS_MATCH) ||
+         ink_ir_back_ref_groups(op).present;
 }
 
 static ink_automaton_absence_automata_optional_t ink_automaton_absence_automata(

@@ -23,6 +23,7 @@
 #include "generated/pass/tree/nullable.c"
 #include "generated/pass/tree/pattern_checks.c"
 #include "generated/pass/tree/recursion_at_same_position.c"
+#include "generated/pass/tree/tree_facts.c"
 #include "generated/pass/tree/tree_rewrites.c"
 #include "generated/pipeline.c"
 #include "generated/tree_reads.c"

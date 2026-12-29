@@ -28,11 +28,24 @@ void ink_nullable_init(
   self->nodes = nodes;
   self->groups = groups;
   // The least fixed point, from no groups.
-  ink_bool_array_fill(compiler, arena, &self->nullable_groups, groups->len, false);
   self->reads_groups = false;
   ink_bool_array_t* nodes_nullable = ink_nullable_nodes_nullable(compiler, arena, self);
   self->nullable_nodes = *nodes_nullable;
-  if (self->reads_groups) {
+  bool both = self->reads_groups;
+  if (both) {
+    bool found = false;
+    for (size_t i = 0; i < groups->len; i++) {
+      size_t item = groups->items[i];
+      if (item < nodes->len && self->nullable_nodes.items[item]) {
+        found = true;
+        break;
+      }
+    }
+    both = found;
+  }
+  bool propagate = both;
+  ink_bool_array_fill(compiler, arena, &self->nullable_groups, propagate ? groups->len : 0, false);
+  if (propagate) {
     ink_nullable_add_groups(compiler, arena, self);
   }
 }
@@ -166,7 +179,6 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
   ink_u8_array_t buf_view;
-  ink_u32_array_t capture_nums_view;
   ink_flat_node_array_t* nodes = self->nodes;
   ink_bool_array_t* nullable = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
   for (size_t k = 0, count = nodes->len; k < count; k++) {
@@ -192,23 +204,6 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nu
       case NK_NODE_TYPE_ASSERTION:
       case NK_NODE_TYPE_ABSENCE:
         nullable->items[i] = true;
-        break;
-      case NK_NODE_TYPE_BACK_REF:
-      {
-        nullable->items[i] = false;
-        capture_nums_view = (ink_u32_array_t){.items = (uint32_t*)node->capture_nums, .len = node->capture_nums_len, .cap = node->capture_nums_len};
-        ink_u32_array_t* capture_nums = &capture_nums_view;
-        for (size_t j = 0; j < capture_nums->len; j++) {
-          uint32_t item = capture_nums->items[j];
-          if (self->nullable_groups.items[item]) {
-            nullable->items[i] = true;
-            break;
-          }
-        }
-        break;
-      }
-      case NK_NODE_TYPE_CALL:
-        nullable->items[i] = self->nullable_groups.items[node->capture_num];
         break;
       case NK_NODE_TYPE_QUANTIFIER:
         nullable->items[i] = node->lower_bound == 0 || ink_nullable_all_children(self, nullable, i);

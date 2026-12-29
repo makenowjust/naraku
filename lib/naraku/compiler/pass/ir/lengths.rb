@@ -427,7 +427,7 @@ module Naraku
         return [min_len, max_len] if ranges.empty? || ranges[0].first.zero?
 
         last = ranges.last.last
-        return [1, 1] if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE) && last <= 0x7F
+        return [1, 1] if FirstBytes.ascii_compatible?(@enc) && last <= 0x7F
         return [1, utf_8_length(last)] if scheme == C::SCHEME_UTF_8
 
         [min_len, max_len]

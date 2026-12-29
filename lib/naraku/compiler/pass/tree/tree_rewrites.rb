@@ -30,7 +30,7 @@ module Naraku
       # @rbs @dropped: Array[bool]
 
       #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups, C::Encoding enc, CharSets char_sets, Nullable nullable,
-      #   Array[bool] inlined) -> void
+      #   Array[bool]? inlined) -> void
       def initialize(nodes, groups, enc, char_sets, nullable, inlined)
         @nodes = nodes
         @groups = groups
@@ -41,15 +41,47 @@ module Naraku
         @reduced = Array.new(n, 0)
         @reduced_mins = Array.new(n, 0)
         @expanded_sizes = Array.new(n, 0)
+        @vacant = Array.new(n, false)
         n.times do |k|
           i = n - 1 - k
+          @vacant[i] = vacant_node?(i)
           next if @expanded_sizes[i].positive?
 
-          inlined[i] ? expand_call(i, inlined) : expand(i, inlined)
+          if inlined && inlined[i]
+            expand_call(i, inlined)
+          else
+            expand(i)
+          end
         end
-        @vacant = vacant_nodes
-        @dropped = Array.new(n, false)
-        n.times { drop_merged_repetitions(it) if nodes[it][:type] == C::NODE_TYPE_CONCAT }
+        @dropped = Array.new(inlined.nil? ? 0 : n, false)
+        @dropped.size.times { drop_merged_repetitions(it) if nodes[it][:type] == C::NODE_TYPE_CONCAT }
+      end
+
+      # Adjacent branches that read one character each are one set: they set no
+      # group, so the later ones fail where the first one failed.
+      #
+      #: (Array[usize] children, bool optimize) -> Array[TreeReads::way]
+      def alt_ways(children, optimize)
+        ways = [] #: Array[TreeReads::way]
+        k = 0 #: usize
+        while k < children.size
+          set = optimize ? one_char_set(children[k]) : nil #: Array[C::code_range]?
+          run_end = k + 1
+          union = [] #: Array[C::code_range]
+          unless set.nil?
+            set.each { union << it }
+            while run_end < children.size
+              next_set = one_char_set(children[run_end])
+              break if next_set.nil?
+
+              next_set.each { union << it }
+              run_end += 1
+            end
+          end
+          ways << (run_end == k + 1 ? TreeReads::Build.new(children[k]) : TreeReads::ReadSet.new(CodeRanges.normalize(union)))
+          k = run_end
+        end
+        ways
       end
 
       # Whether the node is a repetition `x*` next to another one of the same
@@ -68,7 +100,7 @@ module Naraku
         node = @nodes[look]
         positive = node[:assertion_type] == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD
         return nil unless positive || node[:assertion_type] == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
-        return nil unless node[:subtree_end] > look + 1 && ascii_compatible?
+        return nil unless node[:subtree_end] > look + 1 && FirstBytes.ascii_compatible?(@enc)
 
         ranges = one_char_set(look + 1)
         return nil if ranges.nil? || ranges.any? { it.first.zero? || it.last > 0x7F }
@@ -77,9 +109,6 @@ module Naraku
         ranges.each { |range| (range.last - range.first + 1).times { table[range.first + it] = positive ? 1 : 0 } }
         table.pack('C*')
       end
-
-      #: () -> bool
-      def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
       #: (usize index) -> Array[C::code_range]?
       def one_char_set(index)
@@ -142,36 +171,24 @@ module Naraku
 
       private
 
-      # From the last node, so that the children of a node come before it.
-      #
-      #: () -> Array[bool]
-      def vacant_nodes
-        vacant = Array.new(@nodes.size, false)
-        @nodes.size.times do |k|
-          i = @nodes.size - 1 - k
-          vacant[i] = vacant_node?(vacant, i)
-        end
-        vacant
-      end
-
-      #: (Array[bool] vacant, usize index) -> bool
-      def vacant_node?(vacant, index)
+      #: (usize index) -> bool
+      def vacant_node?(index)
         node = @nodes[index]
         case node[:type]
         when C::NODE_TYPE_LITERAL then node[:buf].empty?
         when C::NODE_TYPE_QUANTIFIER
           max = FlatNodes.upper_bound(node)
-          (!max.nil? && max.zero?) || all_vacant?(vacant, index)
-        when C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then all_vacant?(vacant, index)
+          (!max.nil? && max.zero?) || all_vacant?(index)
+        when C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then all_vacant?(index)
         else false
         end
       end
 
-      #: (Array[bool] vacant, usize index) -> bool
-      def all_vacant?(vacant, index)
+      #: (usize index) -> bool
+      def all_vacant?(index)
         child = index + 1
         while child < @nodes[index][:subtree_end]
-          return false unless vacant[child]
+          return false unless @vacant[child]
 
           child = @nodes[child][:subtree_end]
         end
@@ -188,37 +205,36 @@ module Naraku
             stack.pop
             next
           end
-          pending = false
           if inlined[i]
             group = @groups[nodes[i][:capture_num]]
             if @expanded_sizes[group].zero?
               stack << group
+            else
+              @expanded_sizes[i] = @expanded_sizes[group]
+              stack.pop
+            end
+            next
+          end
+
+          pending = false
+          child = i + 1
+          while child < nodes[i][:subtree_end]
+            if @expanded_sizes[child].zero?
+              stack << child
               pending = true
             end
-          else
-            child = i + 1
-            while child < nodes[i][:subtree_end]
-              if @expanded_sizes[child].zero?
-                stack << child
-                pending = true
-              end
-              child = nodes[child][:subtree_end]
-            end
+            child = nodes[child][:subtree_end]
           end
           next if pending
 
-          expand(i, inlined)
+          expand(i)
           stack.pop
         end
       end
 
-      #: (usize i, Array[bool] inlined) -> void
-      def expand(i, inlined)
+      #: (usize i) -> void
+      def expand(i)
         node = @nodes[i]
-        if inlined[i]
-          @expanded_sizes[i] = @expanded_sizes[@groups[node[:capture_num]]]
-          return
-        end
         if node[:type] == C::NODE_TYPE_QUANTIFIER
           reduce(i)
           outer = @reduced[i]

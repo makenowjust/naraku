@@ -45,7 +45,9 @@ module Naraku
 
       #: () -> FirstBytes::byte_set
       def any_but_newline
-        @units || ascii_compatible? ? FirstBytes::ALL_BYTES ^ (1 << FirstBytes::NEWLINE) : FirstBytes::ALL_BYTES
+        return FirstBytes::ALL_BYTES unless @units || FirstBytes.ascii_compatible?(@enc)
+
+        FirstBytes::ALL_BYTES ^ (1 << FirstBytes::NEWLINE)
       end
 
       #: (Array[u32] codes, C::charset_mode_t charset_mode, C::case_fold_t case_fold) -> FirstBytes::byte_set
@@ -110,15 +112,12 @@ module Naraku
         return unit_set(ranges) if @units
 
         utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
-        return FirstBytes::ALL_BYTES unless utf_8 || ascii_compatible?
+        return FirstBytes::ALL_BYTES unless utf_8 || FirstBytes.ascii_compatible?(@enc)
 
         bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
         invalid = ranges.any? { it.first.zero? }
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
-
-      #: () -> bool
-      def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
       #: (Array[C::code_range] ranges) -> FirstBytes::byte_set
       def utf_8_first_bytes(ranges)

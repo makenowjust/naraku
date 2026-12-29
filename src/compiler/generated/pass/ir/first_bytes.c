@@ -129,6 +129,10 @@ ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
   return cached;
 }
 
+bool ink_first_bytes_ascii_compatible(const nk_encoding_t* enc) {
+  return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+}
+
 bool ink_first_bytes_units(const nk_encoding_t* enc) {
   switch (enc->scheme) {
     case NK_SCHEME_UTF_16LE:
@@ -400,14 +404,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       return INK_FIRST_BYTES_ALL_BYTES;
     case INK_IR_OP_ANY_BUT_NEWLINE:
       return ink_first_byte_sets_any_but_newline(self->bits);
-    case INK_IR_OP_BACK_REF:
-    case INK_IR_OP_BACK_REF_BACK:
-    case INK_IR_OP_BACK_REF_FOLD:
-    case INK_IR_OP_BACK_REF_FOLD_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL:
-    case INK_IR_OP_BACK_REF_LEVEL_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
     case INK_IR_OP_STR_BACK:
     case INK_IR_OP_CHAR_SET_BACK:
     case INK_IR_OP_ANY_BACK:
@@ -440,7 +436,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       return value_3;
     }
     default:
-      return value;
+      return !ink_ir_back_ref_groups(op).present ? value : INK_FIRST_BYTES_ANYTHING;
   }
 }
 
