@@ -107,6 +107,20 @@ module Naraku
         [first..last]
       end
 
+      # Visit in node order so both lowering paths report the same first error.
+      #
+      #: (Array[Array[C::code_range]] singles, Array[Array[Array[u32]]] sequences) -> void
+      def collect_class_sets(singles, sequences)
+        @nodes.each_with_index do |node, i|
+          type = node[:type]
+          next unless node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS) && (type == C::NODE_TYPE_CHAR_CLASS || type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
+
+          set = ClassSet.of_node(@nodes, @exprs, i, @names, self, @folds)
+          singles[i] = set.singles
+          sequences[i] = set.sequences
+        end
+      end
+
       # Without `i` and `(*class_sets)`; a class also reads its `strings`.
       #
       # @kikyo c_ext

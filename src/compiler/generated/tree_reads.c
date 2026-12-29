@@ -323,7 +323,7 @@ ink_u8_array_t* ink_tree_reads_crlf(ink_compiler_t* compiler, ink_arena_t* arena
   array = ink_u32_array_new(compiler, scratch);
   ink_u32_array_reserve(compiler, scratch, array, 2);
   ink_u32_array_push(compiler, scratch, array, 0x0D);
-  ink_u32_array_push(compiler, scratch, array, 0x0A);
+  ink_u32_array_push(compiler, scratch, array, INK_NEWLINE);
   returned = ink_tree_reads_encode_all(compiler, arena, self, array);
   ink_arena_release(scratch, scratch_mark);
   return returned;
@@ -336,7 +336,7 @@ ink_code_range_array_t* ink_tree_reads_newlines(ink_compiler_t* compiler, ink_ar
   ink_u32_array_t* codes = NULL;
   codes = ink_u32_array_new(compiler, scratch);
   ink_u32_array_reserve(compiler, scratch, codes, 4);
-  ink_u32_array_push(compiler, scratch, codes, 0x0A);
+  ink_u32_array_push(compiler, scratch, codes, INK_NEWLINE);
   ink_u32_array_push(compiler, scratch, codes, 0x0B);
   ink_u32_array_push(compiler, scratch, codes, 0x0C);
   ink_u32_array_push(compiler, scratch, codes, 0x0D);
@@ -508,6 +508,26 @@ ink_tree_reads_trie_way_array_t* ink_tree_reads_trie_ways(
   returned = ways;
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+ink_ir_fold_t ink_tree_reads_fold_of(const ink_flat_node_t* node) {
+  return (ink_ir_fold_t){
+    .charset_mode = node->charset_mode,
+    .kind = node->case_fold.kind,
+    .locale = node->case_fold.locale,
+  };
+}
+
+uint32_t ink_tree_reads_level(int32_t depth) {
+  uint32_t value = 0;
+  if (depth < 0) {
+    INK_ASSERT((int64_t)depth + 0x100000000 <= UINT32_MAX);
+    value = (uint32_t)((int64_t)depth + 0x100000000);
+  } else {
+    INK_ASSERT(depth >= 0);
+    value = (uint32_t)depth;
+  }
+  return value;
 }
 
 /**

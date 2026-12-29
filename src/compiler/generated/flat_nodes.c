@@ -27,6 +27,42 @@ uint64_t ink_flat_nodes_upper_bound(const ink_flat_node_t* node) {
   return (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? node->upper_bound : UINT64_MAX;
 }
 
+size_t ink_flat_nodes_num_children(ink_flat_node_array_t* nodes, size_t index) {
+  size_t count = 0;
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t child = index + 1;
+  while (child < nodes->items[index].subtree_end) {
+    INK_ASSERT(count <= SIZE_MAX - 1);
+    count += 1;
+    child = nodes->items[child].subtree_end;
+  }
+  return count;
+}
+
+bool ink_flat_nodes_all_children(ink_flat_node_array_t* nodes, size_t index, ink_bool_array_t* values) {
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t child = index + 1;
+  while (child < nodes->items[index].subtree_end) {
+    if (!values->items[child]) {
+      return false;
+    }
+    child = nodes->items[child].subtree_end;
+  }
+  return true;
+}
+
+bool ink_flat_nodes_any_child(ink_flat_node_array_t* nodes, size_t index, ink_bool_array_t* values) {
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t child = index + 1;
+  while (child < nodes->items[index].subtree_end) {
+    if (values->items[child]) {
+      return true;
+    }
+    child = nodes->items[child].subtree_end;
+  }
+  return false;
+}
+
 bool ink_flat_nodes_sets_groups(ink_flat_node_array_t* nodes, size_t index) {
   size_t i = index;
   while (i < nodes->items[index].subtree_end) {
@@ -62,6 +98,30 @@ bool ink_flat_nodes_reads_levels(ink_flat_node_array_t* nodes) {
     }
   }
   return found;
+}
+
+void ink_flat_nodes_mark_nested_calls(
+  ink_flat_node_array_t* nodes,
+  ink_usize_array_t* groups,
+  ink_bool_array_t* inlined,
+  ink_bool_array_t* called
+) {
+  if (ink_flat_nodes_reads_levels(nodes)) {
+    return;
+  }
+  for (size_t i = 0; i < nodes->len; i++) {
+    const ink_flat_node_t* node = &nodes->items[i];
+    if (node->type != NK_NODE_TYPE_CALL || (inlined != NULL && inlined->items[i])) {
+      continue;
+    }
+    uint32_t num = node->capture_num;
+    if (num == 0) {
+      continue;
+    }
+    size_t root = groups->items[num];
+    INK_ASSERT(nodes->items[root].subtree_end >= root);
+    called->items[num] = nodes->items[root].subtree_end - root > INK_FLAT_NODES_MAX_NESTED_GROUP_NODES;
+  }
 }
 
 bool ink_flat_nodes_keep_reachable(

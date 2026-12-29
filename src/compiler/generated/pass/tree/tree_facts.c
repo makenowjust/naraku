@@ -43,7 +43,6 @@ static ink_tree_facts_summary_t ink_tree_facts_folded_literal_facts(
   size_t i,
   ink_u8_array_t* buf
 );
-static void ink_tree_facts_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_facts_t* self);
 static bool ink_tree_facts_class_sets(ink_tree_facts_t* self, size_t i);
 static ink_tree_facts_summary_t
 ink_tree_facts_class_facts(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_facts_t* self, size_t i);
@@ -85,19 +84,16 @@ void ink_tree_facts_init(
   nk_encoding_cache_t* encoding_cache
 ) {
   self->nodes = nodes;
-  self->exprs = exprs;
   self->groups = groups;
-  self->enc = enc;
   ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_names_t));
   *names = (ink_names_t){0};
   ink_names_init(names, enc);
-  ink_case_folds_t* case_folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t));
-  *case_folds = (ink_case_folds_t){0};
-  ink_case_folds_init(compiler, arena, case_folds, enc, encoding_cache);
-  self->folds = case_folds;
+  ink_case_folds_t* folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t));
+  *folds = (ink_case_folds_t){0};
+  ink_case_folds_init(compiler, arena, folds, enc, encoding_cache);
   ink_char_sets_t* char_sets = (ink_char_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_t));
   *char_sets = (ink_char_sets_t){0};
-  ink_char_sets_init(compiler, arena, char_sets, nodes, exprs, enc, encoding_cache, names, self->folds);
+  ink_char_sets_init(compiler, arena, char_sets, nodes, exprs, enc, encoding_cache, names, folds);
   self->char_sets = char_sets;
   ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_nullable_t));
   *nullable = (ink_nullable_t){0};
@@ -110,12 +106,12 @@ void ink_tree_facts_init(
   self->rewrites = tree_rewrites;
   ink_tree_reads_t* tree_reads = (ink_tree_reads_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_reads_t));
   *tree_reads = (ink_tree_reads_t){0};
-  ink_tree_reads_init(compiler, arena, tree_reads, nodes, exprs, enc, names, self->folds);
+  ink_tree_reads_init(compiler, arena, tree_reads, nodes, exprs, enc, names, folds);
   self->reads = tree_reads;
   ink_first_byte_sets_t* first_byte_sets =
     (ink_first_byte_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_byte_sets_t));
   *first_byte_sets = (ink_first_byte_sets_t){0};
-  ink_first_byte_sets_init(compiler, arena, first_byte_sets, enc, self->folds, false);
+  ink_first_byte_sets_init(compiler, arena, first_byte_sets, enc, folds, false);
   self->bits = first_byte_sets;
   self->facts_bits = self->bits;
   self->units = ink_first_bytes_units(enc);
@@ -142,8 +138,8 @@ void ink_tree_facts_init(
   self->call_roots = (ink_usize_array_t){NULL, 0, 0};
   self->recursive = false;
   self->analyzed = (ink_bool_array_t){NULL, 0, 0};
-  self->called = (ink_bool_array_t){NULL, 0, 0};
-  ink_tree_facts_collect_class_sets(compiler, arena, self);
+  self->nested_calls = (ink_bool_array_t){NULL, 0, 0};
+  ink_char_sets_collect_class_sets(compiler, arena, self->char_sets, &self->ranges, &self->sequences);
   ink_tree_facts_order_calls(compiler, arena, self);
   // Reuse the work arrays for the analysis by units and by bytes.
   self->first_unit = (ink_first_bytes_byte_set_t){{0}};
@@ -151,7 +147,7 @@ void ink_tree_facts_init(
     ink_first_byte_sets_t* first_byte_sets_2 =
       (ink_first_byte_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_byte_sets_t));
     *first_byte_sets_2 = (ink_first_byte_sets_t){0};
-    ink_first_byte_sets_init(compiler, arena, first_byte_sets_2, self->enc, self->folds, true);
+    ink_first_byte_sets_init(compiler, arena, first_byte_sets_2, enc, folds, true);
     self->facts_bits = first_byte_sets_2;
     ink_tree_facts_solve(compiler, arena, self);
     self->first_unit = ink_first_bytes_byte_set_or(self->own.items[0], self->pass.items[0]);
@@ -181,8 +177,8 @@ uint8_t ink_tree_facts_term(ink_tree_facts_t* self, size_t i) {
   return self->terms.items[i];
 }
 
-bool ink_tree_facts_called(ink_tree_facts_t* self, size_t group) {
-  return self->called.items[group];
+bool ink_tree_facts_nested_call(ink_tree_facts_t* self, size_t group) {
+  return self->nested_calls.items[group];
 }
 
 ink_code_range_array_t* ink_tree_facts_ranges(ink_tree_facts_t* self, size_t i) {
@@ -335,16 +331,10 @@ static void ink_tree_facts_order_calls(ink_compiler_t* compiler, ink_arena_t* ar
     ink_usize_array_push(compiler, arena, &self->calls_before, calls);
     ink_bool_array_push(compiler, arena, &self->analyzed, false);
   }
-  bool levels = ink_flat_nodes_reads_levels(self->nodes);
   for (size_t j = 0, count = self->groups->len; j < count; j++) {
-    ink_bool_array_push(compiler, arena, &self->called, false);
+    ink_bool_array_push(compiler, arena, &self->nested_calls, false);
   }
-  for (size_t j = 0; j < nodes->len; j++) {
-    const ink_flat_node_t* node = &nodes->items[j];
-    if (node->type == NK_NODE_TYPE_CALL && !levels) {
-      self->called.items[node->capture_num] = true;
-    }
-  }
+  ink_flat_nodes_mark_nested_calls(nodes, self->groups, NULL, &self->nested_calls);
   ink_bool_array_t* open = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   ink_bool_array_t* done = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
   ink_u32_array_t* stack = ink_u32_array_new(compiler, scratch);
@@ -715,29 +705,6 @@ static ink_tree_facts_summary_t ink_tree_facts_folded_literal_facts(
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
-}
-
-/**
- * In the order of the nodes, as `Builder` reports the errors.
- */
-static void ink_tree_facts_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_facts_t* self) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  for (size_t i = 0; i < self->nodes->len; i++) {
-    const ink_flat_node_t* node = &self->nodes->items[i];
-    nk_node_type_t type = node->type;
-    if (!(ink_tree_facts_class_sets(self, i) && (type == NK_NODE_TYPE_CHAR_CLASS || type == NK_NODE_TYPE_CHAR_PROP))) {
-      continue;
-    }
-    ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t));
-    *names = (ink_names_t){0};
-    ink_names_init(names, self->enc);
-    ink_class_set_t* set =
-      ink_class_set_of_node(compiler, arena, self->nodes, self->exprs, i, names, self->char_sets, self->folds);
-    self->ranges.items[i] = set->singles;
-    self->sequences.items[i] = set->sequences;
-  }
-  ink_arena_release(scratch, scratch_mark);
 }
 
 static bool ink_tree_facts_class_sets(ink_tree_facts_t* self, size_t i) {

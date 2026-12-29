@@ -134,6 +134,26 @@ module Naraku
         nil
       end
 
+      # Returns ops.size at the end of the block, or nil if a lookaround spans blocks.
+      #
+      #: (Array[IR::op] ops, usize i) -> usize?
+      def self.next_read(ops, i)
+        while i < ops.size
+          op = ops[i]
+          if op.is_a?(IR::LookBegin)
+            j = look_end_index(ops, i, ops.size)
+            return nil if j.nil?
+
+            i = j + 1
+          elsif zero_width?(op)
+            i += 1
+          else
+            break
+          end
+        end
+        i
+      end
+
       #: (IR ir, IR::term? term) -> u32?
       def self.next_block(ir, term)
         case term
@@ -221,11 +241,11 @@ module Naraku
 
         #: (Array[byte_set] sets, usize set) -> void
         def append_set(sets, set)
-          ranges = @ir.sets[set]
+          ranges = @ir.ranges_for_set(set)
           return if ranges.empty? || ranges[0].first.zero?
 
           if ranges.size == 1 && ranges[0].first == ranges[0].last
-            char = encode(ranges[0].first)
+            char = @lengths.encode(ranges[0].first)
             append_bytes(sets, char, char.bytesize)
             return
           end
@@ -247,12 +267,6 @@ module Naraku
           return [] if @ir.fold_strs[fold_str][i].zero?
 
           @lengths.fold_options(fold_str, fold, i)
-        end
-
-        #: (u32 code) -> String
-        def encode(code)
-          result, bytes = C.scheme_encode(C.encoding_t(@enc)[:scheme], code, C::SCHEME_MAX_CHAR_LEN)
-          result[:status] == C::ENCODE_OK ? bytes : ''
         end
 
         private
@@ -282,9 +296,7 @@ module Naraku
 
         #: (usize fold_str, usize fold, usize i) -> Array[String]
         def fold_variants(fold_str, fold, i)
-          return [] if @ir.fold_strs[fold_str][i].zero?
-
-          options = @lengths.fold_options(fold_str, fold, i)
+          options = fold_options(fold_str, fold, i)
           return [] if options.empty? || options.any? { |n, bytes| n > 1 || bytes.empty? }
 
           encoded = options.map { it[1] }
@@ -616,52 +628,45 @@ module Naraku
             distance = [min, max]
           end
           while i < ops.size
-            op = ops[i]
-            if op.is_a?(IR::LookBegin)
-              j = Prefilter.look_end_index(ops, i, ops.size)
-              if j.nil?
-                @literals << prefix
-                return
-              end
-
-              i = j + 1
-            elsif Prefilter.zero_width?(op)
-              i += 1
-            elsif lengths && prefix.empty? && wide?(op)
-              distance = add_length(distance, op, lengths)
-              i += 1
-            else
-              note_distance(distance) if lengths && prefix.empty?
-              sets, all = @byte_sets.of(op, MAX_LITERAL_LEN + 1 - prefix.size)
-              complete = spell(prefix, sets, budget)
-              unless complete && all
-                @spelled.each { @literals << it }
-                return
-              end
-              if @spelled.size > 1
-                @spelled.each { @stack << [block, i + 1, it] }
-                return
-              end
-
-              prefix = @spelled[0]
-              i += 1
+            j = Prefilter.next_read(ops, i)
+            if j.nil?
+              @literals << prefix
+              return
             end
+            break if j == ops.size
+
+            op = ops[j]
+            i = j + 1
+            if lengths && prefix.empty? && wide?(op)
+              distance = add_length(distance, op, lengths)
+              next
+            end
+
+            note_distance(distance) if lengths && prefix.empty?
+            sets, all = @byte_sets.of(op, MAX_LITERAL_LEN + 1 - prefix.size)
+            complete = spell(prefix, sets, budget)
+            unless complete && all
+              @spelled.each { @literals << it }
+              return
+            end
+            if @spelled.size > 1
+              @spelled.each { @stack << [block, i, it] }
+              return
+            end
+
+            prefix = @spelled[0]
           end
           paths_after(@ir.blocks[block].term, prefix, budget)
         end
 
         #: (IR::op op) -> bool
         def wide?(op)
-          return false if Prefilter.zero_width?(op)
-
           sets, = @byte_sets.of(op, 1)
           sets.empty? || sets[0].to_s(2).count('1') > MAX_SPELLED_BYTES
         end
 
         #: (Lengths::length distance, IR::op op, Lengths lengths) -> Lengths::length
         def add_length(distance, op, lengths)
-          return distance if Prefilter.zero_width?(op)
-
           min, max = distance
           len_min, len_max = lengths.op_length(op)
           [min + len_min, max.nil? || len_max.nil? ? nil : max + len_max]
@@ -792,46 +797,34 @@ module Naraku
         def paths(block, i, fold_at, prefix)
           ops = @ir.blocks[block].ops
           while i < ops.size
-            op = ops[i]
-            if op.is_a?(IR::LookBegin)
-              j = Prefilter.look_end_index(ops, i, ops.size)
-              if j.nil?
+            j = Prefilter.next_read(ops, i)
+            if j.nil?
+              @literals << prefix
+              return
+            end
+            break if j == ops.size
+
+            op = ops[j]
+            i = j + 1
+            if op.is_a?(IR::StrFold)
+              @folded = true
+              after = fold_sets(block, j, fold_at, prefix, op.fold_str, op.fold)
+              return if after.nil?
+
+              prefix = after
+            else
+              sets, all = @byte_sets.of(op, MAX_LEN - prefix.size)
+              wide = sets.any? { it.to_s(2).count('1') > Literals::MAX_SPELLED_BYTES }
+              unless wide
+                prefix = prefix.dup
+                sets.each { prefix << it }
+              end
+              if wide || !all || prefix.size == MAX_LEN
                 @literals << prefix
                 return
               end
-
-              i = j + 1
-            elsif Prefilter.zero_width?(op)
-              i += 1
-            else
-              fold_str = nil #: usize?
-              fold = 0 #: usize
-              case op
-              when IR::StrFold
-                fold_str = op.fold_str
-                fold = op.fold
-              end
-              if fold_str
-                @folded = true
-                after = fold_sets(block, i, fold_at, prefix, fold_str, fold)
-                return if after.nil?
-
-                prefix = after
-              else
-                sets, all = @byte_sets.of(op, MAX_LEN - prefix.size)
-                wide = sets.any? { it.to_s(2).count('1') > Literals::MAX_SPELLED_BYTES }
-                unless wide
-                  prefix = prefix.dup
-                  sets.each { prefix << it }
-                end
-                if wide || !all || prefix.size == MAX_LEN
-                  @literals << prefix
-                  return
-                end
-              end
-              i += 1
-              fold_at = 0
             end
+            fold_at = 0
           end
           paths_after(@ir.blocks[block].term, prefix)
         end
@@ -953,26 +946,23 @@ module Naraku
           ops = @ir.blocks[block].ops
           i = 0 #: usize
           while i < ops.size
-            op = ops[i]
-            if op.is_a?(IR::LookBegin)
-              j = Prefilter.look_end_index(ops, i, ops.size)
-              if j.nil?
-                stop(pos)
-                return
-              end
-
-              i = j
-            elsif !Prefilter.zero_width?(op)
-              sets, all = @byte_sets.of(op, @len - pos)
-              sets.each_with_index { |set, k| @sets[pos + k] |= set }
-              pos += sets.size
-              unless all
-                stop(pos)
-                return
-              end
-              return if pos >= @len
+            j = Prefilter.next_read(ops, i)
+            if j.nil?
+              stop(pos)
+              return
             end
-            i += 1
+            break if j == ops.size
+
+            op = ops[j]
+            i = j + 1
+            sets, all = @byte_sets.of(op, @len - pos)
+            sets.each_with_index { |set, k| @sets[pos + k] |= set }
+            pos += sets.size
+            unless all
+              stop(pos)
+              return
+            end
+            return if pos >= @len
           end
           walk_after(@ir.blocks[block].term, pos)
         end
@@ -1192,7 +1182,7 @@ module Naraku
 
           newline = 0 #: usize
           if @lengths.end_anchor == :end_string_loose
-            bytes = @byte_sets.encode(0x0A)
+            bytes = @lengths.encode(Runtime::NEWLINE)
             newline = bytes.empty? ? C.scheme_info(C.encoding_t(@enc)[:scheme])[:max_len] : bytes.bytesize
           end
           bound(max + newline)
@@ -1763,23 +1753,20 @@ module Naraku
             ops = @ir.blocks[current].ops
             i = 0 #: usize
             while i < ops.size
-              op = ops[i]
-              if op.is_a?(IR::LookBegin)
-                j = Prefilter.look_end_index(ops, i, ops.size)
-                return false if j.nil?
+              j = Prefilter.next_read(ops, i)
+              return false if j.nil?
+              break if j == ops.size
 
-                i = j
-              elsif !Prefilter.zero_width?(op)
-                read, all = @byte_sets.of(op, sets.size - k)
-                read.each do |set|
-                  return false unless sets[k].allbits?(set)
+              read, all = @byte_sets.of(ops[j], sets.size - k)
+              read.each do |set|
+                return false unless sets[k].allbits?(set)
 
-                  k += 1
-                  return true if k == sets.size
-                end
-                return false unless all
+                k += 1
+                return true if k == sets.size
               end
-              i += 1
+              return false unless all
+
+              i = j + 1
             end
             current = Prefilter.next_block(@ir, @ir.blocks[current].term)
           end

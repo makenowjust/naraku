@@ -2,6 +2,7 @@
 
 #include "generated/bytecode.c"
 #include "generated/case_folds.c"
+#include "generated/char_set_table.c"
 #include "generated/char_sets.c"
 #include "generated/class_set.c"
 #include "generated/code_ranges.c"
@@ -19,6 +20,7 @@
 #include "generated/pass/lower.c"
 #include "generated/pass/lower_tree.c"
 #include "generated/pass/single_walk.c"
+#include "generated/pass/tree/call_graph.c"
 #include "generated/pass/tree/inlined_calls.c"
 #include "generated/pass/tree/nullable.c"
 #include "generated/pass/tree/pattern_checks.c"

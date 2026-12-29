@@ -104,48 +104,15 @@ module Naraku
             when C::NODE_TYPE_LITERAL then node[:buf].empty?
             when C::NODE_TYPE_CHAR_CLASS then node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_EMPTY_STRING)
             when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ABSENCE then true
-            when C::NODE_TYPE_QUANTIFIER then node[:lower_bound].zero? || all_children?(nullable, i)
-            when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then all_children?(nullable, i)
+            when C::NODE_TYPE_QUANTIFIER then node[:lower_bound].zero? || FlatNodes.all_children?(nodes, i, nullable)
+            when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then FlatNodes.all_children?(nodes, i, nullable)
             # A branch that is not written matches the empty string.
-            when C::NODE_TYPE_CONDITIONAL then num_children(i) < 2 || any_child?(nullable, i)
-            when C::NODE_TYPE_ALT then any_child?(nullable, i)
+            when C::NODE_TYPE_CONDITIONAL then FlatNodes.num_children(nodes, i) < 2 || FlatNodes.any_child?(nodes, i, nullable)
+            when C::NODE_TYPE_ALT then FlatNodes.any_child?(nodes, i, nullable)
             else false
             end
         end
         nullable
-      end
-
-      #: (Array[bool] nullable, usize index) -> bool
-      def all_children?(nullable, index)
-        child = index + 1
-        while child < @nodes[index][:subtree_end]
-          return false unless nullable[child]
-
-          child = @nodes[child][:subtree_end]
-        end
-        true
-      end
-
-      #: (Array[bool] nullable, usize index) -> bool
-      def any_child?(nullable, index)
-        child = index + 1
-        while child < @nodes[index][:subtree_end]
-          return true if nullable[child]
-
-          child = @nodes[child][:subtree_end]
-        end
-        false
-      end
-
-      #: (usize index) -> usize
-      def num_children(index)
-        count = 0 #: usize
-        child = index + 1
-        while child < @nodes[index][:subtree_end]
-          count += 1
-          child = @nodes[child][:subtree_end]
-        end
-        count
       end
     end
   end

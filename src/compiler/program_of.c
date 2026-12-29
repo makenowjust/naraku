@@ -149,6 +149,7 @@ static void put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
 typedef struct {
   const ink_insn_array_t* insns;
   const ink_tree_lowering_parts_t* parts;
+  ink_code_range_array_array_t sets;
   size_t num_units;
   const ink_usize_array_t* repeat_exits;
   size_t num_places;
@@ -169,7 +170,7 @@ static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_pro
     .num_strs = l->parts != NULL ? l->parts->strs->len : ir->strs.len,
     .num_fold_strs = ir->fold_strs.len,
     .num_folds = ir->folds.len,
-    .num_sets = l->parts != NULL ? l->parts->set_ends->len : ir->sets.len,
+    .num_sets = l->parts != NULL ? l->parts->set_ends->len : l->sets.len,
     .num_group_lists = ir->group_lists.len,
     .num_repeats = ir->repeats.len,
     .num_shortest_matches = ir->num_shortest_matches,
@@ -205,8 +206,8 @@ static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_pro
   for (size_t i = 0; i < ir->group_lists.len; i++) {
     c->num_nums += ir->group_lists.items[i]->len;
   }
-  for (size_t i = 0; l->parts == NULL && i < ir->sets.len; i++) {
-    c->num_ranges += set_shared(ir->sets.items[i]) ? 0 : ir->sets.items[i]->len;
+  for (size_t i = 0; i < l->sets.len; i++) {
+    c->num_ranges += set_shared(l->sets.items[i]) ? 0 : l->sets.items[i]->len;
   }
   return NK_SUCCESS;
 }
@@ -288,8 +289,8 @@ static nk_error_t lowered_parts(
   }
   ink_program_body_put_folds(prog, layout, kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout->ranges_at);
-  for (size_t i = 0; l->parts == NULL && i < ir->sets.len; i++) {
-    const ink_code_range_array_t* set = ir->sets.items[i];
+  for (size_t i = 0; i < l->sets.len; i++) {
+    const ink_code_range_array_t* set = l->sets.items[i];
     bool shared = set_shared(set);
     for (size_t k = 0; !shared && k < set->len; k++) {
       ranges[2 * k] = set->items[k].first;
@@ -447,6 +448,9 @@ nk_error_t ink_program_of_lowering(
     .nfa = &lowering->nfa,
     .absences = &lowering->absences,
   };
+  if (lowering->ir->char_sets != NULL) {
+    l.sets = lowering->ir->char_sets->sets;
+  }
   return program_of_lowered(result, enc, options, no_backtrack, false, lowering->ir, &l, out);
 }
 

@@ -23,8 +23,6 @@ module Naraku
       # A class of the built-in classes is a bit set of them.
       MAX_BUILTINS = 64 #: usize
 
-      NEWLINE = 0x0A #: u32
-
       module_function
 
       # The classes of the sets of the built-in classes are kept in the
@@ -37,7 +35,7 @@ module Naraku
         builtin_sets = [] #: Array[Array[C::code_range]]
         keys = [] #: Array[u32]
         codes = [] #: Array[u32]
-        seen_sets = Array.new(ir.sets.size, false)
+        seen_sets = Array.new(ir.char_sets.size, false)
         seen_peeks = Array.new(ir.strs.size, false)
         lines = false
         loose = false
@@ -49,12 +47,12 @@ module Naraku
             next if seen_sets[arg]
 
             seen_sets[arg] = true
-            key = ir.builtin_key(arg)
+            key = ir.char_sets.builtin_key(arg)
             if key.nil?
-              sets << ir.sets[arg]
+              sets << ir.char_sets[arg]
             elsif !keys.include?(key)
               keys << key
-              builtin_sets << ir.sets[arg]
+              builtin_sets << ir.char_sets[arg]
             end
           when Runtime::NFA_PEEK
             next if seen_peeks[arg]
@@ -65,7 +63,7 @@ module Naraku
           when Runtime::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
-        sets << [NEWLINE..NEWLINE] if lines
+        sets << [Runtime::NEWLINE..Runtime::NEWLINE] if lines
         if keys.size > MAX_BUILTINS
           builtin_sets.each { sets << it }
           keys.clear
@@ -87,7 +85,7 @@ module Naraku
         num_codes = classes.max + 1 #: u32
         num = loose ? num_codes + 3 : num_codes + 2
 
-        newline = (intervals.bsearch_index { it > NEWLINE } || intervals.size) - 1
+        newline = (intervals.bsearch_index { it > Runtime::NEWLINE } || intervals.size) - 1
         final_newline = loose ? num_codes + 2 : classes[newline]
         [num, num_codes, num_codes + 1, final_newline, merge(intervals, classes).flatten]
       end

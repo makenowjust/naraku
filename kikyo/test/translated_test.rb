@@ -144,26 +144,34 @@ class TranslatedCompilerTest < Minitest::Test
   end
   TreeRewrites.singleton_class.prepend(TreeRewritesRecorder)
 
-  module IRRecorder
-    METHODS = %i[new_block add_op terminate new_region str own_str fold_str fold set note_builtin group_list new_repeat new_atomic
-                 new_look new_shortest_match successors through num_atomics= num_looks= num_shortest_matches=
-                 num_captures= current_region=].freeze
+  def self.call_recorder(methods)
+    Module.new do
+      attr_accessor :recorded_calls
 
-    attr_reader :recorded_calls
-
-    METHODS.each do |name|
-      define_method(name) do |*args|
-        (@recorded_calls ||= []) << [name, *Marshal.load(Marshal.dump(args))]
-        super(*args)
+      methods.each do |name|
+        define_method(name) do |*args|
+          @recorded_calls << [name, *Marshal.load(Marshal.dump(args))]
+          super(*args)
+        end
       end
     end
   end
+
+  IRRecorder = call_recorder(%i[new_block add_op terminate new_region str own_str fold_str fold group_list new_repeat new_atomic
+                                new_look new_shortest_match successors through num_atomics= num_looks= num_shortest_matches=
+                                num_captures= current_region=])
+  TABLE_METHODS = %i[register note_builtin].freeze
+  CharSetTableRecorder = call_recorder(TABLE_METHODS)
 
   module IRMaker
     def new(...)
       ir = super
       irs = Thread.current[:naraku_irs]
-      irs&.<<(ir.extend(IRRecorder))
+      if irs
+        ir.extend(IRRecorder).recorded_calls = []
+        ir.char_sets.extend(CharSetTableRecorder).recorded_calls = ir.recorded_calls
+        irs << ir
+      end
       ir
     end
   end
@@ -1317,16 +1325,21 @@ class TranslatedCompilerTest < Minitest::Test
       ir = tp.binding.local_variable_get(:ir)
       states = tp.binding.local_variable_get(:states)
       enc = tp.binding.local_variable_get(:enc)
-      calls << [*Marshal.load(Marshal.dump([ir.sets, ir.strs, states, ir.builtin_sets])), enc]
+      calls << [*Marshal.load(Marshal.dump([ir.char_sets.sets, ir.strs, states, ir.char_sets.builtin_sets])), enc]
     end
     trace.enable(target: Alphabet.method(:of), &)
     calls
   end
 
+  def replay_ir_call(ir, name, args)
+    receiver = TABLE_METHODS.include?(name) ? ir.char_sets : ir
+    receiver.public_send(name, *args)
+  end
+
   def replay_ir(calls)
     ir = IR.new(0)
     results = calls.map do |name, *args|
-      value = ir.public_send(name, *args)
+      value = replay_ir_call(ir, name, args)
       IR_VOID_METHODS.include?(name) ? nil : value
     end
     [results, ir_state(ir)]
@@ -1337,7 +1350,7 @@ class TranslatedCompilerTest < Minitest::Test
       [block.ops, block.term, block.region, ir.successors(block.term), ir.through(i)]
     end
     regions = ir.regions.map { [it.kind, it.parent, it.entry] }
-    [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.builtin_sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
+    [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.char_sets.sets, ir.char_sets.builtin_sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
@@ -1356,9 +1369,9 @@ class TranslatedCompilerTest < Minitest::Test
   def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
     alphabet = lambda do |builtins, cache|
       ir = IR.new(0)
-      ir.sets.concat(sets)
+      ir.char_sets.sets.concat(sets)
       ir.strs.concat(strs)
-      ir.builtin_sets.concat(builtins)
+      ir.char_sets.builtin_sets.concat(builtins)
       Alphabet.of(ir, states, enc, cache)
     end
     ruby_cache = Naraku::C.encoding_cache_new
@@ -1374,7 +1387,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_first_bytes(calls, enc)
     ir = IR.new(0)
-    calls.each { |name, *args| ir.public_send(name, *args) }
+    calls.each { |name, *args| replay_ir_call(ir, name, args) }
     blocks = ir.blocks.size
     [false, FirstBytes.units?(enc.c_encoding)].uniq.each do |units|
       first_bytes = FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, units)
@@ -1397,7 +1410,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_lengths(calls, enc)
     ir = IR.new(0)
-    calls.each { |name, *args| ir.public_send(name, *args) }
+    calls.each { |name, *args| replay_ir_call(ir, name, args) }
     lengths = Lengths.new(ir, enc.c_encoding)
     blocks = ir.blocks.size
     op_lengths = ir.blocks.map { |block| block.ops.map { lengths.op_length(it) } }
@@ -1427,7 +1440,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_automaton(calls, contents, enc, max_states)
     ir = IR.new(0)
-    calls.each { |name, *args| ir.public_send(name, *args) }
+    calls.each { |name, *args| replay_ir_call(ir, name, args) }
     ir.shortest_match_contents.concat(contents.map(&:dup))
     automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
     nfa = automaton.to_a
@@ -1449,7 +1462,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_memo_locations(calls)
     ir = IR.new(0)
-    calls.each { |name, *args| ir.public_send(name, *args) }
+    calls.each { |name, *args| replay_ir_call(ir, name, args) }
     memo = MemoLocations.new(ir)
     locations = memo.locations
     expected = [memo.places.keys,
@@ -1473,7 +1486,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_prefilter(calls, enc)
     ir = IR.new(0)
-    calls.each { |name, *args| ir.public_send(name, *args) }
+    calls.each { |name, *args| replay_ir_call(ir, name, args) }
     first_units = FirstBytes.units?(enc.c_encoding) ? FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, true) : nil
     fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, false), first_units)
     assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding, NARAKU_ENCODING_CACHE), [enc.name, calls].inspect[0, 2000]

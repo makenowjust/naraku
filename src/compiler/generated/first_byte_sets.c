@@ -64,7 +64,7 @@ ink_first_bytes_byte_set_t ink_first_byte_sets_any_but_newline(ink_first_byte_se
   if (!(self->units || ink_first_bytes_ascii_compatible(self->enc))) {
     return INK_FIRST_BYTES_ALL_BYTES;
   }
-  return ink_first_bytes_byte_set_xor(INK_FIRST_BYTES_ALL_BYTES, ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE));
+  return ink_first_bytes_byte_set_xor(INK_FIRST_BYTES_ALL_BYTES, ink_first_bytes_byte_set_bit(INK_NEWLINE));
 }
 
 ink_first_bytes_byte_set_t ink_first_byte_sets_fold_str(

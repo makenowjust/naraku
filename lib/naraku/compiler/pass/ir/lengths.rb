@@ -132,7 +132,7 @@ module Naraku
         when IR::Str
           size = @ir.strs[op.str].bytesize
           [size, size]
-        when IR::CharSet then char_length_of_set(@ir.sets[op.set])
+        when IR::CharSet then char_length_of_set(@ir.ranges_for_set(op.set))
         when IR::Any, IR::AnyButNewline then [min_len, max_len]
         when IR::GraphemeCluster then [min_len, nil]
         when IR::StrFold then @fold_lengths[[op.fold_str, op.fold]] ||= fold_length(op.fold_str, op.fold)
@@ -155,6 +155,12 @@ module Naraku
         folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
         options << [1, encode(codes[i])] if folded.size == 1 && folded[0] == codes[i]
         options
+      end
+
+      #: (u32 code) -> String
+      def encode(code)
+        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
+        result[:status] == C::ENCODE_OK ? bytes : ''
       end
 
       private
@@ -213,12 +219,6 @@ module Naraku
         @end_anchor = end_anchor_of(rank)
         @required_blocks = chain
         @reach = reach
-      end
-
-      #: (u32 code) -> String
-      def encode(code)
-        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
-        result[:status] == C::ENCODE_OK ? bytes : ''
       end
 
       #: () -> C::scheme_t

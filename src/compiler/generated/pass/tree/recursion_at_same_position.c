@@ -14,11 +14,6 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   ink_recursion_at_same_position_t* self
 );
 static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node);
-static bool ink_recursion_at_same_position_any_child(
-  ink_recursion_at_same_position_t* self,
-  ink_bool_array_t* values,
-  size_t index
-);
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
   const ink_recursion_at_same_position_reading_t* reading,
   ink_direction_t dir,
@@ -63,7 +58,7 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
-  ink_bool_array_t* used
+  bool empty_only
 );
 
 void ink_recursion_at_same_position_init(
@@ -98,13 +93,7 @@ ink_usize_optional_t ink_recursion_at_same_position_find(
   INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
   size_t num_keys = self->groups->len * 2;
   ink_bool_array_t* found = ink_bool_array_new_filled(compiler, scratch, self->nodes->len, false);
-  ink_bool_array_t* mapped = ink_bool_array_new_sized(compiler, scratch, edges->len);
-  for (size_t j = 0; j < mapped->len; j++) {
-    ink_recursion_at_same_position_edge_t item = edges->items[j];
-    mapped->items[j] = item.reading.none;
-  }
-  ink_usize_array_t* empty_components =
-    ink_recursion_at_same_position_components(compiler, scratch, self, edges, mapped);
+  ink_usize_array_t* empty_components = ink_recursion_at_same_position_components(compiler, scratch, self, edges, true);
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
     size_t target = ink_recursion_at_same_position_target_of(self, &edge);
@@ -112,8 +101,7 @@ ink_usize_optional_t ink_recursion_at_same_position_find(
       found->items[edge.call] = true;
     }
   }
-  ink_bool_array_t* value = ink_bool_array_new_filled(compiler, scratch, edges->len, true);
-  ink_usize_array_t* all = ink_recursion_at_same_position_components(compiler, scratch, self, edges, value);
+  ink_usize_array_t* all = ink_recursion_at_same_position_components(compiler, scratch, self, edges, false);
   ink_bool_array_t* forward = ink_bool_array_new_filled(compiler, scratch, num_keys, false);
   ink_bool_array_t* backward = ink_bool_array_new_filled(compiler, scratch, num_keys, false);
   for (size_t j = 0; j < edges->len; j++) {
@@ -183,7 +171,7 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
     INK_ASSERT(nodes->len - 1 >= k);
     size_t i = nodes->len - 1 - k;
     const ink_flat_node_t* node = &nodes->items[i];
-    bool children = ink_recursion_at_same_position_any_child(self, may_read, i);
+    bool children = ink_flat_nodes_any_child(nodes, i, may_read);
     switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
       {
@@ -220,22 +208,6 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
 static bool ink_recursion_at_same_position_repeats(const ink_flat_node_t* node) {
   uint64_t upper = ink_flat_nodes_upper_bound(node);
   return upper == UINT64_MAX || (uint32_t)upper > 0;
-}
-
-static bool ink_recursion_at_same_position_any_child(
-  ink_recursion_at_same_position_t* self,
-  ink_bool_array_t* values,
-  size_t index
-) {
-  INK_ASSERT(index <= SIZE_MAX - 1);
-  size_t child = index + 1;
-  while (child < self->nodes->items[index].subtree_end) {
-    if (values->items[child]) {
-      return true;
-    }
-    child = self->nodes->items[child].subtree_end;
-  }
-  return false;
 }
 
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
@@ -373,7 +345,7 @@ static void ink_recursion_at_same_position_add_calls(
         ink_recursion_at_same_position_reading_t reading_2 = ink_recursion_at_same_position_then_read(
           &reading,
           dir,
-          more && ink_recursion_at_same_position_any_child(self, &self->may_read, index),
+          more && ink_flat_nodes_any_child(self->nodes, index, &self->may_read),
           true
         );
         ink_recursion_at_same_position_push_children(compiler, arena, self, pending, index, dir, &reading_2);
@@ -479,108 +451,28 @@ ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit
   }
 }
 
-/**
- * By the edges that are `used` (Kosaraju's algorithm).
- */
 static ink_usize_array_t* ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
-  ink_bool_array_t* used
+  bool empty_only
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
+  ink_call_graph_t* graph = (ink_call_graph_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_call_graph_t));
+  *graph = (ink_call_graph_t){0};
   INK_ASSERT(self->groups->len <= SIZE_MAX / 2);
-  size_t num_keys = self->groups->len * 2;
-  ink_usize_array_array_t* outgoing = ink_usize_array_array_new(compiler, scratch);
-  ink_usize_array_array_t* incoming = ink_usize_array_array_new(compiler, scratch);
-  for (size_t m = 0; m < num_keys; m++) {
-    ink_usize_array_t* array = ink_usize_array_new(compiler, scratch);
-    ink_usize_array_array_push(compiler, scratch, outgoing, array);
-    ink_usize_array_t* array_2 = ink_usize_array_new(compiler, scratch);
-    ink_usize_array_array_push(compiler, scratch, incoming, array_2);
-  }
+  ink_call_graph_init(compiler, scratch, graph, self->groups->len * 2);
   for (size_t i = 0; i < edges->len; i++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[i];
-    if (!used->items[i]) {
+    if (empty_only && !edge.reading.none) {
       continue;
     }
-    ink_usize_array_push(compiler, scratch, outgoing->items[edge.from], i);
-    ink_usize_array_push(compiler, scratch, incoming->items[ink_recursion_at_same_position_target_of(self, &edge)], i);
+    ink_call_graph_add_edge(compiler, scratch, graph, edge.from, ink_recursion_at_same_position_target_of(self, &edge));
   }
-  ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
-  ink_bool_array_t* visited = ink_bool_array_new_filled(compiler, scratch, num_keys, false);
-  for (size_t root = 0; root < num_keys; root++) {
-    if (visited->items[root]) {
-      continue;
-    }
-    visited->items[root] = true;
-    ink_recursion_at_same_position_cursor_array_t* stack = NULL;
-    stack = ink_recursion_at_same_position_cursor_array_new(compiler, scratch);
-    ink_recursion_at_same_position_cursor_array_reserve(compiler, scratch, stack, 2);
-    ink_recursion_at_same_position_cursor_array_push(
-      compiler,
-      scratch,
-      stack,
-      (ink_recursion_at_same_position_cursor_t){.key = root, .next = 0}
-    );
-    while (stack->len != 0) {
-      ink_recursion_at_same_position_cursor_t cursor = stack->items[stack->len - 1];
-      size_t key = cursor.key;
-      size_t k = cursor.next;
-      if (k == outgoing->items[key]->len) {
-        ink_usize_array_push(compiler, scratch, order, key);
-        INK_ASSERT(stack->len > 0);
-        stack->len--;
-        continue;
-      }
-      INK_ASSERT(stack->len >= 1);
-      INK_ASSERT(k <= SIZE_MAX - 1);
-      stack->items[stack->len - 1] = (ink_recursion_at_same_position_cursor_t){.key = key, .next = k + 1};
-      ink_recursion_at_same_position_edge_t edge_2 = edges->items[outgoing->items[key]->items[k]];
-      size_t target = ink_recursion_at_same_position_target_of(self, &edge_2);
-      if (visited->items[target]) {
-        continue;
-      }
-      visited->items[target] = true;
-      ink_recursion_at_same_position_cursor_array_room(compiler, scratch, stack);
-      stack->items[stack->len] = (ink_recursion_at_same_position_cursor_t){.key = target, .next = 0};
-      stack->len++;
-    }
-  }
-  ink_usize_array_t* component = ink_usize_array_new_filled(compiler, arena, num_keys, num_keys);
-  for (size_t j = 0, count = order->len; j < count; j++) {
-    INK_ASSERT(order->len >= 1);
-    INK_ASSERT(order->len - 1 >= j);
-    size_t root = order->items[order->len - 1 - j];
-    if (component->items[root] != num_keys) {
-      continue;
-    }
-    component->items[root] = root;
-    ink_usize_array_t* pending = NULL;
-    pending = ink_usize_array_new(compiler, scratch);
-    ink_usize_array_reserve(compiler, scratch, pending, 2);
-    ink_usize_array_push(compiler, scratch, pending, root);
-    while (pending->len != 0) {
-      INK_ASSERT(pending->len > 0);
-      size_t last = pending->items[pending->len - 1];
-      pending->len--;
-      size_t key = last;
-      ink_usize_array_t* array_3 = incoming->items[key];
-      for (size_t m = 0; m < array_3->len; m++) {
-        size_t i = array_3->items[m];
-        size_t source = edges->items[i].from;
-        if (component->items[source] != num_keys) {
-          continue;
-        }
-        component->items[source] = root;
-        ink_usize_array_push(compiler, scratch, pending, source);
-      }
-    }
-  }
-  returned = component;
+  returned = ink_call_graph_components(compiler, arena, graph);
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }

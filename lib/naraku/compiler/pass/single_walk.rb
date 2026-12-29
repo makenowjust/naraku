@@ -630,7 +630,7 @@ module Naraku
         case child[:type]
         when C::NODE_TYPE_LITERAL then set = 1 << child[:buf].getbyte(0)
         when C::NODE_TYPE_DOT
-          set = child[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << TreeRewrites::NEWLINE)
+          set = child[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << Runtime::NEWLINE)
         else
           classed = char_set(nodes, exprs, parts, counts, c)
           return nil if classed.nil?

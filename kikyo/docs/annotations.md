@@ -37,7 +37,7 @@ Referencing it from translated code is an error.
 
 ```ruby
 # @kikyo skip
-ALL = [0..MAX_CODE].freeze #: Array[Range[Integer]]
+ASCII_LETTERS = [0x41..0x5A, 0x61..0x7A].freeze #: Array[Range[Integer]]
 
 # @kikyo skip
 #: () -> String

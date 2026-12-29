@@ -10,8 +10,6 @@ module Naraku
       #   # @kikyo fields: node min
       #   type repetition = [usize, u32]
 
-      NEWLINE = 0x0A #: u32
-
       UNROLL_LIMIT = 16 #: usize
 
       UNCOUNTED = 0 #: u8
@@ -127,7 +125,7 @@ module Naraku
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], node[:buf])
           char[:status] == C::CHAR_VALID && char[:len] == node[:buf].bytesize ? [char[:code]..char[:code]] : nil
         when C::NODE_TYPE_DOT
-          node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
+          node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? [0..CodeRanges::MAX_CODE] : CodeRanges.any_but_newline
         when C::NODE_TYPE_CHAR_TYPE then @char_sets.of_node(i)
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
           return nil if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS | Runtime::FLAT_NODE_FLAG_IGNORE_CASE) || !@char_sets.strings(i).empty?
@@ -178,21 +176,10 @@ module Naraku
         when C::NODE_TYPE_LITERAL then node[:buf].empty?
         when C::NODE_TYPE_QUANTIFIER
           max = FlatNodes.upper_bound(node)
-          (!max.nil? && max.zero?) || all_vacant?(index)
-        when C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then all_vacant?(index)
+          (!max.nil? && max.zero?) || FlatNodes.all_children?(@nodes, index, @vacant)
+        when C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then FlatNodes.all_children?(@nodes, index, @vacant)
         else false
         end
-      end
-
-      #: (usize index) -> bool
-      def all_vacant?(index)
-        child = index + 1
-        while child < @nodes[index][:subtree_end]
-          return false unless @vacant[child]
-
-          child = @nodes[child][:subtree_end]
-        end
-        true
       end
 
       #: (usize index, Array[bool] inlined) -> void

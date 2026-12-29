@@ -181,11 +181,11 @@ module Naraku
       end
 
       #: () -> String
-      def crlf = encode_all([0x0D, 0x0A])
+      def crlf = encode_all([0x0D, Runtime::NEWLINE])
 
       #: () -> Array[C::code_range]
       def newlines
-        codes = [0x0A, 0x0B, 0x0C, 0x0D] #: Array[u32]
+        codes = [Runtime::NEWLINE, 0x0B, 0x0C, 0x0D] #: Array[u32]
         if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_UNICODE_CODES)
           codes << 0x85
           codes << 0x2028
@@ -257,6 +257,14 @@ module Naraku
         end
         ways
       end
+
+      #: (Runtime::flat_node_t node) -> IR::fold
+      def self.fold_of(node) = [node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]]
+
+      # In two's complement.
+      #
+      #: (i32 depth) -> u32
+      def self.level(depth) = depth.negative? ? depth + 0x1_0000_0000 : depth
 
       #: (Array[u32] nums) -> Array[u32]
       def self.descending(nums)

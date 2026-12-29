@@ -196,7 +196,7 @@ module Naraku
       #: () -> Hash[usize, location]
       def locations
         result = {} #: Hash[usize, location]
-        return result if reads_levels?
+        return result if @places.empty? || reads_levels?
 
         # Keep one extra group to detect when a location exceeds the limit.
         max_values = Runtime::MEMO_MAX_GROUPS + 1 #: usize
@@ -480,6 +480,8 @@ module Naraku
       #
       #: (Array[Array[u32]] own, usize most) -> Array[Array[u32]]
       def reach(own, most)
+        return own if own.all? { it.empty? } # rubocop:disable Style/SymbolProc
+
         merged = [] #: Array[u32]
         pending = Array.new(@ir.blocks.size) { it } #: Array[usize]
         queued = Array.new(@ir.blocks.size, true)

@@ -4,6 +4,10 @@ module Naraku
   class Compiler
     # @nodoc
     module FlatNodes
+      # A group this small in a subroutine is read in place, not called, as a
+      # call takes a frame on the stack.
+      MAX_NESTED_GROUP_NODES = 16 #: usize
+
       module_function
 
       # The index of the group of each number; `nodes.size` for a number of no capture.
@@ -20,6 +24,39 @@ module Naraku
 
       #: (Runtime::flat_node_t node) -> u32?
       def upper_bound(node) = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? node[:upper_bound] : nil
+
+      #: (Array[Runtime::flat_node_t] nodes, usize index) -> usize
+      def num_children(nodes, index)
+        count = 0 #: usize
+        child = index + 1
+        while child < nodes[index][:subtree_end]
+          count += 1
+          child = nodes[child][:subtree_end]
+        end
+        count
+      end
+
+      #: (Array[Runtime::flat_node_t] nodes, usize index, Array[bool] values) -> bool
+      def all_children?(nodes, index, values)
+        child = index + 1
+        while child < nodes[index][:subtree_end]
+          return false unless values[child]
+
+          child = nodes[child][:subtree_end]
+        end
+        true
+      end
+
+      #: (Array[Runtime::flat_node_t] nodes, usize index, Array[bool] values) -> bool
+      def any_child?(nodes, index, values)
+        child = index + 1
+        while child < nodes[index][:subtree_end]
+          return true if values[child]
+
+          child = nodes[child][:subtree_end]
+        end
+        false
+      end
 
       #: (Array[Runtime::flat_node_t] nodes, usize index) -> bool
       def sets_groups?(nodes, index)
@@ -41,6 +78,24 @@ module Naraku
         nodes.any? do |node|
           (node[:type] == C::NODE_TYPE_BACK_REF || node[:type] == C::NODE_TYPE_CONDITIONAL) && # rubocop:disable Style/MultipleComparison
             node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_DEPTH)
+        end
+      end
+
+      # The groups to call when nested in a subroutine. A call adds a
+      # frame, so it would change the depth seen by a level reference.
+      #
+      #: (Array[Runtime::flat_node_t] nodes, Array[usize] groups, Array[bool]? inlined, Array[bool] called) -> void
+      def mark_nested_calls(nodes, groups, inlined, called)
+        return if reads_levels?(nodes)
+
+        nodes.each_with_index do |node, i|
+          next if node[:type] != C::NODE_TYPE_CALL || (inlined && inlined[i])
+
+          num = node[:capture_num]
+          next if num.zero?
+
+          root = groups[num]
+          called[num] = nodes[root][:subtree_end] - root > MAX_NESTED_GROUP_NODES
         end
       end
 

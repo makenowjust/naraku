@@ -436,14 +436,10 @@ module Naraku
         @pending << entry
       end
 
-      #: (usize i) -> usize
-      def subtree_size(i) = @nodes[i][:subtree_end] - i
-
       #: (usize i) -> bool
       def nested_call?(i)
         node = @nodes[i]
-        @in_subroutine && node[:type] == C::NODE_TYPE_CAPTURE && node[:capture_num].positive? && @analysis.called?(node[:capture_num]) &&
-          subtree_size(i) > Builder::MAX_NESTED_GROUP_NODES
+        @in_subroutine && node[:type] == C::NODE_TYPE_CAPTURE && @analysis.nested_call?(node[:capture_num])
       end
 
       #: (u32 num, usize nxt, bool forward) -> usize
@@ -679,7 +675,7 @@ module Naraku
       #
       #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
       def peek_table(a, b)
-        return nil if (a & b) == FirstBytes::ANYTHING
+        return nil unless FirstBytes.peek_needed?(a, b)
 
         @peek_tables[[a, b]] ||= str(Runtime.peek_table(a, b))
       end
@@ -691,8 +687,7 @@ module Naraku
         cached = @all_ways
         return cached unless cached.nil?
 
-        bytes = Array.new(Runtime::PEEK_SIZE, 3) #: Array[u8]
-        all_ways = str(bytes.pack('C*'))
+        all_ways = str(FirstBytes.all_ways_table)
         @all_ways = all_ways
         all_ways
       end
@@ -741,8 +736,7 @@ module Naraku
       #: (Array[u32] codes, usize i, bool forward) -> void
       def read_fold_str(codes, i, forward)
         fold_str = @ir.fold_str(codes)
-        node = @nodes[i]
-        fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
+        fold = @ir.fold(TreeReads.fold_of(@nodes[i]))
         emit_op(forward ? Runtime::OP_STR_FOLD : Runtime::OP_STR_FOLD_BACK, fold_str, fold, 0)
       end
 
@@ -918,27 +912,19 @@ module Naraku
         node = @nodes[i]
         groups = @ir.group_list(TreeReads.descending(node[:capture_nums]))
         if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_DEPTH)
-          level = level_of(i)
+          level = TreeReads.level(node[:depth])
           if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-            fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
+            fold = @ir.fold(TreeReads.fold_of(node))
             emit_op(forward ? Runtime::OP_BACK_REF_LEVEL_FOLD : Runtime::OP_BACK_REF_LEVEL_FOLD_BACK, groups, fold, level)
           else
             emit_op(forward ? Runtime::OP_BACK_REF_LEVEL : Runtime::OP_BACK_REF_LEVEL_BACK, groups, level, 0)
           end
         elsif node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-          fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
+          fold = @ir.fold(TreeReads.fold_of(node))
           emit_op(forward ? Runtime::OP_BACK_REF_FOLD : Runtime::OP_BACK_REF_FOLD_BACK, groups, fold, 0)
         else
           emit_op(forward ? Runtime::OP_BACK_REF : Runtime::OP_BACK_REF_BACK, groups, 0, 0)
         end
-      end
-
-      # In two's complement.
-      #
-      #: (usize i) -> u32
-      def level_of(i)
-        depth = @nodes[i][:depth]
-        depth.negative? ? depth + 0x1_0000_0000 : depth
       end
 
       #: (usize i, usize nxt, bool back) -> u32?
@@ -1256,7 +1242,7 @@ module Naraku
           when C::NODE_TYPE_DOT
             return set([0..CodeRanges::MAX_CODE]) if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
 
-            return set([0..(Lowering::NEWLINE - 1), (Lowering::NEWLINE + 1)..CodeRanges::MAX_CODE])
+            return set(CodeRanges.any_but_newline)
           else return nil
           end
         end

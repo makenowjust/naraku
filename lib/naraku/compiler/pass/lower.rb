@@ -5,7 +5,7 @@ module Naraku
     # Lowers the IR to the instructions of a program of the virtual machine,
     # in the words of the engine, with the memo locations of the program.
     # @nodoc
-    class Lowering # rubocop:disable Metrics/ClassLength
+    class Lowering
       # @rbs!
       #   type label_kind = :block | :stub
       #
@@ -15,8 +15,8 @@ module Naraku
       #   # @kikyo fields: insn operand label
       #   type fixup = [usize, usize, label]
       #
-      #   # @kikyo fields: block targets from rest
-      #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
+      #   # @kikyo fields: targets from rest
+      #   type stub = [Array[usize], usize, Array[FirstBytes::byte_set]]
       #
       #   # @kikyo fields: op operand body exit
       #   type char_loop = [Runtime::opcode_t, usize, usize, usize]
@@ -37,8 +37,6 @@ module Naraku
 
       # No limit, for compatibility: `linear_time?` of Onigmo depends only on the structure of the pattern.
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = MAX_MEMO_KEYS #: u64
-
-      NEWLINE = 0x0A #: u32
 
       attr_reader :ir #: IR
 
@@ -84,8 +82,6 @@ module Naraku
       # @rbs @next_block: u32?
       # @rbs @peek_tables: Hash[peek_ways, usize]
       # @rbs @all_ways: usize?
-      # @rbs @any_set: usize?
-      # @rbs @any_but_newline_set: usize?
 
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
       #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
@@ -117,8 +113,6 @@ module Naraku
         @stubs = []
         @peek_tables = {}
         @all_ways = nil
-        @any_set = nil
-        @any_but_newline_set = nil
       end
 
       #: (C::Encoding enc) -> void
@@ -194,16 +188,6 @@ module Naraku
         @nfa = nfa
         @nfa_too_large = nfa_too_large
         @absences = absences
-      end
-
-      # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
-      # both may succeed from each.
-      #
-      #: (IR ir, Hash[peek_ways, usize] tables, FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
-      def self.peek_table_in(ir, tables, a, b)
-        return nil if (a & b) == FirstBytes::ANYTHING
-
-        tables[[a, b]] ||= ir.str(Runtime.peek_table(a, b))
       end
 
       private
@@ -364,9 +348,9 @@ module Naraku
       def emit_stubs
         i = 0 #: usize
         while i < @stubs.size
-          block, targets, from, rest = @stubs[i]
+          targets, from, rest = @stubs[i]
           @stub_starts << @num_units
-          choose(targets, from, rest, block)
+          choose(targets, from, rest)
           emit(Runtime::OP_JUMP, 0, 0, 0)
           label_operand(1, label(targets[from]))
           i += 1
@@ -509,7 +493,7 @@ module Naraku
             emit(Runtime::OP_LOOP_PEEK, peek_str(table(targets, 0, rest)), 0, Runtime::NO_MEMO)
             label_operand(2, label(@ir.through(targets[0])))
           else
-            choose(targets, 0, rest, block)
+            choose(targets, 0, rest)
             jump(targets[0])
           end
         end
@@ -518,10 +502,9 @@ module Naraku
       # The stub of the branches after the next one shares `rest` and
       # `targets`, so that a choice takes the memory and the time of its branches.
       #
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> void
-      def choose(targets, from, rest, block)
-        target =
-          targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, rest, block)
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> void
+      def choose(targets, from, rest)
+        target = targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, rest)
         table = table(targets, from, rest)
         if table.nil?
           emit(Runtime::OP_PUSH, 0, 0, 0)
@@ -557,7 +540,11 @@ module Naraku
       end
 
       #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
-      def peek_table(a, b) = Lowering.peek_table_in(@ir, @peek_tables, a, b)
+      def peek_table(a, b)
+        return nil unless FirstBytes.peek_needed?(a, b)
+
+        @peek_tables[[a, b]] ||= @ir.str(Runtime.peek_table(a, b))
+      end
 
       #: (u32? table) -> usize
       def peek_str(table)
@@ -566,8 +553,7 @@ module Naraku
         cached = @all_ways
         return cached unless cached.nil?
 
-        bytes = Array.new(Runtime::PEEK_SIZE, 3) #: Array[u8]
-        all_ways = @ir.str(bytes.pack('C*'))
+        all_ways = @ir.str(FirstBytes.all_ways_table)
         @all_ways = all_ways
         all_ways
       end
@@ -639,38 +625,18 @@ module Naraku
       def char_set_of(op)
         case op
         when IR::CharSet then op.set
-        when IR::Any then any_set
-        when IR::AnyButNewline then any_but_newline_set
+        when IR::Any then @ir.char_sets.any
+        when IR::AnyButNewline then @ir.char_sets.any_but_newline
         when IR::Str
           bytes = @ir.strs[op.str]
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
-          @ir.set([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
+          @ir.char_sets.register([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
         end
       end
 
-      #: () -> usize
-      def any_set
-        cached = @any_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..CodeRanges::MAX_CODE])
-        @any_set = set
-        set
-      end
-
-      #: () -> usize
-      def any_but_newline_set
-        cached = @any_but_newline_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
-        @any_but_newline_set = set
-        set
-      end
-
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> label
-      def stub(targets, from, rest, block)
-        @stubs << [block, targets, from, rest]
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> label
+      def stub(targets, from, rest)
+        @stubs << [targets, from, rest]
         [:stub, @stubs.size - 1]
       end
 

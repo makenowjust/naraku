@@ -3,6 +3,20 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler/generated.h>
 
+ink_code_range_array_t* ink_code_ranges_any_but_newline(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_code_range_array_t* array = NULL;
+  array = ink_code_range_array_new(compiler, arena);
+  ink_code_range_array_reserve(compiler, arena, array, 2);
+  ink_code_range_array_push(compiler, arena, array, (nk_code_range_t){.first = 0, .last = INK_NEWLINE - 1});
+  ink_code_range_array_push(
+    compiler,
+    arena,
+    array,
+    (nk_code_range_t){.first = INK_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
+  );
+  return array;
+}
+
 /**
  * Compares two items by the key of the block of `sort_by` in `normalize`.
  */

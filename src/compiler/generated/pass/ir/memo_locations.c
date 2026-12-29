@@ -411,7 +411,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_to_memo_locations_location_map_t* returned = NULL;
   ink_usize_to_memo_locations_location_map_t* result = ink_usize_to_memo_locations_location_map_new(compiler, arena);
-  if (ink_memo_locations_reads_levels(self)) {
+  if (self->places->len == 0 || ink_memo_locations_reads_levels(self)) {
     returned = result;
     goto leave;
   }
@@ -1001,6 +1001,18 @@ static ink_u32_array_array_t* ink_memo_locations_reach(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
+  bool all = true;
+  for (size_t j = 0; j < own->len; j++) {
+    ink_u32_array_t* item = own->items[j];
+    if (item->len != 0) {
+      all = false;
+      break;
+    }
+  }
+  if (all) {
+    returned = own;
+    goto leave;
+  }
   ink_u32_array_t* merged = ink_u32_array_new(compiler, scratch);
   ink_usize_array_t* pending = ink_usize_array_new_sized(compiler, scratch, self->ir->blocks.len);
   for (size_t item = 0; item < pending->len; item++) {
@@ -1056,6 +1068,7 @@ static ink_u32_array_array_t* ink_memo_locations_reach(
     }
   }
   returned = own;
+leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }

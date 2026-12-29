@@ -53,74 +53,18 @@ module Naraku
       def recursive_calls
         nodes = @nodes
         around = FlatNodes.groups_around(nodes, @groups)
-        outgoing = [] #: Array[Array[usize]]
-        incoming = [] #: Array[Array[usize]]
-        @groups.size.times do
-          outgoing << []
-          incoming << []
-        end
+        graph = CallGraph.new(@groups.size)
         nodes.each_with_index do |node, i|
           next if node[:type] != C::NODE_TYPE_CALL && node[:type] != C::NODE_TYPE_CAPTURE
 
-          outgoing[around[i]] << node[:capture_num]
-          incoming[node[:capture_num]] << around[i]
+          graph.add_edge(around[i], node[:capture_num])
         end
-        component = components(outgoing, incoming)
+        component = graph.components
         recursive = Array.new(nodes.size, false)
         nodes.each_with_index do |node, i|
           recursive[i] = true if node[:type] == C::NODE_TYPE_CALL && component[around[i]] == component[node[:capture_num]]
         end
         recursive
-      end
-
-      # Kosaraju's algorithm.
-      #
-      #: (Array[Array[usize]] outgoing, Array[Array[usize]] incoming) -> Array[usize]
-      def components(outgoing, incoming)
-        num_groups = outgoing.size
-        order = [] #: Array[usize]
-        visited = Array.new(num_groups, false)
-        next_edges = Array.new(num_groups, 0) #: Array[usize]
-        stack = [] #: Array[usize]
-        num_groups.times do |root|
-          next if visited[root]
-
-          visited[root] = true
-          stack << root
-          until stack.empty?
-            group = stack.last
-            k = next_edges[group]
-            if k == outgoing[group].size
-              order << group
-              stack.pop
-              next
-            end
-            next_edges[group] = k + 1
-            target = outgoing[group][k]
-            next if visited[target]
-
-            visited[target] = true
-            stack << target
-          end
-        end
-        component = Array.new(num_groups, num_groups)
-        order.size.times do |j|
-          root = order[order.size - 1 - j]
-          next if component[root] != num_groups
-
-          component[root] = root
-          stack << root
-          until stack.empty?
-            group = stack.pop
-            incoming[group].each do |source|
-              next if component[source] != num_groups
-
-              component[source] = root
-              stack << source
-            end
-          end
-        end
-        component
       end
 
       # Capped just above what adds `MAX_ADDED_NODES`; `sizes` is 0 for the

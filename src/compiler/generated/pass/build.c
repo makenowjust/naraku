@@ -4,8 +4,6 @@
 #include <naraku/internal/compiler/generated.h>
 
 static size_t ink_builder_call_target(ink_builder_t* self, uint32_t num);
-static void ink_builder_find_called_groups(ink_builder_t* self);
-static void ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static void ink_builder_run(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static void
 ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_builder_task_t task);
@@ -21,7 +19,6 @@ static void ink_builder_build_literal(
   size_t i,
   ink_u8_array_t* buf
 );
-static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i);
 static void ink_builder_add_read(
   ink_compiler_t* compiler,
@@ -90,10 +87,8 @@ static void ink_builder_absence_ranges(
 );
 static void ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
-static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i);
 static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static void ink_builder_build_call(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
-static bool ink_builder_nested_call(ink_builder_t* self, size_t i);
 static void
 ink_builder_call_subroutine(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t num);
 static size_t ink_builder_add_subroutine(
@@ -113,7 +108,6 @@ static void ink_builder_repeat_rest(
   uint64_t max,
   bool greedy
 );
-static size_t ink_builder_subtree_size(ink_builder_t* self, size_t i);
 static void ink_builder_counted_repeat(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -166,17 +160,13 @@ void ink_builder_init(
   size_t pattern_length
 ) {
   self->nodes = nodes;
-  self->exprs = exprs;
   self->groups = groups;
-  self->enc = enc;
   self->optimize = optimize;
-  self->names = names;
-  self->folds = folds;
   self->char_sets = char_sets;
   self->nullable = nullable;
   self->rewrites = rewrites;
   self->inlined = inlined;
-  ink_bool_array_fill(compiler, arena, &self->called, groups->len, false);
+  ink_bool_array_fill(compiler, arena, &self->nested_calls, groups->len, false);
   self->in_subroutine = false;
   ink_code_range_array_t* array = ink_code_range_array_new(compiler, arena);
   ink_code_range_array_array_fill(compiler, arena, &self->class_set_singles, nodes->len, array);
@@ -186,6 +176,7 @@ void ink_builder_init(
   *ir = (ink_ir_t){0};
   ink_ir_init(compiler, arena, ir, pattern_length);
   self->ir = ir;
+  self->set_table = ink_ir_char_sets(compiler, arena, self->ir);
   self->region = UINT64_MAX;
   self->dir = INK_DIRECTION_FORWARD;
   self->block = 0;
@@ -201,8 +192,14 @@ void ink_builder_init(
 
 ink_ir_t*
 ink_builder_build_pattern(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t num_captures) {
-  ink_builder_find_called_groups(self);
-  ink_builder_collect_class_sets(compiler, arena, self);
+  ink_flat_nodes_mark_nested_calls(self->nodes, self->groups, self->inlined, &self->nested_calls);
+  ink_char_sets_collect_class_sets(
+    compiler,
+    arena,
+    self->char_sets,
+    &self->class_set_singles,
+    &self->class_set_sequences
+  );
   self->ir->num_captures = num_captures;
   size_t entry = ink_ir_new_block(compiler, arena, self->ir);
   ink_builder_enter_region(
@@ -225,45 +222,13 @@ ink_builder_build_pattern(ink_compiler_t* compiler, ink_arena_t* arena, ink_buil
   for (size_t i = 0; i < self->char_sets->builtins.len; i++) {
     uint32_t key = self->char_sets->builtins.items[i].key;
     ink_code_range_array_t* ranges = self->char_sets->builtins.items[i].ranges;
-    ink_ir_note_builtin(compiler, arena, self->ir, ranges, key);
+    ink_char_set_table_note_builtin(compiler, arena, self->set_table, ranges, key);
   }
   return self->ir;
 }
 
 static size_t ink_builder_call_target(ink_builder_t* self, uint32_t num) {
   return num == 0 ? 0 : self->groups->items[num];
-}
-
-/**
- * None when the groups are read at a level, as a call of a nested group
- * would read it one depth deeper.
- */
-static void ink_builder_find_called_groups(ink_builder_t* self) {
-  if (ink_flat_nodes_reads_levels(self->nodes)) {
-    return;
-  }
-  for (size_t i = 0; i < self->nodes->len; i++) {
-    const ink_flat_node_t* node = &self->nodes->items[i];
-    if (node->type == NK_NODE_TYPE_CALL && !self->inlined->items[i]) {
-      self->called.items[node->capture_num] = true;
-    }
-  }
-}
-
-static void ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
-  for (size_t i = 0; i < self->nodes->len; i++) {
-    const ink_flat_node_t* node = &self->nodes->items[i];
-    nk_node_type_t type = node->type;
-    if (
-      !((node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0 && (type == NK_NODE_TYPE_CHAR_CLASS || type == NK_NODE_TYPE_CHAR_PROP))
-    ) {
-      continue;
-    }
-    ink_class_set_t* set =
-      ink_class_set_of_node(compiler, arena, self->nodes, self->exprs, i, self->names, self->char_sets, self->folds);
-    self->class_set_singles.items[i] = set->singles;
-    self->class_set_sequences.items[i] = set->sequences;
-  }
 }
 
 static void ink_builder_run(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
@@ -464,7 +429,7 @@ static void ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       ink_builder_build_quantifier(compiler, arena, self, i);
       break;
     case NK_NODE_TYPE_CAPTURE:
-      if (ink_builder_nested_call(self, i)) {
+      if (self->in_subroutine && self->nested_calls.items[node->capture_num]) {
         ink_builder_call_subroutine(compiler, arena, self, node->capture_num);
       } else {
         ink_builder_build_capture(compiler, arena, self, i);
@@ -524,16 +489,9 @@ static bool ink_builder_child(ink_builder_t* self, size_t i) {
 
 static ink_usize_array_t*
 ink_builder_children_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  size_t count = 0;
+  size_t count = ink_flat_nodes_num_children(self->nodes, i);
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t child = i + 1;
-  while (child < self->nodes->items[i].subtree_end) {
-    INK_ASSERT(count <= SIZE_MAX - 1);
-    count += 1;
-    child = self->nodes->items[child].subtree_end;
-  }
-  INK_ASSERT(i <= SIZE_MAX - 1);
-  child = i + 1;
   ink_usize_array_t* array = ink_usize_array_new_sized(compiler, arena, count);
   for (size_t j = 0; j < array->len; j++) {
     size_t at = child;
@@ -578,16 +536,6 @@ leave:
   ink_arena_release(scratch, scratch_mark);
 }
 
-static size_t ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  const ink_flat_node_t* node = &self->nodes->items[i];
-  return ink_ir_fold(
-    compiler,
-    arena,
-    self->ir,
-    (ink_ir_fold_t){.charset_mode = node->charset_mode, .kind = node->case_fold.kind, .locale = node->case_fold.locale}
-  );
-}
-
 static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i) {
   return self->nodes->items[i].charset_mode;
 }
@@ -622,7 +570,7 @@ static void ink_builder_read_set(
   ink_builder_t* self,
   ink_code_range_array_t* ranges
 ) {
-  size_t set = ink_ir_set(compiler, arena, self->ir, ranges);
+  size_t set = ink_char_set_table_register(compiler, arena, self->set_table, ranges);
   ink_builder_add_read(
     compiler,
     arena,
@@ -652,7 +600,7 @@ static void ink_builder_read_fold_str(
   size_t i
 ) {
   size_t fold_str = ink_ir_fold_str(compiler, arena, self->ir, codes);
-  size_t fold = ink_builder_fold_of(compiler, arena, self, i);
+  size_t fold = ink_ir_fold(compiler, arena, self->ir, ink_tree_reads_fold_of(&self->nodes->items[i]));
   ink_builder_add_read(
     compiler,
     arena,
@@ -841,7 +789,7 @@ static void ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* a
         node->charset_mode,
         (node->flags & INK_FLAT_NODE_FLAG_IS_ASCII_ONLY) != 0
       );
-      size_t word = ink_ir_set(compiler, arena, self->ir, word_2);
+      size_t word = ink_char_set_table_register(compiler, arena, self->set_table, word_2);
       ink_ir_op_t op = (ink_ir_op_t){0};
       if (node->assertion_type == NK_ASSERTION_TYPE_WORD_BOUNDARY) {
         op = (ink_ir_op_t){.tag = INK_IR_OP_WORD_BOUNDARY, .as.word_boundary.set = word};
@@ -1319,9 +1267,9 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
   ink_u32_array_t* descending = ink_tree_reads_descending(compiler, scratch, capture_nums);
   size_t groups = ink_ir_group_list(compiler, arena, self->ir, descending);
   if ((node->flags & INK_FLAT_NODE_FLAG_HAS_DEPTH) != 0) {
-    uint32_t level = ink_builder_level_of(self, i);
+    uint32_t level = ink_tree_reads_level(node->depth);
     if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
-      fold = ink_builder_fold_of(compiler, arena, self, i);
+      fold = ink_ir_fold(compiler, arena, self->ir, ink_tree_reads_fold_of(node));
       ink_builder_add_read(
         compiler,
         arena,
@@ -1359,7 +1307,7 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
       );
     }
   } else if ((node->flags & INK_FLAT_NODE_FLAG_IGNORE_CASE) != 0) {
-    fold = ink_builder_fold_of(compiler, arena, self, i);
+    fold = ink_ir_fold(compiler, arena, self->ir, ink_tree_reads_fold_of(node));
     ink_builder_add_read(
       compiler,
       arena,
@@ -1385,22 +1333,6 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
   ink_arena_release(scratch, scratch_mark);
 }
 
-/**
- * In two's complement.
- */
-static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i) {
-  int32_t depth = self->nodes->items[i].depth;
-  uint32_t value = 0;
-  if (depth < 0) {
-    INK_ASSERT((int64_t)depth + 0x100000000 <= UINT32_MAX);
-    value = (uint32_t)((int64_t)depth + 0x100000000);
-  } else {
-    INK_ASSERT(depth >= 0);
-    value = (uint32_t)depth;
-  }
-  return value;
-}
-
 static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
@@ -1419,7 +1351,7 @@ static void ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t*
       test = (ink_ir_term_t){
         .tag = INK_IR_TERM_IF_SET_LEVEL,
         .as.if_set_level.group = num,
-        .as.if_set_level.level = ink_builder_level_of(self, i),
+        .as.if_set_level.level = ink_tree_reads_level(node->depth),
         .as.if_set_level.yes = yes,
         .as.if_set_level.no = following,
       };
@@ -1498,12 +1430,6 @@ static void ink_builder_build_call(ink_compiler_t* compiler, ink_arena_t* arena,
     return;
   }
   ink_builder_call_subroutine(compiler, arena, self, num);
-}
-
-static bool ink_builder_nested_call(ink_builder_t* self, size_t i) {
-  uint32_t num = self->nodes->items[i].capture_num;
-  return self->in_subroutine && num > 0 && self->called.items[num] &&
-         ink_builder_subtree_size(self, i) > INK_BUILDER_MAX_NESTED_GROUP_NODES;
 }
 
 static void
@@ -1689,11 +1615,6 @@ static void ink_builder_repeat_rest(
       );
       break;
   }
-}
-
-static size_t ink_builder_subtree_size(ink_builder_t* self, size_t i) {
-  INK_ASSERT(self->nodes->items[i].subtree_end >= i);
-  return self->nodes->items[i].subtree_end - i;
 }
 
 static void ink_builder_counted_repeat(

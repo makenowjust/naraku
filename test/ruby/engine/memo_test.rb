@@ -570,7 +570,7 @@ module EngineMemoTest
     end
   end
 
-  # Padded beyond `Builder::MAX_NESTED_GROUP_NODES`, so that the subroutine of
+  # Padded beyond `FlatNodes::MAX_NESTED_GROUP_NODES`, so that the subroutine of
   # `w` calls the subroutines of the named groups.
   NESTED_CALLED_GROUPS = [
     ['\A(?<w>z\g<w>|(?:a|ab?)(?<n>b+\g<n>?c|d)\k<n>)', 'abcdz', 4],
@@ -598,7 +598,7 @@ module EngineMemoTest
   ].freeze
 
   def test_groups_called_in_subroutines
-    padding = '(?:)' * Naraku::Compiler::Builder::MAX_NESTED_GROUP_NODES
+    padding = '(?:)' * Naraku::Compiler::FlatNodes::MAX_NESTED_GROUP_NODES
     NESTED_CALLED_GROUPS.each do |pattern, letters, max_len|
       source = pattern.gsub(/\(\?<(\w)>/) { "(?<#{::Regexp.last_match(1)}>#{padding}" }
       strings = ['']

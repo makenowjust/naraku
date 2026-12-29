@@ -25,8 +25,6 @@ module Naraku
       END_OF_STRING = 1 << 256 #: byte_set
       ANYTHING = ALL_BYTES | END_OF_STRING #: byte_set
 
-      NEWLINE = 0x0A #: u32
-
       # @rbs @ir: IR
       # @rbs @sets: Hash[usize, byte_set]
       # @rbs @fold_strs: Hash[IR::folded_str, byte_set]
@@ -79,6 +77,16 @@ module Naraku
       def peek_bits(str)
         @peeks[str] ||= FirstByteSets.table_bits(@ir.strs[str])
       end
+
+      # A split can omit its table if neither branch can be ruled out.
+      #
+      #: (byte_set a, byte_set b) -> bool
+      def self.peek_needed?(a, b) = (a & b) != ANYTHING
+
+      # Loop instructions always take a table, even when both ways are open.
+      #
+      #: () -> String
+      def self.all_ways_table = Runtime.peek_table(ANYTHING, ANYTHING)
 
       #: (C::Encoding enc) -> bool
       def self.ascii_compatible?(enc)
@@ -213,7 +221,7 @@ module Naraku
         op = @ir.blocks[block].ops[index]
         case op
         when IR::Str then str_bits(block, index, @ir.strs[op.str])
-        when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.sets[op.set])
+        when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.ranges_for_set(op.set))
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
         when IR::AnyButNewline then @bits.any_but_newline

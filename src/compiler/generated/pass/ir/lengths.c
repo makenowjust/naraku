@@ -6,8 +6,6 @@
 static ink_usize_array_t* ink_lengths_chain_to_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static void
 ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, ink_usize_array_t* chain);
-static ink_u8_array_t*
-ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code);
 static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self);
 static size_t ink_lengths_min_len(ink_lengths_t* self);
 static size_t ink_lengths_max_len(ink_lengths_t* self);
@@ -192,7 +190,10 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
       return (ink_lengths_length_t){.min = size, .max = (ink_usize_optional_t){.present = true, .value = size}};
     }
     case INK_IR_OP_CHAR_SET:
-      return ink_lengths_char_length_of_set(self, self->ir->sets.items[op.as.char_set.set]);
+    {
+      ink_code_range_array_t* ranges_for_set = ink_ir_ranges_for_set(compiler, arena, self->ir, op.as.char_set.set);
+      return ink_lengths_char_length_of_set(self, ranges_for_set);
+    }
     case INK_IR_OP_ANY:
     case INK_IR_OP_ANY_BUT_NEWLINE:
       return (ink_lengths_length_t){
@@ -289,6 +290,21 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   return returned;
 }
 
+ink_u8_array_t* ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code) {
+  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
+  ink_u8_array_t* bytes = NULL;
+  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
+  nk_encode_t result = nk_scheme_encode(ink_lengths_scheme(self), code, bytes->items, cap);
+  bytes->len = result.written < cap ? result.written : cap;
+  ink_u8_array_t* value = NULL;
+  if (result.status == NK_ENCODE_OK) {
+    value = bytes;
+  } else {
+    value = ink_u8_array_new(compiler, arena);
+  }
+  return value;
+}
+
 /**
  * The blocks if each goes to the next up to a match, all of them, without
  * lookarounds.
@@ -380,22 +396,6 @@ ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
   self->end_anchor = ink_lengths_end_anchor_of(rank);
   self->required_blocks = chain;
   self->reach = reach;
-}
-
-static ink_u8_array_t*
-ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code) {
-  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
-  ink_u8_array_t* bytes = NULL;
-  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
-  nk_encode_t result = nk_scheme_encode(ink_lengths_scheme(self), code, bytes->items, cap);
-  bytes->len = result.written < cap ? result.written : cap;
-  ink_u8_array_t* value = NULL;
-  if (result.status == NK_ENCODE_OK) {
-    value = bytes;
-  } else {
-    value = ink_u8_array_new(compiler, arena);
-  }
-  return value;
 }
 
 static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self) {

@@ -884,10 +884,7 @@ ink_single_walk_walked_optional_t ink_single_walk_char_loop(
       if ((child->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
         value = INK_FIRST_BYTES_ALL_BYTES;
       } else {
-        value = ink_first_bytes_byte_set_xor(
-          INK_FIRST_BYTES_ALL_BYTES,
-          ink_first_bytes_byte_set_bit(INK_TREE_REWRITES_NEWLINE)
-        );
+        value = ink_first_bytes_byte_set_xor(INK_FIRST_BYTES_ALL_BYTES, ink_first_bytes_byte_set_bit(INK_NEWLINE));
       }
       set = value;
       break;

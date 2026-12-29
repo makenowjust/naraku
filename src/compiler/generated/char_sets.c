@@ -329,6 +329,28 @@ ink_code_range_array_t* ink_char_sets_range(
   return array;
 }
 
+void ink_char_sets_collect_class_sets(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_code_range_array_array_t* singles,
+  ink_u32_array_array_array_t* sequences
+) {
+  for (size_t i = 0; i < self->nodes->len; i++) {
+    const ink_flat_node_t* node = &self->nodes->items[i];
+    nk_node_type_t type = node->type;
+    if (
+      !((node->flags & INK_FLAT_NODE_FLAG_CLASS_SETS) != 0 && (type == NK_NODE_TYPE_CHAR_CLASS || type == NK_NODE_TYPE_CHAR_PROP))
+    ) {
+      continue;
+    }
+    ink_class_set_t* set =
+      ink_class_set_of_node(compiler, arena, self->nodes, self->exprs, i, self->names, self, self->folds);
+    singles->items[i] = set->singles;
+    sequences->items[i] = set->sequences;
+  }
+}
+
 ink_code_range_array_t*
 ink_char_sets_of_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_t* self, size_t i) {
   const ink_flat_node_t* node = &self->nodes->items[i];

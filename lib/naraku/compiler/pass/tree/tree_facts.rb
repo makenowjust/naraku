@@ -35,9 +35,6 @@ module Naraku
 
       # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
-      # @rbs @enc: C::Encoding
-      # @rbs @exprs: Array[Runtime::flat_class_expr_t]
-      # @rbs @folds: CaseFolds
       # @rbs @facts_bits: FirstByteSets
       # @rbs @own: Array[FirstBytes::byte_set]
       # @rbs @pass: Array[FirstBytes::byte_set]
@@ -58,22 +55,20 @@ module Naraku
       # @rbs @call_roots: Array[usize]
       # @rbs @recursive: bool
       # @rbs @analyzed: Array[bool]
-      # @rbs @called: Array[bool]
+      # @rbs @nested_calls: Array[bool]
 
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Array[usize] groups, C::Encoding enc,
       #   C::EncodingCache encoding_cache) -> void
       def initialize(nodes, exprs, groups, enc, encoding_cache)
         @nodes = nodes
-        @exprs = exprs
         @groups = groups
-        @enc = enc
         names = Names.new(enc)
-        @folds = CaseFolds.new(enc, encoding_cache)
-        @char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, @folds)
+        folds = CaseFolds.new(enc, encoding_cache)
+        @char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, folds)
         @nullable = Nullable.new(nodes, groups)
         @rewrites = TreeRewrites.new(nodes, groups, enc, @char_sets, @nullable, nil)
-        @reads = TreeReads.new(nodes, exprs, enc, names, @folds)
-        @bits = FirstByteSets.new(enc, @folds, false)
+        @reads = TreeReads.new(nodes, exprs, enc, names, folds)
+        @bits = FirstByteSets.new(enc, folds, false)
         @facts_bits = @bits
         @units = FirstBytes.units?(enc)
         n = nodes.size
@@ -97,14 +92,14 @@ module Naraku
         @call_roots = []
         @recursive = false
         @analyzed = []
-        @called = []
+        @nested_calls = []
 
-        collect_class_sets
+        @char_sets.collect_class_sets(@ranges, @sequences)
         order_calls
         # Reuse the work arrays for the analysis by units and by bytes.
         @first_unit = 0
         if @units
-          @facts_bits = FirstByteSets.new(@enc, @folds, true)
+          @facts_bits = FirstByteSets.new(enc, folds, true)
           solve
           @first_unit = @own[0] | @pass[0]
           clear_facts
@@ -129,7 +124,7 @@ module Naraku
       def term(i) = @terms[i]
 
       #: (usize group) -> bool
-      def called?(group) = @called[group]
+      def nested_call?(group) = @nested_calls[group]
 
       #: (usize i) -> Array[C::code_range]
       def ranges(i) = @ranges[i]
@@ -233,9 +228,8 @@ module Naraku
           @calls_before << calls
           @analyzed << false
         end
-        levels = FlatNodes.reads_levels?(@nodes)
-        @groups.size.times { @called << false }
-        nodes.each { |node| @called[node[:capture_num]] = true if node[:type] == C::NODE_TYPE_CALL && !levels }
+        @groups.size.times { @nested_calls << false }
+        FlatNodes.mark_nested_calls(nodes, @groups, nil, @nested_calls)
         open = Array.new(@groups.size, false)
         done = Array.new(@groups.size, false)
         stack = [] #: Array[u32]
@@ -399,20 +393,6 @@ module Naraku
 
         bytes = @reads.encode_all(first)
         Summary.new(@facts_bits.str(bytes), 0, false, PURE, ops)
-      end
-
-      # In the order of the nodes, as `Builder` reports the errors.
-      #
-      #: () -> void
-      def collect_class_sets
-        @nodes.each_with_index do |node, i|
-          type = node[:type]
-          next unless class_sets?(i) && (type == C::NODE_TYPE_CHAR_CLASS || type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
-
-          set = ClassSet.of_node(@nodes, @exprs, i, Names.new(@enc), @char_sets, @folds)
-          @ranges[i] = set.singles
-          @sequences[i] = set.sequences
-        end
       end
 
       #: (usize i) -> bool

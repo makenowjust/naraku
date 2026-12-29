@@ -904,9 +904,10 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     VALUE values[] = {INT2FIX(fold->charset_mode), INT2FIX(fold->kind), INT2FIX(fold->locale)};
     rb_ary_push(folds, rb_ary_new_from_values(3, values));
   }
-  VALUE sets = rb_ary_new_capa((long)ir->sets.len);
-  for (size_t i = 0; i < ir->sets.len; i++) {
-    rb_ary_push(sets, ranges_to_ruby(ir->sets.items[i]));
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, ir);
+  VALUE sets = rb_ary_new_capa((long)table->sets.len);
+  for (size_t i = 0; i < table->sets.len; i++) {
+    rb_ary_push(sets, ranges_to_ruby(table->sets.items[i]));
   }
   VALUE repeats = rb_ary_new_capa((long)ir->repeats.len);
   for (size_t i = 0; i < ir->repeats.len; i++) {
@@ -929,9 +930,9 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
   for (size_t i = 0; i < ir->group_lists.len; i++) {
     rb_ary_push(group_lists, codes_to_ruby(ir->group_lists.items[i]));
   }
-  VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets.len);
-  for (size_t i = 0; i < ir->builtin_sets.len; i++) {
-    const ink_ir_builtin_set_t* builtin = &ir->builtin_sets.items[i];
+  VALUE builtin_sets = rb_ary_new_capa((long)table->builtin_sets.len);
+  for (size_t i = 0; i < table->builtin_sets.len; i++) {
+    const ink_char_set_table_builtin_set_t* builtin = &table->builtin_sets.items[i];
     rb_ary_push(builtin_sets, rb_assoc_new(SIZET2NUM(builtin->set), UINT2NUM(builtin->key)));
   }
   VALUE values[] = {
@@ -984,6 +985,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
   Check_Type(calls, T_ARRAY);
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir, 0);
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, &ir);
   VALUE results = rb_ary_new_capa(RARRAY_LEN(calls));
   for (long i = 0; i < RARRAY_LEN(calls); i++) {
     VALUE entry = rb_ary_entry(calls, i);
@@ -1023,11 +1025,11 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
       };
       index = ink_ir_fold(compiler, arena, &ir, fold);
       result = SIZET2NUM(index);
-    } else if (name == rb_intern("set")) {
-      index = ink_ir_set(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a));
+    } else if (name == rb_intern("register")) {
+      index = ink_char_set_table_register(compiler, arena, table, ranges_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);
     } else if (name == rb_intern("note_builtin")) {
-      ink_ir_note_builtin(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a), code_from_ruby(b));
+      ink_char_set_table_note_builtin(compiler, arena, table, ranges_from_ruby(compiler, arena, a), code_from_ruby(b));
     } else if (name == rb_intern("group_list")) {
       index = ink_ir_group_list(compiler, arena, &ir, codes_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);
@@ -1139,11 +1141,12 @@ static VALUE alphabet_body(VALUE arg) {
   Check_Type(states_ary, T_ARRAY);
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir, 0);
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, &ir);
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
     ink_code_range_array_array_push(
       compiler,
       arena,
-      &ir.sets,
+      &table->sets,
       ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i))
     );
   }
@@ -1154,23 +1157,23 @@ static VALUE alphabet_body(VALUE arg) {
   for (long i = 0; i < RARRAY_LEN(states_ary); i++) {
     ink_nfa_state_array_push(compiler, arena, states, nfa_state_from_ruby(rb_ary_entry(states_ary, i)));
   }
+  // Each set index in `CharSetTable#builtin_sets` refers to an entry in `sets`.
   VALUE builtin_sets = call->args[3];
   Check_Type(builtin_sets, T_ARRAY);
   for (long i = 0; i < RARRAY_LEN(builtin_sets); i++) {
     VALUE builtin = rb_ary_entry(builtin_sets, i);
     Check_Type(builtin, T_ARRAY);
-    ink_ir_builtin_set_t item = {
+    ink_char_set_table_builtin_set_t item = {
       .set = size_from_ruby(rb_ary_entry(builtin, 0)),
       .key = code_from_ruby(rb_ary_entry(builtin, 1)),
     };
-    ink_ir_builtin_set_array_push(compiler, arena, &ir.builtin_sets, item);
+    ink_char_set_table_builtin_set_array_push(compiler, arena, &table->builtin_sets, item);
   }
   ink_alphabet_classes_optional_t classes =
     ink_alphabet_of(compiler, arena, &ir, states, naraku_encoding_get(call->args[4]), call->encoding_cache);
   return classes_to_ruby(classes);
 }
 
-// The sets of `builtin_sets` (`IR#builtin_sets`) are those of `sets`.
 static VALUE byte_set_to_ruby(ink_first_bytes_byte_set_t bits) {
   size_t words = sizeof(bits.words) / sizeof(bits.words[0]);
   return rb_integer_unpack(
@@ -1710,7 +1713,7 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
   }
   out->folds = (ink_ir_fold_array_t){.items = fold_items, .len = num_folds, .cap = num_folds};
 
-  VALUE sets = field(ir, "sets");
+  VALUE sets = field(field(ir, "char_sets"), "sets");
   size_t num_sets = array_len(sets);
   ink_code_range_array_t* set_arrays = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t));
   ink_code_range_array_t** set_items = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t*));
@@ -1728,7 +1731,8 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
     set_arrays[i] = (ink_code_range_array_t){.items = items, .len = n, .cap = n};
     set_items[i] = &set_arrays[i];
   }
-  out->sets = (ink_code_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
+  out->char_sets = lowered_room(keep, 1, sizeof(ink_char_set_table_t));
+  out->char_sets->sets = (ink_code_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
 
   VALUE repeats = field(ir, "repeats");
   size_t num_repeats = array_len(repeats);

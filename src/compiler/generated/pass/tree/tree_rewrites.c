@@ -5,7 +5,6 @@
 
 static bool
 ink_tree_rewrites_vacant_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_rewrites_t* self, size_t index);
-static bool ink_tree_rewrites_all_vacant(ink_tree_rewrites_t* self, size_t index);
 static void ink_tree_rewrites_expand_call(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -259,22 +258,8 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
         );
         value_2 = array_2;
       } else {
-        ink_code_range_array_t* array_3 = NULL;
-        array_3 = ink_code_range_array_new(compiler, arena);
-        ink_code_range_array_reserve(compiler, arena, array_3, 2);
-        ink_code_range_array_push(
-          compiler,
-          arena,
-          array_3,
-          (nk_code_range_t){.first = 0, .last = INK_TREE_REWRITES_NEWLINE - 1}
-        );
-        ink_code_range_array_push(
-          compiler,
-          arena,
-          array_3,
-          (nk_code_range_t){.first = INK_TREE_REWRITES_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
-        );
-        value_2 = array_3;
+        ink_code_range_array_t* any_but_newline = ink_code_ranges_any_but_newline(compiler, arena);
+        value_2 = any_but_newline;
       }
       returned = value_2;
       goto leave;
@@ -373,14 +358,15 @@ ink_tree_rewrites_vacant_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_
     case NK_NODE_TYPE_QUANTIFIER:
     {
       uint64_t max = ink_flat_nodes_upper_bound(node);
-      returned = (max != UINT64_MAX && (uint32_t)max == 0) || ink_tree_rewrites_all_vacant(self, index);
+      returned = (max != UINT64_MAX && (uint32_t)max == 0) ||
+                 ink_flat_nodes_all_children(self->nodes, index, &self->vacant);
       goto leave;
     }
     case NK_NODE_TYPE_GROUP:
     case NK_NODE_TYPE_ATOMIC:
     case NK_NODE_TYPE_CONCAT:
     case NK_NODE_TYPE_ALT:
-      returned = ink_tree_rewrites_all_vacant(self, index);
+      returned = ink_flat_nodes_all_children(self->nodes, index, &self->vacant);
       goto leave;
     default:
       returned = false;
@@ -389,18 +375,6 @@ ink_tree_rewrites_vacant_node(ink_compiler_t* compiler, ink_arena_t* arena, ink_
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
-}
-
-static bool ink_tree_rewrites_all_vacant(ink_tree_rewrites_t* self, size_t index) {
-  INK_ASSERT(index <= SIZE_MAX - 1);
-  size_t child = index + 1;
-  while (child < self->nodes->items[index].subtree_end) {
-    if (!self->vacant.items[child]) {
-      return false;
-    }
-    child = self->nodes->items[child].subtree_end;
-  }
-  return true;
 }
 
 static void ink_tree_rewrites_expand_call(

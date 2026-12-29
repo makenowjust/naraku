@@ -129,6 +129,21 @@ ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
   return cached;
 }
 
+bool ink_first_bytes_peek_needed(ink_first_bytes_byte_set_t a, ink_first_bytes_byte_set_t b) {
+  return !ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING);
+}
+
+ink_u8_array_t* ink_first_bytes_all_ways_table(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_first_bytes_byte_set_t bits = INK_FIRST_BYTES_ANYTHING;
+  ink_first_bytes_byte_set_t bits_2 = INK_FIRST_BYTES_ANYTHING;
+  ink_u8_array_t* peek_table = NULL;
+  uint8_t table[INK_PEEK_TABLE_LEN];
+  size_t count = ink_peek_table(bits.words, 5, bits_2.words, 5, table);
+  INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
+  peek_table = ink_u8_array_from(compiler, arena, table, count);
+  return peek_table;
+}
+
 bool ink_first_bytes_ascii_compatible(const nk_encoding_t* enc) {
   return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
@@ -365,7 +380,8 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       if (index_2 < self->sets.len) {
         cached = self->sets.entries[index_2].value;
       } else {
-        cached = ink_first_byte_sets_set(compiler, arena, self->bits, self->ir->sets.items[op.as.char_set.set]);
+        ink_code_range_array_t* ranges_for_set = ink_ir_ranges_for_set(compiler, arena, self->ir, op.as.char_set.set);
+        cached = ink_first_byte_sets_set(compiler, arena, self->bits, ranges_for_set);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,

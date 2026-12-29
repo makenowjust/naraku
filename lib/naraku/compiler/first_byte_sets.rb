@@ -47,7 +47,7 @@ module Naraku
       def any_but_newline
         return FirstBytes::ALL_BYTES unless @units || FirstBytes.ascii_compatible?(@enc)
 
-        FirstBytes::ALL_BYTES ^ (1 << FirstBytes::NEWLINE)
+        FirstBytes::ALL_BYTES ^ (1 << Runtime::NEWLINE)
       end
 
       #: (Array[u32] codes, C::charset_mode_t charset_mode, C::case_fold_t case_fold) -> FirstBytes::byte_set
