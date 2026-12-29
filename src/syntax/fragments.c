@@ -4,8 +4,8 @@
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
-#include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
+#include <naraku/internal/syntax/lex_cursor.h>
 
 #include <stdint.h>
 #include <string.h>
@@ -43,10 +43,10 @@ static bool changes_mode_at_end(const part_reader_t* reader) {
 
 static nk_error_t set_extended_mode(part_reader_t* reader, bool extended_mode) {
   ink_parser_t* parser = &reader->parser;
-  if (parser->extended_mode == extended_mode) {
+  if (parser->group.extended_mode == extended_mode) {
     return NK_SUCCESS;
   }
-  parser->extended_mode = extended_mode;
+  parser->group.extended_mode = extended_mode;
   if (reader->group_depth == 0) {
     return NK_SUCCESS;
   }
@@ -78,7 +78,7 @@ static void close_group(part_reader_t* reader) {
   }
   if (changes_mode_at_end(reader)) {
     reader->mode_depths_len--;
-    reader->parser.extended_mode = !reader->parser.extended_mode;
+    reader->parser.group.extended_mode = !reader->parser.group.extended_mode;
   }
   reader->group_depth--;
 }
@@ -87,23 +87,21 @@ static void close_group(part_reader_t* reader) {
 static nk_error_t peek_char(ink_parser_t* parser, uint32_t* out_code, const uint8_t** out_char_end) {
   *out_code = 0;
   *out_char_end = parser->pattern_bytes_cursor;
-  if (ink_lex_at_end(parser)) {
+  if (is_at_end(parser)) {
     return NK_SUCCESS;
   }
-  const uint8_t* bytes = parser->pattern_bytes_cursor;
   int8_t width;
-  nk_error_t err = ink_lex_char(parser, &width, out_code);
-  *out_char_end = parser->pattern_bytes_cursor;
-  parser->pattern_bytes_cursor = bytes;
+  nk_error_t err = peek_raw(parser, &width, out_code);
+  *out_char_end = parser->pattern_bytes_cursor + (err == NK_SUCCESS ? width : 0);
   return err;
 }
 
 // A text, such as a name, in which only the escapes have a meaning.
 static nk_error_t read_text(ink_parser_t* parser, uint32_t terminator, lex_escape_place_t place) {
-  while (!ink_lex_at_end(parser)) {
+  while (!is_at_end(parser)) {
     int8_t width;
     uint32_t code;
-    nk_error_t err = ink_lex_char(parser, &width, &code);
+    nk_error_t err = consume_raw(parser, &width, &code);
     if (err != NK_SUCCESS || code == terminator) {
       return err;
     }
@@ -120,10 +118,10 @@ static nk_error_t read_text(ink_parser_t* parser, uint32_t terminator, lex_escap
 
 // In a switch, `\` is a character as any other.
 static nk_error_t skip_switch(ink_parser_t* parser) {
-  while (!ink_lex_at_end(parser)) {
+  while (!is_at_end(parser)) {
     int8_t width;
     uint32_t code;
-    nk_error_t err = ink_lex_char(parser, &width, &code);
+    nk_error_t err = consume_raw(parser, &width, &code);
     if (err != NK_SUCCESS || code == ')') {
       return err;
     }
@@ -133,7 +131,7 @@ static nk_error_t skip_switch(ink_parser_t* parser) {
 
 static nk_error_t read_inline_flags(part_reader_t* reader) {
   ink_parser_t* parser = &reader->parser;
-  bool extended_mode = parser->extended_mode;
+  bool extended_mode = parser->group.extended_mode;
   bool is_on = true;
   while (true) {
     uint32_t code;
@@ -248,13 +246,13 @@ static nk_error_t read_chars(part_reader_t* reader) {
         parser->pattern_bytes_cursor++;
       }
     }
-    if (ink_lex_at_end(parser)) {
+    if (is_at_end(parser)) {
       return NK_SUCCESS;
     }
 
     int8_t width;
     uint32_t code;
-    nk_error_t err = ink_lex_char(parser, &width, &code);
+    nk_error_t err = consume_raw(parser, &width, &code);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -269,7 +267,7 @@ static nk_error_t read_chars(part_reader_t* reader) {
       err = open_group(reader);
     } else if (code == ')') {
       close_group(reader);
-    } else if (code == '#' && parser->extended_mode) {
+    } else if (code == '#' && parser->group.extended_mode) {
       err = ink_lex_skip_extended_comment(parser);
     }
     if (err != NK_SUCCESS) {
@@ -291,7 +289,7 @@ static nk_error_t read_part(part_reader_t* reader, const uint8_t* bytes, size_t 
     ink_parser_set_scheme(parser, scheme);
   }
   ink_parser_set_pattern(parser, bytes, bytes_len);
-  parser->extended_mode = reader->extended_mode;
+  parser->group.extended_mode = reader->extended_mode;
   reader->group_depth = 0;
   reader->char_class_depth = 0;
   reader->mode_depths_len = 0;

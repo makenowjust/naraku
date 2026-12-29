@@ -173,15 +173,8 @@ typedef struct {
 /** The nodes and the expressions in the parser before the first array of the heap, counted as it would be. */
 #define INK_PARSER_INLINE_ITEMS 16
 
-typedef struct ink_parser {
-  const nk_encoding_t* enc;  // `NULL` in the light parser
-  nk_scheme_t scheme;
-  bool ascii_compatible;
-  const uint8_t* pattern_bytes;
-  const uint8_t* pattern_bytes_end;
-
-  const uint8_t* pattern_bytes_cursor;
-
+// Options scoped to the current group, restored together when the group ends.
+typedef struct {
   bool extended_mode;
   bool ignore_case;
   bool dot_allows_newline;
@@ -198,6 +191,18 @@ typedef struct ink_parser {
   bool possessive_intervals;
   bool strict_class_ranges;
   nk_case_fold_t case_fold;
+} ink_group_options_t;
+
+typedef struct ink_parser {
+  const nk_encoding_t* enc;  // `NULL` in the light parser
+  nk_scheme_t scheme;
+  bool ascii_compatible;
+  const uint8_t* pattern_bytes;
+  const uint8_t* pattern_bytes_end;
+
+  const uint8_t* pattern_bytes_cursor;
+
+  ink_group_options_t group;
 
   // Those of the options, lowered by the head of the pattern.
   nk_pattern_limits_t limits;
@@ -279,6 +284,25 @@ static inline bool ink_stack_exhausted(const ink_parser_t* parser) {
   uintptr_t here = ink_stack_address();
   uintptr_t used = here < parser->stack_base ? parser->stack_base - here : here - parser->stack_base;
   return used > parser->limits.max_parse_stack_size;
+}
+
+/**
+ * The depth of parsing is the nesting of groups and classes, as the recursion
+ * of the parser in one of them is bounded.
+ */
+static inline nk_error_t ink_enter_parse_depth(ink_parser_t* parser) {
+  if (parser->parse_depth >= parser->limits.max_parse_depth) {
+    return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
+  }
+  if (ink_stack_exhausted(parser)) {
+    return NK_ERR_STACK_LIMIT_EXCEEDED;
+  }
+  parser->parse_depth++;
+  return NK_SUCCESS;
+}
+
+static inline void ink_leave_parse_depth(ink_parser_t* parser) {
+  parser->parse_depth--;
 }
 
 /** A new buffer, if needed, is allocated from `arena`. */
@@ -458,9 +482,21 @@ nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index);
 
 nk_error_t ink_append_capture_num(ink_arena_t* arena, ink_capture_entry_t* entry, uint32_t capture_num);
 
-nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index);
+nk_error_t ink_register_named_capture(
+  ink_parser_t* parser,
+  const ink_pbuf_t* name_buf,
+  size_t name_offset,
+  size_t name_length,
+  uint32_t capture_num
+);
 
-/** `NK_ERR_UNDEFINED_GROUP` if none. */
-nk_error_t ink_find_capture_entry(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index);
+/** The capture entry index for a name or, if `name_buf` is NULL, a number. Root calls are handled by the caller. */
+nk_error_t ink_resolve_capture(
+  const ink_parser_t* parser,
+  const ink_pbuf_t* name_buf,
+  uint32_t capture_num,
+  bool is_call,
+  size_t* out_index
+);
 
 #endif  // NARAKU_INTERNAL_SYNTAX_H

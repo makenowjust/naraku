@@ -142,116 +142,50 @@ static nk_error_t build_capture_entries(ink_parser_t* parser, const ink_flat_nod
       continue;
     }
     ink_pbuf_t name_buf = view_of(node->name, node->name_len);
-    size_t entry_index = SIZE_MAX;
-    nk_error_t err = ink_capture_entry_for_name(parser, &name_buf, &entry_index);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    ink_capture_entry_t* entry = &parser->capture_entries[entry_index];
-    if (entry->capture_nums_len == 0) {
-      entry->name_offset = node->name_offset;
-      entry->name_length = node->name_length;
-    }
-    err = ink_append_capture_num(&parser->arena, entry, node->capture_num);
+    nk_error_t err =
+      ink_register_named_capture(parser, &name_buf, node->name_offset, node->name_length, node->capture_num);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
-  return NK_SUCCESS;
-}
-
-static inline bool is_valid_numeric_capture_ref(const ink_parser_t* parser, uint32_t capture_num) {
-  return capture_num > 0 && capture_num <= parser->num_capture_groups;
-}
-
-// In a pattern with named groups, the references are resolved only by names;
-// without them, only by numbers.
-
-// A back reference or a condition.
-static nk_error_t resolve_ref(ink_parser_t* parser, ink_flat_node_t* node, ink_flat_node_ast_t* ast) {
-  if (parser->has_named_captures) {
-    if (ast->ref_target_kind != NK_REF_TARGET_KIND_NAME) {
-      set_error_span_from_node(parser, node);
-      return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
-    }
-    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
-    size_t entry_index = SIZE_MAX;
-    if (ink_find_capture_entry(parser, &name_buf, &entry_index) != NK_SUCCESS) {
-      set_error_span_from_node(parser, node);
-      return NK_ERR_UNDEFINED_GROUP;
-    }
-    // All the groups of the name are the candidates, also the ones defined
-    // after the reference, as `MatchData` resolves the name.
-    ast->capture_entry_index = entry_index;
-    node->capture_nums_len = parser->capture_entries[entry_index].capture_nums_len;
-    return NK_SUCCESS;
-  }
-
-  if (
-    ast->ref_target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, ast->target_capture_num)
-  ) {
-    set_error_span_from_node(parser, node);
-    return NK_ERR_UNDEFINED_GROUP;
-  }
-  ast->capture_entry_index = (size_t)ast->target_capture_num - 1;
-  node->capture_nums_len = 1;
-  return NK_SUCCESS;
-}
-
-static nk_error_t resolve_call(ink_parser_t* parser, ink_flat_node_t* node, const ink_flat_node_ast_t* ast) {
-  if (ast->call_target_kind == NK_CALL_TARGET_KIND_ROOT) {
-    node->capture_num = 0;
-    return NK_SUCCESS;
-  }
-
-  if (parser->has_named_captures) {
-    if (ast->call_target_kind != NK_CALL_TARGET_KIND_NAME) {
-      set_error_span_from_node(parser, node);
-      return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
-    }
-    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
-    size_t entry_index = SIZE_MAX;
-    if (ink_find_capture_entry(parser, &name_buf, &entry_index) != NK_SUCCESS) {
-      set_error_span_from_node(parser, node);
-      return NK_ERR_UNDEFINED_GROUP;
-    }
-    ink_capture_entry_t* entry = &parser->capture_entries[entry_index];
-    if (entry->capture_nums_len != 1) {
-      set_error_span_from_node(parser, node);
-      return NK_ERR_AMBIGUOUS_SUBEXP_CALL;
-    }
-    node->capture_num = entry->capture_nums[0];
-    return NK_SUCCESS;
-  }
-
-  if (
-    ast->call_target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, ast->target_capture_num)
-  ) {
-    set_error_span_from_node(parser, node);
-    return NK_ERR_UNDEFINED_GROUP;
-  }
-  node->capture_num = ast->target_capture_num;
   return NK_SUCCESS;
 }
 
 static nk_error_t resolve_refs(ink_parser_t* parser, ink_flat_node_t* nodes, ink_flat_node_ast_t* asts, size_t len) {
   for (size_t i = 0; i < len; i++) {
-    nk_error_t err = NK_SUCCESS;
-    switch (nodes[i].type) {
+    ink_flat_node_t* node = &nodes[i];
+    ink_flat_node_ast_t* ast = &asts[i];
+    bool by_name;
+    switch (node->type) {
       case NK_NODE_TYPE_BACK_REF:
       case NK_NODE_TYPE_CONDITIONAL:
-        err = resolve_ref(parser, &nodes[i], &asts[i]);
+        by_name = ast->ref_target_kind == NK_REF_TARGET_KIND_NAME;
         break;
       case NK_NODE_TYPE_CALL:
-        err = resolve_call(parser, &nodes[i], &asts[i]);
+        if (ast->call_target_kind == NK_CALL_TARGET_KIND_ROOT) {
+          node->capture_num = 0;
+          continue;
+        }
+        by_name = ast->call_target_kind == NK_CALL_TARGET_KIND_NAME;
         break;
       default:
-        break;
+        continue;
     }
+
+    bool is_call = node->type == NK_NODE_TYPE_CALL;
+    ink_pbuf_t name_buf = view_of(node->name, node->name_len);
+    size_t index;
+    nk_error_t err = ink_resolve_capture(parser, by_name ? &name_buf : NULL, ast->target_capture_num, is_call, &index);
     if (err != NK_SUCCESS) {
+      set_error_span_from_node(parser, node);
       return err;
+    }
+    const ink_capture_entry_t* entry = &parser->capture_entries[index];
+    if (is_call) {
+      node->capture_num = entry->capture_nums[0];
+    } else {
+      ast->capture_entry_index = index;
+      node->capture_nums_len = entry->capture_nums_len;
     }
   }
   return NK_SUCCESS;

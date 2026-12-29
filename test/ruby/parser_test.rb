@@ -1186,7 +1186,9 @@ class ParserTest < Minitest::Test
 
   def test_char_prop_errors
     assert_parse_error('\p{Lu', 'unterminated character property', offset: 0, length: 3)
+    assert_parse_error('[\P{^Lu', 'unterminated character property', offset: 1, length: 3)
     assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 4)
+    assert_parse_error('\p{^}', 'empty character property name', offset: 0, length: 5)
   end
 
   # ========================================================================

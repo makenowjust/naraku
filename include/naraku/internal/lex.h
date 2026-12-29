@@ -160,6 +160,20 @@ static inline const uint8_t* token_end(const token_t* tok) {
   return ink_bytes_end(tok->span_bytes, tok->span_bytes_len);
 }
 
+static inline bool is_char_class_operator(token_type_t type) {
+  return type == TK_CHAR_CLASS_INTERSECTION || type == TK_CHAR_CLASS_DIFFERENCE ||
+         type == TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE;
+}
+
+static inline bool ends_char_class_operand(const token_t* tok) {
+  return tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_END || is_char_class_operator(tok->type);
+}
+
+static inline bool is_char_class_range_end_token(token_type_t type) {
+  return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN ||
+         type == TK_CHAR_NAME;
+}
+
 typedef enum lex_cc_state {
   CC_STATE_BEGIN,
   CC_STATE_BEGIN_AFTER_NEGATION,
@@ -181,20 +195,20 @@ static inline lex_cc_state_t char_class_state_after_item(
     *is_leading = false;
     return CC_STATE_HAS_RANGE_BEGIN;
   }
-  if (!*hyphen_after_class_is_char || parser->strict_class_ranges) {
+  if (!*hyphen_after_class_is_char || parser->group.strict_class_ranges) {
     return CC_STATE_HAS_RANGE_BEGIN;
   }
   return *is_leading ? CC_STATE_AFTER_LEADING_NESTED_CLASSES : CC_STATE_WAIT_RANGE_BEGIN;
 }
 
 static inline nk_charset_mode_t current_charset_mode(const ink_parser_t* parser) {
-  return parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+  return parser->group.unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
 }
 
 static inline nk_char_settings_t current_char_settings(const ink_parser_t* parser) {
   return (nk_char_settings_t){
-    .ignore_case = parser->ignore_case,
-    .case_fold = parser->case_fold,
+    .ignore_case = parser->group.ignore_case,
+    .case_fold = parser->group.case_fold,
     .charset_mode = current_charset_mode(parser),
   };
 }
@@ -265,28 +279,15 @@ static inline nk_error_t check_code(ink_parser_t* parser, const token_t* tok, bo
   return NK_SUCCESS;
 }
 
-// Memoization needs backtracking, which `(**no_backtrack)` takes away.
-#define CONFLICTING_SETTINGS \
-  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE)
-
-static inline nk_error_t read_setting_switch(ink_parser_t* parser, const token_t* tok, bool at_pattern_head) {
-  nk_error_t err;
-  uint32_t setting = (uint32_t)tok->data.switch_.setting;
-  nk_execution_setting_t specified = parser->execution_settings.specified;
-  if (!at_pattern_head) {
-    err = NK_ERR_MISPLACED_SWITCH;
-  } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
-    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_len);
-    return NK_SUCCESS;
-  } else if (((specified | setting) & CONFLICTING_SETTINGS) == CONFLICTING_SETTINGS) {
-    err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
-  } else {
-    ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
-    return NK_SUCCESS;
-  }
-  set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
-  return recover_from_error(parser, err);
+static inline void apply_group_flags(ink_parser_t* parser, const token_t* tok) {
+  parser->group.extended_mode = tok->data.flags.extended_mode;
+  parser->group.ignore_case = tok->data.flags.ignore_case;
+  parser->group.dot_allows_newline = tok->data.flags.dot_allows_newline;
+  parser->group.char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
+  parser->group.posix_bracket_is_ascii_only = tok->data.flags.posix_bracket_is_ascii_only;
 }
+
+nk_error_t ink_parse_switches(ink_parser_t* parser, token_t* tok, bool at_pattern_head);
 
 typedef enum {
   SIMPLE_QUANTIFIER_NONE,
@@ -355,6 +356,14 @@ static inline void warn_nested_quantifier(ink_parser_t* parser, simple_quantifie
 /** On an error, the place of the error is set. */
 nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token);
 
+static inline nk_error_t lex_group_body_start(ink_parser_t* parser, token_t* tok) {
+  nk_error_t err = ink_lex(parser, tok);
+  if (err == NK_SUCCESS && tok->type == TK_SWITCH) {
+    return ink_parse_switches(parser, tok, false);
+  }
+  return err;
+}
+
 /**
  * Passes over the literals that `ink_lex` would read next one by one, each a
  * character of ASCII, and returns whether there were any.
@@ -370,6 +379,28 @@ void ink_lex_join_literals(ink_parser_t* parser, token_t* tok);
 
 nk_error_t ink_lex_in_char_class(ink_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
+static inline nk_error_t lex_char_class_range_end(ink_parser_t* parser, token_t* tok, const token_t* begin_tok) {
+  if (begin_tok->type == TK_CHAR_CLASS_LITERAL_HYPHEN && begin_tok->data.literal_hyphen.is_first) {
+    report_warning(
+      parser,
+      NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
+      begin_tok->span_bytes,
+      begin_tok->span_bytes_len
+    );
+  }
+
+  nk_error_t err = ink_lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_END);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  if (tok->type == TK_CHAR_CLASS_LITERAL_HYPHEN && tok->data.literal_hyphen.is_last) {
+    report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_len);
+  }
+
+  return NK_SUCCESS;
+}
+
 /** `TK_END` at the end of the pattern, where the string disjunction is not closed. */
 nk_error_t ink_lex_in_string_disjunction(ink_parser_t* parser, token_t* out_token);
 
@@ -377,12 +408,6 @@ nk_error_t ink_lex_in_string_disjunction(ink_parser_t* parser, token_t* out_toke
 nk_error_t ink_lex_code_in_brace(ink_parser_t* parser, token_t* out_token);
 
 // The reading of a pattern by its characters and escapes, without its tokens:
-
-/** Passes over the line continuations. */
-bool ink_lex_at_end(ink_parser_t* parser);
-
-/** Only after `ink_lex_at_end` returned false. */
-nk_error_t ink_lex_char(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code);
 
 /** After its `#`. */
 nk_error_t ink_lex_skip_extended_comment(ink_parser_t* parser);

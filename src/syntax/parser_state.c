@@ -4,9 +4,93 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
 #include <stdint.h>
+
+// Memoization needs backtracking, which `(**no_backtrack)` takes away.
+#define CONFLICTING_SETTINGS \
+  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE)
+
+static inline nk_error_t read_setting_switch(ink_parser_t* parser, const token_t* tok, bool at_pattern_head) {
+  nk_error_t err;
+  uint32_t setting = (uint32_t)tok->data.switch_.setting;
+  nk_execution_setting_t specified = parser->execution_settings.specified;
+  if (!at_pattern_head) {
+    err = NK_ERR_MISPLACED_SWITCH;
+  } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
+    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_len);
+    return NK_SUCCESS;
+  } else if (((specified | setting) & CONFLICTING_SETTINGS) == CONFLICTING_SETTINGS) {
+    err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
+  } else {
+    ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
+    return NK_SUCCESS;
+  }
+  set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
+  return recover_from_error(parser, err);
+}
+
+// The caller restores the state at the end of the group. The switches of the
+// execution settings are only at the head of the pattern.
+nk_error_t ink_parse_switches(ink_parser_t* parser, token_t* tok, bool at_pattern_head) {
+  while (tok->type == TK_SWITCH) {
+    bool is_on = tok->data.switch_.is_on;
+    switch (tok->data.switch_.kind) {
+      case SWITCH_SETTING:
+      case SWITCH_UNKNOWN_SETTING:
+      {
+        nk_error_t err = read_setting_switch(parser, tok, at_pattern_head);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        break;
+      }
+      case SWITCH_CLASS_SETS:
+        parser->group.class_sets = is_on;
+        break;
+      case SWITCH_STRING_ESCAPES:
+        parser->group.string_escapes = is_on;
+        break;
+      case SWITCH_UNICODE_CONSISTENT:
+        parser->group.unicode_consistent = is_on;
+        break;
+      case SWITCH_STRICT_ESCAPES:
+        parser->group.strict_escapes = is_on;
+        break;
+      case SWITCH_GRAPHEME_CLUSTER_BOUNDARIES:
+        parser->group.grapheme_cluster_boundaries = is_on;
+        break;
+      case SWITCH_STRICT_ASSERTION_QUANTIFIERS:
+        parser->group.strict_assertion_quantifiers = is_on;
+        break;
+      case SWITCH_CHARACTER_NAMES:
+        parser->group.character_names = is_on;
+        break;
+      case SWITCH_POSSESSIVE_INTERVALS:
+        parser->group.possessive_intervals = is_on;
+        break;
+      case SWITCH_STRICT_CLASS_RANGES:
+        parser->group.strict_class_ranges = is_on;
+        break;
+      case SWITCH_CASE_FOLD:
+        parser->group.case_fold.kind = tok->data.switch_.case_fold_kind;
+        break;
+      case SWITCH_CASE_FOLD_LOCALE:
+        parser->group.case_fold.locale = tok->data.switch_.case_fold_locale;
+        break;
+      case SWITCH_UNDEFINED:
+        break;
+    }
+
+    nk_error_t err = ink_lex(parser, tok);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
 
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
@@ -28,21 +112,21 @@ nk_error_t ink_parser_init(
   out_parser->execution_settings = (nk_execution_settings_t){0};
   ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
 
-  out_parser->extended_mode = options.extended_mode;
-  out_parser->ignore_case = options.ignore_case;
-  out_parser->dot_allows_newline = options.dot_allows_newline;
-  out_parser->char_type_is_ascii_only = options.char_type_is_ascii_only;
-  out_parser->posix_bracket_is_ascii_only = options.posix_bracket_is_ascii_only;
-  out_parser->case_fold = options.case_fold;
-  out_parser->class_sets = options.class_sets;
-  out_parser->string_escapes = options.string_escapes;
-  out_parser->unicode_consistent = options.unicode_consistent;
-  out_parser->strict_escapes = options.strict_escapes;
-  out_parser->grapheme_cluster_boundaries = options.grapheme_cluster_boundaries;
-  out_parser->strict_assertion_quantifiers = options.strict_assertion_quantifiers;
-  out_parser->character_names = options.character_names;
-  out_parser->possessive_intervals = options.possessive_intervals;
-  out_parser->strict_class_ranges = options.strict_class_ranges;
+  out_parser->group.extended_mode = options.extended_mode;
+  out_parser->group.ignore_case = options.ignore_case;
+  out_parser->group.dot_allows_newline = options.dot_allows_newline;
+  out_parser->group.char_type_is_ascii_only = options.char_type_is_ascii_only;
+  out_parser->group.posix_bracket_is_ascii_only = options.posix_bracket_is_ascii_only;
+  out_parser->group.case_fold = options.case_fold;
+  out_parser->group.class_sets = options.class_sets;
+  out_parser->group.string_escapes = options.string_escapes;
+  out_parser->group.unicode_consistent = options.unicode_consistent;
+  out_parser->group.strict_escapes = options.strict_escapes;
+  out_parser->group.grapheme_cluster_boundaries = options.grapheme_cluster_boundaries;
+  out_parser->group.strict_assertion_quantifiers = options.strict_assertion_quantifiers;
+  out_parser->group.character_names = options.character_names;
+  out_parser->group.possessive_intervals = options.possessive_intervals;
+  out_parser->group.strict_class_ranges = options.strict_class_ranges;
 
   out_parser->has_non_ascii_literal = false;
   out_parser->num_capture_groups = 0;

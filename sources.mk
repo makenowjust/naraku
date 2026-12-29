@@ -69,6 +69,11 @@ NARAKU_LIGHT_PARSER_SOURCES = \
 	src/syntax/captures.c \
 	src/syntax/fragments.c \
 	src/syntax/lex.c \
+	src/syntax/lex_char_class.c \
+	src/syntax/lex_cursor.c \
+	src/syntax/lex_escape.c \
+	src/syntax/lex_group.c \
+	src/syntax/lex_switch.c \
 	src/syntax/parse_light.c \
 	src/syntax/parser_state.c \
 	src/syntax/pbuf.c

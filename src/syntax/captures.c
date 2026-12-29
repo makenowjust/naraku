@@ -286,7 +286,7 @@ static nk_error_t capture_names_map_build(ink_parser_t* parser) {
   return err;
 }
 
-nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
+static nk_error_t capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
     if (scan_capture_entries(parser, name_buf, out_index) == NK_SUCCESS) {
       return NK_SUCCESS;
@@ -314,13 +314,54 @@ nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const ink_pbuf_t* na
   return capture_names_map_put(&parser->arena, parser->capture_names_map, name_buf, *out_index);
 }
 
-nk_error_t ink_find_capture_entry(ink_parser_t* parser, const ink_pbuf_t* name_buf, size_t* out_index) {
-  if (parser->capture_names_map == NULL) {
-    // The entries without the names of the groups have no names to find.
-    if (!parser->has_named_captures) {
+nk_error_t ink_register_named_capture(
+  ink_parser_t* parser,
+  const ink_pbuf_t* name_buf,
+  size_t name_offset,
+  size_t name_length,
+  uint32_t capture_num
+) {
+  size_t index;
+  nk_error_t err = capture_entry_for_name(parser, name_buf, &index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_capture_entry_t* entry = &parser->capture_entries[index];
+  if (entry->capture_nums_len == 0) {
+    entry->name_offset = name_offset;
+    entry->name_length = name_length;
+  }
+  return ink_append_capture_num(&parser->arena, entry, capture_num);
+}
+
+// A pattern with named groups admits only names. Otherwise only numbers are valid.
+nk_error_t ink_resolve_capture(
+  const ink_parser_t* parser,
+  const ink_pbuf_t* name_buf,
+  uint32_t capture_num,
+  bool is_call,
+  size_t* out_index
+) {
+  if (!parser->has_named_captures) {
+    if (name_buf != NULL || capture_num == 0 || capture_num > parser->num_capture_groups) {
       return NK_ERR_UNDEFINED_GROUP;
     }
-    return scan_capture_entries(parser, name_buf, out_index);
+    *out_index = (size_t)capture_num - 1;
+    return NK_SUCCESS;
   }
-  return capture_names_map_get(parser->capture_names_map, name_buf, out_index);
+  if (name_buf == NULL) {
+    return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
+  }
+  nk_error_t err = parser->capture_names_map == NULL
+                     ? scan_capture_entries(parser, name_buf, out_index)
+                     : capture_names_map_get(parser->capture_names_map, name_buf, out_index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // A call needs a single group. Back references and conditions consider all
+  // groups of the name, including those defined after the reference.
+  if (is_call && parser->capture_entries[*out_index].capture_nums_len != 1) {
+    return NK_ERR_AMBIGUOUS_SUBEXP_CALL;
+  }
+  return NK_SUCCESS;
 }
