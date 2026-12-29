@@ -133,6 +133,7 @@ NARAKU_PRISM_SOURCES = \
 NARAKU_ENGINE_SOURCES = \
 	src/engine/bytes.c \
 	src/engine/dfa.c \
+	src/engine/dfa_utf_8.c \
 	src/engine/match.c \
 	src/engine/match_find.c \
 	src/engine/memo.c \

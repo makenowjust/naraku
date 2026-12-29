@@ -1546,7 +1546,7 @@ nk_error_t ink_program_body_finish(
   const ink_prefilter_t* pf = &prog->prefilter;
   bool simple = prog->num_captures == 0 && prog->absences_data == NULL;
   bool exact = simple && pf->min_distance == 0 && pf->max_distance == 0;
-  bool single = simple && prog->num_insns == 2 && ink_insn_op(&prog->insns[1]) == INK_OP_MATCH;
+  bool single = simple && ink_single_instruction(prog);
   bool literal = single && exact && ink_insn_op(&prog->insns[0]) == INK_OP_STR && pf->kind == INK_PREFILTER_LITERAL &&
                  pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->flags == 0 &&
                  prog->try_next == INK_TRY_NEXT_PREFILTER;

@@ -1667,6 +1667,44 @@ size_t ink_table_skip_far(
   }
 }
 
+// One byte, or up to three byte literals separated by their length prefixes.
+NARAKU_INLINE size_t needle_find_bytes(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  const uint8_t* bytes,
+  size_t count
+) {
+  while (at < len) {
+    size_t piece = ink_scan_end(cur, at, len);
+    size_t found;
+    switch (count) {
+      case 1:
+      {
+        const uint8_t* p = memchr(str + at, bytes[0], piece - at);
+        found = p == NULL ? piece : (size_t)(p - str);
+        break;
+      }
+      case 2:
+        found = ink_find_byte2(str, piece, at, bytes[0], bytes[2]);
+        break;
+      default:
+        found = ink_find_byte3(str, piece, at, bytes[0], bytes[2], bytes[4]);
+        break;
+    }
+    bool hit = found < piece;
+    if (!ink_scan_count(cur, at, found + hit)) {
+      return SIZE_MAX;
+    }
+    if (hit) {
+      return found;
+    }
+    at = piece;
+  }
+  return SIZE_MAX;
+}
+
 size_t ink_needle_find(
   const ink_program_body_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -1679,37 +1717,15 @@ size_t ink_needle_find(
   const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
   size_t at = from;
   if (pf->kind == INK_PREFILTER_LITERAL) {
+    if (s->len == 1) {
+      return needle_find_bytes(cur, str, len, at, s_bytes, 1);
+    }
     size_t k1 = pf->offset;
     size_t k2 = pf->offset2;
     return needle_find_pair(cur, str, len, at, s_bytes, s->len, false, k1, s_bytes[k1], k2, s_bytes[k2]);
   }
   if (pf->kind == INK_PREFILTER_LITERALS && prog->prefilter_num_literal_bytes != 0) {
-    while (at < len) {
-      size_t piece = ink_scan_end(cur, at, len);
-      size_t found;
-      switch (prog->prefilter_num_literal_bytes) {
-        case 1:
-        {
-          const uint8_t* p = memchr(str + at, s_bytes[1], piece - at);
-          found = p == NULL ? piece : (size_t)(p - str);
-          break;
-        }
-        case 2:
-          found = ink_find_byte2(str, piece, at, s_bytes[1], s_bytes[3]);
-          break;
-        default:
-          found = ink_find_byte3(str, piece, at, s_bytes[1], s_bytes[3], s_bytes[5]);
-          break;
-      }
-      if (found < piece) {
-        return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
-      }
-      if (!ink_scan_count(cur, at, piece)) {
-        return SIZE_MAX;
-      }
-      at = piece;
-    }
-    return SIZE_MAX;
+    return needle_find_bytes(cur, str, len, at, s_bytes + 1, prog->prefilter_num_literal_bytes);
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
     // A piece is searched with the bytes of the longest literal after it, so

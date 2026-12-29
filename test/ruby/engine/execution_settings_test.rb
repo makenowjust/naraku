@@ -303,6 +303,51 @@ module EngineExecutionSettingsTest
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
   end
 
+  def test_single_character_set_at_different_offsets
+    regexp = new_regexp('[a漢]'.b, ENC)
+    regexp.program(ENC).upgrade
+    assert regexp.match?(' xa', ENC, 1)
+    assert regexp.match?(' 漢'.b, ENC, 1)
+    refute regexp.match?('a界'.b, ENC, 1)
+    refute regexp.match?('a', ENC, 1)
+  end
+
+  def test_existence_when_only_one_start_is_possible
+    [
+      ['\A[[:space:]]*\z', " \t", 0, true],
+      ['\A[[:space:]]*\z', 'a  ', 0, false],
+      ['\G(?:ab|cd)', 'xab', 1, true],
+      ['\G(?:ab|cd)', 'xxab', 1, false],
+      ['(?m).*foo', "x\nfoo", 1, true],
+      ['(?m).*foo', "x\nbar", 1, false],
+      ['[ab]\d', 'xxb1', 2, true],
+      ['[ab]\d', 'xxb', 2, false],
+    ].each do |source, string, start, expected|
+      regexp = new_regexp(source.b, ENC)
+      regexp.program(ENC).upgrade
+      assert_equal expected, regexp.match?(string, ENC, start), source
+    end
+  end
+
+  def test_search_after_a_failed_first_candidate
+    regexp = new_regexp('([ab])\d'.b, ENC)
+    regexp.program(ENC).upgrade
+    assert regexp.match?('axxb1', ENC)
+    assert_equal [[3, 5], [3, 4]], regexp.search('axxb1', ENC)&.to_a
+    refute regexp.match?('axxbx', ENC)
+    assert_nil regexp.search('axxbx', ENC)
+  end
+
+  def test_optional_prefix_at_a_fixed_position
+    regexp = new_regexp('(-)?\d'.b, ENC)
+    regexp.program(ENC).upgrade
+    string = 'x-12'
+    assert_nil regexp.match_at(string, ENC, 0)
+    assert_equal [[1, 3], [1, 2]], regexp.match_at(string, ENC, 1)&.to_a
+    assert_equal [[2, 3], nil], regexp.match_at(string, ENC, 2)&.to_a
+    assert_nil regexp.match_at(string, ENC, string.bytesize)
+  end
+
   def test_searches_of_a_grapheme_cluster_alone
     regexp = new_regexp('\X'.b, ENC)
     string = "a\r\né"

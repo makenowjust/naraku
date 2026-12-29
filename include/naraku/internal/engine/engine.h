@@ -618,6 +618,17 @@ static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_
   return prog->str_bytes + prog->strs[i].offset;
 }
 
+// A one-unit instruction followed by MATCH.
+static inline bool ink_single_instruction(const ink_program_body_t* prog) {
+  return prog->num_insns == 2 && ink_insn_op(&prog->insns[1]) == INK_OP_MATCH;
+}
+
+static inline uint8_t
+ink_split_peek(const ink_program_body_t* prog, const ink_insn_t* pc, const uint8_t* str, size_t len, size_t pos) {
+  const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(pc, INK_ARG_SPLIT_PEEK_PEEK));
+  return table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+}
+
 bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout);
 
 /** The numbers of the items of the arrays of a program, which place them in its block. */

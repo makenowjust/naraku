@@ -11,6 +11,23 @@
 
 #define INK_MEMO_CHUNK_SHIFT 6
 
+/**
+ * Whether the last match left records beyond the chunk where the next search
+ * starts. The caller must check that the VM has been initialized.
+ */
+static inline bool
+ink_memo_has_read_ahead(const ink_match_state_t* state, const ink_program_body_t* prog, size_t start) {
+  if (
+    !state->memo.active || state->memo.off || state->memo.prog != prog || state->memo.open_pos != start ||
+    prog->reads_begin
+  ) {
+    return false;
+  }
+  const ink_memo_table_t* memo = &state->extra->memo;
+  size_t chunk = start >> INK_MEMO_CHUNK_SHIFT;
+  return !memo->given_up && memo->lo <= chunk && chunk + 1 < memo->hi && memo->chunks[chunk] != NULL;
+}
+
 /** From this many visits of a memo table on, a matching that gives it up does so at an interrupt point once fewer than
  * 1 in `INK_MEMO_GIVE_UP_RATIO` have hit, and tries a new one after as many visits, twice as many each time. */
 #define INK_MEMO_GIVE_UP_VISITS ((size_t)16384)

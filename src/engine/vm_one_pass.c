@@ -210,8 +210,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
   }
 
   INSN(SPLIT_PEEK) {
-    const uint8_t* table = ink_str_bytes(prog, ARG(SPLIT_PEEK, PEEK));
-    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+    uint8_t ways = ink_split_peek(prog, pc, str, len, pos);
     if ((ways & 1) != 0) {
       NEXT();
     }
