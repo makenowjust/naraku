@@ -8,6 +8,15 @@ module Kikyo
       bool true false compiler arena scratch scratch_mark scratch_frame self err returned rescued
     ].freeze
 
+    def self.nesting(ns)
+      list = []
+      while ns
+        list << ns
+        ns = ns.parent
+      end
+      list
+    end
+
     def self.identifier(name)
       raise ArgumentError, "invalid C identifier: #{name.inspect}" unless /\A[A-Za-z_]\w*\z/.match?(name)
 

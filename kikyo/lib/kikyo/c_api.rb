@@ -50,16 +50,6 @@ module Kikyo
     def methods = {}
     def fields = {}
 
-    def nesting
-      list = []
-      ns = self
-      while ns
-        list << ns
-        ns = ns.parent
-      end
-      list
-    end
-
     def function(name) = @mapping.function("#{prefix}_#{name}")
 
     def object_struct(name)

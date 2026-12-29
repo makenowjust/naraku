@@ -8,8 +8,6 @@ module Kikyo
       INTS = Types::INTS.values.to_h { [it.c, it] }.freeze
 
       attr_reader :bindings, :headers
-      # The enum of the translated files of `@kikyo c_enum: c`, or nil.
-      attr_writer :c_enum
 
       # `referenced`: the macros that the translated files use, evaluated at once.
       def initialize(headers, modules, project:, referenced: [])
@@ -139,7 +137,7 @@ module Kikyo
         return bindings.types.fetch(c) if bindings.types.key?(c)
 
         if (enum = @headers.enum(c))
-          return @c_enum&.call(c) || enum_type(enum)
+          return enum_type(enum)
         end
 
         if (struct = @headers.struct(c))

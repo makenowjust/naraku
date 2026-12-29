@@ -133,7 +133,7 @@ module Kikyo
     def define(method, rewriter, path)
       node = method.node
       names = method.owner.names
-      kinds = method.owner.nesting.reverse.map { it.class? ? 'class' : 'module' }
+      kinds = Names.nesting(method.owner).reverse.map { it.class? ? 'class' : 'module' }
       opening = names.zip(kinds).map { |name, kind| "#{kind} #{name}; " }.join
       visibility =
         if method.kind == :module then "; module_function :#{method.name}"
