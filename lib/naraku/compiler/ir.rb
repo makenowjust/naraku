@@ -8,11 +8,6 @@ module Naraku
     # also the name of its instruction.
     # @nodoc
     class IR # rubocop:disable Metrics/ClassLength
-      # The most units of the instructions, and of each part they refer to by
-      # indices of 24 bits. The memo locations are fewer, up to
-      # `Lowering::NO_MEMO`.
-      MAX_PARTS = 1 << 24 #: usize
-
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :end_previous_match
       #
@@ -24,6 +19,9 @@ module Naraku
       #
       #   # @kikyo fields: charset_mode kind locale
       #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
+      #
+      #   # @kikyo fields: fold_str fold
+      #   type folded_str = [usize, usize]
       #
       #   # @kikyo fields: charset_mode case_fold
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
@@ -506,7 +504,7 @@ module Naraku
 
       #: (usize count) -> void
       def check_parts(count)
-        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, @pattern_length) if count > MAX_PARTS
+        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, @pattern_length) if count > Runtime::MAX_PARTS
       end
 
       #: (usize count) -> usize

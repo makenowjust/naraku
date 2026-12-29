@@ -10,9 +10,6 @@ module Naraku
       #   # @kikyo fields: node min
       #   type repetition = [usize, u32]
 
-      # An entry for each byte, and one for the end of the string.
-      INK_PEEK_SIZE = 257 #: usize
-
       NEWLINE = 0x0A #: u32
 
       UNROLL_LIMIT = 16 #: usize
@@ -76,7 +73,7 @@ module Naraku
         ranges = one_char_set(look + 1)
         return nil if ranges.nil? || ranges.any? { it.first.zero? || it.last > 0x7F }
 
-        table = Array.new(INK_PEEK_SIZE, positive ? 0 : 1) #: Array[u8]
+        table = Array.new(Runtime::PEEK_SIZE, positive ? 0 : 1) #: Array[u8]
         ranges.each { |range| (range.last - range.first + 1).times { table[range.first + it] = positive ? 1 : 0 } }
         table.pack('C*')
       end

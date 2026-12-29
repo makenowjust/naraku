@@ -172,8 +172,8 @@ module EngineMemoTest
   end
 
   def test_dependencies_on_the_groups_compared
-    group_empty = Naraku::Compiler::MemoLocations::GROUP_EMPTY
-    group = Naraku::Compiler::MemoLocations::GROUP
+    group_empty = Naraku::Compiler::Runtime::MEMO_DEP_GROUP_EMPTY
+    group = Naraku::Compiler::Runtime::MEMO_DEP_GROUP
     {
       '\A(?:()|b)*c' => [[group_empty, 1, 2]], '(a*)*b' => [[group_empty, 1, 2]],
       '\A(?:(?=())|b?)*c' => [[group, 1, 0]], '(?:(?!(a))b?)*c' => [], '\A(?:a|b?)*c' => []
@@ -214,12 +214,12 @@ module EngineMemoTest
   end
 
   def test_dependencies_on_the_groups_tested
-    kinds = Naraku::Compiler::MemoLocations
-    group_kinds = [kinds::GROUP, kinds::GROUP_EMPTY, kinds::GROUP_SET]
+    runtime = Naraku::Compiler::Runtime
+    group_kinds = [runtime::MEMO_DEP_GROUP, runtime::MEMO_DEP_GROUP_EMPTY, runtime::MEMO_DEP_GROUP_SET]
     {
-      '\A(a)?(?:b|bc)(?(1)d|e)' => [[kinds::GROUP_SET, 1, 2]],
-      '\A(a)?(?:b|bc)(?(1)\1|e)' => [[kinds::GROUP, 1, 0]],
-      '\A(?:()|b)*(?(1)c|d)' => [[kinds::GROUP_EMPTY, 1, 2], [kinds::GROUP_SET, 1, 2]],
+      '\A(a)?(?:b|bc)(?(1)d|e)' => [[runtime::MEMO_DEP_GROUP_SET, 1, 2]],
+      '\A(a)?(?:b|bc)(?(1)\1|e)' => [[runtime::MEMO_DEP_GROUP, 1, 0]],
+      '\A(?:()|b)*(?(1)c|d)' => [[runtime::MEMO_DEP_GROUP_EMPTY, 1, 2], [runtime::MEMO_DEP_GROUP_SET, 1, 2]],
     }.each do |source, expected|
       VARIANTS.each_value do |optimize|
         deps = memo_deps(source, optimize).select { group_kinds.include?(it[0]) }
@@ -473,7 +473,7 @@ module EngineMemoTest
   end
 
   def test_dependencies_on_where_the_groups_were_entered
-    entered = Naraku::Compiler::MemoLocations::GROUP_ENTERED
+    entered = Naraku::Compiler::Runtime::MEMO_DEP_GROUP_ENTERED
     {
       '\A(?:a|ab?)(b+\g<1>?c|d)\1' => [3, 5], '\A(?:a|ab?)((b+\g<1>?c|d))\2' => [3, 5],
       '\A(?:a|ab?)(?=(b+\g<1>?c|d)\1)' => [3, 5], '\A(?:a|ab?)((b+\g<2>?c|d))\1' => [0, 0],
@@ -623,7 +623,7 @@ module EngineMemoTest
   }.freeze
 
   def test_memo_locations_with_absence
-    nearest = Naraku::Compiler::MemoLocations::NEAREST_END
+    nearest = Naraku::Compiler::Runtime::MEMO_DEP_NEAREST_END
     ABSENCE_LOCATIONS.each do |source, without|
       VARIANTS.each_value do |optimize|
         assert_equal [[nearest, 0, 0]], memo_deps(source, optimize).select { it[0] == nearest }, source
@@ -706,16 +706,16 @@ module EngineMemoTest
   end
 
   def test_iterations_left_with_empty_iterations
-    kinds = Naraku::Compiler::MemoLocations
+    runtime = Naraku::Compiler::Runtime
     ['', '\b', '(?=a)', '(?<=a)', '(?!b)', '\K', 'b?', 'b*', '(?~a)', '(d?)', '(?(1)b)', '\g<1>', 'b'].each do |body|
       source = "\\A(d?)(?:a|ab|#{body}){2,5}c"
       checked = VARIANTS.each_value.sum do |optimize|
         locations, deps = memo_locations_and_deps(source, optimize)
         lists = locations.each_slice(4).map { |start, count| deps[start, count] }
-        lefts = lists.select { |list| list.any? { |kind, _, radix| kind == kinds::REMAINING && radix > 1 } }
+        lefts = lists.select { |list| list.any? { |kind, _, radix| kind == runtime::MEMO_DEP_REMAINING && radix > 1 } }
         lefts.each do |list|
-          _, repeat, = list.find { it[0] == kinds::REMAINING }
-          empty = list.any? { |kind, index, _| [kinds::EMPTY, kinds::EMPTY_SKIP].include?(kind) && index == repeat }
+          _, repeat, = list.find { it[0] == runtime::MEMO_DEP_REMAINING }
+          empty = list.any? { |kind, index, _| [runtime::MEMO_DEP_EMPTY, runtime::MEMO_DEP_EMPTY_SKIP].include?(kind) && index == repeat }
           assert_equal body != 'b', empty, "#{source} (optimize: #{optimize})"
         end
         lefts.size
@@ -754,7 +754,7 @@ module EngineMemoTest
     located = lower(source, optimize)[0].each_slice(4).filter_map do |op, *operands|
       name, kinds = Naraku::Program::INSNS[op]
       memo = kinds.index(:memo)
-      [operands[memo], name] if memo && operands[memo] != Naraku::Compiler::Lowering::NO_MEMO
+      [operands[memo], name] if memo && operands[memo] != Naraku::Compiler::Runtime::NO_MEMO
     end
     located.sort.map { it[1] }
   end
@@ -783,29 +783,31 @@ NarakuImplementations.test_classes(EngineMemoTest)
 class EngineMemoLocationsTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
-  # The bits of the groups do not count against `MAX_GROUPS_OF_LOCATION`.
+  # The bits of the groups do not count against `MEMO_MAX_GROUPS`.
   def test_bits_of_more_groups_than_by_their_values
-    kinds = Naraku::Compiler::MemoLocations
-    n = kinds::MAX_GROUPS_OF_LOCATION + 1
+    locations_class = Naraku::Compiler::MemoLocations
+    runtime = Naraku::Compiler::Runtime
+    n = runtime::MEMO_MAX_GROUPS + 1
     conditions = (1..n).map { "(?(#{it})d)" }.join
     ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
-      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build)
+      locations = locations_class.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build)
       assert_equal locations.places.size, locations.locations.size, source
-      bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
+      bit_kinds = [runtime::MEMO_DEP_GROUP_EMPTY, runtime::MEMO_DEP_GROUP_SET]
       bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
       assert_equal n, bits.max, source
     end
   end
 
   def test_most_bits_of_the_groups_of_a_location
-    kinds = Naraku::Compiler::MemoLocations
-    max_bits = kinds::MAX_GROUP_BITS_OF_LOCATION
-    assert_equal kinds::MAX_KEYS_OF_LOCATION, 1 << max_bits
+    locations_class = Naraku::Compiler::MemoLocations
+    runtime = Naraku::Compiler::Runtime
+    max_bits = locations_class::MAX_GROUP_BITS_OF_LOCATION
+    assert_equal locations_class::MAX_KEYS_OF_LOCATION, 1 << max_bits
     [max_bits, max_bits + 1].each do |n|
       conditions = (1..n).map { "(?(#{it})d)" }.join
       source = "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"
-      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build).locations
-      bits = locations.each_value.map { |deps, _, _| deps.count { it[0] == kinds::GROUP_SET } }
+      locations = locations_class.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build).locations
+      bits = locations.each_value.map { |deps, _, _| deps.count { it[0] == runtime::MEMO_DEP_GROUP_SET } }
       assert_equal max_bits, bits.max, source
     end
   end

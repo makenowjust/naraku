@@ -204,6 +204,9 @@ VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_p
 
 // ---- `Naraku::Internal`: what its files share.
 
+ink_prefilter_t naraku_internal_prefilter_get(VALUE value);
+VALUE naraku_internal_prefilter_new(const ink_prefilter_t* value);
+
 // Return the writable slot of an allocated but uninitialized Program.
 nk_program_t** naraku_internal_program_slot(VALUE program);
 

@@ -20,9 +20,6 @@ module Naraku
       #   # @kikyo bits: 64
       #   type builtin_bits = Integer
 
-      # The transitions of a state of the DFA are an array by the classes.
-      MAX_CLASSES = 1024 #: u32
-
       # A class of the built-in classes is a bit set of them.
       MAX_BUILTINS = 64 #: usize
 
@@ -74,7 +71,7 @@ module Naraku
           keys.clear
         end
         codes = codes.uniq.sort
-        limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
+        limit = loose ? Runtime::MAX_CLASSES - 3 : Runtime::MAX_CLASSES - 2
         intervals = [] #: Array[u32]
         if keys.empty?
           intervals = intervals_of(sets, codes)
@@ -385,7 +382,7 @@ module Naraku
 
           code = upcoming
         end
-        return [0] if classes.size > MAX_CLASSES - 2
+        return [0] if classes.size > Runtime::MAX_CLASSES - 2
 
         base[0] = classes.size
         base

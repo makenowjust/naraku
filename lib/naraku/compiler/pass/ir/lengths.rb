@@ -20,9 +20,6 @@ module Naraku
       #
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
-      #   # @kikyo fields: fold_str fold
-      #   type folded_str = [usize, usize]
-      #
       #   # `bytes` is empty where the encoding has no character of the code.
       #   # @kikyo fields: len bytes
       #   type fold_option = [usize, String]
@@ -60,7 +57,7 @@ module Naraku
 
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
-      # @rbs @fold_lengths: Hash[folded_str, length]
+      # @rbs @fold_lengths: Hash[IR::folded_str, length]
       # @rbs @succ_starts: Array[usize]
       # @rbs @succs: Array[usize]
       # @rbs @succ_kinds: Array[u8]

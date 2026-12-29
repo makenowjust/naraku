@@ -6,26 +6,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#define CHECK_MEMO_DEP(NAME) \
-  typedef char memo_dep_##NAME##_check_t[INK_MEMO_LOCATIONS_##NAME == (uint32_t)INK_MEMO_DEP_##NAME ? 1 : -1];
-CHECK_MEMO_DEP(COUNT)
-CHECK_MEMO_DEP(EMPTY)
-CHECK_MEMO_DEP(EMPTY_SKIP)
-CHECK_MEMO_DEP(ATOMIC)
-CHECK_MEMO_DEP(GROUP)
-CHECK_MEMO_DEP(REMAINING)
-CHECK_MEMO_DEP(GROUP_EMPTY)
-CHECK_MEMO_DEP(GROUP_SET)
-CHECK_MEMO_DEP(GROUP_ENTERED)
-CHECK_MEMO_DEP(NEAREST_END)
-#undef CHECK_MEMO_DEP
-
-typedef char memo_max_groups_check_t[INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION == INK_MEMO_MAX_GROUPS ? 1 : -1];
-typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == INK_TEDDY_MAX_LITERALS ? 1 : -1];
-typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
-typedef char max_parts_check_t[INK_IR_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
-typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
-
 static nk_match_options_t match_options_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
   nk_match_options_t match_options =
@@ -139,22 +119,6 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   };
 }
 
-static ink_prefilter_t prefilter_of(const ink_prefilter_fields_t* fields) {
-  return (ink_prefilter_t){
-    .kind = (ink_prefilter_kind_t)fields->kind,
-    .str = fields->str,
-    .offset = fields->offset,
-    .offset2 = fields->offset2,
-    .min_distance = fields->min_distance,
-    .max_distance = fields->max_distance,
-    .flags = fields->flags,
-    .head = fields->head,
-    .min_len = fields->min_len,
-    .max_to_end = fields->max_to_end,
-    .max_reach = fields->max_reach,
-  };
-}
-
 static ink_fold_t fold_of(const ink_ir_fold_t* fold) {
   return (ink_fold_t){.mode = fold->charset_mode, .case_fold = {.kind = fold->kind, .locale = fold->locale}};
 }
@@ -188,7 +152,7 @@ typedef struct {
   size_t num_units;
   const ink_usize_array_t* repeat_exits;
   size_t num_places;
-  const ink_prefilter_fields_t* prefilter;
+  const ink_prefilter_t* prefilter;
   const ink_lowering_memoization_t* memo;
   bool memo_backward;
   const ink_automaton_nfa_optional_t* nfa;
@@ -209,7 +173,7 @@ static nk_error_t lowered_counts(const ink_ir_t* ir, const lowered_t* l, ink_pro
     .num_group_lists = ir->group_lists.len,
     .num_repeats = ir->repeats.len,
     .num_shortest_matches = ir->num_shortest_matches,
-    .prefilter_kind = (ink_prefilter_kind_t)l->prefilter->kind,
+    .prefilter_kind = l->prefilter->kind,
   };
   if (l->memo != NULL) {
     c->num_memo_locations = l->memo->locations->len;
@@ -286,11 +250,9 @@ static void lowered_absences(const lowered_t* l, ink_program_body_t* prog) {
     }
     return;
   }
-  const ink_automaton_absence_array_t* absences = l->absences->value.absences;
+  const ink_absence_array_t* absences = l->absences->value.absences;
   for (size_t i = 0; i < absences->len; i++) {
-    const ink_automaton_absence_t* absence = &absences->items[i];
-    prog->absences[i] =
-      (ink_absence_t){.flags = absence->flags, .unanchored_start = absence->unanchored, .start = absence->reverse};
+    prog->absences[i] = absences->items[i];
   }
 }
 
@@ -368,7 +330,7 @@ static nk_error_t lowered_parts(
   prog->num_atomics = ir->num_atomics;
   prog->num_looks = ir->num_looks;
   prog->num_captures = ir->num_captures;
-  prog->prefilter = prefilter_of(l->prefilter);
+  prog->prefilter = *l->prefilter;
   if (l->nfa != NULL && l->nfa->present) {
     const ink_automaton_nfa_t* nfa = &l->nfa->value;
     ink_nfa_t forward = nfa_view(nfa->states, nfa->start, nfa->unanchored_start);
@@ -412,9 +374,9 @@ static nk_error_t program_of_lowered(
     return err;
   }
   const ink_insn_t* insns = l->insns->items;
-  ink_prefilter_t prefilter = prefilter_of(l->prefilter);
-  counts.has_head = (prefilter.flags & INK_PREFILTER_HEAD) != 0;
-  if (counts.has_head && prefilter.head < counts.num_strs && str_len(ir, l, prefilter.head) == INK_PEEK_SIZE) {
+  const ink_prefilter_t* prefilter = l->prefilter;
+  counts.has_head = (prefilter->flags & INK_PREFILTER_HEAD) != 0;
+  if (counts.has_head && prefilter->head < counts.num_strs && str_len(ir, l, prefilter->head) == INK_PEEK_SIZE) {
     ink_nfa_t forward = {.num_states = 0};
     ink_nfa_t reverse = {.num_states = 0};
     if (l->nfa != NULL && l->nfa->present) {
@@ -423,7 +385,7 @@ static nk_error_t program_of_lowered(
     }
     // The table of the prefilter takes the place of a head that nothing else reads.
     counts.entries_in_head =
-      !ink_program_str_read_apart_from_head(insns, l->num_units, &forward, &reverse, &prefilter, prefilter.head);
+      !ink_program_str_read_apart_from_head(insns, l->num_units, &forward, &reverse, prefilter, prefilter->head);
   }
   ink_program_body_layout_t layout;
   if (!ink_program_body_layout(enc, &counts, &layout)) {
@@ -434,7 +396,7 @@ static nk_error_t program_of_lowered(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   copy_items(block + layout.insns_at, insns, l->num_units, sizeof(ink_insn_t));
-  ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
+  ink_program_body_t* prog = ink_program_body_init(block, enc, &counts, &layout);
   prog->no_backtrack = no_backtrack;
   prog->fast_compile = fast_compile;
   err = lowered_parts(ir, l, &layout, &kept_folds, prog);
@@ -690,18 +652,17 @@ nk_error_t ink_single_walk_program_of_walk(
     const ink_single_walk_peek_t* peek = &parts->peeks->items[k];
     ink_peek_table(peek->way_bytes.words, 5, peek->exit_bytes.words, 5, bytes + strs[peek->str].offset);
   }
-  size_t num_places = ink_single_walk_places(parts->insns, counts.units);
   size_t num_strs = counts.strs;
   size_t num_bytes = counts.bytes;
   const ink_insn_t* insns = (const ink_insn_t*)(const void*)(block + bound->insns_at);
-  ink_prefilter_fields_optional_t literal = {.present = false};
+  ink_prefilter_optional_t literal = {.present = false};
   if (counts.units == 2 && ink_insn_op(&insns[0]) == INK_OP_STR && nk_parse_result_num_capture_groups(result) == 0) {
     uint32_t str = ink_insn_slot(&insns[0], INK_ARG_STR_STR);
     ink_u8_array_t view = {.items = bytes, .len = num_bytes, .cap = num_bytes};
     literal = ink_prefilter_of_string(&view, strs[str].offset, strs[str].len, str, enc);
   }
-  ink_prefilter_t pf = literal.present ? prefilter_of(&literal.value)
-                                       : single_walk_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
+  ink_prefilter_t pf =
+    literal.present ? literal.value : single_walk_prefilter(walked.facts, strs, bytes, &num_strs, &num_bytes);
 
   ink_program_body_counts_t fitted = {
     .num_insns = counts.units,
@@ -739,7 +700,7 @@ nk_error_t ink_single_walk_program_of_walk(
     }
     block = fitted_block;
   }
-  ink_program_body_t* body = ink_program_body_init(block, enc, &layout);
+  ink_program_body_t* body = ink_program_body_init(block, enc, &fitted, &layout);
   body->num_captures = nk_parse_result_num_capture_groups(result);
   body->prefilter = pf;
   body->fast_compile = true;
@@ -748,7 +709,7 @@ nk_error_t ink_single_walk_program_of_walk(
     body->sets[i].ranges = ranges;
     ranges += 2 * body->sets[i].num_ranges;
   }
-  nk_error_t err = ink_program_body_finish(body, &layout, true, num_places);
+  nk_error_t err = ink_program_body_finish(body, &layout, true, counts.places);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -828,7 +789,7 @@ nk_error_t ink_single_walk_program(
   ink_program_body_layout_t bound;
   // Larger parts are an error of the other compile, which says where.
   if (
-    !b.kinds || b.units > INK_IR_MAX_PARTS || b.strs + 1 > INK_IR_MAX_PARTS || b.sets > INK_IR_MAX_PARTS ||
+    !b.kinds || b.units > INK_MAX_PARTS || b.strs + 1 > INK_MAX_PARTS || b.sets > INK_MAX_PARTS ||
     b.bytes > UINT32_MAX - INK_PEEK_TABLE_LEN
   ) {
     if (out_untaken != NULL) {

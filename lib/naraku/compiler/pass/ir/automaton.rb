@@ -28,13 +28,8 @@ module Naraku
       #   # @kikyo fields: states start unanchored_start reverse_states reverse_start reverse_unanchored_start alphabet
       #   type nfa = [Array[Runtime::nfa_state_t], u32, u32, Array[Runtime::nfa_state_t], u32, u32, Alphabet::classes?]
       #
-      #   # `reverse` finds where the matches of X that end at the nearest end
-      #   # begin.
-      #   # @kikyo fields: flags unanchored reverse
-      #   type absence = [Runtime::absence_flag_t, u32, u32]
-      #
       #   # @kikyo fields: absences forward_states backward_states alphabet
-      #   type absences = [Array[absence], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
+      #   type absences = [Array[Runtime::absence_t], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
       #
       #   # @kikyo fields: unanchored reversed
       #   type absence_automata = [rooted, rooted]
@@ -159,28 +154,29 @@ module Naraku
       def absences
         forward_states = [] #: Array[state]
         backward_states = [] #: Array[state]
-        absences = [] #: Array[absence]
+        absences = [] #: Array[Runtime::absence_t]
         successors = @ir.blocks.map { @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
           flags = (backward ? Runtime::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Runtime::ABSENCE_REUSABLE : 0) #: Runtime::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
-            absences << [flags, 0, 0]
+            absences << { flags:, unanchored_start: 0, start: 0 }
             next
           end
 
           unanchored, reversed = automata
           unanchored_start = append(backward ? backward_states : forward_states, unanchored)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | Runtime::ABSENCE_DFA, unanchored_start, reverse_start]
+          absences << { flags: flags | Runtime::ABSENCE_DFA, unanchored_start:, start: reverse_start }
         end
         forward = nfa_states(forward_states, [])
         backward = nfa_states(backward_states, [])
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, forward + backward, @enc, @encoding_cache) unless forward.empty?
         unless alphabet
-          absences.each_with_index do |(flags, _, _), i|
-            absences[i] = [flags & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE), 0, 0]
+          absences.each_with_index do |absence, i|
+            flags = absence[:flags] & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE)
+            absences[i] = { flags:, unanchored_start: 0, start: 0 }
           end
           forward = []
           backward = []

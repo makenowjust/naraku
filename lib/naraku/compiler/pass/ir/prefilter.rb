@@ -9,9 +9,6 @@ module Naraku
     # @nodoc
     module Prefilter
       # @rbs!
-      #   # @kikyo fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach
-      #   type fields = [u32, u32, u32, u32, u32, u32, Runtime::prefilter_flag_t, u32, u32, u32, u32]
-      #
       #   # Without the bit of the end.
       #   type byte_set = FirstBytes::byte_set
       #
@@ -24,7 +21,7 @@ module Naraku
       #   # @kikyo fields: first second
       #   type pair = [u32, u32]
 
-      #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> fields
+      #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> Runtime::prefilter_t
       def self.of(ir, enc, first_bytes, first_units) = Reader.new(ir, enc, first_bytes, first_units).fields
 
       # The prefilter that `Reader` makes of a program of the string `str`
@@ -32,12 +29,15 @@ module Naraku
       # `Rows` would hold only some of them.
       #
       # @kikyo no_arena
-      #: (String bytes, usize offset, usize len, u32 str, C::Encoding enc) -> fields?
+      #: (String bytes, usize offset, usize len, u32 str, C::Encoding enc) -> Runtime::prefilter_t?
       def self.of_string(bytes, offset, len, str, enc)
         return nil if len.zero? || len > Rows::MAX_ROW_LEN
 
         first, second = rarest_pair(bytes, offset, len, enc)
-        [Runtime::PREFILTER_LITERAL, str, first, second, 0, 0, 0, 0, len, Runtime::PREFILTER_NO_BOUND, len]
+        {
+          kind: Runtime::PREFILTER_LITERAL, str:, offset: first, offset2: second, min_distance: 0, max_distance: 0,
+          flags: 0, head: 0, min_len: len, max_to_end: Runtime::PREFILTER_NO_BOUND, max_reach: len
+        }
       end
 
       # Of the literal of `len` bytes at `offset` of `bytes`.
@@ -95,15 +95,18 @@ module Naraku
       def self.head_bits(first)
         return nil if first.allbits?(FirstBytes::ALL_BYTES)
 
-        table = Array.new(TreeRewrites::INK_PEEK_SIZE, 0) #: Array[u8]
+        table = Array.new(Runtime::PEEK_SIZE, 0) #: Array[u8]
         bytes_of(first & FirstBytes::ALL_BYTES).each { table[it] = 1 }
-        table[TreeRewrites::INK_PEEK_SIZE - 1] = 1 if first.anybits?(FirstBytes::END_OF_STRING)
+        table[Runtime::PEEK_SIZE - 1] = 1 if first.anybits?(FirstBytes::END_OF_STRING)
         table.pack('C*')
       end
 
-      #: () -> fields
+      #: () -> Runtime::prefilter_t
       def self.none
-        [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Runtime::PREFILTER_NO_BOUND, Runtime::PREFILTER_NO_BOUND]
+        {
+          kind: Runtime::PREFILTER_NONE, str: 0, offset: 0, offset2: 0, min_distance: 0, max_distance: 0, flags: 0,
+          head: 0, min_len: 0, max_to_end: Runtime::PREFILTER_NO_BOUND, max_reach: Runtime::PREFILTER_NO_BOUND
+        }
       end
 
       #: (IR::op op) -> bool
@@ -495,7 +498,6 @@ module Naraku
         #   # @kikyo fields: block index prefix
         #   type literal_place = [usize, usize, Array[u8]]
 
-        MAX_LITERALS = 64 #: usize
         MAX_LITERAL_LEN = 16 #: usize
 
         MAX_LITERAL_STATES = 4096 #: usize
@@ -555,7 +557,7 @@ module Naraku
             return nil if count == MAX_LITERAL_STATES
 
             count += 1
-            paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
+            paths(block, i, prefix, Runtime::TEDDY_MAX_LITERALS - @literals.size - @stack.size)
             return nil if !@literals.empty? && @literals.last.empty?
           end
           # In the sorted literals, those that begin with one follow it. They
@@ -780,7 +782,7 @@ module Naraku
             block, i, fold_at, prefix = @stack.pop
             paths(block, i, fold_at, prefix)
             return nil if !@literals.empty? && @literals.last.empty?
-            return nil if @literals.size + @stack.size > Literals::MAX_LITERALS
+            return nil if @literals.size + @stack.size > Runtime::TEDDY_MAX_LITERALS
           end
           kept = [] #: Array[Array[byte_set]]
           @literals.each { kept << it unless kept.include?(it) }
@@ -1003,21 +1005,17 @@ module Naraku
       # Not `Prefilter`, whose names in C would be those of the engine.
       class Reader # rubocop:disable Metrics/ClassLength
         # @rbs!
-        #   type needle_kind = :literal | :sets | :literals
-        #
         #   # @kikyo fields: kind str offset offset2 min_distance max_distance
-        #   type needle_fields = [u32, u32, u32, u32, u32, u32]
+        #   type needle_fields = [Runtime::prefilter_kind_t, u32, u32, u32, u32, u32]
         #
         #   type meeting = :assertion | :reading | :neither
-        #
-        #   type dot_star = :none | :once | :next_line
         #
         #   # `line` is whether `^` is before the block.
         #   # @kikyo fields: block line
         #   type entered = [usize, bool]
 
         Needle = Data.define(
-          :kind, #: needle_kind
+          :kind, #: Runtime::prefilter_kind_t
           :sets, #: Array[byte_set]
           :min, #: usize
           :max #: usize?
@@ -1071,50 +1069,46 @@ module Naraku
           @inner_literals = []
         end
 
-        #: () -> fields
+        #: () -> Runtime::prefilter_t
         def fields
           min_len = bound(@lengths.min)
           to_end = max_to_end
           reach = bound(@lengths.reach)
-          return [Runtime::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
-          return [Runtime::PREFILTER_END_PREVIOUS_MATCH, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:end_previous_match)
+          return fixed_fields(Runtime::PREFILTER_BEGIN_STRING, 0, 0, min_len, to_end, reach) if starts_with?(:begin_string)
+          return fixed_fields(Runtime::PREFILTER_END_PREVIOUS_MATCH, 0, 0, min_len, to_end, reach) if starts_with?(:end_previous_match)
 
           flags = 0 #: Runtime::prefilter_flag_t
           flags |= Runtime::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
-          case dot_star
-          when :once then flags |= Runtime::PREFILTER_ONCE
-          when :next_line then flags |= Runtime::PREFILTER_NEXT_LINE
-          end
+          flags |= dot_star
           needle = best_needle
           sets_literals = literals_of_sets(needle)
           if sets_literals
-            return [Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals(sets_literals)), 0, 0, 0, 0,
-                    flags | Runtime::PREFILTER_SET_LITERALS, 0, min_len, to_end, reach]
+            flags |= Runtime::PREFILTER_SET_LITERALS
+            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals(sets_literals)), flags, min_len, to_end, reach)
           end
           literals = literals_of(needle)
           if literals
             columns = columns_of(literals)
             if columns
-              return [Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals([columns])), 0, 0, 0, 0,
-                      flags | Runtime::PREFILTER_SET_LITERALS, 0, min_len, to_end, reach]
+              flags |= Runtime::PREFILTER_SET_LITERALS
+              return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_set_literals([columns])), flags, min_len, to_end, reach)
             end
-            return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
-                    reach]
+            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), flags, min_len, to_end, reach)
           end
 
           needle = inner_needle if needle.nil?
           head = 0 #: usize
           unless at_position?(needle)
-            table = head_table
+            table = Prefilter.head_bits(@first_bytes[0])
             needle = single_byte if needle.nil?
             if table && !at_position?(needle)
               flags |= Runtime::PREFILTER_HEAD
-              flags |= Runtime::PREFILTER_LOOP_BEFORE_NEEDLE if needle && needle.kind != :literals && loop_before_needle?(needle)
+              flags |= Runtime::PREFILTER_LOOP_BEFORE_NEEDLE if needle && needle.kind != Runtime::PREFILTER_LITERALS && loop_before_needle?(needle)
               head = @ir.str(table)
             end
             units = @first_units
             if table.nil? && units && !at_position?(needle)
-              table = bits_table(units[0])
+              table = Prefilter.head_bits(units[0])
               if table
                 flags |= Runtime::PREFILTER_HEAD_BY_UNITS
                 head = @ir.str(table)
@@ -1122,10 +1116,21 @@ module Naraku
             end
           end
           kind, str, offset, offset2, min_distance, max_distance = needle_fields(needle)
-          [kind, str, offset, offset2, min_distance, max_distance, flags, head, min_len, to_end, reach]
+          {
+            kind:, str:, offset:, offset2:, min_distance:, max_distance:, flags:, head:, min_len:, max_to_end: to_end,
+            max_reach: reach
+          }
         end
 
         private
+
+        #: (Runtime::prefilter_kind_t kind, u32 str, Runtime::prefilter_flag_t flags, u32 min_len, u32 to_end, u32 reach) -> Runtime::prefilter_t
+        def fixed_fields(kind, str, flags, min_len, to_end, reach)
+          {
+            kind:, str:, offset: 0, offset2: 0, min_distance: 0, max_distance: 0, flags:, head: 0, min_len:,
+            max_to_end: to_end, max_reach: reach
+          }
+        end
 
         #: (usize? value) -> u32
         def bound(value) = value && value < Runtime::PREFILTER_NO_BOUND ? value : Runtime::PREFILTER_NO_BOUND
@@ -1208,12 +1213,12 @@ module Naraku
           true
         end
 
-        # How every path begins with `.*`: `:once` if each `.` reads newlines
-        # and has nothing before it, `:next_line` if not. If the matching fails
+        # How every path begins with `.*`: `PREFILTER_ONCE` if each `.` reads newlines
+        # and has nothing before it, `PREFILTER_NEXT_LINE` if not. If the matching fails
         # from a position, it fails from those up to the next newline, unless a
         # capture around `.*` is referred to.
         #
-        #: () -> dot_star
+        #: () -> Runtime::prefilter_flag_t
         def dot_star
           found = false
           once = true
@@ -1233,11 +1238,11 @@ module Naraku
               next
             end
             ops = @ir.blocks[block].ops
-            return :none unless ops.all? { before_dot_star?(it) }
+            return 0 unless ops.all? { before_dot_star?(it) }
 
             ops.each do |op|
               case op
-              when IR::CaptureBegin then return :none if referenced?(op.group)
+              when IR::CaptureBegin then return 0 if referenced?(op.group)
               when IR::Assert then line = true
               end
             end
@@ -1245,12 +1250,12 @@ module Naraku
             case term
             when IR::Goto then queue << [term.block, line]
             when IR::Split then term.blocks.each { queue << [it, line] }
-            else return :none
+            else return 0
             end
           end
-          return :none unless found
+          return 0 unless found
 
-          once ? :once : :next_line
+          once ? Runtime::PREFILTER_ONCE : Runtime::PREFILTER_NEXT_LINE
         end
 
         #: (IR::op op) -> bool
@@ -1341,16 +1346,16 @@ module Naraku
           min = row.min
           max = row.max
           if sets.all? { single?(it) }
-            consider(:literal, sets, 0, sets.size, min, max)
+            consider(Runtime::PREFILTER_LITERAL, sets, 0, sets.size, min, max)
             return
           end
 
-          consider(:sets, sets, 0, [sets.size, MAX_SETS].min, min, max)
+          consider(Runtime::PREFILTER_SETS, sets, 0, [sets.size, MAX_SETS].min, min, max)
           i = 0 #: usize
           while i < sets.size
             j = i
             j += 1 while j < sets.size && single?(sets[j])
-            consider(:literal, sets, i, j - i, min + i, max.nil? ? nil : max + i) if j > i
+            consider(Runtime::PREFILTER_LITERAL, sets, i, j - i, min + i, max.nil? ? nil : max + i) if j > i
             i = j + 1
           end
         end
@@ -1358,12 +1363,12 @@ module Naraku
         # A set of one byte at the position is the table of the first bytes.
         # The sets are copied, as the rows reuse their arrays.
         #
-        #: (needle_kind kind, Array[byte_set] sets, usize first, usize size, usize min, usize? max) -> void
+        #: (Runtime::prefilter_kind_t kind, Array[byte_set] sets, usize first, usize size, usize min, usize? max) -> void
         def consider(kind, sets, first, size, min, max)
           value = value_of(kind, sets, first, size)
-          return if kind == :sets && size == 1 && zero_distance?(min, max)
+          return if kind == Runtime::PREFILTER_SETS && size == 1 && zero_distance?(min, max)
           return if max.nil? && value < MIN_UNBOUNDED_VALUE
-          return if kind == :sets && value < MIN_SETS_VALUE
+          return if kind == Runtime::PREFILTER_SETS && value < MIN_SETS_VALUE
 
           best = @best
           return unless best.nil? || better?(value, size, min, max, best, @best_value)
@@ -1421,11 +1426,11 @@ module Naraku
 
         # Twice for a literal, which a search finds faster.
         #
-        #: (needle_kind kind, Array[byte_set] sets, usize first, usize size) -> u64
+        #: (Runtime::prefilter_kind_t kind, Array[byte_set] sets, usize first, usize size) -> u64
         def value_of(kind, sets, first, size)
           value = 0 #: u64
           size.times { value += value_of_set(sets[first + it]) }
-          kind == :literal ? 2 * value : value
+          kind == Runtime::PREFILTER_LITERAL ? 2 * value : value
         end
 
         #: (byte_set set) -> u64
@@ -1463,8 +1468,8 @@ module Naraku
 
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
-          return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == :sets
-          return [Runtime::PREFILTER_LITERALS, @ir.str(pack_literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == :literals
+          return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == Runtime::PREFILTER_SETS
+          return [needle.kind, @ir.str(pack_literals(@inner_literals)), 0, 0, min_distance, max_distance] if needle.kind == Runtime::PREFILTER_LITERALS
 
           bytes = needle.sets.map { it.bit_length - 1 } #: Array[u8]
           literal = bytes.pack('C*')
@@ -1537,7 +1542,7 @@ module Naraku
         #
         #: (Needle? best) -> Array[Array[byte_set]]?
         def literals_of_sets(best)
-          return nil if @ir.fold_strs.empty? || (!best.nil? && !(best.kind == :sets && zero_distance?(best.min, best.max)))
+          return nil if @ir.fold_strs.empty? || (!best.nil? && !(best.kind == Runtime::PREFILTER_SETS && zero_distance?(best.min, best.max)))
 
           finder = SetLiterals.new(@ir, @byte_sets)
           literals = finder.find
@@ -1558,7 +1563,7 @@ module Naraku
           return nil if shortest == longest || shortest >= Columns::MAX_LEN
 
           columns = Columns.new(@ir, @byte_sets).find
-          return nil if columns.size <= shortest || value_of(:sets, columns, 0, columns.size) < MIN_SETS_VALUE
+          return nil if columns.size <= shortest || value_of(Runtime::PREFILTER_SETS, columns, 0, columns.size) < MIN_SETS_VALUE
 
           columns
         end
@@ -1646,10 +1651,10 @@ module Naraku
           if literals.size == 1
             sets = [] #: Array[byte_set]
             literals[0].each { sets << (1 << it) } # rubocop:disable Style/MapIntoArray
-            return Needle.new(:literal, sets, finder.min, max)
+            return Needle.new(Runtime::PREFILTER_LITERAL, sets, finder.min, max)
           end
           @inner_literals = literals
-          Needle.new(:literals, [], finder.min, max)
+          Needle.new(Runtime::PREFILTER_LITERALS, [], finder.min, max)
         end
 
         #: (Array[u8] literal) -> u64
@@ -1780,26 +1785,13 @@ module Naraku
         # The first bytes
         # --------------------------------------------------------------------
 
-        #: () -> String?
-        def head_table = bits_table(@first_bytes[0])
-
-        #: (FirstBytes::byte_set first) -> String?
-        def bits_table(first)
-          return nil if first.allbits?(FirstBytes::ALL_BYTES)
-
-          table = Array.new(TreeRewrites::INK_PEEK_SIZE, 0) #: Array[u8]
-          Prefilter.bytes_of(first & FirstBytes::ALL_BYTES).each { table[it] = 1 }
-          table[TreeRewrites::INK_PEEK_SIZE - 1] = 1 if first.anybits?(FirstBytes::END_OF_STRING)
-          table.pack('C*')
-        end
-
         #: () -> Needle?
         def single_byte
           first = @first_bytes[0]
           return nil if first.anybits?(FirstBytes::END_OF_STRING)
 
           bytes = first & FirstBytes::ALL_BYTES
-          bytes.to_s(2).count('1') == 1 ? Needle.new(:literal, [bytes], 0, 0) : nil
+          bytes.to_s(2).count('1') == 1 ? Needle.new(Runtime::PREFILTER_LITERAL, [bytes], 0, 0) : nil
         end
       end
     end

@@ -7,10 +7,6 @@ module Naraku
     # and the warnings of the classes in that encoding.
     # @nodoc
     class PatternChecks
-      # @rbs!
-      #   # @kikyo fields: warning offset length
-      #   type warning = [C::warning_t, usize, usize]
-
       # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @exprs: Array[Runtime::flat_class_expr_t]
       # @rbs @groups: Array[usize]
@@ -42,9 +38,9 @@ module Naraku
       # and the complements of `CharSets#complements_of_strings`, which take
       # the characters only; a nested class that is both is a duplicate first.
       #
-      #: () -> Array[warning]
+      #: () -> Array[C::parser_warning_t]
       def warnings
-        warnings = [] #: Array[warning]
+        warnings = [] #: Array[C::parser_warning_t]
         @nodes.each_with_index do |node, i|
           next unless node[:type] == C::NODE_TYPE_CHAR_CLASS
 
@@ -55,11 +51,11 @@ module Naraku
           while d < found.size || c < complements.size
             if c == complements.size || (d < found.size && found[d] <= complements[c])
               expr = @exprs[found[d]]
-              warnings << [C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, expr[:span_offset], expr[:span_length]]
+              warnings << { warning: C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, offset: expr[:span_offset], length: expr[:span_length] }
               d += 1
             else
               expr = @exprs[complements[c]]
-              warnings << [C::WARN_NEGATED_CLASS_IGNORES_STRINGS, expr[:span_offset], expr[:span_length]]
+              warnings << { warning: C::WARN_NEGATED_CLASS_IGNORES_STRINGS, offset: expr[:span_offset], length: expr[:span_length] }
               c += 1
             end
           end

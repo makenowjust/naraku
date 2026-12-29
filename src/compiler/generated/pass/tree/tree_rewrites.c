@@ -135,7 +135,7 @@ ink_tree_rewrites_byte_peek(ink_compiler_t* compiler, ink_arena_t* arena, ink_tr
     returned = NULL;
     goto leave;
   }
-  ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, positive ? 0 : 1);
+  ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, INK_PEEK_SIZE, positive ? 0 : 1);
   for (size_t i = 0; i < ranges->len; i++) {
     nk_code_range_t range = ranges->items[i];
     INK_ASSERT((int64_t)range.last - range.first + 1 >= 0);

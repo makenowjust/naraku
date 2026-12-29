@@ -118,7 +118,7 @@ void ink_lengths_init(
 ) {
   self->ir = ir;
   self->enc = enc;
-  self->fold_lengths = (ink_lengths_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
+  self->fold_lengths = (ink_ir_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
   ink_usize_array_t* chain = ink_lengths_chain_to_match(compiler, arena, self);
   if (chain != NULL) {
     ink_lengths_add_up(compiler, arena, self, chain);
@@ -204,22 +204,14 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
     case INK_IR_OP_STR_FOLD:
     {
       ink_lengths_length_t cached = (ink_lengths_length_t){0};
-      ink_lengths_folded_str_t key =
-        (ink_lengths_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
+      ink_ir_folded_str_t key = (ink_ir_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
       uint64_t hash;
-      size_t index = ink_lengths_folded_str_to_lengths_length_map_find(&self->fold_lengths, key, &hash);
+      size_t index = ink_ir_folded_str_to_lengths_length_map_find(&self->fold_lengths, key, &hash);
       if (index < self->fold_lengths.len) {
         cached = self->fold_lengths.entries[index].value;
       } else {
         cached = ink_lengths_fold_length(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
-          compiler,
-          arena,
-          &self->fold_lengths,
-          key,
-          hash,
-          cached
-        );
+        ink_ir_folded_str_to_lengths_length_map_put_with_hash(compiler, arena, &self->fold_lengths, key, hash, cached);
       }
       return cached;
     }

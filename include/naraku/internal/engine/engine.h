@@ -37,6 +37,8 @@ typedef enum {
 } ink_insn_slot_t;
 
 #define INK_SLOT_A_MAX ((UINT32_C(1) << 24) - 1)
+/** The most instruction units or items addressable by a 24-bit index. */
+#define INK_MAX_PARTS (INK_SLOT_A_MAX + 1)
 
 static inline uint32_t ink_insn_op(const ink_insn_t* insn) {
   return insn->words[0] & 0xFF;
@@ -666,7 +668,6 @@ typedef struct ink_scheme_bytes ink_scheme_bytes_t;
 
 /** Where the arrays of a program are in its block, by their offsets. */
 typedef struct {
-  ink_program_body_counts_t counts;
   /** NULL if the block has the heads of the scheme, `heads`. */
   const ink_scheme_bytes_t* scheme;
   bool heads[256];
@@ -686,8 +687,12 @@ bool ink_program_body_layout(
 );
 
 /** Makes `block`, of `layout->size` bytes, a program whose arrays are where `layout` places them, empty. */
-ink_program_body_t*
-ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout);
+ink_program_body_t* ink_program_body_init(
+  uint8_t* block,
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* c,
+  const ink_program_body_layout_t* layout
+);
 
 /** Verifies `prog`, whose arrays and fields the caller has written, and frees it if it fails. */
 nk_error_t ink_program_body_finish(
@@ -837,6 +842,8 @@ const char* ink_insn_name(size_t op);
 
 #define INK_INSN_NUM_OPERANDS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) n,
 #define INK_INSN_UNITS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) units,
+#define INK_INSN_MEMO_OPERAND_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) \
+  (k0 == INK_OPERAND_MEMO ? 0 : k1 == INK_OPERAND_MEMO ? 1 : k2 == INK_OPERAND_MEMO ? 2 : n),
 #define INK_INSN_SLOTS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) {s0, s1, s2},
 
 static inline size_t ink_insn_num_operands(size_t op) {
@@ -856,8 +863,15 @@ static inline size_t ink_insn_units(size_t op) {
   return op < INK_OP_COUNT ? units[op] : 0;
 }
 
+/** Index of the memo operand, or the operand count if there is none. */
+static inline size_t ink_insn_memo_operand(size_t op) {
+  static const uint8_t indices[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_MEMO_OPERAND_OF)};
+  return op < INK_OP_COUNT ? indices[op] : 0;
+}
+
 #undef INK_INSN_NUM_OPERANDS_OF
 #undef INK_INSN_UNITS_OF
+#undef INK_INSN_MEMO_OPERAND_OF
 #undef INK_INSN_SLOTS_OF
 
 const char* ink_insn_operand_kind(size_t op, size_t i);

@@ -23,7 +23,8 @@ module Generators
           'uint32_t' => 'u32_of', 'ink_prefilter_kind_t' => '(ink_prefilter_kind_t)u32_of',
           'ink_prefilter_flag_t' => '(ink_prefilter_flag_t)u32_of'
         })
-        records.record(out, 'ink_prefilter_t', prefix: 'prefilter', check: 'naraku_c_struct', field: 'NARAKU_C_FIELD', frozen: false)
+        records.record(out, 'ink_prefilter_t', prefix: 'naraku_internal_prefilter', check: 'naraku_c_struct',
+                                               field: 'NARAKU_C_FIELD', frozen: false)
         out.puts
         bind(out, compiler_methods, 'pattern_new')
         bind(out, methods, 'program_new')
@@ -31,6 +32,8 @@ module Generators
       end
 
       def compiler(out, methods)
+        @emitter.record(out, 'ink_absence_t', prefix: 'absence', check: 'naraku_c_struct', field: 'NARAKU_C_FIELD', frozen: false)
+        out.puts
         compile_options(out)
         bind(out, methods, 'single_walk_program', function: 'ink_single_walk_program_of_walk')
         bind(out, methods, 'program_of')
@@ -164,7 +167,7 @@ module Generators
           if key == 'ir'
             '&ir'
           elsif key == 'prefilter'
-            "prefilter_fields_from_ruby(#{value})"
+            "naraku_internal_prefilter_get(#{value})"
           elsif (reader = LOWERING_READERS[member.name])
             "#{reader}(#{value}, keep)"
           end

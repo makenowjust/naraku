@@ -63,7 +63,7 @@ void ink_first_bytes_init(
   self->ir = ir;
   self->units = units;
   self->sets = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
-  self->fold_strs = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  self->fold_strs = (ink_ir_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->peeks = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->short_strs = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   ink_first_byte_sets_t* first_byte_sets =
@@ -376,16 +376,15 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_STR_FOLD:
     {
       ink_first_bytes_byte_set_t cached_2 = (ink_first_bytes_byte_set_t){0};
-      ink_first_bytes_folded_str_t key =
-        (ink_first_bytes_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
+      ink_ir_folded_str_t key = (ink_ir_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
       uint64_t hash_2;
-      size_t index_3 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
+      size_t index_3 = ink_ir_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
       if (index_3 < self->fold_strs.len) {
         cached_2 = self->fold_strs.entries[index_3].value;
       } else {
         cached_2 =
           ink_first_bytes_fold_first_bytes(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+        ink_ir_folded_str_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
           &self->fold_strs,

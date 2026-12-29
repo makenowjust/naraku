@@ -346,7 +346,7 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   ink_automaton_absences_t returned = (ink_automaton_absences_t){0};
   ink_automaton_state_array_t* forward_states = ink_automaton_state_array_new(compiler, scratch);
   ink_automaton_state_array_t* backward_states = ink_automaton_state_array_new(compiler, scratch);
-  ink_automaton_absence_array_t* absences = ink_automaton_absence_array_new(compiler, arena);
+  ink_absence_array_t* absences = ink_absence_array_new(compiler, arena);
   ink_usize_array_array_t* successors = ink_usize_array_array_new_sized(compiler, scratch, self->ir->blocks.len);
   for (size_t j = 0; j < successors->len; j++) {
     ink_ir_block_t item = self->ir->blocks.items[j];
@@ -376,8 +376,8 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
       self->max_states - forward_states->len - backward_states->len
     );
     if (!automata.present) {
-      ink_automaton_absence_array_room(compiler, arena, absences);
-      absences->items[absences->len] = (ink_automaton_absence_t){.flags = flags, .unanchored = 0, .reverse = 0};
+      ink_absence_array_room(compiler, arena, absences);
+      absences->items[absences->len] = (ink_absence_t){.flags = flags, .unanchored_start = 0, .start = 0};
       absences->len++;
       continue;
     }
@@ -390,14 +390,14 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
       ink_automaton_append(compiler, scratch, backward ? forward_states : backward_states, reversed);
     INK_ASSERT(unanchored_start <= UINT32_MAX);
     INK_ASSERT(reverse_start <= UINT32_MAX);
-    ink_automaton_absence_array_push(
+    ink_absence_array_push(
       compiler,
       arena,
       absences,
-      (ink_automaton_absence_t){
+      (ink_absence_t){
         .flags = flags | INK_ABSENCE_DFA,
-        .unanchored = (uint32_t)unanchored_start,
-        .reverse = (uint32_t)reverse_start,
+        .unanchored_start = (uint32_t)unanchored_start,
+        .start = (uint32_t)reverse_start,
       }
     );
   }
@@ -412,12 +412,9 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   }
   if (!alphabet.present) {
     for (size_t i = 0; i < absences->len; i++) {
-      ink_absence_flag_t flags = absences->items[i].flags;
-      absences->items[i] = (ink_automaton_absence_t){
-        .flags = flags & (INK_ABSENCE_BACKWARD | INK_ABSENCE_REUSABLE),
-        .unanchored = 0,
-        .reverse = 0,
-      };
+      ink_absence_t absence = absences->items[i];
+      ink_absence_flag_t flags = absence.flags & (INK_ABSENCE_BACKWARD | INK_ABSENCE_REUSABLE);
+      absences->items[i] = (ink_absence_t){.flags = flags, .unanchored_start = 0, .start = 0};
     }
     forward = ink_nfa_state_array_new(compiler, arena);
     backward = ink_nfa_state_array_new(compiler, arena);

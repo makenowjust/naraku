@@ -136,11 +136,11 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
   ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);
-  uint32_t limit = 0;
+  uint16_t limit = 0;
   if (loose) {
-    limit = INK_ALPHABET_MAX_CLASSES - 3;
+    limit = INK_MAX_CLASSES - 3;
   } else {
-    limit = INK_ALPHABET_MAX_CLASSES - 2;
+    limit = INK_MAX_CLASSES - 2;
   }
   ink_u32_array_t* intervals = ink_u32_array_new(compiler, scratch);
   if (keys->len == 0) {
@@ -797,7 +797,7 @@ ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena
     }
     code = (uint32_t)upcoming;
   }
-  if (classes->len > INK_ALPHABET_MAX_CLASSES - 2) {
+  if (classes->len > INK_MAX_CLASSES - 2) {
     ink_u32_array_t* array = NULL;
     array = ink_u32_array_new(compiler, arena);
     ink_u32_array_reserve(compiler, arena, array, 2);

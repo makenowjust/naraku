@@ -40,7 +40,7 @@ module Naraku
       #
       # @kikyo c_ext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
+      #   C::EncodingCache encoding_cache, bool warnings) -> Array[C::parser_warning_t]
       def check(nodes, exprs, enc, encoding_cache, warnings)
         groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)

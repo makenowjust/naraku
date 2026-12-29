@@ -35,7 +35,7 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, s
 
 void ink_ir_check_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count) {
   (void)arena;
-  if (count > INK_IR_MAX_PARTS) {
+  if (count > INK_MAX_PARTS) {
     ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, self->pattern_length);
   }
 }

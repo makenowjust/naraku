@@ -15,9 +15,6 @@ module Naraku
       #   # @kikyo bits: 257
       #   type byte_set = Integer
       #
-      #   # @kikyo fields: fold_str fold
-      #   type folded_str = [usize, usize]
-      #
       #   # @kikyo fields: block op
       #   type op_place = [usize, usize]
       #
@@ -32,7 +29,7 @@ module Naraku
 
       # @rbs @ir: IR
       # @rbs @sets: Hash[usize, byte_set]
-      # @rbs @fold_strs: Hash[folded_str, byte_set]
+      # @rbs @fold_strs: Hash[IR::folded_str, byte_set]
       # @rbs @peeks: Hash[usize, byte_set]
       # @rbs @short_strs: Hash[op_place, byte_set]
       # @rbs @bits: FirstByteSets

@@ -273,9 +273,6 @@ static VALUE alphabet_new(const ink_alphabet_t* alphabet) {
   return h;
 }
 
-static ink_prefilter_t prefilter_get(VALUE value);
-static VALUE prefilter_new(const ink_prefilter_t* value);
-
 // `keep` keeps the Strings of the description alive.
 static ink_program_desc_t program_desc_get(
   VALUE value,
@@ -406,7 +403,7 @@ static ink_program_desc_t program_desc_get(
   desc.memo_linear = RTEST(NARAKU_C_FIELD(hash, "memo_linear"));
   desc.memo_backward = RTEST(NARAKU_C_FIELD(hash, "memo_backward"));
   desc.no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack"));
-  desc.prefilter = prefilter_get(NARAKU_C_FIELD(hash, "prefilter"));
+  desc.prefilter = naraku_internal_prefilter_get(NARAKU_C_FIELD(hash, "prefilter"));
   desc.nfa = nfa_get(NARAKU_C_FIELD(hash, "nfa"), keep);
   desc.reverse_nfa = nfa_get(NARAKU_C_FIELD(hash, "reverse_nfa"), keep);
   desc.alphabet = alphabet_get(NARAKU_C_FIELD(hash, "alphabet"), keep);
@@ -540,7 +537,7 @@ static VALUE body_fields(const ink_program_body_t* prog) {
   SET(h, "memo_linear", NK_RBOOL(prog->memo_linear));
   SET(h, "memo_backward", NK_RBOOL(prog->memo_backward));
   SET(h, "no_backtrack", NK_RBOOL(prog->no_backtrack));
-  SET(h, "prefilter", prefilter_new(&prog->prefilter));
+  SET(h, "prefilter", naraku_internal_prefilter_new(&prog->prefilter));
   SET(h, "nfa", nfa_new(&prog->nfa));
   SET(h, "reverse_nfa", nfa_new(&prog->reverse_nfa));
   SET(h, "alphabet", alphabet_new(&prog->alphabet));
@@ -565,16 +562,6 @@ static size_t opcode_of(VALUE op) {
     rb_raise(rb_eArgError, "invalid opcode");
   }
   return n;
-}
-
-static ink_opcode_t opcode_from_symbol(VALUE op) {
-  const char* name = rb_id2name(SYM2ID(op));
-  for (size_t code = 0; code < ink_insn_count(); code++) {
-    if (strcmp(ink_insn_name(code), name) == 0) {
-      return (ink_opcode_t)code;
-    }
-  }
-  rb_raise(rb_eArgError, "unknown opcode: %s", name);
 }
 
 // ----------------------------------------------------------------------------
@@ -776,8 +763,16 @@ void Init_naraku_engine(void) {
 
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 
+  DEFINE_CONSTANT(INK_MAX_CLASSES);
+  DEFINE_CONSTANT(INK_MAX_PARTS);
+  DEFINE_CONSTANT(INK_MEMO_MAX_GROUPS);
+  DEFINE_CONSTANT(INK_NEWLINE);
   DEFINE_CONSTANT(INK_NFA_UNBOUNDED_BEFORE_MATCH);
   DEFINE_CONSTANT(INK_NFA_OP_MASK);
   DEFINE_CONSTANT(INK_NFA_STATE_SIZE);
+  DEFINE_CONSTANT(INK_NO_MEMO);
+  DEFINE_CONSTANT(INK_PEEK_SIZE);
   DEFINE_CONSTANT(INK_PREFILTER_NO_BOUND);
+  DEFINE_CONSTANT(INK_SLOT_A_MAX);
+  DEFINE_CONSTANT(INK_TEDDY_MAX_LITERALS);
 }

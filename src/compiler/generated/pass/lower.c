@@ -118,7 +118,6 @@ static void ink_lowering_emit(
   uint32_t b,
   uint32_t c
 );
-static size_t ink_lowering_memo_operand(uint32_t code);
 static void ink_lowering_label_operand(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -281,7 +280,7 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
     bool found = false;
     for (size_t j = 0; j < block_deps->len; j++) {
       ink_memo_locations_dep_t item = block_deps->items[j];
-      if (item.kind == INK_MEMO_LOCATIONS_GROUP) {
+      if (item.kind == INK_MEMO_DEP_GROUP) {
         found = true;
         break;
       }
@@ -301,10 +300,10 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
     INK_ASSERT(locations->len <= SIZE_MAX - 2);
     ink_ir_check_parts(compiler, arena, self->ir, locations->len + 2);
     INK_ASSERT(locations->len <= UINT32_MAX);
-    ink_lowering_put_operand(
+    ink_bytecode_put_operand(
       &self->insns,
       insn,
-      ink_lowering_memo_operand(ink_lowering_code_at(&self->insns, insn)),
+      ink_insn_memo_operand(ink_bytecode_code_at(&self->insns, insn)),
       (uint32_t)locations->len
     );
     uint64_t look_end = ink_lowering_look_end(compiler, arena, self, look);
@@ -331,12 +330,12 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
 
 void ink_lowering_add_automata(
   ink_lowering_t* self,
-  ink_prefilter_fields_t prefilter,
+  const ink_prefilter_t* prefilter,
   ink_automaton_nfa_optional_t nfa,
   bool nfa_too_large,
   ink_automaton_absences_optional_t absences
 ) {
-  self->prefilter = prefilter;
+  self->prefilter = *prefilter;
   self->nfa = nfa;
   self->nfa_too_large = nfa_too_large;
   self->absences = absences;
@@ -378,71 +377,6 @@ uint64_t ink_lowering_peek_table_in(
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
-}
-
-size_t ink_lowering_units(ink_opcode_t op) {
-  switch (op) {
-    case INK_OP_LOOP_SET:
-    case INK_OP_LOOP_PEEK:
-    case INK_OP_LOOP_BEFORE_SHORTEST_MATCH:
-    case INK_OP_BACK_REF_LEVEL_FOLD:
-    case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
-    case INK_OP_JUMP_IF_SET_LEVEL:
-      return 2;
-    default:
-      return 1;
-  }
-}
-
-void ink_lowering_put_insn(ink_insn_array_t* insns, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c) {
-  uint32_t code = ink_insn_code(op);
-  insns->items[unit] = (ink_insn_t){.words = {code, 0}};
-  if (ink_lowering_units(op) == 2) {
-    INK_ASSERT(unit <= SIZE_MAX - 1);
-    insns->items[unit + 1] = (ink_insn_t){.words = {0, 0}};
-  }
-  size_t n = ink_insn_num_operands(code);
-  if (n > 0) {
-    ink_lowering_put_operand(insns, unit, 0, a);
-  }
-  if (n > 1) {
-    ink_lowering_put_operand(insns, unit, 1, b);
-  }
-  if (n > 2) {
-    ink_lowering_put_operand(insns, unit, 2, c);
-  }
-}
-
-void ink_lowering_put_operand(ink_insn_array_t* insns, size_t unit, size_t i, uint32_t value) {
-  uint32_t first = insns->items[unit].words[0];
-  uint32_t second = insns->items[unit].words[1];
-  size_t slot = ink_insn_operand_slot(first & 0xFF, i);
-  if (slot == 0) {
-    insns->items[unit] = (ink_insn_t){.words = {(first & 0xFF) | ((value & INK_LOWERING_NO_MEMO) << 8), second}};
-  } else if (slot == 1) {
-    insns->items[unit] = (ink_insn_t){.words = {first, value}};
-  } else {
-    INK_ASSERT(unit <= SIZE_MAX - 1);
-    INK_ASSERT(unit <= SIZE_MAX - 1);
-    insns->items[unit + 1] = (ink_insn_t){.words = {value, insns->items[unit + 1].words[1]}};
-  }
-}
-
-uint32_t ink_lowering_operand(ink_insn_array_t* insns, size_t unit, size_t i) {
-  uint32_t first = insns->items[unit].words[0];
-  size_t slot = ink_insn_operand_slot(first & 0xFF, i);
-  if (slot == 0) {
-    return first >> 8;
-  }
-  if (slot == 1) {
-    return insns->items[unit].words[1];
-  }
-  INK_ASSERT(unit <= SIZE_MAX - 1);
-  return insns->items[unit + 1].words[0];
-}
-
-uint32_t ink_lowering_code_at(ink_insn_array_t* insns, size_t unit) {
-  return insns->items[unit].words[0] & 0xFF;
 }
 
 static size_t ink_lowering_add_deps(
@@ -602,7 +536,7 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
       both = memo_location;
     }
     if (both) {
-      ink_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+      ink_lowering_emit(compiler, arena, self, INK_OP_MEMO, INK_NO_MEMO, 0, 0);
     }
   }
   for (size_t i = 0; i < ops->len; i++) {
@@ -1009,7 +943,7 @@ static void ink_lowering_emit_term(
     size_t peek_str = ink_lowering_peek_str(compiler, arena, self, peek_table);
     size_t value = peek_str;
     INK_ASSERT(value <= UINT32_MAX);
-    ink_lowering_emit(compiler, arena, self, op, (uint32_t)operand, (uint32_t)value, INK_LOWERING_NO_MEMO);
+    ink_lowering_emit(compiler, arena, self, op, (uint32_t)operand, (uint32_t)value, INK_NO_MEMO);
     ink_lowering_jump(compiler, arena, self, out);
     return;
   }
@@ -1029,7 +963,7 @@ static void ink_lowering_emit_term(
         self,
         term.as.repeat.greedy ? INK_OP_REPEAT_GREEDY : INK_OP_REPEAT_RELUCTANT,
         (uint32_t)term.as.repeat.repeat,
-        INK_LOWERING_NO_MEMO,
+        INK_NO_MEMO,
         0
       );
       self->exit_labels.items[term.as.repeat.repeat] =
@@ -1153,7 +1087,7 @@ static void ink_lowering_split(
         size_t peek_str = ink_lowering_peek_str(compiler, arena, self, table);
         size_t value = peek_str;
         INK_ASSERT(value <= UINT32_MAX);
-        ink_lowering_emit(compiler, arena, self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_LOWERING_NO_MEMO);
+        ink_lowering_emit(compiler, arena, self, INK_OP_LOOP_PEEK, (uint32_t)value, 0, INK_NO_MEMO);
         ink_lowering_label_operand(
           compiler,
           arena,
@@ -1276,7 +1210,7 @@ ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
     returned = cached.value;
     goto leave;
   }
-  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 3);
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, INK_PEEK_SIZE, 3);
   ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, bytes);
   size_t all_ways = ink_ir_str(compiler, arena, self->ir, copy);
   self->all_ways = (ink_usize_optional_t){.present = true, .value = all_ways};
@@ -1571,29 +1505,16 @@ static void ink_lowering_emit(
   uint32_t b,
   uint32_t c
 ) {
-  size_t units = ink_lowering_units(op);
+  size_t units = ink_insn_units(op);
   INK_ASSERT(self->num_units <= SIZE_MAX - units);
   ink_ir_check_parts(compiler, arena, self->ir, self->num_units + units);
   for (size_t i = 0; i < units; i++) {
     ink_insn_array_push(compiler, arena, &self->insns, (ink_insn_t){.words = {0, 0}});
   }
-  ink_lowering_put_insn(&self->insns, self->num_units, op, a, b, c);
+  ink_bytecode_put_insn(&self->insns, self->num_units, op, a, b, c);
   self->last_insn = self->num_units;
   INK_ASSERT(self->num_units <= SIZE_MAX - units);
   self->num_units += units;
-}
-
-/**
- * The operand that is the memo location of an instruction of `code`.
- */
-static size_t ink_lowering_memo_operand(uint32_t code) {
-  if (code == ink_insn_code(INK_OP_MEMO)) {
-    return 0;
-  }
-  if (code == ink_insn_code(INK_OP_REPEAT_GREEDY) || code == ink_insn_code(INK_OP_REPEAT_RELUCTANT)) {
-    return 1;
-  }
-  return 2;
 }
 
 static void ink_lowering_label_operand(
@@ -1612,5 +1533,5 @@ static void ink_lowering_label_operand(
 
 static void ink_lowering_fix(ink_lowering_t* self, size_t at, size_t operand, size_t pc) {
   INK_ASSERT(pc <= UINT32_MAX);
-  ink_lowering_put_operand(&self->insns, at, operand, (uint32_t)pc);
+  ink_bytecode_put_operand(&self->insns, at, operand, (uint32_t)pc);
 }

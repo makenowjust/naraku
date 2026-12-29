@@ -141,7 +141,7 @@ static bool class_set_complements(const ink_flat_node_array_t* nodes, const ink_
 }
 
 static nk_error_t
-warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
+warnings_of(const ink_parser_warning_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
   if (places->len == 0) {
     return NK_SUCCESS;
   }
@@ -150,11 +150,7 @@ warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   for (size_t i = 0; i < places->len; i++) {
-    warnings[i] = (nk_parser_warning_t){
-      .warning = places->items[i].warning,
-      .offset = places->items[i].offset,
-      .length = places->items[i].length,
-    };
+    warnings[i] = places->items[i];
   }
   *out_warnings = warnings;
   *out_len = places->len;
@@ -349,7 +345,7 @@ typedef struct {
   bool fixed;
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
-  ink_pattern_checks_warning_array_t* warnings;
+  ink_parser_warning_array_t* warnings;
 } checked_t;
 
 static void check_flat_nodes(ink_compiler_t* compiler, void* context) {

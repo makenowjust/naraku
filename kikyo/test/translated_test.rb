@@ -384,7 +384,7 @@ class TranslatedCompilerTest < Minitest::Test
     results = patterns.filter_map { |bytes, enc, options| check_check(bytes, enc, options) }
     assert(results.any?(Naraku::Compiler::PatternError))
     assert_operator results.count { it.is_a?(Array) && !it.empty? }, :>, 50
-    assert(results.any? { it.is_a?(Array) && it.any? { |warning, *| warning == Naraku::C::WARN_NEGATED_CLASS_IGNORES_STRINGS } })
+    assert(results.any? { it.is_a?(Array) && it.any? { |w| w[:warning] == Naraku::C::WARN_NEGATED_CLASS_IGNORES_STRINGS } })
   end
 
   def test_class_set_readers_of_the_inputs
@@ -781,9 +781,9 @@ class TranslatedCompilerTest < Minitest::Test
     assert(locations.any? { |_, _, _, captures, _| captures })
     deps = locations.flat_map { it[1] }
     assert_equal (0..9).to_a, deps.map(&:first).uniq.sort
-    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP && index >= 64 })
-    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_SET && index >= 64 })
-    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_ENTERED && index >= 64 })
+    assert(deps.any? { |kind, index, _| kind == Runtime::MEMO_DEP_GROUP && index >= 64 })
+    assert(deps.any? { |kind, index, _| kind == Runtime::MEMO_DEP_GROUP_SET && index >= 64 })
+    assert(deps.any? { |kind, index, _| kind == Runtime::MEMO_DEP_GROUP_ENTERED && index >= 64 })
   end
 
   def test_prefilters
@@ -798,8 +798,8 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty calls
     assert_equal encodings, (encodings & calls.map(&:last).uniq)
     fields = calls.map { |ir_calls, enc| check_prefilter(ir_calls, enc) }
-    assert_equal (0..5).to_a, fields.map(&:first).uniq.sort
-    assert_equal 0x7F, fields.map { it[6] }.reduce(:|)
+    assert_equal (0..5).to_a, fields.map { it[:kind] }.uniq.sort
+    assert_equal 0x7F, fields.map { it[:flags] }.reduce(:|)
   end
 
   # Above the most keys, any number above it, as the location is not memoized.
@@ -813,8 +813,8 @@ class TranslatedCompilerTest < Minitest::Test
         [min, random.rand(3).zero? ? nil : min + random.rand(1..70_000), random.rand(2).zero?]
       end
       deps = Array.new(random.rand(0..8)) { random_memo_dep(random, repeats) }
-      remaining = deps.index { it[0] == MemoLocations::REMAINING }
-      deps = deps.each_with_index.reject { |dep, i| dep[0] == MemoLocations::REMAINING && i != remaining }.map(&:first)
+      remaining = deps.index { it[0] == Runtime::MEMO_DEP_REMAINING }
+      deps = deps.each_with_index.reject { |dep, i| dep[0] == Runtime::MEMO_DEP_REMAINING && i != remaining }.map(&:first)
       look = random.rand(2).zero? ? nil : random.rand(0..3)
       keys = MemoLocations.keys(deps, look, repeats)
       message = [deps, look, repeats].inspect
@@ -829,12 +829,12 @@ class TranslatedCompilerTest < Minitest::Test
 
   def test_ir_part_limit
     ir = IR.new(13)
-    ir.num_atomics = IR::MAX_PARTS - 1
-    assert_equal IR::MAX_PARTS - 1, ir.new_atomic
+    ir.num_atomics = Runtime::MAX_PARTS - 1
+    assert_equal Runtime::MAX_PARTS - 1, ir.new_atomic
     error = assert_raises(Naraku::Compiler::PatternError) { ir.new_atomic }
     assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 13], [error.code, error.offset, error.length]
 
-    calls = [[:num_atomics=, IR::MAX_PARTS - 1], [:new_atomic]]
+    calls = [[:num_atomics=, Runtime::MAX_PARTS - 1], [:new_atomic]]
     assert_equal replay_ir(calls), C.ir_init(calls)
     error = assert_raises(Naraku::Compiler::PatternError) { C.ir_init(calls + [[:new_atomic]]) }
     assert_equal Naraku::C::ERR_PROGRAM_TOO_LARGE, error.code
@@ -848,17 +848,17 @@ class TranslatedCompilerTest < Minitest::Test
     # Simulate a nearly full instruction array without allocating it.
     args = [nodes, exprs, FlatNodes.groups_of(nodes), enc.c_encoding, NARAKU_ENCODING_CACHE, 1]
     lowering = Naraku::Compiler::TreeLowering.new(*args)
-    lowering.instance_variable_set(:@num_units, IR::MAX_PARTS + 1)
+    lowering.instance_variable_set(:@num_units, Runtime::MAX_PARTS + 1)
     error = assert_raises(Naraku::Compiler::PatternError) { lowering.lower(0) }
     assert_equal [Naraku::C::ERR_PROGRAM_TOO_LARGE, 0, 1], [error.code, error.offset, error.length]
 
-    [IR::MAX_PARTS, IR::MAX_PARTS + 1].each do |count|
+    [Runtime::MAX_PARTS, Runtime::MAX_PARTS + 1].each do |count|
       lowering = Naraku::Compiler::TreeLowering.new(*args)
       lowering.define_singleton_method(:emit_stubs) do
         super()
         @num_units = count
       end
-      if count == IR::MAX_PARTS
+      if count == Runtime::MAX_PARTS
         lowering.lower(0)
         assert_equal count, lowering.num_units
       else
@@ -897,7 +897,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def test_alphabets_at_the_most_classes_of_codes
-    most = Alphabet::MAX_CLASSES - 3
+    most = Runtime::MAX_CLASSES - 3
     refute_nil check_alphabet([], [], alphabet_codes(most))
     assert_nil check_alphabet([], [], alphabet_codes(most + 1))
   end
@@ -1445,7 +1445,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Runtime::ABSENCE_DFA) }
+  def absence_dfa?(absences) = absences[0].any? { it[:flags].anybits?(Runtime::ABSENCE_DFA) }
 
   def check_memo_locations(calls)
     ir = IR.new(0)
@@ -1553,26 +1553,26 @@ class TranslatedCompilerTest < Minitest::Test
   # Those of the iterations left are on a repetition with an upper bound.
   def random_memo_dep(random, repeats)
     k = random.rand(repeats.size)
-    case (kind = random.rand(0..9))
-    when MemoLocations::COUNT then [kind, k, random.rand(2).zero? ? random.rand(1..9) : random.rand(1..0xFFFF_FFFF)]
-    when MemoLocations::GROUP_EMPTY, MemoLocations::GROUP_SET then [kind, random.rand(0..200), 2]
-    when MemoLocations::REMAINING
-      return [MemoLocations::EMPTY, k, 1] if repeats[k][1].nil?
+    case (kind = random.rand(Runtime::MEMO_DEP_COUNT..Runtime::MEMO_DEP_NEAREST_END))
+    when Runtime::MEMO_DEP_COUNT then [kind, k, random.rand(2).zero? ? random.rand(1..9) : random.rand(1..0xFFFF_FFFF)]
+    when Runtime::MEMO_DEP_GROUP_EMPTY, Runtime::MEMO_DEP_GROUP_SET then [kind, random.rand(0..200), 2]
+    when Runtime::MEMO_DEP_REMAINING
+      return [Runtime::MEMO_DEP_EMPTY, k, 1] if repeats[k][1].nil?
 
       [kind, k, random.rand(2).zero? ? 1 : repeats[k][0] + 1]
-    when MemoLocations::EMPTY, MemoLocations::EMPTY_SKIP then [kind, k, 1]
+    when Runtime::MEMO_DEP_EMPTY, Runtime::MEMO_DEP_EMPTY_SKIP then [kind, k, 1]
     else [kind, random.rand(0..200), 0]
     end
   end
 
   def exact_memo_keys(deps, look, repeats)
-    empty = deps.count { it[0] == MemoLocations::EMPTY }
-    words = (deps.count { it[0] == MemoLocations::ATOMIC } + (look ? 2 : 1)).bit_length
-    if (remaining = deps.find { it[0] == MemoLocations::REMAINING })
+    empty = deps.count { it[0] == Runtime::MEMO_DEP_EMPTY }
+    words = (deps.count { it[0] == Runtime::MEMO_DEP_ATOMIC } + (look ? 2 : 1)).bit_length
+    if (remaining = deps.find { it[0] == Runtime::MEMO_DEP_REMAINING })
       min, max, = repeats[remaining[1]]
       words = remaining[2] - 1 + (max - min).bit_length
     end
-    radix_kinds = [MemoLocations::COUNT, MemoLocations::GROUP_EMPTY, MemoLocations::GROUP_SET]
+    radix_kinds = [Runtime::MEMO_DEP_COUNT, Runtime::MEMO_DEP_GROUP_EMPTY, Runtime::MEMO_DEP_GROUP_SET]
     deps.select { radix_kinds.include?(it[0]) }.reduce((empty + 1) * words) { |n, (_, _, radix)| n * radix }
   end
 

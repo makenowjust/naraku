@@ -619,7 +619,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
 // A memo location is in at most one instruction.
 static bool program_valid(const ink_program_body_t* prog, uint64_t* starts, uint64_t* memos) {
   // A label and a memo location are in 24 bits.
-  if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
+  if (prog->num_insns == 0 || prog->num_insns > INK_MAX_PARTS || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
   }
   for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
@@ -1173,7 +1173,7 @@ nk_error_t ink_program_body_absences(
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_program_body_t* sub = ink_program_body_init(block, prog->enc, &layout);
+  ink_program_body_t* sub = ink_program_body_init(block, prog->enc, &counts, &layout);
   sub->num_captures = prog->num_captures;
   sub->insns[0] = (ink_insn_t){.words = {INK_OP_FAIL, 0}};
   if (prog->num_strs > 0) {
@@ -1225,7 +1225,6 @@ bool ink_program_body_layout(
   ink_program_body_layout_t* out
 ) {
   const ink_program_body_counts_t* c = counts;
-  out->counts = *counts;
   size_t size =
     offsetof(ink_program_body_t, ascii_classes) + (c->num_alphabet_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
   const scheme_bytes_t* scheme = shared_scheme_bytes(enc->scheme);
@@ -1288,9 +1287,12 @@ bool ink_program_body_layout(
   return true;
 }
 
-ink_program_body_t*
-ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout) {
-  const ink_program_body_counts_t* c = &layout->counts;
+ink_program_body_t* ink_program_body_init(
+  uint8_t* block,
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* c,
+  const ink_program_body_layout_t* layout
+) {
   ink_program_body_t* prog = (ink_program_body_t*)(void*)block;
   prog->enc = enc;
   prog->scheme_flags = nk_scheme_info(enc->scheme)->flags;
@@ -1663,7 +1665,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
+  ink_program_body_t* prog = ink_program_body_init(block, enc, &counts, &layout);
   prog->num_atomics = desc->num_atomics;
   prog->num_looks = desc->num_looks;
   prog->num_captures = desc->num_captures;

@@ -39,11 +39,6 @@
 
 #define INK_INLINED_CALLS_MAX_ADDED_NODES ((size_t)16384)
 
-/**
- * An entry for each byte, and one for the end of the string.
- */
-#define INK_TREE_REWRITES_INK_PEEK_SIZE ((size_t)257)
-
 #define INK_TREE_REWRITES_NEWLINE UINT32_C(0x0A)
 
 #define INK_TREE_REWRITES_UNROLL_LIMIT ((size_t)16)
@@ -55,22 +50,10 @@
 #define INK_TREE_REWRITES_COUNTED UINT8_C(2)
 
 /**
- * The most units of the instructions, and of each part they refer to by
- * indices of 24 bits. The memo locations are fewer, up to
- * `Lowering::NO_MEMO`.
- */
-#define INK_IR_MAX_PARTS ((size_t)16777216)
-
-/**
  * A group this small in a subroutine is read in place, not called, as a
  * call takes a frame on the stack.
  */
 #define INK_BUILDER_MAX_NESTED_GROUP_NODES ((size_t)16)
-
-/**
- * The transitions of a state of the DFA are an array by the classes.
- */
-#define INK_ALPHABET_MAX_CLASSES UINT32_C(1024)
 
 /**
  * A class of the built-in classes is a bit set of them.
@@ -144,8 +127,6 @@
  */
 #define INK_PREFILTER_ROWS_MAX_ROW_LEN ((size_t)128)
 
-#define INK_PREFILTER_LITERALS_MAX_LITERALS ((size_t)64)
-
 #define INK_PREFILTER_LITERALS_MAX_LITERAL_LEN ((size_t)16)
 
 #define INK_PREFILTER_LITERALS_MAX_LITERAL_STATES ((size_t)4096)
@@ -194,35 +175,10 @@
 
 #define INK_PREFILTER_READER_MAX_ANCHOR_RANK UINT8_C(200)
 
-#define INK_MEMO_LOCATIONS_COUNT UINT32_C(0)
-
-#define INK_MEMO_LOCATIONS_EMPTY UINT32_C(1)
-
-#define INK_MEMO_LOCATIONS_EMPTY_SKIP UINT32_C(2)
-
-#define INK_MEMO_LOCATIONS_ATOMIC UINT32_C(3)
-
-#define INK_MEMO_LOCATIONS_GROUP UINT32_C(4)
-
-#define INK_MEMO_LOCATIONS_REMAINING UINT32_C(5)
-
-#define INK_MEMO_LOCATIONS_GROUP_EMPTY UINT32_C(6)
-
-#define INK_MEMO_LOCATIONS_GROUP_SET UINT32_C(7)
-
-#define INK_MEMO_LOCATIONS_GROUP_ENTERED UINT32_C(8)
-
-#define INK_MEMO_LOCATIONS_NEAREST_END UINT32_C(9)
-
 /**
  * A location with more keys for each position is not memoized.
  */
 #define INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION UINT64_C(0x100000)
-
-/**
- * Counting one more for each group entered and for the nearest end.
- */
-#define INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION ((size_t)16)
 
 /**
  * Each dependency on a bit of a group doubles the keys.
@@ -230,14 +186,6 @@
 #define INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION ((size_t)20)
 
 #define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)
-
-/**
- * One more than the most of a location, which tells that there are too
- * many.
- */
-#define INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS ((size_t)17)
-
-#define INK_MEMO_LOCATIONS_MAX_BIT_GROUPS ((size_t)37)
 
 #define INK_LOWERING_MAX_MEMO_KEYS UINT64_C(4294967295)
 
@@ -247,8 +195,6 @@
 #define INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR UINT64_C(4294967295)
 
 #define INK_LOWERING_NEWLINE UINT32_C(0x0A)
-
-#define INK_LOWERING_NO_MEMO UINT32_C(0xFFFFFF)
 
 /**
  * The terminators of a node in a forward region: none, the first in a
@@ -674,12 +620,6 @@ typedef struct {
   size_t key;
   size_t next;
 } ink_recursion_at_same_position_cursor_t;
-
-typedef struct {
-  nk_warning_t warning;
-  size_t offset;
-  size_t length;
-} ink_pattern_checks_warning_t;
 
 /**
  * `node` gives its contents, upper bound and kind.
@@ -1156,6 +1096,11 @@ typedef struct {
   nk_case_fold_kind_t kind;
   nk_case_fold_locale_t locale;
 } ink_ir_fold_t;
+
+typedef struct {
+  size_t fold_str;
+  size_t fold;
+} ink_ir_folded_str_t;
 
 typedef struct {
   nk_charset_mode_t charset_mode;
@@ -1872,11 +1817,6 @@ typedef struct {
 } ink_first_bytes_byte_set_array_t;
 
 typedef struct {
-  size_t fold_str;
-  size_t fold;
-} ink_first_bytes_folded_str_t;
-
-typedef struct {
   size_t block;
   size_t op;
 } ink_first_bytes_op_place_t;
@@ -1908,24 +1848,24 @@ typedef struct {
 } ink_usize_to_first_bytes_byte_set_map_t;
 
 /**
- * An entry of `ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t`.
+ * An entry of `ink_ir_folded_str_to_first_bytes_byte_set_map_t`.
  */
 typedef struct {
-  ink_first_bytes_folded_str_t key;
+  ink_ir_folded_str_t key;
   ink_first_bytes_byte_set_t value;
-} ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t;
+} ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_first_bytes_folded_str_t` to
- * `ink_first_bytes_byte_set_t`, in an arena of the compiler: its entries in the
- * order of insertion, and their hash table.
+ * A Hash of Ruby from `ink_ir_folded_str_t` to `ink_first_bytes_byte_set_t`, in an
+ * arena of the compiler: its entries in the order of insertion, and their hash
+ * table.
  */
 typedef struct {
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t* entries INK_COUNTED_BY(cap);
+  ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t;
+} ink_ir_folded_str_to_first_bytes_byte_set_map_t;
 
 /**
  * An entry of `ink_first_bytes_op_place_to_first_bytes_byte_set_map_t`.
@@ -1976,11 +1916,6 @@ typedef enum {
   INK_LENGTHS_END_ANCHOR_END_STRING,
 } ink_lengths_end_anchor_t;
 
-typedef struct {
-  size_t fold_str;
-  size_t fold;
-} ink_lengths_folded_str_t;
-
 /**
  * `bytes` is empty where the encoding has no character of the code.
  */
@@ -2006,24 +1941,23 @@ typedef struct {
 } ink_lengths_frame_t;
 
 /**
- * An entry of `ink_lengths_folded_str_to_lengths_length_map_t`.
+ * An entry of `ink_ir_folded_str_to_lengths_length_map_t`.
  */
 typedef struct {
-  ink_lengths_folded_str_t key;
+  ink_ir_folded_str_t key;
   ink_lengths_length_t value;
-} ink_lengths_folded_str_to_lengths_length_map_entry_t;
+} ink_ir_folded_str_to_lengths_length_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_lengths_folded_str_t` to `ink_lengths_length_t`, in an
- * arena of the compiler: its entries in the order of insertion, and their hash
- * table.
+ * A Hash of Ruby from `ink_ir_folded_str_t` to `ink_lengths_length_t`, in an arena
+ * of the compiler: its entries in the order of insertion, and their hash table.
  */
 typedef struct {
-  ink_lengths_folded_str_to_lengths_length_map_entry_t* entries INK_COUNTED_BY(cap);
+  ink_ir_folded_str_to_lengths_length_map_entry_t* entries INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
   ink_compiler_slots_t slots;
-} ink_lengths_folded_str_to_lengths_length_map_t;
+} ink_ir_folded_str_to_lengths_length_map_t;
 
 /**
  * An array of `uint64_t` in an arena of the compiler.
@@ -2134,26 +2068,16 @@ typedef struct {
 } ink_automaton_nfa_t;
 
 /**
- * `reverse` finds where the matches of X that end at the nearest end
- * begin.
+ * An array of `ink_absence_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_absence_flag_t flags;
-  uint32_t unanchored;
-  uint32_t reverse;
-} ink_automaton_absence_t;
-
-/**
- * An array of `ink_automaton_absence_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_automaton_absence_t* items INK_COUNTED_BY(cap);
+  ink_absence_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
-} ink_automaton_absence_array_t;
+} ink_absence_array_t;
 
 typedef struct {
-  ink_automaton_absence_array_t* absences;
+  ink_absence_array_t* absences;
   ink_nfa_state_array_t* forward_states;
   ink_nfa_state_array_t* backward_states;
   ink_alphabet_classes_optional_t alphabet;
@@ -2308,20 +2232,6 @@ typedef struct {
   size_t cap;
 } ink_u32_array_optional_array_t;
 
-typedef struct {
-  uint32_t kind;
-  uint32_t str;
-  uint32_t offset;
-  uint32_t offset2;
-  uint32_t min_distance;
-  uint32_t max_distance;
-  ink_prefilter_flag_t flags;
-  uint32_t head;
-  uint32_t min_len;
-  uint32_t max_to_end;
-  uint32_t max_reach;
-} ink_prefilter_fields_t;
-
 /**
  * `all` is whether the sets are all that an operation reads.
  */
@@ -2432,21 +2342,15 @@ typedef struct {
   size_t cap;
 } ink_prefilter_columns_column_place_array_t;
 
-typedef enum {
-  INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
-  INK_PREFILTER_READER_NEEDLE_KIND_SETS,
-  INK_PREFILTER_READER_NEEDLE_KIND_LITERALS,
-} ink_prefilter_reader_needle_kind_t;
-
 typedef struct {
-  ink_prefilter_reader_needle_kind_t kind;
+  ink_prefilter_kind_t kind;
   ink_first_bytes_byte_set_array_t* sets;
   size_t min;
   ink_usize_optional_t max;
 } ink_prefilter_reader_needle_t;
 
 typedef struct {
-  uint32_t kind;
+  ink_prefilter_kind_t kind;
   uint32_t str;
   uint32_t offset;
   uint32_t offset2;
@@ -2459,12 +2363,6 @@ typedef enum {
   INK_PREFILTER_READER_MEETING_READING,
   INK_PREFILTER_READER_MEETING_NEITHER,
 } ink_prefilter_reader_meeting_t;
-
-typedef enum {
-  INK_PREFILTER_READER_DOT_STAR_NONE,
-  INK_PREFILTER_READER_DOT_STAR_ONCE,
-  INK_PREFILTER_READER_DOT_STAR_NEXT_LINE,
-} ink_prefilter_reader_dot_star_t;
 
 /**
  * `line` is whether `^` is before the block.
@@ -2494,7 +2392,7 @@ typedef struct {
 } ink_prefilter_reader_needle_optional_t;
 
 typedef struct {
-  uint32_t kind;
+  ink_memo_dep_kind_t kind;
   size_t index;
   uint64_t radix;
 } ink_memo_locations_dep_t;
@@ -3213,6 +3111,7 @@ typedef struct {
   size_t warnings;
   size_t groups;
   size_t waiting;
+  size_t places;
 } ink_single_walk_counts_t;
 
 /**
@@ -3434,13 +3333,13 @@ typedef struct {
 } ink_recursion_at_same_position_visit_array_t;
 
 /**
- * An array of `ink_pattern_checks_warning_t` in an arena of the compiler.
+ * An array of `nk_parser_warning_t` in an arena of the compiler.
  */
 typedef struct {
-  ink_pattern_checks_warning_t* items INK_COUNTED_BY(cap);
+  nk_parser_warning_t* items INK_COUNTED_BY(cap);
   size_t len;
   size_t cap;
-} ink_pattern_checks_warning_array_t;
+} ink_parser_warning_array_t;
 
 /**
  * An array of `ink_alphabet_class_range_t` in an arena of the compiler.
@@ -3487,12 +3386,12 @@ typedef struct {
 } ink_automaton_absence_automata_optional_t;
 
 /**
- * `ink_prefilter_fields_t` or none (`nil` of Ruby): its value if `present`.
+ * `ink_prefilter_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
   bool present;
-  ink_prefilter_fields_t value;
-} ink_prefilter_fields_optional_t;
+  ink_prefilter_t value;
+} ink_prefilter_optional_t;
 
 /**
  * `ink_lengths_length_t` or none (`nil` of Ruby): its value if `present`.
@@ -3944,7 +3843,7 @@ typedef struct {
 typedef struct {
   ink_ir_t* ir;
   ink_usize_to_first_bytes_byte_set_map_t sets;
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t fold_strs;
+  ink_ir_folded_str_to_first_bytes_byte_set_map_t fold_strs;
   ink_usize_to_first_bytes_byte_set_map_t peeks;
   ink_first_bytes_op_place_to_first_bytes_byte_set_map_t short_strs;
   ink_first_byte_sets_t* bits;
@@ -3971,7 +3870,7 @@ typedef struct {
   ink_usize_optional_t reach;
   ink_ir_t* ir;
   const nk_encoding_t* enc;
-  ink_lengths_folded_str_to_lengths_length_map_t fold_lengths;
+  ink_ir_folded_str_to_lengths_length_map_t fold_lengths;
   ink_usize_array_t succ_starts;
   ink_usize_array_t succs;
   ink_u8_array_t succ_kinds;
@@ -4132,7 +4031,7 @@ typedef struct {
   ink_lowering_memoization_t memo;
   // Whether a memo location is in a lookbehind.
   bool memo_backward;
-  ink_prefilter_fields_t prefilter;
+  ink_prefilter_t prefilter;
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
@@ -4168,7 +4067,7 @@ typedef struct {
   size_t num_units;
   ink_usize_array_t repeat_exits;
   size_t num_places;
-  ink_prefilter_fields_t prefilter;
+  ink_prefilter_t prefilter;
   ink_tree_lowering_parts_t parts;
   size_t num_strs;
   size_t num_sets;
@@ -6540,27 +6439,21 @@ ink_nfa_state_array_new_capacity(ink_compiler_t* compiler, ink_arena_t* arena, s
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_automaton_absence_array_t*
-ink_automaton_absence_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_automaton_absence_array_t* array =
-    (ink_automaton_absence_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_absence_array_t));
-  *array = (ink_automaton_absence_array_t){NULL, 0, 0};
+static inline ink_absence_array_t* ink_absence_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_absence_array_t* array = (ink_absence_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_absence_array_t));
+  *array = (ink_absence_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_automaton_absence_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_absence_array_t* array,
-  ink_automaton_absence_t item
-) {
+static inline void
+ink_absence_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_absence_array_t* array, ink_absence_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
-    array->items = (ink_automaton_absence_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_absence_t));
+    array->items = (ink_absence_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -6568,12 +6461,11 @@ static inline void ink_automaton_absence_array_push(
 /**
  * Makes room for one more item at the end of `array`.
  */
-static inline void
-ink_automaton_absence_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_absence_array_t* array) {
+static inline void ink_absence_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_absence_array_t* array) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
-    array->items = (ink_automaton_absence_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_absence_t));
+    array->items = (ink_absence_t*)items;
   }
 }
 
@@ -8327,27 +8219,26 @@ static inline void ink_recursion_at_same_position_visit_array_room(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_pattern_checks_warning_array_t*
-ink_pattern_checks_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_pattern_checks_warning_array_t* array = (ink_pattern_checks_warning_array_t*)
-    ink_compiler_alloc(compiler, arena, sizeof(ink_pattern_checks_warning_array_t));
-  *array = (ink_pattern_checks_warning_array_t){NULL, 0, 0};
+static inline ink_parser_warning_array_t* ink_parser_warning_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_parser_warning_array_t* array =
+    (ink_parser_warning_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_parser_warning_array_t));
+  *array = (ink_parser_warning_array_t){NULL, 0, 0};
   return array;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline void ink_pattern_checks_warning_array_push(
+static inline void ink_parser_warning_array_push(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_pattern_checks_warning_array_t* array,
-  ink_pattern_checks_warning_t item
+  ink_parser_warning_array_t* array,
+  nk_parser_warning_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_pattern_checks_warning_t));
-    array->items = (ink_pattern_checks_warning_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_parser_warning_t));
+    array->items = (nk_parser_warning_t*)items;
   }
   array->items[array->len++] = item;
 }
@@ -8355,15 +8246,12 @@ static inline void ink_pattern_checks_warning_array_push(
 /**
  * Makes room for one more item at the end of `array`.
  */
-static inline void ink_pattern_checks_warning_array_room(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_pattern_checks_warning_array_t* array
-) {
+static inline void
+ink_parser_warning_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_parser_warning_array_t* array) {
   if (array->len == array->cap) {
     void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_pattern_checks_warning_t));
-    array->items = (ink_pattern_checks_warning_t*)items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_parser_warning_t));
+    array->items = (nk_parser_warning_t*)items;
   }
 }
 
@@ -9383,6 +9271,22 @@ static inline bool ink_ir_fold_equal(ink_ir_fold_t left, ink_ir_fold_t right) {
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_ir_folded_str_hash(uint64_t hash, ink_ir_folded_str_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold_str);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_ir_folded_str_equal(ink_ir_folded_str_t left, ink_ir_folded_str_t right) {
+  return left.fold_str == right.fold_str && left.fold == right.fold;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_builder_subroutine_hash(uint64_t hash, ink_builder_subroutine_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.group);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.dir);
@@ -9427,23 +9331,6 @@ static inline bool ink_first_bytes_byte_set_array_equal(
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_first_bytes_folded_str_hash(uint64_t hash, ink_first_bytes_folded_str_t value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold_str);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool
-ink_first_bytes_folded_str_equal(ink_first_bytes_folded_str_t left, ink_first_bytes_folded_str_t right) {
-  return left.fold_str == right.fold_str && left.fold == right.fold;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
 static inline uint64_t ink_first_bytes_op_place_hash(uint64_t hash, ink_first_bytes_op_place_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.op);
@@ -9474,22 +9361,6 @@ static inline uint64_t ink_first_bytes_unit_place_hash(uint64_t hash, ink_first_
 static inline bool
 ink_first_bytes_unit_place_equal(ink_first_bytes_unit_place_t left, ink_first_bytes_unit_place_t right) {
   return left.block == right.block && left.op == right.op && left.code == right.code && left.read == right.read;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
-static inline uint64_t ink_lengths_folded_str_hash(uint64_t hash, ink_lengths_folded_str_t value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold_str);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_lengths_folded_str_equal(ink_lengths_folded_str_t left, ink_lengths_folded_str_t right) {
-  return left.fold_str == right.fold_str && left.fold == right.fold;
 }
 
 /**
@@ -10315,20 +10186,20 @@ static inline void ink_u64_table_add(
 /**
  * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_first_bytes_folded_str_key_hash(ink_first_bytes_folded_str_t key) {
-  return ink_first_bytes_folded_str_hash(0, key);
+static inline uint64_t ink_ir_folded_str_key_hash(ink_ir_folded_str_t key) {
+  return ink_ir_folded_str_hash(0, key);
 }
 
 /**
  * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
  * or `len` if none is of `key`.
  */
-static inline size_t ink_first_bytes_folded_str_table_find(
+static inline size_t ink_ir_folded_str_table_find(
   const ink_compiler_slots_t* slots,
   const void* entries,
   size_t len,
   size_t entry_size,
-  ink_first_bytes_folded_str_t key,
+  ink_ir_folded_str_t key,
   uint64_t hash
 ) {
   if (slots->len == 0) {
@@ -10343,8 +10214,8 @@ static inline size_t ink_first_bytes_folded_str_table_find(
       return len;
     }
     const unsigned char* entry = data + (slot - 1) * entry_size;
-    ink_first_bytes_folded_str_t entry_key = *(ink_first_bytes_folded_str_t const*)entry;
-    if (ink_first_bytes_folded_str_equal(entry_key, key)) {
+    ink_ir_folded_str_t entry_key = *(ink_ir_folded_str_t const*)entry;
+    if (ink_ir_folded_str_equal(entry_key, key)) {
       return slot - 1;
     }
   }
@@ -10353,7 +10224,7 @@ static inline size_t ink_first_bytes_folded_str_table_find(
 /**
  * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline void ink_first_bytes_folded_str_table_add(
+static inline void ink_ir_folded_str_table_add(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_compiler_slots_t* slots,
@@ -10366,8 +10237,8 @@ static inline void ink_first_bytes_folded_str_table_add(
     const unsigned char* data = entries;
     for (size_t i = 0; i + 1 < len; i++) {
       const unsigned char* entry = data + i * entry_size;
-      ink_first_bytes_folded_str_t entry_key = *(ink_first_bytes_folded_str_t const*)entry;
-      ink_compiler_slots_put(slots, ink_first_bytes_folded_str_key_hash(entry_key), i);
+      ink_ir_folded_str_t entry_key = *(ink_ir_folded_str_t const*)entry;
+      ink_compiler_slots_put(slots, ink_ir_folded_str_key_hash(entry_key), i);
     }
   }
   ink_compiler_slots_put(slots, hash, len - 1);
@@ -10429,67 +10300,6 @@ static inline void ink_first_bytes_op_place_table_add(
       const unsigned char* entry = data + i * entry_size;
       ink_first_bytes_op_place_t entry_key = *(ink_first_bytes_op_place_t const*)entry;
       ink_compiler_slots_put(slots, ink_first_bytes_op_place_key_hash(entry_key), i);
-    }
-  }
-  ink_compiler_slots_put(slots, hash, len - 1);
-}
-
-/**
- * The hash of `key` in a hash table.
- */
-static inline uint64_t ink_lengths_folded_str_key_hash(ink_lengths_folded_str_t key) {
-  return ink_lengths_folded_str_hash(0, key);
-}
-
-/**
- * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
- * or `len` if none is of `key`.
- */
-static inline size_t ink_lengths_folded_str_table_find(
-  const ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  ink_lengths_folded_str_t key,
-  uint64_t hash
-) {
-  if (slots->len == 0) {
-    return len;
-  }
-  // One slot is free, as the table is at most half full.
-  const unsigned char* data = entries;
-  size_t mask = slots->len - 1;
-  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
-    size_t slot = slots->items[i];
-    if (slot == 0) {
-      return len;
-    }
-    const unsigned char* entry = data + (slot - 1) * entry_size;
-    ink_lengths_folded_str_t entry_key = *(ink_lengths_folded_str_t const*)entry;
-    if (ink_lengths_folded_str_equal(entry_key, key)) {
-      return slot - 1;
-    }
-  }
-}
-
-/**
- * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
- */
-static inline void ink_lengths_folded_str_table_add(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  uint64_t hash
-) {
-  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
-    const unsigned char* data = entries;
-    for (size_t i = 0; i + 1 < len; i++) {
-      const unsigned char* entry = data + i * entry_size;
-      ink_lengths_folded_str_t entry_key = *(ink_lengths_folded_str_t const*)entry;
-      ink_compiler_slots_put(slots, ink_lengths_folded_str_key_hash(entry_key), i);
     }
   }
   ink_compiler_slots_put(slots, hash, len - 1);
@@ -12194,6 +12004,14 @@ static inline size_t ink_u64_to_usize_map_index(const ink_u64_to_usize_map_t* ta
 }
 
 /**
+ * The value of `key` in `map`, or `fallback` if it has none (`map.fetch(key, fallback)`).
+ */
+static inline size_t ink_u64_to_usize_map_fetch(const ink_u64_to_usize_map_t* map, uint64_t key, size_t fallback) {
+  size_t index = ink_u64_to_usize_map_index(map, key);
+  return index < map->len ? map->entries[index].value : fallback;
+}
+
+/**
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
@@ -12350,29 +12168,28 @@ static inline void ink_usize_to_first_bytes_byte_set_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t*
-ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* table =
-    (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t*)
-      ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t));
-  *table = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_ir_folded_str_to_first_bytes_byte_set_map_t*
+ink_ir_folded_str_to_first_bytes_byte_set_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_ir_folded_str_to_first_bytes_byte_set_map_t* table = (ink_ir_folded_str_to_first_bytes_byte_set_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_t));
+  *table = (ink_ir_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(
-  const ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* table,
-  ink_first_bytes_folded_str_t key
+static inline size_t ink_ir_folded_str_to_first_bytes_byte_set_map_index(
+  const ink_ir_folded_str_to_first_bytes_byte_set_map_t* table,
+  ink_ir_folded_str_t key
 ) {
-  return ink_first_bytes_folded_str_table_find(
+  return ink_ir_folded_str_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t),
     key,
-    ink_first_bytes_folded_str_key_hash(key)
+    ink_ir_folded_str_key_hash(key)
   );
 }
 
@@ -12380,17 +12197,17 @@ static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_inde
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(
-  const ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
-  ink_first_bytes_folded_str_t key,
+static inline size_t ink_ir_folded_str_to_first_bytes_byte_set_map_find(
+  const ink_ir_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_ir_folded_str_t key,
   uint64_t* hash
 ) {
-  *hash = ink_first_bytes_folded_str_key_hash(key);
-  return ink_first_bytes_folded_str_table_find(
+  *hash = ink_ir_folded_str_key_hash(key);
+  return ink_ir_folded_str_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t),
     key,
     *hash
   );
@@ -12399,19 +12216,19 @@ static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+static inline void ink_ir_folded_str_to_first_bytes_byte_set_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
-  ink_first_bytes_folded_str_t key,
+  ink_ir_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_ir_folded_str_t key,
   uint64_t hash,
   ink_first_bytes_byte_set_t value
 ) {
-  size_t index = ink_first_bytes_folded_str_table_find(
+  size_t index = ink_ir_folded_str_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t),
     key,
     hash
   );
@@ -12427,18 +12244,18 @@ static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_wi
       &entries,
       &map->cap,
       map->len + 1,
-      sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t)
+      sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t)
     );
-    map->entries = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t*)entries;
+    map->entries = (ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t){key, value};
-  ink_first_bytes_folded_str_table_add(
+  map->entries[map->len++] = (ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t){key, value};
+  ink_ir_folded_str_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    sizeof(ink_ir_folded_str_to_first_bytes_byte_set_map_entry_t),
     hash
   );
 }
@@ -12446,19 +12263,19 @@ static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_wi
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
+static inline void ink_ir_folded_str_to_first_bytes_byte_set_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
-  ink_first_bytes_folded_str_t key,
+  ink_ir_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_ir_folded_str_t key,
   ink_first_bytes_byte_set_t value
 ) {
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+  ink_ir_folded_str_to_first_bytes_byte_set_map_put_with_hash(
     compiler,
     arena,
     map,
     key,
-    ink_first_bytes_folded_str_key_hash(key),
+    ink_ir_folded_str_key_hash(key),
     value
   );
 }
@@ -12582,28 +12399,28 @@ static inline void ink_first_bytes_op_place_to_first_bytes_byte_set_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline ink_lengths_folded_str_to_lengths_length_map_t*
-ink_lengths_folded_str_to_lengths_length_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_lengths_folded_str_to_lengths_length_map_t* table = (ink_lengths_folded_str_to_lengths_length_map_t*)
-    ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_folded_str_to_lengths_length_map_t));
-  *table = (ink_lengths_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
+static inline ink_ir_folded_str_to_lengths_length_map_t*
+ink_ir_folded_str_to_lengths_length_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_ir_folded_str_to_lengths_length_map_t* table = (ink_ir_folded_str_to_lengths_length_map_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_ir_folded_str_to_lengths_length_map_t));
+  *table = (ink_ir_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
   return table;
 }
 
 /**
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
-static inline size_t ink_lengths_folded_str_to_lengths_length_map_index(
-  const ink_lengths_folded_str_to_lengths_length_map_t* table,
-  ink_lengths_folded_str_t key
+static inline size_t ink_ir_folded_str_to_lengths_length_map_index(
+  const ink_ir_folded_str_to_lengths_length_map_t* table,
+  ink_ir_folded_str_t key
 ) {
-  return ink_lengths_folded_str_table_find(
+  return ink_ir_folded_str_table_find(
     &table->slots,
     table->entries,
     table->len,
-    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    sizeof(ink_ir_folded_str_to_lengths_length_map_entry_t),
     key,
-    ink_lengths_folded_str_key_hash(key)
+    ink_ir_folded_str_key_hash(key)
   );
 }
 
@@ -12611,17 +12428,17 @@ static inline size_t ink_lengths_folded_str_to_lengths_length_map_index(
  * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
  * in `hash`.
  */
-static inline size_t ink_lengths_folded_str_to_lengths_length_map_find(
-  const ink_lengths_folded_str_to_lengths_length_map_t* map,
-  ink_lengths_folded_str_t key,
+static inline size_t ink_ir_folded_str_to_lengths_length_map_find(
+  const ink_ir_folded_str_to_lengths_length_map_t* map,
+  ink_ir_folded_str_t key,
   uint64_t* hash
 ) {
-  *hash = ink_lengths_folded_str_key_hash(key);
-  return ink_lengths_folded_str_table_find(
+  *hash = ink_ir_folded_str_key_hash(key);
+  return ink_ir_folded_str_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    sizeof(ink_ir_folded_str_to_lengths_length_map_entry_t),
     key,
     *hash
   );
@@ -12630,19 +12447,19 @@ static inline size_t ink_lengths_folded_str_to_lengths_length_map_find(
 /**
  * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
  */
-static inline void ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
+static inline void ink_ir_folded_str_to_lengths_length_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_lengths_folded_str_to_lengths_length_map_t* map,
-  ink_lengths_folded_str_t key,
+  ink_ir_folded_str_to_lengths_length_map_t* map,
+  ink_ir_folded_str_t key,
   uint64_t hash,
   ink_lengths_length_t value
 ) {
-  size_t index = ink_lengths_folded_str_table_find(
+  size_t index = ink_ir_folded_str_table_find(
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    sizeof(ink_ir_folded_str_to_lengths_length_map_entry_t),
     key,
     hash
   );
@@ -12658,18 +12475,18 @@ static inline void ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
       &entries,
       &map->cap,
       map->len + 1,
-      sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t)
+      sizeof(ink_ir_folded_str_to_lengths_length_map_entry_t)
     );
-    map->entries = (ink_lengths_folded_str_to_lengths_length_map_entry_t*)entries;
+    map->entries = (ink_ir_folded_str_to_lengths_length_map_entry_t*)entries;
   }
-  map->entries[map->len++] = (ink_lengths_folded_str_to_lengths_length_map_entry_t){key, value};
-  ink_lengths_folded_str_table_add(
+  map->entries[map->len++] = (ink_ir_folded_str_to_lengths_length_map_entry_t){key, value};
+  ink_ir_folded_str_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
-    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    sizeof(ink_ir_folded_str_to_lengths_length_map_entry_t),
     hash
   );
 }
@@ -12677,19 +12494,19 @@ static inline void ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline void ink_lengths_folded_str_to_lengths_length_map_put(
+static inline void ink_ir_folded_str_to_lengths_length_map_put(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_lengths_folded_str_to_lengths_length_map_t* map,
-  ink_lengths_folded_str_t key,
+  ink_ir_folded_str_to_lengths_length_map_t* map,
+  ink_ir_folded_str_t key,
   ink_lengths_length_t value
 ) {
-  ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
+  ink_ir_folded_str_to_lengths_length_map_put_with_hash(
     compiler,
     arena,
     map,
     key,
-    ink_lengths_folded_str_key_hash(key),
+    ink_ir_folded_str_key_hash(key),
     value
   );
 }
@@ -15418,7 +15235,7 @@ void ink_pattern_checks_check(
  * and the complements of `CharSets#complements_of_strings`, which take
  * the characters only; a nested class that is both is a duplicate first.
  */
-ink_pattern_checks_warning_array_t*
+ink_parser_warning_array_t*
 ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
 
 void ink_tree_rewrites_init(
@@ -15837,7 +15654,7 @@ bool ink_automaton_too_large(ink_automaton_t* self);
  */
 ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self);
 
-ink_prefilter_fields_t ink_prefilter_of(
+ink_prefilter_t ink_prefilter_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
@@ -15851,7 +15668,7 @@ ink_prefilter_fields_t ink_prefilter_of(
  * alone, whose `len` bytes are at `offset` of `bytes`; nil if a row of
  * `Rows` would hold only some of them.
  */
-ink_prefilter_fields_optional_t
+ink_prefilter_optional_t
 ink_prefilter_of_string(ink_u8_array_t* bytes, size_t offset, size_t len, uint32_t str, const nk_encoding_t* enc);
 
 /**
@@ -15868,7 +15685,7 @@ uint8_t ink_prefilter_rank(uint8_t byte, const nk_encoding_t* enc);
 
 ink_u8_array_t* ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
 
-ink_prefilter_fields_t ink_prefilter_none(void);
+ink_prefilter_t ink_prefilter_none(void);
 
 bool ink_prefilter_zero_width(ink_ir_op_t op);
 
@@ -16010,8 +15827,7 @@ void ink_prefilter_reader_init(
   ink_first_bytes_t* first_units
 );
 
-ink_prefilter_fields_t
-ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+ink_prefilter_t ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
 
 /**
  * The bits of a location in the memo table for each position, not exact
@@ -16062,6 +15878,22 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
+/**
+ * Writes the instruction at the unit `unit` of `insns`, which has its
+ * units.
+ */
+void ink_bytecode_put_insn(ink_insn_array_t* insns, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
+
+/**
+ * The operand `i` of the instruction at `unit` is `value`; a value above
+ * the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
+ */
+void ink_bytecode_put_operand(ink_insn_array_t* insns, size_t unit, size_t i, uint32_t value);
+
+uint32_t ink_bytecode_operand(ink_insn_array_t* insns, size_t unit, size_t i);
+
+uint32_t ink_bytecode_code_at(ink_insn_array_t* insns, size_t unit);
+
 void ink_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -16094,7 +15926,7 @@ void ink_lowering_memoize(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowe
 
 void ink_lowering_add_automata(
   ink_lowering_t* self,
-  ink_prefilter_fields_t prefilter,
+  const ink_prefilter_t* prefilter,
   ink_automaton_nfa_optional_t nfa,
   bool nfa_too_large,
   ink_automaton_absences_optional_t absences
@@ -16112,24 +15944,6 @@ uint64_t ink_lowering_peek_table_in(
   ink_first_bytes_byte_set_t a,
   ink_first_bytes_byte_set_t b
 );
-
-size_t ink_lowering_units(ink_opcode_t op);
-
-/**
- * Writes the instruction at the unit `unit` of `insns`, which has its
- * units.
- */
-void ink_lowering_put_insn(ink_insn_array_t* insns, size_t unit, ink_opcode_t op, uint32_t a, uint32_t b, uint32_t c);
-
-/**
- * The operand `i` of the instruction at `unit` is `value`; a value above
- * the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
- */
-void ink_lowering_put_operand(ink_insn_array_t* insns, size_t unit, size_t i, uint32_t value);
-
-uint32_t ink_lowering_operand(ink_insn_array_t* insns, size_t unit, size_t i);
-
-uint32_t ink_lowering_code_at(ink_insn_array_t* insns, size_t unit);
 
 void ink_tree_lowering_init(
   ink_compiler_t* compiler,
@@ -16167,7 +15981,7 @@ void ink_tree_lowering_lower(
  * bytes alone: the first byte if it is one, or else the table of the
  * first bytes, or of the first units.
  */
-ink_prefilter_fields_t ink_tree_lowering_prefilter_of(
+ink_prefilter_t ink_tree_lowering_prefilter_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_tree_lowering_t* self,
@@ -16295,7 +16109,7 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
   size_t i
 );
 
-ink_opcode_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i);
+uint64_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i);
 
 /**
  * The first bytes of a character of the byte `byte` first.
@@ -16414,11 +16228,6 @@ ink_single_walk_counts_t ink_single_walk_put_set(
 );
 
 /**
- * The memo places of a fast compile: the heads of the loops.
- */
-size_t ink_single_walk_places(ink_insn_array_t* insns, size_t len);
-
-/**
  * In C, `build` frees the arrays of the nodes, and the result is in the arena after it.
  */
 ink_ir_t* ink_pipeline_compile(
@@ -16438,7 +16247,7 @@ ink_ir_t* ink_pipeline_compile(
  * the warnings of the classes. Any program of the pattern is compiled
  * after it.
  */
-ink_pattern_checks_warning_array_t* ink_pipeline_check(
+ink_parser_warning_array_t* ink_pipeline_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_flat_node_array_t* nodes,

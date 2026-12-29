@@ -167,7 +167,7 @@ module Naraku
       attr_reader :num_units #: usize
       attr_reader :repeat_exits #: Array[usize]
       attr_reader :num_places #: usize
-      attr_reader :prefilter #: Prefilter::fields
+      attr_reader :prefilter #: Runtime::prefilter_t
       attr_reader :parts #: Parts
       attr_reader :num_strs #: usize
       attr_reader :num_sets #: usize
@@ -389,10 +389,10 @@ module Naraku
       # bytes alone: the first byte if it is one, or else the table of the
       # first bytes, or of the first units.
       #
-      #: (FirstBytes::byte_set first, FirstBytes::byte_set first_unit) -> Prefilter::fields
+      #: (FirstBytes::byte_set first, FirstBytes::byte_set first_unit) -> Runtime::prefilter_t
       def prefilter_of(first, first_unit)
-        if @num_units == 2 && @ir.num_captures.zero? && Lowering.code_at(@parts.insns, 0) == Runtime.insn_code(:str)
-          str = Lowering.operand(@parts.insns, 0, 0)
+        if @num_units == 2 && @ir.num_captures.zero? && Bytecode.code_at(@parts.insns, 0) == Runtime::OP_STR
+          str = Bytecode.operand(@parts.insns, 0, 0)
           whole = Prefilter.of_string(@parts.bytes, @parts.strs[str][:offset], @parts.strs[str][:len], str, @enc)
           return whole if whole
         end
@@ -401,16 +401,23 @@ module Naraku
         if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
           literal = [] #: Array[u8]
           literal << (bytes.bit_length - 1)
-          return [Runtime::PREFILTER_LITERAL, str(literal.pack('C*')), 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
+          return {
+            kind: Runtime::PREFILTER_LITERAL, str: str(literal.pack('C*')), offset: 0, offset2: 0, min_distance: 0,
+            max_distance: 0, flags: 0, head: 0, min_len: 0, max_to_end: no_bound, max_reach: no_bound
+          }
         end
         table = Prefilter.head_bits(first)
-        return [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, Runtime::PREFILTER_HEAD, str(table), 0, no_bound, no_bound] if table
-        return Prefilter.none unless @units
-
-        table = Prefilter.head_bits(first_unit)
+        flags = Runtime::PREFILTER_HEAD #: Runtime::prefilter_flag_t
+        if table.nil? && @units
+          table = Prefilter.head_bits(first_unit)
+          flags = Runtime::PREFILTER_HEAD_BY_UNITS
+        end
         return Prefilter.none if table.nil?
 
-        [Runtime::PREFILTER_NONE, 0, 0, 0, 0, 0, Runtime::PREFILTER_HEAD_BY_UNITS, str(table), 0, no_bound, no_bound]
+        {
+          kind: Runtime::PREFILTER_NONE, str: 0, offset: 0, offset2: 0, min_distance: 0, max_distance: 0,
+          flags:, head: str(table), min_len: 0, max_to_end: no_bound, max_reach: no_bound
+        }
       end
 
       private
@@ -1016,7 +1023,7 @@ module Naraku
         return if @points[point].head
 
         @memo_insn = @num_units
-        emit(:memo, Lowering::NO_MEMO, 0, 0)
+        emit(Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0)
       end
 
       #: (usize point) -> usize
@@ -1052,7 +1059,7 @@ module Naraku
         returned = new_frame(Return.new, MATCH_FRAME, forward, !forward)
         entry = new_point(new_frame(Subroutine.new(root), returned, forward, !forward), false)
         @subroutine_entries << entry
-        emit(:memo, Lowering::NO_MEMO, 0, 0)
+        emit(Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0)
         @pending << entry
       end
 
@@ -1073,7 +1080,7 @@ module Naraku
         @subroutine_calls[index] += 1
         after = new_point(nxt, !@frames[nxt].sure)
         flush_strs
-        emit(:call, 0, 0, 0)
+        emit(Runtime::OP_CALL, 0, 0, 0)
         label_operand(1, [:call, index])
         enter(after)
       end
@@ -1133,16 +1140,16 @@ module Naraku
       # Instructions
       # ----------------------------------------------------------------------
 
-      #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
+      #: (Runtime::opcode_t op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        units = Lowering.units(op)
+        units = Runtime.insn_units(op)
         units.times { @parts.insns << { words: [0, 0] } }
-        Lowering.put_insn(@parts.insns, @num_units, op, a, b, c)
+        Bytecode.put_insn(@parts.insns, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += units
       end
 
-      #: (Lowering::opcode op, u32 a, u32 b, u32 c) -> void
+      #: (Runtime::opcode_t op, u32 a, u32 b, u32 c) -> void
       def emit_op(op, a, b, c)
         flush_strs
         emit(op, a, b, c)
@@ -1155,7 +1162,7 @@ module Naraku
 
         index = add_str(@strs)
         @strs.clear
-        emit(:str, index, 0, 0)
+        emit(Runtime::OP_STR, index, 0, 0)
       end
 
       # ----------------------------------------------------------------------
@@ -1183,7 +1190,7 @@ module Naraku
         key = len & 0xFFFF_FFFF #: u64
         key <<= 32
         key |= hash
-        head = @str_heads[key] ||= 0
+        head = @str_heads.fetch(key, 0)
         found = head
         while found.positive?
           index = found - 1
@@ -1230,7 +1237,7 @@ module Naraku
         key = ranges.size & 0xFFFF_FFFF #: u64
         key <<= 32
         key |= hash
-        head = @set_heads[key] ||= 0
+        head = @set_heads.fetch(key, 0)
         found = head
         while found.positive?
           index = found - 1
@@ -1289,7 +1296,7 @@ module Naraku
         cached = @all_ways
         return cached unless cached.nil?
 
-        bytes = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
+        bytes = Array.new(Runtime::PEEK_SIZE, 3) #: Array[u8]
         all_ways = str(bytes.pack('C*'))
         @all_ways = all_ways
         all_ways
@@ -1299,7 +1306,7 @@ module Naraku
       def label_operand(operand, target) = @fixups << [@last_insn, operand - 1, target]
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc) = Lowering.put_operand(@parts.insns, at, operand, pc)
+      def fix(at, operand, pc) = Bytecode.put_operand(@parts.insns, at, operand, pc)
 
       #: (label target) -> usize
       def start_of(target)
@@ -1316,7 +1323,7 @@ module Naraku
 
       #: (usize point) -> void
       def jump(point)
-        emit(:jump, 0, 0, 0)
+        emit(Runtime::OP_JUMP, 0, 0, 0)
         label_operand(1, [:through, point])
       end
 
@@ -1327,13 +1334,13 @@ module Naraku
           @strs << bytes
         else
           flush_strs
-          emit(:str_back, str(bytes), 0, 0)
+          emit(Runtime::OP_STR_BACK, str(bytes), 0, 0)
         end
       end
 
       #: (Array[C::code_range] ranges, bool forward) -> void
       def read_set(ranges, forward)
-        emit_op(forward ? :set : :set_back, set(ranges), 0, 0)
+        emit_op(forward ? Runtime::OP_SET : Runtime::OP_SET_BACK, set(ranges), 0, 0)
       end
 
       #: (Array[u32] codes, usize i, bool forward) -> void
@@ -1341,7 +1348,7 @@ module Naraku
         fold_str = @ir.fold_str(codes)
         node = @nodes[i]
         fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
-        emit_op(forward ? :str_fold : :str_fold_back, fold_str, fold, 0)
+        emit_op(forward ? Runtime::OP_STR_FOLD : Runtime::OP_STR_FOLD_BACK, fold_str, fold, 0)
       end
 
       # ----------------------------------------------------------------------
@@ -1371,17 +1378,17 @@ module Naraku
           nxt
         when ReadTrie then read_trie(task.trie, task.bytes, task.shorter_first, nxt, forward, back)
         when EndCapture
-          emit_op(forward ? :capture_end : :capture_end_back, task.group, 0, 0)
+          emit_op(forward ? Runtime::OP_CAPTURE_END : Runtime::OP_CAPTURE_END_BACK, task.group, 0, 0)
           nxt
         when EndAtomic
-          emit_op(:atomic_end, task.atomic, 0, 0)
+          emit_op(Runtime::OP_ATOMIC_END, task.atomic, 0, 0)
           nxt
         when EndLook
-          emit_op(:look_end, task.look, 0, 0)
+          emit_op(Runtime::OP_LOOK_END, task.look, 0, 0)
           nxt
         when EndNegLook
           flush_strs
-          emit(:neg_look_end, task.look, 0, 0)
+          emit(Runtime::OP_NEG_LOOK_END, task.look, 0, 0)
           nil
         when Goto then goto(task.point)
         when RepeatEnd then repeat_end(task.repeat, task.head)
@@ -1395,11 +1402,11 @@ module Naraku
           new_frame(Build.new(task.node), nxt, forward, back)
         when Return
           flush_strs
-          emit(:return, 0, 0, 0)
+          emit(Runtime::OP_RETURN, 0, 0, 0)
           nil
         else
           flush_strs
-          emit(:match, 0, 0, 0)
+          emit(Runtime::OP_MATCH, 0, 0, 0)
           nil
         end
       end
@@ -1424,13 +1431,13 @@ module Naraku
           nxt
         when C::NODE_TYPE_DOT
           if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
-            emit_op(forward ? :any : :any_back, 0, 0, 0)
+            emit_op(forward ? Runtime::OP_ANY : Runtime::OP_ANY_BACK, 0, 0, 0)
           else
-            emit_op(forward ? :any_but_newline : :any_but_newline_back, 0, 0, 0)
+            emit_op(forward ? Runtime::OP_ANY_BUT_NEWLINE : Runtime::OP_ANY_BUT_NEWLINE_BACK, 0, 0, 0)
           end
           nxt
         when C::NODE_TYPE_GRAPHEME_CLUSTER
-          emit_op(forward ? :grapheme_cluster : :grapheme_cluster_back, node[:charset_mode], 0, 0)
+          emit_op(forward ? Runtime::OP_GRAPHEME_CLUSTER : Runtime::OP_GRAPHEME_CLUSTER_BACK, node[:charset_mode], 0, 0)
           nxt
         when C::NODE_TYPE_NEWLINE then build_newline(nxt, forward, back)
         when C::NODE_TYPE_ASSERTION then build_assertion(i, nxt, back)
@@ -1448,7 +1455,7 @@ module Naraku
           nxt
         when C::NODE_TYPE_CALL then call_subroutine(node[:capture_num], nxt, forward)
         when C::NODE_TYPE_KEEP
-          emit_op(:keep, 0, 0, 0)
+          emit_op(Runtime::OP_KEEP, 0, 0, 0)
           nxt
         when C::NODE_TYPE_CONCAT
           collect_children(i)
@@ -1492,7 +1499,7 @@ module Naraku
       #: (usize nxt, bool forward, bool back) -> usize
       def begin_atomic(nxt, forward, back)
         atomic = @ir.new_atomic
-        emit_op(:atomic_begin, atomic, 0, 0)
+        emit_op(Runtime::OP_ATOMIC_BEGIN, atomic, 0, 0)
         new_frame(EndAtomic.new(atomic), nxt, forward, back)
       end
 
@@ -1501,7 +1508,7 @@ module Naraku
         num = @nodes[i][:capture_num]
         after = nxt
         if num.positive?
-          emit_op(:capture_begin, num, 0, 0)
+          emit_op(Runtime::OP_CAPTURE_BEGIN, num, 0, 0)
           after = new_frame(EndCapture.new(num), nxt, forward, back)
         end
         child?(i) ? new_frame(Build.new(i + 1), after, forward, back) : after
@@ -1515,15 +1522,15 @@ module Naraku
           level = level_of(i)
           if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
             fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
-            emit_op(forward ? :back_ref_level_fold : :back_ref_level_fold_back, groups, fold, level)
+            emit_op(forward ? Runtime::OP_BACK_REF_LEVEL_FOLD : Runtime::OP_BACK_REF_LEVEL_FOLD_BACK, groups, fold, level)
           else
-            emit_op(forward ? :back_ref_level : :back_ref_level_back, groups, level, 0)
+            emit_op(forward ? Runtime::OP_BACK_REF_LEVEL : Runtime::OP_BACK_REF_LEVEL_BACK, groups, level, 0)
           end
         elsif node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
           fold = @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
-          emit_op(forward ? :back_ref_fold : :back_ref_fold_back, groups, fold, 0)
+          emit_op(forward ? Runtime::OP_BACK_REF_FOLD : Runtime::OP_BACK_REF_FOLD_BACK, groups, fold, 0)
         else
-          emit_op(forward ? :back_ref : :back_ref_back, groups, 0, 0)
+          emit_op(forward ? Runtime::OP_BACK_REF : Runtime::OP_BACK_REF_BACK, groups, 0, 0)
         end
       end
 
@@ -1539,17 +1546,18 @@ module Naraku
       def build_assertion(i, nxt, back)
         node = @nodes[i]
         case node[:assertion_type]
-        when C::ASSERTION_TYPE_BEGIN_OF_LINE then emit_op(:begin_line, 0, 0, 0)
-        when C::ASSERTION_TYPE_END_OF_LINE then emit_op(:end_line, 0, 0, 0)
-        when C::ASSERTION_TYPE_BEGIN_OF_STRING then emit_op(:begin_string, 0, 0, 0)
-        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then emit_op(:end_string, 0, 0, 0)
-        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then emit_op(:end_string_loose, 0, 0, 0)
-        when C::ASSERTION_TYPE_END_OF_PREVIOUS_MATCH then emit_op(:end_previous_match, 0, 0, 0)
+        when C::ASSERTION_TYPE_BEGIN_OF_LINE then emit_op(Runtime::OP_BEGIN_LINE, 0, 0, 0)
+        when C::ASSERTION_TYPE_END_OF_LINE then emit_op(Runtime::OP_END_LINE, 0, 0, 0)
+        when C::ASSERTION_TYPE_BEGIN_OF_STRING then emit_op(Runtime::OP_BEGIN_STRING, 0, 0, 0)
+        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then emit_op(Runtime::OP_END_STRING, 0, 0, 0)
+        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then emit_op(Runtime::OP_END_STRING_LOOSE, 0, 0, 0)
+        when C::ASSERTION_TYPE_END_OF_PREVIOUS_MATCH then emit_op(Runtime::OP_END_PREVIOUS_MATCH, 0, 0, 0)
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
           word = set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
-          emit_op(node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? :word_boundary : :not_word_boundary, word, 0, 0)
-        when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then emit_op(:grapheme_boundary, node[:charset_mode], 0, 0)
-        when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then emit_op(:not_grapheme_boundary, node[:charset_mode], 0, 0)
+          boundary = node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY
+          emit_op(boundary ? Runtime::OP_WORD_BOUNDARY : Runtime::OP_NOT_WORD_BOUNDARY, word, 0, 0)
+        when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then emit_op(Runtime::OP_GRAPHEME_BOUNDARY, node[:charset_mode], 0, 0)
+        when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then emit_op(Runtime::OP_NOT_GRAPHEME_BOUNDARY, node[:charset_mode], 0, 0)
         when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD then return build_lookaround(i, true, true, nxt, back)
         when C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD then return build_lookaround(i, true, false, nxt, back)
         when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND then return build_lookaround(i, false, true, nxt, back)
@@ -1568,7 +1576,7 @@ module Naraku
           @ops_in_block += 1
           unless !terminator_back?(nxt) && FirstByteSets.table_bits(peek).allbits?(@frames[nxt].first_bytes)
             flush_strs
-            emit(:peek, str(peek), 0, 0)
+            emit(Runtime::OP_PEEK, str(peek), 0, 0)
           end
           return nxt
         end
@@ -1576,7 +1584,7 @@ module Naraku
         look = @ir.new_look(positive, false, !look_forward)
         inner_back = back || !look_forward
         if positive
-          emit_op(:look_begin, look, 0, 0)
+          emit_op(Runtime::OP_LOOK_BEGIN, look, 0, 0)
           after = new_frame(EndLook.new(look), nxt, look_forward, inner_back)
           return child?(i) ? new_frame(Build.new(i + 1), after, look_forward, inner_back) : after
         end
@@ -1586,7 +1594,7 @@ module Naraku
         body = new_point(body_frame, false)
         after = new_point(nxt, false)
         flush_strs
-        emit(:neg_look_begin, look, 0, 0)
+        emit(Runtime::OP_NEG_LOOK_BEGIN, look, 0, 0)
         label_operand(2, [:start, after])
         @pending << after
         enter(body)
@@ -1602,7 +1610,7 @@ module Naraku
 
         if ways.empty?
           flush_strs
-          emit(:fail, 0, 0, 0)
+          emit(Runtime::OP_FAIL, 0, 0, 0)
           return nil
         end
 
@@ -1681,7 +1689,7 @@ module Naraku
         @memo_insn = nil
         table = nil #: u32?
         table = peek_table(@points[targets[0]].first_bytes, rest[1]) unless rest.empty?
-        emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
+        emit(Runtime::OP_LOOP_PEEK, peek_str(table), 0, Runtime::NO_MEMO)
         label_operand(2, [:through, targets[0]])
         @pending.pop
         enter(targets[1])
@@ -1700,10 +1708,10 @@ module Naraku
         table = nil #: u32?
         table = peek_table(@points[targets[from]].first_bytes, rest[from + 1]) unless rest.empty?
         if table.nil?
-          emit(:push, 0, 0, 0)
+          emit(Runtime::OP_PUSH, 0, 0, 0)
           label_operand(1, target)
         else
-          emit(:split_peek, table, 0, 0)
+          emit(Runtime::OP_SPLIT_PEEK, table, 0, 0)
           label_operand(2, target)
         end
       end
@@ -1715,7 +1723,7 @@ module Naraku
           targets, from, rest = @stubs[i]
           @stub_starts << @num_units
           choose(targets, from, rest)
-          emit(:jump, 0, 0, 0)
+          emit(Runtime::OP_JUMP, 0, 0, 0)
           label_operand(1, [:start, targets[from]])
           i += 1
         end
@@ -1824,7 +1832,7 @@ module Naraku
         checks_empty = @nullable.nullable?(child)
         repeat = @ir.new_repeat(min, max, checks_empty, false)
         @repeat_exit_points << 0
-        emit_op(:repeat_init, repeat, 0, 0) if checks_empty || !min.zero? || !max.nil?
+        emit_op(Runtime::OP_REPEAT_INIT, repeat, 0, 0) if checks_empty || !min.zero? || !max.nil?
         incoming = 1 #: usize
         incoming += 1 if !max.nil? && max > min
         incoming += 1 if checks_empty
@@ -1843,7 +1851,7 @@ module Naraku
       def enter_char_loop(head, loop, char_set)
         place(head)
         table = peek_table(@points[loop.body].first_bytes, @points[loop.exit].first_bytes)
-        emit(:loop_set, char_set, peek_str(table), Lowering::NO_MEMO)
+        emit(Runtime::OP_LOOP_SET, char_set, peek_str(table), Runtime::NO_MEMO)
         enter(loop.exit)
       end
 
@@ -1857,10 +1865,10 @@ module Naraku
         if loop.greedy
           table = nil #: u32?
           table = peek_table(body_first, exit_first) unless loop.backward
-          emit(:loop_peek, peek_str(table), 0, Lowering::NO_MEMO)
+          emit(Runtime::OP_LOOP_PEEK, peek_str(table), 0, Runtime::NO_MEMO)
           label_operand(2, [:through, loop.body])
         else
-          emit(:memo, Lowering::NO_MEMO, 0, 0)
+          emit(Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0)
           rest = [] #: Array[FirstBytes::byte_set]
           rest = [exit_first | body_first, body_first, 0] unless loop.backward
           choose([loop.exit, loop.body], 0, rest)
@@ -1871,9 +1879,9 @@ module Naraku
       #: (usize head, Loop loop, usize repeat) -> usize
       def enter_repeat_head(head, loop, repeat)
         place(head)
-        emit(loop.greedy ? :repeat_greedy : :repeat_reluctant, repeat, Lowering::NO_MEMO, 0)
+        emit(loop.greedy ? Runtime::OP_REPEAT_GREEDY : Runtime::OP_REPEAT_RELUCTANT, repeat, Runtime::NO_MEMO, 0)
         @repeat_exit_points[repeat] = loop.exit
-        emit(:loop_enter, repeat, 0, 0)
+        emit(Runtime::OP_LOOP_ENTER, repeat, 0, 0)
         @pending << loop.exit
         enter(loop.body)
       end
@@ -1881,7 +1889,7 @@ module Naraku
       #: (usize repeat, usize head) -> u32?
       def repeat_end(repeat, head)
         flush_strs
-        emit(:repeat_end, repeat, 0, 0)
+        emit(Runtime::OP_REPEAT_END, repeat, 0, 0)
         label_operand(2, [:start, head])
         exit_point = @loops[@points[head].loop].exit
         return nil if @points[exit_point].placed

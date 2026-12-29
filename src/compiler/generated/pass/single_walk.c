@@ -53,8 +53,8 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
         units += (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? 2 : 4;
         INK_ASSERT(strs <= SIZE_MAX - 1);
         strs += 1;
-        INK_ASSERT(bytes <= SIZE_MAX - INK_TREE_REWRITES_INK_PEEK_SIZE);
-        bytes += INK_TREE_REWRITES_INK_PEEK_SIZE;
+        INK_ASSERT(bytes <= SIZE_MAX - INK_PEEK_SIZE);
+        bytes += INK_PEEK_SIZE;
         INK_ASSERT(sets <= SIZE_MAX - 1);
         sets += 1;
         INK_ASSERT(ranges <= SIZE_MAX - 4);
@@ -80,7 +80,7 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
       case NK_NODE_TYPE_ASSERTION:
         INK_ASSERT(units <= SIZE_MAX - 1);
         units += 1;
-        if (ink_single_walk_anchor_of(node, i) == (ink_opcode_t)67) {
+        if (ink_single_walk_anchor_of(node, i) == UINT64_MAX) {
           kinds = false;
         }
         break;
@@ -197,6 +197,7 @@ ink_single_walk_walked_optional_t ink_single_walk_walk(
     .warnings = 0,
     .groups = 0,
     .waiting = 0,
+    .places = 0,
   };
   size_t depth = 0;
   size_t i = 0;
@@ -318,11 +319,20 @@ ink_single_walk_counts_t ink_single_walk_emit(
   uint32_t b,
   uint32_t c
 ) {
-  ink_lowering_put_insn(parts->insns, counts->units, op, a, b, c);
-  size_t value = ink_lowering_units(op);
-  INK_ASSERT(counts->units <= SIZE_MAX - value);
+  ink_bytecode_put_insn(parts->insns, counts->units, op, a, b, c);
+  size_t places = counts->places;
+  switch (op) {
+    case INK_OP_MEMO:
+    case INK_OP_LOOP_SET:
+      INK_ASSERT(places <= SIZE_MAX - 1);
+      places += 1;
+      break;
+    default:
+      break;
+  }
+  INK_ASSERT(counts->units <= SIZE_MAX - ink_insn_units(op));
   return (ink_single_walk_counts_t){
-    .units = counts->units + value,
+    .units = counts->units + ink_insn_units(op),
     .strs = counts->strs,
     .bytes = counts->bytes,
     .sets = counts->sets,
@@ -331,13 +341,14 @@ ink_single_walk_counts_t ink_single_walk_emit(
     .warnings = counts->warnings,
     .groups = counts->groups,
     .waiting = counts->waiting,
+    .places = places,
   };
 }
 
 void ink_single_walk_fix_here(const ink_single_walk_parts_t* parts, const ink_single_walk_counts_t* counts, size_t at) {
-  bool split = ink_lowering_code_at(parts->insns, at) == ink_insn_code(INK_OP_SPLIT_PEEK);
+  bool split = ink_bytecode_code_at(parts->insns, at) == INK_OP_SPLIT_PEEK;
   INK_ASSERT(counts->units <= UINT32_MAX);
-  ink_lowering_put_operand(parts->insns, at, split ? 1 : 0, (uint32_t)counts->units);
+  ink_bytecode_put_operand(parts->insns, at, split ? 1 : 0, (uint32_t)counts->units);
 }
 
 void ink_single_walk_enter(
@@ -436,7 +447,7 @@ ink_single_walk_counts_t ink_single_walk_open_quantifier(
   after = *counts;
   exit = INK_SINGLE_WALK_NO_JUMP;
   if (min == 0) {
-    after = ink_single_walk_emit(parts, &after, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+    after = ink_single_walk_emit(parts, &after, INK_OP_MEMO, INK_NO_MEMO, 0, 0);
     exit = after.units;
     after = ink_single_walk_emit(parts, &after, INK_OP_PUSH, 0, 0, 0);
     if (!greedy) {
@@ -557,9 +568,9 @@ ink_single_walk_walked_optional_t ink_single_walk_close(
       }
       uint32_t jump = parts->frames->items[d].b;
       while (jump != INK_SINGLE_WALK_NO_JUMP) {
-        uint32_t next_jump = ink_lowering_operand(parts->insns, jump, 0);
+        uint32_t next_jump = ink_bytecode_operand(parts->insns, jump, 0);
         INK_ASSERT(counts->units <= UINT32_MAX);
-        ink_lowering_put_operand(parts->insns, jump, 0, (uint32_t)counts->units);
+        ink_bytecode_put_operand(parts->insns, jump, 0, (uint32_t)counts->units);
         jump = next_jump;
       }
       return (ink_single_walk_walked_optional_t){
@@ -622,7 +633,7 @@ ink_single_walk_walked_optional_t ink_single_walk_close_quantifier(
       .value = (ink_single_walk_walked_t){.counts = after, .facts = optional},
     };
   }
-  after = ink_single_walk_emit(parts, &counts, INK_OP_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
+  after = ink_single_walk_emit(parts, &counts, INK_OP_MEMO, INK_NO_MEMO, 0, 0);
   if (!greedy) {
     return (ink_single_walk_walked_optional_t){
       .present = true,
@@ -688,6 +699,7 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
         .warnings = counts.warnings,
         .groups = counts.groups,
         .waiting = counts.waiting,
+        .places = counts.places,
       };
       INK_ASSERT(counts.strs <= UINT32_MAX);
       return (ink_single_walk_walked_optional_t){
@@ -723,8 +735,9 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
     }
     case NK_NODE_TYPE_DOT:
     {
-      ink_opcode_t op = INK_OP_MATCH;
-      if ((node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0) {
+      bool newline = (node->flags & INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE) != 0;
+      ink_opcode_t op = 0;
+      if (newline) {
         op = INK_OP_ANY;
       } else {
         op = INK_OP_ANY_BUT_NEWLINE;
@@ -739,14 +752,14 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
     }
     case NK_NODE_TYPE_ASSERTION:
     {
-      ink_opcode_t anchor = ink_single_walk_anchor_of(node, i);
-      if (anchor == (ink_opcode_t)67) {
+      uint64_t anchor = ink_single_walk_anchor_of(node, i);
+      if (anchor == UINT64_MAX) {
         return (ink_single_walk_walked_optional_t){.present = false};
       }
       return (ink_single_walk_walked_optional_t){
         .present = true,
         .value = (ink_single_walk_walked_t){
-          .counts = ink_single_walk_emit(parts, &counts, anchor, 0, 0, 0),
+          .counts = ink_single_walk_emit(parts, &counts, (ink_opcode_t)anchor, 0, 0, 0),
           .facts = (ink_single_walk_facts_t){.first = (ink_first_bytes_byte_set_t){{0}}, .nullable = true},
         },
       };
@@ -756,10 +769,10 @@ ink_single_walk_walked_optional_t ink_single_walk_leaf_of(
   }
 }
 
-ink_opcode_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i) {
+uint64_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i) {
   INK_ASSERT(i <= SIZE_MAX - 1);
   if (node->subtree_end != i + 1) {
-    return (ink_opcode_t)67;
+    return UINT64_MAX;
   }
   switch (node->assertion_type) {
     case NK_ASSERTION_TYPE_BEGIN_OF_LINE:
@@ -773,7 +786,7 @@ ink_opcode_t ink_single_walk_anchor_of(const ink_flat_node_t* node, size_t i) {
     case NK_ASSERTION_TYPE_END_OF_STRING_LOOSE:
       return INK_OP_END_STRING_LOOSE;
     default:
-      return (ink_opcode_t)67;
+      return UINT64_MAX;
   }
 }
 
@@ -911,7 +924,7 @@ ink_single_walk_walked_optional_t ink_single_walk_char_loop(
         INK_OP_LOOP_SET,
         (uint32_t)counts.sets,
         (uint32_t)counts.strs,
-        INK_LOWERING_NO_MEMO
+        INK_NO_MEMO
       ),
       .facts = (ink_single_walk_facts_t){.first = first, .nullable = nodes->items[i].lower_bound == 0},
     },
@@ -975,6 +988,7 @@ ink_single_walk_walked_optional_t ink_single_walk_char_set(
           .warnings = warnings,
           .groups = counts->groups,
           .waiting = counts->waiting,
+          .places = counts->places,
         };
         return (ink_single_walk_walked_optional_t){
           .present = true,
@@ -1261,6 +1275,7 @@ ink_single_walk_join(const ink_single_walk_parts_t* parts, const ink_single_walk
     .warnings = counts->warnings,
     .groups = g + 1,
     .waiting = lo + 1,
+    .places = counts->places,
   };
 }
 
@@ -1275,6 +1290,7 @@ ink_single_walk_counts_t ink_single_walk_with_waiting(const ink_single_walk_coun
     .warnings = counts->warnings,
     .groups = counts->groups,
     .waiting = waiting,
+    .places = counts->places,
   };
 }
 
@@ -1291,23 +1307,23 @@ ink_single_walk_counts_t ink_single_walk_add_peek(
   parts->waiting->items[counts->waiting].peek = counts->peeks;
   parts->waiting->items[counts->waiting].group = counts->groups;
   INK_ASSERT(counts->bytes <= UINT32_MAX);
-  parts->strs->items[counts->strs] =
-    (ink_str_t){.offset = (uint32_t)counts->bytes, .len = (uint32_t)INK_TREE_REWRITES_INK_PEEK_SIZE};
+  parts->strs->items[counts->strs] = (ink_str_t){.offset = (uint32_t)counts->bytes, .len = INK_PEEK_SIZE};
   INK_ASSERT(counts->strs <= SIZE_MAX - 1);
-  INK_ASSERT(counts->bytes <= SIZE_MAX - INK_TREE_REWRITES_INK_PEEK_SIZE);
+  INK_ASSERT(counts->bytes <= SIZE_MAX - INK_PEEK_SIZE);
   INK_ASSERT(counts->peeks <= SIZE_MAX - 1);
   INK_ASSERT(counts->groups <= SIZE_MAX - 1);
   INK_ASSERT(counts->waiting <= SIZE_MAX - 1);
   return (ink_single_walk_counts_t){
     .units = counts->units,
     .strs = counts->strs + 1,
-    .bytes = counts->bytes + INK_TREE_REWRITES_INK_PEEK_SIZE,
+    .bytes = counts->bytes + INK_PEEK_SIZE,
     .sets = counts->sets,
     .ranges = counts->ranges,
     .peeks = counts->peeks + 1,
     .warnings = counts->warnings,
     .groups = counts->groups + 1,
     .waiting = counts->waiting + 1,
+    .places = counts->places,
   };
 }
 
@@ -1381,20 +1397,6 @@ ink_single_walk_counts_t ink_single_walk_put_set(
     .warnings = counts->warnings,
     .groups = counts->groups,
     .waiting = counts->waiting,
+    .places = counts->places,
   };
-}
-
-size_t ink_single_walk_places(ink_insn_array_t* insns, size_t len) {
-  size_t count = 0;
-  size_t k = 0;
-  while (k < len) {
-    uint32_t code = ink_lowering_code_at(insns, k);
-    if (code == ink_insn_code(INK_OP_MEMO) || code == ink_insn_code(INK_OP_LOOP_SET)) {
-      INK_ASSERT(count <= SIZE_MAX - 1);
-      count += 1;
-    }
-    INK_ASSERT(k <= SIZE_MAX - ink_insn_units(code));
-    k += ink_insn_units(code);
-  }
-  return count;
 }
