@@ -2,6 +2,7 @@
 
 require 'English'
 require 'digest'
+require 'fileutils'
 require 'time'
 require 'json'
 require 'tmpdir'
@@ -283,6 +284,15 @@ module NarakuBenchmark
         warn metadata[:base_error] if metadata[:base_error]
       end
       runners[:head] = build('.', rebuild: base) || raise('Head build failed')
+      if runners.key?(:base)
+        # On macOS the executable path length can change stack alignment and timings.
+        runners.each do |revision, path|
+          target = File.join(dir, 'build', revision.to_s)
+          FileUtils.cp(path, target)
+          FileUtils.cp("#{path}-memory", "#{target}-memory")
+          runners[revision] = target
+        end
+      end
       results = measure(runners, selected)
       File.write('build/benchmark.json', "#{JSON.pretty_generate(metadata.merge(results:))}\n")
       summary = report(results, base_error: metadata[:base_error])

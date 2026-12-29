@@ -267,11 +267,13 @@ def run_generators(jobs, fingerprints, digests, out_of:)
   estimates = fingerprints.transform_values { it['seconds'] }.compact
   results = GeneratedFiles.run(jobs, out_of:, estimates:, preload: method(:preload_generator_data),
                                      workers: Integer(ENV.fetch('JOBS', Etc.nprocessors)))
-  results.each do |target, result|
+  jobs.each do |job|
+    target = job.target
+    result = results.fetch(target)
     next unless result[:ok]
 
     fingerprints[target] = {
-      'inputs' => inputs.fetch(target), 'output' => GeneratedFiles.file_digest(out_of.call(jobs.find { it.target == target })),
+      'inputs' => inputs.fetch(target), 'output' => GeneratedFiles.file_digest(out_of.call(job)),
       'seconds' => result[:seconds].round(3)
     }
   end
