@@ -105,7 +105,7 @@ module Naraku
       end
     end
 
-    # As `ink_single_walk_allowed` of the C.
+    # Matches `single_walk_allowed` in `src/compiler/program_of.c`.
     def single_walk?(settings)
       settings.fast_compile && settings.optimize && !settings.no_backtrack && !settings.must_be_memoizable &&
         [Scheme::UTF_8, Scheme::US_ASCII, Scheme::SINGLE_BYTE].include?(@enc.scheme)

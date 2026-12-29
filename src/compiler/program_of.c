@@ -6,8 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 
-static nk_match_options_t match_options_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
-  const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
+static nk_match_options_t
+match_options_of(const nk_execution_settings_t* settings, const ink_compile_options_t* options) {
   nk_match_options_t match_options =
     options->match_options != NULL ? *options->match_options : nk_match_options_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
@@ -23,20 +23,21 @@ static nk_match_options_t match_options_of(const nk_parse_result_t* result, cons
 }
 
 // No fast compile if the matchings upgrade it from the start.
-static ink_pipeline_settings_t
-settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options, bool checks) {
-  nk_execution_setting_t specified = nk_parse_result_execution_settings(result)->specified;
-  nk_match_options_t match_options = match_options_of(result, options);
-  return (ink_pipeline_settings_t){
+ink_compile_input_t
+ink_compile_input(const nk_parse_result_t* result, const nk_encoding_t* enc, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* execution = nk_parse_result_execution_settings(result);
+  nk_execution_setting_t specified = execution->specified;
+  nk_match_options_t match_options = match_options_of(execution, options);
+  ink_pipeline_settings_t settings = {
     .optimize = options->optimize,
     .fast_compile = options->fast_compile && match_options.upgrade_len != 0 && match_options.upgrade_ticks != 0,
     .max_nfa_size = nk_parse_result_limits(result)->max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
-    .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
-    .must_be_memoizable =
-      checks && (options->must_be_memoizable || (specified & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0),
+    .no_backtrack = options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0,
+    .must_be_memoizable = options->must_be_memoizable || (specified & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0,
     .pattern_length = ink_parse_result_pattern_length(result),
   };
+  return (ink_compile_input_t){.result = result, .enc = enc, .options = options, .settings = settings};
 }
 
 static void lower_size(size_t* limit, size_t value) {
@@ -45,8 +46,8 @@ static void lower_size(size_t* limit, size_t value) {
   }
 }
 
-static nk_match_limits_t match_limits_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
-  const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
+static nk_match_limits_t
+match_limits_of(const nk_execution_settings_t* settings, const ink_compile_options_t* options) {
   nk_match_limits_t limits = options->match_limits != NULL ? *options->match_limits : nk_match_limits_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
     lower_size(&limits.max_match_stack_size, settings->match_limits.max_match_stack_size);
@@ -65,12 +66,10 @@ static nk_match_limits_t match_limits_of(const nk_parse_result_t* result, const 
   return limits;
 }
 
-void ink_flat_nodes_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
+nk_error_t ink_flat_arrays_of(
   const nk_parse_result_t* result,
-  ink_flat_node_array_t** out_nodes,
-  ink_flat_class_expr_array_t** out_exprs
+  ink_flat_node_array_t* out_nodes,
+  ink_flat_class_expr_array_t* out_exprs
 ) {
   const ink_flat_node_t* nodes;
   size_t nodes_len;
@@ -80,17 +79,34 @@ void ink_flat_nodes_of(
   if (err == NK_SUCCESS) {
     err = ink_parse_result_flat_class_exprs(result, &exprs, &exprs_len);
   }
+  if (err == NK_SUCCESS) {
+    *out_nodes = (ink_flat_node_array_t){.items = (ink_flat_node_t*)nodes, .len = nodes_len, .cap = nodes_len};
+    *out_exprs =
+      (ink_flat_class_expr_array_t){.items = (ink_flat_class_expr_t*)exprs, .len = exprs_len, .cap = exprs_len};
+  }
+  return err;
+}
+
+void ink_flat_nodes_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t** out_nodes,
+  ink_flat_class_expr_array_t** out_exprs
+) {
+  ink_flat_node_array_t nodes;
+  ink_flat_class_expr_array_t exprs;
+  nk_error_t err = ink_flat_arrays_of(result, &nodes, &exprs);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
   *out_nodes = ink_compiler_alloc(compiler, arena, sizeof(ink_flat_node_array_t));
-  **out_nodes = (ink_flat_node_array_t){.items = (ink_flat_node_t*)nodes, .len = nodes_len, .cap = nodes_len};
+  **out_nodes = nodes;
   *out_exprs = ink_compiler_alloc(compiler, arena, sizeof(ink_flat_class_expr_array_t));
-  **out_exprs =
-    (ink_flat_class_expr_array_t){.items = (ink_flat_class_expr_t*)exprs, .len = exprs_len, .cap = exprs_len};
+  **out_exprs = exprs;
 }
 
-bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc) {
+static bool single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc) {
   nk_scheme_t scheme = enc->scheme;
   return settings->fast_compile && settings->optimize && !settings->no_backtrack && !settings->must_be_memoizable &&
          (scheme == NK_SCHEME_UTF_8 || scheme == NK_SCHEME_US_ASCII || scheme == NK_SCHEME_SINGLE_BYTE);
@@ -131,16 +147,6 @@ static void copy_items(void* to, const void* from, size_t n, size_t size) {
   if (n > 0) {
     memcpy(to, from, n * size);
   }
-}
-
-static void put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
-  copy_items((ink_nfa_state_t*)(uintptr_t)to->states, from->states, from->num_states, sizeof(ink_nfa_state_t));
-  *to = (ink_nfa_t){
-    .states = to->states,
-    .num_states = from->num_states,
-    .start = from->start,
-    .unanchored_start = from->unanchored_start,
-  };
 }
 
 // The parts of a lowering besides its IR; `memo`, `nfa` and `absences` are
@@ -336,18 +342,42 @@ static nk_error_t lowered_parts(
     const ink_automaton_nfa_t* nfa = &l->nfa->value;
     ink_nfa_t forward = nfa_view(nfa->states, nfa->start, nfa->unanchored_start);
     ink_nfa_t reverse = nfa_view(nfa->reverse_states, nfa->reverse_start, nfa->reverse_unanchored_start);
-    put_nfa(&prog->nfa, &forward);
-    put_nfa(&prog->reverse_nfa, &reverse);
+    ink_program_body_put_nfa(&prog->nfa, &forward);
+    ink_program_body_put_nfa(&prog->reverse_nfa, &reverse);
     ink_alphabet_t alphabet = alphabet_of(nfa->alphabet);
-    copy_items((uint32_t*)(uintptr_t)prog->alphabet.ranges, alphabet.ranges, 2 * alphabet.num_ranges, sizeof(uint32_t));
-    alphabet.ranges = prog->alphabet.ranges;
-    prog->alphabet = alphabet;
+    ink_program_body_put_alphabet(&prog->alphabet, &alphabet);
   }
   if (l->absences != NULL && l->absences->present && l->absences->value.absences->len != prog->num_shortest_matches) {
     return NK_ERR_INTERNAL_ERROR;
   }
   lowered_absences(l, prog);
   return lowered_memo(l, prog);
+}
+
+NARAKU_INLINE nk_error_t finish_program(
+  const nk_parse_result_t* result,
+  const ink_compile_options_t* options,
+  ink_program_body_t* body,
+  const ink_program_body_layout_t* layout,
+  size_t num_places,
+  nk_program_t** out_program
+) {
+  nk_error_t err = ink_program_body_finish(body, layout, true, num_places);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  const nk_execution_settings_t* execution = nk_parse_result_execution_settings(result);
+  nk_match_limits_t match_limits = match_limits_of(execution, options);
+  nk_match_options_t match_options = match_options_of(execution, options);
+  return ink_program_of_body(
+    body,
+    nk_parse_result_limits(result),
+    &match_limits,
+    &match_options,
+    true,
+    options->program_tail_size,
+    out_program
+  );
 }
 
 // The program of `ir` and `l`.
@@ -389,15 +419,12 @@ static nk_error_t program_of_lowered(
       !ink_program_str_read_apart_from_head(insns, l->num_units, &forward, &reverse, prefilter, prefilter->head);
   }
   ink_program_body_layout_t layout;
-  if (!ink_program_body_layout(enc, &counts, &layout)) {
-    return NK_ERR_INVALID_PROGRAM;
+  ink_program_body_t* prog;
+  err = ink_program_body_alloc(enc, &counts, &layout, &prog);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  uint8_t* block = NARAKU_XMALLOC(layout.size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  copy_items(block + layout.insns_at, insns, l->num_units, sizeof(ink_insn_t));
-  ink_program_body_t* prog = ink_program_body_init(block, enc, &counts, &layout);
+  copy_items(prog->insns, insns, l->num_units, sizeof(ink_insn_t));
   prog->no_backtrack = no_backtrack;
   prog->fast_compile = fast_compile;
   err = lowered_parts(ir, l, &layout, &kept_folds, prog);
@@ -409,24 +436,10 @@ static nk_error_t program_of_lowered(
     err = ink_program_body_absences(prog, &forward, &backward, &alphabet, true);
   }
   if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(block, layout.size);
+    NARAKU_XFREE_SIZED(prog, layout.size);
     return err;
   }
-  err = ink_program_body_finish(prog, &layout, true, l->num_places);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  nk_match_limits_t match_limits = match_limits_of(result, options);
-  nk_match_options_t match_options = match_options_of(result, options);
-  return ink_program_of_body(
-    prog,
-    nk_parse_result_limits(result),
-    &match_limits,
-    &match_options,
-    true,
-    options->program_tail_size,
-    out
-  );
+  return finish_program(result, options, prog, &layout, l->num_places, out);
 }
 
 nk_error_t ink_program_of_lowering(
@@ -472,71 +485,66 @@ nk_error_t ink_program_of_tree_lowering(
   return program_of_lowered(result, enc, options, false, true, lowering->ir, &l, out);
 }
 
-static void checked_flat_nodes_of(
-  ink_compiler_t* compiler,
-  const nk_parse_result_t* result,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  ink_flat_node_array_t** out_nodes,
-  ink_flat_class_expr_array_t** out_exprs
-) {
-  ink_flat_nodes_of(compiler, &compiler->arenas[0], result, out_nodes, out_exprs);
-  ink_pipeline_check(compiler, &compiler->arenas[0], *out_nodes, *out_exprs, enc, encoding_cache, false);
-}
+typedef struct {
+  const ink_compile_input_t* input;
+  nk_encoding_cache_t* encoding_cache;
+  bool check;
+  nk_program_t* prog;
+} program_of_t;
 
-nk_program_t* ink_program_of_flat_nodes(
-  ink_compiler_t* compiler,
-  const nk_parse_result_t* result,
-  ink_flat_node_array_t* nodes,
-  ink_flat_class_expr_array_t* exprs,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options
-) {
-  ink_pipeline_settings_t settings = settings_of(result, options, true);
+static void program_of(ink_compiler_t* compiler, void* context) {
+  program_of_t* args = context;
+  const nk_parse_result_t* result = args->input->result;
+  const nk_encoding_t* enc = args->input->enc;
+  nk_encoding_cache_t* encoding_cache = args->encoding_cache;
+  const ink_compile_options_t* options = args->input->options;
   ink_arena_t* arena = &compiler->arenas[0];
+  ink_flat_node_array_t* nodes;
+  ink_flat_class_expr_array_t* exprs;
+  ink_flat_nodes_of(compiler, arena, result, &nodes, &exprs);
+  if (args->check) {
+    ink_pipeline_check(compiler, arena, nodes, exprs, enc, encoding_cache, false);
+  }
+
+  const ink_pipeline_settings_t* settings = &args->input->settings;
   uint32_t num_captures = nk_parse_result_num_capture_groups(result);
   nk_program_t* prog;
   nk_error_t err;
-  if (ink_pipeline_tree_lowering(compiler, arena, nodes, &settings)) {
+  if (ink_pipeline_tree_lowering(compiler, arena, nodes, settings)) {
     ink_tree_lowering_t* lowering =
-      ink_pipeline_lower_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
+      ink_pipeline_lower_tree(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings);
     err = ink_program_of_tree_lowering(result, enc, options, lowering, &prog);
   } else {
-    ink_ir_t* ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, &settings);
+    ink_ir_t* ir = ink_pipeline_compile(compiler, arena, nodes, exprs, enc, encoding_cache, num_captures, settings);
     // The lowering runs in arenas of its own, which are freed with
     // those of the IR once the program is made.
     ink_compiler_begin_arena_boundary(compiler);
-    ink_lowering_t* lowering = ink_pipeline_lower(compiler, arena, ir, enc, encoding_cache, &settings);
-    err = ink_program_of_lowering(result, enc, options, settings.no_backtrack, lowering, &prog);
+    ink_lowering_t* lowering = ink_pipeline_lower(compiler, arena, ir, enc, encoding_cache, settings);
+    err = ink_program_of_lowering(result, enc, options, settings->no_backtrack, lowering, &prog);
     ink_compiler_prepare_arena_boundary_copy(compiler);
     ink_compiler_end_arena_boundary(compiler);
   }
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  return prog;
+  args->prog = prog;
 }
 
-ink_pipeline_settings_t ink_compile_settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options) {
-  return settings_of(result, options, true);
-}
-
-typedef struct {
-  const nk_parse_result_t* result;
-  const nk_encoding_t* enc;
-  nk_encoding_cache_t* encoding_cache;
-  const ink_compile_options_t* options;
-  nk_program_t* prog;
-} program_of_t;
-
-static void program_of(ink_compiler_t* compiler, void* context) {
-  program_of_t* args = context;
-  ink_flat_node_array_t* nodes;
-  ink_flat_class_expr_array_t* exprs;
-  checked_flat_nodes_of(compiler, args->result, args->enc, args->encoding_cache, &nodes, &exprs);
-  args->prog =
-    ink_program_of_flat_nodes(compiler, args->result, nodes, exprs, args->enc, args->encoding_cache, args->options);
+nk_error_t ink_compile_flat_nodes(
+  ink_compiler_t* compiler,
+  const ink_compile_input_t* input,
+  nk_encoding_cache_t* encoding_cache,
+  bool check,
+  nk_program_t** out_prog
+) {
+  program_of_t args = {
+    .input = input,
+    .encoding_cache = encoding_cache,
+    .check = check,
+  };
+  nk_error_t err = ink_compiler_run(compiler, program_of, &args);
+  *out_prog = args.prog;
+  return err;
 }
 
 nk_error_t ink_program_of(
@@ -547,22 +555,12 @@ nk_error_t ink_program_of(
   const ink_compile_options_t* options,
   nk_program_t** out_prog
 ) {
-  ink_pipeline_settings_t settings = settings_of(result, options, true);
-  if (ink_single_walk_allowed(&settings, enc)) {
-    nk_error_t err = ink_single_walk_program(result, enc, options, NULL, NULL, NULL, out_prog);
-    if (err != NK_SUCCESS || *out_prog != NULL) {
-      return err;
-    }
+  ink_compile_input_t input = ink_compile_input(result, enc, options);
+  nk_error_t err = ink_single_walk_program(&input, NULL, NULL, NULL, out_prog);
+  if (err != NK_SUCCESS || *out_prog != NULL) {
+    return err;
   }
-  program_of_t args = {
-    .result = result,
-    .enc = enc,
-    .encoding_cache = encoding_cache,
-    .options = options,
-  };
-  nk_error_t err = ink_compiler_run(compiler, program_of, &args);
-  *out_prog = args.prog;
-  return err;
+  return ink_compile_flat_nodes(compiler, &input, encoding_cache, true, out_prog);
 }
 
 static ink_prefilter_t no_prefilter(void) {
@@ -713,21 +711,7 @@ nk_error_t ink_single_walk_program_of_walk(
     body->sets[i].ranges = ranges;
     ranges += 2 * body->sets[i].num_ranges;
   }
-  nk_error_t err = ink_program_body_finish(body, &layout, true, counts.places);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  nk_match_limits_t match_limits = match_limits_of(result, options);
-  nk_match_options_t match_options = match_options_of(result, options);
-  return ink_program_of_body(
-    body,
-    nk_parse_result_limits(result),
-    &match_limits,
-    &match_options,
-    true,
-    options->program_tail_size,
-    out_program
-  );
+  return finish_program(result, options, body, &layout, counts.places, out_program);
 }
 
 #define WORK_ALIGN 8
@@ -764,9 +748,7 @@ static nk_error_t single_walk_warnings(
 }
 
 nk_error_t ink_single_walk_program(
-  const nk_parse_result_t* result,
-  const nk_encoding_t* enc,
-  const ink_compile_options_t* options,
+  const ink_compile_input_t* input,
   nk_parser_warning_t** out_warnings,
   size_t* out_num_warnings,
   bool* out_untaken,
@@ -776,19 +758,18 @@ nk_error_t ink_single_walk_program(
   if (out_untaken != NULL) {
     *out_untaken = false;
   }
-  const ink_flat_node_t* node_items;
-  size_t num_nodes;
-  const ink_flat_class_expr_t* expr_items;
-  size_t num_exprs;
-  nk_error_t err = ink_parse_result_flat_nodes(result, &node_items, &num_nodes);
-  if (err == NK_SUCCESS) {
-    err = ink_parse_result_flat_class_exprs(result, &expr_items, &num_exprs);
+  const nk_parse_result_t* result = input->result;
+  const nk_encoding_t* enc = input->enc;
+  const ink_compile_options_t* options = input->options;
+  if (!single_walk_allowed(&input->settings, enc)) {
+    return NK_SUCCESS;
   }
+  ink_flat_node_array_t nodes;
+  ink_flat_class_expr_array_t exprs;
+  nk_error_t err = ink_flat_arrays_of(result, &nodes, &exprs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_flat_node_array_t nodes = {.items = (ink_flat_node_t*)node_items, .len = num_nodes, .cap = num_nodes};
-  ink_flat_class_expr_array_t exprs = {.items = (ink_flat_class_expr_t*)expr_items, .len = num_exprs, .cap = num_exprs};
   ink_single_walk_bounds_t b = ink_single_walk_bounds(&nodes, &exprs);
   ink_program_body_layout_t bound;
   // Larger parts are an error of the other compile, which says where.

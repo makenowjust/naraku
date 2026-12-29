@@ -145,11 +145,11 @@ module Naraku
       # of 2 ranges, and of its instructions 2 (a `SPLIT_PEEK`, a `SET` and a
       # `LOOP_SET`, or a `PUSH` and a `JUMP`) if it is bounded and otherwise 4
       # (a `MEMO`, a `PUSH` and 2 `JUMP`s); of an alternation, a `PUSH` and a
-      # `JUMP` of each child; of a group or a concatenation, nothing; a frame
-      # of each group, capture, concatenation, alternation and quantifier; and
-      # the `MATCH`. Of the classes: a range of each code and complement, 5 of
-      # a type, a warning of each child of a union, and a frame of each union
-      # and complement.
+      # `JUMP` for each child except the last; of a group or a concatenation,
+      # nothing; a frame of each group, capture, concatenation, alternation
+      # and quantifier; and the `MATCH`. Of the classes: a range of each code
+      # and complement, 5 of a type, a warning of each child of a union, and
+      # a frame of each union and complement.
       #
       # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs) -> Bounds
@@ -175,7 +175,7 @@ module Naraku
             kinds = false unless class_taken?(exprs, node)
           when C::NODE_TYPE_CAPTURE then units += 2
           when C::NODE_TYPE_QUANTIFIER
-            kinds = false unless quantifier_taken?(node, i)
+            kinds = false unless quantifier_taken?(nodes, i)
             units += node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
             strs += 1
             bytes += Runtime::PEEK_SIZE
@@ -185,8 +185,8 @@ module Naraku
           when C::NODE_TYPE_ALT
             c = i + 1
             while c < node[:subtree_end]
-              units += 2
               c = nodes[c][:subtree_end]
+              units += 2 if c < node[:subtree_end]
             end
           when C::NODE_TYPE_DOT then units += 1
           when C::NODE_TYPE_ASSERTION
@@ -219,11 +219,15 @@ module Naraku
       end
 
       # @kikyo no_arena
-      #: (Runtime::flat_node_t node, usize i) -> bool
-      def quantifier_taken?(node, i)
-        bounded = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
-        node[:quantifier_type] != C::QUANTIFIER_TYPE_POSSESSIVE && node[:subtree_end] != i + 1 && node[:lower_bound] <= 1 &&
-          (!bounded || node[:upper_bound] == 1)
+      #: (Array[Runtime::flat_node_t] nodes, usize i) -> bool
+      def quantifier_taken?(nodes, i)
+        node = nodes[i]
+        return false if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || node[:subtree_end] == i + 1 || node[:lower_bound] > 1
+        return node[:upper_bound] == 1 if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
+
+        # An optional child makes the body nullable, which close_quantifier rejects.
+        child = nodes[lone_child(nodes, i + 1)]
+        child[:type] != C::NODE_TYPE_QUANTIFIER || child[:lower_bound].positive?
       end
 
       # @kikyo no_arena
@@ -802,6 +806,8 @@ module Naraku
       # @kikyo no_arena
       #: (Parts parts, Counts counts, usize first, usize last, Facts facts) -> Counts
       def follow(parts, counts, first, last, facts)
+        return counts if counts.waiting.zero?
+
         waiting = parts.waiting
         hi = counts.waiting
         hi -= 1 while hi.positive? && waiting[hi - 1].peek >= last

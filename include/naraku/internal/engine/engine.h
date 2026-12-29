@@ -9,6 +9,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_ENGINE_H
 #define NARAKU_INTERNAL_ENGINE_ENGINE_H
 
+#include <naraku/internal/allocator.h>
 #include <naraku/internal/attributes.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
@@ -694,6 +695,27 @@ ink_program_body_t* ink_program_body_init(
   const ink_program_body_layout_t* layout
 );
 
+/** Computes the layout and initializes a newly allocated program. */
+static inline nk_error_t ink_program_body_alloc(
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* counts,
+  ink_program_body_layout_t* layout,
+  ink_program_body_t** out
+) {
+  if (!ink_program_body_layout(enc, counts, layout)) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  uint8_t* block = NARAKU_XMALLOC(layout->size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  *out = ink_program_body_init(block, enc, counts, layout);
+  return NK_SUCCESS;
+}
+
+void ink_program_body_put_nfa(ink_nfa_t* to, const ink_nfa_t* from);
+void ink_program_body_put_alphabet(ink_alphabet_t* to, const ink_alphabet_t* from);
+
 /** Verifies `prog`, whose arrays and fields the caller has written, and frees it if it fails. */
 nk_error_t ink_program_body_finish(
   ink_program_body_t* prog,
@@ -923,8 +945,6 @@ uint32_t ink_match_state_engines_used(const ink_match_state_t* state);
 bool ink_program_has_nfa(const ink_program_body_t* prog);
 
 bool ink_program_has_dfa(const ink_program_body_t* prog);
-
-const char* ink_nfa_op_name(size_t op);
 
 nk_error_t ink_match_by_state(
   ink_match_state_t* state,

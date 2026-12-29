@@ -81,29 +81,6 @@ uint32_t ink_insn_operand(const ink_insn_t* insn, size_t i) {
   return ink_insn_slot(insn, (ink_insn_slot_t)insn_infos[op].slots[i]);
 }
 
-static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
-  "code",
-  "set",
-  "split",
-  "begin_line",
-  "end_line",
-  "begin_string",
-  "end_string",
-  "end_string_loose",
-  "end_previous_match",
-  "word_boundary",
-  "not_word_boundary",
-  "peek",
-  "save",
-  "match",
-  "fail",
-};
-
-const char* ink_nfa_op_name(size_t op) {
-  op &= INK_NFA_OP_MASK;
-  return op < INK_NFA_OP_COUNT ? nfa_op_names[op] : NULL;
-}
-
 // ============================================================================
 //
 // The verifier
@@ -1124,11 +1101,37 @@ static size_t body_size(const ink_program_body_t* body) {
   return body->size + (body->absences_data != NULL ? body_size(body->absences_data) : 0);
 }
 
-static void copy_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
+static void copy_sets(ink_program_body_t* prog, const ink_code_set_t* sets, uint32_t* ranges) {
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    const ink_code_set_t* set = &sets[i];
+    bool shared = all_codes_set(set);
+    if (!shared && set->num_ranges > 0) {
+      memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
+    }
+    ink_program_body_put_set(prog, i, set->num_ranges, shared, &ranges);
+  }
+}
+
+static void copy_nfa_states(ink_nfa_t* to, const ink_nfa_t* from) {
   if (from->num_states > 0) {
     memcpy((ink_nfa_state_t*)(uintptr_t)to->states, from->states, from->num_states * sizeof(ink_nfa_state_t));
   }
   to->num_states = from->num_states;
+}
+
+void ink_program_body_put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
+  copy_nfa_states(to, from);
+  to->start = from->start;
+  to->unanchored_start = from->unanchored_start;
+}
+
+void ink_program_body_put_alphabet(ink_alphabet_t* to, const ink_alphabet_t* from) {
+  const uint32_t* ranges = to->ranges;
+  if (from->num_ranges > 0) {
+    memcpy((uint32_t*)(uintptr_t)ranges, from->ranges, 2 * from->num_ranges * sizeof(uint32_t));
+  }
+  *to = *from;
+  to->ranges = ranges;
 }
 
 // The program of the automata of the absence operators has the sets and the
@@ -1166,14 +1169,12 @@ nk_error_t ink_program_body_absences(
     counts.num_ranges += all_codes_set(&prog->sets[i]) ? 0 : prog->sets[i].num_ranges;
   }
   ink_program_body_layout_t layout;
-  if (!ink_program_body_layout(prog->enc, &counts, &layout)) {
-    return NK_ERR_INVALID_PROGRAM;
+  ink_program_body_t* sub;
+  nk_error_t err = ink_program_body_alloc(prog->enc, &counts, &layout, &sub);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  uint8_t* block = NARAKU_XMALLOC(layout.size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  ink_program_body_t* sub = ink_program_body_init(block, prog->enc, &counts, &layout);
+  uint8_t* block = (uint8_t*)sub;
   sub->num_captures = prog->num_captures;
   sub->insns[0] = (ink_insn_t){.words = {INK_OP_FAIL, 0}};
   if (prog->num_strs > 0) {
@@ -1183,23 +1184,11 @@ nk_error_t ink_program_body_absences(
     memcpy(block + layout.bytes_at, prog->str_bytes, counts.num_bytes);
   }
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
-  for (size_t i = 0; i < prog->num_sets; i++) {
-    const ink_code_set_t* set = &prog->sets[i];
-    bool shared = all_codes_set(set);
-    if (!shared && set->num_ranges > 0) {
-      memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
-    }
-    ink_program_body_put_set(sub, i, set->num_ranges, shared, &ranges);
-  }
-  copy_nfa(&sub->nfa, nfa);
-  copy_nfa(&sub->reverse_nfa, reverse_nfa);
-  if (alphabet->num_ranges > 0) {
-    memcpy((uint32_t*)(uintptr_t)sub->alphabet.ranges, alphabet->ranges, 2 * alphabet->num_ranges * sizeof(uint32_t));
-  }
-  const uint32_t* alphabet_ranges = sub->alphabet.ranges;
-  sub->alphabet = *alphabet;
-  sub->alphabet.ranges = alphabet_ranges;
-  nk_error_t err = ink_program_body_finish(sub, &layout, compiled, 0);
+  copy_sets(sub, prog->sets, ranges);
+  copy_nfa_states(&sub->nfa, nfa);
+  copy_nfa_states(&sub->reverse_nfa, reverse_nfa);
+  ink_program_body_put_alphabet(&sub->alphabet, alphabet);
+  err = ink_program_body_finish(sub, &layout, compiled, 0);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1657,15 +1646,12 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
                              desc->prefilter.head
                            );
   ink_program_body_layout_t layout;
-  if (!ink_program_body_layout(enc, &counts, &layout)) {
-    return NK_ERR_INVALID_PROGRAM;
+  ink_program_body_t* prog;
+  nk_error_t err = ink_program_body_alloc(enc, &counts, &layout, &prog);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-
-  uint8_t* block = NARAKU_XMALLOC(layout.size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  ink_program_body_t* prog = ink_program_body_init(block, enc, &counts, &layout);
+  uint8_t* block = (uint8_t*)prog;
   prog->num_atomics = desc->num_atomics;
   prog->num_looks = desc->num_looks;
   prog->num_captures = desc->num_captures;
@@ -1715,14 +1701,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   ink_program_body_put_folds(prog, &layout, &kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
-  for (size_t i = 0; i < desc->num_sets; i++) {
-    size_t n = desc->sets[i].num_ranges;
-    bool shared = all_codes_set(&desc->sets[i]);
-    if (!shared && n > 0) {
-      memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
-    }
-    ink_program_body_put_set(prog, i, n, shared, &ranges);
-  }
+  copy_sets(prog, desc->sets, ranges);
   if (desc->num_repeats > 0) {
     memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
   }
@@ -1735,20 +1714,11 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < desc->num_shortest_matches; i++) {
     prog->absences[i] = desc->absences != NULL ? desc->absences[i] : (ink_absence_t){.flags = 0};
   }
-  copy_nfa(&prog->nfa, &desc->nfa);
-  prog->nfa.start = desc->nfa.start;
-  prog->nfa.unanchored_start = desc->nfa.unanchored_start;
-  copy_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
-  prog->reverse_nfa.start = desc->reverse_nfa.start;
-  prog->reverse_nfa.unanchored_start = desc->reverse_nfa.unanchored_start;
-  uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + layout.alphabet_at);
-  if (desc->alphabet.num_ranges > 0) {
-    memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));
-  }
-  prog->alphabet = desc->alphabet;
-  prog->alphabet.ranges = alphabet_ranges;
+  ink_program_body_put_nfa(&prog->nfa, &desc->nfa);
+  ink_program_body_put_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
+  ink_program_body_put_alphabet(&prog->alphabet, &desc->alphabet);
 
-  nk_error_t err = ink_program_body_absences(
+  err = ink_program_body_absences(
     prog,
     &desc->absences_nfa,
     &desc->absences_reverse_nfa,

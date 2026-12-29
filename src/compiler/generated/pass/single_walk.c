@@ -46,7 +46,7 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
         units += 2;
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-        if (!ink_single_walk_quantifier_taken(node, i)) {
+        if (!ink_single_walk_quantifier_taken(nodes, i)) {
           kinds = false;
         }
         INK_ASSERT(units <= SIZE_MAX - ((node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0 ? 2 : 4));
@@ -67,9 +67,11 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
         INK_ASSERT(i <= SIZE_MAX - 1);
         size_t c = i + 1;
         while (c < node->subtree_end) {
-          INK_ASSERT(units <= SIZE_MAX - 2);
-          units += 2;
           c = nodes->items[c].subtree_end;
+          if (c < node->subtree_end) {
+            INK_ASSERT(units <= SIZE_MAX - 2);
+            units += 2;
+          }
         }
         break;
       }
@@ -148,14 +150,23 @@ ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, in
   };
 }
 
-bool ink_single_walk_quantifier_taken(const ink_flat_node_t* node, size_t i) {
-  bool bounded = (node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0;
-  bool both = node->quantifier_type != NK_QUANTIFIER_TYPE_POSSESSIVE;
-  if (both) {
+bool ink_single_walk_quantifier_taken(ink_flat_node_array_t* nodes, size_t i) {
+  const ink_flat_node_t* node = &nodes->items[i];
+  bool either = node->quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE;
+  if (!either) {
     INK_ASSERT(i <= SIZE_MAX - 1);
-    both = node->subtree_end != i + 1;
+    either = node->subtree_end == i + 1;
   }
-  return both && node->lower_bound <= 1 && (!bounded || node->upper_bound == 1);
+  if (either || node->lower_bound > 1) {
+    return false;
+  }
+  if ((node->flags & INK_FLAT_NODE_FLAG_HAS_UPPER_BOUND) != 0) {
+    return node->upper_bound == 1;
+  }
+  // An optional child makes the body nullable, which close_quantifier rejects.
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  const ink_flat_node_t* child = &nodes->items[ink_single_walk_lone_child(nodes, i + 1)];
+  return child->type != NK_NODE_TYPE_QUANTIFIER || child->lower_bound > 0;
 }
 
 bool ink_single_walk_class_taken(ink_flat_class_expr_array_t* exprs, const ink_flat_node_t* node) {
@@ -1183,6 +1194,9 @@ ink_single_walk_counts_t ink_single_walk_follow(
   size_t last,
   const ink_single_walk_facts_t* facts
 ) {
+  if (counts->waiting == 0) {
+    return *counts;
+  }
   ink_single_walk_waiting_array_t* waiting = parts->waiting;
   size_t hi = counts->waiting;
   for (;;) {

@@ -612,7 +612,7 @@ static size_t program_allocations(const char* source, bool tried) {
 // in a block of its own, which `nk_program_new` allocates only if
 // `nk_pattern_new` has not tried the walk.
 static void check_single_walk_once(void) {
-  static const char* const source = "(?:a?)*b";
+  static const char* const source = "(?:a?c?)*b";
   check(
     program_allocations(source, false) == program_allocations(source, true) + 1,
     "nk_program_new does not walk again the nodes that the walk of nk_pattern_new refused"

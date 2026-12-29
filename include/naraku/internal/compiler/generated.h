@@ -16108,15 +16108,15 @@ void ink_tree_lowering_lower(
  * of 2 ranges, and of its instructions 2 (a `SPLIT_PEEK`, a `SET` and a
  * `LOOP_SET`, or a `PUSH` and a `JUMP`) if it is bounded and otherwise 4
  * (a `MEMO`, a `PUSH` and 2 `JUMP`s); of an alternation, a `PUSH` and a
- * `JUMP` of each child; of a group or a concatenation, nothing; a frame
- * of each group, capture, concatenation, alternation and quantifier; and
- * the `MATCH`. Of the classes: a range of each code and complement, 5 of
- * a type, a warning of each child of a union, and a frame of each union
- * and complement.
+ * `JUMP` for each child except the last; of a group or a concatenation,
+ * nothing; a frame of each group, capture, concatenation, alternation
+ * and quantifier; and the `MATCH`. Of the classes: a range of each code
+ * and complement, 5 of a type, a warning of each child of a union, and
+ * a frame of each union and complement.
  */
 ink_single_walk_bounds_t ink_single_walk_bounds(ink_flat_node_array_t* nodes, ink_flat_class_expr_array_t* exprs);
 
-bool ink_single_walk_quantifier_taken(const ink_flat_node_t* node, size_t i);
+bool ink_single_walk_quantifier_taken(ink_flat_node_array_t* nodes, size_t i);
 
 bool ink_single_walk_class_taken(ink_flat_class_expr_array_t* exprs, const ink_flat_node_t* node);
 
