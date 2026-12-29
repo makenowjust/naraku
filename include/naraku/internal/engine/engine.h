@@ -72,6 +72,7 @@ static inline uint32_t ink_insn_loop_scan(const ink_insn_t* insn) {
 
 /** An entry for each byte, and one for the end of the string. */
 #define INK_PEEK_SIZE 257
+#define INK_NEWLINE UINT32_C(0x0A)
 
 typedef struct {
   uint64_t max;

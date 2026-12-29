@@ -50,11 +50,13 @@ static inline size_t ink_find_byte_in_set(const uint8_t* str, size_t len, size_t
   return near < len ? ink_find_byte_in_set_rest(str, len, near, set) : len;
 }
 
-static inline size_t ink_find_byte_not_in_ascii_set(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+/** Read the first probe bytes inline, with 1 <= probe <= INK_BYTE_SET_SCAN_MIN. */
+static inline size_t
+ink_scan_ascii_set(const uint8_t* str, size_t len, size_t from, const uint32_t* set, size_t probe) {
   if (from >= len) {
     return len;
   }
-  size_t near = len - from >= INK_BYTE_SET_SCAN_MIN ? from + INK_BYTE_SET_PROBE : len;
+  size_t near = len - from >= INK_BYTE_SET_SCAN_MIN ? from + probe : len;
   size_t at = from;
   while (ink_byte_in_ascii_set(set, str[at])) {
     if (++at == near) {
@@ -62,6 +64,10 @@ static inline size_t ink_find_byte_not_in_ascii_set(const uint8_t* str, size_t l
     }
   }
   return at;
+}
+
+static inline size_t ink_find_byte_not_in_ascii_set(const uint8_t* str, size_t len, size_t from, const uint32_t* set) {
+  return ink_scan_ascii_set(str, len, from, set, INK_BYTE_SET_PROBE);
 }
 
 /** `table` has 256 entries, and `set` has the bytes whose entries are not 0. */

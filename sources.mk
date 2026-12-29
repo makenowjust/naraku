@@ -136,7 +136,8 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/program.c \
 	src/engine/program_cache.c \
 	src/engine/vm.c \
-	src/engine/vm_find.c
+	src/engine/vm_find.c \
+	src/engine/vm_one_pass.c
 
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/compiler.c \

@@ -1379,13 +1379,7 @@ static bool ends_at_end(const ink_nfa_t* nfa) {
 }
 
 static bool peek_has_both_ways(const ink_program_body_t* prog, uint32_t peek) {
-  const uint8_t* table = ink_str_bytes(prog, peek);
-  for (size_t i = 0; i < INK_PEEK_SIZE; i++) {
-    if (table[i] == 3) {
-      return true;
-    }
-  }
-  return false;
+  return memchr(ink_str_bytes(prog, peek), 3, INK_PEEK_SIZE) != NULL;
 }
 
 static ink_loop_scan_t loop_scan_of(const ink_program_body_t* prog, const ink_insn_t* insn) {
@@ -1430,71 +1424,57 @@ static bool unfailing_from(const ink_program_body_t* prog, size_t pc) {
   return false;
 }
 
-static bool one_pass_of(const ink_program_body_t* prog) {
-  if (prog->absences_data != NULL || prog->has_levels) {
-    return false;
-  }
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    const ink_insn_t* insn = &prog->insns[pc];
-    switch (ink_insn_op(insn)) {
-      case INK_OP_MATCH:
-      case INK_OP_FAIL:
-      case INK_OP_MEMO:
-      case INK_OP_STR:
-      case INK_OP_SET:
-      case INK_OP_ANY:
-      case INK_OP_ANY_BUT_NEWLINE:
-      case INK_OP_STR_FOLD:
-      case INK_OP_BEGIN_LINE:
-      case INK_OP_END_LINE:
-      case INK_OP_BEGIN_STRING:
-      case INK_OP_END_STRING:
-      case INK_OP_END_STRING_LOOSE:
-      case INK_OP_END_PREVIOUS_MATCH:
-      case INK_OP_WORD_BOUNDARY:
-      case INK_OP_NOT_WORD_BOUNDARY:
-      case INK_OP_CAPTURE_BEGIN:
-      case INK_OP_CAPTURE_END:
-      case INK_OP_PEEK:
-        break;
+static void prepare_instructions(ink_program_body_t* prog) {
+  bool one_pass = prog->absences_data == NULL;
+  bool loops_end_at_match = true;
+  bool has_levels = false;
+  bool reads_begin = false;
+  for (size_t pc = 0; pc < prog->num_insns;) {
+    ink_insn_t* insn = &prog->insns[pc];
+    uint32_t op = ink_insn_op(insn);
+    size_t next = pc + insn_infos[op].units;
+    reads_begin |= op == INK_OP_END_PREVIOUS_MATCH;
+    switch (op) {
+#define SIMPLE(NAME)  \
+  case INK_OP_##NAME: \
+    break;
+#define SKIP(NAME)
+      INK_ONE_PASS_INSNS(SIMPLE, SKIP, SKIP)
+#undef SKIP
+#undef SIMPLE
       case INK_OP_JUMP:
         // A jump back would loop without the memo table to stop it.
-        if (ink_insn_slot(insn, INK_ARG_JUMP_TARGET) <= pc) {
-          return false;
-        }
+        one_pass &= ink_insn_slot(insn, INK_ARG_JUMP_TARGET) > pc;
         break;
       case INK_OP_LOOP_SET:
-        if (
-          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK)) &&
-          !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
-        ) {
-          return false;
+        insn[1].words[1] = (uint32_t)loop_scan_of(prog, insn);
+        if (one_pass && !unfailing_from(prog, next)) {
+          loops_end_at_match = false;
+          one_pass = !peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK));
         }
         break;
       case INK_OP_SPLIT_PEEK:
-        if (
-          ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_TARGET) <= pc ||
-          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_PEEK))
-        ) {
-          return false;
-        }
+        one_pass = one_pass && ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_TARGET) > pc &&
+                   !peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_PEEK));
+        break;
+      case INK_OP_BACK_REF_LEVEL:
+      case INK_OP_BACK_REF_LEVEL_BACK:
+      case INK_OP_BACK_REF_LEVEL_FOLD:
+      case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
+      case INK_OP_JUMP_IF_SET_LEVEL:
+        has_levels = true;
+        one_pass = false;
         break;
       default:
-        return false;
+        one_pass = false;
+        break;
     }
+    pc = next;
   }
-  return true;
-}
-
-static bool loops_end_at_match(const ink_program_body_t* prog) {
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    if (
-      ink_insn_op(&prog->insns[pc]) == INK_OP_LOOP_SET && !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
-    ) {
-      return false;
-    }
-  }
-  return true;
+  prog->reads_begin = reads_begin;
+  prog->has_levels = has_levels;
+  prog->one_pass = one_pass;
+  prog->one_pass_exists = one_pass && loops_end_at_match;
 }
 
 // Whether the matching by the body is linear and would be no faster by a full compile.
@@ -1561,45 +1541,21 @@ nk_error_t ink_program_body_finish(
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
   prog->auto_dfa_match = dfa && ink_dfa_finds_begin(prog) && (dot_star & INK_PREFILTER_ONCE) == 0;
-  prog->has_levels = false;
-  prog->reads_begin = false;
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    switch (ink_insn_op(&prog->insns[pc])) {
-      case INK_OP_BACK_REF_LEVEL:
-      case INK_OP_BACK_REF_LEVEL_BACK:
-      case INK_OP_BACK_REF_LEVEL_FOLD:
-      case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
-      case INK_OP_JUMP_IF_SET_LEVEL:
-        prog->has_levels = true;
-        break;
-      case INK_OP_END_PREVIOUS_MATCH:
-        prog->reads_begin = true;
-        break;
-      case INK_OP_LOOP_SET:
-        prog->insns[pc + 1].words[1] = (uint32_t)loop_scan_of(prog, &prog->insns[pc]);
-        break;
-      default:
-        break;
-    }
-  }
-  prog->one_pass = one_pass_of(prog);
-  prog->one_pass_exists = prog->one_pass && loops_end_at_match(prog);
+  prepare_instructions(prog);
   prog->auto_dfa_match_at = dfa && !prog->nfa_saves && !prog->one_pass;
   const ink_prefilter_t* pf = &prog->prefilter;
-  bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
-                 ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                 prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
-                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
-                 pf->max_distance == 0 && pf->flags == 0 && prog->try_next == INK_TRY_NEXT_PREFILTER;
-  bool set_char = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
-                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                  prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0 &&
+  bool simple = prog->num_captures == 0 && prog->absences_data == NULL;
+  bool exact = simple && pf->min_distance == 0 && pf->max_distance == 0;
+  bool single = simple && prog->num_insns == 2 && ink_insn_op(&prog->insns[1]) == INK_OP_MATCH;
+  bool literal = single && exact && ink_insn_op(&prog->insns[0]) == INK_OP_STR && pf->kind == INK_PREFILTER_LITERAL &&
+                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->flags == 0 &&
+                 prog->try_next == INK_TRY_NEXT_PREFILTER;
+  bool set_char = single && exact && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
                   needle_is_ascii_set(prog, &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)]);
   prog->literal_run = false;
   if (
-    prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
-    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH &&
-    prog->num_captures == 0 && prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0
+    exact && prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH
   ) {
     const ink_code_set_t* first = &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)];
     const ink_code_set_t* loop = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
@@ -1607,10 +1563,8 @@ nk_error_t ink_program_body_finish(
                         needle_is_ascii_set(prog, first);
     set_char = set_char || prog->literal_run;
   }
-  bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
-                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
-                  pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->try_next == INK_TRY_NEXT_TABLE;
+  bool grapheme = single && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER && pf->kind == INK_PREFILTER_NONE &&
+                  pf->flags == 0 && pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->try_next == INK_TRY_NEXT_TABLE;
   bool reads_back = dfa && backward && prog->try_next != INK_TRY_NEXT_SKIP;
   bool from_end = reads_back && pf->kind != INK_PREFILTER_BEGIN_STRING &&
                   pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH && pf->max_to_end == INK_PREFILTER_NO_BOUND &&

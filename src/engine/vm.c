@@ -22,16 +22,7 @@
 
 #if !INK_WHOLE_MATCH_ONLY
 
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(NARAKU_VM_SWITCH)
-#define VM_THREADED 1
-// The addresses of the labels are an extension of GCC and Clang.
-#if defined(__clang__)
-#pragma clang diagnostic ignored "-Wgnu-label-as-value"
-#endif
-#pragma GCC diagnostic ignored "-Wpedantic"
-#else
-#define VM_THREADED 0
-#endif
+#include "vm_dispatch.h"
 
 // ============================================================================
 //
@@ -152,29 +143,6 @@ static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* l
 //
 // ============================================================================
 
-static inline size_t fold_code(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t c, uint32_t* out) {
-  if (c < 0x80 && fold->ascii[c] != INK_FOLD_MULTI) {
-    out[0] = fold->ascii[c];
-    return 1;
-  }
-  size_t n = nk_encoding_fold(enc, fold->mode, fold->case_fold, c, out);
-  if (n == 0) {
-    // Not for the case foldings of a program, which the verifier checks.
-    out[0] = c;
-    n = 1;
-  }
-  return n;
-}
-
-static inline bool codes_equal(const uint32_t* a, const uint32_t* b, size_t n) {
-  for (size_t i = 0; i < n; i++) {
-    if (a[i] != b[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
 static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n) {
   for (size_t i = 0; i < n; i++) {
     if (a[i] != b[n - 1 - i]) {
@@ -280,13 +248,13 @@ static inline bool read_ref_fold(
     }
     size_t clen;
     uint32_t got[NK_MAX_FOLD_LEN];
-    size_t gn = fold_code(enc, fold, ink_read_char(s, ascii, str, len, p, &clen), got);
+    size_t gn = ink_fold_code(enc, fold, ink_read_char(s, ascii, str, len, p, &clen), got);
     while (wn < gn && at < end) {
       size_t glen;
-      wn += fold_code(enc, fold, ink_read_char(s, ascii, str, len, at, &glen), want + wn);
+      wn += ink_fold_code(enc, fold, ink_read_char(s, ascii, str, len, at, &glen), want + wn);
       at += glen;
     }
-    if (wn < gn || !codes_equal(want, got, gn)) {
+    if (wn < gn || !ink_codes_equal(want, got, gn)) {
       return false;
     }
     wn -= gn;
@@ -321,11 +289,11 @@ static inline bool read_ref_fold_back(
     }
     size_t head;
     uint32_t got[NK_MAX_FOLD_LEN];
-    size_t gn = fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, p, &head), got);
+    size_t gn = ink_fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, p, &head), got);
     while (wn < gn && at > begin) {
       size_t ghead;
       uint32_t folded[NK_MAX_FOLD_LEN];
-      size_t fn = fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, at, &ghead), folded);
+      size_t fn = ink_fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, at, &ghead), folded);
       for (size_t i = 0; i < fn; i++) {
         want[wn + i] = folded[fn - 1 - i];
       }
@@ -426,71 +394,16 @@ typedef enum {
   VM_STAY,
 } vm_step_t;
 
-// A run of a LOOP_SET is read by a scan of its characters of ASCII, and one
-// character at a time for `LOOP_SCAN_GAP` bytes after the scan stops. In a long
-// string, `ink_vm_run` also reads so at the start if the run is shorter than
-// two characters, and `ink_vm_match_one_pass` the first `LOOP_SCAN_INLINE`
-// bytes. After a scan shorter than `LOOP_SCAN_SHORT`, the next one is twice as
-// far. The last `LOOP_SCAN_MIN` bytes are not scanned again.
-#define LOOP_SCAN_GAP 8
-#define LOOP_SCAN_SHORT 16
-#define LOOP_SCAN_MIN 32
-#define LOOP_SCAN_INLINE 16
-
-static inline size_t loop_scan_next(size_t from, size_t found, size_t until, size_t len, size_t* gap) {
-  if (len - found < LOOP_SCAN_MIN) {
-    return SIZE_MAX;
-  }
-  *gap = found < until && found - from < LOOP_SCAN_SHORT ? 2 * *gap : LOOP_SCAN_GAP;
-  return found + *gap;
-}
-
 static inline size_t
 loop_scan_first(const ink_insn_t* loop, const uint32_t* set, const uint8_t* str, size_t len, size_t pos) {
   if (ink_insn_loop_scan(loop) == INK_LOOP_SCAN_NONE || pos >= len) {
     return SIZE_MAX;
   }
-  if (len - pos < LOOP_SCAN_MIN) {
+  if (len - pos < INK_LOOP_SCAN_MIN) {
     return str[pos] < 0x80 ? pos : SIZE_MAX;
   }
   bool runs = ink_byte_in_ascii_set(set, str[pos]) && ink_byte_in_ascii_set(set, str[pos + 1]);
-  return runs ? pos : pos + LOOP_SCAN_GAP;
-}
-
-typedef struct {
-  size_t gap;
-  size_t next;
-  size_t last_exit;
-} loop_scan_t;
-
-// Out of the loop of `ink_vm_match_one_pass`, for which it would leave fewer registers.
-static INK_NOINLINE size_t loop_scan(
-  loop_scan_t* scan,
-  const ink_insn_t* loop,
-  const uint32_t* set,
-  const uint8_t* table,
-  const uint8_t* str,
-  size_t len,
-  size_t pos,
-  size_t max
-) {
-  if (str[pos] >= 0x80) {
-    scan->next = loop_scan_next(pos, pos, len, len, &scan->gap);
-    return pos;
-  }
-  size_t until = len - pos > max ? pos + max : len;
-  size_t found = until - pos >= INK_BYTE_SET_SCAN_MIN ? ink_find_byte_not_in_ascii_set_rest(str, until, pos, set)
-                                                      : ink_find_byte_not_in_ascii_set(str, until, pos, set);
-  if (ink_insn_loop_scan(loop) == INK_LOOP_SCAN_EXITS) {
-    for (size_t i = found; i > pos; i--) {
-      if ((table[str[i - 1]] & 2) != 0) {
-        scan->last_exit = i - 1;
-        break;
-      }
-    }
-  }
-  scan->next = loop_scan_next(pos, found, until, len, &scan->gap);
-  return found;
+  return runs ? pos : pos + INK_LOOP_SCAN_GAP;
 }
 
 typedef struct {
@@ -520,13 +433,9 @@ static run_exits_t run_exits(run_exits_t before, const uint8_t* table, const uin
   return exits;
 }
 
-#define ARG(NAME, OPERAND) ink_insn_slot(pc, INK_ARG_##NAME##_##OPERAND)
 #define REGS(name) (m->regs + m->layout->name)
 #define FRAME(name) (fp + m->layout->name)
 
-#define INSN_UNITS(NAME, name, n, units, k0, k1, k2, s0, s1, s2) UNITS_##NAME = units,
-enum { INK_INSNS(INSN_UNITS) };
-#undef INSN_UNITS
 // RUN_BACK goes on after the loop of a run, LOOP_SET or
 // LOOP_BEFORE_SHORTEST_MATCH, by the units of either.
 typedef char run_back_units_check_t[UNITS_LOOP_SET == UNITS_LOOP_BEFORE_SHORTEST_MATCH ? 1 : -1];
@@ -888,37 +797,8 @@ INK_NOINLINE_COLD static void undo_frame(vm_t* m) {
   }
 }
 
-// The end of what STR_FOLD at `pc` reads from `pos`, or SIZE_MAX if it fails.
-static inline size_t str_fold_end(
-  const ink_program_body_t* prog,
-  nk_scheme_t s,
-  bool ascii,
-  const ink_insn_t* pc,
-  const uint8_t* str,
-  size_t len,
-  size_t pos
-) {
-  const ink_codes_t* target = &prog->fold_strs[ARG(STR_FOLD, STR)];
-  const ink_fold_t* fold = &prog->folds[ARG(STR_FOLD, FOLD)];
-  size_t k = 0;
-  do {
-    if (pos >= len) {
-      return SIZE_MAX;
-    }
-    size_t clen;
-    uint32_t folded[NK_MAX_FOLD_LEN];
-    size_t n = fold_code(prog->enc, fold, ink_read_char(s, ascii, str, len, pos, &clen), folded);
-    if (n > target->len - k || !codes_equal(target->codes + k, folded, n)) {
-      return SIZE_MAX;
-    }
-    k += n;
-    pos += clen;
-  } while (k < target->len);
-  return pos;
-}
-
 INK_NOINLINE static vm_step_t str_fold(vm_t* m) {
-  size_t end = str_fold_end(m->prog, m->s, m->ascii, m->pc, m->str, m->len, m->pos);
+  size_t end = ink_str_fold_end(m->prog, m->s, m->ascii, m->pc, m->str, m->len, m->pos);
   if (end == SIZE_MAX) {
     return VM_FAIL;
   }
@@ -945,13 +825,17 @@ INK_NOINLINE_COLD static vm_step_t str_back(vm_t* m) {
   size_t pos = m->pos;
   const uint8_t* bytes = ink_str_bytes(m->prog, ARG(STR_BACK, STR));
   size_t n = m->prog->strs[ARG(STR_BACK, STR)].len;
+  if (pos < n) {
+    return VM_FAIL;
+  }
+  pos -= n;
   if (
-    pos < n || str[pos - n] != bytes[0] || (n > 1 && memcmp(str + pos - n + 1, bytes + 1, n - 1) != 0) ||
-    (!m->back_bytes_aligned && nk_scheme_char_head_inline(m->s, str, m->len, pos - n) != pos - n)
+    !ink_str_matches(str + pos, bytes, n) ||
+    (!m->back_bytes_aligned && nk_scheme_char_head_inline(m->s, str, m->len, pos) != pos)
   ) {
     return VM_FAIL;
   }
-  m->pos = pos - n;
+  m->pos = pos;
   return go_on(m, 1);
 }
 
@@ -967,8 +851,8 @@ INK_NOINLINE_COLD static vm_step_t str_fold_back(vm_t* m) {
     }
     size_t head;
     uint32_t folded[NK_MAX_FOLD_LEN];
-    size_t n = fold_code(m->enc, fold, ink_char_before_at(m->s, m->ascii, m->str, m->len, pos, &head), folded);
-    if (n > k || !codes_equal(target->codes + k - n, folded, n)) {
+    size_t n = ink_fold_code(m->enc, fold, ink_char_before_at(m->s, m->ascii, m->str, m->len, pos, &head), folded);
+    if (n > k || !ink_codes_equal(target->codes + k - n, folded, n)) {
       return VM_FAIL;
     }
     k -= n;
@@ -1574,14 +1458,6 @@ INK_NOINLINE_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
 // With `cursor`, also runs from each later position that the prefilter does not
 // rule out. Coming back to the bottom choice of a try undoes its changes of the
 // registers, so the next try needs no setting up.
-//
-// GCC hoists the beginnings of the instructions into their shared dispatch,
-// whose one indirect jump is then predicted badly.
-#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 7
-#define VM_LOOP_ATTRIBUTES __attribute__((optimize("no-code-hoisting", "no-gcse")))
-#else
-#define VM_LOOP_ATTRIBUTES
-#endif
 VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   const ink_program_body_t* prog,
   ink_match_state_t* st,
@@ -1766,7 +1642,6 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
     DISPATCH();             \
   } while (0)
 
-#define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
 #define PUSH_CHOICE(target, at)             \
   do {                                      \
     if (UNLIKELY(ctop == m->choices_cap)) { \
@@ -1812,20 +1687,6 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
 #define INSN_LABEL(NAME, name, n, units, k0, k1, k2, s0, s1, s2) &&L_##NAME,
   static const void* const labels[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_LABEL)};
 #undef INSN_LABEL
-#define INSN(NAME) L_##NAME:
-#define DISPATCH() goto* labels[ink_insn_op(pc)]
-#define VM_BEGIN {
-#define VM_END }
-#else
-#define INSN(NAME) case INK_OP_##NAME:
-#define DISPATCH() goto dispatch
-#define VM_BEGIN \
-  dispatch:      \
-  switch (ink_insn_op(pc)) {
-#define VM_END \
-  default:     \
-    goto fail; \
-    }
 #endif
 // Every loop of a program goes through a backtrack or a move to a label, which
 // tick, and the other instructions take a time bounded by the program or by
@@ -1848,26 +1709,12 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
       ticks_left -= n_;                \
     }                                  \
   } while (0)
-#define SAVE_COUNTS()                                                    \
-  do {                                                                   \
-    if (m->memo_counting && !m->memo_on) {                               \
-      st->visits_left = memo_countdown;                                  \
-    }                                                                    \
-    uint32_t ticks = (uint32_t)(INK_INTERRUPT_POINT_TICKS - ticks_left); \
-    if (prog->fast_compile) {                                            \
-      ink_program_add_ticks(st->program, ticks - st->interrupt.ticks);   \
-    }                                                                    \
-    st->interrupt.ticks = ticks;                                         \
-  } while (0)
-#define NEXT()  \
-  do {          \
-    pc++;       \
-    DISPATCH(); \
-  } while (0)
-#define NEXT_OF(NAME)   \
-  do {                  \
-    pc += UNITS_##NAME; \
-    DISPATCH();         \
+#define SAVE_COUNTS()                        \
+  do {                                       \
+    if (m->memo_counting && !m->memo_on) {   \
+      st->visits_left = memo_countdown;      \
+    }                                        \
+    ink_vm_save_ticks(prog, st, ticks_left); \
   } while (0)
 #define MEMO_VISIT(mm)                     \
   do {                                     \
@@ -1936,12 +1783,12 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
           // The ways at `end` if the run stops at a character out of the set,
           // or -1 to read it again.
           int stop = -1;
-          size_t gap = LOOP_SCAN_GAP;
+          size_t gap = INK_LOOP_SCAN_GAP;
           size_t scan_at = UNLIKELY(m->memo_on) ? SIZE_MAX : loop_scan_first(pc, set->ascii, str, len, end);
           while (end < len) {
             if (end >= scan_at) {
               if (str[end] >= 0x80) {
-                scan_at = loop_scan_next(end, end, len, len, &gap);
+                scan_at = ink_loop_scan_next(end, end, len, len, &gap);
                 continue;
               }
               // Up to the character that reaches an interrupt point or the memo table.
@@ -1957,7 +1804,7 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
                 last_exit_end = all.last != last_exit ? all.last + 1 : last_exit_end;
                 last_exit = all.last;
               }
-              scan_at = loop_scan_next(end, found, until, len, &gap);
+              scan_at = ink_loop_scan_next(end, found, until, len, &gap);
               end = found;
               continue;
             }
@@ -2067,10 +1914,9 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   }
 
   INSN(STR) {
-    // Not empty, as the verifier checks.
     const uint8_t* bytes = ink_str_bytes(prog, ARG(STR, STR));
     size_t n = prog->strs[ARG(STR, STR)].len;
-    if (len - pos < n || str[pos] != bytes[0] || (n > 1 && memcmp(str + pos + 1, bytes + 1, n - 1) != 0)) {
+    if (len - pos < n || !ink_str_matches(str + pos, bytes, n)) {
       goto fail;
     }
     pos += n;
@@ -2175,11 +2021,8 @@ VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_run(
   }
 
   INSN(END_STRING_LOOSE) {
-    if (pos != len) {
-      size_t clen;
-      if (ink_read_char(m->s, ascii, str, len, pos, &clen) != INK_NEWLINE || pos + clen != len) {
-        goto fail;
-      }
+    if (!ink_end_string_loose(m->s, ascii, str, len, pos)) {
+      goto fail;
     }
     NEXT();
   }
@@ -2582,401 +2425,24 @@ error:
 #undef CALL_OUT
 #undef CALL_OUT_VOID
 #undef INSN_OUT
-#undef UNLIKELY
 #undef PUSH_CHOICE
 #undef PUSH_TRAIL
 #undef PUSH_EXITS
-#undef INSN
-#undef DISPATCH
-#undef VM_BEGIN
-#undef VM_END
-#undef NEXT
-#undef NEXT_OF
 #undef TICK
 #undef TICKS
 #undef SAVE_COUNTS
 #undef MEMO_VISIT
 }
 
-INK_NOINLINE_COLD static nk_error_t one_pass_interrupt_point(const ink_program_body_t* prog, ink_match_state_t* st) {
-  if (prog->fast_compile) {
-    ink_program_add_ticks(st->program, INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks);
-  }
-  st->interrupt.ticks = 0;
-  nk_error_t err = ink_interrupt_point(&st->interrupt);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (
-    prog->fast_compile && st->program->full_compile_ops != NULL &&
-    ink_program_accumulated_ticks(st->program) > st->match_options->upgrade_ticks
-  ) {
-    return INK_ERR_UPGRADE_NEEDED;
-  }
-  return NK_SUCCESS;
-}
-
-// It ticks where `ink_vm_run` would, so that both reach the same interrupt points.
-VM_LOOP_ATTRIBUTES INK_VM_DIRECT_CALLS_ONLY nk_error_t ink_vm_match_one_pass(
-  const ink_program_body_t* prog,
-  ink_match_state_t* st,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t end_of_previous_match,
-  nk_match_t* match,
-  bool* matched
-) {
-  nk_scheme_t s = prog->enc->scheme;
-  bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  nk_span_t groups[INK_ONE_PASS_MAX_GROUPS + 1];
-  for (size_t i = 1; i <= prog->num_captures; i++) {
-    groups[i] = (nk_span_t){NK_UNSET, NK_UNSET};
-  }
-  const ink_insn_t* insns = prog->insns;
-  const ink_insn_t* pc = insns;
-  size_t pos = start;
-  size_t ticks_left = INK_INTERRUPT_POINT_TICKS - st->interrupt.ticks;
-  nk_error_t err = NK_SUCCESS;
-
-#define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
-#if VM_THREADED
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wgnu-designator"
-#pragma clang diagnostic ignored "-Winitializer-overrides"
-#else
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Woverride-init"
-#endif
-  static const void* const labels[INK_OP_ALL_COUNT] = {
-    [0 ... INK_OP_ALL_COUNT - 1] = &&fail,
-    [INK_OP_MATCH] = &&L_MATCH,
-    [INK_OP_JUMP] = &&L_JUMP,
-    [INK_OP_LOOP_SET] = &&L_LOOP_SET,
-    [INK_OP_SPLIT_PEEK] = &&L_SPLIT_PEEK,
-    [INK_OP_MEMO] = &&L_MEMO,
-    [INK_OP_STR] = &&L_STR,
-    [INK_OP_SET] = &&L_SET,
-    [INK_OP_ANY] = &&L_ANY,
-    [INK_OP_ANY_BUT_NEWLINE] = &&L_ANY_BUT_NEWLINE,
-    [INK_OP_STR_FOLD] = &&L_STR_FOLD,
-    [INK_OP_BEGIN_LINE] = &&L_BEGIN_LINE,
-    [INK_OP_END_LINE] = &&L_END_LINE,
-    [INK_OP_BEGIN_STRING] = &&L_BEGIN_STRING,
-    [INK_OP_END_STRING] = &&L_END_STRING,
-    [INK_OP_END_STRING_LOOSE] = &&L_END_STRING_LOOSE,
-    [INK_OP_END_PREVIOUS_MATCH] = &&L_END_PREVIOUS_MATCH,
-    [INK_OP_PEEK] = &&L_PEEK,
-    [INK_OP_WORD_BOUNDARY] = &&L_WORD_BOUNDARY,
-    [INK_OP_NOT_WORD_BOUNDARY] = &&L_NOT_WORD_BOUNDARY,
-    [INK_OP_CAPTURE_BEGIN] = &&L_CAPTURE_BEGIN,
-    [INK_OP_CAPTURE_END] = &&L_CAPTURE_END,
-  };
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#else
-#pragma GCC diagnostic pop
-#endif
-#define INSN(NAME) L_##NAME:
-#define DISPATCH() goto* labels[ink_insn_op(pc)]
-#define VM_BEGIN {
-#define VM_END }
-#else
-#define INSN(NAME) case INK_OP_##NAME:
-#define DISPATCH() goto dispatch
-#define VM_BEGIN \
-  dispatch:      \
-  switch (ink_insn_op(pc)) {
-#define VM_END \
-  default:     \
-    goto fail; \
-    }
-#endif
-#define TICK()                                                                  \
-  do {                                                                          \
-    if (UNLIKELY(--ticks_left == 0)) {                                          \
-      ticks_left = INK_INTERRUPT_POINT_TICKS;                                   \
-      if (UNLIKELY((err = one_pass_interrupt_point(prog, st)) != NK_SUCCESS)) { \
-        goto end;                                                               \
-      }                                                                         \
-    }                                                                           \
-  } while (0)
-#define NEXT()  \
-  do {          \
-    pc++;       \
-    DISPATCH(); \
-  } while (0)
-#define NEXT_OF(NAME)   \
-  do {                  \
-    pc += UNITS_##NAME; \
-    DISPATCH();         \
-  } while (0)
-
-  DISPATCH();
-  VM_BEGIN
-
-  INSN(MATCH) {
-    if (match != NULL) {
-      groups[0] = (nk_span_t){start, pos};
-      memcpy(match->captures, groups, (prog->num_captures + 1) * sizeof(nk_span_t));
-      match->tried_at = start;
-    }
-    *matched = true;
-    goto end;
-  }
-
-  INSN(JUMP) {
-    TICK();
-    pc = insns + ARG(JUMP, TARGET);
-    DISPATCH();
-  }
-
-  // Greedy: where the run of the set stops at a character after which the loop
-  // cannot go on, it goes back to its last exit, which only a match follows.
-  INSN(LOOP_SET) {
-    const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_SET, PEEK));
-    const ink_code_set_t* set = &prog->sets[ARG(LOOP_SET, SET)];
-    // Without the match, the program is `one_pass_exists`, where an exit ends the try.
-    if (UNLIKELY(match == NULL) && (table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 2) != 0) {
-      NEXT_OF(LOOP_SET);
-    }
-    size_t last_exit = SIZE_MAX;
-    loop_scan_t scan;
-    scan.gap = LOOP_SCAN_GAP;
-    size_t scan_at = SIZE_MAX;
-    if (ink_insn_loop_scan(pc) != INK_LOOP_SCAN_NONE) {
-      size_t near = len - pos >= LOOP_SCAN_MIN ? pos + LOOP_SCAN_INLINE : len;
-      if (UNLIKELY(ticks_left <= LOOP_SCAN_MIN)) {
-        scan_at = pos;
-      } else {
-        size_t from = pos;
-        while (pos < near && ink_byte_in_ascii_set(set->ascii, str[pos])) {
-          pos++;
-        }
-        ticks_left -= pos - from;
-        if (ink_insn_loop_scan(pc) == INK_LOOP_SCAN_EXITS) {
-          for (size_t i = pos; i > from; i--) {
-            if ((table[str[i - 1]] & 2) != 0) {
-              last_exit = i - 1;
-              break;
-            }
-          }
-        }
-        if (near < len) {
-          scan_at = pos == near ? pos : pos + LOOP_SCAN_GAP;
-        }
-      }
-    }
-    for (;;) {
-      if (pos >= scan_at && pos < len) {
-        scan.last_exit = last_exit;
-        size_t found = loop_scan(&scan, pc, set->ascii, table, str, len, pos, ticks_left - 1);
-        last_exit = scan.last_exit;
-        scan_at = scan.next;
-        ticks_left -= found - pos;
-        pos = found;
-        continue;
-      }
-      uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
-      if ((ways & 1) != 0 && pos < len) {
-        size_t clen;
-        if (ink_set_has(set, ink_read_char(s, ascii, str, len, pos, &clen))) {
-          if ((ways & 2) != 0) {
-            last_exit = pos;
-          }
-          TICK();
-          pos += clen;
-          continue;
-        }
-      }
-      if ((ways & 2) != 0) {
-        NEXT_OF(LOOP_SET);
-      }
-      if (last_exit == SIZE_MAX) {
-        goto fail;
-      }
-      TICK();
-      pos = last_exit;
-      NEXT_OF(LOOP_SET);
-    }
-  }
-
-  INSN(SPLIT_PEEK) {
-    const uint8_t* table = ink_str_bytes(prog, ARG(SPLIT_PEEK, PEEK));
-    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
-    if ((ways & 1) != 0) {
-      NEXT();
-    }
-    if (ways == 0) {
-      goto fail;
-    }
-    TICK();
-    pc = insns + ARG(SPLIT_PEEK, TARGET);
-    DISPATCH();
-  }
-
-  INSN(MEMO) {
-    NEXT();
-  }
-
-  INSN(STR) {
-    const uint8_t* bytes = ink_str_bytes(prog, ARG(STR, STR));
-    size_t n = prog->strs[ARG(STR, STR)].len;
-    if (len - pos < n || str[pos] != bytes[0] || (n > 1 && memcmp(str + pos + 1, bytes + 1, n - 1) != 0)) {
-      goto fail;
-    }
-    pos += n;
-    NEXT();
-  }
-
-  INSN(SET) {
-    if (pos >= len) {
-      goto fail;
-    }
-    size_t clen;
-    uint32_t c = ink_read_char(s, ascii, str, len, pos, &clen);
-    if (!ink_set_has(&prog->sets[ARG(SET, SET)], c)) {
-      goto fail;
-    }
-    pos += clen;
-    NEXT();
-  }
-
-  INSN(ANY) {
-    if (pos >= len) {
-      goto fail;
-    }
-    size_t clen;
-    ink_read_char(s, ascii, str, len, pos, &clen);
-    pos += clen;
-    NEXT();
-  }
-
-  INSN(ANY_BUT_NEWLINE) {
-    if (pos >= len) {
-      goto fail;
-    }
-    size_t clen;
-    if (ink_read_char(s, ascii, str, len, pos, &clen) == INK_NEWLINE) {
-      goto fail;
-    }
-    pos += clen;
-    NEXT();
-  }
-
-  INSN(STR_FOLD) {
-    pos = str_fold_end(prog, s, ascii, pc, str, len, pos);
-    if (pos == SIZE_MAX) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(BEGIN_LINE) {
-    if (pos != 0 && (pos == len || ink_char_before(s, ascii, str, len, pos) != INK_NEWLINE)) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(END_LINE) {
-    size_t clen;
-    if (pos != len && ink_read_char(s, ascii, str, len, pos, &clen) != INK_NEWLINE) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(BEGIN_STRING) {
-    if (pos != 0) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(END_STRING) {
-    if (pos != len) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(END_STRING_LOOSE) {
-    if (pos != len) {
-      size_t clen;
-      if (ink_read_char(s, ascii, str, len, pos, &clen) != INK_NEWLINE || pos + clen != len) {
-        goto fail;
-      }
-    }
-    NEXT();
-  }
-
-  INSN(END_PREVIOUS_MATCH) {
-    if (pos != end_of_previous_match) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(PEEK) {
-    const uint8_t* table = ink_str_bytes(prog, ARG(PEEK, PEEK));
-    if ((table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 1) == 0) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(WORD_BOUNDARY) {
-    if (!ink_word_boundary(&prog->sets[ARG(WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  INSN(NOT_WORD_BOUNDARY) {
-    if (ink_word_boundary(&prog->sets[ARG(NOT_WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
-      goto fail;
-    }
-    NEXT();
-  }
-
-  // A try that begins a group ends it before the match, as no jump leaves the
-  // code of a group.
-  INSN(CAPTURE_BEGIN) {
-    groups[ARG(CAPTURE_BEGIN, GROUP)].begin = pos;
-    NEXT();
-  }
-
-  INSN(CAPTURE_END) {
-    groups[ARG(CAPTURE_END, GROUP)].end = pos;
-    NEXT();
-  }
-
-  VM_END
-
-fail:
-  // The bottom choice.
-  TICK();
-end:
-  {
-    uint32_t ticks = (uint32_t)(INK_INTERRUPT_POINT_TICKS - ticks_left);
-    if (prog->fast_compile) {
-      ink_program_add_ticks(st->program, ticks - st->interrupt.ticks);
-    }
-    st->interrupt.ticks = ticks;
-  }
-  return err;
-
 #undef UNLIKELY
 #undef INSN
 #undef DISPATCH
 #undef VM_BEGIN
 #undef VM_END
-#undef TICK
 #undef NEXT
 #undef NEXT_OF
-}
+#undef VM_LOOP_ATTRIBUTES
+#undef VM_THREADED
 #undef ARG
 #undef REGS
 #undef FRAME

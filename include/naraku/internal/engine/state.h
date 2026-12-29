@@ -291,6 +291,14 @@ static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_mat
 nk_error_t
 ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
 
+static inline void ink_vm_save_ticks(const ink_program_body_t* prog, ink_match_state_t* state, size_t ticks_left) {
+  uint32_t ticks = (uint32_t)(INK_INTERRUPT_POINT_TICKS - ticks_left);
+  if (prog->fast_compile) {
+    ink_program_add_ticks(state->program, ticks - state->interrupt.ticks);
+  }
+  state->interrupt.ticks = ticks;
+}
+
 /** The most groups of a program whose tries `ink_vm_match_one_pass` runs, which keeps them in its frame. */
 #define INK_ONE_PASS_MAX_GROUPS 31
 
