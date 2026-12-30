@@ -492,6 +492,32 @@ struct ink_scheme_bytes {
 };
 typedef ink_scheme_bytes_t scheme_bytes_t;
 
+// Forward searches use the last occurrence of each byte, backward searches the first.
+static void set_prefilter_shifts(uint16_t* shift, const uint8_t* sets, size_t n) {
+  uint16_t* back_shift = shift + 256;
+  uint16_t absent = (uint16_t)(n + 1);
+  for (size_t b = 0; b < 256; b++) {
+    shift[b] = back_shift[b] = absent;
+  }
+  for (size_t i = 0; i < n; i++) {
+    for (size_t k = 0; k < 32; k++) {
+      uint8_t bits = sets[32 * i + k];
+      if (bits == 0) {
+        continue;
+      }
+      for (size_t bit = 0; bit < 8; bit++) {
+        if ((bits >> bit) & 1) {
+          size_t b = 8 * k + bit;
+          shift[b] = (uint16_t)(n - i);
+          if (back_shift[b] == absent) {
+            back_shift[b] = (uint16_t)(i + 1);
+          }
+        }
+      }
+    }
+  }
+}
+
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
@@ -556,21 +582,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;
-    uint16_t* shift = prog->prefilter_needle.shift;
-    uint16_t* back_shift = shift + 256;
-    for (size_t b = 0; b < 256; b++) {
-      shift[b] = (uint16_t)(n + 1);
-      back_shift[b] = (uint16_t)(n + 1);
-      for (size_t i = 0; i < n; i++) {
-        if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
-          shift[b] = (uint16_t)(n - i);
-        }
-        size_t j = n - 1 - i;
-        if ((sets[32 * j + (b >> 3)] >> (b & 7)) & 1) {
-          back_shift[b] = (uint16_t)(j + 1);
-        }
-      }
-    }
+    set_prefilter_shifts(prog->prefilter_needle.shift, sets, n);
     prog->prefilter_pair_mask[0] = 0;
     prog->prefilter_pair_mask[1] = 0;
     if (pf->offset < n) {
