@@ -997,6 +997,12 @@ static nk_error_t line_tries(
     if (*pos == SIZE_MAX) {
       return cursor.err;
     }
+    // After a failed try, one search for the needle tells that no later line has it, before the DFA reads each of them.
+    size_t first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, *pos, end_of_previous_match, &cursor);
+    if (first == SIZE_MAX) {
+      return cursor.err;
+    }
+    *pos = first;
   }
   return NK_SUCCESS;
 }
