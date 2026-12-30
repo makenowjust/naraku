@@ -395,6 +395,15 @@ module EngineMemoTest
     end
   end
 
+  def test_backreference_after_many_failed_starts
+    regexp = new_regexp('(a+)b\1'.b, ENC)
+    prefix = 'a' * 96
+    %i[never always auto].each do |mode|
+      assert_equal :no_match, search(regexp, "#{prefix}bc", mode)
+      assert_equal [[93, 100], [nil, [93, 96]]], search(regexp, "#{prefix}baaa", mode)
+    end
+  end
+
   def test_searches_again_keep_the_memo_table
     regexp = new_regexp('(?:a|a)*c|a'.b, ENC)
     visits = [20, 40, 80].map do |n|
