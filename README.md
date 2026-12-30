@@ -1,6 +1,6 @@
 # Naraku benchmarks
 
-[ec39aee28 → f65306ccf](https://github.com/makenowjust/naraku/compare/ec39aee2836e23f3e1f581e7ca44fb10b1058fa8...f65306ccf1eae0d1ec05ca2d96e2595b397f8837) · [Report](report.md) · [JSON](results/0000000050.json)
+[f65306ccf → a6df02f8f](https://github.com/makenowjust/naraku/compare/f65306ccf1eae0d1ec05ca2d96e2595b397f8837...a6df02f8f8c0e8a6f65899caae5fbe202b6c6151) · [Report](report.md) · [JSON](results/0000000069.json)
 
 **144 cases compared · 0 flagged for time regression**
 
@@ -14,19 +14,19 @@ A line starts again from 1.000 after a missing run or base.
 
 | Group (cases) | Time ratio | Time regressions | Peak increases |
 |---|---:|---:|---:|
-| [compile/fallback](charts/compile-fallback.svg) (5) | 1.001 | 0 | 0 |
-| [compile/fast](charts/compile-fast.svg) (17) | 1.001 | 0 | 0 |
-| [compile/full](charts/compile-full.svg) (17) | 1.000 | 0 | 0 |
-| [compile/single-walk](charts/compile-single-walk.svg) (6) | 1.001 | 0 | 0 |
-| [match/backward](charts/match-backward.svg) (1) | 1.015 | 0 | 0 |
-| [match/exists](charts/match-exists.svg) (24) | 0.999 | 0 | 0 |
-| [match/first](charts/match-first.svg) (4) | 1.002 | 0 | 0 |
-| [match/groups](charts/match-groups.svg) (30) | 1.000 | 0 | 0 |
-| [match/iter](charts/match-iter.svg) (24) | 1.001 | 0 | 0 |
-| [match/whole](charts/match-whole.svg) (8) | 1.000 | 0 | 0 |
-| [parse/fragments](charts/parse-fragments.svg) (2) | 0.996 | 0 | 0 |
-| [parse/light](charts/parse-light.svg) (3) | 1.006 | 0 | 0 |
-| [parse/tree](charts/parse-tree.svg) (3) | 1.000 | 0 | 0 |
+| [compile/fallback](charts/compile-fallback.svg) (5) | 0.952 | 0 | 0 |
+| [compile/fast](charts/compile-fast.svg) (17) | 0.803 | 0 | 0 |
+| [compile/full](charts/compile-full.svg) (17) | 0.954 | 0 | 0 |
+| [compile/single-walk](charts/compile-single-walk.svg) (6) | 0.927 | 0 | 0 |
+| [match/backward](charts/match-backward.svg) (1) | 1.009 | 0 | 0 |
+| [match/exists](charts/match-exists.svg) (24) | 0.821 | 0 | 0 |
+| [match/first](charts/match-first.svg) (4) | 0.918 | 0 | 0 |
+| [match/groups](charts/match-groups.svg) (30) | 0.896 | 0 | 0 |
+| [match/iter](charts/match-iter.svg) (24) | 0.881 | 0 | 0 |
+| [match/whole](charts/match-whole.svg) (8) | 0.967 | 0 | 0 |
+| [parse/fragments](charts/parse-fragments.svg) (2) | 0.788 | 0 | 0 |
+| [parse/light](charts/parse-light.svg) (3) | 0.942 | 0 | 0 |
+| [parse/tree](charts/parse-tree.svg) (3) | 0.936 | 0 | 0 |
 
 ## Measurements by case
 
@@ -197,6 +197,7 @@ Times are medians. Heap is the peak increase in live bytes during the first oper
 
 | Measured (UTC) | Comparison | CPU | JSON |
 |---|---|---|---|
+| 2026-12-30 09:00:00 | [f65306ccf → a6df02f8f](https://github.com/makenowjust/naraku/compare/f65306ccf1eae0d1ec05ca2d96e2595b397f8837...a6df02f8f8c0e8a6f65899caae5fbe202b6c6151) | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz | [JSON](results/0000000069.json) |
 | 2026-12-27 12:41:36 | [ec39aee28 → f65306ccf](https://github.com/makenowjust/naraku/compare/ec39aee2836e23f3e1f581e7ca44fb10b1058fa8...f65306ccf1eae0d1ec05ca2d96e2595b397f8837) | Intel(R) Xeon(R) 6975P-C | [JSON](results/0000000050.json) |
 | 2026-12-25 03:13:42 | [febe33f44 → ec39aee28](https://github.com/makenowjust/naraku/compare/febe33f445e9d7b321e131b58f20b09a8ae24508...ec39aee2836e23f3e1f581e7ca44fb10b1058fa8) | AMD EPYC 9V74 80-Core Processor | [JSON](results/0000000047.json) |
 | 2026-12-25 01:27:57 | [73297398f → febe33f44](https://github.com/makenowjust/naraku/compare/73297398f958bb7f456f35f7b092fceb2f24c9dc...febe33f445e9d7b321e131b58f20b09a8ae24508) | AMD EPYC 9V45 96-Core Processor | [JSON](results/0000000045.json) |
